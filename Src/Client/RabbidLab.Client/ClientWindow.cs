@@ -42,6 +42,7 @@ internal sealed class ClientWindow : Form
     private Font? fBrand, fTitle, fSub, fBtn, fSmall, fName, fMeta, fH3, fRow, fRing;
     private string? ip;
     private (string? Maker, string? Model, string? Serial)? read; // read from Windows when the inventory hasn't said yet
+    private string? domain; // the domain it is joined to, read from Windows once; empty while that's being read
     private Point? corner; // where to open, once it has its size for that screen (Restore)
 
     public ClientWindow(Action<string, string> toast)
@@ -189,6 +190,7 @@ internal sealed class ClientWindow : Form
         {
             ip = null;
             Hardware();
+            Joined();
         }
     }
 
@@ -548,7 +550,8 @@ internal sealed class ClientWindow : Form
         var made = model is null ? (maker is { Length: > 0 } only ? Tidy(only) : none) : maker is { Length: > 0 } m && !model.StartsWith(m, StringComparison.OrdinalIgnoreCase) ? $"{Tidy(m)} {model}" : model;
         return new List<(string, string, string?)>
         {
-            ("Computer name", Environment.MachineName, null), ("Signed-in user", Me, null), ("IP address", Ip(), null), ("Make and model", made, null),
+            ("Computer name", Environment.MachineName, null), ("Signed-in user", Me, null), ("IP address", Ip(), null),
+            ("Domain", domain is { Length: > 0 } joined ? joined : "Not read yet", null), ("Make and model", made, null),
             ("Serial number", serial is { Length: > 0 } ? serial : none, null), ("Windows", Machine.Os, null),
         };
     }
@@ -620,13 +623,35 @@ internal sealed class ClientWindow : Form
         });
     }
 
+    // The domain this computer is joined to, from Windows, once: off the window's thread, then drawn.
+    private void Joined()
+    {
+        if (domain is not null)
+        {
+            return;
+        }
+        domain = "";
+        Task.Run(() =>
+        {
+            var joined = Inventory.Domain() ?? "Not joined to a domain";
+            try
+            {
+                BeginInvoke((Action) (() => { domain = joined; Invalidate(); }));
+            }
+            catch (InvalidOperationException)
+            {
+                // Closed.
+            }
+        });
+    }
+
     private const float CardHead = 46, CardRow = 29, CardPad = 4, CardGap = 14;
 
     // The page: a card for the computer and a card for the client, one over the other in the middle of the room under the
     // computer's name. The computer's card leaves out its name, its Windows and who is signed in: the top says them.
     private void PaintCards(Graphics g)
     {
-        var computer = Facts().Where(f => f.Label is "IP address" or "Make and model" or "Serial number").ToList();
+        var computer = Facts().Where(f => f.Label is "IP address" or "Domain" or "Make and model" or "Serial number").ToList();
         var client = About();
         float High(int rows) => CardHead + 1 + CardPad * 2 + rows * CardRow;
         var total = High(computer.Count) + CardGap + High(client.Count);

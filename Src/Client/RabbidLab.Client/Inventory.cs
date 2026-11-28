@@ -366,6 +366,14 @@ internal static class Inventory
         return (maker, model, serial);
     }
 
+    /// <summary>The domain this computer is joined to, or null when it is in a workgroup. For the client's window.</summary>
+    public static string? Domain()
+    {
+        string? domain = null;
+        Wmi("SELECT Domain, PartOfDomain FROM Win32_ComputerSystem", o => domain = o["PartOfDomain"] is true ? Text(o["Domain"]) : null);
+        return domain;
+    }
+
     /// <summary>Everything quick to read, with what Windows Update last said is missing.</summary>
     public static InventoryReport Gather()
     {

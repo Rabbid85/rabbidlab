@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.458 (2026-11-28)
+
+- The client window shows the domain the computer is joined to, on the This computer card. Copy for IT copies it too.
+
 ## 1.1.457 (2026-11-28)
 
 - The client window is one page, with no tabs. The right side has two cards under the computer name: This computer, and Client.
