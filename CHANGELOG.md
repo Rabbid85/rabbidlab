@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.457 (2026-11-28)
+
+- The client window is one page, with no tabs. The right side has two cards under the computer name: This computer, and Client.
+- Ask IT for help is a button in the left panel, under Check in now, with how to reach IT under it.
+- The Client card shows the server address. The server version is still never shown.
+- Copy for IT copies both cards, with the computer name, the signed-in user and the Windows version.
+
 ## 1.1.456 (2026-11-28)
 
 - The client no longer shows a notification after Check in now succeeds. The button shows a tick and the window says when it checked in. A check-in that fails still shows one.

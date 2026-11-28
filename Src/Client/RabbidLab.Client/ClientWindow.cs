@@ -15,12 +15,12 @@ using System.Windows.Forms;
 namespace RabbidLab.Client;
 
 /// <summary>
-/// The client's window, drawn as the Ink mock has it: the state in a panel down the left (the lab's mark and name, a ring
-/// that counts down to the next check-in, Check in now, today's jobs and problems, Uninstall and the version), and at the
-/// right the computer and two tabs: Details (how to reach IT with Ask IT for help, and this computer with Copy for IT)
-/// and Client (the client's own facts: its version, its ID, when it was installed, updated and started). What the
-/// client did is not listed here: it is in the console, on the computer's Activity tab. Never the server's address or
-/// version, an admin's name or a script's. Light or dark as Windows' apps are; sizes are at 96 DPI and scaled for the screen it's on.
+/// The client's window, drawn as the Ink mock has it, on one page: what can be done in a panel down the left (the lab's
+/// mark and name, a ring that counts down to the next check-in, Check in now, Ask IT for help with how to reach IT, and
+/// Uninstall), and at the right the computer's name over two cards to read, This computer (with Copy for IT) and Client
+/// (its version, its ID, when it was installed, updated and started, and its server's address). What the client did is
+/// not listed here: it is in the console, on the computer's Activity tab. Never the server's version, an admin's name or
+/// a script's. Light or dark as Windows' apps are; sizes are at 96 DPI and scaled for the screen it's on.
 /// </summary>
 internal sealed class ClientWindow : Form
 {
@@ -33,14 +33,13 @@ internal sealed class ClientWindow : Form
     private Ink ink = Ink.Now(null);
     private float k = 1f;
     private string? hover, press, tipFor;
-    private string page = "details";
     private bool asking;
     private DateTime? tickAt; // a check-in Check in now asked for just came: the button says so for a moment
     private RectangleF busy; // the button while it works or ticks, drawn again on the tick
     private AskWindow? asked; // Ask IT for help, while it's open
     private DateTime? doneAt; // the ring's finish when a check-in just came
     private RectangleF ring;
-    private Font? fBrand, fTitle, fSub, fBtn, fSmall, fName, fMeta, fTab, fH3, fRow, fRing;
+    private Font? fBrand, fTitle, fSub, fBtn, fSmall, fName, fMeta, fH3, fRow, fRing;
     private string? ip;
     private (string? Maker, string? Model, string? Serial)? read; // read from Windows when the inventory hasn't said yet
     private Point? corner; // where to open, once it has its size for that screen (Restore)
@@ -67,13 +66,13 @@ internal sealed class ClientWindow : Form
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += Themed;
     }
 
-    /// <summary>Where the window is and the tab it shows, for the icon to open it the same after an update (Tray.Keep).</summary>
+    /// <summary>Where the window is, for the icon to open it there again after an update (Tray.Keep).</summary>
     public string Place
     {
         get
         {
             var at = WindowState == FormWindowState.Normal ? Location : RestoreBounds.Location;
-            return $"{at.X} {at.Y} {page}";
+            return $"{at.X} {at.Y}";
         }
     }
 
@@ -84,10 +83,6 @@ internal sealed class ClientWindow : Form
         if (parts.Length < 2 || !int.TryParse(parts[0], out var x) || !int.TryParse(parts[1], out var y))
         {
             return;
-        }
-        if (parts.Length > 2 && parts[2] is "details" or "client")
-        {
-            page = parts[2];
         }
         if (Screen.AllScreens.Any(screen => screen.WorkingArea.Contains(x + Width / 2, y + 12)))
         {
@@ -123,12 +118,12 @@ internal sealed class ClientWindow : Form
         }
         Font F(string face, float px) => new(face, px * k, FontStyle.Regular, GraphicsUnit.Pixel);
         const string semi = "Segoe UI Semibold", plain = "Segoe UI";
-        foreach (var f in new[] { fBrand, fTitle, fSub, fBtn, fSmall, fName, fMeta, fTab, fH3, fRow, fRing })
+        foreach (var f in new[] { fBrand, fTitle, fSub, fBtn, fSmall, fName, fMeta, fH3, fRow, fRing })
         {
             f?.Dispose();
         }
         (fBrand, fTitle, fSub, fBtn, fSmall) = (F(semi, 15), F(semi, 21), F(plain, 13), F(semi, 13), F(plain, 12));
-        (fName, fMeta, fTab, fH3, fRow, fRing) = (F(semi, 18), F(plain, 12.5f), F(semi, 14), F(semi, 13), F(plain, 13), F(semi, 29));
+        (fName, fMeta, fH3, fRow, fRing) = (F(semi, 18), F(plain, 12.5f), F(semi, 13), F(plain, 13), F(semi, 29));
         Invalidate();
     }
 
@@ -347,8 +342,7 @@ internal sealed class ClientWindow : Form
         var nameH = Math.Min(Measure(g, Lab, fBrand, 214, wrap: true), 40);
         Say(g, Lab, fBrand, ink.Head, R(62, 36 - nameH / 2, 214, nameH + 2), TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
 
-        // At the foot, Uninstall and the version; no Today numbers ("No today, looks good. I can look at the activity for
-        // failutes and success.").
+        // At the foot, Uninstall; the version is on the Client card.
         var un = R(18, 556, 104, 30);
         if (hover == "uninstall")
         {
@@ -359,13 +353,17 @@ internal sealed class ClientWindow : Form
         Glyphs.Draw(g, Removal.Allowed ? "trash" : "lock", R(25, 564, 14, 14), hover == "uninstall" ? ink.Head : ink.Soft, 2f);
         Say(g, "Uninstall", fBtn, hover == "uninstall" ? ink.Head : ink.Soft, R(47, 556, 80, 30), TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
         Hit(un, "uninstall", Uninstall);
-        Say(g, $"{(s.Lab?.Name is { Length: > 0 } ? "Rabbid Lab" : "Version")} {Agent.Version}", fSmall, ink.Muted, R(126, 556, 150, 30), TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
 
-        // The ring, the state and what to do, in the middle of the room between the lab and the foot.
+        // The ring, the state and what to do, in the middle of the room between the lab and the foot. Under the buttons,
+        // how to reach IT (Settings, Help requests), where the lab has Ask IT for help on.
         var lead = Lead();
         var leadH = lead.Sum(l => Measure(g, l, fSub, 240, wrap: true));
         var buttons = Buttons();
-        var total = 112 + 18 + 28 + 6 + leadH + (buttons.Count > 0 ? 22 + buttons.Count * 38 + (buttons.Count - 1) * 8 : 0);
+        // The lab's own line, or ours: a request can be sent from here only while connected.
+        var reach = s.Help is { On: true } && s.State is not (Status.NoServer or Status.Removed)
+            ? (s.Help.Text is { Length: > 0 } said ? said : s.State == Status.Connected ? "Ask your IT team, or send them a request from here." : "Contact your IT team.") : null;
+        var reachH = reach is null ? 0 : Math.Min(Measure(g, reach, fSmall, 252, wrap: true), 72);
+        var total = 112 + 18 + 28 + 6 + leadH + (buttons.Count > 0 ? 22 + buttons.Count * 38 + (buttons.Count - 1) * 8 : 0) + (reach is null ? 0 : 12 + reachH);
         var top = 62 + (540 - 62 - total) / 2;
         ring = R(94, top, 112, 112);
         PaintRing(g, ring);
@@ -395,9 +393,15 @@ internal sealed class ClientWindow : Form
             }
             else
             {
-                Button(g, at, label, id, click, primary);
+                Button(g, at, label, id, click, primary, id == "ask" ? "message" : null);
             }
             y += 46;
+        }
+        if (reach is not null)
+        {
+            // 12 under the last button, or under the lead where there is no button.
+            var under = buttons.Count > 0 ? y - 8 : y - 22;
+            Say(g, reach, fSmall, ink.Muted, R(24, under + 12, 252, reachH + 2), TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
         }
     }
 
@@ -408,6 +412,11 @@ internal sealed class ClientWindow : Form
         {
             case Status.Connected or Status.Waiting:
                 list.Add(("Check in now", "checkin", CheckIn, true));
+                // A request can be sent only once the computer is let in, and where the lab has it on.
+                if (s.State == Status.Connected && s.Help is { On: true })
+                {
+                    list.Add(("Ask IT for help", "ask", Ask, false));
+                }
                 break;
             case Status.Unreachable or Status.Refused:
                 list.Add(("Try again now", "retry", CheckIn, true));
@@ -519,43 +528,14 @@ internal sealed class ClientWindow : Form
             Hit(r, id, id == "close" ? Hide : () => WindowState = FormWindowState.Minimized);
         }
 
-        // Details first, then Client; a straight line in the accent under the open one.
-        var x0 = 330f;
-        foreach (var (id, label, glyph) in new[] { ("details", "Details", "info"), ("client", "Client", "shield") })
-        {
-            var on = page == id;
-            var colour = on || hover == "tab-" + id ? ink.Head : ink.Muted;
-            var w = 24 + TextWidth(g, label, fTab);
-            Glyphs.Draw(g, glyph, R(x0, 84, 16, 16), colour, 2f);
-            Say(g, label, fTab, colour, R(x0 + 24, 82, 200, 20), TextFormatFlags.SingleLine);
-            if (on)
-            {
-                using var bar = new SolidBrush(ink.AccentSoft);
-                g.FillRectangle(bar, R(x0 - 1, 110, w + 2, 2));
-            }
-            var tabId = id;
-            Hit(R(x0 - 6, 74, w + 12, 38), "tab-" + id, () => { page = tabId; Invalidate(); });
-            x0 += w + 26;
-        }
-        using (var line = new Pen(ink.Line, Math.Max(1, k)))
-        {
-            g.DrawLine(line, Aside * k, 112 * k, W * k, 112 * k);
-        }
-        if (page == "client")
-        {
-            PaintClient(g);
-        }
-        else
-        {
-            PaintDetails(g);
-        }
+        PaintCards(g);
     }
 
     private static string Me => string.IsNullOrEmpty(Environment.UserDomainName) ? Environment.UserName : $"{Environment.UserDomainName}\\{Environment.UserName}";
 
-    // --- Details ---------------------------------------------------------------------------------------------------------
+    // --- The two cards ---------------------------------------------------------------------------------------------------
 
-    /// <summary>This computer, as Details lists it and Copy for IT copies it.</summary>
+    /// <summary>This computer, as Copy for IT copies it. Its card leaves out what the top of the window already says.</summary>
     public List<(string Label, string Value, string? Note)> Facts()
     {
         var (maker, model, serial) = (s.Maker, s.Model, s.Serial);
@@ -573,19 +553,24 @@ internal sealed class ClientWindow : Form
         };
     }
 
-    /// <summary>The client's own facts, as the Client tab lists them: never the server's address or version.</summary>
+    /// <summary>The client's own facts, as its card lists them: its server's address last, and never the server's version.</summary>
     public List<(string Label, string Value, string? Note)> About()
     {
         static string When(DateTime? utc, string none) => utc is not { } u ? none
             : u.ToLocalTime() is var t && t.Date == DateTime.Today ? $"Today, {t:h:mm tt}" : t.ToString("MMM d, yyyy, h:mm tt", CultureInfo.CurrentCulture);
         var current = s.State == Status.Connected && s.ServerVersion == Agent.Version ? "Up to date" : null;
-        return new List<(string, string, string?)>
+        var list = new List<(string, string, string?)>
         {
-            ("Status", Title, null), ("Version", Agent.Version, current), ("Client ID", s.Id is { Length: > 0 } id ? id : "None yet", null),
+            ("Version", Agent.Version, current), ("Client ID", s.Id is { Length: > 0 } id ? id : "None yet", null),
             ("Installed", When(s.Installed, "Not available"), null), ("Last update", When(s.Updated, "Not updated yet"), null),
             ("Service started", When(s.ServiceStarted, "Not running"), null),
             ("Last check-in", s.State == Status.Waiting ? "Waiting for approval" : When(s.CheckedIn, "Never"), null),
         };
+        if (s.Server is { Length: > 0 } server)
+        {
+            list.Add(("Server", server, null));
+        }
+        return list;
     }
 
     // "Dell Inc." reads as Dell.
@@ -635,77 +620,63 @@ internal sealed class ClientWindow : Form
         });
     }
 
-    private void PaintDetails(Graphics g)
+    private const float CardHead = 46, CardRow = 29, CardPad = 4, CardGap = 14;
+
+    // The page: a card for the computer and a card for the client, one over the other in the middle of the room under the
+    // computer's name. The computer's card leaves out its name, its Windows and who is signed in: the top says them.
+    private void PaintCards(Graphics g)
     {
-        var help = s.Help is { On: true } && s.State is not (Status.NoServer or Status.Removed);
-        var text = s.Help?.Text is { Length: > 0 } t ? t : "Ask your IT team, or send them a request from here.";
-        var canAsk = s.State == Status.Connected;
-        var textW = 520f - 36 - (canAsk ? 150 + 16 : 0);
-        var textH = Measure(g, text, fRow, textW, wrap: true);
-        var boxH = help ? Math.Max(84, 16 + 20 + 4 + textH + 16) : 0;
-        var facts = Facts();
-        var total = boxH + (help ? 24 : 0) + 30 + 8 + facts.Count * 31;
-        var y = 136 + Math.Max(0, (600 - 136 - 24 - total) / 2);
-        if (help)
+        var computer = Facts().Where(f => f.Label is "IP address" or "Make and model" or "Serial number").ToList();
+        var client = About();
+        float High(int rows) => CardHead + 1 + CardPad * 2 + rows * CardRow;
+        var total = High(computer.Count) + CardGap + High(client.Count);
+        var y = 80 + Math.Max(16, (600 - 80 - total) / 2);
+        Card(g, y, "monitor", "This computer", computer, copy: true);
+        Card(g, y + High(computer.Count) + CardGap, "shield", "Client", client, copy: false);
+    }
+
+    // A card: its icon and name on top (and Copy for IT, which copies both cards), then a row for each fact.
+    private void Card(Graphics g, float y, string glyph, string name, List<(string Label, string Value, string? Note)> facts, bool copy)
+    {
+        var box = R(330, y, 520, CardHead + 1 + CardPad * 2 + facts.Count * CardRow);
+        using var hair = new Pen(ink.Line, Math.Max(1, k));
+        using (var p = Ink.Round(box, 10 * k))
+        using (var b = new SolidBrush(ink.Tile))
         {
-            var box = R(330, y, 520, boxH);
-            using (var p = Ink.Round(box, 10 * k))
-            using (var b = new SolidBrush(ink.Tile))
-            using (var line = new Pen(ink.Line, k))
+            g.FillPath(b, p);
+            g.DrawPath(hair, p);
+        }
+        Glyphs.Draw(g, glyph, R(346, y + 15, 16, 16), ink.Soft, 2f);
+        Say(g, name, fH3, ink.Head, R(372, y, 300, CardHead), TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+        if (copy)
+        {
+            var at = R(810, y + 8, 30, 30);
+            using (var p = Ink.Round(at, 6 * k))
+            using (var b = new SolidBrush(hover == "copy" ? ink.Hover : ink.Btn))
+            using (var line = new Pen(ink.BtnLine, k))
             {
                 g.FillPath(b, p);
                 g.DrawPath(line, p);
             }
-            var top = y + (boxH - (20 + 4 + textH)) / 2;
-            Say(g, "Need help?", fH3, ink.Head, R(348, top, textW, 20), TextFormatFlags.SingleLine);
-            Say(g, text, fRow, ink.Soft, R(348, top + 24, textW, textH + 2), TextFormatFlags.WordBreak);
-            if (canAsk)
-            {
-                Button(g, R(850 - 18 - 150, y + (boxH - 42) / 2, 150, 42), "Ask IT for help", "ask", Ask, primary: true, glyph: "message");
-            }
-            y += boxH + 24;
+            Glyphs.Draw(g, "copy", R(817.5f, y + 15.5f, 15, 15), hover == "copy" ? ink.Head : ink.Soft, 2f);
+            Hit(at, "copy", CopyForIt, "Copy for IT");
         }
-        Say(g, "This computer", fH3, ink.Head, R(330, y + 5, 300, 20), TextFormatFlags.SingleLine);
-        var copy = R(820, y, 30, 30);
-        using (var p = Ink.Round(copy, 6 * k))
-        using (var b = new SolidBrush(hover == "copy" ? ink.Hover : ink.Btn))
-        using (var line = new Pen(ink.BtnLine, k))
-        {
-            g.FillPath(b, p);
-            g.DrawPath(line, p);
-        }
-        Glyphs.Draw(g, "copy", R(827.5f, y + 7.5f, 15, 15), hover == "copy" ? ink.Head : ink.Soft, 2f);
-        Hit(copy, "copy", CopyForIt, "Copy for IT");
-        Rows(g, facts, y + 38);
-    }
-
-    // The client's own facts, in the middle of the room under the tabs.
-    private void PaintClient(Graphics g)
-    {
-        var facts = About();
-        var y = 136 + Math.Max(0, (600 - 136 - 24 - (30 + 8 + facts.Count * 31)) / 2);
-        Say(g, "Client", fH3, ink.Head, R(330, y + 5, 300, 20), TextFormatFlags.SingleLine);
-        Rows(g, facts, y + 38);
-    }
-
-    // A list of facts: what each is at the left, its value, and a line between rows.
-    private void Rows(Graphics g, List<(string Label, string Value, string? Note)> facts, float y)
-    {
-        using var hair = new Pen(ink.Line, Math.Max(1, k));
+        g.DrawLine(hair, 330 * k, (y + CardHead) * k, 850 * k, (y + CardHead) * k);
+        var top = y + CardHead + 1 + CardPad;
         for (var i = 0; i < facts.Count; i++)
         {
             var (label, value, note) = facts[i];
-            Say(g, label, fRow, ink.Muted, R(330, y, 180, 31), TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
-            Say(g, value, fRow, ink.Text, R(510, y, 340, 31), TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+            Say(g, label, fRow, ink.Muted, R(346, top, 180, CardRow), TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            Say(g, value, fRow, ink.Text, R(526, top, 308, CardRow), TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
             if (note is not null)
             {
-                Say(g, note, fSmall, ink.Ok, R(510 + TextWidth(g, value, fRow) + 10, y, 120, 31), TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                Say(g, note, fSmall, ink.Ok, R(526 + TextWidth(g, value, fRow) + 10, top, 120, CardRow), TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
             }
             if (i < facts.Count - 1)
             {
-                g.DrawLine(hair, 330 * k, (y + 31) * k, 850 * k, (y + 31) * k);
+                g.DrawLine(hair, 346 * k, (top + CardRow) * k, 834 * k, (top + CardRow) * k);
             }
-            y += 31;
+            top += CardRow;
         }
     }
 
@@ -780,12 +751,6 @@ internal sealed class ClientWindow : Form
         if (keys == Keys.Escape)
         {
             Hide();
-            return true;
-        }
-        if (keys is (Keys.Control | Keys.Tab) or (Keys.Control | Keys.Shift | Keys.Tab))
-        {
-            page = page == "details" ? "client" : "details";
-            Invalidate();
             return true;
         }
         return base.ProcessCmdKey(ref msg, keys);
@@ -903,10 +868,10 @@ internal sealed class ClientWindow : Form
 
     private void CopyForIt()
     {
-        // Both tabs, each under its heading.
-        static string Lines(string head, List<(string Label, string Value, string? Note)> facts) =>
+        // Everything, each part under its heading: the computer with what the top of the window says, the client with its state.
+        static string Lines(string head, IEnumerable<(string Label, string Value, string? Note)> facts) =>
             head + Environment.NewLine + string.Join(Environment.NewLine, facts.Select(f => $"{f.Label}: {f.Value}{(f.Note is null ? "" : $" ({f.Note.ToLowerInvariant()})")}"));
-        var text = Lines("This computer", Facts()) + Environment.NewLine + Environment.NewLine + Lines("Client", About());
+        var text = Lines("This computer", Facts()) + Environment.NewLine + Environment.NewLine + Lines("Client", new[] { ("Status", Title, (string?) null) }.Concat(About()));
         try
         {
             Clipboard.SetText(text);
