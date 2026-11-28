@@ -3,6 +3,8 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.456', [
+    'The client no longer shows a notification after Check in now succeeds. The button shows a tick and the window says when it checked in. A check-in that fails still shows one.']],
   ['1.1.455', [
     'The client window has two tabs. Details is about the computer: how to reach IT, and the computer itself. Client lists the client: its status, version, client ID, when it was first installed, when it last updated, when its service started and its last check-in.',
     'Copy for IT copies both tabs.',
@@ -1468,6 +1470,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.456': ['2026-11-28', 'fix', 'No notification after Check in now'],
   '1.1.455': ['2026-11-28', 'feature', 'A Client tab in the client window'],
   '1.1.454': ['2026-11-28', 'feature', 'Type the domain with your username'],
   '1.1.453': ['2026-11-28', 'feature', 'An Activity tab on each computer'],

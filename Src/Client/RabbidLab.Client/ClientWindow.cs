@@ -815,7 +815,7 @@ internal sealed class ClientWindow : Form
 
     // --- What the buttons do ---------------------------------------------------------------------------------------------
 
-    // Check in now (or Try again now): the service starts its round at once; said when the check-in comes.
+    // Check in now (or Try again now): the service starts its round at once; a notification only when it fails.
     private void CheckIn()
     {
         if (asking)
@@ -857,8 +857,7 @@ internal sealed class ClientWindow : Form
                     }
                     else if (after?.State == Status.Connected && after.CheckedIn != before)
                     {
-                        tickAt = DateTime.UtcNow;
-                        toast(lab, $"Checked in at {after.CheckedIn!.Value.ToLocalTime():h:mm tt}.");
+                        tickAt = DateTime.UtcNow; // no notification: the button ticks and the window says when
                     }
                     else if (after?.State == Status.Unreachable)
                     {

@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.456 (2026-11-28)
+
+- The client no longer shows a notification after Check in now succeeds. The button shows a tick and the window says when it checked in. A check-in that fails still shows one.
+
 ## 1.1.455 (2026-11-28)
 
 - The client window has two tabs. Details is about the computer: how to reach IT, and the computer itself. Client lists the client: its status, version, client ID, when it was first installed, when it last updated, when its service started and its last check-in.
