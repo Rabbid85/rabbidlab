@@ -184,6 +184,10 @@ public static class DevicesApi
             {
                 return Results.BadRequest(new { error = "Select at least one approved computer." });
             }
+            if (Tiers.Refuse(context, needs, on) is { } above)
+            {
+                return above;
+            }
             if (on.Count > Brake && form.Count != on.Count)
             {
                 return Results.BadRequest(new { error = $"This affects {on.Count} computers. Type {on.Count} to confirm.", count = on.Count });
@@ -311,6 +315,10 @@ public static class DevicesApi
             {
                 return Results.BadRequest(new { error = "Select at least one approved computer." });
             }
+            if (Tiers.Refuse(context, Permissions.SeatsActions, on) is { } above)
+            {
+                return above;
+            }
             if (on.Count > Waker.Most)
             {
                 return Results.BadRequest(new { error = $"You can wake up to {Waker.Most} computers at a time." });
@@ -381,12 +389,18 @@ public static class DevicesApi
             {
                 return refused;
             }
-            if ((form.Steps ?? []).Any(s => !Access.Can(context, s.Kind == Workflows.RunScript ? Permissions.ScriptsRun
-                : s.Kind == Workflows.InstallApp ? Permissions.SeatsInstalls : Permissions.SeatsActions)))
+            List<string> needs = [.. (form.Steps ?? []).Select(s => s.Kind == Workflows.RunScript ? Permissions.ScriptsRun : s.Kind == Workflows.InstallApp ? Permissions.SeatsInstalls : Permissions.SeatsActions)];
+            if (needs.Any(p => !Access.Can(context, p)))
             {
                 return Results.Json(new { error = "You do not have permission to run one of these steps, so you cannot add it to a workflow." }, statusCode: StatusCodes.Status403Forbidden);
             }
-            var (w, problem) = workflows.Save(form, ActivityLog.Who(context));
+            // It runs on the computers every one of its steps reaches for whoever saves it, and no higher tier.
+            var reach = needs.Append(Permissions.Workflows).Max(p => Tiers.Mine(context, p) ?? Tiers.Lowest);
+            if (!string.IsNullOrEmpty(form.Id) && workflows.Find(form.Id) is { } old && (old.Tier ?? 0) < reach)
+            {
+                return Results.Json(new { error = AboveWorkflow(old) }, statusCode: StatusCodes.Status403Forbidden);
+            }
+            var (w, problem) = workflows.Save(form, ActivityLog.Who(context), reach);
             if (w is null)
             {
                 return Results.BadRequest(new { error = problem });
@@ -401,6 +415,10 @@ public static class DevicesApi
             if ((Access.RefuseUnless(context, Permissions.Workflows) ?? (form.On ? confirm.Refuse(context) : null)) is { } refused)
             {
                 return refused;
+            }
+            if (form.On && workflows.Find(id) is { } off && (off.Tier ?? 0) < (Tiers.Mine(context, Permissions.Workflows) ?? Tiers.Lowest))
+            {
+                return Results.Json(new { error = AboveWorkflow(off) }, statusCode: StatusCodes.Status403Forbidden);
             }
             if (workflows.Enable(id, form.On) is not { } w)
             {
@@ -420,8 +438,9 @@ public static class DevicesApi
             {
                 return Results.NotFound(new { error = "That workflow no longer exists." });
             }
-            return workflows.RunNow(w, ActivityLog.Who(context)) is { } job ? Results.Ok(new { id = job.Id, computers = job.Targets.Count })
-                : Results.BadRequest(new { error = "The workflow did not run. No approved computers match it, or one of its scripts was deleted." });
+            // Run by hand, it also stays on the computers this person's roles reach.
+            return workflows.RunNow(w, ActivityLog.Who(context), Tiers.Mine(context, Permissions.Workflows) ?? Tiers.Lowest) is { } job ? Results.Ok(new { id = job.Id, computers = job.Targets.Count })
+                : Results.BadRequest(new { error = "The workflow did not run. No approved computers that your roles work on match it, or one of its scripts was deleted." });
         });
 
         app.MapPost("/api/devices/workflows/{id}/delete", (string id, HttpContext context, Workflows workflows, ActivityLog log) =>
@@ -448,6 +467,9 @@ public static class DevicesApi
     }
 
     private static bool Seeing(HttpContext context, params string[] any) => any.Any(p => Access.Can(context, p));
+
+    private static string AboveWorkflow(Workflow w) =>
+        $"The workflow {w.Name} runs on computers in tier {w.Tier ?? 0}, above your roles. Someone whose roles work in tier {w.Tier ?? 0} can change it or turn it on.";
 
     /// <summary>Whether the caller may see what was run on computers: the jobs, and the tasks in a computer's activity.</summary>
     public static bool SeesJobs(HttpContext context) => Seeing(context, Doing);
@@ -479,7 +501,9 @@ public static class DevicesApi
             var query = form.Query!.Trim();
             var found = ids.Select(id => (Id: id, Client: clients.Find(id))).ToList();
             log.Record(context, "clients", "devices.wmi", $"Ran a WMI query on {Few(found.Where(f => f.Client is not null).Select(f => f.Client!.Computer).ToList())}", "ok", $"{space}: {query}");
-            var answers = await Task.WhenAll(found.Select(f => AskWmi(f.Client, new AccountOrder { Action = AccountOrder.Wmi, Space = space, Query = query }, commands, context.RequestAborted)));
+            // A computer above their roles' tier answers with why, like one that's offline.
+            var answers = await Task.WhenAll(found.Select(f => f.Client is { } c && !Tiers.Can(context, Permissions.SeatsWmi, c) ? Task.FromResult<(AccountAnswer? Answer, string? Error)>((null, Tiers.Why([c])))
+                : AskWmi(f.Client, new AccountOrder { Action = AccountOrder.Wmi, Space = space, Query = query }, commands, context.RequestAborted)));
             return Results.Ok(new
             {
                 results = found.Zip(answers, (f, a) => new
@@ -502,7 +526,12 @@ public static class DevicesApi
                 return Results.BadRequest(new { error = bad });
             }
             var space = WmiAsk.Space(form.Space);
-            var (answer, error) = await AskWmi(clients.Find(form.Clients?.FirstOrDefault() ?? ""), new AccountOrder { Action = AccountOrder.WmiClasses, Space = space }, commands, context.RequestAborted);
+            var one = clients.Find(form.Clients?.FirstOrDefault() ?? "");
+            if (one is not null && Tiers.Refuse(context, Permissions.SeatsWmi, [one]) is { } above)
+            {
+                return above;
+            }
+            var (answer, error) = await AskWmi(one, new AccountOrder { Action = AccountOrder.WmiClasses, Space = space }, commands, context.RequestAborted);
             return error is not null ? Results.BadRequest(new { error }) : Results.Ok(new { space, spaces = answer!.Spaces ?? [], classes = answer.Classes ?? [] });
         });
     }

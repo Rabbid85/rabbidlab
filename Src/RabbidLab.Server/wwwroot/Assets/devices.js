@@ -431,6 +431,18 @@
   // a computer's panel (actions.js draws it). Related ones go in a sub-menu; a group of one is a row of its own.
   // printers.js and installs.js add theirs through actItems.
   const E = (act, label, hint = '', danger = false) => ({ act, label, hint: hint ? String(hint) : '', danger });
+  // A role works on computers in its own tier and the tiers below it (the server's Tiers.cs): whether a permission of
+  // this person reaches a computer. What each action takes is here; an action that does not reach every computer it is
+  // for is greyed out, and a computer nothing reaches says View only.
+  const reaches = (perm, c) => has(perm) && (R.me()?.tiers?.[perm] ?? 0) <= (c.tier ?? 2);
+  D.reaches = reaches;
+  const TAKES = { script: ['seats.scripts.run', 'seats.scripts.edit'], wmi: ['seats.wmi'], install: ['seats.installs'], remove: ['seats.remove'], tier: ['seats.tiers'] }; // the rest: seats.actions
+  const FREE = ['approve', 'export', 'clear', 'here'];
+  const above = (act, on) => on.some((c) => !c.server && (c.approved || act === 'remove' || act === 'tier') && !(TAKES[act] || ['seats.actions']).some((p) => reaches(p, c)));
+  const gate = (items, on) => items.map((e) => (e === '-' ? e : e.sub ? { ...e, sub: gate(e.sub, on) } : FREE.includes(e.act) || !above(e.act, on) ? e : { ...e, disabled: true, hint: 'Above your tier' }));
+  const usable = (items) => items.some((e) => e !== '-' && (e.sub ? usable(e.sub) : !e.disabled && !FREE.includes(e.act)));
+  // Everything one computer's menu has that is about the computer itself.
+  const forOne = (c) => gate([...doItems([c]), ...(has('seats.tiers') ? [E('tier', 'Change tier…')] : []), ...(has('seats.remove') ? [E('remove', 'Remove from Devices…', '', true)] : [])], [c]);
   const group = (label, sub) => (!sub.length ? [] : sub.length === 1 ? sub : [{ label, sub }]);
   const doItems = (on) => {
     if (!on.some((c) => c.approved)) return [];
@@ -450,7 +462,8 @@
     const off = on.filter((c) => c.approved && !c.online && !c.server).length;
     const all = on.length;
     const some = (n) => (n === all ? (all === 1 ? 'It is' : 'They are') : `${n} of ${all} ${n === 1 ? 'is' : 'are'}`);
-    return [waiting ? `${some(waiting)} pending approval. Only Approve and Remove apply${waiting === all ? '' : ` to ${waiting === 1 ? 'it' : 'them'}`}.` : '',
+    const far = on.filter((c) => c.approved && !c.server && !usable(forOne(c))).length;
+    return [far ? `${some(far)} in a tier above your roles. Actions do not reach ${far === 1 ? 'it' : 'them'}.` : '', waiting ? `${some(waiting)} pending approval. Only Approve and Remove apply${waiting === all ? '' : ` to ${waiting === 1 ? 'it' : 'them'}`}.` : '',
       off ? `${some(off)} offline. Jobs run on ${off === 1 ? 'it' : 'them'} when back online.` : ''].filter(Boolean).join(' ');
   };
   // One of those, on these computers: from the menu, or from one computer's panel.
@@ -480,9 +493,11 @@
       return;
     }
     const waiting = on.filter((c) => !c.approved).length;
-    const items = doItems(on);
+    let items = doItems(on);
+    if (has('seats.tiers')) items.push(E('tier', 'Change tier…'));
     if (!inPanel) items.push('-', ...(has('seats.approve') && waiting ? [E('approve', 'Approve', waiting)] : []), E('export', 'Export selected'), E('clear', 'Clear selection'));
     if (has('seats.remove')) items.push('-', E('remove', 'Remove from Devices…', '', true));
+    items = gate(items, on);
     R.actions.open(button, { items, pick: picked, note: noteFor(on) });
   };
   $('dv-act').addEventListener('click', () => {
@@ -491,7 +506,8 @@
     else openActs($('dv-act'), ticked(), false);
   });
   // A computer's panel has the one button; what it opens is the same menu.
-  D.hooks.seatBar = (c) => ((c.server ? !has('seats.add') : !doItems([c]).length && !has('seats.remove')) ? ''
+  D.hooks.seatBar = (c) => ((c.server ? !has('seats.add') : !forOne(c).length) ? ''
+    : !c.server && !usable(forOne(c)) ? `<span class="seat-lock" data-tip="${esc(`Tier ${c.tier ?? 2} is above your roles`)}">${svg('lock')}View only</span>`
     : `<button type="button" class="small dw-acts" data-dv-menu aria-haspopup="menu">${svg('menu')}Actions${svg('chevron-down', 'chev')}</button>`);
   const each = async (list, path) => {
     let failed = 0;
@@ -513,6 +529,7 @@
       D.picked.clear();
       drawPicked();
     } else if (act === 'export') D.grid().csv(D.grid().sorted(on), 'devices-ticked');
+    else if (act === 'tier') D.hooks.changeTier?.(on.filter((c) => !c.server)); // tiers.js
     else if (act === 'approve') {
       const list = on.filter((c) => !c.approved);
       const failed = await each(list, 'approve');

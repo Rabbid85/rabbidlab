@@ -231,6 +231,12 @@ public static class ClientsApi
                 removalUntil = clients.RemovalUntil(c),
                 uninstalling = c.Uninstall,
                 inventory = Summary(inventories.Get(c.Id)),
+                // Its tier, the one it would have by itself, and who put it there when someone did (Tiers.cs).
+                tier = Tiers.Of(c),
+                tierAuto = Tiers.Auto(c),
+                tierBy = c.Tier is null ? null : c.TierBy,
+                tierAt = c.Tier is null ? null : c.TierAt,
+                tierWhy = c.Tier is null ? null : c.TierWhy,
                 thisServer = string.Equals(c.Computer, Environment.MachineName, StringComparison.OrdinalIgnoreCase), // this server, with the client on it too
                 problems = (c.Problems ?? []).Select(p => new { area = p.Area, message = p.Message, first = p.First, at = p.At, count = p.Count }),
             })) : Access.NotAllowed());
@@ -411,6 +417,10 @@ public static class ClientsApi
             {
                 return refused;
             }
+            if (clients.Find(id) is { } found && Tiers.Refuse(context, Permissions.SeatsRemove, [found]) is { } above)
+            {
+                return above;
+            }
             if (clients.Remove(id) is not { } c)
             {
                 return Results.NotFound(new { error = "That computer is no longer in Devices." });
@@ -431,6 +441,10 @@ public static class ClientsApi
             {
                 return refused;
             }
+            if (clients.Find(id) is { } found && Tiers.Refuse(context, Permissions.SeatsRemove, [found]) is { } above)
+            {
+                return above;
+            }
             if (clients.AllowRemoval(id, form.Allow, form.Allow && form.Now) is not { } c)
             {
                 return Results.NotFound(new { error = "That computer is no longer in Devices." });
@@ -448,6 +462,10 @@ public static class ClientsApi
             if (Access.RefuseUnless(context, Permissions.SeatsRemove) is { } refused)
             {
                 return refused;
+            }
+            if (clients.Find(id) is { } found && Tiers.Refuse(context, Permissions.SeatsRemove, [found]) is { } above)
+            {
+                return above;
             }
             if (clients.Reveal(id) is not var (c, code))
             {

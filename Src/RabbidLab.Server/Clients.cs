@@ -50,6 +50,12 @@ public sealed class Client
 
     /// <summary>Errors its client ran into, newest first; the same one again counts up. Cleared from Devices.</summary>
     public List<ClientProblem>? Problems { get; set; }
+
+    /// <summary>The tier it was put in by hand, with who, when and why; null while it has the tier it gets by itself (Tiers.cs).</summary>
+    public int? Tier { get; set; }
+    public string? TierBy { get; set; }
+    public DateTime? TierAt { get; set; }
+    public string? TierWhy { get; set; }
 }
 
 /// <summary>An error a client ran into: where (update, windows-update, inventory, connection, orders, client), what, when first and last, how often.</summary>
@@ -330,6 +336,22 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
             }
             c.Approved ??= clock.GetUtcNow().UtcDateTime;
             c.ApprovedBy ??= by;
+            Save(f);
+            return c;
+        }
+    }
+
+    /// <summary>Puts a computer in a tier by hand, or with null back in the tier it gets by itself.</summary>
+    public Client? SetTier(string id, int? tier, string by, string? why)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            if (f.Clients.FirstOrDefault(x => x.Id == id) is not { } c)
+            {
+                return null;
+            }
+            (c.Tier, c.TierBy, c.TierAt, c.TierWhy) = (tier, tier is null ? null : by, tier is null ? null : clock.GetUtcNow().UtcDateTime, tier is null ? null : why);
             Save(f);
             return c;
         }

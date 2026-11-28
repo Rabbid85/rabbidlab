@@ -121,6 +121,7 @@
     <li><b>Restart</b> gives signed-in users a five-minute warning. <b>Windows updates</b> installs missing updates but does not restart: computers that need a restart are listed under Needs restart.</li>
     <li>An offline computer receives a job when it is back online, for up to one day. After that, the job status is Expired.</li>
     <li><b>Wake</b> uses Wake-on-LAN to turn on a computer that is shut down or asleep. This server sends the packet to computers on its own network. For a computer on another network, an online computer on that network relays it. Wake-on-LAN must be enabled in the BIOS and in Windows: the computer panel shows which settings are missing, and the built-in script <b>Enable Wake-on-LAN</b> configures the Windows settings.</li>
+    <li><b>Tiers</b> decide who can work on a computer. A Windows Server starts in tier 0 and every other computer in tier 2. A role works on computers in its own tier and the tiers below it: a tier 2 role on tier 2 computers, a tier 1 role on tier 1 and tier 2, and only Administrator on tier 0. To put a computer in another tier, use <b>Change tier</b> in Actions, the <b>Tier</b> card on its Summary tab, or the tier in the list. A computer above your roles shows <b>View only</b>: you can read it, and scripts, actions and installs are off. Workflows run only on computers in the tiers of whoever saved them.</li>
   </ul>
   <p><b>Verify your identity.</b> Before a job runs, or a script or workflow is saved, you are asked for a code from your authenticator app, or for your password if MFA is not set up. You are asked again after 10 minutes. To run a job on more than 10 computers, you also enter the number of computers.</p>
   <p><b>Permissions.</b> Four permissions under Devices in <a href="#settings/people">Roles and people</a> control this: Restart, wake and update computers; Run scripts; Manage scripts; and Manage workflows. Manage scripts allows running any code on every computer, so assign it to as few people as possible. Every run is recorded in the activity log with who ran it and the script's SHA-256 hash.</p>
@@ -573,6 +574,7 @@
   </ul>
   <h3>Tiers</h3>
   <p>A role can be changed only by someone in a higher tier. The same goes for giving the role to someone, and for resetting the passwords and MFA of the people who have it. Someone with a tier 1 role can change and give tier 2 roles, if their permissions allow it, but not other tier 1 roles.</p>
+  <p>A role's tier also decides which computers it works on: those in its own tier and the tiers below it. See Tiers under Devices.</p>
   <p>Tiers also apply in Active Directory. No one can reset the password of, or otherwise change, an account that has a role in their own tier or higher, or change a group that gives such a role. This prevents a help desk role from taking over an admin account.</p>
   <h3>Create a role</h3>
   <ol>

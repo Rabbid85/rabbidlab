@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.459 (2026-11-28)
+
+- Computers are in tiers. A Windows Server starts in tier 0 and every other computer in tier 2, and a role works on computers in its own tier and the tiers below it. Scripts, actions, installs, WMI queries, local accounts and uninstalling all follow it.
+- Change tier in the Actions menu, the Tier card on a computer and the tier in the list put a computer in another tier, with an optional reason. It takes the new Change computer tiers permission.
+- A computer above your roles shows View only in place of Actions. Workflows run only on computers in the tiers of whoever saved them.
+
 ## 1.1.458 (2026-11-28)
 
 - The client window shows the domain the computer is joined to, on the This computer card. Copy for IT copies it too.

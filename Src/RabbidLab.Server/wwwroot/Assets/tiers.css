@@ -1,0 +1,24 @@
+/* Computer tiers (tiers.js): the tier in the Devices list, the Tier card in a computer's panel, and the Change tier window. */
+.tier-cell { display: inline-flex; align-items: center; gap: 7px; }
+.tier-pick { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 7px; background: none; color: var(--title); font-size: 12.5px; white-space: nowrap; }
+.tier-pick:hover { border-color: var(--accent-line); }
+.tier-pick svg { width: 11px; height: 11px; color: var(--muted); }
+.tier-hand { display: inline-grid; place-items: center; color: var(--accent-soft); }
+.tier-hand svg { width: 13px; height: 13px; }
+.dw-do > .seat-lock { height: 32px; padding: 0 14px; font-size: 13px; }
+
+.tier-seg { margin: 0 0 14px; }
+.tier-form { margin: 0 0 6px; padding: 0; border: 0; background: none; }
+.tier-form input { max-width: 520px; }
+
+.tier-dialog { width: min(520px, calc(100vw - 32px)); }
+.tier-opts { display: grid; gap: 8px; margin: 14px 0 14px; }
+.tier-opt { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: none; color: var(--text);
+  font-size: 13.5px; text-align: left; }
+.tier-opt:hover:not(:disabled) { border-color: var(--accent-line); }
+.tier-opt b { color: var(--title); font-size: 14.5px; font-weight: 650; }
+.tier-opt small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.tier-opt[aria-checked="true"] { border-color: var(--accent-line); background: color-mix(in srgb, var(--accent-line) 14%, transparent); }
+.tier-opt:disabled { opacity: .45; cursor: default; }
+.tier-dialog .form { padding: 0; border: 0; background: none; }
+.tier-warn { color: var(--amber); }

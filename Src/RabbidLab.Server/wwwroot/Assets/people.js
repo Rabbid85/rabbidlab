@@ -272,6 +272,8 @@
       const n = p.actions.filter((a) => perms.has(a.key)).length;
       return `<div class="pp-area"><p class="pp-ah">${svg(p.icon)}<b>${esc(p.name)}</b><span>${n} of ${p.actions.length}</span></p>`
         + (p.key === 'ad' && side === 'can' && r.id !== 'admin' ? `<p class="pp-where">${svg('tree')}<span>Where these work is set on each assignment.</span></p>` : '')
+        // A role works on computers in its own tier and the tiers below it (tiers.js).
+        + (p.key === 'seats' && side === 'can' && r.id !== 'admin' ? `<p class="pp-where">${svg('monitor')}<span>${r.tier === 1 ? 'On computers in tier 1 and tier 2.' : `On computers in tier ${r.tier}.`}</span></p>` : '')
         + `<ul>${acts.map((a) => {
           const now = has(a.key);
           const tag = edit && now !== perms.has(a.key) ? badge(now ? 'Will be added' : 'Will be removed', now ? 'green' : 'red') : '';

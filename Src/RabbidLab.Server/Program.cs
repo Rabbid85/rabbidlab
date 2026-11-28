@@ -280,6 +280,7 @@ app.MapSessionsApi();
 app.MapRolesApi();
 app.MapMfaApi();
 app.MapClientsApi();
+app.MapTiersApi();
 app.MapDevicesApi();
 app.MapUsersApi();
 app.MapServiceAccountApi();

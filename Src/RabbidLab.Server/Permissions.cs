@@ -10,6 +10,7 @@ public static class Permissions
     public const string SeatsRemove = "seats.remove";
     public const string SeatsAdd = "seats.add";
     public const string SeatsSettings = "seats.settings";
+    public const string SeatsTiers = "seats.tiers";
     public const string SeatsActions = "seats.actions";
     public const string SeatsInstalls = "seats.installs";
     public const string SeatsPrinters = "seats.printers";
@@ -95,6 +96,7 @@ public static class Permissions
             new(SeatsRemove, "Remove computers", "Remove a computer from Devices. Its client must be approved again."),
             new(SeatsAdd, "Add computers", "Access the client installer, the Connect link and the Group Policy template."),
             new(SeatsSettings, "Change client settings", "Whether new computers require approval."),
+            new(SeatsTiers, "Change computer tiers", "Put computers in tier 0, 1 or 2. A role works on computers in its own tier and the tiers below it, and someone moves a computer only between the tiers their own roles work on."),
             new(SeatsActions, "Restart, wake and update computers", "Restart computers, wake them with Wake-on-LAN, and install missing Windows updates. Restarts and updates appear under Jobs."),
             new(SeatsPrinters, "Manage print queues", "Pause, resume, restart and cancel print jobs on the print servers, and pause printing or cancel every job on a printer."),
             new(SeatsInstalls, "Install apps", "Install apps from the Installs page on computers for all users, as SYSTEM, and add apps by winget ID. Installs appear under Jobs."),

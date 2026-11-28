@@ -490,6 +490,11 @@ public static class UsersApi
         AccountAnswer? answer;
         if (id == Server)
         {
+            // This server holds everything Rabbid Lab knows: changing its accounts is tier 0 work.
+            if (order.Action != AccountOrder.List && Tiers.Mine(context, permission) is not 0)
+            {
+                return Results.Json(new { error = $"Your roles cannot change accounts on {Environment.MachineName}. This server is in tier 0." }, statusCode: StatusCodes.Status403Forbidden);
+            }
             computer = Environment.MachineName;
             answer = await windows.Do(order, context.RequestAborted);
         }
@@ -498,6 +503,10 @@ public static class UsersApi
             if (clients.Find(id) is not { Approved: not null } c)
             {
                 return Results.NotFound(new { error = "The computer no longer exists in Devices." });
+            }
+            if (order.Action != AccountOrder.List && Tiers.Refuse(context, permission, [c]) is { } above)
+            {
+                return above;
             }
             computer = c.Computer;
             if (Why(c, clients, commands) is { } why)

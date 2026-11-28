@@ -943,6 +943,8 @@ public static class SignIn
             server = p.FindFirstValue("server"),
             roles = Roles.Brief(roles.Of(who)),
             can = can.Order(),
+            // The highest tier of computers each of their device permissions works on (Tiers.cs).
+            tiers = Tiers.Working.Where(can.Contains).ToDictionary(p => p, p => roles.Tier(who, p) ?? Tiers.Lowest),
             // Their roles show only part of Active Directory, so the pages about the whole domain aren't theirs.
             adScoped = can.Contains(Permissions.AdView) && roles.Reach(who, Permissions.AdView) is not null,
         };

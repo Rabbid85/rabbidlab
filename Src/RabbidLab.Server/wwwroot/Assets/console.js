@@ -3,6 +3,10 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.459', [
+    'Computers are in tiers. A Windows Server starts in tier 0 and every other computer in tier 2, and a role works on computers in its own tier and the tiers below it. Scripts, actions, installs, WMI queries, local accounts and uninstalling all follow it.',
+    'Change tier in the Actions menu, the Tier card on a computer and the tier in the list put a computer in another tier, with an optional reason. It takes the new Change computer tiers permission.',
+    'A computer above your roles shows View only in place of Actions. Workflows run only on computers in the tiers of whoever saved them.']],
   ['1.1.458', [
     'The client window shows the domain the computer is joined to, on the This computer card. Copy for IT copies it too.']],
   ['1.1.457', [
@@ -1477,6 +1481,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.459': ['2026-11-28', 'feature', 'Computer tiers: who can work on which computers', 'tiers.jpg'],
   '1.1.458': ['2026-11-28', 'feature', 'The domain in the client window'],
   '1.1.457': ['2026-11-28', 'feature', 'The client window on one page'],
   '1.1.456': ['2026-11-28', 'fix', 'No notification after Check in now'],
@@ -4053,7 +4058,7 @@ const RELEASE_INFO = {
   // What devices.js adds to this page: more lists (Scripts, Jobs, Workflows), the ticks on computers and what Actions
   // does with them, and its parts of a computer's side panel.
   const dvMore = {}; // key -> { table, grid(), rows(), load(), empty(), count(), can() }
-  const dvHooks = {}; // lead(), drawn(), seatBar(c), seatTabs(c), seatPane(c, tab), seatOpened(c), seatInventory(c, got)
+  const dvHooks = {}; // lead(), drawn(), seatBar(c), seatTabs(c), seatPane(c, tab), seatCards(c), tierCell(c), seatOpened(c), seatInventory(c, got)
   const dvPicked = new Set(); // the ticked computers, by id
   // Every row of Computers: this server too (accounts.js gives it through hooks.extra), then the clients.
   const dvAll = () => [...(dvHooks.extra?.() || []), ...computers];
@@ -4183,6 +4188,10 @@ const RELEASE_INFO = {
     const now = JSON.parse(localStorage.getItem(k) || 'null');
     if (Array.isArray(now) && !now.includes('problems') && !localStorage.getItem(`${k}.errors`)) localStorage.setItem(k, JSON.stringify([...now, 'problems']));
     localStorage.setItem(`${k}.errors`, '1');
+    // Tier shows by default since 1.1.459, put in the same way once.
+    const tiered = JSON.parse(localStorage.getItem(k) || 'null');
+    if (Array.isArray(tiered) && !tiered.includes('tier') && !localStorage.getItem(`${k}.tier`)) localStorage.setItem(k, JSON.stringify([...tiered, 'tier']));
+    localStorage.setItem(`${k}.tier`, '1');
   } catch {
     // Not kept in this browser: the default shows it.
   }
@@ -4207,6 +4216,9 @@ const RELEASE_INFO = {
           : stateCell(c)) },
       { key: 'os', label: 'Operating system', w: 135, on: true, get: (c) => c.os, cell: (c) => `<span class="ell">${esc(c.os || '')}</span>` },
       { key: 'user', label: 'Signed in', w: 110, on: true, get: (c) => c.user, cell: (c) => (c.user ? `<span class="ell">${esc(c.user)}</span>` : '<span class="nobody">None</span>') },
+      // The tier it is in: who may work on it (tiers.js draws it, with a drop-down for whoever may move it).
+      { key: 'tier', label: 'Tier', w: 90, on: true, get: (c) => (c.server ? 9 : c.tier ?? 2), text: (c) => (c.server ? '' : `Tier ${c.tier ?? 2}`),
+        cell: (c) => (c.server ? '<span class="muted">-</span>' : dvHooks.tierCell?.(c) || `Tier ${c.tier ?? 2}`) },
       // How many errors its client sent that nobody has cleared (the panel lists them).
       { key: 'problems', label: 'Errors', w: 80, on: true, get: (c) => c.problems?.length || 0, text: (c) => c.problems?.length || '',
         cell: (c) => (c.problems?.length ? `<span class="state bad">${c.problems.length} error${c.problems.length === 1 ? '' : 's'}</span>` : '<span class="muted">-</span>') },
@@ -4608,7 +4620,7 @@ const RELEASE_INFO = {
       return said;
     };
     $('seats-table').addEventListener('click', async (e) => {
-      if (e.target.closest('.tk')) return; // a tick is devices.js's
+      if (e.target.closest('.tk, [data-tier-pick]')) return; // a tick is devices.js's, the tier's drop-down tiers.js's
       const row = e.target.closest('[data-client]');
       const c = row && dvAll().find((x) => x.id === row.dataset.client);
       if (!c) return;
@@ -4634,6 +4646,7 @@ const RELEASE_INFO = {
       const facts = seat.server ? [['Operating system', seat.os || 'Unknown'], ['Address', 'This server'], [productName, seat.version || '?']]
         : [['Operating system', seat.os || 'Unknown'], ['Signed in', seat.user || 'None'], ['Client', `${seat.version || '?'}${seat.behind ? ' (out of date)' : ''}`],
           ['Client ID', seat.id], // the same ID the client's window shows on its Client tab
+          ['Tier', `Tier ${seat.tier ?? 2}, ${seat.tierBy ? `set by ${seat.tierBy}${seat.tierWhy ? `: ${seat.tierWhy}` : ''}` : 'set by itself'}`],
           ['Address', addr(seat.address)], ['Last seen', ago(seat.lastSeen)], ['First connected', when(seat.joined)],
           seat.approved ? ['Approved', `${when(seat.approved)}${seat.approvedBy ? ` by ${seat.approvedBy}` : ''}`] : null].filter(Boolean);
       // Approve, then the Actions menu (devices.js), which has Remove from Devices too.
@@ -4688,7 +4701,7 @@ const RELEASE_INFO = {
         `<div class="dw-list seat-list err-list">${errs.map((p) => `<div class="mrow"><div class="two"><b>${esc(ERR_AREA[p.area] || p.area)}</b><small>${esc(p.message)}</small></div>`
           + `<span class="err-when">${esc(ago(p.at))}${p.count > 1 ? `<br>${p.count.toLocaleString()} times` : ''}</span></div>`).join('')}</div>`,
         can.has('seats.actions') ? `<button type="button" class="small" data-seat-clear>${svg('x')}Clear</button>` : '');
-      const pane = more != null ? more : st === 'waiting' || seatTab === 'summary' ? errors + section('Details', facts2(facts)) + hardware + network + here + lock
+      const pane = more != null ? more : st === 'waiting' || seatTab === 'summary' ? errors + section('Details', facts2(facts)) + (dvHooks.seatCards?.(seat) || '') + hardware + network + here + lock
         : !inv ? section(seatTab === 'software' ? 'Installed software' : 'Windows updates', waitingFor)
         : seatTab === 'software' ? section(`Installed software <small>${inv.software.length}</small>`, inv.software.length
           ? `<label class="side-find seat-find"><svg><use href="#i-search"/></svg><input type="search" id="seat-sw-find" placeholder="Find software" aria-label="Find software" autocomplete="off" spellcheck="false" value="${esc(swFind)}"></label><div class="table" id="seat-sw"></div>` : none('No software found.'))
@@ -4701,6 +4714,7 @@ const RELEASE_INFO = {
       const missing = inv?.missingChecked ? inv.missing.filter((u) => !u.definition).length : null;
       const strip = [['State', `<span class="state ${stateLabel(seat) === 'Waking' ? 'waiting' : st}">${seat.server ? 'This server' : stateLabel(seat)}</span>`],
         seat.server ? null : ['Signed in', seat.user ? esc(seat.user) : '<span class="muted">None</span>'], ['Operating system', esc(seat.os || 'Unknown')],
+        seat.server || seat.tier == null ? null : ['Tier', `Tier ${seat.tier}`],
         seat.server || missing === null ? null : ['Updates', missing ? `<span class="state waiting">${missing} missing</span>` : '<span class="state">Up to date</span>'],
         seat.server ? null : ['Last seen', esc(ago(seat.lastSeen))]].filter(Boolean).map(([l, v]) => `<div><span class="l">${l}</span><span class="v">${v}</span></div>`).join('');
       const html = `<div class="dw-head"><span class="pic dw-pic">${svg(seat.server ? 'server' : 'monitor')}</span><div class="dw-name"><h2 id="dw-title">${esc(seat.computer)}</h2>`

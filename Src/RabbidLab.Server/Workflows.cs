@@ -45,6 +45,9 @@ public sealed class Workflow
 
     /// <summary>The scheduled time it last ran for, so one time runs once.</summary>
     public string? LastSlot { get; set; }
+
+    /// <summary>The highest tier of computers it runs on: the tier its steps reached for whoever saved it (Tiers.cs). Null, from before tiers, is every tier.</summary>
+    public int? Tier { get; set; }
 }
 
 public sealed class WorkflowsFile
@@ -127,7 +130,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
     public IReadOnlyList<Workflow> Installing(string app) => [.. All().Where(w => w.Steps.Any(s => s.Kind == InstallApp && s.App == app))];
 
     /// <summary>Adds a workflow, or changes the one with this id.</summary>
-    public (Workflow? Workflow, string? Problem) Save(WorkflowForm form, string by)
+    public (Workflow? Workflow, string? Problem) Save(WorkflowForm form, string by, int tier = 0)
     {
         var name = form.Name?.Trim() ?? "";
         if (name.Length is 0 or > 80)
@@ -192,7 +195,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
             (w.Name, w.On, w.When, w.Days, w.Time) = (name, form.On, form.When!, days, form.When == Schedule ? form.Time : null);
             (w.Below, w.If, w.IfText) = (Math.Clamp(form.Below ?? 10, 1, 90), form.If ?? Always, words.Length > 0 ? words : null);
             w.Steps = [.. steps.Select(s => new WorkflowStep { Kind = s.Kind, Script = s.Kind == RunScript ? s.Script : null, App = s.Kind == InstallApp ? s.App : null })];
-            (w.By, w.Changed) = (by, Now);
+            (w.By, w.Changed, w.Tier) = (by, Now, tier);
             file.Save(f);
             return (w, null);
         }
@@ -215,8 +218,8 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
         }
     }
 
-    /// <summary>Whether a workflow is for this computer.</summary>
-    public static bool Fits(Workflow w, Client c) => w.If switch
+    /// <summary>Whether a workflow is for this computer: one in a tier it reaches, that its condition takes in.</summary>
+    public static bool Fits(Workflow w, Client c) => Tiers.Of(c) >= (w.Tier ?? 0) && w.If switch
     {
         NameLike => Regex.IsMatch(c.Computer, "^" + Regex.Escape(w.IfText ?? "").Replace(@"\*", ".*").Replace(@"\?", ".") + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)),
         WindowsHas => (c.Os ?? "").Contains(w.IfText ?? "", StringComparison.OrdinalIgnoreCase),
@@ -300,7 +303,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
     }
 
     /// <summary>Runs it now on every approved computer it's for. Null when there are none, or a step's script is gone.</summary>
-    public DeviceJob? RunNow(Workflow w, string by) => Run(w, [.. clients.All().Where(c => c.Approved is not null && Fits(w, c))], EventLife, by);
+    public DeviceJob? RunNow(Workflow w, string by, int tier = 0) => Run(w, [.. clients.All().Where(c => c.Approved is not null && Fits(w, c) && Tiers.Of(c) >= tier)], EventLife, by);
 
     private DeviceJob? Run(Workflow w, IReadOnlyList<Client> on, TimeSpan life, string? by = null)
     {

@@ -163,6 +163,19 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     }
 
     /// <summary>
+    /// The highest tier (the lowest number) among someone's roles that allow a permission, or null when none does. A role
+    /// works on computers in its own tier and the tiers below it (Tiers.cs).
+    /// </summary>
+    public int? Tier(Who who, string permission)
+    {
+        lock (gate)
+        {
+            var mine = Mine(Fresh(), who);
+            return mine.Any(r => r.Id == Admin) ? 0 : mine.Where(r => r.Permissions.Contains(permission)).Select(r => (int?) r.Tier).Min();
+        }
+    }
+
+    /// <summary>
     /// The roles whose people and groups someone may not change in Active Directory: every role in their tier or above,
     /// their own included. Resetting such a password, or joining such a group, would hand them the role. User never counts.
     /// Only assignments that haven't ended are listed.
