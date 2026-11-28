@@ -28,7 +28,7 @@ public sealed partial class ChangelogTests
     {
         var script = File.ReadAllText(Path.Combine(Root(), "Src", "RabbidLab.Server", "wwwroot", "Assets", "console.js"));
         return Entry().Matches(script)
-            .Select(m => (m.Groups[1].Value, Note().Matches(m.Groups[2].Value).Select(n => n.Groups[1].Value).ToList()))
+            .Select(m => (m.Groups[1].Value, Note().Matches(m.Groups[2].Value).Select(n => n.Groups[1].Value.Replace(@"\\", @"\")).ToList())) // a script writes \ twice
             .ToList();
     }
 

@@ -299,8 +299,20 @@ public static class SignIn
         }));
 
         // The sign-in page's Change: the domains accounts may sign in from, and a domain's controllers and which ones answer now.
+        // Their short names too, so a name typed as LAB\name takes the page to lab.amw.com.
         app.MapGet("/api/signin/domains", async (Accounts accounts, IDirectory directory, IMemoryCache cache, CancellationToken stop) =>
-            accounts.Directory is { } d ? Results.Ok(new { domains = await Allowed(cache, directory, d.Domain, stop) }) : Results.NotFound());
+        {
+            if (accounts.Directory is not { } d)
+            {
+                return Results.NotFound();
+            }
+            var named = await Named(cache, directory, d.Domain, stop);
+            return Results.Ok(new
+            {
+                domains = named.Select(n => n.Name),
+                shortNames = named.Where(n => !string.IsNullOrEmpty(n.Short)).ToDictionary(n => n.Name, n => n.Short),
+            });
+        });
         app.MapGet("/api/signin/controllers", async (string? domain, Accounts accounts, IDirectory directory, IDomainFinder finder, IMemoryCache cache, CancellationToken stop) =>
         {
             if (accounts.Directory is not { } d)
@@ -1056,11 +1068,15 @@ public static class SignIn
 
     /// <summary>The domains accounts may sign in from: the one set up, the rest of its forest and the domains it trusts. Asked every ten minutes.</summary>
     private static async Task<IReadOnlyList<string>> Allowed(IMemoryCache cache, IDirectory directory, string domain, CancellationToken stop) =>
+        [.. (await Named(cache, directory, domain, stop)).Select(d => d.Name)];
+
+    /// <summary>Those domains with their short names, which the sign-in page needs to read LAB\name as lab.amw.com.</summary>
+    private static async Task<IReadOnlyList<DomainName>> Named(IMemoryCache cache, IDirectory directory, string domain, CancellationToken stop) =>
         await cache.GetOrCreateAsync($"signin.domains:{domain}", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
             return await directory.Domains(domain, stop);
-        }) ?? [domain];
+        }) ?? [new DomainName(domain, null)];
 
     private static string NotTrusted(string domain, string setUp) =>
         $"{domain} is not in the {setUp} forest and {setUp} has no trust with it. Accounts from {domain} cannot sign in.";

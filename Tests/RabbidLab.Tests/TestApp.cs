@@ -347,7 +347,8 @@ public sealed class FakeDirectory : IDirectory
     public string? LastDomain { get; private set; }
 
     /// <summary>amw.com trusts lab.amw.com, and nothing else.</summary>
-    public Task<IReadOnlyList<string>> Domains(string domain, CancellationToken stop) => Task.FromResult<IReadOnlyList<string>>([domain, "lab.amw.com"]);
+    public Task<IReadOnlyList<DomainName>> Domains(string domain, CancellationToken stop) =>
+        Task.FromResult<IReadOnlyList<DomainName>>([new(domain, domain.Split('.')[0].ToUpperInvariant()), new("lab.amw.com", "LAB")]);
 
     /// <summary>The domain's own Lock out after; null when it won't say.</summary>
     public int? Threshold { get; set; }

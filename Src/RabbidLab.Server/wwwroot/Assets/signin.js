@@ -851,12 +851,14 @@
       empty: () => (setup ? 'No domains found from this computer. Enter the domain name.' : 'No domain in the list matches. Press Enter to use the one you typed.'),
       pick: () => {
         whereError('');
+        home = null; // picked by hand: this is where the page is now
         domainChanged();
       },
     });
     // A typed domain is used when the box is left, or on Enter. Signing in, an empty box goes back to the last domain.
     const typedDomain = () => {
       whereError('');
+      home = null;
       if (!setup) $('ad-domain').value = domain().toLowerCase() || good;
       domainChanged();
     };
@@ -885,6 +887,7 @@
       dots: true,
       empty: () => 'Enter the domain first.',
       pick: (c) => {
+        home = null;
         server = c.auto ? '' : c.name;
         showServer();
       },
@@ -930,11 +933,30 @@
       if (kind === 'ad') ($('ad-domain').value || s.thisDomain || s.domain ? $('ad-user') : $('ad-domain')).focus();
       else (setup ? $('local-password') : $('local-user')).focus();
     };
-    $('other-kind').addEventListener('click', () => choose(showing === 'ad' ? 'local' : 'ad'));
+    $('other-kind').addEventListener('click', () => {
+      home = null;
+      choose(showing === 'ad' ? 'local' : 'ad');
+    });
+    // The domains accounts may sign in from, with their short names (AMW for amw.com). Asked once: when Change opens, or
+    // when a name is typed with a domain in it.
+    let named = setup || !s.domain ? [] : [{ name: s.domain, short: '' }];
+    let listing = null;
+    const list = () => {
+      listing ??= (async () => {
+        const r = await getJson('/api/signin/domains').catch(() => null);
+        if (!r?.ok) {
+          setTimeout(() => { listing = null; }, 10000); // asked again after a while
+          return;
+        }
+        domains = r.body.domains;
+        named = domains.map((name) => ({ name, short: (r.body.shortNames?.[name] || '').toLowerCase() }));
+        domainBox.refresh();
+      })();
+      return listing;
+    };
     // Change, signing in with Active Directory: the Where you sign in window pops in over the form (signin.css) with the
     // Domain and Domain controller boxes, and Back to sign in, its X or Esc closes it. The form under it fades out and
-    // can't be reached meanwhile. The first time, it asks for the domains accounts may sign in from.
-    let listed = false;
+    // can't be reached meanwhile.
     let gone = 0;
     const where = (open) => {
       const slot = $('where-slot');
@@ -953,13 +975,9 @@
       gone = setTimeout(() => { slot.hidden = true; }, 140);
       ($('ad-user').value ? $('ad-password') : $('ad-user')).focus();
     };
-    $('ad-change').addEventListener('click', async () => {
+    $('ad-change').addEventListener('click', () => {
       where(true);
-      if (listed) return;
-      listed = true;
-      const r = await getJson('/api/signin/domains').catch(() => null);
-      if (r?.ok) domains = r.body.domains;
-      domainBox.refresh();
+      list();
     });
     $('where-back').addEventListener('click', () => where(false));
     $('where-x').addEventListener('click', () => where(false));
@@ -968,15 +986,56 @@
       if (e.key === 'Escape' && !$('where-win').querySelector('.combo-list:not([hidden])')) where(false);
     }, true);
 
-    // .\name in the domain account box means a local account, as in Windows: over to Local account, name and all.
-    $('ad-user').addEventListener('input', () => {
-      const typed = $('ad-user').value;
-      if (setup || !(typed.startsWith('.\\') || typed.startsWith('./'))) return;
-      $('local-user').value = typed.slice(2);
-      $('ad-user').value = '';
-      choose('local');
-      $('local-user').setSelectionRange(typed.length - 2, typed.length - 2);
-    });
+    // A name typed with where it signs in takes the page there, as in Windows: .\name and SERVER\name to this server's
+    // accounts, DOMAIN\name and name@domain to that domain. The box keeps what was typed. A domain accounts can't sign in
+    // from is left alone. Once the name says nothing of where, the page goes back to where it was.
+    let home = null; // where the page was before a typed name took it elsewhere
+    const placeOf = (typed) => {
+      const name = typed.trim();
+      if (name.startsWith('.\\') || name.startsWith('./')) return { kind: 'local' };
+      const slash = name.indexOf('\\');
+      const at = name.lastIndexOf('@');
+      const said = (slash > 0 ? name.slice(0, slash) : at > 0 ? name.slice(at + 1) : '').toLowerCase();
+      if (!said) return null;
+      if (slash > 0 && said === s.machine.toLowerCase()) return { kind: 'local' };
+      const to = named.find((d) => d.name === said || (slash > 0 && d.short === said));
+      return to ? { kind: 'ad', domain: to.name } : null;
+    };
+    const go = (place, from) => {
+      if (place.kind !== showing) {
+        // The other form's boxes take what was typed, and the caret stays where it was.
+        const to = $(`${place.kind}-user`);
+        const caret = [from.selectionStart, from.selectionEnd];
+        to.value = from.value;
+        from.value = '';
+        $(`${place.kind}-password`).value = $(`${showing}-password`).value;
+        $(`${showing}-password`).value = '';
+        fresh(place.kind);
+        choose(place.kind);
+        to.setSelectionRange(...caret);
+      }
+      if (!place.domain || !started || place.domain === domain().toLowerCase()) return;
+      whereError('');
+      $('ad-domain').value = place.domain;
+      domainChanged();
+      if (!place.server) return;
+      server = place.server; // going back: the domain controller picked by hand
+      $('ad-server').value = server;
+    };
+    const follow = () => {
+      const box = $(`${showing}-user`);
+      if (/[\\@]/.test(box.value) && !listing) list().then(follow);
+      const place = placeOf(box.value);
+      if (place) {
+        home ??= { kind: showing, domain: domain().toLowerCase() || s.domain, server };
+        go(place, box);
+      } else if (home) {
+        const back = home;
+        home = null;
+        go(back, box);
+      }
+    };
+    if (!setup && s.domain) ['local', 'ad'].forEach((kind) => $(`${kind}-user`).addEventListener('input', follow));
 
     $('local-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -985,7 +1044,7 @@
         post('/api/setup/local', { username: $('local-user').value, password: $('local-password').value }, e.submitter);
         return;
       }
-      remember('local');
+      remember(home?.kind ?? 'local'); // a typed .\name is for this once: the page opens next time where it was chosen by hand
       post('/api/signin', { username: $('local-user').value, password: $('local-password').value, local: true, code: codeOf('local') }, e.submitter);
     });
     $('ad-form').addEventListener('submit', (e) => {
@@ -994,7 +1053,7 @@
         post('/api/setup/directory', { domain: domain(), server, username: $('ad-user').value, password: $('ad-password').value }, e.submitter);
         return;
       }
-      remember('ad');
+      remember(home?.kind ?? 'ad');
       post('/api/signin', {
         username: $('ad-user').value, password: $('ad-password').value,
         server, domain: domain() !== s.domain ? domain() : undefined, code: codeOf('ad'),

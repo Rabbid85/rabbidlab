@@ -14,6 +14,9 @@ public sealed record DirectoryEntry(string Kind, string Name, string? Display, s
 /// <summary>What a search found, and whether there was more than was sent.</summary>
 public sealed record DirectoryList(List<DirectoryEntry> Entries, bool More);
 
+/// <summary>A domain accounts may sign in from, and its short (NetBIOS) name, AMW for amw.com, when the domain says it.</summary>
+public sealed record DomainName(string Name, string? Short);
+
 /// <summary>Active Directory couldn't be used: unreachable, or refused the connection.</summary>
 public sealed class DirectoryProblem(string message) : Exception(message);
 
@@ -35,7 +38,7 @@ public interface IDirectory
     /// The domains whose accounts may sign in: this one first, then the others in its forest and the domains it trusts.
     /// Read as this computer (Windows) or anonymously (elsewhere); when the domain won't say, just the domain itself.
     /// </summary>
-    Task<IReadOnlyList<string>> Domains(string domain, CancellationToken stop);
+    Task<IReadOnlyList<DomainName>> Domains(string domain, CancellationToken stop);
 
     /// <summary>
     /// A signed-in account as it is now, read as this computer (Windows) or anonymously (elsewhere), for sessions that
@@ -213,9 +216,11 @@ public sealed class ActiveDirectory : IDirectory
         return new DirectoryList(entries, rows.Count >= Limit);
     }
 
-    public async Task<IReadOnlyList<string>> Domains(string domain, CancellationToken stop)
+    public async Task<IReadOnlyList<DomainName>> Domains(string domain, CancellationToken stop)
     {
-        var found = new List<string>();
+        var found = new List<DomainName>();
+        void Add(IEnumerable<LdapRow> rows, string name, string shortName) =>
+            found.AddRange(rows.Select(r => new DomainName(r.Text(name)?.Trim().TrimEnd('.').ToLowerInvariant() ?? "", r.Text(shortName)?.Trim())));
         try
         {
             using var ldap = await Ldap.OpenAnonymous(domain, domain, stop);
@@ -224,17 +229,17 @@ public sealed class ActiveDirectory : IDirectory
                 var config = (await ldap.Find("", "(objectClass=*)", false, ["configurationNamingContext"], 1, stop)).FirstOrDefault()?.Text("configurationNamingContext");
                 if (config is not null)
                 {
-                    found.AddRange((await ldap.Find($"CN=Partitions,{config}", ForestFilter, true, ["dnsRoot"], Limit, stop)).Select(r => r.Text("dnsRoot")).OfType<string>());
+                    Add(await ldap.Find($"CN=Partitions,{config}", ForestFilter, true, ["dnsRoot", "nETBIOSName"], Limit, stop), "dnsRoot", "nETBIOSName");
                 }
-                found.AddRange((await ldap.Find($"CN=System,{ldap.BaseDn}", TrustFilter, true, ["trustPartner"], Limit, stop)).Select(r => r.Text("trustPartner")).OfType<string>());
+                Add(await ldap.Find($"CN=System,{ldap.BaseDn}", TrustFilter, true, ["trustPartner", "flatName"], Limit, stop), "trustPartner", "flatName");
             }
         }
         catch (Exception e) when (e is DirectoryProblem or LdapRefused)
         {
             // Unreachable now, or not allowed to read them (AD's default for anonymous): the domain set up still signs in.
         }
-        var others = found.Select(d => d.Trim().TrimEnd('.').ToLowerInvariant()).Where(d => d.Length > 0 && d != domain).Distinct().Order();
-        return [domain, .. others];
+        var others = found.Where(d => d.Name.Length > 0 && d.Name != domain).DistinctBy(d => d.Name).OrderBy(d => d.Name);
+        return [found.FirstOrDefault(d => d.Name == domain) ?? new DomainName(domain, null), .. others];
     }
 
     public async Task<int?> LockoutThreshold(string domain, CancellationToken stop)

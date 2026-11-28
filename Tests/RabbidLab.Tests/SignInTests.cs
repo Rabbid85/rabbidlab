@@ -663,6 +663,7 @@ public sealed class SignInTests : IDisposable
         var me = await (await page.GetAsync("/api/signin")).Content.ReadFromJsonAsync<JsonElement>();
 
         Assert.Equal(new[] { "amw.com", "lab.amw.com" }, domains.GetProperty("domains").EnumerateArray().Select(d => d.GetString()!));
+        Assert.Equal("LAB", domains.GetProperty("shortNames").GetProperty("lab.amw.com").GetString()); // what the page reads LAB\name by
         Assert.Equal(HttpStatusCode.OK, theirs.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, stranger.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);

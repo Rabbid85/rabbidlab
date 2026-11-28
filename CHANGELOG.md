@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.454 (2026-11-28)
+
+- Sign-in: a username typed with a domain signs in to that domain, as in Windows. LAB\name or name@lab.example.com switches the page to that domain, and the line under the button says where you are signing in. Only domains that accounts can sign in from are followed.
+- .\name and SERVER\name sign in with a local account from either form. The box keeps what you typed.
+- Clear the domain from the name and the page goes back to where it was. A name typed this way does not change where the page opens next time.
+
 ## 1.1.453 (2026-11-28)
 
 - Devices: the side panel of a computer has a new Activity tab. It lists what happened on that computer under a heading for each day: tasks and how they ended, client updates, software changes, going offline and coming back, and help requests, each with who or what did it.

@@ -3,6 +3,10 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.454', [
+    'Sign-in: a username typed with a domain signs in to that domain, as in Windows. LAB\\name or name@lab.example.com switches the page to that domain, and the line under the button says where you are signing in. Only domains that accounts can sign in from are followed.',
+    '.\\name and SERVER\\name sign in with a local account from either form. The box keeps what you typed.',
+    'Clear the domain from the name and the page goes back to where it was. A name typed this way does not change where the page opens next time.']],
   ['1.1.453', [
     'Devices: the side panel of a computer has a new Activity tab. It lists what happened on that computer under a heading for each day: tasks and how they ended, client updates, software changes, going offline and coming back, and help requests, each with who or what did it.',
     'Filter the Activity tab by typing in the box, by date and by kind. Under Date, pick a range, or type a number of days or two dates.',
@@ -1459,6 +1463,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.454': ['2026-11-28', 'feature', 'Type the domain with your username'],
   '1.1.453': ['2026-11-28', 'feature', 'An Activity tab on each computer'],
   '1.1.452': ['2026-11-28', 'fix', 'White banner text by day, and client activity by day'],
   '1.1.451': ['2026-11-28', 'feature', 'One line of text on the Overview banner'],
