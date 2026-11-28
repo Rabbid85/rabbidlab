@@ -63,6 +63,13 @@ internal sealed class Status
     /// <summary>When the service checks in next, so the window's ring counts down to it.</summary>
     [DataMember(Name = "next")] public DateTime? Next { get; set; }
 
+    // The window's Client tab: this computer's id in the lab (never its secret), when the client was first installed and
+    // last updated (the journal's), and when the service started.
+    [DataMember(Name = "id")] public string? Id { get; set; }
+    [DataMember(Name = "installed")] public DateTime? Installed { get; set; }
+    [DataMember(Name = "updated")] public DateTime? Updated { get; set; }
+    [DataMember(Name = "serviceStarted")] public DateTime? ServiceStarted { get; set; }
+
     private static string Path => Folder.File("status.json");
 
     /// <summary>A few words for the tray icon and the console.</summary>

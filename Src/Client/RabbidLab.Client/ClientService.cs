@@ -123,7 +123,7 @@ internal sealed class ClientService : ServiceBase
             catch (Exception e) when (!stop.IsCancellationRequested)
             {
                 Problems.Note("client", $"Check-in with the server failed: {e.Message}");
-                status = new Status { State = Status.Unreachable, Problem = e.Message };
+                status = new Status { State = Status.Unreachable, Problem = e.Message, Id = Status.Read()?.Id };
                 try
                 {
                     status.Save();

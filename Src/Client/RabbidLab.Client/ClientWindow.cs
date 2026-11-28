@@ -17,9 +17,10 @@ namespace RabbidLab.Client;
 /// <summary>
 /// The client's window, drawn as the Ink mock has it: the state in a panel down the left (the lab's mark and name, a ring
 /// that counts down to the next check-in, Check in now, today's jobs and problems, Uninstall and the version), and at the
-/// right the computer, how to reach IT with Ask IT for help, and this computer with Copy for IT. What the client did is
-/// not listed here: it is in the console, on the computer's Activity tab. Never the server's address or version, an
-/// admin's name or a script's. Light or dark as Windows' apps are; sizes are at 96 DPI and scaled for the screen it's on.
+/// right the computer and two tabs: Details (how to reach IT with Ask IT for help, and this computer with Copy for IT)
+/// and Client (the client's own facts: its version, its ID, when it was installed, updated and started). What the
+/// client did is not listed here: it is in the console, on the computer's Activity tab. Never the server's address or
+/// version, an admin's name or a script's. Light or dark as Windows' apps are; sizes are at 96 DPI and scaled for the screen it's on.
 /// </summary>
 internal sealed class ClientWindow : Form
 {
@@ -32,13 +33,14 @@ internal sealed class ClientWindow : Form
     private Ink ink = Ink.Now(null);
     private float k = 1f;
     private string? hover, press, tipFor;
+    private string page = "details";
     private bool asking;
     private DateTime? tickAt; // a check-in Check in now asked for just came: the button says so for a moment
     private RectangleF busy; // the button while it works or ticks, drawn again on the tick
     private AskWindow? asked; // Ask IT for help, while it's open
     private DateTime? doneAt; // the ring's finish when a check-in just came
     private RectangleF ring;
-    private Font? fBrand, fTitle, fSub, fBtn, fSmall, fName, fMeta, fH3, fRow, fRing;
+    private Font? fBrand, fTitle, fSub, fBtn, fSmall, fName, fMeta, fTab, fH3, fRow, fRing;
     private string? ip;
     private (string? Maker, string? Model, string? Serial)? read; // read from Windows when the inventory hasn't said yet
     private Point? corner; // where to open, once it has its size for that screen (Restore)
@@ -65,13 +67,13 @@ internal sealed class ClientWindow : Form
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += Themed;
     }
 
-    /// <summary>Where the window is, for the icon to open it there again after an update (Tray.Keep).</summary>
+    /// <summary>Where the window is and the tab it shows, for the icon to open it the same after an update (Tray.Keep).</summary>
     public string Place
     {
         get
         {
             var at = WindowState == FormWindowState.Normal ? Location : RestoreBounds.Location;
-            return $"{at.X} {at.Y}";
+            return $"{at.X} {at.Y} {page}";
         }
     }
 
@@ -82,6 +84,10 @@ internal sealed class ClientWindow : Form
         if (parts.Length < 2 || !int.TryParse(parts[0], out var x) || !int.TryParse(parts[1], out var y))
         {
             return;
+        }
+        if (parts.Length > 2 && parts[2] is "details" or "client")
+        {
+            page = parts[2];
         }
         if (Screen.AllScreens.Any(screen => screen.WorkingArea.Contains(x + Width / 2, y + 12)))
         {
@@ -117,12 +123,12 @@ internal sealed class ClientWindow : Form
         }
         Font F(string face, float px) => new(face, px * k, FontStyle.Regular, GraphicsUnit.Pixel);
         const string semi = "Segoe UI Semibold", plain = "Segoe UI";
-        foreach (var f in new[] { fBrand, fTitle, fSub, fBtn, fSmall, fName, fMeta, fH3, fRow, fRing })
+        foreach (var f in new[] { fBrand, fTitle, fSub, fBtn, fSmall, fName, fMeta, fTab, fH3, fRow, fRing })
         {
             f?.Dispose();
         }
         (fBrand, fTitle, fSub, fBtn, fSmall) = (F(semi, 15), F(semi, 21), F(plain, 13), F(semi, 13), F(plain, 12));
-        (fName, fMeta, fH3, fRow, fRing) = (F(semi, 18), F(plain, 12.5f), F(semi, 13), F(plain, 13), F(semi, 29));
+        (fName, fMeta, fTab, fH3, fRow, fRing) = (F(semi, 18), F(plain, 12.5f), F(semi, 14), F(semi, 13), F(plain, 13), F(semi, 29));
         Invalidate();
     }
 
@@ -513,12 +519,36 @@ internal sealed class ClientWindow : Form
             Hit(r, id, id == "close" ? Hide : () => WindowState = FormWindowState.Minimized);
         }
 
-        // Under the computer's name, a line; then what the window is for: how to reach IT, and this computer.
+        // Details first, then Client; a straight line in the accent under the open one.
+        var x0 = 330f;
+        foreach (var (id, label, glyph) in new[] { ("details", "Details", "info"), ("client", "Client", "shield") })
+        {
+            var on = page == id;
+            var colour = on || hover == "tab-" + id ? ink.Head : ink.Muted;
+            var w = 24 + TextWidth(g, label, fTab);
+            Glyphs.Draw(g, glyph, R(x0, 84, 16, 16), colour, 2f);
+            Say(g, label, fTab, colour, R(x0 + 24, 82, 200, 20), TextFormatFlags.SingleLine);
+            if (on)
+            {
+                using var bar = new SolidBrush(ink.AccentSoft);
+                g.FillRectangle(bar, R(x0 - 1, 110, w + 2, 2));
+            }
+            var tabId = id;
+            Hit(R(x0 - 6, 74, w + 12, 38), "tab-" + id, () => { page = tabId; Invalidate(); });
+            x0 += w + 26;
+        }
         using (var line = new Pen(ink.Line, Math.Max(1, k)))
         {
-            g.DrawLine(line, Aside * k, 80 * k, W * k, 80 * k);
+            g.DrawLine(line, Aside * k, 112 * k, W * k, 112 * k);
         }
-        PaintDetails(g);
+        if (page == "client")
+        {
+            PaintClient(g);
+        }
+        else
+        {
+            PaintDetails(g);
+        }
     }
 
     private static string Me => string.IsNullOrEmpty(Environment.UserDomainName) ? Environment.UserName : $"{Environment.UserDomainName}\\{Environment.UserName}";
@@ -536,14 +566,25 @@ internal sealed class ClientWindow : Form
         // Read, and the maker set none (Inventory.Hardware leaves the firmware's fill-in words out): Not available.
         var none = read is null && s.Model is null ? "Not read yet" : "Not available";
         var made = model is null ? (maker is { Length: > 0 } only ? Tidy(only) : none) : maker is { Length: > 0 } m && !model.StartsWith(m, StringComparison.OrdinalIgnoreCase) ? $"{Tidy(m)} {model}" : model;
-        var checkedIn = s.State == Status.Waiting ? "Waiting for approval" : s.CheckedIn is { } t
-            ? (t.ToLocalTime().Date == DateTime.Today ? $"Today, {t.ToLocalTime():h:mm tt}" : t.ToLocalTime().ToString("ddd, MMM d, h:mm tt", CultureInfo.CurrentCulture)) : "Never";
-        var current = s.State == Status.Connected && s.ServerVersion == Agent.Version ? "Up to date" : null;
         return new List<(string, string, string?)>
         {
             ("Computer name", Environment.MachineName, null), ("Signed-in user", Me, null), ("IP address", Ip(), null), ("Make and model", made, null),
-            ("Serial number", serial is { Length: > 0 } ? serial : none, null), ("Windows", Machine.Os, null), ("Client version", Agent.Version, current),
-            ("Last check-in", checkedIn, null),
+            ("Serial number", serial is { Length: > 0 } ? serial : none, null), ("Windows", Machine.Os, null),
+        };
+    }
+
+    /// <summary>The client's own facts, as the Client tab lists them: never the server's address or version.</summary>
+    public List<(string Label, string Value, string? Note)> About()
+    {
+        static string When(DateTime? utc, string none) => utc is not { } u ? none
+            : u.ToLocalTime() is var t && t.Date == DateTime.Today ? $"Today, {t:h:mm tt}" : t.ToString("MMM d, yyyy, h:mm tt", CultureInfo.CurrentCulture);
+        var current = s.State == Status.Connected && s.ServerVersion == Agent.Version ? "Up to date" : null;
+        return new List<(string, string, string?)>
+        {
+            ("Status", Title, null), ("Version", Agent.Version, current), ("Client ID", s.Id is { Length: > 0 } id ? id : "None yet", null),
+            ("Installed", When(s.Installed, "Not available"), null), ("Last update", When(s.Updated, "Not updated yet"), null),
+            ("Service started", When(s.ServiceStarted, "Not running"), null),
+            ("Last check-in", s.State == Status.Waiting ? "Waiting for approval" : When(s.CheckedIn, "Never"), null),
         };
     }
 
@@ -604,7 +645,7 @@ internal sealed class ClientWindow : Form
         var boxH = help ? Math.Max(84, 16 + 20 + 4 + textH + 16) : 0;
         var facts = Facts();
         var total = boxH + (help ? 24 : 0) + 30 + 8 + facts.Count * 31;
-        var y = 104 + Math.Max(0, (600 - 104 - 24 - total) / 2);
+        var y = 136 + Math.Max(0, (600 - 136 - 24 - total) / 2);
         if (help)
         {
             var box = R(330, y, 520, boxH);
@@ -635,7 +676,21 @@ internal sealed class ClientWindow : Form
         }
         Glyphs.Draw(g, "copy", R(827.5f, y + 7.5f, 15, 15), hover == "copy" ? ink.Head : ink.Soft, 2f);
         Hit(copy, "copy", CopyForIt, "Copy for IT");
-        y += 38;
+        Rows(g, facts, y + 38);
+    }
+
+    // The client's own facts, in the middle of the room under the tabs.
+    private void PaintClient(Graphics g)
+    {
+        var facts = About();
+        var y = 136 + Math.Max(0, (600 - 136 - 24 - (30 + 8 + facts.Count * 31)) / 2);
+        Say(g, "Client", fH3, ink.Head, R(330, y + 5, 300, 20), TextFormatFlags.SingleLine);
+        Rows(g, facts, y + 38);
+    }
+
+    // A list of facts: what each is at the left, its value, and a line between rows.
+    private void Rows(Graphics g, List<(string Label, string Value, string? Note)> facts, float y)
+    {
         using var hair = new Pen(ink.Line, Math.Max(1, k));
         for (var i = 0; i < facts.Count; i++)
         {
@@ -725,6 +780,12 @@ internal sealed class ClientWindow : Form
         if (keys == Keys.Escape)
         {
             Hide();
+            return true;
+        }
+        if (keys is (Keys.Control | Keys.Tab) or (Keys.Control | Keys.Shift | Keys.Tab))
+        {
+            page = page == "details" ? "client" : "details";
+            Invalidate();
             return true;
         }
         return base.ProcessCmdKey(ref msg, keys);
@@ -843,7 +904,10 @@ internal sealed class ClientWindow : Form
 
     private void CopyForIt()
     {
-        var text = string.Join(Environment.NewLine, Facts().Select(f => $"{f.Label}: {f.Value}{(f.Note is null ? "" : $" ({f.Note.ToLowerInvariant()})")}"));
+        // Both tabs, each under its heading.
+        static string Lines(string head, List<(string Label, string Value, string? Note)> facts) =>
+            head + Environment.NewLine + string.Join(Environment.NewLine, facts.Select(f => $"{f.Label}: {f.Value}{(f.Note is null ? "" : $" ({f.Note.ToLowerInvariant()})")}"));
+        var text = Lines("This computer", Facts()) + Environment.NewLine + Environment.NewLine + Lines("Client", About());
         try
         {
             Clipboard.SetText(text);
@@ -866,7 +930,9 @@ internal sealed class ClientWindow : Form
         }
         var mode = s.Help?.Pictures ?? "all";
         var shots = mode == "never" ? new List<Shot>() : Shot.Screens();
-        asked = new AskWindow(ink, mode, shots, Facts().Select(f => (f.Label, f.Value)).ToList(), toast) { Owner = this };
+        // Sent with the request: this computer, and the client's version and last check-in.
+        var sent = Facts().Concat(About().Where(f => f.Label is "Version" or "Last check-in")).Select(f => (f.Label == "Version" ? "Client version" : f.Label, f.Value)).ToList();
+        asked = new AskWindow(ink, mode, shots, sent, toast) { Owner = this };
         asked.FormClosed += (_, _) => asked = null;
         asked.Show(this);
     }

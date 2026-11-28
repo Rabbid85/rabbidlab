@@ -3,6 +3,11 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.455', [
+    'The client window has two tabs. Details is about the computer: how to reach IT, and the computer itself. Client lists the client: its status, version, client ID, when it was first installed, when it last updated, when its service started and its last check-in.',
+    'Copy for IT copies both tabs.',
+    'Devices: the side panel of a computer shows its client ID, the same one the client window shows.',
+    'The window still never shows the server address or the server version.']],
   ['1.1.454', [
     'Sign-in: a username typed with a domain signs in to that domain, as in Windows. LAB\\name or name@lab.example.com switches the page to that domain, and the line under the button says where you are signing in. Only domains that accounts can sign in from are followed.',
     '.\\name and SERVER\\name sign in with a local account from either form. The box keeps what you typed.',
@@ -1463,6 +1468,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.455': ['2026-11-28', 'feature', 'A Client tab in the client window'],
   '1.1.454': ['2026-11-28', 'feature', 'Type the domain with your username'],
   '1.1.453': ['2026-11-28', 'feature', 'An Activity tab on each computer'],
   '1.1.452': ['2026-11-28', 'fix', 'White banner text by day, and client activity by day'],
@@ -4615,6 +4621,7 @@ const RELEASE_INFO = {
       // This server has no client: nothing to approve, remove or uninstall, and no inventory yet.
       const facts = seat.server ? [['Operating system', seat.os || 'Unknown'], ['Address', 'This server'], [productName, seat.version || '?']]
         : [['Operating system', seat.os || 'Unknown'], ['Signed in', seat.user || 'None'], ['Client', `${seat.version || '?'}${seat.behind ? ' (out of date)' : ''}`],
+          ['Client ID', seat.id], // the same ID the client's window shows on its Client tab
           ['Address', addr(seat.address)], ['Last seen', ago(seat.lastSeen)], ['First connected', when(seat.joined)],
           seat.approved ? ['Approved', `${when(seat.approved)}${seat.approvedBy ? ` by ${seat.approvedBy}` : ''}`] : null].filter(Boolean);
       // Approve, then the Actions menu (devices.js), which has Remove from Devices too.

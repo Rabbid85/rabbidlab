@@ -54,6 +54,7 @@ internal sealed class Logbook
     public const int MostActs = 40;
     private static readonly object Gate = new();
     private static Logbook? loaded;
+    private static DateTime? started; // when the service started, this time
 
     [DataMember(Name = "acts")] public List<Act> Acts { get; set; } = new();
 
@@ -62,6 +63,10 @@ internal sealed class Logbook
 
     [DataMember(Name = "state")] public string? State { get; set; }
     [DataMember(Name = "version")] public string? Version { get; set; }
+
+    /// <summary>When the client was first installed here, and when it last changed version.</summary>
+    [DataMember(Name = "installed")] public DateTime? Installed { get; set; }
+    [DataMember(Name = "updated")] public DateTime? Updated { get; set; }
     [DataMember(Name = "waitingSince")] public DateTime? WaitingSince { get; set; }
     [DataMember(Name = "lostSince")] public DateTime? LostSince { get; set; }
     [DataMember(Name = "lab")] public LabLook? Lab { get; set; }
@@ -150,6 +155,9 @@ internal sealed class Logbook
     /// <summary>The service started: a new version since last time was an update (or the first install).</summary>
     public static void Started(string version) => Change(j =>
     {
+        started = DateTime.UtcNow;
+        // A client from before this was kept: installed when its folder was made.
+        j.Installed ??= j.Version is null ? DateTime.UtcNow : Directory.GetCreationTimeUtc(Folder.Data);
         if (j.Version == version)
         {
             return;
@@ -157,6 +165,7 @@ internal sealed class Logbook
         j.Acts.Insert(0, j.Version is null
             ? new Act { Icon = "download", Tone = "ok", Title = "Installed the client", Detail = $"Version {version}.", At = DateTime.UtcNow }
             : new Act { Icon = "download", Tone = "ok", Title = $"Updated the client to {version}", Detail = $"From {j.Version}, by itself.", At = DateTime.UtcNow });
+        j.Updated = j.Version is null ? null : DateTime.UtcNow;
         j.Version = version;
     });
 
@@ -239,6 +248,7 @@ internal sealed class Logbook
             s.Lab = j.Lab;
             s.Help = j.Help;
             (s.Maker, s.Model, s.Serial) = (j.Maker, j.Model, j.Serial);
+            (s.Installed, s.Updated, s.ServiceStarted) = (j.Installed, j.Updated, started);
         });
     }
 

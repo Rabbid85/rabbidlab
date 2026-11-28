@@ -42,6 +42,7 @@ internal sealed class Agent
         {
             var me = Identity.Load();
             held |= me is not null;
+            status.Id = me?.Server == settings.Server ? me.Id : null; // for the window's Client tab
             if (me is null || me.Server != settings.Server)
             {
                 var (code, made) = await api.Post<JoinAnswer>("api/clients/join",
@@ -57,6 +58,7 @@ internal sealed class Agent
                     return Unreachable(status, held, $"The server returned an error (HTTP {(int) code}).");
                 }
                 me = Identity.Save(made.Id, made.Secret, settings.Server);
+                status.Id = me.Id;
             }
             joined = held = true;
             var check = Removal.CodeCheck;
@@ -76,6 +78,7 @@ internal sealed class Agent
             if (answered == HttpStatusCode.Unauthorized)
             {
                 Identity.Forget();
+                status.Id = null;
                 status.State = Status.Removed;
                 Leave();
                 Lock(status, joined: false, null);
