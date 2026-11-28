@@ -3,6 +3,10 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.460', [
+    'A computer has a Tools tab. Processes shows what is running now, with End, and Services has Start, Stop and Restart. The lists stay live while the tab is open.',
+    'Each tool is its own permission (View and end processes, Manage services), follows the computer tiers, and asks you to confirm who you are before it changes anything. Every change is in the activity log.',
+    'The tools need client 1.1.460. Clients update by themselves.']],
   ['1.1.459', [
     'Computers are in tiers. A Windows Server starts in tier 0 and every other computer in tier 2, and a role works on computers in its own tier and the tiers below it. Scripts, actions, installs, WMI queries, local accounts and uninstalling all follow it.',
     'Change tier in the Actions menu, the Tier card on a computer and the tier in the list put a computer in another tier, with an optional reason. It takes the new Change computer tiers permission.',
@@ -1481,6 +1485,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.460': ['2026-11-28', 'feature', 'Tools on a computer: processes and services', 'tools.jpg'],
   '1.1.459': ['2026-11-28', 'feature', 'Computer tiers: who can work on which computers', 'tiers.jpg'],
   '1.1.458': ['2026-11-28', 'feature', 'The domain in the client window'],
   '1.1.457': ['2026-11-28', 'feature', 'The client window on one page'],

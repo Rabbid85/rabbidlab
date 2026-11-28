@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.460 (2026-11-28)
+
+- A computer has a Tools tab. Processes shows what is running now, with End, and Services has Start, Stop and Restart. The lists stay live while the tab is open.
+- Each tool is its own permission (View and end processes, Manage services), follows the computer tiers, and asks you to confirm who you are before it changes anything. Every change is in the activity log.
+- The tools need client 1.1.460. Clients update by themselves.
+
 ## 1.1.459 (2026-11-28)
 
 - Computers are in tiers. A Windows Server starts in tier 0 and every other computer in tier 2, and a role works on computers in its own tier and the tiers below it. Scripts, actions, installs, WMI queries, local accounts and uninstalling all follow it.

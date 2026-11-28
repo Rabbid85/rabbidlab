@@ -15,7 +15,7 @@ public static class Tiers
     public static readonly IReadOnlyList<string> Working =
     [
         Permissions.SeatsActions, Permissions.SeatsInstalls, Permissions.ScriptsRun, Permissions.ScriptsEdit, Permissions.Workflows, Permissions.SeatsWmi, Permissions.SeatsRemove,
-        Permissions.SeatsTiers, Permissions.WindowsCreate, Permissions.WindowsChange, Permissions.WindowsDelete,
+        Permissions.SeatsTiers, Permissions.WindowsCreate, Permissions.WindowsChange, Permissions.WindowsDelete, Permissions.Processes, Permissions.Services,
     ];
 
     /// <summary>The tier a computer gets by itself: 0 for a Windows Server, 2 for everything else.</summary>

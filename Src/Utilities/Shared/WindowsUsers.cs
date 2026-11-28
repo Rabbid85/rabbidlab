@@ -81,6 +81,16 @@ public sealed class AccountOrder
     /// <summary>Sends Wake-on-LAN for the MACs in Macs on this computer's networks, for a computer on one of them (WakeOnLan.cs).</summary>
     public const string Wake = "wake";
 
+    /// <summary>
+    /// The live tools (the client's Tools.cs): this computer's processes and services as they are now, a process to end
+    /// (Name is its PID and Query the name it must still have), and a service to start, stop or restart (Name, and Query
+    /// says which).
+    /// </summary>
+    public const string Processes = "processes";
+    public const string EndProcess = "process-end";
+    public const string Services = "services";
+    public const string ServiceDo = "service-do";
+
     [DataMember(Name = "id")] public string? Id { get; set; }
     [DataMember(Name = "action")] public string? Action { get; set; }
     [DataMember(Name = "space")] public string? Space { get; set; }

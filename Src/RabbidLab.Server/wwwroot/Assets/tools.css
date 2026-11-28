@@ -1,0 +1,26 @@
+/* The Tools tab of a computer's panel (tools.js): the tools down the left, the open one beside them. */
+.tools { display: grid; grid-template-columns: 196px minmax(0, 1fr); align-items: stretch; margin-top: 16px; }
+.tools-nav { display: grid; align-content: start; gap: 2px; min-height: 420px; padding: 2px 14px 0 0; border-right: 1px solid var(--line); }
+.tools-nav button { display: inline-flex; align-items: center; justify-content: flex-start; gap: 11px; width: 100%; height: 38px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 13.5px; font-weight: 600; }
+.tools-nav button:hover:not(:disabled) { color: var(--title); }
+.tools-nav button.on { background: color-mix(in srgb, var(--accent-line) 16%, transparent); color: var(--title); }
+.tools-nav button:disabled { opacity: .45; cursor: default; }
+.tools-nav svg { width: 16px; height: 16px; }
+.tools-pane { min-width: 0; padding-left: 20px; }
+.tools-bar { --end: 14px; display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; margin: 0 0 12px; }
+.tools-bar .fcombo { flex: 1 1 200px; min-width: 160px; max-width: 320px; }
+.tools-live { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.tools-live[hidden] { display: none; }
+.tools-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); animation: tools-live 1.6s ease-in-out infinite; }
+@keyframes tools-live { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .tools-live i { animation: none; } }
+.tools-num { font-variant-numeric: tabular-nums; }
+.tools-num.hot { color: var(--amber); font-weight: 600; }
+.tools-pane .acts { display: inline-flex; justify-content: flex-end; gap: 6px; }
+/* A narrow panel: the tools in a row over the open one. */
+@media (max-width: 1250px) {
+  .tools { grid-template-columns: minmax(0, 1fr); }
+  .tools-nav { display: flex; flex-wrap: wrap; gap: 4px; min-height: 0; margin-bottom: 12px; padding: 0 0 10px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .tools-nav button { width: auto; }
+  .tools-pane { padding-left: 0; }
+}

@@ -281,6 +281,7 @@ app.MapRolesApi();
 app.MapMfaApi();
 app.MapClientsApi();
 app.MapTiersApi();
+app.MapToolsApi();
 app.MapDevicesApi();
 app.MapUsersApi();
 app.MapServiceAccountApi();
