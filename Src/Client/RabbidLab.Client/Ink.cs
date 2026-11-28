@@ -147,8 +147,6 @@ internal static class Glyphs
                 }
                 Lines(12, 16, 12, 20); break;
             case "monitor": Box(3, 4, 18, 12, 2); Lines(8, 20, 16, 20); Lines(12, 16, 12, 20); break;
-            case "info": Circle(12, 12, 9); Lines(12, 11, 12, 16.5f); Dot(12, 7.8f, 1.2f); break;
-            case "history": Arc(12, 12, 8.5f, 200, 290); Lines(3.2f, 6.5f, 4f, 9.4f, 7f, 8.9f); Lines(12, 8, 12, 12, 15, 14); break;
             case "download": Lines(12, 4, 12, 15); Lines(7.5f, 10.5f, 12, 15, 16.5f, 10.5f); Lines(5, 19.5f, 19, 19.5f); break;
             case "code": Lines(9, 7, 4, 12, 9, 17); Lines(15, 7, 20, 12, 15, 17); break;
             case "shield":

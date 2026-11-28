@@ -324,6 +324,16 @@ body.col-moving, body.col-moving * { cursor: grabbing !important; user-select: n
 .xpick-clear { display: block; margin: 7px 14px 2px auto; padding: 0; border: 0; background: none; color: var(--accent-soft); font-size: 12px; font-weight: 600; }
 .xpick-clear:hover { background: none; text-decoration: underline; }
 .xpick-rows { padding: 2px 6px 6px; }
+/* A span of time (R.picker.range): the ready-made ones as a menu, then a number of days to type and two dates. */
+.gear-menu.xpick-range { width: 300px; }
+.xpick-typed { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.xpick-typed label { display: inline-flex; align-items: center; gap: 8px; }
+.xpick-typed input { height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: #0C0E17; color: var(--title); font: inherit; font-size: 13px; color-scheme: dark; }
+.xpick-typed input[type="number"] { width: 64px; }
+.xpick-typed input[type="date"] { width: 124px; padding: 0 4px 0 8px; }
+.xpick-typed input:focus { border-color: var(--accent-line); outline: 0; }
+.xpick-typed .small { margin-left: auto; }
+.xpick-typed:last-child { flex-wrap: wrap; }
 .xpick-row { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 8px; border-radius: 8px; color: #D7DAE8; font-size: 13.5px; cursor: pointer; }
 .xpick-row:hover { background: #1A1D2B; color: #fff; }
 .xpick-row[hidden] { display: none; }

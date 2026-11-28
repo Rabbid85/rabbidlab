@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.453 (2026-11-28)
+
+- Devices: the side panel of a computer has a new Activity tab. It lists what happened on that computer under a heading for each day: tasks and how they ended, client updates, software changes, going offline and coming back, and help requests, each with who or what did it.
+- Filter the Activity tab by typing in the box, by date and by kind. Under Date, pick a range, or type a number of days or two dates.
+- Activity is kept for 180 days. It starts with this version: nothing from before is listed.
+- The client window no longer has an Activity tab. What the client did on a computer is shown only in the console. The client keeps its own log where only administrators can read it.
+- On Overview, the Back link no longer overlaps the banner text.
+
 ## 1.1.452 (2026-11-28)
 
 - Banner text is now white at every time of day, on Overview and on every other page, with a soft dark shade behind it. By day it was dark and hard to read on the trees.

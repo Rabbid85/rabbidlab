@@ -8,7 +8,7 @@ using System.Runtime.Serialization.Json;
 
 namespace RabbidLab.Client;
 
-/// <summary>One thing the client did on this computer, for the window's Activity: never a script's or an admin's name.</summary>
+/// <summary>One thing the client did on this computer, for its own log: never a script's or an admin's name.</summary>
 [DataContract]
 internal sealed class Act
 {
@@ -43,10 +43,10 @@ internal sealed class HelpLook
 }
 
 /// <summary>
-/// What the client remembers for its window, in logbook.json (only the service writes it): what it did lately, every
-/// check-in of the last day and every round that couldn't reach the server, today's jobs and problems, the lab's look,
-/// Ask IT for help, and this computer's make, model and serial number from its inventory. Copied into status.json each
-/// time that's written, for the tray icon to show.
+/// What the client remembers, in logbook.json in its Service folder, which only SYSTEM and administrators can open:
+/// what it did lately (for whoever diagnoses it; the window lists none of it, the console has each computer's activity),
+/// the minutes it checked in over the last day, the lab's look, Ask IT for help, and this computer's make, model and
+/// serial number from its inventory. What the window shows of that is copied into status.json each time that's written.
 /// </summary>
 [DataContract]
 internal sealed class Logbook
@@ -57,9 +57,8 @@ internal sealed class Logbook
 
     [DataMember(Name = "acts")] public List<Act> Acts { get; set; } = new();
 
-    /// <summary>Minutes (since 1 January 2000) with a check-in, and with a round that couldn't reach the server, in the last day.</summary>
+    /// <summary>Minutes (since 1 January 2000) with a check-in, in the last day.</summary>
     [DataMember(Name = "ok")] public List<int> Ok { get; set; } = new();
-    [DataMember(Name = "failed")] public List<int> Failed { get; set; } = new();
 
     [DataMember(Name = "state")] public string? State { get; set; }
     [DataMember(Name = "version")] public string? Version { get; set; }
@@ -74,7 +73,7 @@ internal sealed class Logbook
     /// <summary>The hash of the icon kept in lab-icon.png, set once it's saved; null when there is none.</summary>
     [DataMember(Name = "iconHash")] public string? IconHash { get; set; }
 
-    private static string Path => Folder.File("logbook.json");
+    private static string Path => Folder.Kept("logbook.json");
 
     /// <summary>Where the lab's own icon is kept, for the tray icon to read.</summary>
     public static string IconFile => Folder.File("lab-icon.png");
@@ -118,7 +117,6 @@ internal sealed class Logbook
         loaded ??= new Logbook();
         loaded.Acts ??= new List<Act>();
         loaded.Ok ??= new List<int>();
-        loaded.Failed ??= new List<int>();
         return loaded;
     }
 
@@ -126,7 +124,6 @@ internal sealed class Logbook
     {
         var since = Minute(DateTime.UtcNow) - 24 * 60;
         Ok.RemoveAll(m => m < since);
-        Failed.RemoveAll(m => m < since);
         if (Acts.Count > MostActs)
         {
             Acts.RemoveRange(MostActs, Acts.Count - MostActs);
@@ -163,14 +160,13 @@ internal sealed class Logbook
         j.Version = version;
     });
 
-    /// <summary>A round with the server: it checked in, or it couldn't reach it.</summary>
-    public static void Round(bool reached) => Change(j =>
+    /// <summary>A round that reached the server: the window says when it last checked in.</summary>
+    public static void CheckedIn() => Change(j =>
     {
         var m = Minute(DateTime.UtcNow);
-        var list = reached ? j.Ok : j.Failed;
-        if (list.Count == 0 || list[list.Count - 1] != m)
+        if (j.Ok.Count == 0 || j.Ok[j.Ok.Count - 1] != m)
         {
-            list.Add(m);
+            j.Ok.Add(m);
         }
     });
 
@@ -207,7 +203,7 @@ internal sealed class Logbook
 
     /// <summary>
     /// The state as this round left it: what changed is written down (asked to join, approved, lost touch, back in touch),
-    /// then everything the window shows goes into the status.
+    /// then what the window shows goes into the status.
     /// </summary>
     public static void Fill(Status s)
     {
@@ -238,33 +234,12 @@ internal sealed class Logbook
                 }
                 j.State = now;
             }
-            s.Acts = j.Acts.Take(12).ToList();
-            s.Day = j.HalfHours();
-            s.OkDay = j.Ok.Count;
-            s.FailedDay = j.Failed.Count;
             s.LastOk = j.Ok.Count > 0 ? Epoch.AddMinutes(j.Ok[j.Ok.Count - 1]) : null;
             s.WaitingSince = now == Status.Waiting ? j.WaitingSince : null;
             s.Lab = j.Lab;
             s.Help = j.Help;
             (s.Maker, s.Model, s.Serial) = (j.Maker, j.Model, j.Serial);
         });
-    }
-
-    // The last day in 48 half hours, oldest first: 2 every check-in came, 1 some were missed, 0 none came while it tried,
-    // -1 it wasn't on (asleep, switched off, or not installed yet).
-    private List<int> HalfHours()
-    {
-        var end = Minute(DateTime.UtcNow) + 1;
-        var day = new List<int>(48);
-        for (var i = 0; i < 48; i++)
-        {
-            var from = end - (48 - i) * 30;
-            var to = from + 30;
-            var ok = Ok.Count(m => m >= from && m < to);
-            var failed = Failed.Count(m => m >= from && m < to);
-            day.Add(ok > 0 && failed == 0 ? 2 : ok > 0 ? 1 : failed > 0 ? 0 : -1);
-        }
-        return day;
     }
 
     private static string Gone(TimeSpan t) => t.TotalMinutes < 90 ? $"{Math.Max(1, (int) t.TotalMinutes)} minutes" : t.TotalHours < 48 ? $"{(int) t.TotalHours} hours" : $"{(int) t.TotalDays} days";

@@ -3,6 +3,12 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.453', [
+    'Devices: the side panel of a computer has a new Activity tab. It lists what happened on that computer under a heading for each day: tasks and how they ended, client updates, software changes, going offline and coming back, and help requests, each with who or what did it.',
+    'Filter the Activity tab by typing in the box, by date and by kind. Under Date, pick a range, or type a number of days or two dates.',
+    'Activity is kept for 180 days. It starts with this version: nothing from before is listed.',
+    'The client window no longer has an Activity tab. What the client did on a computer is shown only in the console. The client keeps its own log where only administrators can read it.',
+    'On Overview, the Back link no longer overlaps the banner text.']],
   ['1.1.452', [
     'Banner text is now white at every time of day, on Overview and on every other page, with a soft dark shade behind it. By day it was dark and hard to read on the trees.',
     'The client window: Activity now has a heading for each day (Today, Yesterday, then the date) and scrolls, so every entry can be read. Before, only the newest few fit in the window.']],
@@ -1453,6 +1459,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.453': ['2026-11-28', 'feature', 'An Activity tab on each computer'],
   '1.1.452': ['2026-11-28', 'fix', 'White banner text by day, and client activity by day'],
   '1.1.451': ['2026-11-28', 'feature', 'One line of text on the Overview banner'],
   '1.1.450': ['2026-11-28', 'fix', 'Client updates no longer wait for the tray icon'],

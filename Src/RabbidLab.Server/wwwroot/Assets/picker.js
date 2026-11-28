@@ -1,6 +1,6 @@
 // Pickers and small menus, for every list: the one place a pop-up list comes from. R.picker.open shows things to tick,
 // with a find box and Clear all, and on each row a star (keeps it on top) or a number (how many rows have it).
-// R.picker.menu shows a plain menu. There's one box; it opens under the button that asked and closes on a click elsewhere.
+// R.picker.menu shows a plain menu, and R.picker.range a span of time to pick or type. There's one box; it opens under the button that asked and closes on a click elsewhere.
 (() => {
   const R = window.RabbidLab;
   const { esc, svg, saved: read, save: keep } = R;
@@ -9,14 +9,14 @@
   box.className = 'gear-menu xpick';
   box.setAttribute('popover', 'auto');
   document.body.append(box);
-  let now = null; // what's open: { key, click(e), change(e), input(e) }
+  let now = null; // what's open: { key, click(e), change(e), input(e), keydown(e) }
   let shut = { key: '', at: 0 }; // what closed last, so the click on its own button doesn't open it again
   box.addEventListener('beforetoggle', (e) => {
     if (e.newState !== 'closed') return;
     shut = { key: now?.key || '', at: performance.now() };
     now = null;
   });
-  ['click', 'change', 'input'].forEach((ev) => box.addEventListener(ev, (e) => now?.[ev]?.(e)));
+  ['click', 'change', 'input', 'keydown'].forEach((ev) => box.addEventListener(ev, (e) => now?.[ev]?.(e)));
 
   // Under the button, kept inside the window; above it when there's no room below.
   const place = (anchor, right) => {
@@ -123,5 +123,48 @@
     place(anchor, o.right);
   };
 
-  R.picker = { open, menu, close: () => { if (box.matches(':popover-open')) box.hidePopover(); } };
+  // A span of time, for a Date filter ("should be a filter I can type or pick. not 12 buttons."): ready-made ones to pick,
+  // a number of days to type, or two dates. o: { key, now (the label that is set), most (how many days back there is),
+  // pick({ label, since, until }) } where since is the first moment and until the last, or null for up to now.
+  const midnight = (back = 0) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - back); return d; };
+  const days = (n) => ({ label: n === 1 ? 'Today' : `Last ${n} days`, since: midnight(n - 1), until: null });
+  const range = (anchor, o) => {
+    if (!start(o.key)) return;
+    const most = o.most || 365;
+    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const local = (text) => { const [y, m, d] = text.split('-').map(Number); return y && m && d ? new Date(y, m - 1, d) : null; };
+    const short = (d) => d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    const ready = [days(1), { label: 'Yesterday', since: midnight(1), until: midnight() }, ...[7, 30, most].filter((n, i, all) => n <= most && all.indexOf(n) === i).map(days)];
+    const typed = /^Last (\d+) days$/.exec(o.now || '')?.[1];
+    box.className = 'gear-menu xpick xpick-range';
+    box.innerHTML = `<div class="am-links">${ready.map((r, i) => `<button type="button" class="am-link${r.label === o.now ? ' on' : ''}" data-range="${i}"><span class="ell">${r.label}</span></button>`).join('')}</div>`
+      + `<div class="xpick-typed"><label>Last<input type="number" min="1" max="${most}" value="${typed || 10}" data-range-days aria-label="Number of days">days</label><button type="button" class="small" data-range-go="days">Apply</button></div>`
+      + `<div class="xpick-typed"><label>From<input type="date" min="${iso(midnight(most))}" max="${iso(midnight())}" value="${iso(midnight(6))}" data-range-from aria-label="From"></label>`
+      + `<label>to<input type="date" min="${iso(midnight(most))}" max="${iso(midnight())}" value="${iso(midnight())}" data-range-to aria-label="To"></label><button type="button" class="small" data-range-go="dates">Apply</button></div>`;
+    const done = (r) => { box.hidePopover(); o.pick(r); };
+    const go = (which) => {
+      if (which === 'days') {
+        const n = Math.round(Number(box.querySelector('[data-range-days]').value));
+        if (n >= 1) done(days(Math.min(most, n)));
+        return;
+      }
+      const [from, to] = [local(box.querySelector('[data-range-from]').value), local(box.querySelector('[data-range-to]').value)].sort((a, b) => a - b);
+      if (!from || !to) return;
+      const end = new Date(to);
+      end.setDate(end.getDate() + 1);
+      done({ label: from.getTime() === to.getTime() ? short(from) : `${short(from)} to ${short(to)}`, since: from, until: end });
+    };
+    now = {
+      key: o.key,
+      click: (e) => {
+        const r = e.target.closest('[data-range]');
+        if (r) done(ready[Number(r.dataset.range)]);
+        else if (e.target.closest('[data-range-go]')) go(e.target.closest('[data-range-go]').dataset.rangeGo);
+      },
+      keydown: (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); go(e.target.matches('[data-range-days]') ? 'days' : 'dates'); } },
+    };
+    place(anchor, o.right);
+  };
+
+  R.picker = { open, menu, range, days, close: () => { if (box.matches(':popover-open')) box.hidePopover(); } };
 })();

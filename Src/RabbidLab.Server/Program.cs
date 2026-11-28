@@ -117,6 +117,8 @@ builder.Services.AddSingleton<Waker>();
 builder.Services.AddSingleton<DeviceScripts>();
 builder.Services.AddSingleton<DeviceApps>();
 builder.Services.AddSingleton<DeviceJobs>();
+// Each computer's activity, for its side panel (DeviceActivity.cs): it listens for jobs ending, so it is made as the server starts.
+builder.Services.AddSingleton<DeviceActivity>();
 builder.Services.AddSingleton<Workflows>();
 builder.Services.AddHostedService<WorkflowWorker>();
 builder.Services.AddSingleton<JoinLimiter>();
@@ -182,6 +184,7 @@ if (OperatingSystem.IsWindows() && !Product.InContainer)
 }
 
 var app = builder.Build();
+app.Services.GetRequiredService<DeviceActivity>();
 named = app.Services.GetRequiredService<INamesCertificate>();
 _ = app.Services.GetRequiredService<SettingsStore>().Current; // the lab's name is in alerts from the start (Product.Lab)
 

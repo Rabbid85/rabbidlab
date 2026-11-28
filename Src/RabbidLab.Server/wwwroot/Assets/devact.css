@@ -1,0 +1,20 @@
+/* Devices: the Activity tab on a computer's side panel (devact.js). The filter bar, its chips and what they open are the
+   lists' own (.fbar, .fcombo, .fchip, the picker); here its room in the panel, and the timeline under it. */
+.da-bar { --end: 12px; margin-top: 0; }
+.da-bar .fcombo { flex: 1 1 200px; min-width: 200px; max-width: 340px; }
+/* A heading for each day; each entry its icon, what happened and the detail, then the time over who or what did it. */
+.da-day { margin: 20px 0 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+.da-list { margin: 10px 0 0; padding: 0; list-style: none; }
+.da-list li { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: start; column-gap: 12px; padding-bottom: 14px; }
+.da-list li:last-child { padding-bottom: 0; }
+.da-list li:not(:last-child)::before { content: ""; position: absolute; left: 14.5px; top: 36px; bottom: 4px; width: 1px; background: var(--line); }
+.da-list li > span { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 50%; color: var(--ok); }
+.da-list li.bad > span { color: #F85149; }
+.da-list li > span svg { width: 14px; height: 14px; }
+.da-list li > div b { display: block; padding-top: 1px; color: var(--title); font-size: 13.5px; font-weight: 600; line-height: 1.4; }
+.da-list li.bad > div b { color: #F85149; }
+.da-list p { margin: 1px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.da-list small { display: grid; justify-items: end; gap: 2px; padding-top: 2px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.da-list small b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.da-time > .seat-none, .da-time > [data-seat-skel] { margin-top: 16px; }
+.da-kept { margin: 18px 0 0; color: var(--muted); font-size: 12.5px; }

@@ -50,14 +50,8 @@ internal sealed class Status
     [DataMember(Name = "removalUntil")] public DateTime? RemovalUntil { get; set; }
     [DataMember(Name = "unlocked")] public string? Unlocked { get; set; }
 
-    // What the window shows, from the journal (Logbook.Fill): what it did lately, the last day's check-ins, today's
-    // numbers, when it asked to join, the lab's look, Ask IT for help, this computer's hardware, and the next round.
-    [DataMember(Name = "acts")] public List<Act>? Acts { get; set; }
-
-    /// <summary>The last day in 48 half hours, oldest first: 2 all came, 1 some missed, 0 none while trying, -1 not on.</summary>
-    [DataMember(Name = "day")] public List<int>? Day { get; set; }
-    [DataMember(Name = "okDay")] public int OkDay { get; set; }
-    [DataMember(Name = "failedDay")] public int FailedDay { get; set; }
+    // What the window shows, from the journal (Logbook.Fill): when it last checked in and asked to join, the lab's look,
+    // Ask IT for help, this computer's hardware, and the next round. Never what the client did: that is the console's.
     [DataMember(Name = "lastOk")] public DateTime? LastOk { get; set; }
     [DataMember(Name = "waitingSince")] public DateTime? WaitingSince { get; set; }
     [DataMember(Name = "lab")] public LabLook? Lab { get; set; }

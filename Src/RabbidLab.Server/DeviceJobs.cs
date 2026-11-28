@@ -238,6 +238,18 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
+    /// <summary>A job ended on one computer, however it went: that computer's activity keeps it (DeviceActivity).</summary>
+    public event Action<DeviceJob, JobTarget>? Ended;
+
+    // Said once the jobs are let go of, so whoever listens can read them.
+    private void Say(List<(DeviceJob Job, JobTarget On)> ended)
+    {
+        foreach (var (job, on) in ended)
+        {
+            Ended?.Invoke(job, on);
+        }
+    }
+
     /// <summary>Reads the jobs, newest first, without anything changing them meanwhile.</summary>
     public T Read<T>(Func<IReadOnlyList<DeviceJob>, T> read)
     {
@@ -288,9 +300,10 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
     /// <summary>The jobs waiting for this computer, oldest first. Each is handed over once.</summary>
     public IReadOnlyList<TakenJob> Take(string client)
     {
+        List<(DeviceJob, JobTarget)> ended = [];
+        List<TakenJob> taken = [];
         lock (gate)
         {
-            List<TakenJob> taken = [];
             foreach (var job in Loaded().AsEnumerable().Reverse())
             {
                 if (job.Targets.FirstOrDefault(t => t.Client == client && t.State == Waiting) is not { } target)
@@ -300,6 +313,7 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
                 if (job.Expires <= Now)
                 {
                     (target.State, target.Finished) = (Expired, Now);
+                    ended.Add((job, target));
                 }
                 else
                 {
@@ -309,19 +323,23 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
                 Save(job);
             }
             Recount();
-            return taken;
         }
+        Say(ended);
+        return taken;
     }
 
     /// <summary>A computer's answer for a job it was handed. False when it isn't one of its jobs.</summary>
     public bool Finish(string client, JobReport report)
     {
+        DeviceJob job;
+        JobTarget target;
         lock (gate)
         {
-            if (Loaded().FirstOrDefault(j => j.Id == report.Id) is not { } job || job.Targets.FirstOrDefault(t => t.Client == client && t.State == Running) is not { } target)
+            if (Loaded().FirstOrDefault(j => j.Id == report.Id) is not { } found || found.Targets.FirstOrDefault(t => t.Client == client && t.State == Running) is not { } mine)
             {
                 return false;
             }
+            (job, target) = (found, mine);
             var steps = (report.Steps ?? []).Take(job.Steps.Count).ToList();
             target.Steps = [.. steps.Select(s => new StepOutcome { Exit = s.Exit, Seconds = Math.Max(0, s.Seconds), TimedOut = s.TimedOut })];
             target.Finished = Now;
@@ -334,8 +352,9 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
             Directory.CreateDirectory(dir);
             File.WriteAllBytes(OutputFile(job.Id, client), JsonSerializer.SerializeToUtf8Bytes(steps.Select(s => Cut(s.Output, MaxOutput) ?? "").ToList(), Json));
             Save(job);
-            return true;
         }
+        Say([(job, target)]);
+        return true;
     }
 
     /// <summary>What each step wrote on one computer, or null when it has sent nothing.</summary>
@@ -360,11 +379,12 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
     public int Cancel(string id) => Close(t => true, j => j.Id == id, Cancelled, null);
 
     /// <summary>A computer was removed from Devices: nothing waits for it any more.</summary>
-    public void Forget(string client) => Close(t => t.Client == client, j => true, Cancelled, "The computer was removed from Devices.");
+    public void Forget(string client) => Close(t => t.Client == client, j => true, Cancelled, "The computer was removed from Devices.", say: false);
 
     /// <summary>Gives up on what's overdue: jobs nobody took in time, and computers that took one and never answered.</summary>
     public void Sweep()
     {
+        List<(DeviceJob, JobTarget)> ended = [];
         lock (gate)
         {
             var now = Now;
@@ -377,10 +397,12 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
                     if (t.State == Waiting && job.Expires <= now)
                     {
                         (t.State, t.Finished, changed) = (Expired, now, true);
+                        ended.Add((job, t));
                     }
                     else if (t.State == Running && t.Sent + longest <= now)
                     {
                         (t.State, t.Finished, t.Problem, changed) = (NoAnswer, now, "The computer started the job but never reported a result. It may have restarted or lost its connection to the server.", true);
+                        ended.Add((job, t));
                     }
                 }
                 if (changed)
@@ -390,19 +412,22 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
             }
             Recount();
         }
+        Say(ended);
     }
 
-    private int Close(Func<JobTarget, bool> which, Func<DeviceJob, bool> where, string state, string? problem)
+    private int Close(Func<JobTarget, bool> which, Func<DeviceJob, bool> where, string state, string? problem, bool say = true)
     {
+        List<(DeviceJob, JobTarget)> ended = [];
+        var closed = 0;
         lock (gate)
         {
-            var closed = 0;
             foreach (var job in Loaded().Where(where))
             {
                 var mine = job.Targets.Where(t => t.State == Waiting && which(t)).ToList();
                 foreach (var t in mine)
                 {
                     (t.State, t.Finished, t.Problem) = (state, Now, problem);
+                    ended.Add((job, t));
                 }
                 if (mine.Count > 0)
                 {
@@ -411,8 +436,12 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
                 }
             }
             Recount();
-            return closed;
         }
+        if (say)
+        {
+            Say(ended);
+        }
+        return closed;
     }
 
     private List<DeviceJob> Loaded()

@@ -385,11 +385,11 @@ internal static class Folder
         return null;
     }
 
-    // Files everyone signed in could read until 1.1.435 are the service's own now (Kept): the errors still to tell go
-    // with it, and the rest are written again there.
+    // Files everyone signed in could read (until 1.1.435; the client's log until 1.1.453) are the service's own now
+    // (Kept): the errors still to tell and the log go with it, and the rest are written again there.
     private static void Gather()
     {
-        foreach (var name in new[] { "problems.json", "update.log", "gp-computer.xml", "gp-user.xml" })
+        foreach (var name in new[] { "problems.json", "logbook.json", "update.log", "gp-computer.xml", "gp-user.xml" })
         {
             var old = File(name);
             if (!System.IO.File.Exists(old))
@@ -398,7 +398,7 @@ internal static class Folder
             }
             try
             {
-                if (name == "problems.json" && !System.IO.File.Exists(Kept(name)))
+                if (name is "problems.json" or "logbook.json" && !System.IO.File.Exists(Kept(name)))
                 {
                     System.IO.File.Copy(old, Kept(name)); // a copy takes the Service folder's permissions; a moved file keeps its own
                 }

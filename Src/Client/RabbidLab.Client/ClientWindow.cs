@@ -17,9 +17,9 @@ namespace RabbidLab.Client;
 /// <summary>
 /// The client's window, drawn as the Ink mock has it: the state in a panel down the left (the lab's mark and name, a ring
 /// that counts down to the next check-in, Check in now, today's jobs and problems, Uninstall and the version), and at the
-/// right the computer, then Details (how to reach IT, Ask IT for help, this computer, Copy for IT) and Activity (the last
-/// day's check-ins as bars, then what the client did here). Never the server's address or version, an admin's name or a
-/// script's. Light or dark as Windows' apps are; sizes are at 96 DPI and scaled for the screen it's on.
+/// right the computer, how to reach IT with Ask IT for help, and this computer with Copy for IT. What the client did is
+/// not listed here: it is in the console, on the computer's Activity tab. Never the server's address or version, an
+/// admin's name or a script's. Light or dark as Windows' apps are; sizes are at 96 DPI and scaled for the screen it's on.
 /// </summary>
 internal sealed class ClientWindow : Form
 {
@@ -31,7 +31,6 @@ internal sealed class ClientWindow : Form
     private Status s = new();
     private Ink ink = Ink.Now(null);
     private float k = 1f;
-    private string page = "details";
     private string? hover, press, tipFor;
     private bool asking;
     private DateTime? tickAt; // a check-in Check in now asked for just came: the button says so for a moment
@@ -39,10 +38,7 @@ internal sealed class ClientWindow : Form
     private AskWindow? asked; // Ask IT for help, while it's open
     private DateTime? doneAt; // the ring's finish when a check-in just came
     private RectangleF ring;
-    private float scroll, scrollMax; // how far down Activity is, and how far it goes, at 96 DPI
-    private RectangleF thumb; // Activity's scroll bar, when there is more than fits
-    private (int Y, float From)? pull; // the scroll bar being dragged: where the pointer took it, and where Activity was
-    private Font? fBrand, fTitle, fSub, fBtn, fSmall, fName, fMeta, fTab, fH3, fRow, fRing, fAxis;
+    private Font? fBrand, fTitle, fSub, fBtn, fSmall, fName, fMeta, fH3, fRow, fRing;
     private string? ip;
     private (string? Maker, string? Model, string? Serial)? read; // read from Windows when the inventory hasn't said yet
     private Point? corner; // where to open, once it has its size for that screen (Restore)
@@ -69,27 +65,23 @@ internal sealed class ClientWindow : Form
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += Themed;
     }
 
-    /// <summary>Where the window is and the tab it shows, for the icon to open it the same way after an update (Tray.Keep).</summary>
+    /// <summary>Where the window is, for the icon to open it there again after an update (Tray.Keep).</summary>
     public string Place
     {
         get
         {
             var at = WindowState == FormWindowState.Normal ? Location : RestoreBounds.Location;
-            return $"{at.X} {at.Y} {page}";
+            return $"{at.X} {at.Y}";
         }
     }
 
-    /// <summary>Before it first shows: on the tab and at the place a window had, when its top is still on a screen to drag it by.</summary>
+    /// <summary>Before it first shows: at the place a window had, when its top is still on a screen to drag it by.</summary>
     public void Restore(string place)
     {
         var parts = place.Split(' ');
-        if (parts.Length != 3 || !int.TryParse(parts[0], out var x) || !int.TryParse(parts[1], out var y))
+        if (parts.Length < 2 || !int.TryParse(parts[0], out var x) || !int.TryParse(parts[1], out var y))
         {
             return;
-        }
-        if (parts[2] is "details" or "activity")
-        {
-            page = parts[2];
         }
         if (Screen.AllScreens.Any(screen => screen.WorkingArea.Contains(x + Width / 2, y + 12)))
         {
@@ -125,12 +117,12 @@ internal sealed class ClientWindow : Form
         }
         Font F(string face, float px) => new(face, px * k, FontStyle.Regular, GraphicsUnit.Pixel);
         const string semi = "Segoe UI Semibold", plain = "Segoe UI";
-        foreach (var f in new[] { fBrand, fTitle, fSub, fBtn, fSmall, fName, fMeta, fTab, fH3, fRow, fRing, fAxis })
+        foreach (var f in new[] { fBrand, fTitle, fSub, fBtn, fSmall, fName, fMeta, fH3, fRow, fRing })
         {
             f?.Dispose();
         }
         (fBrand, fTitle, fSub, fBtn, fSmall) = (F(semi, 15), F(semi, 21), F(plain, 13), F(semi, 13), F(plain, 12));
-        (fName, fMeta, fTab, fH3, fRow, fRing, fAxis) = (F(semi, 18), F(plain, 12.5f), F(semi, 14), F(semi, 13), F(plain, 13), F(semi, 29), F(plain, 11.5f));
+        (fName, fMeta, fH3, fRow, fRing) = (F(semi, 18), F(plain, 12.5f), F(semi, 13), F(plain, 13), F(semi, 29));
         Invalidate();
     }
 
@@ -521,41 +513,12 @@ internal sealed class ClientWindow : Form
             Hit(r, id, id == "close" ? Hide : () => WindowState = FormWindowState.Minimized);
         }
 
-        // Details first, then Activity with how many things it lists; a straight line in the accent under the open one.
-        var rows = Rows();
-        var x0 = 330f;
-        foreach (var (id, label, glyph, count) in new[] { ("details", "Details", "info", ""), ("activity", "Activity", "history", rows.Count.ToString(CultureInfo.InvariantCulture)) })
-        {
-            var on = page == id;
-            var colour = on || hover == "tab-" + id ? ink.Head : ink.Muted;
-            var w = 24 + TextWidth(g, label, fTab) + (count.Length > 0 ? 8 + TextWidth(g, count, fRow) : 0);
-            Glyphs.Draw(g, glyph, R(x0, 84, 16, 16), colour, 2f);
-            Say(g, label, fTab, colour, R(x0 + 24, 82, 200, 20), TextFormatFlags.SingleLine);
-            if (count.Length > 0)
-            {
-                Say(g, count, fRow, ink.Muted, R(x0 + w - TextWidth(g, count, fRow), 84, 40, 18), TextFormatFlags.SingleLine);
-            }
-            if (on)
-            {
-                using var bar = new SolidBrush(ink.AccentSoft);
-                g.FillRectangle(bar, R(x0 - 1, 110, w + 2, 2));
-            }
-            var tabId = id;
-            Hit(R(x0 - 6, 74, w + 12, 38), "tab-" + id, () => { page = tabId; scroll = 0; Invalidate(); });
-            x0 += w + 26;
-        }
+        // Under the computer's name, a line; then what the window is for: how to reach IT, and this computer.
         using (var line = new Pen(ink.Line, Math.Max(1, k)))
         {
-            g.DrawLine(line, Aside * k, 112 * k, W * k, 112 * k);
+            g.DrawLine(line, Aside * k, 80 * k, W * k, 80 * k);
         }
-        if (page == "details")
-        {
-            PaintDetails(g);
-        }
-        else
-        {
-            PaintActivity(g, rows);
-        }
+        PaintDetails(g);
     }
 
     private static string Me => string.IsNullOrEmpty(Environment.UserDomainName) ? Environment.UserName : $"{Environment.UserDomainName}\\{Environment.UserName}";
@@ -641,7 +604,7 @@ internal sealed class ClientWindow : Form
         var boxH = help ? Math.Max(84, 16 + 20 + 4 + textH + 16) : 0;
         var facts = Facts();
         var total = boxH + (help ? 24 : 0) + 30 + 8 + facts.Count * 31;
-        var y = 134 + Math.Max(0, (600 - 134 - 24 - total) / 2);
+        var y = 104 + Math.Max(0, (600 - 104 - 24 - total) / 2);
         if (help)
         {
             var box = R(330, y, 520, boxH);
@@ -691,166 +654,6 @@ internal sealed class ClientWindow : Form
         }
     }
 
-    // --- Activity --------------------------------------------------------------------------------------------------------
-
-    // What it did, newest first: the last check-in, then what the service wrote down.
-    private List<Act> Rows()
-    {
-        var list = new List<Act>();
-        if (s.State == Status.Connected && s.CheckedIn is { } at)
-        {
-            list.Add(new Act { Icon = "check", Tone = "ok", Title = "Check-in successful", Detail = "This computer is connected.", At = at });
-        }
-        list.AddRange((s.Acts ?? new List<Act>()).Select(Worded));
-        return list;
-    }
-
-    // How an entry reads to whoever sits at the computer ("Please professionalize this."): a short status and one plain line,
-    // with no counts, versions or timings ("Like... 76 apps, don't know if I want that.", "Stop saying once a day etc"). The
-    // logbook keeps the details for diagnosing; entries an older client wrote read the same way.
-    private static Act Worded(Act a)
-    {
-        (string Title, string Detail)? said = a.Title switch
-        {
-            "Sent the inventory" => ("Inventory updated", "Hardware and software updated."),
-            "Installed the client" => ("Client installed", "Installation completed successfully."),
-            "Ran a job" => ("Task completed", "Remote task ran successfully."),
-            "A job didn't finish" => ("Task failed", "Remote task did not complete."),
-            "Back in touch" => ("Connection restored", "This computer is connected."),
-            _ when a.Title.StartsWith("Updated the client", StringComparison.Ordinal) => ("Client updated", "The latest version was installed automatically."),
-            _ => null,
-        };
-        return said is { } w ? new Act { Icon = a.Icon, Tone = a.Tone, Title = w.Title, Detail = w.Detail, At = a.At } : a;
-    }
-
-    // The day an entry is under: Today, Yesterday, then the day's own name ("A heading for each day", the cwacts mock).
-    private static string DayName(DateTime day) =>
-        day == DateTime.Today ? "Today" : day == DateTime.Today.AddDays(-1) ? "Yesterday"
-        : day.ToString(day.Year == DateTime.Today.Year ? "dddd, MMMM d" : "dddd, MMMM d, yyyy", CultureInfo.CurrentCulture);
-
-    private void PaintActivity(Graphics g, List<Act> rows)
-    {
-        // The page scrolls under the tabs when there is more than fits: the wheel, the arrow and page keys, or its bar.
-        const float top = 113;
-        const TextFormatFlags moved = TextFormatFlags.PreserveGraphicsClipping | TextFormatFlags.PreserveGraphicsTranslateTransform;
-        scroll = Math.Max(0, Math.Min(scroll, scrollMax));
-        var whole = g.Save();
-        g.SetClip(R(Aside + 1, top, W - Aside - 1, H - top), System.Drawing.Drawing2D.CombineMode.Intersect);
-        g.TranslateTransform(0, -(float) Math.Round(scroll * k));
-        void Put(string text, Font? f, Color c, RectangleF r, TextFormatFlags flags) => Say(g, text, f, c, r, flags | moved);
-        // At the top: the last day, a bar for each half hour.
-        var y = 134f;
-        var (said, bad) = s.State switch
-        {
-            Status.Waiting => ("None until it's approved", false),
-            Status.NoServer => ("None, not connected", false),
-            Status.Unreachable => (s.LastOk is { } l ? $"None since {l.ToLocalTime():h:mm tt}" : "None lately", true),
-            _ => (s.FailedDay == 0 ? $"All {s.OkDay:N0} on time" : $"{s.OkDay:N0} of {s.OkDay + s.FailedDay:N0} on time", false),
-        };
-        Put("Check-ins in the last 24 hours", fH3, ink.Head, R(330, y, 300, 20), TextFormatFlags.SingleLine);
-        Put(said, fMeta, bad ? ink.Bad : ink.Muted, R(600, y + 1, 250, 20), TextFormatFlags.Right | TextFormatFlags.SingleLine);
-        y += 32;
-        var day = s.Day is { Count: 48 } d ? d : Enumerable.Repeat(-1, 48).ToList();
-        var bw = (520f - 47 * 3) / 48;
-        for (var i = 0; i < 48; i++)
-        {
-            var colour = day[i] switch { 2 => Color.FromArgb(184, ink.Ok), 1 => ink.Warn, 0 => Color.FromArgb(204, ink.Bad), _ => ink.None };
-            using var p = Ink.Round(R(330 + i * (bw + 3), y, bw, 30), 2 * k);
-            using var b = new SolidBrush(colour);
-            g.FillPath(b, p);
-        }
-        y += 37;
-        // Under it: the day's hours, where they fall, and Now.
-        var start = DateTime.Now.AddHours(-24);
-        Put(start.AddMinutes(30 - start.Minute).ToString("h tt", CultureInfo.CurrentCulture), fAxis, ink.Muted, R(330, y, 60, 16), TextFormatFlags.SingleLine);
-        Put("Now", fAxis, ink.Muted, R(790, y, 60, 16), TextFormatFlags.Right | TextFormatFlags.SingleLine);
-        for (var h = 0; h < 24; h += 6)
-        {
-            var mark = DateTime.Today.AddHours(h);
-            if (mark < start)
-            {
-                mark = mark.AddDays(1);
-            }
-            var at = (float) ((mark - start).TotalHours / 24);
-            if (at is > 0.14f and < 0.86f) // never on top of the first hour or Now
-            {
-                Put(mark.ToString("h tt", CultureInfo.CurrentCulture), fAxis, ink.Muted, R(330 + at * 520 - 30, y, 60, 16), TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine);
-            }
-        }
-        y += 40;
-
-        // Then what it did, newest first, under a heading for each day; it fills in as things happen.
-        Put($"What {Lab} did here", fH3, ink.Head, R(330, y, 400, 20), TextFormatFlags.SingleLine);
-        y += 20;
-        if (rows.Count == 0)
-        {
-            Put("Nothing yet. What the client does here shows up as it happens.", fRow, ink.Muted, R(330, y + 14, 520, 20), TextFormatFlags.SingleLine);
-            y += 34;
-        }
-        using (var hair = new Pen(ink.Line, Math.Max(1, k)))
-        {
-            foreach (var days in rows.GroupBy(a => a.At.ToLocalTime().Date))
-            {
-                y += 18;
-                Put(DayName(days.Key), fSmall, ink.Muted, R(330, y, 400, 16), TextFormatFlags.SingleLine);
-                y += 26;
-                var left = days.Count();
-                foreach (var a in days)
-                {
-                    var dot = R(330, y, 30, 30);
-                    if (--left > 0)
-                    {
-                        g.DrawLine(hair, 345 * k, (y + 36) * k, 345 * k, (y + 48) * k);
-                    }
-                    using (var b = new SolidBrush(ink.Tile))
-                    using (var line = new Pen(ink.Line, k))
-                    {
-                        g.FillEllipse(b, dot);
-                        g.DrawEllipse(line, dot);
-                    }
-                    Glyphs.Draw(g, a.Icon, R(338, y + 8, 14, 14), ink.Tone(a.Tone), 2f);
-                    Put(a.Title, fH3, ink.Head, R(374, y + 1, 380, 19), TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-                    Put(a.Detail, fMeta, ink.Muted, R(374, y + 21, 400, 18), TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-                    Put(a.At.ToLocalTime().ToString("h:mm tt", CultureInfo.CurrentCulture), fSmall, ink.Muted, R(760, y + 3, 90, 16), TextFormatFlags.Right | TextFormatFlags.SingleLine);
-                    y += left > 0 ? 52 : 38;
-                }
-            }
-        }
-        g.Restore(whole);
-        // How far it goes, and its bar at the right edge when there is more than fits.
-        scrollMax = Math.Max(0, y + 24 - H);
-        thumb = RectangleF.Empty;
-        if (scrollMax > 0)
-        {
-            var (track, view) = (H - top - 12, H - top);
-            var tall = Math.Max(28, track * view / (view + scrollMax));
-            thumb = R(W - 9, top + 6 + (track - tall) * Math.Min(scroll, scrollMax) / scrollMax, 4, tall);
-            using var bar = new SolidBrush(pull is not null ? ink.Soft : ink.Line);
-            using var shape = Ink.Round(thumb, 2 * k);
-            g.FillPath(bar, shape);
-        }
-    }
-
-    // Activity moved by so much, kept within what there is.
-    private void ScrollTo(float to)
-    {
-        var next = Math.Max(0, Math.Min(to, scrollMax));
-        if (Math.Abs(next - scroll) > 0.01f)
-        {
-            scroll = next;
-            Invalidate();
-        }
-    }
-
-    protected override void OnMouseWheel(MouseEventArgs e)
-    {
-        base.OnMouseWheel(e);
-        if (page == "activity")
-        {
-            ScrollTo(scroll - e.Delta / 120f * 78);
-        }
-    }
-
     // --- Mouse and keys --------------------------------------------------------------------------------------------------
 
     private (RectangleF R, string Id, Action? Click, string? Tip)? HitAt(Point p) =>
@@ -859,11 +662,6 @@ internal sealed class ClientWindow : Form
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (pull is { } taken)
-        {
-            ScrollTo(taken.From + (e.Y - taken.Y) / k / Math.Max(1, H - 125 - thumb.Height / k) * scrollMax);
-            return;
-        }
         var h = HitAt(e.Location);
         Cursor = h is not null ? Cursors.Hand : Cursors.Default;
         if (h?.Id != hover)
@@ -905,18 +703,6 @@ internal sealed class ClientWindow : Form
             Invalidate();
             return;
         }
-        // Activity's scroll bar: taken where it is, or brought to the pointer first.
-        if (page == "activity" && scrollMax > 0 && e.X >= (W - 16) * k && e.Y >= 113 * k)
-        {
-            if (!thumb.Contains(e.Location))
-            {
-                ScrollTo((e.Y / k - 119 - thumb.Height / k / 2) / (H - 125 - thumb.Height / k) * scrollMax);
-            }
-            pull = (e.Y, scroll);
-            Capture = true;
-            Invalidate();
-            return;
-        }
         // Dragged by anywhere that isn't a button: the window has no title bar of its own.
         Look.Drag(Handle);
     }
@@ -924,13 +710,6 @@ internal sealed class ClientWindow : Form
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
-        if (pull is not null)
-        {
-            pull = null;
-            Capture = false;
-            Invalidate();
-            return;
-        }
         var h = HitAt(e.Location);
         var was = press;
         press = null;
@@ -946,18 +725,6 @@ internal sealed class ClientWindow : Form
         if (keys == Keys.Escape)
         {
             Hide();
-            return true;
-        }
-        if (keys is (Keys.Control | Keys.Tab) or (Keys.Control | Keys.Shift | Keys.Tab))
-        {
-            page = page == "details" ? "activity" : "details";
-            scroll = 0;
-            Invalidate();
-            return true;
-        }
-        if (page == "activity" && keys is Keys.Down or Keys.Up or Keys.PageDown or Keys.PageUp or Keys.Home or Keys.End)
-        {
-            ScrollTo(keys switch { Keys.Down => scroll + 52, Keys.Up => scroll - 52, Keys.PageDown => scroll + 400, Keys.PageUp => scroll - 400, Keys.Home => 0, _ => scrollMax });
             return true;
         }
         return base.ProcessCmdKey(ref msg, keys);

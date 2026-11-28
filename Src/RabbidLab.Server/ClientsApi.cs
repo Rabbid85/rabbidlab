@@ -16,7 +16,7 @@ public static class ClientsApi
         app.Lifetime.ApplicationStopping.Register(() => app.Services.GetRequiredService<Clients>().Flush());
 
         // Anyone can join; new computers wait to be let in. Joins are limited per address so nobody can flood the list.
-        app.MapPost("/api/clients/join", (JoinForm form, HttpContext context, Clients clients, JoinLimiter limiter, ActivityLog log, Workflows workflows) =>
+        app.MapPost("/api/clients/join", (JoinForm form, HttpContext context, Clients clients, JoinLimiter limiter, ActivityLog log, Workflows workflows, DeviceActivity activity) =>
         {
             var from = ActivityLog.Address(context);
             if (!limiter.Take(from))
@@ -37,6 +37,7 @@ public static class ClientsApi
                 return Results.Json(new { error = problem }, statusCode: StatusCodes.Status429TooManyRequests);
             }
             log.Record($"The client on {computer}", from, "clients", "client.join", client.Approved is null ? $"{computer} connected and is pending approval" : $"{computer} connected", "ok");
+            activity.Note(client.Id, DeviceActivity.Link, "Client connected", client.Approved is null ? "Pending approval." : "Approved automatically.");
             workflows.Happened(Workflows.Approved, client); // only when computers join without approval
             return Results.Ok(new { id = client.Id, secret, approved = client.Approved is not null, version = Product.Version });
         });
@@ -57,10 +58,12 @@ public static class ClientsApi
             return Results.Ok(new { modulus, exponent, tls, sig = identity.Sign(nonce, tls) });
         });
 
-        app.MapPost("/api/clients/checkin", (CheckInForm form, HttpContext context, Clients clients, ActivityLog log, Workflows workflows, ServerIdentity identity, SettingsStore settings, HelpRequests help, Inventories inventories) =>
+        app.MapPost("/api/clients/checkin", (CheckInForm form, HttpContext context, Clients clients, ActivityLog log, Workflows workflows, ServerIdentity identity, SettingsStore settings, HelpRequests help, Inventories inventories, DeviceActivity activity) =>
         {
             // Away until now: its client had stopped, or it hadn't checked in for a while.
-            var away = Credentials(context) is (var asking, _) && clients.Find(asking) is { Approved: not null } known && !clients.IsOnline(known);
+            var before = Credentials(context) is (var asking, _) && clients.Find(asking) is { Approved: not null } known
+                ? (Online: clients.IsOnline(known), known.Version, Seen: known.Stopped ?? known.LastSeen, Stopped: known.Stopped is not null) : ((bool Online, string? Version, DateTime Seen, bool Stopped)?) null;
+            var away = before is { Online: false };
             var used = DateTime.TryParse(form.CodeUsed, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at.ToUniversalTime() : (DateTime?) null;
             if (Credentials(context) is not (var id, var secret)
                 || clients.CheckIn(id, secret, form.Computer, form.Os, form.Version, form.User, ActivityLog.Address(context), form.Code, used, out var usedNow) is not { } c)
@@ -70,10 +73,15 @@ public static class ClientsApi
             if (usedNow)
             {
                 log.Record($"The client on {c.Computer}", ActivityLog.Address(context), "clients", "client.code.used", $"Uninstall code used on {c.Computer}", "ok");
+                activity.Note(c.Id, DeviceActivity.Task, "Uninstall code used", "Entered on the computer. Uninstalling is allowed for one hour.", c.User);
             }
             if (away)
             {
                 workflows.CameOnline(c);
+            }
+            if (before is { } was)
+            {
+                activity.CheckedIn(c, was.Version, was.Seen, was.Stopped);
             }
             // Errors its client ran into since its last check-in that got through.
             if (form.Problems is { Count: > 0 } problems && c.Approved is not null)
@@ -109,7 +117,7 @@ public static class ClientsApi
             Caller(context, clients) is null ? Unknown() : Results.Ok(new { icon = settings.Current.LabIcon }));
 
         // Ask IT for help, from the client on a computer that's been let in (HelpRequests): sent on to the notifications picked.
-        app.MapPost("/api/clients/help", async (HelpForm form, HttpContext context, Clients clients, HelpRequests help, ActivityLog log, CancellationToken stop) =>
+        app.MapPost("/api/clients/help", async (HelpForm form, HttpContext context, Clients clients, HelpRequests help, ActivityLog log, DeviceActivity activity, CancellationToken stop) =>
         {
             if (Caller(context, clients) is not { Approved: not null } c)
             {
@@ -119,6 +127,7 @@ public static class ClientsApi
             var title = (form.Title ?? "").Trim();
             log.Record($"The client on {c.Computer}", ActivityLog.Address(context), "clients", "client.help",
                 $"Help request from {c.Computer}: {(title.Length > 60 ? title[..60] + "…" : title)}", problem is null ? "ok" : "failed", problem);
+            activity.Note(c.Id, DeviceActivity.Help, problem is null ? "Help request" : "Help request not sent", problem ?? (title.Length > 120 ? title[..120] + "…" : title), c.User, bad: problem is not null);
             return problem is null ? Results.Ok() : Results.Json(new { error = problem }, statusCode: StatusCodes.Status400BadRequest);
         });
 
@@ -243,7 +252,7 @@ public static class ClientsApi
 
         // The client's inventory of its computer (Inventory.cs): hardware, drives, software, Windows updates. Kept only for
         // a computer that's been approved.
-        app.MapPost("/api/clients/inventory", (DeviceInventory inventory, HttpContext context, Clients clients, Inventories inventories, Workflows workflows) =>
+        app.MapPost("/api/clients/inventory", (DeviceInventory inventory, HttpContext context, Clients clients, Inventories inventories, Workflows workflows, DeviceActivity activity) =>
         {
             if (Caller(context, clients) is not { } c)
             {
@@ -256,6 +265,7 @@ public static class ClientsApi
             var before = inventories.Get(c.Id);
             inventories.Set(c.Id, inventory);
             workflows.InventoryChanged(c, before, inventory);
+            activity.Inventory(c, before, inventory);
             return Results.Ok();
         });
 
@@ -280,6 +290,24 @@ public static class ClientsApi
             !Access.Can(context, Permissions.SeatsView) ? Access.NotAllowed()
             : clients.Find(id) is null ? Results.NotFound(new { error = "That computer is no longer in Devices." })
             : Results.Ok(new { inventory = Access.Can(context, Permissions.WindowsView) ? (object?) inventories.Get(id) : WithoutAccounts(inventories.Get(id)) }));
+
+        // One computer's activity, for the Activity tab of its side panel: newest first, between the two moments asked for
+        // (180 days back at most). What was run on it only for whoever may see jobs.
+        app.MapGet("/api/clients/{id}/activity", (string id, string? since, string? until, HttpContext context, Clients clients, DeviceActivity activity) =>
+        {
+            if (!Access.Can(context, Permissions.SeatsView))
+            {
+                return Access.NotAllowed();
+            }
+            if (clients.Find(id) is null)
+            {
+                return Results.NotFound(new { error = "That computer is no longer in Devices." });
+            }
+            static DateTime? Moment(string? text) => DateTime.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at.ToUniversalTime() : null;
+            var tasks = DevicesApi.SeesJobs(context);
+            var entries = activity.Read(id, Moment(since) ?? DateTime.MinValue, Moment(until) ?? DateTime.MaxValue, tasks);
+            return Results.Ok(new { entries, days = DeviceActivity.Days, tasks });
+        });
 
         // Software across the approved computers: a row for each program and publisher, with the computers that have it.
         app.MapGet("/api/devices/software", (HttpContext context, Clients clients, Inventories inventories) =>
@@ -361,7 +389,7 @@ public static class ClientsApi
                 .OrderByDescending(x => x.missing.Count).ThenByDescending(x => x.kb, StringComparer.OrdinalIgnoreCase));
         });
 
-        app.MapPost("/api/clients/{id}/approve", (string id, HttpContext context, Clients clients, ActivityLog log, Workflows workflows) =>
+        app.MapPost("/api/clients/{id}/approve", (string id, HttpContext context, Clients clients, ActivityLog log, Workflows workflows, DeviceActivity activity) =>
         {
             if (Access.RefuseUnless(context, Permissions.SeatsApprove) is { } refused)
             {
@@ -372,11 +400,12 @@ public static class ClientsApi
                 return Results.NotFound(new { error = "That computer is no longer in Devices." });
             }
             log.Record(context, "clients", "client.approve", $"Approved {c.Computer}");
+            activity.Note(c.Id, DeviceActivity.Link, "Approved", "Connected to the lab.", c.ApprovedBy);
             workflows.Happened(Workflows.Approved, c);
             return Results.Ok();
         });
 
-        app.MapPost("/api/clients/{id}/remove", (string id, HttpContext context, Clients clients, ClientCommands commands, Inventories inventories, DeviceJobs jobs, ActivityLog log) =>
+        app.MapPost("/api/clients/{id}/remove", (string id, HttpContext context, Clients clients, ClientCommands commands, Inventories inventories, DeviceJobs jobs, ActivityLog log, DeviceActivity activity) =>
         {
             if (Access.RefuseUnless(context, Permissions.SeatsRemove) is { } refused)
             {
@@ -390,12 +419,13 @@ public static class ClientsApi
             inventories.Forget(c.Id);
             jobs.Forget(c.Id);
             log.Record(context, "clients", "client.remove", $"Removed {c.Computer}");
+            activity.Forget(c.Id);
             return Results.Ok();
         });
 
         // Uninstalling the client is locked on its computer until it's allowed here, for an hour; with now, the client
         // takes itself off at its next check-in, within a minute.
-        app.MapPost("/api/clients/{id}/removal", (string id, RemovalForm form, HttpContext context, Clients clients, ActivityLog log) =>
+        app.MapPost("/api/clients/{id}/removal", (string id, RemovalForm form, HttpContext context, Clients clients, ActivityLog log, DeviceActivity activity) =>
         {
             if (Access.RefuseUnless(context, Permissions.SeatsRemove) is { } refused)
             {
@@ -407,6 +437,8 @@ public static class ClientsApi
             }
             log.Record(context, "clients", form.Allow ? form.Now ? "client.uninstall" : "client.removal.allow" : "client.removal.lock",
                 form.Allow ? form.Now ? $"Sent an uninstall command to the client on {c.Computer}" : $"Allowed uninstalling the client on {c.Computer} for one hour" : $"Locked uninstalling the client on {c.Computer}");
+            activity.Note(c.Id, DeviceActivity.Task, form.Allow ? form.Now ? "Uninstall command sent" : "Uninstall allowed" : "Uninstall locked",
+                form.Allow ? form.Now ? "The client uninstalls at its next check-in." : "For one hour." : null, context.User.FindFirst("name")?.Value ?? ActivityLog.Who(context));
             return Results.Ok(new { removalUntil = clients.RemovalUntil(c), uninstalling = c.Uninstall });
         });
 

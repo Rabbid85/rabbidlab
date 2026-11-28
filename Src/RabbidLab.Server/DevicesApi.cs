@@ -449,6 +449,9 @@ public static class DevicesApi
 
     private static bool Seeing(HttpContext context, params string[] any) => any.Any(p => Access.Can(context, p));
 
+    /// <summary>Whether the caller may see what was run on computers: the jobs, and the tasks in a computer's activity.</summary>
+    public static bool SeesJobs(HttpContext context) => Seeing(context, Doing);
+
     // WMI queries: a read on each computer picked, as SYSTEM, down its client's open request. The page gets the rows;
     // nothing is kept but the line in the activity log.
     private static void MapWmi(WebApplication app)

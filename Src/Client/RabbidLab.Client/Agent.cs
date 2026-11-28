@@ -91,9 +91,9 @@ internal sealed class Agent
             status.ServerVersion = answer.Version;
             status.CheckedIn = DateTime.UtcNow;
             Reached(answer);
-            // What the window shows: a check-in this minute, the lab's look and Ask IT for help, and the lab's own icon
+            // What the window shows: when it last checked in, the lab's look and Ask IT for help, and the lab's own icon
             // when it changed (lab-icon.png, which the tray icon reads).
-            Logbook.Round(reached: true);
+            Logbook.CheckedIn();
             Logbook.From(answer.Lab, answer.Help);
             await KeepIcon(api, me, answer.Lab, stop).ConfigureAwait(false);
             Lock(status, joined, Removal.Parse(answer.RemovalUntil));
@@ -243,7 +243,6 @@ internal sealed class Agent
     private static Status Unreachable(Status status, bool held, string why)
     {
         status.State = Status.Unreachable;
-        Logbook.Round(reached: false);
         status.Problem = why;
         // Told to the server once it's reached again, so it knows why the computer was away.
         Problems.Note("connection", $"Could not reach the server: {why}");

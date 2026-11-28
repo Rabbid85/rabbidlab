@@ -82,6 +82,9 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 .ovb[data-line="bottom"] .ovw-pop { top: auto; bottom: calc(100% + 16px); transform-origin: 100% 100%; }
 .ovb[data-line="bottom"] .ovw-quote { top: 28px; bottom: auto; color: var(--sk-text, #fff); transition: color 2.4s ease; }
 .ovb[data-line="bottom"] .ovw-quote cite { color: var(--sk-lead, #C9CCDA); transition: color 2.4s ease; }
+/* Back to where you came from is at the top left of the banner: what stands at the top starts under it. */
+.ovb:has(> .backlink:not([hidden]))[data-line="top"] .ovw-line { top: 56px; }
+.ovb:has(> .backlink:not([hidden]))[data-line="bottom"] .ovw-quote { top: 58px; }
 /* The other pages' words fade to their new colour with the sky. */
 :is(.hero-title, .hero-lead) { transition: color 2.4s ease; }
 
@@ -124,6 +127,7 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
   .ovb[data-line="bottom"] .ovw-quote { position: absolute; left: 32px; right: 32px; top: 22px; margin: 0; }
   .ovw-pop { right: auto; left: 0; transform-origin: 0 0; }
   .ovb[data-line="bottom"] .ovw-pop { transform-origin: 0 100%; }
+  .ovb:has(> .backlink:not([hidden]))[data-line="top"] .ovw-line, .ovb:has(> .backlink:not([hidden]))[data-line="bottom"] .ovw-quote { top: 52px; }
   .ovb-strip { position: relative; flex-wrap: wrap; height: auto; padding: 18px 32px; }
   .ovb-btns { margin-left: 0; }
 }
