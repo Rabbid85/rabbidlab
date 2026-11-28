@@ -24,3 +24,17 @@
   .tools-nav button { width: auto; }
   .tools-pane { padding-left: 0; }
 }
+/* The command line: who it runs as, then what was typed and what came back, and the line to type on. It grows with
+   what it holds, so the panel is the one thing that scrolls. */
+.tools-as { min-width: 0; color: var(--muted); font-size: 13px; }
+.tools-as b { color: var(--title); }
+.tools-bar .tlink { margin-left: auto; }
+.tools-term { display: grid; align-content: start; gap: 2px; min-height: 320px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: #05060A; color: #D4D7E2;
+  font: 13px/1.55 "Cascadia Mono", Consolas, monospace; cursor: text; }
+.tools-l-in { color: #FFFFFF; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tools-l-out { margin-bottom: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tools-l-note { margin-bottom: 8px; color: #8B90A8; }
+.tools-l-err { margin-bottom: 8px; color: #FF8A97; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tools-term form { display: flex; align-items: center; gap: 8px; }
+.tools-term form span { color: #FFFFFF; white-space: nowrap; }
+.tools-term input { flex: 1; min-width: 0; height: 24px; padding: 0; border: 0; outline: 0; border-radius: 0; background: none; color: #FFFFFF; font: inherit; }

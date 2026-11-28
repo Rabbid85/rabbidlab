@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.461 (2026-11-28)
+
+- The Tools tab has a command line. It runs one PowerShell command at a time on the computer as SYSTEM and shows what it wrote. cd carries over to the next command, and Up brings back what you typed.
+- It is its own permission (Use the command line), follows the computer tiers, and asks you to confirm who you are. Every command is in the activity log, word for word.
+- A command is stopped after 30 seconds. The command line needs client 1.1.461.
+
 ## 1.1.460 (2026-11-28)
 
 - A computer has a Tools tab. Processes shows what is running now, with End, and Services has Start, Stop and Restart. The lists stay live while the tab is open.

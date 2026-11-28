@@ -1,5 +1,6 @@
 // Devices: the Tools tab of a computer's panel. The tools are listed down the left and the open one fills the rest:
-// Processes (what is running now, and End) and Services (Start, Stop, Restart). Each is its own permission, works only
+// Processes (what is running now, and End), Services (Start, Stop, Restart) and Command line (one PowerShell command
+// at a time, as SYSTEM). Each is its own permission, works only
 // on computers in the tiers the person's roles reach (tiers.js), and asks the computer's client over the request it
 // keeps open. The lists are live while they show and stop when they don't. The page itself is console.js.
 (() => {
@@ -7,10 +8,13 @@
   const D = R.devices;
   const { $, esc, svg, send, get, toast, has, panel, section, none } = R;
 
-  const TOOLS = [['processes', 'Processes', 'activity', 'seats.processes', 3000], ['services', 'Services', 'gear', 'seats.services', 8000]];
+  const TOOLS = [['processes', 'Processes', 'activity', 'seats.processes', 3000], ['services', 'Services', 'gear', 'seats.services', 8000], ['shell', 'Command line', 'code', 'seats.shell', 0]];
+  const HOME = 'C:\\Windows\\System32'; // where the command line starts, until the computer says where a command ended
   const SLOW = 12000; // how soon a list that could not be read is tried again
   const mine = () => TOOLS.filter((t) => has(t[3]));
-  const st = { id: '', tool: '', find: '', rows: { processes: null, services: null }, error: '', sure: 0, busy: {}, timer: 0, reading: false };
+  // The command line of one computer: what was typed and what came back, the folder it is in, and what was typed before.
+  const newShell = () => ({ lines: [], folder: '', busy: false, typed: [], at: -1 });
+  const st = { id: '', tool: '', find: '', rows: { processes: null, services: null }, error: '', sure: 0, busy: {}, timer: 0, reading: false, shell: newShell() };
   const computer = () => D.computers().find((c) => c.id === st.id);
   const showing = () => !!st.id && panel.shows('seats', st.id) && !!panel.body.querySelector('#tools-pane');
 
@@ -30,7 +34,7 @@
       return section(`${svg('lock')}Your roles cannot work on ${esc(c.computer)}`, `<p class="dw-how">${esc(`${c.computer} is in tier ${c.tier}${c.tierBy ? `, where ${c.tierBy} put it${c.tierWhy ? ` (${c.tierWhy})` : ''}` : ''}. A role works only on computers in its own tier and the tiers below it.`)}</p>`
         + '<p class="dw-how">You can still read its details, software, updates and activity.</p>');
     }
-    if (st.id !== c.id) Object.assign(st, { id: c.id, tool: reach[0][0], find: '', rows: { processes: null, services: null }, error: '', sure: 0, busy: {} });
+    if (st.id !== c.id) Object.assign(st, { id: c.id, tool: reach[0][0], find: '', rows: { processes: null, services: null }, error: '', sure: 0, busy: {}, shell: newShell() });
     if (!reach.some((t) => t[0] === st.tool)) st.tool = reach[0][0];
     // The panel is drawn after this returns. Drawn again with nothing changed, the tool that is open is left as it is.
     queueMicrotask(() => { const pane = panel.body.querySelector('#tools-pane'); if (pane && !pane.firstChild) mount(); });
@@ -86,6 +90,7 @@
   const mount = () => {
     const pane = panel.body.querySelector('#tools-pane');
     if (!pane) return;
+    if (st.tool === 'shell') { mountShell(pane); return; }
     const label = TOOLS.find((t) => t[0] === st.tool)[1].toLowerCase();
     pane.innerHTML = `<div class="fbar tools-bar"><span class="fcombo"><input type="search" id="tools-find" autocomplete="off" spellcheck="false" placeholder="Filter ${label}" aria-label="Filter ${label}" value="${esc(st.find)}"></span>`
       + '<span class="tools-live" id="tools-live"><i></i>Live</span></div>'
@@ -96,6 +101,63 @@
     draw();
     if (!st.timer && !st.reading) read();
   };
+
+  // --- The command line -------------------------------------------------------------------------------------------------
+  const term = () => st.shell.lines.map(([kind, text]) => `<div class="tools-l-${kind}">${esc(text)}</div>`).join('') + (st.shell.busy ? '<div class="tools-l-note">Running…</div>' : '');
+  const prompt = () => `PS ${st.shell.folder || HOME}>`;
+  function mountShell(pane) {
+    pane.innerHTML = `<div class="fbar tools-bar"><span class="tools-as">Runs as <b>SYSTEM</b> on ${esc(computer()?.computer || 'the computer')}. Every command is recorded in the activity log.</span>`
+      + '<button type="button" class="tlink" id="tools-clear">Clear</button></div>'
+      + `<div class="tools-term" id="tools-term"><div id="tools-out">${term()}</div><form id="tools-shell"><span id="tools-prompt">${esc(prompt())}</span>`
+      + `<input id="tools-cmd" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="4000" aria-label="Command"${st.shell.busy ? ' disabled' : ''}></form></div>`;
+    panel.body.scrollTop = 1e9; // the line to type on, at the foot: the panel is the one thing that scrolls
+  }
+  const drawShell = () => {
+    const out = panel.body.querySelector('#tools-out');
+    if (!out) return;
+    out.innerHTML = term();
+    $('tools-prompt').textContent = prompt();
+    $('tools-cmd').disabled = st.shell.busy;
+    panel.body.scrollTop = 1e9;
+    if (!st.shell.busy) $('tools-cmd').focus();
+  };
+  const runShell = async (typed) => {
+    const [c, sh] = [computer(), st.shell];
+    const command = typed.trim();
+    if (!c || !command || sh.busy) return;
+    sh.lines.push(['in', `${prompt()} ${command}`]);
+    if (sh.typed[sh.typed.length - 1] !== command) sh.typed.push(command);
+    Object.assign(sh, { at: -1, busy: true });
+    drawShell();
+    try {
+      const said = await D.confirmed(() => send(`/api/clients/${encodeURIComponent(c.id)}/tools/shell`, { command, folder: sh.folder }));
+      if (said.output) sh.lines.push(['out', said.output]);
+      if (said.warning) sh.lines.push(['note', said.warning]);
+      else if (said.exit) sh.lines.push(['note', `Exit code ${said.exit}.`]);
+      if (said.folder) sh.folder = said.folder;
+    } catch (e) {
+      sh.lines.push(['err', e.cancelled ? 'Not run: your identity was not confirmed.' : e.message]);
+    }
+    sh.busy = false;
+    if (st.shell === sh && st.tool === 'shell') drawShell();
+  };
+  panel.el.addEventListener('submit', (e) => {
+    if (e.target.id !== 'tools-shell') return;
+    e.preventDefault();
+    const box = $('tools-cmd');
+    const typed = box.value;
+    box.value = '';
+    runShell(typed);
+  });
+  // Up and Down go through what was typed before, as in a console window.
+  panel.el.addEventListener('keydown', (e) => {
+    if (e.target.id !== 'tools-cmd' || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    const sh = st.shell;
+    if (!sh.typed.length) return;
+    e.preventDefault();
+    sh.at = e.key === 'ArrowUp' ? (sh.at < 0 ? sh.typed.length - 1 : Math.max(0, sh.at - 1)) : sh.at < 0 || sh.at >= sh.typed.length - 1 ? -1 : sh.at + 1;
+    e.target.value = sh.at < 0 ? '' : sh.typed[sh.at];
+  });
 
   // --- Reading, while it shows ------------------------------------------------------------------------------------------
   function stop() {
@@ -109,6 +171,7 @@
   async function read() {
     st.timer = 0;
     if (!showing()) { stop(); return; }
+    if (st.tool === 'shell') return; // nothing to read until a command is typed
     // Not asked while the tab is hidden, or while End waits for its second click (the row would move).
     if (document.visibilityState !== 'visible' || st.sure) { again(1500); return; }
     const [id, tool] = [st.id, st.tool];
@@ -186,6 +249,9 @@
       again(0);
       return;
     }
+    if (e.target.closest('#tools-clear')) { st.shell.lines = []; drawShell(); return; }
+    // A click in the command line's window types there, unless text is being selected to copy.
+    if (e.target.closest('#tools-term') && !String(getSelection())) $('tools-cmd')?.focus();
     // A click anywhere else takes back End's question.
     if (st.sure) { st.sure = 0; draw(); }
   });

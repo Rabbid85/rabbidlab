@@ -91,6 +91,9 @@ public sealed class AccountOrder
     public const string Services = "services";
     public const string ServiceDo = "service-do";
 
+    /// <summary>One PowerShell command as SYSTEM (Query), in the folder the last one ended in (Name). The answer has its output and that folder.</summary>
+    public const string Shell = "shell";
+
     [DataMember(Name = "id")] public string? Id { get; set; }
     [DataMember(Name = "action")] public string? Action { get; set; }
     [DataMember(Name = "space")] public string? Space { get; set; }
@@ -150,6 +153,9 @@ public sealed class AccountAnswer
     [DataMember(Name = "detail")] public string? Detail { get; set; }
     [DataMember(Name = "total")] public long? Total { get; set; }
     [DataMember(Name = "free")] public long? Free { get; set; }
+
+    /// <summary>For a command line command: the exit code, when the command set one.</summary>
+    [DataMember(Name = "exit", EmitDefaultValue = false)] public int? Exit { get; set; }
 
     /// <summary>For a WMI query: the columns, each one's kind (text, number, date, yes), the rows as text, and whether it had more than it sent.</summary>
     [DataMember(Name = "columns")] public List<string>? Columns { get; set; }

@@ -181,6 +181,37 @@ public sealed class ToolsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_command_runs_for_whoever_may_use_the_command_line_and_is_logged_word_for_word()
+    {
+        var admin = await Admin();
+        var (pc, client) = await Computer("SHOP-PC", version: "1.1.461");
+        var (dc, _) = await Computer("DC01", "Windows Server 2016 Standard", "1.1.461");
+        var (before, _) = await Computer("OLD-PC", version: "1.1.460");
+        var desk = await With(admin, "desk", 2, "seats.view", "seats.processes", "seats.services");
+        var shell = await With(admin, "shell", 2, "seats.view", "seats.shell");
+
+        // Its own permission, the computer's tier, and a fresh confirmation.
+        Assert.Equal(HttpStatusCode.Forbidden, (await desk.PostAsJsonAsync($"/api/clients/{pc}/tools/shell", new { command = "whoami" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await shell.PostAsJsonAsync($"/api/clients/{dc}/tools/shell", new { command = "whoami" })).StatusCode);
+        var cold = await app.SignedIn(confirmed: false);
+        Assert.True((await Json(await cold.PostAsJsonAsync($"/api/clients/{pc}/tools/shell", new { command = "whoami" }))).TryGetProperty("confirm", out _));
+        Assert.Equal(HttpStatusCode.BadRequest, (await shell.PostAsJsonAsync($"/api/clients/{pc}/tools/shell", new { command = "  " })).StatusCode);
+        var early = await admin.PostAsJsonAsync($"/api/clients/{before}/tools/shell", new { command = "whoami" });
+        Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
+        Assert.Contains("1.1.461", await Error(early));
+
+        var served = await Listening(pc, client, o => new { id = o.GetProperty("id").GetString(), ok = true, detail = "nt authority\\system", state = @"C:\Windows\Temp", exit = 0 });
+        var ran = await shell.PostAsJsonAsync($"/api/clients/{pc}/tools/shell", new { command = " cd C:\\Windows\\Temp; whoami ", folder = @"C:\Users" });
+        Assert.True(ran.IsSuccessStatusCode, await ran.Content.ReadAsStringAsync());
+        var order = await served;
+        Assert.Equal((AccountOrder.Shell, "cd C:\\Windows\\Temp; whoami", @"C:\Users"), (order.GetProperty("action").GetString(), order.GetProperty("query").GetString(), order.GetProperty("name").GetString()));
+        var said = await Json(ran);
+        Assert.Equal(("nt authority\\system", @"C:\Windows\Temp", 0), (said.GetProperty("output").GetString(), said.GetProperty("folder").GetString(), said.GetProperty("exit").GetInt32()));
+        var entry = Assert.Single(Logged("tools.shell"));
+        Assert.Equal(("shell", "Ran a command on SHOP-PC", "cd C:\\Windows\\Temp; whoami"), (entry.By, entry.Title, entry.Detail));
+    }
+
+    [Fact]
     public async Task A_client_that_is_too_old_or_not_connected_says_so()
     {
         var admin = await Admin();

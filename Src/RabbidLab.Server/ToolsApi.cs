@@ -15,6 +15,11 @@ public static class ToolsApi
     /// <summary>The first client with the tools.</summary>
     public static readonly Version From = new(1, 1, 460);
 
+    /// <summary>The first client with the command line.</summary>
+    public static readonly Version ShellFrom = new(1, 1, 461);
+
+    public const int MostCommand = 4000;
+
     private static readonly string[] Verbs = ["start", "stop", "restart"];
 
     public static void MapToolsApi(this WebApplication app)
@@ -75,6 +80,27 @@ public static class ToolsApi
             activity.Note(c.Id, DeviceActivity.Task, $"Service {did.ToLowerInvariant()}", $"{shown}.", By(context));
             return Results.Ok(new { status = answer.State, display = answer.Detail });
         });
+
+        // One command on the computer's own command line, as SYSTEM. It can run anything there, so it takes its own permission
+        // and a fresh confirmation, and what was typed is in the activity log word for word.
+        app.MapPost("/api/clients/{id}/tools/shell", async (string id, ShellForm form, HttpContext context, Clients clients, ClientCommands commands, ActivityLog log, DeviceActivity activity) =>
+        {
+            var command = form.Command?.Trim() ?? "";
+            if (command.Length is 0 or > MostCommand)
+            {
+                return Results.BadRequest(new { error = $"Enter a command of up to {MostCommand:N0} characters." });
+            }
+            var folder = form.Folder?.Trim() is { Length: > 0 and <= 260 } typed ? typed : null;
+            var (c, answer, refused) = await Ask(context, id, Permissions.Shell, true, new AccountOrder { Action = AccountOrder.Shell, Query = command, Name = folder }, clients, commands, sent =>
+                log.Record(context, "clients", "tools.shell", $"Could not run a command on {sent.Computer}", "failed", $"{command} ({sent.Why})"), ShellFrom);
+            if (refused is not null)
+            {
+                return refused;
+            }
+            log.Record(context, "clients", "tools.shell", $"Ran a command on {c!.Computer}", "ok", command);
+            activity.Note(c.Id, DeviceActivity.Task, "Command run", command.Length > 200 ? command[..200] + "…" : command, By(context));
+            return Results.Ok(new { output = answer!.Detail ?? "", folder = answer.State, exit = answer.Exit, warning = answer.Warning });
+        });
     }
 
     private static string By(HttpContext context) => context.User.FindFirst("name")?.Value ?? ActivityLog.Who(context);
@@ -88,7 +114,7 @@ public static class ToolsApi
     /// is what to send when there's no good answer; failed hears why when the computer was asked and couldn't.
     /// </summary>
     private static async Task<(Client? Computer, AccountAnswer? Answer, IResult? Refused)> Ask(HttpContext context, string id, string permission, bool change, AccountOrder order,
-        Clients clients, ClientCommands commands, Action<(string Computer, string Why)>? failed = null)
+        Clients clients, ClientCommands commands, Action<(string Computer, string Why)>? failed = null, Version? from = null)
     {
         if ((change ? Access.RefuseUnless(context, permission) : Access.Can(context, permission) ? null : Access.NotAllowed()) is { } refused)
         {
@@ -106,9 +132,10 @@ public static class ToolsApi
         {
             return (c, null, unconfirmed);
         }
-        if (!Version.TryParse(c.Version, out var v) || v < From)
+        from ??= From;
+        if (!Version.TryParse(c.Version, out var v) || v < from)
         {
-            return (c, null, Results.Json(new { error = $"The client on {c.Computer} is version {c.Version ?? "unknown"}. The tools require client {From} or later. The client updates automatically." },
+            return (c, null, Results.Json(new { error = $"The client on {c.Computer} is version {c.Version ?? "unknown"}. This tool requires client {from} or later. The client updates automatically." },
                 statusCode: StatusCodes.Status409Conflict));
         }
         if (!commands.Listening(c.Id))
@@ -137,3 +164,6 @@ public sealed record EndForm(int Pid, string? Name);
 
 /// <summary>The service, and start, stop or restart.</summary>
 public sealed record ServiceForm(string? Name, string? What);
+
+/// <summary>The command, and the folder the last one ended in.</summary>
+public sealed record ShellForm(string? Command, string? Folder);

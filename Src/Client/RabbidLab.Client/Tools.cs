@@ -17,8 +17,8 @@ namespace RabbidLab.Client;
 
 /// <summary>
 /// The live tools in Devices, as SYSTEM: this computer's processes and services as they are now, ending a process, and
-/// starting, stopping or restarting a service. Each is asked for down the client's open request and answered at once;
-/// nothing here listens. What would stop Windows, or this client, is refused.
+/// starting, stopping or restarting a service, and one PowerShell command at a time. Each is asked for down the client's
+/// open request and answered at once; nothing here listens. Ending what would stop Windows, or this client, is refused.
 /// </summary>
 internal static class Tools
 {
@@ -35,7 +35,7 @@ internal static class Tools
     private static readonly Dictionary<string, string> owners = new(); // by SID
 
     public static bool Is(AccountOrder order) =>
-        order.Action is AccountOrder.Processes or AccountOrder.EndProcess or AccountOrder.Services or AccountOrder.ServiceDo;
+        order.Action is AccountOrder.Processes or AccountOrder.EndProcess or AccountOrder.Services or AccountOrder.ServiceDo or AccountOrder.Shell;
 
     public static AccountAnswer Do(AccountOrder order)
     {
@@ -46,6 +46,7 @@ internal static class Tools
                 AccountOrder.Processes => Processes(),
                 AccountOrder.EndProcess => End(order),
                 AccountOrder.Services => Services(),
+                AccountOrder.Shell => Shell(order),
                 _ => Service(order),
             };
         }
@@ -355,6 +356,150 @@ internal static class Tools
             }
             s.Refresh();
             return new AccountAnswer { Ok = true, State = s.Status.ToString(), Detail = s.DisplayName };
+        }
+    }
+
+    // --- Command line -------------------------------------------------------------------------------------------------
+
+    private const int MostCommand = 4000;
+    private const int MostOutput = 200_000;
+    private const string Ended = "<<rabbidlab-ended-in>>";
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// One PowerShell command, as SYSTEM, in the folder the last one ended in. The answer has what it wrote, the folder it
+    /// ended in (so cd carries over to the next command), and its exit code. Stopped after half a minute. It runs as a
+    /// script file in the jobs folder, the way a job's script does (Jobs.cs).
+    /// </summary>
+    private static AccountAnswer Shell(AccountOrder order)
+    {
+        var command = order.Query ?? "";
+        if (command.Trim().Length == 0 || command.Length > MostCommand)
+        {
+            return AccountAnswer.Failed(order.Id, $"Enter a command of up to {MostCommand:N0} characters.");
+        }
+        // 64-bit Windows' own PowerShell, also if this process were ever 32-bit.
+        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        var system = Path.Combine(windows, Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess ? "Sysnative" : "System32");
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        var folder = string.IsNullOrWhiteSpace(order.Name) ? home : order.Name!.Trim();
+        var name = Path.Combine(Folder.Jobs, "shell-" + Guid.NewGuid().ToString("N"));
+        var (typed, runner) = (name + ".command.ps1", name + ".ps1");
+        var lines = new List<string>();
+        var kept = 0;
+        var cut = false;
+        void Line(string? line, ManualResetEventSlim done)
+        {
+            if (line is null)
+            {
+                done.Set(); // the end of what it wrote
+                return;
+            }
+            lock (lines)
+            {
+                if (kept + line.Length > MostOutput)
+                {
+                    cut = true;
+                    return;
+                }
+                kept += line.Length + 1;
+                lines.Add(line.Replace(typed, "command")); // an error says where: At command:1 char:5
+            }
+        }
+        try
+        {
+            Directory.CreateDirectory(Folder.Jobs);
+            // Windows PowerShell reads a script as UTF-8 only when it starts with the mark. What was typed is a file of
+            // its own, run in the session's own scope, so cd carries to the end, where the folder is said again.
+            var mark = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
+            File.WriteAllText(typed, command, mark);
+            File.WriteAllText(runner, string.Join("\r\n",
+                "$ProgressPreference = 'SilentlyContinue'",
+                "[Console]::OutputEncoding = [Text.Encoding]::UTF8",
+                $"try {{ Set-Location -LiteralPath '{Quoted(folder)}' -ErrorAction Stop }} catch {{ Set-Location -LiteralPath '{Quoted(home)}' }}",
+                $"try {{ . '{Quoted(typed)}' 2>&1 | Out-String -Width 200 -Stream }} catch {{ ($_ | Out-String -Width 200).TrimEnd() }}",
+                $"'{Ended}' + (Get-Location).Path",
+                "exit $(if ($LASTEXITCODE) { $LASTEXITCODE } else { 0 })"), mark);
+            var start = new ProcessStartInfo
+            {
+                FileName = Path.Combine(system, "WindowsPowerShell", "v1.0", "powershell.exe"),
+                Arguments = $"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -File \"{runner}\"",
+                WorkingDirectory = home, UseShellExecute = false, CreateNoWindow = true,
+                RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
+            };
+            using var p = new Process { StartInfo = start };
+            using var outDone = new ManualResetEventSlim();
+            using var errDone = new ManualResetEventSlim();
+            p.OutputDataReceived += (_, e) => Line(e.Data, outDone);
+            p.ErrorDataReceived += (_, e) => Line(e.Data, errDone);
+            p.Start();
+            p.StandardInput.Close(); // nothing to type into: a command that waits for input ends
+            p.BeginOutputReadLine();
+            p.BeginErrorReadLine();
+            var late = !p.WaitForExit((int) Limit.TotalMilliseconds);
+            if (late)
+            {
+                Stop(p, system);
+                p.WaitForExit(5000);
+            }
+            // The last of what it wrote. Not waited for long: something it started may still hold the pipe open.
+            outDone.Wait(3000);
+            errDone.Wait(1000);
+            p.CancelOutputRead();
+            p.CancelErrorRead();
+            string? ended = null;
+            string text;
+            lock (lines)
+            {
+                var at = lines.FindLastIndex(l => l.StartsWith(Ended, StringComparison.Ordinal));
+                if (at >= 0)
+                {
+                    ended = lines[at].Substring(Ended.Length);
+                    lines.RemoveAt(at);
+                }
+                text = string.Join("\n", lines).TrimEnd();
+            }
+            return new AccountAnswer
+            {
+                Ok = true, Detail = text, State = string.IsNullOrEmpty(ended) ? folder : ended, Exit = late || !p.HasExited ? null : p.ExitCode,
+                Warning = late ? $"The command was stopped after {Limit.TotalSeconds:0} seconds." : cut ? $"The output was cut at {MostOutput:N0} characters." : null,
+            };
+        }
+        catch (IOException e)
+        {
+            return AccountAnswer.Failed(order.Id, $"Could not run the command on {Machine.Name}: {e.Message.Trim()}");
+        }
+        finally
+        {
+            foreach (var file in new[] { typed, runner })
+            {
+                try
+                {
+                    File.Delete(file);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // Still held by what was stopped: the folder is only SYSTEM's and administrators', and is swept when the service starts.
+                }
+            }
+        }
+    }
+
+    private static string Quoted
+(string text) => text.Replace("'", "''");
+
+    // The command and everything it started.
+    private static void Stop(Process p, string system)
+    {
+        try
+        {
+            using var kill = Process.Start(new ProcessStartInfo(Path.Combine(system, "taskkill.exe"), $"/PID {p.Id} /T /F") { UseShellExecute = false, CreateNoWindow = true });
+            kill?.WaitForExit(5000);
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        {
+            // Gone already.
         }
     }
 
