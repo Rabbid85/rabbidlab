@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.464 (2026-11-28)
+
+- Switching between computers no longer makes the panel jump. A tab count with no number keeps its place as a faint dash, and the panel keeps room for its scroll bar.
+
 ## 1.1.463 (2026-11-28)
 
 - The tier in the Devices list is plain words now, not a box. Its arrow shows on the row you point at, and a click still opens the menu.

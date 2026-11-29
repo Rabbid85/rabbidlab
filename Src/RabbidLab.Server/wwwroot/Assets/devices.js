@@ -1185,7 +1185,7 @@
   // --- A computer's side panel: what can be run on it, and its jobs ---------------------------------------------
   const seatJobs = {}; // computer id -> its jobs, once asked for
   const seatJobsWrong = {}; // computer id -> why its jobs couldn't be read
-  D.hooks.seatTabs = (c) => (canJobs() && !c.server ? [['jobs', 'Jobs', seatJobs[c.id] ? seatJobs[c.id].length : seatJobsWrong[c.id] ? '' : null]] : []);
+  D.hooks.seatTabs = (c) => (canJobs() && !c.server ? [['jobs', 'Jobs', seatJobs[c.id] ? seatJobs[c.id].length : seatJobsWrong[c.id] ? '–' : null]] : []);
   D.hooks.seatPane = (c, tab) => {
     if (tab !== 'jobs') return null;
     const list = seatJobs[c.id];

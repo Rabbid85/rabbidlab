@@ -218,7 +218,7 @@
   // Its count before the tab opens comes from the last fleet read (known), until the computer itself answers; null (a grey
   // pill) while the fleet is being read for it.
   const reading = new Set();
-  const accCount = (c) => { const list = live[c.id]?.accounts || known(c.id)?.locals; return list ? list.filter((a) => !a.builtIn).length : reading.has(c.id) || live[c.id]?.loading ? null : ''; };
+  const accCount = (c) => { const list = live[c.id]?.accounts || known(c.id)?.locals; return list ? list.filter((a) => !a.builtIn).length : reading.has(c.id) || live[c.id]?.loading ? null : '–'; };
   H.seatTabs = (c) => [...(tabs0?.(c) || []), ...(has('windows.view') && c.approved ? [['accounts', 'Accounts', accCount(c)]] : [])];
   const pane0 = H.seatPane;
   H.seatPane = (c, tab) => {

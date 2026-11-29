@@ -392,7 +392,7 @@
   // Its count is null (a grey pill) until the notes are read.
   D.hooks.seatTabs = (c) => {
     const n = count(`seat:${c.id}`, () => D.panelAgain());
-    return [...(tabs0?.(c) || []), ['notes', 'Notes', lists.has(`seat:${c.id}`) ? n : null]];
+    return [...(tabs0?.(c) || []), ['notes', 'Notes', lists.has(`seat:${c.id}`) ? (n === '' ? '–' : n) : null]];
   };
   const pane0 = D.hooks.seatPane;
   D.hooks.seatPane = (c, tab) => (tab === 'notes' ? pane(`seat:${c.id}`, c.computer) : pane0 ? pane0(c, tab) : null);

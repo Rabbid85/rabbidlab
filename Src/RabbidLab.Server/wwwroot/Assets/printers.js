@@ -58,7 +58,7 @@
   };
   const H = D.hooks;
   const tabs0 = H.seatTabs;
-  H.seatTabs = (c) => [...(tabs0?.(c) || []), ...(!c.server && c.approved ? [['printers', 'Printers', inv[c.id]?.printers ? inv[c.id].printers.filter((x) => x.kind !== 'virtual').length : inv[c.id] ? '' : null]] : [])];
+  H.seatTabs = (c) => [...(tabs0?.(c) || []), ...(!c.server && c.approved ? [['printers', 'Printers', inv[c.id]?.printers ? inv[c.id].printers.filter((x) => x.kind !== 'virtual').length : inv[c.id] ? '–' : null]] : [])];
   const pane0 = H.seatPane;
   H.seatPane = (c, tab) => {
     if (tab !== 'printers') return pane0 ? pane0(c, tab) : null;

@@ -1015,7 +1015,7 @@
   const tabs0 = D.hooks.seatTabs;
   // Its count is how many GPOs applied, to the computer and to whoever was signed in.
   const appliedCount = (p) => (p ? (p.computer?.applied.length || 0) + (p.user?.applied.length || 0) : '');
-  D.hooks.seatTabs = (c) => [...(tabs0?.(c) || []), ...(c.approved && !c.server ? [['gp', 'Group Policy', !inv[c.id] || inv[c.id].loading ? null : appliedCount(inv[c.id].data)]] : [])];
+  D.hooks.seatTabs = (c) => [...(tabs0?.(c) || []), ...(c.approved && !c.server ? [['gp', 'Group Policy', !inv[c.id] || inv[c.id].loading ? null : appliedCount(inv[c.id].data) || (inv[c.id].data ? 0 : '–')]] : [])];
   const pane0 = D.hooks.seatPane;
   D.hooks.seatPane = (c, which) => {
     if (which !== 'gp') return pane0?.(c, which) ?? null;

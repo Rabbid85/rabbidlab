@@ -3,6 +3,8 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.464', [
+    'Switching between computers no longer makes the panel jump. A tab count with no number keeps its place as a faint dash, and the panel keeps room for its scroll bar.']],
   ['1.1.463', [
     'The tier in the Devices list is plain words now, not a box. Its arrow shows on the row you point at, and a click still opens the menu.',
     'The tabs on a computer no longer jump around as it opens. Each count shows a grey pill until it is read, and a count of 0 shows as a faint 0.']],
@@ -1497,6 +1499,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.464': ['2026-11-28', 'fix', 'A steady panel between computers'],
   '1.1.463': ['2026-11-28', 'fix', 'Tabs that stay put'],
   '1.1.462': ['2026-11-28', 'feature', 'An event log on a computer', 'events.jpg'],
   '1.1.461': ['2026-11-28', 'feature', 'A command line on a computer', 'shell.jpg'],
@@ -4691,10 +4694,11 @@ const RELEASE_INFO = {
       const waitingFor = !seatInv ? '<div data-seat-skel></div>' : none(seatInv.error ? `Could not read the inventory from this computer. ${seatInv.error}`
         : 'No inventory received yet. Computers send their inventory within 30 minutes of approval (client 1.1.165 or later).');
       const facts2 = (rows2) => `<ul class="does">${rows2.filter(Boolean).map(([k, v]) => `<li><b>${esc(k)}</b><span>${esc(v)}</span></li>`).join('')}</ul>`;
-      // A tab's count keeps its place: a grey pill while it is read (null), a faint 0, or the number. '' is a tab with no count.
-      const tabCount = (n) => (n === null ? ' <small class="tab-wait" aria-hidden="true"><i class="sk"></i></small>' : n === '' ? '' : ` <small${n === 0 ? ' class="zero"' : ''}>${n}</small>`);
+      // A tab's count keeps its place: a grey pill while it is read (null), the number, and faint for 0 or for none known
+      // ('–'), so the row is as wide at every step and on every computer. '' is a tab that never has a count.
+      const tabCount = (n) => (n === null ? ' <small class="tab-wait" aria-hidden="true"><i class="sk"></i></small>' : n === '' ? '' : ` <small${n === 0 || n === '–' ? ' class="zero"' : ''}>${n}</small>`);
       const tabs = st === 'waiting' ? '' : `<div class="tabs2 dw-tabs" role="tablist">${[['summary', 'Summary', ''],
-        ...(seat.server ? [] : [['software', 'Software', inv ? inv.software.length : seatInv ? '' : null], ['updates', 'Updates', inv?.missingChecked ? inv.missing.filter((u) => !u.definition).length : seatInv ? '' : null]]), ...(dvHooks.seatTabs?.(seat) || [])]
+        ...(seat.server ? [] : [['software', 'Software', inv ? inv.software.length : seatInv ? '–' : null], ['updates', 'Updates', inv?.missingChecked ? inv.missing.filter((u) => !u.definition).length : seatInv ? '–' : null]]), ...(dvHooks.seatTabs?.(seat) || [])]
         .map(([t, label, count]) => `<a role="tab" data-seat-tab="${t}"${seatTab === t ? ' aria-current="true"' : ''}>${label}${tabCount(count)}</a>`).join('')}</div>`;
       const hardware = seat.server ? '' : !inv ? (st === 'waiting' ? '' : section('Hardware', waitingFor)) : section('Hardware', facts2([
         ['Model', [inv.manufacturer, inv.model].filter(Boolean).join(' ') || 'Unknown'], inv.serial && ['Serial number', inv.serial], inv.processor && ['Processor', inv.processor],
