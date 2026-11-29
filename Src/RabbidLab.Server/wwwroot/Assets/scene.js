@@ -419,8 +419,9 @@
   paint();
   Scene.solid = !!Sky?.now().solid;
   // The lake: the picture behind every banner. fit: on a window wide enough to show the middle of the drawing well in from
-  // its left edge, how far in that edge is across the drawing (0 when all of it shows); null on a narrower one.
-  const lake = (size, fit = null) => {
+  // its left edge, how far in that edge is across the drawing (0 when all of it shows); null on a narrower one. extra: how
+  // much more sky stands above it, in its units, when the picture is zoomed out to a lower box (lay, below).
+  const lake = (size, fit = null, extra = 0) => {
     const W = 1600;
     const k = SIZES[size];
     const H = k.h;
@@ -588,8 +589,10 @@
     const liveY = m(185);
     // The stars that hold still, and each beat's that twinkle (those clear of the hills).
     const split = (list) => [dots(list.filter(([, y, , , beat]) => !beat || y >= liveY)), BEATS.map((d) => dots(list.filter(([, y, , , beat]) => beat === d && y < liveY)))];
-    const [skyStill, skyLive] = split(sky);
-    const [skyStillL, skyLiveL] = split(stars(rnd(53), 190, 320));
+    // The sky above the drawing when it is zoomed out (extra): still stars as thick as the sky's own, on both halves.
+    const above = (r) => Array.from({ length: Math.round(W * extra * 0.00037) }, () => [Number(f1(r() * W)), Number(f1(-r() * extra)), Number(f1(0.5 + r() * r() * 1.5)), 0.25 + r() * 0.75, 0]);
+    const [skyStill, skyLive] = split(sky.concat(above(rnd(59))));
+    const [skyStillL, skyLiveL] = split(stars(rnd(53), 190, 320).concat(above(rnd(61))));
     own.stars = `<g>${skyStillL}</g>`;
     // Christmas: each big pine drawn again over its own with its lights, one at a time in drawing order, so a pine in front
     // hides the lights of the one behind. A bulb that twinkles goes in its beat's own drawing on top, unless a pine in
@@ -607,7 +610,8 @@
     // Three drawings, one over the other: the sky and its still stars; the moon or the sun with its halo and rays, a drawing
     // of its own that the graphics card moves, so it can set behind the hills and rise (paint, above); and the land and the
     // lake. At Halloween the bats, between the moon and the hills, on a stage.
-    return layer(size, '', twice(W, [['all', `<rect width="${2 * W}" height="${H}" fill="url(#ovs-sky)"/>`], ['soft', `<g>${skyStill}</g>`, 'stars']], own))
+    // The sky's gradient runs from the top of what shows, the room above too, so it is one sky with no line in it.
+    return layer(size, '', twice(W, [['all', `<rect y="${f1(-extra)}" width="${2 * W}" height="${f1(H + extra)}" fill="url(#ovs-sky)"/>`], ['soft', `<g>${skyStill}</g>`, 'stars']], own))
       + live('ovs-disc', `<g transform="translate(${W} 0)"><circle cx="${mx}" cy="${f1(my)}" r="${k.glowR}" class="ovs-halo" fill="url(#ovs-glow)" opacity="${HAZE}"/>${beams}${moon(mx, my, k.moonR)}</g>`)
       + (holiday === 'halloween' ? stage(size, 'ovs-bats', bats(W + mx, m, k.moonR / 28)) : '')
       + layer(size, '', twice(W, [
@@ -695,9 +699,29 @@
   // A banner made wider or narrower is drawn for its new width at once, before the browser shows it at that width. Drawn a
   // moment later, the hill at the window's left edge showed where the old width had it, and then jumped.
   const sized = new ResizeObserver((list) => list.forEach((e) => lay(e.target, e.target.dataset.live)));
+  // Zoomed out on a narrower window ("looks like it's not zoomed out enough, i'm confused", then the banzoom mock's take A,
+  // "Do this"): Overview's picture never shows less than ZOOM_OUT of the lake's width. On a narrower window it gets smaller,
+  // its box lower at the banner's foot, and the room above is more of the same sky; on a wide window nothing changes. The
+  // room above in pixels, or 0.
+  const ZOOM_OUT = 2300;
+  const bandOf = (box, size) => {
+    if (size !== 'tall' || root.classList.contains('ovs-flat')) return 0;
+    const { width: w, height: h } = box.parentElement.getBoundingClientRect();
+    const H = SIZES[size].h;
+    if (!w || !h || w / Math.max(w / 3200, h / H) >= ZOOM_OUT) return 0;
+    return Math.max(0, Math.floor(h - (w * H) / ZOOM_OUT));
+  };
   const lay = (box, size) => {
+    const band = bandOf(box, size);
+    if (String(band) !== (box.dataset.band || '0')) {
+      box.classList.toggle('ovs-low', band > 0);
+      box.style.setProperty('--ovs-band', `${band}px`);
+      box.dataset.band = String(band);
+    }
     const fit = fitOf(box, SIZES[size].h);
-    if (fit === undefined || (box.dataset.fit === String(fit) && box.dataset.hol === holiday)) return;
+    // The room above in the drawing's units, for its sky and stars to carry on into.
+    const extra = band ? Math.round((band * SIZES[size].h) / box.getBoundingClientRect().height) : 0;
+    if (fit === undefined || (box.dataset.fit === String(fit) && box.dataset.hol === holiday && (box.dataset.extra || '0') === String(extra))) return;
     // The first time: it is watched for its size and for being in the window, its slow layers step on the beat, its
     // shooting star flies.
     if (!('live' in box.dataset)) {
@@ -707,14 +731,15 @@
       if (!still()) { beat(box, (now, at) => sway(box, now, at)); shoot(box); }
     }
     box.querySelectorAll(':scope > .ovs, :scope > .ovs-lives, :scope > .ovs-stage').forEach((e) => e.remove());
-    const key = `${picture} ${fit} ${holiday}`;
-    if (drawn[size]?.key !== key) drawn[size] = { key, html: PICTURES[picture](size, fit), near: Scene.near[size], shore: Scene.shore[size] };
+    const key = `${picture} ${fit} ${holiday} ${extra}`;
+    if (drawn[size]?.key !== key) drawn[size] = { key, html: PICTURES[picture](size, fit, extra), near: Scene.near[size], shore: Scene.shore[size] };
     const made = drawn[size];
     [Scene.near[size], Scene.shore[size]] = [made.near, made.shore]; // where this width's pines stand, for the lights, the monsters and the wind
     box.insertAdjacentHTML('afterbegin', made.html);
     vars(box);
     box.dataset.fit = String(fit);
     box.dataset.hol = holiday;
+    box.dataset.extra = String(extra);
     box.dispatchEvent(new CustomEvent('rabbidlab:scene', { bubbles: true }));
   };
   // Overview's now; another page's banner the first time its page opens, so pages never opened never draw one. Every

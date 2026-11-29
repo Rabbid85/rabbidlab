@@ -3,6 +3,9 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.470', [
+    'On a window that is not full width, the banner zooms out instead of cutting in close: the lake keeps its middle in view, with more sky and stars above it.',
+    'Rain and cloud grey the sky only. The hills, the trees and the lake keep their own colours.']],
   ['1.1.469', [
     'On a wide window that is not full width, a bare hill no longer shows at the bottom left of the banner. The lake stays open across the middle at every width.']],
   ['1.1.468', [
@@ -1516,6 +1519,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.470': ['2026-11-29', 'update', 'The banner zooms out on smaller windows'],
   '1.1.469': ['2026-11-29', 'fix', 'No bare hill on the banner'],
   '1.1.468': ['2026-11-29', 'update', 'New trees on the banner'],
   '1.1.467': ['2026-11-29', 'update', 'Banners drawn as pictures'],

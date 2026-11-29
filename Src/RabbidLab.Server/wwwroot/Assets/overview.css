@@ -9,6 +9,14 @@
 /* Its box is a size container, so what the graphics card moves by a distance can say it in the drawing's units: --u is
    one unit in pixels (the drawing is 3200 wide and 600 tall, 300 on the lower banners, and fills the box). */
 .ovb-art, .hero-art { position: absolute; inset: 0; z-index: -1; container-type: size; }
+/* Zoomed out on a narrower window (scene.js bandOf): the picture's box lower at the banner's foot, the same sky carried on
+   above it (its colours are on the page's root), the drawing free to paint past its top for the sky's gradient, its stars
+   and the moon's glow, and the grain and the shades laid over the whole banner as before. */
+.ovb-art.ovs-low { top: var(--ovs-band, 0px); }
+.ovb:has(> .ovs-low) { background: var(--sk-sky0, #03030c); }
+.ovs-low svg.ovs { overflow: visible; }
+.ovb-art.ovs-low::before, .ovb-art.ovs-low::after { top: calc(-1 * var(--ovs-band, 0px)); }
+.ovs-flat .ovb-art.ovs-low { top: 0; }
 /* The gradients and blurs the scenes share (scene.js), in a drawing that takes no room. */
 .ovs-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 /* A faint grain over the scene, so its fades show no steps; kept out of the drawing so its moving parts never redraw it. */

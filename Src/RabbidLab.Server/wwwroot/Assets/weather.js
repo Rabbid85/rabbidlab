@@ -44,7 +44,10 @@
   const moonlit = (size) => { const F = S.fit(size); return `<radialGradient id="wx-cmoon-${size}" gradientUnits="userSpaceOnUse" cx="2680" cy="${f1(F.m(130))}" r="${f1(460 * (F.moonR / 28))}">`
     + '<stop offset="0" class="wx-cmA"/><stop offset=".35" class="wx-cmB"/><stop offset="1" class="wx-cmC"/></radialGradient>'; };
   document.body.insertAdjacentHTML('beforeend', `<svg class="ovs-defs" aria-hidden="true" focusable="false"><defs>${moonlit('tall')}${moonlit('low')}`
-    + '<linearGradient id="wx-ocg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="wx-oc0"/><stop offset=".55" class="wx-oc0" stop-opacity=".6"/><stop offset=".85" class="wx-oc0" stop-opacity="0"/></linearGradient>'
+    // The overcast greys the sky only, gone before the far hills, so rain or cloud never greys the land, the trees and the
+    // lake ("let's not have FOG fuck the entire color of the photo"). Its rect starts a banner's height above the top, for
+    // the sky above a zoomed-out picture (overcast, below): the top half of the gradient is that room.
+    + '<linearGradient id="wx-ocg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="wx-oc0"/><stop offset=".5" class="wx-oc0"/><stop offset=".65" class="wx-oc0" stop-opacity=".6"/><stop offset=".74" class="wx-oc0" stop-opacity="0"/></linearGradient>'
     + `${blur('wx-fg', 34)}${blur('wx-ltb', 4)}</defs></svg>`);
 
   // A cloud: a flat base with round ends, and round bumps standing on its bottom line, so the bottom stays flat. heap: a
@@ -114,7 +117,7 @@
     }).join('');
     return set(rnd(13), n, 1380, 1720) + set(rnd(29), Math.round(n * 0.6), 20, 1000);
   };
-  const overcast = (size) => { const { H } = S.fit(size); return layer(size, 'wx-oc', `<rect width="3200" height="${H}" fill="url(#wx-ocg)"/>`); };
+  const overcast = (size) => { const { H } = S.fit(size); return layer(size, 'wx-oc', `<rect y="${-H}" width="3200" height="${2 * H}" fill="url(#wx-ocg)"/>`); };
 
   // Rain: three sheets of slanted streaks, the near ones longer, each sheet's streaks drawn twice one banner's height
   // apart, so the graphics card slides it down one height and starts again. n: how many streaks against mid's; len: how long.

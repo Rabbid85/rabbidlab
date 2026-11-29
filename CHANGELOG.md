@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.470 (2026-11-29)
+
+- On a window that is not full width, the banner zooms out instead of cutting in close: the lake keeps its middle in view, with more sky and stars above it.
+- Rain and cloud grey the sky only. The hills, the trees and the lake keep their own colours.
+
 ## 1.1.469 (2026-11-29)
 
 - On a wide window that is not full width, a bare hill no longer shows at the bottom left of the banner. The lake stays open across the middle at every width.

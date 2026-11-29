@@ -113,8 +113,10 @@
         const view = [(at.left + dx / dpr - m.e) / m.a, (at.top + dy / dpr - m.f) / m.d, dw / dpr / m.a, dh / dpr / m.d];
         return { x: dx, y: dy, w: dw, h: dh, bm: await picture(copy, dw, dh, view) };
       };
+      // A zoomed-out picture (scene.js bandOf) has sky above its box too: that is baked with it.
+      const band = box.classList.contains('ovs-low') ? parseFloat(getComputedStyle(box).getPropertyValue('--ovs-band')) || 0 : 0;
       jobs = [
-        ...stills.map((svg) => piece(alone(svg, defs), [0, 0, at.width, at.height]).then((s) => ({ ...s, svg }))),
+        ...stills.map((svg) => piece(alone(svg, defs), [0, -band, at.width, at.height + band]).then((s) => ({ ...s, svg }))),
         ...moving.map((el) => {
           const box2 = spread(el, at, el.matches('.ovs-shim') ? 6 : 3);
           if (!box2) return null;
