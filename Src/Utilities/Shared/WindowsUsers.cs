@@ -91,8 +91,14 @@ public sealed class AccountOrder
     public const string Services = "services";
     public const string ServiceDo = "service-do";
 
-    /// <summary>One PowerShell command as SYSTEM (Query), in the folder the last one ended in (Name). The answer has its output and that folder.</summary>
+    /// <summary>
+    /// One PowerShell command (Query), in the folder the last one ended in (Name): as SYSTEM, or with Space "user" as
+    /// someone who is signed in (FullName, DOMAIN\name). The answer has its output and that folder.
+    /// </summary>
     public const string Shell = "shell";
+
+    /// <summary>A read (the client's Events.cs): the newest events of the logs in Space, of the levels in Name, from the last Query hours.</summary>
+    public const string Events = "events";
 
     [DataMember(Name = "id")] public string? Id { get; set; }
     [DataMember(Name = "action")] public string? Action { get; set; }

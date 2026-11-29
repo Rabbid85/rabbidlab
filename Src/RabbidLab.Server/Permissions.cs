@@ -20,6 +20,7 @@ public static class Permissions
     public const string Processes = "seats.processes";
     public const string Services = "seats.services";
     public const string Shell = "seats.shell";
+    public const string Events = "seats.events";
     public const string SessionsView = "sessions.view";
     public const string SessionsSignOut = "sessions.signout";
     public const string UpdatesView = "updates.view";
@@ -108,7 +109,8 @@ public static class Permissions
             new(Workflows, "Manage workflows", "Automated steps that run on computers when an event occurs or on a schedule."),
             new(Processes, "View and end processes", "The Tools tab of a computer: what is running on it now, and End on a process. Each process ended is recorded in the activity log."),
             new(Services, "Manage services", "The Tools tab of a computer: its services, and Start, Stop and Restart. Each change is recorded in the activity log."),
-            new(Shell, "Use the command line", "The Tools tab of a computer: run PowerShell commands on it as SYSTEM and see what they write. This permission can run any code on the computer. Each command is recorded in the activity log."),
+            new(Events, "View the event log", "The Tools tab of a computer: its Windows event logs (System, Application and Security), newest first, to filter and read."),
+            new(Shell, "Use the command line", "The Tools tab of a computer: run PowerShell commands on it as SYSTEM, or as whoever is signed in to it, and see what they write. This permission can run any code on the computer. Each command is recorded in the activity log."),
         ]),
         new("network", "Network", "globe",
         [

@@ -7,8 +7,8 @@ namespace RabbidLab.Server;
 /// The live tools on a computer in Devices: its processes and its services as they are now, ending a process, and
 /// starting, stopping or restarting a service. Each tool has its own permission, reaches only computers in the tiers of
 /// the role that allows it (Tiers.cs), and goes down the client's open request (ClientCommands), so nothing listens on
-/// the computer. Looking is a read. A change takes a fresh confirmation of who's asking (Confirm.cs) and is written to
-/// the activity log and to the computer's own activity.
+/// the computer. Looking is a read, the event log included. A change takes a fresh confirmation of who's asking
+/// (Confirm.cs) and is written to the activity log and to the computer's own activity.
 /// </summary>
 public static class ToolsApi
 {
@@ -19,6 +19,13 @@ public static class ToolsApi
     public static readonly Version ShellFrom = new(1, 1, 461);
 
     public const int MostCommand = 4000;
+
+    /// <summary>The first client that reads the event log, and that runs a command as someone who is signed in.</summary>
+    public static readonly Version EventsFrom = new(1, 1, 462);
+    public static readonly Version AsUserFrom = new(1, 1, 462);
+
+    private static readonly string[] Logs = ["System", "Application", "Security"];
+    private static readonly int[] Hours = [1, 24, 168];
 
     private static readonly string[] Verbs = ["start", "stop", "restart"];
 
@@ -81,8 +88,30 @@ public static class ToolsApi
             return Results.Ok(new { status = answer.State, display = answer.Detail });
         });
 
-        // One command on the computer's own command line, as SYSTEM. It can run anything there, so it takes its own permission
-        // and a fresh confirmation, and what was typed is in the activity log word for word.
+        // The newest events of the computer's logs: which logs, which levels (1 critical to 4 information) and how far
+        // back. A read, like the processes.
+        app.MapGet("/api/clients/{id}/tools/events", async (string id, string? logs, string? levels, int? hours, HttpContext context, Clients clients, ClientCommands commands) =>
+        {
+            const StringSplitOptions tidy = StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries;
+            List<string> wanted = [.. (logs ?? "").Split(',', tidy).Select(l => Logs.FirstOrDefault(n => n.Equals(l, StringComparison.OrdinalIgnoreCase))).OfType<string>().Distinct()];
+            List<int> of = [.. (levels ?? "").Split(',', tidy).Select(t => (int) Whole(t)).Where(n => n is >= 1 and <= 4).Distinct().Order()];
+            var back = Hours.Contains(hours ?? 24) ? hours ?? 24 : 24;
+            var order = new AccountOrder
+            {
+                Action = AccountOrder.Events, Space = string.Join(',', wanted.Count == 0 ? [.. Logs] : wanted), Name = string.Join(',', of.Count == 0 ? [1, 2, 3] : of),
+                Query = back.ToString(CultureInfo.InvariantCulture),
+            };
+            var (_, answer, refused) = await Ask(context, id, Permissions.Events, false, order, clients, commands, from: EventsFrom);
+            return refused ?? Results.Ok(new
+            {
+                events = (answer!.Rows ?? []).Where(r => r.Count >= 6).Select(r => new { log = r[0], level = r[1], at = r[2], source = r[3], id = Whole(r[4]), text = r[5] }),
+                more = answer.More, warning = answer.Warning,
+            });
+        });
+
+        // One command on the computer's own command line, as SYSTEM or as someone who is signed in to it. It can run
+        // anything there, so it takes its own permission and a fresh confirmation, and what was typed is in the activity
+        // log word for word, with who it ran as.
         app.MapPost("/api/clients/{id}/tools/shell", async (string id, ShellForm form, HttpContext context, Clients clients, ClientCommands commands, ActivityLog log, DeviceActivity activity) =>
         {
             var command = form.Command?.Trim() ?? "";
@@ -91,14 +120,18 @@ public static class ToolsApi
                 return Results.BadRequest(new { error = $"Enter a command of up to {MostCommand:N0} characters." });
             }
             var folder = form.Folder?.Trim() is { Length: > 0 and <= 260 } typed ? typed : null;
-            var (c, answer, refused) = await Ask(context, id, Permissions.Shell, true, new AccountOrder { Action = AccountOrder.Shell, Query = command, Name = folder }, clients, commands, sent =>
-                log.Record(context, "clients", "tools.shell", $"Could not run a command on {sent.Computer}", "failed", $"{command} ({sent.Why})"), ShellFrom);
+            var asUser = form.As == "user";
+            var user = asUser && form.User?.Trim() is { Length: > 0 and <= 256 } named ? named : null;
+            var who = asUser ? $" as {user ?? "the signed-in user"}" : "";
+            var (c, answer, refused) = await Ask(context, id, Permissions.Shell, true,
+                new AccountOrder { Action = AccountOrder.Shell, Query = command, Name = folder, Space = asUser ? "user" : null, FullName = user }, clients, commands, sent =>
+                    log.Record(context, "clients", "tools.shell", $"Could not run a command on {sent.Computer}{who}", "failed", $"{command} ({sent.Why})"), asUser ? AsUserFrom : ShellFrom);
             if (refused is not null)
             {
                 return refused;
             }
-            log.Record(context, "clients", "tools.shell", $"Ran a command on {c!.Computer}", "ok", command);
-            activity.Note(c.Id, DeviceActivity.Task, "Command run", command.Length > 200 ? command[..200] + "…" : command, By(context));
+            log.Record(context, "clients", "tools.shell", $"Ran a command on {c!.Computer}{who}", "ok", command);
+            activity.Note(c.Id, DeviceActivity.Task, $"Command run{who}", command.Length > 200 ? command[..200] + "…" : command, By(context));
             return Results.Ok(new { output = answer!.Detail ?? "", folder = answer.State, exit = answer.Exit, warning = answer.Warning });
         });
     }
@@ -165,5 +198,5 @@ public sealed record EndForm(int Pid, string? Name);
 /// <summary>The service, and start, stop or restart.</summary>
 public sealed record ServiceForm(string? Name, string? What);
 
-/// <summary>The command, and the folder the last one ended in.</summary>
-public sealed record ShellForm(string? Command, string? Folder);
+/// <summary>The command, the folder the last one ended in, and with As "user" who it runs as (User, DOMAIN\name): someone signed in to the computer.</summary>
+public sealed record ShellForm(string? Command, string? Folder, string? As = null, string? User = null);

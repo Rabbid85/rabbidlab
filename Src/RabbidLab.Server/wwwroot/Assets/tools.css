@@ -24,7 +24,7 @@
   .tools-nav button { width: auto; }
   .tools-pane { padding-left: 0; }
 }
-/* The command line: who it runs as, then what was typed and what came back, and the line to type on. It grows with
+/* The command line: what was typed and what came back, and the line to type on. It grows with
    what it holds, so the panel is the one thing that scrolls. */
 .tools-as { min-width: 0; color: var(--muted); font-size: 13px; }
 .tools-as b { color: var(--title); }
@@ -38,3 +38,46 @@
 .tools-term form { display: flex; align-items: center; gap: 8px; }
 .tools-term form span { color: #FFFFFF; white-space: nowrap; }
 .tools-term input { flex: 1; min-width: 0; height: 24px; padding: 0; border: 0; outline: 0; border-radius: 0; background: none; color: #FFFFFF; font: inherit; }
+/* Processes and Services: a tick on each row and one menu button at its end; Actions in the bar is for the ticked rows.
+   A click on a row ticks it. */
+.tools-pane .tk { display: grid; place-items: center; align-self: stretch; cursor: pointer; }
+.tools-pane .tk input { margin: 0; accent-color: var(--accent); }
+.tools-pane .table .tr:not(.th) { cursor: pointer; }
+.tools-pane .table .tr.picked { background: #141827; }
+.tools-more { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--muted); }
+.tools-more:hover, .tools-more[aria-expanded="true"] { background: #1A1D2B; color: var(--title); }
+.tools-more svg { width: 16px; height: 16px; }
+.tools-acts { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.tools-acts[hidden] { display: none; }
+.tools-acts .chev { width: 12px; height: 12px; }
+.tools-acts .cnt { display: inline-grid; min-width: 19px; height: 19px; place-items: center; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; }
+.tools-acts .cnt[hidden] { display: none; }
+/* The command line's tabs: SYSTEM and each person signed in, on the window's top edge. The one that is on joins it. */
+.tools-runs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 -1px 10px; }
+.tools-runs button { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 9px 9px 0 0; background: none;
+  color: var(--muted); font-size: 13px; font-weight: 600; }
+.tools-runs button:hover { color: var(--title); }
+.tools-runs button[aria-selected="true"] { z-index: 1; border-color: var(--line); background: #05060A; color: #FFFFFF; }
+.tools-runs svg { width: 15px; height: 15px; }
+/* The event log: the filter's chips in the bar, how many, then a row for each event. The open one has the whole message
+   under it. */
+.tools-bar:has(.fchips) { flex-wrap: wrap; }
+.tools-count { display: flex; align-items: center; gap: 14px; min-height: 30px; margin: 0 0 6px; padding: 0 4px; color: var(--muted); font-size: 12.5px; }
+.tools-ev { display: grid; grid-template-columns: 104px 124px minmax(0, 1fr) 52px minmax(0, 2.2fr); align-items: center; gap: 12px; min-height: 40px; padding: 0 4px; border-top: 1px solid var(--line);
+  color: var(--text); font-size: 13.5px; cursor: pointer; }
+.tools-ev:hover, .tools-ev.on { background: color-mix(in srgb, var(--accent-line) 8%, transparent); }
+.tools-ev > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tools-ev .ubadge { justify-self: start; margin: 0; overflow: visible; }
+.tools-ev-th { min-height: 32px; border-top: 0; color: var(--muted); font-size: 12.5px; cursor: default; }
+.tools-ev-th:hover { background: none; }
+.tools-ev-id { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tools-ev-none { margin: 0; padding: 18px 4px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; }
+.tools-ev-more { display: grid; gap: 12px; padding: 4px 4px 16px 120px; background: color-mix(in srgb, var(--accent-line) 8%, transparent); }
+.tools-ev-more p { margin: 0; color: var(--title); font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tools-ev-more dl { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 5px 12px; margin: 0; font-size: 13px; }
+.tools-ev-more dt { color: var(--muted); }
+.tools-ev-more dd { margin: 0; color: var(--text); }
+.tools-ev-acts { display: flex; gap: 8px; }
+.tools-ev-acts .small { display: inline-flex; align-items: center; gap: 7px; }
+.tools-ev-acts svg { width: 14px; height: 14px; }
+@media (max-width: 1250px) { .tools-ev-more { padding-left: 4px; } }

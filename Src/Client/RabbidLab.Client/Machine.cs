@@ -29,6 +29,26 @@ internal static class Machine
         return found.Count == 0 ? null : string.Join(", ", found.Distinct(StringComparer.OrdinalIgnoreCase));
     }
 
+    /// <summary>The session of someone signed in (DOMAIN\name), or of the first person signed in when no name is given; null for none.</summary>
+    public static int? SessionOf(string? user)
+    {
+        foreach (var session in Sessions())
+        {
+            var name = Ask(session, UserName);
+            if (string.IsNullOrEmpty(name))
+            {
+                continue;
+            }
+            var domain = Ask(session, DomainName);
+            var full = string.IsNullOrEmpty(domain) ? name! : $"{domain}\\{name}";
+            if (string.IsNullOrWhiteSpace(user) || string.Equals(full, user!.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return session;
+            }
+        }
+        return null;
+    }
+
     /// <summary>The sessions someone is signed in to and using now, at the screen or over Remote Desktop; not the services' own.</summary>
     public static List<int> Sessions()
     {

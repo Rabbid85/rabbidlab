@@ -1,22 +1,29 @@
 // Devices: the Tools tab of a computer's panel. The tools are listed down the left and the open one fills the rest:
-// Processes (what is running now, and End), Services (Start, Stop, Restart) and Command line (one PowerShell command
-// at a time, as SYSTEM). Each is its own permission, works only
-// on computers in the tiers the person's roles reach (tiers.js), and asks the computer's client over the request it
-// keeps open. The lists are live while they show and stop when they don't. The page itself is console.js.
+// Processes (what is running now, and End), Services (Start, Stop, Restart), Command line (one PowerShell command at
+// a time, as SYSTEM or as someone who is signed in) and Event log (the newest events, to filter and read). Each is its
+// own permission, works only on computers in the tiers the person's roles reach (tiers.js), and asks the computer's
+// client over the request it keeps open. The lists are live while they show and stop when they don't. The page itself
+// is console.js.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
-  const { $, esc, svg, send, get, toast, has, panel, section, none } = R;
+  const { $, esc, svg, send, get, toast, sure, clock, has, panel, section, none } = R;
 
-  const TOOLS = [['processes', 'Processes', 'activity', 'seats.processes', 3000], ['services', 'Services', 'gear', 'seats.services', 8000], ['shell', 'Command line', 'code', 'seats.shell', 0]];
-  const HOME = 'C:\\Windows\\System32'; // where the command line starts, until the computer says where a command ended
+  // id, name, icon, permission, and how often it is read again while it shows (0: never by itself)
+  const TOOLS = [['processes', 'Processes', 'activity', 'seats.processes', 3000], ['services', 'Services', 'gear', 'seats.services', 8000], ['shell', 'Command line', 'code', 'seats.shell', 0],
+    ['events', 'Event log', 'history', 'seats.events', 20000]];
   const SLOW = 12000; // how soon a list that could not be read is tried again
+  const HOME = 'C:\\Windows\\System32'; // where SYSTEM's command line starts, until the computer says where a command ended
   const mine = () => TOOLS.filter((t) => has(t[3]));
-  // The command line of one computer: what was typed and what came back, the folder it is in, and what was typed before.
-  const newShell = () => ({ lines: [], folder: '', busy: false, typed: [], at: -1 });
-  const st = { id: '', tool: '', find: '', rows: { processes: null, services: null }, error: '', sure: 0, busy: {}, timer: 0, reading: false, shell: newShell() };
+  // The command line of one computer: who it runs as now, and a session for each (its lines, its folder, what was typed).
+  const newShell = () => ({ who: 'system', of: {} });
+  // The event log's filter (no log ticked is every log), the event that is open, and what the computer said of its answer.
+  const newEvents = () => ({ logs: new Set(), levels: new Set(['1', '2', '3']), hours: 24, open: -1, more: false, warning: '' });
+  const st = { id: '', tool: '', find: '', rows: {}, error: '', busy: {}, picked: new Set(), timer: 0, reading: false, shell: newShell(), ev: newEvents() };
   const computer = () => D.computers().find((c) => c.id === st.id);
   const showing = () => !!st.id && panel.shows('seats', st.id) && !!panel.body.querySelector('#tools-pane');
+  const url = (path) => `/api/clients/${encodeURIComponent(st.id)}/tools/${path}`;
+  const failed = (what, e) => { if (!e.cancelled) toast(what, e.message, { tone: 'warn' }); };
 
   // --- The tab ----------------------------------------------------------------------------------------------------------
   const tabs0 = D.hooks.seatTabs;
@@ -24,7 +31,7 @@
   const pane0 = D.hooks.seatPane;
   D.hooks.seatPane = (c, tab) => {
     if (tab !== 'tools') {
-      if (st.id) stop();
+      stop();
       return pane0 ? pane0(c, tab) : null;
     }
     const reach = mine().filter((t) => D.reaches(t[3], c));
@@ -34,7 +41,8 @@
       return section(`${svg('lock')}Your roles cannot work on ${esc(c.computer)}`, `<p class="dw-how">${esc(`${c.computer} is in tier ${c.tier}${c.tierBy ? `, where ${c.tierBy} put it${c.tierWhy ? ` (${c.tierWhy})` : ''}` : ''}. A role works only on computers in its own tier and the tiers below it.`)}</p>`
         + '<p class="dw-how">You can still read its details, software, updates and activity.</p>');
     }
-    if (st.id !== c.id) Object.assign(st, { id: c.id, tool: reach[0][0], find: '', rows: { processes: null, services: null }, error: '', sure: 0, busy: {}, shell: newShell() });
+    // Another computer starts clean. The same one keeps what it had: its lists, its ticks and its command line.
+    if (st.id !== c.id) Object.assign(st, { id: c.id, tool: reach[0][0], find: '', rows: {}, error: '', busy: {}, picked: new Set(), shell: newShell(), ev: newEvents() });
     if (!reach.some((t) => t[0] === st.tool)) st.tool = reach[0][0];
     // The panel is drawn after this returns. Drawn again with nothing changed, the tool that is open is left as it is.
     queueMicrotask(() => { const pane = panel.body.querySelector('#tools-pane'); if (pane && !pane.firstChild) mount(); });
@@ -42,104 +50,182 @@
       + `${D.reaches(perm, c) ? '' : ' disabled data-tip="Above your tier"'}>${svg(icon)}${label}</button>`).join('')}</nav><div class="tools-pane" id="tools-pane"></div></div>`;
   };
 
-  // --- The open tool ----------------------------------------------------------------------------------------------------
+  // --- Processes and Services: a tick and one menu button on each row, and Actions in the bar for the ticked rows ---------
   const words = { Running: ['online', 'Running'], Stopped: ['offline', 'Stopped'], StartPending: ['waiting', 'Starting'], StopPending: ['waiting', 'Stopping'], Paused: ['waiting', 'Paused'],
     PausePending: ['waiting', 'Pausing'], ContinuePending: ['waiting', 'Resuming'] };
+  const VERBS = [['restart', 'Restart', 'Restarting', 'restarted'], ['stop', 'Stop', 'Stopping', 'stopped'], ['start', 'Start', 'Starting', 'started']];
   const mb = (bytes) => `${Math.round(bytes / 1048576).toLocaleString()} MB`;
+  const key = (r) => String(st.tool === 'processes' ? r.pid : r.name);
+  const named = (r) => (st.tool === 'processes' ? r.name : r.display);
+  const count = (n, one, many) => (n === 1 ? `1 ${one}` : `${n.toLocaleString()} ${many}`);
+  // What a service takes now: nothing while it is being changed.
+  const takes = (s) => (st.busy[`s${s.name}`] ? [] : s.status === 'Running' ? (s.canStop ? ['restart', 'stop'] : []) : s.status === 'Stopped' && s.start !== 'Disabled' ? ['start'] : []);
+  const lead = () => ({ w: 18, head: '<label class="tk"><input type="checkbox" data-tools-pick-all aria-label="Select all"></label>',
+    cell: (r) => `<label class="tk"><input type="checkbox" data-tools-pick="${esc(key(r))}" aria-label="Select ${esc(named(r))}"></label>` });
+  const tail = () => ({ w: 34, cell: (r) => `<button type="button" class="tools-more" data-tools-more="${esc(key(r))}" data-tip="Actions" aria-label="Actions for ${esc(named(r))}" aria-haspopup="menu">${svg('dots')}</button>` });
+  const row = (r) => ` data-tools-row="${esc(key(r))}"`;
   const grids = {
     processes: (el, rows) => R.grid({
-      el, key: 'tools-processes', headButton: true, sort: { key: 'cpu', dir: -1 }, redraw: draw, empty: st.find ? 'No process matches.' : 'No processes.',
+      el, key: 'tools-processes', headButton: true, sort: { key: 'cpu', dir: -1 }, redraw: draw, empty: st.find ? 'No process matches.' : 'No processes.', lead, tail, row,
       cols: [
-        { key: 'name', label: 'Name', w: 160, fixed: true, get: (p) => p.name, cell: (p) => `<b class="ell">${esc(p.name)}</b>` },
-        { key: 'pid', label: 'PID', w: 55, on: true, get: (p) => p.pid, text: (p) => String(p.pid), cell: (p) => `<span class="muted">${p.pid}</span>` },
-        { key: 'user', label: 'User', w: 130, on: true, get: (p) => p.user || '', cell: (p) => `<span class="muted ell">${esc(p.user || '-')}</span>` },
-        { key: 'cpu', label: 'CPU', w: 60, on: true, get: (p) => p.cpu, text: (p) => `${p.cpu.toFixed(1)}%`, cell: (p) => `<span class="tools-num${p.cpu >= 25 ? ' hot' : ''}">${p.cpu.toFixed(1)}%</span>` },
-        { key: 'memory', label: 'Memory', w: 75, on: true, get: (p) => p.memory, text: (p) => mb(p.memory), cell: (p) => `<span class="tools-num">${mb(p.memory)}</span>` },
+        { key: 'name', label: 'Name', w: 170, fixed: true, get: (p) => p.name, cell: (p) => `<b class="ell">${esc(p.name)}</b>` },
+        { key: 'pid', label: 'PID', w: 60, on: true, get: (p) => p.pid, text: (p) => String(p.pid), cell: (p) => `<span class="muted">${p.pid}</span>` },
+        { key: 'user', label: 'User', w: 150, on: true, get: (p) => p.user || '', cell: (p) => `<span class="muted ell">${esc(p.user || '-')}</span>` },
+        { key: 'cpu', label: 'CPU', w: 70, on: true, get: (p) => p.cpu, text: (p) => `${p.cpu.toFixed(1)}%`,
+          cell: (p) => (st.busy[`p${p.pid}`] ? '<span class="state waiting">Ending</span>' : `<span class="tools-num${p.cpu >= 25 ? ' hot' : ''}">${p.cpu.toFixed(1)}%</span>`) },
+        { key: 'memory', label: 'Memory', w: 85, on: true, get: (p) => p.memory, text: (p) => mb(p.memory), cell: (p) => `<span class="tools-num">${mb(p.memory)}</span>` },
         { key: 'path', label: 'Path', w: 320, get: (p) => p.path || '', cell: (p) => `<span class="muted ell">${esc(p.path || '-')}</span>` },
       ],
-      // End asks once more on the button itself.
-      tail: () => ({ w: 150, cell: (p) => `<span class="acts"><button type="button" class="small${st.sure === p.pid ? ' danger solid' : ''}" data-tools-end="${p.pid}"${st.busy[`p${p.pid}`] ? ' disabled' : ''}>`
-        + `${st.busy[`p${p.pid}`] ? 'Ending' : st.sure === p.pid ? `End ${esc(p.name)}?` : 'End'}</button></span>` }),
     }).draw(rows),
     services: (el, rows) => R.grid({
-      el, key: 'tools-services', headButton: true, sort: { key: 'display', dir: 1 }, redraw: draw, empty: st.find ? 'No service matches.' : 'No services.',
+      el, key: 'tools-services', headButton: true, sort: { key: 'display', dir: 1 }, redraw: draw, empty: st.find ? 'No service matches.' : 'No services.', lead, tail, row,
       cols: [
-        { key: 'display', label: 'Name', w: 200, fixed: true, get: (s) => s.display, cell: (s) => `<b class="ell">${esc(s.display)}</b>` },
-        { key: 'name', label: 'Service', w: 120, on: true, get: (s) => s.name, cell: (s) => `<span class="muted ell">${esc(s.name)}</span>` },
-        { key: 'status', label: 'Status', w: 90, on: true, get: (s) => (words[s.status] || ['', s.status])[1],
+        { key: 'display', label: 'Name', w: 230, fixed: true, get: (s) => s.display, cell: (s) => `<b class="ell">${esc(s.display)}</b>` },
+        { key: 'name', label: 'Service', w: 140, on: true, get: (s) => s.name, cell: (s) => `<span class="muted ell">${esc(s.name)}</span>` },
+        { key: 'status', label: 'Status', w: 100, on: true, get: (s) => (words[s.status] || ['', s.status])[1],
           cell: (s) => (st.busy[`s${s.name}`] ? `<span class="state waiting">${st.busy[`s${s.name}`]}</span>` : `<span class="state ${(words[s.status] || ['waiting'])[0]}">${esc((words[s.status] || ['', s.status])[1])}</span>`) },
-        { key: 'start', label: 'Startup', w: 125, on: true, get: (s) => s.start || '', cell: (s) => `<span class="muted">${esc(s.start || '-')}</span>` },
+        { key: 'start', label: 'Startup', w: 150, on: true, get: (s) => s.start || '', cell: (s) => `<span class="muted">${esc(s.start || '-')}</span>` },
       ],
-      tail: () => ({ w: 140, cell: (s) => {
-        const off = st.busy[`s${s.name}`] ? ' disabled' : '';
-        const act = (what, label, no = false) => `<button type="button" class="small" data-tools-svc="${what}" data-name="${esc(s.name)}" data-display="${esc(s.display)}"${off || (no ? ' disabled' : '')}>${label}</button>`;
-        return `<span class="acts">${s.status === 'Running' ? act('restart', 'Restart', !s.canStop) + act('stop', 'Stop', !s.canStop) : s.status === 'Stopped' ? act('start', 'Start', s.start === 'Disabled') : ''}</span>`;
-      } }),
     }).draw(rows),
   };
-  const shown = () => {
+  const listed = () => {
     const q = st.find.trim().toLowerCase();
     const rows = st.rows[st.tool] || [];
     return !q ? rows : rows.filter((r) => (st.tool === 'processes' ? `${r.name} ${r.pid} ${r.user}` : `${r.display} ${r.name}`).toLowerCase().includes(q));
   };
+  // The ticks, and the number on Actions, without drawing the list again.
+  const drawPicked = () => {
+    const el = panel.body.querySelector('#tools-grid');
+    if (el) R.grid.ticks(el, 'toolsPick', st.picked);
+    const acts = panel.body.querySelector('#tools-acts');
+    if (!acts) return;
+    const n = st.picked.size;
+    acts.disabled = !n;
+    acts.dataset.tip = n ? `${n.toLocaleString()} selected` : 'Select rows first';
+    acts.querySelector('.cnt').hidden = !n;
+    acts.querySelector('.cnt').textContent = n.toLocaleString();
+  };
   function draw() {
     const el = panel.body.querySelector('#tools-grid');
-    if (el && st.rows[st.tool]) grids[st.tool](el, shown());
+    if (!el || !grids[st.tool] || !st.rows[st.tool]) return;
+    grids[st.tool](el, listed());
+    drawPicked();
   }
-  // The pane of the open tool: its bar, then the list, or why there isn't one.
-  const mount = () => {
-    const pane = panel.body.querySelector('#tools-pane');
-    if (!pane) return;
-    if (st.tool === 'shell') { mountShell(pane); return; }
-    const label = TOOLS.find((t) => t[0] === st.tool)[1].toLowerCase();
-    pane.innerHTML = `<div class="fbar tools-bar"><span class="fcombo"><input type="search" id="tools-find" autocomplete="off" spellcheck="false" placeholder="Filter ${label}" aria-label="Filter ${label}" value="${esc(st.find)}"></span>`
+  // One change for each row, one after another. The first asks who's there when that is due; when that is refused the
+  // rest are left. busy: what its row says meanwhile.
+  const each = async (list, mark, busy, change) => {
+    let done = 0;
+    let wrong = null;
+    for (const r of list) {
+      st.busy[mark(r)] = busy;
+      draw();
+      try {
+        await D.confirmed(() => change(r));
+        done++;
+      } catch (e) {
+        wrong = e;
+      }
+      delete st.busy[mark(r)];
+      if (wrong?.cancelled) break;
+    }
+    st.picked.clear();
+    return [done, wrong];
+  };
+  const doServices = async (list, what) => {
+    const c = computer();
+    const [, , doing, did] = VERBS.find((v) => v[0] === what);
+    if (!c || !list.length) return;
+    const [done, wrong] = await each(list, (s) => `s${s.name}`, doing, (s) => send(url('services/do'), { name: s.name, what }));
+    if (done) toast(list.length === 1 ? `${list[0].display} was ${did} on ${c.computer}.` : `${count(done, 'service was', 'services were')} ${did} on ${c.computer}.`);
+    if (wrong) failed(list.length === 1 ? `Could not ${what} ${list[0].display} on ${c.computer}.` : `Could not ${what} ${count(list.length - done, 'service', 'services')} on ${c.computer}.`, wrong);
+    again(0);
+  };
+  // Ending asks first, in the app's own window.
+  const endProcesses = (list) => {
+    const c = computer();
+    if (!c || !list.length) return;
+    const one = list.length === 1;
+    sure(one ? `End ${list[0].name}?` : `End ${count(list.length, 'process', 'processes')}?`, one ? `It closes on ${c.computer} at once, and anything not saved in it is lost.`
+      : `${list.slice(0, 6).map((p) => p.name).join(', ')}${list.length > 6 ? ` and ${list.length - 6} more` : ''}. They close on ${c.computer} at once, and anything not saved in them is lost.`, 'End', async () => {
+      const [done, wrong] = await each(list, (p) => `p${p.pid}`, true, (p) => send(url('processes/end'), { pid: p.pid, name: p.name }));
+      if (done) toast(one ? `${list[0].name} was ended on ${c.computer}.` : `${count(done, 'process was', 'processes were')} ended on ${c.computer}.`);
+      if (wrong) failed(one ? `Could not end ${list[0].name} on ${c.computer}.` : `Could not end ${count(list.length - done, 'process', 'processes')} on ${c.computer}.`, wrong);
+      again(0);
+    });
+  };
+  // The menu for these rows: one row's, from its own button, or the ticked rows', from Actions.
+  const openMenu = (button, list) => {
+    if (st.tool === 'processes') {
+      R.actions.open(button, { items: [{ act: 'end', label: list.length === 1 ? 'End process…' : `End ${count(list.length, 'process', 'processes')}…`, danger: true }], pick: () => endProcesses(list) });
+      return;
+    }
+    R.actions.open(button, {
+      items: VERBS.map(([act, label]) => ({ act, label, disabled: !list.some((s) => takes(s).includes(act)) })),
+      pick: (what) => doServices(list.filter((s) => takes(s).includes(what)), what),
+    });
+  };
+  const mountList = (pane) => {
+    const name = TOOLS.find((t) => t[0] === st.tool)[1].toLowerCase();
+    pane.innerHTML = `<div class="fbar tools-bar"><span class="fcombo"><input type="search" id="tools-find" autocomplete="off" spellcheck="false" placeholder="Filter ${name}" aria-label="Filter ${name}" value="${esc(st.find)}"></span>`
+      + `<button type="button" class="small tools-acts" id="tools-acts" aria-haspopup="menu" disabled data-tip="Select rows first">Actions<b class="cnt" hidden></b>${svg('chevron-down', 'chev')}</button>`
       + '<span class="tools-live" id="tools-live"><i></i>Live</span></div>'
       + (st.rows[st.tool] ? '<div class="table" id="tools-grid"></div>' : st.error ? none(st.error) : '<div id="tools-wait"></div>');
     const wait = pane.querySelector('#tools-wait');
     if (wait) R.skeleton(wait, 'rows', 6);
-    pane.querySelector('#tools-live').hidden = !st.rows[st.tool] || !!st.error;
+    pane.querySelector('#tools-live').hidden = !st.rows[st.tool];
+    pane.querySelector('#tools-acts').hidden = !st.rows[st.tool];
     draw();
-    if (!st.timer && !st.reading) read();
   };
 
-  // --- The command line -------------------------------------------------------------------------------------------------
-  const term = () => st.shell.lines.map(([kind, text]) => `<div class="tools-l-${kind}">${esc(text)}</div>`).join('') + (st.shell.busy ? '<div class="tools-l-note">Running…</div>' : '');
-  const prompt = () => `PS ${st.shell.folder || HOME}>`;
-  function mountShell(pane) {
-    pane.innerHTML = `<div class="fbar tools-bar"><span class="tools-as">Runs as <b>SYSTEM</b> on ${esc(computer()?.computer || 'the computer')}. Every command is recorded in the activity log.</span>`
-      + '<button type="button" class="tlink" id="tools-clear">Clear</button></div>'
-      + `<div class="tools-term" id="tools-term"><div id="tools-out">${term()}</div><form id="tools-shell"><span id="tools-prompt">${esc(prompt())}</span>`
-      + `<input id="tools-cmd" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="4000" aria-label="Command"${st.shell.busy ? ' disabled' : ''}></form></div>`;
+  // --- The command line: a tab for SYSTEM and one for each person signed in, each with a session of its own ----------------
+  const people = () => (computer()?.user || '').split(',').map((u) => u.trim()).filter(Boolean);
+  const session = () => {
+    const sh = st.shell;
+    if (sh.who !== 'system' && !people().includes(sh.who) && !sh.of[sh.who]?.busy) sh.who = 'system'; // they signed out
+    return (sh.of[sh.who] ||= { lines: [], folder: '', typed: [], at: -1, busy: false });
+  };
+  const term = (s) => s.lines.map(([kind, text]) => `<div class="tools-l-${kind}">${esc(text)}</div>`).join('') + (s.busy ? '<div class="tools-l-note">Running…</div>' : '');
+  // Someone's own command line starts in their profile folder, which the computer names with the first answer.
+  const prompt = (s) => `PS${s.folder || st.shell.who === 'system' ? ` ${s.folder || HOME}` : ''}>`;
+  const runs = () => ['system', ...people()].map((who) => `<button type="button" role="tab" data-tools-as="${esc(who)}" aria-selected="${who === st.shell.who}">${svg(who === 'system' ? 'shield' : 'user')}${esc(who === 'system' ? 'SYSTEM' : who)}</button>`).join('');
+  const mountShell = (pane) => {
+    const s = session();
+    pane.innerHTML = '<div class="fbar tools-bar"><span class="tools-as">Every command is recorded in the activity log.</span><button type="button" class="tlink" id="tools-clear">Clear</button></div>'
+      + `<div class="tools-runs" id="tools-runs" role="tablist" aria-label="Runs as">${runs()}</div>`
+      + `<div class="tools-term" id="tools-term"><div id="tools-out">${term(s)}</div><form id="tools-shell"><span id="tools-prompt">${esc(prompt(s))}</span>`
+      + `<input id="tools-cmd" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="4000" aria-label="Command"${s.busy ? ' disabled' : ''}></form></div>`;
     panel.body.scrollTop = 1e9; // the line to type on, at the foot: the panel is the one thing that scrolls
-  }
+  };
   const drawShell = () => {
     const out = panel.body.querySelector('#tools-out');
     if (!out) return;
-    out.innerHTML = term();
-    $('tools-prompt').textContent = prompt();
-    $('tools-cmd').disabled = st.shell.busy;
+    const s = session();
+    out.innerHTML = term(s);
+    $('tools-runs').innerHTML = runs();
+    $('tools-prompt').textContent = prompt(s);
+    $('tools-cmd').disabled = s.busy;
     panel.body.scrollTop = 1e9;
-    if (!st.shell.busy) $('tools-cmd').focus();
+    if (!s.busy) $('tools-cmd').focus();
   };
   const runShell = async (typed) => {
-    const [c, sh] = [computer(), st.shell];
+    const [c, who, s] = [computer(), st.shell.who, session()];
     const command = typed.trim();
-    if (!c || !command || sh.busy) return;
-    sh.lines.push(['in', `${prompt()} ${command}`]);
-    if (sh.typed[sh.typed.length - 1] !== command) sh.typed.push(command);
-    Object.assign(sh, { at: -1, busy: true });
+    if (!c || !command || s.busy) return;
+    s.lines.push(['in', `${prompt(s)} ${command}`]);
+    if (s.typed[s.typed.length - 1] !== command) s.typed.push(command);
+    Object.assign(s, { at: -1, busy: true });
     drawShell();
     try {
-      const said = await D.confirmed(() => send(`/api/clients/${encodeURIComponent(c.id)}/tools/shell`, { command, folder: sh.folder }));
-      if (said.output) sh.lines.push(['out', said.output]);
-      if (said.warning) sh.lines.push(['note', said.warning]);
-      else if (said.exit) sh.lines.push(['note', `Exit code ${said.exit}.`]);
-      if (said.folder) sh.folder = said.folder;
+      const said = await D.confirmed(() => send(url('shell'), { command, folder: s.folder, ...(who === 'system' ? {} : { as: 'user', user: who }) }));
+      if (said.output) s.lines.push(['out', said.output]);
+      if (said.warning) s.lines.push(['note', said.warning]);
+      else if (said.exit) s.lines.push(['note', `Exit code ${said.exit}.`]);
+      if (said.folder) s.folder = said.folder;
     } catch (e) {
-      sh.lines.push(['err', e.cancelled ? 'Not run: your identity was not confirmed.' : e.message]);
+      s.lines.push(['err', e.cancelled ? 'Not run: your identity was not confirmed.' : e.message]);
     }
-    sh.busy = false;
-    if (st.shell === sh && st.tool === 'shell') drawShell();
+    s.busy = false;
+    if (st.tool === 'shell' && showing()) drawShell();
   };
   panel.el.addEventListener('submit', (e) => {
     if (e.target.id !== 'tools-shell') return;
@@ -149,45 +235,125 @@
     box.value = '';
     runShell(typed);
   });
-  // Up and Down go through what was typed before, as in a console window.
-  panel.el.addEventListener('keydown', (e) => {
-    if (e.target.id !== 'tools-cmd' || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-    const sh = st.shell;
-    if (!sh.typed.length) return;
-    e.preventDefault();
-    sh.at = e.key === 'ArrowUp' ? (sh.at < 0 ? sh.typed.length - 1 : Math.max(0, sh.at - 1)) : sh.at < 0 || sh.at >= sh.typed.length - 1 ? -1 : sh.at + 1;
-    e.target.value = sh.at < 0 ? '' : sh.typed[sh.at];
-  });
+
+  // --- The event log: a list you filter, newest first. A row opens under itself -----------------------------------------
+  const LOGS = ['System', 'Application', 'Security'];
+  const LEVELS = [['1', 'Critical', 'red'], ['2', 'Error', 'red'], ['3', 'Warning', 'amber'], ['4', 'Information', 'grey']];
+  const TONE = Object.fromEntries(LEVELS.map(([, name, tone]) => [name, tone]));
+  const HOURS = [[1, 'Last hour'], [24, 'Last 24 hours'], [168, 'Last 7 days']];
+  const levelName = () => {
+    const on = [...st.ev.levels].sort().join('');
+    return on === '1234' ? 'All' : on === '123' ? 'Warning and above' : on === '12' ? 'Error and above' : LEVELS.filter(([k]) => st.ev.levels.has(k)).map(([, name]) => name).join(', ');
+  };
+  // What is asked of the computer. No level ticked is every level.
+  const asked = () => `events?logs=${encodeURIComponent([...st.ev.logs].join(','))}&levels=${[...st.ev.levels].sort().join(',') || '1,2,3,4'}&hours=${st.ev.hours}`;
+  const fresh = () => !st.find && !st.ev.logs.size && [...st.ev.levels].sort().join('') === '123' && st.ev.hours === 24;
+  const chips = () => {
+    const chip = (which, name, value) => `<button type="button" class="fchip${value ? ' set' : ''}" data-tools-chip="${which}" aria-haspopup="menu"><span>${name}</span>${value ? `<b>${esc(value)}</b>` : ''}${svg('chevron-down', 'chev')}</button>`;
+    return chip('log', 'Log', LOGS.filter((l) => st.ev.logs.has(l)).join(', ')) + chip('level', 'Level', levelName()) + chip('hours', 'Time', HOURS.find((h) => h[0] === st.ev.hours)[1])
+      + (fresh() ? '' : '<button type="button" class="tlink" id="tools-ev-clear">Clear</button>');
+  };
+  // Today's by the time alone, as the lists of a day are.
+  const logged = (iso) => {
+    const [at, now] = [new Date(iso), new Date()];
+    const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(at.getFullYear(), at.getMonth(), at.getDate())) / 86400000);
+    return days === 0 ? clock(iso) : `${days === 1 ? 'Yesterday' : at.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${clock(iso)}`;
+  };
+  const seen = () => {
+    const q = st.find.trim().toLowerCase();
+    return (st.rows.events || []).map((e, i) => ({ ...e, i })).filter((e) => !q || `${e.source} ${e.id} ${e.text}`.toLowerCase().includes(q));
+  };
+  const more = (e) => `<div class="tools-ev-more"><p>${esc(e.text || 'This event has no message.')}</p><dl><dt>Log</dt><dd>${esc(e.log)}</dd><dt>Event ID</dt><dd>${e.id}</dd><dt>Source</dt><dd>${esc(e.source)}</dd>`
+    + `<dt>Logged</dt><dd>${esc(R.when(e.at))}</dd></dl><div class="tools-ev-acts"><button type="button" class="small" data-tools-ev-copy="${e.i}">${svg('copy')}Copy</button>`
+    + `<button type="button" class="small" data-tools-ev-same="${e.id}">${svg('filter')}Only event ${e.id}</button></div></div>`;
+  const drawEvents = () => {
+    const body = panel.body.querySelector('#tools-ev');
+    if (!body) return;
+    $('tools-chips').innerHTML = chips();
+    if (!st.rows.events) {
+      body.innerHTML = st.error ? none(st.error) : '<div id="tools-wait"></div>';
+      if (!st.error) R.skeleton(body.firstChild, 'rows', 6);
+      return;
+    }
+    const rows = seen();
+    body.innerHTML = `<div class="tools-count"><span>${count(rows.length, 'event', 'events')}, newest first.${st.ev.more ? ' These are the newest only: narrow the level or the time to see the rest.' : ''}${st.ev.warning ? ` ${esc(st.ev.warning)}` : ''}</span>`
+      + '<span class="tools-live"><i></i>Live</span></div><div class="tools-evs"><div class="tools-ev tools-ev-th"><span>Level</span><span>Logged</span><span>Source</span><span>ID</span><span>Event</span></div>'
+      + (rows.map((e) => `<div class="tools-ev${st.ev.open === e.i ? ' on' : ''}" data-tools-ev="${e.i}" role="button" tabindex="0" aria-expanded="${st.ev.open === e.i}"><span class="ubadge ${TONE[e.level] || 'grey'}">${esc(e.level)}</span>`
+        + `<span>${esc(logged(e.at))}</span><span>${esc(e.source)}</span><span class="tools-ev-id">${e.id}</span><span>${esc(e.text)}</span></div>${st.ev.open === e.i ? more(e) : ''}`).join('')
+        || `<p class="tools-ev-none">${st.rows.events.length ? 'No events match this filter.' : 'No events of these levels in this time.'}</p>`) + '</div>';
+  };
+  const mountEvents = (pane) => {
+    pane.innerHTML = `<div class="fbar tools-bar"><span class="fcombo"><input type="search" id="tools-find" autocomplete="off" spellcheck="false" placeholder="Filter events" aria-label="Filter events" value="${esc(st.find)}"></span>`
+      + '<span class="fchips" id="tools-chips"></span></div><div id="tools-ev"></div>';
+    drawEvents();
+  };
+  // Other logs, levels or time: what was read is no longer the answer, so the computer is asked again. A moment is
+  // left for a second tick.
+  const refilter = () => {
+    st.ev.open = -1;
+    delete st.rows.events;
+    st.error = '';
+    drawEvents();
+    again(350);
+  };
+  const openEvent = (i) => {
+    st.ev.open = st.ev.open === i ? -1 : i;
+    drawEvents();
+    panel.body.querySelector(`[data-tools-ev="${i}"]`)?.focus();
+  };
+
+  // --- The pane of the open tool ----------------------------------------------------------------------------------------
+  function mount() {
+    const pane = panel.body.querySelector('#tools-pane');
+    if (!pane) return;
+    if (st.tool === 'shell') mountShell(pane);
+    else if (st.tool === 'events') mountEvents(pane);
+    else mountList(pane);
+    if (st.tool !== 'shell' && !st.timer) again(0);
+  }
 
   // --- Reading, while it shows ------------------------------------------------------------------------------------------
   function stop() {
     clearTimeout(st.timer);
-    Object.assign(st, { id: '', timer: 0, sure: 0 });
+    st.timer = 0;
   }
-  const again = (ms) => {
+  function again(ms) {
     clearTimeout(st.timer);
     st.timer = setTimeout(read, ms);
-  };
+  }
   async function read() {
     st.timer = 0;
-    if (!showing()) { stop(); return; }
-    if (st.tool === 'shell') return; // nothing to read until a command is typed
-    // Not asked while the tab is hidden, or while End waits for its second click (the row would move).
-    if (document.visibilityState !== 'visible' || st.sure) { again(1500); return; }
+    if (!showing() || st.tool === 'shell') return; // the command line has nothing to read until a command is typed
+    if (st.reading) { again(300); return; } // one read at a time
+    if (document.visibilityState !== 'visible') { again(1500); return; } // not asked while the tab is hidden
     const [id, tool] = [st.id, st.tool];
-    const every = TOOLS.find((t) => t[0] === tool)[4];
+    const path = tool === 'events' ? asked() : tool;
     st.reading = true;
     try {
-      const got = await get(`/api/clients/${encodeURIComponent(id)}/tools/${tool}`);
+      const got = await get(url(path));
       if (st.id !== id) return;
-      const first = !st.rows[tool] || !!st.error;
+      if (tool === 'events' && path !== asked()) { again(0); return; } // the filter changed meanwhile
+      const first = !st.rows[tool];
+      // The open event stays open: found again by what it is, not by where it was.
+      const open = tool === 'events' ? st.rows.events?.[st.ev.open] : null;
       st.rows[tool] = got[tool] || [];
       st.error = '';
-      if (st.tool === tool) { if (first) mount(); else draw(); }
-      again(every);
+      if (tool === 'events') {
+        Object.assign(st.ev, { more: !!got.more, warning: got.warning || '', open: open ? st.rows.events.findIndex((e) => e.at === open.at && e.id === open.id && e.log === open.log && e.source === open.source) : -1 });
+      } else if (st.tool === tool) {
+        // What is gone is no longer ticked.
+        const there = new Set(st.rows[tool].map(key));
+        [...st.picked].filter((k) => !there.has(k)).forEach((k) => st.picked.delete(k));
+      }
+      if (st.tool === tool) {
+        if (tool === 'events') drawEvents();
+        else if (first) mount();
+        else draw();
+      }
+      again(TOOLS.find((t) => t[0] === tool)[4]);
     } catch (e) {
       if (st.id !== id) return;
-      st.rows[tool] = null;
+      delete st.rows[tool];
       st.error = e.message;
       if (st.tool === tool) mount();
       again(SLOW);
@@ -195,65 +361,105 @@
       st.reading = false;
     }
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && showing() && !st.reading) again(0); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && showing()) again(0); });
 
-  // --- Clicks -----------------------------------------------------------------------------------------------------------
+  // --- Typing and clicks ------------------------------------------------------------------------------------------------
   panel.el.addEventListener('input', (e) => {
     if (e.target.id !== 'tools-find') return;
     st.find = e.target.value;
-    draw();
+    if (st.tool === 'events') { st.ev.open = -1; drawEvents(); } else draw();
   });
-  const failed = (what, e) => { if (!e.cancelled) toast(what, e.message, { tone: 'warn' }); };
+  panel.el.addEventListener('keydown', (e) => {
+    // Up and Down go through what was typed before, as in a console window.
+    if (e.target.id === 'tools-cmd' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      const s = session();
+      if (!s.typed.length) return;
+      e.preventDefault();
+      s.at = e.key === 'ArrowUp' ? (s.at < 0 ? s.typed.length - 1 : Math.max(0, s.at - 1)) : s.at < 0 || s.at >= s.typed.length - 1 ? -1 : s.at + 1;
+      e.target.value = s.at < 0 ? '' : s.typed[s.at];
+    } else if (e.target.dataset?.toolsEv !== undefined && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      openEvent(Number(e.target.dataset.toolsEv));
+    }
+  });
   panel.el.addEventListener('click', async (e) => {
+    if (!panel.body.querySelector('#tools-pane')) return;
     const on = (attr) => e.target.closest(`[${attr}]`);
-    const c = computer();
     const tool = on('data-tools-tool');
     if (tool && !tool.disabled) {
-      Object.assign(st, { tool: tool.dataset.toolsTool, find: '', sure: 0, error: '' });
+      Object.assign(st, { tool: tool.dataset.toolsTool, find: '', error: '', picked: new Set() });
       panel.body.querySelectorAll('[data-tools-tool]').forEach((b) => b.classList.toggle('on', b === tool));
       mount();
       again(0);
       return;
     }
-    const end = on('data-tools-end');
-    if (end && c) {
-      const pid = Number(end.dataset.toolsEnd);
-      const p = (st.rows.processes || []).find((x) => x.pid === pid);
-      if (!p) return;
-      if (st.sure !== pid) { st.sure = pid; draw(); return; }
-      st.sure = 0;
-      st.busy[`p${pid}`] = true;
-      draw();
-      try {
-        await D.confirmed(() => send(`/api/clients/${encodeURIComponent(c.id)}/tools/processes/end`, { pid, name: p.name }));
-        toast(`${p.name} was ended on ${c.computer}.`);
-      } catch (err) {
-        failed(`Could not end ${p.name} on ${c.computer}.`, err);
+    // Processes and Services.
+    const grid = panel.body.querySelector('#tools-grid');
+    if (grid?.contains(e.target)) {
+      const ticked = R.grid.tick(e, grid, 'toolsPick', st.picked);
+      if (ticked !== null) { if (ticked) drawPicked(); return; }
+      const menu = on('data-tools-more');
+      if (menu) {
+        const r = (st.rows[st.tool] || []).find((x) => key(x) === menu.dataset.toolsMore);
+        if (r) openMenu(menu, [r]);
+        return;
       }
-      delete st.busy[`p${pid}`];
-      again(0);
+      // A click anywhere else on a row ticks it.
+      const tr = on('data-tools-row');
+      if (tr && !e.target.closest('button, a, input')) {
+        const k = tr.dataset.toolsRow;
+        if (st.picked.has(k)) st.picked.delete(k);
+        else st.picked.add(k);
+        drawPicked();
+      }
       return;
     }
-    const svc = on('data-tools-svc');
-    if (svc && c) {
-      const { toolsSvc: what, name, display } = svc.dataset;
-      st.busy[`s${name}`] = { restart: 'Restarting', stop: 'Stopping', start: 'Starting' }[what];
-      draw();
-      try {
-        await D.confirmed(() => send(`/api/clients/${encodeURIComponent(c.id)}/tools/services/do`, { name, what }));
-        toast(`${display} was ${{ restart: 'restarted', stop: 'stopped', start: 'started' }[what]} on ${c.computer}.`);
-      } catch (err) {
-        failed(`Could not ${what} ${display} on ${c.computer}.`, err);
-      }
-      delete st.busy[`s${name}`];
-      again(0);
+    if (e.target.closest('#tools-acts')) { openMenu($('tools-acts'), (st.rows[st.tool] || []).filter((r) => st.picked.has(key(r)))); return; }
+    // The command line.
+    const as = on('data-tools-as');
+    if (as) { st.shell.who = as.dataset.toolsAs; drawShell(); return; }
+    if (e.target.closest('#tools-clear')) { session().lines = []; drawShell(); return; }
+    // A click in its window types there, unless text is being selected to copy.
+    if (e.target.closest('#tools-term')) { if (!String(getSelection())) $('tools-cmd')?.focus(); return; }
+    // The event log.
+    const chip = on('data-tools-chip');
+    if (chip) {
+      const which = chip.dataset.toolsChip;
+      if (which === 'log') R.picker.open(chip, { key: 'tools.log', stars: false, items: LOGS.map((l) => ({ key: l, label: l })), picked: st.ev.logs, change: refilter });
+      else if (which === 'level') R.picker.open(chip, { key: 'tools.level', stars: false, items: LEVELS.map(([k, label]) => ({ key: k, label })), picked: st.ev.levels, change: refilter });
+      else R.picker.menu(chip, HOURS.map(([hours, label]) => ({ label, on: hours === st.ev.hours, run: () => { st.ev.hours = hours; refilter(); } })), { key: 'tools.hours' });
       return;
     }
-    if (e.target.closest('#tools-clear')) { st.shell.lines = []; drawShell(); return; }
-    // A click in the command line's window types there, unless text is being selected to copy.
-    if (e.target.closest('#tools-term') && !String(getSelection())) $('tools-cmd')?.focus();
-    // A click anywhere else takes back End's question.
-    if (st.sure) { st.sure = 0; draw(); }
+    if (e.target.closest('#tools-ev-clear')) {
+      Object.assign(st, { find: '', ev: newEvents() });
+      $('tools-find').value = '';
+      refilter();
+      return;
+    }
+    const copy = on('data-tools-ev-copy');
+    if (copy) {
+      const ev = st.rows.events?.[Number(copy.dataset.toolsEvCopy)];
+      if (!ev) return;
+      try {
+        await navigator.clipboard.writeText(`${ev.level}, ${ev.log}, ${ev.source}, event ${ev.id}, ${R.when(ev.at)}\n${ev.text}`);
+        toast('Copied the event.');
+      } catch {
+        // Over plain HTTP browsers have no clipboard: the message is selected to copy by hand.
+        getSelection().selectAllChildren(copy.closest('.tools-ev-more').querySelector('p'));
+        toast('Press Ctrl+C to copy the event.');
+      }
+      return;
+    }
+    const same = on('data-tools-ev-same');
+    if (same) {
+      st.find = same.dataset.toolsEvSame;
+      $('tools-find').value = st.find;
+      st.ev.open = -1;
+      drawEvents();
+      return;
+    }
+    const ev = on('data-tools-ev');
+    if (ev) openEvent(Number(ev.dataset.toolsEv));
   });
   panel.el.addEventListener('close', stop);
 })();

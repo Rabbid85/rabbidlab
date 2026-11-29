@@ -381,6 +381,10 @@ internal static class Tools
         // 64-bit Windows' own PowerShell, also if this process were ever 32-bit.
         var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         var system = Path.Combine(windows, Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess ? "Sysnative" : "System32");
+        if (string.Equals(order.Space, "user", StringComparison.OrdinalIgnoreCase))
+        {
+            return ShellAsUser(order, command, system);
+        }
         var home = Environment.GetFolderPath(Environment.SpecialFolder.System);
         var folder = string.IsNullOrWhiteSpace(order.Name) ? home : order.Name!.Trim();
         var name = Path.Combine(Folder.Jobs, "shell-" + Guid.NewGuid().ToString("N"));
@@ -486,8 +490,88 @@ internal static class Tools
         }
     }
 
-    private static string Quoted
-(string text) => text.Replace("'", "''");
+    /// <summary>
+    /// The same command as someone who is signed in (FullName; the first person signed in when it names nobody), in
+    /// their own session with their own rights. It gets a folder of its own in their temp folder for the script and for
+    /// what it writes, which is read when it ends.
+    /// </summary>
+    private static AccountAnswer ShellAsUser(AccountOrder order, string command, string system)
+    {
+        if (Machine.SessionOf(order.FullName) is not { } session)
+        {
+            return AccountAnswer.Failed(order.Id, string.IsNullOrWhiteSpace(order.FullName) ? $"Nobody is signed in to {Machine.Name}." : $"{order.FullName} is not signed in to {Machine.Name} now.");
+        }
+        using var theirs = AsUser.Open(session, out var problem);
+        if (theirs is null)
+        {
+            return AccountAnswer.Failed(order.Id, problem ?? $"Could not run the command on {Machine.Name}.");
+        }
+        var folder = string.IsNullOrWhiteSpace(order.Name) ? theirs.Profile : order.Name!.Trim();
+        var work = Path.Combine(theirs.Temp, "RabbidLab-" + Guid.NewGuid().ToString("N"));
+        var (typed, runner, wrote) = (Path.Combine(work, "command.ps1"), Path.Combine(work, "run.ps1"), Path.Combine(work, "out.txt"));
+        try
+        {
+            Directory.CreateDirectory(work);
+            var mark = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
+            File.WriteAllText(typed, command, mark);
+            File.WriteAllText(runner, string.Join("\r\n",
+                "$ProgressPreference = 'SilentlyContinue'",
+                $"try {{ Set-Location -LiteralPath '{Quoted(folder)}' -ErrorAction Stop }} catch {{ Set-Location -LiteralPath '{Quoted(theirs.Profile)}' }}",
+                $"& {{ try {{ . '{Quoted(typed)}' 2>&1 | Out-String -Width 200 -Stream }} catch {{ ($_ | Out-String -Width 200).TrimEnd() }}; '{Ended}' + (Get-Location).Path }} | Out-File -LiteralPath '{Quoted(wrote)}' -Encoding UTF8",
+                "exit $(if ($LASTEXITCODE) { $LASTEXITCODE } else { 0 })"), mark);
+            var powershell = Path.Combine(system, "WindowsPowerShell", "v1.0", "powershell.exe");
+            var ran = AsUser.Run(theirs, $"\"{powershell}\" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{runner}\"", theirs.Profile, Limit);
+            if (ran.Error is not null)
+            {
+                return AccountAnswer.Failed(order.Id, ran.Error);
+            }
+            var lines = new List<string>();
+            var kept = 0;
+            var cut = false;
+            if (File.Exists(wrote))
+            {
+                foreach (var line in File.ReadLines(wrote, Encoding.UTF8))
+                {
+                    if (kept + line.Length > MostOutput)
+                    {
+                        cut = true;
+                        break;
+                    }
+                    kept += line.Length + 1;
+                    lines.Add(line.Replace(typed, "command"));
+                }
+            }
+            string? ended = null;
+            var at = lines.FindLastIndex(l => l.StartsWith(Ended, StringComparison.Ordinal));
+            if (at >= 0)
+            {
+                ended = lines[at].Substring(Ended.Length);
+                lines.RemoveAt(at);
+            }
+            return new AccountAnswer
+            {
+                Ok = true, Detail = string.Join("\n", lines).TrimEnd(), State = string.IsNullOrEmpty(ended) ? folder : ended, Exit = ran.Exit,
+                Warning = ran.Late ? $"The command was stopped after {Limit.TotalSeconds:0} seconds." : cut ? $"The output was cut at {MostOutput:N0} characters." : null,
+            };
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return AccountAnswer.Failed(order.Id, $"Could not run the command on {Machine.Name}: {e.Message.Trim()}");
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(work, recursive: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Still held by what was stopped: it is in that person's own temp folder.
+            }
+        }
+    }
+
+    private static string Quoted(string text) => text.Replace("'", "''");
 
     // The command and everything it started.
     private static void Stop(Process p, string system)

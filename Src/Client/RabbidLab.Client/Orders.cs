@@ -100,7 +100,7 @@ internal static class Orders
                 continue;
             }
             // Reads (sensors, WMI queries), wake-ups and the live tools go ahead whatever Group Policy says about account changes.
-            var answer = SeatChecks.Is(order) ? SeatChecks.Do(order) : Wmi.Is(order) ? Wmi.Do(order) : Wake.Is(order) ? Wake.Do(order) : Tools.Is(order) ? Tools.Do(order) : now.AccountChanges ? Do(order)
+            var answer = SeatChecks.Is(order) ? SeatChecks.Do(order) : Wmi.Is(order) ? Wmi.Do(order) : Wake.Is(order) ? Wake.Do(order) : Tools.Is(order) ? Tools.Do(order) : Events.Is(order) ? Events.Do(order) : now.AccountChanges ? Do(order)
                 : AccountAnswer.Failed(order.Id, $"Account changes are disabled by Group Policy on {Machine.Name}.");
             answer.Id = order.Id;
             await Answer(api, answer, key, stop).ConfigureAwait(false);

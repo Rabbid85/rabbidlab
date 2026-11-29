@@ -212,6 +212,79 @@ public sealed class ToolsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_command_runs_as_someone_signed_in_when_asked_and_the_log_says_who()
+    {
+        var admin = await Admin();
+        var (pc, client) = await Computer("SHOP-PC", version: "1.1.462");
+        var (before, _) = await Computer("OLD-PC", version: "1.1.461");
+
+        // The client before it would run it as SYSTEM, so it is not asked.
+        var early = await admin.PostAsJsonAsync($"/api/clients/{before}/tools/shell", new { command = "whoami", @as = "user", user = @"AMW\megan" });
+        Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
+        Assert.Contains("1.1.462", await Error(early));
+
+        var served = await Listening(pc, client, o => new { id = o.GetProperty("id").GetString(), ok = true, detail = @"amw\megan", state = @"C:\Users\megan", exit = 0 });
+        var ran = await admin.PostAsJsonAsync($"/api/clients/{pc}/tools/shell", new { command = "whoami", @as = "user", user = @" AMW\megan " });
+        Assert.True(ran.IsSuccessStatusCode, await ran.Content.ReadAsStringAsync());
+        var order = await served;
+        Assert.Equal((AccountOrder.Shell, "user", @"AMW\megan", "whoami"),
+            (order.GetProperty("action").GetString(), order.GetProperty("space").GetString(), order.GetProperty("fullName").GetString(), order.GetProperty("query").GetString()));
+        Assert.Equal(@"C:\Users\megan", (await Json(ran)).GetProperty("folder").GetString());
+        Assert.Equal((@"Ran a command on SHOP-PC as AMW\megan", "whoami"), (Logged("tools.shell")[0].Title, Logged("tools.shell")[0].Detail));
+
+        // As SYSTEM nothing says user, and the log names nobody.
+        served = await Listening(pc, client, o => new { id = o.GetProperty("id").GetString(), ok = true, detail = @"nt authority\system", exit = 0 });
+        (await admin.PostAsJsonAsync($"/api/clients/{pc}/tools/shell", new { command = "whoami" })).EnsureSuccessStatusCode();
+        Assert.False((await served).TryGetProperty("space", out var space) && space.GetString() == "user");
+        Assert.Contains(Logged("tools.shell"), e => e.Title == "Ran a command on SHOP-PC");
+    }
+
+    [Fact]
+    public async Task The_event_log_is_read_by_whoever_may_with_the_filter_asked_for()
+    {
+        var admin = await Admin();
+        var (pc, client) = await Computer("SHOP-PC", version: "1.1.462");
+        var (dc, _) = await Computer("DC01", "Windows Server 2016 Standard", "1.1.462");
+        var (before, _) = await Computer("OLD-PC", version: "1.1.461");
+        var desk = await With(admin, "desk", 2, "seats.view", "seats.processes");
+        var reader = await With(admin, "reader", 2, "seats.view", "seats.events");
+
+        // Its own permission, the computer's tier, and a client that can.
+        Assert.Equal(HttpStatusCode.Forbidden, (await desk.GetAsync($"/api/clients/{pc}/tools/events")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync($"/api/clients/{dc}/tools/events")).StatusCode);
+        var early = await admin.GetAsync($"/api/clients/{before}/tools/events");
+        Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
+        Assert.Contains("1.1.462", await Error(early));
+
+        // Asked for nothing in particular: every log, warnings and worse, the last 24 hours. A read, so no confirmation.
+        var served = await Listening(pc, client, o => new
+        {
+            id = o.GetProperty("id").GetString(), ok = true, columns = new[] { "log", "level", "at", "source", "id", "text" }, more = true, warning = "The Security log could not be read.",
+            rows = new[] { new[] { "System", "Error", "2026-11-28T14:31:00Z", "Service Control Manager", "7031", "The Print Spooler service terminated unexpectedly." } },
+        });
+        var cold = await app.SignedIn(confirmed: false);
+        var list = await cold.GetAsync($"/api/clients/{pc}/tools/events");
+        Assert.True(list.IsSuccessStatusCode, await list.Content.ReadAsStringAsync());
+        var order = await served;
+        Assert.Equal((AccountOrder.Events, "System,Application,Security", "1,2,3", "24"),
+            (order.GetProperty("action").GetString(), order.GetProperty("space").GetString(), order.GetProperty("name").GetString(), order.GetProperty("query").GetString()));
+        var got = await Json(list);
+        var first = got.GetProperty("events")[0];
+        Assert.Equal(("System", "Error", "Service Control Manager", 7031), (first.GetProperty("log").GetString(), first.GetProperty("level").GetString(), first.GetProperty("source").GetString(), first.GetProperty("id").GetInt32()));
+        Assert.Equal((true, "The Security log could not be read."), (got.GetProperty("more").GetBoolean(), got.GetProperty("warning").GetString()));
+
+        // Only the logs, levels and times there are: anything else is left out, or the usual is used.
+        served = await Listening(pc, client, o => new { id = o.GetProperty("id").GetString(), ok = true, rows = Array.Empty<string[]>() });
+        (await reader.GetAsync($"/api/clients/{pc}/tools/events?logs=security,Setup&levels=4,2,9&hours=168")).EnsureSuccessStatusCode();
+        order = await served;
+        Assert.Equal(("Security", "2,4", "168"), (order.GetProperty("space").GetString(), order.GetProperty("name").GetString(), order.GetProperty("query").GetString()));
+        served = await Listening(pc, client, o => new { id = o.GetProperty("id").GetString(), ok = true, rows = Array.Empty<string[]>() });
+        (await reader.GetAsync($"/api/clients/{pc}/tools/events?hours=5000")).EnsureSuccessStatusCode();
+        Assert.Equal("24", (await served).GetProperty("query").GetString());
+        Assert.DoesNotContain(app.Services.GetRequiredService<ActivityLog>().Recent(100), e => e.Action.StartsWith("tools.", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_client_that_is_too_old_or_not_connected_says_so()
     {
         var admin = await Admin();

@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.462 (2026-11-28)
+
+- The Tools tab has an Event log: the newest events from the System, Application and Security logs, filtered by log, level and time. A row opens to show the whole message. It is its own permission (View the event log).
+- The command line has a tab for SYSTEM and one for each person signed in, so a command can run as them. Each tab keeps its own folder and history, and the activity log says who a command ran as.
+- Processes and Services have a tick on each row and one menu button at its end. Tick several and use Actions in the bar to end, start, stop or restart them together.
+- The Event log and running a command as a signed-in person need client 1.1.462.
+
 ## 1.1.461 (2026-11-28)
 
 - The Tools tab has a command line. It runs one PowerShell command at a time on the computer as SYSTEM and shows what it wrote. cd carries over to the next command, and Up brings back what you typed.

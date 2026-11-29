@@ -3,6 +3,11 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.462', [
+    'The Tools tab has an Event log: the newest events from the System, Application and Security logs, filtered by log, level and time. A row opens to show the whole message. It is its own permission (View the event log).',
+    'The command line has a tab for SYSTEM and one for each person signed in, so a command can run as them. Each tab keeps its own folder and history, and the activity log says who a command ran as.',
+    'Processes and Services have a tick on each row and one menu button at its end. Tick several and use Actions in the bar to end, start, stop or restart them together.',
+    'The Event log and running a command as a signed-in person need client 1.1.462.']],
   ['1.1.461', [
     'The Tools tab has a command line. It runs one PowerShell command at a time on the computer as SYSTEM and shows what it wrote. cd carries over to the next command, and Up brings back what you typed.',
     'It is its own permission (Use the command line), follows the computer tiers, and asks you to confirm who you are. Every command is in the activity log, word for word.',
@@ -1489,6 +1494,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.462': ['2026-11-28', 'feature', 'An event log on a computer', 'events.jpg'],
   '1.1.461': ['2026-11-28', 'feature', 'A command line on a computer', 'shell.jpg'],
   '1.1.460': ['2026-11-28', 'feature', 'Tools on a computer: processes and services', 'tools.jpg'],
   '1.1.459': ['2026-11-28', 'feature', 'Computer tiers: who can work on which computers', 'tiers.jpg'],
