@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.463 (2026-11-28)
+
+- The tier in the Devices list is plain words now, not a box. Its arrow shows on the row you point at, and a click still opens the menu.
+- The tabs on a computer no longer jump around as it opens. Each count shows a grey pill until it is read, and a count of 0 shows as a faint 0.
+
 ## 1.1.462 (2026-11-28)
 
 - The Tools tab has an Event log: the newest events from the System, Application and Security logs, filtered by log, level and time. A row opens to show the whole message. It is its own permission (View the event log).

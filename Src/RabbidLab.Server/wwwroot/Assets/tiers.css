@@ -1,8 +1,10 @@
 /* Computer tiers (tiers.js): the tier in the Devices list, the Tier card in a computer's panel, and the Change tier window. */
 .tier-cell { display: inline-flex; align-items: center; gap: 7px; }
-.tier-pick { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 7px; background: none; color: var(--title); font-size: 12.5px; white-space: nowrap; }
-.tier-pick:hover { border-color: var(--accent-line); }
-.tier-pick svg { width: 11px; height: 11px; color: var(--muted); }
+/* The tier is plain words like the rest of the row; its arrow shows on the row pointed at, and a click opens the menu. */
+.tier-pick { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+.tier-pick:hover { color: var(--title); }
+.tier-pick svg { width: 11px; height: 11px; color: var(--muted); opacity: 0; transition: opacity .15s; }
+.tr:hover .tier-pick svg, .tier-pick:focus-visible svg, .tier-pick[aria-expanded="true"] svg { opacity: 1; }
 .tier-hand { display: inline-grid; place-items: center; color: var(--accent-soft); }
 .tier-hand svg { width: 13px; height: 13px; }
 .dw-do > .seat-lock { height: 32px; padding: 0 14px; font-size: 13px; }

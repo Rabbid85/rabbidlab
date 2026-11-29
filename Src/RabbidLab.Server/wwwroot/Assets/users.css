@@ -636,6 +636,11 @@ button.primary.dw-edit[aria-disabled="true"], button.primary.dw-edit[aria-disabl
 .dw-tabs { flex-wrap: wrap; row-gap: 6px; }
 .dw-tabs.tight { column-gap: 16px; }
 .dw-tabs.tight a small { margin-left: 5px; padding: 1px 6px; }
+/* A count keeps its place: as wide as a two-digit number, a grey pill while it is read, and a faint 0. */
+.dw-tabs a small { display: inline-block; min-width: 26px; box-sizing: border-box; text-align: center; }
+.dw-tabs a small.zero { opacity: .45; }
+.dw-tabs a small.tab-wait { padding: 0; background: none; vertical-align: -3px; }
+.dw-tabs a small.tab-wait .sk { width: 26px; height: 16px; border-radius: 999px; }
 .dw-panel { padding-top: 2px; }
 /* A section is a card. A click on its heading folds it; the arrow sits at the end, past a short line. */
 .dw-sec, .dw-sec:last-of-type { margin-top: 14px; padding: 18px 22px 16px; border: 1px solid var(--line); border-radius: 12px; background: #0F111A; }
