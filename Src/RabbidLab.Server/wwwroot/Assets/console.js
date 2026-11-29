@@ -3,6 +3,8 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.465', [
+    'Rabbid Lab Dev no longer installs the same update over and over. 1.1.463 and 1.1.464 were built as test builds by mistake, so each one kept offering itself again.']],
   ['1.1.464', [
     'Switching between computers no longer makes the panel jump. A tab count with no number keeps its place as a faint dash, and the panel keeps room for its scroll bar.']],
   ['1.1.463', [
@@ -1499,6 +1501,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.465': ['2026-11-28', 'fix', 'Updates that install once'],
   '1.1.464': ['2026-11-28', 'fix', 'A steady panel between computers'],
   '1.1.463': ['2026-11-28', 'fix', 'Tabs that stay put'],
   '1.1.462': ['2026-11-28', 'feature', 'An event log on a computer', 'events.jpg'],

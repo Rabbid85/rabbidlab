@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.465 (2026-11-28)
+
+- Rabbid Lab Dev no longer installs the same update over and over. 1.1.463 and 1.1.464 were built as test builds by mistake, so each one kept offering itself again.
+
 ## 1.1.464 (2026-11-28)
 
 - Switching between computers no longer makes the panel jump. A tab count with no number keeps its place as a faint dash, and the panel keeps room for its scroll bar.
