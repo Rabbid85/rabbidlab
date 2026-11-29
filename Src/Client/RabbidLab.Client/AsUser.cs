@@ -107,6 +107,21 @@ internal static class AsUser
         }
     }
 
+    /// <summary>Starts a program as them and leaves it running (the screenshot's note in the corner): null, or why it did not start.</summary>
+    public static string? Start(Session session, string line, string folder)
+    {
+        const int unicodeEnvironment = 0x400;
+        var startup = new StartupInfo { Size = Marshal.SizeOf(typeof(StartupInfo)), Desktop = @"winsta0\default" };
+        if (!CreateProcessAsUser(session.Token, null, new StringBuilder(line), IntPtr.Zero, IntPtr.Zero, false, session.Environment == IntPtr.Zero ? 0 : unicodeEnvironment,
+                session.Environment, folder, ref startup, out var made))
+        {
+            return $"Windows did not start it as that person: {new Win32Exception(Marshal.GetLastWin32Error()).Message.Trim().TrimEnd('.')}.";
+        }
+        CloseHandle(made.Thread);
+        CloseHandle(made.Process);
+        return null;
+    }
+
     // The command and everything it started.
     private static void Stop(int pid)
     {

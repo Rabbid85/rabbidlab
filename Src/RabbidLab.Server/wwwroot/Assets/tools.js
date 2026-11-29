@@ -15,6 +15,58 @@
   const SLOW = 12000; // how soon a list that could not be read is tried again
   const HOME = 'C:\\Windows\\System32'; // where SYSTEM's command line starts, until the computer says where a command ended
   const mine = () => TOOLS.filter((t) => has(t[3]));
+  // The tools that are files of their own (files.js, registry.js, drives.js, screen.js): each draws its own pane, reads
+  // for itself, and stops and starts over with the panel. before: the tool it goes in front of in the list.
+  const MORE = {};
+  // A small window that asks for a name (New folder, Rename): the name typed, or null when cancelled.
+  const askName = (title, lead, value = '', button = 'Save') => new Promise((done) => {
+    const d = document.createElement('dialog');
+    d.className = 'dialog tools-named';
+    d.innerHTML = `<h2>${esc(title)}</h2><p class="dialog-lead">${esc(lead)}</p><div class="form-in"><label for="tools-named-box">Name</label><input class="ds-input" id="tools-named-box" autocomplete="off" spellcheck="false" maxlength="255"></div>`
+      + `<div class="dialog-foot"><button type="button" data-named="no">Cancel</button><button type="button" class="primary" data-named="yes">${esc(button)}</button></div>`;
+    document.body.append(d);
+    const box = d.querySelector('input');
+    box.value = value;
+    let answer = null;
+    const close = (yes) => { answer = yes ? box.value.trim() || null : null; d.close(); };
+    d.addEventListener('click', (e) => { const b = e.target.closest('[data-named]'); if (b) close(b.dataset.named === 'yes'); });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); close(true); } });
+    d.addEventListener('close', () => { d.remove(); done(answer); });
+    d.showModal();
+    box.focus();
+    box.select();
+  });
+  R.tools = {
+    add: (t) => {
+      const at = t.before ? TOOLS.findIndex((x) => x[0] === t.before) : -1;
+      TOOLS.splice(at < 0 ? TOOLS.length : at, 0, [t.id, t.name, t.icon, t.perm, 0]);
+      MORE[t.id] = t;
+    },
+    // What a tool of its own needs from here: the computer open in the panel, its tools' address, and whether this tool shows.
+    id: () => st.id,
+    computer: () => D.computers().find((c) => c.id === st.id),
+    url: (path) => `/api/clients/${encodeURIComponent(st.id)}/tools/${path}`,
+    shows: (id) => showing() && st.tool === id,
+    failed: (what, e) => failed(what, e),
+    named: askName,
+    // A tree of folders or keys (Files, Registry): the root, then each open node's children, as far as they are known.
+    // kids(key) gives [{ key, label, icon, dim, tip, more }] or null while unknown; open holds the opened keys, on the one
+    // shown; p is the tool's attribute prefix: data-<p>-go on a node, data-<p>-twist on its arrow.
+    tree: ({ root, kids, open, on, p, menu = false }) => {
+      const node = (n, depth) => {
+        const isOpen = open.has(n.key);
+        const below = isOpen ? kids(n.key) : null;
+        return `<div class="tools-node${n.key === on ? ' on' : ''}${n.dim ? ' dim' : ''}" data-d="${Math.min(depth, 9)}">`
+          + `<button type="button" class="tools-tw" data-${p}-twist="${esc(n.key)}" aria-label="${isOpen ? 'Collapse' : 'Expand'} ${esc(n.label)}" aria-expanded="${isOpen}"${n.more === false ? ' disabled' : ''}>${n.more === false ? '' : svg('right')}</button>`
+          + `<button type="button" class="tools-tn" data-${p}-go="${esc(n.key)}"${n.tip ? ` data-tip="${esc(n.tip)}"` : ''}>${svg(n.icon)}<span>${esc(n.label)}</span></button>`
+          + `${menu && !n.dim ? `<button type="button" class="tools-km" data-${p}-kmore="${esc(n.key)}" data-tip="Actions" aria-label="Actions for ${esc(n.label)}" aria-haspopup="menu">${svg('dots')}</button>` : ''}</div>`
+          + (below ? below.map((k) => node(k, depth + 1)).join('') : '');
+      };
+      return `<button type="button" class="tools-tn tools-root${on === root.key ? ' on' : ''}" data-${p}-go="${esc(root.key)}">${svg(root.icon)}<span>${esc(root.label)}</span></button>`
+        + (kids(root.key) || []).map((k) => node(k, 0)).join('');
+    },
+    size: (n) => (n >= 2 ** 40 ? `${(n / 2 ** 40).toFixed(1)} TB` : n >= 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n >= 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} bytes`),
+  };
   // The command line of one computer: who it runs as now, and a session for each (its lines, its folder, what was typed).
   const newShell = () => ({ who: 'system', of: {} });
   // The event log's filter (no log ticked is every log), the event that is open, and what the computer said of its answer.
@@ -42,7 +94,10 @@
         + '<p class="dw-how">You can still read its details, software, updates and activity.</p>');
     }
     // Another computer starts clean. The same one keeps what it had: its lists, its ticks and its command line.
-    if (st.id !== c.id) Object.assign(st, { id: c.id, tool: reach[0][0], find: '', rows: {}, error: '', busy: {}, picked: new Set(), shell: newShell(), ev: newEvents() });
+    if (st.id !== c.id) {
+      Object.assign(st, { id: c.id, tool: reach[0][0], find: '', rows: {}, error: '', busy: {}, picked: new Set(), shell: newShell(), ev: newEvents() });
+      Object.values(MORE).forEach((t) => t.reset?.());
+    }
     if (!reach.some((t) => t[0] === st.tool)) st.tool = reach[0][0];
     // The panel is drawn after this returns. Drawn again with nothing changed, the tool that is open is left as it is.
     queueMicrotask(() => { const pane = panel.body.querySelector('#tools-pane'); if (pane && !pane.firstChild) mount(); });
@@ -306,6 +361,10 @@
   function mount() {
     const pane = panel.body.querySelector('#tools-pane');
     if (!pane) return;
+    if (MORE[st.tool]) {
+      MORE[st.tool].mount(pane);
+      return;
+    }
     if (st.tool === 'shell') mountShell(pane);
     else if (st.tool === 'events') mountEvents(pane);
     else mountList(pane);
@@ -316,6 +375,7 @@
   function stop() {
     clearTimeout(st.timer);
     st.timer = 0;
+    Object.values(MORE).forEach((t) => t.stop?.());
   }
   function again(ms) {
     clearTimeout(st.timer);
@@ -323,7 +383,7 @@
   }
   async function read() {
     st.timer = 0;
-    if (!showing() || st.tool === 'shell') return; // the command line has nothing to read until a command is typed
+    if (!showing() || st.tool === 'shell' || MORE[st.tool]) return; // the command line has nothing to read until a command is typed; the others read for themselves
     if (st.reading) { again(300); return; } // one read at a time
     if (document.visibilityState !== 'visible') { again(1500); return; } // not asked while the tab is hidden
     const [id, tool] = [st.id, st.tool];

@@ -21,6 +21,10 @@ public static class Permissions
     public const string Services = "seats.services";
     public const string Shell = "seats.shell";
     public const string Events = "seats.events";
+    public const string Files = "seats.files";
+    public const string Registry = "seats.registry";
+    public const string Drives = "seats.drives";
+    public const string Screen = "seats.screen";
     public const string SessionsView = "sessions.view";
     public const string SessionsSignOut = "sessions.signout";
     public const string UpdatesView = "updates.view";
@@ -111,6 +115,10 @@ public static class Permissions
             new(Services, "Manage services", "The Tools tab of a computer: its services, and Start, Stop and Restart. Each change is recorded in the activity log."),
             new(Events, "View the event log", "The Tools tab of a computer: its Windows event logs (System, Application and Security), newest first, to filter and read."),
             new(Shell, "Use the command line", "The Tools tab of a computer: run PowerShell commands on it as SYSTEM, or as whoever is signed in to it, and see what they write. This permission can run any code on the computer. Each command is recorded in the activity log."),
+            new(Files, "Browse and change files", "The Tools tab of a computer: its folders and files as SYSTEM, to download, upload, rename, delete and make folders. Every download, upload and change is recorded in the activity log."),
+            new(Registry, "Change the registry", "The Tools tab of a computer: its registry as SYSTEM, to read, set, add, rename, export and delete keys and values. SAM and SECURITY are never opened. Each change is recorded in the activity log with the old value."),
+            new(Drives, "View and look after drives", "The Tools tab of a computer: its drives, disks, BitLocker and mapped drives, and Free up space, Check for errors, Eject and Disconnect. Each runs as a job or is recorded in the activity log."),
+            new(Screen, "Take screenshots", "The Tools tab of a computer: a picture of the screen of whoever is signed in. They see a note that IT took one, and each screenshot is recorded in the activity log."),
         ]),
         new("network", "Network", "globe",
         [

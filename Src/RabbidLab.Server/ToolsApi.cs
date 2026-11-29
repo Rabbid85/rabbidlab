@@ -24,6 +24,9 @@ public static class ToolsApi
     public static readonly Version EventsFrom = new(1, 1, 462);
     public static readonly Version AsUserFrom = new(1, 1, 462);
 
+    /// <summary>The first client with Files, Registry, Drives and Screenshot.</summary>
+    public static readonly Version MoreFrom = new(1, 1, 466);
+
     private static readonly string[] Logs = ["System", "Application", "Security"];
     private static readonly int[] Hours = [1, 24, 168];
 
@@ -136,46 +139,60 @@ public static class ToolsApi
         });
     }
 
-    private static string By(HttpContext context) => context.User.FindFirst("name")?.Value ?? ActivityLog.Who(context);
+    internal static string By(HttpContext context) => context.User.FindFirst("name")?.Value ?? ActivityLog.Who(context);
 
     private static long Whole(string text) => long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;
 
     private static double Part(string text) => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n) ? n : 0;
 
     /// <summary>
-    /// One order for one computer: whether this person may, whether the computer can take it now, and its answer. Refused
-    /// is what to send when there's no good answer; failed hears why when the computer was asked and couldn't.
+    /// Whether this person may use the tool on this computer now, before anything is asked of it: the permission, the
+    /// computer's tier, a fresh confirmation for a change, a client new enough (from) and connected.
     /// </summary>
-    private static async Task<(Client? Computer, AccountAnswer? Answer, IResult? Refused)> Ask(HttpContext context, string id, string permission, bool change, AccountOrder order,
-        Clients clients, ClientCommands commands, Action<(string Computer, string Why)>? failed = null, Version? from = null)
+    internal static (Client? Computer, IResult? Refused) Check(HttpContext context, string id, string permission, bool change, Clients clients, ClientCommands commands, Version? from = null)
     {
         if ((change ? Access.RefuseUnless(context, permission) : Access.Can(context, permission) ? null : Access.NotAllowed()) is { } refused)
         {
-            return (null, null, refused);
+            return (null, refused);
         }
         if (clients.Find(id) is not { Approved: not null } c)
         {
-            return (null, null, Results.NotFound(new { error = "That computer is no longer in Devices." }));
+            return (null, Results.NotFound(new { error = "That computer is no longer in Devices." }));
         }
         if (Tiers.Refuse(context, permission, [c]) is { } above)
         {
-            return (c, null, above);
+            return (c, above);
         }
         if (change && context.RequestServices.GetRequiredService<Confirmations>().Refuse(context) is { } unconfirmed)
         {
-            return (c, null, unconfirmed);
+            return (c, unconfirmed);
         }
         from ??= From;
         if (!Version.TryParse(c.Version, out var v) || v < from)
         {
-            return (c, null, Results.Json(new { error = $"The client on {c.Computer} is version {c.Version ?? "unknown"}. This tool requires client {from} or later. The client updates automatically." },
+            return (c, Results.Json(new { error = $"The client on {c.Computer} is version {c.Version ?? "unknown"}. This tool requires client {from} or later. The client updates automatically." },
                 statusCode: StatusCodes.Status409Conflict));
         }
         if (!commands.Listening(c.Id))
         {
-            return (c, null, Results.Json(new { error = $"{c.Computer} is not connected." }, statusCode: StatusCodes.Status409Conflict));
+            return (c, Results.Json(new { error = $"{c.Computer} is not connected." }, statusCode: StatusCodes.Status409Conflict));
         }
-        var answer = await commands.Send(c.Id, order, context.RequestAborted);
+        return (c, null);
+    }
+
+    /// <summary>
+    /// One order for one computer: whether this person may, whether the computer can take it now, and its answer. Refused
+    /// is what to send when there's no good answer; failed hears why when the computer was asked and couldn't.
+    /// </summary>
+    internal static async Task<(Client? Computer, AccountAnswer? Answer, IResult? Refused)> Ask(HttpContext context, string id, string permission, bool change, AccountOrder order,
+        Clients clients, ClientCommands commands, Action<(string Computer, string Why)>? failed = null, Version? from = null)
+    {
+        var (c, refused) = Check(context, id, permission, change, clients, commands, from);
+        if (refused is not null)
+        {
+            return (c, null, refused);
+        }
+        var answer = await commands.Send(c!.Id, order, context.RequestAborted);
         if (answer is null)
         {
             var why = $"{c.Computer} did not respond within {ClientCommands.Answer.TotalSeconds:0} seconds. It may have gone offline, or still be working on it.";

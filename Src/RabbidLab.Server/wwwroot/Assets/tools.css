@@ -81,3 +81,123 @@
 .tools-ev-acts .small { display: inline-flex; align-items: center; gap: 7px; }
 .tools-ev-acts svg { width: 14px; height: 14px; }
 @media (max-width: 1250px) { .tools-ev-more { padding-left: 4px; } }
+
+/* A tree of folders or keys beside a list (Files, Registry: tools.js R.tools.tree). */
+.tools-split { display: grid; grid-template-columns: minmax(200px, 250px) minmax(0, 1fr); align-items: start; gap: 16px; }
+.tools-tree { display: grid; align-content: start; gap: 1px; min-height: 320px; max-height: calc(100vh - 300px); overflow: auto; padding: 0 10px 0 0; border-right: 1px solid var(--line); scrollbar-width: thin; }
+.tools-node { display: flex; align-items: center; border-radius: 7px; }
+.tools-node[data-d="1"] { padding-left: 12px; }
+.tools-node[data-d="2"] { padding-left: 24px; }
+.tools-node[data-d="3"] { padding-left: 36px; }
+.tools-node[data-d="4"] { padding-left: 48px; }
+.tools-node[data-d="5"] { padding-left: 60px; }
+.tools-node[data-d="6"] { padding-left: 72px; }
+.tools-node[data-d="7"] { padding-left: 84px; }
+.tools-node[data-d="8"] { padding-left: 96px; }
+.tools-node[data-d="9"] { padding-left: 108px; }
+.tools-node:hover, .tools-node.on, .tools-root.on { background: color-mix(in srgb, var(--accent-line) 12%, transparent); }
+.tools-node.dim .tools-tn { opacity: .5; }
+.tools-tw { display: grid; flex: none; place-items: center; width: 20px; height: 30px; padding: 0; border: 0; background: none; color: var(--muted); }
+.tools-tw:disabled { cursor: default; }
+.tools-tw svg { width: 12px; height: 12px; transition: transform .15s ease; }
+.tools-tw[aria-expanded="true"] svg { transform: rotate(90deg); }
+.tools-tn { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 30px; padding: 0 6px 0 2px; border: 0; border-radius: 7px; background: none; color: var(--text); font-size: 13px; font-weight: 500; text-align: left; }
+.tools-tn svg { flex: none; width: 15px; height: 15px; color: var(--accent-soft); }
+.tools-tn span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tools-node.on .tools-tn, .tools-root.on { color: var(--title); font-weight: 650; }
+.tools-root { flex: none; padding-left: 8px; }
+.tools-root svg { color: var(--muted); }
+/* The path to type in, Up beside it, and a row on its way (a download or upload's progress where its size goes). */
+.tools-path { flex: 1 1 240px; max-width: none !important; }
+.tools-path input { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+.tools-up { flex: none; }
+.tools-prog { display: flex; align-items: center; gap: 8px; }
+.tools-prog i { position: relative; flex: 1; height: 6px; min-width: 40px; overflow: hidden; border-radius: 3px; background: var(--line-strong); }
+.tools-prog i b { position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); border-radius: 3px; background: var(--accent); transition: width .3s ease; }
+.tools-prog em { flex: none; color: var(--muted); font-size: 12px; font-style: normal; font-variant-numeric: tabular-nums; }
+.tools-foot { margin: 10px 0 0; color: var(--muted); font-size: 12.5px; }
+.tools-named { width: min(460px, calc(100vw - 32px)); }
+[data-dim] .tools-dim, .tools-dim { opacity: .5; }
+/* A line's own menu in the tree (Registry): shown on the open line and the one pointed at. */
+.tools-km { display: grid; flex: none; place-items: center; width: 26px; height: 26px; margin-right: 2px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); opacity: 0; }
+.tools-node:hover .tools-km, .tools-node.on .tools-km, .tools-km:focus-visible { opacity: 1; }
+.tools-km:hover { background: color-mix(in srgb, var(--accent-line) 18%, transparent); color: var(--title); }
+.tools-km svg { width: 15px; height: 15px; }
+
+/* Files (files.js): a folder's name opens it; hidden and system files are greyed; This PC lists the drives. */
+.files-list, .reg-list { min-width: 0; }
+.files-name, .reg-name { display: inline-flex; align-items: center; gap: 9px; min-width: 0; max-width: 100%; padding: 0; border: 0; background: none; color: var(--title); font: inherit; text-align: left; }
+button.files-name, .reg-name { cursor: pointer; }
+button.files-name:hover b, .reg-name:hover b { text-decoration: underline; }
+.files-name svg { flex: none; width: 16px; height: 16px; color: var(--accent-soft); }
+.files-name b, .reg-name b { font-weight: 600; }
+.table .tr[data-dim] .files-name, .table .tr[data-dim] .muted, .table .tr[data-dim] .tools-num { opacity: .5; }
+.files-drives { display: grid; gap: 8px; }
+.files-drive { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: left; }
+.files-drive:hover { border-color: var(--accent-line); }
+.files-drive svg { flex: none; width: 18px; height: 18px; color: var(--accent-soft); }
+.files-drive span { display: grid; gap: 2px; }
+.files-drive b { color: var(--title); font-weight: 600; }
+.files-drive small { color: var(--muted); font-size: 12px; }
+
+/* Registry (registry.js): regedit's marks, ab for text and 01 for numbers and bytes; a value just changed glows once. */
+.reg-ic { display: inline-grid; flex: none; place-items: center; width: 20px; height: 16px; border-radius: 4px; background: color-mix(in srgb, #f87171 18%, transparent); color: #fca5a5; font: 700 9.5px/1 "Cascadia Mono", Consolas, monospace; }
+.reg-ic.n { background: color-mix(in srgb, #60a5fa 18%, transparent); color: #93c5fd; }
+.reg-type { color: var(--muted); font: 12px "Cascadia Mono", Consolas, monospace; }
+.reg-data { display: block; color: var(--text); font: 12.5px "Cascadia Mono", Consolas, monospace; }
+.reg-data.unset { color: var(--muted); font-family: inherit; font-style: italic; }
+.table .tr[data-flash] { animation: reg-glow 1.8s ease-out; }
+@keyframes reg-glow { 0%, 30% { background: color-mix(in srgb, var(--accent) 24%, transparent); } }
+.reg-pick { margin: 24px 0; text-align: center; }
+.reg-num { display: flex; align-items: center; gap: 10px; }
+.reg-num .ds-input { flex: 1; font-family: "Cascadia Mono", Consolas, monospace; }
+.reg-num .seg { flex: none; margin: 0; }
+.reg-win #reg-data { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+.reg-area { width: 100%; min-height: 90px; resize: vertical; }
+.reg-keep { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; color: var(--muted); font-size: 12.5px; }
+.reg-keep svg { flex: none; width: 14px; height: 14px; }
+.reg-err { margin: 8px 0 0; color: var(--red, #f87171); font-size: 12.5px; }
+
+/* Drives (drives.js): the drive's name and what it is, and how full it is beside the free space. */
+.drv-name { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.drv-name svg { flex: none; width: 16px; height: 16px; color: var(--accent-soft); }
+.drv-name > span { display: grid; min-width: 0; }
+.drv-name b { color: var(--title); font-weight: 600; }
+.drv-name small { color: var(--muted); font-size: 11.5px; }
+.drv-free { display: flex; align-items: center; gap: 10px; width: 100%; }
+.drv-free i { position: relative; flex: 1; height: 6px; min-width: 40px; overflow: hidden; border-radius: 3px; background: var(--line-strong); }
+.drv-free i b { position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); border-radius: 3px; background: var(--accent); }
+.drv-free i.low b { background: var(--red, #f87171); }
+.drv-parts { display: grid; margin: 12px 0 4px; border: 1px solid var(--line); border-radius: 10px; }
+.drv-parts label { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 14px; border-top: 1px solid var(--line); color: var(--text); font-size: 13.5px; cursor: pointer; }
+.drv-parts label:first-child { border-top: 0; }
+
+/* Screenshot (screen.js): the screen in the middle of the tool, what it is under it, and the ones taken in a strip. */
+.scr-bar { gap: 12px; }
+.scr-bar .seg { margin: 0; }
+.scr-bar #scr-take { display: inline-flex; align-items: center; gap: 7px; }
+.scr-bar #scr-take svg { width: 15px; height: 15px; }
+.scr-stage { display: grid; place-content: center; justify-items: center; gap: 14px; min-height: 360px; border: 1px dashed var(--line-strong); border-radius: 12px; text-align: center; }
+.scr-stage .pic { display: grid; place-items: center; width: 46px; height: 46px; }
+.scr-stage .pic svg { width: 22px; height: 22px; }
+.scr-stage p { max-width: 440px; margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.scr-prog { position: relative; width: 220px; height: 6px; overflow: hidden; border-radius: 3px; background: var(--line-strong); }
+.scr-prog i { position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: 3px; background: var(--accent); animation: scr-slide 1s ease-in-out infinite; }
+@keyframes scr-slide { from { left: -40%; } to { left: 100%; } }
+.scr-pic { max-width: 1100px; margin: 0 auto; padding: 0; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.scr-pic img { display: block; width: 100%; height: auto; }
+.scr-cap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; max-width: 1100px; margin: 10px auto 0; color: var(--muted); font-size: 12.5px; }
+.scr-told { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+.scr-told svg { width: 14px; height: 14px; color: var(--accent-soft); }
+.scr-cap .small { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; }
+.scr-cap .small svg { width: 14px; height: 14px; }
+.scr-strip { display: flex; gap: 10px; max-width: 1100px; margin: 14px auto 0; overflow-x: auto; }
+.scr-thumb { display: grid; flex: none; gap: 4px; width: 150px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--muted); font-size: 11.5px; }
+.scr-thumb.on, .scr-thumb:hover { border-color: var(--accent-line); color: var(--title); }
+.scr-thumb img { display: block; width: 100%; border-radius: 4px; }
+/* Buttons in a tool's bar (New folder, Upload, New): the panel's own button size, so the icon never fills the button. */
+.tools-bar .small { display: inline-flex; flex: none; align-items: center; gap: 7px; height: 32px; white-space: nowrap; }
+.tools-bar .small svg { width: 15px; height: 15px; }
+.tools-bar .small .chev { width: 12px; height: 12px; }
+.tools-bar .small:disabled { opacity: .45; }
+.tools-bar .tools-up svg { width: 16px; height: 16px; }

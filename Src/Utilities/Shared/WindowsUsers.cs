@@ -100,6 +100,34 @@ public sealed class AccountOrder
     /// <summary>A read (the client's Events.cs): the newest events of the logs in Space, of the levels in Name, from the last Query hours.</summary>
     public const string Events = "events";
 
+    /// <summary>
+    /// Files (the client's Files.cs), as SYSTEM: a folder's contents or the drives (Name the path, '' for the drives); a
+    /// piece of a file (Name, Query the offset); a piece written (Name, Query the offset, Description the bytes in base64,
+    /// Space "last" on the last piece, FullName "replace" to overwrite); and Space mkdir, rename or delete on Name.
+    /// </summary>
+    public const string Files = "files";
+    public const string FileRead = "file-read";
+    public const string FileWrite = "file-write";
+    public const string FileDo = "file-do";
+
+    /// <summary>
+    /// The registry (the client's Hives.cs), as SYSTEM, never SAM or SECURITY: a key's subkeys and values (Name the path,
+    /// '' for the hives); a value set (Name, Query the value, Space its type, Description its data); Space newkey,
+    /// renamekey, deletekey, renamevalue or deletevalue on Name and Query (FullName the new name); a key exported as .reg
+    /// text, and .reg text imported (Description).
+    /// </summary>
+    public const string RegKeys = "reg-keys";
+    public const string RegSet = "reg-set";
+    public const string RegDo = "reg-do";
+    public const string RegExport = "reg-export";
+    public const string RegImport = "reg-import";
+
+    /// <summary>A read (the client's Drives.cs): the drives, the disk each is on, BitLocker, and the mapped drives of whoever is signed in.</summary>
+    public const string Drives = "drives";
+
+    /// <summary>A picture of a screen (the client's Screenshot.cs), taken in the session of whoever is signed in (FullName), screen Space.</summary>
+    public const string Screen = "screen";
+
     [DataMember(Name = "id")] public string? Id { get; set; }
     [DataMember(Name = "action")] public string? Action { get; set; }
     [DataMember(Name = "space")] public string? Space { get; set; }

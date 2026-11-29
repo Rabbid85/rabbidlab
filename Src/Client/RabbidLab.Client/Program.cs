@@ -57,6 +57,15 @@ internal static class Program
             Application.Run(new Tray(open: args.Length == 0));
             return 0;
         }
+        // Started by the service in a signed-in person's session (Screenshot.cs): a picture of one screen, and the note after.
+        if (args.Length == 3 && args[0] == "--screenshot")
+        {
+            return Screenshot.Take(args[1], args[2]);
+        }
+        if (args.Length == 1 && args[0] == "--it-note")
+        {
+            return Screenshot.Tell();
+        }
         if (args.Length == 1 && args[0] == "--service")
         {
             ServiceBase.Run(new ClientService());

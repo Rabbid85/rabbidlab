@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.466 (2026-11-28)
+
+- The Tools tab has Files: the folders as a tree beside the list. Download, upload, new folder, rename and delete, each recorded in the activity log.
+- The Tools tab has Registry: the keys as a tree beside the values. A value opens in a window made for its type, and every change has Undo in its toast. SAM and SECURITY are never opened.
+- The Tools tab has Drives: each drive with its kind, file system, BitLocker and free space, and the mapped drives of whoever is signed in. Free up space, Check for errors and Eject run as jobs.
+- The Tools tab has Screenshot: a picture of the screen of whoever is signed in. They see a note that IT took one.
+- Each is its own permission, follows the computer tiers, and needs client 1.1.466.
+
 ## 1.1.465 (2026-11-28)
 
 - Rabbid Lab Dev no longer installs the same update over and over. 1.1.463 and 1.1.464 were built as test builds by mistake, so each one kept offering itself again.
