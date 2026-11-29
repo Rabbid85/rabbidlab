@@ -3,6 +3,8 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.469', [
+    'On a wide window that is not full width, a bare hill no longer shows at the bottom left of the banner. The lake stays open across the middle at every width.']],
   ['1.1.468', [
     'New trees on every banner, placed by hand: pines on the far hills and the far shore, big ones in both front corners, and nothing in the middle.',
     'The monster hides behind two big pines and two clumps of his own.',
@@ -1514,6 +1516,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.469': ['2026-11-29', 'fix', 'No bare hill on the banner'],
   '1.1.468': ['2026-11-29', 'update', 'New trees on the banner'],
   '1.1.467': ['2026-11-29', 'update', 'Banners drawn as pictures'],
   '1.1.466': ['2026-11-28', 'feature', 'Files, registry, drives and screenshots', 'files.jpg'],

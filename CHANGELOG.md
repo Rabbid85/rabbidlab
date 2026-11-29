@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.469 (2026-11-29)
+
+- On a wide window that is not full width, a bare hill no longer shows at the bottom left of the banner. The lake stays open across the middle at every width.
+
 ## 1.1.468 (2026-11-29)
 
 - New trees on every banner, placed by hand: pines on the far hills and the far shore, big ones in both front corners, and nothing in the middle.

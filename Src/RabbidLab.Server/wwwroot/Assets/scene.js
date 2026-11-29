@@ -568,15 +568,14 @@
       l1: land(A1, 'ovs-l1', 0.5), l2: land(A2, 'ovs-l2', 0.4), l3: land(A3, 'ovs-l3', 0.3) + `<path class="ovs-l3 ovs-pines" d="${treesL}"/>`,
       reflect: `<g transform="translate(0 ${f1(2 * SH)}) scale(1 -1)" opacity=".26" filter="url(#ovs-b1)">${bandL}</g>`,
       band: bandL,
-      near: `<path class="ovs-l5" d="${cut(600, W)}"/><g transform="translate(${dx - 1} 0)"><path class="ovs-l5" d="${cut(0, 610)}"/><path class="ovs-l5 ovs-pines ovs-big" d="${pinesEdge}"/></g>`,
     };
-    // The middle, where a window shows it: nothing there, the lake open across ("Nothin in middle"). The front land keeps
-    // only its corner on the right, where it rises from below the banner's foot, and this half only its far-left hill.
-    if (fit !== null) {
-      const corner = near.filter(([x]) => x >= 380);
-      own.nearRight = `<path class="ovs-l5" d="M380 ${H}L${corner.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L')}L${W} ${H}Z"/><path class="ovs-l5 ovs-pines ovs-big" d="${pinesA}"/>`;
-      own.near = `<g transform="translate(${dx - 1} 0)"><path class="ovs-l5" d="${cut(0, 610)}"/><path class="ovs-l5 ovs-pines ovs-big" d="${pinesEdge}"/></g>`;
-    }
+    // The middle: nothing there, the lake open across ("Nothin in middle"), at every width. The front land keeps only its
+    // corner on the right, where it rises from below the banner's foot, and this half only its far-left hill, at the
+    // window's left edge when the middle shows well in from it (fit), else off to the left. Drawn only when fit was set,
+    // the old middle hill came back bare on windows where the middle shows near the left edge ("Empty mound? lol").
+    const corner = near.filter(([x]) => x >= 380);
+    own.nearRight = `<path class="ovs-l5" d="M380 ${H}L${corner.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L')}L${W} ${H}Z"/><path class="ovs-l5 ovs-pines ovs-big" d="${pinesA}"/>`;
+    own.near = `<g transform="translate(${dx - 1} 0)"><path class="ovs-l5" d="${cut(0, 610)}"/><path class="ovs-l5 ovs-pines ovs-big" d="${pinesEdge}"/></g>`;
     // Where each big pine stands across the whole banner, in the order they are drawn, for the lights and the monsters.
     const standing = keepA.concat(edge.map(([x, y, h]) => [x + dx, y, h]));
     Scene.near[size] = standing;
