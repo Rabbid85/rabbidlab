@@ -230,6 +230,14 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 .ovs-live, .ovs-stage, .ovm-layer { --u: max(100cqw / 3200, 100cqh / 600); }
 :is(.ovs-live, .ovs-stage)[data-size="low"] { --u: max(100cqw / 3200, 100cqh / 300); }
 .ovs-live { pointer-events: none; will-change: transform, opacity; }
+/* Baked (bake.js): each drawing's picture, a canvas, in its drawing's place, and what twinkles and shimmers drawn on one
+   canvas from its own layers, which stay unseen for the beat to step. While it bakes, every colour is read as it ends and
+   every layer unstretched. */
+.ovs-bake { position: absolute; display: block; pointer-events: none; }
+.ovs.ovs-baked { display: none; }
+.ovs.ovs-unseen { visibility: hidden; will-change: auto; }
+.ovs-baking .ovs * { transition: none !important; }
+.ovs-baking :is(.ovs-tw, .ovs-shim, .ovs-twinkle) { transform: none !important; }
 /* A stage (scene.js): a box laid exactly as the drawing is, 3200 units by 600 (300 on the lower banners), and a sprite on
    it, a small drawing of its own part of the picture (--x, --y, --w, --h in units). */
 .ovs-stage, .ovm-stage { position: absolute; right: 0; top: 50%; width: calc(3200 * var(--u)); height: calc(600 * var(--u)); margin-top: calc(-300 * var(--u)); pointer-events: none; }

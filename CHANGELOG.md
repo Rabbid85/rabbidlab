@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.467 (2026-11-29)
+
+- Banners are drawn once as pictures at your screen resolution, and only the twinkling stars and the moonlight on the water are drawn again as they move. It looks the same; add ?bake=off to the address to compare.
+- The far shore has a few fewer small pines.
+
 ## 1.1.466 (2026-11-28)
 
 - The Tools tab has Files: the folders as a tree beside the list. Download, upload, new folder, rename and delete, each recorded in the activity log.

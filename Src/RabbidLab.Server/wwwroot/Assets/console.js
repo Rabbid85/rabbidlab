@@ -3,6 +3,9 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.467', [
+    'Banners are drawn once as pictures at your screen resolution, and only the twinkling stars and the moonlight on the water are drawn again as they move. It looks the same; add ?bake=off to the address to compare.',
+    'The far shore has a few fewer small pines.']],
   ['1.1.466', [
     'The Tools tab has Files: the folders as a tree beside the list. Download, upload, new folder, rename and delete, each recorded in the activity log.',
     'The Tools tab has Registry: the keys as a tree beside the values. A value opens in a window made for its type, and every change has Undo in its toast. SAM and SECURITY are never opened.',
@@ -1507,6 +1510,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.467': ['2026-11-29', 'update', 'Banners drawn as pictures'],
   '1.1.466': ['2026-11-28', 'feature', 'Files, registry, drives and screenshots', 'files.jpg'],
   '1.1.465': ['2026-11-28', 'fix', 'Updates that install once'],
   '1.1.464': ['2026-11-28', 'fix', 'A steady panel between computers'],

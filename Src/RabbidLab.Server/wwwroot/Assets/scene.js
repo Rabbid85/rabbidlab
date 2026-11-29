@@ -455,10 +455,13 @@
     const tall = rnd(31);
     const lift = () => (tall() < 0.15 ? 1.8 + tall() * 0.8 : 1);
     // keep: an array to note each pine in [x, base, height], for what stands on them (the Christmas lights, the monsters).
-    const forest = (r, pts, from, to, hMin, hMax, gap, s, some = false, keep = null) => {
+    // thin: a numbers stream of its own; about one pine in four is left out ("a litttttle less small trees"), each still
+    // taking its numbers, so every other tree on the banner stays where it was.
+    const forest = (r, pts, from, to, hMin, hMax, gap, s, some = false, keep = null, thin = null) => {
       let d = '';
       for (let x = from; x < to; x += gap * (0.5 + r())) {
         const [y, h] = [yAt(pts, x) + 4 * s, (hMin + r() * (hMax - hMin)) * s * (some ? lift() : 1)];
+        if (thin && thin() < 0.25) continue;
         keep?.push([x, y, h]);
         d += pine(x, y, h);
       }
@@ -493,7 +496,7 @@
     const shore = ridge(q, 436 - 9, 10, 0.5, [[1240, 16, 170]]);
     // The shore and its pines apart, so in snow the ground can be white and the pines dark.
     const shoreLand = `M0 ${f1(SH)}L${shore.map(([a, b]) => `${f1(a)} ${f1(Math.min(b, SH))}`).join('L')}L${W} ${f1(SH)}Z`;
-    const shorePines = forest(q, shore, 0, W, 10, 28, 13, k.tree * 0.7 + k.near * 0.3, true);
+    const shorePines = forest(q, shore, 0, W, 10, 28, 13, k.tree * 0.7 + k.near * 0.3, true, null, rnd(29));
     const band = `<path class="ovs-l4" d="${shoreLand}"/><path class="ovs-l4 ovs-pines ovs-shorep" d="${shorePines}"/>`;
     // Every other row is drawn, a little blurred and gently shimmering, with no sharp copy on top ("This needs to be softened,
     // the light looks... odd", then "this is sexy" of the fewer strokes). They fade to nothing halfway down the water, so no
@@ -535,7 +538,7 @@
     const q2 = rnd(43);
     const shoreL = join(q2, shore.y0, 436 - 9, 10, 0.5, [[480, 14, 160]]);
     const bandL = `<path class="ovs-l4" d="M-1 ${f1(SH)}L-1 ${f1(Math.min(shoreL[0][1], SH))}L${shoreL.map(([a, b]) => `${f1(a)} ${f1(Math.min(b, SH))}`).join('L')}L${W} ${f1(SH)}Z"/>`
-      + `<path class="ovs-l4 ovs-pines ovs-shorep" d="${forest(q2, shoreL, 2, W - 6, 10, 28, 13, k.tree * 0.7 + k.near * 0.3, true)}"/>`;
+      + `<path class="ovs-l4 ovs-pines ovs-shorep" d="${forest(q2, shoreL, 2, W - 6, 10, 28, 13, k.tree * 0.7 + k.near * 0.3, true, null, rnd(37))}"/>`;
     Scene.shore[size] = [shorePines, bandL.match(/ovs-shorep" d="([^"]*)"/)[1]];
     const n2 = rnd(47);
     const nearL = join(n2, near.y0, 660, 20, 0.5, [[W, 175, 170], [0, 185, 200]]);
