@@ -7,6 +7,18 @@
   const rnd = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
   const f1 = (n) => n.toFixed(1);
   const PINE = [[0, -1], [0.5, -0.58], [0.26, -0.58], [0.78, -0.24], [0.42, -0.24], [1, 0], [-1, 0], [-0.42, -0.24], [-0.78, -0.24], [-0.26, -0.58], [-0.5, -0.58]];
+  // The pines, placed by hand ("Push this to dev, this is it."): [x across the drawing, height on Overview's banner]. The
+  // far hills and the far shore across the whole drawing; in front, the corner on the right, and on the far-left hill
+  // that stands at the window's left edge, x along that hill. Nothing in the middle. The runner's hiding places are
+  // monsters.js's.
+  const PLANTED = {
+    hills: [[502, 17], [567, 17], [659, 58], [714, 16], [846, 64], [1005, 15], [1073, 65], [1186, 24], [1223, 29], [1488, 57], [1575, 25], [1713, 57], [1795, 16], [1881, 58], [1967, 26], [2048, 94], [2175, 40],
+      [2328, 14], [2402, 85], [2583, 15], [2613, 67], [2677, 40], [2709, 14], [2778, 96], [2859, 14], [2906, 45], [2958, 59], [3005, 15], [3140, 15]],
+    shore: [[574, 53], [800, 49], [915, 46], [934, 111], [980, 35], [1265, 19], [1298, 50], [1397, 83], [1429, 113], [1447, 86], [1493, 32], [1637, 21], [1775, 96], [1819, 93], [1930, 51], [2120, 19],
+      [2618, 32], [2679, 46], [2780, 45], [2947, 45], [3045, 52]],
+    front: [[3027, 175], [3086, 246], [3187, 230]],
+    edge: [[8, 208], [107, 225], [166, 183]],
+  };
   // A pine standing at (x, y), h tall: its corners, and its outline.
   const corners = (x, y, h) => PINE.map(([a, b]) => [x + a * h * 0.34, y + b * h]);
   const pine = (x, y, h) => `M${corners(x, y, h).map(([a, b]) => `${f1(a)} ${f1(b)}`).join('L')}Z`;
@@ -450,23 +462,23 @@
     // the left edge of the widest window.
     const land = (pts, cls, rim = 0) => `<path class="${cls}" d="M-1 ${H}L-1 ${f1(pts[0][1])}L${pts.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L')}L${W} ${H}Z"/>`
       + (rim ? `<polyline class="ovs-rim" opacity="${rim}" points="${pts.map(([x, y]) => `${f1(x)},${f1(y)}`).join(' ')}"/>` : '');
-    // About one pine in seven on the far hills and the far shore stands about twice as tall ("Some of these trees, on ALL
-    // banners, should be taller"). Those take their own numbers, so every tree stays where it was.
-    const tall = rnd(31);
-    const lift = () => (tall() < 0.15 ? 1.8 + tall() * 0.8 : 1);
-    // keep: an array to note each pine in [x, base, height], for what stands on them (the Christmas lights, the monsters).
-    // thin: a numbers stream of its own; about one pine in four is left out ("a litttttle less small trees"), each still
-    // taking its numbers, so every other tree on the banner stays where it was.
-    const forest = (r, pts, from, to, hMin, hMax, gap, s, some = false, keep = null, thin = null) => {
-      let d = '';
-      for (let x = from; x < to; x += gap * (0.5 + r())) {
-        const [y, h] = [yAt(pts, x) + 4 * s, (hMin + r() * (hMax - hMin)) * s * (some ? lift() : 1)];
-        if (thin && thin() < 0.25) continue;
-        keep?.push([x, y, h]);
-        d += pine(x, y, h);
-      }
-      return d;
+    // The picked pines (PLANTED) standing on a piece of land: pts its ridge in its own units, offset where those lie across
+    // the drawing. Each stands as low as the land under its whole foot, so on a slope no bough hangs over air ("Some trees
+    // don't go all the way down"). s: how big pines are on this banner; keep: notes each in [x across the drawing, base,
+    // height], for what stands on them (the Christmas lights, the monsters, the wind).
+    const stand = (pts, list, offset, s, keep = null) => {
+      const [lo, hi] = [pts[0][0], pts[pts.length - 1][0]];
+      return list.map(([X, h0]) => {
+        const [x, h] = [X - offset, h0 * s];
+        if (x < lo || x > hi) return '';
+        const y = Math.max(...[x - h * 0.34, x, x + h * 0.34].map((v) => yAt(pts, Math.min(hi, Math.max(lo, v))))) + 4 * s;
+        keep?.push([X, y, h]);
+        return pine(x, y, h);
+      }).join('');
     };
+    // The numbers the far shore's own pines once took from its stream, still taken, so the moon's light on the water and
+    // the hill in front, drawn from the same stream after them, stay exactly where they were.
+    const pass = (r, to, gap) => { for (let x = 0; x < to; x += gap * (0.5 + r())) r(); };
     // The stars, each [x, y, radius, brightness, the beat it twinkles on or 0].
     const stars = (r, n, maxY) => Array.from({ length: n }, () => {
       const beat = r() < 0.25 ? 1 + Math.floor(r() * 4) : 0;
@@ -487,7 +499,7 @@
     const L3 = ridge(r, 440, 50, 0.5, [[280, 36, 200], [1230, 44, 220]]);
     const sky = stars(r, 190, 320);
     const beams = rays(mx, my, 7, r, k.rayLen);
-    const trees = forest(r, L3, 0, W, 9, 20, 15, k.tree, true);
+    const trees = stand(L3, PLANTED.hills, W, k.tree);
     // The lake: the far shore with its pines (rising where it meets the hills at 1240), the water, the shore upside down in it,
     // and the moon's light breaking across it in rows of short strokes with gaps, wider toward the viewer ("the light on the
     // river here looks a bit too much": two thirds as bright).
@@ -496,7 +508,9 @@
     const shore = ridge(q, 436 - 9, 10, 0.5, [[1240, 16, 170]]);
     // The shore and its pines apart, so in snow the ground can be white and the pines dark.
     const shoreLand = `M0 ${f1(SH)}L${shore.map(([a, b]) => `${f1(a)} ${f1(Math.min(b, SH))}`).join('L')}L${W} ${f1(SH)}Z`;
-    const shorePines = forest(q, shore, 0, W, 10, 28, 13, k.tree * 0.7 + k.near * 0.3, true, null, rnd(29));
+    pass(q, W, 13);
+    const shoreSize = k.tree * 0.7 + k.near * 0.3;
+    const shorePines = stand(shore.map(([a, b]) => [a, Math.min(b, SH)]), PLANTED.shore, W, shoreSize);
     const band = `<path class="ovs-l4" d="${shoreLand}"/><path class="ovs-l4 ovs-pines ovs-shorep" d="${shorePines}"/>`;
     // Every other row is drawn, a little blurred and gently shimmering, with no sharp copy on top ("This needs to be softened,
     // the light looks... odd", then "this is sexy" of the fewer strokes). They fade to nothing halfway down the water, so no
@@ -521,10 +535,9 @@
       }
     }
     const near = ridge(q, 660, 20, 0.5, [[0, 175, 170], [W, 185, 200]]);
-    // The big pines in the corners of the drawing. Where each stands is kept for the lights and the monsters (Scene.near).
-    const [keepA, keepB] = [[], []];
-    const pinesA = forest(q, near, 0, 380, 60, 125, 26, k.near, false, keepA);
-    const pinesB = forest(q, near, 1240, W, 60, 125, 26, k.near, false, keepB);
+    // The big pines in the right corner. Where each stands is kept for the lights, the monsters and the wind (Scene.near).
+    const keepA = [];
+    const pinesA = stand(near, PLANTED.front, W, k.near, keepA);
     const [sy, srx, sry] = k.sheen;
     // The left half is land of its own, not the right half flipped over ("This spot looks mirrorred.... this looks bad",
     // then "Pines at both edges", "This is 100% my choice too"): hills, far trees and a far shore that carry on from where
@@ -534,17 +547,18 @@
     const A1 = join(g, L1.y0, 350, 80, 0.55, [[430, 105, 170], [1010, 62, 150]]);
     const A2 = join(g, L2.y0, 395, 70, 0.55, [[260, 70, 170], [770, 44, 150]]);
     const A3 = join(g, L3.y0, 440, 50, 0.5, [[620, 40, 210]]);
-    const treesL = forest(g, A3, 2, W - 6, 9, 20, 15, k.tree, true);
+    const treesL = stand(A3, PLANTED.hills, 1, k.tree);
     const q2 = rnd(43);
     const shoreL = join(q2, shore.y0, 436 - 9, 10, 0.5, [[480, 14, 160]]);
+    const shorePinesL = stand(shoreL.map(([a, b]) => [a, Math.min(b, SH)]), PLANTED.shore, 1, shoreSize);
     const bandL = `<path class="ovs-l4" d="M-1 ${f1(SH)}L-1 ${f1(Math.min(shoreL[0][1], SH))}L${shoreL.map(([a, b]) => `${f1(a)} ${f1(Math.min(b, SH))}`).join('L')}L${W} ${f1(SH)}Z"/>`
-      + `<path class="ovs-l4 ovs-pines ovs-shorep" d="${forest(q2, shoreL, 2, W - 6, 10, 28, 13, k.tree * 0.7 + k.near * 0.3, true, null, rnd(37))}"/>`;
-    Scene.shore[size] = [shorePines, bandL.match(/ovs-shorep" d="([^"]*)"/)[1]];
+      + `<path class="ovs-l4 ovs-pines ovs-shorep" d="${shorePinesL}"/>`;
+    Scene.shore[size] = [shorePines, shorePinesL];
     const n2 = rnd(47);
     const nearL = join(n2, near.y0, 660, 20, 0.5, [[W, 175, 170], [0, 185, 200]]);
-    const [mid, edge] = [[], []];
-    const pinesMid = forest(n2, nearL, W - 380, W - 12, 55, 115, 28, k.near, false, mid);
-    const pinesEdge = forest(n2, nearL, 0, 380, 60, 125, 26, k.near, false, edge);
+    // The far-left hill's pines go with it, to the window's left edge.
+    const edge = [];
+    const pinesEdge = stand(nearL, PLANTED.edge, 0, k.near, edge);
     const dx = fit ?? 0;
     // The front land cut where it lies below the banner's foot, so the far-left piece can move on its own. That piece
     // starts exactly at the window's left edge (the half it is in lies a unit in, so it goes a unit back), and runs a
@@ -554,25 +568,17 @@
       l1: land(A1, 'ovs-l1', 0.5), l2: land(A2, 'ovs-l2', 0.4), l3: land(A3, 'ovs-l3', 0.3) + `<path class="ovs-l3 ovs-pines" d="${treesL}"/>`,
       reflect: `<g transform="translate(0 ${f1(2 * SH)}) scale(1 -1)" opacity=".26" filter="url(#ovs-b1)">${bandL}</g>`,
       band: bandL,
-      near: `<path class="ovs-l5" d="${cut(600, W)}"/><path class="ovs-l5 ovs-pines ovs-big" d="${pinesMid}"/><g transform="translate(${dx - 1} 0)"><path class="ovs-l5" d="${cut(0, 610)}"/><path class="ovs-l5 ovs-pines ovs-big" d="${pinesEdge}"/></g>`,
+      near: `<path class="ovs-l5" d="${cut(600, W)}"/><g transform="translate(${dx - 1} 0)"><path class="ovs-l5" d="${cut(0, 610)}"/><path class="ovs-l5 ovs-pines ovs-big" d="${pinesEdge}"/></g>`,
     };
-    // The trees in the middle ("My pick.", On a wooded hill): where a window shows the middle, the big pines there stand on a
-    // broad dark hill that rises behind them and slopes to the banner's foot on both sides, so no water shows under them.
-    // The hill is wooded all over ("This needs to be filled out with trees. The white in the middle is stupid.", of its
-    // bare ground showing white under the pines in snow): it is the pines' own colour with a line of pines along its crest,
-    // it lies over the front land's own hump there, and this half's ground where the halves meet is wooded too.
+    // The middle, where a window shows it: nothing there, the lake open across ("Nothin in middle"). The front land keeps
+    // only its corner on the right, where it rises from below the banner's foot, and this half only its far-left hill.
     if (fit !== null) {
-      const top = [];
-      for (let x = -380; x <= 380; x += 20) top.push(`${f1(x * k.near)} ${f1(m(470 + 0.00038 * x * x))}`); // as wide as the pines are big
-      const ps = (list) => list.map(([x, y, h]) => pine(x, y, h)).join('');
-      const hr = rnd(71);
-      let crest = '';
-      for (let x = -372; x <= 372; x += 9 + hr() * 9) crest += pine(x * k.near, m(476 + 0.00038 * x * x), (20 + hr() * 26) * k.near);
-      own.nearRight = `${land(near, 'ovs-l5')}<path class="ovs-l5 ovs-pines" d="M${f1(-380 * k.near)} ${H}L${top.join('L')}L${f1(380 * k.near)} ${H}Z${crest}"/><path class="ovs-l5 ovs-pines ovs-big" d="${ps(keepA)}${ps(keepB)}"/>`;
-      own.near = own.near.replace('<path class="ovs-l5" d="', '<path class="ovs-l5 ovs-pines" d="');
+      const corner = near.filter(([x]) => x >= 380);
+      own.nearRight = `<path class="ovs-l5" d="M380 ${H}L${corner.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L')}L${W} ${H}Z"/><path class="ovs-l5 ovs-pines ovs-big" d="${pinesA}"/>`;
+      own.near = `<g transform="translate(${dx - 1} 0)"><path class="ovs-l5" d="${cut(0, 610)}"/><path class="ovs-l5 ovs-pines ovs-big" d="${pinesEdge}"/></g>`;
     }
     // Where each big pine stands across the whole banner, in the order they are drawn, for the lights and the monsters.
-    const standing = [...keepA, ...keepB].map(([x, y, h]) => [W + x, y, h]).concat(mid.map(([x, y, h]) => [x + 1, y, h]), edge.map(([x, y, h]) => [x + dx, y, h]));
+    const standing = keepA.concat(edge.map(([x, y, h]) => [x + dx, y, h]));
     Scene.near[size] = standing;
     // What moves is in drawings of its own on top (ovs-live), each one faded, stretched or moved whole, never changed
     // inside: moving inside the big drawing, every twinkle painted all of it again, blurs and all. The stars that twinkle,
@@ -618,7 +624,7 @@
       ['soft', `<g transform="translate(0 ${f1(2 * SH)}) scale(1 -1)" opacity=".26" filter="url(#ovs-b1)">${band}</g>`, 'reflect'],
       ['right', `<ellipse class="ovs-sheen" cx="${mx}" cy="${f1(SH + sy * 0.35)}" rx="${srx}" ry="${f1(sry * 0.45)}" filter="url(#ovs-b24)"/>`],
       ['both', band, 'band'],
-      ['pair', [land(near, 'ovs-l5') + `<path class="ovs-l5 ovs-pines ovs-big" d="${pinesA}${pinesB}"/>`, ''], 'near'],
+      ['pair', [land(near, 'ovs-l5') + `<path class="ovs-l5 ovs-pines ovs-big" d="${pinesA}"/>`, ''], 'near'],
       ['all', christmas],
     ], own)) + `<div class="ovs-lives">${lives}</div>`;
   };

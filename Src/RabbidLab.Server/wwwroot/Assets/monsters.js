@@ -294,22 +294,14 @@
   };
   const RUNNER = (name) => `<div class="ovm-at"><div class="ovm ovm-runner"><div class="ovm-walk"><div class="ovm-bob">${build(OUTFITS[name].body, OUTFITS[name].cls)}</div></div></div></div>`;
 
-  // Where he hides: four clumps of three to five pines of different heights on the far shore (base 436), the tallest near
-  // the middle so he is hidden at its foot. Each pine sways from its foot when its clump rustles; each clump is mirrored in
-  // the lake under it; at Christmas they wear the same lights as the big pines. [x, height] for each pine. A pine is a
-  // sprite with its foot at the bottom middle, and a clump is there twice: its pines, and the same again blurred for
-  // their mirror image (overview.css turns that one over about the water line).
-  const CLUMPS = [2440, 2635, 2830, 3025];
+  // Where he hides, placed by hand with the banner's pines ("Push this to dev, this is it."): on the far shore (base 436),
+  // two big pines on their own and two clumps, each [x, height] for its pines. Each pine sways from its foot when its
+  // place rustles; each place is mirrored in the lake under it; at Christmas they wear the same lights as the big pines.
+  // A pine is a sprite with its foot at the bottom middle, and a place is there twice: its pines, and the same again
+  // blurred for their mirror image (overview.css turns that one over about the water line).
+  const GROVES = [[[2244, 105]], [[2496, 94], [2518, 148], [2552, 91]], [[2831, 56], [2844, 79], [2868, 69]], [[2986, 66]]];
+  const CLUMPS = [2244, 2517, 2840, 2986];
   const corners = (x, h) => S.corners(x, 436, h);
-  const GROVES = (() => {
-    const r = S.rnd(29);
-    return CLUMPS.map((x) => {
-      const n = 3 + Math.floor(r() * 3);
-      const list = [[x + (r() - 0.5) * 5, 38 + r() * 10]];
-      for (let k = 1; k < n; k++) list.push([x + (k % 2 ? -1 : 1) * (5 + r() * 11), 21 + r() * 18]);
-      return list.sort((a, b) => a[0] - b[0]);
-    });
-  })();
   const pines = (g, soft) => g.map(([px, h]) => S.sprite('ovm-sway', [px - h * 0.34 - 2, 434 - h, h * 0.68 + 4, h + 2],
     `<g${soft ? ' filter="url(#ovs-b1)"' : ''}><path d="${S.pine(px, 436, h)}"/><g class="ovm-lit">${S.lights(px, 436, h)}</g></g>`)).join('');
   const CLUMP = GROVES.map((g, i) => `<div class="ovm-clump" data-clump="${i}">${pines(g, false)}</div><div class="ovm-clump ovm-refl" data-clump="${i}">${pines(g, true)}</div>`).join('');
@@ -331,7 +323,7 @@
   // The strip of far shore he crosses, [x, y, width, height] in the drawing's units. His pieces are layers, so what hides
   // him is a still picture laid over the strip as its mask: clear where the clumps and the big front pines are.
   // In wind the big pines lean, in a drawing in front of him (weather.js, data-gale), so they hide him themselves.
-  const BAND = [2400, 392, 670, 50];
+  const BAND = [2204, 392, 827, 50]; // from a little left of the first place to a little right of the last (overview.css .ovm-band, .ovm-at)
   const hideMask = (windy) => {
     const [x, y, w, h] = BAND;
     const box = `x="${x}" y="${y}" width="${w}" height="${h}"`;

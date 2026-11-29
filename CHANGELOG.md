@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.468 (2026-11-29)
+
+- New trees on every banner, placed by hand: pines on the far hills and the far shore, big ones in both front corners, and nothing in the middle.
+- The monster hides behind two big pines and two clumps of his own.
+- Every pine stands on its ground, and in wind each big pine leans from its own foot.
+
 ## 1.1.467 (2026-11-29)
 
 - Banners are drawn once as pictures at your screen resolution, and only the twinkling stars and the moonlight on the water are drawn again as they move. It looks the same; add ?bake=off to the address to compare.

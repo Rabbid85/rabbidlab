@@ -213,7 +213,10 @@
     const [right, left] = S.shore[size] || ['', ''];
     return layer(size, 'ovs-live wx-gust', `<g transform="translate(1600 0)"><path class="ovs-l4 ovs-pines" d="${right}"/></g><g transform="translate(1 0)"><path class="ovs-l4 ovs-pines" d="${left}"/></g>`);
   };
-  const gale = (size) => layer(size, 'ovs-live wx-gale', `<path class="ovs-l5 ovs-pines" d="${(S.near[size] || []).map(([x, y, h]) => S.pine(x, y, h)).join('')}"/>`);
+  // Each big pine is a small drawing of its own that leans from its own foot, so one standing up a hillside never slides
+  // off it ("I want to make sure the trees are attached to the fucking ground").
+  const gale = (size) => S.stage(size, 'wx-gales', (S.near[size] || []).map(([x, y, h]) => S.sprite('wx-gale', [x - h * 0.36, y - h - 2, h * 0.72, h + 2],
+    `<path class="ovs-l5 ovs-pines" d="${S.pine(x, y, h)}"/>`)).join(''));
 
   // The weather's layers on one banner, in boxes over the scene's own moving layers and under the monsters: the overcast,
   // the clouds, then what falls; and in a box over the monsters too (overview.css wx-front) the fog, or in wind the big
@@ -241,6 +244,7 @@
         const front = wx.kind === 'fog' ? fog(size) : bend ? gale(size) : '';
         const after = [...box.querySelectorAll(':scope > .wx-clouds')].pop() || have('wx-under') || lives;
         after.insertAdjacentHTML('afterend', (falls ? `<div class="wx-overs wx-falls">${falls}</div>` : '') + (front ? `<div class="wx-overs wx-front">${front}</div>` : ''));
+        S.vars(box); // the big pines' own drawings, where each stands
         box.querySelectorAll(':scope > .wx-overs > .wx-lt').forEach((stage) => storm(stage, size));
       }
       // For what stands behind the big pines (monsters.js): in wind they are in front of it.
