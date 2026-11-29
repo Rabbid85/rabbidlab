@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.471 (2026-11-29)
+
+- On a narrow window the banner no longer zooms out, so the picture is no longer hidden behind its numbers and buttons.
+- Where the banner zooms out, rain, snow and a grey sky now reach all the way to its top.
+
 ## 1.1.470 (2026-11-29)
 
 - On a window that is not full width, the banner zooms out instead of cutting in close: the lake keeps its middle in view, with more sky and stars above it.

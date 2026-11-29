@@ -319,7 +319,7 @@
       for (let j = 0; j < counts[i]; j++) {
         const [x, y, rr, b] = [r() * 3200, r() * H, f1(big * (0.6 + r() * 0.8)), Math.min(SOFT.length - 1, Math.floor(r() * SOFT.length))];
         const flake = (yy) => `M${f1(x - rr)} ${f1(yy)}a${rr} ${rr} 0 1 0 ${f1(2 * rr)} 0a${rr} ${rr} 0 1 0 ${f1(-2 * rr)} 0`;
-        d[b] += flake(y) + flake(y - H);
+        d[b] += flake(y) + flake(y - H) + flake(y - 2 * H) + flake(y - 3 * H); // the upper two for the sky over a zoomed-out picture
       }
       return layer(size, `ovs-live ovs-snows ovs-f${i + 1}`, d.map((p, b) => (p ? `<path d="${p}" opacity="${SOFT[b]}"/>` : '')).join(''));
     }).join('');
@@ -704,8 +704,11 @@
   // its box lower at the banner's foot, and the room above is more of the same sky; on a wide window nothing changes. The
   // room above in pixels, or 0.
   const ZOOM_OUT = 2300;
+  // Not on a narrow window (overview.css, 1100px), where the banner grows and its strip stacks on two lines: there it hid the
+  // whole picture behind the strip ("This is AI garbage.").
+  const NARROW = matchMedia('(max-width: 1100px)');
   const bandOf = (box, size) => {
-    if (size !== 'tall' || root.classList.contains('ovs-flat')) return 0;
+    if (size !== 'tall' || root.classList.contains('ovs-flat') || NARROW.matches) return 0;
     const { width: w, height: h } = box.parentElement.getBoundingClientRect();
     const H = SIZES[size].h;
     if (!w || !h || w / Math.max(w / 3200, h / H) >= ZOOM_OUT) return 0;

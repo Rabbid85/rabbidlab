@@ -45,9 +45,10 @@
     + '<stop offset="0" class="wx-cmA"/><stop offset=".35" class="wx-cmB"/><stop offset="1" class="wx-cmC"/></radialGradient>'; };
   document.body.insertAdjacentHTML('beforeend', `<svg class="ovs-defs" aria-hidden="true" focusable="false"><defs>${moonlit('tall')}${moonlit('low')}`
     // The overcast greys the sky only, gone before the far hills, so rain or cloud never greys the land, the trees and the
-    // lake ("let's not have FOG fuck the entire color of the photo"). Its rect starts a banner's height above the top, for
-    // the sky above a zoomed-out picture (overcast, below): the top half of the gradient is that room.
-    + '<linearGradient id="wx-ocg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="wx-oc0"/><stop offset=".5" class="wx-oc0"/><stop offset=".65" class="wx-oc0" stop-opacity=".6"/><stop offset=".74" class="wx-oc0" stop-opacity="0"/></linearGradient>'
+    // lake ("let's not have FOG fuck the entire color of the photo"). Its rect starts five banner heights above the top, so
+    // it reaches the top of the sky above a zoomed-out picture ("it doesn't go alll the way up"): five sixths of the
+    // gradient is that room, then it fades out by just under half the drawing's height.
+    + '<linearGradient id="wx-ocg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="wx-oc0"/><stop offset=".8333" class="wx-oc0"/><stop offset=".8833" class="wx-oc0" stop-opacity=".6"/><stop offset=".9133" class="wx-oc0" stop-opacity="0"/></linearGradient>'
     + `${blur('wx-fg', 34)}${blur('wx-ltb', 4)}</defs></svg>`);
 
   // A cloud: a flat base with round ends, and round bumps standing on its bottom line, so the bottom stays flat. heap: a
@@ -117,7 +118,7 @@
     }).join('');
     return set(rnd(13), n, 1380, 1720) + set(rnd(29), Math.round(n * 0.6), 20, 1000);
   };
-  const overcast = (size) => { const { H } = S.fit(size); return layer(size, 'wx-oc', `<rect y="${-H}" width="3200" height="${2 * H}" fill="url(#wx-ocg)"/>`); };
+  const overcast = (size) => { const { H } = S.fit(size); return layer(size, 'wx-oc', `<rect y="${-5 * H}" width="3200" height="${6 * H}" fill="url(#wx-ocg)"/>`); };
 
   // Rain: three sheets of slanted streaks, the near ones longer, each sheet's streaks drawn twice one banner's height
   // apart, so the graphics card slides it down one height and starts again. n: how many streaks against mid's; len: how long.
@@ -135,7 +136,8 @@
       for (let j = 0; j < n * RAIN[A].n; j++) {
         const x = r() * 3400; const y = r() * H; const b = Math.min(FAINT.length - 1, Math.floor(r() * FAINT.length));
         const line = (yy, xx) => `M${f1(xx)} ${f1(yy)}l${f1(-L * 0.28)} ${f1(L)}`;
-        d[b] += line(y, x) + line(y - H, x + 0.28 * H);
+        // Copies further up too, for the sky above a zoomed-out picture; off a normal banner they are never seen.
+        d[b] += [0, 1, 2, 3].map((k) => line(y - k * H, x + k * 0.28 * H)).join('');
       }
       return layer(size, `ovs-live wx-rain wx-${A} wx-r${i + 1}`, d.map((p, b) => (p ? `<path d="${p}" opacity="${FAINT[b]}"/>` : '')).join(''));
     }).join('');
