@@ -293,6 +293,7 @@
     const tab = e.detail[2]?.[0] === 'portals' ? 'portals' : 'yours';
     $('ln-yours').hidden = tab !== 'yours';
     $('ln-portals').hidden = tab !== 'portals';
+    $('ln-tools').hidden = tab !== 'yours'; // Your links' commands, at the end of the tabs' line
     $('ln-tabs').querySelectorAll('[data-ltab]').forEach((a) => (a.dataset.ltab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
     if (tab !== 'portals' && R.panel.is('portal')) R.panel.close();
     $('ln-tab-portals').textContent = ALL.length;

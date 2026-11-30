@@ -70,6 +70,28 @@
     + `<span class="lt"><b>${whoChip(l) ? `<span class="lnm">${esc(l.name)}</span>${whoChip(l)}` : esc(l.name)}</b>${l.description ? `<span>${esc(l.description)}</span>` : ''}`
     + `<code>${esc(l.address && l.address !== host(l.url) ? `${l.address} · ${host(l.url)}` : host(l.url))}</code></span></a>`
     + `${eye(l)}${dot(l)}${hideBtn(l)}${changes(l) && !watching ? `<button type="button" class="icon ledit" data-edit="${esc(l.id)}" aria-label="Edit ${esc(l.name)}">${svg('edit')}</button>` : ''}</div>`;
+  // The Tiles view: a card for each link. Its logo, name and what it is, and Up or Down in words; under a line, its
+  // address, Watched, and how fast it answered or since when it has not.
+  const says = (l) => {
+    const s = states[l.id];
+    if (!checked(l)) return '';
+    if (!s) return '<i class="lsay">Checking…</i>';
+    const why = s.why ? `: ${esc(s.why)}` : '';
+    return s.up ? '<i class="lsay up">Up</i>' : s.down ? `<i class="lsay down" data-tip="No response${why}">Down</i>`
+      : `<i class="lsay late" data-tip="Retrying. Marked down after ${span(checks.downAfter)}">Not responding</i>`;
+  };
+  const took = (l) => {
+    const s = states[l.id];
+    if (!checked(l) || !s) return '';
+    return s.up ? `<i class="lms">${s.ms} ms</i>` : s.down ? `<i class="lms down">${s.since ? `Down since ${at(s.since)}` : 'Down'}</i>` : '<i class="lms late">Retrying</i>';
+  };
+  const card = (l) => `<div class="ltile lcard${states[l.id]?.down ? ' down' : ''}${hidden.has(l.id) ? ' lhidden' : ''}${tickClass(l)}" data-id="${esc(l.id)}"${can('links.edit') && !watching ? ` draggable="true" data-drag="${esc(l.id)}"` : ''}>${tick(l)}<a class="lgo${l.icon === NO_ICON ? ' bare' : ''}" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" draggable="false">`
+    + (l.icon === NO_ICON ? '' : `<span class="lic${l.icon ? '' : ' letter'}" data-color="${colour(l.name)}">${pic(l)}</span>`)
+    + `<span class="lt"><b>${whoChip(l) ? `<span class="lnm">${esc(l.name)}</span>${whoChip(l)}` : esc(l.name)}</b><span>${esc(l.description || (checked(l) ? 'Web page' : `${protocol(l) || 'Other'} link`))}</span></span>${says(l)}`
+    + `<span class="lfoot"><code>${esc(l.address && l.address !== host(l.url) ? `${l.address} · ${host(l.url)}` : host(l.url))}</code>${l.sensor && !watching ? `<span class="lwatched" data-tip="Sends an alert when down">${svg('shield')}Watched</span>` : ''}${took(l)}</span></a>`
+    + `${hideBtn(l)}${changes(l) && !watching ? `<button type="button" class="icon ledit" data-edit="${esc(l.id)}" aria-label="Edit ${esc(l.name)}">${svg('edit')}</button>` : ''}</div>`;
+  // Rows keep the tile; every other view that shows tiles (Tiles, and ticking links to watch) shows the card.
+  const piece = (l) => (view === 'grid' ? tile(l) : card(l));
   // The Links and Icons views: a dot only when a link isn't answering.
   const off = (l) => (states[l.id] && !states[l.id].up ? (states[l.id].down ? 'down' : 'late') : '');
   const face = (l, cls) => `<span class="${cls}${l.icon && l.icon !== NO_ICON ? '' : ' letter'}" data-color="${colour(l.name)}">${l.icon === NO_ICON ? '' : pic(l)}</span>`;
@@ -81,10 +103,10 @@
   // Icons: a square with the name under it, like a home screen.
   const launch = (l) => `<a class="lapp${off(l) ? ` ${off(l)}` : ''}" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(`${l.name} · ${host(l.url)}`)}"${drag(l)}>`
     + `${face(l, 'lapp-sq')}${off(l) ? `<i class="lx-dot ${off(l)}"></i>` : ''}<span class="lapp-n">${esc(l.name)}</span></a>`;
-  const body = (list) => (watching ? `<div class="ltiles${view === 'grid' ? ' lrows' : ''}">${list.map(tile).join('')}</div>` // ticking works on tiles
+  const body = (list) => (watching ? `<div class="ltiles${view === 'grid' ? ' lrows' : ' lcards'}">${list.map(piece).join('')}</div>` // ticking works on tiles
     : view === 'links' ? `<div class="lx">${list.map(plain).join('')}</div>`
     : view === 'icons' ? `<div class="lapps">${list.map(launch).join('')}</div>`
-      : `<div class="ltiles${view === 'grid' ? ' lrows' : ''}">${list.map(tile).join('')}</div>`);
+      : `<div class="ltiles${view === 'grid' ? ' lrows' : ' lcards'}">${list.map(piece).join('')}</div>`);
 
   // The count and the down dot beside Links in the rail.
   const rail = () => {
@@ -162,7 +184,7 @@
   // --- The hero: how the links are doing -------------------------------------------------------------------------
 
   const checked = (l) => /^https?:/i.test(l.url);
-  const EVERY_SHORT = { 15: 'Every 15 sec', 30: 'Every 30 sec', 60: 'Every minute', 300: 'Every 5 min' };
+  const EVERY_WORDS = { 15: 'every 15 seconds', 30: 'every 30 seconds', 60: 'every minute', 300: 'every 5 minutes' };
   const drawHero = () => {
     const web = shownNow().filter(checked);
     const known = web.filter((l) => states[l.id]);
@@ -178,12 +200,14 @@
       : down.length > 1 ? `Also down: ${down.slice(1, 4).map((l) => l.name).join(', ')}${down.length > 4 ? ` and ${down.length - 4} more` : ''}.`
         : first ? `No response from ${host(first.url)}${states[first.id].why ? `: ${states[first.id].why}` : ''}.`
           : late.length ? `Retrying. Marked down after ${span(checks.downAfter)} without a response.` : '';
-    $('ln-count').textContent = shownNow().length;
-    const seen = shownNow().filter((l) => l.sensor).length;
-    $('ln-watched-wrap').hidden = !seen;
-    $('ln-watched').textContent = seen;
-    $('ln-answering').textContent = !web.length ? '0' : known.length ? `${up.length} of ${web.length}` : '…';
-    $('ln-every').textContent = EVERY_SHORT[checks.every] || `Every ${checks.every} sec`;
+    // Then the numbers the banner's strip had, in words: how many still respond when one does not, how often they are
+    // checked, and how many are watched.
+    if (web.length && known.length === web.length) {
+      const seen = shownNow().filter((l) => l.sensor).length;
+      const facts = down.length || late.length ? (up.length ? `The other ${up.length} ${up.length === 1 ? 'is' : 'are'} responding.` : '')
+        : `Checked ${EVERY_WORDS[checks.every] || `every ${checks.every} seconds`}.${seen ? ` ${seen} ${seen === 1 ? 'is' : 'are'} watched.` : ''}`;
+      $('ln-lead-more').textContent = [$('ln-lead-more').textContent, facts].filter(Boolean).join(' ');
+    }
   };
 
   // The states, and the links too when they changed; the server says how soon to ask again.
@@ -466,7 +490,7 @@
         if (r?.link && at >= 0) links[at] = r.link;
         const now = onPage ? tileOf(l.id) : null;
         if (now && at >= 0) {
-          now.outerHTML = tile(links[at]);
+          now.outerHTML = piece(links[at]);
           const fresh = tileOf(l.id);
           R.paint(fresh);
           if (r?.changed.length) fresh.classList.add('lfresh');

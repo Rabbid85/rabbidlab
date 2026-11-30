@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.472 (2026-11-29)
+
+- Links: each link in the Tiles view is now a card. It says Up or Down in words and shows its address, a Watched tag and how fast it answered.
+- Links: Add a link, New group, Hidden, the views and the gear are now at the end of the tabs line, and only on Your links. The banner no longer has its strip of numbers. They are in the line under the page name.
+- Links: Refresh icons is now in the gear menu.
+
 ## 1.1.471 (2026-11-29)
 
 - On a narrow window the banner no longer zooms out, so the picture is no longer hidden behind its numbers and buttons.

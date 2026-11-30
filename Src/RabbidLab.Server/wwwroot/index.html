@@ -1100,45 +1100,34 @@
 
   <!-- Links: the places in the lab, in groups, with their icons and whether they're up (links.js). -->
   <section class="page home" id="page-links" data-page="links" data-title="Links" hidden>
-    <header class="hero" id="ln-hero">
+    <header class="hero hero-bare" id="ln-hero">
       <h1 class="hero-title">Links</h1>
       <p class="hero-lead"><b id="ln-lead"></b> <span id="ln-lead-more"></span></p>
-      <div class="hero-row">
-      <div class="hero-stats">
-        <div><b id="ln-count"><i class="sk sk-num"></i></b><span>Links</span></div>
-        <div><b id="ln-answering"><i class="sk sk-num"></i></b><span>Responding</span></div>
-        <div><b id="ln-every"><i class="sk sk-num"></i></b><span>Checks</span></div>
-        <div id="ln-watched-wrap" hidden><b id="ln-watched"></b><span>Watched</span></div>
-      </div>
-      <!-- The commands at the end of the strip: Add a link in words, then icons in groups (the rest, the view, the gear). -->
-      <div class="cmdbar" id="ln-tools" role="toolbar" aria-label="Links" data-dock="ln-view ln-refresh ln-add+ln-newgroup">
+    </header>
+    <section class="sn-body">
+    <!-- Two tabs: the links, and the admin portals catalogue browsed like Active Directory (portals.js). At the end of their
+         line, Your links' own commands: Add a link and New group, then what changes how the list shows, and the gear. -->
+    <div class="tabline">
+    <nav class="tabs2 ln-tabs" id="ln-tabs" aria-label="Links"><a href="#links" data-ltab="yours"><svg><use href="#i-link"/></svg>Your links <small id="ln-tab-yours"></small></a>
+      <a href="#links/portals" data-ltab="portals"><svg><use href="#i-globe"/></svg>Admin portals <small id="ln-tab-portals"></small></a></nav>
+      <div class="cmdbar tl-cmds" id="ln-tools" role="toolbar" aria-label="Links" data-dock="ln-view ln-refresh ln-add+ln-newgroup">
         <div class="cmd-pair" id="ln-add-pair" data-can="links.edit links.own">
           <button type="button" class="cmd" id="ln-add" data-can="links.edit links.own"><svg><use href="#i-plus"/></svg><span>Add a link</span></button><i class="cmd-rule"></i>
           <button type="button" class="cmd cmd-arrow" id="ln-add-more" aria-haspopup="menu" data-tip="More ways to add" aria-label="More ways to add"><svg class="chev"><use href="#i-chevron-down"/></svg></button></div>
-        <div class="cmd-grp">
-          <button type="button" class="cmd" id="ln-newgroup" data-can="links.edit" data-tip="New group" aria-label="New group"><svg><use href="#i-folder"/></svg><span>New group</span></button>
-          <button type="button" class="cmd" id="ln-refresh" data-can="links.edit" data-tip="Refresh icons" aria-label="Refresh icons"><svg><use href="#i-refresh"/></svg><span>Refresh icons</span></button>
-          <!-- The links someone hid from their own page: pressed, they show faint, each with its eye to bring it back. -->
-          <button type="button" class="cmd" id="ln-hidden" aria-pressed="false" data-tip="Show the links you hid" aria-label="Show the links you hid" hidden><svg><use href="#i-eye-off"/></svg><span>Hidden</span><small id="ln-hidden-n"></small></button>
-        </div>
-        <div class="cmd-grp">
-          <div class="vswitch" id="ln-view" role="group" aria-label="View"><button type="button" data-view="grid" data-tip="Rows" aria-label="Rows"><svg><use href="#i-view-rows"/></svg></button><button type="button" data-view="cards" data-tip="Tiles" aria-label="Tiles"><svg><use href="#i-view-tiles"/></svg></button><button type="button" data-view="links" data-tip="Links" aria-label="Links"><svg><use href="#i-view-list"/></svg></button><button type="button" data-view="icons" data-tip="Icons" aria-label="Icons"><svg><use href="#i-view-icons"/></svg></button></div>
-        </div>
-        <div class="cmd-grp">
-          <button type="button" class="cmd-gear" id="ln-checks" data-can="links.edit" data-tip="Settings, export, import" aria-label="Links settings, export and import" popovertarget="ln-gear-menu"><svg><use href="#i-gear"/></svg></button>
-          <div class="gear-menu" id="ln-gear-menu" popover>
-            <div class="am-links"><a class="am-link" href="#settings/links"><svg><use href="#i-gear"/></svg>Links settings</a></div>
-            <div class="am-links"><button type="button" class="am-link" id="ln-export"><svg><use href="#i-download"/></svg>Export links</button>
-              <button type="button" class="am-link" id="ln-import"><svg><use href="#i-upload"/></svg>Import links</button></div>
-          </div><input type="file" id="ln-import-file" accept=".json,application/json" hidden>
-        </div>
+        <button type="button" class="cmd tl-plain" id="ln-newgroup" data-can="links.edit"><span>New group</span></button>
+        <i class="tl-sep"></i>
+        <!-- The links someone hid from their own page: pressed, they show faint, each with its eye to bring it back. -->
+        <button type="button" class="cmd tl-quiet" id="ln-hidden" aria-pressed="false" data-tip="Show the links you hid" aria-label="Show the links you hid" hidden><svg><use href="#i-eye-off"/></svg><span>Hidden</span><small id="ln-hidden-n"></small></button>
+        <div class="vswitch" id="ln-view" role="group" aria-label="View"><button type="button" data-view="grid" data-tip="Rows" aria-label="Rows"><svg><use href="#i-view-rows"/></svg></button><button type="button" data-view="cards" data-tip="Tiles" aria-label="Tiles"><svg><use href="#i-view-tiles"/></svg></button><button type="button" data-view="links" data-tip="Links" aria-label="Links"><svg><use href="#i-view-list"/></svg></button><button type="button" data-view="icons" data-tip="Icons" aria-label="Icons"><svg><use href="#i-view-icons"/></svg></button></div>
+        <button type="button" class="cmd-gear" id="ln-checks" data-can="links.edit" data-tip="Settings and more" aria-label="Links settings, icons, export and import" popovertarget="ln-gear-menu"><svg><use href="#i-gear"/></svg></button>
+        <div class="gear-menu" id="ln-gear-menu" popover>
+          <div class="am-links"><a class="am-link" href="#settings/links"><svg><use href="#i-gear"/></svg>Links settings</a></div>
+          <div class="am-links"><button type="button" class="am-link" id="ln-refresh" data-can="links.edit" popovertarget="ln-gear-menu" popovertargetaction="hide"><svg><use href="#i-refresh"/></svg><span>Refresh icons</span></button></div>
+          <div class="am-links"><button type="button" class="am-link" id="ln-export"><svg><use href="#i-download"/></svg>Export links</button>
+            <button type="button" class="am-link" id="ln-import"><svg><use href="#i-upload"/></svg>Import links</button></div>
+        </div><input type="file" id="ln-import-file" accept=".json,application/json" hidden>
       </div>
-      </div>
-    </header>
-    <section class="sn-body">
-    <!-- Two tabs: the links, and the admin portals catalogue browsed like Active Directory (portals.js). -->
-    <nav class="tabs2 ln-tabs" id="ln-tabs" aria-label="Links"><a href="#links" data-ltab="yours"><svg><use href="#i-link"/></svg>Your links <small id="ln-tab-yours"></small></a>
-      <a href="#links/portals" data-ltab="portals"><svg><use href="#i-globe"/></svg>Admin portals <small id="ln-tab-portals"></small></a></nav>
+    </div>
     <div id="ln-yours">
     <!-- The filter bar every list has (filter.js): it narrows whichever view shows. -->
     <div id="ln-fbar" hidden></div>
