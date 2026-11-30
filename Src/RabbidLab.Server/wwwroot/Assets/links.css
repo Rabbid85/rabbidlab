@@ -269,13 +269,11 @@
 .lp-main { min-width: 0; }
 .lp-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .lp-find { flex: 0 1 380px; margin: 0; }
-.lp-star { width: 26px; height: 26px; color: #5E6380; }
-.lp-star svg { width: 16px; height: 16px; }
-.lp-star.on { color: var(--amber); }
-.lp-star.on svg { fill: currentColor; }
-.lp-star[aria-disabled="true"] { cursor: default; opacity: .7; }
 .dw-head .lp-pic { width: 46px; height: 46px; border-radius: 12px; }
 .dw-head .lp-pic b { font-size: 18px; }
+/* A portal with its site's own icon, at the head of its panel: the picture on a quiet square (the list's is .lx-ic's). */
+.dw-head .lp-pic.lp-own { display: grid; place-items: center; overflow: hidden; background: rgb(255 255 255 / .05); }
+.dw-head .lp-pic.lp-own img { width: 30px; height: 30px; object-fit: contain; }
 @media (max-width: 980px) { .lp-dir { grid-template-columns: minmax(0, 1fr); } .lp-nav { position: static; } }
 /* Add from the catalogue: groups down the left, search and ticks on the right, then where and who. */
 .dialog.lp-catdlg { width: min(1040px, calc(100vw - 48px)); }

@@ -3,6 +3,9 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.476', [
+    'Admin portals: each portal shows the icon of its own site where the site has one. Rabbid Lab asks each site in the catalogue for it the first time Admin portals is opened, keeps it, and asks again after 30 days. Sites that give none, or only the plain Microsoft mark, keep their letter.',
+    'Admin portals: the star and In your links are removed. To add portals to Links, tick them and select Actions, then Add from the catalogue.']],
   ['1.1.475', [
     'Updates: only people who can install updates are told when one is available. Updates in the top bar, Check for updates on Overview and Updates in Settings no longer show for anyone else. Everyone still sees the progress while an update installs.',
     'Sign-in page: a new version is mentioned only when it can be installed from there.']],
@@ -1534,6 +1537,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.476': ['2026-11-29', 'update', 'Admin portals: icons from the sites, and one way to add'],
   '1.1.475': ['2026-11-29', 'fix', 'Updates: shown only to people who can install them'],
   '1.1.474': ['2026-11-29', 'feature', 'Links: groups down the left, and Select to change several'],
   '1.1.473': ['2026-11-29', 'fix', 'Links: room under the filter bar'],

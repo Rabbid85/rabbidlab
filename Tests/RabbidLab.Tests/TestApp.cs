@@ -65,6 +65,9 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
     /// <summary>Stands in for the domain's DNS and the certificate store, so no test changes either.</summary>
     public FakeConsoleDns Dns { get; } = new();
 
+    /// <summary>Stands in for the admin portals' sites, so no test asks the internet for an icon. Empty unless a test fills it.</summary>
+    public FakePortalSites Portals { get; } = new();
+
     public FakeNamesCertificate Named { get; } = new();
 
     /// <summary>Setup's host name and alias, so no test reads or changes this computer's registry.</summary>
@@ -116,6 +119,8 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
             services.AddSingleton<IMailSender>(Mail);
             services.RemoveAll<IChannelSender>();
             services.AddSingleton<IChannelSender>(Hooks);
+            services.RemoveAll<IPortalSites>();
+            services.AddSingleton<IPortalSites>(Portals);
             services.RemoveAll<IConsoleDns>();
             services.AddSingleton<IConsoleDns>(Dns);
             services.RemoveAll<INamesCertificate>();
@@ -261,6 +266,26 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
         var made = await admin.PostAsJsonAsync("/api/alerts/types", new { name, after, again, back, to });
         made.EnsureSuccessStatusCode();
         return (await made.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("id").GetString()!;
+    }
+}
+
+/// <summary>The admin portals' sites, pretended: the catalogue a test gives it, what each address gives as its icon, and how often it was asked.</summary>
+public sealed class FakePortalSites : IPortalSites
+{
+    private int asked;
+
+    public List<PortalSite> Catalogue { get; } = [];
+
+    public Dictionary<string, string?> Gives { get; } = [];
+
+    public int Asked => asked;
+
+    public IReadOnlyList<PortalSite> Sites() => [.. Catalogue];
+
+    public Task<string?> Icon(string url, CancellationToken stop)
+    {
+        Interlocked.Increment(ref asked);
+        return Task.FromResult(Gives.GetValueOrDefault(url));
     }
 }
 

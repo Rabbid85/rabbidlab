@@ -1446,6 +1446,34 @@ public static class LinksApi
             !Access.Can(context, Permissions.LinksView) ? Access.NotAllowed()
             : Results.Ok(Listed(links, context)));
 
+        // Admin portals: which of the catalogue's sites have an icon of their own, and whether more are being pulled.
+        app.MapGet("/api/links/portals/icons", (HttpContext context, PortalIcons icons) =>
+        {
+            if (!Access.Can(context, Permissions.LinksView))
+            {
+                return Access.NotAllowed();
+            }
+            var (own, pulling) = icons.Now();
+            return Results.Ok(new { icons = own, pulling });
+        });
+
+        // One of them, as a picture. Its address carries the picture's stamp, so the browser keeps it. A site's SVG opened
+        // by itself runs nothing: it is served with no permission to load or run anything.
+        app.MapGet("/api/links/portals/icons/{host}", (string host, HttpContext context, PortalIcons icons) =>
+        {
+            if (!Access.Can(context, Permissions.LinksView))
+            {
+                return Access.NotAllowed();
+            }
+            if (icons.Get(host) is not { } icon)
+            {
+                return Results.NotFound();
+            }
+            context.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+            context.Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+            return Results.Bytes(icon.Bytes, icon.Type);
+        });
+
         app.MapPost("/api/links/groups", (GroupForm form, HttpContext context, Links links, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.LinksEdit) is { } refused)

@@ -1,5 +1,5 @@
 // Links > Admin portals (#links/portals): the catalogue (portal-catalog.js) laid out like Active Directory, its groups down
-// the left and its portals in a grid; the star adds one as a link only you see. And Add from the catalogue, the window behind
+// the left and its portals in a grid, each with its site's own icon where it has one. And Add from the catalogue, the window behind
 // Add a link's arrow: groups, search and ticks, then the group they go in and who sees them. links.js shares R.links.
 (() => {
   const R = window.RabbidLab;
@@ -11,7 +11,12 @@
   const groupName = (id) => CAT.find((g) => g.id === id)?.name || '';
   const host = (url) => { try { return new URL(url).host; } catch { return url; } };
   const maker = (p) => (p.group === 'community' ? 'Community' : /apple\.com/.test(p.url) ? 'Apple' : /google\.com/.test(p.url) ? 'Google' : /samsung/.test(p.url) ? 'Samsung' : 'Microsoft');
-  const face = (p, cls = 'lx-ic') => `<span class="${cls} letter" data-color="${colour(p.name)}"><b>${letter(p.name)}</b></span>`;
+  // A portal's face: its site's own icon where the site has one (PortalIcons.cs), else its first letter on a colour.
+  let icons = {}; // by host: the stamp of the site's icon, which its address carries so the browser keeps it
+  const letterFace = (p) => `<b>${letter(p.name)}</b>`;
+  const face = (p, cls = 'lx-ic') => (icons[host(p.url)]
+    ? `<span class="${cls} lp-own"><img src="/api/links/portals/icons/${encodeURIComponent(host(p.url))}?v=${encodeURIComponent(icons[host(p.url)])}" alt="" loading="lazy" decoding="async" data-lp-icon="${esc(p.key)}"></span>`
+    : `<span class="${cls} letter" data-color="${colour(p.name)}">${letterFace(p)}</span>`);
   const now = () => R.links?.now() || { links: [], groups: [], roles: [] };
   // The link a portal is in Links as, for this person: theirs, or one for everyone or a role they see.
   const linkOf = (p) => now().links.find((l) => l.catalog === p.key) || null;
@@ -23,22 +28,15 @@
   const picked = new Set();
   const shown = () => {
     const q = $('lp-find').value.trim().toLowerCase();
-    return ALL.filter((p) => (g === 'all' || (g === 'mine' ? !!linkOf(p) : p.group === g)) && (!makerF || maker(p) === makerF)
+    return ALL.filter((p) => (g === 'all' || p.group === g) && (!makerF || maker(p) === makerF)
       && (!q || `${p.name} ${p.what} ${host(p.url)} ${groupName(p.group)}`.toLowerCase().includes(q)));
   };
-  // The star: added for you alone with Add links only you see (or for everyone with Manage links alone); a portal someone
-  // added for everyone stays on, since taking it away is Edit's job.
-  const starBtn = (p) => {
-    const l = linkOf(p);
-    const tip = l ? (l.owner ? 'Remove from your links' : 'In Links for everyone. Change it from Your links.') : can('links.own') || can('links.edit') ? 'Add to your links' : 'Your roles do not include adding links.';
-    return `<button type="button" class="icon lp-star${l ? ' on' : ''}" data-lp-star="${esc(p.key)}" data-tip="${esc(tip)}" aria-pressed="${!!l}" aria-label="${esc(`${l ? 'Remove' : 'Add'} ${p.name}`)}"${l && !l.owner ? ' aria-disabled="true"' : ''}>${svg('star')}</button>`;
-  };
+  // Portals are added to Links one way: ticked, then Add from the catalogue (the window further down).
   const grid = R.grid({
     el: $('lp-table'), key: 'portals', sort: { key: 'name', dir: 1 },
     lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-lp-all aria-label="Select all"></label>',
       cell: (p) => `<label class="tk"><input type="checkbox" data-lp-tick="${esc(p.key)}" aria-label="${esc(`Select ${p.name}`)}"${picked.has(p.key) ? ' checked' : ''}></label>` },
     cols: [
-      { key: 'star', label: 'In your links', w: 110, on: true, get: (p) => (linkOf(p) ? 0 : 1), text: (p) => (linkOf(p) ? 'Yes' : 'No'), cell: starBtn },
       { key: 'name', label: 'Portal', w: 280, fixed: true, get: (p) => p.name, cell: (p) => `<div class="who">${face(p)}<b class="ell">${esc(p.name)}</b></div>` },
       { key: 'what', label: 'Description', w: 380, on: true, get: (p) => p.what },
       { key: 'host', label: 'Address', w: 230, on: true, get: (p) => host(p.url), cell: (p) => `<span class="mono ell">${esc(host(p.url))}</span>` },
@@ -50,7 +48,7 @@
   });
   const drawNav = () => {
     const a = (k, label, icon, n) => `<a href="#links/portals" data-lp-g="${k}"${g === k ? ' aria-current="page"' : ''}>${svg(icon)}<span>${esc(label)}</span><small>${n}</small></a>`;
-    $('lp-nav').innerHTML = `<p class="rail-label">Browse</p>${a('mine', 'In your links', 'star', ALL.filter(linkOf).length)}${a('all', 'All portals', 'globe', ALL.length)}`
+    $('lp-nav').innerHTML = `<p class="rail-label">Browse</p>${a('all', 'All portals', 'globe', ALL.length)}`
       + `<p class="rail-label">Groups</p><div class="dkids lp-kids">${CAT.map((x) => `<a href="#links/portals" data-lp-g="${x.id}"${g === x.id ? ' aria-current="page"' : ''}><span class="nm">${esc(x.name)}</span><small>${x.portals.length}</small></a>`).join('')}</div>`;
   };
   const drawTicks = () => {
@@ -91,25 +89,6 @@
     }
     return done;
   };
-  const star = async (p) => {
-    const l = linkOf(p);
-    try {
-      if (l?.owner) {
-        await R.send(`/api/links/${encodeURIComponent(l.id)}/delete`, {});
-        R.toast(`${p.name} removed from your links.`, '');
-      } else if (!l) {
-        // Yours alone when you may; a group that's there already, or none, so nobody else gets an empty group.
-        const mine = can('links.own');
-        if (!mine && !can('links.edit')) return;
-        await addLinks([p], now().groups.includes(PORTALS) ? PORTALS : mine ? '' : PORTALS, mine ? 'me' : 'all');
-        R.toast(`${p.name} added to your links.`, mine ? 'Only you see it.' : 'Everyone sees it.', { action: { label: 'Show', run: () => { location.hash = '#links'; } } });
-      }
-    } catch (err) {
-      R.toast('Could not change your links.', err.message, { tone: 'warn' });
-    }
-    await R.links?.refresh();
-    drawAll();
-  };
 
   // --- One portal in the side panel ---------------------------------------------------------------------------------
 
@@ -119,10 +98,9 @@
     R.panel.body.innerHTML = `<div class="dw-head">${face(p, 'pic dw-pic lp-pic')}<div class="dw-name"><h2 id="dw-title">${esc(p.name)}</h2><p>${esc(host(p.url))}</p></div>`
       + `${closeX}</div>`
       + `<div class="dw-bar"><a class="dw-qa" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${svg('out')}<span>Open</span></a>`
-      + (!l && (can('links.own') || can('links.edit')) ? `<button type="button" class="dw-qa" data-lp-star="${esc(p.key)}">${svg('star')}<span>Add to your links</span></button>` : '')
-      + (l?.owner ? `<button type="button" class="dw-qa" data-lp-star="${esc(p.key)}">${svg('star')}<span>Remove from your links</span></button>` : '')
+      + (!l && (can('links.own') || can('links.edit')) ? `<button type="button" class="dw-qa" data-lp-add="${esc(p.key)}">${svg('plus')}<span>Add from the catalogue</span></button>` : '')
       + `<button type="button" class="dw-qa" data-lp-copy="${esc(p.url)}">${svg('copy')}<span>Copy link</span></button></div>`
-      + strip([['Group', esc(groupName(p.group))], ['Publisher', esc(maker(p))], ['In your links', l ? (l.owner ? 'Yes, only you' : 'Yes') : 'No']])
+      + strip([['Group', esc(groupName(p.group))], ['Publisher', esc(maker(p))], ['In Links', l ? (l.owner ? 'Yes, only you' : 'Yes') : 'No']])
       + sec('Description', `<p class="dw-how">${esc(p.what)}</p>`)
       + sec('Address', `<p class="dw-how"><span class="mono">${esc(p.url)}</span></p>`)
       + sec('Checks', `<p class="dw-how">${esc(l ? 'Checked every minute like any other link, while you have it showing.' : 'Not checked. Once it is in your links, it is checked like any other link.')}</p>`);
@@ -133,8 +111,8 @@
   R.panel.el.addEventListener('close', () => $('lp-table').querySelectorAll('.dw-on').forEach((el) => el.classList.remove('dw-on')));
   R.panel.el.addEventListener('click', (e) => {
     if (!R.panel.is('portal')) return;
-    const s = e.target.closest('[data-lp-star]');
-    if (s) { star(ALL.find((p) => p.key === s.dataset.lpStar)); return; }
+    const add = e.target.closest('[data-lp-add]');
+    if (add) { openCatalogue([add.dataset.lpAdd]); return; }
     const c = e.target.closest('[data-lp-copy]');
     if (c) navigator.clipboard?.writeText(c.dataset.lpCopy).then(() => R.toast('Link copied.', ''), () => R.toast('Could not copy the link.', '', { tone: 'warn' }));
   });
@@ -158,8 +136,6 @@
     });
   });
   $('lp-table').addEventListener('click', (e) => {
-    const s = e.target.closest('[data-lp-star]');
-    if (s) { if (s.getAttribute('aria-disabled') !== 'true') star(ALL.find((p) => p.key === s.dataset.lpStar)); return; }
     if (e.target.closest('.tk, button, a, input')) return;
     const row = e.target.closest('[data-lp-row]');
     if (!row) return;
@@ -285,8 +261,40 @@
 
   // --- Which tab shows -------------------------------------------------------------------------------------------------
 
-  // The links read again (here or by anyone): the stars follow.
+  // The links read again (here or by anyone): an open portal says whether it is in Links.
   document.addEventListener('rabbidlab:links', () => { if (!$('ln-portals').hidden) drawAll(); });
+
+  // The sites' own icons. The server pulls them from the sites the first time someone opens this tab and keeps them
+  // (PortalIcons.cs), so this asks which sites have one: when the tab shows, and every few seconds while more are on
+  // their way. A picture that does not load gives way to the letter.
+  let iconsDone = false;
+  let iconsTimer = null;
+  let iconsTries = 0;
+  const loadIcons = async () => {
+    clearTimeout(iconsTimer);
+    if (iconsDone || $('ln-portals').hidden) return;
+    try {
+      const got = await R.get('/api/links/portals/icons');
+      const fresh = got.icons || {};
+      const changed = JSON.stringify(fresh) !== JSON.stringify(icons);
+      icons = fresh;
+      iconsDone = !got.pulling;
+      if (changed && !$('ln-portals').hidden) drawAll();
+      if (got.pulling && (iconsTries += 1) < 60) iconsTimer = setTimeout(loadIcons, 4000);
+    } catch {
+      // The letters stay.
+    }
+  };
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    const p = img instanceof HTMLImageElement && img.dataset.lpIcon ? ALL.find((x) => x.key === img.dataset.lpIcon) : null;
+    if (!p) return;
+    const box = img.parentElement;
+    box.classList.replace('lp-own', 'letter');
+    box.dataset.color = colour(p.name);
+    box.innerHTML = letterFace(p);
+    R.paint(box.parentElement);
+  }, true);
 
   document.addEventListener('rabbidlab:show', (e) => {
     if (e.detail[0] !== 'links') return;
@@ -297,6 +305,6 @@
     $('ln-tabs').querySelectorAll('[data-ltab]').forEach((a) => (a.dataset.ltab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
     if (tab !== 'portals' && R.panel.is('portal')) R.panel.close();
     $('ln-tab-portals').textContent = ALL.length;
-    if (tab === 'portals') drawAll();
+    if (tab === 'portals') { drawAll(); loadIcons(); }
   });
 })();

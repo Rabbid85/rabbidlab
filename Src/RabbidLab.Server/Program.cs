@@ -130,6 +130,9 @@ builder.Services.AddSingleton<Notes>();
 builder.Services.AddUserTools();
 builder.Services.AddSync();
 builder.Services.AddSingleton<Links>();
+// The admin portals' own icons, pulled from their sites once and kept (PortalIcons.cs).
+builder.Services.AddSingleton<IPortalSites, PortalSites>();
+builder.Services.AddSingleton<PortalIcons>();
 
 // Sensors: checks on a timer, and email when one stays down (Sensors.cs, Mail.cs).
 builder.Services.AddSingleton<SensorLogins>();

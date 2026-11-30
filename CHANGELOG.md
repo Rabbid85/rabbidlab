@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.476 (2026-11-29)
+
+- Admin portals: each portal shows the icon of its own site where the site has one. Rabbid Lab asks each site in the catalogue for it the first time Admin portals is opened, keeps it, and asks again after 30 days. Sites that give none, or only the plain Microsoft mark, keep their letter.
+- Admin portals: the star and In your links are removed. To add portals to Links, tick them and select Actions, then Add from the catalogue.
+
 ## 1.1.475 (2026-11-29)
 
 - Updates: only people who can install updates are told when one is available. Updates in the top bar, Check for updates on Overview and Updates in Settings no longer show for anyone else. Everyone still sees the progress while an update installs.
