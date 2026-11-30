@@ -322,6 +322,8 @@
    with its arrow and New group, plain; then a thin line and, quieter, Hidden, the views and the gear. One height
    whatever shows, so the tabs never move. */
 .sn-body:has(> .tabline) { padding-top: 14px; }
+/* Room between the filter bar and the first group's heading. */
+#ln-yours > .fbar { margin-bottom: 18px; }
 .tabline { display: flex; align-items: flex-end; gap: 16px; box-sizing: border-box; height: 44px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }
 .tabline > .tabs2 { flex: 1; min-width: 0; margin: 0; border: 0; }
 .tl-cmds { flex: none; gap: 6px; padding-bottom: 6px; font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }

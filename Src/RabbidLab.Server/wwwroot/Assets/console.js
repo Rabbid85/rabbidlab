@@ -3,6 +3,8 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.473', [
+    'Links: more room between the filter bar and the first group.']],
   ['1.1.472', [
     'Links: each link in the Tiles view is now a card. It says Up or Down in words and shows its address, a Watched tag and how fast it answered.',
     'Links: Add a link, New group, Hidden, the views and the gear are now at the end of the tabs line, and only on Your links. The banner no longer has its strip of numbers. They are in the line under the page name.',
@@ -1526,6 +1528,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.473': ['2026-11-29', 'fix', 'Links: room under the filter bar'],
   '1.1.472': ['2026-11-29', 'update', 'Links: new cards, and the buttons beside the tabs'],
   '1.1.471': ['2026-11-29', 'fix', 'The banner on narrow windows'],
   '1.1.470': ['2026-11-29', 'update', 'The banner zooms out on smaller windows'],

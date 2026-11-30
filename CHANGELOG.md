@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.473 (2026-11-29)
+
+- Links: more room between the filter bar and the first group.
+
 ## 1.1.472 (2026-11-29)
 
 - Links: each link in the Tiles view is now a card. It says Up or Down in words and shows its address, a Watched tag and how fast it answered.
