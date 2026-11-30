@@ -690,10 +690,10 @@
       tick = null;
       since = 0;
       bar(u.status === 'downloading' ? 4 + 62 * (u.total ? (u.downloaded || 0) / u.total : 0) : null);
-      if (u.status === 'available') {
-        const how = u.installHere ? '' : u.canInstall ? ' Sign in to install it.' : '';
-        say(`Version ${u.available} is available.${how}`, 'busy', !!u.installHere);
-      } else if (u.status === 'waiting') say(`Version ${u.available} will install shortly.`, 'busy');
+      // Said only when it can be installed from here: most people who sign in can't install it, and would only ask.
+      if (u.status === 'available' && u.installHere) say(`Version ${u.available} is available.`, 'busy', true);
+      else if (u.status === 'available') quiet();
+      else if (u.status === 'waiting') say(`Version ${u.available} will install shortly.`, 'busy');
       else if (u.status === 'downloading') say(`Downloading version ${u.available}…`, 'busy');
       else if (u.status === 'failed') say(`Version ${u.available} failed to install. Sign in for details.`, 'bad');
       else quiet();

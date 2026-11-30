@@ -133,9 +133,9 @@ public static class Permissions
         ]),
         new("updates", "Updates", "updates",
         [
-            new(UpdatesView, "View updates", "The installed version and whether an update is available."),
-            new(UpdatesCheck, "Check for updates", "Check GitHub for updates now."),
-            new(UpdatesInstall, "Install updates", "Rabbid Lab restarts while an update installs. This takes about a minute."),
+            new(UpdatesView, "View updates", "The installed version, and the progress while an update installs."),
+            new(UpdatesCheck, "Check for updates", "Check GitHub for updates now. For people who can install updates."),
+            new(UpdatesInstall, "Install updates", "Rabbid Lab restarts while an update installs. This takes about a minute. Only people with this are told when an update is available, and see Updates in Settings."),
             new(UpdatesAuto, "Enable or disable automatic updates", "Whether new versions install automatically."),
         ]),
         new("console", "Console address", "browser", [new(ConsoleAddresses, "Manage console addresses", "Host names for the console, their DNS aliases and their certificates.")]),

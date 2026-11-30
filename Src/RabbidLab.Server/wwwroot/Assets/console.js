@@ -3,6 +3,9 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.475', [
+    'Updates: only people who can install updates are told when one is available. Updates in the top bar, Check for updates on Overview and Updates in Settings no longer show for anyone else. Everyone still sees the progress while an update installs.',
+    'Sign-in page: a new version is mentioned only when it can be installed from there.']],
   ['1.1.474', [
     'Links: the groups are now listed down the left of Your links, as on Admin portals. Select one to show only its links. It is the same filter as the Group chip.',
     'Links: Select, at the end of the tabs line, ticks several links to change at once: who sees them, their group, whether they are watched, hide or delete. Most changes can be undone from the toast.']],
@@ -1531,6 +1534,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.475': ['2026-11-29', 'fix', 'Updates: shown only to people who can install them'],
   '1.1.474': ['2026-11-29', 'feature', 'Links: groups down the left, and Select to change several'],
   '1.1.473': ['2026-11-29', 'fix', 'Links: room under the filter bar'],
   '1.1.472': ['2026-11-29', 'update', 'Links: new cards, and the buttons beside the tabs'],
@@ -2181,7 +2185,7 @@ const RELEASE_INFO = {
     org: 'ad.view', attrs: 'ad.view', sync: 'ad.view', report: 'activity.view', alerts: 'sensors.alerts', network: 'network.view', workflows: 'ad.view', lifecycle: 'ad.view', apps: 'apps.view',
     entra: 'cloud.view cloud.connect', exchange: 'cloud.view cloud.connect', m365: 'cloud.view cloud.connect', azure: 'cloud.view cloud.connect' };
   // Settings' pages and what each needs; About is for everyone, Developer for Rabbid Lab Dev only.
-  const SUBS = { account: '', appearance: '', banner: '', keys: '', viewas: 'access.view', address: '', updates: 'updates.view', people: 'access.view', signin: 'access.roles access.unlock', activity: 'activity.view', reports: 'activity.view', alerts: 'sensors.alerts', notifications: 'sensors.alerts', history: 'sensors.alerts',
+  const SUBS = { account: '', appearance: '', banner: '', keys: '', viewas: 'access.view', address: '', updates: 'updates.install', people: 'access.view', signin: 'access.roles access.unlock', activity: 'activity.view', reports: 'activity.view', alerts: 'sensors.alerts', notifications: 'sensors.alerts', history: 'sensors.alerts',
     links: 'links.edit', sensors: 'sensors.edit', seats: 'seats.settings seats.add', help: 'seats.settings', network: 'network.settings', ad: 'ad.connect', developer: 'updates.auto', support: '', about: '' };
   const subOk = (s) => s in SUBS && (!SUBS[s] || !shown || allows(SUBS[s])) && (s !== 'developer' || document.body.classList.contains('is-dev'));
   const pageOk = (key) => !shown || !PAGES[key] || allows(PAGES[key]);
@@ -2698,7 +2702,7 @@ const RELEASE_INFO = {
       return;
     }
     last = u;
-    // A dot on Settings, and on Updates in it, while there's something to see there.
+    // A dot on Settings, and on Updates in it, while there's something to see there (for people who can install it: index.html).
     for (const id of ['rail-dot', 'srail-dot']) {
       $(id).hidden = !['available', 'downloading', 'installing', 'failed'].includes(u.status);
       $(id).classList.toggle('bad', u.status === 'failed');
@@ -3316,7 +3320,7 @@ const RELEASE_INFO = {
       return down ? `${up} up, ${down} down` : `${up} up`;
     } },
     { path: '/api/clients', doing: 'Loading devices', done: 'Loaded devices', can: 'seats.view', said: (j) => `${(Array.isArray(j) ? j : []).filter((c) => c.approved && c.online).length} online` },
-    { path: '/api/update', doing: 'Checking for updates', done: 'Checked for updates', can: 'updates.view', said: (j) => (j.status === 'available' ? `Version ${j.available} available` : 'Up to date') },
+    { path: '/api/update', doing: 'Checking for updates', done: 'Checked for updates', can: 'updates.install', said: (j) => (j.status === 'available' ? `Version ${j.available} available` : 'Up to date') },
   ];
   // The opening screen's settings (Settings, Appearance, Opening screen), just for this browser; someone on System gets the
   // lab's. kind: a window with a row for each read, a small window, or the whole window as it was; when: after sign-in and
@@ -5231,7 +5235,7 @@ const RELEASE_INFO = {
     add('Data folder', s?.dataFolder);
     add('Sign-in', who && (who.domain ? `Active Directory, ${who.domain}${who.server ? ` (domain controller ${who.server})` : ''}` : 'Local accounts only'));
     add('Service account', dir && (dir.state ? `${dir.state.account} in ${dir.state.domain}, ${dir.state.made ? 'created by Rabbid Lab' : 'an existing account'}, scope ${dir.state.scopeName}` : 'Not configured'));
-    add('Updates', upd && `${{ current: 'Up to date', available: 'Update available', downloading: 'Downloading', installing: 'Installing', failed: 'Last update failed' }[upd.status] || upd.status}`
+    add('Updates', !allows('updates.install') || !upd ? null : `${{ current: 'Up to date', available: 'Update available', downloading: 'Downloading', installing: 'Installing', failed: 'Last update failed' }[upd.status] || upd.status}`
       + `${upd.available ? ` (${upd.available})` : ''}${upd.checkedAt ? `, last checked ${when(upd.checkedAt)}` : ', never checked'}`);
     add('Devices', Array.isArray(seats) ? `${seats.length} computer${seats.length === 1 ? '' : 's'}, ${seats.filter((c) => c.online).length} online` : null);
     add('Links', links && `${count(links.links.length, 'link')} in ${count(links.groups?.length || 0, 'group')}`);

@@ -1316,7 +1316,7 @@
 
   document.addEventListener('rabbidlab:show', (e) => {
     clearTimeout(timer);
-    if (picking && (e.detail[0] !== 'links' || (e.detail[2] || [])[0] === 'portals')) setPicking(false);
+    if (picking) setPicking(false); // going anywhere, or to the other tab, leaves Select
     if (e.detail[0] !== 'links' || !can('links.view')) {
       if (watching) setWatching(false);
       if (can('links.view')) timer = setTimeout(check, 60000); // the rail's dot keeps up elsewhere

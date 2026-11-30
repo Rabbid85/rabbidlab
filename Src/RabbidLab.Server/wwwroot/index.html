@@ -236,7 +236,8 @@
     <button type="button" class="top-search" id="top-search" aria-keyshortcuts="Control+K"><svg><use href="#i-search"/></svg><span>Search</span><span class="srch-keys"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd></span></button>
     <span class="top-version" data-tip="Installed version"><svg><use href="#i-tag"/></svg><span id="top-version"></span></span>
     <!-- Updates: with a version to install, it says which, in the accent (console.js). -->
-    <a class="top-updates" id="top-updates" href="#settings/updates" data-can="updates.view"><svg><use href="#i-updates"/></svg><span id="top-updates-text">Updates</span></a>
+    <!-- Only people who can install updates are told of one here; anyone else would only ask an admin about it. -->
+    <a class="top-updates" id="top-updates" href="#settings/updates" data-can="updates.install"><svg><use href="#i-updates"/></svg><span id="top-updates-text">Updates</span></a>
     <a href="#settings/activity" data-can="activity.view"><svg><use href="#i-activity"/></svg><span>Activity</span></a>
     <a href="#whats-new"><svg><use href="#i-new"/></svg><span>What's new</span></a>
     <a class="gh" href="https://github.com/Rabbid85/rabbidlab" id="top-repo" target="_blank" rel="noopener"><svg><use href="#i-code"/></svg><span>GitHub</span></a>
@@ -295,7 +296,7 @@
 <a href="#lifecycle" data-page="lifecycle" title="Lifecycle" data-can="ad.view"><svg><use href="#i-calendar"/></svg><span>Lifecycle</span><small id="rail-lifecycle"></small></a>
   <p class="rail-label">Help</p>
   <a href="#wiki" data-page="wiki" title="Wiki"><svg><use href="#i-book"/></svg><span>Wiki</span></a>
-  <a href="#settings" data-page="settings" class="rail-settings" id="rail-settings" title="Settings"><svg><use href="#i-gear"/></svg><span>Settings</span><i class="rail-dot" id="rail-dot" hidden></i></a>
+  <a href="#settings" data-page="settings" class="rail-settings" id="rail-settings" title="Settings"><svg><use href="#i-gear"/></svg><span>Settings</span><i class="rail-dot" id="rail-dot" data-can="updates.install" hidden></i></a>
   <button type="button" class="rail-collapse" id="rail-collapse" aria-expanded="true"><svg><use href="#i-rail"/></svg><span id="rail-collapse-text">Collapse</span></button>
 </nav>
 
@@ -341,7 +342,7 @@
         <!-- Check for updates turns into Install in the same place; Install opens the update window. -->
         <div class="ovb-btns">
           <button type="button" class="primary" id="hero-install" data-can="updates.install" hidden><svg><use href="#i-download"/></svg><span id="hero-install-text">Install now</span></button>
-          <button type="button" class="primary" id="hero-check" data-can="updates.check"><svg><use href="#i-refresh"/></svg>Check for updates</button>
+          <button type="button" class="primary" id="hero-check" data-can="updates.install"><svg><use href="#i-refresh"/></svg>Check for updates</button>
           <a class="button" href="#whats-new">See what's new<svg><use href="#i-right"/></svg></a>
         </div>
       </div>
@@ -371,7 +372,7 @@
       <a href="#settings/viewas" data-sub="viewas" data-can="access.view"><svg><use href="#i-eye"/></svg><span>Role preview</span></a>
       <p class="rail-label">Server</p>
       <a href="#settings/address" data-sub="address"><svg><use href="#i-browser"/></svg><span>Console address</span></a>
-      <a href="#settings/updates" data-sub="updates" data-can="updates.view"><svg><use href="#i-updates"/></svg><span>Updates</span><i class="rail-dot" id="srail-dot" hidden></i></a>
+      <a href="#settings/updates" data-sub="updates" data-can="updates.install"><svg><use href="#i-updates"/></svg><span>Updates</span><i class="rail-dot" id="srail-dot" data-can="updates.install" hidden></i></a>
       <a href="#settings/people" data-sub="people" data-can="access.view"><svg><use href="#i-shield"/></svg><span>Roles and people</span><small id="rail-roles"></small></a>
       <a href="#settings/signin" data-sub="signin" data-can="access.roles access.unlock"><svg><use href="#i-lock"/></svg><span>Sign-in</span></a>
       <a href="#settings/activity" data-sub="activity" data-can="activity.view"><svg class="all-flask" viewBox="0 0 24 24" aria-hidden="true"><path class="liquid" d="M6.6 15.2h10.8l2 3.2A1.7 1.7 0 0 1 17.9 21H6.1a1.7 1.7 0 0 1-1.5-2.6z"/><path d="M9 3h6M10 3v6.2L4.6 18.4A1.7 1.7 0 0 0 6.1 21h11.8a1.7 1.7 0 0 0 1.5-2.6L14 9.2V3"/></svg><span>Activity log</span></a>

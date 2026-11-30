@@ -64,7 +64,7 @@
   const ACTIONS = [
     { id: 'scan', label: 'Scan the network', icon: 'radar', hint: 'Network', words: 'ping sweep discover find devices', can: 'network.scan', run: () => after('#network', () => $('net-scan'), (b) => b.click()) },
     { id: 'sync', label: 'Sync domain controllers', icon: 'refresh', hint: 'Sync', words: 'replicate replication repadmin', can: 'ad.change', run: () => after('#sync', () => document.querySelector('[data-sy-run="dcs"]'), (b) => b.click()) },
-    { id: 'updates', label: 'Check for updates', icon: 'updates', hint: 'Updates', words: 'update upgrade version', can: 'updates.check', run: () => $('hero-check').click() },
+    { id: 'updates', label: 'Check for updates', icon: 'updates', hint: 'Updates', words: 'update upgrade version', can: 'updates.install', run: () => $('hero-check').click() },
     { id: 'link', label: 'Add a link', icon: 'plus', hint: 'Links', words: 'new bookmark site', can: 'links.edit', run: () => after('#links', () => $('ln-add'), (b) => b.click()) },
     { id: 'sensor', label: 'Add a sensor', icon: 'plus', hint: 'Sensors', words: 'new check monitor ping', can: 'sensors.edit', run: () => after('#sensors', () => $('sn-add'), (b) => b.click()) },
     { id: 'alert', label: 'New alert', icon: 'bell', hint: 'Alerts', words: 'notify notification rule', can: 'sensors.alerts', run: () => after('#alerts', () => $('ea-new'), (b) => b.click()) },

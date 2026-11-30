@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.475 (2026-11-29)
+
+- Updates: only people who can install updates are told when one is available. Updates in the top bar, Check for updates on Overview and Updates in Settings no longer show for anyone else. Everyone still sees the progress while an update installs.
+- Sign-in page: a new version is mentioned only when it can be installed from there.
+
 ## 1.1.474 (2026-11-29)
 
 - Links: the groups are now listed down the left of Your links, as on Admin portals. Select one to show only its links. It is the same filter as the Group chip.
