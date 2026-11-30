@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.474 (2026-11-29)
+
+- Links: the groups are now listed down the left of Your links, as on Admin portals. Select one to show only its links. It is the same filter as the Group chip.
+- Links: Select, at the end of the tabs line, ticks several links to change at once: who sees them, their group, whether they are watched, hide or delete. Most changes can be undone from the toast.
+
 ## 1.1.473 (2026-11-29)
 
 - Links: more room between the filter bar and the first group.

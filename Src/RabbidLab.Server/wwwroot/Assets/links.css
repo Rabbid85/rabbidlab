@@ -345,12 +345,17 @@
 .tl-cmds .tl-quiet[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--title); }
 .tl-cmds .tl-quiet[aria-pressed="true"] small { color: var(--title); }
 #ln-gear-menu .am-link > span { display: contents; }
+/* The tabs are never squeezed: on a narrow window the buttons lose their words, then go under the tabs. */
 @media (max-width: 1100px) {
   .tl-cmds .tl-quiet > span { display: none; }
+  .tabline { flex-wrap: wrap; height: auto; min-height: 44px; }
+  .tabline > .tabs2 { flex: 1 0 auto; }
+  .tl-cmds { margin-left: auto; }
 }
-@media (max-width: 900px) {
-  .tabline { flex-wrap: wrap; height: auto; }
-  .tl-cmds { flex-wrap: wrap; }
+@media (max-width: 1090px) {
+  .tabline { min-height: 0; }
+  .tabline > .tabs2 { flex-basis: 100%; }
+  .tl-cmds { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 }
 
 /* A group's heading on Links: its name, how many, the tools when it is pointed at, a line, and Open all at the end. */
@@ -392,3 +397,28 @@
 .lcard .ledit:only-of-type, .lcard .ledit.lhide:last-of-type { right: 8px; }
 .lcard:hover .lms, .lcard:hover .lwatched, .lcard:has(.ledit:focus-visible) .lms, .lcard:has(.ledit:focus-visible) .lwatched { opacity: 0; }
 .lcard.lhidden .ledit.lhide { opacity: 1; }
+
+/* The groups down the left of Your links, as on Admin portals. On this page the one shown is filled, not marked at its
+   edge. With no groups the list is not there and the links take the whole width. */
+.ln-dir:has(> .ln-nav[hidden]) { grid-template-columns: minmax(0, 1fr); }
+#page-links .dnav a { border-radius: 6px; }
+#page-links .dnav a[aria-current] { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+#page-links .dnav a[aria-current]::before { display: none; }
+.ln-nav a > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Select: the bar that takes the buttons' place on the tabs' line while links are ticked. */
+.lb-bar > .lb-n { margin-right: 6px; color: var(--title); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.tl-cmds .tl-plain svg.chev { width: 12px; height: 12px; color: var(--muted); stroke: currentColor; }
+.tl-cmds .tl-plain.lb-danger { color: var(--red); }
+.tl-cmds .tl-plain.lb-danger:hover:not(:disabled) { border-color: color-mix(in srgb, var(--red) 60%, transparent); }
+/* Where the line has no room for the tabs and the bar, the bar goes under the tabs, which stay where they are. */
+@media (max-width: 1300px) {
+  .tabline:has(> .lb-bar:not([hidden])) { flex-wrap: wrap; height: auto; min-height: 0; }
+  .tabline:has(> .lb-bar:not([hidden])) > .tabs2 { flex: 1 0 100%; }
+  .lb-bar { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; margin-left: auto; }
+}
+@media (min-width: 1091px) and (max-width: 1300px) { .tabline:has(> .lb-bar:not([hidden])) { padding-top: 12px; } }
+/* While links are ticked on cards, the tick is a box at the card's corner, clear of its icon. Selecting dims nothing
+   but the links this person cannot change. A heading keeps its height with Select all on it. */
+.lcard > .lw-tick { top: -7px; left: -7px; width: 18px; height: 18px; border-width: 1px; border-radius: 5px; }
+.lb-mode .ltile:not(.lw-off) { opacity: 1; }
+#ln-list .lhead > .lw-all { order: 1; margin-left: 4px; padding-top: 0; padding-bottom: 0; line-height: 18px; }

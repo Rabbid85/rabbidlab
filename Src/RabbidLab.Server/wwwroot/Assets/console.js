@@ -3,6 +3,9 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.474', [
+    'Links: the groups are now listed down the left of Your links, as on Admin portals. Select one to show only its links. It is the same filter as the Group chip.',
+    'Links: Select, at the end of the tabs line, ticks several links to change at once: who sees them, their group, whether they are watched, hide or delete. Most changes can be undone from the toast.']],
   ['1.1.473', [
     'Links: more room between the filter bar and the first group.']],
   ['1.1.472', [
@@ -1528,6 +1531,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.474': ['2026-11-29', 'feature', 'Links: groups down the left, and Select to change several'],
   '1.1.473': ['2026-11-29', 'fix', 'Links: room under the filter bar'],
   '1.1.472': ['2026-11-29', 'update', 'Links: new cards, and the buttons beside the tabs'],
   '1.1.471': ['2026-11-29', 'fix', 'The banner on narrow windows'],

@@ -595,6 +595,13 @@
       if (el.dataset.fbar) el.querySelector('[data-fb="text"]').value = '';
       change();
     };
+    // A chip set from outside the bar, such as by the list of groups beside Links: the values given, or none.
+    b.pick = (k, values) => {
+      const s = st();
+      if (values.length) s.chips[k] = new Set(values);
+      else delete s.chips[k];
+      change();
+    };
     // What's picked in one chip, such as the groups on Links (a new link starts in the one group picked).
     b.picked = (k) => [...(st().chips[k] || [])];
     // A value that was renamed (a group) stays picked under its new name. The page draws itself after.

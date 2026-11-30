@@ -1116,6 +1116,8 @@
           <button type="button" class="cmd cmd-arrow" id="ln-add-more" aria-haspopup="menu" data-tip="More ways to add" aria-label="More ways to add"><svg class="chev"><use href="#i-chevron-down"/></svg></button></div>
         <button type="button" class="cmd tl-plain" id="ln-newgroup" data-can="links.edit"><span>New group</span></button>
         <i class="tl-sep"></i>
+        <!-- Select: tick several links, then change them all from the bar that takes these buttons' place (links.js). -->
+        <button type="button" class="cmd tl-quiet" id="ln-select" data-can="links.edit links.own" data-tip="Change several links" aria-label="Select links to change"><svg><use href="#i-check"/></svg><span>Select</span></button>
         <!-- The links someone hid from their own page: pressed, they show faint, each with its eye to bring it back. -->
         <button type="button" class="cmd tl-quiet" id="ln-hidden" aria-pressed="false" data-tip="Show the links you hid" aria-label="Show the links you hid" hidden><svg><use href="#i-eye-off"/></svg><span>Hidden</span><small id="ln-hidden-n"></small></button>
         <div class="vswitch" id="ln-view" role="group" aria-label="View"><button type="button" data-view="grid" data-tip="Rows" aria-label="Rows"><svg><use href="#i-view-rows"/></svg></button><button type="button" data-view="cards" data-tip="Tiles" aria-label="Tiles"><svg><use href="#i-view-tiles"/></svg></button><button type="button" data-view="links" data-tip="Links" aria-label="Links"><svg><use href="#i-view-list"/></svg></button><button type="button" data-view="icons" data-tip="Icons" aria-label="Icons"><svg><use href="#i-view-icons"/></svg></button></div>
@@ -1127,15 +1129,31 @@
             <button type="button" class="am-link" id="ln-import"><svg><use href="#i-upload"/></svg>Import links</button></div>
         </div><input type="file" id="ln-import-file" accept=".json,application/json" hidden>
       </div>
+      <div class="cmdbar tl-cmds lb-bar" id="lb-bar" role="toolbar" aria-label="Change the selected links" hidden>
+        <b class="lb-n" id="lb-n"></b>
+        <button type="button" class="cmd tl-plain" id="lb-who" aria-haspopup="menu"><span>Who sees them</span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+        <button type="button" class="cmd tl-plain" id="lb-move" aria-haspopup="menu"><span>Move to</span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+        <button type="button" class="cmd tl-plain" id="lb-watch" aria-haspopup="menu"><span>Watching</span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+        <button type="button" class="cmd tl-plain" id="lb-hide"><span>Hide</span></button>
+        <button type="button" class="cmd tl-plain lb-danger" id="lb-delete"><span>Delete</span></button>
+        <i class="tl-sep"></i>
+        <button type="button" class="cmd tl-plain" id="lb-done"><span>Done</span></button>
+      </div>
     </div>
     <div id="ln-yours">
     <!-- The filter bar every list has (filter.js): it narrows whichever view shows. -->
     <div id="ln-fbar" hidden></div>
+    <!-- The groups down the left, as on Admin portals; picking one is the filter bar's Group chip (links.js). -->
+    <div class="lp-dir ln-dir">
+    <nav class="dnav lists lp-nav ln-nav" id="ln-nav" aria-label="Groups" hidden></nav>
+    <div class="lp-main">
     <p class="hint note ln-done" id="ln-done" role="status" hidden></p>
     <div id="ln-list" data-skel="tiles:8"></div>
     <div class="ln-empty" id="ln-empty" hidden><span class="big-ic ember"><svg><use href="#i-link"/></svg></span>
       <div><b>No links yet</b><span id="ln-empty-text">Add the sites you sign in to every day, such as your router, NAS or iDRACs. Paste an address and <span data-app>Rabbid Lab</span> fills in the name, icon and IP address.</span></div>
       <button type="button" class="primary" id="ln-add-first" data-can="links.edit links.own"><svg><use href="#i-plus"/></svg>Add a link</button></div>
+    </div>
+    </div>
     </div>
     <!-- Admin portals: the catalogue's groups down the left and its portals in a list; the star adds one for you (portals.js). -->
     <div class="lp-dir" id="ln-portals" hidden>

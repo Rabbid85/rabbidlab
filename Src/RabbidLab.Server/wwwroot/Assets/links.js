@@ -59,17 +59,17 @@
   };
   const span = (s) => (s < 60 ? `${s} seconds` : s === 60 ? 'a minute' : `${s / 60} minutes`);
   // While links are being ticked to watch: a tick on each, ticked or not, and none on one that isn't a web address.
-  const tick = (l) => (!watching ? '' : checked(l) ? `<span class="lw-tick">${svg('check')}</span>` : '');
-  const tickClass = (l) => (!watching ? '' : !checked(l) ? ' lw-off' : ticked.has(l.id) ? ` lw-on${l.sensor ? ' lw-was' : ''}` : '');
+  const tick = (l) => (!ticking() ? '' : tickable(l) ? `<span class="lw-tick">${svg('check')}</span>` : '');
+  const tickClass = (l) => (!ticking() ? '' : !tickable(l) ? ' lw-off' : picking ? (picks.has(l.id) ? ' lw-on' : '') : ticked.has(l.id) ? ` lw-on${l.sensor ? ' lw-was' : ''}` : '');
   // A watched link: a small eye beside its dot.
-  const eye = (l) => (l.sensor && !watching ? `<span class="lw-eye" title="Watched. Sends an alert when down.">${svg('eye')}</span>` : '');
+  const eye = (l) => (l.sensor && !ticking() ? `<span class="lw-eye" title="Watched. Sends an alert when down.">${svg('eye')}</span>` : '');
   // The eye beside the pencil hides a link from this person's page, or shows a hidden one again.
-  const hideBtn = (l) => (watching ? '' : `<button type="button" class="icon ledit lhide" data-hide="${esc(l.id)}" data-tip="${hidden.has(l.id) ? 'Show it again' : 'Hide from your links'}" aria-label="${hidden.has(l.id) ? 'Show' : 'Hide'} ${esc(l.name)}">${svg(hidden.has(l.id) ? 'eye' : 'eye-off')}</button>`);
-  const tile = (l) => `<div class="ltile${states[l.id]?.down ? ' down' : ''}${hidden.has(l.id) ? ' lhidden' : ''}${tickClass(l)}" data-id="${esc(l.id)}"${can('links.edit') && !watching ? ` draggable="true" data-drag="${esc(l.id)}"` : ''}>${tick(l)}<a class="lgo" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" draggable="false">`
+  const hideBtn = (l) => (ticking() ? '' : `<button type="button" class="icon ledit lhide" data-hide="${esc(l.id)}" data-tip="${hidden.has(l.id) ? 'Show it again' : 'Hide from your links'}" aria-label="${hidden.has(l.id) ? 'Show' : 'Hide'} ${esc(l.name)}">${svg(hidden.has(l.id) ? 'eye' : 'eye-off')}</button>`);
+  const tile = (l) => `<div class="ltile${states[l.id]?.down ? ' down' : ''}${hidden.has(l.id) ? ' lhidden' : ''}${tickClass(l)}" data-id="${esc(l.id)}"${can('links.edit') && !ticking() ? ` draggable="true" data-drag="${esc(l.id)}"` : ''}>${tick(l)}<a class="lgo" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" draggable="false">`
     + (l.icon === NO_ICON ? (view === 'grid' ? '<span class="lic gap"></span>' : '') : `<span class="lic${l.icon ? '' : ' letter'}" data-color="${colour(l.name)}">${pic(l)}</span>`)
     + `<span class="lt"><b>${whoChip(l) ? `<span class="lnm">${esc(l.name)}</span>${whoChip(l)}` : esc(l.name)}</b>${l.description ? `<span>${esc(l.description)}</span>` : ''}`
     + `<code>${esc(l.address && l.address !== host(l.url) ? `${l.address} · ${host(l.url)}` : host(l.url))}</code></span></a>`
-    + `${eye(l)}${dot(l)}${hideBtn(l)}${changes(l) && !watching ? `<button type="button" class="icon ledit" data-edit="${esc(l.id)}" aria-label="Edit ${esc(l.name)}">${svg('edit')}</button>` : ''}</div>`;
+    + `${eye(l)}${dot(l)}${hideBtn(l)}${changes(l) && !ticking() ? `<button type="button" class="icon ledit" data-edit="${esc(l.id)}" aria-label="Edit ${esc(l.name)}">${svg('edit')}</button>` : ''}</div>`;
   // The Tiles view: a card for each link. Its logo, name and what it is, and Up or Down in words; under a line, its
   // address, Watched, and how fast it answered or since when it has not.
   const says = (l) => {
@@ -85,11 +85,11 @@
     if (!checked(l) || !s) return '';
     return s.up ? `<i class="lms">${s.ms} ms</i>` : s.down ? `<i class="lms down">${s.since ? `Down since ${at(s.since)}` : 'Down'}</i>` : '<i class="lms late">Retrying</i>';
   };
-  const card = (l) => `<div class="ltile lcard${states[l.id]?.down ? ' down' : ''}${hidden.has(l.id) ? ' lhidden' : ''}${tickClass(l)}" data-id="${esc(l.id)}"${can('links.edit') && !watching ? ` draggable="true" data-drag="${esc(l.id)}"` : ''}>${tick(l)}<a class="lgo${l.icon === NO_ICON ? ' bare' : ''}" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" draggable="false">`
+  const card = (l) => `<div class="ltile lcard${states[l.id]?.down ? ' down' : ''}${hidden.has(l.id) ? ' lhidden' : ''}${tickClass(l)}" data-id="${esc(l.id)}"${can('links.edit') && !ticking() ? ` draggable="true" data-drag="${esc(l.id)}"` : ''}>${tick(l)}<a class="lgo${l.icon === NO_ICON ? ' bare' : ''}" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" draggable="false">`
     + (l.icon === NO_ICON ? '' : `<span class="lic${l.icon ? '' : ' letter'}" data-color="${colour(l.name)}">${pic(l)}</span>`)
     + `<span class="lt"><b>${whoChip(l) ? `<span class="lnm">${esc(l.name)}</span>${whoChip(l)}` : esc(l.name)}</b><span>${esc(l.description || (checked(l) ? 'Web page' : `${protocol(l) || 'Other'} link`))}</span></span>${says(l)}`
-    + `<span class="lfoot"><code>${esc(l.address && l.address !== host(l.url) ? `${l.address} · ${host(l.url)}` : host(l.url))}</code>${l.sensor && !watching ? `<span class="lwatched" data-tip="Sends an alert when down">${svg('shield')}Watched</span>` : ''}${took(l)}</span></a>`
-    + `${hideBtn(l)}${changes(l) && !watching ? `<button type="button" class="icon ledit" data-edit="${esc(l.id)}" aria-label="Edit ${esc(l.name)}">${svg('edit')}</button>` : ''}</div>`;
+    + `<span class="lfoot"><code>${esc(l.address && l.address !== host(l.url) ? `${l.address} · ${host(l.url)}` : host(l.url))}</code>${l.sensor && !ticking() ? `<span class="lwatched" data-tip="Sends an alert when down">${svg('shield')}Watched</span>` : ''}${took(l)}</span></a>`
+    + `${hideBtn(l)}${changes(l) && !ticking() ? `<button type="button" class="icon ledit" data-edit="${esc(l.id)}" aria-label="Edit ${esc(l.name)}">${svg('edit')}</button>` : ''}</div>`;
   // Rows keep the tile; every other view that shows tiles (Tiles, and ticking links to watch) shows the card.
   const piece = (l) => (view === 'grid' ? tile(l) : card(l));
   // The Links and Icons views: a dot only when a link isn't answering.
@@ -103,7 +103,7 @@
   // Icons: a square with the name under it, like a home screen.
   const launch = (l) => `<a class="lapp${off(l) ? ` ${off(l)}` : ''}" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(`${l.name} · ${host(l.url)}`)}"${drag(l)}>`
     + `${face(l, 'lapp-sq')}${off(l) ? `<i class="lx-dot ${off(l)}"></i>` : ''}<span class="lapp-n">${esc(l.name)}</span></a>`;
-  const body = (list) => (watching ? `<div class="ltiles${view === 'grid' ? ' lrows' : ' lcards'}">${list.map(piece).join('')}</div>` // ticking works on tiles
+  const body = (list) => (ticking() ? `<div class="ltiles${view === 'grid' ? ' lrows' : ' lcards'}">${list.map(piece).join('')}</div>` // ticking works on tiles
     : view === 'links' ? `<div class="lx">${list.map(plain).join('')}</div>`
     : view === 'icons' ? `<div class="lapps">${list.map(launch).join('')}</div>`
       : `<div class="ltiles${view === 'grid' ? ' lrows' : ' lcards'}">${list.map(piece).join('')}</div>`);
@@ -160,6 +160,14 @@
     $('ln-hidden-n').textContent = hidden.size;
     $('ln-tab-yours').textContent = shownNow().length;
     bar().draw();
+    // The groups down the left, as on Admin portals: the filter bar's Group chip, said as a list. Each says how many
+    // links it has once everything else that is picked is applied.
+    const besides = links.filter(bar().test('group')).filter((l) => showHidden || !hidden.has(l.id));
+    const pickedGroups = bar().picked('group');
+    $('ln-nav').hidden = !groups.length;
+    $('ln-nav').innerHTML = `<a href="#links" data-ln-g="*"${pickedGroups.length ? '' : ' aria-current="page"'}><span>All links</span><small>${besides.length}</small></a>`
+      + [...groups, ...(besides.some((l) => !l.group) ? [''] : [])].map((g) => `<a href="#links" data-ln-g="${esc(g)}"${pickedGroups.includes(g || NO_GROUP) ? ' aria-current="page"' : ''}>`
+        + `<span>${esc(g || NO_GROUP)}</span><small>${besides.filter((l) => (l.group || '') === g).length}</small></a>`).join('');
     // Every group in its order, the empty ones too unless something is being looked for; links with no group go last.
     const by = [...groups, ''].map((g) => [g, shown.filter((l) => (l.group || '') === g)])
       .filter(([g, list]) => list.length || (g && !find));
@@ -344,7 +352,7 @@
     order: (names) => { groups = names; },
     count: (name) => links.filter((l) => l.group === name).length,
     // Open all: every link in the group, each in a tab of its own.
-    also: (g, n) => (watching ? tickAll(g) : n > 1 ? `<button type="button" class="link lopen" data-openall="${esc(g)}" title="Open every link in this group, each in a new tab">Open all</button>` : ''),
+    also: (g, n) => (ticking() ? tickAll(g) : n > 1 ? `<button type="button" class="link lopen" data-openall="${esc(g)}" title="Open every link in this group, each in a new tab">Open all</button>` : ''),
     places: true, // links keep the order they're dragged into
     move: arrange,
     // Sort: the group's links by name, A to Z or Z to A, saved like a drag.
@@ -1068,10 +1076,15 @@
 
   let watching = false;
   let ticked = new Set();
+  // Select ticks links the same way, to change several at once: the ones this person may change.
+  let picking = false;
+  let picks = new Set();
+  const ticking = () => watching || picking;
+  const tickable = (l) => (picking ? changes(l) : checked(l));
   const tickAll = (g) => {
-    const mine = links.filter((l) => (l.group || '') === g && checked(l));
+    const mine = links.filter((l) => (l.group || '') === g && tickable(l));
     if (!mine.length) return '';
-    const all = mine.every((l) => ticked.has(l.id));
+    const all = mine.every((l) => (picking ? picks : ticked).has(l.id));
     return `<button type="button" class="link lw-all" data-tickall="${esc(g)}">${all ? `Clear all ${mine.length}` : `Select all ${mine.length}`}</button>`;
   };
   const drawBar = () => {
@@ -1084,6 +1097,7 @@
     $('lw-go').disabled = !adds && !stops;
   };
   const setWatching = async (on) => {
+    if (on && picking) setPicking(false);
     watching = on;
     $('page-links').classList.toggle('lw-mode', on);
     $('lw-bar').hidden = !on;
@@ -1100,25 +1114,28 @@
   };
   $('lw-cancel').addEventListener('click', () => setWatching(false));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && watching && !document.querySelector('dialog[open]')) setWatching(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && picking && !document.querySelector('dialog[open], .gear-menu:popover-open')) setPicking(false); });
   // While ticking, a click on a tile ticks it instead of opening it.
   $('ln-list').addEventListener('click', (e) => {
-    if (!watching) return;
+    if (!ticking()) return;
     const all = e.target.closest('[data-tickall]');
     const t = e.target.closest('.ltile');
     if (!all && !t) return;
     e.preventDefault();
     e.stopPropagation();
+    const set = picking ? picks : ticked;
     if (all) {
-      const mine = links.filter((l) => (l.group || '') === all.dataset.tickall && checked(l));
-      const on = !mine.every((l) => ticked.has(l.id));
-      mine.forEach((l) => (on ? ticked.add(l.id) : ticked.delete(l.id)));
+      const mine = links.filter((l) => (l.group || '') === all.dataset.tickall && tickable(l));
+      const on = !mine.every((l) => set.has(l.id));
+      mine.forEach((l) => (on ? set.add(l.id) : set.delete(l.id)));
     } else {
       const l = links.find((x) => x.id === t.dataset.id);
-      if (!l || !checked(l)) return;
-      if (ticked.has(l.id)) ticked.delete(l.id);
-      else ticked.add(l.id);
+      if (!l || !tickable(l)) return;
+      if (set.has(l.id)) set.delete(l.id);
+      else set.add(l.id);
     }
-    drawBar();
+    if (picking) drawPicks();
+    else drawBar();
     draw();
   }, true);
   $('lw-go').addEventListener('click', async () => {
@@ -1141,8 +1158,165 @@
 
   // --- Showing the page --------------------------------------------------------------------------------------------
 
+  // --- Select: tick links, then change them all from the bar at the end of the tabs' line --------------------------
+  // Who sees them, their group, watching, hide and delete. Only links this person may change can be ticked.
+  const chosen = () => links.filter((l) => picks.has(l.id));
+  const nLinks = (n) => `${n} link${n === 1 ? '' : 's'}`;
+  const drawPicks = () => {
+    picks = new Set([...picks].filter((id) => links.some((l) => l.id === id)));
+    const n = picks.size;
+    $('lb-n').textContent = n ? `${n} selected` : 'Select the links to change';
+    ['lb-who', 'lb-move', 'lb-watch', 'lb-hide', 'lb-delete'].forEach((id) => { $(id).disabled = !n; });
+    // Who sees a link and whether it is watched are for people who manage links; a link of your own can still be moved.
+    $('lb-who').hidden = !can('links.edit');
+    $('lb-watch').hidden = !(can('links.edit') && can('sensors.edit'));
+  };
+  const setPicking = (on) => {
+    if (on && watching) setWatching(false);
+    picking = on;
+    picks = new Set();
+    $('page-links').classList.toggle('lw-mode', on);
+    $('page-links').classList.toggle('lb-mode', on);
+    $('ln-tools').hidden = on || !$('ln-portals').hidden;
+    $('lb-bar').hidden = !on;
+    drawPicks();
+    draw();
+  };
+  // One thing done to each link in turn; the ones the server refused, with why.
+  const eachOf = async (list, work) => {
+    const failed = [];
+    for (const l of list) {
+      try { await work(l); } catch (err) { failed.push(`${l.name}: ${err.message}`); }
+    }
+    return failed;
+  };
+  // After a change: the links are read again, then what happened is said, with Undo where it can be taken back.
+  const told = async (done, text, failed, undo) => {
+    await refresh();
+    drawPicks();
+    if (failed.length) R.toast(failed.length === 1 ? 'One link was not changed.' : `${failed.length} links were not changed.`, failed[0], { tone: 'warn' });
+    else R.toast(done, text, undo ? { action: { label: 'Undo', run: undo } } : {});
+  };
+  // Who sees them. Each link is saved the way a single edit saves it, so the server checks and logs every one.
+  const saveAs = (l, over) => R.send(`/api/links/${encodeURIComponent(l.id)}`, { url: l.url, name: l.name, group: l.group, description: l.description, address: l.address, icon: l.icon,
+    iconFrom: l.iconFrom, place: l.place, catalog: l.catalog, who: whoOf(l), roles: l.roles || null, ...over });
+  const saveWho = (l, who, roles) => saveAs(l, { who, roles: who === 'roles' ? roles : null });
+  const changeWho = async (who, roles = null) => {
+    const list = chosen();
+    const was = list.map((l) => ({ id: l.id, who: whoOf(l), roles: l.roles || null }));
+    const lost = who === 'me' && list.some((l) => l.sensor); // their sensors go with them, so there is nothing to put back
+    const failed = await eachOf(list, (l) => saveWho(l, who, roles));
+    const n = list.length - failed.length;
+    await told(`${nLinks(n)} ${n === 1 ? 'is' : 'are'} now ${who === 'me' ? 'only yours' : who === 'roles' ? `for ${roles.map(roleName).join(', ')}` : 'for everyone'}.`,
+      who === 'all' ? 'Everyone who can open Links sees them.' : who === 'me' ? 'Nobody else sees them.' : 'Only people with those roles see them, and people who manage links.', failed,
+      lost ? null : async () => {
+        const back = await eachOf(was.map((w) => [links.find((l) => l.id === w.id), w]).filter(([l]) => l).map(([l, w]) => ({ ...l, was: w })), (l) => saveWho(l, l.was.who, l.was.roles));
+        await told('Changed back.', '', back);
+      });
+  };
+  const onlyYou = () => {
+    const list = chosen();
+    const lost = list.filter((l) => l.sensor).length;
+    if (!lost) return changeWho('me');
+    return R.sure(`Make ${nLinks(list.length)} only yours?`, `${lost === 1 ? 'One of them is watched. Its sensor is' : `${lost} of them are watched. Their sensors are`} deleted, because sensors are shared.`, 'Change', () => changeWho('me'));
+  };
+  const pickRoles = () => {
+    const set = new Set();
+    R.picker.open($('lb-who'), { key: 'lb-roles', right: true, stars: false, clear: false, items: roleList.map((r) => ({ key: r.id, label: r.name })), picked: set, change: () => {},
+      foot: [{ label: 'Show to these roles', icon: 'check', run: () => (set.size ? changeWho('roles', [...set]) : R.toast('No role was ticked.', 'Tick at least one role.')) }] });
+  };
+  // Move to a group: they join the end of it, in one request. Undo puts every group they came from back as it was.
+  const moveTo = async (to) => {
+    const list = chosen().filter((l) => (l.group || '') !== to);
+    if (!list.length) return R.toast('They are in that group already.');
+    // Someone who doesn't manage links moves their own, each saved the way an edit saves it.
+    if (!can('links.edit')) {
+      const from = list.map((l) => [l.id, l.group || null]);
+      const failed = await eachOf(list, (l) => saveAs(l, { group: to || null }));
+      return told(`${nLinks(list.length - failed.length)} moved to ${to || NO_GROUP}.`, '', failed, async () => {
+        const back = await eachOf(from.map(([id, g]) => [links.find((l) => l.id === id), g]).filter(([l]) => l).map(([l, g]) => ({ ...l, from: g })), (l) => saveAs(l, { group: l.from }));
+        await told('Moved back.', '', back);
+      });
+    }
+    const inGroup = (g) => links.filter((l) => (l.group || '') === g).map((l) => l.id);
+    const before = [...new Set([...list.map((l) => l.group || ''), to])].map((g) => [g, inGroup(g)]);
+    try {
+      take(await R.send('/api/links/arrange', { group: to, ids: [...inGroup(to), ...list.map((l) => l.id)] }));
+    } catch (err) {
+      return R.toast('The links were not moved.', err.message, { tone: 'warn' });
+    }
+    draw();
+    drawPicks();
+    return R.toast(`${nLinks(list.length)} moved to ${to || NO_GROUP}.`, '', { action: { label: 'Undo', run: async () => {
+      try {
+        for (const [g, ids] of before) take(await R.send('/api/links/arrange', { group: g, ids }));
+      } catch (err) {
+        R.toast('Could not move them back.', err.message, { tone: 'warn' });
+      }
+      draw();
+      drawPicks();
+    } } });
+  };
+  // Watching: the ones that can be watched and are not, or the ones that are, through the request Watch links uses.
+  const watchThem = async (on) => {
+    const ids = chosen().filter((l) => checked(l) && !l.owner && !!l.sensor !== on).map((l) => l.id);
+    if (!ids.length) return R.toast(on ? 'None of them can be watched, or they are watched already.' : 'None of them is watched.');
+    try {
+      await R.send('/api/links/watch', on ? { watch: ids, unwatch: [], type: null } : { watch: [], unwatch: ids });
+    } catch (err) {
+      return R.toast('Watching was not changed.', err.message, { tone: 'warn' });
+    }
+    return told(on ? `Started watching ${nLinks(ids.length)}.` : `Stopped watching ${nLinks(ids.length)}.`, on ? 'An alert is sent when one stops responding.' : '', []);
+  };
+  const hideThem = async (on) => {
+    const list = chosen().filter((l) => hidden.has(l.id) !== on);
+    if (!list.length) return R.toast('They are hidden already.');
+    const failed = [];
+    for (const l of list) {
+      try { take(await R.send('/api/links/hide', { id: l.id, hidden: on })); } catch (err) { failed.push(`${l.name}: ${err.message}`); }
+    }
+    draw();
+    drawPicks();
+    if (failed.length) return R.toast('Some links were not hidden.', failed[0], { tone: 'warn' });
+    return R.toast(`${nLinks(list.length)} hidden.`, 'Only from your links. Everyone else still sees them.', { action: { label: 'Undo', run: async () => {
+      for (const l of list) {
+        try { take(await R.send('/api/links/hide', { id: l.id, hidden: false })); } catch { /* it stays hidden; Hidden shows it */ }
+      }
+      draw();
+      drawPicks();
+    } } });
+  };
+  const deleteThem = () => {
+    const list = chosen();
+    const watched = list.filter((l) => l.sensor).length;
+    R.sure(`Delete ${nLinks(list.length)}?`, `${list.every((l) => l.owner) ? 'Only you see them, so nobody else loses them.' : 'They are deleted for all users.'}${watched ? ` ${watched === 1 ? 'One sensor is' : `${watched} sensors are`} deleted with them.` : ''}`, 'Delete', async () => {
+      const failed = await eachOf(list, (l) => R.send(`/api/links/${encodeURIComponent(l.id)}/delete`, {}));
+      await told(`${nLinks(list.length - failed.length)} deleted.`, '', failed);
+    });
+  };
+  $('ln-select').addEventListener('click', () => setPicking(true));
+  $('lb-done').addEventListener('click', () => setPicking(false));
+  $('lb-who').addEventListener('click', () => R.picker.menu($('lb-who'), [{ head: 'Who sees them' },
+    { label: 'Everyone', icon: 'users', off: !can('links.edit'), run: () => changeWho('all') },
+    { label: 'People with a role…', icon: 'shield', off: !can('links.edit') || !roleList.length, run: pickRoles },
+    { label: 'Only you', icon: 'user', off: !can('links.own') || (!can('links.edit') && chosen().some((l) => !l.owner)), run: onlyYou }], { key: 'lb-who', right: true }));
+  $('lb-move').addEventListener('click', () => R.picker.menu($('lb-move'), [{ head: 'Move to' }, ...groups.map((g) => ({ label: g, icon: 'folder', run: () => moveTo(g) })),
+    '-', { label: NO_GROUP, run: () => moveTo('') }], { key: 'lb-move', right: true }));
+  $('lb-watch').addEventListener('click', () => R.picker.menu($('lb-watch'), [{ label: 'Watch them', icon: 'eye', run: () => watchThem(true) },
+    { label: 'Stop watching them', icon: 'eye-off', run: () => watchThem(false) }], { key: 'lb-watch', right: true }));
+  $('lb-hide').addEventListener('click', () => hideThem(true));
+  $('lb-delete').addEventListener('click', deleteThem);
+  // The groups down the left: picking one sets the filter bar's Group chip, so there is one filter, not two.
+  $('ln-nav').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-ln-g]');
+    if (!a) return;
+    e.preventDefault();
+    bar().pick('group', a.dataset.lnG === '*' ? [] : [a.dataset.lnG || NO_GROUP]);
+  });
+
   document.addEventListener('rabbidlab:show', (e) => {
     clearTimeout(timer);
+    if (picking && (e.detail[0] !== 'links' || (e.detail[2] || [])[0] === 'portals')) setPicking(false);
     if (e.detail[0] !== 'links' || !can('links.view')) {
       if (watching) setWatching(false);
       if (can('links.view')) timer = setTimeout(check, 60000); // the rail's dot keeps up elsewhere
