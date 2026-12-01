@@ -3,6 +3,8 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.484', [
+    'Links: Hide on a card takes effect at once. Before, nothing happened until the server answered, which could take a while; if the server refuses, the link comes back and says why.']],
   ['1.1.483', [
     'Notifications: Discord channels show the real Discord logo, sized to its tile, in the channel list, Add channel, Send to and its chips.']],
   ['1.1.482', [
@@ -1556,6 +1558,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.484': ['2026-12-01', 'fix', 'Links: Hide works at once'],
   '1.1.483': ['2026-12-01', 'fix', 'Notifications: the real Discord logo'],
   '1.1.482': ['2026-12-01', 'update', 'Settings: notification channels in a grid'],
   '1.1.481': ['2026-12-01', 'update', 'Alerts: Send to, severity, and New alert on one screen'],

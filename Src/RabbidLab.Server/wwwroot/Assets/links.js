@@ -9,6 +9,7 @@
   let revision = 0; // goes up whenever the links change on the server; a new one means read them again
   let groups = []; // their names, in the order they are shown
   let hidden = new Set(); // the links this person hid from their own page
+  let hiding = 0; // hides on their way to the server: the page shows them already, so no read in between may undo them
   let showHidden = false; // Hidden pressed: they show, faint, to bring back
   let roleList = []; // the roles a link can be for, by id and name
   const NO_GROUP = 'No group'; // what the Group chip calls links in none
@@ -234,7 +235,7 @@
       try {
         const got = await readStates();
         states = got.states;
-        if (got.links && !tools.busy()) take(got.links);
+        if (got.links && !tools.busy() && !hiding) take(got.links);
         rail();
       } catch {
         // The dot stays as it was.
@@ -246,13 +247,13 @@
   // On Links every 10 seconds, or sooner when the server says: drawn only when a state or a link changed.
   const liveLinks = R.live({
     page: () => R.where()[0] === 'links' && can('links.view'),
-    hold: () => tools.busy() || refreshing,
+    hold: () => tools.busy() || refreshing || hiding > 0,
     every: () => Math.min(wait, 10) * 1000,
     read: readStates,
     now: () => ({ states, revision, links: null }),
     draw: (got) => {
       states = got.states;
-      if (got.links) {
+      if (got.links && !hiding) {
         take(got.links);
         say('ln-problem', '');
       }
@@ -288,18 +289,28 @@
   R.linksNow = () => (taken ? { links: shownNow(), groups } : null); // for the Overview, once read, without the ones hidden
   R.linkStatesNow = () => (taken ? states : null); // and whether each answers, as last checked
 
-  // Hiding one from your own page, or showing it again: it stays for everyone else.
+  // Hiding one from your own page, or showing it again: it stays for everyone else. The page changes at once and the server
+  // is told behind it, so a slow answer never looks like nothing happened; if it says no, the link comes back as it was.
   const hide = async (id, on) => {
     const l = links.find((x) => x.id === id);
-    if (!l) return;
+    if (!l || hidden.has(id) === on) return;
+    if (on) hidden.add(id);
+    else hidden.delete(id);
+    if (!hidden.size) showHidden = false;
+    hiding++;
+    draw();
     try {
-      take(await R.send('/api/links/hide', { id, hidden: on }));
-      draw();
+      const answer = await R.send('/api/links/hide', { id, hidden: on });
+      if (--hiding === 0) take(answer); // with more on the way, the last answer has them all
       R.toast(on ? `${l.name} hidden.` : `${l.name} is back in your links.`, on ? 'Only from your links. Everyone else still sees it.' : '',
         on ? { action: { label: 'Undo', run: () => hide(id, false) } } : {});
     } catch (err) {
+      hiding--;
+      if (on) hidden.delete(id);
+      else hidden.add(id);
       R.toast('Could not change the link.', err.message, { tone: 'warn' });
     }
+    draw();
   };
   $('ln-list').addEventListener('click', (e) => {
     const b = e.target.closest('[data-hide]');

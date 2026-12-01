@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.484 (2026-12-01)
+
+- Links: Hide on a card takes effect at once. Before, nothing happened until the server answered, which could take a while; if the server refuses, the link comes back and says why.
+
 ## 1.1.483 (2026-12-01)
 
 - Notifications: Discord channels show the real Discord logo, sized to its tile, in the channel list, Add channel, Send to and its chips.
