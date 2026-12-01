@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.480 (2026-12-01)
+
+- Overview: the thin bright line around the banner on a window that is not full width is gone. The sky was showing under the banner border.
+
 ## 1.1.479 (2026-12-01)
 
 - Alerts: alert types are changed and added on the Alerts page. The Where alerts go tab lists each alert type with what it does: how long it waits, its reminders, the recovery alert and where it sends. Select one to change or delete it, or select New alert type. Before, this was only in Settings.

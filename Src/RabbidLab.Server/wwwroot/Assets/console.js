@@ -3,6 +3,8 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.480', [
+    'Overview: the thin bright line around the banner on a window that is not full width is gone. The sky was showing under the banner border.']],
   ['1.1.479', [
     'Alerts: alert types are changed and added on the Alerts page. The Where alerts go tab lists each alert type with what it does: how long it waits, its reminders, the recovery alert and where it sends. Select one to change or delete it, or select New alert type. Before, this was only in Settings.',
     'Alerts: deleting an alert type no longer leaves an alert sent to nobody. An alert that only went through the deleted type now goes through the default one.']],
@@ -1545,6 +1547,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.480': ['2026-12-01', 'fix', 'Overview: no bright line around the banner'],
   '1.1.479': ['2026-12-01', 'update', 'Alerts: change and add alert types on the Alerts page'],
   '1.1.478': ['2026-12-01', 'update', 'Alerts: a filter bar on the table'],
   '1.1.477': ['2026-12-01', 'update', 'Alerts: areas down the left'],

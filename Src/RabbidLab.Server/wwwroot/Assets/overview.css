@@ -13,7 +13,8 @@
    above it (its colours are on the page's root), the drawing free to paint past its top for the sky's gradient, its stars
    and the moon's glow, and the grain and the shades laid over the whole banner as before. */
 .ovb-art.ovs-low { top: var(--ovs-band, 0px); }
-.ovb:has(> .ovs-low) { background: var(--sk-sky0, #03030c); }
+/* The sky stops at the border: under it, a bright sky showed as a line all round the banner. */
+.ovb:has(> .ovs-low) { background: var(--sk-sky0, #03030c); background-clip: padding-box; }
 .ovs-low svg.ovs { overflow: visible; }
 .ovb-art.ovs-low::before, .ovb-art.ovs-low::after { top: calc(-1 * var(--ovs-band, 0px)); }
 .ovs-flat .ovb-art.ovs-low { top: 0; }
