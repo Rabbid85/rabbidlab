@@ -1500,9 +1500,10 @@
         <button type="button" class="small" id="ea-acts" disabled>Actions<span class="cnt" hidden></span><svg><use href="#i-chevron-down"/></svg></button>
         <button type="button" class="small" id="ea-ackall" hidden><svg><use href="#i-check"/></svg>Acknowledge all</button>
         <span class="grow"></span><span class="bar-note" id="ea-count"></span></div>
-      <p class="ea-status" id="ea-status" hidden></p>
-      <p class="ea-lead" id="ea-lead"></p>
-      <div class="table adt drows" id="ea-list"></div>
+      <div class="ea-split"><nav class="ea-areas" id="ea-areas" aria-label="Areas" hidden></nav>
+        <div class="ea-main"><p class="ea-status" id="ea-status" hidden></p>
+          <p class="ea-lead" id="ea-lead"></p>
+          <div class="table adt drows" id="ea-list"></div></div></div>
       <p class="hint problem" id="ea-problem" hidden></p>
     </div>
     <datalist id="ea-groups"><option>Domain Admins</option><option>Enterprise Admins</option><option>Schema Admins</option><option>Administrators</option><option>Account Operators</option><option>Backup Operators</option><option>Group Policy Creator Owners</option></datalist>

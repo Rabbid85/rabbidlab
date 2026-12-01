@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.477 (2026-12-01)
+
+- Alerts: the areas are listed down the left of the table, in the same sections as the sidebar. Select one to see only its alerts, on Rules and on Everything that can happen.
+- Alerts: New alert opens on the area you are in, and each thing says what it watches under its name. Type a word to search every area.
+
 ## 1.1.476 (2026-11-29)
 
 - Admin portals: each portal shows the icon of its own site where the site has one. Rabbid Lab asks each site in the catalogue for it the first time Admin portals is opened, keeps it, and asks again after 30 days. Sites that give none, or only the plain Microsoft mark, keep their letter.

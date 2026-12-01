@@ -9,7 +9,7 @@
   const may = () => has('sensors.alerts');
   const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
   const SEV = { critical: ['Critical', 'red'], warning: ['Warning', 'amber'], info: ['Info', 'grey'] };
-  const AREA_ICON = { 'Domain sign-ins': 'lock', 'Active Directory': 'users', Devices: 'monitor', 'Sensors and links': 'activity', Printers: 'printer', 'Connected apps': 'plug', 'Rabbid Lab': 'shield' };
+  const AREA_ICON = { 'Domain sign-ins': 'lock', 'Active Directory': 'users', Devices: 'monitor', 'Sensors and links': 'activity', Network: 'globe', Printers: 'printer', 'Connected apps': 'plug', 'Rabbid Lab': 'shield' };
   const SENT = { sent: 'Sent', partial: 'Partly sent', failed: 'Not sent', held: 'Held for quiet hours', nobody: 'No notifications' };
   const COMPUTERS = { '': 'Any computer', servers: 'Servers', workstations: 'Workstations' };
   const FIELD = { account: 'Account', address: 'Address', computer: 'Computer', reason: 'Reason', group: 'Group', object: 'Object', kind: 'Kind of object', by: 'Changed by', hour: 'Hour', day: 'Day' };
@@ -21,6 +21,11 @@
 
   let data = null; // /api/event-alerts
   let tab = 'rules';
+  let area = ''; // the area shown on Everything that can happen and Rules
+  // The areas down the left of the table, in the sidebar's own sections. One the catalogue adds later goes last.
+  const SECTIONS = [['Lab', ['Sensors and links', 'Devices', 'Network', 'Printers']], ['Directory', ['Domain sign-ins', 'Active Directory']], ['Apps', ['Connected apps']], ['Rabbid Lab', ['Rabbid Lab']]];
+  const byArea = (t) => t === 'catalog' || t === 'rules';
+  const areaOf = (x) => (x.event ? ev(x.event)?.area : x.area) || '';
   const picked = new Set();
   const ev = (id) => data?.events.find((e) => e.id === id);
   const ruleOf = (id) => data?.rules.find((r) => r.id === id);
@@ -75,7 +80,8 @@
 
   // --- The page --------------------------------------------------------------------------------------------------
   const TABS = [['catalog', 'Everything that can happen', 'list'], ['rules', 'Rules', 'bell'], ['fired', 'Fired', 'history'], ['types', 'Where alerts go', 'message']];
-  const rowsOf = (t) => (t === 'catalog' ? data?.events || [] : t === 'rules' ? data?.rules || [] : t === 'fired' ? data?.fired || [] : data?.types || []);
+  const allOf = (t) => (t === 'catalog' ? data?.events || [] : t === 'rules' ? data?.rules || [] : t === 'fired' ? data?.fired || [] : data?.types || []);
+  const rowsOf = (t) => (byArea(t) ? allOf(t).filter((x) => areaOf(x) === area) : allOf(t));
   const areaOrder = (e) => [...new Set((data?.events || []).map((x) => x.area))].indexOf(e?.area);
   const more = (id, label) => `<button type="button" class="at-more" data-ea-more="${esc(id)}" data-tip="Actions" aria-label="${esc(`Actions for ${label}`)}">${svg('dots')}</button>`;
   const tick = (id, label) => `<label class="tk"><input type="checkbox" data-ea-tick="${esc(id)}" aria-label="Select ${esc(label)}"${picked.has(id) ? ' checked' : ''}></label>`;
@@ -99,11 +105,11 @@
       el: $('ea-list'), key: 'earules2', sort: { key: 'area', dir: 1 },
       lead: { ...lead, cell: (r) => tick(r.id, nameOf(r)) },
       cols: [
-        { key: 'name', label: 'Alert', w: 250, fixed: true, get: nameOf, cell: (r) => `<div class="who">${areaPic(ev(r.event))}<b class="ell">${esc(nameOf(r))}</b></div>` },
+        { key: 'name', label: 'Alert', w: 230, fixed: true, get: nameOf, cell: (r) => `<div class="who">${areaPic(ev(r.event))}<b class="ell">${esc(nameOf(r))}</b></div>` },
         { key: 'area', label: 'Area', w: 140, on: true, get: (r) => areaOrder(ev(r.event)) * 1000 + data.rules.indexOf(r), text: (r) => ev(r.event)?.area || '', cell: (r) => `<span class="ell">${esc(ev(r.event)?.area || '')}</span>` },
-        { key: 'when', label: 'Only when', w: 240, on: true, get: (r) => conds(r).join('; ') || 'Each time', cell: (r) => `<span class="ell">${esc([r.aboutName || r.about, ...conds(r)].filter(Boolean).join('; ') || 'Each time')}</span>` },
+        { key: 'when', label: 'Only when', w: 210, on: true, get: (r) => conds(r).join('; ') || 'Each time', cell: (r) => `<span class="ell">${esc([r.aboutName || r.about, ...conds(r)].filter(Boolean).join('; ') || 'Each time')}</span>` },
         { key: 'sev', label: 'Severity', w: 100, on: true, get: (r) => Object.keys(SEV).indexOf(r.severity), text: (r) => SEV[r.severity][0], cell: (r) => sevBadge(r.severity) },
-        { key: 'to', label: 'Send to', w: 150, on: true, get: (r) => sendTo(r), cell: (r) => `<span class="ell${r.types.length ? '' : ' muted'}">${esc(r.types.length ? sendTo(r) : 'Nobody yet')}</span>` },
+        { key: 'to', label: 'Send to', w: 140, on: true, get: (r) => sendTo(r), cell: (r) => `<span class="ell${r.types.length ? '' : ' muted'}">${esc(r.types.length ? sendTo(r) : 'Nobody yet')}</span>` },
         { key: 'fired', label: 'Last 7 days', w: 100, on: true, get: week, cell: (r) => (week(r) ? `<span class="num">${week(r)}</span>` : '<span class="muted">0</span>') },
         { key: 'on', label: 'On', w: 60, on: true, get: (r) => (r.on ? 0 : 1), text: (r) => (r.on ? 'On' : 'Off'), cell: (r) => `<input type="checkbox" class="switch" data-ea-ron="${esc(r.id)}"${r.on ? ' checked' : ''} aria-label="On">` },
         { key: 'by', label: 'Added by', w: 120, get: (r) => r.by },
@@ -157,6 +163,21 @@
       : `${svg(bad.length ? 'alert' : 'activity')}<span><b>${esc(read.length ? `Reading the Security logs on ${list(read.map((d) => d.name.split('.')[0].toUpperCase()))}.` : 'No domain controller\'s Security log can be read.')}</b> `
         + `${esc([last ? `The last event arrived ${R.when(last)}.` : '', ...bad.map((d) => d.problem || `${d.name} can't be read.`)].filter(Boolean).join(' '))}</span>`;
   };
+  // The areas, each with how many of its alerts are on (Rules) or how many things it can alert on (Everything that can happen).
+  const sections = () => {
+    const have = [...new Set((data?.events || []).map((e) => e.area))];
+    const known = SECTIONS.flatMap(([, as]) => as);
+    return [...SECTIONS.map(([s, as]) => [s, as.filter((a) => have.includes(a))]), ['Other', have.filter((a) => !known.includes(a))]].filter(([, as]) => as.length);
+  };
+  const drawAreas = () => {
+    const nav = $('ea-areas');
+    nav.hidden = !byArea(tab) || !data;
+    if (nav.hidden) return;
+    const all = sections().flatMap(([, as]) => as);
+    if (!all.includes(area)) area = all.find((a) => data.rules.some((r) => areaOf(r) === a)) || all[0] || '';
+    const n = (a) => (tab === 'rules' ? data.rules.filter((r) => r.on && areaOf(r) === a).length : data.events.filter((e) => e.area === a && !e.notYet).length);
+    nav.innerHTML = sections().map(([s, as]) => `<p>${esc(s)}</p>${as.map((a) => `<button type="button" data-ea-area="${esc(a)}" aria-current="${a === area}">${svg(AREA_ICON[a] || 'bell')}<span>${esc(a)}</span><small>${n(a) || ''}</small></button>`).join('')}`).join('');
+  };
   const draw = () => {
     if (R.where()[0] !== 'alerts') return;
     const rules = data?.rules || [];
@@ -167,12 +188,13 @@
       $('ea-n-new').textContent = fresh();
       $('ea-n-can').textContent = data.events.filter((e) => !e.notYet).length;
     }
-    $('ea-tabs').innerHTML = TABS.map(([k, l, i]) => `<a role="tab" data-ea-tab="${k}"${tab === k ? ' aria-current="true"' : ''}>${svg(i)}${esc(l)} <small${k === 'fired' && fresh() ? ' class="tone amber"' : ''}>${data ? (k === 'fired' && fresh() ? fresh() : rowsOf(k).length) : ''}</small></a>`).join('');
+    $('ea-tabs').innerHTML = TABS.map(([k, l, i]) => `<a role="tab" data-ea-tab="${k}"${tab === k ? ' aria-current="true"' : ''}>${svg(i)}${esc(l)} <small${k === 'fired' && fresh() ? ' class="tone amber"' : ''}>${data ? (k === 'fired' && fresh() ? fresh() : allOf(k).length) : ''}</small></a>`).join('');
     $('ea-lead').textContent = LEAD[tab];
     drawStatus();
     $('ea-new').hidden = !may();
     $('ea-acts').hidden = tab === 'catalog' || tab === 'types';
     $('ea-ackall').hidden = !fresh();
+    drawAreas();
     const rows = rowsOf(tab);
     [...picked].forEach((id) => { if (!rows.some((x) => x.id === id)) picked.delete(id); });
     (G[tab] ||= grids[tab]()).draw(rows);
@@ -188,6 +210,13 @@
     $('ea-acts').querySelector('.cnt').hidden = !n;
     $('ea-acts').querySelector('.cnt').textContent = n;
   };
+  $('ea-areas').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ea-area]');
+    if (!b) return;
+    area = b.dataset.eaArea;
+    picked.clear();
+    draw();
+  });
   $('ea-tabs').addEventListener('click', (e) => {
     const a = e.target.closest('[data-ea-tab]');
     if (!a || a.dataset.eaTab === tab) return;
@@ -519,11 +548,11 @@
     const e = ev(d.event);
     if (part === 'all' || part === 'events') {
       const q = find.trim().toLowerCase();
-      const areas = [...new Set(data.events.map((x) => x.area))];
+      const areas = [...new Set(data.events.map((x) => x.area))].filter((a) => q || !scope || a === scope);
       $('ea-build-events').innerHTML = areas.map((a) => {
-        const xs = data.events.filter((x) => x.area === a && (!q || `${x.name} ${a}`.toLowerCase().includes(q)));
+        const xs = data.events.filter((x) => x.area === a && (!q || `${x.name} ${a} ${x.note || ''}`.toLowerCase().includes(q)));
         return xs.length ? `<p class="ea-area">${svg(AREA_ICON[a] || 'bell')}${esc(a)}</p>${xs.map((x) => `<label class="ea-ev${d.event === x.id ? ' on' : ''}${x.notYet ? ' off' : ''}"><input type="radio" name="ea-ev" value="${esc(x.id)}"${d.event === x.id ? ' checked' : ''}${x.notYet ? ' disabled' : ''}>`
-          + `<span>${esc(x.name)}${x.notYet ? `<small>${esc(x.notYet)}</small>` : ''}</span></label>`).join('')}` : '';
+          + `<span><b>${esc(x.name)}</b>${x.notYet || x.note ? `<small>${esc(x.notYet || x.note)}</small>` : ''}</span></label>`).join('')}` : '';
       }).join('') || '<p class="muted ea-none">Nothing matches. Try another word.</p>';
     }
     $('ea-build-conds').innerHTML = !e ? '<p class="muted ea-none">Pick what happens first.</p>'
@@ -535,13 +564,16 @@
   };
   // New alert, or an alert opened to edit (r): the same window, filled in from it, saved back to it.
   let editing = '';
+  let scope = ''; // the area New alert lists until a word is typed
   const openBuild = async (r = null) => {
     if (!data) await load();
     if (!data) return;
     editing = r?.id || '';
     draft = r ? { ...blank(), ...JSON.parse(JSON.stringify(r)), workflow: r.workflow || '' } : blank();
     find = '';
+    scope = r ? areaOf(r) : byArea(tab) ? area : '';
     $('ea-build-find').value = '';
+    $('ea-build-find').placeholder = scope ? `Find in ${scope}, or type to search every area` : 'Find, for example group, disk or locked';
     $('ea-build-title').textContent = r ? `Edit ${nameOf(r)}` : 'New alert';
     $('ea-build-save').textContent = r ? 'Save' : 'Save alert';
     R.say('ea-build-problem', '');
@@ -601,6 +633,7 @@
       const body = { event, name, times, minutes, per, distinct, conditions, computers, after, percent, severity, types, quiet, workflow };
       const r = took(await send(editing ? `/api/event-alerts/rules/${editing}` : '/api/event-alerts/rules', editing ? body : { ...body, from: 'new' }));
       $('ea-build').close();
+      if (byArea(tab) && ev(draft.event) && area !== ev(draft.event).area) { area = ev(draft.event).area; draw(); } // show the area the saved alert is in
       pc.id = ''; // the panel reads its conditions afresh
       toast('Alert saved.', say(ruleOf(r.id)));
       if (R.where()[0] !== 'alerts') location.hash = '#alerts';
