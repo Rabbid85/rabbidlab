@@ -3,6 +3,8 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.483', [
+    'Notifications: Discord channels show the real Discord logo, sized to its tile, in the channel list, Add channel, Send to and its chips.']],
   ['1.1.482', [
     'Settings, Notifications: the channels are a grid. Each row has the channel, its type, what uses it, when it last sent and whether it works. Select a row to see it on the right, or tick several to test or delete them together.',
     'Alerts: the Kind column on the Where alerts go tab is now Type, as in the other lists.']],
@@ -1554,6 +1556,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.483': ['2026-12-01', 'fix', 'Notifications: the real Discord logo'],
   '1.1.482': ['2026-12-01', 'update', 'Settings: notification channels in a grid'],
   '1.1.481': ['2026-12-01', 'update', 'Alerts: Send to, severity, and New alert on one screen'],
   '1.1.480': ['2026-12-01', 'fix', 'Overview: no bright line around the banner'],

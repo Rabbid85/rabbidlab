@@ -178,3 +178,6 @@
 .np-opt.fixed { cursor: default; }
 .np-opt.fixed:hover { background: none; }
 .np-opt.fixed .np-box { opacity: .6; }
+
+/* Discord's own logo fills a little over half of its tile, wherever a channel shows (the user's pick, 2026-12-01). */
+.chan-ic.discord svg { width: 56%; height: 56%; }

@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.483 (2026-12-01)
+
+- Notifications: Discord channels show the real Discord logo, sized to its tile, in the channel list, Add channel, Send to and its chips.
+
 ## 1.1.482 (2026-12-01)
 
 - Settings, Notifications: the channels are a grid. Each row has the channel, its type, what uses it, when it last sent and whether it works. Select a row to see it on the right, or tick several to test or delete them together.
