@@ -700,12 +700,15 @@
       <p class="hint problem" id="ar-problem" hidden></p>
     </section>
 
-    <!-- Notifications: where alerts can go, each by its name, in groups by kind (alerts.js). -->
+    <!-- Notifications: where alerts can go, a row for each in the grid; a row opens the side panel (alerts.js). -->
     <section class="sub" data-sub="notifications" data-title="Notifications" hidden>
       <header class="sub-head"><h2>Notifications</h2><p>Notification channels for alerts. Alert rules, sensors and links select a channel by its name.</p></header>
       <div class="nt-bar"><label class="side-find"><svg><use href="#i-search"/></svg><input type="search" id="nt-find" placeholder="Find a channel" aria-label="Find a channel" autocomplete="off" spellcheck="false"></label>
         <span class="grow"></span><button type="button" class="primary" id="nt-add"><svg><use href="#i-plus"/></svg>Add channel</button></div>
-      <div id="nt-list" data-skel="rows:3"></div>
+      <div class="gcard" id="nt-card">
+        <div class="gbar"><button type="button" class="small" id="nt-act" aria-haspopup="menu" disabled data-tip="Select channels first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button></div>
+        <div class="table adt drows" id="nt-list" data-skel="rows:3"></div>
+      </div>
       <p class="hint problem" id="nt-problem" hidden></p>
     </section>
 

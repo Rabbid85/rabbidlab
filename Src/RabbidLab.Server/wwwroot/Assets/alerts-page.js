@@ -150,7 +150,7 @@
       el: $('ea-chans'), key: 'eachans', sort: { key: 'name', dir: 1 },
       cols: [
         { key: 'name', label: 'Notification channel', w: 300, fixed: true, get: (c) => c.name, cell: (c) => `<div class="who"><span class="chan-ic ${esc(c.kind)}">${R.notes.mark(c.kind)}</span><b class="ell">${esc(c.name)}</b></div>` },
-        { key: 'kind', label: 'Kind', w: 130, on: true, get: (c) => KINDS[c.kind] || c.kind },
+        { key: 'kind', label: 'Type', w: 130, on: true, get: (c) => KINDS[c.kind] || c.kind },
         { key: 'level', label: 'Gets by severity', w: 300, on: true, get: (c) => LEVELS.indexOf(c.level), text: (c) => LEVEL[c.level],
           cell: (c) => `<select class="ar-sel ea-level" data-ea-level="${esc(c.id)}" aria-label="${esc(`Alerts ${c.name} gets by severity`)}">${Object.entries(LEVEL).map(([k, l]) => `<option value="${k}"${k === c.level ? ' selected' : ''}>${l}</option>`).join('')}</select>` },
         { key: 'used', label: 'Selected for', w: 150, on: true, get: (c) => picks(c.id), text: (c) => count(picks(c.id), 'alert'), cell: (c) => (picks(c.id) ? esc(count(picks(c.id), 'alert')) : '<span class="muted">No alerts</span>') },

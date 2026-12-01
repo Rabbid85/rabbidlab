@@ -482,13 +482,13 @@ public sealed record RuleForm(int? After, int? Again, bool? Back, string? Name =
 /// </summary>
 public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISensorProbe probe, Alerts alerts, ILogger<Sensors> log, SensorLogins logins, Channels channels)
 {
-    /// <summary>How many sensors, and how many watched links, send their down alerts to a notification, for Settings, Notifications.</summary>
-    public (int Sensors, int Links) Using(string channel)
+    /// <summary>How many sensors, and how many watched links, send their down alerts to a notification, and their names A to Z, for Settings, Notifications.</summary>
+    public (int Sensors, int Links, List<string> Names) Using(string channel)
     {
         lock (gate)
         {
             var using_ = file.Read().Sensors.Where(s => Sends(s).Contains(channel)).ToList();
-            return (using_.Count(s => !s.Link), using_.Count(s => s.Link));
+            return (using_.Count(s => !s.Link), using_.Count(s => s.Link), [.. using_.Select(s => s.Name).Order(StringComparer.CurrentCultureIgnoreCase)]);
         }
     }
 

@@ -263,8 +263,8 @@
     $('nf-save').disabled = false;
   });
   $('nf-cancel').addEventListener('click', () => $('notify-dialog').close());
-  // What uses one: 11 sensors · 2 links.
-  const usedWords = (n) => [n?.sensors ? `${n.sensors} sensor${n.sensors === 1 ? '' : 's'}` : '', n?.links ? `${n.links} link${n.links === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+  // What uses one: 11 sensors and 2 links.
+  const usedWords = (n) => and([n?.sensors ? `${n.sensors} sensor${n.sensors === 1 ? '' : 's'}` : '', n?.links ? `${n.links} link${n.links === 1 ? '' : 's'}` : ''].filter(Boolean));
   $('nf-delete').addEventListener('click', () => {
     const n = editingNote;
     if (!n) return;
@@ -281,7 +281,7 @@
     });
   });
 
-  // --- Settings, Notifications: every notification by its name, in groups by kind --------------------------------------------
+  // --- Settings, Notifications: every notification channel in a grid; a row opens the side panel --------------------------------
 
   // A time as the list says it: Today 6:20 PM, Yesterday 9:14 PM, or Nov 3, 6:20 PM.
   const day = (d) => {
@@ -295,47 +295,174 @@
     const d = new Date(iso);
     return `${day(d)} ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
   };
+  // Which alerts a channel also gets by their severity alone (set here or on the Alerts page, Where alerts go).
+  const LEVEL = { '': 'Only the alerts it is selected for', critical: 'Every Critical alert', warning: 'Every Warning and Critical alert', info: 'Every alert' };
+  // A channel's state: not set up yet, its last message failed, it works, or nothing has been sent yet.
+  const STATES = { bad: ['red', 'Failing'], setup: ['amber', 'Not configured'], ok: ['green', 'Working'], off: ['grey', 'Not used yet'] };
+  const stateOf = (n) => (!n.ready ? 'setup' : n.lastTried && n.lastProblem ? 'bad' : n.lastTried ? 'ok' : 'off');
+  const stateBadge = (n) => `<span class="ubadge ${STATES[stateOf(n)][0]}"${stateOf(n) === 'bad' ? ` data-tip="${esc(n.lastProblem)}"` : ''}>${STATES[stateOf(n)][1]}</span>`;
+  const levelSel = (n) => `<select class="ar-sel" data-nt-level="${esc(n.id)}" aria-label="${esc(`Alerts ${n.name} gets by severity`)}">`
+    + `${Object.entries(LEVEL).map(([k, l]) => `<option value="${k}"${k === (n.level || '') ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+  const ntPicked = new Set();
+  const ntShown = () => {
+    const q = $('nt-find').value.trim().toLowerCase();
+    return (notes?.channels || []).filter((n) => !q || [n.name, KIND[n.kind], how(n), n.where].some((v) => String(v || '').toLowerCase().includes(q)));
+  };
+  const ntGrid = R.grid({
+    el: $('nt-list'), key: 'notifications', sort: { key: 'name', dir: 1 },
+    lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-nt-tick-all aria-label="Select all"></label>',
+      cell: (n) => `<label class="tk"><input type="checkbox" data-nt-tick="${esc(n.id)}" aria-label="${esc(`Select ${n.name}`)}"${ntPicked.has(n.id) ? ' checked' : ''}></label>` },
+    cols: [
+      { key: 'name', label: 'Notification channel', w: 220, fixed: true, get: (n) => n.name, cell: (n) => `<div class="who"><span class="chan-ic ${esc(n.kind)}">${mark(n.kind)}</span><b class="ell">${esc(n.name)}</b></div>` },
+      { key: 'type', label: 'Type', w: 100, on: true, get: (n) => KIND[n.kind] || n.kind },
+      { key: 'how', label: 'Sends through', w: 130, get: how },
+      { key: 'where', label: 'Address', w: 230, get: (n) => n.where || '' },
+      { key: 'level', label: 'Gets by severity', w: 240, get: (n) => LEVEL[n.level || ''] || LEVEL[''] },
+      { key: 'used', label: 'Used by', w: 150, on: true, get: (n) => (n.sensors || 0) + (n.links || 0), text: (n) => usedWords(n) || 'Nothing yet',
+        cell: (n) => `<span class="ell${usedWords(n) ? '' : ' muted'}">${esc(usedWords(n) || 'Nothing yet')}</span>` },
+      { key: 'last', label: 'Last sent', w: 160, on: true, get: (n) => (n.lastSent ? new Date(n.lastSent).getTime() : 0), text: (n) => (n.lastSent ? at(n.lastSent) : 'Never'),
+        cell: (n) => `<span class="ell${n.lastSent ? '' : ' muted'}">${esc(n.lastSent ? at(n.lastSent) : 'Never')}</span>` },
+      { key: 'state', label: 'State', w: 130, on: true, get: (n) => Object.keys(STATES).indexOf(stateOf(n)), text: (n) => STATES[stateOf(n)][1], cell: stateBadge },
+    ],
+    tail: { w: 30, cell: (n) => `<button type="button" class="at-more" data-nt-more="${esc(n.id)}" data-tip="Actions" aria-label="${esc(`Actions for ${n.name}`)}">${svg('dots')}</button>` },
+    row: (n) => ` data-nt-row="${esc(n.id)}"`, rowClass: (n) => (ntPicked.has(n.id) ? 'picked' : ''),
+    empty: () => (notes?.channels.length ? 'No channels match the search.' : 'No notification channels yet. Select Add channel to add an email address, a Discord channel or ntfy push notifications.'),
+    loading: () => !notes && !notesWrong, redraw: () => drawNotes(), picked: () => ntPicked.size,
+  });
+  const drawNtTicks = () => {
+    $('nt-list').querySelectorAll('[data-nt-tick]').forEach((b) => { b.checked = ntPicked.has(b.dataset.ntTick); b.closest('.tr')?.classList.toggle('picked', b.checked); });
+    const all = $('nt-list').querySelector('[data-nt-tick-all]');
+    const shown = ntShown();
+    if (all) all.checked = shown.length > 0 && shown.every((n) => ntPicked.has(n.id));
+    const n = ntPicked.size;
+    const act = $('nt-act');
+    act.disabled = !n;
+    act.querySelector('.cnt').hidden = !n;
+    act.querySelector('.cnt').textContent = n;
+    if (n) delete act.dataset.tip;
+    else act.dataset.tip = 'Select channels first';
+  };
+
+  // The side panel: the channel, Edit first, then where it goes, what it also gets by severity, and what uses it.
+  const openNote = (n, again = false) => {
+    const st = stateOf(n);
+    const names = n.usedBy || [];
+    const fact = (l, v) => `<div class="dw-fact"><span class="l">${esc(l)}</span><span class="v">${v ? esc(v) : '<span class="muted">Not set</span>'}</span></div>`;
+    panel.body.innerHTML = `<div class="dw-head"><span class="pic dw-pic chan-ic ${esc(n.kind)}">${mark(n.kind)}</span><div class="dw-name"><h2 id="dw-title">${esc(n.name)}</h2><p>${esc(`${KIND[n.kind] || n.kind} · ${how(n)}`)}</p></div>${closeX}</div>`
+      + `<div class="dw-bar">${R.editButton('data-nt-pedit', '')}<button type="button" class="small" data-nt-ptest>Send test</button>`
+      + `<button type="button" class="small dw-acts" data-nt-pacts aria-haspopup="menu">${svg('menu')}Actions${svg('chevron-down', 'chev')}</button></div>`
+      + `<div class="dw-strip"><div><span class="l">Type</span><span class="v">${esc(KIND[n.kind] || n.kind)}</span></div><div><span class="l">Used by</span><span class="v">${esc(usedWords(n) || 'Nothing yet')}</span></div>`
+      + `<div><span class="l">Last sent</span><span class="v">${esc(n.lastSent ? at(n.lastSent) : 'Never')}</span></div><div><span class="l">State</span><span class="v">${STATES[st][1]}</span></div></div>`
+      + (st === 'bad' ? `<p class="hint problem nt-pproblem">${esc(n.lastProblem)}</p>` : '')
+      + sec('Where it goes', `<div class="dw-facts">${fact('Sends through', how(n))}${n.kind === 'email' ? fact('Send alerts to', (n.mail?.to || []).join(', ')) : fact(n.kind === 'ntfy' ? 'Topic URL' : 'Webhook URL', n.where)}</div>`)
+      + sec('Gets by severity', `<div class="ar-prow">${levelSel(n)}</div><p class="hint ar-note">Alerts of this severity and above come here as well as the alerts it is selected for.</p>`)
+      + sec(`Used by <small>${names.length}</small>`, names.length ? `<div class="dw-list">${names.map((x) => `<div class="mrow"><b class="ell">${esc(x)}</b></div>`).join('')}</div>`
+        : '<p class="muted dw-empty">No sensor or link sends to it yet.</p>');
+    if (!again) panel.open('ntchan', n.id);
+  };
   const drawNotes = () => {
     if (R.where()[0] !== 'settings') return;
     // A read that failed says why, and takes the placeholders away if nothing was read before.
     say('nt-problem', notesWrong);
-    if (!notes) {
-      if (notesWrong) R.skeleton($('nt-list'), '');
-      return;
+    if (!notes && notesWrong) R.skeleton($('nt-list'), '');
+    const list = ntShown();
+    [...ntPicked].forEach((id) => { if (!list.some((n) => n.id === id)) ntPicked.delete(id); });
+    ntGrid.draw(list);
+    drawNtTicks();
+    if (panel.is('ntchan')) {
+      const n = named(panel.key);
+      if (n) openNote(n, true);
+      else panel.close();
     }
-    const q = $('nt-find').value.trim().toLowerCase();
-    const list = notes.channels.filter((n) => !q || [n.name, KIND[n.kind], how(n), n.where].some((v) => String(v || '').toLowerCase().includes(q)));
-    const card = (n) => {
-      const used = usedWords(n);
-      const last = n.lastTried ? (n.lastProblem ? ['bad', at(n.lastTried), 'Last attempt failed'] : ['ok', at(n.lastSent), 'Last sent']) : ['off', 'Never', 'Last sent'];
-      return `<div class="nrow"><span class="chan-ic ${n.kind}">${mark(n.kind)}</span>`
-        + `<div class="nnm"><b>${esc(n.name)}<em>${esc(how(n))}</em>${n.ready ? '' : '<em class="warn">Not configured</em>'}</b><span title="${esc(n.where)}">${esc(n.where)}</span></div>`
-        + `<div class="nst"><b>${esc(used || 'Not in use')}</b>${!used ? '' : 'Using this channel'}</div>`
-        + `<div class="nst"${n.lastProblem ? ` title="${esc(n.lastProblem)}"` : ''}><b><i class="${last[0]}"></i>${esc(last[1])}</b>${last[2]}</div>`
-        + `<div class="nacts"><button type="button" class="ds-btn" data-nt-test="${esc(n.id)}">Test</button><button type="button" class="ds-btn" data-nt-edit="${esc(n.id)}">Edit</button></div></div>`;
-    };
-    $('nt-list').innerHTML = KINDS.filter((k) => list.some((n) => n.kind === k)).map((k) => {
-      const mine = list.filter((n) => n.kind === k);
-      return `<section class="ngroup"><h4>${KIND[k]} <small>${mine.length}</small></h4><div class="nrows">${mine.map(card).join('')}</div></section>`;
-    }).join('') || (notes.channels.length ? '<p class="hint">No channels match the search.</p>'
-      : `<div class="nt-empty"><span class="big-ic ember">${svg('bell')}</span><div><b>No notification channels yet</b><span>Add an email address, a Discord channel or ntfy push notifications, then select the channel in an alert rule.</span></div></div>`);
   };
+  // Send a test to each, one after the other, then read them again for Last sent and State.
+  const testNotes = async (list) => {
+    const failed = [];
+    R.toast(list.length === 1 ? `Sending a test message to ${list[0].name}…` : `Sending test messages to ${list.length} channels…`, '', { stay: true, tone: 'work' });
+    for (const n of list) {
+      try {
+        await R.send('/api/channels/test', { id: n.id });
+      } catch (err) {
+        failed.push([n, err.message]);
+      }
+    }
+    if (!failed.length) R.toast(list.length === 1 ? `Test message sent to ${list[0].name}.` : `Test messages sent to ${list.length} channels.`, list.length === 1 && list[0].kind === 'email' ? `Sent to ${(list[0].mail?.to || []).join(', ')}. Check the junk folder too.` : 'Check the channel.');
+    else R.toast(failed.length === 1 ? `Could not send a test message to ${failed[0][0].name}.` : `Could not send test messages to ${and(failed.map(([n]) => n.name))}.`, failed.length === 1 ? failed[0][1] : '', { tone: 'warn' });
+    await load();
+    drawNotes();
+  };
+  const removeNotes = (list) => {
+    const used = list.filter((n) => usedWords(n));
+    R.sure(list.length === 1 ? `Delete ${list[0].name}?` : `Delete ${list.length} notification channels?`,
+      used.length ? `${list.length === 1 ? `Used by ${usedWords(list[0])}.` : `${and(used.map((n) => n.name))} ${used.length === 1 ? 'is' : 'are'} in use.`} Alerts stop going to ${list.length === 1 ? 'this channel' : 'these channels'}, and ${list.length === 1 ? 'it is' : 'they are'} removed from all alert rules.`
+        : `${list.length === 1 ? 'This channel is' : 'These channels are'} not in use.`, 'Delete', async () => {
+        try {
+          for (const n of list) notes = await R.send(`/api/channels/${encodeURIComponent(n.id)}/delete`, {});
+          list.forEach((n) => ntPicked.delete(n.id));
+          R.toast(list.length === 1 ? `${list[0].name} deleted.` : `${list.length} notification channels deleted.`);
+        } catch (err) {
+          R.toast('Could not delete the notification channel.', err.message, { tone: 'warn' });
+          await load();
+        }
+        drawNotes();
+        if (rules) reload();
+      });
+  };
+  const noteMenu = (button, n) => R.actions.open(button, {
+    items: [{ act: 'test', label: 'Send test' }, { act: 'edit', label: 'Edit' }, '-', { act: 'delete', label: 'Delete', danger: true }],
+    pick: (act) => (act === 'test' ? testNotes([n]) : act === 'edit' ? openNotify(n) : removeNotes([n])),
+  });
   $('nt-find').addEventListener('input', drawNotes);
   $('nt-add').addEventListener('click', () => openNotify(null));
-  $('nt-list').addEventListener('click', async (e) => {
-    const ed = e.target.closest('[data-nt-edit]');
-    if (ed) return openNotify(named(ed.dataset.ntEdit));
-    const t = e.target.closest('[data-nt-test]');
-    if (!t) return;
-    const n = named(t.dataset.ntTest);
-    t.disabled = true;
-    try {
-      await R.send('/api/channels/test', { id: n.id });
-      R.toast(`Test message sent to ${n.name}.`, n.kind === 'email' ? `Sent to ${(n.mail?.to || []).join(', ')}. Check the junk folder too.` : 'Check the channel.');
-    } catch (err) {
-      R.toast(`Could not send a test message to ${n.name}.`, err.message, { tone: 'warn' });
+  $('nt-list').addEventListener('click', (e) => {
+    const tk = e.target.closest('.tk');
+    if (tk) {
+      const box = tk.querySelector('input');
+      if (e.target !== box) return;
+      if (box.dataset.ntTickAll !== undefined) ntShown().forEach((n) => (box.checked ? ntPicked.add(n.id) : ntPicked.delete(n.id)));
+      else if (box.checked) ntPicked.add(box.dataset.ntTick);
+      else ntPicked.delete(box.dataset.ntTick);
+      drawNtTicks();
+      return;
     }
-    await load();
+    const more = e.target.closest('[data-nt-more]');
+    if (more) { noteMenu(more, named(more.dataset.ntMore)); return; }
+    if (e.target.closest('input, select, button, a')) return;
+    const row = e.target.closest('[data-nt-row]');
+    if (!row) return;
+    if (panel.shows('ntchan', row.dataset.ntRow)) panel.close();
+    else openNote(named(row.dataset.ntRow));
+  });
+  $('nt-act').addEventListener('click', () => {
+    const list = ntShown().filter((n) => ntPicked.has(n.id));
+    R.actions.open($('nt-act'), {
+      items: [{ act: 'test', label: `Send test (${list.length})` }, { act: 'export', label: 'Export these' }, '-', { act: 'clear', label: 'Clear selection' }, { act: 'delete', label: `Delete (${list.length})`, danger: true }],
+      pick: (act) => {
+        if (act === 'clear') { ntPicked.clear(); drawNtTicks(); } else if (act === 'export') ntGrid.csv(list, 'notification-channels');
+        else if (act === 'test') testNotes(list);
+        else removeNotes(list);
+      },
+    });
+  });
+  panel.el.addEventListener('click', (e) => {
+    if (!panel.is('ntchan')) return;
+    const n = named(panel.key);
+    if (!n) return;
+    if (e.target.closest('[data-nt-pedit]')) openNotify(n);
+    else if (e.target.closest('[data-nt-ptest]')) testNotes([n]);
+    else if (e.target.closest('[data-nt-pacts]')) R.actions.open(e.target.closest('[data-nt-pacts]'), { items: [{ act: 'delete', label: 'Delete', danger: true }], pick: () => removeNotes([n]) });
+  });
+  // Gets by severity, from the panel: saved at once.
+  panel.el.addEventListener('change', async (e) => {
+    const s = e.target.closest('[data-nt-level]');
+    if (!s || !panel.is('ntchan')) return;
+    const n = named(s.dataset.ntLevel);
+    try {
+      notes = await R.send(`/api/channels/${encodeURIComponent(n.id)}/level`, { level: s.value });
+      R.toast(`${n.name} saved.`, s.value ? `It gets ${LEVEL[s.value].charAt(0).toLowerCase()}${LEVEL[s.value].slice(1)}, as well as the alerts it is selected for.` : 'It gets only the alerts it is selected for.');
+    } catch (err) {
+      R.toast(`Could not save ${n.name}.`, err.message, { tone: 'warn' });
+    }
     drawNotes();
   });
 

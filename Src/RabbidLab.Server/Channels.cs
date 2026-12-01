@@ -109,7 +109,7 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
     }
 
     /// <summary>The notifications for the page, the address shortened so it isn't shown whole. uses: what sends to one.</summary>
-    public object View(Func<string, (int Sensors, int Links)> uses)
+    public object View(Func<string, (int Sensors, int Links, List<string> Names)> uses)
     {
         List<Channel> list;
         lock (file.Gate)
@@ -123,7 +123,7 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
             {
                 x.c.Id, x.c.Kind, name = Label(x.c), where = x.c.Kind == "email" ? MailWhere(x.c.Mail) : Where(secrets.TryDecrypt(x.c.Url)),
                 mail = x.c.Mail is null ? null : global::RabbidLab.Server.Mail.View(x.c.Mail), ready = Ready(x.c),
-                sensors = x.n.Sensors, links = x.n.Links, x.c.Level, x.c.LastTried, x.c.LastSent, x.c.LastProblem,
+                sensors = x.n.Sensors, links = x.n.Links, usedBy = x.n.Names, x.c.Level, x.c.LastTried, x.c.LastSent, x.c.LastProblem,
             }).ToList(),
         };
     }

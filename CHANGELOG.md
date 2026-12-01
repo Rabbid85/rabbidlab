@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.482 (2026-12-01)
+
+- Settings, Notifications: the channels are a grid. Each row has the channel, its type, what uses it, when it last sent and whether it works. Select a row to see it on the right, or tick several to test or delete them together.
+- Alerts: the Kind column on the Where alerts go tab is now Type, as in the other lists.
+
 ## 1.1.481 (2026-12-01)
 
 - Alerts: Send to is a list you tick. An alert is sent to the notification channels selected for it: in New alert, in its side panel and in Alert me. The alerts you already have keep sending where they sent.

@@ -53,13 +53,7 @@
 /* Alert rules: a small heading for each section. */
 .ar-sec + .ar-sec { margin-top: 22px; padding-top: 0; border-top: 0; }
 .ar-h { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
-.ar-h small, .ngroup h4 small { color: #5E6380; font-size: 11px; letter-spacing: 0; }
-.nrows { display: grid; gap: 8px; }
-.nnm { display: grid; gap: 4px; min-width: 0; }
-.nnm b { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #fff; font: 700 15px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
-.nnm > span { overflow: hidden; color: var(--muted); font-size: 12.5px; white-space: nowrap; text-overflow: ellipsis; }
-.nacts { display: flex; align-items: center; gap: 12px; }
-.nacts .ds-btn { height: 34px; padding: 0 14px; }
+.ar-h small { color: #5E6380; font-size: 11px; letter-spacing: 0; }
 .ar-times { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .ds-r .ar-times select { width: 120px; }
 .ds-l b .ds-scope { margin-left: 2px; }
@@ -68,31 +62,19 @@
 .rl-rows { margin-top: 10px; }
 .rl-rows .ds-row + .ds-row { border-top: 1px solid var(--line); }
 
-/* Notifications: a bar with Find and Add, then each one by its name, in groups by kind. */
+/* Notifications: a bar with Find and Add, then the grid of channels; a row opens the side panel. */
 .nt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 22px 0 18px; }
 .nt-bar .side-find { width: min(320px, 100%); }
 .nt-bar .primary { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 16px; white-space: nowrap; }
 .nt-bar .primary svg { width: 15px; height: 15px; }
-.ngroup + .ngroup { margin-top: 22px; }
-.ngroup h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
-.nrow { display: grid; grid-template-columns: 40px minmax(0, 1fr) 140px 150px auto; align-items: center; gap: 16px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-.nrow:hover { border-color: var(--line-strong); }
-.nrow > .chan-ic { width: 40px; height: 40px; border-radius: 10px; }
-.nrow > .chan-ic svg { width: 20px; height: 20px; }
-.nnm b em { padding: 2px 7px; border-radius: 5px; background: #1E2132; color: #A9AEC4; font: 650 11px "Segoe UI", system-ui, sans-serif; font-style: normal; }
-.nnm b em.warn { background: rgba(242, 190, 107, .14); color: var(--amber); }
-.nst { display: grid; gap: 2px; min-width: 0; color: var(--muted); font-size: 12.5px; }
-.nst b { overflow: hidden; color: #E6E8F2; font-size: 13px; font-weight: 650; white-space: nowrap; text-overflow: ellipsis; }
-.nst i { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--ok); vertical-align: 1px; }
-.nst i.off { background: #4A4F68; }
-.nst i.bad { background: var(--red); }
-.nt-empty { display: flex; align-items: center; gap: 16px; padding: 22px; border: 1px dashed var(--line-strong); border-radius: 12px; }
-.nt-empty b { display: block; color: #fff; font-size: 15px; }
-.nt-empty span:not(.big-ic) { color: var(--muted); font-size: 13.5px; }
-@media (max-width: 900px) {
-  .nrow { grid-template-columns: 40px minmax(0, 1fr) auto; }
-  .nrow .nst { display: none; }
-}
+#nt-card { margin-top: 0; }
+#nt-list .chan-ic { width: 28px; height: 28px; border-radius: 7px; }
+#nt-list .chan-ic svg { width: 15px; height: 15px; }
+#nt-list .tr:not(.th) { cursor: pointer; }
+#nt-list .at-more { opacity: .7; }
+#nt-list .tr:hover .at-more, #nt-list .at-more:focus-visible { opacity: 1; }
+.dw-pic.chan-ic svg { width: 22px; height: 22px; }
+.nt-pproblem { margin: 0 0 12px; }
 
 /* Add a notification: the name first, the kinds, then where it sends. */
 .nf-body { position: relative; }
