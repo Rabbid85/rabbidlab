@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.485 (2026-12-01)
+
+- Opening screen: it is now the sign-in card. A ring round your initial and a line round the button fill as the console opens, the button says what is loading, and the card says where you signed in. Settings, Appearance, Opening screen calls it Sign-in card.
+
 ## 1.1.484 (2026-12-01)
 
 - Links: Hide on a card takes effect at once. Before, nothing happened until the server answered, which could take a while; if the server refuses, the link comes back and says why.

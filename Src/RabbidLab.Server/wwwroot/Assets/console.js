@@ -3,6 +3,8 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.485', [
+    'Opening screen: it is now the sign-in card. A ring round your initial and a line round the button fill as the console opens, the button says what is loading, and the card says where you signed in. Settings, Appearance, Opening screen calls it Sign-in card.']],
   ['1.1.484', [
     'Links: Hide on a card takes effect at once. Before, nothing happened until the server answered, which could take a while; if the server refuses, the link comes back and says why.']],
   ['1.1.483', [
@@ -1558,6 +1560,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.485': ['2026-12-01', 'update', 'Opening screen: the sign-in card'],
   '1.1.484': ['2026-12-01', 'fix', 'Links: Hide works at once'],
   '1.1.483': ['2026-12-01', 'fix', 'Notifications: the real Discord logo'],
   '1.1.482': ['2026-12-01', 'update', 'Settings: notification channels in a grid'],
@@ -3356,7 +3359,7 @@ const RELEASE_INFO = {
     { path: '/api/update', doing: 'Checking for updates', done: 'Checked for updates', can: 'updates.install', said: (j) => (j.status === 'available' ? `Version ${j.available} available` : 'Up to date') },
   ];
   // The opening screen's settings (Settings, Appearance, Opening screen), just for this browser; someone on System gets the
-  // lab's. kind: a window with a row for each read, a small window, or the whole window as it was; when: after sign-in and
+  // lab's. kind: the sign-in card (reads), a small window, or the whole window as it was; when: after sign-in and
   // updates, or after updates only; note: after an update, the new version's first note or only the version.
   const OPENING_DEFAULT = { kind: 'reads', when: 'both', note: 'note' };
   const openingMine = () => {
@@ -3381,24 +3384,38 @@ const RELEASE_INFO = {
     let ready = false; // the console is ready underneath
     let timer = null;
     let stopBg = null; // the sign-in background behind the window
+    let info = null; // what sign-in answered: the computer and the version, for the card's foot
+    const RING = 2 * Math.PI * 38; // the ring round the initial on the sign-in card
+    let words = ''; // what the card's button says now
     const pace = () => (!playing ? 80 : 480); // between steps
     const doing = (s) => (s.path === '/api/signin' && !signing ? 'Checking your session' : s.doing);
-    const done = (s) => (s.path === '/api/signin' && !signing ? 'Checked your session' : s.done);
+    // The sign-in card's button: its words change by fading, the old ones rising away as the new ones come up into place.
+    const sayWords = (html) => {
+      const host = el?.querySelector('.boot-words');
+      if (!host || html === words) return;
+      words = html;
+      const old = host.querySelector('.now');
+      const nu = document.createElement('span');
+      nu.className = 'now in';
+      nu.innerHTML = html;
+      host.append(nu);
+      if (old) { old.className = 'gone'; setTimeout(() => old.remove(), 320); }
+      setTimeout(() => nu.classList.remove('in'), 20);
+    };
     const draw = () => {
       if (!el) return;
       const next = steps[landed];
       const last = steps[landed - 1];
-      el.querySelector('.boot-level').style.transform = `translateY(${LEVEL(landed / steps.length)}px)`;
-      // With each read: each row says what it's doing, then what it did, in the same place.
+      // The sign-in card (Window: Sign-in card): the ring round the initial and the line round the button's edge go as far
+      // as the reads that have landed, and the button says the one under way.
       if (kind === 'reads') {
-        el.querySelectorAll('.boot-row').forEach((r, k) => {
-          const s = steps[k];
-          r.dataset.s = k < landed ? 'ok' : k === landed ? 'run' : 'wait';
-          r.querySelector('.boot-lbl').textContent = k < landed ? done(s) : doing(s);
-          r.querySelector('small').textContent = k < landed ? got[s.path] || '' : '';
-        });
+        const share = steps.length ? landed / steps.length : 0;
+        el.querySelector('.boot-ring .v').style.strokeDashoffset = `${RING * (1 - share)}`;
+        el.querySelector('.boot-go').style.setProperty('--boot-p', `${share * 360}deg`);
+        if (next) sayWords(esc(doing(next)));
         return;
       }
+      el.querySelector('.boot-level').style.transform = `translateY(${LEVEL(landed / steps.length)}px)`;
       el.querySelector('.boot-dots').innerHTML = steps.map((_, k) => `<i${k < landed ? ' class="on"' : ''}></i>`).join('');
       // All in and the page not quite ready: the last one stays, with what it found, so the line is never blank.
       el.querySelector('.boot-step').innerHTML = next ? `<b>${esc(doing(next))}…</b>${last && got[last.path] ? `<span> · ${esc(got[last.path])}</span>` : ''}`
@@ -3424,7 +3441,13 @@ const RELEASE_INFO = {
       const first = (meInfo?.name || meInfo?.username || '').split(' ')[0];
       const last = [...steps].reverse().find((s) => got[s.path]);
       const hello = first ? `<b>${signing ? 'Welcome' : 'Welcome back'}, ${esc(first)}.</b>` : '';
-      if (playing) el.querySelector('.boot-step').innerHTML = kind === 'reads' ? hello : `${hello}${hello && last ? `<span> · ${esc(got[last.path])}</span>` : ''}`;
+      // The sign-in card: the ring and the edge close, the button lights up and says Ready.
+      if (kind === 'reads') {
+        el.querySelector('.boot-ring .v').style.strokeDashoffset = '0';
+        el.querySelector('.boot-go').style.setProperty('--boot-p', '360deg');
+        sayWords(`${svg('check')}Ready`);
+        el.querySelector('.boot-card').classList.add('ready');
+      } else if (playing) el.querySelector('.boot-step').innerHTML = `${hello}${hello && last ? `<span> · ${esc(got[last.path])}</span>` : ''}`;
       const gone = el;
       el = null;
       setTimeout(() => {
@@ -3434,7 +3457,7 @@ const RELEASE_INFO = {
     };
     // A square of the banner's colours drops into the flask for each read that comes back.
     const drop = () => {
-      if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (!el || !el.querySelector('.flask') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const box = el.querySelector('.flask').getBoundingClientRect();
       const tiles = window.RabbidLabColours?.tiles || ['#FF8A3D'];
       const d = document.createElement('i');
@@ -3483,9 +3506,21 @@ const RELEASE_INFO = {
       const name = `<h1 class="boot-name">${esc(labName)}</h1>`;
       let body;
       if (kind === 'reads') {
-        const rows = steps.map((s) => `<div class="boot-row" data-s="wait"><span class="boot-ic"><i></i>${svg('check')}</span><span class="boot-lbl">${esc(doing(s))}</span><small></small></div>`).join('');
-        body = `<div class="boot-box">${flask}<div class="boot-side">${name}<p class="boot-step"><b>Loading…</b></p><div class="boot-rows">${rows}</div>`
-          + `${news ? note(news.version, 'boot-note') : ''}</div></div>`;
+        // The sign-in card's right side, as it was a moment ago: the initial on the accent disc with a ring round it, Welcome
+        // back, the lab's name, the button, and the line under it saying where you signed in; the computer and version in its foot.
+        const u = meInfo || {};
+        const first = (u.name || u.username || '').split(' ')[0];
+        const domain = u.domain || info?.domain || '';
+        const dc = u.server && u.server !== domain ? u.server.split('.')[0].toUpperCase() : '';
+        const where = u.source === 'ad' ? `Signed in to <b>${esc(domain)}</b>${dc ? ` through ${esc(dc)}` : ''}`
+          : u.source === 'windows' ? `Signed in with a Windows account on <b>${esc(u.domain || info?.machine || '')}</b>` : 'Signed in with a local account';
+        words = '';
+        body = `<div class="boot-card"><div class="boot-cbody"><span class="boot-avwrap"><svg class="boot-ring" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="38" class="t"/>`
+          + `<circle cx="42" cy="42" r="38" class="v"/></svg><span class="boot-av">${first ? esc(first[0].toUpperCase()) : svg('user')}</span></span>`
+          + `<h2 class="boot-hello">Welcome back${first ? `, ${esc(first)}` : ''}</h2><p class="boot-lab">${esc(labName)}</p>`
+          + '<div class="boot-go"><span class="boot-words"></span></div>'
+          + `<p class="boot-where"><i></i><span>${where}</span></p>${news ? note(news.version, 'boot-note boot-cnote') : ''}</div>`
+          + `${info?.machine ? `<footer class="boot-cfoot">${esc(info.machine)} · ${esc(info.version || '')}</footer>` : ''}</div>`;
       } else {
         const inner = `${flask}${name}<p class="boot-step"></p><div class="boot-dots"></div>${news ? note(news.version, 'boot-note') : ''}`;
         body = kind === 'small' ? `<div class="boot-box">${inner}</div>` : inner;
@@ -3494,6 +3529,9 @@ const RELEASE_INFO = {
       else el.innerHTML = body;
       if (!had && kind !== 'full' && window.RabbidLabBackdrop) background(el);
       if (!el.isConnected) document.body.append(el);
+      // The ring starts empty (set here: the page refuses style attributes in its markup).
+      const ring = el.querySelector('.boot-ring .v');
+      if (ring) ring.style.strokeDasharray = ring.style.strokeDashoffset = `${RING}`;
       draw();
     };
     return {
@@ -3511,6 +3549,7 @@ const RELEASE_INFO = {
       // Just signed in (the sign-in page says so) or just updated: it comes up now and plays in full, unless this person
       // has it play after updates only.
       signedIn(s) {
+        info = s;
         steps = BOOT.filter((x) => !x.can || can.has(x.can));
         let seen = null;
         try {
