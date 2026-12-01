@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.478 (2026-12-01)
+
+- Alerts: the table has the same filter bar as the other lists. Search it, filter by Severity, Send to or State, add more filters, and save a filter to load again later. Each tab keeps its own filter.
+
 ## 1.1.477 (2026-12-01)
 
 - Alerts: the areas are listed down the left of the table, in the same sections as the sidebar. Select one to see only its alerts, on Rules and on Everything that can happen.

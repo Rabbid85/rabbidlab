@@ -93,13 +93,13 @@
       cols: [
         { key: 'name', label: 'What can happen', w: 340, fixed: true, get: (e) => e.name, cell: (e) => `<div class="who">${areaPic(e)}<b class="ell">${esc(e.name)}</b></div>` },
         { key: 'area', label: 'Area', w: 150, on: true, get: (e) => data.events.indexOf(e), text: (e) => e.area, cell: (e) => `<span class="ell">${esc(e.area)}</span>` },
-        { key: 'sev', label: 'Severity', w: 100, on: true, get: (e) => (listRule(e) || e).severity, cell: (e) => (listRule(e) ? sevBadge(listRule(e).severity) : `<span class="muted">${SEV[e.severity][0]}</span>`) },
+        { key: 'sev', label: 'Severity', w: 100, on: true, filter: true, get: (e) => Object.keys(SEV).indexOf((listRule(e) || e).severity), text: (e) => SEV[(listRule(e) || e).severity]?.[0] || '', cell: (e) => (listRule(e) ? sevBadge(listRule(e).severity) : `<span class="muted">${SEV[e.severity][0]}</span>`) },
         { key: 'to', label: 'Send to', w: 160, on: true, get: (e) => (listRule(e) ? sendTo(listRule(e)) : ''), cell: (e) => (listRule(e) ? `<span class="ell">${esc(sendTo(listRule(e)))}</span>` : '<span class="muted">-</span>') },
         { key: 'on', label: 'On', w: 140, on: true, get: (e) => (e.notYet ? 2 : listRule(e)?.on ? 0 : 1), text: (e) => (e.notYet ? 'Not available yet' : listRule(e)?.on ? 'On' : 'Off'),
           cell: (e) => (e.notYet ? `<span class="muted ea-notyet" data-tip="${esc(e.notYet)}">Not available yet</span>`
             : `<input type="checkbox" class="switch" data-ea-on="${esc(e.id)}"${listRule(e)?.on ? ' checked' : ''} aria-label="Alert when ${esc(e.name)}">`) },
       ],
-      row: (e) => ` data-ea-row="${esc(e.id)}"${e.notYet ? ' data-ea-notyet' : ''}`, empty: () => 'Nothing to list.', loading: () => !data, redraw: () => draw(),
+      row: (e) => ` data-ea-row="${esc(e.id)}"${e.notYet ? ' data-ea-notyet' : ''}`, empty: () => (bar.any() ? 'Nothing matches the filter.' : 'Nothing to list.'), loading: () => !data, redraw: () => draw(),
     }),
     rules: () => R.grid({
       el: $('ea-list'), key: 'earules2', sort: { key: 'area', dir: 1 },
@@ -108,14 +108,14 @@
         { key: 'name', label: 'Alert', w: 230, fixed: true, get: nameOf, cell: (r) => `<div class="who">${areaPic(ev(r.event))}<b class="ell">${esc(nameOf(r))}</b></div>` },
         { key: 'area', label: 'Area', w: 140, on: true, get: (r) => areaOrder(ev(r.event)) * 1000 + data.rules.indexOf(r), text: (r) => ev(r.event)?.area || '', cell: (r) => `<span class="ell">${esc(ev(r.event)?.area || '')}</span>` },
         { key: 'when', label: 'Only when', w: 210, on: true, get: (r) => conds(r).join('; ') || 'Each time', cell: (r) => `<span class="ell">${esc([r.aboutName || r.about, ...conds(r)].filter(Boolean).join('; ') || 'Each time')}</span>` },
-        { key: 'sev', label: 'Severity', w: 100, on: true, get: (r) => Object.keys(SEV).indexOf(r.severity), text: (r) => SEV[r.severity][0], cell: (r) => sevBadge(r.severity) },
-        { key: 'to', label: 'Send to', w: 140, on: true, get: (r) => sendTo(r), cell: (r) => `<span class="ell${r.types.length ? '' : ' muted'}">${esc(r.types.length ? sendTo(r) : 'Nobody yet')}</span>` },
+        { key: 'sev', label: 'Severity', w: 100, on: true, filter: true, get: (r) => Object.keys(SEV).indexOf(r.severity), text: (r) => SEV[r.severity][0], cell: (r) => sevBadge(r.severity) },
+        { key: 'to', label: 'Send to', w: 140, on: true, filter: true, get: (r) => sendTo(r), cell: (r) => `<span class="ell${r.types.length ? '' : ' muted'}">${esc(r.types.length ? sendTo(r) : 'Nobody yet')}</span>` },
         { key: 'fired', label: 'Last 7 days', w: 100, on: true, get: week, cell: (r) => (week(r) ? `<span class="num">${week(r)}</span>` : '<span class="muted">0</span>') },
         { key: 'on', label: 'On', w: 60, on: true, get: (r) => (r.on ? 0 : 1), text: (r) => (r.on ? 'On' : 'Off'), cell: (r) => `<input type="checkbox" class="switch" data-ea-ron="${esc(r.id)}"${r.on ? ' checked' : ''} aria-label="On">` },
         { key: 'by', label: 'Added by', w: 120, get: (r) => r.by },
       ],
       tail: { w: 30, cell: (r) => more(r.id, nameOf(r)) },
-      row: (r) => ` data-ea-row="${esc(r.id)}"`, empty: () => 'No alerts yet. Select New alert, or turn one on in Everything that can happen.', loading: () => !data, redraw: () => draw(),
+      row: (r) => ` data-ea-row="${esc(r.id)}"`, empty: () => (bar.any() ? 'No alerts match the filter.' : 'No alerts yet. Select New alert, or turn one on in Everything that can happen.'), loading: () => !data, redraw: () => draw(),
     }),
     fired: () => R.grid({
       el: $('ea-list'), key: 'eafired', sort: { key: 'at', dir: -1 },
@@ -125,12 +125,12 @@
         { key: 'what', label: 'What happened', w: 360, on: true, get: (f) => f.title, cell: (f) => `<div class="who">${sevPic(f.severity)}<b class="ell">${esc(f.title)}</b></div>` },
         { key: 'alert', label: 'Alert', w: 220, on: true, get: (f) => (ruleOf(f.rule) ? nameOf(ruleOf(f.rule)) : ev(f.event)?.name || f.event) },
         { key: 'sent', label: 'Sent', w: 150, on: true, get: (f) => SENT[f.sent] || f.sent, cell: (f) => `<span class="ell${f.sent === 'sent' ? '' : ' muted'}">${esc(SENT[f.sent] || f.sent)}</span>` },
-        { key: 'state', label: 'State', w: 160, on: true, get: (f) => (f.approval === 'waiting' ? 0 : f.state === 'new' ? 1 : 2),
+        { key: 'state', label: 'State', w: 160, on: true, filter: true, get: (f) => (f.approval === 'waiting' ? 0 : f.state === 'new' ? 1 : 2),
           text: (f) => (f.approval === 'waiting' ? 'Workflow waiting' : f.state === 'new' ? 'New' : 'Acknowledged'),
           cell: (f) => (f.approval === 'waiting' ? '<span class="ubadge amber">Workflow waiting</span>' : f.state === 'new' ? '<span class="ubadge amber">New</span>' : '<span class="ubadge grey">Acknowledged</span>') },
       ],
       tail: { w: 30, cell: (f) => more(f.id, f.title) },
-      row: (f) => ` data-ea-row="${esc(f.id)}"`, empty: () => 'Nothing has fired yet.', loading: () => !data, redraw: () => draw(),
+      row: (f) => ` data-ea-row="${esc(f.id)}"`, empty: () => (bar.any() ? 'No alerts match the filter.' : 'Nothing has fired yet.'), loading: () => !data, redraw: () => draw(),
     }),
     types: () => R.grid({
       el: $('ea-list'), key: 'eatypes', sort: { key: 'name', dir: 1 },
@@ -163,6 +163,10 @@
       : `${svg(bad.length ? 'alert' : 'activity')}<span><b>${esc(read.length ? `Reading the Security logs on ${list(read.map((d) => d.name.split('.')[0].toUpperCase()))}.` : 'No domain controller\'s Security log can be read.')}</b> `
         + `${esc([last ? `The last event arrived ${R.when(last)}.` : '', ...bad.map((d) => d.problem || `${d.name} can't be read.`)].filter(Boolean).join(' '))}</span>`;
   };
+  // The filter bar over the table, as the other lists have it, with a filter kept for each tab.
+  const bar = R.filter.bar({ el: $('ea-fbar'), store: 'rabbidlab.alerts', key: () => tab, grid: () => (G[tab] ||= grids[tab]()),
+    noun: () => (tab === 'catalog' ? 'things' : tab === 'types' ? 'alert types' : 'alerts'), rows: () => rowsOf(tab), redraw: () => draw() });
+  const shownOf = (t) => rowsOf(t).filter(bar.test());
   // The areas, each with how many of its alerts are on (Rules) or how many things it can alert on (Everything that can happen).
   const sections = () => {
     const have = [...new Set((data?.events || []).map((e) => e.area))];
@@ -195,9 +199,11 @@
     $('ea-acts').hidden = tab === 'catalog' || tab === 'types';
     $('ea-ackall').hidden = !fresh();
     drawAreas();
-    const rows = rowsOf(tab);
+    const rows = shownOf(tab);
     [...picked].forEach((id) => { if (!rows.some((x) => x.id === id)) picked.delete(id); });
     (G[tab] ||= grids[tab]()).draw(rows);
+    $('ea-fbar').hidden = tab === 'types';
+    bar.draw();
     $('ea-count').textContent = data ? count(rows.length, tab === 'catalog' ? 'thing' : tab === 'types' ? 'alert type' : 'alert') : '';
     drawTicks();
     if (panel.is('earule')) { if (ruleOf(panel.key)) openRule(ruleOf(panel.key), true); else panel.close(); }
@@ -230,7 +236,7 @@
     if (tk) {
       const box = tk.querySelector('input');
       if (e.target !== box) return;
-      if (box.dataset.eaTickAll !== undefined) rowsOf(tab).forEach((x) => (box.checked ? picked.add(x.id) : picked.delete(x.id)));
+      if (box.dataset.eaTickAll !== undefined) shownOf(tab).forEach((x) => (box.checked ? picked.add(x.id) : picked.delete(x.id)));
       else if (box.checked) picked.add(box.dataset.eaTick);
       else picked.delete(box.dataset.eaTick);
       drawTicks();
