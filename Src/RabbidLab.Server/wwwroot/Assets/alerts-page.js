@@ -30,7 +30,16 @@
   const ev = (id) => data?.events.find((e) => e.id === id);
   const ruleOf = (id) => data?.rules.find((r) => r.id === id);
   const firedOf = (id) => data?.fired.find((f) => f.id === id);
-  const typeName = (id) => data?.types.find((t) => t.id === id)?.name || 'a deleted alert type';
+  // Notification channels (data.channels): an alert is sent to the ones selected for it, and to the ones set to get
+  // every alert of its severity. A channel's level gets that severity and the ones before it.
+  const LEVELS = ['critical', 'warning', 'info'];
+  const LEVEL = { '': 'Only the alerts it is selected for', critical: 'Every Critical alert', warning: 'Every Warning and Critical alert', info: 'Every alert' };
+  const KINDS = { email: 'Email', discord: 'Discord', teams: 'Teams', slack: 'Slack', ntfy: 'ntfy', webhook: 'Webhook' };
+  const chan = (id) => data?.channels.find((c) => c.id === id);
+  const bySev = (sev) => (data?.channels || []).filter((c) => LEVELS.indexOf(c.level) >= LEVELS.indexOf(sev)).map((c) => c.id);
+  const goesTo = (r) => [...new Set([...r.to, ...bySev(r.severity)])].filter(chan);
+  // A row of a window, as the app's settings have them: a name and what it is for at the left, its control at the right.
+  const row = (name, about, right) => `<div class="ds-row"><div class="ds-l"><b>${name}</b><span>${about}</span></div><div class="ds-r">${right}</div></div>`;
   const fresh = () => (data?.fired || []).filter((f) => f.state === 'new').length;
   const week = (r) => (data?.fired || []).filter((f) => f.rule === r.id && Date.now() - new Date(f.at) < 7 * 86400000).length;
   const listRule = (e) => data?.rules.find((r) => r.event === e.id && !r.about && r.from !== 'builtin') || data?.rules.find((r) => r.event === e.id && !r.about);
@@ -49,11 +58,11 @@
     return [often(r), ...r.conditions.map(condWords), fixed.includes('computers') && r.computers ? COMPUTERS[r.computers] : '',
       fixed.includes('after') ? `after ${r.after} minutes` : '', fixed.includes('percent') ? `${r.percent}% full` : ''].filter(Boolean);
   };
-  const sendTo = (r) => list(r.types.map(typeName)) || 'nobody yet';
-  // An alert type's wait and reminders, in the words its window has (alerts.js), and how many alerts go through it.
+  const sendTo = (r) => list(goesTo(r).map((id) => chan(id).name)) || 'nobody yet';
+  // An alert type's wait and reminders, in the words its window has (alerts.js); and how many alerts a channel is selected for.
   const waits = (m) => (!m ? 'Immediately' : m % 60 ? count(m, 'minute') : count(m / 60, 'hour'));
   const reminds = (m) => ({ 0: 'Alert once', 60: 'Repeat every hour', 360: 'Repeat every 6 hours', 1440: 'Repeat every day' }[m] || `Repeat every ${waits(m)}`);
-  const uses = (id) => (data?.rules || []).filter((r) => r.types.includes(id)).length;
+  const picks = (id) => (data?.rules || []).filter((r) => r.to.includes(id)).length;
   const say = (r) => {
     const bits = [r.aboutName || r.about, ...conds(r)].filter(Boolean);
     return `When: ${ev(r.event)?.name || r.event}${bits.length ? ` (${bits.join('; ')})` : ''}. Then: ${r.severity === 'info' ? 'an' : 'a'} ${SEV[r.severity]?.[0] || ''} alert to ${sendTo(r)}${r.quiet ? ', even in quiet hours' : ''}.`;
@@ -113,7 +122,7 @@
         { key: 'area', label: 'Area', w: 140, on: true, get: (r) => areaOrder(ev(r.event)) * 1000 + data.rules.indexOf(r), text: (r) => ev(r.event)?.area || '', cell: (r) => `<span class="ell">${esc(ev(r.event)?.area || '')}</span>` },
         { key: 'when', label: 'Only when', w: 210, on: true, get: (r) => conds(r).join('; ') || 'Each time', cell: (r) => `<span class="ell">${esc([r.aboutName || r.about, ...conds(r)].filter(Boolean).join('; ') || 'Each time')}</span>` },
         { key: 'sev', label: 'Severity', w: 100, on: true, filter: true, get: (r) => Object.keys(SEV).indexOf(r.severity), text: (r) => SEV[r.severity][0], cell: (r) => sevBadge(r.severity) },
-        { key: 'to', label: 'Send to', w: 140, on: true, filter: true, get: (r) => sendTo(r), cell: (r) => `<span class="ell${r.types.length ? '' : ' muted'}">${esc(r.types.length ? sendTo(r) : 'Nobody yet')}</span>` },
+        { key: 'to', label: 'Send to', w: 140, on: true, filter: true, get: (r) => sendTo(r), cell: (r) => `<span class="ell${goesTo(r).length ? '' : ' muted'}">${esc(goesTo(r).length ? sendTo(r) : 'Nobody yet')}</span>` },
         { key: 'fired', label: 'Last 7 days', w: 100, on: true, get: week, cell: (r) => (week(r) ? `<span class="num">${week(r)}</span>` : '<span class="muted">0</span>') },
         { key: 'on', label: 'On', w: 60, on: true, get: (r) => (r.on ? 0 : 1), text: (r) => (r.on ? 'On' : 'Off'), cell: (r) => `<input type="checkbox" class="switch" data-ea-ron="${esc(r.id)}"${r.on ? ' checked' : ''} aria-label="On">` },
         { key: 'by', label: 'Added by', w: 120, get: (r) => r.by },
@@ -136,6 +145,18 @@
       tail: { w: 30, cell: (f) => more(f.id, f.title) },
       row: (f) => ` data-ea-row="${esc(f.id)}"`, empty: () => (bar.any() ? 'No alerts match the filter.' : 'Nothing has fired yet.'), loading: () => !data, redraw: () => draw(),
     }),
+    // Where alerts go: every notification channel, and the alerts it gets by their severity alone.
+    chans: () => R.grid({
+      el: $('ea-chans'), key: 'eachans', sort: { key: 'name', dir: 1 },
+      cols: [
+        { key: 'name', label: 'Notification channel', w: 300, fixed: true, get: (c) => c.name, cell: (c) => `<div class="who"><span class="chan-ic ${esc(c.kind)}">${R.notes.mark(c.kind)}</span><b class="ell">${esc(c.name)}</b></div>` },
+        { key: 'kind', label: 'Kind', w: 130, on: true, get: (c) => KINDS[c.kind] || c.kind },
+        { key: 'level', label: 'Gets by severity', w: 300, on: true, get: (c) => LEVELS.indexOf(c.level), text: (c) => LEVEL[c.level],
+          cell: (c) => `<select class="ar-sel ea-level" data-ea-level="${esc(c.id)}" aria-label="${esc(`Alerts ${c.name} gets by severity`)}">${Object.entries(LEVEL).map(([k, l]) => `<option value="${k}"${k === c.level ? ' selected' : ''}>${l}</option>`).join('')}</select>` },
+        { key: 'used', label: 'Selected for', w: 150, on: true, get: (c) => picks(c.id), text: (c) => count(picks(c.id), 'alert'), cell: (c) => (picks(c.id) ? esc(count(picks(c.id), 'alert')) : '<span class="muted">No alerts</span>') },
+      ],
+      row: (c) => ` data-ea-chan="${esc(c.id)}"`, empty: () => 'No notification channels yet. Select Add a notification channel.', loading: () => !data, redraw: () => draw(),
+    }),
     types: () => R.grid({
       el: $('ea-list'), key: 'eatypes2', sort: { key: 'name', dir: 1 },
       cols: [
@@ -144,7 +165,6 @@
         { key: 'again', label: 'Reminders', w: 180, on: true, get: (t) => t.again, text: (t) => reminds(t.again), cell: (t) => esc(reminds(t.again)) },
         { key: 'back', label: 'Recovery alert', w: 130, on: true, get: (t) => (t.back ? 0 : 1), text: (t) => (t.back ? 'Yes' : 'No'), cell: (t) => (t.back ? 'Yes' : 'No') },
         { key: 'to', label: 'Send to', w: 220, on: true, get: (t) => list(t.sendTo), cell: (t) => `<span class="ell${t.sendTo.length ? '' : ' muted'}">${esc(list(t.sendTo) || 'Nobody yet')}</span>` },
-        { key: 'used', label: 'Used by', w: 140, on: true, get: (t) => uses(t.id), text: (t) => count(uses(t.id), 'alert'), cell: (t) => (uses(t.id) ? esc(count(uses(t.id), 'alert')) : '<span class="muted">No alerts</span>') },
       ],
       row: (t) => ` data-ea-row="${esc(t.id)}"`, empty: () => 'No alert types.', loading: () => !data, redraw: () => draw(),
     }),
@@ -153,7 +173,7 @@
     catalog: 'Everything Rabbid Lab can alert on. Turn one on and it alerts with the usual settings; select it to change them.',
     rules: 'The AD security alerts are here to start with. Change any of them, add conditions of your own, or select New alert. Sensors, links and certificates alert through Settings, Alert rules.',
     fired: 'Each alert that went off stays New until someone acknowledges it.',
-    types: 'An alert type is a named set of alert settings: how long to wait, the reminders, the recovery alert and where it is sent. Select one to change it, or select New alert type. Notification channels and quiet hours are in Settings.',
+    types: 'An alert is sent to the notification channels selected for it, and to every channel set here to get its severity. Select a channel to change it.',
   };
   // Whether the domain controllers' Security logs are being read: what the sign-in and directory alerts need.
   const drawStatus = () => {
@@ -199,20 +219,21 @@
       $('ea-n-new').textContent = fresh();
       $('ea-n-can').textContent = data.events.filter((e) => !e.notYet).length;
     }
-    $('ea-tabs').innerHTML = TABS.map(([k, l, i]) => `<a role="tab" data-ea-tab="${k}"${tab === k ? ' aria-current="true"' : ''}>${svg(i)}${esc(l)} <small${k === 'fired' && fresh() ? ' class="tone amber"' : ''}>${data ? (k === 'fired' && fresh() ? fresh() : allOf(k).length) : ''}</small></a>`).join('');
+    $('ea-tabs').innerHTML = TABS.map(([k, l, i]) => `<a role="tab" data-ea-tab="${k}"${tab === k ? ' aria-current="true"' : ''}>${svg(i)}${esc(l)} <small${k === 'fired' && fresh() ? ' class="tone amber"' : ''}>${data ? (k === 'fired' && fresh() ? fresh() : k === 'types' ? data.channels.length : allOf(k).length) : ''}</small></a>`).join('');
     $('ea-lead').textContent = LEAD[tab];
     drawStatus();
-    $('ea-new').hidden = !may();
-    $('ea-new').lastChild.textContent = tab === 'types' ? 'New alert type' : 'New alert';
+    $('ea-new').hidden = !may() || tab === 'types';
     $('ea-acts').hidden = tab === 'catalog' || tab === 'types';
     $('ea-ackall').hidden = !fresh();
     drawAreas();
     const rows = shownOf(tab);
     [...picked].forEach((id) => { if (!rows.some((x) => x.id === id)) picked.delete(id); });
     (G[tab] ||= grids[tab]()).draw(rows);
+    $('ea-where').hidden = $('ea-types-h').hidden = tab !== 'types';
+    if (tab === 'types') (G.chans ||= grids.chans()).draw(data?.channels || []);
     $('ea-fbar').hidden = tab === 'types';
     bar.draw();
-    $('ea-count').textContent = data ? count(rows.length, tab === 'catalog' ? 'thing' : tab === 'types' ? 'alert type' : 'alert') : '';
+    $('ea-count').textContent = data && tab !== 'types' ? count(rows.length, tab === 'catalog' ? 'thing' : 'alert') : '';
     drawTicks();
     if (panel.is('earule')) { if (ruleOf(panel.key)) openRule(ruleOf(panel.key), true); else panel.close(); }
     if (panel.is('eafired')) { if (firedOf(panel.key)) openFired(firedOf(panel.key), true); else panel.close(); }
@@ -280,7 +301,7 @@
   // On from the list: the usual settings (its own severity and counting, the alert type new things start with), and its panel to change them.
   const turnOn = async (e) => {
     try {
-      const r = took(await send('/api/event-alerts/rules', { event: e.id, types: data.start ? [data.start] : [], from: 'list' }));
+      const r = took(await send('/api/event-alerts/rules', { event: e.id, to: data.startTo, from: 'list' }));
       toast('Alert on.', say(ruleOf(r.id)));
       openRule(ruleOf(r.id));
     } catch (err) {
@@ -377,7 +398,25 @@
     }
   };
   $('ea-ackall').addEventListener('click', () => ack(null));
-  $('ea-new').addEventListener('click', () => (tab === 'types' ? R.alertTypes.open(null, load) : openBuild()));
+  $('ea-new').addEventListener('click', () => openBuild());
+  $('ea-type-new').addEventListener('click', () => R.alertTypes.open(null, load));
+  // A channel's window is the one Settings has (alerts.js). When it closes, the page reads the channels again.
+  const openChan = (id) => { $('notify-dialog').addEventListener('close', () => load(), { once: true }); R.notes.open(id); };
+  $('ea-chan-new').addEventListener('click', () => openChan(''));
+  $('ea-chans').addEventListener('click', (e) => { const c = e.target.closest('[data-ea-chan]'); if (c && !e.target.closest('select, button, a, input')) openChan(c.dataset.eaChan); });
+  $('ea-chans').addEventListener('change', async (e) => {
+    const s2 = e.target.closest('[data-ea-level]');
+    if (!s2) return;
+    try {
+      await send(`/api/channels/${encodeURIComponent(s2.dataset.eaLevel)}/level`, { level: s2.value });
+      toast('Saved.', `${chan(s2.dataset.eaLevel)?.name} gets ${LEVEL[s2.value][0].toLowerCase()}${LEVEL[s2.value].slice(1)}.`);
+    } catch (err) {
+      toast('The operation failed.', err.message, { tone: 'warn' });
+    }
+    R.notes.load();
+    load();
+  });
+
   document.addEventListener('rabbidlab:show', (e) => {
     if (e.detail[0] !== 'alerts') return;
     if (!data) R.skeleton($('ea-list'), 'grid', 6, { cols: 5 });
@@ -416,10 +455,23 @@
       + (fields.length ? `<button type="button" class="small ea-cadd" data-${pre}-cadd>${svg('plus')}Add a condition</button>` : '');
   };
   const then$ = (r, e, pre) => `<div class="ea-then"><span>Severity</span><div class="seg" role="group" aria-label="Severity">${Object.entries(SEV).map(([k, [w]]) => `<button type="button" data-${pre}-sev="${k}" aria-pressed="${r.severity === k}">${w}</button>`).join('')}</div>`
-    + `<span>Send to</span><div class="ea-chips">${data.types.map((t) => `<button type="button" class="ea-chip" data-${pre}-to="${esc(t.id)}" aria-pressed="${r.types.includes(t.id)}">${svg(r.types.includes(t.id) ? 'check' : 'plus')}${esc(t.name)}</button>`).join('') || '<span class="muted">No alert types yet.</span>'}</div>`
+    + '<span>Send to</span><div class="np" data-ea-send></div>'
     + (pre === 'ea-m' ? '' : `<span>Quiet hours</span><label class="ea-sw"><input type="checkbox" class="switch" data-${pre}-quiet${r.quiet ? ' checked' : ''}><span>${r.quiet ? 'Sends even in quiet hours' : 'Waits until quiet hours end'}</span></label>`)
     + (e?.user && pre !== 'ea-m' ? `<span>Also</span><select data-${pre}-flow aria-label="Also run a workflow"><option value="">Do nothing else</option>${data.workflows.map((w) => `<option value="${esc(w.id)}"${w.id === r.workflow ? ' selected' : ''}>${esc(`Run ${w.name} on the user, after someone approves`)}</option>`).join('')}</select>` : '')
     + '</div>';
+  // Send to: the picker of notification channels (alerts.js). The channels that get every alert of this severity are
+  // ticked and locked. to is changed in place; open: its list was open before a redraw, so it opens again, a moment
+  // later: the side panel moves what was just drawn into its scrolling part (console.js), and a list that is moved closes.
+  const mountSend = (root, to, sev, then = () => {}, open = false) => {
+    const host = root.querySelector('[data-ea-send]');
+    if (!host) return;
+    const go = () => {
+      R.notes.pick(host, to, () => { then(); if (to.some((id) => !chan(id))) load(); }, '', () => ({ ids: bySev(sev()), why: `gets every ${SEV[sev()][0]} alert` }));
+      if (open) setTimeout(() => { if (host.isConnected) host.querySelector('.np-menu')?.showPopover(); }, 0);
+    };
+    if (R.notes.list()) go();
+    else R.notes.load().then(go);
+  };
   const learning$ = () => {
     const l = data.learning;
     return `<div class="ea-then"><span>Learning period</span><div class="seg" role="group" aria-label="Learning period">${[7, 14, 30].map((d) => `<button type="button" data-ea-learn="${d}" aria-pressed="${l.days === d}">${d} days</button>`).join('')}</div></div>`
@@ -431,6 +483,7 @@
   const conditionsOf = (r) => { if (pc.id !== r.id) pc = { id: r.id, list: r.conditions.map((c) => ({ ...c })) }; return pc.list; };
   const complete = (cs) => cs.every((c) => c.value.trim());
   const openRule = (r, again = false) => {
+    const listOpen = again && !!panel.body.querySelector('.np-menu:popover-open');
     if (!r) return;
     const e = ev(r.event);
     const cs = conditionsOf(r);
@@ -450,6 +503,7 @@
       + (learns(r) ? section('Learning', learning$()) : '')
       + section('Then', then$(r, e, 'ea-r'))
       + section(`Fired <small>${fired.length}</small>`, fired.length ? `<div class="dw-list">${fired.map((f) => `<div class="mrow">${sevPic(f.severity)}<div class="two"><b>${esc(f.title)}</b><small>${esc(`${R.when(f.at)} · ${SENT[f.sent] || f.sent}${f.state === 'new' ? ' · New' : ''}`)}</small></div></div>`).join('')}</div>` : none('It has not fired yet.'));
+    { const to = [...r.to]; mountSend(panel.body, to, () => r.severity, () => saveRule(r, { to }), listOpen); }
     if (!again) panel.open('earule', r.id);
     else if (box) panel.body.scrollTop = top;
   };
@@ -488,7 +542,6 @@
       else if (e.target.closest('[data-ea-turn]')) saveRule(r, { on: !r.on }, r.on ? 'Alert off.' : 'Alert on.');
       else if (e.target.closest('[data-ea-del]')) remove([r]);
       else if ((b = e.target.closest('[data-ea-r-sev]'))) { if (b.dataset.eaRSev !== r.severity) saveRule(r, { severity: b.dataset.eaRSev }); }
-      else if ((b = e.target.closest('[data-ea-r-to]'))) { const id = b.dataset.eaRTo; saveRule(r, { types: r.types.includes(id) ? r.types.filter((x) => x !== id) : [...r.types, id] }); }
       else if ((b = e.target.closest('[data-ea-r-often]'))) {
         const ev2 = ev(r.event);
         if (b.dataset.eaROften === '1' && r.times > 1) saveRule(r, { times: 1 });
@@ -556,7 +609,9 @@
   let draft = null;
   let find = '';
   const blank = () => ({ event: '', name: '', times: 1, minutes: 10, per: 'account', distinct: '', conditions: [], computers: '', after: 15, percent: 90, severity: 'warning',
-    types: data?.start ? [data.start] : [], quiet: false, workflow: '' });
+    to: [...(data?.startTo || [])], quiet: false, workflow: '' });
+  // The window is one screen, as the mock has it: what can happen down the left, and the one selected with its settings
+  // in rows at the right.
   const drawBuild = (part = 'all') => {
     const d = draft;
     const e = ev(d.event);
@@ -565,15 +620,24 @@
       const areas = [...new Set(data.events.map((x) => x.area))].filter((a) => q || !scope || a === scope);
       $('ea-build-events').innerHTML = areas.map((a) => {
         const xs = data.events.filter((x) => x.area === a && (!q || `${x.name} ${a} ${x.note || ''}`.toLowerCase().includes(q)));
-        return xs.length ? `<p class="ea-area">${svg(AREA_ICON[a] || 'bell')}${esc(a)}</p>${xs.map((x) => `<label class="ea-ev${d.event === x.id ? ' on' : ''}${x.notYet ? ' off' : ''}"><input type="radio" name="ea-ev" value="${esc(x.id)}"${d.event === x.id ? ' checked' : ''}${x.notYet ? ' disabled' : ''}>`
-          + `<span><b>${esc(x.name)}</b>${x.notYet || x.note ? `<small>${esc(x.notYet || x.note)}</small>` : ''}</span></label>`).join('')}` : '';
-      }).join('') || '<p class="muted ea-none">Nothing matches. Try another word.</p>';
+        return xs.length ? `${areas.length > 1 ? `<p class="ea-grp">${esc(a)}</p>` : ''}${xs.map((x) => `<button type="button" class="ea-ev" data-ea-b-ev="${esc(x.id)}" aria-current="${d.event === x.id}"${x.notYet ? ' disabled' : ''}>`
+          + `<span class="ea-pic">${svg(AREA_ICON[a] || 'bell')}</span><span><b>${esc(x.name)}</b>${x.notYet || x.note ? `<small>${esc(x.notYet || x.note)}</small>` : ''}</span></button>`).join('')}` : '';
+      }).join('') || '<p class="hint">Nothing matches. Try another word, or clear the search.</p>';
     }
-    $('ea-build-conds').innerHTML = !e ? '<p class="muted ea-none">Pick what happens first.</p>'
-      : `<label class="ea-name"><span>Name</span><input class="ds-input" data-ea-b-name value="${esc(d.name)}" placeholder="${esc(e.name)}" maxlength="60" autocomplete="off"></label>`
-        + `<p class="ea-sub">How often</p>${often$(d, e, 'ea-b')}${(fixed$(d, e, 'ea-b') + conds$(d.conditions, e, 'ea-b')) ? `<p class="ea-sub">Only when</p>${fixed$(d, e, 'ea-b')}${conds$(d.conditions, e, 'ea-b')}` : ''}`;
-    $('ea-build-then').innerHTML = then$(d, e, 'ea-b');
-    $('ea-build-say').textContent = e ? say(d) : 'When: pick what happens. Then: choose who hears about it.';
+    const pick1 = (attr, opts, v) => `<select data-ea-b-${attr}>${opts.map(([k, l]) => `<option value="${esc(k)}"${String(k) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    $('ea-build-rows').innerHTML = !e ? '<p class="muted ea-none">Select what can happen, at the left.</p>'
+      : row(esc(e.name), esc(e.note || ''), `<span class="ea-in">${esc(e.area)}</span>`)
+        + row('Name', 'Shown in the list and on the alert.', `<input class="ds-input" data-ea-b-name value="${esc(d.name)}" placeholder="${esc(e.name)}" maxlength="60" autocomplete="off" aria-label="Name">`)
+        + row('Only when', 'How much, or how often, before it alerts.', often$(d, e, 'ea-b'))
+        + (e.fixed.includes('computers') ? row('Computers', 'The computers it watches.', pick1('computers', Object.entries(COMPUTERS), d.computers)) : '')
+        + (e.fixed.includes('after') ? row('For more than', 'How long it lasts before it alerts.', pick1('after', [5, 15, 30, 60].map((m) => [m, `${m} minutes`]), d.after)) : '')
+        + (e.fixed.includes('percent') ? row('When it is', 'How full it is before it alerts.', pick1('percent', [80, 90, 95].map((p) => [p, `${p}% full`]), d.percent)) : '')
+        + (e.fields.length ? `<div class="ds-row ea-wide"><div class="ds-l"><b>Conditions</b><span>It alerts only when every one of them is true.</span>${conds$(d.conditions, e, 'ea-b')}</div></div>` : '')
+        + row('Severity', 'Critical, Warning or Info. It sets the colour and the order it is listed in.', `<div class="seg" role="group" aria-label="Severity">${Object.entries(SEV).map(([k, [w2]]) => `<button type="button" data-ea-b-sev="${k}" aria-pressed="${d.severity === k}">${w2}</button>`).join('')}</div>`)
+        + row('Send to', 'Notification channels to send this alert to.', '<div class="np" data-ea-send></div>')
+        + (e.user ? row('Run', `What ${esc(R.app())} does when the alert is raised.`, `<select data-ea-b-flow aria-label="Run a workflow"><option value="">Nothing</option>${data.workflows.map((w2) => `<option value="${esc(w2.id)}"${w2.id === d.workflow ? ' selected' : ''}>${esc(`${w2.name} on the user, after someone approves`)}</option>`).join('')}</select>`) : '')
+        + row('Quiet hours', 'Hold it until quiet hours end. Turn this off to send it at once, even in quiet hours.', `<input type="checkbox" class="switch" data-ea-b-hold aria-label="Hold it in quiet hours"${d.quiet ? '' : ' checked'}>`);
+    if (e) mountSend($('ea-build-rows'), d.to, () => draft.severity);
     $('ea-build-save').disabled = !e || !complete(d.conditions);
   };
   // New alert, or an alert opened to edit (r): the same window, filled in from it, saved back to it.
@@ -587,9 +651,11 @@
     find = '';
     scope = r ? areaOf(r) : byArea(tab) ? area : '';
     $('ea-build-find').value = '';
-    $('ea-build-find').placeholder = scope ? `Find in ${scope}, or type to search every area` : 'Find, for example group, disk or locked';
+    $('ea-build-find').placeholder = scope ? `Search ${scope}, or type to search every area` : 'Search by name, or by what it watches';
+    $('ea-build-what').textContent = scope ? `What can happen in ${scope}` : 'What can happen';
+    $('ea-build-lead').textContent = scope ? `An alert for ${scope}.` : 'An alert for anything that can happen.';
     $('ea-build-title').textContent = r ? `Edit ${nameOf(r)}` : 'New alert';
-    $('ea-build-save').textContent = r ? 'Save' : 'Save alert';
+    $('ea-build-save').textContent = r ? 'Save' : 'Add the alert';
     R.say('ea-build-problem', '');
     drawBuild();
     $('ea-build').showModal();
@@ -598,19 +664,12 @@
   $('ea-build-find').addEventListener('input', (e) => { find = e.target.value; drawBuild('events'); });
   $('ea-build').addEventListener('input', (e) => {
     if (!draft) return;
-    if (e.target.matches('[data-ea-b-cv]')) { condChange(draft.conditions, e.target, 'ea-b'); $('ea-build-save').disabled = !complete(draft.conditions); $('ea-build-say').textContent = say(draft); }
+    if (e.target.matches('[data-ea-b-cv]')) { condChange(draft.conditions, e.target, 'ea-b'); $('ea-build-save').disabled = !complete(draft.conditions); }
     else if (e.target.matches('[data-ea-b-name]')) draft.name = e.target.value;
   });
   $('ea-build').addEventListener('change', (e) => {
     const t = e.target;
     if (!draft) return;
-    if (t.name === 'ea-ev') {
-      const x = ev(t.value);
-      Object.assign(draft, { event: t.value, severity: x.severity, times: x.times, minutes: x.minutes, per: x.per, distinct: x.distinct, conditions: [], computers: '' });
-      if (!x.user) draft.workflow = '';
-      drawBuild();
-      return;
-    }
     const did = condChange(draft.conditions, t, 'ea-b');
     if (did === 'value') return;
     if (!did) {
@@ -619,7 +678,7 @@
       else if (t.matches('[data-ea-b-distinct]')) draft.distinct = t.value;
       else if (t.matches('[data-ea-b-computers]')) draft.computers = t.value;
       else if (t.matches('[data-ea-b-after], [data-ea-b-percent]')) draft[t.matches('[data-ea-b-after]') ? 'after' : 'percent'] = Number(t.value);
-      else if (t.matches('[data-ea-b-quiet]')) draft.quiet = t.checked;
+      else if (t.matches('[data-ea-b-hold]')) draft.quiet = !t.checked;
       else if (t.matches('[data-ea-b-flow]')) draft.workflow = t.value;
       else return;
     }
@@ -629,7 +688,13 @@
     let b;
     if (!draft) return;
     if ((b = e.target.closest('[data-ea-b-sev]'))) { draft.severity = b.dataset.eaBSev; drawBuild('rest'); return; }
-    if ((b = e.target.closest('[data-ea-b-to]'))) { const id = b.dataset.eaBTo; draft.types = draft.types.includes(id) ? draft.types.filter((x) => x !== id) : [...draft.types, id]; drawBuild('rest'); return; }
+    if ((b = e.target.closest('[data-ea-b-ev]'))) {
+      const x = ev(b.dataset.eaBEv);
+      Object.assign(draft, { event: x.id, severity: x.severity, times: x.times, minutes: x.minutes, per: x.per, distinct: x.distinct, conditions: [], computers: '' });
+      if (!x.user) draft.workflow = '';
+      drawBuild();
+      return;
+    }
     if ((b = e.target.closest('[data-ea-b-often]'))) {
       const x = ev(draft.event);
       if (b.dataset.eaBOften === '1') draft.times = 1;
@@ -637,14 +702,14 @@
       drawBuild('rest');
       return;
     }
-    if (e.target.closest('[data-ea-b-cadd]')) { draft.conditions.push({ field: ev(draft.event).fields[0], op: 'is', value: '' }); drawBuild('rest'); $('ea-build-conds').querySelector('.ea-cond:last-child input')?.focus(); return; }
+    if (e.target.closest('[data-ea-b-cadd]')) { draft.conditions.push({ field: ev(draft.event).fields[0], op: 'is', value: '' }); drawBuild('rest'); $('ea-build-rows').querySelector('.ea-cond:last-child input')?.focus(); return; }
     if ((b = e.target.closest('[data-ea-b-cx]'))) { draft.conditions.splice(Number(b.dataset.eaBCx), 1); drawBuild('rest'); return; }
     if (e.target.closest('#ea-build-cancel')) { $('ea-build').close(); return; }
     if (!e.target.closest('#ea-build-save') || !draft.event) return;
     R.busy($('ea-build'), 'Saving the alert', draft.name || ev(draft.event).name);
     try {
-      const { event, name, times, minutes, per, distinct, conditions, computers, after, percent, severity, types, quiet, workflow } = draft;
-      const body = { event, name, times, minutes, per, distinct, conditions, computers, after, percent, severity, types, quiet, workflow };
+      const { event, name, times, minutes, per, distinct, conditions, computers, after, percent, severity, to, quiet, workflow } = draft;
+      const body = { event, name, times, minutes, per, distinct, conditions, computers, after, percent, severity, to, quiet, workflow };
       const r = took(await send(editing ? `/api/event-alerts/rules/${editing}` : '/api/event-alerts/rules', editing ? body : { ...body, from: 'new' }));
       $('ea-build').close();
       if (byArea(tab) && ev(draft.event) && area !== ev(draft.event).area) { area = ev(draft.event).area; draw(); } // show the area the saved alert is in
@@ -662,21 +727,22 @@
   });
 
   // --- Alert me about one user (their Actions in Active Directory), and their Alerts tab ---------------------------
-  let me = null; // { user, picks, severity, types }
+  let me = null; // { user, picks, severity, to }
   const about = (x) => (data?.rules || []).filter((r) => same(r.about, x.username) || same(r.aboutName, x.name));
   const drawMe = () => {
     const have = new Set(about(me.user).map((r) => r.event));
     const evs = data.events.filter((e) => e.user && !e.notYet);
     $('ea-me-body').innerHTML = `<div class="pk-list ea-me-list">${evs.map((e) => `<label class="pk-row${have.has(e.id) ? ' ea-have' : ''}"><input type="checkbox" value="${esc(e.id)}"${have.has(e.id) || me.picks.has(e.id) ? ' checked' : ''}${have.has(e.id) ? ' disabled' : ''}>`
       + `${areaPic(e)}<span class="pk-text"><b>${esc(e.user)}</b><small>${esc(have.has(e.id) ? 'Already on' : e.area)}</small></span></label>`).join('')}</div>`
-      + `<div class="ea-me-then">${then$({ severity: me.severity, types: me.types, quiet: false }, null, 'ea-m')}</div>`;
+      + `<div class="ea-me-then">${then$({ severity: me.severity, quiet: false }, null, 'ea-m')}</div>`;
+    mountSend($('ea-me-body'), me.to, () => me.severity);
     $('ea-me-save').disabled = !me.picks.size;
     $('ea-me-save').textContent = me.picks.size > 1 ? `Add ${me.picks.size} alerts` : 'Add alert';
   };
   const openMe = async (user) => {
     if (!data) await load();
     if (!data) return;
-    me = { user, picks: new Set(), severity: 'warning', types: data.start ? [data.start] : [] };
+    me = { user, picks: new Set(), severity: 'warning', to: [...(data.startTo || [])] };
     $('ea-me-title').textContent = `Alert me about ${user.name || user.username}`;
     $('ea-me-lead').textContent = `Pick what to hear about. Alerts about ${user.name || user.username} are listed on the Alerts tab of their panel and in Alerts.`;
     R.say('ea-me-problem', '');
@@ -692,13 +758,12 @@
     let b;
     if (!me) return;
     if ((b = e.target.closest('[data-ea-m-sev]'))) { me.severity = b.dataset.eaMSev; drawMe(); return; }
-    if ((b = e.target.closest('[data-ea-m-to]'))) { const id = b.dataset.eaMTo; me.types = me.types.includes(id) ? me.types.filter((x) => x !== id) : [...me.types, id]; drawMe(); return; }
     if (e.target.closest('#ea-me-cancel')) { $('ea-me').close(); return; }
     if (!e.target.closest('#ea-me-save') || !me.picks.size) return;
     const name = me.user.name || me.user.username;
     R.busy($('ea-me'), 'Adding the alerts', name);
     try {
-      for (const id of me.picks) took(await send('/api/event-alerts/rules', { event: id, about: me.user.username, aboutName: me.user.name || '', severity: me.severity, types: me.types, from: 'user' }));
+      for (const id of me.picks) took(await send('/api/event-alerts/rules', { event: id, about: me.user.username, aboutName: me.user.name || '', severity: me.severity, to: me.to, from: 'user' }));
       $('ea-me').close();
       toast(me.picks.size === 1 ? 'Alert added.' : `${me.picks.size} alerts added.`, `You hear when ${name} ${list([...me.picks].map((id) => ev(id).user.replace(/^./, (c) => c.toLowerCase())))}.`, { action: { label: 'View', run: () => { location.hash = '#alerts'; tab = 'rules'; } } });
     } catch (err) {
@@ -720,5 +785,5 @@
   });
 
   // edit: an alert's Edit window from anywhere, such as Settings, Alert rules; a save there says rabbidlab:alerts.
-  R.alerts = { can: may, me: openMe, about, pane, uses, edit: async (id) => { if (!data) await load(); if (ruleOf(id)) openBuild(ruleOf(id)); } };
+  R.alerts = { can: may, me: openMe, about, pane, edit: async (id) => { if (!data) await load(); if (ruleOf(id)) openBuild(ruleOf(id)); } };
 })();

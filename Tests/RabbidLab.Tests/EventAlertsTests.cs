@@ -117,30 +117,68 @@ public sealed class EventAlertsTests : IDisposable
     }
 
     [Fact]
-    public async Task An_alert_type_says_what_it_does_and_deleting_it_leaves_no_alert_without_one()
+    public async Task An_alert_goes_to_the_notifications_selected_for_it_and_to_those_that_get_its_severity()
     {
         var page = await SignedIn();
-        var night = await TestApp.AlertType(page, "Night", 10, 60, back: false);
-        var view = await page.GetFromJsonAsync<JsonElement>("/api/event-alerts");
-        var type = view.GetProperty("types").EnumerateArray().Single(t => t.GetProperty("id").GetString() == night);
-        Assert.Equal((10, 60, false), (type.GetProperty("after").GetInt32(), type.GetProperty("again").GetInt32(), type.GetProperty("back").GetBoolean()));
-        Assert.Equal((0, 0), (type.GetProperty("to").GetArrayLength(), type.GetProperty("sendTo").GetArrayLength()));
-        var start = view.GetProperty("start").GetString()!;
-
-        async Task<string> Rule(string what, params string[] types)
-        {
-            var r = await page.PostAsJsonAsync("/api/event-alerts/rules", new { @event = what, types });
-            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
-            return (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
-        }
-        var only = await Rule("signin.fail", night);
-        var both = await Rule("signin.lock", night, start);
-        (await page.PostAsJsonAsync($"/api/alerts/types/{night}/delete", new { })).EnsureSuccessStatusCode();
-
+        var chat = await TestApp.Notification(page, "Lab alerts", "discord", "https://discord.com/api/webhooks/1/abc");
+        var phone = await TestApp.Notification(page, "On call", "ntfy", "https://ntfy.sh/lab-on-call");
+        var made = await page.PostAsJsonAsync("/api/event-alerts/rules", new { @event = "signin.fail", times = 1, severity = "critical", to = new[] { chat, "gone" } });
+        var id = (await made.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
         var alerts = app.Services.GetRequiredService<EventAlerts>();
-        Assert.Equal([start], alerts.Rules().Single(r => r.Id == only).Types); // left with none, so it goes through the usual one
-        Assert.Equal([start], alerts.Rules().Single(r => r.Id == both).Types);
-        Assert.DoesNotContain(alerts.Rules(), r => r.Types.Contains(night));
+        Assert.Equal([chat], alerts.Rule(id)!.To); // only notifications that are there
+
+        var fact = new AlertFact("signin.fail", "jsmith failed to sign in", "From 10.0.0.5.", "jsmith");
+        Assert.Equal(1, await alerts.Handle(fact, CancellationToken.None));
+        Assert.Equal(["discord"], app.Hooks.Sent.Select(s => s.Kind));
+
+        // On call gets every Critical alert, whatever else it is sent to. A Warning one does not reach it.
+        Assert.Equal(HttpStatusCode.BadRequest, (await page.PostAsJsonAsync($"/api/channels/{phone}/level", new { level = "loud" })).StatusCode);
+        (await page.PostAsJsonAsync($"/api/channels/{phone}/level", new { level = "critical" })).EnsureSuccessStatusCode();
+        app.Hooks.Sent.Clear();
+        Assert.Equal(1, await alerts.Handle(fact with { Subject = "okim" }, CancellationToken.None));
+        Assert.Equal(["discord", "ntfy"], app.Hooks.Sent.Select(s => s.Kind).Order());
+        (await page.PostAsJsonAsync($"/api/event-alerts/rules/{id}", new { severity = "warning" })).EnsureSuccessStatusCode();
+        app.Hooks.Sent.Clear();
+        Assert.Equal(1, await alerts.Handle(fact with { Subject = "lchen" }, CancellationToken.None));
+        Assert.Equal(["discord"], app.Hooks.Sent.Select(s => s.Kind));
+
+        // A notification that is deleted comes off the alerts it was selected for.
+        (await page.PostAsJsonAsync($"/api/channels/{chat}/delete", new { })).EnsureSuccessStatusCode();
+        Assert.Empty(alerts.Rule(id)!.To);
+    }
+
+    [Fact]
+    public void An_alert_from_before_keeps_sending_where_its_alert_types_sent()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "rabbidlab-alerts-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "alerts.json"), """
+            { "seeded": true, "typed": true, "startType": "t1", "types": [ { "id": "t1", "name": "Default", "after": 5, "to": ["a"] }, { "id": "t2", "name": "Critical", "after": 0, "to": ["a", "b"] } ], "rules": {} }
+            """);
+        File.WriteAllText(Path.Combine(folder, "channels.json"), """
+            { "mailMoved": true, "channels": [ { "id": "a", "kind": "discord", "name": "Lab alerts" }, { "id": "b", "kind": "ntfy", "name": "On call" } ] }
+            """);
+        File.WriteAllText(Path.Combine(folder, "alert-rules.json"), """
+            { "seeded": true, "serviceAccount": true, "rules": [
+              { "id": "one", "event": "signin.fail", "severity": "warning", "types": ["t1", "gone"], "on": true },
+              { "id": "two", "event": "signin.lock", "severity": "critical", "types": ["t1", "t2"], "on": true } ] }
+            """);
+        using (var other = new TestApp(folder))
+        {
+            var rules = other.Services.GetRequiredService<EventAlerts>().Rules();
+            Assert.Equal(["a"], rules.Single(r => r.Id == "one").To);
+            Assert.Equal(["a", "b"], rules.Single(r => r.Id == "two").To);
+            Assert.All(rules, r => Assert.Null(r.Types));
+            Assert.DoesNotContain("\"types\"", File.ReadAllText(Path.Combine(folder, "alert-rules.json")), StringComparison.Ordinal);
+        }
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (IOException)
+        {
+            // Left for the temp folder's own cleanup.
+        }
     }
 
     [Fact]

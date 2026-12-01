@@ -38,17 +38,20 @@
 
   // Send to: the picked notifications as chips on a button, and a menu of them all by kind to tick, with a line to add one.
   // picked is changed in place; then() runs after every change. only: one kind, such as email, for what goes only that way.
+  // fixed: gives { ids, why }, the channels that get it whatever is picked (an alert's severity): ticked, locked, and saying why.
   let pickers = 0;
-  const pick = (host, picked, then = () => {}, only = '') => {
+  const pick = (host, picked, then = () => {}, only = '', fixed = null) => {
     const n = ++pickers;
     const draw = () => {
       const list = (notes?.channels || []).filter((x) => !only || x.kind === only);
-      const on = list.filter((x) => picked.includes(x.id));
-      host.innerHTML = `<button type="button" class="np-btn" popovertarget="np-menu-${n}" aria-haspopup="true">${on.length ? on.map(chip).join('') : '<span class="np-none">None selected</span>'}<svg class="np-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`
+      const by = fixed?.() || { ids: [], why: '' };
+      const got = (x) => by.ids.includes(x.id);
+      const on = list.filter((x) => got(x) || picked.includes(x.id));
+      host.innerHTML = `<button type="button" class="np-btn" popovertarget="np-menu-${n}" aria-haspopup="true">${on.length ? on.map((x) => (got(x) ? chip(x).replace('class="np-chip"', 'class="np-chip fixed"') : chip(x))).join('') : '<span class="np-none">None selected</span>'}<svg class="np-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`
         + `<div class="np-menu" id="np-menu-${n}" popover>`
         + KINDS.filter((k) => list.some((x) => x.kind === k)).map((k) => `<p class="np-h">${KIND[k]}</p>`
-          + list.filter((x) => x.kind === k).map((x) => `<button type="button" class="np-opt${picked.includes(x.id) ? ' on' : ''}" data-np="${esc(x.id)}" aria-pressed="${picked.includes(x.id)}">`
-            + `<span class="chan-ic ${x.kind}">${mark(x.kind)}</span><span class="np-t">${esc(x.name)}<small>${esc(how(x))}${x.ready ? '' : ' · not configured'}</small></span><i class="np-box">${svg('check')}</i></button>`).join('')).join('')
+          + list.filter((x) => x.kind === k).map((x) => `<button type="button" class="np-opt${got(x) ? ' on fixed' : picked.includes(x.id) ? ' on' : ''}"${got(x) ? ' disabled' : ` data-np="${esc(x.id)}"`} aria-pressed="${got(x) || picked.includes(x.id)}">`
+            + `<span class="chan-ic ${x.kind}">${mark(x.kind)}</span><span class="np-t">${esc(x.name)}<small>${esc(how(x))}${x.ready ? '' : ' · not configured'}${got(x) ? ` · ${esc(by.why)}` : ''}</small></span><i class="np-box">${svg('check')}</i></button>`).join('')).join('')
         + (list.length ? '' : `<p class="np-empty">No ${only ? `${KIND[only].toLowerCase()} ` : ''}notification channels yet.</p>`)
         + `<button type="button" class="np-add" data-np-add>${svg('plus')}Add a notification channel</button></div>`;
       const btn = host.querySelector('.np-btn');
@@ -79,7 +82,8 @@
     draw();
   };
 
-  R.notes = { load, list: () => notes, name: (id) => named(id)?.name || '', words, mark, pick };
+  // open: a channel's own window from another page (the Alerts page), or a new one's when there is no id.
+  R.notes = { load, list: () => notes, name: (id) => named(id)?.name || '', words, mark, pick, open: async (id) => { if (!notes) await load(); return openNotify(id ? named(id) : null); } };
 
   // --- Add a notification, or change one ----------------------------------------------------------------------------------
 
@@ -260,7 +264,7 @@
   });
   $('nf-cancel').addEventListener('click', () => $('notify-dialog').close());
   // What uses one: 11 sensors · 2 links.
-  const usedWords = (n) => [n?.sensors ? `${n.sensors} sensor${n.sensors === 1 ? '' : 's'}` : '', n?.links ? `${n.links} link${n.links === 1 ? '' : 's'}` : '', n?.alerts ? `${n.alerts} alert${n.alerts === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+  const usedWords = (n) => [n?.sensors ? `${n.sensors} sensor${n.sensors === 1 ? '' : 's'}` : '', n?.links ? `${n.links} link${n.links === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
   $('nf-delete').addEventListener('click', () => {
     const n = editingNote;
     if (!n) return;
@@ -419,8 +423,9 @@
     if (!events) return out;
     const mine = events.rules.filter((r) => !r.about);
     mine.forEach((r) => {
-      const type = r.on && r.types.some(typeOf) ? r.types.find(typeOf) : 'none';
-      out.push({ id: `e:${r.id}`, src: 'event', rule: r.id, area: evOf(r.event)?.area || 'Rabbid Lab', name: evName(r), sev: r.severity, type, state: type === 'none' ? 'off' : 'on', trigger: evWhen(r), note: evOf(r.event)?.note });
+      const type = r.on ? 'own' : 'none'; // it is sent to its own notifications (and the ones that get its severity), not through an alert type
+      out.push({ id: `e:${r.id}`, src: 'event', rule: r.id, area: evOf(r.event)?.area || 'Rabbid Lab', name: evName(r), sev: r.severity, type, state: type === 'none' ? 'off' : 'on', trigger: evWhen(r), note: evOf(r.event)?.note,
+        to: [...new Set([...r.to, ...(events.channels || []).filter((c) => LEVELS.indexOf(c.level) >= LEVELS.indexOf(r.severity)).map((c) => c.id)])] });
     });
     events.events.forEach((e) => {
       if (SAID.has(e.id) || mine.some((r) => r.event === e.id && plainFor(r, e))) return;
@@ -429,7 +434,10 @@
     });
     return out;
   };
+  const LEVELS = ['critical', 'warning', 'info']; // a notification's level gets that severity and the ones before it
   const itemOf = (id) => items().find((it) => it.id === id);
+  // An alert from the Alerts page, or one it could have: on or off here, and its notifications are its own.
+  const paged = (it) => it.src === 'event' || it.src === 'new';
   const toIds = (it) => (it.type === 'own' ? it.to : typeOf(it.type)?.to || []);
   const sends = (it) => (it.type === null || it.type === 'each' ? '' : it.type === 'none' ? 'Not sent' : words(toIds(it)) || 'No notifications');
   const typeWord = (it) => (it.type === null ? 'Not available' : it.type === 'each' ? (it.key === 'link.down' ? 'Each link’s' : 'Each sensor’s') : it.type === 'none' ? 'Don’t alert'
@@ -444,6 +452,7 @@
   const typeSel = (it) => {
     if (it.type === null) return `<span class="muted" data-tip="${esc(it.why || 'Not available yet.')}">Not available</span>`;
     if (it.type === 'each') return `<span class="muted">${typeWord(it)}</span>`;
+    if (paged(it)) return `<select class="ar-sel" data-ar-type="${esc(it.id)}" aria-label="${esc(`Alert type for ${it.name}`)}"><option value="none"${it.type === 'none' ? ' selected' : ''}>Don’t alert</option><option value="own"${it.type === 'own' ? ' selected' : ''}>Its own notifications</option></select>`;
     return `<select class="ar-sel" data-ar-type="${esc(it.id)}" aria-label="${esc(`Alert type for ${it.name}`)}"><option value="none"${it.type === 'none' ? ' selected' : ''}>Don’t alert</option>`
       + (it.type === 'own' ? '<option value="own" selected disabled>Its own notifications</option>' : '')
       + rules.now.types.map((t) => `<option value="${esc(t.id)}"${it.type === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('')
@@ -539,14 +548,17 @@
   // Gives alerts an alert type (turning them on), or Don't alert (turning them off). A thing with no alert yet gets one.
   const assign = async (list, type) => {
     const on = type !== 'none';
-    const can2 = list.filter((it) => it.type !== null && it.type !== 'each' && (on || it.src !== 'new'));
+    // An alert type goes on the alerts that have one; Its own notifications turns on an alert of the Alerts page.
+    const can2 = list.filter((it) => it.type !== null && it.type !== 'each' && (on || it.src !== 'new') && (!on || paged(it) === (type === 'own')));
     try {
       for (const it of can2) {
         if (it.src === 'rule') await R.send(`/api/alerts/rules/${it.key}`, on ? { on: true, type } : { on: false });
-        else if (it.src === 'event') await R.send(`/api/event-alerts/rules/${encodeURIComponent(it.rule)}`, on ? { on: true, types: [type] } : { on: false });
-        else if (it.src === 'new') await R.send('/api/event-alerts/rules', { event: it.event, types: [type], from: 'list' });
+        else if (it.src === 'event') await R.send(`/api/event-alerts/rules/${encodeURIComponent(it.rule)}`, { on });
+        else if (it.src === 'new') await R.send('/api/event-alerts/rules', { event: it.event, to: events?.startTo || [], from: 'list' });
       }
-      if (can2.length) R.toast('Saved.', can2.length === 1 ? `${can2[0].name}: ${on ? typeOf(type)?.name : 'Don’t alert'}.` : `${can2.length} alerts set to ${on ? typeOf(type)?.name : 'Don’t alert'}.`);
+      const word = !on ? 'Don’t alert' : type === 'own' ? 'Its own notifications' : typeOf(type)?.name;
+      if (can2.length) R.toast('Saved.', can2.length === 1 ? `${can2[0].name}: ${word}.` : `${can2.length} alerts set to ${word}.`);
+      else if (list.some(paged) && on) R.toast('Nothing changed.', 'An alert from the Alerts page is sent to its own notifications. Open it to change them.');
     } catch (err) {
       R.toast('The operation failed.', err.message, { tone: 'warn' });
     }
@@ -823,7 +835,7 @@
   $('ty-delete').addEventListener('click', () => {
     const t = rules.now.types.find((x) => x.id === editingType.id);
     const start = rules.now.types.find((x) => x.id !== t.id && (x.id === rules.now.startType || t.id === rules.now.startType));
-    const used = usedWords({ ...rules.counts.types[t.id], alerts: R.alerts.uses(t.id) });
+    const used = usedWords(rules.counts.types[t.id]);
     R.sure(`Delete ${t.name}?`, used ? `Used by ${used}. These move to ${start?.name || 'the default alert type'}.` : 'This alert type is not in use.', 'Delete', async () => {
       try {
         rules = await R.send(`/api/alerts/types/${encodeURIComponent(t.id)}/delete`, {});

@@ -1503,6 +1503,11 @@
       <div class="ea-split"><nav class="ea-areas" id="ea-areas" aria-label="Areas" hidden></nav>
         <div class="ea-main"><p class="ea-status" id="ea-status" hidden></p>
           <p class="ea-lead" id="ea-lead"></p>
+          <div id="ea-where" hidden>
+            <div class="dbar ea-sec-h"><h3>Notification channels</h3><button type="button" class="small" id="ea-chan-new"><svg><use href="#i-plus"/></svg>Add a notification channel</button></div>
+            <div class="table adt drows" id="ea-chans"></div>
+          </div>
+          <div class="dbar ea-sec-h" id="ea-types-h" hidden><h3>Alert types</h3><span class="muted">How long to wait, reminders and where it is sent, for sensors and watched links.</span><button type="button" class="small" id="ea-type-new"><svg><use href="#i-plus"/></svg>New alert type</button></div>
           <div id="ea-fbar"></div>
           <div class="table adt drows" id="ea-list"></div></div></div>
       <p class="hint problem" id="ea-problem" hidden></p>
@@ -1789,16 +1794,15 @@
 </dialog>
 
 <!-- New alert: what happens, only when, then; and Alert me about one user (alerts-page.js). -->
-<dialog class="dialog ea-dialog ea-build" id="ea-build" aria-labelledby="ea-build-title">
+<dialog class="dialog wide ea-dialog ea-build" id="ea-build" aria-labelledby="ea-build-title">
   <h2 id="ea-build-title">New alert</h2>
-  <p class="dialog-lead">Pick what happens, narrow it down if you like, and choose where it goes.</p>
-  <p class="ea-say ea-wsay" id="ea-build-say"></p>
-  <div class="ea-grid">
-    <div class="ea-left"><p class="ea-step"><i>1</i>What happens</p><input class="ds-input ea-find" id="ea-build-find" placeholder="Find, for example group, disk or locked" autocomplete="off" spellcheck="false"><div class="ea-events" id="ea-build-events"></div></div>
-    <div class="ea-right"><p class="ea-step"><i>2</i>Name it and narrow it down</p><div id="ea-build-conds"></div><p class="ea-step"><i>3</i>Then</p><div id="ea-build-then"></div></div>
+  <p class="dialog-lead" id="ea-build-lead"></p>
+  <div class="ea-two">
+    <div class="ea-left"><div class="form sd-form"><label for="ea-build-find" id="ea-build-what">What can happen</label><input id="ea-build-find" type="search" placeholder="Search by name, or by what it watches" autocomplete="off" spellcheck="false"></div><div class="ea-events" id="ea-build-events"></div></div>
+    <div class="ea-right"><div class="al-rows rl-rows" id="ea-build-rows"></div></div>
   </div>
   <p class="hint problem" id="ea-build-problem" hidden></p>
-  <div class="dialog-foot"><button type="button" id="ea-build-cancel">Cancel</button><button type="button" class="primary" id="ea-build-save" disabled>Save alert</button></div>
+  <div class="dialog-foot"><span class="grow"></span><button type="button" id="ea-build-cancel">Cancel</button><button type="button" class="primary" id="ea-build-save" disabled>Add the alert</button></div>
 </dialog>
 <dialog class="dialog ea-dialog ea-me" id="ea-me" aria-labelledby="ea-me-title">
   <h2 id="ea-me-title">Alert me</h2>

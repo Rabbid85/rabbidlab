@@ -219,6 +219,15 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
     }
 
     /// <summary>The alert type new sensors and watched links start with.</summary>
+    /// <summary>Every notification in a few words: its id, kind, name and what it gets by severity.</summary>
+    public object Notifications() => channels.Brief();
+
+    /// <summary>Every notification's id, for checking what an alert is sent to.</summary>
+    public List<string> ChannelIds() => [.. channels.Picks().Select(p => p.Id)];
+
+    /// <summary>The notifications that get every alert of this severity.</summary>
+    public List<string> BySeverity(string severity) => channels.BySeverity(severity);
+
     /// <summary>The names of these notification channels, in their order, for a list that says where an alert type sends.</summary>
     public List<string> ChannelNames(IEnumerable<string> ids)
     {
@@ -821,7 +830,7 @@ public static class AlertsApi
         });
 
         // Deleting a type moves what used it to the one new sensors start with.
-        app.MapPost("/api/alerts/types/{id}/delete", (string id, HttpContext context, Alerts alerts, Sensors sensors, EventAlerts events, ActivityLog log) =>
+        app.MapPost("/api/alerts/types/{id}/delete", (string id, HttpContext context, Alerts alerts, Sensors sensors, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.SensorsAlerts) is { } refused)
             {
@@ -834,8 +843,7 @@ public static class AlertsApi
                 return Results.BadRequest(new { error = problem });
             }
             var moved = sensors.Retype(id, movedTo);
-            var alertsChanged = events.Retype(id, movedTo);
-            log.Record(context, "sensors", "alerts.type.delete", $"Deleted the alert type {name}. Moved {moved} sensor{(moved == 1 ? "" : "s")} to {alerts.Type(movedTo)?.Name}, and took it off {alertsChanged} alert{(alertsChanged == 1 ? "" : "s")}");
+            log.Record(context, "sensors", "alerts.type.delete", $"Deleted the alert type {name}. Moved {moved} sensor{(moved == 1 ? "" : "s")} to {alerts.Type(movedTo)?.Name}");
             return Results.Ok(new { moved, now = alerts.View(), counts = sensors.RuleCounts(), gather = sensors.Gathering() });
         });
 

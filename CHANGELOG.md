@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.481 (2026-12-01)
+
+- Alerts: Send to is a list you tick. An alert is sent to the notification channels selected for it: in New alert, in its side panel and in Alert me. The alerts you already have keep sending where they sent.
+- Alerts: a notification channel can get every alert of a severity. On the Where alerts go tab each channel has a list: only the alerts it is selected for, every Critical alert, every Warning and Critical alert, or every alert. The same tab adds and changes channels.
+- Alerts: New alert is one screen. What can happen is listed down the left, and the one selected has its settings in rows at the right.
+
 ## 1.1.480 (2026-12-01)
 
 - Overview: the thin bright line around the banner on a window that is not full width is gone. The sky was showing under the banner border.

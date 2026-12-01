@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Threading.Channels;
 
@@ -81,13 +82,13 @@ public static class AlertEvents
     public const string ServiceAccountRule = "p-svc";
 
     /// <summary>The alerts there are to start with (the AD security alerts), each one changed or deleted like any other.</summary>
-    public static List<EventRule> Presets(string? type, DateTime now)
+    public static List<EventRule> Presets(IReadOnlyCollection<string> to, DateTime now)
     {
         EventRule P(string id, string name, string ev, Action<EventRule>? set = null)
         {
             var e = Get(ev)!;
             var r = new EventRule { Id = id, Name = name, Event = ev, Severity = e.Severity, Times = e.Times, Minutes = e.Minutes, Per = e.Per, Distinct = e.Distinct,
-                Types = type is null ? [] : [type], From = "builtin", By = Product.Title, Made = now };
+                To = [.. to], From = "builtin", By = Product.Title, Made = now };
             set?.Invoke(r);
             return r;
         }
@@ -147,8 +148,12 @@ public sealed class EventRule
 
     public string Severity { get; set; } = "warning";
 
-    /// <summary>The alert types it goes through, by id; their notifications are where it's sent.</summary>
-    public List<string> Types { get; set; } = [];
+    /// <summary>The notifications it is sent to, by id, besides the ones that get every alert of its severity.</summary>
+    public List<string> To { get; set; } = [];
+
+    /// <summary>From before 1.1.480: the alert types it went through. Read once, to give it their notifications.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? Types { get; set; }
 
     /// <summary>Sent even in quiet hours.</summary>
     public bool Quiet { get; set; }
@@ -176,6 +181,9 @@ public sealed class EventRulesFile
 
     /// <summary>The service account alert was added, once, for servers seeded before there was one.</summary>
     public bool ServiceAccount { get; set; }
+
+    /// <summary>Each alert was given the notifications of the alert types it went through, once (1.1.480).</summary>
+    public bool Channelled { get; set; }
 }
 
 /// <summary>An alert that went off: what happened, where it went, whether someone has looked, and a workflow waiting for approval.</summary>
@@ -196,7 +204,7 @@ public sealed class FiredAlert
     public string? AckBy { get; set; }
     public DateTime? AckAt { get; set; }
 
-    /// <summary>sent, partial, failed, held (for quiet hours) or nobody (no notifications on its alert types).</summary>
+    /// <summary>sent, partial, failed, held (for quiet hours) or nobody (it is sent to no notifications).</summary>
     public string Sent { get; set; } = "sent";
     public string? Why { get; set; }
 
@@ -220,7 +228,7 @@ public sealed record AlertFact(string Event, string Title, string Text, string? 
     string? Computer = null, string? Os = null, string? Address = null, string? Reason = null, string? By = null, DateTime? At = null, string? Flags = null);
 
 public sealed record EventRuleForm(string? Event = null, string? Name = null, int? Times = null, int? Minutes = null, string? Per = null, string? Distinct = null,
-    List<RuleCondition>? Conditions = null, string? Computers = null, int? After = null, int? Percent = null, string? Severity = null, List<string>? Types = null,
+    List<RuleCondition>? Conditions = null, string? Computers = null, int? After = null, int? Percent = null, string? Severity = null, List<string>? To = null,
     bool? Quiet = null, bool? On = null, string? About = null, string? AboutName = null, string? Workflow = null, string? From = null);
 
 public sealed record AckForm(List<string>? Ids);
@@ -232,7 +240,7 @@ public sealed record LearningForm(int? Days);
 /// <summary>
 /// The alerts (alert-rules.json) and every one that went off (alerts-fired.json). What happened comes in from the activity
 /// log, the domain controllers' Security logs (directory changes and sign-ins), and a look at the devices every 30 seconds
-/// (EventAlertWorker). A rule that matches sends through its alert types' notifications, or holds it for quiet hours.
+/// (EventAlertWorker). A rule that matches sends to its notifications and to the ones that get every alert of its severity, or holds it for quiet hours.
 /// Only what happened in the last 15 minutes can set one off: older events, as the first read of a log brings, only teach.
 /// </summary>
 public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider clock)
@@ -257,9 +265,23 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
         lock (rules.Gate)
         {
             var file = rules.Read();
+            if (!file.Channelled)
+            {
+                var types = alerts.Types();
+                foreach (var r in file.Rules)
+                {
+                    if (r.Types is { } old)
+                    {
+                        r.To = [.. types.Where(t => old.Contains(t.Id)).SelectMany(t => t.To).Distinct()];
+                    }
+                    r.Types = null;
+                }
+                file.Channelled = true;
+                rules.Save(file);
+            }
             if (!file.Seeded)
             {
-                file.Rules.InsertRange(0, AlertEvents.Presets(alerts.StartType().Id, Now));
+                file.Rules.InsertRange(0, AlertEvents.Presets(alerts.StartType().To, Now));
                 file.Seeded = file.ServiceAccount = true;
                 rules.Save(file);
             }
@@ -267,7 +289,7 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
             {
                 if (!file.Rules.Any(r => r.Event == "rl.svc"))
                 {
-                    file.Rules.Add(AlertEvents.Presets(alerts.StartType().Id, Now).Single(r => r.Id == AlertEvents.ServiceAccountRule));
+                    file.Rules.Add(AlertEvents.Presets(alerts.StartType().To, Now).Single(r => r.Id == AlertEvents.ServiceAccountRule));
                 }
                 file.ServiceAccount = true;
                 rules.Save(file);
@@ -287,7 +309,7 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
     }
 
     /// <summary>Adds a rule (id null) or changes one, from what the page sent; the rule, or why not.</summary>
-    public (EventRule? Rule, string? Problem) Save(string? id, EventRuleForm form, string by, IReadOnlyCollection<string> types, IReadOnlyCollection<string> flows)
+    public (EventRule? Rule, string? Problem) Save(string? id, EventRuleForm form, string by, IReadOnlyCollection<string> known, IReadOnlyCollection<string> flows)
     {
         Rules(); // seeded first, so the starting alerts come before a new one
         lock (rules.Gate)
@@ -356,7 +378,7 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
             r.After = form.After ?? r.After;
             r.Percent = form.Percent ?? r.Percent;
             r.Severity = form.Severity ?? (id is null ? ev.Severity : r.Severity);
-            r.Types = form.Types is { } t ? [.. t.Where(types.Contains).Distinct()] : r.Types;
+            r.To = form.To is { } t ? [.. t.Where(known.Contains).Distinct()] : r.To;
             r.Quiet = form.Quiet ?? r.Quiet;
             r.On = form.On ?? r.On;
             if (id is null)
@@ -400,36 +422,24 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
         return true;
     }
 
-    /// <summary>
-    /// An alert type is gone: the alerts that went through it stop, and one left with no alert type goes through
-    /// this one instead, so none ends up sent to nobody. How many changed.
-    /// </summary>
-    public int Retype(string from, string to)
+    /// <summary>A notification is gone: the alerts that were sent to it stop. How many changed.</summary>
+    public int Forget(string channel)
     {
-        int moved;
+        int changed;
         lock (rules.Gate)
         {
             var file = rules.Read();
-            var mine = file.Rules.Where(r => r.Types.Contains(from)).ToList();
-            foreach (var r in mine)
-            {
-                r.Types.RemoveAll(t => t == from);
-                if (r.Types.Count == 0)
-                {
-                    r.Types.Add(to);
-                }
-            }
-            moved = mine.Count;
-            if (moved > 0)
+            changed = file.Rules.Count(r => r.To.Remove(channel));
+            if (changed > 0)
             {
                 rules.Save(file);
             }
         }
-        if (moved > 0)
+        if (changed > 0)
         {
             Changed?.Invoke();
         }
-        return moved;
+        return changed;
     }
 
     /// <summary>Acknowledges these fired alerts, or every new one when ids is null; how many.</summary>
@@ -587,7 +597,8 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
 
     private static string Tone(string severity) => severity switch { "critical" => "down", "info" => "note", _ => "warn" };
 
-    private List<string> Channels(EventRule r) => [.. alerts.Types().Where(t => r.Types.Contains(t.Id)).SelectMany(t => t.To).Distinct()];
+    // Where it goes: the notifications selected for it, and the ones that get every alert of its severity.
+    private List<string> Channels(EventRule r) => [.. r.To.Concat(alerts.BySeverity(r.Severity)).Distinct()];
 
     /// <summary>A rule's name: its own, or what happens.</summary>
     public static string NameOf(EventRule r) => r.Name.Length > 0 ? r.Name : AlertEvents.Get(r.Event)?.Name ?? r.Event;
@@ -1171,7 +1182,9 @@ public static class EventAlertsApi
         rules = ea.Rules(),
         fired = ea.Fired(),
         types = alerts.Types().Select(t => new { t.Id, t.Name, t.After, t.Again, t.Back, to = t.To, sendTo = alerts.ChannelNames(t.To) }),
-        start = alerts.StartType().Id, // what a new alert goes through, as new sensors do
+        channels = alerts.Notifications(), // every notification channel: an alert is sent to the ones selected for it and the ones that get its severity
+        start = alerts.StartType().Id, // the alert type new sensors and links start with
+        startTo = alerts.StartType().To, // what a new alert is sent to to start with: that alert type's notifications
         quiet = alerts.Quiet(DateTime.UtcNow),
         workflows = Runnable(flows).Select(f => new { f.Id, f.Name }),
         privileged = AlertEvents.Privileged,
@@ -1190,7 +1203,7 @@ public static class EventAlertsApi
             {
                 return refused;
             }
-            var (rule, problem) = ea.Save(id, form, ActivityLog.Who(context), [.. alerts.Types().Select(t => t.Id)], [.. Runnable(flows).Select(f => f.Id)]);
+            var (rule, problem) = ea.Save(id, form, ActivityLog.Who(context), alerts.ChannelIds(), [.. Runnable(flows).Select(f => f.Id)]);
             if (rule is null)
             {
                 return Results.BadRequest(new { error = problem });

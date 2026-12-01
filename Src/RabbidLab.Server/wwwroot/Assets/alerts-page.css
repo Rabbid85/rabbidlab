@@ -22,11 +22,6 @@
 .ea-then .seg { margin: 0; }
 .ea-then .seg button { height: 30px; padding: 0 12px; font-size: 12.5px; }
 .ea-then select { height: 34px; }
-.ea-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.ea-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 15px; background: none; color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
-.ea-chip svg { width: 13px; height: 13px; color: var(--muted); }
-.ea-chip[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--title); }
-.ea-chip[aria-pressed="true"] svg { color: var(--accent-soft); }
 .ea-sw { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 13px; }
 .ea-say { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--title); font-size: 13.5px; line-height: 1.5; }
 .ea-text { margin: 0 0 8px; color: var(--text); font-size: 13.5px; line-height: 1.5; }
@@ -35,25 +30,6 @@
 .ea-ask-do button { display: inline-flex; align-items: center; gap: 6px; }
 .ea-ask-do svg { width: 14px; height: 14px; }
 
-/* New alert: the sentence on top, what happens on the left, only when and then on the right. */
-.dialog.ea-build { width: min(960px, calc(100vw - 32px)); }
-.ea-wsay { margin-top: 14px; border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
-.ea-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 22px; margin-top: 14px; }
-.ea-step { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--title); font-size: 14px; font-weight: 650; }
-.ea-right .ea-step:not(:first-child) { margin-top: 22px; }
-.ea-step i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11.5px; font-style: normal; font-weight: 700; }
-.ea-find { width: 100%; height: 36px; margin: 0 0 8px; }
-.ea-events { height: min(420px, calc(100vh - 400px)); overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
-.ea-area { display: flex; align-items: center; gap: 7px; margin: 0; padding: 10px 12px 4px; color: #8B90A5; font-size: 12px; font-weight: 650; }
-.ea-area svg { width: 13px; height: 13px; }
-.ea-ev { display: flex; align-items: flex-start; gap: 9px; padding: 7px 12px; color: var(--text); font-size: 13px; cursor: pointer; }
-.ea-ev:hover { background: rgba(255, 255, 255, .04); }
-.ea-ev.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--title); font-weight: 600; }
-.ea-ev.off { cursor: default; color: var(--muted); }
-.ea-ev.off:hover { background: none; }
-.ea-ev input { margin: 2px 0 0; accent-color: var(--accent); }
-.ea-ev span { display: grid; gap: 2px; }
-.ea-ev small { color: #6D7290; font-size: 11.5px; font-weight: 400; line-height: 1.4; }
 .ea-none { margin: 6px 2px; font-size: 13px; }
 
 /* Alert me: what to hear about, then severity and where. */
@@ -74,7 +50,6 @@
 /* A rule's name, how often, and its conditions as rows of field, how and value. */
 .ea-name { display: grid; gap: 5px; margin: 12px 0 0; color: #9DA1B3; font-size: 12.5px; font-weight: 600; }
 .ea-name input { height: 34px; }
-.ea-sub { margin: 16px 0 8px; color: var(--title); font-size: 13px; font-weight: 650; }
 .seg.ea-oftenseg { margin: 0; }
 .seg.ea-oftenseg button { height: 30px; padding: 0 12px; font-size: 12.5px; }
 .ea-often { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; color: var(--text); font-size: 13px; }
@@ -87,10 +62,6 @@
 .ea-cadd { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; }
 .ea-cadd svg { width: 14px; height: 14px; }
 .ea-conds + .ea-clist { margin-top: 12px; }
-
-@media (max-width: 900px) {
-  .ea-grid { grid-template-columns: 1fr; }
-}
 
 /* The areas down the left of the table, in the sidebar's own sections; the table shows the one selected. */
 .ea-split { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -105,8 +76,6 @@
 .ea-areas button small { color: var(--muted); font-size: 12px; font-weight: 500; }
 .ea-areas button:hover { background: rgba(255, 255, 255, .04); color: var(--title); }
 .ea-areas button[aria-current="true"] { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--title); }
-.ea-ev span b { color: var(--title); font-weight: 600; }
-.ea-ev.off span b { color: var(--muted); font-weight: 500; }
 @media (max-width: 1000px) {
   .ea-split { grid-template-columns: minmax(0, 1fr); }
   .ea-areas { position: static; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
@@ -114,3 +83,47 @@
 }
 /* Where alerts go: the alert type new ones start with says so beside its name. */
 .ea-start { flex: none; margin-left: 10px; font-size: 12px; }
+/* Where alerts go: a heading over each list, with its button at the right; a channel's own mark; what it gets by severity. */
+.ea-sec-h { gap: 12px; margin-top: 22px; border-bottom: 0; }
+.ea-sec-h[hidden] { display: none; }
+#ea-where > .ea-sec-h { margin-top: 6px; }
+.ea-sec-h h3 { margin: 0 0 8px; color: var(--title); font-size: 15px; font-weight: 650; }
+.ea-sec-h .muted { margin-bottom: 8px; font-size: 13px; }
+.ea-sec-h > .small { margin-left: auto; }
+#ea-chans .chan-ic { width: 28px; height: 28px; border-radius: 7px; }
+#ea-chans .chan-ic svg { width: 15px; height: 15px; }
+#ea-chans .tr:not(.th) { cursor: pointer; }
+.ar-sel.ea-level { max-width: 280px; height: 30px; }
+/* Send to in a side panel or a small window: the picker takes the room it is given. */
+.ea-then .np { min-width: 0; }
+/* New alert, one screen: what can happen down the left, the one selected and its settings in rows at the right. It keeps
+   one size; each side scrolls by itself. */
+.dialog.wide.ea-build { width: min(1120px, calc(100vw - 32px)); }
+.ea-two { display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 26px; height: min(590px, calc(100vh - 250px)); margin-top: 8px; }
+.ea-two .ea-left { display: flex; flex-direction: column; min-height: 0; padding-right: 18px; border-right: 1px solid var(--line); }
+.ea-two .ea-events { display: grid; align-content: start; gap: 2px; flex: 1; height: auto; min-height: 0; margin: 10px -10px 0 0; padding-right: 6px; overflow-y: auto; border: 0; border-radius: 0; }
+.ea-two .ea-right { min-height: 0; padding-right: 10px; overflow-y: auto; }
+.ea-grp { margin: 16px 0 6px; padding: 0 10px; color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
+.ea-grp:first-child { margin-top: 4px; }
+button.ea-ev { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: start; gap: 14px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: none; color: var(--title); font: inherit; text-align: left; cursor: pointer; }
+button.ea-ev:hover, button.ea-ev:focus-visible { outline: 0; background: rgba(255, 255, 255, .05); }
+button.ea-ev[aria-current="true"] { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+button.ea-ev:disabled { cursor: default; background: none; }
+button.ea-ev:disabled b, button.ea-ev:disabled .ea-pic { color: var(--muted); }
+button.ea-ev > span:last-child { display: grid; gap: 2px; min-width: 0; }
+button.ea-ev b { font-size: 14.5px; font-weight: 600; }
+button.ea-ev small { color: var(--muted); font-size: 13px; font-weight: 400; line-height: 1.4; }
+.ea-pic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; background: rgba(255, 255, 255, .06); color: var(--text); }
+.ea-pic svg { width: 17px; height: 17px; }
+.ea-build .ds-r { max-width: 68%; }
+.ea-build .ds-r .ds-input { width: 280px; max-width: 100%; height: 38px; }
+.ea-build .ds-r .seg button { height: 34px; padding: 0 14px; font-size: 13px; }
+.ea-build .ds-r .ea-often { justify-content: flex-end; margin: 0; }
+.ea-build .ds-r .ea-often input { width: 76px; }
+.ea-in { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.ea-wide .ea-clist, .ea-wide .ea-cadd { justify-self: start; }
+.ea-wide .ea-clist { width: 100%; }
+@media (max-width: 900px) {
+  .ea-two { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .ea-two .ea-left { max-height: 260px; padding: 0 0 14px; border-right: 0; border-bottom: 1px solid var(--line); }
+}

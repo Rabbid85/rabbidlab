@@ -24,6 +24,12 @@ public sealed class Channel
     /// <summary>For email: how it sends and to whom.</summary>
     public MailSettings? Mail { get; set; }
 
+    /// <summary>
+    /// The alerts it gets by their severity alone, whatever else they are sent to: critical (only Critical), warning
+    /// (Warning and Critical), info (every alert), or empty for none.
+    /// </summary>
+    public string Level { get; set; } = "";
+
     /// <summary>From before alert rules: whether new sensors started with it. The rules started from it once.</summary>
     public bool OnForNew { get; set; }
     public DateTime Added { get; set; }
@@ -54,6 +60,9 @@ public sealed record EmailNote(string Id, string Name, bool Ready, IReadOnlyList
 
 /// <summary>A test of a notification: a saved one by id, a new one as typed, or a saved one with what's typed over it.</summary>
 public sealed record ChannelTestForm(string? Id, ChannelForm? Form);
+
+/// <summary>Which alerts a notification gets by severity: critical, warning, info, or empty for none.</summary>
+public sealed record ChannelLevelForm(string? Level);
 
 /// <summary>Sends an alert to one webhook or topic. The answer is why it didn't go, or null when it did.</summary>
 public interface IChannelSender
@@ -114,7 +123,7 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
             {
                 x.c.Id, x.c.Kind, name = Label(x.c), where = x.c.Kind == "email" ? MailWhere(x.c.Mail) : Where(secrets.TryDecrypt(x.c.Url)),
                 mail = x.c.Mail is null ? null : global::RabbidLab.Server.Mail.View(x.c.Mail), ready = Ready(x.c),
-                sensors = x.n.Sensors, links = x.n.Links, x.c.LastTried, x.c.LastSent, x.c.LastProblem,
+                sensors = x.n.Sensors, links = x.n.Links, x.c.Level, x.c.LastTried, x.c.LastSent, x.c.LastProblem,
             }).ToList(),
         };
     }
@@ -125,6 +134,44 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
         lock (file.Gate)
         {
             return [.. Read().Channels.Where(c => c.OnForNew && Ready(c)).Select(c => c.Id)];
+        }
+    }
+
+    /// <summary>The severities, most serious first. A notification's level takes that severity and the ones before it.</summary>
+    public static readonly string[] Levels = ["critical", "warning", "info"];
+
+    /// <summary>Sets which alerts it gets by severity alone: critical, warning, info, or empty for none. False when it or the level isn't one.</summary>
+    public bool SetLevel(string id, string level)
+    {
+        lock (file.Gate)
+        {
+            var f = Read();
+            if (f.Channels.FirstOrDefault(c => c.Id == id) is not { } c || level.Length > 0 && !Levels.Contains(level))
+            {
+                return false;
+            }
+            c.Level = level;
+            file.Save(f);
+            return true;
+        }
+    }
+
+    /// <summary>The notifications that get every alert of this severity.</summary>
+    public List<string> BySeverity(string severity)
+    {
+        var at = Array.IndexOf(Levels, severity);
+        lock (file.Gate)
+        {
+            return at < 0 ? [] : [.. Read().Channels.Where(c => Array.IndexOf(Levels, c.Level) >= at).Select(c => c.Id)];
+        }
+    }
+
+    /// <summary>Every notification in a few words, for the Alerts page: its id, kind, name and what it gets by severity.</summary>
+    public object Brief()
+    {
+        lock (file.Gate)
+        {
+            return Read().Channels.Select(c => new { c.Id, c.Kind, name = Label(c), c.Level }).ToList();
         }
     }
 
@@ -708,7 +755,21 @@ public static class ChannelsApi
             return Results.Ok(channels.View(sensors.Using));
         });
 
-        app.MapPost("/api/channels/{id}/delete", (string id, HttpContext context, Channels channels, Alerts alerts, Sensors sensors, ActivityLog log) =>
+        app.MapPost("/api/channels/{id}/level", (string id, ChannelLevelForm form, HttpContext context, Channels channels, Sensors sensors, ActivityLog log) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.SensorsAlerts) is { } refused)
+            {
+                return refused;
+            }
+            if (!channels.SetLevel(id, form.Level ?? ""))
+            {
+                return Results.BadRequest(new { error = "Notification or severity not found. Refresh the page and try again." });
+            }
+            log.Record(context, "sensors", "channel.level", $"Changed which alerts the notification {channels.Name(id)} gets by severity");
+            return Results.Ok(channels.View(sensors.Using));
+        });
+
+        app.MapPost("/api/channels/{id}/delete", (string id, HttpContext context, Channels channels, Alerts alerts, EventAlerts events, Sensors sensors, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.SensorsAlerts) is { } refused)
             {
@@ -720,6 +781,7 @@ public static class ChannelsApi
                 return Results.NotFound(new { error = "Notification not found. It may have been deleted." });
             }
             alerts.Forget(id);
+            events.Forget(id);
             log.Record(context, "sensors", "channel.delete", $"Deleted the notification {name}");
             return Results.Ok(channels.View(sensors.Using));
         });
