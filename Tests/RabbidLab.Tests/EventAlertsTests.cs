@@ -117,6 +117,33 @@ public sealed class EventAlertsTests : IDisposable
     }
 
     [Fact]
+    public async Task An_alert_type_says_what_it_does_and_deleting_it_leaves_no_alert_without_one()
+    {
+        var page = await SignedIn();
+        var night = await TestApp.AlertType(page, "Night", 10, 60, back: false);
+        var view = await page.GetFromJsonAsync<JsonElement>("/api/event-alerts");
+        var type = view.GetProperty("types").EnumerateArray().Single(t => t.GetProperty("id").GetString() == night);
+        Assert.Equal((10, 60, false), (type.GetProperty("after").GetInt32(), type.GetProperty("again").GetInt32(), type.GetProperty("back").GetBoolean()));
+        Assert.Equal((0, 0), (type.GetProperty("to").GetArrayLength(), type.GetProperty("sendTo").GetArrayLength()));
+        var start = view.GetProperty("start").GetString()!;
+
+        async Task<string> Rule(string what, params string[] types)
+        {
+            var r = await page.PostAsJsonAsync("/api/event-alerts/rules", new { @event = what, types });
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+            return (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+        }
+        var only = await Rule("signin.fail", night);
+        var both = await Rule("signin.lock", night, start);
+        (await page.PostAsJsonAsync($"/api/alerts/types/{night}/delete", new { })).EnsureSuccessStatusCode();
+
+        var alerts = app.Services.GetRequiredService<EventAlerts>();
+        Assert.Equal([start], alerts.Rules().Single(r => r.Id == only).Types); // left with none, so it goes through the usual one
+        Assert.Equal([start], alerts.Rules().Single(r => r.Id == both).Types);
+        Assert.DoesNotContain(alerts.Rules(), r => r.Types.Contains(night));
+    }
+
+    [Fact]
     public async Task The_ad_security_alerts_are_there_to_start_with_and_change_like_any_other()
     {
         var alerts = app.Services.GetRequiredService<EventAlerts>();

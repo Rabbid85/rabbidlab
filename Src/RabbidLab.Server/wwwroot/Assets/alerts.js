@@ -260,7 +260,7 @@
   });
   $('nf-cancel').addEventListener('click', () => $('notify-dialog').close());
   // What uses one: 11 sensors · 2 links.
-  const usedWords = (n) => [n?.sensors ? `${n.sensors} sensor${n.sensors === 1 ? '' : 's'}` : '', n?.links ? `${n.links} link${n.links === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+  const usedWords = (n) => [n?.sensors ? `${n.sensors} sensor${n.sensors === 1 ? '' : 's'}` : '', n?.links ? `${n.links} link${n.links === 1 ? '' : 's'}` : '', n?.alerts ? `${n.alerts} alert${n.alerts === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
   $('nf-delete').addEventListener('click', () => {
     const n = editingNote;
     if (!n) return;
@@ -823,12 +823,13 @@
   $('ty-delete').addEventListener('click', () => {
     const t = rules.now.types.find((x) => x.id === editingType.id);
     const start = rules.now.types.find((x) => x.id !== t.id && (x.id === rules.now.startType || t.id === rules.now.startType));
-    const used = usedWords(rules.counts.types[t.id]);
+    const used = usedWords({ ...rules.counts.types[t.id], alerts: R.alerts.uses(t.id) });
     R.sure(`Delete ${t.name}?`, used ? `Used by ${used}. These move to ${start?.name || 'the default alert type'}.` : 'This alert type is not in use.', 'Delete', async () => {
       try {
         rules = await R.send(`/api/alerts/types/${encodeURIComponent(t.id)}/delete`, {});
         $('type-dialog').close();
         drawRules();
+        editingType.then?.(null);
       } catch (err) {
         say('ty-problem', err.message);
       }

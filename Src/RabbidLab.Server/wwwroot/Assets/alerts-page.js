@@ -50,6 +50,10 @@
       fixed.includes('after') ? `after ${r.after} minutes` : '', fixed.includes('percent') ? `${r.percent}% full` : ''].filter(Boolean);
   };
   const sendTo = (r) => list(r.types.map(typeName)) || 'nobody yet';
+  // An alert type's wait and reminders, in the words its window has (alerts.js), and how many alerts go through it.
+  const waits = (m) => (!m ? 'Immediately' : m % 60 ? count(m, 'minute') : count(m / 60, 'hour'));
+  const reminds = (m) => ({ 0: 'Alert once', 60: 'Repeat every hour', 360: 'Repeat every 6 hours', 1440: 'Repeat every day' }[m] || `Repeat every ${waits(m)}`);
+  const uses = (id) => (data?.rules || []).filter((r) => r.types.includes(id)).length;
   const say = (r) => {
     const bits = [r.aboutName || r.about, ...conds(r)].filter(Boolean);
     return `When: ${ev(r.event)?.name || r.event}${bits.length ? ` (${bits.join('; ')})` : ''}. Then: ${r.severity === 'info' ? 'an' : 'a'} ${SEV[r.severity]?.[0] || ''} alert to ${sendTo(r)}${r.quiet ? ', even in quiet hours' : ''}.`;
@@ -133,11 +137,14 @@
       row: (f) => ` data-ea-row="${esc(f.id)}"`, empty: () => (bar.any() ? 'No alerts match the filter.' : 'Nothing has fired yet.'), loading: () => !data, redraw: () => draw(),
     }),
     types: () => R.grid({
-      el: $('ea-list'), key: 'eatypes', sort: { key: 'name', dir: 1 },
+      el: $('ea-list'), key: 'eatypes2', sort: { key: 'name', dir: 1 },
       cols: [
-        { key: 'name', label: 'Alert type', w: 220, fixed: true, get: (t) => t.name, cell: (t) => `<div class="who"><span class="pic">${svg('message')}</span><b class="ell">${esc(t.name)}</b></div>` },
-        { key: 'to', label: 'Notifications', w: 160, on: true, get: (t) => t.to, text: (t) => (t.to ? count(t.to, 'notification') : 'None'), cell: (t) => `<span class="${t.to ? '' : 'muted'}">${esc(t.to ? count(t.to, 'notification') : 'None')}</span>` },
-        { key: 'used', label: 'Used by', w: 140, on: true, get: (t) => data.rules.filter((r) => r.types.includes(t.id)).length, text: (t) => count(data.rules.filter((r) => r.types.includes(t.id)).length, 'alert') },
+        { key: 'name', label: 'Alert type', w: 300, fixed: true, get: (t) => t.name, cell: (t) => `<div class="who"><span class="pic">${svg('message')}</span><b class="ell">${esc(t.name)}</b>${t.id === data.start ? '<span class="muted ea-start">New ones start with it</span>' : ''}</div>` },
+        { key: 'after', label: 'Alert after', w: 130, on: true, get: (t) => t.after, text: (t) => waits(t.after), cell: (t) => esc(waits(t.after)) },
+        { key: 'again', label: 'Reminders', w: 180, on: true, get: (t) => t.again, text: (t) => reminds(t.again), cell: (t) => esc(reminds(t.again)) },
+        { key: 'back', label: 'Recovery alert', w: 130, on: true, get: (t) => (t.back ? 0 : 1), text: (t) => (t.back ? 'Yes' : 'No'), cell: (t) => (t.back ? 'Yes' : 'No') },
+        { key: 'to', label: 'Send to', w: 220, on: true, get: (t) => list(t.sendTo), cell: (t) => `<span class="ell${t.sendTo.length ? '' : ' muted'}">${esc(list(t.sendTo) || 'Nobody yet')}</span>` },
+        { key: 'used', label: 'Used by', w: 140, on: true, get: (t) => uses(t.id), text: (t) => count(uses(t.id), 'alert'), cell: (t) => (uses(t.id) ? esc(count(uses(t.id), 'alert')) : '<span class="muted">No alerts</span>') },
       ],
       row: (t) => ` data-ea-row="${esc(t.id)}"`, empty: () => 'No alert types.', loading: () => !data, redraw: () => draw(),
     }),
@@ -146,7 +153,7 @@
     catalog: 'Everything Rabbid Lab can alert on. Turn one on and it alerts with the usual settings; select it to change them.',
     rules: 'The AD security alerts are here to start with. Change any of them, add conditions of your own, or select New alert. Sensors, links and certificates alert through Settings, Alert rules.',
     fired: 'Each alert that went off stays New until someone acknowledges it.',
-    types: 'Alerts go through alert types. Their notifications, times and quiet hours are set in Settings, Alert rules and Notifications.',
+    types: 'An alert type is a named set of alert settings: how long to wait, the reminders, the recovery alert and where it is sent. Select one to change it, or select New alert type. Notification channels and quiet hours are in Settings.',
   };
   // Whether the domain controllers' Security logs are being read: what the sign-in and directory alerts need.
   const drawStatus = () => {
@@ -196,6 +203,7 @@
     $('ea-lead').textContent = LEAD[tab];
     drawStatus();
     $('ea-new').hidden = !may();
+    $('ea-new').lastChild.textContent = tab === 'types' ? 'New alert type' : 'New alert';
     $('ea-acts').hidden = tab === 'catalog' || tab === 'types';
     $('ea-ackall').hidden = !fresh();
     drawAreas();
@@ -255,7 +263,7 @@
       if (e2?.notYet) toast(`${e2.name} can't be alerted on yet.`, e2.notYet);
       else if (listRule(e2)) openRule(listRule(e2));
       else turnOn(e2);
-    } else location.hash = '#settings/alerts';
+    } else R.alertTypes.open(data.types.find((t) => t.id === id), load);
   });
   $('ea-list').addEventListener('change', async (e) => {
     const t = e.target;
@@ -369,7 +377,7 @@
     }
   };
   $('ea-ackall').addEventListener('click', () => ack(null));
-  $('ea-new').addEventListener('click', () => openBuild());
+  $('ea-new').addEventListener('click', () => (tab === 'types' ? R.alertTypes.open(null, load) : openBuild()));
   document.addEventListener('rabbidlab:show', (e) => {
     if (e.detail[0] !== 'alerts') return;
     if (!data) R.skeleton($('ea-list'), 'grid', 6, { cols: 5 });
@@ -712,5 +720,5 @@
   });
 
   // edit: an alert's Edit window from anywhere, such as Settings, Alert rules; a save there says rabbidlab:alerts.
-  R.alerts = { can: may, me: openMe, about, pane, edit: async (id) => { if (!data) await load(); if (ruleOf(id)) openBuild(ruleOf(id)); } };
+  R.alerts = { can: may, me: openMe, about, pane, uses, edit: async (id) => { if (!data) await load(); if (ruleOf(id)) openBuild(ruleOf(id)); } };
 })();

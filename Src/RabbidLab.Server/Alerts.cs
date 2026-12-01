@@ -219,6 +219,13 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
     }
 
     /// <summary>The alert type new sensors and watched links start with.</summary>
+    /// <summary>The names of these notification channels, in their order, for a list that says where an alert type sends.</summary>
+    public List<string> ChannelNames(IEnumerable<string> ids)
+    {
+        var picks = channels.Picks();
+        return [.. ids.Select(id => picks.FirstOrDefault(p => p.Id == id).Name).Where(n => !string.IsNullOrEmpty(n))];
+    }
+
     public AlertType StartType()
     {
         lock (file.Gate)
@@ -814,7 +821,7 @@ public static class AlertsApi
         });
 
         // Deleting a type moves what used it to the one new sensors start with.
-        app.MapPost("/api/alerts/types/{id}/delete", (string id, HttpContext context, Alerts alerts, Sensors sensors, ActivityLog log) =>
+        app.MapPost("/api/alerts/types/{id}/delete", (string id, HttpContext context, Alerts alerts, Sensors sensors, EventAlerts events, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.SensorsAlerts) is { } refused)
             {
@@ -827,7 +834,8 @@ public static class AlertsApi
                 return Results.BadRequest(new { error = problem });
             }
             var moved = sensors.Retype(id, movedTo);
-            log.Record(context, "sensors", "alerts.type.delete", $"Deleted the alert type {name}. Moved {moved} sensor{(moved == 1 ? "" : "s")} to {alerts.Type(movedTo)?.Name}");
+            var alertsChanged = events.Retype(id, movedTo);
+            log.Record(context, "sensors", "alerts.type.delete", $"Deleted the alert type {name}. Moved {moved} sensor{(moved == 1 ? "" : "s")} to {alerts.Type(movedTo)?.Name}, and took it off {alertsChanged} alert{(alertsChanged == 1 ? "" : "s")}");
             return Results.Ok(new { moved, now = alerts.View(), counts = sensors.RuleCounts(), gather = sensors.Gathering() });
         });
 

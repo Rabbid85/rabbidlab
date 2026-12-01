@@ -400,6 +400,38 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
         return true;
     }
 
+    /// <summary>
+    /// An alert type is gone: the alerts that went through it stop, and one left with no alert type goes through
+    /// this one instead, so none ends up sent to nobody. How many changed.
+    /// </summary>
+    public int Retype(string from, string to)
+    {
+        int moved;
+        lock (rules.Gate)
+        {
+            var file = rules.Read();
+            var mine = file.Rules.Where(r => r.Types.Contains(from)).ToList();
+            foreach (var r in mine)
+            {
+                r.Types.RemoveAll(t => t == from);
+                if (r.Types.Count == 0)
+                {
+                    r.Types.Add(to);
+                }
+            }
+            moved = mine.Count;
+            if (moved > 0)
+            {
+                rules.Save(file);
+            }
+        }
+        if (moved > 0)
+        {
+            Changed?.Invoke();
+        }
+        return moved;
+    }
+
     /// <summary>Acknowledges these fired alerts, or every new one when ids is null; how many.</summary>
     public int Ack(IReadOnlyCollection<string>? ids, string by)
     {
@@ -1138,7 +1170,7 @@ public static class EventAlertsApi
         events = AlertEvents.All.Select(e => new { e.Id, e.Area, e.Name, e.Fixed, e.Fields, e.Severity, e.User, e.NotYet, e.Note, e.Times, e.Minutes, e.Per, e.Distinct }),
         rules = ea.Rules(),
         fired = ea.Fired(),
-        types = alerts.Types().Select(t => new { t.Id, t.Name, to = t.To.Count }),
+        types = alerts.Types().Select(t => new { t.Id, t.Name, t.After, t.Again, t.Back, to = t.To, sendTo = alerts.ChannelNames(t.To) }),
         start = alerts.StartType().Id, // what a new alert goes through, as new sensors do
         quiet = alerts.Quiet(DateTime.UtcNow),
         workflows = Runnable(flows).Select(f => new { f.Id, f.Name }),

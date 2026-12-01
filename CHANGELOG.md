@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.479 (2026-12-01)
+
+- Alerts: alert types are changed and added on the Alerts page. The Where alerts go tab lists each alert type with what it does: how long it waits, its reminders, the recovery alert and where it sends. Select one to change or delete it, or select New alert type. Before, this was only in Settings.
+- Alerts: deleting an alert type no longer leaves an alert sent to nobody. An alert that only went through the deleted type now goes through the default one.
+
 ## 1.1.478 (2026-12-01)
 
 - Alerts: the table has the same filter bar as the other lists. Search it, filter by Severity, Send to or State, add more filters, and save a filter to load again later. Each tab keeps its own filter.
