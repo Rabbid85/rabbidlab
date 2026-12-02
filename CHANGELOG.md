@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.495 (2026-12-02)
+
+- Network: a device shows what it serves and lets you open it. Its panel lists Open ports as a grid, a row for each way in with what it opens and one button: web pages open in a new tab, SSH, SFTP, FTP and Telnet go to the app this PC opens them with, Remote Desktop downloads a file to open, and a share copies its path. The list has a Services column with a tag for each, which opens it without opening the device.
+
 ## 1.1.494 (2026-12-02)
 
 - Search: the window has a preview at the right of what is highlighted, with its facts and what you can do to it. The right arrow moves into that list. Actions opens the thing in its own panel with its whole Actions menu open, and Reset password, Unlock account, Add members and Scan again go straight to it. Shapes: every oval count, badge, chip and switch is now a rounded rectangle. Fixed: icons in the side panel lists (Member of and others) sat left of the middle of their box, and the initials in a round picture were not in its middle.

@@ -187,9 +187,18 @@
 }
 
 /* The side panel: open ports, a line each. */
-.net-prow { gap: 14px; }
-.net-pnum { flex: none; width: 52px; color: var(--title); }
-.net-pname { flex: 1; min-width: 0; color: var(--text); font-size: 13.5px; }
+/* A device's open ports as a grid: a row for each way in, what it opens, and the same button at the end of each. */
+.net-ways { display: grid; }
+.net-way { display: grid; grid-template-columns: 56px minmax(0, 200px) minmax(0, 1fr) 76px; align-items: center; gap: 14px; min-height: 40px; padding: 0 6px; border-top: 1px solid var(--line); font-size: 13.5px; }
+.net-way.th { min-height: 32px; border-top: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+.net-way b { overflow: hidden; color: var(--title); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.net-pnum { color: var(--muted); font-size: 12.5px; }
+.net-opens { overflow: hidden; color: var(--text); font-size: 12.5px; white-space: nowrap; text-overflow: ellipsis; }
+.dw-body .dw-sec .net-way .small { justify-content: center; height: 28px; padding: 0; font-size: 12.5px; }
+/* The list's Services column: a tag for each service that can be opened. */
+.net-tags { display: inline-flex; gap: 5px; }
+.net-tag { height: 22px; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 11.5px; font-weight: 650; cursor: pointer; }
+.net-tag:hover { border-color: var(--accent); background: none; color: var(--title); }
 
 /* Settings › Network: the ranges are a grid that fills its section, and a row opens its Edit window. Add range, on the
    section's heading, is the app's small button. */

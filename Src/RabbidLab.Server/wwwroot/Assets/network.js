@@ -16,6 +16,28 @@
     445: 'SMB', 515: 'LPD printing', 554: 'RTSP video', 631: 'IPP printing', 902: 'VMware ESXi', 3389: 'Remote Desktop', 5000: 'Web (Synology DSM and others)',
     5001: 'Web, secure (Synology DSM and others)', 5985: 'WinRM', 8000: 'Web (alternate)', 8080: 'Web (alternate)', 9100: 'Raw printing (JetDirect)', 62078: 'Apple device sync' };
   const WEB = { 80: 'http', 443: 'https', 5000: 'http', 5001: 'https', 8000: 'http', 8080: 'http' };
+  // The ways into a device, by open port: the service's tag, what it opens ({ip} is the device's address) and how. web: a new
+  // tab. link: handed to whatever this PC opens such addresses with (an SSH or file transfer app). copy: a share's path,
+  // which a browser cannot open. rdp: a Remote Desktop file to open.
+  const WAYS = { 21: [['FTP', 'ftp://{ip}', 'link']], 22: [['SSH', 'ssh://{ip}', 'link'], ['SFTP', 'sftp://{ip}', 'link']], 23: [['Telnet', 'telnet://{ip}', 'link']], 80: [['HTTP', 'http://{ip}', 'web']],
+    443: [['HTTPS', 'https://{ip}', 'web']], 445: [['SMB', '\\\\{ip}', 'copy']], 554: [['RTSP', 'rtsp://{ip}', 'link']], 631: [['IPP', 'http://{ip}:631', 'web']], 3389: [['RDP', 'Remote Desktop file', 'rdp']],
+    5000: [['HTTP', 'http://{ip}:5000', 'web']], 5001: [['HTTPS', 'https://{ip}:5001', 'web']], 8000: [['HTTP', 'http://{ip}:8000', 'web']], 8080: [['HTTP', 'http://{ip}:8080', 'web']] };
+  const waysOf = (d) => d.ports.flatMap((p) => (WAYS[p] || []).map(([tag, to, how]) => ({ p, tag, name: tag === 'SFTP' ? 'SFTP' : PORT[p] || tag, to: to.replace('{ip}', d.ip), how })));
+  const useWay = (d, w) => {
+    if (!w) return;
+    if (w.how === 'web') window.open(w.to, '_blank', 'noopener');
+    else if (w.how === 'copy') (navigator.clipboard ? navigator.clipboard.writeText(w.to) : Promise.reject(new Error('no clipboard'))).then(() => toast('Path copied.', `${w.to}. Paste it into File Explorer.`), () => toast('Could not copy the path.', w.to, { tone: 'warn' }));
+    else if (w.how === 'rdp') {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([`full address:s:${d.ip}\r\nprompt for credentials:i:1\r\n`], { type: 'application/x-rdp' }));
+      a.download = `${String(d.name || d.ip).replace(/[^\w.-]+/g, '_')}.rdp`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast('Remote Desktop file downloaded.', `Open it to connect to ${d.ip}.`);
+    } else location.href = w.to;
+  };
+  // The list's Services column: a tag for each service that can be opened, once each.
+  const tagsOf = (d) => (d.online ? [...new Map(waysOf(d).filter((w) => w.tag !== 'SFTP').map((w) => [w.tag, w])).values()] : []);
   const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* not kept, then */ } };
 
   let data = null; // /api/network
@@ -61,6 +83,8 @@
       cell: (d) => (d.online && d.ping != null ? `<span class="mono">${d.ping} ms</span>` : `<span class="muted">${pingText(d)}</span>`) },
     { key: 'range', label: 'Range', w: 110, on: true, filter: true, get: (d) => rangeOf(d)?.name || '' },
     { key: 'kind', label: 'Type', w: 124, on: true, filter: true, get: (d) => kindOf(d)[0] },
+    { key: 'services', label: 'Services', w: 190, on: true, nofilter: true, get: (d) => tagsOf(d).length, text: (d) => tagsOf(d).map((w) => w.tag).join(', '),
+      cell: (d) => (tagsOf(d).length ? `<span class="net-tags">${tagsOf(d).map((w) => `<button type="button" class="net-tag" data-net-way="${esc(d.id)}:${w.tag}" data-tip="${esc(w.to)}">${w.tag}</button>`).join('')}</span>` : '<span class="muted">-</span>') },
     { key: 'vendor', label: 'Vendor', w: 140, on: true, filter: true, get: (d) => d.vendor || '' },
     { key: 'mac', label: 'MAC address', w: 140, on: true, nofilter: true, get: (d) => d.mac || '', cell: (d) => mono(d.mac) },
     { key: 'status', label: 'Status', w: 92, on: true, filter: true, get: (d) => ['New', 'Online', 'Offline'].indexOf(statusOf(d)), text: statusOf,
@@ -645,8 +669,14 @@
     const r = rangeOf(d);
     const managed = d.managed ? '<span class="state">Managed</span>' : noClient(d) ? '<span class="state waiting">Unmanaged</span>' : 'Unmanaged';
     const web = d.online ? d.ports.filter((p) => WEB[p]) : [];
-    const ports = d.ports.length ? `<div class="dw-list">${d.ports.map((p) => `<div class="mrow net-prow"><span class="mono net-pnum">${p}</span><span class="net-pname">${esc(PORT[p] || 'Unknown service')}</span>`
-      + `${WEB[p] && d.online ? `<a class="linkish" href="${WEB[p]}://${esc(d.ip)}${[80, 443].includes(p) ? '' : `:${p}`}" target="_blank" rel="noopener noreferrer">Open</a>` : ''}</div>`).join('')}</div>`
+    // A grid: a row for each way in (SSH and SFTP are two), what it opens, and the same button at the end of each.
+    const ways = waysOf(d);
+    const ports = d.ports.length ? `<div class="net-ways"><div class="net-way th"><span>Port</span><span>Service</span><span>Opens</span><span></span></div>${d.ports.map((p) => {
+      const mine = ways.filter((w) => w.p === p);
+      return (mine.length ? mine : [null]).map((w) => `<div class="net-way"><span class="mono net-pnum">${p}</span><b>${esc(w ? w.name : PORT[p] || 'Unknown service')}</b>`
+        + (w ? `<span class="mono net-opens">${esc(w.to)}</span>${d.online ? `<button type="button" class="small" data-net-use="${ways.indexOf(w)}">${w.how === 'copy' ? 'Copy' : 'Open'}</button>` : '<span></span>'}`
+          : '<span class="muted">Nothing to open</span><span></span>') + '</div>').join('');
+    }).join('')}</div>`
       : `<p class="muted dw-empty">${d.online ? 'None of the common ports checked are open.' : 'Not checked: the device did not answer the last scan.'}</p>`;
     const why = [d.why, d.custom && d.kind !== d.detected ? `The scan detected ${(KIND[d.detected] || KIND.unknown)[0].toLowerCase()}; the type was changed with Edit.` : ''].filter(Boolean).join(' ');
     panel.body.innerHTML = `<div class="dw-head"><span class="pic dw-pic net-pic"${tone(d.kind)}>${svg(k[1])}</span><div class="dw-name"><h2 id="dw-title">${esc(nameOf(d))}</h2>`
@@ -687,6 +717,7 @@
     else if (on('data-net-pc')) openPc(d.client);
     else if (on('data-net-client')) location.hash = '#seats/deploy';
     else if (on('data-net-web')) { const p = Number(on('data-net-web').dataset.netWeb); window.open(`${WEB[p]}://${d.ip}${[80, 443].includes(p) ? '' : `:${p}`}`, '_blank', 'noopener'); }
+    else if (on('data-net-use')) useWay(d, waysOf(d)[Number(on('data-net-use').dataset.netUse)]);
   });
   panel.el.addEventListener('close', () => mark());
 
@@ -730,6 +761,9 @@
     }
     const m = e.target.closest('[data-net-more]');
     if (m) { rowMenu(m, devOf(m.dataset.netMore)); return; }
+    // A tag in Services opens that service without opening the device.
+    const way = e.target.closest('[data-net-way]');
+    if (way) { const [id, tag] = way.dataset.netWay.split(':'); const d = devOf(id); if (d) useWay(d, tagsOf(d).find((w) => w.tag === tag)); return; }
     if (e.target.closest('input, button, a')) return;
     const row = e.target.closest('[data-net-row]');
     if (row) rowClick(row.dataset.netRow);
