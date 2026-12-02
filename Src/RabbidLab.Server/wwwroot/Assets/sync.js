@@ -1,6 +1,7 @@
 // Sync (Directory): every domain controller with every other, then Microsoft 365 through Entra Connect (SyncRun.cs).
-// The page: Sync all, Sync DCs and Sync Microsoft 365 with Delta or Full, each DC and Microsoft 365 with the flask and
-// its line, then every copy seen, newest first. Every row opens the side panel, where a failure says why and can retry.
+// The page: Sync all, Sync DCs and Sync Microsoft 365 with Delta or Full (the last two only where Entra Connect was found
+// in the domain), then two grids (grid.js): each DC and Microsoft 365 with the flask and its line, and every change seen,
+// newest first. Every row opens the side panel, where a failure says why and can retry.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, panel, toast, get, send, when, where, head, clock: time, count: plural, section, none, qa } = R;
@@ -15,7 +16,6 @@
   let filter = 'all';
   let timer = null;
   let wasRunning = false;
-  let clip = 0;
 
   const at = (iso) => (iso && new Date(iso).toDateString() === new Date().toDateString() ? time(iso) : when(iso));
   const strip = (pairs) => `<div class="dw-strip">${pairs.map(([l, v]) => `<div><span class="l">${l}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>`;
@@ -24,9 +24,8 @@
   const missingSomewhere = (c) => dcNames().some((n) => c.places[n] === 'pending');
 
   // The flask fills with the part's progress, then gives way to a tick or a cross; the line along the row's foot does the same.
-  const flask = () => {
-    clip++;
-    return `<span class="sy-ind"><svg class="fk-svg" viewBox="0 0 24 24"><defs><clipPath id="sy-fk-${clip}"><path d="${FLASK_IN}"/></clipPath></defs><g clip-path="url(#sy-fk-${clip})">`
+  const flask = (id) => {
+    return `<span class="sy-ind"><svg class="fk-svg" viewBox="0 0 24 24"><defs><clipPath id="${id}"><path d="${FLASK_IN}"/></clipPath></defs><g clip-path="url(#${id})">`
       + `<rect class="fk-liq" x="0" y="0" width="24" height="24"/><circle class="fk-b" cx="10.6" cy="19" r="1"/><circle class="fk-b b2" cx="13.6" cy="19.4" r=".8"/></g><path class="fk-glass" d="${FLASK}"/></svg>`
       + `${svg('check', 'sy-ok')}${svg('x', 'sy-bad')}</span>`;
   };
@@ -65,7 +64,17 @@
     $('sync-state').textContent = data.running ? 'Sync in progress.' : waiting ? `${plural(waiting, 'change')} pending replication.` : 'All domain controllers are in sync.';
     $('sync-n-waiting').textContent = String(waiting);
     $('sync-n-dcs').textContent = `${reachable} of ${data.dcs.length}`;
-    $('sync-n-m365').textContent = data.m365?.at ? at(data.m365.at) : data.m365 ? 'Not yet' : 'Not set up';
+    // What the check for a sync to Entra ID found in the domain (SyncScan.cs EntraSync): Entra Connect, with when it last
+    // synced from here; Entra Cloud Sync, which runs by itself; or neither.
+    const kind = data.entra?.kind || '';
+    $('sync-lead').textContent = kind === 'connect' ? 'Replicate changes between your domain controllers and sync to Microsoft 365.'
+      : kind === 'cloud' ? 'Replicate changes between your domain controllers. Entra Cloud Sync sends them to Microsoft 365.' : 'Replicate changes between your domain controllers.';
+    $('sync-l-m365').textContent = kind === 'connect' ? 'Last Microsoft 365 sync' : 'Sync to Entra ID';
+    const n = $('sync-n-m365');
+    n.textContent = kind === 'connect' ? (data.m365?.at ? at(data.m365.at) : 'Not yet') : kind === 'cloud' ? 'Cloud Sync' : 'None found';
+    n.parentElement.dataset.tip = kind === 'connect' ? `Entra Connect on ${data.entra.server}${data.entra.tenant ? `, to ${data.entra.tenant}` : ''}.`
+      : kind === 'cloud' ? 'The service account of Entra Cloud Sync was found in this domain. It syncs by itself, about every 2 minutes.'
+        : 'Checked this domain for Entra Connect (its MSOL_ account) and Entra Cloud Sync (its service account). Neither was found.';
     $('rail-sync-dot').hidden = !data.dcs.some((d) => d.s === 'bad');
   };
 
@@ -74,8 +83,9 @@
     const why = !has('ad.change') ? 'Your role does not include syncing.' : !data.canSync ? 'Set up the service account first.' : '';
     const dcWhy = why || (!data.windows ? 'Syncing domain controllers requires Rabbid Lab on Windows.' : '');
     const btn = (run, cls, icon, label, off) => `<button type="button" class="${cls}" data-sy-run="${run}"${off ? ` disabled data-tip="${esc(off)}"` : ''}>${svg(icon)}${label}</button>`;
-    return `<div class="sy-acts">${btn('all', 'primary sy-btn', 'refresh', 'Sync all', data.running ? 'A sync is running.' : dcWhy)}`
-      + `${btn('dcs', 'sy-btn sy-btn2', 'server', 'Sync DCs', data.running ? 'A sync is running.' : dcWhy)}`
+    // Without Entra Connect there is one sync, the domain controllers': Sync all would do the same.
+    return `<div class="sy-acts">${data.m365 ? btn('all', 'primary sy-btn', 'refresh', 'Sync all', data.running ? 'A sync is running.' : dcWhy) : ''}`
+      + `${btn('dcs', data.m365 ? 'sy-btn sy-btn2' : 'primary sy-btn', data.m365 ? 'server' : 'refresh', 'Sync DCs', data.running ? 'A sync is running.' : dcWhy)}`
       + `${data.m365 ? btn('m365', 'sy-btn sy-btn2', 'cloud', 'Sync Microsoft 365', data.running ? 'A sync is running.' : why) : ''}<span class="grow"></span>`
       + (data.m365 ? `<span class="sy-type"><span class="sy-typel">Microsoft 365</span><span class="sy-seg" role="group" aria-label="Microsoft 365 sync type">`
         + `<button type="button" data-sy-type="delta" aria-pressed="${type === 'delta'}" data-tip="Syncs only what changed. Usually under a minute.">Delta</button>`
@@ -84,50 +94,88 @@
       + (type === 'full' && data.m365 ? `<p class="sy-info">${svg('alert')}<span>A <b>full sync</b> re-imports every object from AD and Entra ID and re-applies every sync rule. It can take minutes on a small domain or hours on a large one, and other syncs wait until it finishes. Use it after changing sync rules or filtering, or when sync is stuck.</span></p>` : '');
   };
 
-  const statusRow = (key, title, sub) => `<div class="sy-row" data-sy-open="${esc(key)}" data-s="idle">${flask()}<span class="sy-name"><b>${esc(title)}</b></span>`
-    + `<span class="sy-where">${esc(sub)}</span><span class="sy-st"><span class="sy-lab"></span></span><span class="sy-ln"><i></i></span></div>`;
-
-  const feedLine = (e) => {
-    const word = e.s === 'bad' ? 'Failed' : e.s === 'notyet' ? 'Not replicated yet' : e.m ? 'Exported' : 'Replicated';
-    return `<div class="sy-fl" data-sy-open="feed:${esc(e.id)}" data-s="${esc(e.s)}"><small>${esc(at(e.at))}</small><span class="sy-flr">${esc(e.from)} → ${esc(e.to)}</span>`
-      + `<span class="sy-obj">${svg(ICON[e.kind] || 'list')}<b>${esc(e.name)}</b></span><span class="sy-what">${esc(e.what)}</span>`
-      + `<span class="sy-cell" data-s="${esc(e.s)}">${svg(e.s === 'bad' ? 'x' : e.s === 'notyet' ? 'alert' : 'check')}<span>${word}</span></span></div>`;
-  };
-
-  // Every change in the window, whether or not anything had to be copied: where it was made, what it is, how many DCs have it.
+  // --- The two lists, as grids (grid.js) ----------------------------------------------------------------------------
+  // The domain controllers, and Microsoft 365 where Entra Connect was found. The flask and the row's line are painted
+  // after the grid has drawn, so a row is not drawn again while its sync runs.
   const has1 = (p) => p === 'origin' || p === 'ok';
-  const changeLine = (c) => {
+  const ms = (iso) => new Date(iso).getTime();
+  const dcPicked = new Set();
+  const feedPicked = new Set();
+  const tick = (attr, key, label, set) => `<label class="tk"><input type="checkbox" data-sy-${attr}="${esc(key)}" aria-label="Select ${esc(label)}"${set.has(key) ? ' checked' : ''}></label>`;
+  const tickAll = (attr) => `<label class="tk"><input type="checkbox" data-sy-${attr}-all aria-label="Select all"></label>`;
+  const dcList = () => [...data.dcs.map((d) => ({ key: `dc:${d.name}`, name: d.name, where: [d.site, d.readOnly ? 'read-only' : ''].filter(Boolean).join(', ') || d.host, part: d, label: d.label })),
+    ...(data.m365 ? [{ key: 'm365', name: 'Microsoft 365', where: `Entra Connect on ${data.m365.server}`, part: data.m365, label: m365Label(data.m365) }] : [])];
+  const DC_COLS = [
+    { key: 'name', label: 'Domain controller', w: 260, fixed: true, get: (r) => r.name, cell: (r) => `<span class="sy-name">${flask(`sy-fk-${r.key.replace(/\W/g, '-')}`)}<b class="ell">${esc(r.name)}</b></span>` },
+    { key: 'where', label: 'Where', w: 260, on: true, get: (r) => r.where },
+    { key: 'state', label: 'State', w: 340, on: true, get: (r) => r.label, word: (r) => r.label, cell: () => '<span class="sy-st"><span class="sy-lab"></span></span>' },
+  ];
+  // Every change in the window: a copy made from here, or a change that reached every DC without one (where it was
+  // made, what it is, how many DCs have it).
+  const feedList = () => {
     const names = dcNames();
-    const n = names.filter((x) => has1(c.places[x])).length;
-    const s = n === names.length ? 'ok' : names.some((x) => c.places[x] === 'pending') ? 'pending' : 'unknown';
-    return `<div class="sy-fl" data-sy-open="chg:${esc(c.id)}" data-s="${s}"><small>${esc(at(c.at))}</small><span class="sy-flr">${esc(c.on || 'Unknown DC')}</span>`
-      + `<span class="sy-obj">${svg(ICON[c.kind] || 'list')}<b>${esc(c.name)}</b></span><span class="sy-what">${esc(c.what)}</span>`
-      + `<span class="sy-cell" data-s="${s}">${svg(s === 'ok' ? 'check' : s === 'pending' ? 'history' : 'alert')}<span>${n === names.length ? 'Replicated to all DCs' : `Replicated to ${n} of ${names.length} DCs`}</span></span></div>`;
-  };
-
-  const drawFeed = () => {
-    const box = $('sy-feed');
-    if (!box) return;
-    // The copies made from here, and each change that reached every DC without one, newest first.
     const copied = new Set((data.feed || []).map((e) => e.change));
-    const lines = [...(data.feed || []).map((e) => ({ at: e.at, kind: e.kind, bad: e.s !== 'ok', html: () => feedLine(e) })),
-      ...(data.changes || []).filter((c) => !copied.has(c.id)).map((c) => ({ at: c.at, kind: c.kind, bad: dcNames().some((n) => c.places[n] === 'pending'), html: () => changeLine(c) }))]
-      .filter((x) => filter === 'all' || (filter === 'bad' ? x.bad : x.kind === filter)).sort((a, b) => (a.at < b.at ? 1 : -1));
-    box.innerHTML = lines.map((x) => x.html()).join('')
-      || `<p class="muted sy-none">${filter === 'all' ? 'No changes in the last day.' : 'Nothing here.'}</p>`;
+    return [...(data.feed || []).map((e) => ({ key: `feed:${e.id}`, at: e.at, kind: e.kind, bad: e.s !== 'ok', where: `${e.from} → ${e.to}`, name: e.name, what: e.what, s: e.s,
+      word: e.s === 'bad' ? 'Failed' : e.s === 'notyet' ? 'Not replicated yet' : e.m ? 'Exported' : 'Replicated', icon: e.s === 'bad' ? 'x' : e.s === 'notyet' ? 'alert' : 'check' })),
+    ...(data.changes || []).filter((c) => !copied.has(c.id)).map((c) => {
+      const n = names.filter((x) => has1(c.places[x])).length;
+      const s = n === names.length ? 'ok' : names.some((x) => c.places[x] === 'pending') ? 'pending' : 'unknown';
+      return { key: `chg:${c.id}`, at: c.at, kind: c.kind, bad: s === 'pending', where: c.on || 'Unknown DC', name: c.name, what: c.what, s,
+        word: n === names.length ? 'Replicated to all DCs' : `Replicated to ${n} of ${names.length} DCs`, icon: s === 'ok' ? 'check' : s === 'pending' ? 'history' : 'alert' };
+    })].filter((x) => filter === 'all' || (filter === 'bad' ? x.bad : x.kind === filter));
   };
-
-  // The rows stay put while a sync runs, so the flask and line move smoothly; only a different set of DCs draws them again.
-  const drawRows = () => {
-    const grid = $('sy-rows');
-    const keys = [...data.dcs.map((d) => `dc:${d.name}`), ...(data.m365 ? ['m365'] : [])];
-    if (grid.dataset.keys !== keys.join('|')) {
-      grid.dataset.keys = keys.join('|');
-      grid.innerHTML = data.dcs.map((d) => statusRow(`dc:${d.name}`, d.name, [d.site, d.readOnly ? 'read-only' : ''].filter(Boolean).join(', ') || d.host)).join('')
-        + (data.m365 ? statusRow('m365', 'Microsoft 365', `Entra Connect on ${data.m365.server}`) : '');
+  const FEED_COLS = [
+    { key: 'when', label: 'When', w: 150, on: true, nogroup: true, get: (r) => ms(r.at), text: (r) => r.at, cell: (r) => `<span class="muted ell">${esc(at(r.at))}</span>` },
+    { key: 'where', label: 'Where', w: 180, on: true, get: (r) => r.where },
+    { key: 'name', label: 'Name', w: 240, fixed: true, get: (r) => r.name, cell: (r) => `<span class="sy-obj">${svg(ICON[r.kind] || 'list')}<b>${esc(r.name)}</b></span>` },
+    { key: 'what', label: 'Change', w: 360, on: true, get: (r) => r.what },
+    { key: 'result', label: 'Result', w: 210, on: true, get: (r) => r.word, cell: (r) => `<span class="sy-cell" data-s="${esc(r.s)}">${svg(r.icon)}<span>${esc(r.word)}</span></span>` },
+  ];
+  // Made when the page's cards are (again): a grid listens on its own table.
+  let dcGrid = null;
+  let feedGrid = null;
+  const makeGrids = () => {
+    dcGrid = R.grid({ el: $('sy-rows'), store: 'rabbidlab.sync', key: 'dcs', cols: DC_COLS,
+      lead: { w: 18, head: tickAll('dc'), cell: (r) => tick('dc', r.key, r.name, dcPicked) }, tail: { w: 8, cell: () => '<span class="sy-ln"><i></i></span>' },
+      row: (r) => ` data-sy-open="${esc(r.key)}" data-s="idle"`, rowClass: (r) => (dcPicked.has(r.key) ? 'picked' : ''), empty: 'No domain controllers found.',
+      redraw: () => draw(), picked: () => dcPicked.size });
+    feedGrid = R.grid({ el: $('sy-feed'), store: 'rabbidlab.sync', key: 'changes', cols: FEED_COLS, sort: { key: 'when', dir: -1 },
+      lead: { w: 18, head: tickAll('chg'), cell: (r) => tick('chg', r.key, r.name, feedPicked) },
+      row: (r) => ` data-sy-open="${esc(r.key)}"`, rowClass: (r) => (feedPicked.has(r.key) ? 'picked' : ''), empty: () => (filter === 'all' ? 'No changes in the last day.' : 'No changes of this kind.'),
+      redraw: () => draw(), picked: () => feedPicked.size });
+  };
+  // The ticks and each list's Actions, with how many are ticked.
+  const actButton = (id, tip) => `<button type="button" class="small" id="${id}" aria-haspopup="menu" disabled data-tip="${tip}">Actions<b class="cnt" hidden></b>${svg('chevron-down', 'chev')}</button>`;
+  const drawTicks = () => {
+    for (const [table, attr, set, button, tip, grid] of [['sy-rows', 'syDc', dcPicked, 'sy-dc-act', 'Select rows first', dcGrid], ['sy-feed', 'syChg', feedPicked, 'sy-feed-act', 'Select changes first', feedGrid]]) {
+      R.grid.ticks($(table), attr, set);
+      const b = $(button);
+      b.disabled = !set.size;
+      b.dataset.tip = set.size ? '' : tip;
+      b.querySelector('.cnt').hidden = !set.size;
+      b.querySelector('.cnt').textContent = set.size;
+      grid.recount();
     }
-    for (const d of data.dcs) paint(grid.querySelector(`[data-sy-open="dc:${CSS.escape(d.name)}"]`), d, d.label);
-    if (data.m365) paint(grid.querySelector('[data-sy-open="m365"]'), data.m365, m365Label(data.m365));
+  };
+  const openActs = (button) => {
+    const dcs = button.id === 'sy-dc-act';
+    const [set, grid, list, file] = dcs ? [dcPicked, dcGrid, dcList, 'sync-domain-controllers-selected'] : [feedPicked, feedGrid, feedList, 'sync-changes-selected'];
+    R.actions.open(button, { items: [{ act: 'export', label: 'Export selected' }, { act: 'clear', label: 'Clear selection' }],
+      pick: (act) => { if (act === 'export') grid.csv(grid.sorted(list().filter((r) => set.has(r.key))), file); else { set.clear(); drawTicks(); } } });
+  };
+  const drawLists = () => {
+    const dcs = dcList();
+    const feed = feedList();
+    for (const [set, list] of [[dcPicked, dcs], [feedPicked, feed]]) [...set].forEach((k) => { if (!list.some((r) => r.key === k)) set.delete(k); });
+    dcGrid.tools($('sy-dc-tools'));
+    dcGrid.draw(dcs);
+    for (const r of dcs) {
+      const row = $('sy-rows').querySelector(`[data-sy-open="${CSS.escape(r.key)}"]`);
+      if (row) paint(row, r.part, r.label);
+    }
+    feedGrid.tools($('sy-feed-tools'));
+    feedGrid.draw(feed);
+    drawTicks();
   };
 
   const draw = () => {
@@ -136,9 +184,11 @@
     const changes = data.changes || [];
     const waiting = changes.filter(missingSomewhere).length;
     if (!body.querySelector('#sy-rows')) {
-      body.innerHTML = '<div class="gcard sy-card"><div class="sy-head"><h2 id="sy-title"></h2><p class="muted" id="sy-sub"></p></div><div id="sy-acts"></div><div class="sy-table"><div class="sy-th sy-th-rows"><span></span><span>Domain controller</span><span>Where</span><span>State</span></div><div class="sy-rows" id="sy-rows"></div></div></div>'
-        + '<div class="gcard"><div class="gbar"><span class="sy-gtitle" id="sy-ftitle">Recent changes</span><span class="grow"></span><span class="sy-seg" id="sy-filters"></span></div>'
-        + '<div class="sy-th sy-th-fl"><span>When</span><span>Where</span><span>Name</span><span>Change</span><span>Result</span></div><div class="sy-feed" id="sy-feed"></div></div>';
+      body.innerHTML = '<div class="gcard sy-card"><div class="sy-head"><h2 id="sy-title"></h2><p class="muted" id="sy-sub"></p></div><div id="sy-acts"></div>'
+        + `<div class="gbar">${actButton('sy-dc-act', 'Select rows first')}<div id="sy-dc-tools"></div></div><div class="table adt drows sy-dcs" id="sy-rows"></div></div>`
+        + `<div class="gcard"><div class="gbar"><span class="sy-gtitle" id="sy-ftitle">Recent changes</span>${actButton('sy-feed-act', 'Select changes first')}<span class="sy-seg" id="sy-filters"></span><div id="sy-feed-tools"></div></div>`
+        + '<div class="table adt drows" id="sy-feed"></div></div>';
+      makeGrids();
     }
     $('sy-title').textContent = waiting ? `${plural(waiting, 'change')} pending replication` : 'All domain controllers are in sync';
     // The list keeps a day of changes, or more when a DC has been missing some for longer.
@@ -146,8 +196,7 @@
     $('sy-sub').textContent = `${changes.length ? plural(changes.length, 'change') : 'No changes'} ${span}${data.more ? ', the newest 300 shown' : ''}.${data.last ? ` Last sync at ${at(data.last)}.` : ''}`;
     $('sy-acts').innerHTML = actions();
     $('sy-filters').innerHTML = FILTERS.map(([v, t]) => `<button type="button" data-sy-filter="${v}" aria-pressed="${filter === v}">${t}</button>`).join('');
-    drawRows();
-    drawFeed();
+    drawLists();
     drawHero();
     if (panel.is('sync') && openKey) openPanel(openKey, true);
     else mark('');
@@ -283,6 +332,18 @@
   };
 
   $('page-sync').addEventListener('click', (e) => {
+    // A tick, then a list's Actions; anything else on a row opens it.
+    for (const [id, attr, set] of [['sy-rows', 'syDc', dcPicked], ['sy-feed', 'syChg', feedPicked]]) {
+      const table = $(id);
+      if (!table?.contains(e.target)) continue;
+      const ticked = R.grid.tick(e, table, attr, set);
+      if (ticked !== null) {
+        if (ticked) drawTicks();
+        return;
+      }
+    }
+    const acts = e.target.closest('#sy-dc-act, #sy-feed-act');
+    if (acts) { openActs(acts); return; }
     const t = e.target.closest('[data-sy-run], [data-sy-type], [data-sy-filter], [data-sy-open]');
     if (!t || t.disabled) return;
     if (t.dataset.syRun) run(t.dataset.syRun);

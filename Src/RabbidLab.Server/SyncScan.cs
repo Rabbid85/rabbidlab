@@ -372,15 +372,29 @@ public sealed partial class DirectoryTools
         }
     }
 
-    /// <summary>The server Entra Connect runs on, from its MSOL_ account in Active Directory; null when it isn't set up.</summary>
-    public async Task<string?> EntraServer(CancellationToken stop)
+    /// <summary>
+    /// The sync from this domain to Entra ID, as its accounts in Active Directory say: Entra Connect (its server and tenant,
+    /// from its MSOL_ account) or, without one, Entra Cloud Sync (the group managed service account its agents run as).
+    /// Null when there is neither.
+    /// </summary>
+    public async Task<SyncEntra.Found?> EntraSync(CancellationToken stop)
     {
         using var ldap = await Open(stop);
         var rows = await ldap.Find(ldap.BaseDn, "(&(objectCategory=person)(objectClass=user)(sAMAccountName=MSOL_*))", true,
             ["description", "userAccountControl", "lastLogonTimestamp"], 20, stop);
-        return rows.Where(r => ((r.Number("userAccountControl") ?? 0) & Disabled) == 0).OrderByDescending(r => r.Number("lastLogonTimestamp") ?? 0)
-            .Select(r => SyncEntra.Server(r.Text("description"))).FirstOrDefault(s => s is not null);
+        var connect = rows.Where(r => ((r.Number("userAccountControl") ?? 0) & Disabled) == 0).OrderByDescending(r => r.Number("lastLogonTimestamp") ?? 0)
+            .Select(r => SyncEntra.Connect(r.Text("description"))).FirstOrDefault(c => c is not null);
+        if (connect is not null)
+        {
+            return connect;
+        }
+        var agents = await ldap.Find(ldap.BaseDn, "(&(objectClass=msDS-GroupManagedServiceAccount)(|(sAMAccountName=provAgentgMSA*)(sAMAccountName=pGMSA_*)))", true,
+            ["sAMAccountName", "userAccountControl"], 5, stop);
+        return agents.Any(r => ((r.Number("userAccountControl") ?? 0) & Disabled) == 0 && SyncEntra.CloudSyncAccount(r.Text("sAMAccountName"))) ? new SyncEntra.Found("cloud", null, null) : null;
     }
+
+    /// <summary>The server Entra Connect runs on, from its MSOL_ account in Active Directory; null when it isn't set up.</summary>
+    public async Task<string?> EntraServer(CancellationToken stop) => (await EntraSync(stop)) is { Kind: "connect" } found ? found.Server : null;
 
     // A connection to one domain controller, as the service account (or this computer, read-only).
     private async Task<ILdap> OpenOn(DirectoryToolsFile f, string host, CancellationToken stop)

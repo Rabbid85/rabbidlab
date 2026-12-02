@@ -164,8 +164,9 @@ public sealed class NetworkScanTests : IDisposable
         await scan.Run("admin");
 
         Assert.Equal(["10.10.1.1", "10.10.1.2", "10.10.1.3", "10.10.1.4", "10.10.1.5", "10.10.1.6"], net.Pinged.Select(p => p.Ip));
-        // Six turns are five paces apart at least: a timer may wake late, never early.
-        Assert.True(System.Diagnostics.Stopwatch.GetElapsedTime(net.Pinged[0].At, net.Pinged[^1].At) >= TimeSpan.FromMilliseconds(95));
+        // Six turns are five paces apart (100 ms). A turn may start up to 4 ms before its time (the scan does not wait for
+        // less), and the first is timed a moment after the scan began, so this allows a fifth of that; unpaced, it is about 0.
+        Assert.True(System.Diagnostics.Stopwatch.GetElapsedTime(net.Pinged[0].At, net.Pinged[^1].At) >= TimeSpan.FromMilliseconds(80));
     }
 
     [Fact]

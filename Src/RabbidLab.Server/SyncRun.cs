@@ -92,6 +92,20 @@ public static partial class SyncEntra
     public static string? Server(string? description) =>
         description is not null && Running().Match(description) is { Success: true } m ? m.Groups[1].Value.ToUpperInvariant() : null;
 
+    /// <summary>A sync from the domain to Entra ID that was found: "connect" (Entra Connect, with its server and tenant) or "cloud" (Entra Cloud Sync).</summary>
+    public sealed record Found(string Kind, string? Server, string? Tenant);
+
+    /// <summary>The tenant in an MSOL_ account's description: "… configured to synchronize to tenant contoso.onmicrosoft.com.".</summary>
+    public static string? Tenant(string? description) =>
+        description is not null && ToTenant().Match(description) is { Success: true } m ? m.Groups[1].Value.TrimEnd('.').ToLowerInvariant() : null;
+
+    /// <summary>Entra Connect, from its MSOL_ account's description; null when the description doesn't name a server.</summary>
+    public static Found? Connect(string? description) => Server(description) is { } server ? new Found("connect", server, Tenant(description)) : null;
+
+    /// <summary>Whether a group managed service account is the one Entra Cloud Sync's agents run as (provAgentgMSA by default, pGMSA_ and an id from older agents).</summary>
+    public static bool CloudSyncAccount(string? sam) =>
+        sam is not null && (sam.StartsWith("provAgentgMSA", StringComparison.OrdinalIgnoreCase) || sam.StartsWith("pGMSA_", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>
     /// Waits for a sync that's already going, starts one (Delta, or Initial for full), waits for it to finish, then says
     /// how it went as one RESULT line of JSON: the runs since it started, with what each sent to Entra ID.
@@ -166,6 +180,9 @@ public static partial class SyncEntra
 
     [GeneratedRegex(@"running on computer\s+([A-Za-z0-9][A-Za-z0-9-]{0,62})", RegexOptions.IgnoreCase)]
     private static partial Regex Running();
+
+    [GeneratedRegex(@"synchronize to tenant\s+([A-Za-z0-9][A-Za-z0-9.-]*)", RegexOptions.IgnoreCase)]
+    private static partial Regex ToTenant();
 }
 
 /// <summary>A copy the sync saw happen, or fail: a change, from where it was made to a domain controller or Microsoft 365.</summary>
@@ -225,6 +242,7 @@ public sealed class SyncEngine(DirectoryTools tools, IReplicator replicator, Dev
     private readonly Lock gate = new();
     private Live? run; // the sync going, or the last one
     private (DateTime At, List<SyncDc> Dcs, SyncScan Scan, string? Entra)? seen;
+    private SyncEntra.Found? found; // the sync to Entra ID the last scan found in the domain, if any
 
     /// <summary>A domain controller or Microsoft 365 while it syncs: its state, how far (0 to 1), what to say, and what went wrong.</summary>
     private sealed class Part
@@ -338,6 +356,7 @@ public sealed class SyncEngine(DirectoryTools tools, IReplicator replicator, Dev
                 scan.More,
                 Dcs = dcs.Select(d => DcView(d, scan, recent)),
                 M365 = M365View(entra, client, f, recent),
+                Entra = found is null ? null : new { found.Kind, found.Server, found.Tenant },
                 Changes = scan.Changes.Select(c => new { c.Id, c.Kind, c.Name, c.Sub, c.What, c.Details, c.On, c.At, Places = Places(c, f) }),
                 Feed = f.Feed.Take(200),
             };
@@ -357,10 +376,10 @@ public sealed class SyncEngine(DirectoryTools tools, IReplicator replicator, Dev
     {
         var (_, dcs) = await tools.SyncDcs(stop);
         var scan = await tools.SyncScan(dcs, Since(file.Read()), stop);
-        string? entra = null;
+        SyncEntra.Found? sync = null;
         try
         {
-            entra = await tools.EntraServer(stop);
+            sync = await tools.EntraSync(stop);
         }
         catch (Exception e) when (e is LdapRefused or DirectoryProblem)
         {
@@ -368,7 +387,8 @@ public sealed class SyncEngine(DirectoryTools tools, IReplicator replicator, Dev
         }
         lock (gate)
         {
-            seen = (DateTime.UtcNow, dcs, scan, entra);
+            seen = (DateTime.UtcNow, dcs, scan, sync is { Kind: "connect" } ? sync.Server : null);
+            found = sync;
         }
     }
 

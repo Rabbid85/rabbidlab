@@ -1,5 +1,6 @@
-/* Sync (sync.js): one card with the three syncs and a row for each domain controller and Microsoft 365, then the feed of
-   every copy. One column. Each row has the flask, which fills and then gives way to a tick or a cross, and a line along its foot. */
+/* Sync (sync.js): one card with the syncs and a grid of the domain controllers (and Microsoft 365), then a grid of every
+   change. One column. A domain controller's row has the flask, which fills and then gives way to a tick or a cross, and a
+   line along its foot. */
 .sync-body { display: grid; gap: 14px; padding: 24px var(--side, 44px) 48px; }
 .sync-body > .gcard { margin-top: 0; }
 #page-sync .grow { flex: 1; }
@@ -31,24 +32,13 @@
 .sy-info svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: #F2BE6B; }
 .sy-info b { color: #fff; }
 
-/* Column names over each list, as on the console's grids, so the words line up under something. */
-.sy-th { display: grid; align-items: center; gap: 12px; min-height: 34px; padding: 0 16px; border-top: 1px solid var(--line); background: #0E1019; color: var(--muted); font-size: 12px; font-weight: 650; }
-.sy-th-rows { grid-template-columns: 30px 200px 210px minmax(0, 1fr); }
-.sy-th-fl { grid-template-columns: 70px 160px 210px minmax(0, 1fr) 170px; }
-.sy-th + .sy-rows { border-top: 1px solid var(--line); }
-.sy-th + .sy-feed > .sy-fl:first-child { border-top-color: var(--line); }
-
-/* A row for each domain controller and Microsoft 365. */
-.sy-rows { display: grid; border-top: 1px solid var(--line); }
-.sy-row { position: relative; display: grid; grid-template-columns: 30px 200px 210px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 52px; padding: 6px 16px;
-  border-top: 1px solid var(--line); cursor: pointer; }
-.sy-row:first-child { border-top: 0; }
-.sy-row:hover, .sy-fl:hover { background: #151826; }
-.sy-row.on, .sy-fl.on { background: #1A1D2B; }
-.sy-row > span { position: relative; z-index: 1; min-width: 0; }
-.sy-name b { display: block; color: #fff; font-size: 13.5px; font-weight: 600; }
-.sy-name b, .sy-where, .sy-what { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.sy-where, .sy-what { color: #A9ADC2; font-size: 13px; }
+/* The lists are grids (grid.js), each with its bar. A row for each domain controller and Microsoft 365: the flask before
+   the name, the state's words, and the line along the row's foot. */
+.sy-card > .gbar { padding-block: 0; }
+.sy-dcs .tr { position: relative; }
+.sy-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sy-name b { min-width: 0; color: var(--title); font-weight: 600; }
+#sy-filters { flex: none; }
 .sy-st { display: flex; align-items: center; min-width: 0; }
 .sy-lab { overflow: hidden; color: #8A8FA8; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; transition: color .25s; }
 [data-s="run"] .sy-lab { color: #E6E8F2; }
@@ -74,19 +64,14 @@
 [data-s="idle"] .fk-glass, [data-s="wait"] .fk-glass { stroke: #3A3E55; }
 [data-s="idle"] .sy-ind .fk-svg { opacity: .55; }
 /* Going back to empty, or starting again, jumps there: the flask and the line never run backwards. */
-.sy-row.snap .fk-liq, .sy-row.snap .sy-ln i { transition: none; }
+.sy-dcs .tr.snap .fk-liq, .sy-dcs .tr.snap .sy-ln i { transition: none; }
 /* The line along the row's foot: it grows with the flask, turns green and fades, or stops red. */
-.sy-row > .sy-ln { position: absolute; left: 0; right: 0; bottom: 0; z-index: 0; height: 2px; }
+.sy-dcs .sy-ln { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none; }
 .sy-ln i { display: block; width: 0; height: 100%; background: var(--accent-soft); transition: width 1s linear; }
 [data-s="ok"] .sy-ln i { background: var(--ok); opacity: 0; transition: opacity .8s .5s, background .2s, width .3s; }
 [data-s="bad"] .sy-ln i { background: var(--red); }
 
-/* The feed: every copy, newest first. */
-.sy-feed { max-height: 640px; overflow-y: auto; }
-/* The feed's columns line up with the rows' above: its name under their Where, its change under their state. */
-.sy-fl { display: grid; grid-template-columns: 70px 160px 210px minmax(0, 1fr) 170px; align-items: center; gap: 12px; min-height: 48px; padding: 5px 16px; border-top: 1px solid var(--line); cursor: pointer; }
-.sy-fl > small { color: var(--muted); font-size: 12px; }
-.sy-flr { overflow: hidden; color: #C9CCDA; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+/* The changes: what a change is to, and how it went. */
 .sy-obj { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .sy-obj > svg { flex: none; width: 17px; height: 17px; color: #8B90A5; }
 .sy-obj b { display: block; min-width: 0; overflow: hidden; color: #fff; font-size: 13.5px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
@@ -98,17 +83,7 @@
 .sy-cell[data-s="pending"] > svg { color: #F2BE6B; }
 .sy-cell[data-s="unknown"] > svg { color: var(--muted); }
 .sy-cell[data-s="origin"] { color: var(--accent-soft); }
-.sy-none { margin: 0; padding: 16px; }
 
 /* The side panel: what went wrong, in the console's red box. */
 .sy-err { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid rgba(255, 107, 125, .35); border-radius: 10px; background: rgba(255, 107, 125, .07); color: #FF8D9B; font-size: 13px; }
 .sy-err p { margin: 0; color: #C9CCDA; font-size: 12.5px; line-height: 1.5; }
-
-@media (max-width: 860px) {
-  .sy-th { display: none; }
-  .sy-row { grid-template-columns: 30px minmax(0, 1fr); }
-  .sy-row .sy-st { grid-column: 2; }
-  .sy-fl { grid-template-columns: 60px minmax(0, 1fr); }
-  .sy-flr { grid-column: 2; }
-  .sy-fl .sy-obj, .sy-fl .sy-what, .sy-fl .sy-cell { grid-column: 2; }
-}

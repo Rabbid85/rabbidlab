@@ -3,6 +3,9 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.493', [
+    'Sync: both lists are grids like every other list, with ticks, Actions, Group by, column choices, sorting and pages. The page now checks the domain for a sync to Entra ID and says what it found: Entra Connect (its server and tenant, with Sync all and Sync Microsoft 365), Entra Cloud Sync (which syncs by itself), or none, where only Sync DCs is offered.',
+  ]],
   ['1.1.492', [
     'Lists: a list longer than 25 rows now comes a page at a time, with a pager under it: where you are, Rows per page (25, 50 or 100, one setting for every list), Previous, the page numbers and Next. A list no longer scrolls inside its card, so the page has the one scroll bar and what is under a list is a short scroll away. The tick in the heading selects the page shown, and Export still exports the whole view.',
   ]],
@@ -1581,6 +1584,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.493': ['2026-12-02', 'update', 'Sync: grids, and a check for Entra sync'],
   '1.1.492': ['2026-12-02', 'update', 'Lists come a page at a time'],
   '1.1.491': ['2026-12-02', 'update', 'Network: one line until it scans'],
   '1.1.490': ['2026-12-01', 'fix', 'Network: a hovered device keeps its colour'],

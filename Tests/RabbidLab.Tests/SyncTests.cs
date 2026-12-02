@@ -116,6 +116,20 @@ public sealed class SyncTests
     }
 
     [Fact]
+    public void The_sync_to_entra_is_named_by_its_account()
+    {
+        var connect = SyncEntra.Connect("Account created by Microsoft Azure Active Directory Connect with installation identifier 123 running on computer sync01 configured to synchronize to tenant amw.onmicrosoft.com. This account must have directory replication permissions in the local Active Directory.");
+        Assert.Equal(new SyncEntra.Found("connect", "SYNC01", "amw.onmicrosoft.com"), connect);
+        Assert.Null(SyncEntra.Connect("Built-in account"));
+        Assert.Null(SyncEntra.Tenant("running on computer sync01"));
+        // Entra Cloud Sync has no MSOL_ account: its agents run as a group managed service account.
+        Assert.True(SyncEntra.CloudSyncAccount("provAgentgMSA$"));
+        Assert.True(SyncEntra.CloudSyncAccount("pGMSA_1a2b3c4d$"));
+        Assert.False(SyncEntra.CloudSyncAccount("svc-backup$"));
+        Assert.False(SyncEntra.CloudSyncAccount(null));
+    }
+
+    [Fact]
     public void Entra_connects_answer_is_read()
     {
         var ok = SyncEntra.Read("noise\nRESULT {\"ok\":true,\"waited\":false,\"done\":true,\"next\":\"2026-11-21T15:30:00Z\",\"runs\":[{\"connector\":\"amw.com\",\"sent\":5},{\"connector\":\"amw.onmicrosoft.com - AAD\",\"sent\":3}]}");
