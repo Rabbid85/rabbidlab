@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.490 (2026-12-01)
+
+- Network: a device under the pointer keeps its colour, on the strip and on the Map. Before, it turned as dark as the page.
+
 ## 1.1.489 (2026-12-01)
 
 - Settings, Network: redone. The ranges are a grid, and selecting a row opens it for editing. Add range and Edit are one window that checks the range as you type. The new-device alert has a section of its own, Reset Network moved from the Network page to a Danger zone here, and the Wiki has a new article, How a network scan works. Fixed: on Network, the New badge of a new device in the list was drawn as the flag over the strip.

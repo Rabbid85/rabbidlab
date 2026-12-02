@@ -68,7 +68,7 @@
 .net-u.free { background: #2A2F42; cursor: default; }
 .net-u.off { opacity: .35; }
 .net-u.dim { opacity: .15; }
-.net-u:not(.free):hover { filter: brightness(1.35); }
+.net-u:not(.free):hover { background: color-mix(in srgb, var(--t) 85%, #000); filter: brightness(1.35); } /* its own colour, brighter: every button:hover would paint it dark */
 .net-u.on { z-index: 1; box-shadow: 0 0 0 2px #fff; }
 /* A scan on a strip (network.js, the beam): a bright head with a soft tail glides to where the ping has got to, and a
    line fills under the strip behind it. A device the beam has not reached, or that has not answered yet, waits quietly.
@@ -151,7 +151,8 @@
 .net-n.off { background: transparent; color: var(--t); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--t) 75%, transparent); }
 .net-n.new::after { content: ""; position: absolute; top: -2px; right: -2px; width: 7px; height: 7px; border-radius: 50%; background: #FF8A3D; box-shadow: 0 0 0 2px var(--panel); }
 .net-n.dim { opacity: .18; }
-.net-n:not(.free):hover { filter: brightness(1.25); }
+.net-n:not(.free):hover { background: color-mix(in srgb, var(--t) 88%, #000); filter: brightness(1.25); }
+.net-n.off:hover { background: transparent; }
 .net-n.on { z-index: 1; box-shadow: 0 0 0 2px #fff; }
 .net-n { transition: opacity .6s ease; }
 .net-n.ahead { opacity: .28; }
