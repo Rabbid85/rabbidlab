@@ -731,6 +731,30 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
         }
     }
 
+    /// <summary>
+    /// Back to never scanned: every discovered device goes, with the names and types set by hand, and the next scan marks
+    /// nothing new. The ranges, the schedule and the community stay. Null while a scan runs; otherwise how many went.
+    /// </summary>
+    public int? Reset()
+    {
+        lock (gate)
+        {
+            if (now is not null)
+            {
+                return null;
+            }
+            lock (file.Gate)
+            {
+                var f = Copy(file.Read());
+                var removed = f.Devices.Count;
+                f.Devices.Clear();
+                f.LastScan = null;
+                file.Save(f);
+                return removed;
+            }
+        }
+    }
+
     /// <summary>The ranges, the schedule and the SNMP community. A range that isn't IPv4 CIDR of /20 to /30 is refused with why.</summary>
     public void Set(NetSettingsForm form)
     {
@@ -1063,6 +1087,20 @@ public static class NetworkApi
             scan.Forget(form.Ids ?? []);
             log.Record(context, "network", "network.forget", $"Removed {form.Ids?.Count ?? 0} devices from Network");
             return Results.Ok(scan.View(Access.Can(context, Permissions.NetworkSettings)));
+        });
+
+        app.MapPost("/api/network/reset", (HttpContext context, NetworkScan scan, ActivityLog log) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.NetworkSettings) is { } refused)
+            {
+                return refused;
+            }
+            if (scan.Reset() is not { } removed)
+            {
+                return Results.Conflict(new { error = "A scan is running. Reset Network when it has finished." });
+            }
+            log.Record(context, "network", "network.reset", $"Reset Network: removed {removed} devices");
+            return Results.Ok(scan.View(true));
         });
 
         app.MapPost("/api/network/devices/{id}", (string id, NetEditForm form, HttpContext context, NetworkScan scan, ActivityLog log) =>

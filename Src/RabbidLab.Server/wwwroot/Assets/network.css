@@ -39,6 +39,7 @@
 .net-key span { display: inline-flex; align-items: center; gap: 5px; }
 .net-key i { width: 9px; height: 9px; border-radius: 2px; background: var(--t); }
 .net-sbar > .gcols { width: 32px; height: 32px; border-radius: 8px; }
+.net-sbar > #net-reset { height: 32px; padding: 0 12px; }
 
 /* Each range: its name, one thin strip of its addresses, how many answer, and ↻ to scan it alone. */
 .net-strips { display: grid; padding: 6px 14px 10px; }

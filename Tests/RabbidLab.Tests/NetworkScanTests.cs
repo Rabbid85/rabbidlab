@@ -199,6 +199,30 @@ public sealed class NetworkScanTests : IDisposable
     }
 
     [Fact]
+    public async Task Reset_removes_what_was_found_and_the_next_scan_marks_nothing_new()
+    {
+        using var app = new TestApp(data);
+        var net = app.Net;
+        net.Local = [("10.10.1.0/24", "This network")];
+        net.Hosts["10.10.1.1"] = new(true, 1, 64, [22, 53, 443], "74:AC:B9:1E:22:01", null, null, null);
+        var scan = app.Services.GetRequiredService<NetworkScan>();
+        JsonElement View() => JsonSerializer.SerializeToElement(scan.View(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        await scan.Run("admin");
+        net.Hosts["10.10.1.60"] = new(true, 3, 64, [9100, 631], "3C:52:82:6A:10:F4", null, null, "HP LaserJet Pro M404");
+        await scan.Run("admin");
+        Assert.Contains(View().GetProperty("devices").EnumerateArray(), d => d.GetProperty("isNew").GetBoolean());
+
+        Assert.Equal(2, scan.Reset());
+
+        Assert.Empty(View().GetProperty("devices").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, View().GetProperty("lastScan").ValueKind);
+        Assert.Equal(1, View().GetProperty("ranges").GetArrayLength()); // the ranges stay
+        await scan.Run("admin");
+        Assert.Equal(2, View().GetProperty("devices").GetArrayLength());
+        Assert.DoesNotContain(View().GetProperty("devices").EnumerateArray(), d => d.GetProperty("isNew").GetBoolean());
+    }
+
+    [Fact]
     public async Task Scanning_and_settings_take_their_own_permissions()
     {
         using var app = new TestApp(data);
@@ -211,11 +235,15 @@ public sealed class NetworkScanTests : IDisposable
 
         var seen = await viewer.GetAsync("/api/network");
         var refused = await viewer.PostAsJsonAsync("/api/network/scan", new { });
+        var noReset = await viewer.PostAsJsonAsync("/api/network/reset", new { });
+        var reset = await admin.PostAsJsonAsync("/api/network/reset", new { });
         var bad = await admin.PostAsJsonAsync("/api/network/settings", new { ranges = new[] { new { name = "Everything", cidr = "10.0.0.0/8", on = true } }, schedule = "1h" });
         var good = await admin.PostAsJsonAsync("/api/network/settings", new { ranges = new[] { new { name = "Office", cidr = "10.10.1.9/24", on = true } }, schedule = "1h" });
 
         Assert.Equal(HttpStatusCode.OK, seen.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, noReset.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
         var view = await good.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("10.10.1.0/24", view.GetProperty("ranges")[0].GetProperty("cidr").GetString());

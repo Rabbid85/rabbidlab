@@ -3,6 +3,9 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.488', [
+    'Network: Reset, next to the gear on the strips card. After asking, it removes every discovered device, so the next scan finds them all again and marks none as new. Computers on Devices, their clients, the ranges and the schedule are not changed.',
+  ]],
   ['1.1.487', [
     'Network: a new scan animation. A bright beam runs along the strip to where the ping has got to, with a line filling behind it. A device jumps up in its colour as it answers and sharpens when it is identified, a new one says New, and one wave runs across the strip at the end. The scan now pings one address after another at a steady pace, so the beam is where the ping really is; a small range can take a couple of seconds longer.',
   ]],
@@ -1566,6 +1569,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.488': ['2026-12-01', 'update', 'Network: Reset'],
   '1.1.487': ['2026-12-01', 'update', 'Network: the scan as a beam'],
   '1.1.486': ['2026-12-01', 'update', 'Opening screen: back to the flask window'],
   '1.1.485': ['2026-12-01', 'update', 'Opening screen: the sign-in card'],

@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.488 (2026-12-01)
+
+- Network: Reset, next to the gear on the strips card. After asking, it removes every discovered device, so the next scan finds them all again and marks none as new. Computers on Devices, their clients, the ranges and the schedule are not changed.
+
 ## 1.1.487 (2026-12-01)
 
 - Network: a new scan animation. A bright beam runs along the strip to where the ping has got to, with a line filling behind it. A device jumps up in its colour as it answers and sharpens when it is identified, a new one says New, and one wave runs across the strip at the end. The scan now pings one address after another at a steady pace, so the beam is where the ping really is; a small range can take a couple of seconds longer.

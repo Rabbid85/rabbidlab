@@ -132,6 +132,7 @@
     b.classList.toggle('turning', going);
     b.querySelector('span').textContent = going ? 'Scanning' : 'Scan now';
     b.dataset.tip = !data?.ranges.some((r) => r.on) ? 'Add or turn on a range in Settings, Network.' : '';
+    $('net-reset').disabled = !data || going || acting > 0;
     $('net-when').textContent = data ? scanText() : '';
     document.querySelectorAll('[data-net-view]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.netView === view)));
   };
@@ -742,6 +743,16 @@
     });
   });
   $('net-scan').addEventListener('click', () => { if (!$('net-scan').disabled) scan(); });
+  // Reset: Network as it was before its first scan, after asking.
+  $('net-reset').addEventListener('click', () => {
+    sure('Reset Network?', 'Every discovered device is removed from Network, with any name or type set here by hand. Nothing changes on the devices, and the computers on Devices and their clients stay. The next scan finds them again and marks none as new.', 'Reset', async () => {
+      if (!await act(() => send('/api/network/reset', {}))) return;
+      picked.clear();
+      if (panel.is('network')) panel.close();
+      drawTicks();
+      toast('Network reset.', 'Select Scan now to find the devices again.');
+    });
+  });
   $('net-strips').addEventListener('click', (e) => {
     const one = e.target.closest('[data-net-scanone]');
     if (one) { if (!one.disabled) scan(one.dataset.netScanone); return; }
