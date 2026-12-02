@@ -42,6 +42,20 @@
 
 /* Each range: its name, one thin strip of its addresses, how many answer, and ↻ to scan it alone. */
 .net-strips { display: grid; padding: 6px 14px 10px; }
+/* One line until it scans: no strips, no line under the bar; Show ranges opens them all. */
+.net-strips:empty { display: none; }
+.net-strips-card:has(> .net-strips:empty) .net-sbar { border-bottom: 0; }
+.net-fold { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 9px 0 11px; font-size: 12.5px; }
+.net-fold[hidden] { display: none; }
+.net-fold .chev { width: 13px; height: 13px; transition: transform .15s; }
+.net-fold[aria-expanded="true"] .chev { transform: rotate(180deg); }
+/* The range being pinged, by itself: a dot for each range of the scan where its scan button would be. */
+.net-srow.alone { grid-template-columns: 190px minmax(0, 1fr) 160px auto; }
+.net-pips { display: inline-flex; gap: 4px; }
+.net-pips i { width: 8px; height: 8px; border-radius: 2px; background: var(--line-strong); }
+.net-pips i.done { background: var(--ok); }
+.net-pips i.now { background: var(--accent-soft); animation: net-pip 1s ease-in-out infinite; }
+@keyframes net-pip { 50% { opacity: .35; } }
 .net-none { margin: 10px 0; color: var(--muted); }
 .net-srow { display: grid; grid-template-columns: 190px minmax(0, 1fr) 160px 32px; align-items: center; gap: 14px; min-height: 46px; }
 .net-srow + .net-srow { border-top: 1px solid #171A27; }

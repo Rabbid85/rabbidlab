@@ -157,7 +157,14 @@
     return `<button type="button" class="net-u${cls}" data-n="${a}" data-net-cell="${esc(d.id)}"${tone(d.kind)}`
       + ` data-tip="${esc(`${d.ip} · ${nameOf(d)} · ${kindOf(d)[0]} · ${pingText(d)}`)}" aria-label="${esc(`${d.ip}, ${nameOf(d)}`)}"></button>`;
   };
-  let stripsShell = ''; // the rows as drawn, without their ticks
+  let stripsShell = null; // the rows as drawn, without their ticks (null until the first draw)
+  // One line until it scans: the card is its bar, and Show ranges opens every strip (kept in this browser). While a scan
+  // runs with the strips shut, the range being pinged shows by itself, with a dot for each range of the scan.
+  let stripsOpen = read('rabbidlab.network.strips') === 'open';
+  let stripRows = []; // the list's rows at the last draw, for a draw the beam asks for
+  let stripNow = ''; // the range shown by itself
+  const scanned = () => (data?.scan ? data.ranges.filter((r) => r.on && data.scan.ranges.includes(r.id)) : []);
+  const nowRange = () => { const rs = scanned(); return rs.find((r) => reachOf(r, spanOf(r)) < spanOf(r).n) || rs[rs.length - 1] || null; };
   let ticksDrawn = new Map(); // range id -> each tick as drawn
   let keyDrawn = '';
   const flagged = new Set(); // new devices that have had New over their tick
@@ -177,7 +184,7 @@
   const drawStrips = (rows) => {
     const box = $('net-strips');
     if (!data) {
-      if (!problem && !stripsShell) R.skeleton(box, 'rows', 3);
+      if (!problem && !stripsShell && stripsOpen) R.skeleton(box, 'rows', 3);
       return;
     }
     const kinds = Object.keys(KIND).filter((k) => data.devices.some((d) => d.kind === k));
@@ -185,15 +192,25 @@
     if (key !== keyDrawn) $('net-key').innerHTML = keyDrawn = key;
     const inList = new Set((bar.any() ? rows : data.devices).map((d) => d.id));
     const byIp = new Map(data.devices.map((d) => [ipNum(d.ip), d]));
-    const ranges = data.ranges.filter((r) => r.on);
+    const all = data.ranges.filter((r) => r.on);
+    const one = stripsOpen ? null : nowRange();
+    const ranges = stripsOpen ? all : one ? [one] : [];
+    const order = scanned();
+    stripNow = one?.id || '';
+    stripRows = rows;
+    const fold = $('net-fold');
+    fold.hidden = !all.length;
+    fold.setAttribute('aria-expanded', String(stripsOpen));
+    fold.querySelector('span').textContent = stripsOpen ? 'Hide ranges' : `Show ${count(all.length, 'range')}`;
     const want = new Map();
-    const shell = !ranges.length ? '<p class="net-none">No range is on. Add or turn on a range in Settings, Network.</p>' : ranges.map((r) => {
+    const shell = !all.length ? '<p class="net-none">No range is on. Add or turn on a range in Settings, Network.</p>' : ranges.map((r) => {
       const s = spanOf(r);
       const ticks = Math.ceil(s.n / s.per);
       want.set(r.id, Array.from({ length: ticks }, (_, i) => tick(s, i, byIp, inList)));
-      return `<div class="net-srow" data-net-range="${esc(r.id)}"><div class="net-slabel"><b>${esc(r.name)}</b><span class="mono">${esc(r.cidr)}</span></div>`
+      return `<div class="net-srow${one ? ' alone' : ''}" data-net-range="${esc(r.id)}"><div class="net-slabel"><b>${esc(r.name)}</b><span class="mono">${esc(r.cidr)}</span></div>`
         + `<div class="net-strip${ticks > 254 ? ' fine' : ''}" data-ticks="${ticks}"></div><div class="net-sside"><small></small><span class="net-sprog"></span></div>`
-        + (may() ? `<button type="button" class="gcols" data-net-scanone="${esc(r.id)}" data-tip="Scan ${esc(r.name)}" aria-label="Scan ${esc(r.name)}">${svg('refresh')}</button>` : '<span></span>')
+        + (one ? `<span class="net-pips" aria-hidden="true">${order.map((x, k) => `<i${k < order.indexOf(one) ? ' class="done"' : x === one ? ' class="now"' : ''}></i>`).join('')}</span>`
+          : may() ? `<button type="button" class="gcols" data-net-scanone="${esc(r.id)}" data-tip="Scan ${esc(r.name)}" aria-label="Scan ${esc(r.name)}">${svg('refresh')}</button>` : '<span></span>')
         + '</div>';
     }).join('');
     if (shell !== stripsShell) {
@@ -220,7 +237,8 @@
       }
       ticksDrawn.set(r.id, now);
       const on = data.devices.filter((d) => d.range === r.id);
-      row.querySelector('.net-sside small').textContent = `${on.filter((d) => d.online).length.toLocaleString()} answering · ${Math.max(0, r.size - on.length).toLocaleString()} free`;
+      row.querySelector('.net-sside small').textContent = one ? `Range ${order.indexOf(one) + 1} of ${order.length}`
+        : `${on.filter((d) => d.online).length.toLocaleString()} answering · ${Math.max(0, r.size - on.length).toLocaleString()} free`;
     }
     sweep(ranges);
     if (ended) { wave(ended); ended = null; }
@@ -305,6 +323,7 @@
     }
     const when = scanText();
     if ($('net-when').textContent !== when) $('net-when').textContent = when;
+    if (!stripsOpen && (nowRange()?.id || '') !== stripNow) drawStrips(stripRows); // the beam has reached the next range
     gliding = requestAnimationFrame(glide);
   };
   // The scan is over: one wave across what answered.
@@ -742,6 +761,11 @@
     });
   });
   $('net-scan').addEventListener('click', () => { if (!$('net-scan').disabled) scan(); });
+  $('net-fold').addEventListener('click', () => {
+    stripsOpen = !stripsOpen;
+    keep('rabbidlab.network.strips', stripsOpen ? 'open' : 'shut');
+    if (data) drawStrips(stripRows);
+  });
   $('net-strips').addEventListener('click', (e) => {
     const one = e.target.closest('[data-net-scanone]');
     if (one) { if (!one.disabled) scan(one.dataset.netScanone); return; }

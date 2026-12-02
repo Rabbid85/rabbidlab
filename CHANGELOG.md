@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.491 (2026-12-02)
+
+- Network: the card over the list is one line until a scan runs: Scan now, when it last scanned, and Show ranges, which opens a strip for every range and is remembered. While a scan runs with the strips shut, the range being pinged shows by itself with the beam, and a dot for each range says how far the scan has got.
+
 ## 1.1.490 (2026-12-01)
 
 - Network: a device under the pointer keeps its colour, on the strip and on the Map. Before, it turned as dark as the page.

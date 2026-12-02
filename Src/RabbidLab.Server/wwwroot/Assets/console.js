@@ -3,6 +3,9 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.491', [
+    'Network: the card over the list is one line until a scan runs: Scan now, when it last scanned, and Show ranges, which opens a strip for every range and is remembered. While a scan runs with the strips shut, the range being pinged shows by itself with the beam, and a dot for each range says how far the scan has got.',
+  ]],
   ['1.1.490', [
     'Network: a device under the pointer keeps its colour, on the strip and on the Map. Before, it turned as dark as the page.',
   ]],
@@ -1575,6 +1578,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.491': ['2026-12-02', 'update', 'Network: one line until it scans'],
   '1.1.490': ['2026-12-01', 'fix', 'Network: a hovered device keeps its colour'],
   '1.1.489': ['2026-12-01', 'update', 'Settings: Network, redone'],
   '1.1.488': ['2026-12-01', 'update', 'Network: Reset'],
