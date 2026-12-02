@@ -39,7 +39,6 @@
 .net-key span { display: inline-flex; align-items: center; gap: 5px; }
 .net-key i { width: 9px; height: 9px; border-radius: 2px; background: var(--t); }
 .net-sbar > .gcols { width: 32px; height: 32px; border-radius: 8px; }
-.net-sbar > #net-reset { height: 32px; padding: 0 12px; }
 
 /* Each range: its name, one thin strip of its addresses, how many answer, and ↻ to scan it alone. */
 .net-strips { display: grid; padding: 6px 14px 10px; }
@@ -100,9 +99,9 @@
 @keyframes net-lock { 0% { filter: brightness(1.9) saturate(1.3); } 100% { filter: none; } }
 .net-u.wave { animation: net-wave .7s ease-out var(--w, 0ms) both; }
 @keyframes net-wave { 0% { transform: none; filter: none; } 30% { transform: scaleY(1.4); filter: brightness(1.9); } 100% { transform: none; filter: none; } }
-.net-new { position: absolute; bottom: calc(100% + 7px); z-index: 4; padding: 1px 7px; border-radius: 6px; background: var(--amber); color: #14110A; font-size: 11px; font-weight: 750; white-space: nowrap;
-  pointer-events: none; transform: translateX(-50%); animation: net-flag 2.6s ease-out both; }
-@keyframes net-flag { 0% { opacity: 0; transform: translate(-50%, 6px); } 12%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -4px); } }
+.net-flag { position: absolute; bottom: calc(100% + 7px); z-index: 4; padding: 1px 7px; border-radius: 6px; background: var(--amber); color: #14110A; font-size: 11px; font-weight: 750; white-space: nowrap;
+  pointer-events: none; transform: translateX(-50%); animation: net-flagged 2.6s ease-out both; }
+@keyframes net-flagged { 0% { opacity: 0; transform: translate(-50%, 6px); } 12%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -4px); } }
 /* The map's own (below): a cell being asked breathes, and brightens once as it's done. */
 @keyframes net-asking { 0%, 100% { opacity: .4; } 50% { opacity: .9; } }
 @keyframes net-settle { 0% { filter: brightness(1.9); } 100% { filter: none; } }
@@ -114,7 +113,7 @@
   100% { box-shadow: 0 0 0 0 transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .net-u.blip, .net-u.pop, .net-u.lock, .net-u.wave, .net-u.arrive, .net-new, .net-scan.turning svg { animation: none; }
+  .net-u.blip, .net-u.pop, .net-u.lock, .net-u.wave, .net-u.arrive, .net-flag, .net-scan.turning svg { animation: none; }
   .net-u { transition: none; }
 }
 
@@ -177,12 +176,27 @@
 .net-pnum { flex: none; width: 52px; color: var(--title); }
 .net-pname { flex: 1; min-width: 0; color: var(--text); font-size: 13.5px; }
 
-/* Settings › Network: a name box on each range, and the new range's boxes. */
-#ns-ranges .ds-r { gap: 10px; }
-.ns-name { width: 160px; }
-.ns-add { gap: 8px; }
-.ns-add input { width: 150px; }
-.ns-add input.mono { width: 170px; font-family: Consolas, "Cascadia Mono", monospace; }
-.ns-add .ds-btn svg { width: 14px; height: 14px; }
-.ns-none { margin: 10px 0; }
+/* Settings › Network: the ranges are a grid that fills its section, and a row opens its Edit window. Add range, on the
+   section's heading, is the app's small button. */
+.ns-ranges-sec { padding-bottom: 6px; }
+.ds-h.has-reset .ds-btn.ns-add { gap: 6px; height: 32px; padding: 0 13px; font-size: 13px; }
+.ns-add svg { width: 14px; height: 14px; }
+#ns-ranges { margin: 10px -16px 0; border-top: 1px solid var(--line); } /* a row's own 16px puts its words under the heading's */
+#ns-ranges .tr:not(.th) { cursor: pointer; }
+#ns-ranges .mono { font-family: Consolas, "Cascadia Mono", monospace; }
 #ns-community { width: 200px; }
+/* The window that adds a range or edits one: its name, its range (checked as it is typed) and whether it is scanned. */
+#range-dialog { width: min(480px, calc(100vw - 32px)); }
+.rg-form { display: grid; gap: 6px; margin-top: 12px; }
+.rg-form label { margin-top: 8px; color: #D7DAE8; font-size: 13.5px; font-weight: 600; }
+.rg-form .ds-input { width: 100%; }
+.rg-form .ds-input.mono { font-family: Consolas, "Cascadia Mono", monospace; }
+.rg-form .ds-input[readonly] { color: var(--muted); }
+.rg-check { min-height: 18px; margin: 0; color: var(--muted); font-size: 12.5px; }
+.rg-check.bad { color: var(--red); }
+.rg-on { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.rg-on span { display: grid; gap: 2px; }
+.rg-on b { color: #fff; font-size: 14px; font-weight: 600; }
+.rg-on small { color: var(--muted); font-size: 12.5px; }
+#range-dialog .dialog-foot { align-items: center; gap: 8px; }
+#range-dialog .dialog-foot .danger { margin-right: auto; } /* Remove range keeps to the left, away from Save */

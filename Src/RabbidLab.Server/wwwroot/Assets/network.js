@@ -132,7 +132,6 @@
     b.classList.toggle('turning', going);
     b.querySelector('span').textContent = going ? 'Scanning' : 'Scan now';
     b.dataset.tip = !data?.ranges.some((r) => r.on) ? 'Add or turn on a range in Settings, Network.' : '';
-    $('net-reset').disabled = !data || going || acting > 0;
     $('net-when').textContent = data ? scanText() : '';
     document.querySelectorAll('[data-net-view]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.netView === view)));
   };
@@ -170,7 +169,7 @@
     c.classList.add('arrive');
     if (!devOf(c.dataset.netCell)?.isNew || flagged.has(c.dataset.netCell)) return;
     flagged.add(c.dataset.netCell);
-    strip.insertAdjacentHTML('beforeend', '<span class="net-new">New</span>');
+    strip.insertAdjacentHTML('beforeend', '<span class="net-flag">New</span>');
     const flag = strip.lastElementChild;
     flag.style.setProperty('left', `${c.offsetLeft + c.offsetWidth / 2}px`);
     setTimeout(() => flag.remove(), 2600);
@@ -743,16 +742,6 @@
     });
   });
   $('net-scan').addEventListener('click', () => { if (!$('net-scan').disabled) scan(); });
-  // Reset: Network as it was before its first scan, after asking.
-  $('net-reset').addEventListener('click', () => {
-    sure('Reset Network?', 'Every discovered device is removed from Network, with any name or type set here by hand. Nothing changes on the devices, and the computers on Devices and their clients stay. The next scan finds them again and marks none as new.', 'Reset', async () => {
-      if (!await act(() => send('/api/network/reset', {}))) return;
-      picked.clear();
-      if (panel.is('network')) panel.close();
-      drawTicks();
-      toast('Network reset.', 'Select Scan now to find the devices again.');
-    });
-  });
   $('net-strips').addEventListener('click', (e) => {
     const one = e.target.closest('[data-net-scanone]');
     if (one) { if (!one.disabled) scan(one.dataset.netScanone); return; }
@@ -778,22 +767,50 @@
     if (c) rowClick(c.dataset.netCell);
   });
 
-  // --- Settings › Lab › Network ---------------------------------------------------------------------------------------
-  const FROM = { local: 'This server\'s network', added: 'Added' };
+  // --- Settings › Lab › Network ----------------------------------------------------------------------------------
+  // The ranges are a grid, a row for each, and a row opens the window that edits it (no side panel: "Don't like the slide
+  // out"). Add range and Edit are that one window, which checks the range as it is typed. Every change saves at once.
+  const SCHEDULES = { '10m': 'Every 10 minutes', '30m': 'Every 30 minutes', '1h': 'Every hour', '2h': 'Every 2 hours', '6h': 'Every 6 hours', day: 'Every day at 6:00 AM', off: 'Only when someone selects Scan now' };
+  const rangeBy = (id) => data?.ranges.find((r) => r.id === id);
+  const answering = (r) => data.devices.filter((d) => d.range === r.id && d.online).length;
+  const answerText = (r) => (answering(r) ? `${answering(r).toLocaleString()} answering` : 'None yet');
+  const lastText = (r) => (r.last ? ago(r.last) : 'Not scanned yet');
+  // A range as typed: its network, how many addresses and from where to where, or why it can't be scanned (the server's rule).
+  const readRange = (text) => {
+    const m = /^\s*(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\s*\/\s*(\d{1,2})\s*$/.exec(text);
+    if (!m || m.slice(1, 5).some((p) => Number(p) > 255)) return { error: 'Enter IPv4 in CIDR form, such as 10.10.40.0/24.' };
+    const bits = Number(m[5]);
+    if (bits < 20 || bits > 30) return { error: 'Enter a range from /20 (4,094 addresses) to /30.' };
+    const size = 2 ** (32 - bits);
+    const base = Math.floor(ipNum(m.slice(1, 5).join('.')) / size) * size;
+    return { cidr: `${ipOf(base)}/${bits}`, size: size - 2, first: ipOf(base + 1), last: ipOf(base + size - 2) };
+  };
+  const nsGrid = R.grid({
+    el: $('ns-ranges'), key: 'netranges', sort: { key: 'name', dir: 1 },
+    cols: [
+      { key: 'name', label: 'Name', w: 190, fixed: true, get: (r) => r.name, cell: (r) => `<b class="ell">${esc(r.name)}</b>` },
+      { key: 'cidr', label: 'Range', w: 150, on: true, get: (r) => ipNum(r.cidr.split('/')[0]), text: (r) => r.cidr, cell: (r) => `<span class="ell mono">${esc(r.cidr)}</span>` },
+      { key: 'size', label: 'Addresses', w: 100, on: true, get: (r) => r.size, text: (r) => r.size.toLocaleString() },
+      { key: 'devices', label: 'Devices', w: 130, on: true, get: answering, text: answerText, cell: (r) => `<span class="ell${answering(r) ? '' : ' muted'}">${answerText(r)}</span>` },
+      { key: 'last', label: 'Last scan', w: 160, on: true, get: (r) => ms(r.last), text: lastText, cell: (r) => `<span class="ell${r.last ? '' : ' muted'}">${esc(lastText(r))}</span>` },
+      { key: 'on', label: 'Scanning', w: 100, on: true, get: (r) => (r.on ? 1 : 0), text: (r) => (r.on ? 'On' : 'Off'), cell: (r) => `<span class="state${r.on ? '' : ' offline'}">${r.on ? 'On' : 'Off'}</span>` },
+    ],
+    row: (r) => ` data-ns-range="${esc(r.id)}"`,
+    empty: () => 'No ranges. Select Add range to add a network to scan.',
+    loading: () => !data, redraw: () => drawSettings(),
+  });
   const drawSettings = () => {
     if (R.where()[0] !== 'settings' || R.where()[1] !== 'network' || !data) return;
     R.skeleton($('ns-ranges'), '');
-    $('ns-ranges').innerHTML = data.ranges.length ? data.ranges.map((r) => `<div class="ds-row" data-ns-range="${esc(r.id)}"><div class="ds-l"><b class="mono">${esc(r.cidr)}</b>`
-      + `<span>${esc(`${r.size.toLocaleString()} addresses · ${FROM[r.from] || 'Added'}`)}</span></div><div class="ds-r">`
-      + `<input class="ds-input ns-name" data-ns-name value="${esc(r.name)}" maxlength="40" autocomplete="off" spellcheck="false" aria-label="Name for ${esc(r.cidr)}">`
-      + `<span class="sw-label">${r.on ? 'On' : 'Off'}</span><input type="checkbox" class="switch" data-ns-on role="switch" aria-label="Scan ${esc(r.cidr)}"${r.on ? ' checked' : ''}>`
-      + `<button type="button" class="gcols" data-ns-del data-tip="Remove range" aria-label="Remove ${esc(r.cidr)}">${svg('trash')}</button></div></div>`).join('')
-      : '<p class="muted ns-none">No ranges. Add the networks to scan below.</p>';
+    nsGrid.draw(data.ranges);
+    $('ns-add').disabled = data.ranges.length >= 16;
+    $('ns-add').dataset.tip = data.ranges.length >= 16 ? 'Up to 16 ranges' : '';
     $('ns-schedule').innerHTML = Object.entries(SCHEDULES).map(([k, label]) => `<option value="${k}"${k === data.schedule ? ' selected' : ''}>${esc(label)}</option>`).join('');
     $('ns-next').textContent = `How often every range that is on is scanned without anyone selecting Scan now.${data.next ? ` Next scan: ${day(data.next)}.` : ''}`;
     if (document.activeElement !== $('ns-community')) $('ns-community').value = data.community || 'public';
+    $('ns-reset').disabled = !!data.scan;
+    $('ns-reset').dataset.tip = data.scan ? 'A scan is running' : '';
   };
-  const SCHEDULES = { '10m': 'Every 10 minutes', '30m': 'Every 30 minutes', '1h': 'Every hour', '2h': 'Every 2 hours', '6h': 'Every 6 hours', day: 'Every day at 6:00 AM', off: 'Only when someone selects Scan now' };
   const loadSettings = async () => {
     if (!data) R.skeleton($('ns-ranges'), 'rows', 2);
     try {
@@ -804,52 +821,72 @@
     }
     drawSettings();
   };
-  // Every change saves at once: the ranges as they stand, the schedule and the community.
-  const save = async (change, said) => {
+  // Every change saves at once: the ranges as they stand, the schedule and the community. where: the line that says why not.
+  const save = async (change, said, where = 'ns-problem') => {
     const form = { ranges: data.ranges.map((r) => ({ id: r.id, name: r.name, cidr: r.cidr, on: r.on })), schedule: data.schedule, community: data.community, ...change(data) };
     try {
       took(await send('/api/network/settings', form));
-      R.say('ns-problem', '');
+      R.say(where, '');
       if (said) toast(said[0], said[1] || '');
       drawSettings();
       return true;
     } catch (e) {
-      if (!e.cancelled) R.say('ns-problem', e.message);
+      if (!e.cancelled) R.say(where, e.message);
       drawSettings();
       return false;
     }
   };
   const rangesWith = (fn) => () => ({ ranges: fn(data.ranges.map((r) => ({ id: r.id, name: r.name, cidr: r.cidr, on: r.on }))) });
-  $('ns-ranges').addEventListener('change', (e) => {
-    const row = e.target.closest('[data-ns-range]');
-    if (!row) return;
-    const id = row.dataset.nsRange;
-    if (e.target.matches('[data-ns-on]')) {
-      const on = e.target.checked;
-      save(rangesWith((rs) => rs.map((r) => (r.id === id ? { ...r, on } : r))), [on ? 'Range on.' : 'Range off.', data.ranges.find((r) => r.id === id)?.cidr]);
-    } else if (e.target.matches('[data-ns-name]')) {
-      const name = e.target.value.trim();
-      save(rangesWith((rs) => rs.map((r) => (r.id === id ? { ...r, name } : r))), ['Range renamed.', name]);
-    }
-  });
+  const removeRange = (r) => sure(`Remove ${r.name}?`, `${r.cidr} is no longer scanned. Devices already found on it stay on Network until you remove them.`, 'Remove',
+    () => save(rangesWith((rs) => rs.filter((x) => x.id !== r.id)), ['Range removed.', `${r.name} (${r.cidr}).`]));
+  // The window: one for adding a range and for editing one (rangeNow). This server's own range keeps its address.
+  let rangeNow = null;
+  const checkRange = () => {
+    const text = $('rg-cidr').value;
+    const own = rangeNow?.from === 'local';
+    const got = readRange(text);
+    const taken = !got.error && data.ranges.some((x) => x !== rangeNow && x.cidr === got.cidr);
+    $('rg-check').classList.toggle('bad', !own && !!text.trim() && (!!got.error || taken));
+    $('rg-check').textContent = own ? 'This server\'s own network. Its range is read from the server.' : !text.trim() ? 'IPv4 in CIDR form, from /20 to /30.'
+      : got.error || (taken ? 'That range is already in the list.' : `${got.size.toLocaleString()} address${got.size === 1 ? '' : 'es'}: ${got.first} to ${got.last}.`);
+    return own ? { cidr: rangeNow.cidr } : !got.error && !taken ? got : null;
+  };
+  const openRangeWindow = (r = null) => {
+    rangeNow = r;
+    $('rg-title').textContent = r ? `Edit ${r.name}` : 'Add a range';
+    $('rg-lead').textContent = r ? 'A network for the scan to ping.' : 'A network for the scan to ping. Up to 16 ranges.';
+    $('rg-name').value = r ? r.name : '';
+    $('rg-cidr').value = r ? r.cidr : '';
+    $('rg-cidr').readOnly = r?.from === 'local';
+    $('rg-on').checked = !r || r.on;
+    $('rg-delete').hidden = !r;
+    $('rg-save').textContent = r ? 'Save' : 'Add range';
+    R.say('rg-problem', '');
+    checkRange();
+    $('range-dialog').showModal();
+    $('rg-name').focus();
+  };
+  $('rg-cidr').addEventListener('input', checkRange);
+  $('rg-cancel').addEventListener('click', () => $('range-dialog').close());
+  $('rg-delete').addEventListener('click', () => { const r = rangeNow; $('range-dialog').close(); if (r) removeRange(r); });
+  const saveRange = async () => {
+    const got = checkRange();
+    if (!got) { $('rg-cidr').focus(); return; }
+    const r = rangeNow;
+    const name = $('rg-name').value.trim() || got.cidr;
+    const on = $('rg-on').checked;
+    const done = await save(rangesWith((rs) => (r ? rs.map((x) => (x.id === r.id ? { ...x, name, cidr: got.cidr, on } : x)) : [...rs, { id: '', name, cidr: got.cidr, on }])),
+      r ? ['Range saved.', `${name} (${got.cidr}).`] : ['Range added.', `${name}. Select Scan now on Network to scan it.`], 'rg-problem');
+    if (done) $('range-dialog').close();
+  };
+  $('rg-save').addEventListener('click', saveRange);
+  $('range-dialog').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input:not(.switch)')) { e.preventDefault(); saveRange(); } });
+  $('ns-add').addEventListener('click', () => openRangeWindow());
   $('ns-ranges').addEventListener('click', (e) => {
-    const del = e.target.closest('[data-ns-del]');
-    if (!del) return;
-    const r = data.ranges.find((x) => x.id === del.closest('[data-ns-range]').dataset.nsRange);
-    if (!r) return;
-    sure(`Remove ${r.name}?`, `${r.cidr} is no longer scanned. Devices already found on it stay on Network until you remove them.`, 'Remove',
-      () => save(rangesWith((rs) => rs.filter((x) => x.id !== r.id)), ['Range removed.', r.cidr]));
+    if (e.target.closest('input, select, button, a')) return;
+    const r = rangeBy(e.target.closest('[data-ns-range]')?.dataset.nsRange);
+    if (r) openRangeWindow(r);
   });
-  $('ns-add').addEventListener('click', async () => {
-    const cidr = $('ns-new-cidr').value.trim();
-    const name = $('ns-new-name').value.trim();
-    if (!cidr) { R.say('ns-problem', 'Enter a range in CIDR form, such as 10.10.40.0/24.'); $('ns-new-cidr').focus(); return; }
-    if (await save(rangesWith((rs) => [...rs, { id: '', name: name || cidr, cidr, on: true }]), ['Range added.', `${name || cidr}. Select Scan now on Network to scan it.`])) {
-      $('ns-new-cidr').value = '';
-      $('ns-new-name').value = '';
-    }
-  });
-  $('ns-new-cidr').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('ns-add').click(); });
   $('ns-schedule').addEventListener('change', () => {
     const schedule = $('ns-schedule').value;
     save(() => ({ schedule }), ['Schedule saved.', SCHEDULES[schedule]]);
@@ -857,5 +894,15 @@
   $('ns-community').addEventListener('change', () => {
     const community = $('ns-community').value.trim() || 'public';
     save(() => ({ community }), ['SNMP community saved.', '']);
+  });
+  // Reset: Network as it was before its first scan, after asking.
+  $('ns-reset').addEventListener('click', () => {
+    sure('Reset Network?', 'Every discovered device is removed from Network, with any name or type set here by hand. Nothing changes on the devices, and the computers on Devices and their clients stay. The next scan finds them again and marks none as new.', 'Reset', async () => {
+      if (!await act(() => send('/api/network/reset', {}))) return;
+      picked.clear();
+      if (panel.is('network')) panel.close();
+      drawSettings();
+      toast('Network reset.', 'Select Scan now on Network to find the devices again.');
+    });
   });
 })();

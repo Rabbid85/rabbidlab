@@ -22,6 +22,7 @@ public sealed class NetRange
     public string Cidr { get; set; } = "";
     public bool On { get; set; } = true;
     public string From { get; set; } = "added";
+    public DateTime? Last { get; set; } // when a scan of this range last finished
 }
 
 /// <summary>A device that answered on the network: what it is, as worked out from its reply, its ports, name, vendor and SNMP.</summary>
@@ -381,6 +382,10 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
                 d.Ping = null;
             }
             f.LastScan = clock.GetUtcNow().UtcDateTime;
+            foreach (var r in f.Ranges.Where(r => run.Ranges.Any(x => x.Id == r.Id)))
+            {
+                r.Last = f.LastScan;
+            }
             file.Save(f);
         }
     }
@@ -650,7 +655,7 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
                 d.Ports, d.Ping, d.Ttl, d.Snmp, d.First, d.Last, isNew = d.New, d.Online, d.Range,
                 client = ClientOf(d), managed = ClientOf(d) is not null,
             }),
-            ranges = f.Ranges.Select(r => new { r.Id, r.Name, r.Cidr, r.On, r.From, size = Addresses(r.Cidr)?.Count ?? 0, done = run?.Done.GetValueOrDefault(r.Id), at = run?.At.GetValueOrDefault(r.Id) }),
+            ranges = f.Ranges.Select(r => new { r.Id, r.Name, r.Cidr, r.On, r.From, size = Addresses(r.Cidr)?.Count ?? 0, done = run?.Done.GetValueOrDefault(r.Id), at = run?.At.GetValueOrDefault(r.Id), r.Last }),
             scan = run is null ? null : new
             {
                 run.By, run.Started, ranges = run.Ranges.Select(r => r.Id), run.Found, asked = run.Asked, run.Identifying, busy = run.Busy.Keys.ToList(), up = run.Up.Keys.ToList(),
@@ -749,6 +754,7 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
                 var removed = f.Devices.Count;
                 f.Devices.Clear();
                 f.LastScan = null;
+                f.Ranges.ForEach(r => r.Last = null);
                 file.Save(f);
                 return removed;
             }
@@ -767,7 +773,8 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
                 continue;
             }
             ranges.Add(new NetRange { Id = string.IsNullOrWhiteSpace(r.Id) ? $"r{Guid.NewGuid():N}"[..9] : r.Id, Name = string.IsNullOrWhiteSpace(r.Name) ? cidr : r.Name.Trim(), Cidr = cidr, On = r.On,
-                From = file.Read().Ranges.FirstOrDefault(x => x.Id == r.Id)?.From ?? "added" });
+                From = file.Read().Ranges.FirstOrDefault(x => x.Id == r.Id)?.From ?? "added",
+                Last = file.Read().Ranges.FirstOrDefault(x => x.Id == r.Id && x.Cidr == cidr)?.Last });
         }
         if (ranges.Count > MostRanges)
         {

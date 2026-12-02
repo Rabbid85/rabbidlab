@@ -743,6 +743,23 @@
   <p><b>Send test</b> in the dialog sends a test message to the channel. <b>Send test</b> in a channel's side panel, or in the menu at the end of its row, does the same. Select several channels and use <b>Actions</b> to test them all at once. Passwords and secrets are stored encrypted on this server.</p>
 </article>
 
+<article data-key="network" data-group="Network" data-title="How a network scan works">
+  <p><b>Network</b> lists every device that answers on the ranges in <b>Settings</b>, <b>Network</b>. A scan only reads the network: nothing on a device is changed.</p>
+  <ol>
+    <li><b>Ping.</b> Each address in a range gets its turn, one after another at a steady pace. A device that answers is found at once.</li>
+    <li><b>Common ports.</b> An address that does not answer ping is tried on ports 445, 3389, 135, 22, 80 and 443, so a device that blocks ping is still found.</li>
+    <li><b>The ARP table.</b> A device on this server's own network that blocks ping and every port still shows in the server's ARP table, and is added from there.</li>
+    <li><b>Identification.</b> Each device that answered is asked what it is: its open ports from a list of common ones, its DNS and NetBIOS names, the vendor of its MAC address, and SNMP with the community in Settings. The answers decide its type, such as Router, Switch, Server, PC, Printer or Camera. Select a device and use <b>Edit</b> to set its name or type yourself.</li>
+  </ol>
+  <ul>
+    <li>The strip on Network shows the scan as it runs: the beam is at the address being pinged, a device lights in its colour as it answers, and it joins the list as soon as it is identified.</li>
+    <li>After the first scan, a device that answers for the first time is marked <b>New</b>. The alert <b>A new device joins the network</b> can tell you; set it up in Alerts, under Network. The first scan marks nothing as new.</li>
+    <li>A device that stops answering stays in the list as Offline until you remove it.</li>
+    <li>In Settings, Network, each range is a row: select it to change its name or range, turn its scanning off or remove it. <b>Add range</b> takes IPv4 in CIDR form from /20 (4,094 addresses) to /30, up to 16 ranges.</li>
+    <li><b>Reset Network</b>, in the Danger zone there, removes every discovered device so the next scan starts from nothing. The ranges and the schedule stay.</li>
+  </ul>
+</article>
+
 <article data-key="console-address" data-group="Maintenance" data-title="Console address">
   <p><a href="#settings/address">Settings &gt; Console address</a> lists the addresses for opening <span data-app>Rabbid Lab</span>: this computer's names and IP addresses, and any addresses you add. It also shows the HTTPS certificate, the port and the firewall rule.</p>
   <ul>

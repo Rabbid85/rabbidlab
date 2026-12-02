@@ -3,6 +3,9 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.489', [
+    'Settings, Network: redone. The ranges are a grid, and selecting a row opens it for editing. Add range and Edit are one window that checks the range as you type. The new-device alert has a section of its own, Reset Network moved from the Network page to a Danger zone here, and the Wiki has a new article, How a network scan works. Fixed: on Network, the New badge of a new device in the list was drawn as the flag over the strip.',
+  ]],
   ['1.1.488', [
     'Network: Reset, next to the gear on the strips card. After asking, it removes every discovered device, so the next scan finds them all again and marks none as new. Computers on Devices, their clients, the ranges and the schedule are not changed.',
   ]],
@@ -1569,6 +1572,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.489': ['2026-12-01', 'update', 'Settings: Network, redone'],
   '1.1.488': ['2026-12-01', 'update', 'Network: Reset'],
   '1.1.487': ['2026-12-01', 'update', 'Network: the scan as a beam'],
   '1.1.486': ['2026-12-01', 'update', 'Opening screen: back to the flask window'],

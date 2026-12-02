@@ -211,12 +211,14 @@ public sealed class NetworkScanTests : IDisposable
         net.Hosts["10.10.1.60"] = new(true, 3, 64, [9100, 631], "3C:52:82:6A:10:F4", null, null, "HP LaserJet Pro M404");
         await scan.Run("admin");
         Assert.Contains(View().GetProperty("devices").EnumerateArray(), d => d.GetProperty("isNew").GetBoolean());
+        Assert.Equal(JsonValueKind.String, View().GetProperty("ranges")[0].GetProperty("last").ValueKind); // each range says when it was last scanned
 
         Assert.Equal(2, scan.Reset());
 
         Assert.Empty(View().GetProperty("devices").EnumerateArray());
         Assert.Equal(JsonValueKind.Null, View().GetProperty("lastScan").ValueKind);
         Assert.Equal(1, View().GetProperty("ranges").GetArrayLength()); // the ranges stay
+        Assert.Equal(JsonValueKind.Null, View().GetProperty("ranges")[0].GetProperty("last").ValueKind);
         await scan.Run("admin");
         Assert.Equal(2, View().GetProperty("devices").GetArrayLength());
         Assert.DoesNotContain(View().GetProperty("devices").EnumerateArray(), d => d.GetProperty("isNew").GetBoolean());
