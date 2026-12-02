@@ -3,6 +3,9 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.497', [
+    'Links: Hide and Edit on a link work on the first click. When the pointer moved a little while the button was down, the link was picked up to be dragged and the click was lost, so it took a second click.',
+  ]],
   ['1.1.496', [
     'Links: the Edit link window is new. The card itself is the form: its name, description and address are the boxes, and its picture opens the icon choices. Group, Who sees it and Alert when down are three lists under it, with New group and New alert type as the first line. Add a link is as it was. Refresh from the site no longer replaces the name when the site cannot be read.',
   ]],
@@ -1593,6 +1596,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.497': ['2026-12-02', 'fix', 'Links: Hide and Edit work on the first click'],
   '1.1.496': ['2026-12-02', 'update', 'Links: a new Edit link window'],
   '1.1.495': ['2026-12-02', 'feature', 'Network: open what a device serves'],
   '1.1.494': ['2026-12-02', 'update', 'Search: a preview, and no more ovals'],
@@ -5163,7 +5167,14 @@ const RELEASE_INFO = {
     });
     // Dragging a group by its handle: a line shows where it lands, above or below the group under the pointer.
     const unmark = () => list.querySelectorAll('.drop-above, .drop-below').forEach((el) => el.classList.remove('drop-above', 'drop-below'));
+    let pressedOn = null; // where the press that may become a drag began
+    list.addEventListener('pointerdown', (e) => { pressedOn = e.target; }, true);
     list.addEventListener('dragstart', (e) => {
+      // A press on a button on a tile (not the tile's own face, .lgo) stays a click however far the pointer travels: it never drags the tile.
+      if (pressedOn?.closest?.('button:not(.lgo)')) {
+        e.preventDefault();
+        return;
+      }
       // A link or a sensor, dragged by its tile into another group or out of them all.
       const item = o.move && e.target.closest?.('[data-drag]');
       if (item) {

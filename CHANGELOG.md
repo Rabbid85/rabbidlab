@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.497 (2026-12-02)
+
+- Links: Hide and Edit on a link work on the first click. When the pointer moved a little while the button was down, the link was picked up to be dragged and the click was lost, so it took a second click.
+
 ## 1.1.496 (2026-12-02)
 
 - Links: the Edit link window is new. The card itself is the form: its name, description and address are the boxes, and its picture opens the icon choices. Group, Who sees it and Alert when down are three lists under it, with New group and New alert type as the first line. Add a link is as it was. Refresh from the site no longer replaces the name when the site cannot be read.
