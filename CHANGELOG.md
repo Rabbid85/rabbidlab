@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.486 (2026-12-01)
+
+- Opening screen: it is back to the flask window from before 1.1.485, listing each read with what came back as the console opens. Settings, Appearance, Opening screen calls it With each read again.
+
 ## 1.1.485 (2026-12-01)
 
 - Opening screen: it is now the sign-in card. A ring round your initial and a line round the button fill as the console opens, the button says what is loading, and the card says where you signed in. Settings, Appearance, Opening screen calls it Sign-in card.

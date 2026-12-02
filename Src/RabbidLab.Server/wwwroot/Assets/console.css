@@ -359,42 +359,6 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-note { margin: 14px 0 0; color: #9DA2B8; font-size: 12.5px; line-height: 1.5; }
 .boot-note b { color: #fff; font-weight: 650; }
 .boot:not(.reads) .boot-note { max-width: 420px; text-align: center; }
-/* Window: Sign-in card (the default, kind "reads"): the sign-in card's right side, picked from the mock on 2026-12-01. The
-   card fades in where it sits and never changes size; a ring round the initial and a line round the button's edge fill as
-   the reads land, the button's words fade from one read to the next, and at the end it lights up and says Ready. The glass
-   is the style engine's boot part, on a layer behind the card. */
-.boot-card { position: relative; isolation: isolate; display: grid; width: min(440px, calc(100vw - 32px)); overflow: hidden; border: 1px solid var(--sty-boot-edge, var(--line-strong)); border-radius: 16px;
-  text-align: center; animation: boot-fade .3s ease both; }
-.boot-card::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--sty-boot-bg, #11131D); backdrop-filter: var(--sty-boot-blur, none); }
-.boot-cbody { display: flex; flex-direction: column; align-items: center; padding: 40px 36px 30px; }
-.boot-avwrap { position: relative; display: grid; place-items: center; width: 84px; height: 84px; margin: -9px 0 7px; }
-.boot-ring { position: absolute; inset: 0; transform: rotate(-90deg); }
-.boot-ring circle { fill: none; stroke-width: 3; }
-.boot-ring .t { stroke: rgb(255 255 255 / .07); }
-.boot-ring .v { stroke: color-mix(in srgb, var(--accent) 70%, #fff); stroke-linecap: round; transition: stroke-dashoffset .6s cubic-bezier(.22, 1, .36, 1); }
-.boot-av { display: grid; place-items: center; width: 66px; height: 66px; border-radius: 50%; background: var(--accent); color: #fff; font: 700 27px/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
-.boot-av svg { width: 30px; height: 30px; }
-.boot-hello { margin: 0; color: var(--title); font: 800 30px/1.1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; }
-.boot-lab { margin: 6px 0 22px; color: var(--muted); font-size: 14.5px; }
-@property --boot-p { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
-.boot-go { --boot-p: 0deg; position: relative; isolation: isolate; display: grid; place-items: center; align-self: stretch; height: 44px; border-radius: 10px;
-  background: color-mix(in srgb, var(--accent) 10%, #0B0C14); color: #fff; font-size: 15px; font-weight: 700; transition: background .4s ease, --boot-p .6s cubic-bezier(.22, 1, .36, 1); }
-.boot-go::before { content: ""; position: absolute; inset: 0; z-index: -1; padding: 1.5px; border-radius: inherit; background: conic-gradient(var(--accent-soft) var(--boot-p), rgb(255 255 255 / .1) 0);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-.boot-card.ready .boot-go { background: var(--ember); animation: boot-glow 1s ease-out; }
-.boot-card.ready .boot-av { animation: boot-glow 1s ease-out; }
-@keyframes boot-glow { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 65%, transparent); } to { box-shadow: 0 0 0 14px transparent; } }
-.boot-words { display: inline-grid; justify-items: center; }
-.boot-words > span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: opacity .28s ease, transform .32s cubic-bezier(.22, 1, .36, 1); }
-.boot-words > span.in { opacity: 0; transform: translateY(7px); }
-.boot-words > span.gone { opacity: 0; transform: translateY(-7px); }
-.boot-words svg { width: 16px; height: 16px; }
-.boot-where { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 20px; margin: 18px 0 0; color: #8E92A8; font-size: 13px; }
-.boot-where i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
-.boot-where b { color: var(--title); font-weight: 600; }
-.boot-cnote { max-width: 360px; margin: 12px auto 0; text-align: center; }
-.boot-cfoot { display: flex; align-items: center; justify-content: center; height: 45px; border-top: 1px solid rgb(255 255 255 / .08); color: #5E6380; font-size: 12px; }
-@media (prefers-reduced-motion: reduce) { .boot-card, .boot-card.ready .boot-go, .boot-card.ready .boot-av { animation: none; } .boot-words > span, .boot-ring .v, .boot-go { transition: none; } }
 /* Connection lost (console.js lost): the same window over the page, which stays there blurred, with the first row saying
    it can't reach the server and trying again. */
 .boot.lost { background: rgba(8, 9, 14, .55); backdrop-filter: blur(6px); }
