@@ -1,6 +1,7 @@
 // Ctrl+K search: one window in the middle of the screen that finds pages, Active Directory users, groups and computers,
 // devices, network devices, links, sensors, settings and actions. Ctrl+K or / opens it, and so does Search in the top bar;
-// arrows move, Enter opens, Esc closes. G then a letter goes to a page. Each person can change those letters in Settings ›
+// arrows move, Enter opens, Esc closes. What is highlighted shows at the right with its facts and what you can do to it; the
+// right arrow moves into that. G then a letter goes to a page. Each person can change those letters in Settings ›
 // Keyboard shortcuts; they're kept on the server for them (UserKeys.cs), and Reset puts the defaults back.
 (() => {
   const R = window.RabbidLab;
@@ -89,15 +90,16 @@
     const parent = sec ? nameOf(document.querySelector(`#page-settings nav a[data-sub="${a.dataset.sub}"]:not([data-sec])`)) : '';
     return { ref: `set:${a.dataset.sub}:${sec || ''}`, group: 'Settings', icon: 'gear', label: sec ? `${parent} › ${main}` : main, hint: 'Settings', go: { t: 'hash', h: a.getAttribute('href') } };
   });
+  // of: the thing itself, for the preview's facts.
   const everything = () => {
     const out = PAGES.filter((p) => can(p.can)).map((p) => ({ ref: `page:${p.id}`, group: 'Pages', icon: p.icon, label: p.label, hint: p.where, key: keyOf(p), go: { t: 'hash', h: p.hash } }));
     if (has('seats.view')) {
-      R.devices.computers().forEach((c) => out.push({ ref: `pc:${c.id}`, group: 'Devices', icon: c.server ? 'server' : 'monitor', label: c.computer, hint: c.os || '', go: { t: 'pc', id: c.id } }));
+      R.devices.computers().forEach((c) => out.push({ ref: `pc:${c.id}`, group: 'Devices', icon: c.server ? 'server' : 'monitor', label: c.computer, hint: c.os || '', go: { t: 'pc', id: c.id }, of: c }));
     }
     const nd = R.networkNow?.() || net;
-    (nd?.devices || []).forEach((d) => out.push({ ref: `net:${d.id}`, group: 'Network', icon: 'radar', label: d.name || d.ip, hint: d.name ? d.ip : d.vendor || '', words: `${d.ip} ${d.vendor || ''} ${d.mac || ''}`, go: { t: 'net', id: d.id } }));
-    (R.linksNow?.()?.links || []).forEach((l) => out.push({ ref: `link:${l.id}`, group: 'Links', icon: 'link', label: l.name || l.url, hint: String(l.url || '').replace(/^https?:\/\//, ''), words: l.url, go: { t: 'url', u: l.url } }));
-    (sensors || []).forEach((s) => out.push({ ref: `sensor:${s.id}`, group: 'Sensors', icon: 'activity', label: s.name, hint: s.target || s.type || '', words: `${s.type || ''} ${s.target || ''}`, go: { t: 'hash', h: '#sensors' } }));
+    (nd?.devices || []).forEach((d) => out.push({ ref: `net:${d.id}`, group: 'Network', icon: 'radar', label: d.name || d.ip, hint: d.name ? d.ip : d.vendor || '', words: `${d.ip} ${d.vendor || ''} ${d.mac || ''}`, go: { t: 'net', id: d.id }, of: d }));
+    (R.linksNow?.()?.links || []).forEach((l) => out.push({ ref: `link:${l.id}`, group: 'Links', icon: 'link', label: l.name || l.url, hint: String(l.url || '').replace(/^https?:\/\//, ''), words: l.url, go: { t: 'url', u: l.url }, of: l }));
+    (sensors || []).forEach((s) => out.push({ ref: `sensor:${s.id}`, group: 'Sensors', icon: 'activity', label: s.name, hint: s.target || s.type || '', words: `${s.type || ''} ${s.target || ''}`, go: { t: 'hash', h: '#sensors' }, of: s }));
     out.push(...settingsItems());
     ACTIONS.filter((a) => can(a.can)).forEach((a) => out.push({ ref: `act:${a.id}`, group: 'Actions', icon: a.icon, label: a.label, hint: a.hint, words: a.words, go: { t: 'act', id: a.id } }));
     return out;
@@ -118,7 +120,7 @@
       try {
         const rows = await get(`/api/ad/find?q=${encodeURIComponent(q)}`);
         adFound.set(q, rows.map((m) => ({ ref: `ad:${m.kind}:${m.dn}`, group: AD_GROUP[m.kind] || 'Users', icon: AD_ICON[m.kind] || 'user', label: m.name,
-          hint: m.kind === 'user' ? m.username || '' : m.where || '', words: `${m.username || ''} ${m.where || ''}`, go: { t: 'ad', page: AD_PAGE[m.kind] || 'users', key: m.kind === 'group' ? m.dn : m.kind === 'computer' ? m.name : m.username } })));
+          hint: m.kind === 'user' ? m.username || '' : m.where || '', words: `${m.username || ''} ${m.where || ''}`, go: { t: 'ad', page: AD_PAGE[m.kind] || 'users', key: m.kind === 'group' ? m.dn : m.kind === 'computer' ? m.name : m.username }, of: m })));
       } catch {
         adFound.set(q, []);
       }
@@ -183,15 +185,114 @@
     }).join('') : waiting ? '' : `<p class="srch-none">No results for <b>${esc(q)}</b>. Try a name, a computer, an address or a page.</p>`) + waiting;
     marked();
   };
-  const marked = () => list.querySelectorAll('[data-si]').forEach((el) => {
-    const on = Number(el.dataset.si) === at;
-    el.classList.toggle('on', on);
-    el.setAttribute('aria-selected', String(on));
-    if (on) {
-      el.scrollIntoView({ block: 'nearest' });
-      input.setAttribute('aria-activedescendant', el.id);
+  const marked = () => {
+    list.querySelectorAll('[data-si]').forEach((el) => {
+      const on = Number(el.dataset.si) === at;
+      el.classList.toggle('on', on);
+      el.setAttribute('aria-selected', String(on));
+      if (on) {
+        el.scrollIntoView({ block: 'nearest' });
+        input.setAttribute('aria-activedescendant', el.id);
+      }
+    });
+    drawPrev();
+  };
+
+  // --- The preview: what is highlighted, at the right, with its facts and what you can do to it ------------------------
+  const prev = $('search-prev');
+  let side = -1; // the row of the preview the keys are on; -1 while they are in the list
+  let acts = []; // what the preview's rows do, in order
+  const KIND = { Pages: 'Page', Users: 'Person', Groups: 'Group', Computers: 'Computer', Devices: 'Device', Network: 'Network device', Links: 'Link', Sensors: 'Sensor', Settings: 'Setting', Actions: 'Action' };
+  const BY_GO = { ad: { users: 'Users', groups: 'Groups', computers: 'Computers' }, pc: 'Devices', net: 'Network', url: 'Links' };
+  // A recent thing as it is now, when it is still there to be found.
+  const whole = (x) => {
+    if (x.group !== 'Recent') return x;
+    const now = everything().find((y) => y.ref === x.ref);
+    const g = BY_GO[x.go?.t];
+    return now || { ...x, group: (typeof g === 'object' ? g[x.go.page] : g) || (x.kind === 'Sensor' ? 'Sensors' : 'Pages') };
+  };
+  const cap = (s) => String(s || '').replace(/^./, (c) => c.toUpperCase());
+  const facts = (x) => {
+    const o = x.of || {};
+    switch (x.group) {
+      case 'Pages': return [['Section', x.hint], ['Shortcut', x.key ? `G then ${x.key.toUpperCase()}` : 'None']];
+      case 'Users': case 'Groups': case 'Computers': {
+        // What the search answered with, and more when the list it is in has been read (users.js).
+        const full = R.adPeek?.(x.go.page, x.go.key);
+        return [...(x.group === 'Users' ? [['Logon name', o.username || x.go.key]] : []),
+          ...(full && x.group !== 'Groups' ? [['Status', full.locked ? 'Locked out' : full.enabled === false ? 'Disabled' : 'Enabled'], ['Last sign-in', full.lastSignIn ? R.when(full.lastSignIn) : 'Never']] : []),
+          ...(full && x.group === 'Groups' ? [['Group type', full.security ? 'Security' : 'Distribution'], ['Group scope', full.scope]] : []),
+          ['OU', o.where || full?.where]];
+      }
+      case 'Devices': return [['Status', o.online ? 'Online' : 'Offline'], ['Operating system', o.os], ['Signed in', o.user], ['Last seen', o.lastSeen ? R.when(o.lastSeen) : ''], ['Client', o.version]];
+      case 'Network': return [['Type', cap(o.kind)], ['IP address', o.ip], ['Status', o.isNew ? 'New' : o.online ? 'Online' : 'Offline'], ['Vendor', o.vendor], ['MAC address', o.mac]];
+      case 'Links': return [['Address', x.hint], ['Group', o.group]];
+      case 'Sensors': return [['Type', cap(o.type)], ['Target', o.target], ['Status', cap(o.status)]];
+      case 'Actions': return [['Where', x.hint]];
+      default: return [['Where', x.hint]];
     }
-  });
+  };
+  // A thing's own panel has its buttons: this waits for the panel to open, then presses one.
+  const inPanel = (find) => {
+    const started = Date.now();
+    const look = () => {
+      const b = R.panel.el.open ? find(R.panel.el) : null;
+      if (b && !b.disabled) b.click();
+      else if (Date.now() - started < 6000) setTimeout(look, 120);
+    };
+    setTimeout(look, 150);
+  };
+  // What you can do to it from here: rows for what is done most, and Actions, which opens the thing's own panel with its
+  // Actions menu open (the whole menu, as on its page).
+  const does = (x) => {
+    const open = { label: x.group === 'Actions' ? 'Run' : 'Open', icon: 'arrow', run: () => run(x.go) };
+    if (x.go.t === 'ad') {
+      const { page, key } = x.go;
+      const may = (cmd) => !!R.adMay?.(cmd);
+      const full = R.adPeek?.(page, key);
+      return { rows: [open,
+        ...(page === 'users' && full?.locked && may('unlock') ? [{ label: 'Unlock account', icon: 'unlock', run: () => R.adOpen(page, key, 'unlock') }] : []),
+        ...(page === 'users' && may('password') ? [{ label: 'Reset password…', icon: 'key', run: () => R.adOpen(page, key, 'password') }] : []),
+        ...(page === 'groups' && may('members-add') ? [{ label: 'Add members…', icon: 'user-plus', run: () => R.adOpen(page, key, 'members-add') }] : [])],
+      more: () => R.adOpen(page, key, 'menu') };
+    }
+    if (x.go.t === 'pc') return { rows: [open], more: () => { run(x.go); inPanel((p) => p.querySelector('.dw-acts, [data-dw-more]')); } };
+    if (x.go.t === 'net' && has('network.scan')) return { rows: [open, { label: 'Scan again', icon: 'refresh', run: () => { run(x.go); inPanel((p) => p.querySelector('[data-net-again]')); } }] };
+    return { rows: [open] };
+  };
+  const sideRows = () => [...prev.querySelectorAll('[data-sp]')].sort((a, b) => a.dataset.sp - b.dataset.sp);
+  const sideMark = () => {
+    const rows = sideRows();
+    side = Math.min(side, rows.length - 1);
+    rows.forEach((r, n) => { r.classList.toggle('on', n === side); r.classList.toggle('ent', n === Math.max(0, side)); });
+    rows[side]?.scrollIntoView({ block: 'nearest' });
+  };
+  let prevFor = ''; // what the preview shows, so the same thing again is not drawn again
+  const drawPrev = () => {
+    const x0 = items[at];
+    if (!x0) { prev.innerHTML = ''; prevFor = ''; acts = []; side = -1; return; }
+    const x = whole(x0);
+    const d = does(x);
+    const fs = facts(x).filter(([, v]) => v !== undefined && v !== null && v !== '');
+    const html = `<div class="srch-ph"><span class="pic">${svg(x.icon)}</span><div><b>${esc(x.label)}</b><small>${esc(KIND[x.group] || x.group)}</small></div></div>`
+      + (fs.length ? `<dl class="srch-facts">${fs.map(([l, v]) => `<dt>${esc(l)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '')
+      + `<div class="srch-dos"><div class="srch-doh"><p>What you can do</p>${d.more ? `<button type="button" class="small srch-more" data-sp="${d.rows.length}">Actions${svg('chevron-down', 'chev')}</button>` : ''}</div>`
+      + `${d.rows.map((a, n) => `<div class="srch-do" data-sp="${n}">${svg(a.icon)}<span>${esc(a.label)}</span><span class="srch-ent">${kbd('Enter')}</span></div>`).join('')}</div>`;
+    acts = [...d.rows.map((a) => a.run), ...(d.more ? [d.more] : [])];
+    if (`${x0.ref}|${html}` !== prevFor) { prev.innerHTML = html; prevFor = `${x0.ref}|${html}`; side = -1; }
+    sideMark();
+  };
+  // One of the preview's rows: the window shuts, the thing is remembered as opened, and it is done.
+  const doAct = (n) => {
+    const x = items[at];
+    const act = acts[n];
+    if (!x || !act) return;
+    hide();
+    remember(x);
+    act();
+  };
+  prev.addEventListener('click', (e) => { const r = e.target.closest('[data-sp]'); if (r) doAct(Number(r.dataset.sp)); });
+  prev.addEventListener('mousemove', (e) => { const r = e.target.closest('[data-sp]'); if (r && Number(r.dataset.sp) !== side) { side = Number(r.dataset.sp); sideMark(); } });
   const show = () => {
     if (!R.me()) return;
     open = true;
@@ -243,8 +344,15 @@
       return;
     }
     if (open) {
-      if (k === 'arrowdown' || k === 'arrowup') { e.preventDefault(); if (items.length) { at = (at + (k === 'arrowdown' ? 1 : -1) + items.length) % items.length; marked(); } }
-      else if (k === 'enter') { e.preventDefault(); choose(); }
+      // Up and down move in the list, or in the preview once the right arrow has gone into it (the left arrow comes back).
+      if (k === 'arrowdown' || k === 'arrowup') {
+        e.preventDefault();
+        const n = side >= 0 ? sideRows().length : items.length;
+        if (!n) return;
+        if (side >= 0) { side = (side + (k === 'arrowdown' ? 1 : -1) + n) % n; sideMark(); } else { at = (at + (k === 'arrowdown' ? 1 : -1) + n) % n; marked(); }
+      } else if (k === 'arrowright' && side < 0 && input.selectionStart === input.value.length && sideRows().length && !prev.hidden && prev.offsetParent) { e.preventDefault(); side = 0; sideMark(); }
+      else if (k === 'arrowleft' && side >= 0) { e.preventDefault(); side = -1; sideMark(); }
+      else if (k === 'enter') { e.preventDefault(); if (side >= 0) doAct(side); else choose(); }
       else if (k === 'escape') { e.preventDefault(); e.stopPropagation(); hide(); }
       else if (k === 'tab') e.preventDefault(); // focus stays in the box
       return;

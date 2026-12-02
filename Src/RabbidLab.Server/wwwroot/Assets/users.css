@@ -95,7 +95,7 @@ button.danger.solid:hover { background: #DB4860; }
 .two b { color: var(--title); font-size: 13.5px; font-weight: 600; }
 .two small { color: #5E6380; font-size: 11.5px; }
 .num { font-variant-numeric: tabular-nums; }
-.ubadge { display: inline-flex; align-items: center; height: 22px; margin-right: 4px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 650; white-space: nowrap; }
+.ubadge { display: inline-flex; align-items: center; height: 22px; margin-right: 4px; padding: 0 8px; border-radius: 6px; font-size: 11.5px; font-weight: 650; white-space: nowrap; }
 .ubadge.green { background: rgba(95, 212, 160, .12); color: var(--ok); }
 .ubadge.red { background: rgba(255, 107, 125, .14); color: var(--red); }
 .ubadge.amber { background: rgba(242, 190, 107, .14); color: var(--amber); }
@@ -382,12 +382,12 @@ a.ds-btn { text-decoration: none; }
 .adt .who b.ell { color: var(--title); font-weight: 600; }
 .adt.dgrid.compact .tr.picked { background: #161A2B; }
 .adt.dgrid.compact .who { gap: 9px; }
-.adt.dgrid.compact .who .pic { width: 24px; height: 24px; font-size: 10px; }
+.adt.dgrid.compact .who .pic { width: 24px; height: 24px; font-size: 9.5px; }
 .adt.dgrid.compact .who .pic svg { width: 14px; height: 14px; }
 .adt.dgrid.compact .at-more { width: 26px; height: 26px; }
 
 /* The toolbar's Filter, Columns and Actions, with how many conditions or ticked rows. */
-.dbar .cnt { display: inline-grid; min-width: 19px; height: 19px; place-items: center; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; }
+.dbar .cnt { display: inline-grid; min-width: 19px; height: 19px; place-items: center; padding: 0 6px; border-radius: 6px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; }
 .dbar .cnt[hidden] { display: none; }
 .dbar .small .chev { width: 12px; height: 12px; color: #8B90A5; }
 #dir-act:disabled { opacity: .45; cursor: default; }
@@ -632,7 +632,7 @@ button.primary.dw-edit[aria-disabled="true"], button.primary.dw-edit[aria-disabl
 .dw-status { margin-top: 12px; }
 .dw-tabs { gap: 28px; margin-top: 22px; }
 .dw-tabs a { padding-bottom: 5px; font-size: 14.5px; } /* the line sits just under the name */
-.dw-tabs a small { margin-left: 7px; padding: 1px 8px; border-radius: 999px; background: #1A1D2B; color: #B8BCCB; font-size: 12px; font-weight: 600; }
+.dw-tabs a small { margin-left: 7px; padding: 1px 8px; border-radius: 6px; background: #1A1D2B; color: #B8BCCB; font-size: 12px; font-weight: 600; }
 /* Every tab always shows: too many for the panel's width close up (tight), then wrap onto a second line (console.js fitTabs). */
 .dw-tabs { flex-wrap: wrap; row-gap: 6px; }
 .dw-tabs.tight { column-gap: 16px; }
@@ -641,12 +641,12 @@ button.primary.dw-edit[aria-disabled="true"], button.primary.dw-edit[aria-disabl
 .dw-tabs a small { display: inline-block; min-width: 32px; box-sizing: border-box; text-align: center; }
 .dw-tabs a small.zero { opacity: .45; }
 .dw-tabs a small.tab-wait { padding: 0; background: none; vertical-align: -3px; }
-.dw-tabs a small.tab-wait .sk { width: 32px; height: 16px; border-radius: 999px; }
+.dw-tabs a small.tab-wait .sk { width: 32px; height: 16px; border-radius: 6px; }
 .dw-panel { padding-top: 2px; }
 /* A section is a card. A click on its heading folds it; the arrow sits at the end, past a short line. */
 .dw-sec, .dw-sec:last-of-type { margin-top: 14px; padding: 18px 22px 16px; border: 1px solid var(--line); border-radius: 12px; background: #0F111A; }
 .dw-sec h3 { font-size: 18px; font-weight: 600; }
-.dw-sec h3 small { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #1A1D2B; color: #B8BCCB; font-size: 12px; font-weight: 600; }
+.dw-sec h3 small { margin-left: 8px; padding: 1px 8px; border-radius: 6px; background: #1A1D2B; color: #B8BCCB; font-size: 12px; font-weight: 600; }
 .dw-sec > .dw-sec-head { justify-content: flex-start; gap: 14px; margin-bottom: 14px; cursor: pointer; }
 .dw-sec > .dw-sec-head > h3 { margin-right: auto; }
 .dw-sec > h3:first-child { display: flex; align-items: center; margin-bottom: 14px; cursor: pointer; }
@@ -700,7 +700,7 @@ button.primary.dw-edit[aria-disabled="true"], button.primary.dw-edit[aria-disabl
 .dir-op .dir-op-say .dir-op-nobody { color: var(--amber); }
 .dir-op .grp-cell .pic.small { flex: none; }
 .dir-op-side { display: flex; flex: none; align-items: center; gap: 14px; margin-left: auto; padding-left: 18px; color: #9DA1B3; font-size: 12.5px; white-space: nowrap; }
-.dir-op-dc { padding: 1px 8px; border-radius: 999px; background: #1A1D2B; color: #B8BCCB; font-weight: 600; }
+.dir-op-dc { padding: 1px 8px; border-radius: 6px; background: #1A1D2B; color: #B8BCCB; font-weight: 600; }
 /* A row's panel: the old value over the new one, in full, one value to a line. */
 .dir-bas { display: grid; gap: 8px; margin-bottom: 4px; }
 .dir-ba { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #0C0E17; }

@@ -66,7 +66,7 @@ body.col-dragging, body.col-dragging * { cursor: col-resize !important; user-sel
 .tr.grp[data-depth="3"] > .grp-cell { padding-left: 66px; }
 .grp-chev { flex: none; width: 15px; height: 15px; color: #8B90A5; transition: transform .12s; }
 .tr.grp.shut .grp-chev { transform: rotate(-90deg); }
-.tr.grp .grp-cell small { display: inline-block; overflow: visible; padding: 1px 8px; border-radius: 999px; background: #1A1D2B; color: #B8BCCB; font-size: 11.5px; font-weight: 600; }
+.tr.grp .grp-cell small { display: inline-block; overflow: visible; padding: 1px 8px; border-radius: 6px; background: #1A1D2B; color: #B8BCCB; font-size: 11.5px; font-weight: 600; }
 
 /* A badge in a cell is a state like any other: the round mark, then the word. */
 .table.dgrid .tr > div > .ubadge { gap: 8px; height: auto; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--text); font-size: 13px; font-weight: 500; }
@@ -236,7 +236,7 @@ body.col-moving, body.col-moving * { cursor: grabbing !important; user-select: n
 .gbar > .small, .gbar > .primary { display: inline-flex; align-items: center; gap: 7px; height: 34px; white-space: nowrap; }
 .gbar > .small svg, .gbar > .primary svg { width: 15px; height: 15px; }
 .gbar > .small .chev { width: 12px; height: 12px; color: #8B90A5; }
-.gbar .cnt { display: inline-grid; min-width: 19px; height: 19px; place-items: center; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; }
+.gbar .cnt { display: inline-grid; min-width: 19px; height: 19px; place-items: center; padding: 0 6px; border-radius: 6px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; }
 .gbar .cnt[hidden] { display: none; }
 .gbar > .gcols, .fbar > .gcols { width: 32px; height: 32px; border-radius: 8px; }
 .gtools { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; }

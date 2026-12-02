@@ -2956,12 +2956,27 @@
   let wanted = null;
   const openWantedAd = () => {
     if (!wanted || adPage !== wanted.page || !lists[adPage]) return;
-    const x = lists[adPage].find((v) => same(AD[adPage].key(v), wanted.key));
+    const { key, then } = wanted;
+    const x = lists[adPage].find((v) => same(AD[adPage].key(v), key));
     wanted = null;
-    if (x) openDrawer(adPage, x);
+    if (!x) return;
+    openDrawer(adPage, x);
+    // Asked for from Search: the panel's Actions menu open, or one thing from it (Reset password, Add members).
+    if (then === 'menu') {
+      const started = Date.now();
+      const look = () => {
+        const b = R.panel.el.open ? R.panel.el.querySelector('[data-dw-more]') : null;
+        if (b) b.click();
+        else if (Date.now() - started < 3000) setTimeout(look, 100);
+      };
+      setTimeout(look, 60);
+    } else if (then) runCmd(then, adPage, [x]);
   };
-  R.adOpen = (page, key) => {
-    wanted = { page, key };
+  // What Search needs before it offers something: whether this role may do it, and the object when its list is read.
+  R.adMay = (cmd) => may(cmd);
+  R.adPeek = (page, key) => (lists[page] || []).find((v) => same(AD[page].key(v), key)) || null;
+  R.adOpen = (page, key, then = '') => {
+    wanted = { page, key, then };
     if (R.where()[0] === 'ad' && adPage === page && lists[page]) openWantedAd(); // already there: the address doesn't change
     else location.hash = `#ad/${page}`;
   };

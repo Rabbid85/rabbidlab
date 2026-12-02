@@ -8,8 +8,8 @@
 .ap-wrap { white-space: normal; overflow-wrap: anywhere; }
 .ap-set { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 8px; color: var(--text); font-size: 13.5px; }
 .dw-list .mrow > .small, .dw-list .mrow > .dw-link { flex: none; }
-.dw-list .mrow > .small { display: inline-flex; align-items: center; gap: 6px; }
-.dw-list .mrow > .small svg { width: 14px; height: 14px; }
+.dw-list .mrow > .small:not(.pic) { display: inline-flex; align-items: center; gap: 6px; }
+.dw-list .mrow > .small:not(.pic) svg { width: 14px; height: 14px; }
 /* A change in the plan: + to give, − to take away, ! blocked. */
 .ap-mark { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); font-size: 13px; font-weight: 800; }
 .ap-mark.drift { background: color-mix(in srgb, var(--amber) 18%, transparent); color: var(--amber); }
@@ -27,7 +27,7 @@
 .ap-pickb:hover { border-color: #3A3E55; background: var(--panel); }
 .ap-pickb.none { color: var(--muted); }
 .ap-pickb .ell { flex: 1; min-width: 0; }
-.ap-pickb small { flex: none; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--title); font-size: 11.5px; font-weight: 700; }
+.ap-pickb small { flex: none; padding: 1px 7px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--title); font-size: 11.5px; font-weight: 700; }
 .ap-pickb svg { flex: none; width: 15px; height: 15px; color: #8A8FA8; }
 .ap-plan { padding: 4px 14px; border: 1px solid var(--line); border-radius: 12px; }
 .ap-plan > p { margin: 10px 0; font-size: 13px; }

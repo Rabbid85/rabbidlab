@@ -50,7 +50,7 @@
 .tools-acts { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .tools-acts[hidden] { display: none; }
 .tools-acts .chev { width: 12px; height: 12px; }
-.tools-acts .cnt { display: inline-grid; min-width: 19px; height: 19px; place-items: center; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; }
+.tools-acts .cnt { display: inline-grid; min-width: 19px; height: 19px; place-items: center; padding: 0 6px; border-radius: 6px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; }
 .tools-acts .cnt[hidden] { display: none; }
 /* The command line's tabs: SYSTEM and each person signed in, on the window's top edge. The one that is on joins it. */
 .tools-runs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 -1px 10px; }

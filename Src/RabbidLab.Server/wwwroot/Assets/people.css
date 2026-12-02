@@ -44,6 +44,13 @@
 .pic { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: #1A1D2B; color: #6D7290; font-size: 12px; font-weight: 700; }
 .pic svg { width: 17px; height: 17px; }
 .pic.user { border-radius: 50%; background: linear-gradient(135deg, #3A3E55, #23263A); color: var(--title); }
+/* Initials sit in the middle by their capitals, not by the line they are on: a line has room under it for letters that
+   hang down, which capitals never use, so a line in the middle leaves them high. */
+.pic.pic.user { display: block; align-content: center; padding: 0; line-height: 1; text-align: center; text-box: trim-both cap alphabetic; }
+/* An icon box keeps its own middle wherever it sits. Rules written for small buttons (.small, in rows, lists, dialogs and
+   bars) reach a small icon box too, and took its centring, its size of text and its padding with them. */
+.pic.pic.small.small:not(.user) { display: grid; place-items: center; gap: 0; padding: 0; }
+.pic.pic.small.small { flex: none; padding: 0; font-size: 10.5px; }
 .pic.local, .pic.windows { color: var(--amber); }
 .chips-in { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
 .rchip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);

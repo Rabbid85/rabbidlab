@@ -237,7 +237,7 @@
    page; with Hidden pressed, hidden ones show faint, each with its eye to bring it back (links.js). */
 .lt b:has(.lwho) { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 16px; }
 .lt b .lnm { display: block; min-width: 0; overflow: hidden; color: inherit; font: inherit; white-space: nowrap; text-overflow: ellipsis; }
-.lwho { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 19px; padding: 0 7px; border-radius: 999px;
+.lwho { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 19px; padding: 0 7px; border-radius: 6px;
   background: color-mix(in srgb, #6FA8FF 14%, transparent); color: #9CC3FF; font-size: 11px; font-style: normal; font-weight: 650; white-space: nowrap; }
 .lwho.me { background: color-mix(in srgb, var(--amber) 14%, transparent); color: var(--amber); }
 .lwho svg { width: 11px; height: 11px; }
@@ -245,7 +245,7 @@
 .lrows .ltile .lhide { margin-right: 2px; }
 .ltile.lhidden { border-style: dashed; opacity: .5; }
 .ltile.lhidden .lhide { opacity: 1; }
-#ln-hidden small { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #1A1D2B; color: var(--muted); font-size: 11.5px; }
+#ln-hidden small { margin-left: 6px; padding: 1px 7px; border-radius: 6px; background: #1A1D2B; color: var(--muted); font-size: 11.5px; }
 #ln-hidden[aria-pressed="true"] { color: var(--title); }
 /* Who sees it, in the Add a link window. Only you has no sensor, so no alerts. */
 .ld-who { margin-top: 14px; }
@@ -283,7 +283,7 @@
 .lp-groups button { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: #B8BCCB; font-size: 13.5px; text-align: left; }
 .lp-groups button span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lp-groups button small { color: #6D7290; font-size: 12px; font-weight: 600; }
-.lp-groups button b { display: inline-grid; min-width: 19px; height: 19px; place-items: center; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; }
+.lp-groups button b { display: inline-grid; min-width: 19px; height: 19px; place-items: center; padding: 0 6px; border-radius: 6px; background: var(--accent); color: #fff; font-size: 11px; }
 .lp-groups button:hover { background: #171A28; color: #fff; }
 .lp-groups button[aria-current] { background: #1D2033; color: #fff; font-weight: 650; }
 .lp-right .pk-bar { margin-top: 0; }

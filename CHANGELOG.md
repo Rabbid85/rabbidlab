@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.494 (2026-12-02)
+
+- Search: the window has a preview at the right of what is highlighted, with its facts and what you can do to it. The right arrow moves into that list. Actions opens the thing in its own panel with its whole Actions menu open, and Reset password, Unlock account, Add members and Scan again go straight to it. Shapes: every oval count, badge, chip and switch is now a rounded rectangle. Fixed: icons in the side panel lists (Member of and others) sat left of the middle of their box, and the initials in a round picture were not in its middle.
+
 ## 1.1.493 (2026-12-02)
 
 - Sync: both lists are grids like every other list, with ticks, Actions, Group by, column choices, sorting and pages. The page now checks the domain for a sync to Entra ID and says what it found: Entra Connect (its server and tenant, with Sync all and Sync Microsoft 365), Entra Cloud Sync (which syncs by itself), or none, where only Sync DCs is offered.
