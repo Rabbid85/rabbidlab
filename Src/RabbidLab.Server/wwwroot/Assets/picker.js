@@ -1,6 +1,7 @@
 // Pickers and small menus, for every list: the one place a pop-up list comes from. R.picker.open shows things to tick,
 // with a find box and Clear all, and on each row a star (keeps it on top) or a number (how many rows have it).
-// R.picker.menu shows a plain menu, and R.picker.range a span of time to pick or type. There's one box; it opens under the button that asked and closes on a click elsewhere.
+// R.picker.menu shows a plain menu, R.picker.range a span of time to pick or type, and R.picker.choose a drop-down's own
+// list. There's one box; it opens under the button that asked and closes on a click elsewhere.
 (() => {
   const R = window.RabbidLab;
   const { esc, svg, saved: read, save: keep } = R;
@@ -9,18 +10,23 @@
   box.className = 'gear-menu xpick';
   box.setAttribute('popover', 'auto');
   document.body.append(box);
-  let now = null; // what's open: { key, click(e), change(e), input(e), keydown(e) }
+  let now = null; // what's open: { key, click(e), change(e), input(e), keydown(e), shut() }
   let shut = { key: '', at: 0 }; // what closed last, so the click on its own button doesn't open it again
   box.addEventListener('beforetoggle', (e) => {
     if (e.newState !== 'closed') return;
     shut = { key: now?.key || '', at: performance.now() };
+    now?.shut?.();
     now = null;
   });
   ['click', 'change', 'input', 'keydown'].forEach((ev) => box.addEventListener(ev, (e) => now?.[ev]?.(e)));
 
-  // Under the button, kept inside the window; above it when there's no room below.
-  const place = (anchor, right) => {
+  // Under the button, kept inside the window; above it when there's no room below. wide: at least as wide as the button.
+  const place = (anchor, right, wide) => {
+    // A window that is open over the page takes clicks only on what is inside it, so the box goes into the button's window.
+    const home = anchor.closest('dialog') || document.body;
+    if (box.parentNode !== home) home.append(box);
     const r = anchor.getBoundingClientRect();
+    box.style.setProperty('min-width', wide ? `${r.width}px` : '');
     box.style.setProperty('left', '0px');
     box.style.setProperty('top', '0px');
     box.showPopover();
@@ -166,5 +172,45 @@
     place(anchor, o.right);
   };
 
-  R.picker = { open, menu, range, days, close: () => { if (box.matches(':popover-open')) box.hidePopover(); } };
+  // A drop-down's own list, under its box and as wide: one line for each thing, the one chosen filled with its check at
+  // the right end. What makes a new one is the first line, over a rule. A line that is ticked keeps the list open.
+  // o: { key, items() giving [{ key, label, on, tick, off, tip } | { head } | { key, add: label }], pick(key) }.
+  const choose = (anchor, o) => {
+    if (!start(o.key)) return;
+    const line = (it) => (it.head ? `<p class="xch-head">${esc(it.head)}</p>`
+      : it.add ? `<button type="button" class="xch xch-add" data-choose="${esc(it.key)}">${svg('plus')}<span>${esc(it.add)}</span></button>`
+        : `<button type="button" class="xch" ${it.tick ? `role="menuitemcheckbox" aria-checked="${!!it.on}" data-tick` : `role="option" aria-selected="${!!it.on}"`} data-choose="${esc(it.key)}"`
+          + `${it.off ? ' disabled' : ''}${it.tip ? ` data-tip="${esc(it.tip)}"` : ''}><span>${esc(it.label)}</span>${svg('check')}</button>`);
+    const draw = () => { box.innerHTML = o.items().map(line).join(''); };
+    const lines = () => [...box.querySelectorAll('.xch:not(:disabled)')];
+    box.className = 'gear-menu xpick xpick-choose';
+    now = {
+      key: o.key,
+      click: (e) => {
+        const b = e.target.closest('[data-choose]');
+        if (!b || b.disabled) return;
+        const k = b.dataset.choose;
+        if (!b.hasAttribute('data-tick')) {
+          box.hidePopover();
+          return o.pick(k);
+        }
+        o.pick(k);
+        draw();
+        box.querySelector(`[data-choose="${CSS.escape(k)}"]`)?.focus();
+      },
+      keydown: (e) => {
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        e.preventDefault();
+        const all = lines();
+        all[(all.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length]?.focus();
+      },
+      shut: () => anchor.setAttribute('aria-expanded', 'false'),
+    };
+    draw();
+    place(anchor, false, true);
+    anchor.setAttribute('aria-expanded', 'true');
+    (box.querySelector('.xch[aria-selected="true"]:not(:disabled)') || lines()[0])?.focus();
+  };
+
+  R.picker = { open, menu, range, choose, days, close: () => { if (box.matches(':popover-open')) box.hidePopover(); } };
 })();

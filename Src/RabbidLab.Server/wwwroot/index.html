@@ -1969,8 +1969,28 @@
     <div class="wide" id="ln-found" hidden></div>
   </div>
   <p class="hint problem" id="ln-dproblem" hidden></p>
-  <div class="dialog-foot"><button type="button" class="danger" id="ln-delete" hidden><svg><use href="#i-trash"/></svg>Delete</button><span class="grow"></span>
-    <button type="button" id="ln-cancel">Cancel</button><button type="button" class="primary" id="ln-save">Add link</button></div>
+  <div class="dialog-foot"><button type="button" id="ln-cancel">Cancel</button><button type="button" class="primary" id="ln-save">Add link</button></div>
+</dialog>
+
+<!-- Edit a link: the link's card, where its name, description and address are the boxes and its picture opens the icons.
+     Under it Group, Who sees it and Alert when down, each with its list (links.js fills them, picker.js opens them). -->
+<dialog class="dialog le-dialog" id="ledit-dialog" aria-labelledby="le-title">
+  <header class="le-head"><h2 id="le-title">Edit link</h2><button type="button" class="le-x" id="le-close" aria-label="Close" data-tip="Close"><svg><use href="#i-x"/></svg></button></header>
+  <div class="le-body">
+    <div class="le-card" id="le-card">
+      <button type="button" class="le-face" id="le-face" aria-label="Change the icon" data-tip="Change the icon" aria-haspopup="listbox" aria-expanded="false"></button>
+      <div class="le-main"><input class="le-in le-name" id="le-name" maxlength="60" placeholder="Name" aria-label="Name" autocomplete="off">
+        <input class="le-in le-about" id="le-about" maxlength="200" placeholder="What this link is for" aria-label="Description" autocomplete="off"></div>
+      <div class="le-addr"><svg><use href="#i-link"/></svg><input class="le-in le-url" id="le-url" placeholder="Address" aria-label="Address" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
+        <button type="button" class="le-ib" id="le-again" aria-label="Refresh from the site" data-tip="Refresh from the site"><svg><use href="#i-refresh"/></svg></button></div>
+    </div>
+    <div class="le-chips" id="le-chips"></div>
+    <p class="le-said" id="le-said"></p>
+    <input type="file" id="le-icon-file" accept="image/*" hidden>
+    <p class="hint problem" id="le-problem" hidden></p>
+  </div>
+  <footer class="le-foot"><button type="button" class="le-btn le-del" id="le-delete"><svg><use href="#i-trash"/></svg>Delete</button><span class="grow"></span>
+    <button type="button" class="le-btn" id="le-cancel">Cancel</button><button type="button" class="le-btn le-go" id="le-save">Save</button></footer>
 </dialog>
 
 <!-- Add from the catalogue: its groups down the left, search and ticks on the right, then where they go and who sees them (portals.js). -->

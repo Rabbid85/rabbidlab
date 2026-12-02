@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.496 (2026-12-02)
+
+- Links: the Edit link window is new. The card itself is the form: its name, description and address are the boxes, and its picture opens the icon choices. Group, Who sees it and Alert when down are three lists under it, with New group and New alert type as the first line. Add a link is as it was. Refresh from the site no longer replaces the name when the site cannot be read.
+
 ## 1.1.495 (2026-12-02)
 
 - Network: a device shows what it serves and lets you open it. Its panel lists Open ports as a grid, a row for each way in with what it opens and one button: web pages open in a new tab, SSH, SFTP, FTP and Telnet go to the app this PC opens them with, Remote Desktop downloads a file to open, and a share copies its path. The list has a Services column with a tag for each, which opens it without opening the device.

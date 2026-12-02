@@ -671,13 +671,14 @@
     + types.map((t) => `<option value="${esc(t.id)}"${t.id === id ? ' selected' : ''}>${esc(t.name)}</option>`).join('')
     + `<option value="none"${id === 'none' ? ' selected' : ''}>No alert</option>${can('sensors.alerts') ? `<option value="${NEW_TYPE}">New alert type…</option>` : ''}</select>`);
   // New alert type… opens its dialog; once it's added it's the one picked, and until then the old pick stays.
+  const newType = (set) => R.alertTypes.open(null, async (id) => {
+    take(await R.get('/api/sensors'));
+    set(id);
+  });
   const pickType = (e, current, set) => {
     if (e.target.value !== NEW_TYPE) return set(e.target.value);
     e.target.value = current;
-    return R.alertTypes.open(null, async (id) => {
-      take(await R.get('/api/sensors'));
-      set(id);
-    });
+    return newType(set);
   };
   const pickGroup = () => {
     const fresh = $('sd-group').value === NEW_GROUP;
@@ -897,9 +898,11 @@
   // --- Alert when it's down, in Add a link: a sensor checks the link and alerts by the alert type picked (links.js asks for these) ----------
 
   let watching = null; // { on, type } for the link in the dialog; null when this person can't watch links
-  const webAddress = () => {
-    const url = $('ln-url').value.trim();
-    return !url || /^https?:\/\//i.test(url) || !/^[a-z][a-z0-9+.-]*:\/\//i.test(url); // typed without a scheme, it's http
+  const webAddress = (url = $('ln-url').value.trim()) => !url || /^https?:\/\//i.test(url) || !/^[a-z][a-z0-9+.-]*:\/\//i.test(url); // typed without a scheme, it's http
+  // A link's alert as the sensors read last say it: on with its sensor's alert type, or off with the usual one.
+  const watchOf = (link) => {
+    const s = link?.sensor ? sensors.find((x) => x.id === link.sensor) : null;
+    return { on: !!s, type: s ? s.type : startType };
   };
   const drawWatch = () => {
     if (!watching) return;
@@ -921,23 +924,35 @@
     }
   });
   $('ln-url').addEventListener('input', () => { if (watching) drawWatch(); }); // an ssh:// link can't be watched
+  // Reads the sensors and the alert types again, then the link's alert from them. Null when this person can't watch links
+  // or the read failed: the link is then saved as it is.
+  const readWatch = async (link) => {
+    watching = null;
+    if (!can('sensors.edit')) return null;
+    try {
+      if (can('sensors.view')) take(await R.get('/api/sensors'));
+      if (can('sensors.alerts')) await R.notes.load();
+    } catch {
+      return null;
+    }
+    watching = watchOf(link);
+    return watching;
+  };
   R.watchLink = {
-    // The Alerts part of the link dialog, for a link or a new one (null): on with its sensor's alert type, or off with the usual one.
-    open: async (link) => {
-      watching = null;
+    // The Alerts part of the Add a link dialog.
+    open: async () => {
       $('ln-alerts').hidden = true;
-      if (!can('sensors.edit')) return;
-      try {
-        if (can('sensors.view')) take(await R.get('/api/sensors'));
-        if (can('sensors.alerts')) await R.notes.load();
-      } catch {
-        return; // without the sensors, the link is saved as it is
-      }
-      const s = link?.sensor ? sensors.find((x) => x.id === link.sensor) : null;
-      watching = { on: !!s, type: s ? s.type : startType };
+      if (!await readWatch(null)) return;
       $('ln-alerts').hidden = false;
       drawWatch();
     },
+    // For the Edit link window (links.js): the link's alert read again, to change in place; what is known of it before
+    // that read answers; whether an address can be checked; an alert type in words; and a new alert type, then picked.
+    read: readWatch,
+    known: (link) => (can('sensors.edit') ? watchOf(link) : null),
+    web: webAddress,
+    words: typeWords,
+    add: newType,
     // What to send with the link: whether it's watched and by which alert type, or null to leave it as it is.
     form: () => (!watching ? null : { on: watching.on, type: watching.type }),
     // For the bar on Links: the alert types to pick for the links ticked, and the usual one.

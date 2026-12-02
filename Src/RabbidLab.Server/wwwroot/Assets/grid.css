@@ -348,6 +348,20 @@ body.col-moving, body.col-moving * { cursor: grabbing !important; user-select: n
 .xpick-typed input:focus { border-color: var(--accent-line); outline: 0; }
 .xpick-typed .small { margin-left: auto; }
 .xpick-typed:last-child { flex-wrap: wrap; }
+/* A drop-down's own list (R.picker.choose): one line for each thing, the one chosen filled with its check at the right
+   end; what makes a new one first, over a rule; a heading over a part of the list. */
+.gear-menu.xpick-choose { width: max-content; max-width: min(420px, calc(100vw - 16px)); padding: 4px; border-radius: 6px; font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
+.xch { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: var(--title); font: 400 14px/20px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; text-align: left; white-space: nowrap; }
+.xch > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.xch > svg { flex: none; width: 16px; height: 16px; visibility: hidden; }
+.xch:hover:not(:disabled), .xch:focus-visible, .xch:is([aria-selected="true"], [aria-checked="true"]) { outline: 0; background: color-mix(in srgb, var(--text) 9%, transparent); }
+.xch:is([aria-selected="true"], [aria-checked="true"]) > svg { visibility: visible; }
+.xch:disabled { background: none; opacity: .45; }
+.xch-add { margin-bottom: 9px; color: color-mix(in srgb, var(--accent) 55%, #fff); }
+.xch-add > svg { order: -1; width: 14px; height: 14px; visibility: visible; }
+.xch-add::after { content: ""; position: absolute; right: -4px; bottom: -5px; left: -4px; border-bottom: 1px solid var(--line-strong); pointer-events: none; }
+.xch-head { margin: 4px 0 0; padding: 8px 8px 4px; border-top: 1px solid var(--line-strong); color: var(--muted); font: 600 11px/16.5px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; letter-spacing: .55px; text-transform: uppercase; }
+.xch-head:first-child { margin-top: 0; padding-top: 6px; border-top: 0; }
 .xpick-row { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 8px; border-radius: 8px; color: #D7DAE8; font-size: 13.5px; cursor: pointer; }
 .xpick-row:hover { background: #1A1D2B; color: #fff; }
 .xpick-row[hidden] { display: none; }

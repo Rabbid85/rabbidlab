@@ -620,11 +620,10 @@
     R.paint($('ln-preview'));
   };
   // Under the address: what reading the site filled in, or why it couldn't, and a way to read it again.
-  const foundLine = (ok, text, again) => {
-    $('ln-looking').hidden = !text && !again;
+  const foundLine = (ok, text) => {
+    $('ln-looking').hidden = !text;
     $('ln-looking').className = `ld-found wide${ok ? '' : ' warn'}`;
-    $('ln-looking').innerHTML = (text ? `${svg(ok ? 'check' : 'alert')}<span>${esc(text)}</span>` : '')
-      + ((text && $('ln-url').value.trim()) || again ? `<button type="button" class="link" data-again>${text ? 'Refresh' : 'Refresh from the site'}</button>` : '');
+    $('ln-looking').innerHTML = text ? `${svg(ok ? 'check' : 'alert')}<span>${esc(text)}</span>${$('ln-url').value.trim() ? '<button type="button" class="link" data-again>Refresh</button>' : ''}` : '';
   };
   const groupOf = (id) => ($(id).value === NEW_GROUP ? $(`${id}-new`).value : $(id).value);
   const pickGroup = (id) => {
@@ -632,6 +631,13 @@
     $(`${id}-new`).hidden = !fresh;
     if (fresh) $(`${id}-new`).focus();
   };
+  // The window that is open: Add a link's form, or the Edit link card. Each says where its boxes are, what the flask
+  // covers while a site is read, how it draws again, and where it says what reading the site gave.
+  const ADD = { dialog: 'link-dialog', url: 'ln-url', name: 'ln-name', about: 'ln-about', save: 'ln-save', problem: 'ln-dproblem',
+    area: () => $('link-dialog').querySelector(many ? '.ld-list' : '.ld-grid'), draw: () => drawIcon(), found: (ok, text) => foundLine(ok, text), group: () => groupOf('ln-group') };
+  const EDIT = { dialog: 'ledit-dialog', url: 'le-url', name: 'le-name', about: 'le-about', save: 'le-save', problem: 'le-problem',
+    area: () => $('le-card'), draw: () => drawEdit(), found: (ok, text) => say('le-problem', ok ? '' : text), group: () => newGroup ?? editGroup };
+  const win = () => (editing ? EDIT : ADD);
 
   // Who sees it: Everyone and a role's take Manage links; Only you takes Add links only you see.
   let who = 'all';
@@ -675,14 +681,13 @@
   let show = 'all';
   const drawSave = () => {
     const n = listed($('ln-many').value).length;
-    $('ln-save').textContent = editing ? 'Save' : !many ? 'Add link' : rows ? `Add ${count(rows.filter((r) => r.keep).length, 'link')}` : n ? `Check ${addresses(n)}` : 'Check addresses';
+    $('ln-save').textContent = !many ? 'Add link' : rows ? `Add ${count(rows.filter((r) => r.keep).length, 'link')}` : n ? `Check ${addresses(n)}` : 'Check addresses';
     $('ln-many-count').textContent = many && n ? addresses(n) : '';
   };
   const drawMode = () => {
     $('link-dialog').classList.toggle('many', many);
     $('ln-mode').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.mode === 'many') === many));
-    $('link-title').textContent = editing ? `Edit ${editing.name}` : 'Add a link';
-    $('ln-dlead').textContent = editing ? 'Edit the link details.' : many
+    $('ln-dlead').textContent = many
       ? 'Paste the addresses, one per line or separated by commas. Each site is checked, then you select the ones to add.'
       : 'Paste the address. The name, icon and detail are filled in from the site.';
     drawSave();
@@ -718,14 +723,14 @@
   };
   // The flask covers what's being worked on while it reads, with how far along it is.
   const reading = (text, detail, part) => {
-    const area = $('link-dialog').querySelector(many ? '.ld-list' : '.ld-grid');
+    const area = win().area();
     R.busy(area, text, detail);
     const cover = area.querySelector(':scope > .busy-cover');
     if (cover && part != null) {
       if (!cover.querySelector('.ld-bar')) cover.insertAdjacentHTML('beforeend', '<span class="ubar ld-bar"><i></i></span>');
       cover.querySelector('.ld-bar i').style.width = `${Math.round(part * 100)}%`;
     }
-    $('ln-save').disabled = !!text;
+    $(win().save).disabled = !!text;
   };
   // Every address is read like a single one, six at a time. Ones already on Links are left unticked.
   const readMany = async () => {
@@ -793,7 +798,7 @@
   };
   $('ln-mode').addEventListener('click', (e) => {
     const b = e.target.closest('[data-mode]');
-    if (!b || editing) return;
+    if (!b) return;
     many = b.dataset.mode === 'many';
     say('ln-dproblem', '');
     drawMode();
@@ -825,7 +830,7 @@
   $('ln-url').addEventListener('paste', (e) => {
     const text = e.clipboardData?.getData('text') || '';
     const parts = listed(text);
-    if (editing || $('ln-url').value.trim() || parts.length < 2 || !(/[\r\n]/.test(text.trim()) || parts.every((p) => /[.:]/.test(p)))) return;
+    if ($('ln-url').value.trim() || parts.length < 2 || !(/[\r\n]/.test(text.trim()) || parts.every((p) => /[.:]/.test(p)))) return;
     e.preventDefault();
     many = true;
     rows = null;
@@ -834,10 +839,10 @@
     drawFound();
     $('ln-many').focus();
   });
-  // Closing the dialog stops a list that's still being read.
+  // Closing a window stops a read that's still under way.
   $('link-dialog').addEventListener('close', () => { lookRun++; });
-  // A link to change, or null for a new one, which starts in the group asked for or the one being looked at.
-  const open = (l, into) => {
+  // What both windows start from: the link's icon, its IP and who sees it, or a new link's.
+  const begin = (l) => {
     editing = l;
     looked = null;
     lookedUrl = '';
@@ -849,45 +854,48 @@
     siteIcon = !uploaded && l?.icon && l.icon !== NO_ICON ? l.icon : null;
     siteFrom = l?.iconFrom || null;
     siteFresh = false;
+    ip = l?.address || '';
+    who = l ? whoOf(l) : can('links.edit') ? 'all' : 'me';
+    whoRoles = new Set(l?.roles || []);
+  };
+  // A link to change opens in its card; a new one in Add a link, in the group asked for or the one being looked at.
+  const open = (l, into) => {
+    if (l) return openEdit(l);
+    begin(null);
     rows = null;
     show = 'all';
-    $('ln-mode').hidden = !!l;
-    $('ln-dev').hidden = !!l;
     $('ln-many').value = '';
-    $('ln-url').value = l?.url || '';
-    $('ln-name').value = l?.name || '';
-    $('ln-about').value = l?.description || '';
+    $('ln-url').value = '';
+    $('ln-name').value = '';
+    $('ln-about').value = '';
     // Groups are everyone's: only someone who manages links makes a new one.
     const options = '<option value="">No group</option>' + groups.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('') + (can('links.edit') ? `<option value="${NEW_GROUP}">New group…</option>` : '');
-    const start = l ? l.group || '' : into ?? oneGroup();
+    const start = into ?? oneGroup();
     for (const id of ['ln-group', 'ln-many-group']) {
       $(id).innerHTML = options;
       $(id).value = start;
       $(`${id}-new`).value = '';
       pickGroup(id);
     }
-    ip = l?.address || '';
-    $('ln-delete').hidden = !l || !(changes(l) || l.owner);
-    who = l ? whoOf(l) : can('links.edit') ? 'all' : 'me';
-    whoRoles = new Set(l?.roles || []);
     drawWho();
     say('ln-dproblem', '');
-    foundLine(true, '', !!l);
+    foundLine(true, '');
     drawMode();
     drawFound();
     drawIcon();
-    R.watchLink?.open(l); // Alert when it's down: sensors.js fills it in
+    R.watchLink?.open(); // Alert when it's down: sensors.js fills it in
     $('link-dialog').showModal();
     $('ln-url').focus();
   };
   // Reads the site; fills the empty fields, or all of them when asked to.
   const look = async (all) => {
-    const url = $('ln-url').value.trim();
+    const f = win();
+    const url = $(f.url).value.trim();
     // Pasting an address and then leaving the box both ask: the second time there's nothing new to read.
     if (!url || (!all && url === lookedUrl)) return;
     lookedUrl = url;
     const run = ++lookRun;
-    say('ln-dproblem', '');
+    say(f.problem, '');
     reading(`Checking ${host(full(url))}…`);
     // Long enough to see, so a fast answer isn't a flicker.
     const seen = new Promise((done) => setTimeout(done, 600));
@@ -903,9 +911,10 @@
     reading('');
     if (answer) {
       looked = answer;
-      const fill = (id, value) => { if (value && (all || !$(id).value.trim())) $(id).value = value; };
-      fill('ln-name', looked.name);
-      fill('ln-about', looked.description);
+      // A site that could not be read never replaces what is in a box: its answer only has the address to offer.
+      const fill = (id, value) => { if (value && ((all && !looked.problem) || !$(id).value.trim())) $(id).value = value; };
+      fill(f.name, looked.name);
+      fill(f.about, looked.description);
       if (looked.address) ip = looked.address;
       if (looked.icon) {
         siteIcon = looked.icon;
@@ -918,21 +927,22 @@
       }
       const got = [looked.name && 'name', looked.description && 'detail', looked.icon && 'icon', looked.address && 'IP'].filter(Boolean);
       const said = got.length > 1 ? `${got.slice(0, -1).join(', ')} and ${got[got.length - 1]}` : got[0];
-      foundLine(!looked.problem, looked.problem || (said ? `Filled in the ${said} from ${host(full(url))}.` : `${host(full(url))} did not provide a name or details. Enter them manually.`));
+      f.found(!looked.problem, looked.problem || (said ? `Filled in the ${said} from ${host(full(url))}.` : `${host(full(url))} did not provide a name or details. Enter them manually.`));
     } else {
-      foundLine(false, problem);
+      f.found(false, problem);
     }
-    drawIcon();
+    f.draw();
   };
   // The site's icon alone, for the site option before the site has been read: the name and detail stay as they are.
   const pullIcon = async () => {
-    const url = $('ln-url').value.trim();
+    const f = win();
+    const url = $(f.url).value.trim();
     if (!url) {
-      foundLine(false, 'Paste the address first to get the site icon.');
-      return $('ln-url').focus();
+      f.found(false, 'Paste the address first to get the site icon.');
+      return $(f.url).focus();
     }
     const run = ++lookRun;
-    say('ln-dproblem', '');
+    say(f.problem, '');
     reading(`Getting the icon from ${host(full(url))}…`);
     let got = null;
     try {
@@ -948,11 +958,20 @@
       siteFresh = true;
       icon = got.icon;
       uploaded = false;
-      foundLine(true, `Icon retrieved from ${host(full(url))}.`);
+      f.found(true, `Icon retrieved from ${host(full(url))}.`);
     } else {
-      foundLine(false, `No icon found on ${host(full(url))}. Upload an image instead.`);
+      f.found(false, `No icon found on ${host(full(url))}. Upload an image instead.`);
     }
-    drawIcon();
+    f.draw();
+  };
+  // An icon picked, in either window. Upload opens the file window; the site's is read first when it has not been read
+  // here, so it is what the site serves now and not what was saved.
+  const pickIcon = (kind, file) => {
+    if (kind === 'upload') return $(file).click();
+    if (kind === 'site' && !siteFresh) return pullIcon();
+    uploaded = false;
+    icon = { site: siteIcon, letter: null, none: NO_ICON }[kind];
+    return win().draw();
   };
   $('ln-add').addEventListener('click', () => open(null));
   $('ln-add-first').addEventListener('click', () => open(null));
@@ -983,35 +1002,24 @@
     const b = e.target.closest('[data-edit]');
     if (b) open(links.find((l) => l.id === b.dataset.edit));
   });
-  $('ln-url').addEventListener('change', () => {
-    if (!editing) return look(false);
-    // A link moved to another machine: its IP is looked up again, and what was typed stays.
-    if (host(full($('ln-url').value)) === host(editing.url)) return;
-    ip = '';
-    look(false);
-  });
-  $('ln-url').addEventListener('paste', () => setTimeout(() => { if (!editing && !many) look(false); }, 0));
+  $('ln-url').addEventListener('change', () => look(false));
+  $('ln-url').addEventListener('paste', () => setTimeout(() => { if (!many) look(false); }, 0));
   $('ln-looking').addEventListener('click', (e) => { if (e.target.closest('[data-again]')) look(true); });
   ['ln-url', 'ln-name', 'ln-about'].forEach((id) => $(id).addEventListener('input', drawIcon));
   $('ln-preview').addEventListener('click', (e) => {
     const b = e.target.closest('[data-icon]');
-    if (!b || b.disabled) return;
-    if (b.dataset.icon === 'upload') return $('ln-icon-file').click();
-    if (b.dataset.icon === 'site' && !siteFresh) return pullIcon(); // what the site serves now, not what was saved
-    uploaded = false;
-    icon = { site: siteIcon, letter: null, none: NO_ICON }[b.dataset.icon];
-    drawIcon();
+    if (b && !b.disabled) pickIcon(b.dataset.icon, 'ln-icon-file');
   });
   // An uploaded picture, made small: 128 pixels across at most, as a PNG (SVGs as they are).
-  $('ln-icon-file').addEventListener('change', () => {
-    const f = $('ln-icon-file').files[0];
-    $('ln-icon-file').value = '';
+  ['ln-icon-file', 'le-icon-file'].forEach((id) => $(id).addEventListener('change', () => {
+    const f = $(id).files[0];
+    $(id).value = '';
     if (!f || !f.type.startsWith('image/')) return;
     const reader = new FileReader();
     const use = (picture) => {
       icon = picture;
       uploaded = true;
-      drawIcon();
+      win().draw();
     };
     reader.onload = () => {
       if (f.type === 'image/svg+xml' && reader.result.length < 150000) return use(reader.result);
@@ -1024,11 +1032,11 @@
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         use(c.toDataURL('image/png'));
       };
-      img.onerror = () => say('ln-dproblem', 'Could not read the image file.');
+      img.onerror = () => say(win().problem, 'Could not read the image file.');
       img.src = reader.result;
     };
     reader.readAsDataURL(f);
-  });
+  }));
   // Developer tools (Rabbid Lab Dev): test addresses, read as a site that answers or one that doesn't. What's added with them goes in 30 seconds.
   const testAddress = (how, n) => `https://${how}-${String(n).padStart(2, '0')}.rabbidlab.test`;
   $('ln-dev').addEventListener('click', (e) => {
@@ -1053,31 +1061,202 @@
     drawSave();
   });
   $('ln-cancel').addEventListener('click', () => $('link-dialog').close());
-  $('ln-save').addEventListener('click', async () => {
-    if (many && !editing) return rows ? addMany() : readMany();
-    const body = { url: $('ln-url').value, name: $('ln-name').value, group: groupOf('ln-group'), description: $('ln-about').value, address: ip, icon,
+  // One link saved, from either window: a new one, or the one being changed.
+  const saveOne = async () => {
+    const f = win();
+    const body = { url: $(f.url).value, name: $(f.name).value, group: f.group(), description: $(f.about).value, address: ip, icon,
       iconFrom: uploaded ? 'own' : icon && icon !== NO_ICON && icon === siteIcon ? siteFrom : null, watch: who === 'me' ? undefined : R.watchLink?.form() ?? undefined, ...whoBody() };
-    $('ln-save').disabled = true;
+    $(f.save).disabled = true;
     try {
       await R.send(editing ? `/api/links/${encodeURIComponent(editing.id)}` : '/api/links', body);
-      $('link-dialog').close();
+      $(f.dialog).close();
       refresh();
     } catch (err) {
-      say('ln-dproblem', err.message);
+      say(f.problem, err.message);
     } finally {
-      $('ln-save').disabled = false;
+      $(f.save).disabled = false;
     }
+  };
+  $('ln-save').addEventListener('click', () => (!many ? saveOne() : rows ? addMany() : readMany()));
+
+  // --- Changing one: the link's card. Its name, description and address are the boxes and its picture opens the icons.
+  // Under it Group, Who sees it and Alert when down are chips, each with its list (R.picker.choose) --------------------
+
+  let editGroup = ''; // the group picked for the link in the card
+  let newGroup = null; // the name typed once New group… is picked and the Group chip is its box; null while it is the chip
+  let watch = null; // the link's alert, { on, type }: what was known as the card opened, then as read. Null when this person can't watch links
+  let watchRead = ''; // 'yes' once it is read again, so it can be changed and is sent; 'no' when that read failed
+  let faceNow = ''; // what the card's picture shows, so typing a name doesn't draw a picture again
+  const NO_ALERT = 'none';
+  const NEW_TYPE = ' new'; // the alert list's first line: no alert type's id starts with a space
+  const typeName = (id) => R.watchLink.types().find((t) => t.id === id)?.name || '';
+  const chip = (key, label) => `<button type="button" class="le-chip" data-le="${key}" aria-haspopup="listbox" aria-expanded="false"><span>${label}</span><b></b>${svg('chevron-down')}</button>`;
+  const groupChip = () => (newGroup === null ? chip('group', 'Group')
+    : '<div class="le-chip le-chip-new" data-le="group"><span>New group</span><input id="le-group-new" maxlength="40" placeholder="Group name" aria-label="Name of the new group" autocomplete="off">'
+      + `<button type="button" class="le-back" data-le-back aria-label="Back to the groups" data-tip="Back to the groups">${svg('x')}</button></div>`);
+  // What the card and its chips say now. A chip is changed in place, so a list that is open keeps its box.
+  const drawEdit = () => {
+    const url = $('le-url').value.trim();
+    const name = $('le-name').value.trim();
+    const shown = name || (url ? host(full(url)) : '') || 'Name';
+    const k = iconKind();
+    const seen = k === 'none' ? '<span class="lic none"></span>' : k === 'letter' ? `<span class="lic letter" data-color="${colour(shown)}"><b>${letter(shown)}</b></span>` : `<span class="lic"><img src="${esc(icon)}" alt=""></span>`;
+    $('le-title').textContent = `Edit ${name || 'link'}`;
+    if (seen !== faceNow) {
+      faceNow = seen;
+      $('le-face').innerHTML = `${seen}<i>${svg('edit')}</i>`;
+      R.paint($('le-face'));
+    }
+    const put = (key, said, off = false, tip = '') => {
+      const b = $('le-chips').querySelector(`button[data-le="${key}"]`);
+      if (!b) return;
+      b.querySelector('b').textContent = said;
+      b.disabled = off;
+      if (tip) b.dataset.tip = tip;
+      else delete b.dataset.tip;
+    };
+    // A long group name or several roles are cut short on the chip: its hint has them whole (tips.js shows it only then).
+    const seeing = who === 'roles' ? [...whoRoles].map(roleName).join(', ') : who === 'me' ? 'Only you' : 'Everyone';
+    put('group', editGroup || 'No group', false, editGroup);
+    put('who', seeing, false, seeing);
+    $('le-said').hidden = !watch;
+    if (!watch) return;
+    // A link only you see has no sensor, and only a web address can be checked.
+    const mine = who === 'me';
+    const web = R.watchLink.web(url);
+    if (watchRead === 'yes' && !web) watch.on = false;
+    const type = !mine && web && watch.on ? typeName(watch.type) : '';
+    const why = mine ? 'A link only you see has no sensor.' : !web ? 'Only web addresses (http:// or https://) can be checked.' : watchRead === 'no' ? 'The sensors could not be read. The alert stays as it is.' : '';
+    put('type', type || 'No alert', mine || !web || watchRead !== 'yes', why);
+    $('le-said').innerHTML = type ? `<b>${esc(type)}:</b> ${esc(R.watchLink.words(watch.type).replace(/^./, (c) => c.toLowerCase()))}`
+      : mine ? `No alerts. ${why}` : !web ? why : esc(R.watchLink.words(NO_ALERT));
+  };
+  // The Group chip and the box for a new group's name take each other's place.
+  const drawGroup = () => {
+    $('le-chips').querySelector('[data-le="group"]').outerHTML = groupChip();
+    drawEdit();
+    $('le-chips').querySelector(newGroup === null ? '[data-le="group"]' : '#le-group-new').focus();
+  };
+  // The lists. Who sees it is one list: Everyone, Only you, then the roles to tick; a role ticked makes it people with a role.
+  const LISTS = {
+    icon: {
+      items: () => [['site', siteIcon ? 'Site icon' : 'Get the site icon'], ['letter', 'First letter'], ['upload', 'Upload an image'], ['none', 'No icon']].map(([key, label]) => ({ key, label, on: key === iconKind() })),
+      pick: (k) => pickIcon(k, 'le-icon-file'),
+    },
+    group: {
+      // Groups are everyone's: only someone who manages links makes a new one.
+      items: () => [...(can('links.edit') ? [{ key: NEW_GROUP, add: 'New group…' }] : []), { key: '', label: 'No group', on: !editGroup }, ...groups.map((g) => ({ key: g, label: g, on: g === editGroup }))],
+      pick: (k) => {
+        if (k === NEW_GROUP) {
+          newGroup = '';
+          return drawGroup();
+        }
+        editGroup = k;
+        return drawEdit();
+      },
+    },
+    who: {
+      items: () => {
+        const one = (key, label) => ({ key, label, on: who === key, off: !whoAllowed(key), tip: whoAllowed(key) ? '' : whyNotWho(key) });
+        return [one('all', 'Everyone'), one('me', 'Only you'), ...(roleList.length ? [{ head: 'People with a role' }] : []),
+          ...roleList.map((r) => ({ key: `role:${r.id}`, label: r.name, tick: true, on: who === 'roles' && whoRoles.has(r.id), off: !whoAllowed('roles'), tip: whoAllowed('roles') ? '' : whyNotWho('roles') }))];
+      },
+      pick: (k) => {
+        if (k.startsWith('role:')) {
+          // The last role stays ticked: Everyone or Only you is how it stops being for roles.
+          const had = who === 'roles' ? whoRoles : new Set();
+          const next = roleList.map((r) => r.id).filter((id) => (id === k.slice(5)) !== had.has(id));
+          if (!next.length) return;
+          whoRoles = new Set(next);
+        }
+        who = k.startsWith('role:') ? 'roles' : k;
+        drawEdit();
+      },
+    },
+    type: {
+      items: () => {
+        const now = watch.on && typeName(watch.type) ? watch.type : NO_ALERT;
+        return [...(can('sensors.alerts') ? [{ key: NEW_TYPE, add: 'New alert type…' }] : []), ...R.watchLink.types().map((t) => ({ key: t.id, label: t.name, on: t.id === now })), { key: NO_ALERT, label: 'No alert', on: now === NO_ALERT }];
+      },
+      // New alert type… opens its window; once it is added it is the one picked. The line chosen already changes nothing.
+      pick: (k) => {
+        const set = (id) => {
+          if (!id) return;
+          watch.on = id !== NO_ALERT;
+          if (watch.on) watch.type = id;
+          drawEdit();
+        };
+        if (k === NEW_TYPE) return R.watchLink.add(set);
+        if (k === NO_ALERT ? !watch.on || !typeName(watch.type) : watch.on && k === watch.type) return null;
+        return set(k);
+      },
+    },
+  };
+  const openEdit = (l) => {
+    begin(l);
+    $('le-url').value = l.url || '';
+    $('le-name').value = l.name || '';
+    $('le-about').value = l.description || '';
+    editGroup = l.group || '';
+    newGroup = null;
+    watch = R.watchLink?.known(l) || null;
+    watchRead = '';
+    faceNow = '';
+    $('le-chips').innerHTML = groupChip() + chip('who', 'Who sees it') + (watch ? chip('type', 'Alert when down') : '');
+    $('le-delete').hidden = !(changes(l) || l.owner);
+    say('le-problem', '');
+    drawEdit();
+    $('ledit-dialog').showModal();
+    $('le-name').focus();
+    // Its alert is read again before it can be changed: what was known shows until then.
+    R.watchLink?.read(l).then((w) => {
+      if (editing !== l || !$('ledit-dialog').open || !watch) return;
+      watch = w || watch;
+      watchRead = w ? 'yes' : 'no';
+      drawEdit();
+    });
+  };
+  $('ledit-dialog').addEventListener('close', () => {
+    lookRun++;
+    R.picker.close();
   });
-  $('ln-delete').addEventListener('click', () => {
-    if (!editing) return;
+  $('le-face').addEventListener('click', () => R.picker.choose($('le-face'), { key: 'le-icon', ...LISTS.icon }));
+  $('le-chips').addEventListener('click', (e) => {
+    if (e.target.closest('[data-le-back]')) {
+      newGroup = null;
+      return drawGroup();
+    }
+    const b = e.target.closest('button[data-le]');
+    if (b) R.picker.choose(b, { key: `le-${b.dataset.le}`, ...LISTS[b.dataset.le] });
+  });
+  $('le-chips').addEventListener('input', (e) => { if (e.target.id === 'le-group-new') newGroup = e.target.value; });
+  // Escape in the new group's box goes back to the groups, not out of the window.
+  $('le-chips').addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.target.id !== 'le-group-new') return;
+    e.preventDefault();
+    newGroup = null;
+    drawGroup();
+  });
+  ['le-url', 'le-name'].forEach((id) => $(id).addEventListener('input', drawEdit));
+  // A link moved to another machine: its IP is looked up again, and what was typed stays.
+  $('le-url').addEventListener('change', () => {
+    if (host(full($('le-url').value)) === host(editing.url)) return;
+    ip = '';
+    look(false);
+  });
+  $('le-again').addEventListener('click', () => look(true));
+  $('le-close').addEventListener('click', () => $('ledit-dialog').close());
+  $('le-cancel').addEventListener('click', () => $('ledit-dialog').close());
+  $('le-save').addEventListener('click', saveOne);
+  $('le-delete').addEventListener('click', () => {
     const gone = editing;
     R.sure(`Delete ${gone.name}?`, gone.owner ? 'Only you see this link, so nobody else loses it.' : gone.sensor ? 'The link and its sensor are deleted for all users.' : 'The link is deleted for all users.', 'Delete', async () => {
       try {
         await R.send(`/api/links/${encodeURIComponent(gone.id)}/delete`, {});
-        $('link-dialog').close();
+        $('ledit-dialog').close();
         refresh();
       } catch (err) {
-        say('ln-dproblem', err.message);
+        say('le-problem', err.message);
       }
     });
   });
@@ -1115,7 +1294,7 @@
     if (on) {
       ticked = new Set(links.filter((l) => l.sensor).map((l) => l.id));
       // The links ticked get the alert type picked here, the usual one to begin with.
-      await R.watchLink.open(null);
+      await R.watchLink.read(null);
       const start = R.watchLink.start();
       $('lw-type').innerHTML = R.watchLink.types().map((t) => `<option value="${esc(t.id)}"${t.id === start ? ' selected' : ''}>${esc(t.name)}</option>`).join('')
         + '<option value="none">No alert</option>';
