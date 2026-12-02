@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.492 (2026-12-02)
+
+- Lists: a list longer than 25 rows now comes a page at a time, with a pager under it: where you are, Rows per page (25, 50 or 100, one setting for every list), Previous, the page numbers and Next. A list no longer scrolls inside its card, so the page has the one scroll bar and what is under a list is a short scroll away. The tick in the heading selects the page shown, and Export still exports the whole view.
+
 ## 1.1.491 (2026-12-02)
 
 - Network: the card over the list is one line until a scan runs: Scan now, when it last scanned, and Show ranges, which opens a strip for every range and is remembered. While a scan runs with the strips shut, the range being pinged shows by itself with the beam, and a dot for each range says how far the scan has got.

@@ -10,6 +10,20 @@
 .gcard > .table.adt, .gcard > .table { margin-top: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
 /* A long list scrolls inside its card, so its bar and headings stay in reach. */
 .gcard > .table { max-height: calc(100vh - 130px); overflow: auto; }
+/* A grid comes a page at a time (grid.js), so it is as tall as its rows and the page has the one scroll bar. The pager is
+   under it: where you are, Rows per page, then Previous, the page numbers and Next at the right end. */
+.gcard > .table.paged { max-height: none; }
+.gpager { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-height: 52px; padding: 10px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.gpager[hidden], .table[hidden] + .gpager { display: none; }
+.gpager .grow { flex: 1; }
+.gp-per { display: inline-flex; align-items: center; gap: 8px; }
+.gp-per select { width: auto; height: 30px; padding-block: 0; font-size: 12.5px; }
+.gp-pages { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.gp-pages button { min-width: 30px; height: 30px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: none; color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.gp-pages button:hover:not(:disabled, [aria-current]) { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.gp-pages button[aria-current="page"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--title); }
+.gp-pages button:disabled { opacity: .4; cursor: default; }
+.gp-gap { padding: 0 2px; }
 
 /* The heading row: plain words, each sorts, ⋮ for its menu, a line between columns that turns orange when grabbed. */
 .table.dgrid .tr.th, .table.dgrid.compact .tr.th { position: sticky; top: 0; z-index: 3; min-height: 36px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--panel);

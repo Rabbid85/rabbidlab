@@ -2,7 +2,7 @@
 // does the rest: a heading sorts (again turns it round), its ⋮ menu sorts, pins it to the left or right, groups by it,
 // hides it, fits every column or picks which show, a heading's right edge drags to resize and a double-click fits it to
 // what's in it, the button at the end of the headings picks what shows, Group by gathers the rows under a heading for
-// each value, and rows are Compact or Relaxed. Columns, widths, pins, sort and grouping are kept in this browser for
+// each value, rows are Compact or Relaxed, and a list longer than 25 rows comes a page at a time with a pager under it. Columns, widths, pins, sort and grouping are kept in this browser for
 // each grid; Compact or Relaxed is one setting for every list.
 (() => {
   const R = window.RabbidLab;
@@ -24,6 +24,10 @@
   };
   const tools = new WeakMap(); // a list bar's tools element -> the grid it's showing
   const drawn = new WeakMap(); // a table -> the rows last drawn into it
+  const PER = 'rabbidlab.grid.per'; // rows on a page, for every list
+  const PERS = [25, 50, 100];
+  const perPage = () => { const n = Number(read(PER)); return PERS.includes(n) ? n : PERS[0]; };
+  const pagers = new WeakMap(); // a pager -> the grid it is for, and what it shows
 
   // While a heading is dragged: its label following the pointer, and a line down the table where it lands.
   const ghost = document.createElement('div');
@@ -107,7 +111,7 @@
       });
     };
     // The heading and the rows, sorted and grouped: { rows (in the order shown), html }.
-    const body = (list) => {
+    const body = (list, paged = false) => {
       const sorted = g.sorted(list);
       const shown = g.shown();
       const s = g.sortBy();
@@ -139,40 +143,122 @@
           + shown.map((c, k) => { const v = c.cell ? c.cell(x) : c.get(x); return `<div${pin[k].cls ? ` class="${pin[k].cls.trim()}"${pin[k].at}` : ''}>${c.cell ? v : v === '' || v == null ? blank : `<span class="ell">${esc(v)}</span>`}</div>`; }).join('')
           + `<div class="tr-tail${tailPin}">${tail?.cell ? tail.cell(x, i) : ''}</div></div>`;
       };
-      // A heading for each value of the column grouped by, then its rows (or the next column's groups) unless it's closed.
-      const groups = (part, depth, path) => {
-        if (depth >= by.length) return part.map(row).join('');
+      // What there is to show, in order: a heading for each value of the column grouped by, then its rows (or the next
+      // column's headings) unless it's closed.
+      const seq = [];
+      const walk = (part, depth, path) => {
+        if (depth >= by.length) { part.forEach((x) => seq.push({ x })); return; }
         const c = by[depth];
         const gc = c.group || {};
         const sets = new Map();
         part.forEach((x) => { const v = gc.key ? gc.key(x) : g.text(c, x) || 'None'; if (!sets.has(v)) sets.set(v, []); sets.get(v).push(x); });
         const rank = (v) => { const r = (gc.rank || c.get)(v); return typeof r === 'number' ? r : String(r ?? '').toLowerCase(); };
-        return [...sets].sort((a, b) => { const x = rank(a[1][0]); const y = rank(b[1][0]); return x < y ? -1 : x > y ? 1 : 0; }).map(([v, xs]) => {
+        [...sets].sort((a, b) => { const x = rank(a[1][0]); const y = rank(b[1][0]); return x < y ? -1 : x > y ? 1 : 0; }).forEach(([v, xs]) => {
           const id = `${of(o.key)}${path}/${v}`;
           const shut = folded.has(id);
-          if (shut) rows.push(...xs); // still part of the list: ticking everything counts them
           const cls = gc.cls ? gc.cls(xs) : '';
-          return `<div class="tr grp${shut ? ' shut' : ''}${cls ? ` ${cls}` : ''}" data-grid-group="${esc(id)}" data-depth="${Math.min(depth, 3)}" tabindex="0"><div class="grp-cell">${svg('chevron-down', 'grp-chev')}`
-            + `${gc.head ? gc.head(xs) : `<span class="ell">${esc(c.label)}: ${esc(v)}</span>`}<small>${xs.length.toLocaleString()}</small></div>${gc.side ? gc.side(xs) : ''}</div>`
-            + (shut ? '' : groups(xs, depth + 1, `${path}/${v}`));
-        }).join('');
+          seq.push({ depth, shut, xs, id, html: `<div class="tr grp${shut ? ' shut' : ''}${cls ? ` ${cls}` : ''}" data-grid-group="${esc(id)}" data-depth="${Math.min(depth, 3)}" tabindex="0"><div class="grp-cell">${svg('chevron-down', 'grp-chev')}`
+            + `${gc.head ? gc.head(xs) : `<span class="ell">${esc(c.label)}: ${esc(v)}</span>`}<small>${xs.length.toLocaleString()}</small></div>${gc.side ? gc.side(xs) : ''}</div>` });
+          if (!shut) walk(xs, depth + 1, `${path}/${v}`);
+        });
       };
+      walk(sorted, 0, '');
+      // A page of it. Each row takes a place, and so does a closed group; an open group's heading shows above the first
+      // of its rows on the page.
+      const places = seq.filter((e) => e.x || e.shut);
+      const says = (e) => (e.x ? shown.slice(0, 3).map((c) => String(c.get(e.x) ?? '')).join('\u0001') : `\u0002${e.id}`);
+      let from = 0;
+      let to = places.length;
+      if (paged) {
+        const per = perPage();
+        const was = turned.get(of(o.key));
+        let page = 0;
+        if (was?.go) page = was.page;
+        else if (was?.page) {
+          // The page follows its first row as rows come and go. When that row has gone or moved a page or more (a filter,
+          // another view), it is the first page again.
+          const at = places.findIndex((e) => says(e) === was.says);
+          page = at >= 0 && Math.abs(at - was.page * was.per) < was.per ? Math.floor(at / per) : 0;
+        }
+        const pages = Math.max(1, Math.ceil(places.length / per));
+        page = Math.max(0, Math.min(page, pages - 1));
+        from = page * per;
+        to = Math.min(places.length, from + per);
+        turned.set(of(o.key), { page, per, says: places[from] ? says(places[from]) : '' });
+        paging = { page, pages, per, from, to, places: places.length };
+      }
+      let k = 0;
+      let out = '';
+      const open = []; // the open groups the next row is in, outermost first
+      for (const e of seq) {
+        if (!e.x && !e.shut) { open.length = e.depth; open[e.depth] = e; continue; }
+        const on = k >= from && k < to;
+        k += 1;
+        if (!on) continue;
+        if (e.shut) open.length = e.depth;
+        for (const h of open) if (h && !h.put) { out += h.html; h.put = true; }
+        if (e.x) out += row(e.x);
+        else { rows.push(...e.xs); out += e.html; } // a closed group's rows are still part of the list: ticking everything counts them
+      }
       const html = `<div class="tr th">${lead ? `<div class="lead${leadPin}">${lead.head || ''}</div>` : ''}${head}<div class="tr-tail${tailPin}">${button}</div></div>`
-        + (sorted.length ? groups(sorted, 0, '') : `<div class="empty">${of(o.empty) || 'No items.'}</div>`);
-      return { rows, html };
+        + (sorted.length ? out : `<div class="empty">${of(o.empty) || 'No items.'}</div>`);
+      return { rows, html, total: sorted.length };
     };
+    // Pages: a list longer than 25 rows shows 25, 50 or 100 at a time (Rows per page, one setting for every list, kept in
+    // this browser), with the pager under it: where you are, Previous, the page numbers and Next. The page is the one
+    // scroll bar's, and what is under a list stays a short scroll away.
+    const turned = new Map(); // a list's key -> { page, per, says }: the page it is on, and what that page's first row says
+    let paging = null; // the last draw's pages
+    const first = () => turned.delete(of(o.key)); // sorted or grouped another way: the first page again
+    const drawPager = (t) => {
+      let p = t.nextElementSibling;
+      const need = !!paging && paging.places > PERS[0];
+      if (!p?.classList.contains('gpager')) {
+        if (!need) return;
+        p = document.createElement('div');
+        p.className = 'gpager';
+        t.after(p);
+        const el0 = p;
+        el0.addEventListener('click', (e) => { const b = e.target.closest('[data-grid-page]'); if (b && !b.disabled) pagers.get(el0)?.g.turn(Number(b.dataset.gridPage)); });
+        el0.addEventListener('change', (e) => { if (e.target.matches('[data-grid-per]')) pagers.get(el0)?.g.per(Number(e.target.value)); });
+      }
+      p.hidden = !need;
+      if (!need) { pagers.set(p, { g, html: '' }); return; }
+      const { page, pages, per, places } = paging;
+      const nums = (pages <= 7 ? [...Array(pages).keys()] : [...new Set([0, 1, page - 1, page, page + 1, pages - 2, pages - 1])].filter((n) => n >= 0 && n < pages)).sort((a, b) => a - b);
+      let last = -1;
+      const html = `<span class="gp-at">${(paging.from + 1).toLocaleString()} to ${paging.to.toLocaleString()} of ${places.toLocaleString()}</span>`
+        + `<label class="gp-per">Rows per page<select data-grid-per aria-label="Rows per page">${PERS.map((n) => `<option${n === per ? ' selected' : ''}>${n}</option>`).join('')}</select></label><span class="grow"></span>`
+        + `<nav class="gp-pages" aria-label="Pages"><button type="button" data-grid-page="${page - 1}"${page ? '' : ' disabled'}>Previous</button>`
+        + nums.map((n) => { const gap = n - last > 1 ? '<span class="gp-gap">…</span>' : ''; last = n; return `${gap}<button type="button" data-grid-page="${n}"${n === page ? ' aria-current="page"' : ''}>${(n + 1).toLocaleString()}</button>`; }).join('')
+        + `<button type="button" data-grid-page="${page + 1}"${page < pages - 1 ? '' : ' disabled'}>Next</button></nav>`;
+      // The same pager again leaves it alone, with its open list or focus.
+      if (pagers.get(p)?.g !== g || pagers.get(p).html !== html) p.innerHTML = html;
+      pagers.set(p, { g, html });
+    };
+    // A new page starts at the top of its list, when that has scrolled out of sight.
+    const toTop = () => {
+      const m = document.querySelector('.main');
+      const c = el().closest('.gcard') || el();
+      if (!m || !m.contains(c)) return;
+      const top = c.getBoundingClientRect().top - m.getBoundingClientRect().top;
+      if (top < 0) m.scrollTop += top - 12;
+    };
+    g.turn = (n) => { turned.set(of(o.key), { page: Math.max(0, n), go: true }); o.redraw(); toTop(); };
+    g.per = (n) => { keep(PER, n); o.redraw(); };
     // Draws the table that el is, and gives back the rows in the order shown.
     g.draw = (list) => {
       const t = el();
-      const { rows, html } = body(list);
-      t.classList.add('dgrid');
+      const { rows, html, total } = body(list, true);
+      t.classList.add('dgrid', 'paged');
       t.classList.toggle('compact', density() === 'compact');
       t.classList.toggle('relaxed', density() === 'relaxed');
       // The same rows again leave the table alone, with its hover, focus and selection.
       const was = drawn.get(t);
       const same = !!was && was.html === html && was.loading === g.loading() && was.first === t.firstElementChild;
       if (same) {
-        shownNow = rows.length;
+        shownNow = total;
+        drawPager(t);
         if (bar) drawTools();
         return rows;
       }
@@ -186,7 +272,8 @@
         const th = [...t.querySelectorAll(':scope > .th > div')];
         R.skeleton(none, 'grid', 8, { widths: th.length > 1 ? th.map((d) => d.offsetWidth) : null, lead: !!th[0]?.classList.contains('lead'), tail: true, cols: g.shown().length });
       }
-      shownNow = rows.length;
+      shownNow = total;
+      drawPager(t);
       if (bar) drawTools();
       return rows;
     };
@@ -221,7 +308,7 @@
     const pickGroup = (button) => {
       const s = groupSet();
       R.picker.open(button, { key: `group.${name('g')}`, items: cols().filter((c) => !c.fixed && !c.nogroup).map((c) => ({ key: c.key, label: c.label })), picked: new Set(s.keys),
-        change: (picked) => { keep(name('group'), { on: picked.size > 0, keys: [...picked] }); o.redraw(); } });
+        change: (picked) => { keep(name('group'), { on: picked.size > 0, keys: [...picked] }); first(); o.redraw(); } });
     };
     // el: the list bar's part for this grid (Group by, the count). rows: where Compact or Relaxed goes instead of the
     // end of el, such as the banner's bar.
@@ -256,6 +343,7 @@
         return;
       }
       keep(name('group'), { on: box.checked, keys: s.keys });
+      first();
       o.redraw();
     };
     // One of several tables inside el, as HTML (cls: its own classes).
@@ -308,7 +396,7 @@
       if (!c) return;
       const s = groupSet();
       const grouped = s.on && s.keys.length === 1 && s.keys[0] === c.key;
-      const sort = (dir) => () => { keep(name('sort'), { key: c.key, dir }); o.redraw(); };
+      const sort = (dir) => () => { keep(name('sort'), { key: c.key, dir }); first(); o.redraw(); };
       const side = pins()[c.key];
       const pin = (to) => () => { const p = pins(); if (to) p[c.key] = to; else delete p[c.key]; keep(name('pins'), Object.keys(p).length ? p : null); o.redraw(); };
       const unpin = { label: 'Unpin', icon: 'pin-off', run: pin(null) };
@@ -317,8 +405,8 @@
         side === 'left' ? unpin : { label: 'Pin to left', icon: 'pin', run: pin('left') },
         side === 'right' ? unpin : { label: 'Pin to right', icon: 'pin-right', run: pin('right') },
         '-',
-        ...(c.fixed || c.nogroup ? [] : [grouped ? { label: 'Stop grouping', icon: 'list', run: () => { keep(name('group'), { on: false, keys: s.keys }); o.redraw(); } }
-          : { label: 'Group by this column', icon: 'list', run: () => { keep(name('group'), { on: true, keys: [c.key] }); o.redraw(); } }]),
+        ...(c.fixed || c.nogroup ? [] : [grouped ? { label: 'Stop grouping', icon: 'list', run: () => { keep(name('group'), { on: false, keys: s.keys }); first(); o.redraw(); } }
+          : { label: 'Group by this column', icon: 'list', run: () => { keep(name('group'), { on: true, keys: [c.key] }); first(); o.redraw(); } }]),
         ...(c.fixed ? [] : [{ label: 'Hide column', icon: 'eye-off', run: () => { keep(name('cols'), g.shown().filter((x) => !x.fixed && x.key !== c.key).map((x) => x.key)); o.redraw(); } }]),
         '-',
         { label: 'Autosize all columns', icon: 'fit', run: () => fit(g.shown().map((x) => x.key)) },
@@ -350,6 +438,7 @@
       if (!b || !el().contains(b)) return;
       const s = g.sortBy();
       keep(name('sort'), { key: b.dataset.gridSort, dir: s?.key === b.dataset.gridSort ? -s.dir : 1 });
+      first();
       o.redraw();
     });
     // The click the browser sends after a drag lets go isn't a sort.

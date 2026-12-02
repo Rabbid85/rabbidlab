@@ -25,6 +25,7 @@
   const lists = {}; // what each page loaded, until the next show
   const more = {};
   let rows = [];
+  let viewed = []; // what the view and the filter leave, on every page of the list (Export)
   let places = null;
 
   // What's ticked on Users, Groups, Computers and the AD audit (by each page's key), kept while the list is read again.
@@ -674,6 +675,7 @@
     // The open view, then what the filter bar narrows it to.
     const test = adBar.test();
     rows = list.filter((x) => inView(v, x) && test(x));
+    viewed = rows; // every row of the view; rows becomes the page of them that is drawn
     drawTabs();
     // Actions is for the pages that list users, groups, computers and changes. The filter bar and the grid's part of the
     // list's bar (Group by, the count, Compact or Relaxed) draw themselves.
@@ -928,7 +930,7 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   };
-  $('dir-export').addEventListener('click', () => csvOf(rows, `${adPage}-${adView}`));
+  $('dir-export').addEventListener('click', () => csvOf(adGrid.sorted(viewed), `${adPage}-${adView}`));
   // Refresh: the open page's list read again from Active Directory (the AD audit reads the Security logs first), with the
   // flask while it reads.
   $('dir-refresh').addEventListener('click', () => R.refresh($('dir-refresh'), $('dir-lib'), adPage === 'audit' ? 'Reading Security logs…' : adPage === 'dcs' ? 'Reading each domain controller…' : 'Refreshing Active Directory…', async () => {
