@@ -118,7 +118,7 @@
     if (sc) {
       const on = data.ranges.filter((r) => sc.ranges.includes(r.id));
       const total = on.reduce((t, r) => t + r.size, 0);
-      const done = on.reduce((t, r) => t + (r.done || 0), 0);
+      const done = on.reduce((t, r) => t + reachOf(r, spanOf(r)), 0); // as far as the beams have shown
       return sc.identifying ? `${stillAsking()} · ${sc.asked} of ${count(sc.found, 'device')} identified`
         : `Scanning: ${done.toLocaleString()} of ${total.toLocaleString()} addresses${sc.found ? ` · ${sc.asked} of ${count(sc.found, 'device')} identified` : ''}`;
     }
@@ -157,12 +157,27 @@
     return `<button type="button" class="net-u${cls}" data-n="${a}" data-net-cell="${esc(d.id)}"${tone(d.kind)}`
       + ` data-tip="${esc(`${d.ip} · ${nameOf(d)} · ${kindOf(d)[0]} · ${pingText(d)}`)}" aria-label="${esc(`${d.ip}, ${nameOf(d)}`)}"></button>`;
   };
-  let stripsDrawn = '';
+  let stripsShell = ''; // the rows as drawn, without their ticks
+  let ticksDrawn = new Map(); // range id -> each tick as drawn
   let keyDrawn = '';
+  const flagged = new Set(); // new devices that have had New over their tick
+  // A tick drawn (again): a device found while the page is open grows in, and a new one says New over it for a moment.
+  const arrived = (strip, c) => {
+    const t = came.get(c.dataset.netCell);
+    if (!t || Date.now() - t >= 1900) return;
+    c.style.setProperty('--arrive-at', `${t - Date.now()}ms`);
+    c.classList.add('arrive');
+    if (!devOf(c.dataset.netCell)?.isNew || flagged.has(c.dataset.netCell)) return;
+    flagged.add(c.dataset.netCell);
+    strip.insertAdjacentHTML('beforeend', '<span class="net-new">New</span>');
+    const flag = strip.lastElementChild;
+    flag.style.setProperty('left', `${c.offsetLeft + c.offsetWidth / 2}px`);
+    setTimeout(() => flag.remove(), 2600);
+  };
   const drawStrips = (rows) => {
     const box = $('net-strips');
     if (!data) {
-      if (!problem && !stripsDrawn) R.skeleton(box, 'rows', 3);
+      if (!problem && !stripsShell) R.skeleton(box, 'rows', 3);
       return;
     }
     const kinds = Object.keys(KIND).filter((k) => data.devices.some((d) => d.kind === k));
@@ -171,41 +186,153 @@
     const inList = new Set((bar.any() ? rows : data.devices).map((d) => d.id));
     const byIp = new Map(data.devices.map((d) => [ipNum(d.ip), d]));
     const ranges = data.ranges.filter((r) => r.on);
-    const html = !ranges.length ? '<p class="net-none">No range is on. Add or turn on a range in Settings, Network.</p>' : ranges.map((r) => {
+    const want = new Map();
+    const shell = !ranges.length ? '<p class="net-none">No range is on. Add or turn on a range in Settings, Network.</p>' : ranges.map((r) => {
       const s = spanOf(r);
-      const on = data.devices.filter((d) => d.range === r.id);
       const ticks = Math.ceil(s.n / s.per);
+      want.set(r.id, Array.from({ length: ticks }, (_, i) => tick(s, i, byIp, inList)));
       return `<div class="net-srow" data-net-range="${esc(r.id)}"><div class="net-slabel"><b>${esc(r.name)}</b><span class="mono">${esc(r.cidr)}</span></div>`
-        + `<div class="net-strip${ticks > 254 ? ' fine' : ''}" data-ticks="${ticks}">${Array.from({ length: ticks }, (_, i) => tick(s, i, byIp, inList)).join('')}<i class="net-head" hidden></i></div>`
-        + `<div class="net-sside"><small>${on.filter((d) => d.online).length.toLocaleString()} answering · ${Math.max(0, r.size - on.length).toLocaleString()} free</small><span class="net-sprog"></span></div>`
+        + `<div class="net-strip${ticks > 254 ? ' fine' : ''}" data-ticks="${ticks}"></div><div class="net-sside"><small></small><span class="net-sprog"></span></div>`
         + (may() ? `<button type="button" class="gcols" data-net-scanone="${esc(r.id)}" data-tip="Scan ${esc(r.name)}" aria-label="Scan ${esc(r.name)}">${svg('refresh')}</button>` : '<span></span>')
         + '</div>';
     }).join('');
-    // Drawn again only when something on it changed, so the sweep and a new device's glow run on.
-    if (html !== stripsDrawn) {
+    if (shell !== stripsShell) {
       R.skeleton(box, '');
-      box.innerHTML = stripsDrawn = html;
+      box.innerHTML = stripsShell = shell;
+      ticksDrawn = new Map();
       box.querySelectorAll('[data-ticks]').forEach((el) => el.style.setProperty('--n', el.dataset.ticks));
-      box.querySelectorAll('[data-net-cell]').forEach((c) => {
-        const t = came.get(c.dataset.netCell);
-        if (t && Date.now() - t < 1900) { c.style.setProperty('--arrive-at', `${t - Date.now()}ms`); c.classList.add('arrive'); }
-      });
+    }
+    // Only the ticks that changed are drawn again, so the beam and what each of the others is doing run on.
+    for (const r of ranges) {
+      const row = box.querySelector(`[data-net-range="${CSS.escape(r.id)}"]`);
+      const strip = row.querySelector('.net-strip');
+      const now = want.get(r.id);
+      const had = ticksDrawn.get(r.id);
+      if (!had) {
+        strip.innerHTML = `${now.join('')}<i class="net-beam" hidden></i><i class="net-track" hidden><b></b></i>`;
+        strip.querySelectorAll('[data-net-cell]').forEach((c) => arrived(strip, c));
+      } else {
+        now.forEach((html, i) => {
+          if (html === had[i]) return;
+          strip.children[i].outerHTML = html;
+          if (strip.children[i].dataset.netCell) arrived(strip, strip.children[i]);
+        });
+      }
+      ticksDrawn.set(r.id, now);
+      const on = data.devices.filter((d) => d.range === r.id);
+      row.querySelector('.net-sside small').textContent = `${on.filter((d) => d.online).length.toLocaleString()} answering · ${Math.max(0, r.size - on.length).toLocaleString()} free`;
     }
     sweep(ranges);
+    if (ended) { wave(ended); ended = null; }
   };
-  // How a scan shows on the strips and the map, calmly. While a range is pinged, what the ping hasn't reached yet is
-  // dimmed, and on a strip a line glides to where it has got to. While devices are identified, those not done yet stay
-  // dimmed, the ones being asked just now (scan.busy) breathe slowly, out of step, and each brightens once as it's done.
+
+  // A scan on the strips: a beam. The server pings one address after another at a steady pace and says, about once a
+  // second, how many have had their turn (ranges[].at) and which have answered (scan.up). The beam glides to there
+  // between those answers, and each tick is shown as the beam reaches it: a device that answered jumps up in its colour,
+  // a free address blinks, and a known device that has not answered waits quietly. A line fills under the strip behind
+  // the beam; each device sharpens once as it is identified; one wave runs across the devices when the scan ends.
+  const beams = new Map(); // range id -> { scan, pos (addresses the beam has passed), shown (ticks shown), popped, named }
+  let ended = null; // a scan that has just ended, until its wave is drawn
+  let upNow = new Set(); // the addresses that have answered this scan, as numbers
+  const beamOf = (r, sc) => {
+    let g = beams.get(r.id);
+    if (!g || g.scan !== sc.started) beams.set(r.id, g = { scan: sc.started, pos: 0, shown: 0, popped: new Set(), named: new Set() });
+    return g;
+  };
+  const replay = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+  const answered = (a, per) => { for (let x = a; x < a + per; x += 1) if (upNow.has(x)) return true; return false; };
+  const pop = (c, g) => {
+    g.popped.add(c.dataset.n);
+    c.classList.remove('ahead');
+    if (c.classList.contains('free')) c.classList.add('found'); // answered, not identified yet: it has no device to show
+    replay(c, 'pop');
+  };
+  // Every look (about once a second) and after any tick is drawn again: what each tick is, from what is known now.
+  const beamStage = (row, r, s) => {
+    const sc = data.scan;
+    const mine = !!sc && sc.ranges.includes(r.id);
+    const strip = row.querySelector('.net-strip');
+    if (!mine) {
+      strip.querySelector('.net-beam').hidden = strip.querySelector('.net-track').hidden = true;
+      strip.querySelectorAll('.ahead, .found').forEach((c) => c.classList.remove('ahead', 'found'));
+      return;
+    }
+    const g = beamOf(r, sc);
+    const since = ms(sc.started);
+    strip.querySelectorAll('[data-n]').forEach((c, i) => {
+      const a = Number(c.dataset.n);
+      const d = c.dataset.netCell ? devOf(c.dataset.netCell) : null;
+      const reached = i < g.shown;
+      const up = answered(a, s.per);
+      const named = !!d && d.online && ms(d.last) >= since;
+      c.classList.toggle('ahead', !reached || (!!d && d.online && !up && !named));
+      c.classList.toggle('found', reached && up && !d);
+      if (reached && up && !g.popped.has(c.dataset.n)) pop(c, g); // it answered after the beam had passed
+      if (named && !g.named.has(d.id)) { g.named.add(d.id); if (reached) replay(c, 'lock'); }
+    });
+  };
+  // Between looks: the beam glides to where the ping has got to, and shows each tick it reaches.
+  let gliding = 0;
+  let glidAt = 0;
+  const glide = (t) => {
+    gliding = 0;
+    const sc = data?.scan;
+    if (!sc || R.where()[0] !== 'network') return; // nothing runs unseen: the next draw starts it again
+    const dt = Math.min(0.1, (t - glidAt) / 1000);
+    glidAt = t;
+    for (const r of data.ranges) {
+      if (!r.on || !sc.ranges.includes(r.id)) continue;
+      const row = $('net-strips').querySelector(`[data-net-range="${CSS.escape(r.id)}"]`);
+      if (!row) continue;
+      const s = spanOf(r);
+      const g = beamOf(r, sc);
+      const at = Math.min(r.at || 0, s.n);
+      if (g.pos < at) g.pos = Math.min(at, g.pos + dt * Math.max(9, (at - g.pos) * 1.5));
+      const strip = row.querySelector('.net-strip');
+      const going = !sc.identifying && g.pos > 0 && g.pos < s.n;
+      strip.querySelector('.net-beam').hidden = !going;
+      strip.querySelector('.net-track').hidden = !going;
+      strip.style.setProperty('--x', `${((g.pos / s.n) * 100).toFixed(3)}%`);
+      for (const reach = Math.floor(g.pos / s.per); g.shown < reach; g.shown += 1) {
+        const c = strip.children[g.shown];
+        const d = c.dataset.netCell ? devOf(c.dataset.netCell) : null;
+        if (answered(Number(c.dataset.n), s.per)) pop(c, g);
+        else if (!d) { c.classList.remove('ahead'); replay(c, 'blip'); }
+      }
+      const said = progress(r, s);
+      const prog = row.querySelector('.net-sprog');
+      if (prog.textContent !== said) prog.textContent = said;
+    }
+    const when = scanText();
+    if ($('net-when').textContent !== when) $('net-when').textContent = when;
+    gliding = requestAnimationFrame(glide);
+  };
+  // The scan is over: one wave across what answered.
+  const wave = (sc) => {
+    for (const id of sc.ranges) {
+      const row = $('net-strips').querySelector(`[data-net-range="${CSS.escape(id)}"]`);
+      if (!row) continue;
+      row.querySelectorAll('.net-u[data-net-cell]:not(.off)').forEach((c, k) => {
+        c.classList.remove('pop', 'lock');
+        c.style.setProperty('--w', `${Math.min(k * 26, 1400)}ms`);
+        replay(c, 'wave');
+      });
+      beams.delete(id);
+    }
+  };
+
+  // How a scan shows on the map, calmly. While a range is pinged, what the ping hasn't reached yet is dimmed. Devices not
+  // identified yet stay dimmed, the ones being asked just now (scan.busy) breathe slowly, out of step, and each brightens
+  // once as it's done.
   const busyNow = () => new Set((data?.scan?.busy || []).map(ipNum));
-  const waitingStrips = new Set();
   const waitingMap = new Set();
-  // was: the devices still waiting at the last look, so one done since brightens even when its tick was drawn again.
+  // was: the devices still waiting at the last look, so one done since brightens even when its cell was drawn again.
   const stage = (sec, r, s, per, busy, was) => {
     const sc = data.scan;
     const mine = !!sc && sc.ranges.includes(r.id);
     const pinging = mine && !sc.identifying;
     const naming = mine && sc.identifying;
-    const done = Math.min(r.done || 0, s.n);
+    const done = Math.min(r.at || 0, s.n);
     const since = sc ? ms(sc.started) : 0;
     sec.querySelectorAll('[data-n]').forEach((c, i) => {
       const a = Number(c.dataset.n);
@@ -228,11 +355,6 @@
       c.classList.toggle('asking', asked);
       if (asked) c.style.setProperty('--d', `${-((i * 0.37) % 2.4).toFixed(2)}s`);
     });
-    const head = sec.querySelector('.net-head');
-    if (head) {
-      head.hidden = !pinging || !done || done >= s.n; // only on the range being pinged now
-      head.style.setProperty('--p', `${((done / s.n) * 100).toFixed(2)}%`);
-    }
   };
   // Once the ping is done, what's still being asked, by name: one or two of them, or how many (s: a range, or all).
   const stillAsking = (s = null) => {
@@ -241,23 +363,26 @@
     if (!named.length) return s ? '' : 'Finishing up'; // a range with nothing left says nothing
     return named.length <= 2 ? `Identifying ${named.join(' and ')}` : `Identifying ${named.length} devices`;
   };
-  // Where a range has got to: the last address pinged, or what's still being identified.
+  // How many of a range's addresses its beam has passed in this scan.
+  const reachOf = (r, s) => Math.min(s.n, beams.get(r.id)?.scan === data.scan?.started ? Math.ceil(beams.get(r.id).pos) : 0);
+  // Where a range has got to: the address the beam is at, or what's still being identified.
   const progress = (r, s) => {
     const sc = data.scan;
     if (!sc || !sc.ranges.includes(r.id)) return '';
-    const done = Math.min(r.done || 0, s.n);
-    return sc.identifying ? stillAsking(s) : !done ? 'Queued' : done >= s.n ? 'Pinged' : ipOf(s.first + done - 1);
+    const at = reachOf(r, s);
+    return sc.identifying ? stillAsking(s) : !r.at ? 'Queued' : at >= s.n ? 'Pinged' : ipOf(s.first + Math.max(1, at) - 1);
   };
   const sweep = (ranges) => {
-    const busy = busyNow();
+    upNow = new Set((data.scan?.up || []).map(ipNum));
     for (const r of ranges) {
       const row = $('net-strips').querySelector(`[data-net-range="${CSS.escape(r.id)}"]`);
       if (!row) continue;
       const s = spanOf(r);
+      beamStage(row, r, s);
       row.querySelector('.net-sprog').textContent = progress(r, s);
-      stage(row, r, s, s.per, busy, waitingStrips);
     }
     document.querySelectorAll('[data-net-scanone]').forEach((b) => { b.disabled = !!data.scan || acting > 0; });
+    if (data.scan && !gliding) { glidAt = performance.now(); gliding = requestAnimationFrame(glide); }
   };
 
   // Map, in the list's place: every address of every range that's on, numbered by its last part. A device is filled in
@@ -382,6 +507,7 @@
     wasScan = data.scan;
   };
   const finished = (sc) => {
+    ended = sc;
     const since = ms(sc.started);
     const on = data.devices.filter((d) => d.online && sc.ranges.includes(d.range)).length;
     const fresh = data.devices.filter((d) => d.isNew && ms(d.first) >= since).length;

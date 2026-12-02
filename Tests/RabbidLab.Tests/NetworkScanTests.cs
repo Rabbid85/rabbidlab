@@ -153,6 +153,52 @@ public sealed class NetworkScanTests : IDisposable
     }
 
     [Fact]
+    public async Task Addresses_take_their_turn_in_order_at_a_steady_pace()
+    {
+        using var app = new TestApp(data);
+        var net = app.Net;
+        net.Local = [("10.10.1.0/29", "This network")];
+        net.Pace = TimeSpan.FromMilliseconds(20);
+        var scan = app.Services.GetRequiredService<NetworkScan>();
+
+        await scan.Run("admin");
+
+        Assert.Equal(["10.10.1.1", "10.10.1.2", "10.10.1.3", "10.10.1.4", "10.10.1.5", "10.10.1.6"], net.Pinged.Select(p => p.Ip));
+        // Six turns are five paces apart at least: a timer may wake late, never early.
+        Assert.True(System.Diagnostics.Stopwatch.GetElapsedTime(net.Pinged[0].At, net.Pinged[^1].At) >= TimeSpan.FromMilliseconds(95));
+    }
+
+    [Fact]
+    public async Task A_scan_says_where_the_ping_has_got_to_and_what_has_answered()
+    {
+        using var app = new TestApp(data);
+        var net = app.Net;
+        net.Local = [("10.10.1.0/24", "This network")];
+        net.Hosts["10.10.1.1"] = new(true, 1, 64, [22, 53, 443], "74:AC:B9:1E:22:01", null, null, null);
+        net.Hold = new TaskCompletionSource();
+        var scan = app.Services.GetRequiredService<NetworkScan>();
+        JsonElement View() => JsonSerializer.SerializeToElement(scan.View(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
+        Assert.True(scan.Start("admin"));
+        // The one device answers at its turn; the 96 after it, with nothing there, fill what may be under way at once.
+        for (var i = 0; i < 300 && View().GetProperty("ranges")[0].GetProperty("at").GetInt32() < 97; i++)
+        {
+            await Task.Delay(10);
+        }
+        var held = View();
+        Assert.Equal(97, held.GetProperty("ranges")[0].GetProperty("at").GetInt32());
+        Assert.Equal(1, held.GetProperty("ranges")[0].GetProperty("done").GetInt32());
+        Assert.Equal(["10.10.1.1"], held.GetProperty("scan").GetProperty("up").EnumerateArray().Select(a => a.GetString()));
+
+        net.Hold.SetResult();
+        for (var i = 0; i < 300 && scan.Busy; i++)
+        {
+            await Task.Delay(10);
+        }
+        Assert.False(scan.Busy);
+    }
+
+    [Fact]
     public async Task Scanning_and_settings_take_their_own_permissions()
     {
         using var app = new TestApp(data);
@@ -190,8 +236,26 @@ public sealed class FakeNetProbe : INetProbe
 
     private Host? Of(IPAddress ip) => Hosts.GetValueOrDefault(ip.ToString());
 
-    public Task<(bool Alive, int? Ms, int? Ttl)> Ping(IPAddress ip, CancellationToken stop) =>
-        Task.FromResult(Of(ip) is { Pings: true } h ? (true, h.Ms, h.Ttl) : (false, (int?) null, (int?) null));
+    public TimeSpan Pace { get; set; } = TimeSpan.Zero;
+
+    // Each address pinged, in order, with when its turn came; Hold keeps an address with nothing there from being done
+    // with until it's let go, as its timeouts do.
+    public List<(string Ip, long At)> Pinged { get; } = [];
+
+    public TaskCompletionSource? Hold { get; set; }
+
+    public async Task<(bool Alive, int? Ms, int? Ttl)> Ping(IPAddress ip, CancellationToken stop)
+    {
+        lock (Pinged)
+        {
+            Pinged.Add((ip.ToString(), System.Diagnostics.Stopwatch.GetTimestamp()));
+        }
+        if (Hold is { } hold && Of(ip) is null)
+        {
+            await hold.Task;
+        }
+        return Of(ip) is { Pings: true } h ? (true, h.Ms, h.Ttl) : (false, (int?) null, (int?) null);
+    }
 
     public Task<bool?> Tcp(IPAddress ip, int port, CancellationToken stop) => Task.FromResult(Of(ip) is { } h ? h.Ports.Contains(port) ? true : (bool?) false : null);
 

@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.487 (2026-12-01)
+
+- Network: a new scan animation. A bright beam runs along the strip to where the ping has got to, with a line filling behind it. A device jumps up in its colour as it answers and sharpens when it is identified, a new one says New, and one wave runs across the strip at the end. The scan now pings one address after another at a steady pace, so the beam is where the ping really is; a small range can take a couple of seconds longer.
+
 ## 1.1.486 (2026-12-01)
 
 - Opening screen: it is back to the flask window from before 1.1.485, listing each read with what came back as the console opens. Settings, Appearance, Opening screen calls it With each read again.

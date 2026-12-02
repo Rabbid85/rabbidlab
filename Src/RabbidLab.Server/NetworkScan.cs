@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -79,6 +80,8 @@ public interface INetProbe
     Task<(string? Descr, string? Name)> Snmp(IPAddress ip, string community, CancellationToken stop);
     IReadOnlyList<string> Gateways();
     IReadOnlyList<(string Cidr, string Name)> LocalNetworks();
+    // The gap between one address's turn and the next: 96 under way at about 3.2 s each (nothing there) is 30 a second.
+    TimeSpan Pace => TimeSpan.FromMilliseconds(33);
 }
 
 /// <summary>
@@ -116,7 +119,9 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
         public required string By { get; init; }
         public required DateTime Started { get; init; }
         public required List<NetRange> Ranges { get; init; }
-        public ConcurrentDictionary<string, int> Done { get; } = new();
+        public ConcurrentDictionary<string, int> Done { get; } = new(); // how many addresses of each range are finished with
+        public ConcurrentDictionary<string, int> At { get; } = new(); // how many have had their turn: where the ping has got to
+        public ConcurrentDictionary<string, byte> Up { get; } = new(); // the addresses that have answered
         public ConcurrentDictionary<string, byte> Busy { get; } = new(); // the addresses being pinged or identified just now
         public int Found;
         public int Asked; // devices identified so far
@@ -242,7 +247,6 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
         var oses = Oses();
         var first = file.Read().LastScan is null;
         var community = file.Read().Community;
-        var seen = new ConcurrentDictionary<string, byte>();
         var asking = new ConcurrentBag<Task>();
         using var gate = new SemaphoreSlim(Identify);
         // This server's ARP table, read again at most once a second: a device that blocks ping and every port still
@@ -291,51 +295,74 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
                 gate.Release();
             }
         }
-        // Every address: ping, then a knock on a few ports for those that block ping.
+        // One address: ping, then a knock on a few ports if it blocks ping.
+        async Task Ping1(NetRange r, IPAddress ip, SemaphoreSlim room)
+        {
+            var key = ip.ToString();
+            run.Busy[key] = 0;
+            (bool Up, int? Ms, int? Ttl) reply = (false, null, null);
+            bool? tcp = null;
+            try
+            {
+                reply = await probe.Ping(ip, stop);
+                if (!reply.Up)
+                {
+                    foreach (var port in Knock)
+                    {
+                        if ((tcp = await probe.Tcp(ip, port, stop)) is not null)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                run.Busy.TryRemove(key, out _);
+                run.Done.AddOrUpdate(r.Id, 1, (_, n) => n + 1);
+                room.Release();
+            }
+            // Started after its ping is done with Busy, so the two never take each other's mark away.
+            if ((reply.Up || tcp is not null || Arp().ContainsKey(key)) && run.Up.TryAdd(key, 0))
+            {
+                Interlocked.Increment(ref run.Found);
+                asking.Add(Identify1(r, ip, reply.Ms, reply.Ttl));
+            }
+        }
+        // Every address in turn, one turn each Pace and at most AtOnce under way. A device answers within milliseconds of
+        // its turn and an address with nothing there takes seconds, so At is where the ping really is: the page's beam
+        // follows it, and what it passes has answered or not. Before, AtOnce went out together and nothing more happened
+        // until they were done with.
+        var pace = probe.Pace;
         foreach (var r in run.Ranges)
         {
             var list = Addresses(r.Cidr) ?? [];
             run.Done[r.Id] = 0;
-            await Parallel.ForEachAsync(list, new ParallelOptions { MaxDegreeOfParallelism = AtOnce, CancellationToken = stop }, async (ip, token) =>
+            run.At[r.Id] = 0;
+            var room = new SemaphoreSlim(AtOnce);
+            var pings = new List<Task>(list.Count);
+            var began = Stopwatch.GetTimestamp();
+            for (var i = 0; i < list.Count; i++)
             {
-                var key = ip.ToString();
-                run.Busy[key] = 0;
-                (bool Up, int? Ms, int? Ttl) reply = (false, null, null);
-                bool? tcp = null;
-                try
+                await room.WaitAsync(stop);
+                // Its turn is i paces after the first. A timer wakes late, so a turn that's already due starts at once.
+                var wait = (pace * i) - Stopwatch.GetElapsedTime(began);
+                if (wait > TimeSpan.FromMilliseconds(4))
                 {
-                    reply = await probe.Ping(ip, token);
-                    if (!reply.Up)
-                    {
-                        foreach (var port in Knock)
-                        {
-                            if ((tcp = await probe.Tcp(ip, port, token)) is not null)
-                            {
-                                break;
-                            }
-                        }
-                    }
+                    await Task.Delay(wait, stop);
                 }
-                finally
-                {
-                    run.Busy.TryRemove(key, out _);
-                    run.Done.AddOrUpdate(r.Id, 1, (_, n) => n + 1);
-                }
-                // Started after its ping is done with Busy, so the two never take each other's mark away.
-                if ((reply.Up || tcp is not null || Arp().ContainsKey(key)) && seen.TryAdd(key, 0))
-                {
-                    Interlocked.Increment(ref run.Found);
-                    asking.Add(Identify1(r, ip, reply.Ms, reply.Ttl));
-                }
-            });
+                run.At[r.Id] = i + 1;
+                pings.Add(Ping1(r, list[i], room));
+            }
+            await Task.WhenAll(pings);
         }
         // Anything that answered ARP only after its own turn (rare): found now.
         var arp = probe.Arp();
         foreach (var r in run.Ranges)
         {
-            foreach (var (ip, _) in arp.Where(a => !seen.ContainsKey(a.Key) && InRange(a.Key, r.Cidr)))
+            foreach (var (ip, _) in arp.Where(a => !run.Up.ContainsKey(a.Key) && InRange(a.Key, r.Cidr)))
             {
-                if (seen.TryAdd(ip, 0))
+                if (run.Up.TryAdd(ip, 0))
                 {
                     Interlocked.Increment(ref run.Found);
                     asking.Add(Identify1(r, IPAddress.Parse(ip), null, null));
@@ -348,7 +375,7 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
         lock (file.Gate)
         {
             var f = Copy(file.Read());
-            foreach (var d in f.Devices.Where(d => run.Ranges.Any(r => r.Id == d.Range) && !seen.ContainsKey(d.Ip)))
+            foreach (var d in f.Devices.Where(d => run.Ranges.Any(r => r.Id == d.Range) && !run.Up.ContainsKey(d.Ip)))
             {
                 d.Online = false;
                 d.Ping = null;
@@ -623,8 +650,11 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
                 d.Ports, d.Ping, d.Ttl, d.Snmp, d.First, d.Last, isNew = d.New, d.Online, d.Range,
                 client = ClientOf(d), managed = ClientOf(d) is not null,
             }),
-            ranges = f.Ranges.Select(r => new { r.Id, r.Name, r.Cidr, r.On, r.From, size = Addresses(r.Cidr)?.Count ?? 0, done = run?.Done.GetValueOrDefault(r.Id) }),
-            scan = run is null ? null : new { run.By, run.Started, ranges = run.Ranges.Select(r => r.Id), run.Found, asked = run.Asked, run.Identifying, busy = run.Busy.Keys.ToList() },
+            ranges = f.Ranges.Select(r => new { r.Id, r.Name, r.Cidr, r.On, r.From, size = Addresses(r.Cidr)?.Count ?? 0, done = run?.Done.GetValueOrDefault(r.Id), at = run?.At.GetValueOrDefault(r.Id) }),
+            scan = run is null ? null : new
+            {
+                run.By, run.Started, ranges = run.Ranges.Select(r => r.Id), run.Found, asked = run.Asked, run.Identifying, busy = run.Busy.Keys.ToList(), up = run.Up.Keys.ToList(),
+            },
             lastScan = f.LastScan,
             schedule = f.Schedule,
             scheduleText = Schedules.GetValueOrDefault(f.Schedule, Schedules["day"]),

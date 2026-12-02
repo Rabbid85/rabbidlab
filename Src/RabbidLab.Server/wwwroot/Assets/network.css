@@ -70,21 +70,41 @@
 .net-u.dim { opacity: .15; }
 .net-u:not(.free):hover { filter: brightness(1.35); }
 .net-u.on { z-index: 1; box-shadow: 0 0 0 2px #fff; }
-/* A scan, calmly (network.js stage): what the ping hasn't reached yet is dimmed and a line glides to where it has got
-   to; then devices not identified yet stay dimmed, the ones being asked just now breathe slowly and out of step, and
-   each brightens once as it's done. A new device grows in white, glows in its type's colour, then cools into it. */
-.net-strip { position: relative; overflow-x: clip; } /* the line's trail stays inside the strip */
+/* A scan on a strip (network.js, the beam): a bright head with a soft tail glides to where the ping has got to, and a
+   line fills under the strip behind it. A device the beam has not reached, or that has not answered yet, waits quietly.
+   One that answers jumps up white and settles into its colour, then sharpens once as it is identified; a free address
+   blinks as it is pinged; one wave runs across what answered when the scan ends. A new device grows in white, glows in
+   its type's colour, then cools into it, with New over it for a moment. */
+.net-strip { position: relative; overflow-x: clip; } /* the beam's tail stays inside the strip */
 .net-u { transition: opacity .6s ease; }
-.net-u.ahead { opacity: .28; }
-.net-u.waiting { opacity: .4; }
-.net-u.asking { animation: net-asking 2.4s ease-in-out var(--d, 0s) infinite; }
+.net-u.ahead:not(.free):not(.dim) { opacity: .38; filter: saturate(.45); }
+.net-u.free.found { --t: #8B90A5; background: #8B90A5; }
+.net-beam { position: absolute; top: -7px; bottom: -7px; left: var(--x, 0%); z-index: 3; width: 3px; margin-left: -2px; border-radius: 2px; background: #fff;
+  box-shadow: 0 0 12px 3px color-mix(in srgb, var(--accent-soft) 85%, transparent), 0 0 3px 1px #fff; pointer-events: none; }
+.net-beam::before { content: ""; position: absolute; top: 7px; right: 3px; bottom: 7px; width: 130px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 18%, transparent) 60%, color-mix(in srgb, var(--accent-soft) 46%, transparent)); }
+.net-track { position: absolute; right: 0; bottom: -6px; left: 0; height: 2px; border-radius: 1px; background: #1E2233; pointer-events: none; }
+.net-track b { display: block; width: var(--x, 0%); height: 100%; border-radius: 1px; background: var(--accent); }
+.net-beam[hidden], .net-track[hidden] { display: none; }
+.net-u.blip { animation: net-blip .55s ease-out; }
+@keyframes net-blip { 0% { background: #6570A0; } 100% { background: #2A2F42; } }
+.net-u.pop { z-index: 2; animation: net-pop .85s cubic-bezier(.2, .8, .3, 1); }
+@keyframes net-pop {
+  0% { transform: none; background: #fff; box-shadow: 0 0 0 0 transparent; }
+  18% { transform: scaleY(1.8); background: #fff; box-shadow: 0 0 12px 3px color-mix(in srgb, var(--t) 85%, transparent); }
+  55% { transform: scaleY(1.15); background: color-mix(in srgb, var(--t) 70%, #fff); box-shadow: 0 0 8px 1px color-mix(in srgb, var(--t) 55%, transparent); }
+  100% { transform: none; box-shadow: 0 0 0 0 transparent; }
+}
+.net-u.lock { animation: net-lock .6s ease-out; }
+@keyframes net-lock { 0% { filter: brightness(1.9) saturate(1.3); } 100% { filter: none; } }
+.net-u.wave { animation: net-wave .7s ease-out var(--w, 0ms) both; }
+@keyframes net-wave { 0% { transform: none; filter: none; } 30% { transform: scaleY(1.4); filter: brightness(1.9); } 100% { transform: none; filter: none; } }
+.net-new { position: absolute; bottom: calc(100% + 7px); z-index: 4; padding: 1px 7px; border-radius: 6px; background: var(--amber); color: #14110A; font-size: 11px; font-weight: 750; white-space: nowrap;
+  pointer-events: none; transform: translateX(-50%); animation: net-flag 2.6s ease-out both; }
+@keyframes net-flag { 0% { opacity: 0; transform: translate(-50%, 6px); } 12%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -4px); } }
+/* The map's own (below): a cell being asked breathes, and brightens once as it's done. */
 @keyframes net-asking { 0%, 100% { opacity: .4; } 50% { opacity: .9; } }
-.net-u.settle { animation: net-settle .9s ease-out; }
 @keyframes net-settle { 0% { filter: brightness(1.9); } 100% { filter: none; } }
-.net-head { position: absolute; top: -4px; bottom: -4px; left: var(--p, 0%); z-index: 3; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--accent-soft);
-  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--accent-soft) 55%, transparent); transition: left 1.1s linear; pointer-events: none; }
-.net-head::before { content: ""; position: absolute; top: 4px; bottom: 4px; right: 2px; width: 90px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent-soft) 28%, transparent)); }
-.net-head[hidden] { display: none; }
 .net-u.arrive { z-index: 2; animation: net-found 1.9s cubic-bezier(.2, .7, .3, 1) var(--arrive-at, 0ms) both; }
 @keyframes net-found {
   0% { opacity: 0; transform: scaleY(0); background: #fff; box-shadow: 0 0 0 0 transparent; }
@@ -93,9 +113,8 @@
   100% { box-shadow: 0 0 0 0 transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .net-u.asking, .net-u.settle, .net-u.arrive, .net-scan.turning svg { animation: none; }
-  .net-u.asking { opacity: .75; }
-  .net-u, .net-head { transition: none; }
+  .net-u.blip, .net-u.pop, .net-u.lock, .net-u.wave, .net-u.arrive, .net-new, .net-scan.turning svg { animation: none; }
+  .net-u { transition: none; }
 }
 
 /* The list's bar: List or Map; Group by and Compact or Relaxed are only for the list. */
