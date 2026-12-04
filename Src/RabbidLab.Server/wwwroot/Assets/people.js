@@ -157,7 +157,9 @@
     row: (x) => ` data-pp-row="${esc(x.id)}" tabindex="0"`, rowClass: (x) => `${x.via ? 'pp-via' : ''}${ended(x.m) ? ' off' : ''}${picked.has(x.id) ? ' picked' : ''}`,
     empty: () => (findText() ? 'No assignments match.' : 'No assignments.'), loading: () => !data, redraw: () => drawTab(),
   });
-  const mfaCell = (x) => (x.p?.mfa ? badge('Set up', 'green') : badge('Not set up', 'amber'));
+  // MFA as a person has it: set up, reset and waiting for its one-time code, a reset that ran out, or not yet.
+  const mfaCell = (x) => (x.p?.mfa ? badge('Set up', 'green') : x.p?.mfaReset === 'expired' ? badge('Reset expired', 'red')
+    : x.p?.mfaReset ? badge('Reset', 'amber') : badge('Not set up', 'amber'));
   const peopleGrid = R.grid({
     el: $('pp-people-table'), key: 'people', sort: { key: 'seen', dir: -1 },
     cols: [
@@ -398,9 +400,9 @@
       + '<div class="dw-bar">'
       + (giveable ? qa('data-pp-give-to', 'user-plus', 'Give a role') : '')
       + (local && mine('access.local') ? qa('data-password', 'key', 'New password') + qa('data-remove-account', 'trash', 'Delete account') : '')
-      + (x.p?.mfa && mine('access.mfa') ? qa('data-reset-mfa', 'refresh', 'Reset MFA') : '') + '</div>'
+      + ((x.p?.mfa || x.p?.mfaReset) && mine('access.mfa') ? qa('data-reset-mfa', 'refresh', 'Reset MFA') : '') + '</div>'
       + strip([['Signed in with', local ? 'Local account' : x.source === 'windows' ? 'Windows' : 'Active Directory'], ['Highest tier', esc(tierName(x.top))], ['Roles', String(x.got.length)],
-        ['Can', `${x.can.size} of ${allParts().length}`], ['MFA', x.p?.mfa ? badge('Set up', 'green') : badge('Not set up', 'amber')], ['Last sign-in', esc(since(x.p?.lastSignIn))]])
+        ['Can', `${x.can.size} of ${allParts().length}`], ['MFA', mfaCell(x)], ['Last sign-in', esc(since(x.p?.lastSignIn))]])
       + sec(`Roles <small>${x.got.length}</small>`, `<div class="dw-list">${x.got.map((g) => `<div class="mrow pp-mrow"${g.m ? ` data-pp-assign="${esc(aid(g.r, g.m))}" tabindex="0"` : ''}>`
         + `<span class="pp-two">${dot(g.r)}<small>${esc(`${tierName(g.r.tier)} · ${g.how}`)}</small></span>`
         + `<span class="pp-two pp-end">${scoped(g.r) ? ell(whereText({ r: g.r, m: g.m })) : ''}<small>${g.m?.ends ? `Until ${esc(day(g.m.ends))}` : 'No end date'}</small></span></div>`).join('')}</div>`)

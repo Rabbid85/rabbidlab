@@ -36,6 +36,7 @@ public static class SignIn
         services.AddSingleton<SignInFlood>();
         services.AddSingleton<Mfa>();
         services.AddSingleton<PendingSignIns>();
+        services.AddSingleton<SetupCode>();
         services.AddSingleton<RiskNotice>();
         services.AddSingleton<AccountChecks>();
         services.AddSingleton<IDirectory, ActiveDirectory>();
@@ -280,7 +281,7 @@ public static class SignIn
     public static void MapSignIn(this WebApplication app)
     {
         // What the sign-in and setup pages need: whether it's set up, how people sign in, and who is signed in.
-        app.MapGet("/api/signin", (HttpContext context, Accounts accounts, Roles roles, SettingsStore settings) => Results.Ok(new
+        app.MapGet("/api/signin", (HttpContext context, Accounts accounts, Roles roles, SettingsStore settings, SetupCode setup) => Results.Ok(new
         {
             product = Product.Name,
             version = Product.Version,
@@ -290,7 +291,9 @@ public static class SignIn
             setUp = accounts.SetUp,
             domain = accounts.Directory?.Domain,
             server = accounts.Directory?.Server,
-            thisDomain = accounts.SetUp ? null : ActiveDirectory.ThisDomain(),
+            // Setting up: the domain this computer is in, for the server itself or once the setup code is in (SetupCode.cs).
+            thisDomain = accounts.SetUp || setup.Needed(context) ? null : ActiveDirectory.ThisDomain(),
+            setupCode = setup.Needed(context), // setting up from another computer: the page asks for the setup code first
             user = context.User.Identity?.IsAuthenticated == true ? Me(context.User, roles) : null,
             brand = Brand.Read(settings.Current), // the lab's own name, icon and accent, so the sign-in page wears them too
             idle = settings.Current.IdleMinutes, // Sign out when idle, so the page can warn before it happens
@@ -329,10 +332,16 @@ public static class SignIn
             return Results.Ok(new { controllers = found, why = await finder.WhyNone(wanted, found, stop) });
         });
 
+        // First run from another computer: the setup code, checked before the page shows its forms (SetupCode.cs).
+        app.MapPost("/api/setup/code", (HttpContext context, Accounts accounts, SetupCode code) =>
+            Access.Refuse(context) ?? code.Refuse(context)
+            ?? (accounts.SetUp ? Results.Conflict(new { error = Product.Title + " is already set up. Sign in instead." })
+                : Results.Ok(new { ok = true, thisDomain = ActiveDirectory.ThisDomain() })));
+
         // First run, a local administrator account.
-        app.MapPost("/api/setup/local", (HttpContext context, Accounts accounts, Roles roles, ActivityLog log, Mfa mfa, PendingSignIns pending, LocalSetupForm form) =>
+        app.MapPost("/api/setup/local", (HttpContext context, Accounts accounts, Roles roles, ActivityLog log, Mfa mfa, PendingSignIns pending, SetupCode code, LocalSetupForm form) =>
         {
-            if (Access.Refuse(context) is { } refused)
+            if ((Access.Refuse(context) ?? code.Refuse(context)) is { } refused)
             {
                 return refused;
             }
@@ -341,6 +350,7 @@ public static class SignIn
             {
                 return accounts.SetUp ? Results.Conflict(new { error = problem }) : Results.BadRequest(new { error = problem });
             }
+            code.Done();
             roles.SetUp(new Member { Kind = Member.Local, Name = account.Username }, null);
             log.Record(account.Username, ActivityLog.Address(context), "sign-in", "setup.local", $"Set up {Product.Title} with a local account", "ok");
             // MFA is required for everyone, the person setting it up too: they scan the code before they're signed in.
@@ -348,18 +358,20 @@ public static class SignIn
         });
 
         // First run, the Domain and Domain controller boxes: the domains this machine can find, and a domain's controllers.
-        app.MapGet("/api/setup/directory/domains", async (Accounts accounts, IDomainFinder finder, CancellationToken stop) =>
-            accounts.SetUp ? Results.NotFound() : Results.Ok(new { domains = await finder.Domains(stop), thisDomain = ActiveDirectory.ThisDomain() }));
-        app.MapGet("/api/setup/directory/controllers", async (string? domain, Accounts accounts, IDomainFinder finder, CancellationToken stop) =>
+        app.MapGet("/api/setup/directory/domains", async (HttpContext context, Accounts accounts, IDomainFinder finder, SetupCode code, CancellationToken stop) =>
             accounts.SetUp ? Results.NotFound()
+            : code.Refuse(context) ?? Results.Ok(new { domains = await finder.Domains(stop), thisDomain = ActiveDirectory.ThisDomain() }));
+        app.MapGet("/api/setup/directory/controllers", async (string? domain, HttpContext context, Accounts accounts, IDomainFinder finder, SetupCode code, CancellationToken stop) =>
+            accounts.SetUp ? Results.NotFound()
+            : code.Refuse(context) is { } refused ? refused
             : DomainProblem(domain) is { } problem ? Results.BadRequest(new { error = problem })
             : Results.Ok(new { controllers = await finder.Controllers(Clean(domain), stop) }));
 
         // First run, Active Directory: the person setting it up signs in, and becomes the administrator.
         app.MapPost("/api/setup/directory", async (HttpContext context, Accounts accounts, Roles roles, ActivityLog log, IDirectory directory,
-            IDomainFinder finder, Mfa mfa, PendingSignIns pending, DirectorySetupForm form) =>
+            IDomainFinder finder, Mfa mfa, PendingSignIns pending, SetupCode code, DirectorySetupForm form) =>
         {
-            if (Access.Refuse(context) is { } refused)
+            if ((Access.Refuse(context) ?? code.Refuse(context)) is { } refused)
             {
                 return refused;
             }
@@ -397,6 +409,7 @@ public static class SignIn
             {
                 return Results.Conflict(new { error = problem });
             }
+            code.Done();
             log.Record(user.Username, from, "sign-in", "setup.directory", $"Set up {Product.Title} with Active Directory ({domain}, domain controller: {server ?? "Automatic"}, all domain users have the User role)", "ok");
             // Whoever sets it up is the administrator; everyone in the domain gets User.
             roles.SetUp(new Member { Kind = Member.Person, Name = user.Username, Display = user.Name }, new Member { Kind = Member.Everyone, Name = "ad" });
@@ -502,6 +515,13 @@ public static class SignIn
                 }
                 if (roles.NeedsMfa(who))
                 {
+                    // A reset whose one-time code ran out: closed until it is reset again, or the password alone would set up a new app.
+                    if (mfa.ResetExpired(who))
+                    {
+                        log.Record(who.Username, from, "sign-in", "signin.refused", "Sign-in denied", "failed", "The MFA reset expired. Reset MFA for this account again.");
+                        return Results.Json(new { error = "Your MFA was reset, but the one-time code has expired. Ask an administrator to reset your MFA again." },
+                            statusCode: StatusCodes.Status403Forbidden);
+                    }
                     return SetUpMfa(principal, shown, mfa, pending, MaySkipMfa(context), keys);
                 }
                 return await Finish(context, roles, log, locks, principal, shown, keys, notice: form.Notice);
@@ -1101,10 +1121,10 @@ public static class SignIn
     }, statusCode: StatusCodes.Status429TooManyRequests);
 
     /// <summary>
-    /// Whether the request comes from the server itself (loopback, after a trusted proxy's X-Forwarded-For): its wrong
-    /// passwords are counted apart and never lock a name, so whoever can get to the server can always get in.
+    /// Whether the request comes from a browser on the server itself (AtServer.Here): its wrong passwords are counted apart
+    /// and never lock a name, so whoever can get to the server can always get in.
     /// </summary>
-    private static bool OnServer(HttpContext context) => context.Connection.RemoteIpAddress is { } ip && System.Net.IPAddress.IsLoopback(Addresses.Normal(ip));
+    private static bool OnServer(HttpContext context) => AtServer.Here(context);
 
     /// <summary>Whose count a try for this name goes on: the server itself and a browser that has signed in as it before have their own.</summary>
     private static Asker Asking(HttpContext context, SignInLocks locks, string key) =>

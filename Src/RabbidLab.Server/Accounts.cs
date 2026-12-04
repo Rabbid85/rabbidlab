@@ -48,7 +48,16 @@ public sealed class AccountsFile
 /// </summary>
 public sealed class Accounts(DataFolder folder)
 {
-    private const int Iterations = 210_000;
+    // OWASP's number for PBKDF2 with SHA-256. Hashes made with fewer are made again at the next sign-in (Strengthen).
+    private const int Iterations = 600_000;
+    // Passwords that are tried first by anyone guessing: not taken, however long.
+    private static readonly HashSet<string> Common = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "password", "password1", "password12", "password123", "passw0rd", "p@ssword", "p@ssw0rd", "12345678", "123456789", "1234567890", "87654321",
+        "11111111", "00000000", "88888888", "qwertyui", "qwertyuiop", "qwerty123", "1q2w3e4r", "1qaz2wsx", "qazwsxedc", "zaq12wsx", "abc12345", "abcd1234",
+        "iloveyou", "sunshine", "princess", "football", "baseball", "superman", "trustno1", "welcome1", "welcome123", "letmein1", "letmein123",
+        "changeme", "changeme1", "changeme123", "admin123", "admin1234", "administrator", "rabbidlab", "rabbid lab",
+    };
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     // Watched: --add-admin writes it while the service runs.
     private readonly JsonFile<AccountsFile> file = folder.Json<AccountsFile>("accounts.json", Json, watch: true);
@@ -116,7 +125,13 @@ public sealed class Accounts(DataFolder folder)
         string.IsNullOrWhiteSpace(username) ? "Enter a username."
         : username.Trim().Length > 64 || !username.Trim().All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_')
             ? "The username can contain only letters, numbers, periods, hyphens and underscores."
-        : string.IsNullOrEmpty(password) || password.Length < 8 ? "The password must be at least 8 characters."
+        : Weak(username.Trim(), password);
+
+    /// <summary>Why a password won't do for this account (too short, its own username, or one everyone tries), or null.</summary>
+    public static string? Weak(string username, string? password) =>
+        string.IsNullOrEmpty(password) || password.Length < 8 ? "The password must be at least 8 characters."
+        : string.Equals(password, username, StringComparison.OrdinalIgnoreCase) || Common.Contains(password) || password.Distinct().Count() == 1
+            ? "This password is too easy to guess. Enter a different password."
         : null;
 
     /// <summary>The first account, while Rabbid Lab isn't set up. Null and the reason when it can't be made.</summary>
@@ -208,9 +223,9 @@ public sealed class Accounts(DataFolder folder)
 
     /// <summary>A new password for a local account; its sessions end. Why not, or null.</summary>
     public string? SetPassword(string username, string? password) =>
-        password is null || password.Length < 8 ? "The password must be at least 8 characters." : Change(username, x =>
+        Weak(username, password) ?? Change(username, x =>
         {
-            x.Hash = Hash(password);
+            x.Hash = Hash(password!);
             x.Stamp = NewStamp();
         });
 
@@ -247,8 +262,29 @@ public sealed class Accounts(DataFolder folder)
         var account = Find(username);
         // An unknown username takes as long as a wrong password, so timing doesn't tell which usernames exist.
         var ok = Verify(password ?? "", account?.Hash ?? DummyHash);
-        return account is not null && ok ? account : null;
+        if (account is null || !ok)
+        {
+            return null;
+        }
+        Strengthen(account.Username, password!);
+        return account;
     }
+
+    /// <summary>A hash from before the rounds went up is made again from the password just typed. Its sessions stay.</summary>
+    private void Strengthen(string username, string password)
+    {
+        lock (file.Gate)
+        {
+            var a = file.Read();
+            if (Named(a, username) is { } x && !file.Broken && Rounds(x.Hash) < Iterations)
+            {
+                x.Hash = Hash(password);
+                file.Save(a);
+            }
+        }
+    }
+
+    private static int Rounds(string stored) => stored.Split(':') is { Length: 4 } parts && int.TryParse(parts[1], out var n) ? n : 0;
 
     private static bool IsSetUp(AccountsFile a) => a.Local.Count > 0 || a.Directory is not null;
 
@@ -284,7 +320,13 @@ public sealed class Accounts(DataFolder folder)
             return false;
         }
         var expected = Convert.FromBase64String(parts[3]);
-        var actual = Rfc2898DeriveBytes.Pbkdf2(password, Convert.FromBase64String(parts[2]), iterations, HashAlgorithmName.SHA256, expected.Length);
+        var salt = Convert.FromBase64String(parts[2]);
+        var actual = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, expected.Length);
+        // An older hash takes as long as a new one, so timing doesn't tell which accounts have one.
+        if (iterations is > 0 and < Iterations)
+        {
+            Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations - iterations, HashAlgorithmName.SHA256, expected.Length);
+        }
         return CryptographicOperations.FixedTimeEquals(actual, expected);
     }
 }

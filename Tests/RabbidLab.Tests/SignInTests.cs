@@ -788,4 +788,114 @@ public sealed class SignInTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, setup.StatusCode);
         Assert.Contains("wasn't found", await setup.Content.ReadAsStringAsync());
     }
+
+    [Fact]
+    public async Task Setting_up_from_another_computer_takes_the_setup_code_and_the_server_itself_needs_none()
+    {
+        // Another computer over HTTPS, as a proxy this server trusts passes it on.
+        static Dictionary<string, string> Https(string? code = null)
+        {
+            var headers = new Dictionary<string, string> { ["X-Forwarded-Proto"] = "https", ["X-Forwarded-For"] = "192.168.2.40" };
+            if (code is not null)
+            {
+                headers[SetupCode.Header] = code;
+            }
+            return headers;
+        }
+        var me = new { username = "admin", password = "correct horse" };
+        var code = app.Services.GetRequiredService<SetupCode>().Current()!;
+
+        var page = await From("127.0.0.1", "GET", "/api/signin", headers: Https());
+        var here = await From("127.0.0.1", "GET", "/api/signin");
+        var none = await From("127.0.0.1", "POST", "/api/setup/local", me, Https());
+        var wrong = await From("127.0.0.1", "POST", "/api/setup/local", me, Https("AAAA-BBBB-CCCC"));
+        var domains = await From("127.0.0.1", "GET", "/api/setup/directory/domains", headers: Https());
+        var taken = await From("127.0.0.1", "POST", "/api/setup/code", new { }, Https(code.ToLowerInvariant().Replace("-", " ")));
+        // Another site's page sent to this server by the server's own browser: its address, but not its name.
+        var rebound = await From("127.0.0.1", "POST", "/api/setup/local", me, new() { ["Host"] = "evil.example" });
+
+        Assert.Matches("^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$", code);
+        Assert.Equal(code, File.ReadAllText(Path.Combine(data, SetupCode.FileName)));
+        Assert.Contains("\"setupCode\":true", page.Body);
+        Assert.DoesNotContain("\"thisDomain\":\"", page.Body);
+        Assert.Contains("\"setupCode\":false", here.Body);
+        Assert.Equal(403, none.Status);
+        Assert.Contains("Enter the setup code", none.Body);
+        Assert.Equal(403, wrong.Status);
+        Assert.Equal(403, domains.Status);
+        Assert.True(taken.Status == 200, taken.Body);
+        Assert.Equal(403, rebound.Status);
+
+        var made = await From("127.0.0.1", "POST", "/api/setup/local", me, Https(code));
+        Assert.True(made.Status == 200, made.Body);
+        Assert.Contains("\"mfa\":\"setup\"", made.Body);
+        // Set up: the code is gone, and nothing can be set up again with it.
+        Assert.False(File.Exists(Path.Combine(data, SetupCode.FileName)));
+        Assert.Null(app.Services.GetRequiredService<SetupCode>().Current());
+        Assert.Equal(409, (await From("127.0.0.1", "POST", "/api/setup/local", new { username = "other", password = "a long password" }, Https(code))).Status);
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1", "localhost", null, null, 0, false, true)]
+    [InlineData("::1", "[::1]:8420", null, null, 8420, false, true)]
+    [InlineData("::ffff:127.0.0.1", "127.0.0.1:8420", null, null, 8420, false, true)]
+    [InlineData("192.168.2.40", "localhost", null, null, 0, false, false)] // another computer
+    [InlineData("127.0.0.1", "lab.example.com", null, null, 0, false, false)] // a proxy that keeps the name people typed, or another site's page
+    [InlineData("127.0.0.1", "localhost:8443", null, null, 8420, false, false)] // a forwarder listening on another port
+    [InlineData("127.0.0.1", "localhost", "Via", null, 0, false, false)] // passed on by a proxy
+    [InlineData("127.0.0.1", "localhost", "CF-Connecting-IP", null, 0, false, false)] // or a tunnel
+    [InlineData("127.0.0.1", "localhost", "X-Original-For", null, 0, false, false)] // forwarded headers this server already took
+    [InlineData("127.0.0.1", "localhost", null, "HTTP/1.0", 0, false, false)] // nginx as it comes
+    [InlineData("127.0.0.1", "localhost", null, null, 0, true, false)] // Proxy:SameComputer
+    public void A_browser_on_the_server_itself_is_told_from_a_proxy_on_the_same_computer(string address, string host, string? header, string? protocol, int port, bool same, bool here)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Proxy:SameComputer"] = same ? "true" : null }).Build();
+        var context = new Microsoft.AspNetCore.Http.DefaultHttpContext { RequestServices = new ServiceCollection().AddSingleton<IConfiguration>(config).BuildServiceProvider() };
+        context.Connection.RemoteIpAddress = IPAddress.Parse(address);
+        context.Connection.LocalPort = port;
+        context.Request.Host = new Microsoft.AspNetCore.Http.HostString(host);
+        context.Request.Protocol = protocol ?? "HTTP/1.1";
+        if (header is not null)
+        {
+            context.Request.Headers[header] = "1";
+        }
+
+        Assert.Equal(here, AtServer.Here(context));
+        Assert.Equal(here, AtServer.Setup(context));
+    }
+
+    [Fact]
+    public void A_password_hashed_with_fewer_rounds_still_signs_in_and_is_hashed_again()
+    {
+        // accounts.json as a version before the rounds went up left it: 210,000.
+        var file = Path.Combine(data, "accounts.json");
+        var salt = RandomNumberGenerator.GetBytes(16);
+        var old = $"pbkdf2-sha256:210000:{Convert.ToBase64String(salt)}:{Convert.ToBase64String(Rfc2898DeriveBytes.Pbkdf2("correct horse", salt, 210_000, HashAlgorithmName.SHA256, 32))}";
+        File.WriteAllText(file, JsonSerializer.Serialize(new { local = new[] { new { username = "admin", hash = old, role = "admin", stamp = "AB12", created = DateTime.UtcNow } }, hasRoles = true }));
+        var accounts = app.Services.GetRequiredService<Accounts>();
+
+        Assert.Null(accounts.Check("admin", "wrong horse"));
+        Assert.Contains(":210000:", File.ReadAllText(file));
+        Assert.NotNull(accounts.Check("admin", "correct horse"));
+        Assert.Contains("pbkdf2-sha256:600000:", File.ReadAllText(file));
+        Assert.DoesNotContain(":210000:", File.ReadAllText(file));
+        Assert.NotNull(accounts.Check("admin", "correct horse"));
+        Assert.Null(accounts.Check("admin", "wrong horse"));
+        Assert.Equal("AB12", accounts.Find("admin")!.Stamp); // the same password: its sessions stay
+    }
+
+    [Theory]
+    [InlineData("admin", "correct horse", null)]
+    [InlineData("admin", "hunter2", "at least 8")]
+    [InlineData("admin", "Password123", "too easy to guess")]
+    [InlineData("admin", "12345678", "too easy to guess")]
+    [InlineData("admin", "zzzzzzzzzz", "too easy to guess")]
+    [InlineData("frontdesk", "FrontDesk", "too easy to guess")] // its own username
+    public void A_password_everyone_tries_first_is_not_taken(string username, string password, string? why)
+    {
+        var problem = Accounts.Problem(username, password);
+
+        Assert.True(why is null ? problem is null : problem?.Contains(why) == true, problem);
+        Assert.Equal(problem, Accounts.Weak(username, password));
+    }
 }

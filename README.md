@@ -29,6 +29,16 @@ What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 Running the installer again updates Rabbid Lab and keeps its settings. Uninstall from Settings > Apps.
 
+### First-time setup
+
+The first person to open Rabbid Lab makes the administrator account. On the server itself (`https://localhost:8420`) that just works. From any other computer it asks for a setup code first, so nobody else on the network can claim a console that isn't set up yet. The code is:
+
+- in `setup-code.txt` in the data folder (`C:\ProgramData\Rabbid Lab` on Windows, `/data` in Docker),
+- in the server's log from when it started (`docker logs rabbidlab`),
+- printed by `RabbidLab.Server --setup-code` (in Docker: `docker exec rabbidlab dotnet RabbidLab.Server.dll --setup-code`).
+
+It stops working once Rabbid Lab is set up.
+
 ### HTTPS
 
 Rabbid Lab won't take a password over plain HTTP from another computer, so your password and session never cross the network unencrypted. Signing in on the server itself works either way.
@@ -36,6 +46,8 @@ Rabbid Lab won't take a password over plain HTTP from another computer, so your 
 - **Windows:** pick a certificate in Setup (self-signed or your own). If you picked "None (HTTP only)", run Setup again and pick one.
 - **Docker:** the container serves plain HTTP on port 8420. Put a reverse proxy that does HTTPS in front of it (Caddy, nginx, Traefik) and set `Proxy__Trusted` to the proxy's address or network, such as `172.16.0.0/12`. Rabbid Lab only believes `X-Forwarded-Proto` from proxies listed there, and from the machine it runs on.
 - **No HTTPS at all:** set `AllowPlainHttp` to `true` (in `console.json`, or as an environment variable). Passwords then cross the network unencrypted, so only do this on a network you trust completely. The sign-in page warns about it.
+- **A proxy or tunnel on the same machine as Rabbid Lab:** someone signing in on the server itself is never locked out, and Rabbid Lab tells them apart from people coming through a proxy by what the request looks like. If your proxy passes requests on without `X-Forwarded-For` and you want to be sure, set `Proxy:SameComputer` to `true` (`Proxy__SameComputer=true` as an environment variable). Then nobody counts as the server itself, and `--unlock` is the way back in.
+- **Only your own names:** to answer only for the names you open the console by, set `AllowedHosts` in `console.json`, such as `"AllowedHosts": "localhost;lab.example.com"`. Anything else gets a 400.
 
 The client on each computer is locked to its server, so uninstall it from Devices before you remove the server. If the server is already gone, run [Tools/Remove-RabbidLabClient.ps1](Tools/Remove-RabbidLabClient.ps1) on the computer as administrator. It also takes `-ComputerName` for many at once, and works as a Group Policy startup script for the ones that are off.
 

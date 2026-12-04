@@ -4,8 +4,11 @@
   const $ = (id) => document.getElementById(id);
   const headers = { 'X-Rabbid-Lab': '1', 'Content-Type': 'application/json', Accept: 'application/json' };
   const KIND = 'rabbidlab-signin-kind'; // which way this browser signed in last
+  // Setting up from another computer: the setup code, once typed, goes with every setup request (SetupCode.cs).
+  let setupCode = '';
+  const withCode = (h) => (setupCode ? { ...h, 'X-Rabbid-Lab-Setup': setupCode } : h);
   const getJson = async (url) => {
-    const r = await fetch(url, { headers: { Accept: 'application/json' } });
+    const r = await fetch(url, { headers: withCode({ Accept: 'application/json' }) });
     return { ok: r.ok, status: r.status, body: await r.json().catch(() => ({})) };
   };
   const remember = (kind) => { try { localStorage.setItem(KIND, kind); } catch { /* private browsing */ } };
@@ -195,7 +198,7 @@
     showError('');
     button.disabled = true;
     try {
-      const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ ...body, notice: noticeHere() || undefined }) });
+      const r = await fetch(url, { method: 'POST', headers: withCode(headers), body: JSON.stringify({ ...body, notice: noticeHere() || undefined }) });
       const said = await r.json().catch(() => null);
       return { ok: r.ok, said, problem: said?.error || `The server returned HTTP ${r.status}. Try again.` };
     } catch {
@@ -208,7 +211,7 @@
   // MFA, after a right password: the answer is a ticket to send the code with, and nobody is signed in yet. MFA is
   // required for everyone, so an account without it gets the QR code to set it up with; after a reset, the one-time code too.
   let ticket = '';
-  const hideForms = () => ['local-form', 'ad-form', 'other-kind', 'admin-unlock'].forEach((id) => { $(id).hidden = true; });
+  const hideForms = () => ['setup-form', 'local-form', 'ad-form', 'other-kind', 'admin-unlock'].forEach((id) => { $(id).hidden = true; });
   const askCode = (said) => {
     ticket = said.ticket;
     const setup = said.mfa === 'setup';
@@ -1060,7 +1063,33 @@
       }, e.submitter);
     });
 
-    choose(setup ? (location.hash === '#ad' ? 'ad' : 'local') : s.domain && remembered() !== 'local' ? 'ad' : 'local');
+    // Setting up from another computer: the setup code first. Until the server takes it, only its box shows.
+    const needsCode = setup && s.setupCode && s.plain !== 'refused';
+    choose(setup ? (!needsCode && location.hash === '#ad' ? 'ad' : 'local') : s.domain && remembered() !== 'local' ? 'ad' : 'local');
+    $('setup-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setupCode = $('setup-code').value.trim();
+      const r = await send('/api/setup/code', {}, e.submitter);
+      if (!r) return;
+      e.submitter.disabled = false;
+      if (!r.ok) {
+        setupCode = '';
+        return showError(r.problem);
+      }
+      s.thisDomain = r.said.thisDomain;
+      $('setup-form').hidden = true;
+      $('setup-note').hidden = true;
+      $('other-kind').hidden = false;
+      choose(location.hash === '#ad' ? 'ad' : 'local');
+    });
+    if (needsCode) {
+      hideForms();
+      $('setup-form').hidden = false;
+      $('setup-note').hidden = false;
+      $('lead').textContent = 'Enter the setup code from the server.';
+      $('lead').hidden = false;
+      $('setup-code').focus();
+    }
     // Plain HTTP from another computer (PlainHttp.cs): no form to type a password into, and what to do instead. When
     // AllowPlainHttp lets it through anyway, a warning over the form.
     if (s.plain) {

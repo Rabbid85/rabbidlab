@@ -3,6 +3,13 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.499', [
+    'Sign-in: setting Rabbid Lab up from another computer now takes a setup code from the server. It is in setup-code.txt in the data folder, in the server log, and printed by RabbidLab.Server --setup-code. On the server itself nothing changes.',
+    'MFA: a reset whose one-time code expired no longer lets the password alone set up a new authenticator app. Reset MFA for that person again; People shows Reset expired.',
+    'Sign-in: people coming through a proxy or tunnel on the same computer as Rabbid Lab no longer count as the server itself, so lockouts and limits apply to them.',
+    'Local account passwords are hashed with 600,000 rounds, upgraded at the next sign-in, and very common passwords are refused.',
+    'The web server no longer names itself in answers, and AllowedHosts in console.json limits which names the console answers to.',
+  ]],
   ['1.1.498', [
     'Banner: fixed the banner sometimes coming up black, with only the moon showing, after the console started. It stayed black until the window was resized.',
   ]],
@@ -1599,6 +1606,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.499': ['2026-12-03', 'fix', 'Sign-in: a setup code, and five more security fixes'],
   '1.1.498': ['2026-12-03', 'fix', 'Banner: no more black banner after starting'],
   '1.1.497': ['2026-12-02', 'fix', 'Links: Hide and Edit work on the first click'],
   '1.1.496': ['2026-12-02', 'update', 'Links: a new Edit link window'],

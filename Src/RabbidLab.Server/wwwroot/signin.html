@@ -69,10 +69,18 @@
       <p class="auth-note net-note" id="net-note" role="alert" hidden><svg aria-hidden="true"><use href="#i-alert"/></svg><span><b id="net-head"></b> <span id="net-text"></span></span></p>
       <p class="auth-note" id="declined-note" role="status" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span>You declined the Use at your own risk notice, so Rabbid Lab can't be used. <button type="button" class="note-link" id="declined-read">Read the notice</button></span></p>
       <p class="auth-error plain-note" id="plain-note" role="alert" hidden></p>
+      <!-- Setting up from another computer: where the setup code is (SetupCode.cs). -->
+      <p class="auth-note" id="setup-note" role="status" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span>Find the setup code on the server: in the file setup-code.txt in the data folder, or by running RabbidLab.Server --setup-code. In Docker, it is in the container log. On the server itself, at its localhost address, no code is needed.</span></p>
 
       <!-- Each box's name starts in it and moves up onto the box's top line once it has focus or something in it (an empty
            box shows its placeholder, which tells which). signin.js gives each box the line the name sits on.
            The 6-digit code box shows only for an administrator unlocking a locked name. -->
+      <!-- Setting up from another computer takes the setup code first; the forms come once the server takes it. -->
+      <form id="setup-form" novalidate hidden>
+        <div class="input"><input id="setup-code" maxlength="20" placeholder=" " autocomplete="off" spellcheck="false"><label class="fld" for="setup-code">Setup code, such as K7QX-M2PD-9FHT</label></div>
+        <button class="go" type="submit" id="setup-go">Continue</button>
+      </form>
+
       <form id="local-form" novalidate>
         <div class="input"><input id="local-user" placeholder=" " autocomplete="username" spellcheck="false"><label class="fld" for="local-user">Username</label></div>
         <div class="input"><input id="local-password" type="password" placeholder=" " autocomplete="current-password"><label class="fld" for="local-password" id="local-password-label">Password</label><span class="caps" id="local-password-caps" hidden>Caps Lock is on</span><button type="button" class="end" data-reveal="local-password" aria-label="Show password"><svg class="eye-open"><use href="#i-eye"/></svg><svg class="eye-shut"><use href="#i-eye-off"/></svg></button></div>

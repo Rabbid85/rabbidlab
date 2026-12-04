@@ -145,6 +145,7 @@ public sealed class Mfa(DataFolder folder, SettingsStore secrets, TimeProvider c
         {
             var f = file.Read();
             f.People.RemoveAll(e => Same(e, who.Source, who.Username));
+            f.Resets.RemoveAll(r => Same(r, who.Source, who.Username)); // set up again: any reset is used up
             f.People.Add(new MfaEntry { Source = who.Source, Username = who.Username, Secret = secrets.Encrypt(secret), Since = clock.GetUtcNow().UtcDateTime, Used = step });
             file.Save(f);
         }
@@ -157,12 +158,14 @@ public sealed class Mfa(DataFolder folder, SettingsStore secrets, TimeProvider c
         lock (gate)
         {
             var f = file.Read();
-            if (f.People.RemoveAll(e => Same(e, source, username)) == 0)
+            var had = f.People.RemoveAll(e => Same(e, source, username)) > 0;
+            // Their own doing, with a code from the app: an old reset left behind has nothing more to say.
+            var reset = f.Resets.RemoveAll(r => Same(r, source, username)) > 0;
+            if (had || reset)
             {
-                return false;
+                file.Save(f);
             }
-            file.Save(f);
-            return true;
+            return had;
         }
     }
 
@@ -171,7 +174,8 @@ public sealed class Mfa(DataFolder folder, SettingsStore secrets, TimeProvider c
 
     /// <summary>
     /// A lost phone: takes their app off and gives the one-time code that setting it up again takes, shown to whoever reset
-    /// it once and kept only as a hash. Good once, for 24 hours. A newer reset replaces an older one.
+    /// it once and kept only as a hash. Good once, for 24 hours. A newer reset replaces an older one. One that ran out
+    /// stays: the account is closed until it is reset again (ResetExpired).
     /// </summary>
     public string Reset(string source, string username)
     {
@@ -181,19 +185,33 @@ public sealed class Mfa(DataFolder folder, SettingsStore secrets, TimeProvider c
         {
             var f = file.Read();
             f.People.RemoveAll(e => Same(e, source, username));
-            f.Resets.RemoveAll(r => Same(r, source, username) || r.Until < clock.GetUtcNow().UtcDateTime);
+            f.Resets.RemoveAll(r => Same(r, source, username));
             f.Resets.Add(new MfaReset { Source = source, Username = username, Hash = HashOf(code), Until = (clock.GetUtcNow() + ResetLife).UtcDateTime });
             file.Save(f);
         }
         return code;
     }
 
-    /// <summary>Whether setting MFA up for this person takes a reset code first.</summary>
-    public bool ResetWaiting(Who who)
+    /// <summary>Whether this person's MFA was reset and not set up again since: setting it up takes the reset's code.</summary>
+    public bool ResetWaiting(Who who) => ResetWaiting(who.Source, who.Username);
+
+    public bool ResetWaiting(string source, string username)
     {
         lock (gate)
         {
-            return file.Read().Resets.Any(r => Same(r, who.Source, who.Username) && r.Until > clock.GetUtcNow().UtcDateTime);
+            return file.Read().Resets.Any(r => Same(r, source, username));
+        }
+    }
+
+    /// <summary>Whether their reset's one-time code ran out before they used it: only a new reset opens the account again.</summary>
+    public bool ResetExpired(Who who) => ResetExpired(who.Source, who.Username);
+
+    public bool ResetExpired(string source, string username)
+    {
+        lock (gate)
+        {
+            var theirs = file.Read().Resets.Where(r => Same(r, source, username)).ToList();
+            return theirs.Count > 0 && theirs.All(r => r.Until <= clock.GetUtcNow().UtcDateTime);
         }
     }
 
@@ -231,12 +249,14 @@ public sealed class Mfa(DataFolder folder, SettingsStore secrets, TimeProvider c
         }
     }
 
-    /// <summary>Every account with this username, however it signs in, that has MFA set up (--reset-mfa).</summary>
+    /// <summary>Every account with this username, however it signs in, that has MFA set up or a reset waiting (--reset-mfa).</summary>
     public List<(string Source, string Username)> WithName(string username)
     {
         lock (gate)
         {
-            return [.. file.Read().People.Where(e => string.Equals(e.Username, username, StringComparison.OrdinalIgnoreCase)).Select(e => (e.Source, e.Username))];
+            var f = file.Read();
+            return [.. f.People.Select(e => (e.Source, e.Username)).Concat(f.Resets.Select(r => (r.Source, r.Username)))
+                .Where(x => string.Equals(x.Username, username, StringComparison.OrdinalIgnoreCase)).DistinctBy(x => (x.Source, x.Username.ToLowerInvariant()))];
         }
     }
 
@@ -399,7 +419,8 @@ public static class MfaApi
                 return refused;
             }
             var person = roles.Snapshot().People.FirstOrDefault(p => p.Source == form.Source && string.Equals(p.Username, form.Username, StringComparison.OrdinalIgnoreCase));
-            if (person is null || mfa.Since(person.Source, person.Username) is null)
+            // Set up, or reset before and not set up again since: a reset that ran out is given again here.
+            if (person is null || (mfa.Since(person.Source, person.Username) is null && !mfa.ResetWaiting(person.Source, person.Username)))
             {
                 return Results.BadRequest(new { error = "MFA is not set up for this account." });
             }

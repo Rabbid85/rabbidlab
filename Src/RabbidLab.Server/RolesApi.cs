@@ -47,6 +47,8 @@ public static class RolesApi
                     groups = p.Groups,
                     lastSignIn = p.LastSignIn,
                     mfa = mfa.Since(p.Source, p.Username),
+                    // Reset and not set up again since: waiting for its one-time code, or expired (reset it again).
+                    mfaReset = mfa.ResetExpired(p.Source, p.Username) ? "expired" : mfa.ResetWaiting(p.Source, p.Username) ? "waiting" : null,
                 }),
                 local = accounts.List().Select(a => new { username = a.Username, created = a.Created }),
                 domain = accounts.Directory?.Domain,

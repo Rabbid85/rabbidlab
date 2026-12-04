@@ -34,6 +34,7 @@ if (args.Length >= 2 && args[0] == "--open")
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseWindowsService(options => options.ServiceName = Product.Name); // nothing changes outside a Windows service
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false); // answers don't name the web server
 if (OperatingSystem.IsWindows() && Product.Dev)
 {
     // Its own name in the Windows event log, so removing Rabbid Lab Dev leaves the release's alone.
@@ -208,6 +209,14 @@ if (app.UnlockCommand(args) is int unlocked)
 {
     return unlocked;
 }
+
+// --setup-code: prints the code that setting Rabbid Lab up from another computer takes, then it exits.
+if (SetupCode.Command(app, args) is int coded)
+{
+    return coded;
+}
+// Not set up yet: the setup code is in the log from the start (SetupCode.cs).
+app.Services.GetRequiredService<SetupCode>().Announce(app.Logger);
 
 // A reverse proxy's X-Forwarded-Proto and -For, from trusted proxies only (PlainHttp.cs), before anything reads them.
 app.UseForwardedHeaders();

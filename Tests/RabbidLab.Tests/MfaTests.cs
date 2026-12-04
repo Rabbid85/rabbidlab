@@ -305,4 +305,41 @@ public sealed class MfaTests : IDisposable
         Assert.Equal("setup", afterCommand.GetProperty("mfa").GetString());
         Assert.True(afterCommand.GetProperty("reset").GetBoolean());
     }
+
+    [Fact]
+    public async Task A_reset_whose_code_ran_out_keeps_the_account_closed_until_it_is_reset_again()
+    {
+        var admin = await app.SignedIn();
+        await InRole(admin, "Help desk", "desk1", "seats.view");
+        object Desk() => new { source = "local", username = "desk1" };
+        var first = (await Json(await admin.PostAsJsonAsync("/api/mfa/reset", Desk()))).GetProperty("code").GetString()!;
+
+        // A day on, nobody used the code. The password alone must not set up a new app: that's what MFA is there to stop.
+        app.Clock.Advance(Mfa.ResetLife + TimeSpan.FromMinutes(1));
+        var closed = await Password(app.RawPage(), "desk1");
+        Assert.Equal(HttpStatusCode.Forbidden, closed.StatusCode);
+        var said = await Json(closed);
+        Assert.Contains("has expired", said.GetProperty("error").GetString());
+        Assert.False(said.TryGetProperty("ticket", out _));
+        Assert.False(said.TryGetProperty("setup", out _));
+
+        // It shows as expired, and can be reset again from the console or the server.
+        admin = await app.SignedIn();
+        var people = (await Json(await admin.GetAsync("/api/roles"))).GetProperty("people").EnumerateArray();
+        Assert.Equal("expired", people.Single(p => p.GetProperty("username").GetString() == "desk1").GetProperty("mfaReset").GetString());
+        Assert.Single(app.Services.GetRequiredService<Mfa>().WithName("DESK1"));
+        var again = await admin.PostAsJsonAsync("/api/mfa/reset", Desk());
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        var oneTime = (await Json(again)).GetProperty("code").GetString()!;
+
+        // The new code opens it; the one that ran out doesn't.
+        var page = app.RawPage();
+        var open = await Json(await Password(page, "desk1"));
+        var ticket = open.GetProperty("ticket").GetString();
+        var secret = open.GetProperty("setup").GetProperty("secret").GetString()!;
+        Assert.True(open.GetProperty("reset").GetBoolean());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await page.PostAsJsonAsync("/api/signin/mfa", new { ticket, code = Code(secret), reset = first })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await page.PostAsJsonAsync("/api/signin/mfa", new { ticket, code = Code(secret), reset = oneTime })).StatusCode);
+        Assert.True(await SignedIn(page));
+    }
 }
