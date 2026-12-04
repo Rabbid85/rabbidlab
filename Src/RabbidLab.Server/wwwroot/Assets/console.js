@@ -3,6 +3,9 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.500', [
+    'Opening screen: a new wide window in place of With each read. It shows the percent in large figures, what the console is reading, a map of the lab that lights up as it is read, and a strip of ticks along the foot. Settings, Appearance, Opening screen calls it Map.',
+  ]],
   ['1.1.499', [
     'Sign-in: setting Rabbid Lab up from another computer now takes a setup code from the server. It is in setup-code.txt in the data folder, in the server log, and printed by RabbidLab.Server --setup-code. On the server itself nothing changes.',
     'MFA: a reset whose one-time code expired no longer lets the password alone set up a new authenticator app. Reset MFA for that person again; People shows Reset expired.',
@@ -1606,6 +1609,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.500': ['2026-12-04', 'update', 'Opening screen: the map window'],
   '1.1.499': ['2026-12-03', 'fix', 'Sign-in: a setup code, and five more security fixes'],
   '1.1.498': ['2026-12-03', 'fix', 'Banner: no more black banner after starting'],
   '1.1.497': ['2026-12-02', 'fix', 'Links: Hide and Edit work on the first click'],
@@ -3403,7 +3407,7 @@ const RELEASE_INFO = {
     + '<g class="flask-foam" fill="#F2BE6B"><circle cx="28.5" cy="15.5" r="5.5"/><circle cx="34.5" cy="12.5" r="6.2"/><circle cx="40.5" cy="16.5" r="4.5"/></g>'
     + '<g class="flask-pop" fill="#F2BE6B"><circle cx="46" cy="9.5" r="2.2"/><circle cx="21.5" cy="10" r="1.7"/></g></svg>';
 
-  // --- The opening screen: the lab's name under the flask, which fills as the console's first reads come back -------
+  // --- The opening screen: plays as the console's first reads come back, just after signing in or an update -----------
   // Each step is a read the console makes as it opens, what it says while it runs and once it's done, the words for what
   // came back, and the permission it needs.
   const BOOT = [
@@ -3419,21 +3423,26 @@ const RELEASE_INFO = {
     { path: '/api/update', doing: 'Checking for updates', done: 'Checked for updates', can: 'updates.install', said: (j) => (j.status === 'available' ? `Version ${j.available} available` : 'Up to date') },
   ];
   // The opening screen's settings (Settings, Appearance, Opening screen), just for this browser; someone on System gets the
-  // lab's. kind: a window with a row for each read, a small window, or the whole window as it was; when: after sign-in and
+  // lab's. kind: the map window, a small window with the flask, or the flask over the whole window; when: after sign-in and
   // updates, or after updates only; note: after an update, the new version's first note or only the version.
-  const OPENING_DEFAULT = { kind: 'reads', when: 'both', note: 'note' };
+  const OPENING_DEFAULT = { kind: 'map', when: 'both', note: 'note' };
   const openingMine = () => {
     try { return JSON.parse(localStorage.getItem('rabbidlab.opening') || 'null'); } catch { return null; }
   };
   const openingPrefs = () => {
     const o = { ...OPENING_DEFAULT, ...(window.RabbidLabBrand.now.look?.opening || {}), ...(openingMine() || {}) };
-    return { kind: ['reads', 'small', 'full'].includes(o.kind) ? o.kind : 'reads', when: o.when === 'updates' ? 'updates' : 'both', note: o.note === 'version' ? 'version' : 'note' };
+    return { kind: ['map', 'small', 'full'].includes(o.kind) ? o.kind : 'map', when: o.when === 'updates' ? 'updates' : 'both', note: o.note === 'version' ? 'version' : 'note' };
   };
+  // The map window's map: points around the lab's icon, and the lines that join them, to the icon and to each other.
+  const BOOT_HUB = [222, 158];
+  const BOOT_POINTS = [[128, 112], [44, 36], [160, 22], [292, 54], [396, 116], [52, 196], [176, 264], [334, 226], [24, 288], [246, 298], [414, 272]];
+  const BOOT_LINES = [...BOOT_POINTS.slice(0, 10).map((_, k) => ['hub', k]), [1, 2], [2, 3], [3, 4], [1, 5], [4, 7], [5, 6], [6, 7], [7, 10]];
+  const BOOT_TICKS = 100;
   const boot = (() => {
     const SEEN = 'rabbidlab.version.seen'; // the version this browser last opened on
     const LEVEL = (share) => 14 - 24 * share; // the liquid's offset in the flask: 14 is empty, -10 is up the neck
     let el = null;
-    let kind = 'reads'; // the window it plays in, from the settings when it comes up
+    let kind = 'map'; // the window it plays in, from the settings when it comes up
     let steps = BOOT; // narrowed to what this person's roles read, once sign-in has answered
     const got = {}; // path -> what it said
     let news = null; // { version } when this browser opens a version for the first time
@@ -3446,22 +3455,57 @@ const RELEASE_INFO = {
     let stopBg = null; // the sign-in background behind the window
     const pace = () => (!playing ? 80 : 480); // between steps
     const doing = (s) => (s.path === '/api/signin' && !signing ? 'Checking your session' : s.doing);
-    const done = (s) => (s.path === '/api/signin' && !signing ? 'Checked your session' : s.done);
+    // The map window shows a share of the way, and everything on it comes from that share: the number, the step, the
+    // count, the ticks and the map. It moves on smoothly to where the reads have got to, a step's worth in a step's time.
+    let map = null; // the window's moving parts, and what they last showed
+    let at = 0;
+    let frame = 0;
+    let before = 0;
+    const paint = () => {
+      const m = map;
+      const n = steps.length;
+      const k = Math.min(n - 1, Math.floor(at * n));
+      const lit = Math.round(at * BOOT_TICKS);
+      if (k !== m.k) {
+        m.k = k;
+        m.step.textContent = `${doing(steps[k])}…`;
+        m.count.textContent = `${k + 1} / ${n} steps`;
+      }
+      if (lit === m.lit) return;
+      m.pct.textContent = Math.round(at * 100);
+      for (let t = Math.max(0, m.lit); t < lit; t++) m.ticks[t].classList.add('on');
+      m.lit = lit;
+      // The beam: the leading tick in the lab's colour, the ten behind it fading to white. Gone once all are lit.
+      for (let d = 0; d < 14; d++) {
+        const t = m.ticks[lit - 1 - d];
+        if (t) t.style.background = d < 10 && at < 1 ? `color-mix(in srgb, var(--accent-soft) ${100 - d * 10}%, #fff)` : '';
+      }
+      const reached = Math.min(m.points.length, Math.floor(at * (m.points.length + 1)));
+      if (reached === m.reached) return;
+      m.reached = reached;
+      m.points.forEach((p, i) => { p.classList.toggle('on', i < reached); p.classList.toggle('now', i === reached); });
+      // A line runs out from the icon to the point being read; two points join once both are read.
+      m.lines.forEach(([l, a, b]) => l.classList.toggle('on', a === 'hub' ? b <= reached : b < reached));
+    };
+    const flow = (now) => {
+      frame = 0;
+      if (!el || !map) return;
+      const to = landed / steps.length;
+      at = Math.min(to, at + Math.min(now - (before || now), 60) / (steps.length * pace()));
+      before = now;
+      paint();
+      if (at < to) frame = requestAnimationFrame(flow);
+      else before = 0;
+    };
     const draw = () => {
       if (!el) return;
+      if (map) {
+        if (!frame) frame = requestAnimationFrame(flow);
+        return;
+      }
       const next = steps[landed];
       const last = steps[landed - 1];
       el.querySelector('.boot-level').style.transform = `translateY(${LEVEL(landed / steps.length)}px)`;
-      // With each read: each row says what it's doing, then what it did, in the same place.
-      if (kind === 'reads') {
-        el.querySelectorAll('.boot-row').forEach((r, k) => {
-          const s = steps[k];
-          r.dataset.s = k < landed ? 'ok' : k === landed ? 'run' : 'wait';
-          r.querySelector('.boot-lbl').textContent = k < landed ? done(s) : doing(s);
-          r.querySelector('small').textContent = k < landed ? got[s.path] || '' : '';
-        });
-        return;
-      }
       el.querySelector('.boot-dots').innerHTML = steps.map((_, k) => `<i${k < landed ? ' class="on"' : ''}></i>`).join('');
       // All in and the page not quite ready: the last one stays, with what it found, so the line is never blank.
       el.querySelector('.boot-step').innerHTML = next ? `<b>${esc(doing(next))}…</b>${last && got[last.path] ? `<span> · ${esc(got[last.path])}</span>` : ''}`
@@ -3473,8 +3517,8 @@ const RELEASE_INFO = {
       const next = steps[landed];
       if (next && next.path in got) {
         landed++;
-        drop();
-        setTimeout(draw, playing ? 550 : 0);
+        if (!map) drop();
+        setTimeout(draw, playing && !map ? 550 : 0);
       }
       if (landed >= steps.length && ready) {
         timer = setTimeout(welcome, playing ? 650 : 150);
@@ -3487,7 +3531,13 @@ const RELEASE_INFO = {
       const first = (meInfo?.name || meInfo?.username || '').split(' ')[0];
       const last = [...steps].reverse().find((s) => got[s.path]);
       const hello = first ? `<b>${signing ? 'Welcome' : 'Welcome back'}, ${esc(first)}.</b>` : '';
-      if (playing) el.querySelector('.boot-step').innerHTML = kind === 'reads' ? hello : `${hello}${hello && last ? `<span> · ${esc(got[last.path])}</span>` : ''}`;
+      if (map) {
+        at = 1;
+        paint();
+        if (first) map.step.textContent = `${signing ? 'Welcome' : 'Welcome back'}, ${first}.`;
+        map.state.textContent = 'Ready';
+        map = null;
+      } else if (playing) el.querySelector('.boot-step').innerHTML = `${hello}${hello && last ? `<span> · ${esc(got[last.path])}</span>` : ''}`;
       const gone = el;
       el = null;
       setTimeout(() => {
@@ -3531,6 +3581,25 @@ const RELEASE_INFO = {
       gone.classList.add('out');
       setTimeout(() => { gone.remove(); stopBg?.(); stopBg = null; }, 500);
     };
+    // The lab's icon as the top bar has it: its own picture, or the mark.
+    const icon = (cls) => (brand.icon ? `<img class="mark ${cls}" alt="" src="${esc(brand.icon)}">`
+      : document.querySelector('.brand svg.mark').outerHTML.replace(/class="[^"]*"/, `class="mark ${cls}"`).replace(' data-brand-mark', ''));
+    // A line of the map, from one mark's edge to the other's: a faint one, and one over it that draws when it lights.
+    const mapLine = ([a, b]) => {
+      const [[x1, y1], r1, [x2, y2]] = [a === 'hub' ? BOOT_HUB : BOOT_POINTS[a], a === 'hub' ? 34 : 12, BOOT_POINTS[b]];
+      const d = Math.hypot(x2 - x1, y2 - y1);
+      const ends = `x1="${(x1 + ((x2 - x1) / d) * r1).toFixed(1)}" y1="${(y1 + ((y2 - y1) / d) * r1).toFixed(1)}" x2="${(x2 - ((x2 - x1) / d) * 12).toFixed(1)}" y2="${(y2 - ((y2 - y1) / d) * 12).toFixed(1)}"`;
+      return `<line ${ends}/><line class="lit" pathLength="1" data-line="${a},${b}" ${ends}/>`;
+    };
+    // The map window: the lab's icon and name with the server across from them, the number with what is being read under
+    // it, the map at the right, then the count and the state over a strip of ticks from edge to edge.
+    const mapWindow = () => `<header class="boot-id">${icon('')}<b class="boot-lab">${esc(labName)}</b><span class="boot-lab boot-on"><i></i>Server online</span></header>`
+      + '<div class="boot-mid"><div class="boot-left"><p class="boot-lab">Opening the console</p><p class="boot-fig"><b>0</b><span>%</span></p><p class="boot-step">Starting…</p></div>'
+      + `<div class="boot-pic"><svg viewBox="0 0 440 310" aria-hidden="true">${BOOT_LINES.map(mapLine).join('')}`
+      + `<circle class="boot-ring" cx="${BOOT_HUB[0]}" cy="${BOOT_HUB[1]}" r="48"/><circle class="boot-core" cx="${BOOT_HUB[0]}" cy="${BOOT_HUB[1]}" r="33"/>`
+      + `${BOOT_POINTS.map(([x, y]) => `<g class="boot-pt"><circle class="rim" cx="${x}" cy="${y}" r="11"/><circle class="dot" cx="${x}" cy="${y}" r="3"/></g>`).join('')}</svg>${icon('boot-hub')}</div></div>`
+      + '<div class="boot-lab boot-foot"><span class="boot-count"></span><span class="boot-state">Opening</span></div>'
+      + `<div class="boot-ticks">${'<i></i>'.repeat(BOOT_TICKS)}</div>`;
     // Draws the screen in the window this person picked. A window shows the sign-in background behind it after signing in
     // or an update, and fades in over it where it sits.
     const build = () => {
@@ -3545,11 +3614,8 @@ const RELEASE_INFO = {
       const flask = `<div class="boot-flask">${FLASK.replace(/<path class="flask-wave"[^>]*\/>/, '<g class="boot-level"><path class="flask-wave" fill="url(#flask-ember)" d="M0 41Q8 37 16 41T32 41T48 41T64 41T80 41T96 41V96H0Z"/></g>')}</div>`;
       const name = `<h1 class="boot-name">${esc(labName)}</h1>`;
       let body;
-      if (kind === 'reads') {
-        const rows = steps.map((s) => `<div class="boot-row" data-s="wait"><span class="boot-ic"><i></i>${svg('check')}</span><span class="boot-lbl">${esc(doing(s))}</span><small></small></div>`).join('');
-        body = `<div class="boot-box">${flask}<div class="boot-side">${name}<p class="boot-step"><b>Loading…</b></p><div class="boot-rows">${rows}</div>`
-          + `${news ? note(news.version, 'boot-note') : ''}</div></div>`;
-      } else {
+      if (kind === 'map') body = `<div class="boot-box">${mapWindow()}${news ? note(news.version, 'boot-note') : ''}</div>`;
+      else {
         const inner = `${flask}${name}<p class="boot-step"></p><div class="boot-dots"></div>${news ? note(news.version, 'boot-note') : ''}`;
         body = kind === 'small' ? `<div class="boot-box">${inner}</div>` : inner;
       }
@@ -3557,6 +3623,11 @@ const RELEASE_INFO = {
       else el.innerHTML = body;
       if (!had && kind !== 'full' && window.RabbidLabBackdrop) background(el);
       if (!el.isConnected) document.body.append(el);
+      const q = (sel) => el.querySelector(sel);
+      map = kind !== 'map' ? null : { pct: q('.boot-fig b'), step: q('.boot-step'), count: q('.boot-count'), state: q('.boot-state'), ticks: [...el.querySelectorAll('.boot-ticks i')],
+        points: [...el.querySelectorAll('.boot-pt')], lines: [...el.querySelectorAll('[data-line]')].map((l) => { const [a, b] = l.dataset.line.split(','); return [l, a, Number(b)]; }), k: -1, lit: -1, reached: -1 };
+      [at, before] = [0, 0];
+      if (map) paint();
       draw();
     };
     return {

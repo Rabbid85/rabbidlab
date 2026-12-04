@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.500 (2026-12-04)
+
+- Opening screen: a new wide window in place of With each read. It shows the percent in large figures, what the console is reading, a map of the lab that lights up as it is read, and a strip of ticks along the foot. Settings, Appearance, Opening screen calls it Map.
+
 ## 1.1.499 (2026-12-03)
 
 - Sign-in: setting Rabbid Lab up from another computer now takes a setup code from the server. It is in setup-code.txt in the data folder, in the server log, and printed by RabbidLab.Server --setup-code. On the server itself nothing changes.

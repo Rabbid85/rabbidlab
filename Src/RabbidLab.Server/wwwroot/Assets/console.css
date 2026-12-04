@@ -307,8 +307,8 @@ body.app.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 /* Starting: nothing of the console shows (top bar, rail or page) until sign-in has answered and the page has what it shows,
    so a reload, however quick, never shows it half built: just the plain background, then all of it at once. */
 body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { visibility: hidden; }
-/* The opening screen (console.js boot): the lab's name under the flask, which fills as the first reads come back, over
-   the whole window. After an update, the new version's first note under it. */
+/* The opening screen (console.js boot). Full screen: the lab's name under the flask, which fills as the first reads come
+   back, over the whole window. After an update, the new version's first note under it. */
 .boot { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; padding: 24px; overflow: hidden; text-align: center;
   background: radial-gradient(48% 70% at 88% 4%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), radial-gradient(40% 60% at 70% 100%, rgba(158, 89, 207, .10), transparent 70%), var(--night);
   transition: opacity .45s ease; }
@@ -325,7 +325,7 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-dots { display: flex; gap: 6px; margin-top: 12px; }
 .boot-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); transition: background .3s ease, box-shadow .3s ease; }
 .boot-dots i.on { background: var(--accent-line); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 70%, transparent); }
-/* In a window (Settings, Appearance, Opening screen: With each read or Small window): the window in the style engine's
+/* In a window (Settings, Appearance, Opening screen: Map or Small window): the window in the style engine's
    boot part (Style, Opening screen), over the sign-in background (a backdrop canvas) or the plain page. It pops in where
    it sits, growing a little as it comes, as the sign-in page's windows do, and fades out. */
 .boot.win { background: var(--night); }
@@ -338,8 +338,8 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 @media (prefers-reduced-motion: reduce) { .boot.win .boot-box { animation-name: boot-fade; } }
 .boot-box { display: grid; justify-items: center; width: min(380px, calc(100vw - 32px)); padding: 30px 36px 26px; border: 1px solid var(--sty-boot-edge, var(--line-strong)); border-radius: 20px;
   background: var(--sty-boot-bg, #11131D); backdrop-filter: var(--sty-boot-blur, none); }
-/* With each read: the flask in the middle of the left side, the name and one line on the right, then a row for each read
-   that says what it's doing and then what it did, in the same place, with what came back on its right. */
+/* Connection lost (console.js lost) keeps the window with rows: the flask in the middle of the left side, the name and one
+   line on the right, then a row for each read that says what it's doing and then what it did, with what came back. */
 .boot.reads .boot-box { grid-template-columns: 104px minmax(0, 1fr); justify-items: stretch; align-items: start; gap: 22px; width: min(540px, calc(100vw - 32px)); padding: 28px 30px 24px; text-align: left; }
 .boot.reads .boot-flask { align-self: center; }
 .boot.reads .boot-name { margin: 0; }
@@ -359,6 +359,47 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-note { margin: 14px 0 0; color: #9DA2B8; font-size: 12.5px; line-height: 1.5; }
 .boot-note b { color: #fff; font-weight: 650; }
 .boot:not(.reads) .boot-note { max-width: 420px; text-align: center; }
+/* Map (Settings, Appearance, Opening screen): a wide window with faint dots across it, the number at the left, a map of
+   the lab at the right, and the count and the state over a strip of ticks. Flat: no glow, no gradient. */
+.boot.map .boot-box { display: block; justify-items: normal; width: min(980px, calc(100vw - 32px)); padding: 28px 36px 30px; border-radius: 18px; text-align: left;
+  background-image: radial-gradient(circle, rgb(255 255 255 / .1) 1px, transparent 1.5px); background-position: 8px 8px; background-size: 28px 28px; }
+.boot-lab { margin: 0; color: #8A8FA8; font-size: 11.5px; font-weight: 500; letter-spacing: .22em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.boot-id { display: flex; align-items: center; gap: 14px; }
+.boot-id .mark { flex: none; object-fit: cover; }
+.boot-id b { min-width: 0; overflow: hidden; color: #E8E9F2; font-size: 13px; letter-spacing: .28em; white-space: nowrap; text-overflow: ellipsis; }
+.boot-on { display: flex; flex: none; align-items: center; gap: 10px; margin-left: auto; }
+.boot-on i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.boot-mid { display: flex; align-items: center; height: 310px; margin: 8px 0 12px; }
+.boot-left { flex: 1; min-width: 0; }
+.boot-fig { display: flex; align-items: baseline; margin: 16px 0 0; color: #fff; font: 600 150px/.84 Bahnschrift, "DIN Alternate", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-stretch: 78%; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.boot-fig span { margin-left: .04em; color: #7C8198; font-size: .42em; letter-spacing: 0; }
+.boot.map .boot-step { min-height: 22px; margin: 20px 0 0; overflow: hidden; color: #C9CCDA; font-size: 16px; line-height: 22px; white-space: nowrap; text-overflow: ellipsis; }
+.boot-foot { display: flex; justify-content: space-between; margin-bottom: 10px; }
+.boot.map .boot-note { max-width: none; margin-top: 16px; text-align: left; }
+/* The map: a point to come is faint, one read is white, the one being read is the lab's colour. */
+.boot-pic { position: relative; flex: none; width: 440px; height: 310px; }
+.boot-pic svg { display: block; width: 440px; height: 310px; overflow: visible; fill: none; stroke: rgb(255 255 255 / .09); stroke-linecap: round; }
+.boot-pic .lit { stroke: rgb(255 255 255 / .46); stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .55s ease; }
+.boot-pic .lit.on { stroke-dashoffset: 0; }
+.boot-core { stroke: rgb(255 255 255 / .6); stroke-width: 1.5; }
+.boot-ring { stroke: rgb(255 255 255 / .26); stroke-width: 1.5; stroke-dasharray: 3 7; transform-origin: 222px 158px; animation: boot-turn 60s linear infinite; }
+@keyframes boot-turn { to { transform: rotate(360deg); } }
+.boot-pt .rim { stroke: rgb(255 255 255 / .16); stroke-width: 1.5; transition: stroke .3s ease; }
+.boot-pt .dot { r: 3px; stroke: none; fill: rgb(255 255 255 / .2); transition: fill .3s ease, r .3s ease; }
+.boot-pt.on .rim { stroke: rgb(255 255 255 / .62); }
+.boot-pt.on .dot { r: 4.2px; fill: #fff; }
+.boot-pt.now .rim { stroke: var(--accent-soft); }
+.boot-pt.now .dot { r: 4.2px; fill: var(--accent-soft); }
+.boot-pic .boot-hub { position: absolute; top: 158px; left: 222px; width: 36px; height: 36px; border-radius: 9px; object-fit: cover; transform: translate(-50%, -50%); }
+/* The ticks: short and faint to come, white once read, and each jumps a little as it is lit. console.js colours the beam. */
+.boot-ticks { display: grid; grid-template-columns: repeat(100, minmax(0, 1fr)); align-items: end; gap: 3px; height: 30px; }
+.boot-ticks i { height: 56%; border-radius: 1px; background: rgb(255 255 255 / .13); transform-origin: 50% 100%; transition: height .2s ease, background .2s ease; }
+.boot-ticks i.on { height: 100%; background: #fff; animation: boot-jump .34s ease-out; }
+@keyframes boot-jump { from { transform: scaleY(1.45); } }
+@media (prefers-reduced-motion: reduce) { .boot-ring, .boot-ticks i.on { animation: none; } .boot-pic .lit { transition: none; } }
+/* No room for the map: the number has the window to itself. */
+@media (max-width: 940px), (max-height: 600px) { .boot-pic { display: none; } .boot-mid { height: auto; margin: 26px 0 30px; } }
+@media (max-width: 560px) { .boot.map .boot-box { padding: 22px 22px 24px; } .boot-fig { font-size: 108px; } .boot-on { display: none; } .boot-ticks { gap: 2px; } }
 /* Connection lost (console.js lost): the same window over the page, which stays there blurred, with the first row saying
    it can't reach the server and trying again. */
 .boot.lost { background: rgba(8, 9, 14, .55); backdrop-filter: blur(6px); }
