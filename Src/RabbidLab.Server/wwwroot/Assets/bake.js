@@ -56,6 +56,9 @@
   // The layers baked onto the canvas: what twinkles, what shimmers, the Christmas bulbs.
   const MOVING = '.ovs-tw, .ovs-shim, .ovs-twinkle';
 
+  // Whether the page is hiding the banner (console.css body.booting): every part takes that on, and would be copied hidden.
+  const hidden = (box) => getComputedStyle(box).visibility !== 'visible';
+
   const boxes = new Map(); // each banner's box and what is baked of it
   const sheet = (cls, [x, y, w, h], dpr) => {
     const c = document.createElement('canvas');
@@ -96,7 +99,9 @@
     const lives = box.querySelector(':scope > .ovs-lives');
     const defsSvg = document.querySelector('svg.ovs-defs');
     const at = box.getBoundingClientRect();
-    if (!stills.length || !defsSvg || !at.width || !at.height || root.classList.contains('ovs-flat')) return;
+    // A hidden banner stays a drawing, and bakes when it shows (below).
+    b.unseen = hidden(box);
+    if (b.unseen || !stills.length || !defsSvg || !at.width || !at.height || root.classList.contains('ovs-flat')) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const m = stills[0].getScreenCTM();
     if (!m) return;
@@ -180,7 +185,7 @@
   });
   const watch = (box) => {
     if (boxes.has(box)) return;
-    const b = { box, round: 0, p: null, size: '', wait: 0, dppx: null };
+    const b = { box, round: 0, p: null, size: '', wait: 0, dppx: null, unseen: false };
     b.again = (ms) => {
       unbake(b);
       clearTimeout(b.wait);
@@ -202,6 +207,9 @@
   };
   document.querySelectorAll('[data-live]').forEach(watch);
   document.addEventListener('rabbidlab:scene', (e) => { if (e.target instanceof Element && 'live' in e.target.dataset) watch(e.target); });
+  // The console has started (console.js takes body.booting off): the banners that waited for it bake.
+  new MutationObserver(() => boxes.forEach((b) => { if (b.unseen && !hidden(b.box)) b.again(0); }))
+    .observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   // A new sky (the time of day, a holiday's colours, light or dark, the accent, the sun setting or rising): the drawings
   // show as they are while their colours turn, and bake again once they have (2.4 s, overview.css).
