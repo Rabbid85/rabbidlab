@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.501 (2026-12-04)
+
+- Opening screen: the Map window is smaller, 720 wide in place of 980.
+
 ## 1.1.500 (2026-12-04)
 
 - Opening screen: a new wide window in place of With each read. It shows the percent in large figures, what the console is reading, a map of the lab that lights up as it is read, and a strip of ticks along the foot. Settings, Appearance, Opening screen calls it Map.

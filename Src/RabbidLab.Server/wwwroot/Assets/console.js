@@ -3,6 +3,9 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.501', [
+    'Opening screen: the Map window is smaller, 720 wide in place of 980.',
+  ]],
   ['1.1.500', [
     'Opening screen: a new wide window in place of With each read. It shows the percent in large figures, what the console is reading, a map of the lab that lights up as it is read, and a strip of ticks along the foot. Settings, Appearance, Opening screen calls it Map.',
   ]],
@@ -1609,6 +1612,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.501': ['2026-12-04', 'fix', 'Opening screen: a smaller window'],
   '1.1.500': ['2026-12-04', 'update', 'Opening screen: the map window'],
   '1.1.499': ['2026-12-03', 'fix', 'Sign-in: a setup code, and five more security fixes'],
   '1.1.498': ['2026-12-03', 'fix', 'Banner: no more black banner after starting'],

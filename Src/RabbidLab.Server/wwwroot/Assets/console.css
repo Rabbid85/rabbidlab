@@ -359,9 +359,9 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-note { margin: 14px 0 0; color: #9DA2B8; font-size: 12.5px; line-height: 1.5; }
 .boot-note b { color: #fff; font-weight: 650; }
 .boot:not(.reads) .boot-note { max-width: 420px; text-align: center; }
-/* Map (Settings, Appearance, Opening screen): a wide window with faint dots across it, the number at the left, a map of
-   the lab at the right, and the count and the state over a strip of ticks. Flat: no glow, no gradient. */
-.boot.map .boot-box { display: block; justify-items: normal; width: min(980px, calc(100vw - 32px)); padding: 28px 36px 30px; border-radius: 18px; text-align: left;
+/* Map (Settings, Appearance, Opening screen): a window with faint dots across it, the number at the left, a map of the lab
+   at the right, the count and the state over a strip of ticks. Flat. Drawn 980 px wide and shown 720: zoom scales it whole. */
+.boot.map .boot-box { --boot-k: .735; display: block; justify-items: normal; width: min(980px, calc((100vw - 32px) / var(--boot-k))); padding: 28px 36px 30px; border-radius: 18px; text-align: left; zoom: var(--boot-k);
   background-image: radial-gradient(circle, rgb(255 255 255 / .1) 1px, transparent 1.5px); background-position: 8px 8px; background-size: 28px 28px; }
 .boot-lab { margin: 0; color: #8A8FA8; font-size: 11.5px; font-weight: 500; letter-spacing: .22em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
 .boot-id { display: flex; align-items: center; gap: 14px; }
@@ -375,7 +375,7 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-fig span { margin-left: .04em; color: #7C8198; font-size: .42em; letter-spacing: 0; }
 .boot.map .boot-step { min-height: 22px; margin: 20px 0 0; overflow: hidden; color: #C9CCDA; font-size: 16px; line-height: 22px; white-space: nowrap; text-overflow: ellipsis; }
 .boot-foot { display: flex; justify-content: space-between; margin-bottom: 10px; }
-.boot.map .boot-note { max-width: none; margin-top: 16px; text-align: left; }
+.boot.map .boot-note { max-width: none; margin-top: 16px; font-size: calc(12.5px / var(--boot-k)); text-align: left; } /* the note stays its usual size */
 /* The map: a point to come is faint, one read is white, the one being read is the lab's colour. */
 .boot-pic { position: relative; flex: none; width: 440px; height: 310px; }
 .boot-pic svg { display: block; width: 440px; height: 310px; overflow: visible; fill: none; stroke: rgb(255 255 255 / .09); stroke-linecap: round; }
@@ -398,8 +398,8 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 @keyframes boot-jump { from { transform: scaleY(1.45); } }
 @media (prefers-reduced-motion: reduce) { .boot-ring, .boot-ticks i.on { animation: none; } .boot-pic .lit { transition: none; } }
 /* No room for the map: the number has the window to itself. */
-@media (max-width: 940px), (max-height: 600px) { .boot-pic { display: none; } .boot-mid { height: auto; margin: 26px 0 30px; } }
-@media (max-width: 560px) { .boot.map .boot-box { padding: 22px 22px 24px; } .boot-fig { font-size: 108px; } .boot-on { display: none; } .boot-ticks { gap: 2px; } }
+@media (max-width: 700px), (max-height: 440px) { .boot-pic { display: none; } .boot-mid { height: auto; margin: 26px 0 30px; } }
+@media (max-width: 420px) { .boot.map .boot-box { padding: 22px 22px 24px; } .boot-fig { font-size: 108px; } .boot-on { display: none; } .boot-ticks { gap: 2px; } }
 /* Connection lost (console.js lost): the same window over the page, which stays there blurred, with the first row saying
    it can't reach the server and trying again. */
 .boot.lost { background: rgba(8, 9, 14, .55); backdrop-filter: blur(6px); }
