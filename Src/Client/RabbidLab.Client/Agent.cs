@@ -31,6 +31,7 @@ internal sealed class Agent
         {
             status.State = Status.NoServer;
             Leave();
+            Watch.Follow(null);
             Lock(status, joined: false, null);
             return status.Save();
         }
@@ -81,6 +82,7 @@ internal sealed class Agent
                 status.Id = null;
                 status.State = Status.Removed;
                 Leave();
+                Watch.Follow(null); // no longer this server's computer: its list is not looked for
                 Lock(status, joined: false, null);
                 return status.Save();
             }
@@ -98,6 +100,7 @@ internal sealed class Agent
             // when it changed (lab-icon.png, which the tray icon reads).
             Logbook.CheckedIn();
             Logbook.From(answer.Lab, answer.Help);
+            Watch.Follow(answer.Approved ? answer.Watch : null);
             await KeepIcon(api, me, answer.Lab, stop).ConfigureAwait(false);
             Lock(status, joined, Removal.Parse(answer.RemovalUntil));
             if (answer.Uninstall)

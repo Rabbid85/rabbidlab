@@ -3,6 +3,11 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.505', [
+    'Devices: Watched programs is a new tab beside Computers. Each client looks for the programs on the list as they start, are installed or their file arrives, matched by file name, the name or publisher stored in the file, text inside it, its hash or its command line, so a renamed copy is still seen. A program can be ended as it starts. Mimikatz, Rubeus and LaZagne are on the list to start with.',
+    'Alerts: A watched program is seen is a new alert under Devices. To start with it is critical and goes to the Console banner. An alert that names one program takes the place of the one for any program.',
+    'Roles: Change watched programs is a new permission, under Devices.',
+  ]],
   ['1.1.504', [
     'Alerts: Console banner is a new notification channel, always in the list under Settings, Notifications. An alert sent to it shows as a red row across every page, with a siren, until someone acknowledges it. Tick it in Send to on an alert or an alert type, or set which severities it gets.',
     'Roles: See alert banners is a new permission, under Sensors. Administrators have it. Give it to any other role that should see the banners and acknowledge them.',
@@ -1622,6 +1627,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.505': ['2026-12-05', 'update', 'Devices: watched programs'],
   '1.1.504': ['2026-12-04', 'update', 'Alerts: a banner until acknowledged'],
   '1.1.503': ['2026-12-04', 'fix', 'Banner: less work while it snows'],
   '1.1.502': ['2026-12-04', 'update', 'Opening screen: a wall of squares'],
@@ -4290,7 +4296,7 @@ const RELEASE_INFO = {
   const stateOf = (c) => (!c.approved ? 'waiting' : c.online ? 'online' : 'offline');
   const STATE = { online: 'Online', offline: 'Offline', waiting: 'Pending' };
   // Where a client's error happened (its Problems.cs), as the panel names it.
-  const ERR_AREA = { update: 'Client update', 'windows-update': 'Windows Update', inventory: 'Inventory', connection: 'Server connection', orders: 'Jobs and commands', client: 'Client', 'group policy': 'Group Policy' };
+  const ERR_AREA = { update: 'Client update', 'windows-update': 'Windows Update', inventory: 'Inventory', connection: 'Server connection', orders: 'Jobs and commands', client: 'Client', 'group policy': 'Group Policy', watch: 'Watched programs' };
   // State's pill; Waking for a few minutes after Wake (devices.js), until it comes online.
   const stateLabel = (c) => (stateOf(c) === 'offline' && dvHooks.waking?.(c) ? 'Waking' : STATE[stateOf(c)]);
   const stateCell = (c) => (stateLabel(c) === 'Waking' ? '<span class="state waiting">Waking</span>' : `<span class="state ${stateOf(c)}">${STATE[stateOf(c)]}</span>`);

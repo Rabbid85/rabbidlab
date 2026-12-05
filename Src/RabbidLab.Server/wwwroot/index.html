@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="Assets/notes.css">
 <link rel="stylesheet" href="Assets/devact.css">
 <link rel="stylesheet" href="Assets/tiers.css">
+<link rel="stylesheet" href="Assets/watch.css">
 <link rel="stylesheet" href="Assets/tools.css">
 <link rel="stylesheet" href="Assets/sync.css">
 <link rel="stylesheet" href="Assets/report.css">
@@ -86,6 +87,7 @@
 <script src="Assets/accounts.js" defer></script>
 <script src="Assets/printers.js" defer></script>
 <script src="Assets/installs.js" defer></script>
+<script src="Assets/watch.js" defer></script>
 <script src="Assets/gpo.js" defer></script>
 <script src="Assets/network.js" defer></script>
 <script src="Assets/search.js" defer></script>
@@ -1060,6 +1062,7 @@
           <div class="table adt drows" id="dv-pjobs" hidden></div>
           <div class="table adt drows" id="sessions-table" hidden></div>
           <div class="table adt drows" id="dv-installs" hidden></div>
+          <div class="table adt drows" id="dv-watch" hidden></div>
           <div class="table adt drows" id="dv-scripts" hidden></div>
           <div class="table adt drows" id="dv-jobs" hidden></div>
           <div class="table adt drows" id="dv-workflows" hidden></div>
@@ -1525,6 +1528,7 @@
           <div class="table adt drows" id="ea-list"></div></div></div>
       <p class="hint problem" id="ea-problem" hidden></p>
     </div>
+    <datalist id="ea-programs"></datalist>
     <datalist id="ea-groups"><option>Domain Admins</option><option>Enterprise Admins</option><option>Schema Admins</option><option>Administrators</option><option>Account Operators</option><option>Backup Operators</option><option>Group Policy Creator Owners</option></datalist>
   </section>
 
@@ -2413,6 +2417,29 @@
   <p class="hint">To find an ID, run winget search with the app's name. The name under Installed apps is used to count the computers that have the app. Packages that install for a single user cannot be installed this way.</p>
   <p class="hint problem" id="app-problem" role="alert" hidden></p>
   <div class="dialog-foot"><button type="button" id="app-cancel">Cancel</button><button type="button" class="primary" id="app-save">Save</button></div>
+</dialog>
+
+<!-- A watched program: how the clients recognise it, on which computers, when, and what they do (watch.js). -->
+<dialog class="dialog wide wp-dialog" id="wp-dialog" aria-labelledby="wp-title">
+  <h2 id="wp-title">New program</h2>
+  <p class="dialog-lead">Each client checks every program, and reports it when one matches.</p>
+  <div class="form two">
+    <div><label for="wp-name">Name</label><input id="wp-name" maxlength="60" autocomplete="off" spellcheck="false" placeholder="What to call it in alerts"></div>
+    <div><label for="wp-tier">Computers</label><select id="wp-tier"><option value="">All computers</option><option value="0">Tier 0</option><option value="1">Tier 1</option><option value="2">Tier 2</option></select></div>
+  </div>
+  <p class="form-label wp-label">Match by</p>
+  <div class="wp-ways" id="wp-ways"></div>
+  <p class="hint wp-about" id="wp-about"></p>
+  <button type="button" class="small wp-add" id="wp-add-way"><svg><use href="#i-plus"/></svg>Add another way to match</button>
+  <div class="wp-two">
+    <fieldset class="wp-set"><legend>Seen when</legend>
+      <label><input type="checkbox" id="wp-start">It starts</label><label><input type="checkbox" id="wp-install">It is installed</label><label><input type="checkbox" id="wp-arrive">Its file arrives</label></fieldset>
+    <fieldset class="wp-set"><legend>Then, on the computer</legend>
+      <label><input type="checkbox" id="wp-end">End the program as it starts</label></fieldset>
+  </div>
+  <p class="wp-note"><svg><use href="#i-bell"/></svg><span id="wp-alert-note"></span></p>
+  <p class="hint problem" id="wp-problem" role="alert" hidden></p>
+  <div class="dialog-foot"><button type="button" id="wp-cancel">Cancel</button><button type="button" class="primary" id="wp-save">Add</button></div>
 </dialog>
 
 <!-- Ctrl+K search: one window in the middle that finds pages, people, computers, devices and actions (search.js). -->

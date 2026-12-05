@@ -195,6 +195,9 @@ internal sealed class CheckInAnswer
 
     /// <summary>Ask IT for help, as Settings, Help requests has it.</summary>
     [DataMember(Name = "help")] public HelpLook? Help { get; set; }
+
+    /// <summary>The programs to look for (Watch.cs); absent from servers before 1.1.505, and for a computer not approved yet.</summary>
+    [DataMember(Name = "watch")] public WatchList? Watch { get; set; }
 }
 
 [DataContract]

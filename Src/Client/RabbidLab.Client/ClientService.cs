@@ -80,7 +80,8 @@ internal sealed class ClientService : ServiceBase
         // A new version since it last ran: written in what it did (Updated the client, or Installed).
         Logbook.Started(Agent.Version);
         // The tray icon asks it things through a pipe: Check in now, Ask IT for help (Pipe.cs).
-        await Task.WhenAll(Task.Run(() => Run(stop)), Task.Run(() => Orders.Listen(stop)), Task.Run(() => Pipe.Listen(stop))).ConfigureAwait(false);
+        // And it looks for the server's watched programs (Watch.cs), when the server has any for this computer.
+        await Task.WhenAll(Task.Run(() => Run(stop)), Task.Run(() => Orders.Listen(stop)), Task.Run(() => Pipe.Listen(stop)), Task.Run(() => Watch.Listen(stop))).ConfigureAwait(false);
     }
 
     private static async Task Run(CancellationToken stop)

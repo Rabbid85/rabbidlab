@@ -112,8 +112,9 @@ public sealed class EventAlertsTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, (await page.PostAsync($"/api/event-alerts/rules/{id}/delete", null)).StatusCode);
         Assert.DoesNotContain(alerts.Rules(), x => x.Id == id);
-        Assert.Equal(10, alerts.Rules().Count); // the alerts there to start with: AD security, and the service account
+        Assert.Equal(11, alerts.Rules().Count); // the alerts there to start with: AD security, the service account, and watched programs
         Assert.Contains(alerts.Rules(), x => x.Id == AlertEvents.ServiceAccountRule && x.Event == "rl.svc" && x.Severity == "critical");
+        Assert.Contains(alerts.Rules(), x => x.Id == AlertEvents.ProgramRule && x.Event == Watching.Event && x.Severity == "critical" && x.To.Contains(Channels.Console));
     }
 
     [Fact]

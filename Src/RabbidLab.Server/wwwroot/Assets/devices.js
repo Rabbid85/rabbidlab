@@ -1061,10 +1061,11 @@
     });
   }
   // New in the banner's bar: it adds what the open list holds (Add computers anywhere else), and its arrow has
-  // everything this page adds. Add computers is console.js's, Add an app installs.js's.
+  // everything this page adds. Add computers is console.js's, Add an app installs.js's, New program watch.js's.
   const ADDS = [
     ['computers', 'monitor', 'Add computers', () => has('seats.add'), () => D.hooks.addComputers?.()],
     ['installs', 'box', 'Add app', () => has('seats.installs'), () => D.hooks.addApp?.()],
+    ['watch', 'shield', 'New program', () => has('seats.watch'), () => D.hooks.addWatch?.()],
     ['scripts', 'code', 'New script', () => has('seats.scripts.edit'), () => openScriptEdit(null)],
     ['workflows', 'org', 'New workflow', () => has('seats.workflows'), () => openFlowEdit(null)],
   ];

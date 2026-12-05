@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
 
-/// <summary>One thing that happened on a computer: when, its kind (task, update, link, help), how it went (ok or bad), what, the detail, and who or what did it.</summary>
+/// <summary>One thing that happened on a computer: when, its kind (task, update, link, help, watch), how it went (ok or bad), what, the detail, and who or what did it.</summary>
 public sealed record DeviceEvent(DateTime At, string Kind, string Tone, string Title, string? Detail, string? By);
 
 /// <summary>
@@ -20,6 +20,7 @@ public sealed partial class DeviceActivity
     public const string Update = "update";
     public const string Link = "link";
     public const string Help = "help";
+    public const string Watch = "watch";
 
     /// <summary>Who did what a computer or the server did by itself.</summary>
     public const string Automatic = "Automatic";

@@ -9,7 +9,7 @@
   const R = window.RabbidLab;
   const { esc, svg, get, none } = R;
   const D = R.devices;
-  const KINDS = [['task', 'Tasks'], ['update', 'Updates'], ['link', 'Connection'], ['help', 'Help requests']];
+  const KINDS = [['task', 'Tasks'], ['update', 'Updates'], ['link', 'Connection'], ['help', 'Help requests'], ['watch', 'Watched programs']];
   const f = { ...R.picker.days(7), kinds: new Set(), text: '' };
   const read = {}; // computer id → { key, entries, at } once read; wrong: why it couldn't be
   const asking = new Set();
@@ -26,7 +26,7 @@
   };
 
   // An entry's icon: its kind's, an alert for what went wrong with the connection.
-  const icon = (e) => (e.kind === 'task' ? 'code' : e.kind === 'help' ? 'message' : e.kind === 'link' ? (e.tone === 'bad' ? 'alert' : 'check') : /^(Software|Inventory)/.test(e.title) ? 'box' : 'download');
+  const icon = (e) => (e.kind === 'task' ? 'code' : e.kind === 'help' ? 'message' : e.kind === 'watch' ? 'shield' : e.kind === 'link' ? (e.tone === 'bad' ? 'alert' : 'check') : /^(Software|Inventory)/.test(e.title) ? 'box' : 'download');
   const dayOf = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const dayName = (t) => {
     const today = dayOf(new Date());

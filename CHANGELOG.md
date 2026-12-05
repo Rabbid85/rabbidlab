@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.505 (2026-12-05)
+
+- Devices: Watched programs is a new tab beside Computers. Each client looks for the programs on the list as they start, are installed or their file arrives, matched by file name, the name or publisher stored in the file, text inside it, its hash or its command line, so a renamed copy is still seen. A program can be ended as it starts. Mimikatz, Rubeus and LaZagne are on the list to start with.
+- Alerts: A watched program is seen is a new alert under Devices. To start with it is critical and goes to the Console banner. An alert that names one program takes the place of the one for any program.
+- Roles: Change watched programs is a new permission, under Devices.
+
 ## 1.1.504 (2026-12-04)
 
 - Alerts: Console banner is a new notification channel, always in the list under Settings, Notifications. An alert sent to it shows as a red row across every page, with a siren, until someone acknowledges it. Tick it in Send to on an alert or an alert type, or set which severities it gets.

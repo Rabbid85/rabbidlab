@@ -1,0 +1,508 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace RabbidLab.Server;
+
+/// <summary>One way a watched program is recognised: by what (WatchBy), and the value to look for.</summary>
+public sealed class WatchMatch
+{
+    public string By { get; set; } = WatchBy.Name;
+    public string Value { get; set; } = "";
+}
+
+/// <summary>What a client can recognise a program by. A program matches when any one of its ways does.</summary>
+public static class WatchBy
+{
+    public const string Name = "name"; // the file's name on disk, with * and ?
+    public const string Inside = "inside"; // the original name, internal name or product name stored in the file
+    public const string Publisher = "publisher"; // who signed the file, or the company stored in it
+    public const string Text = "text"; // text found anywhere inside the file
+    public const string Hash = "hash"; // the file's SHA-256
+    public const string Command = "cmd"; // text in the command line it was started with
+    public const string Product = "product"; // its name under Installed apps
+
+    public static readonly IReadOnlyDictionary<string, string> Words = new Dictionary<string, string>
+    {
+        [Name] = "File name", [Inside] = "Name stored in the file", [Publisher] = "Publisher", [Text] = "Text inside the file", [Hash] = "SHA-256 hash",
+        [Command] = "Command line contains", [Product] = "Installed app name",
+    };
+}
+
+/// <summary>A program the clients look for: how it is recognised, on which computers, when, and what the client does.</summary>
+public sealed class WatchedProgram
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public List<WatchMatch> Matches { get; set; } = [];
+
+    /// <summary>Only the computers in this tier; null for every computer.</summary>
+    public int? Tier { get; set; }
+
+    /// <summary>Seen when it starts (or is already running), when it is installed, and when its file arrives.</summary>
+    public bool Start { get; set; } = true;
+    public bool Install { get; set; } = true;
+    public bool Arrive { get; set; } = true;
+
+    /// <summary>The client ends it as it starts.</summary>
+    public bool End { get; set; }
+    public bool On { get; set; } = true;
+
+    /// <summary>builtin for the ones there to start with, each changed or deleted like any other.</summary>
+    public string From { get; set; } = "new";
+    public string By { get; set; } = "";
+    public DateTime Changed { get; set; }
+}
+
+/// <summary>One time a client saw a watched program. Seen again the same way within two minutes, it is the same sighting.</summary>
+public sealed class Sighting
+{
+    public string Id { get; set; } = "";
+    public DateTime At { get; set; }
+    public DateTime Last { get; set; }
+    public int Times { get; set; } = 1;
+    public string Program { get; set; } = "";
+    public string ProgramName { get; set; } = "";
+    public string Client { get; set; } = "";
+    public string Computer { get; set; } = "";
+    public string? User { get; set; }
+
+    /// <summary>started, running (it already was when the client began to look), installed or arrived.</summary>
+    public string How { get; set; } = Watching.Started;
+    public string? Path { get; set; }
+    public string? Command { get; set; }
+    public string? Hash { get; set; }
+
+    /// <summary>Where a file that arrived came from, when Windows wrote it down (a download's address).</summary>
+    public string? Source { get; set; }
+
+    /// <summary>Which way matched, and its value.</summary>
+    public string By { get; set; } = "";
+    public string Value { get; set; } = "";
+    public bool Ended { get; set; }
+
+    /// <summary>Why it could not be ended, when it was meant to be.</summary>
+    public string? EndProblem { get; set; }
+}
+
+public sealed class WatchFile
+{
+    public List<WatchedProgram> Programs { get; set; } = [];
+    public List<Sighting> Seen { get; set; } = [];
+
+    /// <summary>The programs there are to start with were added, once.</summary>
+    public bool Seeded { get; set; }
+}
+
+public sealed record WatchForm(string? Id, string? Name, List<WatchMatch>? Matches, int? Tier = null, bool? Start = null, bool? Install = null, bool? Arrive = null, bool? End = null, bool? On = null);
+
+public sealed record WatchOnForm(bool On);
+
+/// <summary>What a client sends when it sees one.</summary>
+public sealed record SeenForm(string? Program, string? How, string? Path = null, string? User = null, string? Command = null, string? Hash = null, string? Source = null,
+    string? By = null, string? Value = null, bool Ended = false, string? EndProblem = null, string? At = null);
+
+/// <summary>
+/// The watched programs (watch.json): what every client looks for as a program starts, is installed or its file arrives,
+/// and each time one was seen. The list rides on a client's check-in; a sighting comes straight from the client, is
+/// written on the computer's activity and handed to the alerts as "A watched program is seen".
+/// </summary>
+public sealed partial class Watching
+{
+    public const string Event = "dev.program";
+
+    /// <summary>The first client that looks for programs. An older one is not told to, and the page says how many are older.</summary>
+    public const string Since = "1.1.505";
+    public const string Started = "started";
+    public const string Running = "running";
+    public const string Installed = "installed";
+    public const string Arrived = "arrived";
+    public const int MaxPrograms = 200;
+    public const int MaxMatches = 12;
+    public const int MaxName = 60;
+    public const int MaxValue = 200;
+    public const int Kept = 2000; // sightings, the oldest go first
+    public const int Days = 180;
+    public static readonly TimeSpan Same = TimeSpan.FromMinutes(2);
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    private readonly JsonFile<WatchFile> file;
+    private readonly TimeProvider clock;
+
+    public Watching(DataFolder folder, TimeProvider clock, EventAlerts alerts)
+    {
+        file = folder.Json<WatchFile>("watch.json", Json);
+        this.clock = clock;
+        alerts.Programs = () => [.. All().Select(p => p.Name)];
+    }
+
+    private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
+    [GeneratedRegex("^[0-9a-fA-F]{64}$")]
+    private static partial Regex Sha256();
+
+    // The ones there are to start with: three tools that take passwords and tickets out of Windows, each recognised
+    // several ways so a copy under another name is still seen.
+    private List<WatchedProgram> Presets() =>
+    [
+        Preset("p-mimikatz", "Mimikatz", (WatchBy.Inside, "mimikatz*"), (WatchBy.Publisher, "gentilkiwi*"), (WatchBy.Text, "gentilkiwi"), (WatchBy.Text, "sekurlsa"),
+            (WatchBy.Command, "sekurlsa::"), (WatchBy.Command, "lsadump::"), (WatchBy.Name, "mimikatz*.exe")),
+        Preset("p-rubeus", "Rubeus", (WatchBy.Inside, "Rubeus*"), (WatchBy.Text, "Rubeus.Commands"), (WatchBy.Command, "kerberoast"), (WatchBy.Command, "asreproast"), (WatchBy.Name, "rubeus*.exe")),
+        Preset("p-lazagne", "LaZagne", (WatchBy.Name, "lazagne*.exe"), (WatchBy.Text, "lazagne")),
+    ];
+
+    private WatchedProgram Preset(string id, string name, params (string By, string Value)[] matches) => new()
+    {
+        Id = id, Name = name, Matches = [.. matches.Select(m => new WatchMatch { By = m.By, Value = m.Value })], End = true, From = "builtin", By = Product.Title, Changed = Now,
+    };
+
+    // Under the lock: the file, with the starting programs added the first time.
+    private WatchFile Read()
+    {
+        var f = file.Read();
+        if (!f.Seeded)
+        {
+            f.Programs.InsertRange(0, Presets());
+            f.Seeded = true;
+            file.Save(f);
+        }
+        return f;
+    }
+
+    public List<WatchedProgram> All()
+    {
+        lock (file.Gate)
+        {
+            return [.. Read().Programs];
+        }
+    }
+
+    public WatchedProgram? Find(string? id) => All().FirstOrDefault(p => p.Id == id);
+
+    /// <summary>The sightings, newest first.</summary>
+    public List<Sighting> Seen(int max = 500)
+    {
+        lock (file.Gate)
+        {
+            return [.. Read().Seen.OrderByDescending(s => s.Last).Take(max)];
+        }
+    }
+
+    /// <summary>Why this way of recognising a program can't be kept, or null when it can.</summary>
+    public static string? Problem(WatchMatch m)
+    {
+        var v = m.Value?.Trim() ?? "";
+        if (!WatchBy.Words.ContainsKey(m.By))
+        {
+            return "Select how to match.";
+        }
+        if (v.Length == 0)
+        {
+            return "Enter a value for each match, or remove it.";
+        }
+        if (v.Length > MaxValue)
+        {
+            return $"A value can be up to {MaxValue} characters.";
+        }
+        // Enough to tell one program from the rest: a value of only stars, or a few letters, would match most of what runs.
+        // A file name is told by what comes before its ending: *.exe is every program.
+        var told = m.By == WatchBy.Name && v.LastIndexOf('.') is > 0 and var dot ? v[..dot] : v;
+        var solid = told.Count(c => c is not ('*' or '?' or '.' or ' '));
+        return m.By switch
+        {
+            WatchBy.Hash when !Sha256().IsMatch(v) => "A SHA-256 hash is 64 characters, 0 to 9 and A to F.",
+            WatchBy.Name when v.IndexOfAny(['\\', '/', ':', '"', '<', '>', '|']) >= 0 => "Enter a file name without its folder, such as mimikatz*.exe.",
+            WatchBy.Text when solid < 6 => "Enter at least 6 characters of text to look for inside a file.",
+            WatchBy.Command when solid < 4 => "Enter at least 4 characters of the command line.",
+            WatchBy.Name or WatchBy.Inside or WatchBy.Publisher or WatchBy.Product when solid < 3 => "Enter at least 3 characters besides * and ?.",
+            _ => null,
+        };
+    }
+
+    /// <summary>Adds a program (no id) or changes one; the program, or why not.</summary>
+    public (WatchedProgram? Program, string? Problem) Save(WatchForm form, string by)
+    {
+        lock (file.Gate)
+        {
+            var f = Read();
+            var adding = string.IsNullOrEmpty(form.Id);
+            var p = adding ? new WatchedProgram { Id = NewId(), From = "new" } : f.Programs.FirstOrDefault(x => x.Id == form.Id);
+            if (p is null)
+            {
+                return (null, "That program is no longer on the list.");
+            }
+            if (adding && f.Programs.Count >= MaxPrograms)
+            {
+                return (null, $"{Product.Title} watches up to {MaxPrograms} programs.");
+            }
+            var name = (form.Name ?? p.Name).Trim();
+            if (name.Length is 0 or > MaxName)
+            {
+                return (null, name.Length == 0 ? "Enter a name." : $"A name can be up to {MaxName} characters.");
+            }
+            if (f.Programs.Any(x => x.Id != p.Id && x.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            {
+                return (null, $"{name} is already on the list.");
+            }
+            var matches = form.Matches is null ? p.Matches : [.. form.Matches.Select(m => new WatchMatch { By = m.By ?? "", Value = m.Value?.Trim() ?? "" })];
+            if (matches.Count is 0 or > MaxMatches)
+            {
+                return (null, matches.Count == 0 ? "Add at least one way to match it." : $"A program can be matched up to {MaxMatches} ways.");
+            }
+            if (matches.Select(Problem).FirstOrDefault(x => x is not null) is { } bad)
+            {
+                return (null, bad);
+            }
+            if (form.Tier is < 0 or > Tiers.Lowest)
+            {
+                return (null, "Select all computers or one tier.");
+            }
+            var (start, install, arrive) = (form.Start ?? p.Start, form.Install ?? p.Install, form.Arrive ?? p.Arrive);
+            if (!start && !install && !arrive)
+            {
+                return (null, "Select at least one time it is seen.");
+            }
+            (p.Name, p.Matches, p.Start, p.Install, p.Arrive, p.End, p.On, p.By, p.Changed) = (name, matches, start, install, arrive, form.End ?? p.End, form.On ?? p.On, by, Now);
+            // The form always says the computers: no tier is every computer.
+            p.Tier = form.Matches is null ? p.Tier : form.Tier;
+            if (adding)
+            {
+                f.Programs.Add(p);
+            }
+            file.Save(f);
+            return (p, null);
+        }
+    }
+
+    public WatchedProgram? SetOn(string id, bool on, string by)
+    {
+        lock (file.Gate)
+        {
+            var f = Read();
+            if (f.Programs.FirstOrDefault(x => x.Id == id) is not { } p)
+            {
+                return null;
+            }
+            (p.On, p.By, p.Changed) = (on, by, Now);
+            file.Save(f);
+            return p;
+        }
+    }
+
+    /// <summary>Takes a program off the list. What was seen of it stays.</summary>
+    public WatchedProgram? Delete(string id)
+    {
+        lock (file.Gate)
+        {
+            var f = Read();
+            if (f.Programs.FirstOrDefault(x => x.Id == id) is not { } p)
+            {
+                return null;
+            }
+            f.Programs.Remove(p);
+            file.Save(f);
+            return p;
+        }
+    }
+
+    /// <summary>
+    /// What a computer's client looks for: the programs that are on and reach its tier, and a stamp that changes when any
+    /// of that does, so the client sets its watching up again only then.
+    /// </summary>
+    public object ForClient(Client c)
+    {
+        var mine = All().Where(p => p.On && (p.Tier is null || p.Tier == Tiers.Of(c)))
+            .Select(p => new { id = p.Id, name = p.Name, start = p.Start, install = p.Install, arrive = p.Arrive, end = p.End, matches = p.Matches.Select(m => new { by = m.By, value = m.Value }).ToList() }).ToList();
+        var stamp = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(mine))))[..16];
+        return new { stamp, programs = mine };
+    }
+
+    private static string? Cut(string? text, int most) => string.IsNullOrWhiteSpace(text) ? null : text.Trim() is { } t && t.Length > most ? t[..most] : text.Trim();
+
+    /// <summary>
+    /// A client saw one. The sighting, and whether it is a new one: seen again the same way within two minutes it is
+    /// the same sighting, counted. Null when the program is off the list, or what was sent isn't a sighting.
+    /// </summary>
+    public (Sighting Seen, WatchedProgram Program, bool Fresh)? Saw(Client c, SeenForm form)
+    {
+        var how = form.How is Started or Running or Installed or Arrived ? form.How : null;
+        lock (file.Gate)
+        {
+            var f = Read();
+            if (how is null || f.Programs.FirstOrDefault(p => p.Id == form.Program) is not { } program)
+            {
+                return null;
+            }
+            var path = Cut(form.Path, 400);
+            if (f.Seen.LastOrDefault(s => s.Client == c.Id && s.Program == program.Id && s.How == how && string.Equals(s.Path, path, StringComparison.OrdinalIgnoreCase)) is { } again && Now - again.Last < Same)
+            {
+                (again.Last, again.Times) = (Now, again.Times + 1);
+                again.Ended |= form.Ended;
+                file.Save(f);
+                return (again, program, false);
+            }
+            // When the client saw it; a clock that is ahead, or one sent long after, is this server's now.
+            var at = DateTime.TryParse(form.At, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var said)
+                && said.ToUniversalTime() is var utc && utc <= Now && Now - utc < TimeSpan.FromDays(7) ? utc : Now;
+            var seen = new Sighting
+            {
+                Id = NewId(), At = at, Last = Now, Program = program.Id, ProgramName = program.Name, Client = c.Id, Computer = c.Computer, User = Cut(form.User, 128) ?? c.User, How = how,
+                Path = path, Command = Cut(form.Command, 600), Hash = Cut(form.Hash, 64), Source = Cut(form.Source, 300),
+                By = WatchBy.Words.ContainsKey(form.By ?? "") ? form.By! : "", Value = Cut(form.Value, MaxValue) ?? "", Ended = form.Ended, EndProblem = form.Ended ? null : Cut(form.EndProblem, 200),
+            };
+            f.Seen.Add(seen);
+            f.Seen.RemoveAll(s => s.Last < Now.AddDays(-Days));
+            if (f.Seen.Count > Kept)
+            {
+                f.Seen.RemoveRange(0, f.Seen.Count - Kept);
+            }
+            file.Save(f);
+            return (seen, program, true);
+        }
+    }
+
+    /// <summary>What happened, in a sentence: Mimikatz was started on PC-SHOP.</summary>
+    public static string Title(Sighting s) => s.How switch
+    {
+        Installed => $"{s.ProgramName} was installed on {s.Computer}",
+        Arrived => $"A file of {s.ProgramName} arrived on {s.Computer}",
+        Running => $"{s.ProgramName} is running on {s.Computer}",
+        _ => $"{s.ProgramName} was started on {s.Computer}",
+    };
+
+    /// <summary>The rest of it: where, who, how it was recognised and what the client did.</summary>
+    public static string Text(Sighting s, WatchedProgram p)
+    {
+        var parts = new List<string>();
+        if (s.Path is { } path)
+        {
+            parts.Add(s.How == Installed ? $"Listed under Installed apps as {path}." : $"{path}.");
+        }
+        if (s.Source is { } source)
+        {
+            parts.Add($"Came from {source}.");
+        }
+        if (s.User is { } user)
+        {
+            parts.Add(s.How == Arrived ? $"The file belongs to {user}." : s.How == Installed ? $"{user} was signed in." : $"Run by {user}.");
+        }
+        if (WatchBy.Words.TryGetValue(s.By, out var by))
+        {
+            parts.Add($"Matched by {char.ToLowerInvariant(by[0])}{by[1..]}: {s.Value}.");
+        }
+        if (s.How is Started or Running)
+        {
+            parts.Add(s.Ended ? "The client ended it." : p.End ? $"The client could not end it{(s.EndProblem is { } why ? $": {why}" : ".")}" : "Nothing was done on the computer.");
+        }
+        return string.Join(" ", parts);
+    }
+
+    private static string NewId() => Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant();
+}
+
+public static class WatchingApi
+{
+    private static string Where(WatchedProgram p) => p.Tier is { } tier ? $"tier {tier} computers" : "all computers";
+
+    private static object View(HttpContext context, Watching watching, EventAlerts alerts, Alerts notes)
+    {
+        var seen = watching.Seen(Watching.Kept);
+        return new
+        {
+            programs = watching.All().Select(p =>
+            {
+                var mine = seen.Where(s => s.Program == p.Id).ToList();
+                var to = alerts.ProgramChannels(p.Name);
+                return new
+                {
+                    p.Id, p.Name, matches = p.Matches.Select(m => new { m.By, m.Value }), p.Tier, p.Start, p.Install, p.Arrive, p.End, p.On, builtIn = p.From == "builtin", p.By, p.Changed,
+                    seen = mine.Sum(s => s.Times), last = mine.FirstOrDefault()?.Last, lastOn = mine.FirstOrDefault()?.Computer,
+                    sendTo = notes.ChannelNames(to), loud = to.Contains(Channels.Console), alert = alerts.ProgramRules(p.Name).FirstOrDefault()?.Id,
+                };
+            }),
+            // Where a program with no alert of its own is sent, and that alert, for a new program's window.
+            sendTo = notes.ChannelNames(alerts.ProgramChannels("")), alert = alerts.ProgramRules("").FirstOrDefault()?.Id,
+            seen = seen.Take(500).Select(s => new { s.Id, s.At, s.Last, s.Times, s.Program, s.ProgramName, s.Client, s.Computer, s.User, s.How, s.Path, s.Command, s.Hash, s.Source, s.By, s.Value, s.Ended, s.EndProblem }),
+            by = WatchBy.Words,
+            canAlerts = Access.Can(context, Permissions.SensorsAlerts),
+            needs = Watching.Since,
+        };
+    }
+
+    public static void MapWatchingApi(this WebApplication app)
+    {
+        _ = app.Services.GetRequiredService<Watching>(); // made now, so the alerts know the programs' names
+
+        app.MapGet("/api/devices/watch", (HttpContext context, Watching watching, EventAlerts alerts, Alerts notes) =>
+            !Access.Can(context, Permissions.SeatsView) ? Access.NotAllowed() : Results.Ok(View(context, watching, alerts, notes)));
+
+        app.MapPost("/api/devices/watch", (WatchForm form, HttpContext context, Watching watching, Confirmations confirm, ActivityLog log) =>
+        {
+            if ((Access.RefuseUnless(context, Permissions.SeatsWatch) ?? confirm.Refuse(context)) is { } refused)
+            {
+                return refused;
+            }
+            var (made, problem) = watching.Save(form, ActivityLog.Who(context));
+            if (made is null)
+            {
+                return Results.BadRequest(new { error = problem });
+            }
+            log.Record(context, "clients", "watch.save", $"{(string.IsNullOrEmpty(form.Id) ? "Added" : "Changed")} the watched program {made.Name}", "ok",
+                $"On {Where(made)}. {(made.End ? "Ended when it starts. " : "")}Matched by {string.Join("; ", made.Matches.Select(m => $"{WatchBy.Words[m.By].ToLowerInvariant()} {m.Value}"))}");
+            return Results.Ok(new { id = made.Id });
+        });
+
+        app.MapPost("/api/devices/watch/{id}/on", (string id, WatchOnForm form, HttpContext context, Watching watching, ActivityLog log) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.SeatsWatch) is { } refused)
+            {
+                return refused;
+            }
+            if (watching.SetOn(id, form.On, ActivityLog.Who(context)) is not { } p)
+            {
+                return Results.NotFound(new { error = "That program is no longer on the list." });
+            }
+            log.Record(context, "clients", "watch.on", $"{(form.On ? "Started" : "Stopped")} watching for {p.Name}");
+            return Results.Ok();
+        });
+
+        app.MapPost("/api/devices/watch/{id}/delete", (string id, HttpContext context, Watching watching, Confirmations confirm, ActivityLog log) =>
+        {
+            if ((Access.RefuseUnless(context, Permissions.SeatsWatch) ?? confirm.Refuse(context)) is { } refused)
+            {
+                return refused;
+            }
+            if (watching.Delete(id) is not { } gone)
+            {
+                return Results.NotFound(new { error = "That program is no longer on the list." });
+            }
+            log.Record(context, "clients", "watch.delete", $"Deleted the watched program {gone.Name}");
+            return Results.Ok();
+        });
+
+        // A client saw a watched program: written on the computer's activity and in the activity log, then the alerts for
+        // it go off. The same one seen again within two minutes is counted, not alerted again.
+        app.MapPost("/api/clients/seen", async (SeenForm form, HttpContext context, Clients clients, Watching watching, EventAlerts alerts, DeviceActivity activity, ActivityLog log, CancellationToken stop) =>
+        {
+            if (ClientsApi.Caller(context, clients) is not { Approved: not null } c)
+            {
+                return ClientsApi.Unknown();
+            }
+            if (watching.Saw(c, form) is not var (seen, program, fresh))
+            {
+                return Results.Ok(new { known = false });
+            }
+            if (!fresh)
+            {
+                return Results.Ok(new { known = true });
+            }
+            var (title, text) = (Watching.Title(seen), Watching.Text(seen, program));
+            activity.Note(c.Id, DeviceActivity.Watch, title, text, seen.User, bad: true);
+            log.Record($"The client on {c.Computer}", ActivityLog.Address(context), "clients", "watch.seen", title, "warning", text);
+            var account = seen.User is { } user && seen.How != Watching.Arrived ? user[(user.LastIndexOf('\\') + 1)..] : null;
+            await alerts.Handle(new AlertFact(Watching.Event, title, text, Subject: account, Computer: c.Computer, Os: c.Os, What: seen.How, At: seen.Last, Program: program.Name), stop);
+            return Results.Ok(new { known = true });
+        });
+    }
+}

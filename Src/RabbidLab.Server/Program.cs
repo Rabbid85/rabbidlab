@@ -158,6 +158,7 @@ builder.Services.AddHostedService<OffboardWorker>();
 // Print queues and the print history (PrintQueues.cs).
 builder.Services.AddPrintQueues();
 builder.Services.AddEventAlerts();
+builder.Services.AddSingleton<Watching>();
 // Domain health › On each DC: security settings read from each domain controller (DcSettings.cs).
 builder.Services.AddDcSettings();
 // Network: every device on the network ranges, found by a ping sweep and identified (NetworkScan.cs).
@@ -311,6 +312,7 @@ app.MapDirectoryActionsApi();
 app.MapOffboardingApi();
 app.MapPrintQueuesApi();
 app.MapEventAlertsApi();
+app.MapWatchingApi();
 app.MapDcSettingsApi();
 app.MapNetworkApi();
 app.MapUserKeys();

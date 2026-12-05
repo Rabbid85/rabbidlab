@@ -50,6 +50,8 @@ public static class AlertEvents
         new("dev.admins", "Devices", "Local administrators change on a computer", [], Device, "warning", NotYet: $"Needs the last list kept to compare with. {Later}"),
         new("dev.new", "Devices", "A new computer connects", [], Device, "info", Per: "computer"),
         new("dev.uninstall", "Devices", "The client is uninstalled or removed", [], ["by", "hour", "day"], "warning", Per: "all"),
+        new(Watching.Event, "Devices", "A watched program is seen", ["computers"], ["program", "seen", "computer", "account", "hour", "day"], "critical",
+            Note: "From the client on each computer: a program on the watch list (Devices, Watched programs) starts, is installed, or its file arrives. An alert that names a program takes the place of the one for any program.", Per: "computer"),
         new("net.new", "Network", "A new device joins the network", [], ["computer", "address", "hour", "day"], "info", Note: "From the network scan, after its first scan.", Per: "all"),
         new("lab.down", "Sensors and links", "A sensor or link goes down", [], [], "warning", NotYet: "Set on each sensor and link, with its alert type."),
         new("lab.cert", "Sensors and links", "A certificate is about to expire", [], [], "info", NotYet: "Set in Settings, Alert rules."),
@@ -81,6 +83,20 @@ public static class AlertEvents
     /// <summary>The alert for a service account that stops working, which Settings, Active Directory opens.</summary>
     public const string ServiceAccountRule = "p-svc";
 
+    /// <summary>The alert for any watched program, which Devices, Watched programs opens.</summary>
+    public const string ProgramRule = "p-program";
+
+    /// <summary>Any watched program: critical, on the console banner as well, and sent in quiet hours too.</summary>
+    public static EventRule ProgramPreset(IReadOnlyCollection<string> to, DateTime now)
+    {
+        var e = Get(Watching.Event)!;
+        return new()
+        {
+            Id = ProgramRule, Name = "Watched program seen", Event = e.Id, Severity = e.Severity, Times = e.Times, Minutes = e.Minutes, Per = e.Per, Distinct = e.Distinct,
+            To = [.. to.Append(Channels.Console).Distinct()], Quiet = true, From = "builtin", By = Product.Title, Made = now,
+        };
+    }
+
     /// <summary>The alerts there are to start with (the AD security alerts), each one changed or deleted like any other.</summary>
     public static List<EventRule> Presets(IReadOnlyCollection<string> to, DateTime now)
     {
@@ -104,6 +120,7 @@ public static class AlertEvents
             P("p-delete", "Objects deleted", "ad.delete"),
             P("p-admins", "Added to a privileged group", "ad.group.add", r => { r.Severity = "critical"; r.Conditions = [new() { Field = "group", Op = "oneof", Value = string.Join(", ", Privileged) }]; }),
             P(ServiceAccountRule, "Service account stopped working", "rl.svc"),
+            ProgramPreset(to, now),
         ];
     }
 }
@@ -184,6 +201,9 @@ public sealed class EventRulesFile
 
     /// <summary>Each alert was given the notifications of the alert types it went through, once (1.1.480).</summary>
     public bool Channelled { get; set; }
+
+    /// <summary>The alert for watched programs was added, once, for servers seeded before there was one.</summary>
+    public bool Programs { get; set; }
 }
 
 /// <summary>An alert that went off: what happened, where it went, whether someone has looked, and a workflow waiting for approval.</summary>
@@ -225,7 +245,7 @@ public sealed class FiredFile
 /// happened, and flags from what was learned (new, hours).
 /// </summary>
 public sealed record AlertFact(string Event, string Title, string Text, string? Subject = null, string? SubjectName = null, string? Group = null, string? What = null,
-    string? Computer = null, string? Os = null, string? Address = null, string? Reason = null, string? By = null, DateTime? At = null, string? Flags = null);
+    string? Computer = null, string? Os = null, string? Address = null, string? Reason = null, string? By = null, DateTime? At = null, string? Flags = null, string? Program = null);
 
 public sealed record EventRuleForm(string? Event = null, string? Name = null, int? Times = null, int? Minutes = null, string? Per = null, string? Distinct = null,
     List<RuleCondition>? Conditions = null, string? Computers = null, int? After = null, int? Percent = null, string? Severity = null, List<string>? To = null,
@@ -282,7 +302,7 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
             if (!file.Seeded)
             {
                 file.Rules.InsertRange(0, AlertEvents.Presets(alerts.StartType().To, Now));
-                file.Seeded = file.ServiceAccount = true;
+                file.Seeded = file.ServiceAccount = file.Programs = true;
                 rules.Save(file);
             }
             else if (!file.ServiceAccount)
@@ -292,6 +312,15 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
                     file.Rules.Add(AlertEvents.Presets(alerts.StartType().To, Now).Single(r => r.Id == AlertEvents.ServiceAccountRule));
                 }
                 file.ServiceAccount = true;
+                rules.Save(file);
+            }
+            if (!file.Programs)
+            {
+                if (!file.Rules.Any(r => r.Event == Watching.Event))
+                {
+                    file.Rules.Add(AlertEvents.ProgramPreset(alerts.StartType().To, Now));
+                }
+                file.Programs = true;
                 rules.Save(file);
             }
             return file.Rules;
@@ -517,6 +546,8 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
             "kind" => f.What,
             "by" => f.By,
             "reason" => f.Reason,
+            "program" => f.Program,
+            "seen" => f.What,
             "hour" => local?.Hour.ToString(CultureInfo.InvariantCulture),
             "day" => local?.DayOfWeek.ToString(),
             _ => null,
@@ -557,7 +588,39 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
         _ => "",
     };
 
-    private static readonly Dictionary<string, string> Plural = new() { ["account"] = "accounts", ["address"] = "addresses", ["computer"] = "computers" };
+    /// <summary>The names of the watched programs, for the page's list of them (Watching gives it).</summary>
+    public Func<IReadOnlyList<string>> Programs { get; set; } = () => [];
+
+    // Whether a rule is for one program, or some, by name; one with no such condition is for any program.
+    private static bool Names(EventRule r) => r.Conditions.Any(c => c.Field == "program" && c.Op is "is" or "oneof");
+
+    // The rules waiting for this. For a watched program, an alert that names it takes the place of the one for any program.
+    private List<EventRule> Waiting(AlertFact fact)
+    {
+        var waiting = Rules().Where(r => Matches(r, fact)).ToList();
+        if (fact.Event == Watching.Event && waiting.Any(Names))
+        {
+            waiting.RemoveAll(r => !Names(r));
+        }
+        return waiting;
+    }
+
+    /// <summary>The alerts that are on for a watched program, by its name alone (an empty name: the ones for any program).</summary>
+    public List<EventRule> ProgramRules(string name)
+    {
+        var fact = new AlertFact(Watching.Event, "", "", Program: name);
+        var mine = Rules().Where(r => r.On && r.Event == Watching.Event && r.Conditions.Where(c => c.Field == "program").All(c => Test(c, fact))).ToList();
+        if (mine.Any(Names))
+        {
+            mine.RemoveAll(r => !Names(r));
+        }
+        return mine;
+    }
+
+    /// <summary>Where those alerts go: their notifications, and the ones that get every alert of their severity.</summary>
+    public List<string> ProgramChannels(string name) => [.. ProgramRules(name).SelectMany(Channels).Distinct()];
+
+    private static readonly Dictionary<string, string> Plural =new() { ["account"] = "accounts", ["address"] = "addresses", ["computer"] = "computers" };
 
     /// <summary>Something happened: every rule waiting for it goes off once its count is reached. Too old to set one off: nothing. How many went off.</summary>
     public async Task<int> Handle(AlertFact fact, CancellationToken stop)
@@ -568,7 +631,7 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
             return 0;
         }
         var n = 0;
-        foreach (var r in Rules().Where(r => Matches(r, fact)))
+        foreach (var r in Waiting(fact))
         {
             var said = fact;
             if (r.Times > 1)
@@ -1188,6 +1251,7 @@ public static class EventAlertsApi
         quiet = alerts.Quiet(DateTime.UtcNow),
         workflows = Runnable(flows).Select(f => new { f.Id, f.Name }),
         privileged = AlertEvents.Privileged,
+        programs = ea.Programs(),
         learning = learning.View(),
         dcs = audit.Dcs().Select(d => new { name = d.Name, state = d.State.State, problem = d.State.Problem, read = d.State.LastRead, last = d.State.LastAt }),
     };

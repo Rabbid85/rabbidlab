@@ -505,7 +505,7 @@
   const SEV = { critical: 'Critical', warning: 'Warning', info: 'Info' };
   const TONE = { critical: 'red', warning: 'amber', info: 'grey' };
   const STATE = { on: 'Alerts', off: 'Logged only', none: 'Not detected' };
-  const FIELD = { account: 'account', address: 'address', computer: 'computer', reason: 'reason', group: 'group', object: 'object', kind: 'kind of object', by: 'changed by', hour: 'hour', day: 'day' };
+  const FIELD = { account: 'account', address: 'address', computer: 'computer', reason: 'reason', group: 'group', object: 'object', kind: 'kind of object', by: 'changed by', hour: 'hour', day: 'day', program: 'program', seen: 'seen' };
   const PER = { account: 'account', address: 'address', computer: 'computer', group: 'group' };
   const { OPS, DISTINCT } = R.alertWords; // alerts-page.js
   const EVERY = { 60: 'every hour', 360: 'every 6 hours', 1440: 'every day', 10080: 'every week' };

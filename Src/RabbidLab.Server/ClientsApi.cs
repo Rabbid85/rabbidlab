@@ -58,7 +58,7 @@ public static class ClientsApi
             return Results.Ok(new { modulus, exponent, tls, sig = identity.Sign(nonce, tls) });
         });
 
-        app.MapPost("/api/clients/checkin", (CheckInForm form, HttpContext context, Clients clients, ActivityLog log, Workflows workflows, ServerIdentity identity, SettingsStore settings, HelpRequests help, Inventories inventories, DeviceActivity activity) =>
+        app.MapPost("/api/clients/checkin", (CheckInForm form, HttpContext context, Clients clients, ActivityLog log, Workflows workflows, ServerIdentity identity, SettingsStore settings, HelpRequests help, Inventories inventories, DeviceActivity activity, Watching watching) =>
         {
             // Away until now: its client had stopped, or it hadn't checked in for a while.
             var before = Credentials(context) is (var asking, _) && clients.Find(asking) is { Approved: not null } known
@@ -109,6 +109,8 @@ public static class ClientsApi
                 lab = Lab(settings.Current),
                 // Ask IT for help: on or off, how to reach IT, pictures of the screens (HelpRequests).
                 help = help.ForClient(),
+                // The programs to look for as they start, are installed or arrive, with a stamp that changes when the list does (Watching).
+                watch = c.Approved is null ? null : watching.ForClient(c),
             });
         });
 
