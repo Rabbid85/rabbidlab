@@ -24,7 +24,21 @@ internal sealed class ClientService : ServiceBase
         ServiceName = Name;
         CanStop = true;
         CanShutdown = true;
+        CanHandleSessionChangeEvent = true; // sign-ins and sign-outs, told to the server as they happen (Sessions.cs)
     }
+
+    // Windows waits for this to return: the work is done elsewhere.
+    protected override void OnSessionChange(SessionChangeDescription change) => Task.Run(() =>
+    {
+        try
+        {
+            Sessions.Changed(change.Reason, change.SessionId);
+        }
+        catch (Exception)
+        {
+            // That one sign-in or sign-out isn't told. Nothing leaves here: it is the service's process.
+        }
+    });
 
     protected override void OnStart(string[] args)
     {
@@ -79,6 +93,7 @@ internal sealed class ClientService : ServiceBase
         }
         // A new version since it last ran: written in what it did (Updated the client, or Installed).
         Logbook.Started(Agent.Version);
+        Sessions.Start();
         // The tray icon asks it things through a pipe: Check in now, Ask IT for help (Pipe.cs).
         // And it looks for the server's watched programs (Watch.cs), when the server has any for this computer.
         await Task.WhenAll(Task.Run(() => Run(stop)), Task.Run(() => Orders.Listen(stop)), Task.Run(() => Pipe.Listen(stop)), Task.Run(() => Watch.Listen(stop))).ConfigureAwait(false);
@@ -112,6 +127,7 @@ internal sealed class ClientService : ServiceBase
                 if (status.State == Status.Connected)
                 {
                     await Inventory.Follow(stop).ConfigureAwait(false);
+                    await Sessions.Send(stop).ConfigureAwait(false);
                 }
                 // Once, from the second round it reached the server on: the deploy GPO's install tasks, which Windows
                 // Server 2016 leaves in Task Scheduler, are taken away (InstallTasks.cs).

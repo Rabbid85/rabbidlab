@@ -12,7 +12,7 @@
   const AREA_ICON = { 'Domain sign-ins': 'lock', 'Active Directory': 'users', Devices: 'monitor', 'Sensors and links': 'activity', Network: 'globe', Printers: 'printer', 'Connected apps': 'plug', 'Rabbid Lab': 'shield' };
   const SENT = { sent: 'Sent', partial: 'Partly sent', failed: 'Not sent', held: 'Held for quiet hours', nobody: 'No notifications' };
   const COMPUTERS = { '': 'Any computer', servers: 'Servers', workstations: 'Workstations' };
-  const FIELD = { account: 'Account', address: 'Address', computer: 'Computer', reason: 'Reason', group: 'Group', object: 'Object', kind: 'Kind of object', by: 'Changed by', hour: 'Hour', day: 'Day', program: 'Program', seen: 'Seen' };
+  const FIELD = { account: 'Account', address: 'Address', computer: 'Computer', reason: 'Reason', group: 'Group', object: 'Object', kind: 'Kind of object', by: 'Changed by', hour: 'Hour', day: 'Day', program: 'Program', seen: 'Seen', session: 'Signed' };
   const OPS = { is: 'is', isnot: 'is not', oneof: 'is one of', noneof: 'is none of', contains: 'contains', starts: 'starts with', between: 'is between' };
   const PER = { account: 'account', address: 'address', computer: 'computer', group: 'group', all: 'of them together' };
   const DISTINCT = { '': 'times', account: 'different accounts', address: 'different addresses', computer: 'different computers' };
@@ -452,7 +452,7 @@
     const fields = e.fields;
     return `<div class="ea-clist">${list2.map((c, i) => `<div class="ea-cond"><select data-${pre}-cf="${i}" aria-label="Field">${fields.map((f) => `<option value="${f}"${f === c.field ? ' selected' : ''}>${esc(FIELD[f] || f)}</option>`).join('')}</select>`
       + `<select data-${pre}-co="${i}" aria-label="How to compare">${Object.entries(OPS).filter(([k]) => k !== 'between' || c.field === 'hour').map(([k, l]) => `<option value="${k}"${k === c.op ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`
-      + `<input class="ds-input" data-${pre}-cv="${i}" value="${esc(c.value)}" placeholder="${esc(HINT[c.op] || (c.field === 'hour' ? '0 to 23' : c.field === 'day' ? 'Monday' : c.field === 'seen' ? 'Started, Installed or Arrived' : c.field === 'program' ? 'A program on the watch list' : 'Value'))}"${c.field === 'group' ? ' list="ea-groups"' : c.field === 'program' ? ' list="ea-programs"' : ''} autocomplete="off" spellcheck="false" aria-label="Value">`
+      + `<input class="ds-input" data-${pre}-cv="${i}" value="${esc(c.value)}" placeholder="${esc(HINT[c.op] || (c.field === 'hour' ? '0 to 23' : c.field === 'day' ? 'Monday' : c.field === 'seen' ? 'Started, Installed or Arrived' : c.field === 'session' ? 'in or out' : c.field === 'program' ? 'A program on the watch list' : 'Value'))}"${c.field === 'group' ? ' list="ea-groups"' : c.field === 'program' ? ' list="ea-programs"' : ''} autocomplete="off" spellcheck="false" aria-label="Value">`
       + `<button type="button" class="icon" data-${pre}-cx="${i}" data-tip="Remove" aria-label="Remove condition">${svg('x')}</button></div>`).join('')}</div>`
       + (fields.length ? `<button type="button" class="small ea-cadd" data-${pre}-cadd>${svg('plus')}Add a condition</button>` : '');
   };

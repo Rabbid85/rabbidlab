@@ -52,6 +52,8 @@ public static class AlertEvents
         new("dev.uninstall", "Devices", "The client is uninstalled or removed", [], ["by", "hour", "day"], "warning", Per: "all"),
         new(Watching.Event, "Devices", "A watched program is seen", ["computers"], ["program", "seen", "computer", "account", "hour", "day"], "critical",
             Note: "From the client on each computer: a program on the watch list (Devices, Watched programs) starts, is installed, or its file arrives. An alert that names a program takes the place of the one for any program.", Per: "computer"),
+        new(ClientSessions.Event, "Devices", "Someone signs in to or out of a computer", ["computers"], ["account", "session", "computer", "hour", "day"], "info", "Signs in to or out of a computer",
+            Note: "From the client on each computer, as someone signs in or out at the screen or over Remote Desktop.", Per: "computer"),
         new("net.new", "Network", "A new device joins the network", [], ["computer", "address", "hour", "day"], "info", Note: "From the network scan, after its first scan.", Per: "all"),
         new("lab.down", "Sensors and links", "A sensor or link goes down", [], [], "warning", NotYet: "Set on each sensor and link, with its alert type."),
         new("lab.cert", "Sensors and links", "A certificate is about to expire", [], [], "info", NotYet: "Set in Settings, Alert rules."),
@@ -63,6 +65,10 @@ public static class AlertEvents
         new("signin.lock", "Rabbid Lab", "An account is locked out of Rabbid Lab", [], Lab, "warning", "Is locked out of Rabbid Lab"),
         new("rl.role", "Rabbid Lab", "A Rabbid Lab role or its members change", [], ["by", "hour", "day"], "critical", Per: "all"),
         new("rl.settings", "Rabbid Lab", "Rabbid Lab settings are changed", [], ["by", "hour", "day"], "info", Per: "all"),
+        new("rl.action", "Rabbid Lab", "An action is run on a computer", [], ["account", "computer", "hour", "day"], "info", "Runs an action on a computer",
+            Note: "Someone restarts, locks, blocks or runs something on a computer from Rabbid Lab: jobs, scripts, the command line, files, the registry, and blocking its network."),
+        new("rl.action.many", "Rabbid Lab", "Many commands from one person", [], ["account", "computer", "hour", "day"], "warning", "Runs many actions on computers",
+            Note: "One person runs actions on computers far faster than usual.", Of: "rl.action", Times: 20, Minutes: 10),
         new("rl.update", "Rabbid Lab", "An update fails to install", [], [], "warning", Per: "all"),
         new("rl.svc", "Rabbid Lab", "The service account stops working", [], [], "critical", Note: "The server tests the Active Directory service account every 15 minutes.", Per: "all"),
         new("rl.flow", "Rabbid Lab", "A workflow or offboarding stage fails", [], ["object", "hour", "day"], "warning", "Has a workflow or offboarding stage fail", Per: "all"),
@@ -548,6 +554,7 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
             "reason" => f.Reason,
             "program" => f.Program,
             "seen" => f.What,
+            "session" => f.What,
             "hour" => local?.Hour.ToString(CultureInfo.InvariantCulture),
             "day" => local?.DayOfWeek.ToString(),
             _ => null,
@@ -880,9 +887,15 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
             "client.uninstall" or "client.remove" => Fact("dev.uninstall", e.Title, by),
             "network.new" => Fact("net.new", e.Title, e.Detail ?? "", computer: After(@"^(.+?) \(")),
             "gpo.change" or "gpo.new" or "gpo.delete" or "gpo.link" or "gpo.rename" or "gpo.restore" or "gpo.block" or "gpo.apply" or "gpo.wmifilter" when e.Result != "failed" => Fact("ad.gpo", e.Title, by),
+            // Something done to a computer from here, by a person: who did it is who it is counted for.
+            _ when OnComputer(e) => Fact("rl.action", e.Title, e.Detail is { Length: > 0 } detail ? $"{by} {detail}" : by, e.By, computer: After(@" on (\S+?)[.,:]?(?: |$)")),
             _ => null,
         };
     }
+
+    // A job, a tool, a wake-up, a WMI query, or a network block that someone ran on a computer and that went through.
+    private static bool OnComputer(ActivityEntry e) => e.Result != "failed" && e.By != Product.Title && !e.By.StartsWith("The client on ", StringComparison.Ordinal)
+        && (e.Action is "job.run" or "job.cancel" or "client.block" or "client.unblock" or "devices.wake" or "devices.wmi" || e.Action.StartsWith("tools.", StringComparison.Ordinal));
 
     private static readonly Dictionary<string, string> KindWord = new() { ["user"] = "user", ["group"] = "group", ["computer"] = "computer", ["ou"] = "OU" };
 

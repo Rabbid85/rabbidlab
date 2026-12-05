@@ -314,6 +314,7 @@ app.MapPrintQueuesApi();
 app.MapEventAlertsApi();
 app.MapWatchingApi();
 app.MapNetBlocksApi();
+app.MapClientSessionsApi();
 app.MapDcSettingsApi();
 app.MapNetworkApi();
 app.MapUserKeys();

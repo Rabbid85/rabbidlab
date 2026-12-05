@@ -3,6 +3,10 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.507', [
+    'Alerts: three more things an alert can be for, in New alert with the rest. Someone signs in to or out of a computer (Devices), told by its client as it happens, from client 1.1.507. An action is run on a computer (Rabbid Lab): a job, a script, the command line, files, the registry, or blocking its network. Many commands from one person (Rabbid Lab): 20 actions in 10 minutes to start with.',
+    'Devices: sign-ins and sign-outs are on the Activity tab of a computer.',
+  ]],
   ['1.1.506', [
     'Devices: Block network cuts a computer off from the network and the internet, and Unblock network opens it again. It is in both Actions menus, as a switch under Network in the side panel of a computer, and on a new Blocked tab. A blocked computer stays connected to Rabbid Lab, so it can still be worked on and unblocked, and the block stays through a restart. Clients from 1.1.506.',
     'A blocked computer that is out of contact is unblocked as soon as it is back. Until then it is unblocked at the computer with its uninstall code, or by an administrator of the computer after 24 hours without the server. The person at a blocked computer sees a window that says IT blocked the network.',
@@ -1633,6 +1637,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.507': ['2026-12-05', 'update', 'Alerts: sign-ins, actions, many commands'],
   '1.1.506': ['2026-12-05', 'update', 'Devices: block the network of a computer'],
   '1.1.505': ['2026-12-05', 'update', 'Devices: watched programs'],
   '1.1.504': ['2026-12-04', 'update', 'Alerts: a banner until acknowledged'],

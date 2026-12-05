@@ -46,6 +46,18 @@ internal static class Machine
         return found.Count == 0 ? null : string.Join(", ", found.Distinct(StringComparer.OrdinalIgnoreCase));
     }
 
+    /// <summary>Who is signed in to a session, as DOMAIN\name; null for nobody.</summary>
+    public static string? UserOf(int session)
+    {
+        var user = Ask(session, UserName);
+        if (string.IsNullOrEmpty(user))
+        {
+            return null;
+        }
+        var domain = Ask(session, DomainName);
+        return string.IsNullOrEmpty(domain) ? user : $"{domain}\\{user}";
+    }
+
     /// <summary>The session of someone signed in (DOMAIN\name), or of the first person signed in when no name is given; null for none.</summary>
     public static int? SessionOf(string? user)
     {
