@@ -101,6 +101,16 @@
   };
   // What has left the page lets go of its listeners now, not when one of them next fires.
   const sweep = () => lives.forEach((l) => l.gone());
+  // A loop laid on a banner (snow, rain, drifting cloud) steps 30 times a second, as the beat does, so the screen is drawn
+  // for it 30 times a second and not once for every refresh. Its animation is given the steps as it starts.
+  const RATE = 30;
+  document.addEventListener('animationstart', (e) => {
+    if (!e.target.closest?.('[data-live]')) return;
+    e.target.getAnimations().forEach((a) => {
+      const t = a.effect.getComputedTiming();
+      if (t.iterations === Infinity && t.duration > 0) a.effect.updateTiming({ easing: `steps(${Math.max(2, Math.round((t.duration / 1000) * RATE))}, end)` });
+    });
+  }, true);
   // The beat: one timer for every banner. beat(el, fn, every): fn(now, box, n) runs every `every` steps of 33 ms while el
   // is on the page and can be seen; box is where el is in the window, n the step's number. All of a step's drawing is
   // done together, so the page works once for it. With nothing to be seen the timer stops; stir starts it again.
