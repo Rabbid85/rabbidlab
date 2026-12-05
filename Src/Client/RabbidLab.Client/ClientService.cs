@@ -134,8 +134,9 @@ internal sealed class ClientService : ServiceBase
                     // Said next round.
                 }
             }
-            // The window's ring counts down to the next round; Check in now (Pipe) starts it at once.
-            var next = DateTime.UtcNow + Status.Every(status.State);
+            // The window's ring counts down to the next round; Check in now (Pipe) starts it at once. A network block that
+            // just came or went is told to the server straight away.
+            var next = DateTime.UtcNow + (NetBlock.TakeChanged() ? TimeSpan.FromSeconds(3) : Status.Every(status.State));
             try
             {
                 status.Next = next;

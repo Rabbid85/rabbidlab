@@ -70,6 +70,12 @@ internal sealed class Status
     [DataMember(Name = "updated")] public DateTime? Updated { get; set; }
     [DataMember(Name = "serviceStarted")] public DateTime? ServiceStarted { get; set; }
 
+    // The network block (NetBlock): whether this computer is cut off, since when, and whether an administrator of it may
+    // unblock it now (a day without the server).
+    [DataMember(Name = "blocked")] public bool Blocked { get; set; }
+    [DataMember(Name = "blockedSince")] public DateTime? BlockedSince { get; set; }
+    [DataMember(Name = "adminUnblock")] public bool AdminUnblock { get; set; }
+
     private static string Path => Folder.File("status.json");
 
     /// <summary>A few words for the tray icon and the console.</summary>
@@ -90,6 +96,7 @@ internal sealed class Status
     public Status Save()
     {
         Logbook.Fill(this);
+        NetBlock.Fill(this);
         var temp = Path + ".tmp";
         using (var file = File.Create(temp))
         {

@@ -16,7 +16,7 @@ public static class Tiers
     [
         Permissions.SeatsActions, Permissions.SeatsInstalls, Permissions.ScriptsRun, Permissions.ScriptsEdit, Permissions.Workflows, Permissions.SeatsWmi, Permissions.SeatsRemove,
         Permissions.SeatsTiers, Permissions.WindowsCreate, Permissions.WindowsChange, Permissions.WindowsDelete, Permissions.Processes, Permissions.Services, Permissions.Shell, Permissions.Events,
-        Permissions.Files, Permissions.Registry, Permissions.Drives, Permissions.Screen,
+        Permissions.Files, Permissions.Registry, Permissions.Drives, Permissions.Screen, Permissions.SeatsBlock,
     ];
 
     /// <summary>The tier a computer gets by itself: 0 for a Windows Server, 2 for everything else.</summary>

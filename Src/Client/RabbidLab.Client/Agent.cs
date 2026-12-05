@@ -70,6 +70,9 @@ internal sealed class Agent
                     Computer = Machine.Name, Os = Machine.Os, Version = Version, User = Machine.Users(),
                     Code = check?.Substring(check.IndexOf(':') + 1), CodeUsed = Removal.CodeUsed, Problems = problems,
                     Disks = Inventory.Drives(),
+                    Dc = Machine.DomainController,
+                    Blocked = NetBlock.Blocked, BlockedSince = NetBlock.Since?.ToString("o", System.Globalization.CultureInfo.InvariantCulture), BlockedWhy = NetBlock.Why,
+                    Opened = NetBlock.Opened?.How, OpenedAt = NetBlock.Opened?.At,
                 },
                 me.Key, stop).ConfigureAwait(false);
             if (answered == HttpStatusCode.OK && problems is not null)
@@ -101,6 +104,7 @@ internal sealed class Agent
             Logbook.CheckedIn();
             Logbook.From(answer.Lab, answer.Help);
             Watch.Follow(answer.Approved ? answer.Watch : null);
+            NetBlock.Follow(answer.Approved ? answer.Block : null, answer.BlockWhy);
             await KeepIcon(api, me, answer.Lab, stop).ConfigureAwait(false);
             Lock(status, joined, Removal.Parse(answer.RemovalUntil));
             if (answer.Uninstall)
@@ -168,6 +172,12 @@ internal sealed class Agent
         try
         {
             var why = Removal.Apply(joined, until);
+            // The days without the server are up and the uninstall lock lets go: so does a network block, or uninstalling
+            // the client then would leave the computer cut off with nothing to open it.
+            if (why == Unlocked.Offline)
+            {
+                NetBlock.LetGo();
+            }
             status.Locked = why == Unlocked.Locked;
             status.RemovalUntil = why == Unlocked.ByServer ? until : why == Unlocked.ByCode ? Removal.CodeUntil : null;
             status.Unlocked = why == Unlocked.ByCode ? Status.ByCode : why == Unlocked.Offline ? Status.ByOffline : null;

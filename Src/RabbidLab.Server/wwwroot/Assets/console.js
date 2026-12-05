@@ -3,6 +3,12 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.506', [
+    'Devices: Block network cuts a computer off from the network and the internet, and Unblock network opens it again. It is in both Actions menus, as a switch under Network in the side panel of a computer, and on a new Blocked tab. A blocked computer stays connected to Rabbid Lab, so it can still be worked on and unblocked, and the block stays through a restart. Clients from 1.1.506.',
+    'A blocked computer that is out of contact is unblocked as soon as it is back. Until then it is unblocked at the computer with its uninstall code, or by an administrator of the computer after 24 hours without the server. The person at a blocked computer sees a window that says IT blocked the network.',
+    'Watched programs: an entry can block the network of the computer when its program is seen starting or running. Never on a domain controller, and never on the Rabbid Lab server.',
+    'Roles: Block network is a new permission, under Devices. Remove-RabbidLabClient.ps1 takes a block away too.',
+  ]],
   ['1.1.505', [
     'Devices: Watched programs is a new tab beside Computers. Each client looks for the programs on the list as they start, are installed or their file arrives, matched by file name, the name or publisher stored in the file, text inside it, its hash or its command line, so a renamed copy is still seen. A program can be ended as it starts. Mimikatz, Rubeus and LaZagne are on the list to start with.',
     'Alerts: A watched program is seen is a new alert under Devices. To start with it is critical and goes to the Console banner. An alert that names one program takes the place of the one for any program.',
@@ -1627,6 +1633,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.506': ['2026-12-05', 'update', 'Devices: block the network of a computer'],
   '1.1.505': ['2026-12-05', 'update', 'Devices: watched programs'],
   '1.1.504': ['2026-12-04', 'update', 'Alerts: a banner until acknowledged'],
   '1.1.503': ['2026-12-04', 'fix', 'Banner: less work while it snows'],
@@ -4299,7 +4306,8 @@ const RELEASE_INFO = {
   const ERR_AREA = { update: 'Client update', 'windows-update': 'Windows Update', inventory: 'Inventory', connection: 'Server connection', orders: 'Jobs and commands', client: 'Client', 'group policy': 'Group Policy', watch: 'Watched programs' };
   // State's pill; Waking for a few minutes after Wake (devices.js), until it comes online.
   const stateLabel = (c) => (stateOf(c) === 'offline' && dvHooks.waking?.(c) ? 'Waking' : STATE[stateOf(c)]);
-  const stateCell = (c) => (stateLabel(c) === 'Waking' ? '<span class="state waiting">Waking</span>' : `<span class="state ${stateOf(c)}">${STATE[stateOf(c)]}</span>`);
+  // A computer whose network is blocked says that first (netblock.js): it is the state someone has to do something about.
+  const stateCell = (c) => dvHooks.netState?.(c) || (stateLabel(c) === 'Waking' ? '<span class="state waiting">Waking</span>' : `<span class="state ${stateOf(c)}">${STATE[stateOf(c)]}</span>`);
   let seatPanel = null; // draws the computer open in the side panel again, once that's set up
   let seatOn = null; // opens a computer's side panel on one of its tabs
   // What devices.js adds to this page: more lists (Scripts, Jobs, Workflows), the ticks on computers and what Actions
@@ -4938,8 +4946,10 @@ const RELEASE_INFO = {
       const card = wired.find((n) => n.wakeOff != null);
       const off = !wired.length ? null : inv?.fastStartup ? ['Blocked by Fast startup', fix] : card ? (card.wakeOff ? ['Enabled in Windows', ''] : ['Disabled on the network adapter', fix]) : null;
       const how = wol[1] || off?.[1] || '';
-      const network = seat.server || !inv ? '' : !inv.nics ? section('Network', none('Network adapters appear here with client 1.1.195 or later.'))
-        : section('Network', facts2([...inv.nics.map((n) => [n.name || (n.kind === 'wifi' ? 'Wi-Fi' : 'Ethernet'), [n.mac, n.ip].filter(Boolean).join(' · ')]),
+      // Block network, a switch over the adapters (netblock.js): there for a computer that has sent no inventory yet, too.
+      const netSwitch = dvHooks.seatNet?.(seat) || '';
+      const network = seat.server || (!inv && !netSwitch) ? '' : !inv ? section('Network', netSwitch) : !inv.nics ? section('Network', netSwitch + none('Network adapters appear here with client 1.1.195 or later.'))
+        : section('Network', netSwitch + facts2([...inv.nics.map((n) => [n.name || (n.kind === 'wifi' ? 'Wi-Fi' : 'Ethernet'), [n.mac, n.ip].filter(Boolean).join(' · ')]),
           [off ? 'Wake from sleep' : 'Wake-on-LAN', wol[0]], off && ['Wake from shutdown', off[0]]])
           + (how ? `<p class="dw-how">${esc(how)}</p>` : ''));
       // This server without the client: putting it on gives it everything the other computers have.
@@ -4962,14 +4972,14 @@ const RELEASE_INFO = {
       // Its name with what can be done to it at the end (Approve, then Actions), and under it the facts looked at first.
       const model = [inv?.manufacturer, inv?.model].filter(Boolean).join(' ');
       const missing = inv?.missingChecked ? inv.missing.filter((u) => !u.definition).length : null;
-      const strip = [['State', `<span class="state ${stateLabel(seat) === 'Waking' ? 'waiting' : st}">${seat.server ? 'This server' : stateLabel(seat)}</span>`],
+      const strip = [['State', dvHooks.netState?.(seat) || `<span class="state ${stateLabel(seat) === 'Waking' ? 'waiting' : st}">${seat.server ? 'This server' : stateLabel(seat)}</span>`],
         seat.server ? null : ['Signed in', seat.user ? esc(seat.user) : '<span class="muted">None</span>'], ['Operating system', esc(seat.os || 'Unknown')],
         seat.server || seat.tier == null ? null : ['Tier', `Tier ${seat.tier}`],
         seat.server || missing === null ? null : ['Updates', missing ? `<span class="state waiting">${missing} missing</span>` : '<span class="state">Up to date</span>'],
         seat.server ? null : ['Last seen', esc(ago(seat.lastSeen))]].filter(Boolean).map(([l, v]) => `<div><span class="l">${l}</span><span class="v">${v}</span></div>`).join('');
       const html = `<div class="dw-head"><span class="pic dw-pic">${svg(seat.server ? 'server' : 'monitor')}</span><div class="dw-name"><h2 id="dw-title">${esc(seat.computer)}</h2>`
         + `${model ? `<p>${esc(model)}</p>` : ''}</div>${acts ? `<div class="dw-do">${acts}</div>` : ''}${closeX}</div>`
-        + `<div class="dw-strip">${strip}</div>${tabs}${pane}`;
+        + `<div class="dw-strip">${strip}</div>${dvHooks.seatNote?.(seat) || ''}${tabs}${pane}`;
       // Devices read again with nothing new for this computer: the panel stays as it is.
       if (dvLive && html === seatDrawn.html && seatDrawn.head && panel.body.contains(seatDrawn.head)) return;
       panel.body.innerHTML = html;

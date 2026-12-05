@@ -99,12 +99,16 @@ internal static class Orders
                 }
                 continue;
             }
-            // Reads (sensors, WMI queries), wake-ups and the live tools go ahead whatever Group Policy says about account changes.
-            var answer = SeatChecks.Is(order) ? SeatChecks.Do(order) : Wmi.Is(order) ? Wmi.Do(order) : Wake.Is(order) ? Wake.Do(order) : Tools.Is(order) ? Tools.Do(order) : Events.Is(order) ? Events.Do(order)
+            // Reads (sensors, WMI queries), wake-ups, the live tools and the network block go ahead whatever Group Policy says about account changes.
+            var answer = SeatChecks.Is(order) ? SeatChecks.Do(order) : Wmi.Is(order) ? Wmi.Do(order) : Wake.Is(order) ? Wake.Do(order) : NetBlock.Is(order) ? NetBlock.Do(order) : Tools.Is(order) ? Tools.Do(order) : Events.Is(order) ? Events.Do(order)
                 : Files.Is(order) ? Files.Do(order) : Hives.Is(order) ? Hives.Do(order) : Drives.Is(order) ? Drives.Do(order) : Screenshot.Is(order) ? Screenshot.Do(order) : now.AccountChanges ? Do(order)
                 : AccountAnswer.Failed(order.Id, $"Account changes are disabled by Group Policy on {Machine.Name}.");
             answer.Id = order.Id;
             await Answer(api, answer, key, stop).ConfigureAwait(false);
+            if (NetBlock.Is(order) && answer.Ok)
+            {
+                NetBlock.Ordered(order.Action == AccountOrder.NetBlock);
+            }
         }
         return TimeSpan.Zero;
     }

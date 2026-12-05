@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.506 (2026-12-05)
+
+- Devices: Block network cuts a computer off from the network and the internet, and Unblock network opens it again. It is in both Actions menus, as a switch under Network in the side panel of a computer, and on a new Blocked tab. A blocked computer stays connected to Rabbid Lab, so it can still be worked on and unblocked, and the block stays through a restart. Clients from 1.1.506.
+- A blocked computer that is out of contact is unblocked as soon as it is back. Until then it is unblocked at the computer with its uninstall code, or by an administrator of the computer after 24 hours without the server. The person at a blocked computer sees a window that says IT blocked the network.
+- Watched programs: an entry can block the network of the computer when its program is seen starting or running. Never on a domain controller, and never on the Rabbid Lab server.
+- Roles: Block network is a new permission, under Devices. Remove-RabbidLabClient.ps1 takes a block away too.
+
 ## 1.1.505 (2026-12-05)
 
 - Devices: Watched programs is a new tab beside Computers. Each client looks for the programs on the list as they start, are installed or their file arrives, matched by file name, the name or publisher stored in the file, text inside it, its hash or its command line, so a renamed copy is still seen. A program can be ended as it starts. Mimikatz, Rubeus and LaZagne are on the list to start with.

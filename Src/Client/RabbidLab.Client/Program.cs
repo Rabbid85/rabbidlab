@@ -83,6 +83,13 @@ internal static class Program
             Application.Run(new UnlockWindow());
             return 0;
         }
+        if (args.Length == 1 && args[0] == "--unblock")
+        {
+            // Unblock as an administrator, after a day without the server. The client's window starts this as an administrator.
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            return BlockedWindow.RunAsAdministrator();
+        }
         if (args.Length == 1 && args[0] == "--check-in")
         {
             try
@@ -103,7 +110,7 @@ internal static class Program
             }
         }
         // Not one of the ways it runs: nothing is started.
-        Console.Error.WriteLine("Usage: RabbidLab-Client [--tray | --service | --check-in | --unlock | --join <server> <fingerprint>]");
+        Console.Error.WriteLine("Usage: RabbidLab-Client [--tray | --service | --check-in | --unlock | --unblock | --join <server> <fingerprint>]");
         return 2;
     }
 }

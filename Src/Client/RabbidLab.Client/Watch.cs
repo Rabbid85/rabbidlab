@@ -37,6 +37,9 @@ internal sealed class WatchProgram
     [DataMember(Name = "install")] public bool Install { get; set; }
     [DataMember(Name = "arrive")] public bool Arrive { get; set; }
     [DataMember(Name = "end")] public bool End { get; set; }
+
+    /// <summary>This computer's network is blocked when it is seen starting or running (NetBlock).</summary>
+    [DataMember(Name = "block")] public bool Block { get; set; }
     [DataMember(Name = "matches")] public List<WatchWay> Matches { get; set; } = new();
 }
 
@@ -63,6 +66,7 @@ internal sealed class SeenReport
     [DataMember(Name = "value")] public string Value { get; set; } = "";
     [DataMember(Name = "ended")] public bool Ended { get; set; }
     [DataMember(Name = "endProblem", EmitDefaultValue = false)] public string? EndProblem { get; set; }
+    [DataMember(Name = "blocked")] public bool Blocked { get; set; }
     [DataMember(Name = "at")] public string At { get; set; } = "";
 }
 
@@ -368,6 +372,7 @@ internal static class Watch
                     report.EndProblem = End(handle, canEnd, gone, name);
                     report.Ended = report.EndProblem is null;
                 }
+                report.Blocked = program.Block && NetBlock.BySighting(program.Name);
                 report.Hash = path is null ? null : WatchFiles.HashOf(path, now.Need);
                 report.User = handle == IntPtr.Zero ? AccountOf(seen.Sid) : OwnerOf(handle) ?? AccountOf(seen.Sid);
                 Report(report);

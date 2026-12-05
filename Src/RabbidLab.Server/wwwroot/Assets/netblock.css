@@ -1,0 +1,29 @@
+/* Blocking a computer's network (netblock.js). The menus, the side panel, the switch and the confirm window are the
+   app's own; the block window, the note in the panel and the switch's line are here. */
+
+/* The block window: the question, one line, a plain box for the reason, three short quiet lines. */
+.nb-dialog { width: min(460px, calc(100vw - 32px)); }
+.nb-dialog h2 { font-size: 19px; }
+.nb-dialog .dialog-foot { gap: 10px; margin-top: 22px; }
+.nb-why { display: block; box-sizing: border-box; width: 100%; height: 38px; margin: 14px 0 0; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: #0C0E17; color: var(--title); font: inherit; font-size: 13.5px; }
+.nb-why:focus { outline: none; border-color: var(--accent-line); }
+.nb-why::placeholder { color: var(--muted); }
+.nb-few { display: grid; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.nb-few li { display: grid; grid-template-columns: 15px minmax(0, 1fr); align-items: start; gap: 10px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.nb-few svg { width: 15px; height: 15px; margin-top: 1px; }
+.nb-skip { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+
+/* In a computer's panel, under its facts: that it is blocked, since when, by whom and why, and the way back. */
+.nb-note { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 14px; margin: 20px 0 0; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--red) 45%, transparent);
+  border-radius: 12px; background: color-mix(in srgb, var(--red) 7%, transparent); }
+.nb-note > svg { width: 20px; height: 20px; color: var(--red); }
+.nb-note b { color: var(--title); font-size: 14px; font-weight: 700; }
+.nb-note p { margin: 3px 0 0; color: var(--text); font-size: 13px; line-height: 1.45; }
+.nb-note p + p { color: var(--muted); }
+
+/* Under Network: the switch on a line of its own, over the adapters. */
+.nb-sw { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; margin: 0 0 14px; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
+.nb-sw:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.nb-sw > div { display: grid; gap: 3px; min-width: 0; }
+.nb-sw b { color: var(--title); font-size: 13.5px; font-weight: 600; }
+.nb-sw div span { color: var(--muted); font-size: 12.5px; line-height: 1.45; }

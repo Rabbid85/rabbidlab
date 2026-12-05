@@ -207,7 +207,7 @@ internal sealed class ClientWindow : Form
     private string Title => Words(s);
 
     /// <summary>The state in a word or two, for the window, the tray icon's menu and its hint: never the server's name.</summary>
-    public static string Words(Status s) => s.State switch
+    public static string Words(Status s) => s.Blocked ? "Network blocked" : s.State switch
     {
         Status.Connected => "Connected",
         Status.Waiting => "Waiting for approval",
@@ -241,6 +241,11 @@ internal sealed class ClientWindow : Form
     private string[] Lead()
     {
         string At(DateTime? utc) => utc is { } t ? t.ToLocalTime().ToString("h:mm tt", CultureInfo.CurrentCulture) : "";
+        // Its network is blocked: that, whatever else is so, and the ways back are the buttons.
+        if (s.Blocked)
+        {
+            return new[] { s.AdminUnblock ? BlockedWindow.Gone : BlockedWindow.Says };
+        }
         return s.State switch
         {
             Status.Connected => new[] { $"Checked in at {At(s.CheckedIn)}.", "The ring counts down to the next." },
@@ -410,6 +415,19 @@ internal sealed class ClientWindow : Form
     private List<(string Label, string Id, Action Click, bool Primary)> Buttons()
     {
         var list = new List<(string, string, Action, bool)>();
+        if (s.Blocked)
+        {
+            list.Add(("Unblock with a code", "code", () => new UnblockWindow(Lab).Show(), true));
+            if (s.AdminUnblock)
+            {
+                list.Add(("Unblock as an administrator", "admin", BlockedWindow.AsAdministrator, false));
+            }
+            if (s.State == Status.Connected && s.Help is { On: true })
+            {
+                list.Add(("Ask IT for help", "ask", Ask, false));
+            }
+            return list;
+        }
         switch (s.State)
         {
             case Status.Connected or Status.Waiting:
@@ -436,6 +454,18 @@ internal sealed class ClientWindow : Form
         var u = box.Width / 120f;
         var c = new RectangleF(box.X + 10 * u, box.Y + 10 * u, 100 * u, 100 * u);
         var now = DateTime.UtcNow;
+        if (s.Blocked)
+        {
+            // Network blocked: the ring whole and red, a lock in it, as the window that came up when it was blocked.
+            using (var fill = new SolidBrush(Color.FromArgb(18, ink.Bad)))
+            using (var line = new Pen(Color.FromArgb(190, ink.Bad), 3 * u))
+            {
+                g.FillEllipse(fill, c);
+                g.DrawEllipse(line, c);
+            }
+            Glyphs.Draw(g, "lock", new RectangleF(box.X + 41 * u, box.Y + 41 * u, 38 * u, 38 * u), ink.Bad, 1.7f);
+            return;
+        }
         var counting = s.State is Status.Connected or Status.Unreachable;
         using (var track = new Pen(ink.Ring, 3 * u))
         {

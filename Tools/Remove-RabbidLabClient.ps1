@@ -5,8 +5,9 @@ Takes the Rabbid Lab client off a computer when its server is gone.
 .DESCRIPTION
 The client can only be uninstalled when its Rabbid Lab server allows it (Devices, Uninstall now) or with the
 computer's uninstall code. If the server was removed first, nothing can allow it any more. This script clears the
-lock and uninstalls the client. It needs administrator rights on the computer, and it leaves a line in the
-computer's Application event log.
+lock and uninstalls the client. If the client had blocked the computer's network (Devices, Block network), the block is
+taken away too, also on a computer whose client is already gone. It needs administrator rights on the computer, and it
+leaves a line in the computer's Application event log.
 
 If the server still exists, use Uninstall now in Devices instead.
 
@@ -85,6 +86,45 @@ $work = {
             throw 'This needs administrator rights. Start PowerShell with Run as administrator.'
         }
 
+        # A network block the client put on (Devices, Block network) stays in Windows when the client goes: it is taken
+        # away first, by the same keys the client uses (its NetBlock.cs). Nothing happens when there is none.
+        $unblocked = $false
+        try {
+            if (-not ('RabbidLabNet' -as [type])) {
+                Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class RabbidLabNet {
+    [DllImport("fwpuclnt.dll")] static extern uint FwpmEngineOpen0(IntPtr server, uint authn, IntPtr identity, IntPtr session, out IntPtr engine);
+    [DllImport("fwpuclnt.dll")] static extern uint FwpmEngineClose0(IntPtr engine);
+    [DllImport("fwpuclnt.dll")] static extern uint FwpmFilterDeleteByKey0(IntPtr engine, ref Guid key);
+    [DllImport("fwpuclnt.dll")] static extern uint FwpmSubLayerDeleteByKey0(IntPtr engine, ref Guid key);
+    [DllImport("fwpuclnt.dll")] static extern uint FwpmProviderDeleteByKey0(IntPtr engine, ref Guid key);
+    // How many of the client's rules were there and are gone; -1 when Windows' filtering engine would not open.
+    public static int Clear() {
+        IntPtr engine;
+        if (FwpmEngineOpen0(IntPtr.Zero, 10, IntPtr.Zero, IntPtr.Zero, out engine) != 0) return -1;
+        var removed = 0;
+        try {
+            for (var n = 0; n < 64; n++) {
+                var key = new Guid(0xb0b2a6f4, 0x52c1, 0x4d0e, 0x9c, 0x7e, 0x5a, 0x1f, 0x3c, 0x8d, 0x7f, (byte) n);
+                if (FwpmFilterDeleteByKey0(engine, ref key) == 0) removed++;
+            }
+            var layer = new Guid("b0b2a6f4-52c1-4d0e-9c7e-5a1f3c8d7e11");
+            if (FwpmSubLayerDeleteByKey0(engine, ref layer) == 0) removed++;
+            var owner = new Guid("b0b2a6f4-52c1-4d0e-9c7e-5a1f3c8d7e10");
+            FwpmProviderDeleteByKey0(engine, ref owner);
+        }
+        finally { FwpmEngineClose0(engine); }
+        return removed;
+    }
+}
+'@
+            }
+        }
+        catch { }
+        $unblock = { try { [RabbidLabNet]::Clear() -gt 0 } catch { $false } }
+
         if ($product) {
             # The service first: while it runs, it locks the uninstall again every minute.
             $service = Get-Service RabbidLabClient -ErrorAction SilentlyContinue
@@ -100,6 +140,8 @@ $work = {
             }
             # The tray icons too, so nothing holds the program's file open.
             Get-Process RabbidLab-Client -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            # With the service stopped, nothing puts a block back.
+            $unblocked = & $unblock
 
             # What ties the client to its server goes, then the mark its installer looks for is set.
             $key = $hklm.CreateSubKey($keyPath)
@@ -115,6 +157,7 @@ $work = {
             }
             $out.Result = 'Removed'
             if ($msi.ExitCode -eq 3010) { $out.Detail = 'Windows wants a restart to finish' }
+            if ($unblocked) { $out.Detail = ("$($out.Detail). Its network was blocked and is unblocked").TrimStart('.', ' ') }
             try {
                 if (-not [Diagnostics.EventLog]::SourceExists('Rabbid Lab Client')) { [Diagnostics.EventLog]::CreateEventSource('Rabbid Lab Client', 'Application') }
                 [Diagnostics.EventLog]::WriteEntry('Rabbid Lab Client', "The Rabbid Lab client was removed from this computer with Remove-RabbidLabClient.ps1 by $($me.Name). It was connected to $($out.Server).", 'Warning', 4101)
@@ -122,7 +165,10 @@ $work = {
             catch { }
         }
         else {
+            # A client taken off while its network was blocked leaves the block behind: it goes now.
+            $unblocked = & $unblock
             $out.Result = 'Not installed'
+            if ($unblocked) { $out.Detail = 'Its network was still blocked by the client that was here, and is unblocked' }
         }
 
         # What the client's installer keeps for a reinstall: it points at the server that's gone.

@@ -436,7 +436,7 @@
   // for is greyed out, and a computer nothing reaches says View only.
   const reaches = (perm, c) => has(perm) && (R.me()?.tiers?.[perm] ?? 0) <= (c.tier ?? 2);
   D.reaches = reaches;
-  const TAKES = { script: ['seats.scripts.run', 'seats.scripts.edit'], wmi: ['seats.wmi'], install: ['seats.installs'], remove: ['seats.remove'], tier: ['seats.tiers'] }; // the rest: seats.actions
+  const TAKES = { script: ['seats.scripts.run', 'seats.scripts.edit'], wmi: ['seats.wmi'], install: ['seats.installs'], remove: ['seats.remove'], tier: ['seats.tiers'], block: ['seats.block'], unblock: ['seats.block'] }; // the rest: seats.actions
   const FREE = ['approve', 'export', 'clear', 'here'];
   const above = (act, on) => on.some((c) => !c.server && (c.approved || act === 'remove' || act === 'tier') && !(TAKES[act] || ['seats.actions']).some((p) => reaches(p, c)));
   const gate = (items, on) => items.map((e) => (e === '-' ? e : e.sub ? { ...e, sub: gate(e.sub, on) } : FREE.includes(e.act) || !above(e.act, on) ? e : { ...e, disabled: true, hint: 'Above your tier' }));
@@ -454,6 +454,8 @@
       ...group('Sessions', acts ? [E('lock', 'Lock…'), E('signout', 'Sign out all users…'), E('message', 'Send a message…')] : []),
       ...group('Run', [...(canScripts() ? [E('script', 'Run script…')] : []), ...(has('seats.wmi') ? [E('wmi', 'Run WMI query…')] : []), ...(acts ? [E('gpupdate', 'Run gpupdate…')] : [])]),
       ...group('Install', [...(acts ? [E('updates', 'Windows updates…'), E('check', 'Check for updates…'), E('client', 'Update client…', behind || '')] : []), ...(D.hooks.actItems?.(E) || [])]),
+      // Block network and Unblock network, under a line of their own (netblock.js).
+      ...(D.hooks.netItems?.(E, on) || []),
     ];
   };
   // Said over the menu when not every computer ticked takes everything in it.

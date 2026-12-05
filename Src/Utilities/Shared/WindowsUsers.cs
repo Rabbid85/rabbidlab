@@ -128,6 +128,10 @@ public sealed class AccountOrder
     /// <summary>A picture of a screen (the client's Screenshot.cs), taken in the session of whoever is signed in (FullName), screen Space.</summary>
     public const string Screen = "screen";
 
+    /// <summary>Cuts the computer off from the network but for its client, and opens it again (the client's NetBlock.cs). Name is the reason.</summary>
+    public const string NetBlock = "net-block";
+    public const string NetUnblock = "net-unblock";
+
     [DataMember(Name = "id")] public string? Id { get; set; }
     [DataMember(Name = "action")] public string? Action { get; set; }
     [DataMember(Name = "space")] public string? Space { get; set; }

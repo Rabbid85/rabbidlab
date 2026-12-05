@@ -10,6 +10,23 @@ internal static class Machine
 {
     public static string Name => Environment.MachineName;
 
+    /// <summary>Whether this computer is a domain controller, as Windows itself is told at setup (its product type).</summary>
+    public static bool DomainController
+    {
+        get
+        {
+            try
+            {
+                using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\ProductOptions");
+                return string.Equals(key?.GetValue("ProductType") as string, "LanmanNT", StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
+            {
+                return false;
+            }
+        }
+    }
+
     /// <summary>Such as Windows 11 Pro 24H2 (WindowsVersion, which the server uses for itself too).</summary>
     public static string Os => RabbidLab.Shared.WindowsVersion.Name();
 

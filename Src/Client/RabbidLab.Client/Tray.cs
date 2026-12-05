@@ -31,6 +31,8 @@ internal sealed class Tray : ApplicationContext
     private readonly EventWaitHandle signal = new(false, EventResetMode.AutoReset, ShowSignal);
     private readonly EventWaitHandle leave = new(false, EventResetMode.AutoReset, $@"Local\{LeaveName}");
     private ClientWindow? window;
+    private BlockedWindow? blockedWindow; // what came up when the network was blocked, while it's open
+    private DateTime? blockedShown; // the block it was shown for: once for each, and again for someone who signs in during it
     private Status? last;
     private Ink ink = Ink.Now(null);
     private string? drawn; // what the tray icon was last made for
@@ -135,6 +137,22 @@ internal sealed class Tray : ApplicationContext
         {
             Toast.Show(ink, lab, "This computer was approved and is now connected.");
         }
+        // The network was blocked: a window in the middle of the screen says so, once, and stays until it is closed.
+        // Unblocked: that window goes, and a notification says so.
+        if (now.Blocked && blockedShown != (now.BlockedSince ?? DateTime.MinValue))
+        {
+            blockedShown = now.BlockedSince ?? DateTime.MinValue;
+            blockedWindow?.Close();
+            blockedWindow = new BlockedWindow(lab, now.AdminUnblock);
+            blockedWindow.FormClosed += (_, _) => blockedWindow = null;
+            blockedWindow.Show();
+        }
+        else if (!now.Blocked && last?.Blocked == true)
+        {
+            blockedShown = null;
+            blockedWindow?.Close();
+            Toast.Show(ink, lab, "This computer's network is unblocked.");
+        }
         last = now;
         if (window is { IsDisposed: false, Visible: true })
         {
@@ -145,7 +163,7 @@ internal sealed class Tray : ApplicationContext
     // The tray icon (and the window's) made again when the state, the accent, the light or the lab's icon changed.
     private void Mark(Status now)
     {
-        var tone = now.State switch
+        var tone = now.Blocked ? "bad" : now.State switch
         {
             Status.Connected => "ok",
             Status.Waiting or Status.Starting or Status.Refused => "warn",

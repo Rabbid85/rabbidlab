@@ -313,6 +313,7 @@ app.MapOffboardingApi();
 app.MapPrintQueuesApi();
 app.MapEventAlertsApi();
 app.MapWatchingApi();
+app.MapNetBlocksApi();
 app.MapDcSettingsApi();
 app.MapNetworkApi();
 app.MapUserKeys();

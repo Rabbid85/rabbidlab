@@ -29,7 +29,7 @@
   const programOf = (id) => list().find((p) => p.id === id);
   const load = async () => { got = await get('/api/devices/watch'); };
   const where = (p) => (p.tier == null ? 'All computers' : `Tier ${p.tier}`);
-  const does = (p) => (p.end ? 'End the program' : 'Nothing');
+  const does = (p) => [p.end && 'End the program', p.block && 'Block network'].filter(Boolean).join(', ') || 'Nothing';
   const whenSeen = (p) => [p.start && 'it starts', p.install && 'it is installed', p.arrive && 'its file arrives'].filter(Boolean);
   const either = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`);
   const ms = (iso) => (iso ? new Date(iso).getTime() : 0);
@@ -53,7 +53,7 @@
         cell: (p) => `<span class="ell">${esc(by(p.matches[0].by))}${p.matches.length > 1 ? ` <small class="muted">+${p.matches.length - 1} more</small>` : ''}</span>` },
       { key: 'value', label: 'Value', w: 170, on: true, nofilter: true, get: (p) => p.matches[0].value, text: (p) => p.matches.map((m) => m.value).join(', '), cell: (p) => `<span class="ell">${esc(p.matches[0].value)}</span>` },
       { key: 'tier', label: 'Computers', w: 120, on: true, filter: true, get: (p) => p.tier ?? -1, text: where, cell: (p) => esc(where(p)) },
-      { key: 'does', label: 'On the computer', w: 140, on: true, filter: true, get: does, cell: (p) => `<span class="ell${p.end ? '' : ' muted'}">${does(p)}</span>` },
+      { key: 'does', label: 'On the computer', w: 140, on: true, filter: true, get: does, cell: (p) => `<span class="ell${p.end || p.block ? '' : ' muted'}">${does(p)}</span>` },
       { key: 'to', label: 'Send to', w: 210, on: true, nofilter: true, get: (p) => p.sendTo.join(', '), cell: sent },
       { key: 'seen', label: 'Seen', w: 70, on: true, nofilter: true, get: (p) => p.seen, cell: (p) => (p.seen ? `<span class="num wp-hot">${p.seen.toLocaleString()}</span>` : '<span class="muted">0</span>') },
       { key: 'last', label: 'Last seen', w: 150, on: true, nofilter: true, get: (p) => ms(p.last), text: (p) => p.last || '', cell: (p) => (p.last ? `<span class="ell">${esc(when(p.last))}</span>` : '<span class="muted">Never</span>') },
@@ -159,7 +159,7 @@
 
   // --- A program in the side panel: what it matches, what is done, and every time it was seen -------------------
   let shown = null; // the program that's open
-  const done = (s) => (s.ended ? 'Ended' : s.endProblem ? 'Could not be ended' : 'Reported');
+  const done = (s) => [s.ended ? 'Ended' : s.endProblem ? 'Could not be ended' : s.blocked ? '' : 'Reported', s.blocked && 'Network blocked'].filter(Boolean).join(', ');
   const hit = (s) => `<div class="wp-hit" data-wp-pc="${esc(s.client)}"><b class="ell">${esc(s.computer)}</b><span class="ell">${esc(s.user || '')}</span><span class="ell">${esc(when(s.last))}</span>`
     + `<span class="ell">${HOW[s.how] || esc(s.how)}${s.times > 1 ? `, ${s.times} times` : ''}</span><span class="ell${s.ended ? '' : s.endProblem ? ' wp-hot' : ''}">${done(s)}</span>`
     + `<small class="ell">${esc([s.path, s.source && `from ${s.source}`, s.by && `matched by ${by(s.by).toLowerCase()} ${s.value}`, s.endProblem].filter(Boolean).join(' · '))}</small></div>`;
@@ -175,7 +175,8 @@
       + strip([['Matched', p.matches.length === 1 ? esc(by(p.matches[0].by)) : `${p.matches.length} ways`], ['Computers', esc(where(p))], ['On the computer', does(p)], ['Send to', esc(p.sendTo.join(', ') || 'Nobody')],
         ['Seen', p.seen === 1 ? '1 time' : `${p.seen.toLocaleString()} times`]])
       + section('What it matches', `<p class="dw-how">A program or file matches when any one of these does.</p>${facts(p.matches.map((m) => [by(m.by), `<span class="wp-val">${esc(m.value)}</span>`]))}`)
-      + section('When it is seen', `<p class="dw-how">When ${esc(either(words))} on a computer. ${p.end ? 'The client ends it as it starts, then reports it.' : 'The client reports it and does nothing else.'}</p>`
+      + section('When it is seen', `<p class="dw-how">When ${esc(either(words))} on a computer. ${p.end ? 'The client ends it as it starts, then reports it.' : p.block ? 'The client reports it.' : 'The client reports it and does nothing else.'}`
+        + `${p.block ? ` When it starts or is running, the client blocks the computer's network at once; it is unblocked under Devices, Blocked. A domain controller and the ${esc(R.app())} server are never blocked this way.` : ''}</p>`
         + (old.length ? `<p class="dw-how">${many(old.length)} ${old.length === 1 ? 'has' : 'have'} a client older than ${esc(got.needs)} and ${old.length === 1 ? 'does' : 'do'} not look for programs until the client updates.</p>` : ''))
       + section(`Seen <small>${seen.length}</small>`, seen.length ? `<div class="wp-hits"><div><span>Computer</span><span>Signed in</span><span>When</span><span>What</span><span>What was done</span></div>${seen.map(hit).join('')}</div>` : none('Not seen on any computer.'))
       + section('Modified', facts([['When', esc(when(p.changed))], p.by ? ['By', esc(p.by)] : null]));
@@ -226,7 +227,7 @@
     $('wp-title').textContent = p ? `Edit ${p.name}` : 'New program';
     $('wp-name').value = p?.name || '';
     $('wp-tier').value = p?.tier == null ? '' : String(p.tier);
-    for (const [id, value] of [['wp-start', p ? p.start : true], ['wp-install', p ? p.install : true], ['wp-arrive', p ? p.arrive : true], ['wp-end', p ? p.end : false]]) $(id).checked = value;
+    for (const [id, value] of [['wp-start', p ? p.start : true], ['wp-install', p ? p.install : true], ['wp-arrive', p ? p.arrive : true], ['wp-end', p ? p.end : false], ['wp-block', p ? p.block : false]]) $(id).checked = value;
     const to = (p ? p.sendTo : got.sendTo) || [];
     $('wp-alert-note').textContent = p ? `Its alert is sent to ${to.join(', ') || 'nobody'}. To change that, open its alert from its panel.`
       : `Its alert goes where the alert for watched programs is sent: ${to.join(', ') || 'nobody yet'}. To send this one somewhere else, give it an alert of its own on the Alerts page.`;
@@ -269,7 +270,7 @@
   $('wp-save').addEventListener('click', async () => {
     const tier = $('wp-tier').value;
     const form = { id: editing, name: $('wp-name').value.trim(), matches: ways.map((w) => ({ by: w.by, value: w.value.trim() })), tier: tier === '' ? null : Number(tier),
-      start: $('wp-start').checked, install: $('wp-install').checked, arrive: $('wp-arrive').checked, end: $('wp-end').checked };
+      start: $('wp-start').checked, install: $('wp-install').checked, arrive: $('wp-arrive').checked, end: $('wp-end').checked, block: $('wp-block').checked };
     $('wp-save').disabled = true;
     try {
       const made = await D.confirmed(() => send('/api/devices/watch', form));

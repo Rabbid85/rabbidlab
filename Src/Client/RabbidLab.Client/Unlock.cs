@@ -117,6 +117,11 @@ internal sealed class UnlockWindow : Form
                 return;
             }
             Journal.Write($"The uninstall code was entered on this computer by {WindowsIdentity.GetCurrent().Name}. Uninstalling the Rabbid Lab client is allowed until {until.ToLocalTime():g}.");
+            // The same code unblocks its network: uninstalled while blocked, the computer would stay cut off.
+            if (NetBlock.Blocked && NetBlock.Unblock(NetBlock.ByCode) is null)
+            {
+                Journal.Write("This computer's network was unblocked with its uninstall code.");
+            }
             told = Task.Run(Journal.TellServer);
             Done(until);
         }

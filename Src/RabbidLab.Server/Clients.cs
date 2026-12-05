@@ -56,6 +56,21 @@ public sealed class Client
     public string? TierBy { get; set; }
     public DateTime? TierAt { get; set; }
     public string? TierWhy { get; set; }
+
+    /// <summary>
+    /// Its network is blocked (NetBlocks.cs): since when, by whom and why; null while it is not. BlockSeen once its client
+    /// has said the block is in place. UnblockAsked while an unblock waits for a computer that is out of contact.
+    /// Unblocked is when it was last unblocked, so a block its client reports from before then is not taken up again.
+    /// </summary>
+    public DateTime? Blocked { get; set; }
+    public string? BlockedBy { get; set; }
+    public string? BlockedWhy { get; set; }
+    public bool BlockSeen { get; set; }
+    public DateTime? UnblockAsked { get; set; }
+    public DateTime? Unblocked { get; set; }
+
+    /// <summary>A domain controller, as its client says: blocking its network is warned about.</summary>
+    public bool Dc { get; set; }
 }
 
 /// <summary>An error a client ran into: where (update, windows-update, inventory, connection, orders, client), what, when first and last, how often.</summary>
@@ -342,6 +357,87 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
     }
 
     /// <summary>Puts a computer in a tier by hand, or with null back in the tier it gets by itself.</summary>
+    // --- The network block (NetBlocks.cs) ---------------------------------------------------------------------------------
+
+    public const string NetOpened = "opened";
+    public const string NetAdopted = "adopted";
+    public const string NetBlocked = "blocked";
+    public const string NetUnblocked = "unblocked";
+
+    private Client? Change(string id, Action<Client> change)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            if (f.Clients.FirstOrDefault(x => x.Id == id) is not { } c)
+            {
+                return null;
+            }
+            change(c);
+            Save(f);
+            return c;
+        }
+    }
+
+    private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
+    /// <summary>Blocked from here, or by its own client on a watched program: wanted from now, and not yet seen in place.</summary>
+    public Client? Block(string id, string by, string? why, bool seen = false) =>
+        Change(id, c => (c.Blocked, c.BlockedBy, c.BlockedWhy, c.BlockSeen, c.UnblockAsked) = (Now, by, string.IsNullOrWhiteSpace(why) ? null : why!.Trim(), seen, null));
+
+    public Client? BlockSeen(string id) => Change(id, c => c.BlockSeen = c.Blocked is not null);
+
+    /// <summary>Unblocked: nothing of the block is kept but when it ended.</summary>
+    public Client? Unblock(string id) => Change(id, c => (c.Blocked, c.BlockedBy, c.BlockedWhy, c.BlockSeen, c.UnblockAsked, c.Unblocked) = (null, null, null, false, null, Now));
+
+    /// <summary>An unblock for a computer that is out of contact: done when it is back.</summary>
+    public Client? UnblockWaits(string id) => Change(id, c => c.UnblockAsked = c.Blocked is null ? null : Now);
+
+    /// <summary>
+    /// What a check-in says of the computer's block, against what is kept: one of the Net words when something came of
+    /// it, or null. opened: it was unblocked at the computer (code or admin). since: when its client says it was blocked.
+    /// </summary>
+    public string? Network(string id, bool blocked, DateTime? since, string? why, string? opened, bool dc)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            if (f.Clients.FirstOrDefault(x => x.Id == id) is not { } c)
+            {
+                return null;
+            }
+            string? came = null;
+            var was = c.Dc;
+            c.Dc = dc;
+            if (opened is "code" or "admin" or "offline" && c.Blocked is not null)
+            {
+                (c.Blocked, c.BlockedBy, c.BlockedWhy, c.BlockSeen, c.UnblockAsked, c.Unblocked) = (null, null, null, false, null, Now);
+                came = NetOpened;
+            }
+            else if (c.Blocked is not null && c.UnblockAsked is not null && !blocked)
+            {
+                (c.Blocked, c.BlockedBy, c.BlockedWhy, c.BlockSeen, c.UnblockAsked, c.Unblocked) = (null, null, null, false, null, Now);
+                came = NetUnblocked;
+            }
+            else if (c.Blocked is not null && c.UnblockAsked is null && blocked && !c.BlockSeen)
+            {
+                c.BlockSeen = true;
+                came = NetBlocked;
+            }
+            else if (c.Blocked is null && blocked && since is { } at && (c.Unblocked is null || at > c.Unblocked))
+            {
+                // Its client blocked it by itself (a watched program was seen), since it was last unblocked from here.
+                (c.Blocked, c.BlockedBy, c.BlockedWhy, c.BlockSeen) = (at > Now ? Now : at, "The client", string.IsNullOrWhiteSpace(why) ? null : why!.Trim() is var w && w.Length > NetBlocks.MostWhy ? w[..NetBlocks.MostWhy] : w, true);
+                came = NetAdopted;
+            }
+            if (came is not null || was != dc)
+            {
+                Save(f);
+            }
+            return came;
+        }
+    }
+
     public Client? SetTier(string id, int? tier, string by, string? why)
     {
         lock (file.Gate)

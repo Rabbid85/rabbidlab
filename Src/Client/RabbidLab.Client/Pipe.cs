@@ -15,8 +15,9 @@ namespace RabbidLab.Client;
 [DataContract]
 internal sealed class PipeAsk
 {
-    /// <summary>checkin or help.</summary>
+    /// <summary>checkin, help, unblock (with the code) or unblock-admin.</summary>
     [DataMember(Name = "do")] public string Do { get; set; } = "";
+    [DataMember(Name = "code", EmitDefaultValue = false)] public string? Code { get; set; }
     [DataMember(Name = "help", EmitDefaultValue = false)] public HelpRequest? Help { get; set; }
 }
 
@@ -130,6 +131,8 @@ internal static class Pipe
                 answer = ask?.Do switch
                 {
                     "checkin" => CheckInNow(),
+                    "unblock" => NetBlock.WithCode(ask.Code, who),
+                    "unblock-admin" => NetBlock.AsAdmin(Administrator(pipe), who),
                     "help" when ask.Help is not null => await Help(ask.Help, who, stop).ConfigureAwait(false),
                     _ => new PipeAnswer { Error = "Not understood." },
                 };
@@ -162,6 +165,29 @@ internal static class Pipe
             // Gone already.
         }
     }
+
+    // Whether whoever is at the other end is an administrator of this computer with Windows' say-so (elevated): asked of
+    // Windows about the program that connected, never taken from what it sent.
+    private static bool Administrator(NamedPipeServerStream pipe)
+    {
+        var admin = false;
+        try
+        {
+            pipe.RunAsClient(() =>
+            {
+                using var them = WindowsIdentity.GetCurrent();
+                admin = new WindowsPrincipal(them).IsInRole(WindowsBuiltInRole.Administrator);
+            });
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // Windows won't say: not an administrator.
+        }
+        return admin;
+    }
+
+    /// <summary>The service's own nudge: the next round starts now (a network block came or went).</summary>
+    public static void Nudge() => CheckInNow();
 
     private static PipeAnswer CheckInNow()
     {

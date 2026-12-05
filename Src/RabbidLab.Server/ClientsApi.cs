@@ -93,6 +93,12 @@ public static class ClientsApi
             {
                 inventories.SetDisks(c.Id, disks);
             }
+            // Its network block: what it says of it against what is kept here, and what it is to do (NetBlocks).
+            if (c.Approved is not null && form.Blocked is not null)
+            {
+                NetBlocks.CheckedIn(c, form, clients, log, activity, ActivityLog.Address(context));
+            }
+            var (block, blockWhy) = NetBlocks.Wanted(clients.Find(c.Id));
             // The identity's public half, which the client keeps while it trusts this server (ServerIdentity).
             var (modulus, exponent) = identity.Public();
             return Results.Ok(new
@@ -111,6 +117,7 @@ public static class ClientsApi
                 help = help.ForClient(),
                 // The programs to look for as they start, are installed or arrive, with a stamp that changes when the list does (Watching).
                 watch = c.Approved is null ? null : watching.ForClient(c),
+                block, blockWhy,
             });
         });
 
@@ -240,6 +247,9 @@ public static class ClientsApi
                 tierAt = c.Tier is null ? null : c.TierAt,
                 tierWhy = c.Tier is null ? null : c.TierWhy,
                 thisServer = string.Equals(c.Computer, Environment.MachineName, StringComparison.OrdinalIgnoreCase), // this server, with the client on it too
+                blocked = NetBlocks.View(c), // its network block, when it has one
+                canBlock = NetBlocks.Can(c),
+                dc = c.Dc,
                 problems = (c.Problems ?? []).Select(p => new { area = p.Area, message = p.Message, first = p.First, at = p.At, count = p.Count }),
             })) : Access.NotAllowed());
 
@@ -423,6 +433,11 @@ public static class ClientsApi
             {
                 return above;
             }
+            // Removed while blocked, it would stay cut off with nothing here left to unblock it.
+            if (clients.Find(id) is { Blocked: not null } cut)
+            {
+                return Results.BadRequest(new { error = $"{cut.Computer}'s network is blocked. Unblock it first, then remove it." });
+            }
             if (clients.Remove(id) is not { } c)
             {
                 return Results.NotFound(new { error = "That computer is no longer in Devices." });
@@ -446,6 +461,11 @@ public static class ClientsApi
             if (clients.Find(id) is { } found && Tiers.Refuse(context, Permissions.SeatsRemove, [found]) is { } above)
             {
                 return above;
+            }
+            // Its client gone while it is blocked, the block would stay on the computer with nothing left to take it away.
+            if (form.Allow && clients.Find(id) is { Blocked: not null } cut)
+            {
+                return Results.BadRequest(new { error = $"{cut.Computer}'s network is blocked. Unblock it first, then uninstall its client." });
             }
             if (clients.AllowRemoval(id, form.Allow, form.Allow && form.Now) is not { } c)
             {
@@ -653,7 +673,8 @@ public sealed record JoinForm(string? Computer, string? Os, string? Version);
 public sealed record VouchForm(string? Nonce);
 
 /// <summary>A check-in: who and what the computer is, and its drives as they are now (every 5 minutes, so disk alerts never wait for the daily inventory).</summary>
-public sealed record CheckInForm(string? Computer, string? Os, string? Version, string? User, string? Code = null, string? CodeUsed = null, List<ProblemForm>? Problems = null, List<DeviceDisk>? Disks = null);
+public sealed record CheckInForm(string? Computer, string? Os, string? Version, string? User, string? Code = null, string? CodeUsed = null, List<ProblemForm>? Problems = null, List<DeviceDisk>? Disks = null,
+    bool? Blocked = null, string? BlockedSince = null, string? BlockedWhy = null, string? Opened = null, string? OpenedAt = null, bool? Dc = null);
 
 public sealed record ClientSettingsForm(bool? Approve = null, int? UnlockAfterDays = null);
 

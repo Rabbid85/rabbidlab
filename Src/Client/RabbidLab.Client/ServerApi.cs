@@ -167,6 +167,18 @@ internal sealed class CheckInRequest
 
     /// <summary>The fixed drives as they are now (Inventory.Drives), so disk alerts never wait for the daily inventory.</summary>
     [DataMember(Name = "disks", EmitDefaultValue = false)] public System.Collections.Generic.List<DiskReport>? Disks { get; set; }
+
+    /// <summary>Whether this computer is a domain controller, so blocking its network is warned about.</summary>
+    [DataMember(Name = "dc")] public bool Dc { get; set; }
+
+    /// <summary>Whether this computer's network is blocked now (NetBlock), since when and why, as it has them.</summary>
+    [DataMember(Name = "blocked")] public bool Blocked { get; set; }
+    [DataMember(Name = "blockedSince", EmitDefaultValue = false)] public string? BlockedSince { get; set; }
+    [DataMember(Name = "blockedWhy", EmitDefaultValue = false)] public string? BlockedWhy { get; set; }
+
+    /// <summary>It was unblocked at the computer since the server last heard: with its code, or by an administrator; and when.</summary>
+    [DataMember(Name = "opened", EmitDefaultValue = false)] public string? Opened { get; set; }
+    [DataMember(Name = "openedAt", EmitDefaultValue = false)] public string? OpenedAt { get; set; }
 }
 
 [DataContract]
@@ -198,6 +210,10 @@ internal sealed class CheckInAnswer
 
     /// <summary>The programs to look for (Watch.cs); absent from servers before 1.1.505, and for a computer not approved yet.</summary>
     [DataMember(Name = "watch")] public WatchList? Watch { get; set; }
+
+    /// <summary>Whether the server wants this computer's network blocked, and why; absent from servers before 1.1.506.</summary>
+    [DataMember(Name = "block")] public bool? Block { get; set; }
+    [DataMember(Name = "blockWhy")] public string? BlockWhy { get; set; }
 }
 
 [DataContract]

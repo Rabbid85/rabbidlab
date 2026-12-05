@@ -47,6 +47,9 @@ public sealed class WatchedProgram
 
     /// <summary>The client ends it as it starts.</summary>
     public bool End { get; set; }
+
+    /// <summary>The client blocks the computer's network when it is seen starting or running (never a domain controller's, or this server's).</summary>
+    public bool Block { get; set; }
     public bool On { get; set; } = true;
 
     /// <summary>builtin for the ones there to start with, each changed or deleted like any other.</summary>
@@ -84,6 +87,9 @@ public sealed class Sighting
 
     /// <summary>Why it could not be ended, when it was meant to be.</summary>
     public string? EndProblem { get; set; }
+
+    /// <summary>The client blocked the computer's network over it.</summary>
+    public bool Blocked { get; set; }
 }
 
 public sealed class WatchFile
@@ -95,13 +101,13 @@ public sealed class WatchFile
     public bool Seeded { get; set; }
 }
 
-public sealed record WatchForm(string? Id, string? Name, List<WatchMatch>? Matches, int? Tier = null, bool? Start = null, bool? Install = null, bool? Arrive = null, bool? End = null, bool? On = null);
+public sealed record WatchForm(string? Id, string? Name, List<WatchMatch>? Matches, int? Tier = null, bool? Start = null, bool? Install = null, bool? Arrive = null, bool? End = null, bool? On = null, bool? Block = null);
 
 public sealed record WatchOnForm(bool On);
 
 /// <summary>What a client sends when it sees one.</summary>
 public sealed record SeenForm(string? Program, string? How, string? Path = null, string? User = null, string? Command = null, string? Hash = null, string? Source = null,
-    string? By = null, string? Value = null, bool Ended = false, string? EndProblem = null, string? At = null);
+    string? By = null, string? Value = null, bool Ended = false, string? EndProblem = null, string? At = null, bool Blocked = false);
 
 /// <summary>
 /// The watched programs (watch.json): what every client looks for as a program starts, is installed or its file arrives,
@@ -275,6 +281,7 @@ public sealed partial class Watching
                 return (null, "Select at least one time it is seen.");
             }
             (p.Name, p.Matches, p.Start, p.Install, p.Arrive, p.End, p.On, p.By, p.Changed) = (name, matches, start, install, arrive, form.End ?? p.End, form.On ?? p.On, by, Now);
+            p.Block = form.Block ?? p.Block;
             // The form always says the computers: no tier is every computer.
             p.Tier = form.Matches is null ? p.Tier : form.Tier;
             if (adding)
@@ -324,7 +331,13 @@ public sealed partial class Watching
     public object ForClient(Client c)
     {
         var mine = All().Where(p => p.On && (p.Tier is null || p.Tier == Tiers.Of(c)))
-            .Select(p => new { id = p.Id, name = p.Name, start = p.Start, install = p.Install, arrive = p.Arrive, end = p.End, matches = p.Matches.Select(m => new { by = m.By, value = m.Value }).ToList() }).ToList();
+            .Select(p => new
+            {
+                id = p.Id, name = p.Name, start = p.Start, install = p.Install, arrive = p.Arrive, end = p.End,
+                // Never this server's own computer: nothing could reach Rabbid Lab to unblock it. (A domain controller's client leaves itself alone.)
+                block = p.Block && !NetBlocks.ThisServer(c) && NetBlocks.Can(c),
+                matches = p.Matches.Select(m => new { by = m.By, value = m.Value }).ToList(),
+            }).ToList();
         var stamp = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(mine))))[..16];
         return new { stamp, programs = mine };
     }
@@ -350,6 +363,7 @@ public sealed partial class Watching
             {
                 (again.Last, again.Times) = (Now, again.Times + 1);
                 again.Ended |= form.Ended;
+                again.Blocked |= form.Blocked;
                 file.Save(f);
                 return (again, program, false);
             }
@@ -361,6 +375,7 @@ public sealed partial class Watching
                 Id = NewId(), At = at, Last = Now, Program = program.Id, ProgramName = program.Name, Client = c.Id, Computer = c.Computer, User = Cut(form.User, 128) ?? c.User, How = how,
                 Path = path, Command = Cut(form.Command, 600), Hash = Cut(form.Hash, 64), Source = Cut(form.Source, 300),
                 By = WatchBy.Words.ContainsKey(form.By ?? "") ? form.By! : "", Value = Cut(form.Value, MaxValue) ?? "", Ended = form.Ended, EndProblem = form.Ended ? null : Cut(form.EndProblem, 200),
+                Blocked = form.Blocked,
             };
             f.Seen.Add(seen);
             f.Seen.RemoveAll(s => s.Last < Now.AddDays(-Days));
@@ -404,7 +419,11 @@ public sealed partial class Watching
         }
         if (s.How is Started or Running)
         {
-            parts.Add(s.Ended ? "The client ended it." : p.End ? $"The client could not end it{(s.EndProblem is { } why ? $": {why}" : ".")}" : "Nothing was done on the computer.");
+            parts.Add(s.Ended ? "The client ended it." : p.End ? $"The client could not end it{(s.EndProblem is { } why ? $": {why}" : ".")}" : s.Blocked ? "The client did not end it." : "Nothing was done on the computer.");
+        }
+        if (s.Blocked)
+        {
+            parts.Add("The client blocked the computer's network.");
         }
         return string.Join(" ", parts);
     }
@@ -427,14 +446,14 @@ public static class WatchingApi
                 var to = alerts.ProgramChannels(p.Name);
                 return new
                 {
-                    p.Id, p.Name, matches = p.Matches.Select(m => new { m.By, m.Value }), p.Tier, p.Start, p.Install, p.Arrive, p.End, p.On, builtIn = p.From == "builtin", p.By, p.Changed,
+                    p.Id, p.Name, matches = p.Matches.Select(m => new { m.By, m.Value }), p.Tier, p.Start, p.Install, p.Arrive, p.End, p.Block, p.On, builtIn = p.From == "builtin", p.By, p.Changed,
                     seen = mine.Sum(s => s.Times), last = mine.FirstOrDefault()?.Last, lastOn = mine.FirstOrDefault()?.Computer,
                     sendTo = notes.ChannelNames(to), loud = to.Contains(Channels.Console), alert = alerts.ProgramRules(p.Name).FirstOrDefault()?.Id,
                 };
             }),
             // Where a program with no alert of its own is sent, and that alert, for a new program's window.
             sendTo = notes.ChannelNames(alerts.ProgramChannels("")), alert = alerts.ProgramRules("").FirstOrDefault()?.Id,
-            seen = seen.Take(500).Select(s => new { s.Id, s.At, s.Last, s.Times, s.Program, s.ProgramName, s.Client, s.Computer, s.User, s.How, s.Path, s.Command, s.Hash, s.Source, s.By, s.Value, s.Ended, s.EndProblem }),
+            seen = seen.Take(500).Select(s => new { s.Id, s.At, s.Last, s.Times, s.Program, s.ProgramName, s.Client, s.Computer, s.User, s.How, s.Path, s.Command, s.Hash, s.Source, s.By, s.Value, s.Ended, s.EndProblem, s.Blocked }),
             by = WatchBy.Words,
             canAlerts = Access.Can(context, Permissions.SensorsAlerts),
             needs = Watching.Since,
@@ -460,7 +479,7 @@ public static class WatchingApi
                 return Results.BadRequest(new { error = problem });
             }
             log.Record(context, "clients", "watch.save", $"{(string.IsNullOrEmpty(form.Id) ? "Added" : "Changed")} the watched program {made.Name}", "ok",
-                $"On {Where(made)}. {(made.End ? "Ended when it starts. " : "")}Matched by {string.Join("; ", made.Matches.Select(m => $"{WatchBy.Words[m.By].ToLowerInvariant()} {m.Value}"))}");
+                $"On {Where(made)}. {(made.End ? "Ended when it starts. " : "")}{(made.Block ? "The computer's network is blocked when it is seen. " : "")}Matched by {string.Join("; ", made.Matches.Select(m => $"{WatchBy.Words[m.By].ToLowerInvariant()} {m.Value}"))}");
             return Results.Ok(new { id = made.Id });
         });
 
@@ -503,6 +522,11 @@ public static class WatchingApi
             if (watching.Saw(c, form) is not var (seen, program, fresh))
             {
                 return Results.Ok(new { known = false });
+            }
+            // Its client blocked the computer's network over it: kept on the computer here at once, not at its next check-in.
+            if (form.Blocked && clients.Find(c.Id) is { Blocked: null })
+            {
+                clients.Block(c.Id, "The client", $"{program.Name} was seen on this computer.", seen: true);
             }
             if (!fresh)
             {
