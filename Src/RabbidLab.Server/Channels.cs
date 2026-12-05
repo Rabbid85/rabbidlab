@@ -71,9 +71,12 @@ public interface IChannelSender
 }
 
 /// <summary>The notifications in channels.json. Email moved in from mail.json, under its old id "email", so sensors kept it.</summary>
-public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSender mail, IChannelSender sender, TimeProvider clock)
+public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSender mail, IChannelSender sender, TimeProvider clock, Banners? banners = null)
 {
     public const string Email = "email";
+
+    /// <summary>The console's own banner: always there, never added, changed or deleted. An alert sent to it stays on every page until acknowledged.</summary>
+    public const string Console = "console";
     public static readonly string[] Kinds = ["email", "discord", "teams", "slack", "ntfy", "webhook"];
     private const int Most = 30;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
@@ -82,6 +85,7 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
     public static readonly Dictionary<string, string> KindNames = new()
     {
         ["email"] = "Email", ["discord"] = "Discord", ["teams"] = "Teams", ["slack"] = "Slack", ["ntfy"] = "ntfy", ["webhook"] = "Webhook",
+        [Console] = "Console banner",
     };
 
     // The file, with the old mail server moved in the first time it's read.
@@ -104,6 +108,11 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
                 f.MailMoved = true;
                 file.Save(f);
             }
+            if (f.Channels.All(c => c.Id != Console))
+            {
+                f.Channels.Add(new Channel { Id = Console, Kind = Console, Name = KindNames[Console], Added = clock.GetUtcNow().UtcDateTime });
+                file.Save(f);
+            }
             return f;
         }
     }
@@ -121,7 +130,7 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
         {
             channels = list.Select(c => (c, n: uses(c.Id))).Select(x => new
             {
-                x.c.Id, x.c.Kind, name = Label(x.c), where = x.c.Kind == "email" ? MailWhere(x.c.Mail) : Where(secrets.TryDecrypt(x.c.Url)),
+                x.c.Id, x.c.Kind, name = Label(x.c), where = x.c.Kind == "email" ? MailWhere(x.c.Mail) : x.c.Kind == Console ? "Every page, until acknowledged" : Where(secrets.TryDecrypt(x.c.Url)),
                 mail = x.c.Mail is null ? null : global::RabbidLab.Server.Mail.View(x.c.Mail), ready = Ready(x.c),
                 sensors = x.n.Sensors, links = x.n.Links, usedBy = x.n.Names, x.c.Level, x.c.LastTried, x.c.LastSent, x.c.LastProblem,
             }).ToList(),
@@ -267,6 +276,10 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
             {
                 return "Notification not found. It may have been deleted.";
             }
+            if (id == Console)
+            {
+                return "The console banner has nothing to change.";
+            }
             var (next, problem) = Build(form, f.Channels[at], f.Channels);
             if (next is null)
             {
@@ -331,7 +344,7 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
         lock (file.Gate)
         {
             var f = Read();
-            if (f.Channels.RemoveAll(c => c.Id == id) == 0)
+            if (id == Console || f.Channels.RemoveAll(c => c.Id == id) == 0)
             {
                 return false;
             }
@@ -352,7 +365,7 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
         {
             return "Notification not found. It may have been deleted.";
         }
-        var problem = await Post(c, note, stop);
+        var problem = c.Kind == Console ? Raise(note) : await Post(c, note, stop);
         lock (file.Gate)
         {
             if (Read().Channels.FirstOrDefault(x => x.Id == id) is { } kept)
@@ -364,6 +377,17 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
             }
         }
         return problem;
+    }
+
+    // To the console's banner. Null when it was raised, as a notification that went.
+    private string? Raise(MailNote note)
+    {
+        if (banners is null)
+        {
+            return "The console banner is not available.";
+        }
+        banners.Raise(note);
+        return null;
     }
 
     /// <summary>
@@ -776,6 +800,10 @@ public static class ChannelsApi
                 return refused;
             }
             var name = channels.Name(id);
+            if (id == Channels.Console)
+            {
+                return Results.BadRequest(new { error = "The console banner is part of the console and cannot be deleted. Clear it from the alerts that send to it." });
+            }
             if (!channels.Remove(id))
             {
                 return Results.NotFound(new { error = "Notification not found. It may have been deleted." });

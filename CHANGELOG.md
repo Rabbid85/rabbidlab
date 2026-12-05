@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.504 (2026-12-04)
+
+- Alerts: Console banner is a new notification channel, always in the list under Settings, Notifications. An alert sent to it shows as a red row across every page, with a siren, until someone acknowledges it. Tick it in Send to on an alert or an alert type, or set which severities it gets.
+- Roles: See alert banners is a new permission, under Sensors. Administrators have it. Give it to any other role that should see the banners and acknowledge them.
+
 ## 1.1.503 (2026-12-04)
 
 - Banner: falling snow, rain and drifting cloud now move 30 times a second, not once for every screen refresh, so the banner costs the computer less while it is open.

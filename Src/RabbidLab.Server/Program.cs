@@ -141,6 +141,7 @@ builder.Services.AddSingleton<ISensorProbe, NetworkProbe>();
 builder.Services.AddSingleton<Mail>();
 builder.Services.AddSingleton<IMailSender>(services => services.GetRequiredService<Mail>());
 builder.Services.AddSingleton<IChannelSender, ChannelSender>();
+builder.Services.AddSingleton<Banners>();
 builder.Services.AddSingleton<Channels>();
 builder.Services.AddSingleton<Alerts>();
 // Ask IT for help from the client (HelpRequests.cs): its settings, and requests sent on through the notifications picked.
@@ -326,6 +327,7 @@ app.MapDevToolsApi();
 app.MapBrandApi();
 app.MapAlertsApi();
 app.MapChannelsApi();
+app.MapBannersApi();
 app.MapUpdateApi();
 
 // Alert rules start once from how alerts used to be set; the sensors that watch links are marked, and the ones on the

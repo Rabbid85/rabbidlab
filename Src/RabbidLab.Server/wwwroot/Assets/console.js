@@ -3,6 +3,10 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.504', [
+    'Alerts: Console banner is a new notification channel, always in the list under Settings, Notifications. An alert sent to it shows as a red row across every page, with a siren, until someone acknowledges it. Tick it in Send to on an alert or an alert type, or set which severities it gets.',
+    'Roles: See alert banners is a new permission, under Sensors. Administrators have it. Give it to any other role that should see the banners and acknowledge them.',
+  ]],
   ['1.1.503', [
     'Banner: falling snow, rain and drifting cloud now move 30 times a second, not once for every screen refresh, so the banner costs the computer less while it is open.',
   ]],
@@ -1618,6 +1622,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.504': ['2026-12-04', 'update', 'Alerts: a banner until acknowledged'],
   '1.1.503': ['2026-12-04', 'fix', 'Banner: less work while it snows'],
   '1.1.502': ['2026-12-04', 'update', 'Opening screen: a wall of squares'],
   '1.1.501': ['2026-12-04', 'fix', 'Opening screen: a smaller window'],

@@ -181,6 +181,7 @@
 .chan-ic.email { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-soft); }
 .chan-ic.discord { background: rgba(88, 101, 242, .2); color: #8F9BFF; }
 .chan-ic.teams { background: rgba(98, 100, 167, .22); color: #A5A7EC; }
+.chan-ic.console { background: rgba(200, 50, 74, .22); color: #FF8A97; }
 .chan-ic.slack { background: rgba(224, 30, 90, .16); color: #F06292; }
 .chan-ic.ntfy { background: rgba(51, 133, 116, .22); color: #5FD3B6; }
 .chan-ic.webhook { background: rgba(127, 178, 255, .16); color: #7FB2FF; }

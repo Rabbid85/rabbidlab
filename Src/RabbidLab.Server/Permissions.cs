@@ -64,6 +64,7 @@ public static class Permissions
     public const string SensorsView = "sensors.view";
     public const string SensorsEdit = "sensors.edit";
     public const string SensorsAlerts = "sensors.alerts";
+    public const string AlertsBanner = "alerts.banner";
     public const string ConsoleAddresses = "console.address";
     public const string NetworkView = "network.view";
     public const string NetworkScan = "network.scan";
@@ -95,6 +96,7 @@ public static class Permissions
             new(SensorsView, "View sensors", "The Sensors page: what is monitored, what is down, and history."),
             new(SensorsEdit, "Manage sensors", "Add, edit, pause and delete sensors and sensor groups."),
             new(SensorsAlerts, "Manage alerts and email", "Alert rules, the mail server and email recipients."),
+            new(AlertsBanner, "See alert banners", "Alerts sent to the console banner show across every page until one of these people acknowledges them."),
         ]),
         new("seats", "Devices", "monitor",
         [

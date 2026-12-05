@@ -8,7 +8,7 @@
   // --- Notifications: the list, their marks, and words for them ----------------------------------------------------------
 
   let notes = null; // /api/channels, once read, for people who may change alert settings
-  const KIND = { email: 'Email', discord: 'Discord', teams: 'Teams', slack: 'Slack', ntfy: 'ntfy', webhook: 'Webhook' };
+  const KIND = { email: 'Email', discord: 'Discord', teams: 'Teams', slack: 'Slack', ntfy: 'ntfy', webhook: 'Webhook', console: 'Console banner' };
   const KINDS = ['email', 'discord', 'teams', 'slack', 'ntfy', 'webhook'];
   // Each kind's mark, small and in its colour: an envelope, Discord's own logo, Teams' T, Slack's hash, ntfy's bubble, a link.
   const MARK = {
@@ -18,9 +18,11 @@
     slack: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M9.5 4v16M14.5 4v16M4 9.5h16M4 14.5h16"/></svg>',
     ntfy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-4 3v-3a2 2 0 0 1-2-2z"/><path d="m8 8.5 2.5 2-2.5 2M12.5 12.5h3.5"/></svg>',
   };
+  // The console's own banner (Banners.cs): a siren. It is always in the list, and is not one to add, edit or delete.
+  MARK.console = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18v-5a5 5 0 0 1 10 0v5M4 21h16M12 3v2M4.4 6.4l1.4 1.4M19.6 6.4l-1.4 1.4"/></svg>';
   const mark = (k) => MARK[k] || svg('link');
   // What sends it, as a tag: Gmail, Mail server, Microsoft 365, Webhook or Topic.
-  const how = (n) => (n.kind === 'email' ? { gmail: 'Gmail', m365: 'Microsoft 365' }[n.mail?.provider] || 'Mail server' : n.kind === 'ntfy' ? 'Topic' : 'Webhook');
+  const how = (n) => (n.kind === 'email' ? { gmail: 'Gmail', m365: 'Microsoft 365' }[n.mail?.provider] || 'Mail server' : n.kind === 'ntfy' ? 'Topic' : n.kind === 'console' ? 'In the console' : 'Webhook');
   const named = (id) => notes?.channels.find((n) => n.id === id);
   const words = (ids) => and((ids || []).map((id) => named(id)?.name).filter(Boolean));
   const chip = (n) => `<span class="np-chip"><span class="chan-ic ${n.kind}">${mark(n.kind)}</span>${esc(n.name)}</span>`;
@@ -49,7 +51,7 @@
       const on = list.filter((x) => got(x) || picked.includes(x.id));
       host.innerHTML = `<button type="button" class="np-btn" popovertarget="np-menu-${n}" aria-haspopup="true">${on.length ? on.map((x) => (got(x) ? chip(x).replace('class="np-chip"', 'class="np-chip fixed"') : chip(x))).join('') : '<span class="np-none">None selected</span>'}<svg class="np-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`
         + `<div class="np-menu" id="np-menu-${n}" popover>`
-        + KINDS.filter((k) => list.some((x) => x.kind === k)).map((k) => `<p class="np-h">${KIND[k]}</p>`
+        + [...KINDS, 'console'].filter((k) => list.some((x) => x.kind === k)).map((k) => `<p class="np-h">${KIND[k]}</p>`
           + list.filter((x) => x.kind === k).map((x) => `<button type="button" class="np-opt${got(x) ? ' on fixed' : picked.includes(x.id) ? ' on' : ''}"${got(x) ? ' disabled' : ` data-np="${esc(x.id)}"`} aria-pressed="${got(x) || picked.includes(x.id)}">`
             + `<span class="chan-ic ${x.kind}">${mark(x.kind)}</span><span class="np-t">${esc(x.name)}<small>${esc(how(x))}${x.ready ? '' : ' · not configured'}${got(x) ? ` · ${esc(by.why)}` : ''}</small></span><i class="np-box">${svg('check')}</i></button>`).join('')).join('')
         + (list.length ? '' : `<p class="np-empty">No ${only ? `${KIND[only].toLowerCase()} ` : ''}notification channels yet.</p>`)
@@ -349,12 +351,13 @@
     const names = n.usedBy || [];
     const fact = (l, v) => `<div class="dw-fact"><span class="l">${esc(l)}</span><span class="v">${v ? esc(v) : '<span class="muted">Not set</span>'}</span></div>`;
     panel.body.innerHTML = `<div class="dw-head"><span class="pic dw-pic chan-ic ${esc(n.kind)}">${mark(n.kind)}</span><div class="dw-name"><h2 id="dw-title">${esc(n.name)}</h2><p>${esc(`${KIND[n.kind] || n.kind} · ${how(n)}`)}</p></div>${closeX}</div>`
-      + `<div class="dw-bar">${R.editButton('data-nt-pedit', '')}<button type="button" class="small" data-nt-ptest>Send test</button>`
-      + `<button type="button" class="small dw-acts" data-nt-pacts aria-haspopup="menu">${svg('menu')}Actions${svg('chevron-down', 'chev')}</button></div>`
+      + `<div class="dw-bar">${n.kind === 'console' ? '' : R.editButton('data-nt-pedit', '')}<button type="button" class="small" data-nt-ptest>Send test</button>`
+      + `${n.kind === 'console' ? '' : `<button type="button" class="small dw-acts" data-nt-pacts aria-haspopup="menu">${svg('menu')}Actions${svg('chevron-down', 'chev')}</button>`}</div>`
       + `<div class="dw-strip"><div><span class="l">Type</span><span class="v">${esc(KIND[n.kind] || n.kind)}</span></div><div><span class="l">Used by</span><span class="v">${esc(usedWords(n) || 'Nothing yet')}</span></div>`
       + `<div><span class="l">Last sent</span><span class="v">${esc(n.lastSent ? at(n.lastSent) : 'Never')}</span></div><div><span class="l">State</span><span class="v">${STATES[st][1]}</span></div></div>`
       + (st === 'bad' ? `<p class="hint problem nt-pproblem">${esc(n.lastProblem)}</p>` : '')
-      + sec('Where it goes', `<div class="dw-facts">${fact('Sends through', how(n))}${n.kind === 'email' ? fact('Send alerts to', (n.mail?.to || []).join(', ')) : fact(n.kind === 'ntfy' ? 'Topic URL' : 'Webhook URL', n.where)}</div>`)
+      + sec('Where it goes', `<div class="dw-facts">${fact('Sends through', how(n))}${n.kind === 'email' ? fact('Send alerts to', (n.mail?.to || []).join(', ')) : n.kind === 'console' ? fact('Shown', 'Across every page, to people whose role may see alert banners, until one of them acknowledges it')
+        : fact(n.kind === 'ntfy' ? 'Topic URL' : 'Webhook URL', n.where)}</div>`)
       + sec('Gets by severity', `<div class="ar-prow">${levelSel(n)}</div><p class="hint ar-note">Alerts of this severity and above come here as well as the alerts it is selected for.</p>`)
       + sec(`Used by <small>${names.length}</small>`, names.length ? `<div class="dw-list">${names.map((x) => `<div class="mrow"><b class="ell">${esc(x)}</b></div>`).join('')}</div>`
         : '<p class="muted dw-empty">No sensor or link sends to it yet.</p>');

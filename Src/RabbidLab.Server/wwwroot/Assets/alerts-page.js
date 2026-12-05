@@ -34,7 +34,7 @@
   // every alert of its severity. A channel's level gets that severity and the ones before it.
   const LEVELS = ['critical', 'warning', 'info'];
   const LEVEL = { '': 'Only the alerts it is selected for', critical: 'Every Critical alert', warning: 'Every Warning and Critical alert', info: 'Every alert' };
-  const KINDS = { email: 'Email', discord: 'Discord', teams: 'Teams', slack: 'Slack', ntfy: 'ntfy', webhook: 'Webhook' };
+  const KINDS = { email: 'Email', discord: 'Discord', teams: 'Teams', slack: 'Slack', ntfy: 'ntfy', webhook: 'Webhook', console: 'Console banner' };
   const chan = (id) => data?.channels.find((c) => c.id === id);
   const bySev = (sev) => (data?.channels || []).filter((c) => LEVELS.indexOf(c.level) >= LEVELS.indexOf(sev)).map((c) => c.id);
   const goesTo = (r) => [...new Set([...r.to, ...bySev(r.severity)])].filter(chan);
