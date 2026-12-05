@@ -50,6 +50,22 @@ public sealed class ServerIdentity(DataFolder folder, IDataProtectionProvider pr
         }
     }
 
+    /// <summary>The whole key (PKCS#8), for the recovery file: with it another server is this one to every client.</summary>
+    public byte[] Export() => Key().ExportPkcs8PrivateKey();
+
+    /// <summary>Takes the identity from a recovery file in place of this server's own, so the lost server's clients know this one.</summary>
+    public void Replace(byte[] pkcs8)
+    {
+        lock (file.Gate)
+        {
+            var rsa = RSA.Create();
+            rsa.ImportPkcs8PrivateKey(pkcs8, out _);
+            file.Save(new IdentityFile { Key = Convert.ToBase64String(protector.Protect(pkcs8)), Made = DateTime.UtcNow });
+            key?.Dispose();
+            key = rsa;
+        }
+    }
+
     /// <summary>The public half as clients keep it: modulus and exponent, base64.</summary>
     public (string Modulus, string Exponent) Public()
     {

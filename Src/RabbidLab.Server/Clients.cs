@@ -214,6 +214,68 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
         }
     }
 
+    // --- The recovery file (Recovery.cs) -------------------------------------------------------------------------------
+
+    /// <summary>Every computer as a recovery file keeps it: what its client proves itself with, and its uninstall code as it is typed.</summary>
+    public List<RecoveryComputer> ForRecovery()
+    {
+        lock (file.Gate)
+        {
+            return [.. file.Read().Clients.Select(c =>
+            {
+                string? code = null;
+                try
+                {
+                    code = c.Code is null ? null : protector.Unprotect(c.Code);
+                }
+                catch (CryptographicException)
+                {
+                    // Encrypted with keys that are gone: the file has no code for it.
+                }
+                return new RecoveryComputer
+                {
+                    Id = c.Id, Computer = c.Computer, Os = c.Os, SecretHash = c.SecretHash, Joined = c.Joined, Approved = c.Approved, ApprovedBy = c.ApprovedBy,
+                    Code = code, CodeCheck = code is null ? null : c.CodeCheck, Tier = c.Tier, TierBy = c.TierBy, TierAt = c.TierAt, TierWhy = c.TierWhy,
+                };
+            })];
+        }
+    }
+
+    /// <summary>
+    /// Puts back the computers of a recovery file that are not here: each as it was, offline until its client checks in,
+    /// its code encrypted to this server. One already here (by its id) is left as it is. How many were added and how many
+    /// were here.
+    /// </summary>
+    public (int Added, int Here) Restore(IReadOnlyList<RecoveryComputer> computers)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            var (added, here) = (0, 0);
+            foreach (var r in computers.Where(r => r.Id.Length > 0 && r.SecretHash.Length > 0))
+            {
+                if (f.Clients.Any(c => c.Id == r.Id))
+                {
+                    here++;
+                    continue;
+                }
+                f.Clients.Add(new Client
+                {
+                    Id = r.Id, Computer = r.Computer, Os = r.Os, SecretHash = r.SecretHash, Joined = r.Joined, LastSeen = r.Joined, Approved = r.Approved, ApprovedBy = r.ApprovedBy,
+                    Stopped = clock.GetUtcNow().UtcDateTime, // offline here until its client checks in
+                    Code = r.Code is null ? null : protector.Protect(r.Code), CodeCheck = r.Code is null ? null : r.CodeCheck, CodeHeld = r.Code is not null && r.CodeCheck is not null,
+                    Tier = r.Tier, TierBy = r.TierBy, TierAt = r.TierAt, TierWhy = r.TierWhy,
+                });
+                added++;
+            }
+            if (added > 0)
+            {
+                Save(f);
+            }
+            return (added, here);
+        }
+    }
+
     // A new uninstall code for the client, which its computer doesn't hold the check for yet.
     private string NewCode(Client c)
     {

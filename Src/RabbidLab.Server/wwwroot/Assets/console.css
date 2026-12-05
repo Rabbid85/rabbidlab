@@ -1308,3 +1308,7 @@ body.has-alarm dialog.drawer { inset: 112px 0 0 auto; height: calc(100% - 112px)
 body.has-alarm .toasts.at-tl, body.has-alarm .toasts.at-tc, body.has-alarm .toasts.at-tr { top: calc(var(--toast-t, 70px) + 60px); }
 @media (max-width: 700px) { .alarm-in { padding: 0 18px; } .alarm-in div > span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .alarm-mark::after { animation: none; opacity: 0; } }
+
+/* The recovery file's Restore window (recovery.js): the file's button and what the file is, on one line. */
+.rc-file { display: flex; align-items: center; gap: 12px; margin: 14px 0 4px; }
+.rc-file span { min-width: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }

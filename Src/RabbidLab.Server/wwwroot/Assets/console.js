@@ -3,6 +3,10 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.509', [
+    'Settings, Devices: Recovery file. Make a file that holds the identity of this server and the uninstall code of every computer, encrypted with a passphrase. If the server is lost and built again at the same address, restoring the file there makes it the same server to its computers: they take the new certificate by themselves, check in as before, and their uninstall codes work. Without it, every client has to be removed and installed again.',
+    'Roles: Make and restore the recovery file is a new permission, under Devices.',
+  ]],
   ['1.1.508', [
     'Client: a second service, Rabbid Lab Client Guard, keeps the Rabbid Lab Client service running on a computer that is locked to its server, and is kept by it. A service that is stopped is started again within a few minutes, and one that is removed is put back by repairing the client. Nothing is kept while uninstalling is allowed, or while an installer runs.',
     'While a computer is locked, or its network is blocked, administrators at the computer cannot stop, disable or delete either service. The uninstall code, Allow uninstall in Devices and the days without the server lift it. An administrator who takes ownership of a service can still get round it.',
@@ -1642,6 +1646,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.509': ['2026-12-05', 'update', 'Devices: a recovery file for the server'],
   '1.1.508': ['2026-12-05', 'update', 'Client: a second service keeps it running'],
   '1.1.507': ['2026-12-05', 'update', 'Alerts: sign-ins, actions, many commands'],
   '1.1.506': ['2026-12-05', 'update', 'Devices: block the network of a computer'],

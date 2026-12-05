@@ -90,6 +90,7 @@
 <script src="Assets/installs.js" defer></script>
 <script src="Assets/watch.js" defer></script>
 <script src="Assets/netblock.js" defer></script>
+<script src="Assets/recovery.js" defer></script>
 <script src="Assets/gpo.js" defer></script>
 <script src="Assets/network.js" defer></script>
 <script src="Assets/search.js" defer></script>
@@ -408,10 +409,11 @@
         <a href="#settings/links/descriptions" data-sub="links" data-sec="descriptions"><span class="nm">Icons and descriptions</span></a>
       </div>
       <a href="#settings/sensors" data-sub="sensors" data-can="sensors.edit"><svg><use href="#i-key"/></svg><span>Sensors</span></a>
-      <a href="#settings/seats" data-sub="seats" data-can="seats.settings seats.add"><svg class="all-flask" viewBox="0 0 24 24" aria-hidden="true"><path class="liquid" d="M6.6 15.2h10.8l2 3.2A1.7 1.7 0 0 1 17.9 21H6.1a1.7 1.7 0 0 1-1.5-2.6z"/><path d="M9 3h6M10 3v6.2L4.6 18.4A1.7 1.7 0 0 0 6.1 21h11.8a1.7 1.7 0 0 0 1.5-2.6L14 9.2V3"/></svg><span>Devices</span></a>
+      <a href="#settings/seats" data-sub="seats" data-can="seats.settings seats.add seats.recovery"><svg class="all-flask" viewBox="0 0 24 24" aria-hidden="true"><path class="liquid" d="M6.6 15.2h10.8l2 3.2A1.7 1.7 0 0 1 17.9 21H6.1a1.7 1.7 0 0 1-1.5-2.6z"/><path d="M9 3h6M10 3v6.2L4.6 18.4A1.7 1.7 0 0 0 6.1 21h11.8a1.7 1.7 0 0 0 1.5-2.6L14 9.2V3"/></svg><span>Devices</span></a>
       <div class="dkids" data-kids="seats">
         <a href="#settings/seats/new" data-sub="seats" data-sec="new" data-can="seats.settings"><span class="nm">New computers</span></a>
         <a href="#settings/seats/lock" data-sub="seats" data-sec="lock" data-can="seats.settings"><span class="nm">Uninstall lock</span></a>
+        <a href="#settings/seats/recovery" data-sub="seats" data-sec="recovery" data-can="seats.recovery"><span class="nm">Recovery file</span></a>
         <a href="#settings/seats/client" data-sub="seats" data-sec="client" data-can="seats.add"><span class="nm">Install the client</span></a>
       </div>
       <a href="#settings/help" data-sub="help" data-can="seats.settings"><svg><use href="#i-message"/></svg><span>Help requests</span></a>
@@ -866,6 +868,13 @@
       <section class="ds-sec" data-sec="lock" data-can="seats.settings"><h3 class="ds-h">Uninstall lock</h3>
         <div class="ds-row"><div class="ds-l"><b>Release the lock after 30 days offline</b><span>If a computer cannot reach this server for 30 days, the client can be uninstalled without a code. This prevents computers from staying locked if this server is permanently removed.</span></div>
           <div class="ds-r"><span class="sw-label" id="seat-unlock-label"></span><input type="checkbox" class="switch" id="seat-unlock" role="switch" aria-label="Release the uninstall lock after 30 days offline" disabled></div></div>
+      </section>
+      <!-- The recovery file: this server's identity and every computer's uninstall code, under a passphrase (recovery.js). -->
+      <section class="ds-sec" data-sec="recovery" data-can="seats.recovery"><h3 class="ds-h">Recovery file</h3>
+        <div class="ds-row"><div class="ds-l"><b>Make a recovery file</b><span>This server's identity and every computer's uninstall code, in one file encrypted with a passphrase. If this server is lost and built again, the file makes the new server this one to its computers. Without it, every client has to be removed and installed again. <span id="rc-last"></span></span></div>
+          <div class="ds-r"><button type="button" class="ds-btn" id="rc-make">Make a file…</button></div></div>
+        <div class="ds-row"><div class="ds-l"><b>Restore from a recovery file</b><span>On a rebuilt server at the same address. Its computers take the new certificate by themselves, check in as before, and their uninstall codes work. Computers already here are kept.</span></div>
+          <div class="ds-r"><button type="button" class="ds-btn" id="rc-restore">Restore…</button></div></div>
       </section>
       <section class="ds-sec" data-sec="client" data-can="seats.add"><h3 class="ds-h">Install the client</h3>
         <div class="ds-row" id="seat-msi-row"><div class="ds-l"><b>Client installer (MSI)</b><span>Run it on a computer and the computer connects: the download already knows this server, by the address in its file name. Or install it silently with the command below.</span></div><div class="ds-r"><a class="ds-btn" id="seat-msi" href="/api/clients/download" download>Download</a></div></div>
@@ -2420,6 +2429,24 @@
   <p class="hint">To find an ID, run winget search with the app's name. The name under Installed apps is used to count the computers that have the app. Packages that install for a single user cannot be installed this way.</p>
   <p class="hint problem" id="app-problem" role="alert" hidden></p>
   <div class="dialog-foot"><button type="button" id="app-cancel">Cancel</button><button type="button" class="primary" id="app-save">Save</button></div>
+</dialog>
+
+<!-- The recovery file: made under a passphrase, and restored into a rebuilt server (recovery.js). -->
+<dialog class="dialog" id="rc-make-dialog" aria-labelledby="rc-make-title">
+  <h2 id="rc-make-title">Make a recovery file</h2>
+  <p class="dialog-lead">The file is encrypted with this passphrase. Keep both somewhere other than this server. Without the passphrase the file opens for nobody, and <span data-app>Rabbid Lab</span> does not keep it.</p>
+  <div class="form"><label for="rc-pass">Passphrase</label><input id="rc-pass" type="password" autocomplete="new-password" maxlength="256" placeholder="At least 12 characters">
+    <label for="rc-pass2">Passphrase again</label><input id="rc-pass2" type="password" autocomplete="new-password" maxlength="256"></div>
+  <p class="hint problem" id="rc-make-problem" role="alert" hidden></p>
+  <div class="dialog-foot"><button type="button" id="rc-make-cancel">Cancel</button><button type="button" class="primary" id="rc-make-go">Download</button></div>
+</dialog>
+<dialog class="dialog" id="rc-restore-dialog" aria-labelledby="rc-restore-title">
+  <h2 id="rc-restore-title">Restore from a recovery file</h2>
+  <p class="dialog-lead">This server takes the identity in the file, and the computers in it are added with their uninstall codes. Computers already here are kept.</p>
+  <div class="rc-file"><label class="ds-btn" for="rc-file">Choose file…</label><input type="file" id="rc-file" accept=".json,application/json" hidden><span id="rc-what">No file chosen.</span></div>
+  <div class="form"><label for="rc-open">Passphrase</label><input id="rc-open" type="password" autocomplete="off" maxlength="256"></div>
+  <p class="hint problem" id="rc-restore-problem" role="alert" hidden></p>
+  <div class="dialog-foot"><button type="button" id="rc-restore-cancel">Cancel</button><button type="button" class="primary" id="rc-restore-go" disabled>Restore</button></div>
 </dialog>
 
 <!-- Block a computer's network: the question, one line, a reason, and what else happens in three short lines (netblock.js). -->
