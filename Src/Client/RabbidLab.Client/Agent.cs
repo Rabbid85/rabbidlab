@@ -179,6 +179,8 @@ internal sealed class Agent
                 NetBlock.LetGo();
             }
             status.Locked = why == Unlocked.Locked;
+            // Locked, or its network blocked: neither of the client's services can be stopped at the computer (Guard).
+            Guard.Set(status.Locked || NetBlock.Blocked);
             status.RemovalUntil = why == Unlocked.ByServer ? until : why == Unlocked.ByCode ? Removal.CodeUntil : null;
             status.Unlocked = why == Unlocked.ByCode ? Status.ByCode : why == Unlocked.Offline ? Status.ByOffline : null;
         }

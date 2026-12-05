@@ -46,6 +46,12 @@
           <ServiceInstall Name="RabbidLabClient" DisplayName="Rabbid Lab Client" Description="Connects this computer to the Rabbid Lab server for management."
                           Type="ownProcess" Start="auto" ErrorControl="normal" Account="LocalSystem" Arguments="--service" Vital="yes" />
           <ServiceControl Id="ClientService" Name="RabbidLabClient" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+          <!-- The second service: the same program, which keeps the first there and running and is kept by it (Keeper.cs in
+               the client). The client works without it, so the install does not fail over it (not Vital), and does not
+               wait for it to start. Both are stopped for an update and removed by an uninstall. -->
+          <ServiceInstall Id="GuardInstall" Name="RabbidLabClientGuard" DisplayName="Rabbid Lab Client Guard" Description="Keeps the Rabbid Lab Client service running on this computer."
+                          Type="ownProcess" Start="auto" ErrorControl="ignore" Account="LocalSystem" Arguments="--guard" Vital="no" />
+          <ServiceControl Id="GuardService" Name="RabbidLabClientGuard" Start="install" Stop="both" Remove="uninstall" Wait="no" />
           <!-- The tray icon for everyone who signs in. -->
           <RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Run" Name="Rabbid Lab Client" Type="string" Value="&quot;[#ClientExe]&quot; --tray" />
           <!-- This installer's own file name, as it was run. The one a server's console hands out has that server in its

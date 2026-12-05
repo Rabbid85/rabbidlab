@@ -12,6 +12,7 @@ namespace RabbidLab.Client;
 /// <summary>
 /// The RabbidLabClient service: a round with the server every minute (every five while it turns joining down), the
 /// server's version of the client installed whenever the server is newer, and the server's account changes (Orders.cs).
+/// A second service, RabbidLabClientGuard, keeps this one running and is kept by it (Keeper.cs).
 /// </summary>
 internal sealed class ClientService : ServiceBase
 {
@@ -44,7 +45,6 @@ internal sealed class ClientService : ServiceBase
     {
         Task.Run(() =>
         {
-            Guard.UsualPermissions();
             Guard.StartAgainWhenEnded();
         });
         stop = new CancellationTokenSource();
@@ -96,7 +96,9 @@ internal sealed class ClientService : ServiceBase
         Sessions.Start();
         // The tray icon asks it things through a pipe: Check in now, Ask IT for help (Pipe.cs).
         // And it looks for the server's watched programs (Watch.cs), when the server has any for this computer.
-        await Task.WhenAll(Task.Run(() => Run(stop)), Task.Run(() => Orders.Listen(stop)), Task.Run(() => Pipe.Listen(stop)), Task.Run(() => Watch.Listen(stop))).ConfigureAwait(false);
+        await Task.WhenAll(Task.Run(() => Run(stop)), Task.Run(() => Orders.Listen(stop)), Task.Run(() => Pipe.Listen(stop)), Task.Run(() => Watch.Listen(stop)),
+            // And it keeps the client's second service, as that one keeps this (Keeper.cs).
+            Task.Run(() => Keeper.Watch(GuardService.Name, stop))).ConfigureAwait(false);
     }
 
     private static async Task Run(CancellationToken stop)

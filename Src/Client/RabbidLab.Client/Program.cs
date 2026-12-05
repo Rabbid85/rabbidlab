@@ -71,6 +71,12 @@ internal static class Program
             ServiceBase.Run(new ClientService());
             return 0;
         }
+        if (args.Length == 1 && args[0] == "--guard")
+        {
+            // The second service, which keeps the first there and running (Keeper.cs).
+            ServiceBase.Run(new GuardService());
+            return 0;
+        }
         if (args.Length == 3 && args[0] == "--join")
         {
             return new JoinLink { Server = args[1], Fingerprint = args[2] }.Run();

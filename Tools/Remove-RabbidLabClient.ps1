@@ -94,6 +94,7 @@ $work = {
                 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 public static class RabbidLabNet {
     [DllImport("fwpuclnt.dll")] static extern uint FwpmEngineOpen0(IntPtr server, uint authn, IntPtr identity, IntPtr session, out IntPtr engine);
     [DllImport("fwpuclnt.dll")] static extern uint FwpmEngineClose0(IntPtr engine);
@@ -118,6 +119,49 @@ public static class RabbidLabNet {
         finally { FwpmEngineClose0(engine); }
         return removed;
     }
+
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool LookupPrivilegeValue(string system, string name, out long luid);
+    [StructLayout(LayoutKind.Sequential, Pack = 1)] struct Privilege { public int Count; public long Luid; public int Attributes; }
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool AdjustTokenPrivileges(IntPtr token, bool disableAll, ref Privilege state, int length, IntPtr previous, IntPtr returned);
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr OpenSCManager(string machine, string database, uint access);
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr OpenService(IntPtr manager, string name, uint access);
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetServiceObjectSecurity(IntPtr service, uint information, byte[] descriptor);
+    [DllImport("advapi32.dll")] static extern bool CloseServiceHandle(IntPtr handle);
+    // A service of the client's back to Windows' usual permissions. While a computer is locked the client leaves
+    // administrators unable to stop its services, so the service is taken into the administrators' ownership first,
+    // which an administrator may always do. False when there is no such service or Windows refused.
+    public static bool Usual(string name) {
+        IntPtr token;
+        long luid;
+        if (OpenProcessToken(GetCurrentProcess(), 0x28, out token) && LookupPrivilegeValue(null, "SeTakeOwnershipPrivilege", out luid)) {
+            var take = new Privilege { Count = 1, Luid = luid, Attributes = 2 };
+            AdjustTokenPrivileges(token, false, ref take, 0, IntPtr.Zero, IntPtr.Zero);
+        }
+        var manager = OpenSCManager(null, null, 1);
+        if (manager == IntPtr.Zero) return false;
+        try {
+            var owned = OpenService(manager, name, 0x00080000);
+            if (owned != IntPtr.Zero) {
+                var owner = new RawSecurityDescriptor("O:BA");
+                var ownerBytes = new byte[owner.BinaryLength];
+                owner.GetBinaryForm(ownerBytes, 0);
+                SetServiceObjectSecurity(owned, 1, ownerBytes);
+                CloseServiceHandle(owned);
+            }
+            var service = OpenService(manager, name, 0x00040000);
+            if (service == IntPtr.Zero) return false;
+            try {
+                var usual = new RawSecurityDescriptor("D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)");
+                var bytes = new byte[usual.BinaryLength];
+                usual.GetBinaryForm(bytes, 0);
+                return SetServiceObjectSecurity(service, 4, bytes);
+            }
+            finally { CloseServiceHandle(service); }
+        }
+        finally { CloseServiceHandle(manager); }
+    }
 }
 '@
             }
@@ -126,7 +170,15 @@ public static class RabbidLabNet {
         $unblock = { try { [RabbidLabNet]::Clear() -gt 0 } catch { $false } }
 
         if ($product) {
-            # The service first: while it runs, it locks the uninstall again every minute.
+            # The client's services first: while the main one runs, it locks the uninstall again every minute, and its
+            # second service starts it again. On a locked computer administrators may not stop either, so each is put
+            # back to Windows' usual permissions before it is stopped.
+            foreach ($name in 'RabbidLabClientGuard', 'RabbidLabClient') { try { [void][RabbidLabNet]::Usual($name) } catch { } }
+            $guard = Get-Service RabbidLabClientGuard -ErrorAction SilentlyContinue
+            if ($guard -and $guard.Status -ne 'Stopped') {
+                Stop-Service -InputObject $guard -Force
+                $guard.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+            }
             $service = Get-Service RabbidLabClient -ErrorAction SilentlyContinue
             if ($service) {
                 if ($service.Status -eq 'StartPending') {

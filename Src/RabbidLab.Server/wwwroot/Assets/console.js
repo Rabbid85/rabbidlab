@@ -3,6 +3,11 @@
 // (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
 // in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
 const RELEASE_NOTES = [
+  ['1.1.508', [
+    'Client: a second service, Rabbid Lab Client Guard, keeps the Rabbid Lab Client service running on a computer that is locked to its server, and is kept by it. A service that is stopped is started again within a few minutes, and one that is removed is put back by repairing the client. Nothing is kept while uninstalling is allowed, or while an installer runs.',
+    'While a computer is locked, or its network is blocked, administrators at the computer cannot stop, disable or delete either service. The uninstall code, Allow uninstall in Devices and the days without the server lift it. An administrator who takes ownership of a service can still get round it.',
+    'Remove-RabbidLabClient.ps1 still works on a locked computer: it puts the services back to the usual permissions first.',
+  ]],
   ['1.1.507', [
     'Alerts: three more things an alert can be for, in New alert with the rest. Someone signs in to or out of a computer (Devices), told by its client as it happens, from client 1.1.507. An action is run on a computer (Rabbid Lab): a job, a script, the command line, files, the registry, or blocking its network. Many commands from one person (Rabbid Lab): 20 actions in 10 minutes to start with.',
     'Devices: sign-ins and sign-outs are on the Activity tab of a computer.',
@@ -1637,6 +1642,7 @@ const RELEASE_NOTES = [
 // Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
 // feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.508': ['2026-12-05', 'update', 'Client: a second service keeps it running'],
   '1.1.507': ['2026-12-05', 'update', 'Alerts: sign-ins, actions, many commands'],
   '1.1.506': ['2026-12-05', 'update', 'Devices: block the network of a computer'],
   '1.1.505': ['2026-12-05', 'update', 'Devices: watched programs'],

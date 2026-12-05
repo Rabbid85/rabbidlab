@@ -154,7 +154,7 @@
 </article>
 
 <article data-key="client-uninstall" data-group="Computers" data-title="Uninstall the client">
-  <p>After a computer connects to a server, the client is locked on it: Windows cannot uninstall it from Installed apps or from the Rabbid Lab Client window. An administrator on the computer can still stop the service; the lock applies only to uninstalling. A client that has never connected to a server is not locked.</p>
+  <p>After a computer connects to a server, the client is locked on it: Windows cannot uninstall it from Installed apps or from the Rabbid Lab Client window. While it is locked, an administrator on the computer cannot stop, disable or delete the client's two services (Rabbid Lab Client and Rabbid Lab Client Guard), and each starts the other again if it is stopped. A client that has never connected to a server is not locked.</p>
   <ol>
     <li>Open <a href="#seats">Devices</a> and select the computer. It opens in a panel on the right.</li>
     <li><b>Uninstall now</b> makes the client uninstall itself within a minute. The computer then shows as Offline: select <b>Actions</b> &gt; <b>Remove from Devices</b> to remove it from the list.</li>

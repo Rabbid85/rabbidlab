@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.508 (2026-12-05)
+
+- Client: a second service, Rabbid Lab Client Guard, keeps the Rabbid Lab Client service running on a computer that is locked to its server, and is kept by it. A service that is stopped is started again within a few minutes, and one that is removed is put back by repairing the client. Nothing is kept while uninstalling is allowed, or while an installer runs.
+- While a computer is locked, or its network is blocked, administrators at the computer cannot stop, disable or delete either service. The uninstall code, Allow uninstall in Devices and the days without the server lift it. An administrator who takes ownership of a service can still get round it.
+- Remove-RabbidLabClient.ps1 still works on a locked computer: it puts the services back to the usual permissions first.
+
 ## 1.1.507 (2026-12-05)
 
 - Alerts: three more things an alert can be for, in New alert with the rest. Someone signs in to or out of a computer (Devices), told by its client as it happens, from client 1.1.507. An action is run on a computer (Rabbid Lab): a job, a script, the command line, files, the registry, or blocking its network. Many commands from one person (Rabbid Lab): 20 actions in 10 minutes to start with.
