@@ -8,13 +8,14 @@
 
   const can = () => has('seats.view');
   const canEdit = () => has('seats.watch');
-  // An example of each way to match, and what it catches, said under the list of them in the window.
-  const EG = { name: 'mimikatz*.exe', inside: 'mimikatz*', publisher: 'AnyDesk Software GmbH', text: 'sekurlsa', hash: '64 characters, 0 to 9 and A to F', cmd: 'sekurlsa::', product: 'AnyDesk*' };
+  // An example of each way to match, and what it catches, said under the list of them in the window. None is a text the
+  // starting list looks for: the installer carries this file, and must not hold one (WatchingTests).
+  const EG = { name: 'mimikatz*.exe', inside: 'mimikatz*', publisher: 'AnyDesk Software GmbH', text: 'kerberos::golden', hash: '64 characters, 0 to 9 and A to F', cmd: 'privilege::debug', product: 'AnyDesk*' };
   const ABOUT = {
     name: 'The name of the file on the computer, with * and ?. A copy under another name does not match.',
     inside: 'The original name, internal name or product name in the file\'s properties, with * and ?. A renamed copy still matches.',
     publisher: 'Who signed the file, or the company in its properties, with * and ?.',
-    text: 'Text anywhere inside the file, 6 characters or more. A renamed copy with its properties removed still matches.',
+    text: 'Text anywhere inside a program file (.exe, .dll, .sys), 6 characters or more. A renamed copy with its properties removed still matches.',
     hash: 'The SHA-256 of one exact file. Any change to the file gives another hash.',
     cmd: 'Text in the command line the program is started with, whatever the file is called.',
     product: 'Its name under Installed apps, with * and ?. Seen when it is installed.',

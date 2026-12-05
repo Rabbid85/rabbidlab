@@ -50,7 +50,7 @@ internal sealed class FileFacts
 /// Reads what a file says about itself, once: kept by its path, size and time, so a program that starts a hundred
 /// times is read the first time only. The whole file is read (for its hash and for text inside it) only when a watched
 /// program is matched that way, never for a file over 256 MB, and never for one of Windows' own (in the Windows folder
-/// and owned by TrustedInstaller, which only Windows' own installer writes as).
+/// and owned by TrustedInstaller, which only Windows' own installer writes as). Text is looked for in program files only.
 /// </summary>
 internal static class WatchFiles
 {
@@ -187,10 +187,27 @@ internal static class WatchFiles
             // One megabyte at a time, in a buffer each thread keeps: reading file after file makes nothing new to clear away.
             var buffer = part is { } has && has.Length >= over + Chunk ? has : part = new byte[over + Chunk];
             var carried = 0;
+            var (first, program, whole) = (true, false, true);
             int read;
             while ((read = file.Read(buffer, carried, Chunk)) > 0)
             {
+                // Text is looked for in programs only (a file that starts MZ: .exe, .dll, .sys). A script, a web page or a
+                // note that names a tool is not the tool.
+                if (first)
+                {
+                    first = false;
+                    program = read >= 2 && buffer[0] == (byte) 'M' && buffer[1] == (byte) 'Z';
+                    if (!program && !need.Hash)
+                    {
+                        whole = false;
+                        break;
+                    }
+                }
                 sha.TransformBlock(buffer, carried, read, null, 0);
+                if (!program || need.Texts.Length == 0)
+                {
+                    continue;
+                }
                 // Capital letters to small ones, in place, after the hash took the bytes as they are.
                 for (var i = carried; i < carried + read; i++)
                 {
@@ -211,9 +228,12 @@ internal static class WatchFiles
                 carried = Math.Min(over, length);
                 Buffer.BlockCopy(buffer, length - carried, buffer, 0, carried);
             }
-            sha.TransformFinalBlock(buffer, 0, 0);
-            f.Hash = BitConverter.ToString(sha.Hash!).Replace("-", "").ToLowerInvariant();
-            f.Whole = true;
+            if (whole)
+            {
+                sha.TransformFinalBlock(buffer, 0, 0);
+                f.Hash = BitConverter.ToString(sha.Hash!).Replace("-", "").ToLowerInvariant();
+                f.Whole = true;
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {

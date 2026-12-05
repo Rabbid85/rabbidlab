@@ -144,13 +144,24 @@ public sealed partial class Watching
 
     // The ones there are to start with: three tools that take passwords and tickets out of Windows, each recognised
     // several ways so a copy under another name is still seen.
+    // Whatever holds a text the clients look for is written backwards (B): this program's own file, and the installer that
+    // carries it, must never hold that text, or a client would take Rabbid Lab for the tools it names, and end its
+    // installer as it starts. WatchingTests looks through the built file for every one of them.
     private List<WatchedProgram> Presets() =>
     [
-        Preset("p-mimikatz", "Mimikatz", (WatchBy.Inside, "mimikatz*"), (WatchBy.Publisher, "gentilkiwi*"), (WatchBy.Text, "gentilkiwi"), (WatchBy.Text, "sekurlsa"),
-            (WatchBy.Command, "sekurlsa::"), (WatchBy.Command, "lsadump::"), (WatchBy.Name, "mimikatz*.exe")),
-        Preset("p-rubeus", "Rubeus", (WatchBy.Inside, "Rubeus*"), (WatchBy.Text, "Rubeus.Commands"), (WatchBy.Command, "kerberoast"), (WatchBy.Command, "asreproast"), (WatchBy.Name, "rubeus*.exe")),
-        Preset("p-lazagne", "LaZagne", (WatchBy.Name, "lazagne*.exe"), (WatchBy.Text, "lazagne")),
+        Preset("p-mimikatz", "Mimikatz", (WatchBy.Inside, "mimikatz*"), (WatchBy.Publisher, B("*iwiklitneg")), (WatchBy.Text, B("iwiklitneg")), (WatchBy.Text, B("aslrukes")),
+            (WatchBy.Command, B("::aslrukes")), (WatchBy.Command, "lsadump::"), (WatchBy.Name, "mimikatz*.exe")),
+        Preset("p-rubeus", "Rubeus", (WatchBy.Inside, "Rubeus*"), (WatchBy.Text, B("sdnammoC.suebuR")), (WatchBy.Command, "kerberoast"), (WatchBy.Command, "asreproast"), (WatchBy.Name, "rubeus*.exe")),
+        // Its text is the name its own parts go by inside it, not its bare name, which any note about it holds.
+        Preset("p-lazagne", "LaZagne", (WatchBy.Name, "lazagne*.exe"), (WatchBy.Text, B("serawtfos.engazal"))),
     ];
+
+    private static string B(string backwards)
+    {
+        var letters = backwards.ToCharArray();
+        Array.Reverse(letters);
+        return new string(letters);
+    }
 
     private WatchedProgram Preset(string id, string name, params (string By, string Value)[] matches) => new()
     {

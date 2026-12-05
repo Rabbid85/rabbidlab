@@ -32,7 +32,34 @@ public sealed class WatchingTests : IDisposable
         }
     }
 
+    private const string Third = "LaZagne";
+
     private static async Task<JsonElement> Json(HttpResponseMessage r) => await r.Content.ReadFromJsonAsync<JsonElement>();
+
+    [Fact]
+    public void Nothing_Rabbid_Lab_ships_holds_a_text_its_starting_list_looks_for()
+    {
+        // A client that found one would take the server, or the installer that carries the server and the console's files,
+        // for the tools the list names, and end the installer as it starts.
+        var texts = app.Services.GetRequiredService<Watching>().All().SelectMany(p => p.Matches).Where(m => m.By == WatchBy.Text).Select(m => m.Value.ToLowerInvariant()).Distinct().Order().ToArray();
+        RabbidLab.Client.FileFacts? Looked(string file) => RabbidLab.Client.WatchFiles.Of(file, new RabbidLab.Client.FileNeed { Texts = texts, TextsKey = string.Join("\n", texts) });
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "RabbidLab.slnx")))
+        {
+            root = root.Parent;
+        }
+        // The console's files and the notes are carried as they are, so they are read as plain text, whatever their kind.
+        var carried = Directory.EnumerateFiles(Path.Combine(root!.FullName, "Src", "RabbidLab.Server", "wwwroot"), "*", SearchOption.AllDirectories)
+            .Append(Path.Combine(root.FullName, "CHANGELOG.md")).Append(Path.Combine(root.FullName, "README.md"))
+            .Where(f => Path.GetExtension(f) is ".js" or ".css" or ".html" or ".md" or ".json" or ".svg" or ".txt")
+            .Where(f => File.ReadAllText(f).ToLowerInvariant() is var all && texts.Any(all.Contains)).Select(Path.GetFileName).ToList();
+
+        Assert.Equal(4, texts.Length);
+        Assert.True(Looked(typeof(Watching).Assembly.Location)!.Whole);
+        Assert.Empty(Looked(typeof(Watching).Assembly.Location)!.Texts!);
+        Assert.Empty(Looked(typeof(WatchingTests).Assembly.Location)!.Texts!);
+        Assert.Empty(carried);
+    }
 
     // A computer that joined and was approved, as its client: PC-SHOP, a workstation, unless told otherwise.
     private async Task<(HttpClient Client, string Id)> Computer(HttpClient admin, string computer = "PC-SHOP", string os = "Windows 11 Pro")
@@ -59,7 +86,7 @@ public sealed class WatchingTests : IDisposable
         var rules = (await admin.GetFromJsonAsync<JsonElement>("/api/event-alerts")).GetProperty("rules").EnumerateArray().Where(r => r.GetProperty("event").GetString() == "dev.program").ToList();
         var mimikatz = Program(view, "Mimikatz");
 
-        Assert.Equal(["Mimikatz", "Rubeus", "LaZagne"], view.GetProperty("programs").EnumerateArray().Select(p => p.GetProperty("name").GetString()));
+        Assert.Equal(["Mimikatz", "Rubeus", Third], view.GetProperty("programs").EnumerateArray().Select(p => p.GetProperty("name").GetString()));
         Assert.True(mimikatz.GetProperty("builtIn").GetBoolean());
         Assert.True(mimikatz.GetProperty("end").GetBoolean());
         Assert.Contains(mimikatz.GetProperty("matches").EnumerateArray(), m => m.GetProperty("by").GetString() == "inside" && m.GetProperty("value").GetString() == "mimikatz*");
@@ -136,11 +163,11 @@ public sealed class WatchingTests : IDisposable
         static string[] Names(JsonElement w) => [.. w.GetProperty("programs").EnumerateArray().Select(p => p.GetProperty("name").GetString()!)];
         var anydesk = onServer.GetProperty("programs").EnumerateArray().Single(p => p.GetProperty("name").GetString() == "AnyDesk");
 
-        Assert.Equal(["Mimikatz", "Rubeus", "LaZagne"], Names(onPc));
-        Assert.Equal(["Mimikatz", "Rubeus", "LaZagne", "AnyDesk"], Names(onServer));
+        Assert.Equal(["Mimikatz", "Rubeus", Third], Names(onPc));
+        Assert.Equal(["Mimikatz", "Rubeus", Third, "AnyDesk"], Names(onServer));
         Assert.Equal((false, true, true, false), (anydesk.GetProperty("start").GetBoolean(), anydesk.GetProperty("install").GetBoolean(), anydesk.GetProperty("arrive").GetBoolean(), anydesk.GetProperty("end").GetBoolean()));
         Assert.Equal("publisher", anydesk.GetProperty("matches")[0].GetProperty("by").GetString());
-        Assert.Equal(["Mimikatz", "LaZagne"], Names(later));
+        Assert.Equal(["Mimikatz", Third], Names(later));
         Assert.NotEqual(onPc.GetProperty("stamp").GetString(), later.GetProperty("stamp").GetString());
         Assert.NotEqual(onPc.GetProperty("stamp").GetString(), onServer.GetProperty("stamp").GetString());
         Assert.Equal(later.GetProperty("stamp").GetString(), same.GetProperty("stamp").GetString());
@@ -198,7 +225,7 @@ public sealed class WatchingTests : IDisposable
         (await pc.PostAsJsonAsync("/api/clients/seen", new { program = anydesk.GetProperty("id").GetString(), how = "installed", path = "AnyDesk", by = "publisher", value = "AnyDesk Software GmbH" })).EnsureSuccessStatusCode();
         var quiet = banners.Open().Count;
         (await pc.PostAsJsonAsync("/api/clients/seen", new { program = Program(view, "Rubeus").GetProperty("id").GetString(), how = "arrived", path = @"C:\Windows\Temp\r.exe", user = @"BUILTIN\Administrators",
-            source = "https://example.com/r.exe", by = "text", value = "Rubeus.Commands" })).EnsureSuccessStatusCode();
+            source = "https://example.com/r.exe", by = "text", value = "some text inside" })).EnsureSuccessStatusCode();
         var loud = banners.Open();
         var fired = (await admin.GetFromJsonAsync<JsonElement>("/api/event-alerts")).GetProperty("fired").EnumerateArray().OrderBy(f => f.GetProperty("at").GetDateTime()).ToList();
 
