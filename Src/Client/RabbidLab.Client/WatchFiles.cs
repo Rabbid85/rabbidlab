@@ -72,6 +72,11 @@ internal static class WatchFiles
     /// <summary>The file's facts with everything the need asks for read, or null when the file can't be read at all.</summary>
     public static FileFacts? Of(string path, FileNeed need)
     {
+        // Never a file on another computer: opening one there as SYSTEM would sign this computer in to whoever serves it.
+        if (path.StartsWith(@"\", StringComparison.Ordinal))
+        {
+            return null;
+        }
         FileInfo info;
         try
         {

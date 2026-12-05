@@ -188,12 +188,8 @@ internal static class Watch
         {
             // The next check-in brings the list again.
         }
-        Thread Go(string name, Action<CancellationToken> work, ThreadPriority priority = ThreadPriority.Normal)
-        {
-            var t = new Thread(() => Keep(name, work, stop)) { IsBackground = true, Name = "Watch " + name, Priority = priority };
-            t.Start();
-            return t;
-        }
+        void Go(string name, Action<CancellationToken> work, ThreadPriority priority = ThreadPriority.Normal) =>
+            new Thread(() => Keep(name, work, stop)) { IsBackground = true, Name = "Watch " + name, Priority = priority }.Start();
         Go("starts", Starts);
         Go("started", CheckStarts);
         Go("installs", Installs, ThreadPriority.BelowNormal);
@@ -217,7 +213,15 @@ internal static class Watch
             }
             catch (Exception e)
             {
-                Problems.Note("watch", $"Watching for programs ({name}) stopped and starts again in a minute: {e.Message}");
+                // Whatever it was, it never takes the service down with it.
+                try
+                {
+                    Problems.Note("watch", $"Watching for programs ({name}) stopped and starts again in a minute: {e.Message}");
+                }
+                catch (Exception)
+                {
+                    // Not told, then.
+                }
             }
             stop.WaitHandle.WaitOne(TimeSpan.FromMinutes(1));
         }
@@ -267,9 +271,9 @@ internal static class Watch
                                 using var ev = e.NewEvent;
                                 StartQueue.TryAdd(new StartSeen { Id = Convert.ToInt32(ev["ProcessID"], CultureInfo.InvariantCulture), Name = ev["ProcessName"] as string ?? "", Sid = ev["Sid"] as byte[] });
                             }
-                            catch (Exception x) when (x is ManagementException or InvalidCastException or FormatException or OverflowException or COMException)
+                            catch (Exception)
                             {
-                                // That one start isn't looked at.
+                                // That one start isn't looked at. Nothing leaves here: it is Windows' own thread, and the service's process.
                             }
                         };
                         watcher.Stopped += (_, e) => stopped = e.Status != ManagementStatus.NoError && e.Status != ManagementStatus.OperationCanceled;
