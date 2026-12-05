@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.502 (2026-12-04)
+
+- Opening screen: a wall of squares fills as the console opens, in place of the map, and the small labels are gone (Server online, Opening the console, the step count and Opening). Settings, Appearance, Opening screen now calls the window Squares.
+
 ## 1.1.501 (2026-12-04)
 
 - Opening screen: the Map window is smaller, 720 wide in place of 980.

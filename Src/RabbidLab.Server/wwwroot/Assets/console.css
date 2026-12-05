@@ -325,7 +325,7 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-dots { display: flex; gap: 6px; margin-top: 12px; }
 .boot-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); transition: background .3s ease, box-shadow .3s ease; }
 .boot-dots i.on { background: var(--accent-line); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 70%, transparent); }
-/* In a window (Settings, Appearance, Opening screen: Map or Small window): the window in the style engine's
+/* In a window (Settings, Appearance, Opening screen: Squares or Small window): the window in the style engine's
    boot part (Style, Opening screen), over the sign-in background (a backdrop canvas) or the plain page. It pops in where
    it sits, growing a little as it comes, as the sign-in page's windows do, and fades out. */
 .boot.win { background: var(--night); }
@@ -359,47 +359,36 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-note { margin: 14px 0 0; color: #9DA2B8; font-size: 12.5px; line-height: 1.5; }
 .boot-note b { color: #fff; font-weight: 650; }
 .boot:not(.reads) .boot-note { max-width: 420px; text-align: center; }
-/* Map (Settings, Appearance, Opening screen): a window with faint dots across it, the number at the left, a map of the lab
-   at the right, the count and the state over a strip of ticks. Flat. Drawn 980 px wide and shown 720: zoom scales it whole. */
-.boot.map .boot-box { --boot-k: .735; display: block; justify-items: normal; width: min(980px, calc((100vw - 32px) / var(--boot-k))); padding: 28px 36px 30px; border-radius: 18px; text-align: left; zoom: var(--boot-k);
+/* Squares (Settings, Appearance, Opening screen): a window with faint dots across it, the number at the left, a wall of
+   squares at the right, a strip of ticks along the foot. Flat. Drawn 980 px wide and shown 720: zoom scales it whole. */
+.boot.squares .boot-box { --boot-k: .735; display: block; justify-items: normal; width: min(980px, calc((100vw - 32px) / var(--boot-k))); padding: 28px 36px 30px; border-radius: 18px; text-align: left; zoom: var(--boot-k);
   background-image: radial-gradient(circle, rgb(255 255 255 / .1) 1px, transparent 1.5px); background-position: 8px 8px; background-size: 28px 28px; }
-.boot-lab { margin: 0; color: #8A8FA8; font-size: 11.5px; font-weight: 500; letter-spacing: .22em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
 .boot-id { display: flex; align-items: center; gap: 14px; }
 .boot-id .mark { flex: none; object-fit: cover; }
-.boot-id b { min-width: 0; overflow: hidden; color: #E8E9F2; font-size: 13px; letter-spacing: .28em; white-space: nowrap; text-overflow: ellipsis; }
-.boot-on { display: flex; flex: none; align-items: center; gap: 10px; margin-left: auto; }
-.boot-on i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
-.boot-mid { display: flex; align-items: center; height: 310px; margin: 8px 0 12px; }
+.boot-id b { min-width: 0; overflow: hidden; color: #E8E9F2; font-size: 13px; font-weight: 500; letter-spacing: .28em; text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis; }
+.boot-mid { display: flex; align-items: center; height: 310px; margin: 8px 0 22px; }
 .boot-left { flex: 1; min-width: 0; }
-.boot-fig { display: flex; align-items: baseline; margin: 16px 0 0; color: #fff; font: 600 150px/.84 Bahnschrift, "DIN Alternate", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-stretch: 78%; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.boot-fig { display: flex; align-items: baseline; margin: 0; color: #fff; font: 600 150px/.84 Bahnschrift, "DIN Alternate", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-stretch: 78%; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .boot-fig span { margin-left: .04em; color: #7C8198; font-size: .42em; letter-spacing: 0; }
-.boot.map .boot-step { min-height: 22px; margin: 20px 0 0; overflow: hidden; color: #C9CCDA; font-size: 16px; line-height: 22px; white-space: nowrap; text-overflow: ellipsis; }
-.boot-foot { display: flex; justify-content: space-between; margin-bottom: 10px; }
-.boot.map .boot-note { max-width: none; margin-top: 16px; font-size: calc(12.5px / var(--boot-k)); text-align: left; } /* the note stays its usual size */
-/* The map: a point to come is faint, one read is white, the one being read is the lab's colour. */
-.boot-pic { position: relative; flex: none; width: 440px; height: 310px; }
-.boot-pic svg { display: block; width: 440px; height: 310px; overflow: visible; fill: none; stroke: rgb(255 255 255 / .09); stroke-linecap: round; }
-.boot-pic .lit { stroke: rgb(255 255 255 / .46); stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .55s ease; }
-.boot-pic .lit.on { stroke-dashoffset: 0; }
-.boot-core { stroke: rgb(255 255 255 / .6); stroke-width: 1.5; }
-.boot-ring { stroke: rgb(255 255 255 / .26); stroke-width: 1.5; stroke-dasharray: 3 7; transform-origin: 222px 158px; animation: boot-turn 60s linear infinite; }
-@keyframes boot-turn { to { transform: rotate(360deg); } }
-.boot-pt .rim { stroke: rgb(255 255 255 / .16); stroke-width: 1.5; transition: stroke .3s ease; }
-.boot-pt .dot { r: 3px; stroke: none; fill: rgb(255 255 255 / .2); transition: fill .3s ease, r .3s ease; }
-.boot-pt.on .rim { stroke: rgb(255 255 255 / .62); }
-.boot-pt.on .dot { r: 4.2px; fill: #fff; }
-.boot-pt.now .rim { stroke: var(--accent-soft); }
-.boot-pt.now .dot { r: 4.2px; fill: var(--accent-soft); }
-.boot-pic .boot-hub { position: absolute; top: 158px; left: 222px; width: 36px; height: 36px; border-radius: 9px; object-fit: cover; transform: translate(-50%, -50%); }
+.boot.squares .boot-step { min-height: 22px; margin: 20px 0 0; overflow: hidden; color: #C9CCDA; font-size: 16px; line-height: 22px; white-space: nowrap; text-overflow: ellipsis; }
+.boot.squares .boot-note { max-width: none; margin-top: 16px; font-size: calc(12.5px / var(--boot-k)); text-align: left; } /* the note stays its usual size */
+/* The wall: a square to come is faint, one lit is one of three shades of white, the newest few are the lab's colour. */
+.boot-pic { flex: none; width: 440px; height: 310px; }
+.boot-pic svg { display: block; width: 440px; height: 310px; }
+.boot-pic rect { fill: rgb(255 255 255 / .06); transition: fill .35s ease; }
+.boot-pic rect.on { fill: rgb(255 255 255 / .3); }
+.boot-pic rect.on.s1 { fill: rgb(255 255 255 / .58); }
+.boot-pic rect.on.s2 { fill: #fff; }
+.boot-pic rect.on.new { fill: var(--accent-soft); }
 /* The ticks: short and faint to come, white once read, and each jumps a little as it is lit. console.js colours the beam. */
 .boot-ticks { display: grid; grid-template-columns: repeat(100, minmax(0, 1fr)); align-items: end; gap: 3px; height: 30px; }
 .boot-ticks i { height: 56%; border-radius: 1px; background: rgb(255 255 255 / .13); transform-origin: 50% 100%; transition: height .2s ease, background .2s ease; }
 .boot-ticks i.on { height: 100%; background: #fff; animation: boot-jump .34s ease-out; }
 @keyframes boot-jump { from { transform: scaleY(1.45); } }
-@media (prefers-reduced-motion: reduce) { .boot-ring, .boot-ticks i.on { animation: none; } .boot-pic .lit { transition: none; } }
-/* No room for the map: the number has the window to itself. */
+@media (prefers-reduced-motion: reduce) { .boot-ticks i.on { animation: none; } .boot-pic rect { transition: none; } }
+/* No room for the wall: the number has the window to itself. */
 @media (max-width: 700px), (max-height: 440px) { .boot-pic { display: none; } .boot-mid { height: auto; margin: 26px 0 30px; } }
-@media (max-width: 420px) { .boot.map .boot-box { padding: 22px 22px 24px; } .boot-fig { font-size: 108px; } .boot-on { display: none; } .boot-ticks { gap: 2px; } }
+@media (max-width: 420px) { .boot.squares .boot-box { padding: 22px 22px 24px; } .boot-fig { font-size: 108px; } .boot-ticks { gap: 2px; } }
 /* Connection lost (console.js lost): the same window over the page, which stays there blurred, with the first row saying
    it can't reach the server and trying again. */
 .boot.lost { background: rgba(8, 9, 14, .55); backdrop-filter: blur(6px); }
