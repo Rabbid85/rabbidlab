@@ -39,8 +39,7 @@
 <canvas class="backdrop" aria-hidden="true"></canvas>
 <main class="auth-shell">
   <section class="signin-card">
-    <!-- The left side: this computer's time and date on a plain panel, a bar for how much of the day has gone, and the lab's
-         name at the foot. -->
+    <!-- Left side: this computer's time and date on a plain panel, a bar for how much of the day has passed, and the lab's name at the foot. -->
     <aside class="side">
       <div class="side-clock" aria-hidden="true">
         <b class="side-time" id="side-time"></b>
@@ -72,9 +71,7 @@
       <!-- Setting up from another computer: where the setup code is (SetupCode.cs). -->
       <p class="auth-note" id="setup-note" role="status" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span>Find the setup code on the server: in the file setup-code.txt in the data folder, or by running RabbidLab.Server --setup-code. In Docker, it is in the container log. On the server itself, at its localhost address, no code is needed.</span></p>
 
-      <!-- Each box's name starts in it and moves up onto the box's top line once it has focus or something in it (an empty
-           box shows its placeholder, which tells which). signin.js gives each box the line the name sits on.
-           The 6-digit code box shows only for an administrator unlocking a locked name. -->
+      <!-- Floating labels: each label starts inside its input and moves up into the top border once the input has focus or a value. signin.js adds the border element. The 6-digit code input only shows for an administrator unlocking a locked name. -->
       <!-- Setting up from another computer takes the setup code first; the forms come once the server takes it. -->
       <form id="setup-form" novalidate hidden>
         <div class="input"><input id="setup-code" maxlength="20" placeholder=" " autocomplete="off" spellcheck="false"><label class="fld" for="setup-code">Setup code, such as K7QX-M2PD-9FHT</label></div>
@@ -87,13 +84,12 @@
         <div class="input" id="confirm-row" hidden><input id="local-confirm" type="password" placeholder=" " autocomplete="new-password"><label class="fld" for="local-confirm" id="confirm-label">Confirm password</label><span class="caps" id="local-confirm-caps" hidden>Caps Lock is on</span><button type="button" class="end" data-reveal="local-confirm" aria-label="Show password"><svg class="eye-open"><use href="#i-eye"/></svg><svg class="eye-shut"><use href="#i-eye-off"/></svg></button></div>
         <div class="input" id="local-code-box" hidden><input id="local-code" inputmode="numeric" maxlength="7" placeholder=" " autocomplete="one-time-code" spellcheck="false"><label class="fld" for="local-code">6-digit code</label></div>
         <button class="go" type="submit" id="local-go">Sign in</button>
-        <!-- Signing in with a local account where a domain is set up too: said under the button, where the domain line sits. -->
+        <!-- Local account sign-in where a domain is also configured: stated under the button, where the domain line normally sits. -->
         <p class="context" id="local-context" hidden><span class="context-dot local" aria-hidden="true"></span><span>Signing in to <b id="local-context-name"></b> with a local account</span></p>
       </form>
 
       <form id="ad-form" novalidate hidden>
-        <!-- The domain and its controller. They are here only while setting up: signing in, signin.js moves them into the
-             Where you sign in window at the end of the card, which Change opens. -->
+        <!-- The domain and its DC. Here only during setup; when signing in, signin.js moves them into the Where you sign in window at the end of the card, opened by Change. -->
         <div id="ad-where">
           <div class="combo">
             <div class="input"><input id="ad-domain" role="combobox" aria-expanded="false" aria-controls="domain-list" aria-autocomplete="list" placeholder="home.lan" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore><label class="fld" for="ad-domain">Domain</label><button type="button" class="end" id="domain-open" tabindex="-1" aria-label="Show domains"><svg><use href="#i-down"/></svg></button></div>
@@ -112,8 +108,7 @@
         <p class="context" id="ad-context" hidden><span class="context-dot" aria-hidden="true"></span><span>Signing in to <b id="ad-context-domain"></b> through <span class="dc unknown" id="ad-context-dc">Automatic</span></span><span class="sep">·</span><button type="button" class="change" id="ad-change" aria-controls="where-win" aria-haspopup="dialog" aria-expanded="false">Change</button></p>
       </form>
 
-      <!-- After a right password: the code from the account's authenticator app. An account without MFA yet
-           sets it up here first, from the QR code. -->
+      <!-- After a correct password: the authenticator code. An account without MFA enrols here first, from the QR code. -->
       <form id="mfa-form" novalidate hidden>
         <div class="input" id="mfa-reset-box" hidden><input id="mfa-reset" maxlength="20" placeholder=" " autocomplete="off" spellcheck="false"><label class="fld" for="mfa-reset" id="mfa-reset-label">One-time code, such as K7QX-M2PD-9FHT</label></div>
         <div id="mfa-setup" hidden>
@@ -132,8 +127,7 @@
       <button type="button" class="other-kind" id="mfa-back" hidden>Back to sign-in</button>
     </div>
 
-    <!-- Centred: this computer and the version, faint. Over them, only while an update is available, downloading, installing
-         or failed (signin.js asks /api/update/watch), a small pill says so. While it downloads, its bar is the foot's top edge. -->
+    <!-- Centred: this computer and the version, faint. Above them, only while an update is available, downloading, installing or failed (signin.js polls /api/update/watch), a small pill saying so. While downloading, its progress bar is the foot's top edge. -->
     <footer class="card-foot">
       <div class="foot-pill">
         <p class="update" id="update" hidden><span id="update-text"></span><button type="button" id="update-install" hidden>Install now</button></p>
@@ -142,9 +136,7 @@
       <div class="update-bar" id="update-bar" hidden><i id="update-fill"></i></div>
     </footer>
 
-    <!-- Where you sign in: Change opens it over the sign-in side of the card, in the card's own look, and Back to sign
-         in closes it (signin.js). Signing in, the Domain and Domain controller boxes are in it; what is picked is used
-         at once. -->
+    <!-- Where you sign in: Change opens it over the sign-in side of the card, in the card's look, and Back to sign in closes it (signin.js). When signing in it holds the Domain and Domain controller inputs; a selection applies at once. -->
     <div class="where-slot" id="where-slot" hidden>
       <section class="where-win" id="where-win" role="dialog" aria-labelledby="where-title" tabindex="-1">
         <h2 id="where-title">Where you sign in</h2>
@@ -158,8 +150,7 @@
     </div>
   </section>
 
-  <!-- The page's foot: the background behind the card and the theme, for this browser only (signin.js). Until one's picked
-       here the background is the lab's own (Settings, Appearance). -->
+  <!-- The page's foot: the background behind the card and the theme, for this browser only (signin.js). Until one is picked here the background is the lab's (Settings, Appearance). -->
   <div class="look" id="look">
     <div class="look-pop" id="look-pop" role="dialog" aria-label="Background and theme" hidden>
       <div class="look-head"><b>Background</b><span>This browser only</span></div>
@@ -171,10 +162,7 @@
   </div>
 </main>
 
-<!-- The Use at your own risk notice (RiskNotice.cs): after the password and code, at an account's first sign-in. It's read
-     to the end, then accepted; until then there's no session. Decline starts none, so the console never opens. The sign-in
-     card turns into it: it takes the card's place and size, its sections listed at the left and ticked as they are read
-     (signin.js fills the list), the notice itself at the right over the tick and the buttons. -->
+<!-- The risk notice (RiskNotice.cs): after the password and code, at an account's first sign-in. It must be read to the end, then accepted; until then there is no session. The sign-in card turns into it (signin.js fills the section list). -->
 <dialog class="rn" id="rn" aria-labelledby="rn-title">
   <aside class="rn-side"><h2 id="rn-title">Use at your own risk</h2><p id="rn-meta"></p><ol class="rn-list" id="rn-list"></ol><p class="rn-count" id="rn-count"></p></aside>
   <div class="rn-main">

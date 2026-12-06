@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
 
-/// <summary>Homelab products Links recognises from a site's name, host name or page, with the description it writes for each.</summary>
+/// <summary>Homelab products Links recognises from a site's name, host or page, with the description for each.</summary>
 public static class KnownSites
 {
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
@@ -13,7 +13,7 @@ public static class KnownSites
     private static Site S(string description, string name, string? page = null) =>
         new(description, new Regex(name, Options, Limit), new Regex(page ?? name, Options, Limit));
 
-    // The first that matches wins, so dashboards (whose pages name other products) and the more specific ones come first.
+    // First match wins, so dashboards (whose pages name other products) and the more specific products come first.
     private static readonly Site[] Sites =
     [
         S("Homarr dashboard", "homarr"),
@@ -70,10 +70,7 @@ public static class KnownSites
 
     private static readonly HashSet<string> Ours = [.. Sites.Select(s => s.Description)];
 
-    /// <summary>
-    /// The description for the product a site is, from its name and host name first, then its page; null when it isn't one
-    /// of these. Callers pass the page only for sites on the lab's network: an internet site's page names all sorts of things.
-    /// </summary>
+    /// <summary>The description for the product a site is, matched on name and host first, then its page. Null if unknown. Pass the page only for sites on the lab's network: an internet page names all sorts of things.</summary>
     public static string? Describe(string? name, string? url, string? html = null)
     {
         var host = Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host : url;

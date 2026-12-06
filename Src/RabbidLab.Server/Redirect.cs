@@ -6,12 +6,7 @@ using Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Typing just Rabbid Lab's name in a browser (rabbidlab.home.lan) tries plain http on port 80. When Setup asks for it
-/// (Redirect:Port in console.json) and nothing else on the machine has that port, Rabbid Lab listens there too and sends
-/// every request on to its real address, like https://rabbidlab.home.lan:8420. Nothing else is served on it. When the
-/// Windows HTTP service has port 80 (IIS and the like), Rabbid Lab shares it by name instead (RedirectByName).
-/// </summary>
+/// <summary>Port 80 redirect: if Setup asked for it (Redirect:Port in console.json) and the port is free, Rabbid Lab listens there and redirects to its real address. If HTTP.sys has port 80, it shares it by host name (RedirectByName).</summary>
 public static class Redirect
 {
     public sealed record Plan(int Port, string Scheme, int To, bool Taken);
@@ -26,7 +21,7 @@ public static class Redirect
             return null;
         }
         var held = Bind(port);
-        // to: the console also answers on port 443 (ConsoleAlso.cs), so people are sent to the address with no port in it.
+        // to: the console also answers on 443 (ConsoleAlso.cs), so redirect to the address with no port.
         var plan = new Plan(port, console.Scheme, to ?? console.Port, held is null);
         if (!plan.Taken)
         {
@@ -44,10 +39,7 @@ public static class Redirect
         return plan;
     }
 
-    /// <summary>
-    /// The port, bound the way Kestrel binds it, or null when another program has it. The listener table missed another
-    /// console's port 80 redirect, and a failed bind stops Rabbid Lab altogether.
-    /// </summary>
+    /// <summary>Binds the port the way Kestrel does; null if another program has it. Checked by binding because the listener table missed another console's redirect, and a failed Kestrel bind stops Rabbid Lab.</summary>
     internal static Socket? Bind(int port)
     {
         var dual = Socket.OSSupportsIPv6;
@@ -72,10 +64,7 @@ public static class Redirect
     public static string Target(Plan plan, string host, string rest) =>
         $"{plan.Scheme}://{host}{(plan.To == (plan.Scheme == "https" ? 443 : 80) ? "" : ":" + plan.To)}{rest}";
 
-    /// <summary>
-    /// The names to ask a shared port 80 for: Setup's host name and the names added in Settings, short and full. Never the
-    /// computer's own name, localhost or an IP address, which stay with the web server that has the port.
-    /// </summary>
+    /// <summary>Host names to register on a shared port 80: Setup's host name and names added in Settings, short and FQDN. Never the computer's own name, localhost or an IP: those stay with the web server that has the port.</summary>
     public static List<string> OwnNames(string? extra, IEnumerable<string> added, string machine, string domain)
     {
         machine = machine.ToLowerInvariant();
@@ -133,11 +122,7 @@ public static class Redirect
     }
 }
 
-/// <summary>
-/// Port 80 belongs to the Windows HTTP service (HTTP.sys), which IIS and other web servers share it through. Rabbid Lab
-/// asks it for just the console's own names, so http://helpdesk comes here and every other name stays where it was.
-/// Each name is then tried from this computer, since a web server that took every name first still gets them.
-/// </summary>
+/// <summary>Port 80 belongs to HTTP.sys (shared by IIS and others). Rabbid Lab registers only the console's own names, so http://helpdesk comes here and every other name stays put. Each name is then tested locally, since a server that claimed every name first still gets them.</summary>
 public sealed class RedirectByName(Redirect.Plan plan, ConsoleNames names, ILogger<RedirectByName> log) : BackgroundService
 {
     /// <summary>A name asked for: whether a request for it reaches Rabbid Lab, or why not.</summary>

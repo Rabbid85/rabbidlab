@@ -5,30 +5,20 @@ using System.Runtime.Versioning;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// A printer a server shares, as the server itself lists it. Published: the server also listed it in Active Directory.
-/// Ip: the printer's own address, when its port's name says it. Status: what's wrong with the queue in a word or two, null
-/// when nothing is. Jobs: documents waiting in it.
-/// </summary>
+/// <summary>A shared printer as its server lists it. Published: also in AD. Ip: the printer's address when the port name gives it. Status: what is wrong with the queue, null if nothing. Jobs: documents waiting.</summary>
 public sealed record SharedPrinter(string Name, string Server, string Share, string? Driver, string? Location, string? Description, string? Port, bool Published,
     string? Ip = null, string? Status = null, int? Jobs = null);
 
-/// <summary>What one server answered: the printers it shares (none when it isn't a print server), or why it couldn't be asked.</summary>
+/// <summary>One server's answer: the printers it shares (none if it isn't a print server), or why it couldn't be asked.</summary>
 public sealed record PrintServerAnswer(List<SharedPrinter> Printers, string? Problem = null);
 
 /// <summary>A server that shares printers or couldn't be asked: how many printers, or the problem, and when.</summary>
 public sealed record PrintServerSeen(string Server, string Host, int Printers, string? Problem, DateTime At);
 
-/// <summary>
-/// What the search has now: the printers, the servers worth showing, when it last finished, whether it's still asking, and
-/// every server that answered (print server or not).
-/// </summary>
+/// <summary>Current scan state: printers, servers worth showing, last finish time, whether still running, and every server that answered.</summary>
 public sealed record PrintScan(List<SharedPrinter> Printers, List<PrintServerSeen> Servers, DateTime? At, bool Scanning, HashSet<string> Answered);
 
-/// <summary>
-/// One row of Devices, Printers from the domain: in Active Directory (Published), listed by its server (Found), or both, with
-/// what looks wrong with it in plain words (Problems).
-/// </summary>
+/// <summary>One row of Devices &gt; Printers: in AD (Published), listed by its server (Found), or both, plus what looks wrong (Problems).</summary>
 public sealed record ListedPrinter(string Name, string? Server, string? Share, string? Driver, string? Location, string? Description, string? Port, bool Published, bool Found,
     string? Ip, string? Status, int? Jobs, List<string> Problems);
 
@@ -44,11 +34,7 @@ public sealed class NoPrintServerProbe : IPrintServerProbe
     public PrintServerAnswer Ask(AdServer server) => new([]);
 }
 
-/// <summary>
-/// Finds the print servers: asks every candidate Active Directory names (DirectoryExtras.cs) for the printers it shares, a few
-/// at a time, and keeps the answers for six hours. It asks as this server's own computer account, never as the service account,
-/// and only reads. A read waits a few seconds for a search under way and then gives what there is; the rest shows on the next read.
-/// </summary>
+/// <summary>Finds print servers: asks each AD candidate (DirectoryExtras.cs) for its shared printers, a few at a time, and caches answers for 6 hours. Read-only, as the computer account, never the service account. A read waits a few seconds for a running scan, then returns what there is.</summary>
 public sealed class PrintServers(IPrintServerProbe probe, TimeProvider? clock = null)
 {
     private static readonly TimeSpan Fresh = TimeSpan.FromHours(6);
@@ -186,10 +172,7 @@ public sealed class PrintServers(IPrintServerProbe probe, TimeProvider? clock = 
         await Task.WhenAny(all, Task.Delay(Longest));
     }
 
-    /// <summary>
-    /// The printers Active Directory has and the ones the servers listed, as one list: a printer in both is one row. They're
-    /// the same when the server's short name and the share's name match.
-    /// </summary>
+    /// <summary>Merges AD's printers and the servers' lists into one. Same printer = same server short name and share name.</summary>
     public static List<ListedPrinter> Together(IEnumerable<AdPrinter> published, PrintScan scan)
     {
         static string Short(string? server) => (server ?? "").Split('.')[0];
@@ -199,7 +182,7 @@ public sealed class PrintServers(IPrintServerProbe probe, TimeProvider? clock = 
             return $"{Short(server)}\\{last}".ToUpperInvariant();
         }
         var listed = published.ToList();
-        // A server that lists some of its printers in Active Directory means to list them: one it left out is worth a word.
+        // A server that publishes some printers in AD means to publish them: flag the ones it left out.
         var lists = new HashSet<string>(listed.Select(p => Short(p.Server)).Concat(scan.Printers.Where(p => p.Published).Select(p => p.Server)), StringComparer.OrdinalIgnoreCase);
         var rows = new Dictionary<string, ListedPrinter>();
         var byIp = new Dictionary<string, SharedPrinter>(StringComparer.OrdinalIgnoreCase);
@@ -225,7 +208,7 @@ public sealed class PrintServers(IPrintServerProbe probe, TimeProvider? clock = 
                 rows[key] = f with { Driver = Or(f.Driver, p.Driver), Location = Or(f.Location, p.Location), Description = Or(f.Description, p.Description), Port = Or(f.Port, p.Port), Published = true };
                 continue;
             }
-            // Its server answered and no longer shares it: Active Directory is out of date. A server that didn't answer says nothing.
+            // Its server answered and no longer shares it: AD is stale. A server that didn't answer proves nothing.
             var stale = scan.Answered.Contains(Short(p.Server));
             rows[key] = new ListedPrinter(p.Name, p.Server, p.Share, p.Driver, p.Location, p.Description, p.Port, Published: true, Found: false, IpIn(p.Port), null, null,
                 stale ? [$"Published in Active Directory, but {Short(p.Server)} no longer shares it. The directory listing is stale."] : []);
@@ -245,7 +228,7 @@ public sealed class PrintServers(IPrintServerProbe probe, TimeProvider? clock = 
             ? string.Join('.', Enumerable.Range(1, 4).Select(i => int.Parse(m.Groups[i].Value, System.Globalization.CultureInfo.InvariantCulture))) : null;
     }
 
-    /// <summary>What's wrong with a queue, from Windows' status and attribute bits, worst first. Null when it's fine or just busy.</summary>
+    /// <summary>What is wrong with a queue, from the Windows status and attribute bits, worst first. Null if fine or just busy.</summary>
     public static string? QueueStatus(uint status, uint attributes)
     {
         if ((attributes & 0x400) != 0)
@@ -262,11 +245,7 @@ public sealed class PrintServers(IPrintServerProbe probe, TimeProvider? clock = 
     }
 }
 
-/// <summary>
-/// Asks a Windows server over file and printer sharing: its shares say whether it shares printers at all (NetShareEnum), and
-/// its spooler gives each one's driver, port, location and comment (EnumPrinters). When the spooler won't say, the shares'
-/// names and comments are used. Both calls go out as the account this service runs as.
-/// </summary>
+/// <summary>Queries a Windows server: NetShareEnum says whether it shares printers, and EnumPrinters gives driver, port, location and comment. If the spooler won't answer, share names and comments are used. Both run as the service's own account.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsPrintServerProbe : IPrintServerProbe
 {
@@ -311,7 +290,7 @@ public sealed class WindowsPrintServerProbe : IPrintServerProbe
         }
         catch (Win32Exception)
         {
-            // The spooler didn't answer (stopped here or there, or closed to remote calls): the shares still say what there is.
+            // Spooler didn't answer (stopped, or remote calls blocked): fall back to the shares.
         }
         foreach (var (name, remark) in shares.Where(s => !printers.Any(p => p.Share.EndsWith($@"\{s.Name}", StringComparison.OrdinalIgnoreCase))))
         {

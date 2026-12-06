@@ -14,7 +14,7 @@ public sealed class ClientDeployFile
     public string? By { get; set; }
     public DateTime? At { get; set; }
 
-    /// <summary>What each computer's install log said when it was last read, by the computer's name in capitals (ClientDeployStatus.cs).</summary>
+    /// <summary>What each computer's install log said when last read, keyed by upper-case computer name (ClientDeployStatus.cs).</summary>
     public Dictionary<string, InstallLogRead>? Logs { get; set; }
 }
 
@@ -22,18 +22,13 @@ public sealed class ClientDeployFile
 public sealed record ClientDeployView(bool Gpmc, string? Domain, string? Gpo, string? Name, bool Linked, string? Server, string? Version, string? By, DateTime? At,
     string ClientPath, string ThisVersion);
 
-/// <summary>Deploy: the address computers reach the server at, and a domain admin's login when Rabbid Lab's own account isn't allowed (never kept).</summary>
+/// <summary>Deploy form: the address computers reach the server at, and a domain admin login if Rabbid Lab's own account isn't allowed (never stored).</summary>
 public sealed record ClientDeployForm(string? Server, string? Username = null, string? Password = null)
 {
     public GpoLogin Login => new(Username, Password);
 }
 
-/// <summary>
-/// One button puts the client on every computer: a GPO, Rabbid Lab Client, with the installer in its own SYSVOL folder,
-/// a Group Policy Preferences task that installs it quietly as SYSTEM at the next policy refresh wherever it isn't yet,
-/// and the client's file let past Defender's attack surface reduction rules until it's code-signed. Linked at the
-/// domain, so every computer gets it. Computers still wait for approval in Devices.
-/// </summary>
+/// <summary>One-click client deployment: a GPO (Rabbid Lab Client) with the MSI in SYSVOL, a GPP immediate task that installs it silently as SYSTEM, and an ASR exclusion for the client exe. Linked at the domain.</summary>
 public sealed partial class DirectoryTools
 {
     public const string ClientGpoName = "Rabbid Lab Client";
@@ -75,11 +70,7 @@ public sealed partial class DirectoryTools
         return new ClientDeployView(Gpmc.Here, f.Domain, name is null ? null : d.Gpo, name, linked, d.Server, d.Version, d.By, d.At, ClientExe, Product.Version);
     }
 
-    /// <summary>
-    /// Makes the GPO (or brings Rabbid Lab's own up to date), writes the installer, the task and the Defender exclusion
-    /// to it, raises its version so computers read it again, and links it at the domain. Nothing is installed until each
-    /// computer refreshes its policy.
-    /// </summary>
+    /// <summary>Creates the GPO (or updates Rabbid Lab's own), writes the MSI, task and Defender exclusion, bumps the version so computers reread it, and links it at the domain. Nothing installs until each computer refreshes policy.</summary>
     public async Task<string> DeployClient(string server, string? fingerprint, byte[] msi, GpoLogin login, string by, CancellationToken stop)
     {
         if (!Uri.TryCreate(server.Trim(), UriKind.Absolute, out var address) || address.Scheme is not ("https" or "http"))
@@ -185,18 +176,12 @@ public sealed partial class DirectoryTools
 /// <summary>Group Policy Preferences files, as Group Policy Management writes them.</summary>
 public static class GpoXml
 {
-    /// <summary>
-    /// An immediate task that runs once each policy refresh as SYSTEM: when the client isn't installed, msiexec installs it
-    /// quietly from the GPO's folder, pointed at this server; no installer window shows, and the tray icon appears once
-    /// it is installed. It still waits for approval. Once it's there the task does nothing.
-    /// </summary>
+    /// <summary>GPP immediate task, run as SYSTEM at each policy refresh: if the client isn't installed, msiexec installs it silently from the GPO folder, pointed at this server. Does nothing once it is installed.</summary>
     public static byte[] InstallTask(string msi, string server, string? fingerprint, DateTime now)
     {
         var args = $"/c if not exist \"{DirectoryTools.ClientExe}\" msiexec.exe /i \"{msi}\" /qn /norestart /l*v \"%windir%\\Temp\\RabbidLab-Client-install.log\" SERVER={server}"
             + (string.IsNullOrEmpty(fingerprint) ? "" : $" FINGERPRINT={fingerprint}");
-        // A name of its own for each deployment. Group Policy only creates the task, and does nothing while one of the
-        // same name is there: Windows Server 2016 keeps the task after it has run (seen 2026-11-27 on two domain
-        // controllers, where a failed install then never ran again however often the GPO changed).
+        // Unique task name per deployment. GPP only creates the task and skips it if one with that name exists, and Server 2016 keeps the task after it runs, so a failed install never retried.
         var name = $"Install the Rabbid Lab client {now:yyyyMMdd-HHmmss}";
         var doc = new XElement("ScheduledTasks", new XAttribute("clsid", "{CC63F200-7309-4ba0-B154-A71CD118DBCC}"),
             new XElement("ImmediateTaskV2",
@@ -220,7 +205,7 @@ public static class GpoXml
         return Bytes(doc);
     }
 
-    /// <summary>The client's file excluded from attack surface reduction rules, the way the Defender policy for it writes the registry.</summary>
+    /// <summary>ASR exclusion for the client exe, as the Defender policy writes it to the registry.</summary>
     public static byte[] AsrExclusion(string path, DateTime now)
     {
         XElement Item(string key, string name, string type, string value, string image) => new("Registry",
@@ -249,10 +234,7 @@ public static partial class GpoText
 {
     private const string AllTools = "{00000000-0000-0000-0000-000000000000}";
 
-    /// <summary>
-    /// gPCMachineExtensionNames with these extensions added: one [{extension}{tool}...] group each, sorted as Group Policy
-    /// Management keeps them, with the group of every tool ({00000000-...}) first.
-    /// </summary>
+    /// <summary>gPCMachineExtensionNames with these extensions added: one [{extension}{tool}...] group each, sorted as GPMC keeps them, with the {00000000-...} group first.</summary>
     public static string AddExtensions(string? existing, IEnumerable<(string Cse, string Tool)> add)
     {
         var groups = new SortedDictionary<string, SortedSet<string>>(StringComparer.OrdinalIgnoreCase);

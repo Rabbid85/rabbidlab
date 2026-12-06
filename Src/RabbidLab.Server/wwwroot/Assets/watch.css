@@ -1,5 +1,4 @@
-/* Watched programs on Devices (watch.js). The list, the side panel and the window are the app's own; these are the few
-   things added to them. */
+/* Watched programs on Devices (watch.js). The list, side panel and dialog are the app's own; these are the few additions. */
 
 /* Send to in the list: the notifications' names, red with a siren when the Console banner is one of them. */
 .wp-sent { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
@@ -21,7 +20,7 @@
 .wp-hits .ell { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .wp-hits .wp-hot { font-weight: 600; }
 
-/* The window: the ways to match on a line each, then when it is seen beside what the client does, and where it is sent. */
+/* The dialog: one line per way to match, then when it is seen next to what the client does, and where it is sent. */
 .wp-label { margin: 16px 0 8px; }
 .wp-ways { display: grid; gap: 8px; }
 .wp-way { display: grid; grid-template-columns: 210px minmax(0, 1fr) 30px; align-items: center; gap: 8px; }

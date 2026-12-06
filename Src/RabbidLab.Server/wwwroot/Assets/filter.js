@@ -1,6 +1,4 @@
-// Filters, for every list that has one (Active Directory, Devices): conditions, each a field, a test and a value, and
-// all of them or any. A page hands R.filter its fields ([group, [field…]] with key, label, type, get) and its rows; the
-// Filter window, the tests and the filter in words are all here.
+// Filters for every list that has one (Active Directory, Devices): conditions (field, test, value), matched all or any. A page gives R.filter its fields ([group, [field...]] with key, label, type, get) and rows. The Filter dialog, the tests and the filter-in-words are all here.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, saved: read, save: keep } = R;
@@ -85,7 +83,7 @@
     return `${f.label} ${op} ${v.join(', ')}`;
   }).join(flt?.join === 'any' ? ' or ' : '; ');
 
-  // --- The Filter window -------------------------------------------------------------------------------------------
+  // --- The Filter dialog ---
   let draft = null; // { fields, rows, noun, apply, join, rules } while it's open
   const blankRule = () => ({ field: '', op: '', value: '' });
   // What a choice can be: the values the list holds, for the box's suggestions.
@@ -133,7 +131,7 @@
     const n = base.filter(test(draft.fields, draft)).length;
     $('flt-count').textContent = `${n.toLocaleString()} of ${base.length.toLocaleString()} ${draft.noun} match`;
   };
-  // o: { title, fields, rows() (what the filter narrows), noun (plural), now (the filter in use), apply(filter or null) }
+  // o: { title, fields, rows() (what the filter narrows), noun (plural), now (current filter), apply(filter or null) }
   const open = (o) => {
     draft = { ...o, join: o.now?.join || 'all', rules: o.now?.rules?.length ? JSON.parse(JSON.stringify(o.now.rules)) : [blankRule()] };
     $('flt-title').textContent = o.title;
@@ -213,8 +211,7 @@
     draft.apply(kept.length ? { join: draft.join, rules: kept } : null);
   });
 
-  // Save filter and Rename, for every list's bar: one window with the name and what the filter does. o: { title,
-  // button, name, what, taken(name) (another saved filter has it), done(name) }.
+  // Save filter and Rename, for every list bar: one dialog with the name and what the filter does. o: { title, button, name, what, taken(name) (name already used), done(name) }.
   let naming = null;
   const noteName = () => {
     const n = $('fsave-name').value.trim();
@@ -244,14 +241,10 @@
   $('fsave-go').addEventListener('click', nameDone);
   $('fsave-cancel').addEventListener('click', () => $('fsave-dialog').close());
 
-  // --- The filter bar --------------------------------------------------------------------------------------------
-  // Over a list: Load filter (the ones saved, and the conditions window above for anything a chip can't say), a search
-  // of one column or all of them, a chip for each column worth filtering by, and Add/remove filters. A chip lists that
-  // column's values with how many rows have each. What's picked stays until it's cleared or the page is opened again;
-  // which chips show and the saved filters are kept in this browser.
+  // --- The filter bar ---
+  // Above a list: Load filter, a search, a chip per filterable column, and Add/remove filters. A chip lists that column's values with row counts. Which chips show and the saved filters are stored in this browser.
   const of = (v) => (typeof v === 'function' ? v() : v);
-  // The search box's tests follow the column picked: words for text, more or less for a number, days for a date, yes
-  // or no for a column that is one or the other. Ops in QUICK_BARE need nothing typed, so the box hides.
+  // The search box's tests follow the chosen column: words for text, more or less for a number, days for a date, yes or no for a boolean. Ops in QUICK_BARE need no input, so the box hides.
   const QUICK = {
     any: [['contains', 'contains'], ['notContains', 'does not contain'], ['is', 'is'], ['starts', 'starts with']],
     text: OPS.text,
@@ -270,9 +263,7 @@
   const NONE = 'None'; // a row with nothing in that column
   const picked = {}; // what's filtered on each list, by its name
 
-  // o: { el, store, key, grid() (the list's grid, for its columns), rows() (what the bar narrows: the open tab and
-  //      view), noun (plural), find(x) (the words Any column looks in; every column when not given), fields() (for the
-  //      conditions window; without them it's left out), redraw }
+  // o: { el, store, key, grid() (the list's grid, for its columns), rows() (what the bar narrows: the open tab and view), noun (plural), find(x) (the text Any column searches; all columns if omitted), fields() (for the conditions dialog; omitted = no dialog), redraw }
   const bar = (o) => {
     const el = o.el;
     const name = () => `${o.store || 'rabbidlab.grid'}.filter.${of(o.key)}`;
@@ -307,7 +298,7 @@
     };
     const searchCol = () => { const s = st(); return s.col === '*' ? null : colOf(s.col); };
 
-    // One test for a row from everything picked; skip leaves one chip out, to count what each of its values would give.
+    // Builds one row test from everything selected. skip leaves one chip out, to count what each of its values would give.
     b.test = (skip) => {
       const s = st();
       const g = grid();
@@ -349,8 +340,7 @@
       if (s.adv && fields()) parts.push(words(fields(), s.adv));
       return parts.join(' · ');
     };
-    // The columns worth a chip: a handful of values that rows share (not a name each), and not numbers or times. A
-    // column can ask (filter: true) or refuse (nofilter).
+    // Columns worth a chip: a handful of shared values (not one per row), and not numbers or times. A column can opt in (filter: true) or out (nofilter).
     const candidates = () => {
       const rows = o.rows();
       const g = grid();
@@ -490,7 +480,7 @@
       const k = button.dataset.k;
       R.picker.open(button, { key: `chip.${name()}.${k}`, stars: false, items: valuesOf(k), picked: st().chips[k], change });
     };
-    // The bar opened out (the caret at its end): every filter side by side with its values and counts, to tick in place.
+    // The bar expanded (the caret at its end): every filter side by side with values and counts, tickable in place.
     const wideKey = `${o.store || 'rabbidlab.grid'}.filter.wide`;
     const finds = {}; // what's typed in a column's own find box, by filter
     const drawWide = (keys) => {
@@ -526,8 +516,7 @@
       b.draw();
       el.querySelector(`.fw-col[data-k="${CSS.escape(k)}"] [data-fwq]`)?.focus();
     };
-    // Add/remove filters: which columns have a chip. Every column the list has can have one; the few worth it
-    // (candidates) are only the ones shown to start with.
+    // Add/remove filters: which columns have a chip. Any column can have one; the candidates are just the defaults.
     const more = (button) => {
       const on = new Set(chipKeys());
       R.picker.open(button, { key: `chips.${name()}`, picked: on,
@@ -562,7 +551,7 @@
       el.querySelector('[data-fb="text"]').value = s.text;
       change();
     };
-    // Save: named in the window, with what it filters filled in to start with. A name already used replaces that one.
+    // Save: named in the dialog, pre-filled with what it filters. An existing name is replaced.
     const save = () => {
       const s = st();
       const what = say();

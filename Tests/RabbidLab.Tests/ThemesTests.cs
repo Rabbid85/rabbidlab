@@ -4,7 +4,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The themes made from the style sheets (Themes.cs): what each does to a colour, and themes.css as the pages get it.</summary>
+/// <summary>The generated themes (Themes.cs): what each does to a colour, and themes.css as pages receive it.</summary>
 public sealed class ThemesTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-themes-" + Guid.NewGuid().ToString("N"));

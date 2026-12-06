@@ -1,2 +1,2 @@
-// The lab's name and icon from what this browser kept, straight after the parts that show them are drawn (brand.js).
+// Paint the lab's name and icon from localStorage right after the elements that show them are parsed (brand.js).
 window.RabbidLabBrand?.paint();

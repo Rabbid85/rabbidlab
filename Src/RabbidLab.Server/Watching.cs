@@ -48,7 +48,7 @@ public sealed class WatchedProgram
     /// <summary>The client ends it as it starts.</summary>
     public bool End { get; set; }
 
-    /// <summary>The client blocks the computer's network when it is seen starting or running (never a domain controller's, or this server's).</summary>
+    /// <summary>The client blocks the computer's network when this is seen starting or running (never on a DC or this server).</summary>
     public bool Block { get; set; }
     public bool On { get; set; } = true;
 
@@ -109,11 +109,7 @@ public sealed record WatchOnForm(bool On);
 public sealed record SeenForm(string? Program, string? How, string? Path = null, string? User = null, string? Command = null, string? Hash = null, string? Source = null,
     string? By = null, string? Value = null, bool Ended = false, string? EndProblem = null, string? At = null, bool Blocked = false);
 
-/// <summary>
-/// The watched programs (watch.json): what every client looks for as a program starts, is installed or its file arrives,
-/// and each time one was seen. The list rides on a client's check-in; a sighting comes straight from the client, is
-/// written on the computer's activity and handed to the alerts as "A watched program is seen".
-/// </summary>
+/// <summary>Watched programs (watch.json): what every client looks for, and each sighting. The list rides on the check-in. A sighting goes on the computer's activity and to the "A watched program is seen" alert.</summary>
 public sealed partial class Watching
 {
     public const string Event = "dev.program";
@@ -148,11 +144,7 @@ public sealed partial class Watching
     [GeneratedRegex("^[0-9a-fA-F]{64}$")]
     private static partial Regex Sha256();
 
-    // The ones there are to start with: three tools that take passwords and tickets out of Windows, each recognised
-    // several ways so a copy under another name is still seen.
-    // Whatever holds a text the clients look for is written backwards (B): this program's own file, and the installer that
-    // carries it, must never hold that text, or a client would take Rabbid Lab for the tools it names, and end its
-    // installer as it starts. WatchingTests looks through the built file for every one of them.
+    // Presets: three tools that pull passwords and tickets out of Windows. Any text the clients search for is stored reversed (B), so this exe and its installer never contain it. WatchingTests scans the built file for each.
     private List<WatchedProgram> Presets() =>
     [
         Preset("p-mimikatz", "Mimikatz", (WatchBy.Inside, "mimikatz*"), (WatchBy.Publisher, B("*iwiklitneg")), (WatchBy.Text, B("iwiklitneg")), (WatchBy.Text, B("aslrukes")),
@@ -222,8 +214,7 @@ public sealed partial class Watching
         {
             return $"A value can be up to {MaxValue} characters.";
         }
-        // Enough to tell one program from the rest: a value of only stars, or a few letters, would match most of what runs.
-        // A file name is told by what comes before its ending: *.exe is every program.
+        // A match value must be specific enough: only wildcards or a few letters would match most things running. A file name is judged by what comes before its extension (*.exe is everything).
         var told = m.By == WatchBy.Name && v.LastIndexOf('.') is > 0 and var dot ? v[..dot] : v;
         var solid = told.Count(c => c is not ('*' or '?' or '.' or ' '));
         return m.By switch
@@ -324,17 +315,14 @@ public sealed partial class Watching
         }
     }
 
-    /// <summary>
-    /// What a computer's client looks for: the programs that are on and reach its tier, and a stamp that changes when any
-    /// of that does, so the client sets its watching up again only then.
-    /// </summary>
+    /// <summary>What a computer's client looks for: enabled programs that reach its tier, plus a stamp that changes when any of that does, so the client only reconfigures then.</summary>
     public object ForClient(Client c)
     {
         var mine = All().Where(p => p.On && (p.Tier is null || p.Tier == Tiers.Of(c)))
             .Select(p => new
             {
                 id = p.Id, name = p.Name, start = p.Start, install = p.Install, arrive = p.Arrive, end = p.End,
-                // Never this server's own computer: nothing could reach Rabbid Lab to unblock it. (A domain controller's client leaves itself alone.)
+                // Never block this server's own computer: nothing could reach Rabbid Lab to unblock it. (A DC's client skips itself.)
                 block = p.Block && !NetBlocks.ThisServer(c) && NetBlocks.Can(c),
                 matches = p.Matches.Select(m => new { by = m.By, value = m.Value }).ToList(),
             }).ToList();
@@ -344,10 +332,7 @@ public sealed partial class Watching
 
     private static string? Cut(string? text, int most) => string.IsNullOrWhiteSpace(text) ? null : text.Trim() is { } t && t.Length > most ? t[..most] : text.Trim();
 
-    /// <summary>
-    /// A client saw one. The sighting, and whether it is a new one: seen again the same way within two minutes it is
-    /// the same sighting, counted. Null when the program is off the list, or what was sent isn't a sighting.
-    /// </summary>
+    /// <summary>A client saw one. Returns the sighting and whether it is new: the same sighting within 2 minutes is counted, not new. Null if the program is off the list or the form isn't a sighting.</summary>
     public (Sighting Seen, WatchedProgram Program, bool Fresh)? Saw(Client c, SeenForm form)
     {
         var how = form.How is Started or Running or Installed or Arrived ? form.How : null;
@@ -511,8 +496,7 @@ public static class WatchingApi
             return Results.Ok();
         });
 
-        // A client saw a watched program: written on the computer's activity and in the activity log, then the alerts for
-        // it go off. The same one seen again within two minutes is counted, not alerted again.
+        // A client saw a watched program: written to the computer's activity and the activity log, then its alerts fire. A repeat within 2 minutes is counted, not alerted again.
         app.MapPost("/api/clients/seen", async (SeenForm form, HttpContext context, Clients clients, Watching watching, EventAlerts alerts, DeviceActivity activity, ActivityLog log, CancellationToken stop) =>
         {
             if (ClientsApi.Caller(context, clients) is not { Approved: not null } c)
@@ -523,7 +507,7 @@ public static class WatchingApi
             {
                 return Results.Ok(new { known = false });
             }
-            // Its client blocked the computer's network over it: kept on the computer here at once, not at its next check-in.
+            // The client blocked the network over it: record that on the computer now, not at its next check-in.
             if (form.Blocked && clients.Find(c.Id) is { Blocked: null })
             {
                 clients.Block(c.Id, "The client", $"{program.Name} was seen on this computer.", seen: true);

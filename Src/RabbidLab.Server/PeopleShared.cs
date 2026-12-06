@@ -2,13 +2,10 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Home folders on a file share, reached as the service account: made for a new person, moved to an archive share when
-/// they leave, and deleted later. Offboarding and people workflows both use it.
-/// </summary>
+/// <summary>Home folders on a file share, as the service account: created for a new person, moved to an archive share when they leave, deleted later. Used by offboarding and people workflows.</summary>
 public interface IHomeFolders
 {
-    /// <summary>Makes the folder and gives the person (by SID) Full control of it, as ADUC's Home folder box does. The answer is the folder made.</summary>
+    /// <summary>Creates the folder and gives the person (by SID) Full control, as ADUC's Home folder box does. Returns the folder created.</summary>
     Task<string> Create(string path, string sid, CancellationToken stop);
 
     /// <summary>Moves the folder into another folder (an archive share). The answer is where it is now.</summary>
@@ -18,7 +15,7 @@ public interface IHomeFolders
     Task Delete(string path, CancellationToken stop);
 }
 
-/// <summary>An email to one person (a manager, the person who scheduled something), sent with the mail settings in Settings.</summary>
+/// <summary>Email to one person (a manager, whoever scheduled something), sent with the mail settings in Settings.</summary>
 public interface IPersonMail
 {
     /// <summary>Why it couldn't be sent, or null when it went.</summary>

@@ -27,10 +27,7 @@ public sealed class NotesFile
 
 public sealed record NoteForm(string? On, string? Text, string? Name = null);
 
-/// <summary>
-/// The notes, kept in notes.json in the data folder. Anyone who can see a thing can read its notes and add one; people
-/// change and delete their own, and whoever may change that kind of thing can delete anyone's.
-/// </summary>
+/// <summary>Notes (notes.json). Anyone who can see an item can read and add notes; people edit and delete their own; whoever can change that kind of item can delete anyone's.</summary>
 public sealed partial class Notes(DataFolder folder, TimeProvider clock)
 {
     public const int MaxText = 10_000;
@@ -66,7 +63,7 @@ public sealed partial class Notes(DataFolder folder, TimeProvider clock)
     /// <summary>The activity log's area for what a note is on.</summary>
     public static string Area(string on) => on.StartsWith("seat:", StringComparison.Ordinal) ? "clients" : "users";
 
-    /// <summary>Why the text can't be kept, or null when it can: only the editor's own tags, and links to web or mail addresses.</summary>
+    /// <summary>Why the text can't be stored, or null: only the editor's own tags and links to web or mail addresses are allowed.</summary>
     public static string? BadText(string? text)
     {
         if (string.IsNullOrWhiteSpace(Regex.Replace(text ?? "", "<[^>]*>|&nbsp;", "")))

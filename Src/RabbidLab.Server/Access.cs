@@ -1,9 +1,6 @@
 namespace RabbidLab.Server;
 
-/// <summary>
-/// A change must come from Rabbid Lab's own page: it carries the X-Rabbid-Lab header, which another site's page can't add.
-/// What someone may see and do comes from their roles (Roles.cs). Signing in is SignIn.cs.
-/// </summary>
+/// <summary>Changes must come from Rabbid Lab's own page: they carry the X-Rabbid-Lab header, which another site can't add. Permissions come from roles (Roles.cs). Sign-in is SignIn.cs.</summary>
 public static class Access
 {
     public const string Header = "X-Rabbid-Lab";

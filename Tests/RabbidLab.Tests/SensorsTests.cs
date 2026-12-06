@@ -7,7 +7,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The Sensors page: checks on a timer, down after two failures, emails by each sensor's alert rule, and who may change what.</summary>
+/// <summary>The Sensors page: checks on a timer, down after two failures, emails by each sensor's alert rule, and who can change what.</summary>
 public sealed class SensorsTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-sensors-" + Guid.NewGuid().ToString("N"));

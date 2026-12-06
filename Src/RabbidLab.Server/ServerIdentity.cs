@@ -12,11 +12,7 @@ public sealed class IdentityFile
     public DateTime Made { get; set; }
 }
 
-/// <summary>
-/// This server's identity: a key of its own, apart from its HTTPS certificate, kept in identity.json with the rest of
-/// its data. Clients learn its public half while they trust the server; when the certificate's key changes later, the
-/// server signs the new key with this one and they take it without a visit to each computer (the client's Agent.cs).
-/// </summary>
+/// <summary>The server's identity: its own key pair, separate from the HTTPS cert, in identity.json. When the cert key changes, the server signs the new key with this one and clients accept it unattended (the client's Agent.cs).</summary>
 public sealed class ServerIdentity(DataFolder folder, IDataProtectionProvider protection)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
@@ -24,7 +20,7 @@ public sealed class ServerIdentity(DataFolder folder, IDataProtectionProvider pr
     private readonly IDataProtector protector = protection.CreateProtector("RabbidLab.ServerIdentity");
     private RSA? key;
 
-    /// <summary>What a client signs over, so a signature for anything else is no use: the client's number and the key being vouched for.</summary>
+    /// <summary>What gets signed, so the signature is useless for anything else: the client's nonce and the TLS key being vouched for.</summary>
     public static byte[] Message(string nonce, string tlsKey) => Encoding.UTF8.GetBytes($"rabbidlab-vouch|{nonce}|{tlsKey.ToUpperInvariant()}");
 
     private RSA Key()
@@ -53,7 +49,7 @@ public sealed class ServerIdentity(DataFolder folder, IDataProtectionProvider pr
     /// <summary>The whole key (PKCS#8), for the recovery file: with it another server is this one to every client.</summary>
     public byte[] Export() => Key().ExportPkcs8PrivateKey();
 
-    /// <summary>Takes the identity from a recovery file in place of this server's own, so the lost server's clients know this one.</summary>
+    /// <summary>Replaces this server's identity with the one from a recovery file, so the lost server's clients trust this one.</summary>
     public void Replace(byte[] pkcs8)
     {
         lock (file.Gate)

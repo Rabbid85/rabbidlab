@@ -39,8 +39,7 @@ public sealed class WatchingTests : IDisposable
     [Fact]
     public void Nothing_Rabbid_Lab_ships_holds_a_text_its_starting_list_looks_for()
     {
-        // A client that found one would take the server, or the installer that carries the server and the console's files,
-        // for the tools the list names, and end the installer as it starts.
+        // If a client found one of these texts in the server, or in the installer that carries the server and console files, it would flag Rabbid Lab as one of the listed tools and kill the installer as it starts.
         var texts = app.Services.GetRequiredService<Watching>().All().SelectMany(p => p.Matches).Where(m => m.By == WatchBy.Text).Select(m => m.Value.ToLowerInvariant()).Distinct().Order().ToArray();
         RabbidLab.Client.FileFacts? Looked(string file) => RabbidLab.Client.WatchFiles.Of(file, new RabbidLab.Client.FileNeed { Texts = texts, TextsKey = string.Join("\n", texts) });
         var root = new DirectoryInfo(AppContext.BaseDirectory);
@@ -48,7 +47,7 @@ public sealed class WatchingTests : IDisposable
         {
             root = root.Parent;
         }
-        // The console's files and the notes are carried as they are, so they are read as plain text, whatever their kind.
+        // The console's files and the notes ship as they are, so they are read as plain text whatever their type.
         var carried = Directory.EnumerateFiles(Path.Combine(root!.FullName, "Src", "RabbidLab.Server", "wwwroot"), "*", SearchOption.AllDirectories)
             .Append(Path.Combine(root.FullName, "CHANGELOG.md")).Append(Path.Combine(root.FullName, "README.md"))
             .Where(f => Path.GetExtension(f) is ".js" or ".css" or ".html" or ".md" or ".json" or ".svg" or ".txt")

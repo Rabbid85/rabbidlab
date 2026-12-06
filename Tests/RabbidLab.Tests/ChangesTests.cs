@@ -11,10 +11,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// The change journal and undo: what each AD write keeps of before and after, putting it back, and when that's refused.
-/// The real DirectoryTools works against FakeLdap through LiveLdap, which makes the changes as Active Directory would.
-/// </summary>
+/// <summary>Change journal and undo: what each AD write records before and after, reverting it, and when that is refused. The real DirectoryTools runs against FakeLdap through LiveLdap, which applies the changes as AD would.</summary>
 public sealed class ChangesTests : IDisposable
 {
     private const string Lab = "OU=Lab,DC=amw,DC=com";
@@ -412,10 +409,7 @@ public sealed class ChangesTests : IDisposable
     private static async Task<string> Error(HttpResponseMessage r) => (await Json(r)).GetProperty("error").GetString()!;
 }
 
-/// <summary>
-/// FakeLdap that also makes the changes it's asked for, as Active Directory would: values set, group members and their
-/// memberOf kept in step, renames carried into memberships, deletes into the Recycle Bin and back, and finding by objectGUID.
-/// </summary>
+/// <summary>A FakeLdap that also applies the changes it is asked for, as AD would: values set, group members and memberOf kept in sync, renames carried into memberships, deletes into the Recycle Bin and back, and lookup by objectGUID.</summary>
 public sealed partial class LiveLdap(FakeLdap ad) : ILdap
 {
     private const string Bin = "CN=Deleted Objects,DC=amw,DC=com";
@@ -436,7 +430,7 @@ public sealed partial class LiveLdap(FakeLdap ad) : ILdap
     private static List<LdapRow> WithGuid(List<FakeLdap.Item> rows, byte[] id) =>
         Copies([.. rows.Where(r => r.Values.TryGetValue("objectGUID", out var g) && g.FirstOrDefault() is byte[] b && b.SequenceEqual(id)).Take(1).Select(r => new LdapRow(r.Dn, r.Values))], rows);
 
-    // Each answer is a copy of what's there now, as Active Directory sends, so a row read before a change keeps its values.
+    // Each result is a copy of the current state, as AD returns, so a row read before a change keeps its values.
     public async Task<List<LdapRow>> Find(string root, string filter, bool subtree, string[] attributes, int limit, CancellationToken stop) =>
         GuidIn(filter) is { } id ? WithGuid(ad.Rows, id) : Copies(await ad.Find(root, filter, subtree, attributes, limit, stop), ad.Rows);
 

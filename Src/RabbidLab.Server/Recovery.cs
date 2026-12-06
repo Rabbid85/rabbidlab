@@ -56,14 +56,7 @@ public sealed record RecoveryMakeForm(string? Passphrase);
 
 public sealed record RecoveryRestoreForm(string? File, string? Passphrase);
 
-/// <summary>
-/// The recovery file: this server's identity and every computer's place in it and uninstall code, in one file encrypted
-/// with a passphrase. Both exist only here, encrypted to this machine, so a server that is lost and built again is a
-/// stranger to every client: none checks in, and no uninstall code or network block can be lifted from it. Restored
-/// into a new server at the same address, the clients take its new certificate by themselves (the identity vouches for
-/// it), check in as the computers they were, and their codes work. The key is made from the passphrase with PBKDF2
-/// (SHA-256, 600,000 rounds); the contents are sealed with AES-256-GCM, so a wrong passphrase or a changed file opens nothing.
-/// </summary>
+/// <summary>Recovery file: the server's identity plus every computer's enrolment and uninstall code, encrypted with a passphrase (PBKDF2-SHA256, 600,000 rounds; AES-256-GCM). Restored on a rebuilt server, clients accept it as before.</summary>
 public sealed class Recovery(DataFolder folder, ServerIdentity identity, Clients clients, TimeProvider clock)
 {
     public const int MinPassphrase = 12;
@@ -161,11 +154,7 @@ public sealed class Recovery(DataFolder folder, ServerIdentity identity, Clients
         }
     }
 
-    /// <summary>
-    /// Restores a file into this server: its identity takes the place of this server's, and each computer in it that this
-    /// server does not have is added, with its uninstall code. Computers already here are left as they are. How many were
-    /// added and how many were here already, or why not.
-    /// </summary>
+    /// <summary>Restores a recovery file: its identity replaces this server's, and computers not already here are added with their uninstall codes. Existing ones are left alone. Returns added and already-here counts, or the problem.</summary>
     public (int Added, int Here, string? Problem) Restore(string? text, string? passphrase)
     {
         var (contents, _, problem) = Open(text, passphrase);
@@ -205,7 +194,7 @@ public static class RecoveryApi
             return Results.Ok(new { at = last.At, by = last.By, computers = last.Computers, now, minPassphrase = Recovery.MinPassphrase });
         });
 
-        // The file's text, for the page to save. Who is asking is confirmed first: it holds every computer's uninstall code.
+        // Returns the recovery file's text for the page to save. Needs Confirm it's you: it holds every computer's uninstall code.
         app.MapPost("/api/recovery/make", (RecoveryMakeForm form, HttpContext context, Recovery recovery, Confirmations confirm, ActivityLog log) =>
         {
             if ((Access.RefuseUnless(context, Permissions.SeatsRecovery) ?? confirm.Refuse(context)) is { } refused)

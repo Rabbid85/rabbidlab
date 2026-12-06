@@ -33,11 +33,7 @@ public sealed class Client
     /// <summary>The client is to uninstall itself at its next check-in.</summary>
     public bool Uninstall { get; set; }
 
-    /// <summary>
-    /// The uninstall code, stored encrypted: typed on the computer, it unlocks uninstalling there without this server
-    /// (UninstallCode). CodeCheck is what the computer is given to check it with, and CodeHeld whether it has said it
-    /// holds that check, so the code works there.
-    /// </summary>
+    /// <summary>The uninstall code, stored encrypted. Typed on the computer it unlocks uninstall without this server (UninstallCode). CodeCheck is the check value the computer gets; CodeHeld is whether it confirmed holding it.</summary>
     public string? Code { get; set; }
     public string? CodeCheck { get; set; }
     public bool CodeHeld { get; set; }
@@ -45,23 +41,19 @@ public sealed class Client
     /// <summary>When the client last said the code was typed on its computer, so one use is logged once.</summary>
     public DateTime? CodeUsed { get; set; }
 
-    /// <summary>When the client said its service was stopping (a restart, an update, an uninstall); null once it checks in again.</summary>
+    /// <summary>When the client said its service was stopping (restart, update, uninstall). Null once it checks in again.</summary>
     public DateTime? Stopped { get; set; }
 
     /// <summary>Errors its client ran into, newest first; the same one again counts up. Cleared from Devices.</summary>
     public List<ClientProblem>? Problems { get; set; }
 
-    /// <summary>The tier it was put in by hand, with who, when and why; null while it has the tier it gets by itself (Tiers.cs).</summary>
+    /// <summary>Tier set by hand, with who, when and why. Null while it has its automatic tier (Tiers.cs).</summary>
     public int? Tier { get; set; }
     public string? TierBy { get; set; }
     public DateTime? TierAt { get; set; }
     public string? TierWhy { get; set; }
 
-    /// <summary>
-    /// Its network is blocked (NetBlocks.cs): since when, by whom and why; null while it is not. BlockSeen once its client
-    /// has said the block is in place. UnblockAsked while an unblock waits for a computer that is out of contact.
-    /// Unblocked is when it was last unblocked, so a block its client reports from before then is not taken up again.
-    /// </summary>
+    /// <summary>Network block (NetBlocks.cs): since when, by whom and why; null if not blocked. BlockSeen: the client confirmed it. UnblockAsked: an unblock is waiting for an offline computer. Unblocked: last unblock time, so an older block the client reports isn't taken up again.</summary>
     public DateTime? Blocked { get; set; }
     public string? BlockedBy { get; set; }
     public string? BlockedWhy { get; set; }
@@ -73,7 +65,7 @@ public sealed class Client
     public bool Dc { get; set; }
 }
 
-/// <summary>An error a client ran into: where (update, windows-update, inventory, connection, orders, client), what, when first and last, how often.</summary>
+/// <summary>A client error: where (update, windows-update, inventory, connection, orders, client), what, first and last seen, count.</summary>
 public sealed class ClientProblem
 {
     public string Area { get; set; } = "";
@@ -92,17 +84,11 @@ public sealed class ClientsFile
     /// <summary>Whether computers that join wait for an admin before they count as devices.</summary>
     public bool Approve { get; set; } = true;
 
-    /// <summary>
-    /// After how many days without this server a client's uninstall lock lets go by itself, so computers aren't stuck
-    /// when the server is gone for good. 0 for never.
-    /// </summary>
+    /// <summary>Days without this server before a client's uninstall lock releases, so computers aren't stuck if the server is gone for good. 0 = never.</summary>
     public int UnlockAfterDays { get; set; } = 30;
 }
 
-/// <summary>
-/// The computers with the Rabbid Lab client, kept in clients.json in the data folder. A client joins with just the
-/// server's address and gets its own id and secret, which it checks in with from then on. New ones wait to be let in.
-/// </summary>
+/// <summary>Computers with the client, in clients.json. A client joins with just the server address and gets an id and secret to check in with. New ones wait for approval.</summary>
 public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtectionProvider protection)
 {
     /// <summary>The days without the server after which the uninstall lock lets go, while that's turned on.</summary>
@@ -110,7 +96,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
 
     private readonly IDataProtector protector = protection.CreateProtector("RabbidLab.Clients.UninstallCode");
 
-    /// <summary>How long after it was last seen a client still counts as online: it checks in every 5 minutes, and its open request for orders keeps it seen in between (Seen).</summary>
+    /// <summary>How long after last seen a client still counts as online. It checks in every 5 minutes, and its open orders request keeps it seen in between (Seen).</summary>
     public static readonly TimeSpan Online = TimeSpan.FromMinutes(3);
 
     /// <summary>How many computers may wait to be let in at once, so a flood of joins can't fill the list.</summary>
@@ -181,11 +167,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
         }
     }
 
-    /// <summary>
-    /// The computer's uninstall code, for an admin to read out, and whether the computer holds the check for it. A code
-    /// that can't be read here any more (the keys it was encrypted with are gone) is replaced, and the computer gets the
-    /// new one's check at its next check-in. Null when the client isn't here.
-    /// </summary>
+    /// <summary>The computer's uninstall code for an admin to read out, and whether the computer holds its check value. A code that can no longer be decrypted (keys gone) is replaced, and the computer gets the new check at its next check-in. Null if the client isn't here.</summary>
     public (Client Client, string Code)? Reveal(string id)
     {
         lock (file.Gate)
@@ -214,9 +196,9 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
         }
     }
 
-    // --- The recovery file (Recovery.cs) -------------------------------------------------------------------------------
+    // --- The recovery file (Recovery.cs) ---
 
-    /// <summary>Every computer as a recovery file keeps it: what its client proves itself with, and its uninstall code as it is typed.</summary>
+    /// <summary>Every computer as the recovery file stores it: what its client authenticates with, and its uninstall code in clear.</summary>
     public List<RecoveryComputer> ForRecovery()
     {
         lock (file.Gate)
@@ -241,11 +223,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
         }
     }
 
-    /// <summary>
-    /// Puts back the computers of a recovery file that are not here: each as it was, offline until its client checks in,
-    /// its code encrypted to this server. One already here (by its id) is left as it is. How many were added and how many
-    /// were here.
-    /// </summary>
+    /// <summary>Restores computers from a recovery file that aren't here: as they were, offline until they check in, code encrypted to this server. Existing ids are left alone. Returns added and already-here counts.</summary>
     public (int Added, int Here) Restore(IReadOnlyList<RecoveryComputer> computers)
     {
         lock (file.Gate)
@@ -286,7 +264,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
         return code;
     }
 
-    /// <summary>A computer joining: its id and secret, or why the list has no room for it. self: this server's own client, approved straight away.</summary>
+    /// <summary>A computer joining: returns its id and secret, or why there is no room. self: this server's own client, approved at once.</summary>
     public (Client? Client, string? Secret, string? Problem) Join(string computer, string? os, string? version, string? address, bool self = false)
     {
         lock (file.Gate)
@@ -324,11 +302,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
         }
     }
 
-    /// <summary>
-    /// A check-in: what the client says now. Null when the id or secret is wrong, or the client was removed. codeHash is
-    /// the hash in the uninstall code's check the computer holds, and codeUsed when the code was last typed there:
-    /// usedNow says that's news, to be logged once.
-    /// </summary>
+    /// <summary>A check-in with what the client reports now. Null if the id or secret is wrong or the client was removed. codeHash: hash in the code check the computer holds. codeUsed: when the code was last typed there; usedNow is true when that is new, to log once.</summary>
     public Client? CheckIn(string id, string secret, string? computer, string? os, string? version, string? user, string? address,
         string? codeHash, DateTime? codeUsed, out bool usedNow)
     {
@@ -368,7 +342,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
         }
     }
 
-    /// <summary>The client's service is stopping: it counts as offline from now, until it checks in again. False when the id or secret is wrong.</summary>
+    /// <summary>The client's service is stopping: offline from now until it checks in. False if the id or secret is wrong.</summary>
     public bool Stopping(string id, string secret)
     {
         lock (file.Gate)
@@ -419,7 +393,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
     }
 
     /// <summary>Puts a computer in a tier by hand, or with null back in the tier it gets by itself.</summary>
-    // --- The network block (NetBlocks.cs) ---------------------------------------------------------------------------------
+    // --- The network block (NetBlocks.cs) ---
 
     public const string NetOpened = "opened";
     public const string NetAdopted = "adopted";
@@ -455,10 +429,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
     /// <summary>An unblock for a computer that is out of contact: done when it is back.</summary>
     public Client? UnblockWaits(string id) => Change(id, c => c.UnblockAsked = c.Blocked is null ? null : Now);
 
-    /// <summary>
-    /// What a check-in says of the computer's block, against what is kept: one of the Net words when something came of
-    /// it, or null. opened: it was unblocked at the computer (code or admin). since: when its client says it was blocked.
-    /// </summary>
+    /// <summary>Compares what a check-in says about the block with what is stored. Returns a Net word if something changed, else null. opened: unblocked at the computer (code or admin). since: when the client says it was blocked.</summary>
     public string? Network(string id, bool blocked, DateTime? since, string? why, string? opened, bool dc)
     {
         lock (file.Gate)
@@ -534,10 +505,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
     /// <summary>How long an allowed uninstall stays allowed.</summary>
     public static readonly TimeSpan RemovalWindow = TimeSpan.FromHours(1);
 
-    /// <summary>
-    /// Allows the client to be uninstalled on its computer for the next hour, or locks it again. With now, the client
-    /// is also told to uninstall itself at its next check-in. A client is locked unless this says otherwise.
-    /// </summary>
+    /// <summary>Allows the client to be uninstalled for the next hour, or locks it again. With now, the client is also told to uninstall itself at its next check-in. Locked by default.</summary>
     public Client? AllowRemoval(string id, bool allow, bool now = false)
     {
         lock (file.Gate)
@@ -569,8 +537,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
             {
                 return false;
             }
-            // The order is the allowance: the client allows itself the few minutes the uninstall takes. The hour that came
-            // with the order ends here, so a client that's installed again afterwards is locked from the start.
+            // The order is the allowance: the client allows itself the few minutes the uninstall takes. The hour ends here, so a reinstalled client starts locked.
             var allowed = RemovalUntil(c) is not null;
             c.Uninstall = false;
             c.RemovalUntil = null;
@@ -652,12 +619,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
 
     public bool IsOnline(Client c) => c.Stopped is null && clock.GetUtcNow().UtcDateTime - c.LastSeen < Online;
 
-    /// <summary>
-    /// Its client's request for orders is open (api/clients/next, asked again within a minute): it counts as seen, so it
-    /// shows online between its check-ins every 5 minutes, as Datto's agents do over the connection they keep open. Kept in
-    /// memory and written with the next save. Only a client that's online stays so: coming back is its check-in's to say,
-    /// which starts what waits for it coming online (Workflows.CameOnline).
-    /// </summary>
+    /// <summary>The client's orders request is open (api/clients/next): count it as seen so it shows online between 5-minute check-ins. Only keeps an online client online; coming back online is for the check-in.</summary>
     public void Seen(string id)
     {
         lock (file.Gate)

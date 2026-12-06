@@ -203,7 +203,7 @@ public sealed class ClientsTests : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/clients/settings")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await user.PostAsJsonAsync("/api/clients/settings", new { approve = false })).StatusCode);
     }
-    // A check-in as the client makes it since uninstall codes: the hash of the check it holds, and when the code was typed.
+    // A check-in as clients send it since uninstall codes: the hash of the check value it holds, and when the code was typed.
     private async Task<JsonElement> CheckInSaying(string id, string secret, string? code = null, string? codeUsed = null)
     {
         var client = app.CreateClient();
@@ -398,7 +398,7 @@ public sealed class ClientsTests : IDisposable
         Assert.Equal("KB5046617", whole.GetProperty("missing")[0].GetProperty("kb").GetString());
         Assert.True(File.Exists(Path.Combine(data, "Inventory", id + ".json")));
 
-        // Windows Update's history by name, then a restarted client that hasn't asked yet: the last answer and history stay.
+        // Windows Update history by name, then a restarted client that hasn't scanned yet: the last answer and history stay.
         (await SendInventory(id, secret, new { model = "OptiPlex 7090", missing = new[] { new { kb = "KB5046617", title = "2026-11 Cumulative Update" } }, missingChecked = DateTime.UtcNow,
             history = new[] { new { title = "2026-11 Cumulative Update for Windows 11 (KB5132688)", kb = "KB5132688", date = DateTime.UtcNow.AddDays(-4), result = "installed" } } })).EnsureSuccessStatusCode();
         (await SendInventory(id, secret, new { model = "OptiPlex 7090", disks = Array.Empty<object>() })).EnsureSuccessStatusCode();

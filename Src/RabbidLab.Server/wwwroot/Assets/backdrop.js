@@ -1,6 +1,4 @@
-// What moves behind the sign-in card (Settings, Appearance, Sign-in page): none, today's squares, or one of the others, all
-// in the accent and the colours that go with it. The same code draws the preview in Appearance. One frame and no movement
-// when the system asks for reduced motion.
+// Animated background behind the sign-in card (Settings > Appearance > Sign-in page): none, squares, or another, in the accent colours. Also draws the preview in Appearance. One static frame under prefers-reduced-motion.
 (() => {
   const KINDS = [['none', 'None'], ['squares', 'Squares'], ['bubbles', 'Bubbles'], ['glass', 'Glass'], ['net', 'Network'], ['fireflies', 'Fireflies'],
     ['fizz', 'Fizz'], ['lava', 'Lava lamp'], ['stars', 'Starfield'], ['embers', 'Embers']];
@@ -10,8 +8,7 @@
   const PALE = [242, 243, 250];
   const rnd = (a, b) => a + Math.random() * (b - a);
   const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-  // CSS colours (the accent changes them) turned into numbers a canvas can use. Through one pixel, since a mixed colour
-  // comes back from CSS as color(srgb 0.5 0.1 0.9) rather than rgb().
+  // Converts CSS colours (the accent changes them) to numbers for canvas, by painting one pixel: a mixed colour comes back as color(srgb ...) rather than rgb().
   const pixel = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const colours = () => {
     const probe = document.createElement('i');
@@ -30,9 +27,7 @@
     return c;
   };
 
-  // Draws one kind on a canvas until stopped. width: draw as if the canvas were that wide, so a small preview looks like the
-  // page scaled down. fit: draw the picture a 4K screen gets and scale it to this one, so a 1440p screen shows the same fine
-  // sparks rather than fewer, bigger ones (never smaller than 0.6 of a real pixel). Returns stop().
+  // Draws one kind on a canvas until stopped. width: draw as if the canvas were that wide, so a small preview is the page scaled down. fit: draw at 4K and scale down, so 1440p shows the same fine detail (never under 0.6 of a real pixel). Returns stop().
   const run = (canvas, kind, { width = 0, fit = false } = {}) => {
     const ctx = canvas.getContext('2d');
     const { A, L, tiles: TILES } = colours();
@@ -41,8 +36,7 @@
     let state = {};
 
     const KIND = {
-      // Squares: today's tiles in the lab's colours drifting slowly, some filled, some outlined, with a few dots. One tile for
-      // about every 260 × 260 pixels, a little bigger on big screens, fewer when the computer can't keep up.
+      // Squares: tiles in the lab's colours drifting slowly, some filled, some outlined, with a few dots. About one per 260 x 260 px, slightly bigger on big screens, fewer if the machine can't keep up.
       squares: {
         setup: () => {
           state.tiles = [];
@@ -218,8 +212,7 @@
           ctx.globalCompositeOperation = 'source-over';
         },
       },
-      // Fizz: a few thin streams of small bubbles rising like soda, spread across the page and fanning out as they climb, now
-      // and then a bigger one. Each stream wanders a little.
+      // Fizz: a few thin streams of small bubbles rising and fanning out, with the odd bigger one. Each stream wanders a little.
       fizz: {
         setup: () => {
           const n = Math.max(3, Math.round(w / 180));
@@ -280,7 +273,7 @@
           ctx.restore();
         },
       },
-      // Starfield: a few stars twinkling and drifting slowly, the near ones faster, and once in a while a shooting star.
+      // Starfield: a few stars twinkling and drifting, near ones faster, and an occasional shooting star.
       stars: {
         setup: () => {
           state.s = Array.from({ length: Math.max(24, Math.round((w * h) / 20000)) }, () => ({ x: rnd(0, w), y: rnd(0, h), z: Math.random(), p: rnd(0, 6), c: rgba(Math.random() < .15 ? L : Math.random() < .2 ? BLUE : PALE, 1) }));
@@ -410,9 +403,7 @@
       ctx.clearRect(0, 0, w, h);
       if (ready) k.frame(t, dt, ms);
     };
-    // Set up from the same random numbers every time, so when the window is resized the picture is laid out again the
-    // same way at the new size rather than as a new one: dragging the window's edge no longer makes everything jump (and
-    // a glass card over it look like it was changing). Math.random is swapped only for the length of setup.
+    // Seeded random, so a resize lays out the same picture at the new size instead of a new one (no jump while dragging the window edge). Math.random is swapped only during setup.
     const seed = Math.floor(Math.random() * 2147483646) + 1;
     const setup = () => {
       let s = seed;
@@ -427,8 +418,7 @@
     }
     draw(8, 0, 16);
     let last = performance.now();
-    // 30 frames a second at the most (fewer for the slow soft ones), not one per screen refresh: 144 Hz screens drew 144.
-    // The time to the next one is waited out on a timer, so a fast screen doesn't wake the page for each of its own frames.
+    // 30 fps max (fewer for the slow ones), not one frame per refresh: 144 Hz screens drew 144. The gap is waited out on a timer so a fast screen doesn't wake the page for every frame.
     const gap = 1000 / (k?.fps || 30) - 4;
     let wait = 0;
     const loop = (now) => {

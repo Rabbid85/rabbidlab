@@ -148,10 +148,7 @@ public sealed class MicrosoftCloudTests : IDisposable
     private static string Pad(string b64) => b64.Replace('-', '+').Replace('_', '/') + new string('=', (4 - b64.Length % 4) % 4);
 }
 
-/// <summary>
-/// A pretend Microsoft: device sign-in (pending until SignedIn), the tenant's Graph, an app's token, Exchange Online's
-/// cmdlets and Azure. Keeps every request so a test can look at what was sent.
-/// </summary>
+/// <summary>A fake Microsoft: device-code sign-in (pending until SignedIn), the tenant's Graph, an app token, Exchange Online cmdlets and Azure. Records every request so a test can inspect what was sent.</summary>
 public sealed class FakeMicrosoft : HttpMessageHandler
 {
     public const string AdminToken = "admin-access-token-ABC";

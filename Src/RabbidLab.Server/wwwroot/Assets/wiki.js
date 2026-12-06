@@ -1,5 +1,4 @@
-// Wiki: #wiki/<article>. The articles are in Assets/wiki.html, read once; the column lists them by group, Search
-// narrows it to the articles that mention what's typed, and each article ends with the one before and after it.
+// Wiki (#wiki/<article>). Articles are in Assets/wiki.html, loaded once. The left column lists them by group, Search filters to articles containing the text, and each article ends with links to the previous and next.
 (() => {
   const R = window.RabbidLab;
   const { $, esc } = R;

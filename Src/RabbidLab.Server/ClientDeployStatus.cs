@@ -4,10 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// What a computer's install log said when it was last read from that computer (Devices, Deploy the client). The server
-/// fetches it, as an administrator of that computer; a computer without the client never sends anything here.
-/// </summary>
+/// <summary>What a computer's install log said when last read (Devices &gt; Deploy the client). The server fetches it as an admin of that computer; a computer without the client sends nothing.</summary>
 public sealed class InstallLogRead
 {
     public DateTime Read { get; set; }
@@ -27,17 +24,14 @@ public sealed class InstallLogRead
     public string? Tail { get; set; }
 }
 
-/// <summary>
-/// A computer in Active Directory and the client on it. State: installed, pending (waits for approval), failed (no client,
-/// and its install log says the install failed) or none.
-/// </summary>
+/// <summary>An AD computer and its client. State: installed, pending (awaiting approval), failed (no client and the install log shows a failure) or none.</summary>
 public sealed record DeployComputer(string Name, string? Os, bool Controller, DateTime? LastSignIn, string State, string? Version, DateTime? Seen, bool Online,
     InstallLogRead? Log, string? Advice);
 
 /// <summary>A computer after its install log was read, and the text that was read (the server keeps only its last lines).</summary>
 public sealed record InstallLogAnswer(DeployComputer Computer, string? Text);
 
-/// <summary>The computer whose install log is read, and an administrator's login for it when Rabbid Lab's own account isn't one (never kept).</summary>
+/// <summary>The computer whose install log to read, and an admin login for it if Rabbid Lab's own account isn't one (never stored).</summary>
 public sealed record InstallLogForm(string? Computer, string? Username = null, string? Password = null)
 {
     public GpoLogin Login => new(Username, Password);
@@ -86,7 +80,7 @@ public sealed class WindowsRemoteFiles : IRemoteFiles
         }, "Windows could not use those credentials.");
 }
 
-/// <summary>Windows Installer's log of a client install, as the deploy GPO has it written (msiexec /l*v), read for what went wrong.</summary>
+/// <summary>The MSI verbose log of a client install (msiexec /l*v, as the deploy GPO writes it), read for what went wrong.</summary>
 public static partial class InstallLog
 {
     /// <summary>Where the deploy GPO's task has msiexec write it, under the computer's Windows folder.</summary>
@@ -178,10 +172,7 @@ public sealed partial class DirectoryTools
     /// <summary>Other computers' files, read as an administrator of theirs (the install log). Replaced in tests.</summary>
     public IRemoteFiles Remote { get; set; } = new WindowsRemoteFiles();
 
-    /// <summary>
-    /// Every enabled computer in the domain, which is what the deploy GPO applies to, with the client on it if it has
-    /// one and what its install log said if someone read it. Nothing is asked of any computer here.
-    /// </summary>
+    /// <summary>Every enabled computer in the domain (what the deploy GPO applies to), with its client if any and what its install log said if read. Contacts no computer.</summary>
     public async Task<List<DeployComputer>> DeployComputers(IReadOnlyList<Client> clients, Func<Client, bool> online, CancellationToken stop)
     {
         List<LdapRow> rows;
@@ -207,12 +198,7 @@ public sealed partial class DirectoryTools
         }).OfType<DeployComputer>().OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)];
     }
 
-    /// <summary>
-    /// Reads the end of the client's install log from a computer's administrative share and keeps what it says. As
-    /// Rabbid Lab's own account, or the login given when that account is not an administrator there; the login is used
-    /// for this one connection and never kept. Only a computer Active Directory has is connected to, by the name
-    /// Active Directory has for it, so a login is never sent to a name someone typed.
-    /// </summary>
+    /// <summary>Reads the tail of the client's install log from a computer's admin share. Uses Rabbid Lab's own account or the login given (never stored). Only connects to computers AD knows, by AD's name for them.</summary>
     public async Task<InstallLogAnswer> ReadInstallLog(string computer, GpoLogin login, string by, IReadOnlyList<Client> clients, Func<Client, bool> online, CancellationToken stop)
     {
         var f = Ready();

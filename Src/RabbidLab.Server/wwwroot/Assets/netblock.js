@@ -1,8 +1,4 @@
-// Blocking a computer's network on Devices, and opening it again (NetBlocks.cs; the client's NetBlock.cs does it on the
-// computer). It is in three places: Block network and Unblock network in both Actions menus, a switch under Network in a
-// computer's panel, and a Blocked tab beside Computers. A blocked computer stays connected to Rabbid Lab, so it is
-// unblocked from here; one that is out of contact is unblocked as soon as it is back, or at the computer with its
-// uninstall code.
+// Network block and unblock on Devices (NetBlocks.cs; the client's NetBlock.cs does the work): in both Actions menus, as a switch in a computer's panel, and as a Blocked tab. An offline computer is unblocked when it is back.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -20,7 +16,7 @@
     : c.blocked.seen ? `It has not reached ${R.app()} since ${when(c.lastSeen)}, so it cannot be unblocked from here yet.` : 'It is blocked as soon as it is back in contact.');
   D.hooks.netState = pill;
 
-  // --- In the Actions menus (devices.js draws them): Block for the ones that are not, Unblock for the ones that are ----
+  // --- Actions menus (drawn by devices.js): Block for unblocked computers, Unblock for blocked ones ---
   D.hooks.netItems = (E, on) => {
     if (!can()) return [];
     const pcs = on.filter((c) => c.approved && !c.server);
@@ -31,7 +27,7 @@
   const act0 = D.hooks.act;
   D.hooks.act = (act, on) => (act === 'block' ? (askBlock(on), true) : act === 'unblock' ? (askUnblock(on), true) : act0?.(act, on) || false);
 
-  // --- In a computer's panel: what is so under its facts, and the switch under Network (console.js draws the panel) ----
+  // --- A computer's panel: the state under its facts, and the switch under Network (console.js draws the panel) ---
   D.hooks.seatNote = (c) => (!c.blocked ? '' : `<div class="nb-note">${svg('lock')}<div><b>${word(c)}</b><p>${esc(since(c))}</p>`
     + `<p>${esc(c.online && c.blocked.seen && !c.blocked.unblocking ? `This computer is cut off from the network and the internet. It is still connected to ${R.app()}.` : away(c))}</p></div>`
     + (reaches(c) && !c.blocked.unblocking ? '<button type="button" class="small" data-nb-unblock>Unblock network</button>' : '') + '</div>');
@@ -57,7 +53,7 @@
     else askUnblock([c], back);
   });
 
-  // --- Blocking: the question, one line, a reason, and what else happens in three short lines ------------------------------
+  // --- Blocking: the question, one line, a reason, and three short lines on what else happens ---
   let asking = null; // { list, back } while the window is open
   const few = (list) => {
     const one = list.length === 1;
@@ -123,7 +119,7 @@
     }
   });
 
-  // --- Unblocking: at once for a computer in contact; one that is not is unblocked when it is back, and its code is shown ----
+  // --- Unblocking: at once for an online computer; an offline one is unblocked when it is back, and its code is shown ---
   const unblock = async (list) => {
     const [done, waits, failed] = [[], [], []];
     for (const c of list) {
@@ -170,7 +166,7 @@
     back();
   };
 
-  // --- The Blocked tab beside Computers: every computer that is blocked, and whether it still reaches Rabbid Lab ------------
+  // --- The Blocked tab next to Computers: every blocked computer, and whether it still reaches Rabbid Lab ---
   const rows = () => D.computers().filter((c) => c.blocked);
   const ms = (iso) => (iso ? new Date(iso).getTime() : 0);
   const contact = (c) => (c.blocked.unblocking ? ['waiting', 'Unblock waiting'] : !c.blocked.seen ? ['waiting', 'Block waiting'] : c.online ? ['online', 'Connected'] : ['waiting', 'No contact']);

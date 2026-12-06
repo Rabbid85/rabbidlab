@@ -3,10 +3,7 @@ using System.Diagnostics;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// --open &lt;address&gt;: what the Start menu and desktop shortcuts run. It checks that Rabbid Lab is answering there; if it
-/// isn't, its service is started (through Setup, which asks Windows for permission), and then the console opens in the browser.
-/// </summary>
+/// <summary>--open &lt;address&gt;: what the Start menu and desktop shortcuts run. Checks Rabbid Lab answers there; if not, starts the service (through Setup, which elevates), then opens the console in the browser.</summary>
 public static class Opener
 {
     public static async Task<int> Open(string address)
@@ -34,7 +31,7 @@ public static class Opener
         }
     }
 
-    /// <summary>Whether Rabbid Lab answers its health check there. Its own certificate is fine: nothing is sent but the question.</summary>
+    /// <summary>True if Rabbid Lab answers its health check there. Its self-signed cert is fine: only the question is sent.</summary>
     public static async Task<bool> Answers(Uri site)
     {
         using var handler = new HttpClientHandler { ServerCertificateCustomValidationCallback = (_, _, _, _) => true };
@@ -66,9 +63,7 @@ public static class Opener
         }
         try
         {
-            // Not waited for. Its window can stay open, and this process, which runs from the program's own folder, would
-            // keep the program's files in use for as long: no update could replace them. Whether the service answers is
-            // asked by the caller.
+            // Don't wait for it. Its window can stay open, and this process runs from the program folder, so waiting would keep the files locked and block updates. The caller checks whether the service answers.
             Process.Start(new ProcessStartInfo(setup, "/service start") { UseShellExecute = true })?.Dispose();
         }
         catch (Win32Exception)

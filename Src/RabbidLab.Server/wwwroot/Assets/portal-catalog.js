@@ -1,5 +1,4 @@
-// The admin portals catalogue, for Links > Admin portals and Add from the catalogue: Microsoft 365, Azure, Apple and Google
-// admin sites and the tools around them, from NorthStack AD's list. Each portal has a key (group id:name), name, url, what and group.
+// The admin portals catalogue for Links > Admin portals and Add from the catalogue: Microsoft 365, Azure, Apple and Google admin sites and related tools. Each portal has a key (group id:name), name, url, what and group.
 (() => {
   const G = (id, name, portals) => ({ id, name, portals: portals.map(([n, url, what]) => ({ key: `${id}:${n}`, name: n, url, what, group: id })) });
   window.RabbidLab.portalCatalog = [

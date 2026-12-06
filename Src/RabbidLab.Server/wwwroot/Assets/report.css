@@ -1,4 +1,4 @@
-/* The Activity report (report.js): the Summary over the Activity log, the print preview and its pages, and Settings, Reports. */
+/* Activity report (report.js): the Summary above the Activity log, the print preview and its pages, and Settings > Reports. */
 
 /* The Summary: a line, then By user and By area. A list wider than the page scrolls inside its card. */
 .sub[data-sub="activity"], .sub[data-sub="reports"] { min-width: 0; }
@@ -19,7 +19,7 @@
 .rp-why { margin: 4px 0 10px; color: var(--red); font-size: 13.5px; overflow-wrap: anywhere; }
 .rp-by { margin: 4px 0 10px; color: var(--text); font-size: 13.5px; }
 
-/* Settings, Reports. Send to: as wide as the drop-downs above it, so its menu opens under it and inside the window. */
+/* Settings > Reports. Send to is as wide as the drop-downs above it, so its menu opens under it and inside the window. */
 .rp-to { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; width: 260px; max-width: 100%; }
 .rp-to.off { opacity: .45; }
 

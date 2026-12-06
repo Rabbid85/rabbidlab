@@ -7,7 +7,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Alerts people add: what happened read from the activity log and the AD audit, rules matched with their conditions, counts, devices, acknowledging and a workflow's approval.</summary>
+/// <summary>Custom alerts: events from the activity log and AD audit, rule matching with conditions, counts, devices, acknowledging, and workflow approval.</summary>
 public sealed class EventAlertsTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-alerts-" + Guid.NewGuid().ToString("N"));
@@ -197,7 +197,7 @@ public sealed class EventAlertsTests : IDisposable
         Assert.Equal(2, saved!.Conditions.Count);
         Assert.Equal(0, await alerts.Handle(added, CancellationToken.None));
         Assert.Equal(1, await alerts.Handle(added with { By = "Tom Becker" }, CancellationToken.None));
-        // Anything that happened more than 15 minutes ago, as a first read of a Security log brings, teaches but never alerts.
+        // Anything older than 15 minutes (as a first Security log read returns) feeds learning but never alerts.
         Assert.Equal(0, await alerts.Handle(added with { By = "Tom Becker", At = DateTime.UtcNow.AddHours(-3) }, CancellationToken.None));
     }
 
@@ -266,8 +266,7 @@ public sealed class EventAlertsTests : IDisposable
         SecurityEvent First(string user, string ip, DateTime at) => new(4768, 1, at, "DC02", new Dictionary<string, string> { ["TargetUserName"] = user, ["Status"] = "0x0", ["IpAddress"] = $"::ffff:{ip}" });
         var at = new DateTime(2026, 11, 27, 14, 34, 45, DateTimeKind.Utc);
         const string pc = "192.168.2.186";
-        // As DC02 logged it on 2026-11-27: a sign-in at 9:34 (three first tickets, and a ticket for the PC itself), and at
-        // 10:51 a first ticket Windows asked for by itself, with tickets only for the domain controllers.
+        // Real events from a DC: a sign-in at 9:34 (three TGTs and a service ticket for the PC itself), and at 10:51 a TGT Windows requested itself, with tickets only for the DCs.
         var facts = EventAlerts.FromSignIns(
         [
             First("mwiles", pc, at), First("mwiles", pc, at), First("mwiles", pc, at.AddSeconds(1)),
@@ -277,8 +276,7 @@ public sealed class EventAlertsTests : IDisposable
         var one = Assert.Single(facts);
         Assert.Equal(("ad.signin", "mwiles signed in from MEGAN-PC", "MEGAN-PC", pc, (DateTime?) at), (one.Event, one.Title, one.Computer, one.Address, one.At));
 
-        // A ticket for a file server is not one for the computer signed in on, whether the address is known from the
-        // computer's own tickets or its name has to be looked up.
+        // A service ticket for a file server is not one for the computer being signed in on, whether the address is known from the computer's own tickets or has to be resolved by name.
         Assert.Empty(EventAlerts.FromSignIns([First("mwiles", pc, at), Ticket("mwiles", "FS01$", pc, at), Ticket("MEGAN-PC$", "DC02$", pc, at)], _ => null));
         Assert.Empty(EventAlerts.FromSignIns([First("mwiles", pc, at), Ticket("mwiles", "FS01$", pc, at)], _ => null, (name, ip) => name == "MEGAN-PC" && ip == pc));
         Assert.Single(EventAlerts.FromSignIns([First("mwiles", pc, at), Ticket("mwiles", "MEGAN-PC$", pc, at)], _ => null, (name, ip) => name == "MEGAN-PC" && ip == pc));

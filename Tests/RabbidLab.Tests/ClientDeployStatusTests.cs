@@ -4,11 +4,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// Devices, Deploy the client: every computer in the domain with the client on it or not, and one computer's install log
-/// read from that computer as an administrator of it (ClientDeployStatus.cs). The log lines are DC01's of 2026-11-27,
-/// where the service did not start on .NET Framework 4.6.2.
-/// </summary>
+/// <summary>Devices &gt; Deploy the client: every domain computer with or without the client, and one computer's install log read from it as a local admin (ClientDeployStatus.cs). The log lines are from a real DC where the service did not start on .NET Framework 4.6.2.</summary>
 public sealed class ClientDeployStatusTests : IDisposable
 {
     private const string Domain = "DC=amw,DC=com";

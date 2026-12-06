@@ -1,4 +1,4 @@
-/* Domain health › On each DC (dc-settings.js): the count and severity cells, the side panel's list of DCs, and How to fix it. */
+/* Domain health > On each DC (dc-settings.js): count and severity cells, the side panel's DC list, and How to fix it. */
 
 /* A mark and its words: a tick in green, ! in red, nothing in grey. */
 .dcs-v { display: block; min-width: 0; overflow: hidden; }

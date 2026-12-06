@@ -1,12 +1,10 @@
-// Offboarding (Offboarding.cs): the window that sets it up in three stages counted from the last day, the Offboarding tab
-// in a user's side panel, and what the Users list's Offboarding column shows. Users (users.js) opens the window from
-// Actions › Offboard…, asks for the tab and the column, and reads its list again on rabbidlab:offboarded.
+// Offboarding (Offboarding.cs): the three-stage setup dialog, the Offboarding tab in a user's side panel, and the Users list's Offboarding column. users.js opens the dialog and reloads on rabbidlab:offboarded.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, count, listed: list } = R;
   const lower = (u) => String(u || '').toLowerCase();
 
-  // --- What the Users list shows: each person's offboarding in brief --------------------------------------------------
+  // --- Users list: each person's offboarding in brief ---
   const briefs = new Map(); // username → { status, state, next }
   const views = new Map(); // username → { plan, at } for the tab
   let redraw = () => {};
@@ -32,7 +30,7 @@
   };
   const sortOf = (u) => { const b = brief(u); return b?.next ? new Date(b.next).getTime() : b ? Number.MAX_SAFE_INTEGER - 1 : Number.MAX_SAFE_INTEGER; };
 
-  // --- The tab ---------------------------------------------------------------------------------------------------------
+  // --- The tab ---
   const readView = async (u) => {
     const v = views.get(lower(u)) || { plan: undefined, at: 0 };
     views.set(lower(u), v);
@@ -118,7 +116,7 @@
     }
   });
 
-  // --- The window ------------------------------------------------------------------------------------------------------
+  // --- The dialog ---
   const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   // Times are the server's (its own clock and time zone): a Date here only carries the numbers.

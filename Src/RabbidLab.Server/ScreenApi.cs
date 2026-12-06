@@ -3,11 +3,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The Screenshot tool on a computer in Devices (the client's Screenshot.cs): a picture of one screen of whoever is signed
-/// in, taken in their session and sent straight back; nothing is kept on the computer or here. Seeing someone's screen is
-/// private, so each one takes a fresh confirmation, the person sees a note that IT took one, and it is recorded.
-/// </summary>
+/// <summary>Screenshot tool for a computer in Devices (the client's Screenshot.cs): one screen of the signed-in user, captured in their session and returned at once. Nothing is stored. Each one needs Confirm it's you, shows the user a note, and is logged.</summary>
 public static class ScreenApi
 {
     public static void MapScreenApi(this WebApplication app)

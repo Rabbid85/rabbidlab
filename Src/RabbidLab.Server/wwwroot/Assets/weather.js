@@ -1,22 +1,15 @@
-// The weather on the banners (the sky window's Current weather, sky.js): what the US National Weather Service last read
-// where the lab is (Weather.cs), drawn over every banner's scene and coloured into it. Each thing that moves is a drawing of
-// its own moved whole, as the scene's own moving parts are (scene.js says how): each cloud and the fog stepped on the beat,
-// each sheet of rain or snow and each piece of a bolt by the graphics card. Clouds are flat-bottomed banks, tall heaps and big domes mixed ("Ok this is my choice for
-// clouds."), and none ever sits or blows across the moon ("NEVER put/keep one in front of the moon"). Rain is light, mid or
-// heavy. The fog lies over the monsters and their pines too. In wind the pines lean and bend in gusts ("make the trees
-// move"). There is no heat wave ("Heat wave remove").
+// Weather on the banners (sky.js, Weather.cs): what the US National Weather Service last read at the lab, drawn over every banner's scene. Each moving thing is its own drawing moved as a whole (see scene.js). Clouds never sit on or cross the moon.
 (() => {
   const S = window.RabbidLabScene;
   const Sky = window.RabbidLabSky;
   if (!S || !Sky) return;
   const { rnd, f1, blur, layer } = S;
 
-  // How much cloud: how many clouds on the drawing's right (the left gets three fifths as many), and how dim the overcast.
+  // Cloud cover: number of clouds on the drawing's right half (the left gets three fifths as many), and how dim the overcast is.
   const COVER = { none: [0, 0], few: [3, 0], half: [5, 0.25], most: [8, 0.5], over: [7, 0.85] };
-  // Only as much cloud as the station read, whatever is falling ("Light rain doesn't mean overcast/cloudy."; rain, snow
-  // and storms used to bring at least half a sky of cloud with them).
+  // Only as much cloud as the station reported, whatever is falling. Light rain doesn't mean overcast.
   const coverOf = (wx) => (COVER[wx.cover] ? wx.cover : 'none');
-  // The clouds' and the overcast's colours at each time of day, and how faint the stars are under each kind of weather.
+  // Cloud and overcast colours at each time of day, and how faint the stars are under each kind of weather.
   const CLOUDY = { night: ['#3e3e66', '#10101f'], dawn: ['#c8a0b0', '#4a3a52'], day: ['#f2f5f9', '#8e9cb0'], dusk: ['#b07a80', '#3a2440'] };
   const STARS = { rain: '.2', storm: '0', snow: '.3', fog: '.15', ice: '.8' };
   // Ice: everything in the colours of ice, at every time of day ("Just make it ice colroed").
@@ -28,8 +21,7 @@
     day: { sky0: '#5d8fc4', sky1: '#a9cbea', sky2: '#e2f0fb', l1: '#9bb9d8', l2: '#7f9fc4', l3: '#6687b0', l4: '#c8dbef', l5: '#e6f0fa', pines3: '#3e5c82', pines5: '#2c4466',
       fog: '#eaf4ff', mist: '#f0f8ff', rim: '#ffffff', glint: '#ffffff', water0: '#bcd6ee', water1: '#6f8fb4' },
   };
-  // What the weather adds to the scene's colours (scene.js paint): the clouds' and overcast's, dimmer stars, and under a
-  // heavy overcast no halo or rays round the moon; in ice, the whole scene's.
+  // What the weather adds to the scene's colours (scene.js paint): cloud and overcast colours, dimmer stars, no halo or rays around the moon under heavy overcast, and in ice the whole scene's tint.
   const tint = (wx, time) => {
     const pal = wx.kind === 'ice' ? { ...(ICE[time === 'dawn' ? 'dusk' : time] || ICE.night) } : {};
     const oc = COVER[coverOf(wx)][1];
@@ -40,21 +32,15 @@
     return pal;
   };
 
-  // What the layers are filled from, once for every banner, in a drawing that is always laid out (as the scene's own are).
+  // Shared gradient defs for the layers, once for every banner, in an SVG that is always laid out (like the scene's own).
   const moonlit = (size) => { const F = S.fit(size); return `<radialGradient id="wx-cmoon-${size}" gradientUnits="userSpaceOnUse" cx="2680" cy="${f1(F.m(130))}" r="${f1(460 * (F.moonR / 28))}">`
     + '<stop offset="0" class="wx-cmA"/><stop offset=".35" class="wx-cmB"/><stop offset="1" class="wx-cmC"/></radialGradient>'; };
   document.body.insertAdjacentHTML('beforeend', `<svg class="ovs-defs" aria-hidden="true" focusable="false"><defs>${moonlit('tall')}${moonlit('low')}`
-    // The overcast greys the sky only, gone before the far hills, so rain or cloud never greys the land, the trees and the
-    // lake ("let's not have FOG fuck the entire color of the photo"). Its rect starts five banner heights above the top, so
-    // it reaches the top of the sky above a zoomed-out picture ("it doesn't go alll the way up"): five sixths of the
-    // gradient is that room, then it fades out by just under half the drawing's height.
+    // The overcast only greys the sky and fades out before the far hills, so rain or cloud never greys the land and lake. Its rect starts five banner heights above the top so it also covers the extra sky of a zoomed-out picture.
     + '<linearGradient id="wx-ocg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="wx-oc0"/><stop offset=".8333" class="wx-oc0"/><stop offset=".8833" class="wx-oc0" stop-opacity=".6"/><stop offset=".9133" class="wx-oc0" stop-opacity="0"/></linearGradient>'
     + `${blur('wx-fg', 34)}${blur('wx-ltb', 4)}</defs></svg>`);
 
-  // A cloud: a flat base with round ends, and round bumps standing on its bottom line, so the bottom stays flat. heap: a
-  // few big bumps, the tallest about the middle. dome: one big dome with a smaller one each side, short. wide: its length
-  // against the usual; thick: the base's height against the length; rise: how far the tallest bump stands above the base,
-  // in base heights; mix: how unlike each other the bumps are; tall: its whole height in base heights, at most.
+  // A cloud: a flat base with round ends and round bumps on top. heap: a few big bumps. dome: one big dome with a smaller one each side. wide, thick, rise, mix and tall set its length, base height, bump height, bump variety and maximum height.
   const BANKS = [{ wide: 0.85, thick: 0.075, rise: 2.3, mix: 0.7, tall: 3.3 }, { wide: 0.55, thick: 0.115, rise: 2.5, dome: true, tall: 3.5 }];
   const bank = (r, x, y, w, hb, B) => {
     const [left, right] = [x - w / 2, x + w / 2];
@@ -79,14 +65,11 @@
       bump(cx, rho);
       [last, end, tall] = [c, cx + c, rho];
     }
-    // A big last bump is followed by a small one, and the base ends just past the last bump, so it tapers to a round end.
+    // A big last bump is followed by a small one, and the base ends just past the last bump so it tapers to a round end.
     if (tall > 0.95) { const c = chord(0.66); bump(end + c * 0.6, 0.66); end += c * 1.6; }
     return base(end + hb * 0.45) + bumps;
   };
-  // A cloud that its sway, or in wind its run across the sky, could bring over the moon (or the sun) goes just above it,
-  // or just below it while that is still sky (floor: the lowest a cloud's flat bottom may be), or to one side of it. Only
-  // a cloud the wind carries right across, with no room above, goes below it over the hills. y is the cloud's flat bottom;
-  // my and pad the moon's height and the room kept round it. Gives where the cloud goes, [x, y].
+  // Keeps clouds off the moon (or sun). A cloud whose sway or wind path would cross it is moved just above it, just below it if that is still sky (floor), or to one side. y: the cloud's flat bottom. my, pad: the moon's height and clearance. Returns [x, y].
   const clearOfMoon = (x, y, w, tall, windy, my, pad, floor) => {
     if (y <= my - pad || y - tall >= my + pad) return [x, y];
     const [lo, hi] = windy ? [x - 500, x + 1900] : [x - 125, x + 125];
@@ -97,8 +80,7 @@
     if (above) return [x, my - pad];
     return windy ? [x, my + pad + tall] : [2680 + (x < 2680 ? -1 : 1) * (pad + w / 2 + 130), y];
   };
-  // n clouds across the drawing's right, and three fifths as many across its left for a wide window, each a drawing of its
-  // own that sways slowly, or in wind is carried across (overview.css wx-cloud).
+  // n clouds across the drawing's right half and three fifths as many across its left for a wide window. Each is its own drawing that sways slowly, or in wind drifts across (overview.css wx-cloud).
   const clouds = (n, windy, size) => {
     const F = S.fit(size);
     const s = F.moonR / 28; // on the lower banners everything in the sky is this much smaller
@@ -111,8 +93,7 @@
       const tall = hb * B.tall;
       const [x, y] = clearOfMoon(x0 + ((i + 0.5) / count) * span + (r() - 0.5) * 160, F.m([95, 150, 200][depth] + (r() - 0.5) * 50) + tall * 0.35, w, tall, windy, my, pad, F.m(265));
       const body = `<g class="wx-cg" fill="url(#wx-cmoon-${size})">${bank(r, x, y, w, hb, B)}</g>`;
-      // Each starts some way into its motion. Swaying, 110 units each side, the far ones slower, stepped on the beat; in
-      // wind an animation carries it across (overview.css wx-drift).
+      // Each starts partway into its motion. Swaying: 110 units each side, far ones slower, stepped on the beat. In wind a CSS animation carries it across (overview.css wx-drift).
       const into = ((i / count) * 70 + r() * 8).toFixed(1);
       return layer(size, `ovs-live wx-cloud wx-d${depth}${windy ? ' wx-windy' : ''}`, body, windy ? { own: `d:-${into}s` } : { wave: `x -110 110 ${[70, 58, 46][depth]} ${into}` });
     }).join('');
@@ -120,8 +101,7 @@
   };
   const overcast = (size) => { const { H } = S.fit(size); return layer(size, 'wx-oc', `<rect y="${-5 * H}" width="3200" height="${6 * H}" fill="url(#wx-ocg)"/>`); };
 
-  // Rain: three sheets of slanted streaks, the near ones longer, each sheet's streaks drawn twice one banner's height
-  // apart, so the graphics card slides it down one height and starts again. n: how many streaks against mid's; len: how long.
+  // Rain: three sheets of slanted streaks, near ones longer. Each sheet's streaks are drawn twice one banner height apart, so the GPU slides it down one height and loops. n: streak count relative to mid. len: streak length.
   const RAIN = { light: { n: 0.4, len: 0.6 }, mid: { n: 1, len: 1 }, heavy: { n: 1.8, len: 1.2 } };
   const FAINT = [0.31, 0.44, 0.56, 0.69]; // how strong a streak is: one of these four
   const rain = (amount, size) => {
@@ -142,7 +122,7 @@
       return layer(size, `ovs-live wx-rain wx-${A} wx-r${i + 1}`, d.map((p, b) => (p ? `<path d="${p}" opacity="${FAINT[b]}"/>` : '')).join(''));
     }).join('');
   };
-  // Snow: the engine's own, which falls at Christmas too (scene.js snow), as many flakes of each size as it is snowing hard.
+  // Snow: the engine's own (scene.js snow, also used at Christmas), with flake counts scaled by how hard it is snowing.
   const SNOW = { light: 0.3, mid: 0.5, heavy: 0.85 };
   const snow = (amount, size) => S.snow(size, [120, 70, 34].map((n) => n * (SNOW[amount] || SNOW.mid)));
   // Fog: soft banks lying in the valleys and over the water, across the whole drawing, drifting slowly as one.
@@ -152,10 +132,7 @@
     return layer(size, 'ovs-live wx-fog', `<g class="wx-fogbank" filter="url(#wx-fg)">${FOG.map(([cx, cy, rx, ry]) => `<ellipse cx="${cx}" cy="${f1(m(cy))}" rx="${rx}" ry="${f1(m(cy + ry) - m(cy))}"/>`).join('')}</g>`, { wave: 'x 0 -160 30' });
   };
 
-  // Lightning in a thunderstorm (the Thunderstorm item, C, "Push all of it, it's great."): a forked bolt from the clouds to
-  // the hills that races down in steps and then flashes bright back up its length, somewhere new every 3 to 8 seconds, mostly
-  // where a normal window shows. The strike lights the sky round it, flickers once and fades. On a stage, every piece of
-  // a strike a small drawing of its own that the graphics card uncovers and fades (overview.css).
+  // Lightning in a thunderstorm: a forked bolt from the clouds to the hills that runs down in steps and flashes back up, somewhere new every 3 to 8 seconds. Each piece is its own small drawing that the GPU reveals and fades (overview.css).
   const lightning = (size) => S.stage(size, 'wx-lt', '<div class="wx-lt-wash"></div>');
   const rand = (a, b) => a + Math.random() * (b - a);
   const channel = (x, y0, y1, step, wob, drift) => {
@@ -195,8 +172,7 @@
       + `<div class="wx-lt-bolt">${wipe('wx-lt-core', main, 190, 8, 0)}${twigs.map((t, i) => wipe('wx-lt-twig', t, 150, 6, 50 + i * 25)).join('')}</div></div>`);
     const box = stage.lastElementChild;
     S.vars(box);
-    // It races down its own length, branches a moment behind (the wipes); then the strike: bright, nearly gone, bright
-    // again, and out.
+    // It runs down its length with the branches slightly behind (the wipes), then the strike: bright, nearly gone, bright again, out.
     const flash = (el, ms, at) => el.animate([0, 0.18, 0.2, 0.3, 0.38, 1].map((offset, i) => ({ opacity: at[i] ?? 0, offset })), { duration: ms, fill: 'forwards' });
     flash(box.querySelector('.wx-lt-bolt'), 1050, [0.6, 0.6, 1, 0.25, 1]);
     flash(box.querySelector('.wx-lt-glow'), 1050, [0, 0, 0.9, 0.2, 0.8]);
@@ -204,7 +180,7 @@
     flash(stage.querySelector('.wx-lt-wash'), 1050, [0, 0, 0.12, 0, 0.08]);
     later(() => box.remove(), 1400);
   };
-  // It ends with its stage, and no bolt is made for a banner nobody can see: it strikes again once the banner is back.
+  // It ends with its stage, and no bolt is created for a banner that can't be seen. It strikes again once the banner is back.
   const storm = (stage, size) => {
     if (S.still()) return;
     const { later, showing, rest } = S.life(stage);
@@ -212,21 +188,16 @@
     next(1100);
   };
 
-  // Wind: the far shore's pines, and the big pines in front, each in a drawing of their own that the graphics card leans
-  // in gusts (overview.css wx-gust, wx-gale); the still ones in the scene are hidden while it blows (data-gale on the box).
+  // Wind: the far shore's pines and the big front pines, each in its own drawing that the GPU leans in gusts (overview.css wx-gust, wx-gale). The still ones in the scene are hidden while it blows (data-gale on the box).
   const gust = (size) => {
     const [right, left] = S.shore[size] || ['', ''];
     return layer(size, 'ovs-live wx-gust', `<g transform="translate(1600 0)"><path class="ovs-l4 ovs-pines" d="${right}"/></g><g transform="translate(1 0)"><path class="ovs-l4 ovs-pines" d="${left}"/></g>`);
   };
-  // Each big pine is a small drawing of its own that leans from its own foot, so one standing up a hillside never slides
-  // off it ("I want to make sure the trees are attached to the fucking ground").
+  // Each big pine is its own small drawing that leans from its own base, so one on a hillside never slides off it.
   const gale = (size) => S.stage(size, 'wx-gales', (S.near[size] || []).map(([x, y, h]) => S.sprite('wx-gale', [x - h * 0.36, y - h - 2, h * 0.72, h + 2],
     `<path class="ovs-l5 ovs-pines" d="${S.pine(x, y, h)}"/>`)).join(''));
 
-  // The weather's layers on one banner, in boxes over the scene's own moving layers and under the monsters: the overcast,
-  // the clouds, then what falls; and in a box over the monsters too (overview.css wx-front) the fog, or in wind the big
-  // pines. Each is laid again only when what it shows changes. The clouds are laid again when the sun or the moon moves
-  // too, so none is in front of it: the new ones fade in over the old.
+  // The weather's layers on one banner, above the scene's moving layers and below the monsters: overcast, clouds, precipitation. Above the monsters (wx-front): fog, or in wind the big pines. Each is re-laid only when it changes.
   const lay = (box, size) => {
     const lives = box.querySelector(':scope > .ovs-lives');
     if (!lives) return;
@@ -234,7 +205,7 @@
     const cover = wx ? coverOf(wx) : 'none';
     const [n, oc] = wx ? COVER[cover] : [0, 0];
     const windy = wx?.kind === 'wind';
-    // At Christmas the big pines carry their lights and hold still; so do all of them for people who asked for less motion.
+    // At Christmas the big pines carry lights and stay still. With reduced motion all of them stay still.
     const bend = windy && S.holiday !== 'christmas' && !S.still();
     const key = wx ? `${wx.kind} ${wx.amount} ${oc ? 1 : 0} ${size}${bend ? ` ${box.dataset.fit}` : ''}` : '';
     const ckey = n ? `${n} ${windy} ${size} ${S.disc}` : '';
@@ -269,8 +240,7 @@
     document.querySelectorAll('.hero-art[data-fit]').forEach((box) => lay(box, 'low'));
   };
   window.RabbidLabWeather = { tint };
-  // scene.js says when a banner was drawn and when the sky changed; it loaded first, so the colours are painted again now
-  // that the weather's can be added.
+  // scene.js announces when a banner was drawn and when the sky changed. It loaded first, so repaint the colours now that the weather's can be added.
   document.addEventListener('rabbidlab:scene', fill);
   window.dispatchEvent(new Event('rabbidlab:sky'));
 })();

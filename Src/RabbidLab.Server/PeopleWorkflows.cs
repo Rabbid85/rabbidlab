@@ -6,7 +6,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>A value asked for each time a workflow runs: its label, kind (text, choice, user, ou, date), whether it must be given, and a choice's options.</summary>
+/// <summary>A value asked for at each run: label, kind (text, choice, user, ou, date), required or not, and the options for a choice.</summary>
 public sealed class FlowField
 {
     public string Label { get; set; } = "";
@@ -57,10 +57,7 @@ public sealed class PeopleFlow
     public List<FlowRun> Runs { get; set; } = [];
 }
 
-/// <summary>
-/// A run saved for a date: the workflow, who it's for, its values, when, and who saved it (it runs as them, with their roles
-/// as they are then). State is scheduled, running, done, failed or cancelled; Run is how it went.
-/// </summary>
+/// <summary>A run scheduled for a date: workflow, target, values, when, and who saved it (it runs as them, with their roles at that time). State: scheduled, running, done, failed or cancelled.</summary>
 public sealed class PlannedRun
 {
     public string Id { get; set; } = "";
@@ -89,11 +86,7 @@ public sealed record FlowForm(string? Id, string? Name, bool On, List<FlowField>
 /// <summary>When: run then instead of now (UTC).</summary>
 public sealed record FlowRunForm(string? User, Dictionary<string, string>? Values, DateTime? When = null);
 
-/// <summary>
-/// People workflows (people-workflows.json): steps for Active Directory people that run in order through the same
-/// directory tools as a change made by hand, inside the runner's roles, and stop at the first failure. Each step that
-/// changes Active Directory is its own change in the journal; a run keeps their ids so it can be undone as one.
-/// </summary>
+/// <summary>People workflows (people-workflows.json): steps for AD users, run in order through the directory tools inside the runner's roles, stopping at the first failure. A run keeps its change ids so it can be undone as one.</summary>
 public sealed partial class PeopleWorkflows(DataFolder folder, TimeProvider clock)
 {
     public const int MostRuns = 20;
@@ -239,7 +232,7 @@ public sealed partial class PeopleWorkflows(DataFolder folder, TimeProvider cloc
         }
     }
 
-    // --- Runs saved for a date -------------------------------------------------------------------------------------
+    // --- Scheduled runs ---
 
     /// <summary>The most runs that can wait at once.</summary>
     public const int MostPlanned = 200;
@@ -408,10 +401,7 @@ public sealed class FlowRunner(IDirectoryTools tools, IDirectoryActions actions,
     public Task<FlowRun> Run(HttpContext context, PeopleFlow flow, string? target, IReadOnlyDictionary<string, string> given, CancellationToken stop) =>
         Run(Who.Of(context.User), ActivityLog.Who(context), ActivityLog.Address(context), flow, target, given, stop);
 
-    /// <summary>
-    /// A run saved for a date, as whoever saved it, with their roles as they are now. It fails without running when the
-    /// workflow is gone or disabled, or they no longer hold a permission one of its steps takes.
-    /// </summary>
+    /// <summary>Runs a scheduled run as whoever saved it, with their current roles. Fails without running if the workflow is gone or disabled, or they lost a permission a step needs.</summary>
     public async Task<FlowRun> Run(PlannedRun p, PeopleWorkflows flows, CancellationToken stop)
     {
         var who = p.By.Who();
@@ -664,8 +654,7 @@ public static class PeopleWorkflowsApi
             return Results.Ok(new { });
         });
 
-        // A run: each step's permission first, Confirm it's you when a step needs it, then the steps in order. With a
-        // time that's still to come it is saved for then instead (the Lifecycle page lists it), and runs as whoever saved it.
+        // Run a workflow: check each step's permission, Confirm it's you if a step needs it, then run the steps in order. With a future time it is scheduled instead (shown on the Lifecycle page).
         app.MapPost("/api/ad/workflows/{id}/run", async (string id, FlowRunForm form, HttpContext context, PeopleWorkflows flows, FlowRunner runner, IDirectoryTools tools,
             ActivityLog log, TimeProvider clock) =>
         {

@@ -24,8 +24,7 @@
   .tools-nav button { width: auto; }
   .tools-pane { padding-left: 0; }
 }
-/* The command line: what was typed and what came back, and the line to type on. It grows with
-   what it holds, so the panel is the one thing that scrolls. */
+/* Command line: what was typed and what came back, then the input line. It grows with its content, so only the panel scrolls. */
 .tools-as { min-width: 0; color: var(--muted); font-size: 13px; }
 .tools-as b { color: var(--title); }
 .tools-bar .tlink { margin-left: auto; }
@@ -38,8 +37,7 @@
 .tools-term form { display: flex; align-items: center; gap: 8px; }
 .tools-term form span { color: #FFFFFF; white-space: nowrap; }
 .tools-term input { flex: 1; min-width: 0; height: 24px; padding: 0; border: 0; outline: 0; border-radius: 0; background: none; color: #FFFFFF; font: inherit; }
-/* Processes and Services: a tick on each row and one menu button at its end; Actions in the bar is for the ticked rows.
-   A click on a row ticks it. */
+/* Processes and Services: a tick on each row and one menu button at its end. Actions in the bar is for ticked rows. Clicking a row ticks it. */
 .tools-pane .tk { display: grid; place-items: center; align-self: stretch; cursor: pointer; }
 .tools-pane .tk input { margin: 0; accent-color: var(--accent); }
 .tools-pane .table .tr:not(.th) { cursor: pointer; }
@@ -52,15 +50,14 @@
 .tools-acts .chev { width: 12px; height: 12px; }
 .tools-acts .cnt { display: inline-grid; min-width: 19px; height: 19px; place-items: center; padding: 0 6px; border-radius: 6px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; }
 .tools-acts .cnt[hidden] { display: none; }
-/* The command line's tabs: SYSTEM and each person signed in, on the window's top edge. The one that is on joins it. */
+/* The command line's tabs: SYSTEM and each signed-in user, on the window's top edge. The active one joins it. */
 .tools-runs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 -1px 10px; }
 .tools-runs button { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 9px 9px 0 0; background: none;
   color: var(--muted); font-size: 13px; font-weight: 600; }
 .tools-runs button:hover { color: var(--title); }
 .tools-runs button[aria-selected="true"] { z-index: 1; border-color: var(--line); background: #05060A; color: #FFFFFF; }
 .tools-runs svg { width: 15px; height: 15px; }
-/* The event log: the filter's chips in the bar, how many, then a row for each event. The open one has the whole message
-   under it. */
+/* Event log: filter chips in the bar, the count, then a row per event. The open one shows the full message below it. */
 .tools-bar:has(.fchips) { flex-wrap: wrap; }
 .tools-count { display: flex; align-items: center; gap: 14px; min-height: 30px; margin: 0 0 6px; padding: 0 4px; color: var(--muted); font-size: 12.5px; }
 .tools-ev { display: grid; grid-template-columns: 104px 124px minmax(0, 1fr) 52px minmax(0, 2.2fr); align-items: center; gap: 12px; min-height: 40px; padding: 0 4px; border-top: 1px solid var(--line);
@@ -140,7 +137,7 @@ button.files-name:hover b, .reg-name:hover b { text-decoration: underline; }
 .files-drive b { color: var(--title); font-weight: 600; }
 .files-drive small { color: var(--muted); font-size: 12px; }
 
-/* Registry (registry.js): regedit's marks, ab for text and 01 for numbers and bytes; a value just changed glows once. */
+/* Registry (registry.js): regedit-style icons, ab for text and 01 for numbers and bytes. A value just changed glows once. */
 .reg-ic { display: inline-grid; flex: none; place-items: center; width: 20px; height: 16px; border-radius: 4px; background: color-mix(in srgb, #f87171 18%, transparent); color: #fca5a5; font: 700 9.5px/1 "Cascadia Mono", Consolas, monospace; }
 .reg-ic.n { background: color-mix(in srgb, #60a5fa 18%, transparent); color: #93c5fd; }
 .reg-type { color: var(--muted); font: 12px "Cascadia Mono", Consolas, monospace; }
@@ -172,7 +169,7 @@ button.files-name:hover b, .reg-name:hover b { text-decoration: underline; }
 .drv-parts label { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 14px; border-top: 1px solid var(--line); color: var(--text); font-size: 13.5px; cursor: pointer; }
 .drv-parts label:first-child { border-top: 0; }
 
-/* Screenshot (screen.js): the screen in the middle of the tool, what it is under it, and the ones taken in a strip. */
+/* Screenshot (screen.js): the screen in the middle of the tool, its label below it, and previous captures in a strip. */
 .scr-bar { gap: 12px; }
 .scr-bar .seg { margin: 0; }
 .scr-bar #scr-take { display: inline-flex; align-items: center; gap: 7px; }

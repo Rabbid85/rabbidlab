@@ -33,10 +33,7 @@ public sealed class Member
     public string? Reason { get; set; }
 }
 
-/// <summary>
-/// A role: its name, colour and what it allows, and its tier: 0 is Administrator alone, 1 changes the roles below it and
-/// the people who have them, 2 uses the lab. Only someone in a higher tier changes a role or gives it.
-/// </summary>
+/// <summary>A role: name, colour, permissions and tier. Tier 0 is Administrator alone, tier 1 manages the roles below it and their members, tier 2 uses the lab. Only a higher tier can change or assign a role.</summary>
 public sealed class Role
 {
     public string Id { get; set; } = "";
@@ -46,10 +43,7 @@ public sealed class Role
     public int Tier { get; set; } = 1;
     public List<string> Permissions { get; set; } = [];
 
-    /// <summary>
-    /// The OUs its Active Directory permissions cover by default, by DN, for assignments without their own. None means
-    /// everywhere the service account reaches. Since 1.1.372 the scope is set on each assignment.
-    /// </summary>
+    /// <summary>Default OUs (DNs) for its AD permissions, for assignments with no scope of their own. Empty = everywhere the service account reaches. Since 1.1.372 scope is set per assignment.</summary>
     public List<string> Scope { get; set; } = [];
 
     /// <summary>Everyone in it signs in with a code from an authenticator app as well as their password (Mfa.cs).</summary>
@@ -70,7 +64,7 @@ public sealed class Person
 
 public sealed class RolesFile
 {
-    /// <summary>Which permissions the file was written with: an older one gets the permissions split out since (Roles.Upgrade).</summary>
+    /// <summary>Permission schema version the file was written with. Older files get the permissions split out since (Roles.Upgrade).</summary>
     public int Version { get; set; }
     public List<Role> Roles { get; set; } = [];
     public List<Person> People { get; set; } = [];
@@ -85,12 +79,7 @@ public sealed record Who(string Source, string Username, string? Domain, IReadOn
     public static Who Of(Session s) => new(s.Source, s.Username, s.Domain, s.Groups);
 }
 
-/// <summary>
-/// The roles, kept in roles.json in the data folder, by tier. Administrator is the one tier 0 role and allows everything;
-/// User is tier 2 and everyone signed in has it. Someone can be in any number of roles and gets everything they allow,
-/// through each assignment until it ends, in the OUs it covers. A role can only be changed or given by someone in a higher
-/// tier, and the same goes for the passwords and MFA of the people who have it.
-/// </summary>
+/// <summary>Roles (roles.json), by tier. Administrator is the only tier 0 role; User is tier 2 and everyone has it. A person gets every permission of their roles, per assignment and OU. Only a higher tier can change or assign a role.</summary>
 public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProvider clock)
 {
     public const string Admin = "admin";
@@ -98,8 +87,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     private const int MostRoles = 50;
     private const int MostPeople = 2000;
     private const int MostPlaces = 20;
-    // 2: Change users, groups and computers became four permissions; 3: Group Policy; 4: Install apps; 5: Network;
-    // 6: tiers in place of the order, and the scope on each assignment.
+    // Schema history. 2: Change users, groups and computers split into four. 3: Group Policy. 4: Install apps. 5: Network. 6: tiers replace order, scope moves to assignments.
     private const int Current = 6;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     // Watched: --add-admin writes it while the service runs.
@@ -150,10 +138,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         }
     }
 
-    /// <summary>
-    /// Where in Active Directory a permission reaches for someone: null is everywhere, else the OUs of their roles that
-    /// allow it. One role without a scope that allows it is enough for everywhere.
-    /// </summary>
+    /// <summary>Where in AD a permission applies for someone: null = everywhere, else the OUs of their roles that allow it. One unscoped role that allows it is enough for everywhere.</summary>
     public IReadOnlyList<string>? Reach(Who who, string permission)
     {
         lock (gate)
@@ -162,10 +147,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         }
     }
 
-    /// <summary>
-    /// The highest tier (the lowest number) among someone's roles that allow a permission, or null when none does. A role
-    /// works on computers in its own tier and the tiers below it (Tiers.cs).
-    /// </summary>
+    /// <summary>The highest tier (lowest number) among someone's roles that allow a permission, or null. A role works on computers in its own tier and below (Tiers.cs).</summary>
     public int? Tier(Who who, string permission)
     {
         lock (gate)
@@ -175,11 +157,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         }
     }
 
-    /// <summary>
-    /// The roles whose people and groups someone may not change in Active Directory: every role in their tier or above,
-    /// their own included. Resetting such a password, or joining such a group, would hand them the role. User never counts.
-    /// Only assignments that haven't ended are listed.
-    /// </summary>
+    /// <summary>Roles whose members someone may not change in AD: every role at or above their tier, their own included. Resetting such a password or joining such a group would hand over the role. User never counts. Only current assignments.</summary>
     public IReadOnlyList<Role> Outranking(Who by)
     {
         lock (gate)
@@ -201,10 +179,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     /// <summary>Roles as the page lists them beside a person: id, name and colour.</summary>
     public static IEnumerable<object> Brief(IEnumerable<Role> roles) => roles.Select(r => new { id = r.Id, name = r.Name, color = r.Color });
 
-    /// <summary>
-    /// Whether someone may be signed in: Active Directory accounts must be in a role, User included. Local accounts and this
-    /// computer's administrators always may.
-    /// </summary>
+    /// <summary>True if someone may sign in: AD accounts must be in a role (User counts). Local accounts and local admins always may.</summary>
     public bool CanSignIn(Who who)
     {
         if (who.Source != SignIn.Directory)
@@ -269,7 +244,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         }
     }
 
-    /// <summary>A new Rabbid Lab: whoever set it up is the administrator, and User is everyone in Active Directory when that's how people sign in.</summary>
+    /// <summary>First-run setup: whoever set it up is Administrator, and User is everyone in AD when AD sign-in is used.</summary>
     public void SetUp(Member admin, Member? everyone)
     {
         lock (gate)
@@ -288,7 +263,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         }
     }
 
-    /// <summary>Someone put in a role by Rabbid Lab itself, such as by --add-admin: no checks, and nothing when they're in it already.</summary>
+    /// <summary>Adds someone to a role on Rabbid Lab's own authority (e.g. --add-admin): no checks, no-op if already in it.</summary>
     public void Grant(string id, Member member)
     {
         lock (gate)
@@ -305,10 +280,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         }
     }
 
-    /// <summary>
-    /// A new role in a tier below its maker's (tier 1 by default for an administrator), starting with what another role
-    /// allows (only what its maker may allow) or nothing.
-    /// </summary>
+    /// <summary>Creates a role in a tier below its creator's (tier 1 by default for an administrator), copying another role's permissions (only what the creator may grant) or none.</summary>
     public (Role? Role, string? Problem) Create(string? name, string? about, string? color, string? copy, Who by, int? tier = null)
     {
         lock (gate)
@@ -348,10 +320,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         }
     }
 
-    /// <summary>
-    /// A role's name, what it's for, its colour, what it allows, its default scope in Active Directory and its tier.
-    /// Administrator can't be changed, nor User's name or tier; a tier only goes to one below the changer's own.
-    /// </summary>
+    /// <summary>Changes a role's name, description, colour, permissions, default AD scope and tier. Administrator can't be changed, nor User's name or tier. A tier can only be set below the changer's own.</summary>
     public string? Change(string id, string? name, string? about, string? color, IReadOnlyCollection<string>? permissions, Who by, IReadOnlyCollection<string>? scope = null, int? tier = null)
     {
         lock (gate)
@@ -466,11 +435,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         }
     }
 
-    /// <summary>
-    /// Gives a role: to an AD group or person, a local account, or everyone in AD; where in Active Directory its tasks
-    /// work (OUs, or none for everywhere), until when (null for never), and why. The scope can't reach beyond the giver's
-    /// own for the role's Active Directory permissions.
-    /// </summary>
+    /// <summary>Assigns a role to an AD group or user, a local account, or everyone in AD, with where its AD tasks apply (OUs, or none for everywhere), until when (null = never) and why. Scope can't exceed the assigner's own.</summary>
     public string? AddMember(string id, string? kind, string? name, string? display, Who by, IReadOnlyCollection<string>? scope = null, DateTime? ends = null, string? reason = null)
     {
         lock (gate)
@@ -546,9 +511,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         }
     }
 
-    // Checks and sets an assignment's scope, end and reason: OUs only, inside the giver's own reach for the role's
-    // Active Directory permissions (none is everywhere, so a giver limited to some OUs must name them), an end in the
-    // next five years. Why not, or null.
+    // Validates and sets an assignment's scope, end and reason: OUs only, within the assigner's own reach (a scoped assigner must name OUs), end within 5 years. Returns why not, or null.
     private string? Assign(RolesFile f, Role role, Member m, Who by, IReadOnlyCollection<string> scope, DateTime? ends, string? reason)
     {
         var places = Tidy(scope);
@@ -613,7 +576,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         }
     }
 
-    /// <summary>Removes a local account (remove does that, and says why not) unless it's the only administrator, and takes it out of every role.</summary>
+    /// <summary>Removes a local account (via remove, which may refuse) unless it is the only administrator, and drops it from every role.</summary>
     public string? Forget(string username, Who by, Func<string?> remove)
     {
         lock (gate)
@@ -681,8 +644,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         return mine.Any(r => r.Id == Admin) ? Permissions.All : mine.SelectMany(r => r.Permissions).ToHashSet();
     }
 
-    // Each assignment of a role that allows it reaches its own OUs (or its role's when it has none); one that reaches
-    // everywhere makes it everywhere. User reaches what its role says.
+    // Each assignment of a role that allows it covers its own OUs (or the role's default). One that covers everywhere makes it everywhere. User covers what its role says.
     private IReadOnlyList<string>? Reach(RolesFile f, Who who, string permission)
     {
         var mine = Mine(f, who);
@@ -773,10 +735,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         ],
     };
 
-    /// <summary>
-    /// Roles made from the accounts: local admins and the admins group in Administrator, the users group (or everyone) in
-    /// User. Only for a Rabbid Lab from before roles (legacy) does no admins group mean everyone is an administrator.
-    /// </summary>
+    /// <summary>Builds roles from the accounts: local admins and the admins group go in Administrator, the users group (or everyone) in User. Only a pre-roles install (legacy) treats no admins group as everyone is an administrator.</summary>
     private RolesFile Rebuild(bool legacy)
     {
         var f = Defaults();
@@ -819,7 +778,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         var f = file.Read();
         if (f.Roles.Count == 0)
         {
-            // Only a Rabbid Lab that never kept roles takes them from its old settings; a lost file makes nobody an administrator.
+            // Only an install that never had roles migrates from its old settings. A lost roles.json makes nobody an administrator.
             var legacy = !accounts.HasRoles && !file.Exists;
             f.Roles = Rebuild(legacy).Roles;
             f.Version = Current;
@@ -848,7 +807,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         return f;
     }
 
-    /// <summary>Administrator first in tier 0, User last in tier 2, and every other role in tier 1 or 2, whatever the file says.</summary>
+    /// <summary>Enforces Administrator first in tier 0, User last in tier 2, and every other role in tier 1 or 2, whatever the file says.</summary>
     private static void Repair(RolesFile f)
     {
         var defaults = Defaults();
@@ -863,7 +822,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         Arrange(f);
     }
 
-    /// <summary>A file from before a permission was split gets its parts, so nobody loses what they could do. Whether anything changed.</summary>
+    /// <summary>Upgrades a file from before a permission was split so nobody loses access. Returns whether anything changed.</summary>
     private static bool Upgrade(RolesFile f)
     {
         if (f.Version >= Current)
@@ -874,7 +833,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         {
             r.Permissions = [.. r.Permissions.Union(Permissions.WasChange).Order()];
         }
-        // Group Policy is the whole domain's: all of it for roles that set up the AD account, seeing it for those that see all of AD.
+        // v3: Group Policy is domain-wide. Full access for roles that set up the AD account, view for roles that see all of AD.
         foreach (var r in f.Roles.Where(_ => f.Version < 3))
         {
             var add = r.Permissions.Contains(Permissions.AdConnect) ? Permissions.Gpo
@@ -886,7 +845,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         {
             r.Permissions = [.. r.Permissions.Union([Permissions.SeatsInstalls]).Order()];
         }
-        // Network came after: roles that see computers see it, and roles that change Devices' settings can scan and set it up.
+        // v5: Network. Roles that see computers can view it; roles that change Devices settings can scan and configure it.
         foreach (var r in f.Roles.Where(_ => f.Version < 5))
         {
             var add = new List<string>();
@@ -900,8 +859,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
             }
             r.Permissions = [.. r.Permissions.Union(add).Order()];
         }
-        // Tiers came after: every role between Administrator and User is tier 1 (Repair), and a role's scope moves onto
-        // each of its assignments, where it's set from now on.
+        // v6: tiers. Every role between Administrator and User becomes tier 1 (Repair), and a role's scope moves onto each of its assignments.
         foreach (var r in f.Roles.Where(r => f.Version < 6 && r.Id is not (Admin or User) && r.Scope.Count > 0))
         {
             foreach (var m in r.Members.Where(m => m.Scope.Count == 0))

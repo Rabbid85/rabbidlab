@@ -4,23 +4,23 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>This computer's own Windows accounts: .\name sign-ins, as Windows itself takes them, and the user tools' changes.</summary>
+/// <summary>This computer's own Windows accounts: .\name sign-ins, as Windows validates them, and the user tools' changes.</summary>
 public interface IWindowsAccounts
 {
-    /// <summary>The account's name when the password is right and it's in this computer's Administrators group, otherwise null.</summary>
+    /// <summary>Returns the account name if the password is right and it is in this computer's Administrators group, else null.</summary>
     Task<string?> Administrator(string name, string password, CancellationToken stop);
 
     /// <summary>Lists or changes this computer's accounts (WindowsUsers, the same code the client runs).</summary>
     Task<AccountAnswer> Do(AccountOrder order, CancellationToken stop);
 
-    /// <summary>Who's in this computer's Administrators group, and its accounts without their groups; null when Windows won't say.</summary>
+    /// <summary>Members of this computer's Administrators group, and its local accounts without their groups. Null if Windows won't say.</summary>
     Task<(List<WindowsMember> Admins, List<WindowsAccount> Locals)?> ReadAdmins(CancellationToken stop);
 
     /// <summary>A signed-in administrator's account as it is now, for sessions that last; null when Windows won't say.</summary>
     Task<WindowsAdminCheck?> Recheck(string name, CancellationToken stop);
 }
 
-/// <summary>Whether the account is still there, enabled and in Administrators, and when its password was last set (UTC ticks).</summary>
+/// <summary>Whether the account still exists, is enabled and is in Administrators, and when its password was last set (UTC ticks).</summary>
 public sealed record WindowsAdminCheck(bool Found, bool Enabled, bool Admin, long? PasswordSet);
 
 public sealed class WindowsAccounts : IWindowsAccounts

@@ -1,12 +1,11 @@
-// The theme (Settings, Appearance), just for this browser: Dark is the style sheets as they are; Light, Carbon, Mocha and
-// Slate come from themes.css (Themes.cs), picked by data-theme on <html> before the page draws. System follows Windows.
+// Theme (Settings > Appearance), per browser: Dark is the style sheets as they are; Light, Carbon, Mocha and Slate come from themes.css (Themes.cs), selected by data-theme on <html> before first paint. System follows Windows.
 (() => {
   const KEY = 'rabbidlab.theme';
   // Each one's name, and the colours its tile in Settings is drawn in: the page, the side, a card.
   const THEMES = [['system', 'System'], ['dark', 'Dark', '#0B0C14', '#0D0E17', '#1A1C28'], ['light', 'Light', '#EFEFF3', '#E4E6EC', '#FFFFFF'],
     ['carbon', 'Carbon', '#1B1B1B', '#1E1E1E', '#333333'], ['mocha', 'Mocha', '#201B17', '#231D19', '#3D342D'], ['slate', 'Slate', '#171B20', '#191E24', '#2C333D']];
   const light = matchMedia('(prefers-color-scheme: light)');
-  // Someone who hasn't picked one (or picked System in Appearance) gets the lab's (brand.js, look.theme), else Dark.
+  // Someone who hasn't picked a theme (or picked System) gets the lab's (brand.js, look.theme), else Dark.
   const lab = () => {
     const t = window.RabbidLabBrand?.now?.look?.theme;
     return THEMES.some(([k]) => k === t) ? t : 'dark';

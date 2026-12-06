@@ -3,11 +3,7 @@ using System.Security.Claims;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Asking who it is again before something that runs on computers as SYSTEM: a code from their authenticator app when
-/// they have MFA on, otherwise their password. Good for ten minutes in the session it was given in, so a browser left
-/// signed in can't run a script by itself. Five wrong tries in ten minutes, then they wait.
-/// </summary>
+/// <summary>Confirm it's you, before anything that runs on computers as SYSTEM: an authenticator code if they have MFA, else their password. Valid 10 minutes in that session, so a browser left signed in can't run a script alone. Five wrong tries in 10 minutes, then a wait.</summary>
 public sealed class Confirmations(TimeProvider clock, Mfa mfa, Accounts accounts, IWindowsAccounts windows, IDirectory directory, IDomainFinder finder, Roles roles)
 {
     public static readonly TimeSpan Life = TimeSpan.FromMinutes(10);

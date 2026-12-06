@@ -2,11 +2,7 @@ using System.Buffers.Binary;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Gives an account the rights Delegate Control gives for "create, delete and manage user accounts" and the same for
-/// groups and computers, by adding access entries to the DACL of a domain or OU (a self-relative security descriptor, as Active
-/// Directory sends nTSecurityDescriptor). Written by hand so it works the same in Docker as on Windows.
-/// </summary>
+/// <summary>Grants what Delegate Control gives for managing users, groups and computers, by adding ACEs to the DACL of a domain or OU (nTSecurityDescriptor). Hand-built so it works the same in Docker as on Windows.</summary>
 public static class Dacl
 {
     private static readonly Guid UserClass = new("bf967aba-0de6-11d0-a285-00aa003049e2");
@@ -34,7 +30,7 @@ public static class Dacl
         Ace(ContainerInherit | InheritOnly, FullControl, null, ComputerClass, sid),
     ];
 
-    /// <summary>The descriptor with the entries added after its own explicit ones (where Windows keeps them); entries already there aren't added twice.</summary>
+    /// <summary>Returns the descriptor with the ACEs added after the existing explicit ones. Duplicates aren't added.</summary>
     public static byte[] Grant(byte[] descriptor, IReadOnlyList<byte[]> entries) => Rebuild(descriptor, aces =>
     {
         var at = FirstInherited(aces);
@@ -55,10 +51,7 @@ public static class Dacl
     public static bool CannotChangePassword(byte[] descriptor) =>
         Part(descriptor, 16, Acl) is { } dacl && Aces(dacl).Any(a => PasswordAce(a) && a[0] == DeniedObject);
 
-    /// <summary>
-    /// The account's own Change Password entries for Everyone and SELF swapped for Deny (on) or Allow (off) ones. Denies
-    /// go first and allows before anything inherited, which keeps the list in the order Windows wants.
-    /// </summary>
+    /// <summary>Swaps the account's Change Password ACEs for Everyone and SELF to Deny (on) or Allow (off). Denies first, allows before inherited ACEs: canonical order.</summary>
     public static byte[] SetCannotChangePassword(byte[] descriptor, bool on) => Rebuild(descriptor, aces =>
     {
         aces.RemoveAll(PasswordAce);

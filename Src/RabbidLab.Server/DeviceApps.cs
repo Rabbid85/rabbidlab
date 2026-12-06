@@ -47,11 +47,7 @@ public sealed class DeviceAppsFile
 
 public sealed record AppForm(string? Id, string? Name, string? Winget, string? Publisher = null, string? About = null, string? Category = null, string? Shows = null);
 
-/// <summary>
-/// The apps on the Installs page: the built-in ones, and the ones added here by their winget ID, kept in apps.json in the
-/// data folder. Installing one is a job like any other (DeviceJobs): a script the server writes around the ID, so nothing
-/// typed here runs as code.
-/// </summary>
+/// <summary>Apps on the Installs page: built-in ones and ones added by winget ID (apps.json). Installing is a normal job (DeviceJobs) with a script the server builds around the ID, so nothing typed here runs as code.</summary>
 public sealed partial class DeviceApps(DataFolder folder, TimeProvider clock)
 {
     public const string Other = "Other";
@@ -171,10 +167,7 @@ public sealed partial class DeviceApps(DataFolder folder, TimeProvider clock)
         }
     }
 
-    /// <summary>
-    /// The apps a computer has, by app id, from the software its client listed. Worked out once for each inventory, and
-    /// again when the apps change.
-    /// </summary>
+    /// <summary>Apps a computer has, by app id, from its inventory's software list. Computed once per inventory, and again when the apps change.</summary>
     public IReadOnlyDictionary<string, DeviceProgram> On(DeviceInventory? inventory)
     {
         if (inventory is null)
@@ -217,16 +210,14 @@ public sealed partial class DeviceApps(DataFolder folder, TimeProvider clock)
     /// <summary>Several apps by name: all of them when they're few, otherwise how many.</summary>
     public static string Names(IReadOnlyList<DeviceApp> apps) => apps.Count <= 3 ? string.Join(", ", apps.Select(a => a.Name)) : $"{apps.Count} apps";
 
-    /// <summary>An app as a job's step: winget installs it for everyone, or brings it up to date, and what comes with it follows.</summary>
+    /// <summary>An app as a job step: winget installs it machine-wide or upgrades it, then its extras follow.</summary>
     public static JobStep Step(DeviceApp app) => new()
     {
         Title = $"Install {app.Name}", Language = DeviceScripts.PowerShell, Minutes = Minutes,
         Text = DeviceScripts.Clean(Install(app) + (app.Extensions.Count > 0 ? "\n" + AddExtensions(app.Extensions) : "")),
     };
 
-    // winget, found where Windows keeps it (SYSTEM has none on its path), with the name and the ID as quoted strings.
-    // Already there and up to date is fine, and so is a restart still to come; anything else fails the step with
-    // winget's own code. Lines of the progress bar are left out of what it wrote.
+    // Finds winget where Windows keeps it (SYSTEM has none on PATH) and passes name and ID as quoted strings. Already installed, up to date or restart pending counts as success; anything else fails with winget's exit code. Progress-bar lines are dropped from the output.
     private static string Install(DeviceApp app) => $$"""
         $id = {{Q(app.Winget)}}
         $name = {{Q(app.Name)}}
@@ -260,9 +251,7 @@ public sealed partial class DeviceApps(DataFolder folder, TimeProvider clock)
         }
         """;
 
-    // VS Code keeps extensions per person, so SYSTEM can't add one for them. A scheduled task runs VS Code's own
-    // "code --install-extension" as each person: now for whoever is signed in, and for everyone else as they sign in.
-    // Once per person (a mark in their own registry), so an extension someone removes later stays removed.
+    // VS Code extensions are per user, so SYSTEM can't install them. A scheduled task runs "code --install-extension" as each user: now for whoever is signed in, at sign-in for the rest. Once per user (registry marker), so a removed extension stays removed.
     private static string AddExtensions(IReadOnlyList<VsCodeExtension> extensions) => $$"""
         $cli = Join-Path $env:ProgramFiles 'Microsoft VS Code\bin\code.cmd'
         if (-not (Test-Path $cli)) { "VS Code is not under $env:ProgramFiles, so its extensions were not set up."; exit 1 }
@@ -295,10 +284,7 @@ public sealed partial class DeviceApps(DataFolder folder, TimeProvider clock)
         """;
 }
 
-/// <summary>
-/// The apps Rabbid Lab comes with: ones people put on computers all the time. Each ID was checked against the winget
-/// repository, and each has an installer for every user (an .msi or a setup that installs to Program Files).
-/// </summary>
+/// <summary>Built-in apps: common installs. Each winget ID was verified and has a machine-wide installer (.msi or a setup that installs to Program Files).</summary>
 public static class BuiltInApps
 {
     public const string Prefix = "builtin-";

@@ -5,9 +5,7 @@ using Microsoft.Extensions.Options;
 using RabbidLab.Server;
 using RabbidLab.Updater;
 
-// Rabbid Lab: one console for a homelab, in a browser. It runs as a Windows service (installed by Setup, Installer\) or in
-// Docker (Dockerfile), keeps everything in one data folder (DataFolder.cs), and updates itself from the releases of its
-// GitHub repository (Updates.cs, Update.cs). People sign in with a local account or Active Directory (SignIn.cs).
+// Rabbid Lab: a homelab console in a browser. Runs as a Windows service (installed by Setup, Installer\) or in Docker, keeps everything in one data folder (DataFolder.cs), and updates itself from its GitHub releases (Updates.cs, Update.cs). Sign-in is local accounts or AD (SignIn.cs).
 
 // --health: is Rabbid Lab answering? For Docker's HEALTHCHECK (the image has no curl): 0 if it is, 1 if not.
 if (args.Contains("--health"))
@@ -26,7 +24,7 @@ if (args.Contains("--health"))
     }
 }
 
-// --open <address>: the Start menu and desktop shortcuts. Checks Rabbid Lab is answering, starts its service if not, opens the console.
+// --open <address>: for the Start menu and desktop shortcuts. Checks Rabbid Lab answers, starts the service if not, opens the console.
 if (args.Length >= 2 && args[0] == "--open")
 {
     return await Opener.Open(args[1]);
@@ -43,9 +41,7 @@ if (OperatingSystem.IsWindows() && Product.Dev)
 #pragma warning restore CA1416
 }
 
-// Setup writes console.json next to the program: the port to listen on (on every network card, so other computers can
-// reach it), and for HTTPS, which certificate in the machine's store to use. Without it, Rabbid Lab listens where --urls or
-// ASPNETCORE_URLS says, or else over HTTP on its own port (Product.DefaultPort, Setup's first choice too).
+// Setup writes console.json next to the exe: the port (all NICs) and, for HTTPS, which certificate in the machine store. Without it Rabbid Lab listens where --urls or ASPNETCORE_URLS says, else HTTP on Product.DefaultPort.
 builder.Configuration.AddJsonFile(Path.Combine(AppContext.BaseDirectory, "console.json"), optional: true, reloadOnChange: false);
 if (string.IsNullOrEmpty(builder.Configuration["urls"]) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ASPNETCORE_URLS"))
     && !builder.Configuration.GetSection("Kestrel:Endpoints").Exists())
@@ -53,9 +49,7 @@ if (string.IsNullOrEmpty(builder.Configuration["urls"]) && string.IsNullOrEmpty(
     builder.WebHost.UseUrls($"http://+:{Product.DefaultPort}");
 }
 
-// Settings, the activity log and the encryption keys live in the data folder. On Windows the keys that will encrypt saved
-// secrets are themselves encrypted by Windows (DPAPI) for the account Rabbid Lab runs under, so a copy of the folder is no
-// use elsewhere.
+// Settings, activity log and encryption keys live in the data folder. On Windows the key ring is itself DPAPI-encrypted for the service account, so a copied folder is useless elsewhere.
 builder.Services.AddSingleton(services => DataFolder.Resolve(services.GetRequiredService<IConfiguration>(), services.GetRequiredService<ILoggerFactory>().CreateLogger<DataFolder>()));
 var keys = builder.Services.AddDataProtection().SetApplicationName(Product.Name);
 if (OperatingSystem.IsWindows())
@@ -70,20 +64,16 @@ builder.Services.AddProxies();
 builder.Services.AddSingleton<ActivityLog>();
 builder.Services.AddSingleton<ServerStatus>();
 builder.Services.AddHttpClient();
-// A background service that fails in a way it didn't expect is logged and left stopped: Rabbid Lab itself keeps serving.
-// Stopping takes ten seconds at most: an update waits for the service to stop before it can install.
+// A background service that throws is logged and left stopped; the console keeps serving. Shutdown is capped at 10 seconds because an update waits for the service to stop.
 builder.Services.Configure<HostOptions>(options =>
 {
     options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore;
     options.ShutdownTimeout = TimeSpan.FromSeconds(10);
 });
 
-// Updating itself: the releases on GitHub (Updates.cs), and the update engine (Src/Utilities/RabbidLab.Updater) with Rabbid
-// Lab's side of it (Update.cs). A newer release is offered on the page and installed when someone chooses Install now, or
-// by itself once nobody is using Rabbid Lab. It is downloaded, checked against Rabbid Lab's release signature and installed
-// quietly; Setup restarts the service as the new version.
+// Self-update: GitHub releases (Updates.cs) and the update engine (Src/Utilities/RabbidLab.Updater, Update.cs). A newer release is verified against the release signature and installed silently; Setup restarts the service.
 builder.AddUpdates();
-// Rabbid Lab Dev looks for a new build every minute while a page is open, so a fresh one shows up within a minute or two.
+// Dev checks for a new build every minute while a page is open.
 builder.Services.AddSingleton(new UpdateOptions { CheckWhileOpen = TimeSpan.FromMinutes(Product.Dev ? 1 : 5) });
 builder.Services.AddSingleton<InstallerRunner>();
 builder.Services.AddSingleton<IInstallerRunner, ConsoleInstallerRunner>(); // says what stopped an installer Windows wouldn't run
@@ -91,7 +81,7 @@ builder.Services.AddSingleton<IUpdateHost, ConsoleUpdateHost>();
 builder.Services.AddSingleton<UpdateEngine>();
 builder.Services.AddHostedService<UpdateWorker>();
 
-// The console on port 443 too, when someone turned that on (ConsoleAlso.cs): decided first, so port 80 knows where to send people.
+// Port 443 too, if enabled (ConsoleAlso.cs). Decided first so the port 80 redirect knows where to send people.
 var also = builder.PlanAlso(InstalledAlsoPort.WantedNow);
 builder.Services.AddSingleton<IAlsoPort, InstalledAlsoPort>();
 
@@ -102,12 +92,12 @@ builder.AddAlso(also); // after the redirect's, whose socket is handed to Kestre
 // Signing in: a local account or Active Directory, set up on the first visit (SignIn.cs).
 builder.Services.AddSignIn();
 
-// The Rabbid Lab client on computers and what it's asked to do there (ClientsApi.cs): inventory, waking, scripts, installs, jobs, workflows.
+// The client on computers and what it is asked to do (ClientsApi.cs): inventory, wake, scripts, installs, jobs, workflows.
 builder.Services.AddSingleton<Clients>();
 builder.Services.AddSingleton<ServerIdentity>();
 builder.Services.AddSingleton<IHereClient, HereClient>();
 
-// Microsoft 365, Entra ID, Exchange and Azure through Rabbid Lab's own app registration (MicrosoftCloud.cs, CloudApi.cs).
+// Microsoft 365, Entra ID, Exchange and Azure through Rabbid Lab's app registration (MicrosoftCloud.cs, CloudApi.cs).
 builder.Services.AddSingleton(_ => new CloudHttp());
 builder.Services.AddSingleton<MicrosoftCloud>();
 // Connected apps: their connectors, the access rules and the sync (ConnectedApps.cs).
@@ -118,7 +108,7 @@ builder.Services.AddSingleton<Waker>();
 builder.Services.AddSingleton<DeviceScripts>();
 builder.Services.AddSingleton<DeviceApps>();
 builder.Services.AddSingleton<DeviceJobs>();
-// Each computer's activity, for its side panel (DeviceActivity.cs): it listens for jobs ending, so it is made as the server starts.
+// Per-computer activity for the side panel (DeviceActivity.cs). It subscribes to job completion, so it is created at startup.
 builder.Services.AddSingleton<DeviceActivity>();
 builder.Services.AddSingleton<Workflows>();
 builder.Services.AddHostedService<WorkflowWorker>();
@@ -144,7 +134,7 @@ builder.Services.AddSingleton<IChannelSender, ChannelSender>();
 builder.Services.AddSingleton<Banners>();
 builder.Services.AddSingleton<Channels>();
 builder.Services.AddSingleton<Alerts>();
-// Ask IT for help from the client (HelpRequests.cs): its settings, and requests sent on through the notifications picked.
+// Ask IT for help from the client (HelpRequests.cs): settings, and forwarding requests to the chosen notifications.
 builder.Services.AddSingleton<HelpRequests>();
 builder.Services.AddHostedService<AlertWatch>();
 builder.Services.AddSingleton<Sensors>();
@@ -176,8 +166,7 @@ builder.Services.AddSingleton<FlowRunner>();
 // Workflow runs saved for a date, run when they're due (the Lifecycle page lists them).
 builder.Services.AddHostedService<PlannedRunWorker>();
 
-// Console addresses added in Settings: their aliases in the domain's DNS, and a certificate of their own, which the
-// console shows only to a browser that asks for one of them (ConsoleNames.cs, ConsoleDns.cs).
+// Console addresses added in Settings: their DNS aliases, and their own certificate served by SNI (ConsoleNames.cs, ConsoleDns.cs).
 builder.Services.AddSingleton<IConsoleDns>(_ => OperatingSystem.IsWindows() && !Product.InContainer ? new WindowsConsoleDns() : new NoConsoleDns());
 builder.Services.AddSingleton<INamesCertificate>(services => OperatingSystem.IsWindows() && !Product.InContainer
     ? new StoreNamesCertificate(services.GetRequiredService<IConfiguration>(), services.GetRequiredService<DataFolder>().Path, () => services.GetRequiredService<IConsoleDns>().Domain)
@@ -221,7 +210,7 @@ if (SetupCode.Command(app, args) is int coded)
 // Not set up yet: the setup code is in the log from the start (SetupCode.cs).
 app.Services.GetRequiredService<SetupCode>().Announce(app.Logger);
 
-// A reverse proxy's X-Forwarded-Proto and -For, from trusted proxies only (PlainHttp.cs), before anything reads them.
+// X-Forwarded-Proto and -For from trusted proxies only (PlainHttp.cs), before anything reads them.
 app.UseForwardedHeaders();
 app.UseRedirectPort(redirect);
 app.Use(async (context, next) =>
@@ -248,8 +237,7 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseSignIn();
-// Someone working in Rabbid Lab: a new version waits for them, not installed by itself (UpdateEngine.InUse). Only a
-// signed-in person counts, and not what the page asks by itself or the clients checking in (SignIn.Working).
+// Marks Rabbid Lab as in use so an update waits instead of installing by itself (UpdateEngine.InUse). Only a signed-in person counts, not background polling or client check-ins (SignIn.Working).
 app.Use(async (context, next) =>
 {
     if (SignIn.Working(context))
@@ -258,7 +246,7 @@ app.Use(async (context, next) =>
     }
     await next(context);
 });
-// Rabbid Lab Dev: its icon (the release's, with a DEV band), and its DEV tag (edition-dev.css; the release's edition.css is empty).
+// Dev: its icon (with a DEV band) and DEV tag (edition-dev.css; the release's edition.css is empty).
 if (Product.Dev)
 {
     app.Use((context, next) =>
@@ -276,8 +264,7 @@ if (Product.Dev)
     });
 }
 app.UseDefaultFiles();
-// The browser asks each time whether a page, script or style sheet has changed (a quick 304 when it hasn't), so the page a
-// new version installs is the one people get, without a hard refresh.
+// Static files revalidate on every request (304 when unchanged), so a new version's pages load without a hard refresh.
 app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache",
@@ -336,8 +323,7 @@ app.MapChannelsApi();
 app.MapBannersApi();
 app.MapUpdateApi();
 
-// Alert rules start once from how alerts used to be set; the sensors that watch links are marked, and the ones on the
-// usual times follow their rule from then on (Alerts.cs).
+// One-time migrations at start: alert rules seeded from the old alert settings, link-watching sensors marked, and sensors on the default times set to follow their rule (Alerts.cs).
 var atStart = app.Services.GetRequiredService<Sensors>();
 app.Services.GetRequiredService<Alerts>().Seed(atStart.StartAlerts(), app.Services.GetRequiredService<Channels>().Defaults());
 atStart.Settle(app.Services.GetRequiredService<Links>().All().Where(l => l.Sensor is not null).Select(l => l.Sensor!));

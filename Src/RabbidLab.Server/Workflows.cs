@@ -16,7 +16,7 @@ public sealed class WorkflowStep
     public string? App { get; set; }
 }
 
-/// <summary>Steps that run on computers by themselves: when something happens or on a schedule, and only on computers that fit.</summary>
+/// <summary>A workflow: steps that run on computers automatically, on a trigger or a schedule, and only on computers that match.</summary>
 public sealed class Workflow
 {
     public string Id { get; set; } = "";
@@ -46,7 +46,7 @@ public sealed class Workflow
     /// <summary>The scheduled time it last ran for, so one time runs once.</summary>
     public string? LastSlot { get; set; }
 
-    /// <summary>The highest tier of computers it runs on: the tier its steps reached for whoever saved it (Tiers.cs). Null, from before tiers, is every tier.</summary>
+    /// <summary>Highest tier of computers it runs on: the tier its steps reached for whoever saved it (Tiers.cs). Null (pre-tiers) = every tier.</summary>
     public int? Tier { get; set; }
 }
 
@@ -58,11 +58,7 @@ public sealed class WorkflowsFile
 /// <summary>What the page sends to add or change a workflow.</summary>
 public sealed record WorkflowForm(string? Id, string? Name, bool On, string? When, List<int>? Days, string? Time, int? Below, string? If, string? IfText, List<WorkflowStep>? Steps);
 
-/// <summary>
-/// Workflows, kept in workflows.json. One starts when its trigger happens to a computer (approved, back online, updates
-/// missing, a restart needed, C: running low) or at its scheduled time for every computer, and queues its steps as one
-/// job (DeviceJobs), so they run in order on each computer and stop at the first that fails.
-/// </summary>
+/// <summary>Workflows (workflows.json). One starts on a trigger (approved, back online, updates missing, restart needed, C: low) or on a schedule. Its steps are queued as one job (DeviceJobs) and stop at the first failure.</summary>
 public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, DeviceJobs jobs, Clients clients, ActivityLog log)
 {
     public const string Approved = "approved";
@@ -94,7 +90,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
     public static readonly TimeSpan EventLife = TimeSpan.FromHours(24);
     public static readonly TimeSpan ScheduleLife = TimeSpan.FromHours(4);
 
-    /// <summary>The same workflow isn't started for the same computer again this soon, so a computer going up and down doesn't run it over and over.</summary>
+    /// <summary>Minimum gap before the same workflow starts again on the same computer, so a flapping computer doesn't run it over and over.</summary>
     public static readonly TimeSpan Again = TimeSpan.FromMinutes(10);
 
     /// <summary>After this server starts, every computer comes back at once: that isn't each of them coming online.</summary>

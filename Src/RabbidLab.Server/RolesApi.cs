@@ -1,10 +1,6 @@
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Roles and people: the roles with their tiers, what they allow and who has them (each assignment with where it works,
-/// until when and why), everyone who has signed in, and Rabbid Lab's own accounts. Seeing it takes See roles; each change
-/// takes the permission for it, and a role can only be changed or given by someone in a higher tier (Roles.cs).
-/// </summary>
+/// <summary>Roles and people API: roles, their members and assignments, everyone who has signed in, and local accounts. Viewing needs See roles; only a higher tier can change or assign a role (Roles.cs).</summary>
 public static class RolesApi
 {
     public static void MapRolesApi(this WebApplication app)
@@ -80,7 +76,7 @@ public static class RolesApi
                 return refused;
             }
             var before = roles.Find(id);
-            // Giving a role more takes Confirm it's you, a higher tier included; a name, a colour or taking something away doesn't.
+            // Granting more (permissions or a higher tier) needs Confirm it's you. A rename, a colour or removing something doesn't.
             if (before is not null && ((form.Permissions ?? []).Except(before.Permissions).Any() || form.Tier < before.Tier) && confirm.Refuse(context) is { } unconfirmed)
             {
                 return unconfirmed;
@@ -94,7 +90,7 @@ public static class RolesApi
             return Results.Ok();
         });
 
-        // MFA is required for everyone since 1.1.296, so there's no per-role switch any more; a page from before gets told so.
+        // MFA is required for everyone since 1.1.296, so the per-role switch is gone. An old page gets told so.
         app.MapPost("/api/roles/{id}/mfa", (string id, HttpContext context) =>
             Access.RefuseUnless(context, Permissions.AccessRoles) ?? Results.BadRequest(new { error = "MFA is required for everyone. Roles no longer have their own MFA setting." }));
 
@@ -123,7 +119,7 @@ public static class RolesApi
                 return refused;
             }
             var name = form.Name?.Trim() ?? "";
-            // A group or person that isn't in the domain would do nothing, so they're looked up first when the domain lets this computer look.
+            // Look up the group or user in the domain first (when this computer can), so a typo isn't saved as a member.
             if (form.Kind is Member.Group or Member.Person)
             {
                 if (accounts.Directory is not { } d)
@@ -261,7 +257,7 @@ public static class RolesApi
             {
                 return refused;
             }
-            // Anyone's own password, and otherwise only accounts in roles they manage, so nobody takes over an account above them.
+            // Anyone can change their own password. For others, only accounts in roles they manage.
             if (!Self(context, username) && roles.Refuses(username, Who.Of(context.User)) is { } above)
             {
                 return Results.BadRequest(new { error = above });

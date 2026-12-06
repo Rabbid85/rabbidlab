@@ -58,7 +58,7 @@ public sealed class WindowsSysvol : ISysvol
 /// <summary>The text of Group Policy's files: the security template's sections, and GPT.INI's version.</summary>
 public static partial class GpoText
 {
-    /// <summary>Sets keys in one [section] of a security template (GptTmpl.inf): changed where they are, added at its end, the section added if missing.</summary>
+    /// <summary>Sets keys in one [section] of a security template (GptTmpl.inf): updated in place, appended if new, section added if missing.</summary>
     public static string SetInf(string text, string section, IReadOnlyDictionary<string, string> values)
     {
         var nl = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
@@ -106,7 +106,7 @@ public static partial class GpoText
         return (m.Success ? text[..m.Index] + line + text[(m.Index + m.Length)..] : $"{text.TrimEnd()}\r\n{line}\r\n", next);
     }
 
-    /// <summary>A file's text and how it was written (UTF-16 with a mark, UTF-8, or the old code page), so it goes back the same way.</summary>
+    /// <summary>A file's text and its encoding (UTF-16 with BOM, UTF-8, or the ANSI code page), so it is written back the same way.</summary>
     public static (string Text, Encoding Encoding) Decode(byte[] data) =>
         data is [0xFF, 0xFE, ..] ? (Encoding.Unicode.GetString(data, 2, data.Length - 2), Encoding.Unicode)
         : data is [0xEF, 0xBB, 0xBF, ..] ? (Encoding.UTF8.GetString(data, 3, data.Length - 3), new UTF8Encoding(true))
@@ -158,7 +158,7 @@ public sealed partial class DirectoryTools
         ["laps"] = "Configure it with Update-LapsADSchema and a Group Policy for Windows LAPS.",
     };
 
-    /// <summary>A setting with what it takes to change it: its value as a number (1 or 0 for on and off), or how it's changed instead.</summary>
+    /// <summary>A setting plus what is needed to edit it: its value as a number (1 or 0 for a switch), or how to change it elsewhere.</summary>
     private static AdSetting Editable(AdSetting s, long? value) => Edits.TryGetValue(s.Key, out var e)
         ? s with { Edit = e.Kind, Value = value, Min = e.Min, Max = e.Max, Unit = e.Unit }
         : s with { How = How.GetValueOrDefault(s.Key) };
@@ -216,9 +216,7 @@ public sealed partial class DirectoryTools
         return await DomainSettings(stop);
     }
 
-    // The password and lockout rules, as Group Policy Management changes them: in the Default Domain Policy's security
-    // template in SYSVOL, with the policy's version raised so every domain controller applies it. The domain's own
-    // object is set too, so the new rule counts (and shows here) straight away rather than at the next refresh.
+    // Password and lockout policy, changed the way GPMC does: in the Default Domain Policy's GptTmpl.inf in SYSVOL, with the GPO version bumped so DCs apply it. The domain object is set too, so it takes effect and shows at once instead of at the next refresh.
     private async Task SetPolicy(ILdap ldap, string key, long n, string username, string password, CancellationToken stop)
     {
         var gpoDn = $"CN={DefaultDomainPolicy},CN=Policies,CN=System,{ldap.BaseDn}";

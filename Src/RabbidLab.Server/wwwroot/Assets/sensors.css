@@ -1,14 +1,11 @@
 /* Sensors: the banner, then Links' groups of tiles, or the same as a table. */
 #page-sensors > * { min-width: 0; }
-/* The list under the banner starts and ends where the banner does (--side, console.css). Until 1.1.433 this came from
-   the styles of Overview's News block, which went when the dashboard took its place; the lists on Links and Sensors
-   then ran to the very edge of the sidebar ("Dev is all fucked, look at the cards on the left."). */
+/* The list under the banner starts and ends where the banner does (--side, console.css). Before 1.1.433 this came from Overview's News block styles; when those were removed, the Links and Sensors lists ran to the edge of the sidebar. */
 .sn-body { padding: 26px var(--side) 26px; }
 @media (max-width: 700px) { .sn-body { padding-top: 22px; } }
 .sn-body .table { max-width: 100%; }
 
-/* Cards, like the alert banners: the icon with a badge on its corner for how it is, a tag when it isn't fine, one line,
-   and under it the last hour, its parts or what's left, behind a bar in its colour. */
+/* Cards, like the alert banners: the icon with a status badge on its corner, a tag when not fine, one line, and under it the last hour, its parts or what is left, behind a bar in its colour. */
 .ltiles.sn-tiles { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
 .sn-card { cursor: pointer; }
 .sn-card.s-up { --b: #22A861; } .sn-card.s-warn { --b: #D99A2B; } .sn-card.s-down { --b: #E5484D; } .sn-card.s-paused, .sn-card.s-wait, .sn-card.s-new { --b: #4A4F68; }
@@ -96,7 +93,7 @@
 .sv-events .row { min-height: 44px; padding: 8px 14px; cursor: default; }
 .sv-events .row i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .sv-events time { flex: none; width: 150px; color: #6D7290; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-/* Add a sensor: the kinds of check down the left, like Active Directory's pages, and the open one's form beside them. */
+/* Add a sensor: the kinds of check down the left, like Active Directory's pages, and the selected one's form beside them. */
 .sd-dialog { width: min(920px, calc(100vw - 32px)); }
 .sd-grid { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 22px; margin-top: 14px; }
 .sd-types { position: static; max-height: none; margin: 0; padding: 0 12px 0 4px; border-right: 1px solid var(--line); }

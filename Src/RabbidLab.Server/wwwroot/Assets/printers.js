@@ -1,6 +1,4 @@
-// Printers on Devices: a computer's Printers tab, the Printers list across computers, and Add a printer (for one computer,
-// or the ticked ones from Actions). What a computer has comes from its client's inventory; adding, removing and test pages
-// are jobs (DevicePrinters.cs), so they confirm who's asking and show under Jobs like any other run.
+// Printers on Devices: a computer's Printers tab, the Printers list across computers, and Add a printer. Add, remove and test page are jobs (DevicePrinters.cs): they need Confirm it's you and show under Jobs.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -189,14 +187,12 @@
   const ink = (name) => (/black|\bbk\b|\bk\b/i.test(name) ? 'k' : /cyan/i.test(name) ? 'c' : /magenta/i.test(name) ? 'm' : /yellow/i.test(name) ? 'y' : '');
   // The supply with the least left, among the ones the printer gives a level for.
   const lowest = (p) => (p.device?.supplies || []).filter((s) => s.percent != null).sort((a, b) => a.percent - b.percent)[0];
-  // Toner, in a word: the lowest supply, OK when the printer answers without levels, nothing when it didn't answer.
+  // Toner in a word: the lowest supply, OK if the printer answers without levels, empty if it didn't answer.
   const toner = (p) => {
     const s = lowest(p);
     return s ? `${s.name} ${s.percent}%` : p.device?.answered && p.device.supplies.length ? 'OK' : '';
   };
-  // One row per printer, the way a person counts them. What a server shares is the row, and the computers connected to it
-  // (by its share, or straight to its address) go on it. What only computers have gets a row of its own. Each computer
-  // keeps the name it has the printer under (as), which is what Remove needs.
+  // One row per physical printer. A server's shared printer is the row, with the computers connected to it (by share or direct IP) listed on it. Printers only computers have get their own row. Each computer keeps its own name for the printer (as), which Remove needs.
   const merge = () => {
     rows = (adp?.printers || []).map((a) => ({ name: a.name, kind: 'share', address: a.share || '', drivers: a.driver ? [a.driver] : [], computers: [],
       server: a.server, location: a.location, share: a.share, port: a.port, description: a.description, ip: a.ip || '', status: a.status || '', jobs: a.jobs,
@@ -255,7 +251,7 @@
       { key: 'address', label: 'Address', w: 125, on: true, get: addr, cell: (p) => `<span class="mono muted ell">${esc(addr(p))}</span>` },
       // A queue its server listed with nothing wrong is Ready; one only computers have says nothing.
       { key: 'status', label: 'Status', w: 110, on: true, get: (p) => p.status || (p.found ? 'Ready' : ''), cell: (p) => `<span class="ell ${p.status ? 'pr-bad' : 'muted'}">${esc(p.status || (p.found ? 'Ready' : ''))}</span>` },
-      // The supply with the least left, from the printer itself: sorts by how much that is, the ones that didn't say last.
+      // The supply with the least left, from the printer itself. Sorts by that amount; printers that didn't report go last.
       { key: 'toner', label: 'Toner', w: 200, on: true, get: (p) => lowest(p)?.percent ?? (toner(p) ? 100 : 101), text: toner,
         cell: (p) => `<span class="ell ${lowest(p)?.percent <= LOW ? 'pr-bad' : ''}">${esc(toner(p))}</span>` },
       { key: 'problems', label: 'Problems', w: 250, on: true, get: (p) => p.problems?.length || 0, text: (p) => (p.problems || []).join(' '), cell: (p) => `<span class="ell pr-bad">${esc(probs(p))}</span>` },
@@ -299,8 +295,7 @@
     { key: 'status', label: 'Status', type: 'choice', get: (p) => p.status || (p.found ? 'Ready' : '') }, { key: 'problems', label: 'Has problems', type: 'choice', get: (p) => (p.problems?.length ? 'Yes' : 'No') },
     { key: 'jobs', label: 'Jobs in queue', type: 'number', get: (p) => p.jobs ?? 0 }, { key: 'toner', label: 'Lowest supply (%)', type: 'number', get: (p) => lowest(p)?.percent },
     { key: 'model', label: 'Model', type: 'choice', get: (p) => p.device?.model || '' }, { key: 'pages', label: 'Pages printed', type: 'number', get: (p) => p.device?.pages }]]];
-  // What the printers say about themselves, read after the list so the list never waits on a printer. Their cells
-  // fill in when it comes; printers still answering are read again shortly, for a couple of minutes at most.
+  // Printer SNMP data, loaded after the list so the list never waits on a printer. Cells fill in when it arrives; printers still answering are re-read shortly, for a couple of minutes at most.
   let supplyTimer = 0;
   let supplyTries = 0;
   const supplies = async (ask = false) => {
@@ -327,8 +322,7 @@
     count: () => (tab === 'jobs' ? jobs?.length ?? '' : all ? shown().length : ''), can: () => has('seats.view'),
     every: 60000, // read again a minute apart while it's open: Active Directory and the printers are asked too
     load: async () => {
-      // The computers' printers, and the servers' when this person may see Active Directory (none when it isn't set up).
-      // The servers are asked at most every six hours; Refresh asks them again.
+      // The computers' printers, plus the servers' if this person can see AD (none if it isn't set up). Servers are asked at most every 6 hours; Refresh asks again.
       const ask = again;
       again = false;
       [all, adp] = await Promise.all([get('/api/devices/printers'), has('ad.view') ? get(`/api/ad/printers${ask ? '?again=true' : ''}`).catch(() => null) : null]);
@@ -368,7 +362,7 @@
     if (!p) return;
     openPrinter(p, key);
   });
-  // A printer in the panel: Summary, and for a queue a print server shares, its Queue and History (print queues below).
+  // A printer in the panel: Summary, and for a print server's queue, Queue and History (print queues below).
   let pv = null; // { p, key, tab } while one is open
   const openPrinter = (p, key, tab = 'summary') => {
     reset(p);
@@ -463,8 +457,7 @@
     const b = e.target.closest('[data-prl-pc]');
     if (b && panel.is('printers')) D.open(b.dataset.prlPc, 'printers');
   });
-  // --- Print queues (PrintQueues.cs): a queue's jobs, read every 5 seconds while its panel shows them, what finished,
-  // and Print jobs, every queue at once. Changing a job takes Manage print queues and runs as the service account. ---
+  // --- Print queues (PrintQueues.cs): a queue's jobs (re-read every 5 seconds while shown), history, and Print jobs across every queue. Changing a job needs Manage print queues and runs as the service account. ---
   const q = { read: null, history: null, picked: new Set(), timer: 0 };
   const manage = () => has('seats.printers');
   const VERB = { pause: ['Pausing', 'Paused'], resume: ['Resuming', 'Resumed'], restart: ['Restarting', 'Restarted'], cancel: ['Cancelling', 'Cancelled'] };
@@ -762,7 +755,6 @@
     D.draw();
     if (tab === 'jobs') { if (!jobs) loadJobs(true); pollJobs(); }
   });
-  // Refresh on this list also asks the servers again (the server allows that once a minute). Heard first, so the read
-  // Refresh starts carries it.
+  // Refresh on this list also re-asks the servers (allowed once a minute). Captured first, so the read Refresh starts carries the flag.
   $('dv-refresh').addEventListener('click', () => { if (D.at() === 'printers') again = true; }, true);
 })();

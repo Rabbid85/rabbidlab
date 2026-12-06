@@ -4,12 +4,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The Drives tool on a computer in Devices (the client's Drives.cs): its drives, the disk under each, BitLocker, and the
-/// drives each signed-in person has mapped. Looking is a read. Free up space, Check for errors and Eject run on the
-/// computer as jobs (in Jobs, with their output); Disconnect runs net use as the person whose drive it is. Each takes a
-/// fresh confirmation and is recorded.
-/// </summary>
+/// <summary>Drives tool for a computer in Devices (the client's Drives.cs). Viewing is a read. Free up space, Check for errors and Eject run as jobs; Disconnect runs as the drive's owner. Each needs Confirm it's you.</summary>
 public static partial class DrivesApi
 {
     /// <summary>What Free up space can clear: on the Windows drive all of them, on any other drive its Recycle Bin.</summary>
@@ -134,5 +129,5 @@ public static partial class DrivesApi
     private static long? Whole(string text) => long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
 }
 
-/// <summary>clean, check, eject or unmap; the drive (C:); for clean what to clear; for unmap whose drive it is and its share.</summary>
+/// <summary>What: clean, check, eject or unmap. Drive (C:). Parts: what to clear, for clean. For unmap: whose drive and its share.</summary>
 public sealed record DriveForm(string? What, string? Drive, List<string>? Parts = null, string? User = null, string? Path = null);

@@ -1,6 +1,6 @@
-/* Computer tiers (tiers.js): the tier in the Devices list, the Tier card in a computer's panel, and the Change tier window. */
+/* Computer tiers (tiers.js): the tier in the Devices list, the Tier card in a computer's panel, and the Change tier dialog. */
 .tier-cell { display: inline-flex; align-items: center; gap: 7px; }
-/* The tier is plain words like the rest of the row; its arrow shows on the row pointed at, and a click opens the menu. */
+/* The tier is plain text like the rest of the row. Its arrow shows on the hovered row, and a click opens the menu. */
 .tier-pick { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
 .tier-pick:hover { color: var(--title); }
 .tier-pick svg { width: 11px; height: 11px; color: var(--muted); opacity: 0; transition: opacity .15s; }

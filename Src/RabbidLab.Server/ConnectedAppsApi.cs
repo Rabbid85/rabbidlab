@@ -8,10 +8,7 @@ public sealed record AppPickForm(string? Account, string? User);
 
 public sealed record AppKeepForm(string? Rule, string? App, string? Group, string? Account);
 
-/// <summary>
-/// Connected apps for the page. Seeing them takes View connected apps; connecting, rules, matching and applying take
-/// Manage connected apps, and the ones that change an app or keep a secret take Confirm it's you as well.
-/// </summary>
+/// <summary>Connected apps API. Viewing needs View connected apps; connecting, rules, matching and applying need Manage connected apps, plus Confirm it's you for anything that changes an app or stores a secret.</summary>
 public static class ConnectedAppsApi
 {
     public static void AddConnectedApps(this IServiceCollection services)
@@ -26,7 +23,7 @@ public static class ConnectedAppsApi
 
     private static IResult Refused(AppProblem e) => Results.BadRequest(new { error = e.Message });
 
-    // Something that changes things: the permission, Confirm it's you when asked for, and an app's refusal said as an error.
+    // Wrapper for changes: checks the permission, asks Confirm it's you when required, and returns an app's refusal as an error.
     private static async Task<IResult> Changing(HttpContext context, bool confirm, Func<Task<IResult>> work)
     {
         if (Access.RefuseUnless(context, Permissions.AppsManage) is { } refused)
@@ -53,7 +50,7 @@ public static class ConnectedAppsApi
 
     public static void MapConnectedAppsApi(this WebApplication app)
     {
-        // Everything the page shows, in one read: the kinds there are, each app with how its accounts match, the rules, and the plan.
+        // Everything the page shows in one call: app kinds, each app with its account matches, the rules, and the plan.
         app.MapGet("/api/apps", async (HttpContext context, ConnectedApps apps) =>
         {
             if (!Access.Can(context, Permissions.AppsView))

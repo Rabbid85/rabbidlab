@@ -9,10 +9,7 @@ public interface IHereClient
     Task<int?> Install(string server, string? fingerprint, CancellationToken stop);
 }
 
-/// <summary>
-/// msiexec, quietly, with this server's own address and key fingerprint, the same as the install line in Add computers.
-/// Its log goes in the data folder. The client then joins, and is approved straight away because it joins from here.
-/// </summary>
+/// <summary>Runs msiexec silently with this server's address and key fingerprint, same as the install line in Add computers. Log goes in the data folder. The client then joins and is approved at once because it joins from here.</summary>
 public sealed class HereClient(DataFolder folder, ILogger<HereClient> log) : IHereClient
 {
     public async Task<int?> Install(string server, string? fingerprint, CancellationToken stop)

@@ -5,21 +5,17 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
 
-/// <summary>A printer a print server published in Active Directory: its name, the share computers connect to, and where it is.</summary>
+/// <summary>A printer published in AD by a print server: name, share and location.</summary>
 public sealed record AdPrinter(string Name, string? Server, string? Share, string? Driver, string? Location, string? Description, string? Port);
 
 /// <summary>A computer in Active Directory to ask for the printers it shares: its name, and the full name to reach it by.</summary>
 public sealed record AdServer(string Name, string Host);
 
-/// <summary>
-/// One domain setting beside what's recommended. Tone: good, warn, bad, or unknown when it couldn't be read. Edit: number
-/// or switch when it can be changed here, with its Value (1 or 0 for a switch), Min, Max and Unit; How says how it's
-/// changed otherwise.
-/// </summary>
+/// <summary>One domain setting next to its recommended value. Tone: good, warn, bad, or unknown if unreadable. Edit: number or switch if it can be changed here (with Value, Min, Max, Unit); otherwise How says how to change it.</summary>
 public sealed record AdSetting(string Key, string Area, string Name, string Now, string Recommended, string Tone, string About,
     string? Edit = null, long? Value = null, int? Min = null, int? Max = null, string? Unit = null, string? How = null)
 {
-    /// <summary>What the check found (up to 50), what fixes it, whose check it is, and the fix it can do here for what it found.</summary>
+    /// <summary>What the check found (up to 50), the fix, whose check it is, and the fix available here.</summary>
     public List<AdMember>? Found { get; init; }
 
     public string? Fix { get; init; }
@@ -29,18 +25,15 @@ public sealed record AdSetting(string Key, string Area, string Name, string Now,
     public string? Act { get; init; }
 }
 
-/// <summary>
-/// One attribute's last change, from replication metadata: when, the DC it was made on, and its values now (null when they
-/// aren't read). A group's member comes as the members added, or removed, at that moment.
-/// </summary>
+/// <summary>One attribute's last change from replication metadata: when, originating DC, and current values (null if not read). For a group's member: the members added or removed at that time.</summary>
 public sealed record AdAttributeChange(string Name, DateTime At, string? Dc, List<string>? Now, bool Removed = false);
 
-/// <summary>Something that changed in Active Directory, from its replication metadata: made, changed, restored or deleted, when, and each attribute.</summary>
+/// <summary>An AD change from replication metadata: made, changed, restored or deleted, when, and each attribute.</summary>
 public sealed record AdChange(string Dn, string Name, string Kind, string Where, DateTime At, string What, List<AdAttributeChange> Attributes, string? Guid = null);
 
 public sealed record DeletedObject(string Dn, string Name, string Kind, string? WasIn, DateTime? Deleted, string? Username);
 
-/// <summary>The forest's AD Recycle Bin: whether it's on, how long deleted things can come back (days), what's in it, and whether there's more than was sent.</summary>
+/// <summary>The forest's AD Recycle Bin: on or off, deleted object lifetime (days), contents, and whether there are more than returned.</summary>
 public sealed record RecycleState(bool On, int Lifetime, List<DeletedObject> Items, string? Problem, bool More = false);
 
 public sealed record AdPlaceItem(string Dn, string Name, string Kind, bool Opens, string? Description);
@@ -48,11 +41,7 @@ public sealed record AdPlaceItem(string Dn, string Name, string Kind, bool Opens
 /// <summary>A place in the tree and what's directly in it.</summary>
 public sealed record AdPlace(string Dn, string Name, string Path, string? Parent, List<AdPlaceItem> Items, bool More);
 
-/// <summary>
-/// One attribute: its values in words, its type from the schema, and whether it has a value (every attribute the object
-/// may have is listed). Editable: the service account may write it, it's inside the scope, and it holds text, numbers,
-/// dates or names that can be typed; Raw is then its values as stored, which Edit starts from. Single: it holds one value.
-/// </summary>
+/// <summary>One attribute: values as text, schema type, and whether it is set (every allowed attribute is listed). Editable: the service account can write it, it is in scope, and it holds typeable data; Raw is then the stored values for Edit. Single: single-valued.</summary>
 public sealed record AdAttribute(string Name, List<string> Values, bool Hidden, string Type = "", bool Set = true, bool Editable = false, bool Single = false, List<string>? Raw = null,
     string? Why = null);
 
@@ -64,7 +53,7 @@ public sealed record AttributeForm(string? Dn, string? Name, List<string?>? Valu
 /// <summary>Where to look while setting up, with the login typed there.</summary>
 public sealed record LookBrowseForm(string? Domain, string? Username, string? Password, string? Dn);
 
-/// <summary>An account found in AD while setting up: its username, display name, description, where it is, and whether it's turned on.</summary>
+/// <summary>An account found in AD during setup: username, display name, description, location, enabled.</summary>
 public sealed record AdAccountHit(string Username, string? Name, string? Description, string Where, bool Enabled);
 
 /// <summary>Domain settings, the AD audit, the Recycle Bin and the attribute browser, read as Rabbid Lab's AD account.</summary>
@@ -75,34 +64,31 @@ public interface IDirectoryExtras
     /// <summary>The printers print servers published in Active Directory (printQueue objects).</summary>
     Task<(List<AdPrinter> Printers, bool More)> Printers(CancellationToken stop);
 
-    /// <summary>
-    /// Where to look for print servers: the Windows Servers in Active Directory that are enabled and signed in lately, and the
-    /// computers its published printers are on. Only computers Active Directory has, by the full name it has for them.
-    /// </summary>
+    /// <summary>Print server candidates: enabled Windows Servers in AD that signed in recently, and computers that publish printers. Only AD computers, by AD's FQDN for them.</summary>
     Task<List<AdServer>> PrintServerCandidates(CancellationToken stop);
 
-    /// <summary>Changes one domain setting, signed in as the domain admin given (not saved), and gives the settings as they are now.</summary>
+    /// <summary>Changes one domain setting as the domain admin given (not stored) and returns the settings as they are now.</summary>
     Task<List<AdSetting>> SetDomainSetting(string key, string value, string username, string password, CancellationToken stop);
 
     /// <summary>What changed in the last days. More when Active Directory had more than it sent, so some changes are missing.</summary>
     Task<(List<AdChange> Changes, bool More)> Changes(int days, CancellationToken stop);
 
-    /// <summary>One object's changes in the last days, for its History tab, inside the caller's roles. Null when nothing changed.</summary>
+    /// <summary>One object's changes in the last N days for its History tab, within the caller's roles. Null if nothing changed.</summary>
     Task<AdChange?> ChangesOf(string dn, int days, CancellationToken stop);
 
     Task<RecycleState> RecycleBin(CancellationToken stop);
 
     Task<string> Restore(string dn, CancellationToken stop);
 
-    /// <summary>Turns the Recycle Bin on for the whole forest, signed in as the Enterprise Admin given (credentials not saved). It can't be turned off again.</summary>
+    /// <summary>Enables the Recycle Bin for the forest as the Enterprise Admin given (not stored). Can't be undone.</summary>
     Task EnableRecycleBin(string username, string password, CancellationToken stop);
 
     Task<AdPlace> Browse(string? dn, CancellationToken stop);
 
-    /// <summary>Browse, signed in as the admin typed while setting up (credentials not saved): Pick an OU before there's a service account.</summary>
+    /// <summary>Browse as the admin typed during setup (not stored): pick an OU before a service account exists.</summary>
     Task<AdPlace> BrowseAs(string? domain, string username, string password, string? dn, CancellationToken stop);
 
-    /// <summary>Accounts in AD to pick as the service account, read as this server's own computer account (no login needed on a domain-joined Windows server).</summary>
+    /// <summary>Accounts to pick as the service account, read as this server's computer account (no credentials needed on a domain-joined Windows server).</summary>
     Task<List<AdAccountHit>> LookAccounts(string? domain, string? q, string? place, CancellationToken stop);
 
     /// <summary>Every OU and container, read as this server, for Browse… while picking the service account.</summary>
@@ -135,7 +121,7 @@ public sealed partial class DirectoryTools
         "msDS-LastFailedInteractiveLogonTime", "ms-Mcs-AdmPwdExpirationTime", "msLAPS-PasswordExpirationTime", "creationTime", "msDS-UserPasswordExpiryTimeComputed",
     };
 
-    // Changes nobody made on purpose: sign-ins and replication housekeeping. The audit leaves objects out when these are all that changed.
+    // Attributes that change by themselves: sign-ins and replication housekeeping. The audit skips objects where only these changed.
     internal static readonly HashSet<string> Noise = new(StringComparer.OrdinalIgnoreCase)
     {
         "lastLogonTimestamp", "dSCorePropagationData", "msDS-LastSuccessfulInteractiveLogonTime", "msDS-LastFailedInteractiveLogonTime", "msDS-FailedInteractiveLogonCount",
@@ -147,7 +133,7 @@ public sealed partial class DirectoryTools
         "unicodePwd", "dBCSPwd", "lmPwdHistory", "ntPwdHistory", "supplementalCredentials", "pwdLastSet",
     };
 
-    // --- Printers ----------------------------------------------------------------------------------------------------
+    // --- Printers ---
 
     public async Task<(List<AdPrinter> Printers, bool More)> Printers(CancellationToken stop)
     {
@@ -193,7 +179,7 @@ public sealed partial class DirectoryTools
         return [.. found.Values.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)];
     }
 
-    // --- Domain settings ---------------------------------------------------------------------------------------------
+    // --- Domain settings ---
 
     public async Task<List<AdSetting>> DomainSettings(CancellationToken stop)
     {
@@ -304,7 +290,7 @@ public sealed partial class DirectoryTools
         return list;
     }
 
-    /// <summary>Whether the forest's Recycle Bin is on, the tombstone lifetime, and how long deleted objects can come back (both in days).</summary>
+    /// <summary>Recycle Bin state, tombstone lifetime and deleted object lifetime (days).</summary>
     private static async Task<(bool On, int Tombstone, int Lifetime)> RecycleSettings(ILdap ldap, string config, CancellationToken stop)
     {
         var service = (await ldap.Find($"CN=Directory Service,CN=Windows NT,CN=Services,{config}", "(objectClass=*)", false, ["tombstoneLifetime", "msDS-DeletedObjectLifetime"], 1, stop)).FirstOrDefault();
@@ -337,11 +323,11 @@ public sealed partial class DirectoryTools
         return s.ToString();
     }
 
-    // --- The AD audit: what changed lately ---------------------------------------------------------------------------
+    // --- AD audit: recent changes ---
 
     private const string AuditKinds = "(|(&(objectCategory=person)(objectClass=user))(objectCategory=group)(objectCategory=computer)(objectClass=organizationalUnit))";
 
-    // What a changed attribute holds now, for the audit's rows that no Security log recorded. Big and secret ones aren't read.
+    // Attributes whose current value is read for audit rows no Security log recorded. Large and secret ones aren't read.
     private static readonly string[] AuditNow = ["displayName", "givenName", "sn", "initials", "title", "department", "company", "manager", "telephoneNumber", "mobile",
         "ipPhone", "facsimileTelephoneNumber", "mail", "proxyAddresses", "physicalDeliveryOfficeName", "streetAddress", "l", "st", "postalCode", "co", "description", "info",
         "userPrincipalName", "sAMAccountName", "userAccountControl", "pwdLastSet", "accountExpires", "lockoutTime", "employeeID", "employeeNumber", "employeeType",
@@ -406,7 +392,7 @@ public sealed partial class DirectoryTools
         {
             return null;
         }
-        // Brought back from the Recycle Bin: isDeleted went away. Something new: every attribute is new, so none are listed.
+        // isDeleted removed = restored from the Recycle Bin. A new object has every attribute new, so none are listed.
         var what = made >= since ? "made" : real.Any(a => a.Name.Equals("isDeleted", StringComparison.OrdinalIgnoreCase)) ? "restored" : "changed";
         var list = new List<AdAttributeChange>();
         if (what == "changed")
@@ -442,7 +428,7 @@ public sealed partial class DirectoryTools
             : Is("container") || Is("builtinDomain") || Is("lostAndFound") || Is("domainDNS") ? "container" : "other";
     }
 
-    // --- The Recycle Bin ---------------------------------------------------------------------------------------------
+    // --- Recycle Bin ---
 
     public async Task<RecycleState> RecycleBin(CancellationToken stop)
     {
@@ -539,7 +525,7 @@ public sealed partial class DirectoryTools
         Cannot(new ChangedObject(ldap.BaseDn, null, f.Domain!, "domain"), "The AD Recycle Bin cannot be disabled after it is enabled.", new ChangeStep("AD Recycle Bin", ["Disabled"], ["Enabled"]));
     }
 
-    // --- The attribute browser ---------------------------------------------------------------------------------------
+    // --- Attribute browser ---
 
     public async Task<List<AdMember>> FindAnything(string? search, CancellationToken stop)
     {
@@ -574,9 +560,7 @@ public sealed partial class DirectoryTools
         return await PlaceOf(ldap, dn, d, stop);
     }
 
-    // Use one I have: the accounts to pick from, read as this server's own computer account. Typed: any account that
-    // matches, across the domain. A place (Browse…): the accounts directly in that OU or container. Neither: the ones
-    // that look like service accounts. Never krbtgt, Guest and the like, nor the mailboxes Exchange makes for itself.
+    // Use one I have: accounts to pick from, read as the computer account. With a search: matches in the domain. With a place: accounts in that OU. Neither: ones that look like service accounts. Never krbtgt or Guest.
     public async Task<List<AdAccountHit>> LookAccounts(string? domain, string? q, string? place, CancellationToken stop)
     {
         var d = Clean(domain) ?? Domain ?? throw new ToolProblem("Enter the domain name, for example amw.com.");
@@ -647,8 +631,7 @@ public sealed partial class DirectoryTools
         return await AttributesOf(ldap, Inside(dn, ldap.BaseDn), stop);
     }
 
-    // Every attribute the object may have (allowedAttributes), set or not, each with its type; the ones the service
-    // account may write (allowedAttributesEffective) and that can be typed are editable, inside the scope only.
+    // Every attribute the object may have (allowedAttributes), set or not, with its type. Editable = writable by the service account (allowedAttributesEffective), typeable, and in scope.
     private async Task<AdObject> AttributesOf(ILdap ldap, string at, CancellationToken stop)
     {
         var all = await ldap.ReadAll(at, stop) ?? throw new ToolProblem("The object no longer exists in Active Directory.", StatusCodes.Status404NotFound);
@@ -746,7 +729,7 @@ public sealed partial class DirectoryTools
         return await AttributesOf(ldap, at, stop);
     }
 
-    // --- The schema, for the attribute browser: each attribute's syntax and whether it holds one value -------------------
+    // --- Schema for the attribute browser: syntax and single-valued ---
 
     // Read as they're needed, in batches, and kept: the schema seldom changes and is the same across the forest.
     private static readonly ConcurrentDictionary<string, (string Syntax, bool Single)> SchemaOf = new(StringComparer.OrdinalIgnoreCase);
@@ -806,7 +789,7 @@ public sealed partial class DirectoryTools
 
     private static bool Editable(string name, string? syntax) => syntax is not null && Typed.Contains(syntax) && !Identity.Contains(name) && !Secret.Contains(name);
 
-    /// <summary>Values typed for an attribute, as they're written: blanks left out, TRUE and FALSE, numbers checked. Null, with why, when they can't be.</summary>
+    /// <summary>Cleans typed attribute values for writing: drops blanks, normalizes TRUE and FALSE, validates numbers. Returns null with a reason if invalid.</summary>
     private static List<string>? Clean(string name, (string Syntax, bool Single) schema, IEnumerable<string?> typed, out string? why)
     {
         why = null;
@@ -936,8 +919,7 @@ public static class DirectoryExtrasApi
 {
     public static void MapDirectoryExtrasApi(this WebApplication app)
     {
-        // Every printer the domain's servers share, for Devices, Printers: the ones published in Active Directory, and the ones
-        // each server lists when it's asked (PrintServers.cs). again=true asks the servers again now.
+        // Every printer the domain's servers share, for Devices > Printers: published in AD plus what each server lists (PrintServers.cs). again=true asks the servers now.
         app.MapGet("/api/ad/printers", (bool? again, HttpContext context, IDirectoryExtras tools, PrintServers servers) => UsersApi.Try(context, Permissions.AdView, async () =>
         {
             var (published, more) = await tools.Printers(context.RequestAborted);
@@ -996,7 +978,7 @@ public static class DirectoryExtrasApi
         app.MapGet("/api/ad/object/find", (string? q, HttpContext context, IDirectoryExtras tools) => UsersApi.Try(context, Permissions.AdView, async () =>
             Results.Ok(await tools.FindAnything(q, context.RequestAborted)), change: false, whole: true));
 
-        // Edit… and Clear value in the Attribute browser: one attribute at a time, in the Activity log with what it was set to.
+        // Edit and Clear value in the Attribute browser: one attribute at a time, logged with the new value.
         app.MapPost("/api/ad/object/attribute", (AttributeForm form, HttpContext context, IDirectoryExtras tools, ActivityLog log) => UsersApi.Try(context, Permissions.AdAttributes, async () =>
         {
             var values = form.Values ?? [];

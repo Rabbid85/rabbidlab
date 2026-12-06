@@ -2,10 +2,7 @@ using System.Globalization;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The change journal's side of the directory tools: each write notes what it changed and how to put it back
-/// (ChangeNote), and Undo puts a change back once it has checked nothing changed since.
-/// </summary>
+/// <summary>Change journal side of the directory tools: each write records what it changed and how to undo it (ChangeNote). Undo reverts a change after checking nothing changed since.</summary>
 public sealed partial class DirectoryTools : IDirectoryUndo
 {
     // What the account options are called on the page.
@@ -29,7 +26,7 @@ public sealed partial class DirectoryTools : IDirectoryUndo
 
     private static string NoUndoRestore(string kind) => $"Undoing a restore would delete the {kind} again. Delete the {kind} instead.";
 
-    // --- Noting what changed ---------------------------------------------------------------------------------------
+    // --- Recording changes ---
 
     private static ChangedObject Noted(LdapRow row, string kind) =>
         new(row.Dn, row.Bytes("objectGUID") is { Length: 16 } b ? new Guid(b).ToString() : null, row.Text("displayName") ?? row.Text("cn") ?? Ldap.Name(row.Dn), kind);
@@ -101,7 +98,7 @@ public sealed partial class DirectoryTools : IDirectoryUndo
 
     private static bool Never(string? accountExpires) => accountExpires is null or "" or "0" or "9223372036854775807";
 
-    // Set by Rabbid Lab or ADUC: midnight at the start of the next day, local time, shown as the end of the day before.
+    // accountExpires as Rabbid Lab and ADUC set it: midnight at the start of the next day, local time, shown as the end of the day before.
     private static string Expiry(DateTime at)
     {
         var local = at.ToLocalTime();
@@ -157,10 +154,7 @@ public sealed partial class DirectoryTools : IDirectoryUndo
 
     private static string PathIn(string parent, string baseDn, string domain) => Ldap.Path(parent, baseDn) is { Length: > 0 } path ? path : domain;
 
-    /// <summary>
-    /// Before a delete: with the Recycle Bin on, the object can come back by its GUID; otherwise the delete is permanent.
-    /// Read only for a change the journal keeps.
-    /// </summary>
+    /// <summary>Before a delete: with the Recycle Bin on the object can be restored by GUID, otherwise the delete is permanent. Read only for changes the journal keeps.</summary>
     private static async Task NoteDelete(ILdap ldap, DirectoryToolsFile f, LdapRow row, string kind, CancellationToken stop)
     {
         if (ChangeNote.Current is null)
@@ -181,7 +175,7 @@ public sealed partial class DirectoryTools : IDirectoryUndo
         }
     }
 
-    // --- Putting a change back ---------------------------------------------------------------------------------------
+    // --- Undo ---
 
     public async Task<string> Undo(Change change, CancellationToken stop)
     {

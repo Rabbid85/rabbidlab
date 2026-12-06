@@ -2,7 +2,7 @@
 #page-links > * { min-width: 0; }
 .ln-empty .primary, #link-dialog .primary { display: inline-flex; align-items: center; gap: 7px; }
 .ln-empty .primary svg { flex: none; width: 15px; height: 15px; }
-/* Over the links (and the sensors): the filter bar. Links has its commands on the tabs' line; Sensors has them in the banner's bar. */
+/* The filter bar above the links and the sensors. Links has its commands on the tab line; Sensors has them in the banner's bar. */
 .sn-body > .fbar { margin: 4px 0 18px; }
 .lgroup { position: relative; margin-bottom: 22px; }
 /* A group's heading: hover it for the handle that drags it, the pencil and the bin. */
@@ -61,7 +61,7 @@
 .form textarea:focus { outline: none; border-color: var(--accent-line); }
 /* A link with no icon: nothing on its tile, and an empty dashed square in the dialog. */
 .lic.none { border: 1px dashed var(--line-strong); background: none; }
-/* A tile dragged to another group: the group under it lights up, and No group shows as a place to drop it when the page has none. */
+/* A tile dragged to another group: the group under it highlights, and No group appears as a drop target when the page has none. */
 .ltile.dragged { opacity: .4; }
 .lgroup.drop-into { border-radius: 12px; outline: 2px dashed var(--accent-line); outline-offset: 8px; }
 .lgroup.lout { display: none; }
@@ -70,7 +70,7 @@
 .ltile.drop-before::before, .ltile.drop-after::after { content: ""; position: absolute; top: 4px; bottom: 4px; width: 3px; border-radius: 3px; background: var(--accent-soft); }
 .ltile.drop-before::before { left: -7px; }
 .ltile.drop-after::after { right: -7px; }
-/* Grid: a row to a link, each a card of its own: its icon, its name over its detail, then its address and how it's answering. */
+/* Grid view: one row per link, each its own card: icon, name over detail, then address and status. */
 .ltiles.lrows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .lrows .ltile { display: flex; align-items: center; border-radius: 10px; }
 .lrows .ltile:hover { background: #151826; transform: none; }
@@ -107,9 +107,9 @@
 /* Open all, when the browser stopped tabs: the steps to allow them. */
 .lopen-steps { display: grid; gap: 8px; margin: 12px 0 10px; padding-left: 22px; font-size: 14px; }
 .lopen-steps code, #lopen-site2 { padding: 1px 6px; border-radius: 5px; background: #0C0E17; color: var(--title); font: 12.5px Consolas, "Cascadia Mono", monospace; }
-/* A tile is dragged whole: not its link's address or its icon's picture, which the browser would take for something to open. */
+/* Drag the whole tile, not its link or image (the browser would treat those as something to open). */
 .ltile[draggable="true"] a, .ltile[draggable="true"] img { -webkit-user-drag: none; }
-/* Add a link: the form beside the tile as it will look, the icon picked in a strip under the tile; a list is read, then ticked. */
+/* Add a link: the form beside a preview tile, the icon picker in a strip below it. A list is read first, then ticked. */
 .ld-dialog { width: min(940px, calc(100vw - 32px)); }
 .ld-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; margin-top: 14px; border-radius: 12px; }
 .ld-side { display: grid; align-content: start; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #0E1019; }
@@ -158,7 +158,7 @@
   .tr.ld-lr > :nth-child(4) { display: none; }
 }
 
-/* Refresh icons on Links: a tile being read has a small flask over it; one that found something glows for a moment. */
+/* Refresh icons on Links: a tile being read shows a small flask; one that found something glows briefly. */
 .ltile > .busy-cover { grid-auto-flow: column; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; background: rgba(14, 16, 25, .93); }
 .ltile > .busy-cover .flask { width: 34px; height: 34px; }
 .ltile > .busy-cover small { display: none; }
@@ -207,7 +207,7 @@
 .lw-eye { position: absolute; top: 11px; right: 28px; display: grid; place-items: center; width: 16px; height: 16px; color: var(--accent-soft); pointer-events: auto; }
 .lw-eye svg { width: 15px; height: 15px; }
 .lrows .lw-eye { position: static; flex: none; }
-/* While ticking: a tick on each web link, the ticked ones in the accent, the rest faded, and the bar along the bottom. */
+/* Select mode: a tick on each web link, ticked ones in the accent, the rest faded, and the bar along the bottom. */
 .lw-mode .ltile { cursor: pointer; }
 .lw-mode .ltile:not(.lw-on) { opacity: .6; }
 .lw-mode .ltile.lw-off { opacity: .3; cursor: default; }
@@ -233,8 +233,7 @@
 .lw-bar .link { color: #B8BCCB; }
 @media (max-width: 900px) { .lw-bar { left: 16px; right: 16px; flex-wrap: wrap; transform: none; } }
 
-/* Who sees a link, beside its name: a role's links, and links only you see. The eye beside the pencil hides one from your
-   page; with Hidden pressed, hidden ones show faint, each with its eye to bring it back (links.js). */
+/* Who sees a link, next to its name: a role's links, and private links. The eye next to the pencil hides one from your page; with Hidden on, hidden ones show faint with an eye to restore them (links.js). */
 .lt b:has(.lwho) { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 16px; }
 .lt b .lnm { display: block; min-width: 0; overflow: hidden; color: inherit; font: inherit; white-space: nowrap; text-overflow: ellipsis; }
 .lwho { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 19px; padding: 0 7px; border-radius: 6px;
@@ -271,7 +270,7 @@
 .lp-find { flex: 0 1 380px; margin: 0; }
 .dw-head .lp-pic { width: 46px; height: 46px; border-radius: 12px; }
 .dw-head .lp-pic b { font-size: 18px; }
-/* A portal with its site's own icon, at the head of its panel: the picture on a quiet square (the list's is .lx-ic's). */
+/* A portal with its site's own icon at the top of its panel: the image on a quiet square (the list's is .lx-ic). */
 .dw-head .lp-pic.lp-own { display: grid; place-items: center; overflow: hidden; background: rgb(255 255 255 / .05); }
 .dw-head .lp-pic.lp-own img { width: 30px; height: 30px; object-fit: contain; }
 @media (max-width: 980px) { .lp-dir { grid-template-columns: minmax(0, 1fr); } .lp-nav { position: static; } }
@@ -304,8 +303,7 @@
 .lp-to { display: inline-flex; align-items: center; gap: 8px; margin-right: 10px; color: var(--muted); font-size: 13px; }
 .lp-to select { height: 34px; padding: 0 28px 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; background-color: #0C0E17; color: var(--title); font: inherit; font-size: 13px; }
 
-/* IBM Plex Sans and Mono (SIL Open Font License, Assets/fonts/IBM-Plex-LICENSE.txt), for the link cards and the buttons
-   on the tabs' line. */
+/* IBM Plex Sans and Mono (SIL Open Font License, Assets/fonts/IBM-Plex-LICENSE.txt), for the link cards and the tab-line buttons. */
 @font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url("fonts/ibm-plex-sans-400.woff2") format("woff2"); }
 @font-face { font-family: "IBM Plex Sans"; font-weight: 500; font-display: swap; src: url("fonts/ibm-plex-sans-500.woff2") format("woff2"); }
 @font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-display: swap; src: url("fonts/ibm-plex-sans-600.woff2") format("woff2"); }
@@ -316,9 +314,7 @@
 .hero.hero-bare { min-height: 200px; }
 .hero-bare .hero-lead { margin-bottom: 30px; }
 
-/* The tabs' line: the two tabs at its left and, at its right end, Your links' own commands. Add a link in the accent
-   with its arrow and New group, plain; then a thin line and, quieter, Hidden, the views and the gear. One height
-   whatever shows, so the tabs never move. */
+/* The tab line: two tabs at the left and Your links' commands at the right. Add a link (accent, with arrow) and New group, then a thin divider and, quieter, Hidden, the views and the gear. Fixed height so the tabs never move. */
 .sn-body:has(> .tabline) { padding-top: 14px; }
 /* Room between the filter bar and the first group's heading. */
 #ln-yours > .fbar { margin-bottom: 18px; }
@@ -356,7 +352,7 @@
   .tl-cmds { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 }
 
-/* A group's heading on Links: its name, how many, the tools when it is pointed at, a line, and Open all at the end. */
+/* A group heading on Links: name, count, tools on hover, a line, and Open all at the end. */
 #ln-list .lhead::after { content: ""; flex: 1; order: 2; height: 1px; background: var(--line-strong); }
 #ln-list .lhead > .ltools { order: 1; }
 #ln-list .lhead > .lopen { order: 3; opacity: 1; color: var(--muted); }
@@ -364,8 +360,7 @@
 #ln-list .lgroup h2 { gap: 10px; color: var(--title); font: 600 12px/16px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; letter-spacing: .55px; }
 #ln-list .lgroup h2 small { color: var(--muted); font-size: 12px; font-weight: 600; }
 
-/* The Tiles view: a card for each link. Its logo, name and what it is, Up or Down in words; under a line, its address,
-   Watched and how fast it answered. Pointed at, the pencil and the eye show where the answer time is. */
+/* Tiles view: a card per link. Logo, name and description, Up or Down in words; under a line, its address, Watched and response time. On hover the pencil and eye replace the response time. */
 .ltiles.lcards { grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); }
 .ltile.lcard { border-color: var(--line-strong); border-radius: 8px; font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
 .ltile.lcard:hover { border-color: var(--accent-line); transform: none; }
@@ -396,8 +391,7 @@
 .lcard:hover .lms, .lcard:hover .lwatched, .lcard:has(.ledit:focus-visible) .lms, .lcard:has(.ledit:focus-visible) .lwatched { opacity: 0; }
 .lcard.lhidden .ledit.lhide { opacity: 1; }
 
-/* The groups down the left of Your links, as on Admin portals. On this page the one shown is filled, not marked at its
-   edge. With no groups the list is not there and the links take the whole width. */
+/* Groups down the left of Your links, as on Admin portals. Here the selected one is filled, not edge-marked. With no groups the list is hidden and the links take the full width. */
 .ln-dir:has(> .ln-nav[hidden]) { grid-template-columns: minmax(0, 1fr); }
 #page-links .dnav a { border-radius: 6px; }
 #page-links .dnav a[aria-current] { background: color-mix(in srgb, var(--accent) 26%, transparent); }
@@ -415,15 +409,12 @@
   .lb-bar { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; margin-left: auto; }
 }
 @media (min-width: 1091px) and (max-width: 1300px) { .tabline:has(> .lb-bar:not([hidden])) { padding-top: 12px; } }
-/* While links are ticked on cards, the tick is a box at the card's corner, clear of its icon. Selecting dims nothing
-   but the links this person cannot change. A heading keeps its height with Select all on it. */
+/* In select mode on cards the tick is a box at the card's corner, clear of the icon. Only links this person can't change are dimmed. A heading keeps its height with Select all on it. */
 .lcard > .lw-tick { top: -7px; left: -7px; width: 18px; height: 18px; border-width: 1px; border-radius: 5px; }
 .lb-mode .ltile:not(.lw-off) { opacity: 1; }
 #ln-list .lhead > .lw-all { order: 1; margin-left: 4px; padding-top: 0; padding-bottom: 0; line-height: 18px; }
 
-/* The Edit link window: the link's card, where its name, description and address are the boxes and its picture opens
-   the icons; under it a chip each for Group, Who sees it and Alert when down; then what the alert type does. Its parts
-   are tinted, not filled, so they sit on whatever style the windows wear. */
+/* Edit link dialog: the link's card, where name, description and address are inputs and the picture opens the icon picker. Below it a chip each for Group, Who sees it and Alert when down, then what the alert type does. Parts are tinted, not filled, so they sit on any dialog style. */
 .dialog.le-dialog { --le-line: color-mix(in srgb, var(--text) 10%, transparent); --le-fill: color-mix(in srgb, var(--text) 4.5%, transparent); --le-hover: color-mix(in srgb, var(--text) 8.5%, transparent);
   width: min(600px, calc(100vw - 32px)); padding: 0; font: 400 14px/20px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
 .le-head { display: flex; align-items: center; gap: 14px; padding: 16px 16px 12px 24px; }
@@ -456,7 +447,7 @@
 .le-ib:hover { background: var(--le-hover); color: var(--title); }
 .le-ib svg { width: 15px; height: 15px; }
 .le-card > .busy-cover { background: color-mix(in srgb, var(--night) 88%, transparent); }
-/* The chips are one size and share the width, two or three of them. One that is a box for a new group's name looks the same. */
+/* Chips are equal width, two or three across. One that becomes an input for a new group's name looks the same. */
 .le-chips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .le-chip { position: relative; display: grid; align-content: center; gap: 1px; min-width: 0; height: 52px; padding: 0 34px 0 12px; border: 1px solid var(--le-line); border-radius: 6px; background: var(--le-fill); color: var(--muted);
   font: 400 12px/16px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; text-align: left; transition: border-color .15s, background .15s; }

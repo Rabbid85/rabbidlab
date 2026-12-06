@@ -3,13 +3,10 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>One thing that happened: when, who did it and from where, what area and action, how it went, any detail, and the AD change it made (Changes.cs).</summary>
+/// <summary>One activity entry: when, who, from where, area and action, result, detail, and the AD change it made (Changes.cs).</summary>
 public sealed record ActivityEntry(DateTime At, string By, string? From, string Area, string Action, string Title, string Result, string? Detail, string? Change = null);
 
-/// <summary>
-/// The activity log: every change made through Rabbid Lab and everything it did by itself (an update it installed, say),
-/// one JSON line each in activity.jsonl in the data folder, and in the service log. A full file becomes activity.1.jsonl.
-/// </summary>
+/// <summary>Activity log: every change made through Rabbid Lab and what it did by itself, one JSON line each in activity.jsonl, and in the service log. A full file rolls to activity.1.jsonl.</summary>
 public sealed class ActivityLog(DataFolder folder, ILogger<ActivityLog> log)
 {
     /// <summary>Each entry as it's written: the alert watch counts failed sign-ins from it.</summary>
@@ -99,10 +96,7 @@ public sealed class ActivityLog(DataFolder folder, ILogger<ActivityLog> log)
     /// <summary>The kind an entry's area belongs to, for its icon and its filter.</summary>
     public static string KindOf(string area) => Kinds.FirstOrDefault(k => k.Value.Contains(area)).Key ?? "admin";
 
-    /// <summary>
-    /// The entries that match, newest first: of some kinds, by one person, with some words in them, between two times, only the
-    /// ones that didn't go well. Count says how many to hand back; Total is how many matched, Problems how many of those failed.
-    /// </summary>
+    /// <summary>Matching entries, newest first: by kind, person, text, time range, failures only. Count = page size; Total = all matches; Problems = failed ones.</summary>
     public ActivityPage Find(ActivityFilter filter)
     {
         var inRange = All().Where(e => InRange(filter, e)).ToList();
@@ -243,11 +237,11 @@ public sealed class ActivityLog(DataFolder folder, ILogger<ActivityLog> log)
 /// <summary>What Settings, Activity log asks for. Since: how far back (none: all of it). Until: up to, not including.</summary>
 public sealed record ActivityFilter(string? Kind, string? By, string? Find, DateTime? Since, bool Problems, int Count, DateTime? Until = null);
 
-/// <summary>One page of the activity log, with how many matched in all, who appears in the time asked about, and the changes its entries point at.</summary>
+/// <summary>One page of the activity log, with the total, who appears in the time range, and the changes its entries point at.</summary>
 public sealed record ActivityPage(IReadOnlyList<ActivityEntry> Entries, int Total, int Problems, IReadOnlyList<string> People,
     IReadOnlyDictionary<string, ChangeBrief>? Changes = null);
 
-/// <summary>How many entries matched, and of them sign-ins, changes (the rest) and problems; then by user and by kind, most first.</summary>
+/// <summary>Counts for the matches: total, sign-ins, changes (the rest), problems; then by user and by kind, highest first.</summary>
 public sealed record ActivitySummary(int Total, int SignIns, int Changes, int Problems, IReadOnlyList<ActivityUserCount> Users, IReadOnlyList<ActivityKindCount> Areas);
 
 public sealed record ActivityUserCount(string Name, int Entries, int SignIns, int Changes, int Problems);

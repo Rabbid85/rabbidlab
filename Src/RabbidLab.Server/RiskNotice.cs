@@ -14,7 +14,7 @@ public sealed class RiskNoticeEntry
     public string Version { get; set; } = "";
     public DateTime At { get; set; }
 
-    /// <summary>The fingerprint of each section accepted, so a new wording can say which sections changed (none kept before 1.1.414).</summary>
+    /// <summary>Fingerprint of each accepted section, so a new wording can show which sections changed (not stored before 1.1.414).</summary>
     public List<string> Sections { get; set; } = [];
 }
 
@@ -30,11 +30,7 @@ public sealed record NoticeStep(string Title, string? Detail);
 
 public sealed record NoticeForm(string? Ticket, bool Accept);
 
-/// <summary>
-/// The Use at your own risk notice. Its words are notice.txt, which Setup shows and installs too. Every account accepts it
-/// before its first session starts (SignIn.Finish); declining starts none. It's asked again only when the words change.
-/// Who accepted is kept in risk-notice.json in the data folder.
-/// </summary>
+/// <summary>Use at your own risk notice. Its text is notice.txt, which Setup also shows and installs. Every account accepts it before its first session (SignIn.Finish); declining starts none. Asked again only when the text changes. Acceptances are in risk-notice.json.</summary>
 public sealed partial class RiskNotice(DataFolder folder, TimeProvider clock)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
@@ -47,7 +43,7 @@ public sealed partial class RiskNotice(DataFolder folder, TimeProvider clock)
     /// <summary>A fingerprint of the words: any change to them asks everyone again.</summary>
     public static string Wording { get; }
 
-    /// <summary>A fingerprint of each section's words, in order: those that differ from an older acceptance are marked as changed.</summary>
+    /// <summary>Fingerprint of each section's text, in order. Ones that differ from an older acceptance are marked changed.</summary>
     public static IReadOnlyList<string> Prints { get; }
 
     [GeneratedRegex(@"\n[ \t]*\n")]
@@ -72,11 +68,7 @@ public sealed partial class RiskNotice(DataFolder folder, TimeProvider clock)
         return (blocks[0][0], blocks[0].Length > 1 ? blocks[0][1] : "", sections);
     }
 
-    /// <summary>
-    /// What the sign-in page shows: the title, the version, the sections with their fingerprints (the page keeps them once
-    /// accepted, to mark what a new wording changed), and about how long it takes to read. For an account after its password:
-    /// before, whether it accepted an older wording; changed, which sections differ from that one.
-    /// </summary>
+    /// <summary>What the sign-in page shows: title, version, sections with fingerprints, and estimated reading time. before: the account accepted an older wording. changed: which sections differ from it.</summary>
     public static object Shape(bool before = false, IReadOnlyList<int>? changed = null) => new
     {
         title = Title,

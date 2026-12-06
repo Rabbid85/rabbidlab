@@ -1,9 +1,4 @@
-// The style engine. Every look is made here once: Solid (each part as it always was), Smoked glass, Frosted glass, Black
-// glass and Dark, all flat (a fill, a blur and a thin edge, no sheen or bevel). Each part of the app takes one: windows, the side panel,
-// menus and toasts (each person's, Settings, Appearance, Style and Toasts) and the sign-in card (the lab's, Sign-in page).
-// A part's look goes on <html> as --sty-<part>-bg, -blur and -edge, plus data-sty-<part>; the part's own style rule reads
-// them, falling back to its usual colours. Built from the theme's colours (--panel, --night, --text), so every theme turns
-// it; Black glass is black in every theme. Loaded first on every page, before brand.js and theme.js.
+// The style engine. Every look is defined here once: Solid, Smoked glass, Frosted glass, Black glass and Dark, all flat. Each part (dialogs, side panel, menus, toasts, sign-in card) uses one, set on <html> as --sty-<part>-bg, -blur, -edge and data-sty-<part>. Loaded first on every page.
 (() => {
   const LOOKS = {
     solid: null,
@@ -12,7 +7,7 @@
     black: (a) => ({ bg: `color-mix(in srgb, #000 ${a}%, transparent)`, blur: 'blur(22px) saturate(148%)', edge: 'color-mix(in srgb, var(--text) 5%, transparent)' }),
     dark: () => ({ bg: 'color-mix(in srgb, var(--night) 88%, transparent)', blur: 'blur(10px) saturate(115%)', edge: 'color-mix(in srgb, var(--text) 8%, transparent)' }),
   };
-  // Puts a look on a part: its name (win, panel, menus, toasts, signin), the look, and the glass opacity (20 to 95).
+  // Applies a look to a part: part name (win, panel, menus, toasts, signin), the look, and glass opacity (20 to 95).
   const set = (part, look, glass = 65) => {
     const d = document.documentElement;
     const key = `sty${part[0].toUpperCase()}${part.slice(1)}`;

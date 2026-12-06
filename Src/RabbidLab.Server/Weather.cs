@@ -14,20 +14,16 @@ public sealed class WeatherFile
 
 public sealed record WeatherPlaceForm(string? Zip);
 
-/// <summary>
-/// What the sky is doing where the lab is, as the banners draw it. Kind: clear, rain, storm, snow, ice, wind or fog. Amount:
-/// how hard it rains or snows (light, mid, heavy). Cover: how much cloud (none, few, half, most, over). Says: the weather
-/// service's own words. Place: the town it is for. At: when the station read it.
-/// </summary>
+/// <summary>Current weather where the lab is, as the banners draw it. Kind: clear, rain, storm, snow, ice, wind, fog. Amount: light, mid, heavy. Cover: none, few, half, most, over. Says: the weather service's text. Place: the town. At: when the station read it.</summary>
 public sealed record WeatherReading(string Kind, string Amount, string Cover, double? TempC, double? WindKph, string Says, string Place, DateTime At);
 
-/// <summary>An hour to come, from the forecast: when it starts, how warm, what the sky does (clear, cloud, rain, storm, snow, ice, wind or fog) and whether it is day.</summary>
+/// <summary>One forecast hour: start time, temperature, sky (clear, cloud, rain, storm, snow, ice, wind, fog) and whether it is day.</summary>
 public sealed record WeatherHour(DateTime At, double? TempC, string Kind, bool Day);
 
 /// <summary>The one HTTP client the weather is asked with, so a test can stand in for the weather service.</summary>
 public sealed class WeatherHttp(HttpMessageHandler? handler = null)
 {
-    // Asked only at the service's own address, never where an answer points; a short wait and a small answer at most.
+    // Only talks to the weather service's own host, never follows redirects; short timeout, small response limit.
     public HttpClient Client { get; } = new(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(30) })
     {
         BaseAddress = new Uri("https://api.weather.gov/"),
@@ -36,13 +32,7 @@ public sealed class WeatherHttp(HttpMessageHandler? handler = null)
     };
 }
 
-/// <summary>
-/// The weather for the banners (the banner's sky window, Current weather), from the US National Weather Service: free, no
-/// account or key, and it reports what a station near the lab last read. An admin sets the lab's ZIP code; the ZIP's
-/// middle (zips.tsv.gz, from the US Census Bureau's ZIP code areas) is where the service is asked about. Asked every 15
-/// minutes while a ZIP is set; nothing about the lab is sent but those coordinates. The hours to come are the same service's
-/// hourly forecast for the same grid square, asked for once an hour.
-/// </summary>
+/// <summary>Weather for the banners, from the US National Weather Service (free, no key). An admin sets the lab's ZIP; only its centroid's coordinates are sent. Polled every 15 minutes; the hourly forecast once an hour.</summary>
 public sealed partial class Weather(DataFolder folder, WeatherHttp http, ILogger<Weather> log)
 {
     public static readonly TimeSpan Every = TimeSpan.FromMinutes(15);
@@ -71,7 +61,7 @@ public sealed partial class Weather(DataFolder folder, WeatherHttp http, ILogger
 
     public string Zip => file.Read().Zip;
 
-    /// <summary>The middle of the lab's ZIP code area, to a hundredth of a degree: where the banners work the sun out for. Null with no ZIP code.</summary>
+    /// <summary>Centre of the lab's ZIP area, rounded to 0.01 degrees: where the banners compute the sun for. Null with no ZIP.</summary>
     public (double Lat, double Lon)? Where => Zips.Value.TryGetValue(Zip, out var at) ? (Math.Round(at.Lat, 2), Math.Round(at.Lon, 2)) : null;
 
     /// <summary>The last reading, unless it is too old to show. Null: none yet, or no ZIP.</summary>
@@ -246,7 +236,7 @@ public sealed partial class Weather(DataFolder folder, WeatherHttp http, ILogger
         return await JsonDocument.ParseAsync(body, cancellationToken: stop);
     }
 
-    /// <summary>A station's reading as the banners draw it. Everything in it is the service's, so it is checked and cut to size.</summary>
+    /// <summary>Turns a station observation into a reading for the banners. All of it is the service's data, so it is validated and trimmed.</summary>
     public static WeatherReading Read(JsonElement observation, string place)
     {
         var p = observation.GetProperty("properties");
@@ -392,7 +382,7 @@ public static class WeatherApi
         // The reading, for anyone signed in; whoever may change the lab's look also sees why a check failed.
         app.MapGet("/api/weather", (HttpContext context, Weather weather) => Results.Ok(View(weather, Access.Can(context, Permissions.AppearanceBrand))));
 
-        // The lab's ZIP code, from whoever may change the lab's look. It is checked at once, so the page has a reading to show.
+        // Sets the lab's ZIP (needs the permission to change the lab's look). It is checked at once so the page has a reading to show.
         app.MapPost("/api/settings/weather", async (WeatherPlaceForm form, HttpContext context, Weather weather, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.AppearanceBrand) is { } refused)

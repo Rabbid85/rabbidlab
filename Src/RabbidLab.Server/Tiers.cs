@@ -1,11 +1,6 @@
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Which computers someone may work on. Every computer is in a tier: a Windows Server starts in tier 0 and everything
-/// else in tier 2, and whoever may change tiers can put a computer in another one by hand. A role works on computers in
-/// its own tier and the tiers below it (a higher number), so a permission reaches a computer only through a role that
-/// allows it and is in the computer's tier or a higher one. Seeing a computer is not working on it.
-/// </summary>
+/// <summary>Which computers someone may work on. Every computer has a tier: Windows Server starts in tier 0, everything else in tier 2, and it can be set by hand. A role works on computers in its own tier and below (higher number). Viewing a computer isn't working on it.</summary>
 public static class Tiers
 {
     public const int Lowest = 2;
@@ -43,9 +38,7 @@ public static class Tiers
 
     public static void MapTiersApi(this WebApplication app)
     {
-        // Puts computers in a tier by hand; with no tier, back in the one each gets by itself. It decides who can run code
-        // on them, so it takes a fresh confirmation of who's asking, and someone moves a computer only between the tiers
-        // their own roles work on.
+        // Sets computers' tier by hand (no tier = back to automatic). It decides who can run code on them, so it needs Confirm it's you, and a computer can only be moved between tiers the caller's own roles work on.
         app.MapPost("/api/clients/tier", (TierForm form, HttpContext context, Clients clients, Confirmations confirm, ActivityLog log, DeviceActivity activity) =>
         {
             if ((Access.RefuseUnless(context, Permissions.SeatsTiers) ?? confirm.Refuse(context)) is { } refused)

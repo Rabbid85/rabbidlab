@@ -1,8 +1,4 @@
-// Devices: Registry in a computer's Tools tab (tools.js). The keys as a tree beside the open key's values, as regedit has
-// them, read as SYSTEM in the 64-bit registry (the client's Hives.cs). The person signed in is under HKEY_USERS by name,
-// and HKCU typed in the path goes to them. A value opens in a window made for its type. Every change asks who you are
-// first, is recorded with the old value, and has Undo in its toast. HKEY_LOCAL_MACHINE\SAM and \SECURITY hold password
-// hashes and are never opened.
+// Devices: Registry in a computer's Tools tab (tools.js). A key tree beside the open key's values, read as SYSTEM, 64-bit view (the client's Hives.cs). Changes need Confirm it's you and have Undo. HKLM\SAM and HKLM\SECURITY are never opened.
 (() => {
   const R = window.RabbidLab;
   const T = R.tools;
@@ -36,7 +32,7 @@
     return v.type === 'REG_MULTI_SZ' ? v.data.split('\n').join(' ') : v.data;
   };
 
-  // --- Reading ---------------------------------------------------------------------------------------------------------
+  // --- Reading ---
   const load = async (path) => {
     const id = T.id();
     try {
@@ -69,7 +65,7 @@
       draw();
     }
   };
-  // What was typed, as a key: HKLM and the like spelled out, Computer\ dropped, and HKCU the signed-in person's own.
+  // Parses a typed path into a key: HKLM and the like expanded, Computer\ dropped, and HKCU mapped to the signed-in user.
   const typed = async (text) => {
     let parts = text.trim().replace(/\//g, '\\').split('\\').filter(Boolean);
     if (/^computer$/i.test(parts[0] || '')) parts = parts.slice(1);
@@ -88,7 +84,7 @@
     return [HIVES[first] || parts[0], ...parts.slice(1)].join('\\');
   };
 
-  // --- Drawing -----------------------------------------------------------------------------------------------------------
+  // --- Drawing ---
   const kids = (key) => {
     const got = st.got.get(key);
     if (!got) return null;
@@ -153,8 +149,8 @@
     else if (st.path) load(st.path);
   };
 
-  // --- The window for a value: its data by its type --------------------------------------------------------------------
-  // fields: { title, lead, type, data, name (a box for the name, for a new value), button }. Answers { name, data } or null.
+  // --- The value dialog: data by type ---
+  // fields: { title, lead, type, data, name (an input for the name, for a new value), button }. Resolves to { name, data } or null.
   const valueWindow = ({ title, lead, type, data, name = null, button = 'Save' }) => new Promise((done) => {
     const d = document.createElement('dialog');
     d.className = 'dialog tools-named reg-win';
@@ -215,7 +211,7 @@
     (nameBox || box).select?.();
   });
 
-  // --- Changes, each with Undo in its toast ------------------------------------------------------------------------------
+  // --- Changes, each with Undo in its toast ---
   const glow = (key) => {
     st.flash = key;
     setTimeout(() => { if (st.flash === key) st.flash = ''; }, 1800);
@@ -421,7 +417,7 @@
     });
   };
 
-  // --- Clicks and typing ---------------------------------------------------------------------------------------------
+  // --- Clicks and typing ---
   panel.el.addEventListener('click', async (e) => {
     if (!shown()) return;
     const on = (attr) => e.target.closest(`[${attr}]`);

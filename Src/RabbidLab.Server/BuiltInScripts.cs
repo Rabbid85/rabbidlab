@@ -1,9 +1,6 @@
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The scripts Rabbid Lab comes with: things people run on computers all the time. They're in the library for everyone
-/// to run, start from or use in a workflow, but can't be changed or deleted; Duplicate makes one of your own to change.
-/// </summary>
+/// <summary>Built-in scripts: common admin tasks. Anyone can run them, copy them or use them in a workflow. They can't be edited or deleted; Duplicate makes an editable copy.</summary>
 public static class BuiltInScripts
 {
     public const string Prefix = "builtin-";

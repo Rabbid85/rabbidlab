@@ -4,12 +4,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The Registry tool on a computer in Devices (the client's Hives.cs, as SYSTEM, never SAM or SECURITY): a key's subkeys
-/// and values, a value set, keys and values made, renamed and deleted, and a key exported as a .reg file. Reading is a
-/// read. A change takes a fresh confirmation, is recorded with the old value, and answers with what was there before so
-/// the page can put it back (Undo): the old value, or for a deleted key its .reg text, imported again.
-/// </summary>
+/// <summary>Registry tool for a computer in Devices (the client's Hives.cs, as SYSTEM, never SAM or SECURITY). A change needs Confirm it's you, is logged with the old value, and returns what was there so the page can undo it.</summary>
 public static class RegistryApi
 {
     private const int MostData = 4000;
@@ -134,10 +129,10 @@ public static class RegistryApi
 /// <summary>What a value was before a change: its type and data as text.</summary>
 public sealed record RegWas(string Type, string Data);
 
-/// <summary>The key, the value's name ('' the default), its type, its data as text, and Fresh when it must not be there yet.</summary>
+/// <summary>Key path, value name ('' = default), type, data as text. Fresh: the value must not exist yet.</summary>
 public sealed record RegValueForm(string? Path, string? Name, string? Type, string? Data, bool Fresh = false);
 
-/// <summary>newkey, renamekey, deletekey, renamevalue or deletevalue; the key it is in; the key's or value's name; its new name.</summary>
+/// <summary>What: newkey, renamekey, deletekey, renamevalue or deletevalue. Path: the key it is in. Name: the key or value. To: the new name.</summary>
 public sealed record RegForm(string? What, string? Path, string? Name, string? To);
 
 /// <summary>.reg text kept when a key was deleted.</summary>

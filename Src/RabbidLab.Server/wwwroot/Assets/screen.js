@@ -1,14 +1,10 @@
-// Devices: Screenshot in a computer's Tools tab (tools.js). Take a screenshot of the screen chosen and see it here, with
-// Save and Take another; the ones taken while the tool is open line up underneath, and nothing is kept once you leave.
-// The client takes it in the session of whoever is signed in (the client's Screenshot.cs), and they see a short note that
-// their IT team took one. Each screenshot asks who you are first and is in the activity log (ScreenApi.cs).
+// Devices: Screenshot in a computer's Tools tab (tools.js). Captures the chosen screen in the signed-in user's session (the client's Screenshot.cs); they see a note that IT took one. Nothing is kept. Needs Confirm it's you (ScreenApi.cs).
 (() => {
   const R = window.RabbidLab;
   const T = R.tools;
   const { $, esc, svg, send, toast, panel, none, clock } = R;
   const ID = 'screen';
-  // One computer's: the screen chosen (from 0, left to right), how many it has once known, the ones taken (newest first),
-  // the one shown, and whether one is being taken.
+  // One computer's state: chosen screen (from 0, left to right), screen count once known, captures (newest first), the one shown, and whether one is in progress.
   const fresh = () => ({ screen: 0, screens: 1, shots: [], shown: 0, busy: false, error: '' });
   let st = fresh();
   const pc = () => T.computer()?.computer || 'the computer';

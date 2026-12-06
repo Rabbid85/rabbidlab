@@ -1,5 +1,4 @@
-// The recovery file, in Settings, Devices (Recovery.cs): this server's identity and every computer's uninstall code in
-// one file encrypted with a passphrase, made here and restored here into a server that was built again.
+// The recovery file, in Settings > Devices (Recovery.cs): the server's identity and every computer's uninstall code in one passphrase-encrypted file. Made here, and restored here into a rebuilt server.
 (() => {
   const R = window.RabbidLab;
   const { $, has, toast, send, get, say, when } = R;
@@ -21,7 +20,7 @@
   document.addEventListener('rabbidlab:show', (e) => { if (e.detail[0] === 'settings') load(); });
   document.addEventListener('rabbidlab:me', load);
 
-  // --- Make: a passphrase, twice, then the file is saved by the browser ------------------------------------------------
+  // --- Make: passphrase twice, then the browser saves the file ---
   $('rc-make').addEventListener('click', () => {
     $('rc-pass').value = $('rc-pass2').value = '';
     $('rc-pass').placeholder = `At least ${min} characters`;
@@ -55,7 +54,7 @@
     $('rc-make-go').disabled = false;
   });
 
-  // --- Restore: the file, what it is, its passphrase -------------------------------------------------------------------
+  // --- Restore: the file, what it is, its passphrase ---
   let text = ''; // the chosen file's text
   $('rc-restore').addEventListener('click', () => {
     text = '';

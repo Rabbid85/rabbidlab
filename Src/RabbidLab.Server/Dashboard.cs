@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>One card on a person's dashboard: what it is, how many columns and rows it takes, and a name of their own for it.</summary>
+/// <summary>One dashboard card: type, width and height in grid cells, and a custom title.</summary>
 public sealed record DashCard(string? Type, int W, int H, string? Title = null);
 
 public sealed class DashboardsFile
@@ -12,11 +12,7 @@ public sealed class DashboardsFile
 
 public sealed record DashboardForm(List<DashCard>? Cards);
 
-/// <summary>
-/// Overview's dashboard as each person arranged it, kept here in dashboards.json so it follows them to any browser: which
-/// cards show, in what order and at what size. A person with none kept has the page's own arrangement; Reset puts that
-/// back. Only the arrangement is kept: the page knows what each card is, and reads what it shows with the person's roles.
-/// </summary>
+/// <summary>Each person's Overview dashboard layout, stored in dashboards.json so it follows them to any browser: which cards, order and size. None stored = the default layout; Reset restores it. Only the layout is stored; data is read with the person's roles.</summary>
 public sealed class UserDashboards(DataFolder folder)
 {
     public const int LongestTitle = 40;
@@ -110,8 +106,7 @@ public static class DashboardApi
             return Results.Ok(new { cards = (List<DashCard>?) null });
         });
 
-        // What the Alerts and Network cards show, in a few lines: their pages' own reads carry every rule and every device,
-        // too much to ask for each minute. Each part only for someone whose roles show that page.
+        // Compact data for the Alerts and Network cards (their pages' own endpoints return too much to poll every minute). Each part only for people whose roles show that page.
         app.MapGet("/api/overview/cards", (HttpContext context, EventAlerts alerts, NetworkScan network) => Results.Ok(new
         {
             alerts = Access.Can(context, Permissions.SensorsAlerts) ? AlertsNow(alerts) : null,

@@ -1,6 +1,4 @@
-// Alert banners (Banners.cs): an alert sent to the console banner stays across every page, under the top bar, for people
-// who may see alert banners, until one of them acknowledges it. One request waits on the server for a change, so an
-// open console hears at once and asks rarely. Nothing is asked while the tab is hidden.
+// Alert banners (Banners.cs): an alert sent to the console banner shows on every page under the top bar, for people who can see alert banners, until one acknowledges it. Long-polls the server for changes. Paused while the tab is hidden.
 (() => {
   const R = window.RabbidLab;
   const { $, esc } = R;

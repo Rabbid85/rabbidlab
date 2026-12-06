@@ -479,7 +479,7 @@ public sealed class SignInTests : IDisposable
             Assert.Equal(HttpStatusCode.OK, (await app.Page().PostAsJsonAsync("/api/signin", new { username = "admin", password = "correct horse" })).StatusCode);
         }
         var page = app.Page();
-        // Thirty names, since tries for one name are checked one at a time (SignInLockTests): this is the limit per address.
+        // Thirty different names, because tries for one name are checked one at a time (SignInLockTests). This tests the per-address limit.
         var together = await Task.WhenAll(Enumerable.Range(0, 30).Select(i => page.PostAsJsonAsync("/api/signin", new { username = "nobody" + i, password = "wrong " + i })));
 
         Assert.Equal(10, together.Count(r => r.StatusCode == HttpStatusCode.Unauthorized));

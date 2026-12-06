@@ -100,10 +100,7 @@ public static class ReportSchedule
     private static string Ordinal(int n) => n + (n is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
 }
 
-/// <summary>
-/// The scheduled Activity report (reports.json): the schedule, sending it when it's due (ReportWorker), a test from the page,
-/// and the reports that went. Each one goes through the email notifications it's set to, and into the Activity log.
-/// </summary>
+/// <summary>Scheduled Activity report (reports.json): the schedule, sending when due (ReportWorker), a test send, and the list of sent reports. Goes through its email notifications and is logged.</summary>
 public sealed class Reports(DataFolder folder, ActivityLog activity, Channels channels, TimeProvider clock)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
@@ -129,7 +126,7 @@ public sealed class Reports(DataFolder folder, ActivityLog activity, Channels ch
         }
     }
 
-    /// <summary>Changes the schedule; the answer is why not. A new time starts from now, so it doesn't send for a time already gone.</summary>
+    /// <summary>Changes the schedule; returns why not. A new time starts from now, so nothing is sent for a time already past.</summary>
     public string? Save(ReportForm form)
     {
         var s = Settings();
@@ -256,10 +253,7 @@ public sealed class Reports(DataFolder folder, ActivityLog activity, Channels ch
         return was is null ? null : await Send(was.ToIds, was.From, was.Test ? null : was.Until, was.Test, by, from, stop);
     }
 
-    /// <summary>
-    /// Builds the report for the days given (no until: up to now) and sends it to each email notification, then writes it down
-    /// twice: in the list here and in the Activity log.
-    /// </summary>
+    /// <summary>Builds the report for the period (no until = up to now), sends it to each email notification, then records it here and in the activity log.</summary>
     public async Task<ReportSent> Send(IReadOnlyList<string> to, DateTime fromUtc, DateTime? untilUtc, bool test, string by, string? address, CancellationToken stop)
     {
         var (summary, entries) = activity.Report(new ActivityFilter(null, null, null, fromUtc, false, int.MaxValue, untilUtc));
@@ -332,7 +326,7 @@ public sealed class Reports(DataFolder folder, ActivityLog activity, Channels ch
     public static string And(IReadOnlyList<string> names) => names.Count < 2 ? string.Concat(names) : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 }
 
-/// <summary>The Activity report as an email: the summary, by user, by area and the latest problems, with every entry in a CSV file.</summary>
+/// <summary>The Activity report email: summary, by user, by area, latest problems, with every entry attached as CSV.</summary>
 public static class ReportMail
 {
     /// <summary>The most the CSV file can be. Microsoft 365 takes 3 MB attached to a message sent this way.</summary>
@@ -396,7 +390,7 @@ public static class ReportMail
     }
 }
 
-/// <summary>Sends the scheduled Activity report when it's due, looking once a minute; a run missed while the server was off goes when it's back.</summary>
+/// <summary>Sends the scheduled Activity report when due, checking once a minute. A run missed while the server was off is sent when it is back.</summary>
 public sealed class ReportWorker(Reports reports, TimeProvider clock, ILogger<ReportWorker> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)

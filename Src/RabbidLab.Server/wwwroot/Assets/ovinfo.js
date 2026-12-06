@@ -1,9 +1,4 @@
-// Overview's words on its banner: one line across it, with the lab's name and its own line at the left and the date, the
-// time and the weather where the lab is at the right. The weather opens the next hours on glass; the time opens the
-// banner's settings (sky.js). The line is at the top or at the bottom, as each person sets it there, with the quote of the
-// day at the other end of the picture ("Should be able to do at the top, and on the bottom."). With no weather to show
-// (no ZIP code set, turned off, or a colour in place of the picture) the name, the date and the time stand alone. The
-// weather is the server's reading and its hourly forecast (Weather.cs); nothing here asks for anything.
+// Overview's banner text: the lab's name and tagline at the left, date, time and local weather at the right, at the top or bottom per person. The weather opens the hourly forecast; the time opens the banner's settings (sky.js).
 (() => {
   const R = window.RabbidLab;
   const Sky = window.RabbidLabSky;
@@ -77,7 +72,7 @@
   document.addEventListener('click', (e) => { if (!pop.hidden && (!e.target.closest('#ovw-wx, #ovw-pop') || e.target.closest('#ovw-pop [data-sky-open]'))) open(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { open(false); wxButton.focus(); } });
 
-  // The clock turns with the minute, while Overview shows and the tab is in front; it catches up when either is back.
+  // The clock ticks on the minute while Overview is shown and the tab is visible, and catches up when either returns.
   let timer = 0;
   const tick = () => {
     clearTimeout(timer);
@@ -89,7 +84,7 @@
     timer = setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
   };
   ['rabbidlab:show', 'visibilitychange'].forEach((t) => document.addEventListener(t, tick));
-  // The sky changed (a pick in its window, a new reading, day turning to night), or the lab's quotes did: the words follow.
+  // The sky changed (a pick in its dialog, a new reading, day to night) or the lab's quotes did: update the text.
   ['rabbidlab:sky', 'rabbidlab:theme', 'rabbidlab:brand'].forEach((t) => window.addEventListener(t, () => { if (where()[0] === 'overview') draw(); }));
   document.addEventListener('rabbidlab:scene', () => { if (where()[0] === 'overview') draw(); });
   tick();

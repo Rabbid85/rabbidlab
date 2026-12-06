@@ -3,13 +3,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The live tools on a computer in Devices: its processes and its services as they are now, ending a process, and
-/// starting, stopping or restarting a service. Each tool has its own permission, reaches only computers in the tiers of
-/// the role that allows it (Tiers.cs), and goes down the client's open request (ClientCommands), so nothing listens on
-/// the computer. Looking is a read, the event log included. A change takes a fresh confirmation of who's asking
-/// (Confirm.cs) and is written to the activity log and to the computer's own activity.
-/// </summary>
+/// <summary>Live tools for a computer in Devices: processes and services. Each tool has its own permission, is limited by tier (Tiers.cs), and goes over the client's open request. A change needs Confirm it's you and is logged.</summary>
 public static class ToolsApi
 {
     /// <summary>The first client with the tools.</summary>
@@ -91,8 +85,7 @@ public static class ToolsApi
             return Results.Ok(new { status = answer.State, display = answer.Detail });
         });
 
-        // The newest events of the computer's logs: which logs, which levels (1 critical to 4 information) and how far
-        // back. A read, like the processes.
+        // Newest events from the computer's logs: which logs, levels (1 critical to 4 information) and how far back. A read.
         app.MapGet("/api/clients/{id}/tools/events", async (string id, string? logs, string? levels, int? hours, HttpContext context, Clients clients, ClientCommands commands) =>
         {
             const StringSplitOptions tidy = StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries;
@@ -112,9 +105,7 @@ public static class ToolsApi
             });
         });
 
-        // One command on the computer's own command line, as SYSTEM or as someone who is signed in to it. It can run
-        // anything there, so it takes its own permission and a fresh confirmation, and what was typed is in the activity
-        // log word for word, with who it ran as.
+        // One command on the computer, as SYSTEM or as a signed-in user. It can run anything, so it has its own permission and needs Confirm it's you. The command is logged verbatim with who it ran as.
         app.MapPost("/api/clients/{id}/tools/shell", async (string id, ShellForm form, HttpContext context, Clients clients, ClientCommands commands, ActivityLog log, DeviceActivity activity) =>
         {
             var command = form.Command?.Trim() ?? "";
@@ -145,10 +136,7 @@ public static class ToolsApi
 
     private static double Part(string text) => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n) ? n : 0;
 
-    /// <summary>
-    /// Whether this person may use the tool on this computer now, before anything is asked of it: the permission, the
-    /// computer's tier, a fresh confirmation for a change, a client new enough (from) and connected.
-    /// </summary>
+    /// <summary>Checks up front that this person may use the tool on this computer now: permission, the computer's tier, Confirm it's you for a change, a new enough client (from), and connected.</summary>
     internal static (Client? Computer, IResult? Refused) Check(HttpContext context, string id, string permission, bool change, Clients clients, ClientCommands commands, Version? from = null)
     {
         if ((change ? Access.RefuseUnless(context, permission) : Access.Can(context, permission) ? null : Access.NotAllowed()) is { } refused)
@@ -180,10 +168,7 @@ public static class ToolsApi
         return (c, null);
     }
 
-    /// <summary>
-    /// One order for one computer: whether this person may, whether the computer can take it now, and its answer. Refused
-    /// is what to send when there's no good answer; failed hears why when the computer was asked and couldn't.
-    /// </summary>
+    /// <summary>Sends one order to one computer: checks the person may, that the computer can take it now, and returns its answer. Refused is the response when there is none; failed gets the reason when the computer was asked and couldn't.</summary>
     internal static async Task<(Client? Computer, AccountAnswer? Answer, IResult? Refused)> Ask(HttpContext context, string id, string permission, bool change, AccountOrder order,
         Clients clients, ClientCommands commands, Action<(string Computer, string Why)>? failed = null, Version? from = null)
     {

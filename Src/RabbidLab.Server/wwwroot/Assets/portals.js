@@ -1,6 +1,4 @@
-// Links > Admin portals (#links/portals): the catalogue (portal-catalog.js) laid out like Active Directory, its groups down
-// the left and its portals in a grid, each with its site's own icon where it has one. And Add from the catalogue, the window behind
-// Add a link's arrow: groups, search and ticks, then the group they go in and who sees them. links.js shares R.links.
+// Links > Admin portals (#links/portals): the catalogue (portal-catalog.js) with groups down the left and portals in a grid. Also Add from the catalogue, the dialog behind Add a link's arrow. links.js shares R.links.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, say, has: can, colour, letter, count: plural, section: sec, strip, closeX } = R;
@@ -11,7 +9,7 @@
   const groupName = (id) => CAT.find((g) => g.id === id)?.name || '';
   const host = (url) => { try { return new URL(url).host; } catch { return url; } };
   const maker = (p) => (p.group === 'community' ? 'Community' : /apple\.com/.test(p.url) ? 'Apple' : /google\.com/.test(p.url) ? 'Google' : /samsung/.test(p.url) ? 'Samsung' : 'Microsoft');
-  // A portal's face: its site's own icon where the site has one (PortalIcons.cs), else its first letter on a colour.
+  // A portal's face: its site's own icon if it has one (PortalIcons.cs), else its first letter on a colour.
   let icons = {}; // by host: the stamp of the site's icon, which its address carries so the browser keeps it
   const letterFace = (p) => `<b>${letter(p.name)}</b>`;
   const face = (p, cls = 'lx-ic') => (icons[host(p.url)]
@@ -21,7 +19,7 @@
   // The link a portal is in Links as, for this person: theirs, or one for everyone or a role they see.
   const linkOf = (p) => now().links.find((l) => l.catalog === p.key) || null;
 
-  // --- The tab: groups down the left, the portals in a grid, a filter by publisher ------------------------------------
+  // --- The tab: groups down the left, portals in a grid, a filter by publisher ---
 
   let g = 'all';
   let makerF = '';
@@ -90,7 +88,7 @@
     return done;
   };
 
-  // --- One portal in the side panel ---------------------------------------------------------------------------------
+  // --- A portal in the side panel ---
 
   const openPortal = (p, again = false) => {
     if (!p) { R.panel.close(); return; }
@@ -117,7 +115,7 @@
     if (c) navigator.clipboard?.writeText(c.dataset.lpCopy).then(() => R.toast('Link copied.', ''), () => R.toast('Could not copy the link.', '', { tone: 'warn' }));
   });
 
-  // --- The tab's clicks -------------------------------------------------------------------------------------------------
+  // --- Tab clicks ---
 
   $('lp-nav').addEventListener('click', (e) => {
     const a = e.target.closest('[data-lp-g]');
@@ -165,7 +163,7 @@
     });
   });
 
-  // --- Add from the catalogue ------------------------------------------------------------------------------------------
+  // --- Add from the catalogue ---
 
   const cat = { g: 'all', ticked: new Set() };
   const catShown = () => {
@@ -259,14 +257,12 @@
     if (R.where()[2]?.[0] === 'portals') drawAll();
   });
 
-  // --- Which tab shows -------------------------------------------------------------------------------------------------
+  // --- Which tab shows ---
 
   // The links read again (here or by anyone): an open portal says whether it is in Links.
   document.addEventListener('rabbidlab:links', () => { if (!$('ln-portals').hidden) drawAll(); });
 
-  // The sites' own icons. The server pulls them from the sites the first time someone opens this tab and keeps them
-  // (PortalIcons.cs), so this asks which sites have one: when the tab shows, and every few seconds while more are on
-  // their way. A picture that does not load gives way to the letter.
+  // Site icons. The server fetches them the first time someone opens this tab and caches them (PortalIcons.cs), so this asks which sites have one: when the tab shows, and every few seconds while more are coming. An image that fails to load falls back to the letter.
   let iconsDone = false;
   let iconsTimer = null;
   let iconsTries = 0;

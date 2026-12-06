@@ -38,7 +38,7 @@ public sealed class UpdatePageTests : IDisposable
         await admin.GetAsync("/api/update").WaitAsync(TimeSpan.FromSeconds(5));
         await admin.GetAsync("/api/update?after=downloading").WaitAsync(TimeSpan.FromSeconds(5));
 
-        // Showing the step the server is on: it waits, and is answered the moment Install now is clicked on another page.
+        // A page showing the current step waits on the long-poll and is answered the moment Install now is clicked on another page.
         var other = await app.SignedIn();
         var waiting = admin.GetAsync($"/api/update?after={now}");
         await Task.Delay(500);

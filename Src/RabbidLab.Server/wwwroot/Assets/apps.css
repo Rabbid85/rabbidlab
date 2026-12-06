@@ -1,5 +1,5 @@
-/* Connected apps (apps.js): the page uses the console's grid, side panel and windows; these are the few pieces of its own. */
-/* The side panel: a line saying how far an app is from the rules, account filters, settings rows, and text that wraps. */
+/* Connected apps (apps.js): uses the console's grid, side panel and dialogs; these are its few own pieces. */
+/* Side panel: a line on how far the app is from the rules, account filters, settings rows, wrapping text. */
 .ap-diff { display: flex; align-items: center; gap: 12px; }
 .ap-diff .dw-link { flex: none; margin-left: auto; }
 .ap-show { margin: 0 0 12px; flex-wrap: wrap; }

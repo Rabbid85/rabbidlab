@@ -25,7 +25,7 @@ public sealed class NetRange
     public DateTime? Last { get; set; } // when a scan of this range last finished
 }
 
-/// <summary>A device that answered on the network: what it is, as worked out from its reply, its ports, name, vendor and SNMP.</summary>
+/// <summary>A device that answered on the network: what it is (worked out from its replies), ports, name, vendor and SNMP.</summary>
 public sealed class NetDevice
 {
     public string Id { get; set; } = "";
@@ -81,16 +81,11 @@ public interface INetProbe
     Task<(string? Descr, string? Name)> Snmp(IPAddress ip, string community, CancellationToken stop);
     IReadOnlyList<string> Gateways();
     IReadOnlyList<(string Cidr, string Name)> LocalNetworks();
-    // The gap between one address's turn and the next: 96 under way at about 3.2 s each (nothing there) is 30 a second.
+    // Delay between starting one address and the next: 96 in flight at about 3.2 s each (nothing there) is 30 per second.
     TimeSpan Pace => TimeSpan.FromMilliseconds(33);
 }
 
-/// <summary>
-/// Network discovery, like Angry IP Scanner: every address in the ranges is pinged, and those that block ping are still found
-/// when they answer on a common port or show in this server's ARP table. What answers is identified by its ports, its
-/// names (DNS, NetBIOS), its MAC vendor, SNMP and the TTL of its reply. Kept in network.json. Reading only: nothing is sent
-/// to a device beyond the questions any scanner asks.
-/// </summary>
+/// <summary>Network discovery: every address in the ranges is pinged; hosts that block ping are found by open port or ARP. Identified by ports, names, MAC vendor, SNMP and TTL. Stored in network.json. Read-only.</summary>
 public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clients, ActivityLog log, TimeProvider clock, ILogger<NetworkScan> logger)
 {
     public static readonly int[] PortList = [21, 22, 23, 53, 80, 88, 135, 139, 389, 443, 445, 515, 554, 631, 902, 3389, 5000, 5001, 5985, 8000, 8080, 9100, 62078];
@@ -131,9 +126,9 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
 
     public bool Busy => now is not null;
 
-    // --- Ranges --------------------------------------------------------------------------------------------------------
+    // --- Ranges ---
 
-    /// <summary>The addresses a CIDR holds, without its network and broadcast addresses; null when it isn't IPv4 CIDR or is too big.</summary>
+    /// <summary>Host addresses in a CIDR (no network or broadcast address). Null if it isn't IPv4 CIDR or is too big.</summary>
     public static List<IPAddress>? Addresses(string cidr)
     {
         var slash = cidr.IndexOf('/');
@@ -192,9 +187,9 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
 
     private static NetworkFile Copy(NetworkFile f) => JsonSerializer.Deserialize<NetworkFile>(JsonSerializer.Serialize(f, Json), Json)!;
 
-    // --- Scanning ------------------------------------------------------------------------------------------------------
+    // --- Scanning ---
 
-    /// <summary>Starts a scan of every range that's on, or of one range. False when one is already running or there's nothing to scan.</summary>
+    /// <summary>Starts a scan of every enabled range, or one range. False if one is already running or there is nothing to scan.</summary>
     public bool Start(string by, string? rangeId = null)
     {
         var f = Seeded();
@@ -250,8 +245,7 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
         var community = file.Read().Community;
         var asking = new ConcurrentBag<Task>();
         using var gate = new SemaphoreSlim(Identify);
-        // This server's ARP table, read again at most once a second: a device that blocks ping and every port still
-        // answers ARP, so it's found right where the sweep is, not after it.
+        // This server's ARP table, re-read at most once a second. A device that blocks ping and every port still answers ARP, so it is found as the sweep passes.
         var arpGate = new object();
         var arpNow = probe.Arp();
         var arpAt = Environment.TickCount64;
@@ -267,9 +261,7 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
                 return arpNow;
             }
         }
-        // What one is, as soon as it has answered, a few at a time while the ping goes on: so each device is identified,
-        // and shows on the page, right where the sweep finds it. One that's slow at everything gets IdentifyFor at most,
-        // then is kept with what's known: it never holds the scan up.
+        // Identify each device as soon as it answers, a few at a time while the ping sweep continues, so it shows on the page right away. A slow one gets IdentifyFor at most, then is stored with what is known. It never holds up the scan.
         async Task Identify1(NetRange r, IPAddress ip, int? ms, int? ttl)
         {
             await gate.WaitAsync(stop);
@@ -330,10 +322,7 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
                 asking.Add(Identify1(r, ip, reply.Ms, reply.Ttl));
             }
         }
-        // Every address in turn, one turn each Pace and at most AtOnce under way. A device answers within milliseconds of
-        // its turn and an address with nothing there takes seconds, so At is where the ping really is: the page's beam
-        // follows it, and what it passes has answered or not. Before, AtOnce went out together and nothing more happened
-        // until they were done with.
+        // Addresses start one per Pace with at most AtOnce in flight. A live host answers in milliseconds and a dead address takes seconds, so At is where the sweep really is and the page's beam follows it.
         var pace = probe.Pace;
         foreach (var r in run.Ranges)
         {
@@ -424,9 +413,7 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
 
     private static string? Short(string? name) => string.IsNullOrWhiteSpace(name) || IPAddress.TryParse(name, out _) ? null : name.Split('.')[0];
 
-    // What was found joins the list: a device already known by its MAC (or address) is updated; a new one is New, unless
-    // this is the very first scan, and says so in the activity log, which alerts can watch. partial: only that it
-    // answered (its questions ran out of time), so a known device keeps its ports, type and names from before.
+    // Merges a found device into the list: one known by MAC (or address) is updated; a new one is marked New (except on the very first scan) and logged, which alerts can watch. partial: it only answered (identification timed out), so a known device keeps its ports, type and names.
     private void Keep(NetRange r, NetFacts facts, bool first, bool partial = false)
     {
         var at = clock.GetUtcNow().UtcDateTime;
@@ -510,7 +497,7 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
         }
     }
 
-    // --- What it is ----------------------------------------------------------------------------------------------------
+    // --- Identification ---
 
     private static readonly Lazy<Dictionary<string, string>> Oui = new(() =>
     {
@@ -533,7 +520,7 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
         return map;
     });
 
-    /// <summary>The maker of a network card, from the first half of its MAC address; private for a randomised one, as phones use on Wi-Fi.</summary>
+    /// <summary>NIC vendor from the MAC's OUI. "private" for a randomised MAC (phones on Wi-Fi).</summary>
     public static string? Vendor(string? mac)
     {
         var hex = new string((mac ?? "").Where(Uri.IsHexDigit).ToArray()).ToUpperInvariant();
@@ -550,10 +537,7 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
 
     private static bool Has(string? text, params string[] words) => text is not null && words.Any(w => text.Contains(w, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>
-    /// What a device is from what it answered, and why: its gateway role, SNMP description, ports, vendor, the OS Devices knows
-    /// for its name, and the TTL of its ping reply (128 is Windows, 64 Linux, macOS, iOS and Android, 255 network gear).
-    /// </summary>
+    /// <summary>Classifies a device from its answers, with the reason: gateway role, SNMP description, ports, vendor, the OS Devices knows for its name, and ping TTL (128 = Windows; 64 = Linux, macOS, iOS, Android; 255 = network gear).</summary>
     public static (string Kind, string Why) Classify(NetFacts f, string? vendor)
     {
         var p = f.Ports;
@@ -623,10 +607,9 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
         return ("unknown", "Nothing it answered says what it is.");
     }
 
-    // --- What the page sees and changes ----------------------------------------------------------------------------------
+    // --- What the page reads and changes ---
 
-    /// <summary>What the page shows. The SNMP community is a read password of sorts: only someone who can change the settings gets it.</summary>
-    /// <summary>For Overview's dashboard: how many devices are known, online and new, and the newest five of the new.</summary>
+    /// <summary>For Overview's dashboard: how many devices are known, online and new, and the newest five new ones.</summary>
     public object Brief()
     {
         var devices = Seeded().Devices;
@@ -736,10 +719,7 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
         }
     }
 
-    /// <summary>
-    /// Back to never scanned: every discovered device goes, with the names and types set by hand, and the next scan marks
-    /// nothing new. The ranges, the schedule and the community stay. Null while a scan runs; otherwise how many went.
-    /// </summary>
+    /// <summary>Resets to never scanned: every discovered device goes, with hand-set names and types, and the next scan marks nothing new. Ranges, schedule and community stay. Null while a scan runs; otherwise how many were removed.</summary>
     public int? Reset()
     {
         lock (gate)
@@ -761,7 +741,7 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
         }
     }
 
-    /// <summary>The ranges, the schedule and the SNMP community. A range that isn't IPv4 CIDR of /20 to /30 is refused with why.</summary>
+    /// <summary>Saves ranges, schedule and SNMP community. A range that isn't IPv4 CIDR from /20 to /30 is rejected with a reason.</summary>
     public void Set(NetSettingsForm form)
     {
         var ranges = new List<NetRange>();
@@ -860,7 +840,7 @@ public sealed class WindowsNetProbe : INetProbe
         }
     }
 
-    /// <summary>MIB_IPNETTABLE: a count, then 24-byte rows (index, MAC length, 8 bytes of MAC, the address, its type). Dynamic and static rows with a real MAC.</summary>
+    /// <summary>Parses MIB_IPNETTABLE: a count, then 24-byte rows (index, MAC length, 8 bytes of MAC, address, type). Returns dynamic and static rows with a real MAC.</summary>
     public static Dictionary<string, string> ArpRows(byte[] bytes)
     {
         var map = new Dictionary<string, string>();

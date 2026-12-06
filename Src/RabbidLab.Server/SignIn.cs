@@ -7,20 +7,16 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Signing in, on one page (signin.html). The first visit sets Rabbid Lab up there: a local administrator account, or
-/// Active Directory. After that the same form signs people in, with a cookie that scripts can't read and other sites don't
-/// send. Changing a password or the directory settings signs out the sessions that used them.
-/// </summary>
+/// <summary>Sign-in and first-run setup, on one page (signin.html): a local administrator or AD. After that the same form signs people in with an HttpOnly, SameSite=Strict cookie. A password or directory settings change signs out the sessions that used them.</summary>
 public static class SignIn
 {
     // Release and Dev both run on localhost, and browsers don't keep cookies apart by port.
     public static readonly string Cookie = Product.Dev ? "rabbidlab-dev" : "rabbidlab";
-    // Kept by a browser that has signed in: a token that says so (SignInLocks), nothing more. Scripts can't read it either.
+    // Marks a browser that has signed in before (see SignInLocks). HttpOnly.
     public static readonly string Known = Cookie + "-known";
-    // Sessions aren't kept past the browser: an open console checks in every minute or less, so this ends soon after its last page closes.
+    // Sliding 5-minute session. An open console pings every minute or less, so the session ends soon after its last page closes.
     public static readonly TimeSpan Session = TimeSpan.FromMinutes(5);
-    // Active Directory and Windows accounts sign in again this long after they did, so a change there counts by then.
+    // AD and Windows accounts must sign in again after 7 days, so directory changes take effect by then.
     public static readonly TimeSpan Longest = TimeSpan.FromDays(7);
     public const int MaxUsername = 256;
     public const string Local = "local";
@@ -46,8 +42,7 @@ public static class SignIn
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<Sessions>();
         services.AddSingleton<Confirmations>();
-        // The cookie carries only the session's id; the session itself is kept by Sessions.
-        // When the console is HTTPS, the cookie says so too: a browser never sends it over plain HTTP.
+        // The cookie holds only the session id; Sessions stores the rest. On an HTTPS console the cookie is Secure.
         services.AddOptions<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme)
             .Configure<Sessions, IConfiguration>((options, sessions, config) =>
             {
@@ -65,7 +60,7 @@ public static class SignIn
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
             options.ExpireTimeSpan = Session;
             options.SlidingExpiration = true;
-            // A session ends when its password or the directory settings change, or when an Active Directory account is in no role any more.
+            // A session ends when its password or the directory settings change, or its AD account is no longer in any role.
             options.Events.OnValidatePrincipal = async context =>
             {
                 var http = context.HttpContext;
@@ -93,7 +88,7 @@ public static class SignIn
                     Windows => Windows, // Windows checks the password; the session simply runs its course
                     _ => accounts.Find(p.Identity?.Name)?.Stamp,
                 };
-                // A session kept past the browser (Keep me signed in, gone since 1.1.172), or one from when they lasted 12 hours, ends now.
+                // End persistent sessions (Keep me signed in, removed in 1.1.172) and ones from when sessions lasted 12 hours.
                 var old = context.Properties.IsPersistent || context.Properties.ExpiresUtc - context.Properties.IssuedUtc > Session;
                 // Staying signed in renews a session, but never past Longest for an account Rabbid Lab doesn't keep itself.
                 if (source is Directory or Windows && id is not null && sessions.Find(id) is { } session)
@@ -142,11 +137,7 @@ public static class SignIn
         return all.Length > 0 && all.All(u => u.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>
-    /// Whether an answer carries HSTS, so the browser only ever uses HTTPS for this name: HTTPS on port 443, by a name.
-    /// Not on another port, where a browser sent from http://name would land on a port 443 with nothing on it, and not
-    /// for localhost or an IP address.
-    /// </summary>
+    /// <summary>True if the response should carry HSTS: HTTPS on port 443 by host name. Not on another port (http://name would be upgraded to an empty 443), and not for localhost or an IP.</summary>
     public static bool Hsts(HttpRequest request)
     {
         var host = request.Host.Host;
@@ -162,10 +153,7 @@ public static class SignIn
 
     public static string IdleWords(int minutes) => minutes % 60 == 0 ? (minutes == 60 ? "1 hour" : $"{minutes / 60} hours") : $"{minutes} minutes";
 
-    /// <summary>
-    /// Whether this session went longer than Sign out when idle allows without its person doing anything. The page signs
-    /// itself out first; this catches a page that couldn't, such as a sleeping laptop or a tab the browser froze.
-    /// </summary>
+    /// <summary>True if the session has been idle longer than Sign out when idle allows. The page signs itself out first; this catches one that couldn't (sleeping laptop, frozen tab).</summary>
     private static bool IdleOut(HttpContext context, ClaimsPrincipal p, Sessions sessions, string? id)
     {
         var minutes = context.RequestServices.GetRequiredService<SettingsStore>().Current.IdleMinutes;
@@ -192,9 +180,7 @@ public static class SignIn
             var path = context.Request.Path;
             var signedIn = context.User.Identity?.IsAuthenticated == true;
             var open = !signedIn && Open(path);
-            // The stopper for a script hammering the sign-in (SignInFlood): past its limit, turned away before anything is read.
-            // Only requests with the page's own header count: without it they're refused anyway, and another site, which
-            // can't send it, can't use up a visitor's requests.
+            // Flood guard (SignInFlood): over the limit, sign-in requests are rejected before anything is read. Only requests with the page's own header count; others are refused anyway, and another site can't burn a visitor's quota.
             var signing = HttpMethods.IsPost(context.Request.Method) && (path.StartsWithSegments("/api/signin") || path.StartsWithSegments("/api/setup"));
             if (signing && context.Request.Headers.ContainsKey(Access.Header) && !OnServer(context)
                 && !context.RequestServices.GetRequiredService<SignInFlood>().Let(ActivityLog.Address(context), out var justOut))
@@ -209,8 +195,7 @@ public static class SignIn
                 await context.Response.WriteAsJsonAsync(new { error = "Too many sign-in requests from this computer. Wait a minute, then try again.", wait = 60 });
                 return;
             }
-            // What anyone can send is kept small: a client's answer may list a computer's accounts, Ask IT for help carries the
-            // pictures of the screens (HelpRequests' own limits, as base64), the rest is a form.
+            // Request size limits: a client's answer may list a computer's accounts, Ask IT for help carries screen pictures (base64, HelpRequests' limits), everything else is a small form.
             var most = path == "/api/clients/help" ? HelpRequests.MostPictures * (long) HelpRequests.PictureBytes * 4 / 3 + 1024 * 1024
                 : path == "/api/clients/done" || path == "/api/clients/inventory" ? 2 * 1024 * 1024 : 64 * 1024;
             if (open && TooBig(context, most))
@@ -219,7 +204,7 @@ public static class SignIn
                 await context.Response.WriteAsJsonAsync(new { error = "The request is too large." });
                 return;
             }
-            // Plain HTTP from another computer: no password goes in (PlainHttp.cs). Sessions are refused in OnValidatePrincipal.
+            // Plain HTTP from another computer: no password is accepted (PlainHttp.cs). Sessions are refused in OnValidatePrincipal.
             if ((signing || (HttpMethods.IsPost(context.Request.Method) && (path == "/api/confirm" || path == "/api/me/password"))) && PlainHttp.Exposed(context))
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
@@ -241,13 +226,13 @@ public static class SignIn
         });
     }
 
-    /// <summary>What anyone may open: the sign-in and setup pages with what they use, the health check, and where updating stands.</summary>
+    /// <summary>Paths open without sign-in: the sign-in and setup pages and their assets, the health check, and update status.</summary>
     private static bool Open(PathString path) =>
         path == "/signin.html" || path.StartsWithSegments("/Assets") || path.StartsWithSegments("/favicon.svg")
         || path.StartsWithSegments("/favicon-dev.svg") || path == "/api/health" || path.StartsWithSegments("/api/signin")
         || path.StartsWithSegments("/api/setup") || path == "/api/signout" || path.StartsWithSegments("/api/update/watch") || ForClients(path);
 
-    // The Rabbid Lab client's own endpoints: open (they carry the client's id and secret), and never someone working.
+    // The client's own endpoints: open (they carry the client's id and secret) and never count as someone working.
     private static readonly HashSet<string> ClientPaths = new(StringComparer.OrdinalIgnoreCase)
     {
         "/api/clients/join", "/api/clients/checkin", "/api/clients/vouch", "/api/clients/next", "/api/clients/done", "/api/clients/bye", "/api/clients/inventory", "/api/clients/download",
@@ -259,7 +244,7 @@ public static class SignIn
 
     public static bool ForClients(PathString path) => ClientPaths.Contains(path.Value ?? "");
 
-    /// <summary>Whether this request is a signed-in person working (not a poll, the health check or a client), so a new version waits.</summary>
+    /// <summary>True if the request is a signed-in person working (not a poll, health check or client), so an update waits.</summary>
     public static bool Working(HttpContext context)
     {
         var path = context.Request.Path;
@@ -301,8 +286,7 @@ public static class SignIn
             notice = RiskNotice.Shape(), // the Use at your own risk notice, shown as the page opens until this browser accepts it
         }));
 
-        // The sign-in page's Change: the domains accounts may sign in from, and a domain's controllers and which ones answer now.
-        // Their short names too, so a name typed as LAB\name takes the page to lab.amw.com.
+        // For the sign-in page's Change: the domains accounts can sign in from, and a domain's DCs with which answer now. NetBIOS names too, so LAB\name maps to lab.amw.com.
         app.MapGet("/api/signin/domains", async (Accounts accounts, IDirectory directory, IMemoryCache cache, CancellationToken stop) =>
         {
             if (accounts.Directory is not { } d)
@@ -327,7 +311,7 @@ public static class SignIn
             {
                 return Results.BadRequest(new { error = NotTrusted(wanted, d.Domain) });
             }
-            // None answering: why, when the server can tell (a VPN, names it can't look up, or no route), for the page's warning.
+            // No DC answering: say why if the server can tell (VPN, unresolvable names, no route), for the page's warning.
             var found = await finder.Controllers(wanted, stop);
             return Results.Ok(new { controllers = found, why = await finder.WhyNone(wanted, found, stop) });
         });
@@ -357,7 +341,7 @@ public static class SignIn
             return SetUpMfa(Principal(account.Username, account.Username, Local, account.Stamp), account.Username, mfa, pending, MaySkipMfa(context));
         });
 
-        // First run, the Domain and Domain controller boxes: the domains this machine can find, and a domain's controllers.
+        // First-run Domain and Domain controller boxes: the domains this machine can find, and a domain's DCs.
         app.MapGet("/api/setup/directory/domains", async (HttpContext context, Accounts accounts, IDomainFinder finder, SetupCode code, CancellationToken stop) =>
             accounts.SetUp ? Results.NotFound()
             : code.Refuse(context) ?? Results.Ok(new { domains = await finder.Domains(stop), thisDomain = ActiveDirectory.ThisDomain() }));
@@ -418,8 +402,7 @@ public static class SignIn
             return SetUpMfa(principal, user.Name, mfa, pending, MaySkipMfa(context));
         }).AddEndpointFilter(Limited);
 
-        // Rabbid Lab's own accounts for .\name or Local account, otherwise Active Directory when it's set up. Wrong
-        // passwords are counted for the name typed (SignInLocks): each makes the next try wait longer, and enough lock it.
+        // Sign-in. Local accounts for .\name or Local account, otherwise AD if set up. Wrong passwords are counted per name typed (SignInLocks): each makes the next try wait longer, and enough lock it.
         app.MapPost("/api/signin", async (HttpContext context, Accounts accounts, Roles roles, ActivityLog log, IDirectory directory, IDomainFinder finder,
             IWindowsAccounts windows, IMemoryCache cache, Mfa mfa, PendingSignIns pending, SignInLocks locks, SettingsStore store, SignInForm form) =>
         {
@@ -439,15 +422,13 @@ public static class SignIn
             var settings = accounts.Directory;
             var own = form.Local || dotted || settings is null; // Rabbid Lab's own accounts and this computer's, not the domain's
             var key = name.Length == 0 ? null : SignInLocks.Key(own ? Local : Directory, name);
-            // Too soon after a wrong password, or locked: said before any password is looked at, and the same for a name that isn't
-            // an account. A try that may go ahead takes the name's turn until this request is answered, so tries sent together
-            // wait for each other and each is counted before the next is checked.
+            // Too soon after a wrong password, or locked: answered before any password is checked, and the same for a name that isn't an account. An allowed try holds the name's turn until answered, so parallel tries are counted one by one.
             var asker = key is null ? default : Asking(context, locks, key);
             LockAnswer standing = default;
             using var turn = key is null ? null : locks.Begin(key, asker, out standing);
             // From here a try is seen through and counted even if whoever sent it hangs up.
             var stop = CancellationToken.None;
-            // A locked name sent with a code is an administrator's way back in: the code is checked first, then the password.
+            // A locked name sent with an MFA code is an administrator's way back in: the code is checked first, then the password.
             var unlocking = standing.State == LockState.Locked && !string.IsNullOrWhiteSpace(form.Code);
             if (standing.State == LockState.Locked && !unlocking)
             {
@@ -458,15 +439,14 @@ public static class SignIn
                 return TooSoon(standing.Seconds, unlocking);
             }
             var most = LockChoices.Contains(store.Current.LockAfter) ? store.Current.LockAfter : SignInLocks.Most; // Settings, Sign-in: 3, 5 or 10
-            // Unlocking: whose code it is, once it's right. Without the app nothing else is looked at, and no password goes to the domain.
+            // Unlocking: whose code it is, once verified. Without the authenticator nothing else is checked and no password goes to the domain.
             Who? proven = null;
             bool Coded(Who asked)
             {
                 proven = mfa.Check(asked, form.Code) == MfaAnswer.Right ? asked : null;
                 return proven is not null;
             }
-            // A wrong password (unlocking, a wrong code too): logged, counted for the name, and answered with the wait before the next
-            // try. Unlocking with the code right and the password wrong counts for more: whoever sent it has the authenticator.
+            // A wrong password (or wrong code when unlocking): logged, counted for the name, and answered with the wait before the next try. A right code with a wrong password counts for more: the sender has the authenticator.
             IResult Failed(string by, bool known, string? detail = null)
             {
                 log.Record(by, from, "sign-in", "signin.failed", "Sign-in failed", "failed", detail);
@@ -482,17 +462,15 @@ public static class SignIn
                 var locked = now.State == LockState.Locked;
                 return Results.Json(new { error = unlocking ? WrongWithCode : locked ? LockedText(name) : WrongText, wait = now.Seconds, locked }, statusCode: StatusCodes.Status401Unauthorized);
             }
-            // The password was right. With MFA the page gets a ticket to send its code with, and nobody is signed in yet;
-            // someone who hasn't set it up gets the secret to set it up with first, and after a reset also needs its code.
+            // Password was right. With MFA the page gets a ticket to send its code with and nobody is signed in yet. Someone not enrolled gets the secret to enrol first, and after a reset also needs the one-time code.
             async Task<IResult> Enter(ClaimsPrincipal principal, string shown)
             {
                 var who = Who.Of(principal);
-                // Counted under the account's own name too, so another spelling of it gets around neither its lock nor its count.
+                // Also counted under the account's canonical name, so another spelling doesn't dodge its lock or count.
                 var counted = SignInLocks.Key(who.Source, who.Username);
                 if (counted != key && locks.Check(counted, Asking(context, locks, counted)).State != LockState.Open)
                 {
-                    // Typed another way than the account is named, and the account is locked or waiting: answered like a wrong
-                    // password, so the other spelling can't be used to find out whether a password is right.
+                    // Typed under another spelling while the account is locked or delayed: answer like a wrong password, so the spelling can't be used to test passwords.
                     return Failed(who.Username, true, "Correct password, but the account is locked out or delayed under its own username");
                 }
                 string[] keys = key is null || key == counted ? [counted] : [counted, key];
@@ -515,7 +493,7 @@ public static class SignIn
                 }
                 if (roles.NeedsMfa(who))
                 {
-                    // A reset whose one-time code ran out: closed until it is reset again, or the password alone would set up a new app.
+                    // An MFA reset whose one-time code expired: closed until reset again, or the password alone could enrol a new app.
                     if (mfa.ResetExpired(who))
                     {
                         log.Record(who.Username, from, "sign-in", "signin.refused", "Sign-in denied", "failed", "The MFA reset expired. Reset MFA for this account again.");
@@ -534,9 +512,7 @@ public static class SignIn
                 {
                     return Failed(mine is not null ? name : Unknown, mine is not null, "Locked out. The code is incorrect.");
                 }
-                // Rabbid Lab's own accounts, then, on Windows, an administrator of this computer with its own Windows account.
-                // A name with a domain in it (AMW\name, name@domain) is this computer's only when the domain is this computer:
-                // any other is never sent to Windows from here, where it would be checked with the domain behind the domain's lock.
+                // Local accounts first, then on Windows a local admin of this computer with its Windows account. A name with a domain (AMW\name, name@domain) is only treated as local if the domain is this computer; anything else is never sent to Windows here, where it would bypass the domain lock.
                 var computer = Environment.MachineName + @"\";
                 var onThisComputer = name.StartsWith(computer, StringComparison.OrdinalIgnoreCase) ? name[computer.Length..]
                     : name.Contains('\\') || name.Contains('@') ? "" : name;
@@ -552,21 +528,20 @@ public static class SignIn
                 }
                 if (principal is null)
                 {
-                    // Under its name only when that's an account here: what was typed may be a password in the wrong box.
-                    // Windows is asked either way, so a name that is an account here answers no sooner than one that isn't.
+                    // Counted under its name only if it is an account here (the text may be a password in the wrong box). Windows is asked either way, so timing doesn't reveal which names exist.
                     var onWindows = await windows.Recheck(onThisComputer, stop) is { Found: true };
                     var known = mine is not null || onWindows;
                     return Failed(known ? name : Unknown, known);
                 }
                 return await Enter(principal, principal.FindFirstValue("name") ?? name);
             }
-            // Another domain only when the one set up shares its forest or trusts it, so nobody can send the check to a domain of their own.
+            // Another domain is allowed only if the configured one shares its forest or trusts it, so the check can't be sent to an attacker's domain.
             var domain = string.IsNullOrWhiteSpace(form.Domain) ? settings!.Domain : Clean(form.Domain);
             if (domain != settings!.Domain && !(await Allowed(cache, directory, settings.Domain, context.RequestAborted)).Contains(domain))
             {
                 return Results.BadRequest(new { error = NotTrusted(domain, settings.Domain) });
             }
-            // A domain controller picked for this sign-in must be one DNS lists for the domain, so nobody can send the password check elsewhere.
+            // A DC chosen for this sign-in must be one DNS lists for the domain, so the password check can't be redirected.
             var chosen = form.Server?.Trim().ToLowerInvariant();
             if (!string.IsNullOrEmpty(chosen) && !(await finder.Controllers(domain, context.RequestAborted)).Any(c => c.Name == chosen))
             {
@@ -586,7 +561,7 @@ public static class SignIn
                 // The controller set up for the domain unless another is picked; other domains start on Automatic.
                 var server = !string.IsNullOrEmpty(chosen) ? chosen : domain == settings.Domain ? settings.Server : null;
                 host = await finder.Host(domain, server, stop);
-                // Every wrong password here is a failed logon in the domain too: locked here one short of where the domain locks the account itself.
+                // Each wrong password here is also a failed logon in the domain: lock here one short of the domain's own lockout threshold.
                 most = await Most(cache, directory, domain, most, stop);
                 user = await directory.SignIn(domain, host, roles.Groups(), name, form.Password ?? "", stop);
             }
@@ -597,8 +572,7 @@ public static class SignIn
             }
             if (user is null)
             {
-                // Whether it's an account in the domain (asked as this computer, for every wrong password alike): one that is gets
-                // kept by name when it locks, so it shows in Settings and can be unlocked.
+                // Check whether it is a real domain account (as the computer account, for every wrong password alike). A real one is stored by name when it locks, so it shows in Settings and can be unlocked.
                 var found = await directory.Recheck(domain, host, sam, [], stop) is { Found: true };
                 return Failed(logged, found || logged != Unknown);
             }
@@ -615,8 +589,7 @@ public static class SignIn
             return await Enter(Principal(username, user.Name, Directory, settings.Stamp, domain, host, user.Groups, Stamp(user.PasswordSet)), user.Name);
         }).AddEndpointFilter(Limited);
 
-        // The second step: the code from the authenticator app, with the ticket the password step gave. When the app is
-        // being set up, the first code also turns MFA on.
+        // Second step: the authenticator code, with the ticket from the password step. During enrolment the first code also turns MFA on.
         app.MapPost("/api/signin/mfa", async (HttpContext context, Roles roles, ActivityLog log, Mfa mfa, PendingSignIns pending, SignInLocks locks, SettingsStore store, MfaSignInForm form) =>
         {
             if (Access.Refuse(context) is { } refused)
@@ -637,7 +610,7 @@ public static class SignIn
                 pending.Remove(form.Ticket!);
                 return Results.BadRequest(new { error = "Sign in again.", again = true });
             }
-            // A wrong code counts for the name like a wrong password, so a right password can't be followed by endless codes.
+            // A wrong code counts like a wrong password, so a right password can't be followed by unlimited codes.
             IResult WrongCode(string error, string detail)
             {
                 log.Record(username, from, "sign-in", "signin.failed", "Sign-in failed", "failed", detail);
@@ -711,8 +684,7 @@ public static class SignIn
             return await Finish(context, roles, log, locks, waiting.Principal, waiting.Name, waiting.Keys, notice: form.Notice);
         });
 
-        // The last step for an account that hasn't accepted the Use at your own risk notice: accept, and the session starts;
-        // decline, and none does, so the console never opens. Only a ticket from Finish, which comes after the password and code.
+        // Last step for an account that hasn't accepted the risk notice: accept starts the session, decline starts none. Only with a ticket from Finish, which comes after password and code.
         app.MapPost("/api/signin/notice", async (HttpContext context, Roles roles, ActivityLog log, PendingSignIns pending, SignInLocks locks, RiskNotice notice, NoticeForm form) =>
         {
             if (Access.Refuse(context) is { } refused)
@@ -788,8 +760,7 @@ public static class SignIn
             return Results.Ok(new { idle = settings.Current.IdleMinutes, lockAfter = settings.Current.LockAfter });
         });
 
-        // Settings, Sign-in: the accounts locked after too many wrong passwords, and unlocking one. Names that aren't
-        // accounts here are only counted: they may be passwords typed in the wrong box.
+        // Settings > Sign-in: accounts locked after too many wrong passwords, and unlocking one. Names that aren't accounts are only counted (may be a password typed in the wrong box).
         app.MapGet("/api/settings/signin/locks", (HttpContext context, SignInLocks locks) =>
         {
             if (!Access.Can(context, Permissions.AccessUnlock))
@@ -813,7 +784,7 @@ public static class SignIn
             return Results.Ok();
         });
 
-        // Your own password, for Rabbid Lab accounts only. Needs the current one; wrong ones count against sign-in's limit.
+        // Change your own password (local accounts only). Needs the current one; wrong ones count against the sign-in limit.
         app.MapPost("/api/me/password", (HttpContext context, Accounts accounts, ActivityLog log, SignInLimiter limiter, SignInLocks locks, MyPasswordForm form) =>
         {
             if (Access.Refuse(context) is { } refused)
@@ -847,10 +818,7 @@ public static class SignIn
         });
     }
 
-    /// <summary>
-    /// --add-admin [username]: a local administrator with a new password, printed once, for when nobody can sign in. Run it
-    /// on the machine Rabbid Lab is on, as an administrator (in Docker, with docker exec). The exit code, or null to run.
-    /// </summary>
+    /// <summary>--add-admin [username]: creates a local administrator with a new password, printed once, for when nobody can sign in. Run on the Rabbid Lab machine as admin (docker exec in Docker). Returns the exit code, or null to start normally.</summary>
     public static int? AddAdminCommand(this WebApplication app, string[] args)
     {
         var at = Array.IndexOf(args, "--add-admin");
@@ -872,10 +840,7 @@ public static class SignIn
         return 0;
     }
 
-    /// <summary>
-    /// --unlock name: unlocks a name locked after too many wrong passwords, for when no administrator can sign in to do
-    /// it. Run it on the machine Rabbid Lab is on, as an administrator. The exit code, or null to run.
-    /// </summary>
+    /// <summary>--unlock name: unlocks a name locked after too many wrong passwords, for when no administrator can sign in. Run on the Rabbid Lab machine as admin. Returns the exit code, or null to start normally.</summary>
     public static int? UnlockCommand(this WebApplication app, string[] args)
     {
         var at = Array.IndexOf(args, "--unlock");
@@ -889,8 +854,7 @@ public static class SignIn
             return 1;
         }
         var name = args[at + 1];
-        // The name may be one of Rabbid Lab's or this computer's, or the domain's: whichever is locked. The file is changed
-        // as it is (SignInLocks.UnlockInFile), and the running server sees that.
+        // The name may be a local account, this computer's or the domain's: whichever is locked. Edits the file directly (SignInLocks.UnlockInFile); the running server picks it up.
         if (SignInLocks.UnlockInFile(app.Services.GetRequiredService<DataFolder>(), [SignInLocks.Key(Local, name), SignInLocks.Key(Directory, name)]) == 0)
         {
             Console.WriteLine($"{name} is not locked out.");
@@ -901,10 +865,7 @@ public static class SignIn
         return 0;
     }
 
-    /// <summary>
-    /// The MFA step for someone who hasn't set it up: a ticket and the secret for their app. After a reset (reset: true) the
-    /// page also asks for the one-time code whoever reset it was given. skip: the page may offer Skip MFA this time.
-    /// </summary>
+    /// <summary>MFA step for someone not enrolled: a ticket and the secret for their app. After a reset (reset: true) the page also asks for the one-time code. skip: the page may offer Skip MFA this time.</summary>
     private static IResult SetUpMfa(ClaimsPrincipal principal, string shown, Mfa mfa, PendingSignIns pending, bool skip, IReadOnlyList<string>? keys = null)
     {
         var who = Who.Of(principal);
@@ -915,20 +876,14 @@ public static class SignIn
     /// <summary>The claim a session gets when its sign-in skipped MFA: it lasts only while skipping is still allowed for it.</summary>
     public const string Skipped = "skipped";
 
-    /// <summary>
-    /// Whether the MFA step may be skipped: only in Rabbid Lab Dev, and only while Settings, Developer allows it. From any
-    /// computer since 1.1.379, at the user's word, so testing from other PCs doesn't need a phone. The release never skips.
-    /// </summary>
+    /// <summary>True if the MFA step may be skipped: Dev only, and only while Settings &gt; Developer allows it (from any computer since 1.1.379, for testing from other PCs). The release never skips.</summary>
     public static bool MaySkipMfa(HttpContext context) =>
         SkipsMfa(Product.Dev, context.RequestServices.GetRequiredService<SettingsStore>().Current.DevSkipMfa);
 
     /// <summary>The rule behind MaySkipMfa.</summary>
     public static bool SkipsMfa(bool dev, bool allowed) => dev && allowed;
 
-    /// <summary>
-    /// Who signed in and with what: the domain (or this computer), the domain controller that checked the password, and the
-    /// groups in roles they're in. What their roles allow is worked out on each request, so role changes count at once.
-    /// </summary>
+    /// <summary>Who signed in and how: the domain (or this computer), the DC that checked the password, and their role groups. Permissions are worked out per request, so role changes apply at once.</summary>
     private static ClaimsPrincipal Principal(string username, string name, string source, string stamp, string? domain = null, string? server = null,
         IEnumerable<string>? groups = null, string? password = null)
     {
@@ -973,10 +928,7 @@ public static class SignIn
     /// <summary>Who a failed sign-in is logged under when what was typed isn't an account here.</summary>
     public const string Unknown = "Unknown user";
 
-    /// <summary>
-    /// A failed domain sign-in's name for the log: the account when it has signed in here before, otherwise Unknown user,
-    /// so a password typed into the username box never lands in the log.
-    /// </summary>
+    /// <summary>Name to log for a failed domain sign-in: the account if it has signed in here before, else "Unknown user", so a password typed in the username box never reaches the log.</summary>
     private static string KnownIn(Roles roles, string typed, string domain, string setUp)
     {
         var sam = Ldap.Account(typed);
@@ -993,10 +945,7 @@ public static class SignIn
     private static Task Start(HttpContext context, ClaimsPrincipal principal) =>
         context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, new AuthenticationProperties { IsPersistent = false, AllowRefresh = true });
 
-    /// <summary>
-    /// The end of every sign-in: the session starts, the name's wrong passwords are forgotten (keys: what they were
-    /// counted under), the person is noted as seen, and it's logged.
-    /// </summary>
+    /// <summary>End of every sign-in: start the session, clear the name's wrong-password counts (keys), record the person as seen, and log it.</summary>
     private static async Task<IResult> Finish(HttpContext context, Roles roles, ActivityLog log, SignInLocks locks, ClaimsPrincipal principal, string shown,
         IReadOnlyList<string> keys, string title = "Signed in", string? detail = null, string? notice = null)
     {
@@ -1023,7 +972,7 @@ public static class SignIn
         {
             locks.Right(key, Asking(context, locks, key));
         }
-        // This browser has now signed in as the account: its wrong passwords for it are counted apart from everyone else's.
+        // This browser has now signed in as the account: from here its wrong passwords for it are counted separately.
         if (keys.Count > 0 && !OnServer(context))
         {
             context.Response.Cookies.Append(Known, locks.Remember(context.Request.Cookies[Known], keys[0]), new CookieOptions
@@ -1036,12 +985,11 @@ public static class SignIn
 
     private static string? Stamp(long? passwordSet) => passwordSet?.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    /// <summary>Takes one of the address's tries before a sign-in is checked, and gives it back unless the answer is a wrong password (401).</summary>
+    /// <summary>Takes one of the address's tries before a sign-in is checked and returns it unless the result is a wrong password (401).</summary>
     private static async ValueTask<object?> Limited(EndpointFilterInvocationContext invocation, EndpointFilterDelegate next)
     {
         var limiter = invocation.HttpContext.RequestServices.GetRequiredService<SignInLimiter>();
-        // A browser signing in as the account it has signed in as before is counted by itself, so wrong passwords from its
-        // neighbours on the network don't stop it. For any other name it is counted with its address, like everyone.
+        // A browser signing in as an account it has signed in as before is counted on its own, so wrong passwords from other hosts on the network don't block it. For any other name it counts with its address.
         var http = invocation.HttpContext;
         var locks = http.RequestServices.GetRequiredService<SignInLocks>();
         var token = http.Request.Cookies[Known];
@@ -1049,7 +997,7 @@ public static class SignIn
         var browser = string.IsNullOrEmpty(typed) || typed.Length > MaxUsername ? null
             : locks.Browser(token, SignInLocks.Key(Local, typed)) ?? locks.Browser(token, SignInLocks.Key(Directory, typed));
         var from = browser is not null ? "browser:" + browser : ActivityLog.Address(http);
-        // The server itself is the way back in when everything else is locked: its tries are slowed by name, never stopped here.
+        // The server itself is the way back in when everything else is locked: its tries are slowed by name, never blocked here.
         if (OnServer(http))
         {
             return await next(invocation);
@@ -1088,7 +1036,7 @@ public static class SignIn
         string.IsNullOrWhiteSpace(server) || Uri.CheckHostName(server.Trim()) is UriHostNameType.Dns or UriHostNameType.IPv4 or UriHostNameType.IPv6
             ? null : "That is not a valid domain controller name.";
 
-    /// <summary>The domains accounts may sign in from: the one set up, the rest of its forest and the domains it trusts. Asked every ten minutes.</summary>
+    /// <summary>Domains accounts can sign in from: the configured one, the rest of its forest, and trusted domains. Cached 10 minutes.</summary>
     private static async Task<IReadOnlyList<string>> Allowed(IMemoryCache cache, IDirectory directory, string domain, CancellationToken stop) =>
         [.. (await Named(cache, directory, domain, stop)).Select(d => d.Name)];
 
@@ -1120,23 +1068,16 @@ public static class SignIn
         locked,
     }, statusCode: StatusCodes.Status429TooManyRequests);
 
-    /// <summary>
-    /// Whether the request comes from a browser on the server itself (AtServer.Here): its wrong passwords are counted apart
-    /// and never lock a name, so whoever can get to the server can always get in.
-    /// </summary>
+    /// <summary>True if the request comes from a browser on the server itself (AtServer.Here). Its wrong passwords are counted separately and never lock a name, so whoever can reach the server can always get in.</summary>
     private static bool OnServer(HttpContext context) => AtServer.Here(context);
 
-    /// <summary>Whose count a try for this name goes on: the server itself and a browser that has signed in as it before have their own.</summary>
+    /// <summary>Whose count a try for this name goes on: the server itself and a previously signed-in browser each have their own.</summary>
     private static Asker Asking(HttpContext context, SignInLocks locks, string key) =>
         OnServer(context) ? new(Here: true) : new(locks.Browser(context.Request.Cookies[Known], key));
 
     private const int UnknownDomain = 4; // a domain that won't say where it locks: one short of the usual five
 
-    /// <summary>
-    /// How many wrong passwords lock a domain account here: Rabbid Lab's own number, or one short of where the domain's
-    /// policy locks accounts itself when that comes sooner, so wrong passwords typed here stop before the domain locks the
-    /// account in Windows. A stricter policy set on the account alone isn't read. Asked every ten minutes.
-    /// </summary>
+    /// <summary>Wrong passwords before a domain account locks here: Rabbid Lab's own limit, or one short of the domain's lockout threshold if lower, so tries here stop before AD locks the account. Fine-grained policies aren't read. Cached 10 minutes.</summary>
     private static async Task<int> Most(IMemoryCache cache, IDirectory directory, string domain, int own, CancellationToken stop)
     {
         var threshold = await cache.GetOrCreateAsync($"signin.lockout:{domain}", async entry =>

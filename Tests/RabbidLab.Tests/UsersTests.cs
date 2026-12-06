@@ -7,10 +7,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// The user tools: Windows accounts on this server and on seats (through their clients), and Active Directory accounts
-/// as Rabbid Lab's own AD account. The seat here is played by the test, answering orders the way the client does.
-/// </summary>
+/// <summary>User tools: Windows accounts on this server and on Devices computers (through their clients), and AD accounts as Rabbid Lab's AD account. The computer here is played by the test, answering orders like the client does.</summary>
 public sealed class UsersTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-users-" + Guid.NewGuid().ToString("N"));
@@ -39,7 +36,7 @@ public sealed class UsersTests : IDisposable
 
     private static async Task<string> Error(HttpResponseMessage r) => (await Json(r)).GetProperty("error").GetString()!;
 
-    /// <summary>A computer that joined, was let in and checked in with the client version given; its own client for the server, over HTTPS unless asked.</summary>
+    /// <summary>A computer that joined, was approved and checked in with the given client version, plus an HTTP client acting as it (HTTPS unless asked otherwise).</summary>
     private async Task<(string Id, HttpClient Client)> Seat(HttpClient admin, string version = "0.4.0", bool letIn = true, bool https = true)
     {
         var joined = await Json(await app.CreateClient().PostAsJsonAsync("/api/clients/join", new { computer = "AMW-LT-022", os = "Windows 11 Pro", version }));

@@ -4,10 +4,7 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// A notification: somewhere alerts go, by its name. Email through Gmail, a mail server or Microsoft 365; a Discord,
-/// Teams or Slack webhook; an ntfy topic; or any webhook.
-/// </summary>
+/// <summary>A notification: a named place alerts go. Email (Gmail, SMTP, Microsoft 365), a Discord, Teams or Slack webhook, an ntfy topic, or any webhook.</summary>
 public sealed class Channel
 {
     public string Id { get; set; } = "";
@@ -24,10 +21,7 @@ public sealed class Channel
     /// <summary>For email: how it sends and to whom.</summary>
     public MailSettings? Mail { get; set; }
 
-    /// <summary>
-    /// The alerts it gets by their severity alone, whatever else they are sent to: critical (only Critical), warning
-    /// (Warning and Critical), info (every alert), or empty for none.
-    /// </summary>
+    /// <summary>Alerts it gets by severity alone: critical (Critical only), warning (Warning and Critical), info (all), or empty for none.</summary>
     public string Level { get; set; } = "";
 
     /// <summary>From before alert rules: whether new sensors started with it. The rules started from it once.</summary>
@@ -70,12 +64,12 @@ public interface IChannelSender
     Task<string?> Send(string kind, string url, MailNote note, CancellationToken stop);
 }
 
-/// <summary>The notifications in channels.json. Email moved in from mail.json, under its old id "email", so sensors kept it.</summary>
+/// <summary>Notifications in channels.json. Email moved in from mail.json under its old id "email", so sensors kept it.</summary>
 public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSender mail, IChannelSender sender, TimeProvider clock, Banners? banners = null)
 {
     public const string Email = "email";
 
-    /// <summary>The console's own banner: always there, never added, changed or deleted. An alert sent to it stays on every page until acknowledged.</summary>
+    /// <summary>The console banner: built in, can't be added, edited or deleted. An alert sent to it shows on every page until acknowledged.</summary>
     public const string Console = "console";
     public static readonly string[] Kinds = ["email", "discord", "teams", "slack", "ntfy", "webhook"];
     private const int Most = 30;
@@ -149,7 +143,7 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
     /// <summary>The severities, most serious first. A notification's level takes that severity and the ones before it.</summary>
     public static readonly string[] Levels = ["critical", "warning", "info"];
 
-    /// <summary>Sets which alerts it gets by severity alone: critical, warning, info, or empty for none. False when it or the level isn't one.</summary>
+    /// <summary>Sets which alerts it gets by severity: critical, warning, info, or empty. False if the id or level is invalid.</summary>
     public bool SetLevel(string id, string level)
     {
         lock (file.Gate)
@@ -213,7 +207,7 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
         }
     }
 
-    /// <summary>The email notifications, for what goes only by email (Settings, Reports): who each sends to, and whether it can.</summary>
+    /// <summary>Email notifications, for things that only go by email (Settings &gt; Reports): recipients, and whether it can send.</summary>
     public List<EmailNote> Emails()
     {
         lock (file.Gate)
@@ -222,7 +216,7 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
         }
     }
 
-    /// <summary>Every notification for a picker (Help requests): its id, kind, name, and where it goes (an email's addresses, or the kind).</summary>
+    /// <summary>Every notification for a picker (Help requests): id, kind, name, and where it goes (addresses for email, else the kind).</summary>
     public List<(string Id, string Kind, string Name, string Where)> Picks()
     {
         lock (file.Gate)
@@ -291,7 +285,7 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
         }
     }
 
-    // A notification from the form: the kind it is (a saved one keeps its kind), a name of its own, and where it sends.
+    // Builds a notification from the form: kind (a saved one keeps its kind), name, and where it sends.
     private (Channel? Channel, string? Problem) Build(ChannelForm form, Channel? old, List<Channel> all)
     {
         var kind = old?.Kind ?? (Kinds.Contains(form.Kind) ? form.Kind! : "");
@@ -390,10 +384,7 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
         return null;
     }
 
-    /// <summary>
-    /// An email to one person, through the first email notification that can send, with its server and sender. The answer
-    /// is why it didn't go, or null when it went.
-    /// </summary>
+    /// <summary>Emails one person through the first email notification that can send. Returns why it failed, or null.</summary>
     public Task<string?> SendTo(string address, MailNote note, CancellationToken stop)
     {
         MailSettings? m;
@@ -551,7 +542,7 @@ public sealed class ChannelSender : IChannelSender
     private static string Sections(AlertCard c, string bold, string bullet) =>
         string.Join("\n\n", c.Sections.Where(s => s.Items.Count > 0).Select(s => $"{bold}{s.Heading}{bold}\n" + string.Join("\n", s.Items.Select(i => $"{bullet}{(bold.Length > 0 ? Plain(i) : i)}"))));
 
-    /// <summary>The card in Discord's newer layout: a frame in the state's colour, the banner, the title and line, a divider, the sections and the footer.</summary>
+    /// <summary>Discord card (components layout): frame in the state's colour, banner, title and line, divider, sections, footer.</summary>
     public static object Discord(AlertCard c)
     {
         var parts = new List<object>
@@ -568,7 +559,7 @@ public sealed class ChannelSender : IChannelSender
         return new { username = Product.Lab, flags = 32768, components = new object[] { new { type = 17, accent_color = CardColour(c.Banner), components = parts } } };
     }
 
-    // What each service takes: Discord an embed, Slack blocks, Teams an Adaptive Card, a webhook plain JSON. With a card, laid out as one.
+    // Body per service: Discord embed, Slack blocks, Teams Adaptive Card, plain JSON for a webhook. With a card, laid out as one.
     public static object Body(string kind, MailNote note)
     {
         if (note.Card is { } card && kind is "discord" or "slack" or "teams")
@@ -716,7 +707,7 @@ public sealed class ChannelSender : IChannelSender
         }
     }
 
-    // ntfy's JSON publishing: the topic in the body, so names in any language arrive whole. With a card, its banner comes along.
+    // ntfy JSON publish: the topic goes in the body so non-ASCII names survive. A card's banner is attached.
     private static Task<HttpResponseMessage> Ntfy(string url, MailNote note, CancellationToken stop)
     {
         var u = new Uri(url);

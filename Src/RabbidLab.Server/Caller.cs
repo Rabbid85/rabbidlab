@@ -1,10 +1,6 @@
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Who an Active Directory request is for and the permission it took, for as long as that request runs. The directory
-/// tools read it to keep the request inside the person's roles: the OUs their roles cover (Roles.Reach) and nobody in a
-/// role in their tier or above (Roles.Outranking). None means Rabbid Lab itself is asking, and only the service account's scope counts.
-/// </summary>
+/// <summary>Who an AD request is for and the permission it used. Keeps the directory tools inside the person's roles: their OUs (Roles.Reach) and nobody at or above their tier (Roles.Outranking). None = Rabbid Lab itself.</summary>
 public sealed record Caller(Who Who, string Permission, Roles Roles)
 {
     private static readonly AsyncLocal<Caller?> Now = new();

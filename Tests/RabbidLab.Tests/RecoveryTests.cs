@@ -7,7 +7,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The recovery file: made under a passphrase, opened by nothing else, and restored into a new server that the lost server's computers then take for their own.</summary>
+/// <summary>The recovery file: made with a passphrase, opened by nothing else, and restored into a new server that the lost server's computers then accept.</summary>
 public sealed class RecoveryTests : IDisposable
 {
     private const string Passphrase = "correct horse battery staple";

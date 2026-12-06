@@ -3,12 +3,7 @@ using System.Security.Claims;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Active Directory and Windows accounts are asked about again every few minutes while their sessions last. One that was
-/// deleted or disabled, whose password was changed or reset, or that is in none of the roles any more is signed out, and a
-/// change in its groups changes what the session may do. Rabbid Lab's own accounts don't need this: they're checked on
-/// every request. When the domain or Windows can't be asked, the session goes on as it was.
-/// </summary>
+/// <summary>AD and Windows accounts are rechecked every few minutes during a session. Deleted, disabled, password changed or no longer in a role = signed out. If the domain can't be asked, the session carries on.</summary>
 public sealed class AccountChecks(IDirectory directory, IWindowsAccounts windows, IDomainFinder finder, Accounts accounts, Roles roles, SignInLocks locks, TimeProvider clock)
 {
     public static readonly TimeSpan Every = TimeSpan.FromMinutes(5);

@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>Someone's authenticator app: its secret (encrypted), since when, and the last code taken, so a code works once.</summary>
+/// <summary>A user's authenticator: secret (encrypted), enrolled since, and the last code used, so a code works once.</summary>
 public sealed class MfaEntry
 {
     public string Source { get; set; } = "";
@@ -38,18 +38,14 @@ public enum MfaAnswer
     Wait,
 }
 
-/// <summary>
-/// Multi-factor authentication: a code from an authenticator app (Totp.cs) after the password, required for everyone.
-/// Secrets are kept in mfa.json in the data folder, encrypted. Five wrong codes for one person in ten minutes, then they
-/// wait. A reset (Datto's way) leaves a one-time code the person needs, with their password, to set it up again.
-/// </summary>
+/// <summary>MFA: an authenticator code (Totp.cs) after the password, required for everyone. Secrets are in mfa.json, encrypted. Five wrong codes in 10 minutes, then a wait. A reset leaves a one-time code the user needs, with their password, to enrol again.</summary>
 public sealed class Mfa(DataFolder folder, SettingsStore secrets, TimeProvider clock)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private static readonly TimeSpan DraftLife = TimeSpan.FromMinutes(10);
     private readonly JsonFile<MfaFile> file = folder.Json<MfaFile>("mfa.json", Json);
     private readonly Limiter limiter = new(5, clock);
-    // Secrets being set up from Settings, by person, until the first code confirms them. Kept encrypted, like mfa.json.
+    // Secrets being enrolled from Settings, per person, until the first code confirms them. Encrypted, like mfa.json.
     private readonly Dictionary<string, (string Secret, DateTimeOffset Until)> drafts = [];
 
     private Lock gate => file.Gate;
@@ -104,7 +100,7 @@ public sealed class Mfa(DataFolder folder, SettingsStore secrets, TimeProvider c
         return secret;
     }
 
-    /// <summary>Turns it on with the secret from Begin, once a code from the app shows the app has it. Null when there's nothing being set up.</summary>
+    /// <summary>Enables MFA with the secret from Begin once a code proves the app has it. Null if nothing is being enrolled.</summary>
     public MfaAnswer? Confirm(Who who, string? code)
     {
         string secret;
@@ -172,11 +168,7 @@ public sealed class Mfa(DataFolder folder, SettingsStore secrets, TimeProvider c
     public static readonly TimeSpan ResetLife = TimeSpan.FromHours(24);
     private const string ResetLetters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I to misread
 
-    /// <summary>
-    /// A lost phone: takes their app off and gives the one-time code that setting it up again takes, shown to whoever reset
-    /// it once and kept only as a hash. Good once, for 24 hours. A newer reset replaces an older one. One that ran out
-    /// stays: the account is closed until it is reset again (ResetExpired).
-    /// </summary>
+    /// <summary>Lost phone: removes their authenticator and returns a one-time code to enrol again. Stored as a hash, single use, valid 24 hours. An expired one leaves the account closed until reset again (ResetExpired).</summary>
     public string Reset(string source, string username)
     {
         var raw = RandomNumberGenerator.GetString(ResetLetters, 12);
@@ -273,14 +265,10 @@ public sealed class Mfa(DataFolder folder, SettingsStore secrets, TimeProvider c
     private static string Key(string source, string username) => $"{source}:{username.ToLowerInvariant()}";
 }
 
-/// <summary>
-/// A sign-in whose password was right, waiting for its code (or for the app to be set up, with the secret to set up,
-/// encrypted). Keys: what the name's wrong passwords and codes are counted under (SignInLocks), the account's own first.
-/// Notice: past the code and waiting for the Use at your own risk notice (RiskNotice.cs); such a ticket takes no code.
-/// </summary>
+/// <summary>A sign-in with the right password, waiting for its code (or enrolment). Keys: what wrong passwords and codes are counted under (SignInLocks). Notice: waiting on the risk notice (RiskNotice.cs); takes no code.</summary>
 public sealed record PendingSignIn(ClaimsPrincipal Principal, string Name, string? Secret, DateTimeOffset Until, IReadOnlyList<string> Keys, NoticeStep? Notice = null);
 
-/// <summary>Sign-ins between the password and the code, by a ticket only the page that typed the password has. Ten minutes each.</summary>
+/// <summary>Sign-ins between password and code, keyed by a ticket only the page that sent the password has. 10 minutes each.</summary>
 public sealed class PendingSignIns(TimeProvider clock, SettingsStore secrets)
 {
     /// <summary>The secret being set up, opened only to check the code with; null when there's none or it can't be opened.</summary>
@@ -328,10 +316,7 @@ public sealed class PendingSignIns(TimeProvider clock, SettingsStore secrets)
     }
 }
 
-/// <summary>
-/// MFA for the person signed in (Settings, Account): whether it's on, setting it up and turning it off. And for others:
-/// an admin clears someone's, so they set it up again. Requiring it is a role's own switch (RolesApi.cs).
-/// </summary>
+/// <summary>MFA for the signed-in user (Settings &gt; Account): status, enrol, turn off. For others: an admin resets it so they enrol again. Requiring it is a per-role switch (RolesApi.cs).</summary>
 public static class MfaApi
 {
     public const string WrongCode = "The code is incorrect. Codes change every 30 seconds. Enter the code your authenticator app shows now.";
@@ -348,7 +333,7 @@ public static class MfaApi
 
     public static void MapMfaApi(this WebApplication app)
     {
-        // Theirs, and for anyone who manages roles, how many administrators have it: with one, a lost phone means the server.
+        // Their own status and, for people who manage roles, how many administrators have MFA: with only one, a lost phone means going to the server.
         app.MapGet("/api/mfa", (HttpContext context, Mfa mfa, Roles roles) =>
         {
             var who = Who.Of(context.User);
@@ -410,8 +395,7 @@ public static class MfaApi
             }
         });
 
-        // Someone else's, for a lost phone (Datto's way): their app stops working, and the answer is a one-time code to give
-        // them. At their next sign-in they need it, with their password, to set up a new app.
+        // Resets someone else's MFA for a lost phone: their authenticator stops working and the response is a one-time code to give them. At next sign-in they need it, with their password, to enrol a new app.
         app.MapPost("/api/mfa/reset", (MfaResetForm form, HttpContext context, Mfa mfa, Roles roles, Confirmations confirm, ActivityLog log) =>
         {
             if ((Access.RefuseUnless(context, Permissions.AccessMfa) ?? confirm.Refuse(context)) is { } refused)
@@ -441,11 +425,7 @@ public static class MfaApi
         });
     }
 
-    /// <summary>
-    /// --reset-mfa username: resets that account's MFA, for when its phone is gone and nobody else can, and prints the
-    /// one-time code it needs to set up a new app. Run it on the machine Rabbid Lab is on, as an administrator (in Docker,
-    /// with docker exec). The exit code, or null to run.
-    /// </summary>
+    /// <summary>--reset-mfa username: resets that account's MFA when the phone is gone and nobody else can, and prints the one-time code. Run on the Rabbid Lab machine as admin (docker exec in Docker). Returns the exit code, or null to start normally.</summary>
     public static int? ResetMfaCommand(this WebApplication app, string[] args)
     {
         var at = Array.IndexOf(args, "--reset-mfa");

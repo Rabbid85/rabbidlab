@@ -1,7 +1,4 @@
-// Sync (Directory): every domain controller with every other, then Microsoft 365 through Entra Connect (SyncRun.cs).
-// The page: Sync all, Sync DCs and Sync Microsoft 365 with Delta or Full (the last two only where Entra Connect was found
-// in the domain), then two grids (grid.js): each DC and Microsoft 365 with the flask and its line, and every change seen,
-// newest first. Every row opens the side panel, where a failure says why and can retry.
+// Sync (Directory): every DC with every other, then Microsoft 365 through Entra Connect (SyncRun.cs). Buttons: Sync all, Sync DCs, Sync Microsoft 365. Two grids (grid.js): each DC with its progress, and every change seen. A row opens the side panel.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, panel, toast, get, send, when, where, head, clock: time, count: plural, section, none, qa } = R;
@@ -23,14 +20,13 @@
   const dcNames = () => (data?.dcs || []).map((d) => d.name);
   const missingSomewhere = (c) => dcNames().some((n) => c.places[n] === 'pending');
 
-  // The flask fills with the part's progress, then gives way to a tick or a cross; the line along the row's foot does the same.
+  // The flask fills with progress, then becomes a tick or a cross. The line along the row's bottom does the same.
   const flask = (id) => {
     return `<span class="sy-ind"><svg class="fk-svg" viewBox="0 0 24 24"><defs><clipPath id="${id}"><path d="${FLASK_IN}"/></clipPath></defs><g clip-path="url(#${id})">`
       + `<rect class="fk-liq" x="0" y="0" width="24" height="24"/><circle class="fk-b" cx="10.6" cy="19" r="1"/><circle class="fk-b b2" cx="13.6" cy="19.4" r=".8"/></g><path class="fk-glass" d="${FLASK}"/></svg>`
       + `${svg('check', 'sy-ok')}${svg('x', 'sy-bad')}</span>`;
   };
-  // A sync can finish between two answers, so the flask creeps up on its own while a row waits or runs, and a row that
-  // has just finished fills to the top before the tick takes its place.
+  // A sync can finish between two polls, so the flask creeps up by itself while a row waits or runs, and a row that just finished fills to the top before the tick replaces it.
   const paint = (el, part, label) => {
     clearTimeout(Number(el.dataset.done || 0));
     const was = el.dataset.s;
@@ -56,7 +52,7 @@
     show(part.s, going ? Math.max(part.s === 'run' ? part.f : 0, creep) : ['ok', 'bad'].includes(part.s) ? part.f : 0);
   };
 
-  // --- Drawing ------------------------------------------------------------------------------------------------------
+  // --- Drawing ---
   const drawHero = () => {
     const changes = data.changes || [];
     const waiting = changes.filter(missingSomewhere).length;
@@ -64,8 +60,7 @@
     $('sync-state').textContent = data.running ? 'Sync in progress.' : waiting ? `${plural(waiting, 'change')} pending replication.` : 'All domain controllers are in sync.';
     $('sync-n-waiting').textContent = String(waiting);
     $('sync-n-dcs').textContent = `${reachable} of ${data.dcs.length}`;
-    // What the check for a sync to Entra ID found in the domain (SyncScan.cs EntraSync): Entra Connect, with when it last
-    // synced from here; Entra Cloud Sync, which runs by itself; or neither.
+    // What the check for a sync to Entra ID found (SyncScan.cs EntraSync): Entra Connect with its last sync time, Entra Cloud Sync (runs by itself), or neither.
     const kind = data.entra?.kind || '';
     $('sync-lead').textContent = kind === 'connect' ? 'Replicate changes between your domain controllers and sync to Microsoft 365.'
       : kind === 'cloud' ? 'Replicate changes between your domain controllers. Entra Cloud Sync sends them to Microsoft 365.' : 'Replicate changes between your domain controllers.';
@@ -94,9 +89,8 @@
       + (type === 'full' && data.m365 ? `<p class="sy-info">${svg('alert')}<span>A <b>full sync</b> re-imports every object from AD and Entra ID and re-applies every sync rule. It can take minutes on a small domain or hours on a large one, and other syncs wait until it finishes. Use it after changing sync rules or filtering, or when sync is stuck.</span></p>` : '');
   };
 
-  // --- The two lists, as grids (grid.js) ----------------------------------------------------------------------------
-  // The domain controllers, and Microsoft 365 where Entra Connect was found. The flask and the row's line are painted
-  // after the grid has drawn, so a row is not drawn again while its sync runs.
+  // --- The two lists, as grids (grid.js) ---
+  // The DCs, and Microsoft 365 where Entra Connect was found. The flask and the row's line are painted after the grid draws, so a row isn't redrawn while its sync runs.
   const has1 = (p) => p === 'origin' || p === 'ok';
   const ms = (iso) => new Date(iso).getTime();
   const dcPicked = new Set();
@@ -110,8 +104,7 @@
     { key: 'where', label: 'Where', w: 260, on: true, get: (r) => r.where },
     { key: 'state', label: 'State', w: 340, on: true, get: (r) => r.label, word: (r) => r.label, cell: () => '<span class="sy-st"><span class="sy-lab"></span></span>' },
   ];
-  // Every change in the window: a copy made from here, or a change that reached every DC without one (where it was
-  // made, what it is, how many DCs have it).
+  // Every change in the window: a copy made from here, or a change that reached every DC without one (where it was made, what it is, how many DCs have it).
   const feedList = () => {
     const names = dcNames();
     const copied = new Set((data.feed || []).map((e) => e.change));
@@ -202,7 +195,7 @@
     else mark('');
   };
 
-  // --- The side panel -----------------------------------------------------------------------------------------------
+  // --- The side panel ---
   let openKey = '';
   const changeList = (list, place) => `<div class="dw-list">${list.map((c) => `<div class="mrow"><span class="pic small">${svg(ICON[c.kind] || 'list')}</span>`
     + `<div class="two"><b>${esc(c.name)}</b><small>${esc(`${c.what} on ${c.on || 'an unknown DC'} at ${at(c.at)}`)}</small></div>`
@@ -282,10 +275,9 @@
   };
   const mark = (key) => document.querySelectorAll('#page-sync [data-sy-open]').forEach((r) => r.classList.toggle('on', r.dataset.syOpen === key));
 
-  // --- Reading and syncing ------------------------------------------------------------------------------------------
+  // --- Reading and syncing ---
   const stopPolling = () => { clearTimeout(timer); timer = null; };
-  // Asked again while the page is open: every second while a sync runs, so each step shows as it lands, and every 8 seconds
-  // otherwise, so a change made anywhere shows up here by itself. Only an answer that differs is drawn.
+  // Polled while the page is open: every second during a sync, so each step shows as it happens, and every 8 seconds otherwise. Only a response that differs is drawn.
   const again = (ms) => { if (where()[0] === 'sync' && !document.hidden) timer = setTimeout(() => load(), ms); };
   let drawn = '';
   const load = async (fresh = false) => {

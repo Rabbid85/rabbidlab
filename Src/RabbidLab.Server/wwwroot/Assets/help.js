@@ -1,6 +1,4 @@
-// Settings, Help requests (HelpRequests.cs): Ask IT for help in the client on computers. Whether it shows, how to reach IT,
-// the notifications a request goes to (chips, and Add for more), Alert history too, the subject, what's sent, a preview of
-// the email IT gets, and a test. Each change is saved as it's made.
+// Settings > Help requests (HelpRequests.cs): Ask IT for help in the client. Whether it shows, how to reach IT, where a request goes (chips, plus Add), Alert history, the subject, what is sent, a preview of the email, and a test. Each change saves at once.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has: can } = R;
@@ -87,7 +85,7 @@
         b.disabled = false;
       }
     });
-    // The email as it arrives: from the lab, the subject filled in, who and which computer, what they wrote, the details, two screens.
+    // Email preview: from the lab, subject filled in, who and which computer, their text, the details, two screens.
     $('hr-preview').addEventListener('click', () => {
       const app = R.app();
       const to = s.to.map((id) => note(id)).filter((n) => n?.kind === 'email').map((n) => n.where).join(', ') || 'Your help desk';

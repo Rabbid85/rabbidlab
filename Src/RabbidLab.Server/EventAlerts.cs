@@ -7,12 +7,7 @@ using System.Threading.Channels;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Something that can happen and be alerted on: its area and name, the fixed settings it takes (computers, after, percent),
-/// the fields its conditions can test, its usual severity, how Alert me says it about one user (null when it isn't about a
-/// user), why it can't be alerted on yet (null when it can), where it's read from, the happening it counts (Of, when it's
-/// a way of counting another) with a flag it needs (new, hours), and how it counts to start with.
-/// </summary>
+/// <summary>An event that can be alerted on: area, name, fixed settings, condition fields, default severity, Alert me wording, why it can't be alerted on yet (null if it can), source, the event it counts (Of), and default count.</summary>
 public sealed record AlertEvent(string Id, string Area, string Name, string[] Fixed, string[] Fields, string Severity, string? User = null, string? NotYet = null,
     string? Note = null, string? Of = null, string? Flag = null, int Times = 1, int Minutes = 10, string Per = "account", string Distinct = "");
 
@@ -189,7 +184,7 @@ public sealed class EventRule
     /// <summary>A people workflow to run on the user it's about, once someone approves it on the fired alert.</summary>
     public string? Workflow { get; set; }
 
-    /// <summary>Where it came from: builtin (there to start with), new (New alert), list (Everything that can happen) or user (Alert me).</summary>
+    /// <summary>Origin: builtin, new (New alert), list (Everything that can happen) or user (Alert me).</summary>
     public string From { get; set; } = "new";
     public string By { get; set; } = "";
     public DateTime Made { get; set; }
@@ -212,7 +207,7 @@ public sealed class EventRulesFile
     public bool Programs { get; set; }
 }
 
-/// <summary>An alert that went off: what happened, where it went, whether someone has looked, and a workflow waiting for approval.</summary>
+/// <summary>A fired alert: what happened, where it went, whether it has been seen, and a workflow awaiting approval.</summary>
 public sealed class FiredAlert
 {
     public string Id { get; set; } = "";
@@ -245,11 +240,7 @@ public sealed class FiredFile
     public List<FiredAlert> Fired { get; set; } = [];
 }
 
-/// <summary>
-/// What happened, as the detectors hand it over: the happening, its words, the account or object it was about, and what
-/// conditions look at (group, kind of object, computer and its Windows, address, why it failed, who made it), when it
-/// happened, and flags from what was learned (new, hours).
-/// </summary>
+/// <summary>An event from a detector: event id, title and text, the account or object, what conditions test (group, object kind, computer and OS, address, failure reason, who did it), when, and flags (new, hours).</summary>
 public sealed record AlertFact(string Event, string Title, string Text, string? Subject = null, string? SubjectName = null, string? Group = null, string? What = null,
     string? Computer = null, string? Os = null, string? Address = null, string? Reason = null, string? By = null, DateTime? At = null, string? Flags = null, string? Program = null);
 
@@ -263,12 +254,7 @@ public sealed record ApprovalForm(string? State, string? Run);
 
 public sealed record LearningForm(int? Days);
 
-/// <summary>
-/// The alerts (alert-rules.json) and every one that went off (alerts-fired.json). What happened comes in from the activity
-/// log, the domain controllers' Security logs (directory changes and sign-ins), and a look at the devices every 30 seconds
-/// (EventAlertWorker). A rule that matches sends to its notifications and to the ones that get every alert of its severity, or holds it for quiet hours.
-/// Only what happened in the last 15 minutes can set one off: older events, as the first read of a log brings, only teach.
-/// </summary>
+/// <summary>Alert rules (alert-rules.json) and fired alerts (alerts-fired.json). Events come from the activity log, the DCs' Security logs and a device check every 30 seconds. Only events from the last 15 minutes can fire.</summary>
 public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider clock)
 {
     public static readonly TimeSpan Recent = TimeSpan.FromMinutes(15);
@@ -524,7 +510,7 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
         return null;
     }
 
-    // --- Matching: what happened, who or what it was about, the fixed settings and the conditions --------------------
+    // --- Matching ---
 
     /// <summary>Whether a rule is waiting for this.</summary>
     public static bool Matches(EventRule r, AlertFact f)
@@ -601,7 +587,7 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
     // Whether a rule is for one program, or some, by name; one with no such condition is for any program.
     private static bool Names(EventRule r) => r.Conditions.Any(c => c.Field == "program" && c.Op is "is" or "oneof");
 
-    // The rules waiting for this. For a watched program, an alert that names it takes the place of the one for any program.
+    // Rules waiting for this event. For a watched program, a rule naming it replaces the any-program rule.
     private List<EventRule> Waiting(AlertFact fact)
     {
         var waiting = Rules().Where(r => Matches(r, fact)).ToList();
@@ -629,7 +615,7 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
 
     private static readonly Dictionary<string, string> Plural =new() { ["account"] = "accounts", ["address"] = "addresses", ["computer"] = "computers" };
 
-    /// <summary>Something happened: every rule waiting for it goes off once its count is reached. Too old to set one off: nothing. How many went off.</summary>
+    /// <summary>An event happened: each waiting rule fires once its count is reached. Too old = nothing. Returns how many fired.</summary>
     public async Task<int> Handle(AlertFact fact, CancellationToken stop)
     {
         var at = fact.At ?? Now;
@@ -788,10 +774,7 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
         return failed.Count == 0 ? null : string.Join(" · ", failed);
     }
 
-    /// <summary>
-    /// A look at the devices: a computer that stopped checking in, a disk that's nearly full, and updates missing, for each
-    /// rule; each alerts once, and again only after it was over. An update that didn't install comes from the update engine.
-    /// </summary>
+    /// <summary>Device check per rule: a computer stopped checking in, a disk nearly full, updates missing. Each alerts once, and again only after it cleared. Failed updates come from the update engine.</summary>
     public async Task Poll(IReadOnlyList<Client> clients, Func<string, DeviceInventory?> inventory, CancellationToken stop)
     {
         var seen = new HashSet<string>();
@@ -861,7 +844,7 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
 
     private static string NewId() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(6)).ToLowerInvariant();
 
-    // --- What the activity log and the domain controllers say happened ---------------------------------------------------
+    // --- Events from the activity log and the DCs ---
 
     /// <summary>An activity log entry as something an alert can be about, or null when none is.</summary>
     public static AlertFact? FromActivity(ActivityEntry e)
@@ -893,13 +876,13 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
         };
     }
 
-    // A job, a tool, a wake-up, a WMI query, or a network block that someone ran on a computer and that went through.
+    // A job, tool, wake-up, WMI query or network block someone ran on a computer, that succeeded.
     private static bool OnComputer(ActivityEntry e) => e.Result != "failed" && e.By != Product.Title && !e.By.StartsWith("The client on ", StringComparison.Ordinal)
         && (e.Action is "job.run" or "job.cancel" or "client.block" or "client.unblock" or "devices.wake" or "devices.wmi" || e.Action.StartsWith("tools.", StringComparison.Ordinal));
 
     private static readonly Dictionary<string, string> KindWord = new() { ["user"] = "user", ["group"] = "group", ["computer"] = "computer", ["ou"] = "OU" };
 
-    /// <summary>Directory changes from the AD audit: group members, deletes, new objects, accounts turned off or on, and changes made outside Rabbid Lab.</summary>
+    /// <summary>Directory changes from the AD audit: group membership, deletes, new objects, accounts disabled or enabled, and changes made outside Rabbid Lab.</summary>
     public static List<AlertFact> FromAudit(IReadOnlyList<AuditEntry> entries, string? service)
     {
         var list = new List<AlertFact>();
@@ -938,10 +921,10 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
         return list;
     }
 
-    // Whether userAccountControl says the account is off (bit 2), from the value written down; null when there's no number.
+    // True if userAccountControl has ACCOUNTDISABLE (bit 2). Null if the value isn't a number.
     private static bool? Off(List<string> values) => values.Count > 0 && int.TryParse(values[0], out var flags) ? (flags & 2) != 0 : null;
 
-    // Why a Kerberos (hex) or NTLM (NTSTATUS) sign-in failed, in words; null for codes that aren't a person's sign-in failing.
+    // Kerberos (hex) and NTLM (NTSTATUS) failure codes in words. Codes that aren't a user's failed sign-in are left out.
     private static readonly Dictionary<string, (string Event, string Why)> Failures = new(StringComparer.OrdinalIgnoreCase)
     {
         ["0x18"] = ("ad.signin.fail", "Wrong password"), ["0x6"] = ("ad.signin.fail", "No such account"), ["0x12"] = ("ad.signin.disabled", "The account is disabled, expired or locked out"),
@@ -952,17 +935,7 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
 
     private static string? Ip(string? address) => address is null ? null : address.StartsWith("::ffff:", StringComparison.OrdinalIgnoreCase) ? address[7..] : address is "::1" or "-" ? null : address;
 
-    /// <summary>
-    /// Sign-ins from the domain controllers' Security logs: lockouts (4740), Kerberos tickets that were or weren't given
-    /// (4768), pre-authentication that failed (4771) and NTLM that failed (4776). Computer accounts are left out. A
-    /// sign-in that worked is ad.signin, where name says which computer the address is.
-    /// A first ticket (4768) alone is not a sign-in: Windows asks for a new one by itself, for someone who has been
-    /// signed in all along ("my son is literally just playing his game on that computers... make sure it's actual sign
-    /// ins, not rechecks"). Someone signing in, at the keyboard, by Remote Desktop or unlocking, is also given a ticket
-    /// for the computer they are on (4769, which the collector asks for round each first ticket). Which computer an
-    /// address is, the tickets it asks for as itself say; failing that isAt does (the name looked up). A sign-in's several
-    /// first tickets are one sign-in.
-    /// </summary>
+    /// <summary>Sign-ins from DC Security logs (4740, 4768, 4771, 4776). Computer accounts are skipped. A TGT alone isn't a sign-in (Windows renews them), so a real one is confirmed by the service ticket for the user's computer (4769).</summary>
     public static List<AlertFact> FromSignIns(IReadOnlyList<SecurityEvent> events, Func<string, string?> name, Func<string, string, bool>? isAt = null)
     {
         var list = new List<AlertFact>();
@@ -1045,11 +1018,7 @@ public sealed class LearningFile
     public Dictionary<string, LearnedAccount> Accounts { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
-/// <summary>
-/// The computers and hours each account usually signs in from (signin-learning.json), learned from its sign-ins. A
-/// sign-in is unusual once the account has been learned for the learning period: on a computer it hasn't used in that
-/// time, or at an hour that has had fewer than one in fifty of its sign-ins. Kept in memory and saved every few minutes.
-/// </summary>
+/// <summary>The computers and hours each account normally signs in from (signin-learning.json). After the learning period a sign-in is unusual if it is from a computer not used in that time, or at an hour with under 2% of the account's sign-ins. Held in memory, saved every few minutes.</summary>
 public sealed class SignInLearning(DataFolder folder, TimeProvider clock)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -1143,7 +1112,7 @@ public sealed class SignInLearning(DataFolder folder, TimeProvider clock)
     }
 }
 
-/// <summary>Feeds the alerts what happens: the activity log and the Security logs as they come, and the devices and updates every 30 seconds.</summary>
+/// <summary>Feeds events to the alerts: the activity log and Security logs as they arrive, devices and updates every 30 seconds.</summary>
 public sealed class EventAlertWorker(EventAlerts alerts, SignInLearning learning, ActivityLog activity, AuditCollector audit, IAuditDirectory ad, Clients clients,
     Inventories inventories, RabbidLab.Updater.UpdateEngine updates, ILogger<EventAlertWorker> log) : BackgroundService
 {
@@ -1152,7 +1121,7 @@ public sealed class EventAlertWorker(EventAlerts alerts, SignInLearning learning
     // A computer's name for an address: the client there, else the address itself.
     private string? Place(string ip) => clients.All().FirstOrDefault(c => c.Address == ip)?.Computer;
 
-    // Whether a computer is the one at an address, by looking its name up; each name is looked up once in ten minutes.
+    // True if a computer is the one at an address, by resolving its name. Each name is cached for 10 minutes.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime At, System.Net.IPAddress[] Ips)> looked = new(StringComparer.OrdinalIgnoreCase);
 
     private bool IsAt(string computer, string ip)

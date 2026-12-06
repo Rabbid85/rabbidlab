@@ -1,5 +1,4 @@
-// Org chart (#org) and Attribute browser (#attrs/<place>/<object>, each a DN, encoded), read as Rabbid Lab's own AD
-// account. console.js shares its helpers as window.RabbidLab, and users.js the service account setup card.
+// Org chart (#org) and Attribute browser (#attrs/<place>/<object>, each an encoded DN), read as Rabbid Lab's AD account. console.js shares helpers as window.RabbidLab; users.js provides the service account setup card.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, say, initials, closeX, section } = R;
@@ -11,17 +10,11 @@
     return ad;
   };
 
-  // --- Org chart -----------------------------------------------------------------------------------------------------
-  // NorthStack AD's chart, brought over: the organization drawn as a small city seen at an angle. Each person is a
-  // building on its own slab (managers taller, with their initials on a sign), each manager's team stands on a platform,
-  // and lines along the ground join them. Reporting lines come from each person's Manager in Active Directory; By
-  // department groups people by Department, which works with no managers set. Clicking someone traces their line to the
-  // top in the accent colour and opens them in the side panel. Drag to move, scroll or the buttons to zoom, Find goes
-  // to a person, and the chart downloads as a picture. Enabled accounts only.
+  // --- Org chart ---
+  // The organisation drawn as a small isometric city: a building per person, each manager's team on a platform. Reporting lines come from Manager in AD; By department groups by Department. Drag to pan, scroll to zoom. Enabled accounts only.
 
   let people = null;
-  // mode: chart (reporting lines) or departments. focus: whose line is shown on its own ('' for everyone), and which
-  // teams are open in it. view: where the chart was moved and zoomed to. o: who reports to whom (orgPeople).
+  // mode: chart (reporting lines) or departments. focus: whose line is shown alone ('' = everyone) and which teams are open in it. view: pan and zoom. o: who reports to whom (orgPeople).
   const org = { mode: 'chart', o: null, expanded: null, selected: '', view: null, fitted: '', scene: null, focus: '', focusOpen: new Set() };
   const ISO = { k: 84, c: Math.cos(Math.PI / 6), s: 0.5 };
   const LAY = { nodeW: 170, level: 250, bus: 112, gap: 36, slab: 0.42 };
@@ -32,7 +25,7 @@
   const keyOf = (dn) => String(dn || '').toLowerCase();
   const nameOf = (u) => u.name || u.username;
 
-  // Who reports to whom: the top of each line (no manager, with people reporting to them), and how many have neither.
+  // Who reports to whom: the top of each line (no manager, has reports), and how many have neither.
   const orgPeople = () => {
     const users = people;
     const byDn = new Map(users.map((u) => [keyOf(u.dn), u]));
@@ -65,7 +58,7 @@
     return { users, byDn, kids, bossOf, tops, alone: users.filter((u) => !reached.has(keyOf(u.dn))).length };
   };
 
-  // A platform of people: how many across and deep, its size on screen, and where each stands on it (back row first).
+  // A platform of people: columns and rows, its on-screen size, and where each person stands (back row first).
   const teamSize = (n, most) => {
     const cols = Math.min(most, Math.ceil(Math.sqrt(n)));
     return { cols, rows: Math.ceil(n / cols) };
@@ -82,8 +75,7 @@
     };
   };
 
-  // Reporting lines: each manager above their people. The people with no reports of their own stand on a platform
-  // below them (up to six across), and each manager who reports to them is beside it, laid out the same way.
+  // Reporting lines: each manager above their people. People with no reports stand on a platform below (up to six across); each manager who reports to them is beside it, laid out the same way.
   const orgLines = (o, opened = null) => {
     if (!opened && !org.expanded) {
       // At first: the top two levels, or everyone in a small organization.
@@ -152,8 +144,7 @@
     return scene;
   };
 
-  // By department: a platform for each department (largest first), its people in rows of up to eight, the platforms in
-  // rows across, each named below.
+  // By department: a platform per department (largest first), people in rows of up to eight, platforms in rows, each named below.
   const orgDepartments = (o) => {
     const groups = new Map();
     o.users.forEach((u) => {
@@ -186,8 +177,7 @@
     return scene;
   };
 
-  // One person's reporting line: each of their managers in turn from the top down, then them and their direct reports
-  // (one of those with a team of their own shows it closed, to open). The whole organization, cut down to that.
+  // One person's reporting line: their managers from the top down, then them and their direct reports (a report with a team shows it collapsed). The whole org, cut down to that.
   const orgLine = (o, key) => {
     const chain = [];
     const seen = new Set();
@@ -365,7 +355,7 @@
     }
   };
 
-  // The selected person in the side panel: who they are, who they report to and who reports to them. again: left where it is.
+  // The selected person in the side panel: who they are, their manager and their reports. again: keep the panel where it is.
   const drawPerson = (again = false) => {
     const o = org.o;
     const u = org.selected && o?.byDn.get(org.selected);
@@ -425,8 +415,7 @@
   // Going to someone: within one line shown on its own, theirs; otherwise wherever they are on the chart.
   const orgGo = (key) => (org.mode === 'chart' && org.focus && key !== org.focus ? orgFocus(key) : orgReveal(key));
 
-  // Find: the first few people whose name, username, title or department has every word typed. Picking one shows their
-  // line on Reporting lines, or goes to them on By department.
+  // Find: the first few people whose name, username, title or department contains every word typed. Picking one shows their line (Reporting lines) or jumps to them (By department).
   let matches = [];
   const orgFind = () => {
     const words = $('org-find').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -447,8 +436,7 @@
     if (e.key === 'Escape') $('org-matches').hidden = true;
   });
 
-  // Downloads: the whole chart in the console's colours, as SVG or as a PNG at twice the size. Styles come from the
-  // style sheet, so each shape is given the ones it was drawn with before the copy leaves the page.
+  // Download the whole chart in the console's colours as SVG or 2x PNG. Styles come from the style sheet, so each shape's computed styles are inlined before the copy leaves the page.
   const orgExport = (kind) => {
     const drawn = $('org-svg');
     if (!org.scene?.nodes.length) return;
@@ -643,7 +631,7 @@
       say('org-problem', err.message);
     }
   };
-  // While it's open: the people every minute, drawn again only when what the chart shows changed. Where it's moved to stays.
+  // While open: reload people every minute and redraw only if what the chart shows changed. Pan and zoom are kept.
   R.live({
     page: () => R.where()[0] === 'org',
     hold: () => !org.o || !ad?.state,
@@ -660,7 +648,7 @@
     areas: () => [$('org-stage')],
   });
 
-  // --- Attribute browser -------------------------------------------------------------------------------------------
+  // --- Attribute browser ---
 
   let place = null; // what's in the place shown on the left
   let placeAt = null; // the DN it was asked for ('' is the top of the domain)
@@ -716,7 +704,7 @@
     if (a.dataset.dn === object?.dn) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  // Find anything in the domain by name: while the box has something in it, what matches shows in place of the tree.
+  // Find anything in the domain by name: while the box has text, matches replace the tree.
   let finding = '';
   let findTimer = null;
   let findAsk = 0;
@@ -750,8 +738,7 @@
       }
     }, 250);
   });
-  // Every attribute it may have, with its type; Hide empty shows only the ones with a value. Each has a menu (its …
-  // button, or a right-click) to copy it and, where the service account may write it, Edit… and Clear value, as ADSI Edit.
+  // Every attribute the object may have, with its type; Hide empty shows only ones with a value. Each has a menu (its button or right-click) to copy it and, where the service account can write it, Edit and Clear value, like ADSI Edit.
   const drawObject = () => {
     if (!object) return;
     const find = $('at-find').value.trim().toLowerCase();
@@ -929,8 +916,7 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 4000);
   };
   $('at-export').addEventListener('click', () => { if (object) exportAttrs(object); });
-  // The AD side panel's Attributes tab (users.js) uses the same menu, Edit… and Export, on the object it shows.
-  // Why nothing on an object can be edited (the scope, the role or the service account's rights), or '' when something can.
+  // The AD side panel's Attributes tab (users.js) uses the same menu, Edit and Export. locked(): why nothing on an object can be edited (scope, role or the service account's rights), or '' if something can.
   const locked = (o) => (!R.has('ad.attributes') || o.attributes.some((a) => a.editable) ? ''
     : o.attributes.map((a) => a.why).find((w) => w && /scope|roles|service account/i.test(w)) || '');
   R.attrs = { menu: openMenu, export: exportAttrs, locked, href: (dn) => `#attrs/${enc(parentOf(dn))}/${enc(dn)}` };
@@ -941,7 +927,7 @@
     const n = ++asking;
     say('at-problem', '');
     $('at-setup').hidden = true;
-    // Placeholders until it's read: the way down, the tree and the attributes the first time, then the attributes on each click.
+    // Placeholders until loaded: path, tree and attributes the first time, then just the attributes on each click.
     if (!place) {
       $('at-title').textContent = 'Loading…';
       $('at-crumbs').innerHTML = '<i class="sk sk-text"></i>';

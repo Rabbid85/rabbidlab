@@ -5,11 +5,7 @@ using System.Xml.Linq;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// A GPO's settings report (Group Policy Management's XML) as rows: where each setting is, its name and what it's set to,
-/// for Administrative Templates, security settings, firewall rules, preferences and scripts, and anything else in a
-/// plainer form. Plus who the GPO applies to and who can change it.
-/// </summary>
+/// <summary>A GPO's settings report (GPMC XML) as rows: path, name and value for Administrative Templates, security settings, firewall rules, preferences and scripts, and the rest in a plainer form. Plus who the GPO applies to and who can edit it.</summary>
 public static partial class GpoReports
 {
     private const int Most = 600;
@@ -39,7 +35,7 @@ public static partial class GpoReports
             Number(Text(Kid(computer, "VersionSysvol"))), Number(Text(Kid(user, "VersionSysvol"))));
     }
 
-    // --- Who it applies to, and who can change it ---------------------------------------------------------------------
+    // --- Who it applies to and who can edit it ---
 
     private static List<GpoTrustee> Who(XElement? sd)
     {
@@ -66,7 +62,7 @@ public static partial class GpoReports
         return list;
     }
 
-    // --- Settings -----------------------------------------------------------------------------------------------------
+    // --- Settings ---
 
     private static List<GpoSetting> Side(XElement? side)
     {
@@ -414,7 +410,7 @@ public static partial class GpoReports
         };
     }
 
-    // --- Small parts ------------------------------------------------------------------------------------------------
+    // --- Helpers ---
 
     private static XElement? Kid(XElement? e, string name) => e?.Elements().FirstOrDefault(k => k.Name.LocalName == name);
 

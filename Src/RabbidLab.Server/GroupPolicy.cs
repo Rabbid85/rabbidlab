@@ -6,11 +6,11 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>A GPO as the list shows it. Status is its flags: 0 on, 1 user settings off, 2 computer settings off, 3 both off.</summary>
+/// <summary>A GPO as listed. Status is its flags: 0 enabled, 1 user settings disabled, 2 computer settings disabled, 3 both disabled.</summary>
 public sealed record GpoView(string Id, string Name, int Status, int ComputerVersion, int UserVersion, string? Wmi, DateTime? Created, DateTime? Changed,
     bool HasComputer, bool HasUser);
 
-/// <summary>The domain or an OU, the GPOs linked to it in the order they apply (1 wins), and whether it blocks inheritance.</summary>
+/// <summary>The domain or an OU, its linked GPOs in the order they apply (1 wins), and whether it blocks inheritance.</summary>
 public sealed record GpoPlaceView(string Dn, string Name, string Path, bool Domain, bool Blocked, List<GpoLinkView> Links);
 
 public sealed record GpoLinkView(string Gpo, int Order, bool Enabled, bool Enforced);
@@ -19,7 +19,7 @@ public sealed record WmiFilterView(string Id, string Name, string? Description, 
 
 public sealed record GpoBackupView(string Id, string Gpo, string Name, DateTime At, string? By, string? Comment);
 
-/// <summary>Everything the Group Policy page lists. Gpmc: Group Policy Management is on this server (settings, delegation, new, copy, delete, backups).</summary>
+/// <summary>Everything the Group Policy page lists. Gpmc: GPMC is installed here (settings, delegation, new, copy, delete, backups).</summary>
 public sealed record GroupPolicyView(string Domain, string Account, bool Gpmc, List<GpoView> Gpos, List<GpoPlaceView> Places, List<WmiFilterView> Filters, List<GpoBackupView> Backups);
 
 /// <summary>One GPO's settings and delegation, from its settings report, with its versions in SYSVOL.</summary>
@@ -39,7 +39,7 @@ public sealed record GpoLogin(string? Username, string? Password)
     public bool Given => !string.IsNullOrWhiteSpace(Username);
 }
 
-/// <summary>Rabbid Lab's own account isn't allowed to make this change: the page asks for a domain admin's login and tries again.</summary>
+/// <summary>Rabbid Lab's own account can't make this change: the page asks for a domain admin login and retries.</summary>
 public sealed class GpoNeedsLogin(string message) : Exception(message);
 
 public interface IGroupPolicy
@@ -97,7 +97,7 @@ public interface IGroupPolicy
     string PlaceName(string dn);
 }
 
-/// <summary>The gPLink attribute: [LDAP://cn={GUID},cn=policies,...;flags] for each link, the one that applies last (link order 1) at the end.</summary>
+/// <summary>gPLink: [LDAP://cn={GUID},cn=policies,...;flags] per link, with link order 1 (applied last) at the end.</summary>
 public static partial class GpoLinks
 {
     public const int Disabled = 1;
@@ -120,7 +120,7 @@ public static partial class GpoLinks
         return list;
     }
 
-    /// <summary>The attribute for these links (in link order), or a single space for none, as Group Policy Management leaves it.</summary>
+    /// <summary>Builds gPLink for these links (in link order), or a single space for none, as GPMC leaves it.</summary>
     public static string Build(IEnumerable<Entry> inOrder)
     {
         var s = string.Concat(inOrder.Reverse().Select(e => $"[{e.Raw};{e.Flags.ToString(CultureInfo.InvariantCulture)}]"));
@@ -195,12 +195,7 @@ public static class WmiQueries
     public static string Date(DateTime at) => at.ToUniversalTime().ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture) + ".000000-000";
 }
 
-/// <summary>
-/// Group Policy, as Rabbid Lab's own AD account (or a domain admin's login for one change when it isn't allowed). Links,
-/// names, status and WMI filters are attributes in Active Directory, changed here directly as Group Policy Management
-/// changes them. New GPOs, copies, deletes, backups, restores, settings reports and who a GPO applies to go through
-/// Group Policy Management (Gpmc) on this server, so SYSVOL and its permissions stay as Windows expects.
-/// </summary>
+/// <summary>Group Policy as Rabbid Lab's AD account (or a domain admin login for one change). Links, names, status and WMI filters are written to AD directly. New GPOs, deletes, backups and reports go through GPMC (Gpmc).</summary>
 public sealed partial class DirectoryTools : IGroupPolicy
 {
     /// <summary>Group Policy Management on this server. Tests give their own.</summary>
@@ -278,7 +273,7 @@ public sealed partial class DirectoryTools : IGroupPolicy
             queries.FirstOrDefault().Query ?? "", queries.Count, Words.Blank(r.Text("msWMI-Author")), WmiQueries.Date(r.Text("msWMI-ChangeDate")));
     }
 
-    // --- Settings, delegation and the report: Group Policy Management, as Rabbid Lab's own account -----------------
+    // --- Settings, delegation and the report: GPMC, as Rabbid Lab's own account ---
 
     public async Task<GpoDetail> GpoDetail(string id, CancellationToken stop)
     {
@@ -534,7 +529,7 @@ public sealed partial class DirectoryTools : IGroupPolicy
             ?? throw new ToolProblem("The OU no longer exists.", StatusCodes.Status404NotFound);
     }
 
-    // As Rabbid Lab's own account, or the login given; refused for rights with no login given, the page asks for one.
+    // Runs as Rabbid Lab's own account, or the login given. If rights are missing and no login was given, the page asks for one.
     private async Task<T> Change<T>(GpoLogin login, Func<ILdap, DirectoryToolsFile, Task<T>> work, CancellationToken stop)
     {
         var f = Ready();
@@ -739,7 +734,7 @@ public sealed partial class DirectoryTools : IGroupPolicy
         }
     }
 
-    // --- Backups: Group Policy Management's own folders, and who made each -----------------------------------------
+    // --- Backups: GPMC's own folders, and who made each ---
 
     private List<GpoBackupView> Backups()
     {

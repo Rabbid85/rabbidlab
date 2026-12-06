@@ -1,5 +1,4 @@
-// Links: #links, the places in the lab in groups, each with its icon, detail and address, and a dot for whether it
-// answers. Adding one reads the site for its name, icon and IP. console.js shares its helpers as window.RabbidLab.
+// Links (#links): the lab's links in groups, each with icon, detail, address and an up/down dot. Adding one reads the site for its name, icon and IP. console.js shares helpers as window.RabbidLab.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, say, has: can, stored, colour, letter, count, clock: at } = R;
@@ -34,8 +33,7 @@
     }
   };
 
-  // Who sees a link: everyone, the people with some roles, or only the person who added it. Its owner (with Add links
-  // only you see) or someone who manages links may change it.
+  // Who sees a link: everyone, people with certain roles, or only the person who added it. Its owner (with Add links only you see) or someone who manages links can change it.
   const whoOf = (l) => (l.owner ? 'me' : l.roles?.length ? 'roles' : 'all');
   const roleName = (id) => roleList.find((r) => r.id === id)?.name || id;
   const whoWords = (l) => (l.owner ? 'Only you' : l.roles?.length ? l.roles.map(roleName).join(', ') : 'Everyone');
@@ -44,7 +42,7 @@
     + `${svg(l.owner ? 'user' : 'shield')}${esc(whoWords(l))}</i>`);
   const shownNow = () => links.filter((l) => !hidden.has(l.id)); // what this person has on their page: hidden ones don't count
 
-  // --- The tiles, by group ------------------------------------------------------------------------------------------
+  // --- Tiles, by group ---
 
   const dot = (l) => {
     const s = states[l.id];
@@ -59,7 +57,7 @@
       : `<i class="lstate late" title="Not responding${why} · Retrying. Marked down after ${span(checks.downAfter)}" data-now="Not responding"></i>`;
   };
   const span = (s) => (s < 60 ? `${s} seconds` : s === 60 ? 'a minute' : `${s / 60} minutes`);
-  // While links are being ticked to watch: a tick on each, ticked or not, and none on one that isn't a web address.
+  // In select mode: a tick on each link, ticked or not. None on a link that isn't a web address.
   const tick = (l) => (!ticking() ? '' : tickable(l) ? `<span class="lw-tick">${svg('check')}</span>` : '');
   const tickClass = (l) => (!ticking() ? '' : !tickable(l) ? ' lw-off' : picking ? (picks.has(l.id) ? ' lw-on' : '') : ticked.has(l.id) ? ` lw-on${l.sensor ? ' lw-was' : ''}` : '');
   // A watched link: a small eye beside its dot.
@@ -71,8 +69,7 @@
     + `<span class="lt"><b>${whoChip(l) ? `<span class="lnm">${esc(l.name)}</span>${whoChip(l)}` : esc(l.name)}</b>${l.description ? `<span>${esc(l.description)}</span>` : ''}`
     + `<code>${esc(l.address && l.address !== host(l.url) ? `${l.address} · ${host(l.url)}` : host(l.url))}</code></span></a>`
     + `${eye(l)}${dot(l)}${hideBtn(l)}${changes(l) && !ticking() ? `<button type="button" class="icon ledit" data-edit="${esc(l.id)}" aria-label="Edit ${esc(l.name)}">${svg('edit')}</button>` : ''}</div>`;
-  // The Tiles view: a card for each link. Its logo, name and what it is, and Up or Down in words; under a line, its
-  // address, Watched, and how fast it answered or since when it has not.
+  // Tiles view: a card per link. Logo, name and description, Up or Down in words; under a line, its address, Watched, and response time or how long it has been down.
   const says = (l) => {
     const s = states[l.id];
     if (!checked(l)) return '';
@@ -114,9 +111,7 @@
     $('rail-links').textContent = shownNow().length || '';
     $('links-dot').hidden = !shownNow().some((l) => states[l.id] && states[l.id].down);
   };
-  // The filter bar over the links (filter.js): a search, a chip for each column worth one (the groups too), saved
-  // filters, and the conditions window. Links aren't a table, so these columns are only what the bar filters by. It
-  // narrows every view.
+  // The filter bar above the links (filter.js): search, a chip per filterable column (groups too), saved filters, and the conditions dialog. Links aren't a table, so these columns exist only for the bar. It filters every view.
   const stateOf = (l) => (!checked(l) ? [4, 'Not checked'] : !states[l.id] ? [3, 'Checking'] : states[l.id].up ? [2, 'Up'] : states[l.id].down ? [0, 'Down'] : [1, 'Not responding']);
   const protocol = (l) => (/^([a-z][a-z0-9+.-]*):/i.exec(l.url) || ['', ''])[1].toUpperCase();
   const COLS = R.grid.columns([
@@ -161,15 +156,14 @@
     $('ln-hidden-n').textContent = hidden.size;
     $('ln-tab-yours').textContent = shownNow().length;
     bar().draw();
-    // The groups down the left, as on Admin portals: the filter bar's Group chip, said as a list. Each says how many
-    // links it has once everything else that is picked is applied.
+    // Groups down the left, as on Admin portals: the filter bar's Group chip as a list. Each shows its link count after the other selected filters are applied.
     const besides = links.filter(bar().test('group')).filter((l) => showHidden || !hidden.has(l.id));
     const pickedGroups = bar().picked('group');
     $('ln-nav').hidden = !groups.length;
     $('ln-nav').innerHTML = `<a href="#links" data-ln-g="*"${pickedGroups.length ? '' : ' aria-current="page"'}><span>All links</span><small>${besides.length}</small></a>`
       + [...groups, ...(besides.some((l) => !l.group) ? [''] : [])].map((g) => `<a href="#links" data-ln-g="${esc(g)}"${pickedGroups.includes(g || NO_GROUP) ? ' aria-current="page"' : ''}>`
         + `<span>${esc(g || NO_GROUP)}</span><small>${besides.filter((l) => (l.group || '') === g).length}</small></a>`).join('');
-    // Every group in its order, the empty ones too unless something is being looked for; links with no group go last.
+    // Every group in order, empty ones too unless a search is active. Ungrouped links go last.
     const by = [...groups, ''].map((g) => [g, shown.filter((l) => (l.group || '') === g)])
       .filter(([g, list]) => list.length || (g && !find));
     $('ln-list').classList.toggle('lx-cols', view === 'links'); // the Links view flows its groups down columns
@@ -190,7 +184,7 @@
     drawHero();
   };
 
-  // --- The hero: how the links are doing -------------------------------------------------------------------------
+  // --- The hero: link status ---
 
   const checked = (l) => /^https?:/i.test(l.url);
   const EVERY_WORDS = { 15: 'every 15 seconds', 30: 'every 30 seconds', 60: 'every minute', 300: 'every 5 minutes' };
@@ -209,8 +203,7 @@
       : down.length > 1 ? `Also down: ${down.slice(1, 4).map((l) => l.name).join(', ')}${down.length > 4 ? ` and ${down.length - 4} more` : ''}.`
         : first ? `No response from ${host(first.url)}${states[first.id].why ? `: ${states[first.id].why}` : ''}.`
           : late.length ? `Retrying. Marked down after ${span(checks.downAfter)} without a response.` : '';
-    // Then the numbers the banner's strip had, in words: how many still respond when one does not, how often they are
-    // checked, and how many are watched.
+    // Then the numbers the banner strip had, in words: how many still respond when one doesn't, the check interval, and how many are watched.
     if (web.length && known.length === web.length) {
       const seen = shownNow().filter((l) => l.sensor).length;
       const facts = down.length || late.length ? (up.length ? `The other ${up.length} ${up.length === 1 ? 'is' : 'are'} responding.` : '')
@@ -226,8 +219,7 @@
     wait = answer.next || 60;
     return { states: answer.states || {}, revision: answer.revision, links: answer.revision !== revision ? await R.get('/api/links') : null };
   };
-  // Off Links only the rail's count and dot, on every page, so the dot clears once a link is back. Not asked for while
-  // the tab is behind another; it catches up when the tab is back in front.
+  // Off the Links page only the rail's count and dot are updated, so the dot clears once a link is back. Not polled while the tab is hidden; it catches up when visible.
   const check = async () => {
     clearTimeout(timer);
     if (R.where()[0] === 'links') return; // the page keeps up by itself (below)
@@ -289,8 +281,7 @@
   R.linksNow = () => (taken ? { links: shownNow(), groups } : null); // for the Overview, once read, without the ones hidden
   R.linkStatesNow = () => (taken ? states : null); // and whether each answers, as last checked
 
-  // Hiding one from your own page, or showing it again: it stays for everyone else. The page changes at once and the server
-  // is told behind it, so a slow answer never looks like nothing happened; if it says no, the link comes back as it was.
+  // Hide a link from your own page, or show it again. Everyone else still sees it. The page updates at once and the server is told after; if it refuses, the link is put back.
   const hide = async (id, on) => {
     const l = links.find((x) => x.id === id);
     if (!l || hidden.has(id) === on) return;
@@ -332,8 +323,7 @@
 
   // Names compared the way people read them: case ignored, esxi2 before esxi10.
   const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
-  // A link dragged to another place: its group's links in their new order. Shown straight away, then saved.
-  // whole: ids is the whole group already (Sort A to Z), so a filter on the page changes nothing.
+  // A link dragged to a new position: saves its group's links in the new order. Shown at once, then saved. whole: ids is already the whole group (Sort A to Z), so an active filter doesn't matter.
   const arrange = async (id, to, ids, whole = false) => {
     const l = links.find((x) => x.id === id);
     if (!l) return draw();
@@ -353,7 +343,7 @@
     }
     if (shown() !== was) draw(); // drawn once already: again only when the server put things elsewhere
   };
-  // Groups: renamed where they stand, dragged into order, sorted, deleted (console.js has the tools Sensors uses too).
+  // Groups: rename in place, drag to reorder, sort, delete (console.js has the tools; Sensors uses them too).
   const tools = R.groupTools($('ln-list'), {
     api: '/api/links/groups',
     thing: 'link',
@@ -386,8 +376,7 @@
     },
   });
   $('ln-newgroup').addEventListener('click', tools.create);
-  // Open all: every link in the group in a tab of its own. A browser lets one click open one tab until pop-ups are
-  // allowed for this site, so the ones it stopped are kept, with the steps to allow them and a button to open the rest.
+  // Open all: every link in the group in its own tab. Browsers allow one tab per click until pop-ups are allowed for the site, so blocked ones are kept, with steps to allow them and a button to open the rest.
   let waiting = []; // the addresses the browser stopped
   const openTabs = (urls) => urls.filter((url) => {
     const tab = window.open(url, '_blank');
@@ -414,7 +403,7 @@
   $('lopen-go').addEventListener('click', () => openAll(waiting, waiting.length));
   $('lopen-close').addEventListener('click', () => $('lopen-dialog').close());
 
-  // --- Checks: how often, and how long with no answer before a link shows as down. Saved as it's changed. ------------
+  // --- Checks: interval, and how long without an answer before a link shows down. Saved on change. ---
   const EVERY = [[15, '15 seconds'], [30, '30 seconds'], [60, '1 minute'], [300, '5 minutes']];
   const AFTER = [[0, 'Immediately'], [15, '15 seconds'], [30, '30 seconds'], [60, '1 minute'], [300, '5 minutes']];
   // waiting: still being read, so nothing can be changed yet.
@@ -451,10 +440,7 @@
     R.busy(form, '');
     draw();
   });
-  // Import: a file Export made, added beside what's here. The flask covers the links while it goes in.
-  // Refresh: every link with a web address has its site read again, four at a time. On Links each
-  // tile being read shows the flask and takes what was found as soon as it's back, the way Plex refreshes metadata; in
-  // Settings, Links the flask covers the section with how far along it is. One run at a time.
+  // Import: adds an exported file alongside what is here. Refresh: re-reads every web link's site, four at a time, with the flask on each tile (or over the section in Settings > Links). One run at a time.
   let refreshing = false;
   const tileOf = (id) => $('ln-list').querySelector(`.ltile[data-id="${CSS.escape(id)}"]`);
   const refreshLinks = async (host, note) => {
@@ -480,7 +466,7 @@
       if (cover && !cover.querySelector('.ld-bar')) cover.insertAdjacentHTML('beforeend', '<span class="ubar ld-bar"><i></i></span>');
       if (cover) cover.querySelector('.ld-bar i').style.width = `${Math.round((done / todo.length) * 100)}%`;
     };
-    // Started top to bottom, as the page shows them, four at a time: a slow one only holds up its own place, not the group.
+    // Started top to bottom as the page shows them, four at a time. A slow one only holds its own slot, not the group.
     const queues = [...groups, ''].map((g) => todo.filter((l) => (l.group || '') === g)).filter((q) => q.length);
     const rest = todo.filter((l) => !queues.some((q) => q.includes(l)));
     if (rest.length) queues.push(rest);
@@ -587,7 +573,7 @@
     if (b) open(null, b.dataset.addto);
   });
 
-  // --- Adding and changing one: the form beside the tile as it will look; a list is read, then ticked before adding ----
+  // --- Add or edit one: the form beside a preview tile. A list is read first, then ticked before adding ---
 
   const NEW_GROUP = ' new'; // the group lists' last choice: no group's name starts with a space
   const full = (url) => (/^[a-z][a-z0-9+.-]*:\/\//i.test(url.trim()) ? url.trim() : `http://${url.trim()}`);
@@ -598,7 +584,7 @@
   let uploaded = false; // the icon is a picture of the person's own
   const iconKind = () => (icon === NO_ICON ? 'none' : !icon ? 'letter' : uploaded ? 'upload' : 'site');
   const ICON_SAID = { site: 'From the site', letter: 'First letter', upload: 'Uploaded image', none: 'None' };
-  // The tile as it will look on the page, and the four icons to pick from in a strip under it. None keeps an empty space, so nothing moves.
+  // The preview tile and the four icon choices in a strip below it. None keeps an empty slot so nothing moves.
   const drawIcon = () => {
     const url = $('ln-url').value.trim();
     const name = $('ln-name').value.trim() || (url ? host(full(url)) : '');
@@ -631,8 +617,7 @@
     $(`${id}-new`).hidden = !fresh;
     if (fresh) $(`${id}-new`).focus();
   };
-  // The window that is open: Add a link's form, or the Edit link card. Each says where its boxes are, what the flask
-  // covers while a site is read, how it draws again, and where it says what reading the site gave.
+  // The open dialog: Add a link's form or the Edit link card. Each defines where its inputs are, what the flask covers while a site is read, how to redraw, and where the read result is shown.
   const ADD = { dialog: 'link-dialog', url: 'ln-url', name: 'ln-name', about: 'ln-about', save: 'ln-save', problem: 'ln-dproblem',
     area: () => $('link-dialog').querySelector(many ? '.ld-list' : '.ld-grid'), draw: () => drawIcon(), found: (ok, text) => foundLine(ok, text), group: () => groupOf('ln-group') };
   const EDIT = { dialog: 'ledit-dialog', url: 'le-url', name: 'le-name', about: 'le-about', save: 'le-save', problem: 'le-problem',
@@ -675,7 +660,7 @@
   });
   const whoBody = () => ({ who, roles: who === 'roles' ? [...whoRoles] : null });
 
-  // A new link is one address with its details, or a list: every address is read first, then the ones ticked are added.
+  // A new link is one address with its details, or a list: every address is read first, then the ticked ones are added.
   let many = false;
   let rows = null; // the list as read: { url, f, how, keep } for each address, or null before it's read
   let show = 'all';
@@ -858,7 +843,7 @@
     who = l ? whoOf(l) : can('links.edit') ? 'all' : 'me';
     whoRoles = new Set(l?.roles || []);
   };
-  // A link to change opens in its card; a new one in Add a link, in the group asked for or the one being looked at.
+  // Editing opens the link's card. A new link opens Add a link, in the group asked for or the one being viewed.
   const open = (l, into) => {
     if (l) return openEdit(l);
     begin(null);
@@ -933,7 +918,7 @@
     }
     f.draw();
   };
-  // The site's icon alone, for the site option before the site has been read: the name and detail stay as they are.
+  // Fetches just the site's icon, for the site option before the site has been read. Name and detail are left alone.
   const pullIcon = async () => {
     const f = win();
     const url = $(f.url).value.trim();
@@ -964,8 +949,7 @@
     }
     f.draw();
   };
-  // An icon picked, in either window. Upload opens the file window; the site's is read first when it has not been read
-  // here, so it is what the site serves now and not what was saved.
+  // An icon chosen, in either dialog. Upload opens the file picker. The site's icon is fetched first if not yet read here, so it is what the site serves now, not what was saved.
   const pickIcon = (kind, file) => {
     if (kind === 'upload') return $(file).click();
     if (kind === 'site' && !siteFresh) return pullIcon();
@@ -989,7 +973,7 @@
       }
     },
   }));
-  // For portals.js: the links and groups as read, whether this person may add, and reading them again after a change.
+  // For portals.js: the links and groups as loaded, whether this person can add, and a reload after a change.
   R.links = {
     now: () => ({ links, groups, roles: roleList }),
     take: (answer) => { take(answer); draw(); },
@@ -1037,7 +1021,7 @@
     };
     reader.readAsDataURL(f);
   }));
-  // Developer tools (Rabbid Lab Dev): test addresses, read as a site that answers or one that doesn't. What's added with them goes in 30 seconds.
+  // Developer tools (Dev): test addresses, read as a site that answers or one that doesn't. What is added with them disappears after 30 seconds.
   const testAddress = (how, n) => `https://${how}-${String(n).padStart(2, '0')}.rabbidlab.test`;
   $('ln-dev').addEventListener('click', (e) => {
     const b = e.target.closest('[data-fill]');
@@ -1079,8 +1063,7 @@
   };
   $('ln-save').addEventListener('click', () => (!many ? saveOne() : rows ? addMany() : readMany()));
 
-  // --- Changing one: the link's card. Its name, description and address are the boxes and its picture opens the icons.
-  // Under it Group, Who sees it and Alert when down are chips, each with its list (R.picker.choose) --------------------
+  // --- Edit: the link's card. Name, description and address are inputs; the picture opens the icon picker. Group, Who sees it and Alert when down are chips, each with its list (R.picker.choose) ---
 
   let editGroup = ''; // the group picked for the link in the card
   let newGroup = null; // the name typed once New group… is picked and the Group chip is its box; null while it is the chip
@@ -1115,7 +1098,7 @@
       if (tip) b.dataset.tip = tip;
       else delete b.dataset.tip;
     };
-    // A long group name or several roles are cut short on the chip: its hint has them whole (tips.js shows it only then).
+    // A long group name or several roles are truncated on the chip; the hint has the full text (tips.js shows it only then).
     const seeing = who === 'roles' ? [...whoRoles].map(roleName).join(', ') : who === 'me' ? 'Only you' : 'Everyone';
     put('group', editGroup || 'No group', false, editGroup);
     put('who', seeing, false, seeing);
@@ -1137,7 +1120,7 @@
     drawEdit();
     $('le-chips').querySelector(newGroup === null ? '[data-le="group"]' : '#le-group-new').focus();
   };
-  // The lists. Who sees it is one list: Everyone, Only you, then the roles to tick; a role ticked makes it people with a role.
+  // The lists. Who sees it is one list: Everyone, Only you, then roles to tick. Ticking a role makes it "people with a role".
   const LISTS = {
     icon: {
       items: () => [['site', siteIcon ? 'Site icon' : 'Get the site icon'], ['letter', 'First letter'], ['upload', 'Upload an image'], ['none', 'No icon']].map(([key, label]) => ({ key, label, on: key === iconKind() })),
@@ -1178,7 +1161,7 @@
         const now = watch.on && typeName(watch.type) ? watch.type : NO_ALERT;
         return [...(can('sensors.alerts') ? [{ key: NEW_TYPE, add: 'New alert type…' }] : []), ...R.watchLink.types().map((t) => ({ key: t.id, label: t.name, on: t.id === now })), { key: NO_ALERT, label: 'No alert', on: now === NO_ALERT }];
       },
-      // New alert type… opens its window; once it is added it is the one picked. The line chosen already changes nothing.
+      // New alert type opens its dialog; once added it becomes the selection. Picking the current line changes nothing.
       pick: (k) => {
         const set = (id) => {
           if (!id) return;
@@ -1261,8 +1244,8 @@
     });
   });
 
-  // --- Watch links: tick the links to watch, pick when to alert and where, and each gets a sensor -------------------
-  // Ticked to begin with are the ones watched already; unticking one stops watching it.
+  // --- Watch links: tick links to watch, pick when and where to alert, and each gets a sensor ---
+  // Already-watched links start ticked; unticking one stops watching it.
 
   let watching = false;
   let ticked = new Set();
@@ -1346,10 +1329,10 @@
     }
   });
 
-  // --- Showing the page --------------------------------------------------------------------------------------------
+  // --- Showing the page ---
 
-  // --- Select: tick links, then change them all from the bar at the end of the tabs' line --------------------------
-  // Who sees them, their group, watching, hide and delete. Only links this person may change can be ticked.
+  // --- Select: tick links, then change them all from the bar at the end of the tab line ---
+  // Who sees them, group, watching, hide, delete. Only links this person can change can be ticked.
   const chosen = () => links.filter((l) => picks.has(l.id));
   const nLinks = (n) => `${n} link${n === 1 ? '' : 's'}`;
   const drawPicks = () => {
@@ -1357,7 +1340,7 @@
     const n = picks.size;
     $('lb-n').textContent = n ? `${n} selected` : 'Select the links to change';
     ['lb-who', 'lb-move', 'lb-watch', 'lb-hide', 'lb-delete'].forEach((id) => { $(id).disabled = !n; });
-    // Who sees a link and whether it is watched are for people who manage links; a link of your own can still be moved.
+    // Who sees a link and whether it is watched need the manage-links permission. Your own link can still be moved.
     $('lb-who').hidden = !can('links.edit');
     $('lb-watch').hidden = !(can('links.edit') && can('sensors.edit'));
   };
@@ -1447,7 +1430,7 @@
       drawPicks();
     } } });
   };
-  // Watching: the ones that can be watched and are not, or the ones that are, through the request Watch links uses.
+  // Watch or unwatch: the ones that can be watched and aren't, or the ones that are, via the Watch links request.
   const watchThem = async (on) => {
     const ids = chosen().filter((l) => checked(l) && !l.owner && !!l.sensor !== on).map((l) => l.id);
     if (!ids.length) return R.toast(on ? 'None of them can be watched, or they are watched already.' : 'None of them is watched.');

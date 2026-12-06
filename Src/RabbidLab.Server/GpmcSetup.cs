@@ -4,11 +4,7 @@ using Microsoft.Win32;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Installs Group Policy Management on this server with the one command that fits it, as SYSTEM: Windows Server adds
-/// the GPMC feature, Windows 10 and 11 the RSAT capability. Never anything typed. It runs on its own while the page asks
-/// how it's going, and the result goes in the activity log.
-/// </summary>
+/// <summary>Installs Group Policy Management on this server as SYSTEM with the right command for the OS: the GPMC feature on Windows Server, the RSAT capability on Windows 10 and 11. Fixed commands only. Runs in the background while the page polls; the result goes to the activity log.</summary>
 public sealed class GpmcSetup(ActivityLog log)
 {
     /// <summary>Restart: Windows installed it and wants a restart before it works.</summary>
@@ -81,10 +77,7 @@ public sealed class GpmcSetup(ActivityLog log)
         log.Record(by, from, "users", "gpo.gpmc", summary, ended.Ok ? "ok" : "failed", $"{command}{(text.Length > 0 ? $": {(text.Length > 500 ? text[^500..] : text)}" : "")}");
     }
 
-    /// <summary>
-    /// The command in a runspace of its own, so its progress can be read: a PCT line for each new percentage, then one
-    /// RESULT line with whether it worked and whether Windows wants a restart. A warning is said, and isn't a failure.
-    /// </summary>
+    /// <summary>Runs the command in its own runspace so progress can be read: a PCT line per new percentage, then one RESULT line (success, restart needed). A warning is reported but isn't a failure.</summary>
     internal static string Script(string command) => $$"""
         $ErrorActionPreference = 'Stop'
         $ps = [powershell]::Create()

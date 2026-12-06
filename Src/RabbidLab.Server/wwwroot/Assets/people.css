@@ -1,4 +1,4 @@
-/* Roles and people: a column on the left (the assignment views, the roles by tier) and the assignments or one role beside it. */
+/* Roles and people: a column on the left (assignment views, roles by tier) and the assignments or one role beside it. */
 .page.people-page { position: relative; max-width: 1240px; }
 /* In Settings it takes the whole width: its own column on the left would leave the list too narrow at 860px. */
 .set-area .sub.people-sub { position: relative; max-width: none; min-width: 0; } /* the wide lists scroll inside their cards, not the page */
@@ -44,11 +44,9 @@
 .pic { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: #1A1D2B; color: #6D7290; font-size: 12px; font-weight: 700; }
 .pic svg { width: 17px; height: 17px; }
 .pic.user { border-radius: 50%; background: linear-gradient(135deg, #3A3E55, #23263A); color: var(--title); }
-/* Initials sit in the middle by their capitals, not by the line they are on: a line has room under it for letters that
-   hang down, which capitals never use, so a line in the middle leaves them high. */
+/* Initials are centred on their cap height, not the line box: a line has room for descenders that capitals never use, so centring the line leaves them high. */
 .pic.pic.user { display: block; align-content: center; padding: 0; line-height: 1; text-align: center; text-box: trim-both cap alphabetic; }
-/* An icon box keeps its own middle wherever it sits. Rules written for small buttons (.small, in rows, lists, dialogs and
-   bars) reach a small icon box too, and took its centring, its size of text and its padding with them. */
+/* An icon box keeps its own centring wherever it sits. Rules for small buttons (.small, in rows, lists, dialogs and bars) also matched small icon boxes and overrode their centring, font size and padding. */
 .pic.pic.small.small:not(.user) { display: grid; place-items: center; gap: 0; padding: 0; }
 .pic.pic.small.small { flex: none; padding: 0; font-size: 10.5px; }
 .pic.local, .pic.windows { color: var(--amber); }
@@ -140,7 +138,7 @@ button.link:hover { background: none; color: var(--title); }
 /* The tier rule over the page. */
 .pp-rule { display: flex; align-items: flex-start; gap: 9px; margin: -6px 0 18px; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .pp-rule svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: #6D7290; }
-/* The assignments: a role's dot and name in its cell, people from a group under it, and the switch that shows them. */
+/* Assignments: a role's dot and name in its cell, people from a group under it, and the switch that shows them. */
 .pp-role { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .pp-role .dot { width: 8px; height: 8px; }
 .table.dgrid .tr.pp-via > div:not(.lead) { color: var(--muted); }
@@ -198,7 +196,7 @@ button.link:hover { background: none; color: var(--title); }
 .pp-sum b { color: var(--title); }
 #give-dialog { width: min(720px, calc(100vw - 32px)); }
 
-/* Take A: the buttons along the top, the four tabs with a search at their end, and the role panel's Can and Can't. */
+/* Take A: buttons along the top, four tabs with a search at the end, and the role panel's Can and Can't. */
 .pp-cmds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; }
 .pp-cmds button { display: inline-flex; align-items: center; gap: 7px; }
 .pp-cmds button svg { width: 15px; height: 15px; }

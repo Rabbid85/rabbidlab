@@ -1,4 +1,4 @@
-/* The skeleton engine (skeleton.js): grey blocks the shape of what's coming, pulsing, in the theme's own text colour. */
+/* Skeleton engine (skeleton.js): grey pulsing blocks in the shape of what is loading, in the theme's text colour. */
 .sk { display: block; border-radius: 6px; background: color-mix(in srgb, var(--text) 9%, transparent); animation: sk-pulse 1.2s ease-in-out infinite; }
 @keyframes sk-pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }

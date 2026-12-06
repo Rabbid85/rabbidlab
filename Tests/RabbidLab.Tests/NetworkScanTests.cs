@@ -6,7 +6,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Network: ranges, what a device is from what it answered, the vendor from its MAC, and scans that keep what they find.</summary>
+/// <summary>Network: ranges, device classification from its answers, vendor from MAC, and scans that keep what they find.</summary>
 public sealed class NetworkScanTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-net-" + Guid.NewGuid().ToString("N"));
@@ -164,8 +164,7 @@ public sealed class NetworkScanTests : IDisposable
         await scan.Run("admin");
 
         Assert.Equal(["10.10.1.1", "10.10.1.2", "10.10.1.3", "10.10.1.4", "10.10.1.5", "10.10.1.6"], net.Pinged.Select(p => p.Ip));
-        // Six turns are five paces apart (100 ms). A turn may start up to 4 ms before its time (the scan does not wait for
-        // less), and the first is timed a moment after the scan began, so this allows a fifth of that; unpaced, it is about 0.
+        // Six turns are five paces apart (100 ms). A turn may start up to 4 ms early (the scan doesn't wait for less) and the first is timed just after the scan began, so allow a fifth of that. Unpaced it would be about 0.
         Assert.True(System.Diagnostics.Stopwatch.GetElapsedTime(net.Pinged[0].At, net.Pinged[^1].At) >= TimeSpan.FromMilliseconds(80));
     }
 
@@ -269,8 +268,7 @@ public sealed class FakeNetProbe : INetProbe
 
     public TimeSpan Pace { get; set; } = TimeSpan.Zero;
 
-    // Each address pinged, in order, with when its turn came; Hold keeps an address with nothing there from being done
-    // with until it's let go, as its timeouts do.
+    // Each address pinged, in order, with its start time. Hold keeps a dead address from finishing until released, like its timeouts would.
     public List<(string Ip, long At)> Pinged { get; } = [];
 
     public TaskCompletionSource? Hold { get; set; }
@@ -292,7 +290,7 @@ public sealed class FakeNetProbe : INetProbe
 
     public Dictionary<string, string> Arp() => Hosts.Where(h => h.Value.Mac is not null).ToDictionary(h => h.Key, h => h.Value.Mac!);
 
-    // Addresses whose DNS question never comes back, and doesn't stop when asked to: a device that's slow at everything.
+    // Addresses whose DNS lookup never returns and ignores cancellation: a device that is slow at everything.
     public HashSet<string> Stuck { get; } = [];
 
     public Task<string?> Dns(IPAddress ip, CancellationToken stop) => Stuck.Contains(ip.ToString()) ? new TaskCompletionSource<string?>().Task : Task.FromResult(Of(ip)?.Dns);

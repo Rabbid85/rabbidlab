@@ -5,10 +5,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// The service account once there are two kinds of it: a domain admin made or taken, the sign-in test, what happens
-/// while its own sign-in fails, the fixes, and the password Rabbid Lab changes itself. All against FakeLdap.
-/// </summary>
+/// <summary>The service account with its two kinds: a domain admin created or adopted, the sign-in test, behaviour while its sign-in fails, the repairs, and the password Rabbid Lab rotates. All against FakeLdap.</summary>
 public sealed class ServiceAccountTests : IDisposable
 {
     private const string Lab = "OU=Lab,DC=amw,DC=com";

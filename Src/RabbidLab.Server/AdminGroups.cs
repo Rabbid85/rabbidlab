@@ -14,10 +14,7 @@ public interface IAdminGroups
     Task<Dictionary<string, AdminGroup>?> People(IReadOnlyCollection<string> sids, CancellationToken stop);
 }
 
-/// <summary>
-/// Opens up the domain groups in computers' Administrators groups, for Local admins' People: read as this server's own
-/// computer account, so no service account is needed. Each group is kept five minutes.
-/// </summary>
+/// <summary>Expands domain groups found in computers' Administrators groups, for Local admins &gt; People. Read as this server's computer account, so no service account is needed. Cached 5 minutes per group.</summary>
 public sealed class AdminGroups(IDirectoryTools tools, IDomainFinder finder, IMemoryCache cache, ILogger<AdminGroups> log) : IAdminGroups
 {
     public const int MaxPeople = 500;

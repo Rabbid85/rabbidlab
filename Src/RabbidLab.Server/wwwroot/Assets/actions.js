@@ -1,7 +1,4 @@
-// Actions menus, for every list: one column of plain words under its Actions button, related actions in a sub-menu
-// (›), a note at the top when something won't apply to every row ticked, and the risky ones last in red. One menu for
-// the whole page; R.actions.open(button, { items, pick, note }) fills it.
-//   items: [{ act, label, hint, danger, disabled, sub: [items] }] and '-' for a line between.
+// Actions menus for every list: plain labels, sub-menus for related actions, risky ones last in red. R.actions.open(button, { items, pick, note }). items: [{ act, label, hint, danger, disabled, sub: [items] }], '-' for a divider.
 (() => {
   const R = window.RabbidLab;
   const { esc, svg } = R;
@@ -97,7 +94,7 @@
       now = { button, items: list, pick };
       menu.innerHTML = (note ? `<p class="xact-note">${svg('alert')}<span>${esc(note)}</span></p>` : '')
         + (list.length ? list.map((e, i) => row(e, String(i))).join('') : '<p class="xact-none">No actions available.</p>');
-      // Under the button, its left edge with the button's; moved in where the window ends, and above when there's more room there.
+      // Positioned under the button, left edges aligned. Shifted in at the window edge, and flipped above when there is more room there.
       menu.style.cssText = 'position:fixed;inset:auto;margin:0;left:0;top:0';
       menu.showPopover();
       button.setAttribute('aria-expanded', 'true');

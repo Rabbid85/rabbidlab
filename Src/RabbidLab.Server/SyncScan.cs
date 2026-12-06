@@ -7,33 +7,26 @@ namespace RabbidLab.Server;
 /// <summary>A domain controller: its short name, DNS name, site, and whether it's read-only.</summary>
 public sealed record SyncDc(string Name, string Host, string? Site, bool ReadOnly);
 
-/// <summary>
-/// One change made in Active Directory since the last sync: the object (by GUID), what changed in words, each detail, the
-/// domain controller it was made on and when, and where it is: for each DC origin, ok, pending or unknown, and for
-/// Microsoft 365 ok, pending, notyet or na (the engine fills that in).
-/// </summary>
+/// <summary>One AD change since the last sync: object (by GUID), what changed in words, each detail, originating DC and time, and where it is: per DC origin, ok, pending or unknown; for Microsoft 365 ok, pending, notyet or na (set by the engine).</summary>
 public sealed record SyncChange(string Id, string Kind, string Name, string? Sub, string What, IReadOnlyList<string> Details, string? On, DateTime At,
     Dictionary<string, string> Places);
 
 /// <summary>What changed since a time, on which domain controllers, and the ones that couldn't be read (name, why).</summary>
 public sealed record SyncScan(IReadOnlyList<SyncChange> Changes, IReadOnlyDictionary<string, string> Unreadable, bool More);
 
-/// <summary>An attribute's replication metadata: its version, when and on which domain controller (its NTDS Settings) it last changed.</summary>
+/// <summary>An attribute's replication metadata: version, when it last changed, and on which DC (its NTDS Settings).</summary>
 public sealed record AttrMeta(string Name, int Version, DateTime At, string? Dsa);
 
-/// <summary>A linked value's metadata (a group's member): which value, its version, when it changed, and whether it was taken away.</summary>
+/// <summary>A linked value's metadata (a group member): which value, version, when it changed, and whether it was removed.</summary>
 public sealed record ValueMeta(string Name, string Value, int Version, DateTime At, bool Deleted, string? Dsa)
 {
     public string Key => $"{Name}|{Value}";
 }
 
-/// <summary>What one domain controller holds of an object: its attributes' and values' metadata, and the row itself for the values.</summary>
+/// <summary>What one DC holds for an object: attribute and value metadata, and the row itself for the values.</summary>
 public sealed record SyncSeen(IReadOnlyDictionary<string, AttrMeta> Attrs, IReadOnlyDictionary<string, ValueMeta> Values, LdapRow Row);
 
-/// <summary>
-/// Working out what changed and where it has got to, from msDS-ReplAttributeMetaData and msDS-ReplValueMetaData read on
-/// every domain controller. A DC has a change when its version of each changed attribute or value is at least the newest.
-/// </summary>
+/// <summary>Works out what changed and how far it has replicated, from msDS-ReplAttributeMetaData and msDS-ReplValueMetaData on every DC. A DC has a change when its version of each changed attribute or value is at least the newest.</summary>
 public static partial class SyncCompare
 {
     public const string Origin = "origin";
@@ -94,10 +87,7 @@ public static partial class SyncCompare
         return new SyncSeen(attrs, values, row);
     }
 
-    /// <summary>
-    /// Where one object's changes since then are: for each domain controller (null: it doesn't have the object yet; left out:
-    /// it couldn't be read). Null when nothing anyone meant changed. created: the object itself is new since then.
-    /// </summary>
+    /// <summary>Where one object's changes since then are, per DC (null = it doesn't have the object yet; missing = it couldn't be read). Null if nothing intentional changed. created: the object is new since then.</summary>
     public static SyncChange? Compare(string id, IReadOnlyDictionary<string, SyncSeen?> byDc, IReadOnlyCollection<string> allDcs, DateTime since, string baseDn)
     {
         var held = byDc.Values.OfType<SyncSeen>().ToList();
@@ -141,7 +131,7 @@ public static partial class SyncCompare
         return new SyncChange(id, kind, name ?? id, sub, what, details, on, at, places);
     }
 
-    /// <summary>What changed, in a few words, and each change as "Title: Senior analyst" (new values only: Active Directory doesn't keep old ones).</summary>
+    /// <summary>What changed in a few words, and each change as "Title: Senior analyst" (new values only; AD doesn't keep old ones).</summary>
     public static (string What, List<string> Details) Describe(string kind, bool created, IReadOnlyList<string> attrs, IReadOnlyList<ValueMeta> values, LdapRow row, string baseDn)
     {
         var details = new List<string>();
@@ -290,17 +280,14 @@ public sealed partial class DirectoryTools
         return (Ready().Domain!, dcs);
     }
 
-    /// <summary>The account and password the sync signs in to each domain controller with; null in read-only mode, which can't sync.</summary>
+    /// <summary>The account and password the sync uses on each DC. Null in read-only mode, which can't sync.</summary>
     public (string User, string Password)? SyncLogin()
     {
         var f = Ready();
         return f.ReadOnly || secrets.TryDecrypt(f.Password) is not { } password ? null : ($"{f.Account}@{f.Domain}", password);
     }
 
-    /// <summary>
-    /// What changed since then, read on every domain controller: each lists what it changed lately (its own changes and
-    /// those it took in), then each is asked for the ones it didn't list, so a DC that's missing one says so.
-    /// </summary>
+    /// <summary>What changed since then, read on every DC: each lists its recent changes (its own and replicated in), then each is asked for the ones it didn't list, so a DC missing one shows it.</summary>
     public async Task<SyncScan> SyncScan(IReadOnlyList<SyncDc> dcs, DateTime since, CancellationToken stop)
     {
         var f = Ready();
@@ -372,11 +359,7 @@ public sealed partial class DirectoryTools
         }
     }
 
-    /// <summary>
-    /// The sync from this domain to Entra ID, as its accounts in Active Directory say: Entra Connect (its server and tenant,
-    /// from its MSOL_ account) or, without one, Entra Cloud Sync (the group managed service account its agents run as).
-    /// Null when there is neither.
-    /// </summary>
+    /// <summary>The sync from this domain to Entra ID, from its accounts in AD: Entra Connect (server and tenant from its MSOL_ account) or, without one, Entra Cloud Sync (its agents' gMSA). Null if neither.</summary>
     public async Task<SyncEntra.Found?> EntraSync(CancellationToken stop)
     {
         using var ldap = await Open(stop);

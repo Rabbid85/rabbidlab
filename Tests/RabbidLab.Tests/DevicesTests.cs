@@ -7,7 +7,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Scripts, jobs and workflows on the computers in Devices: who may run what, how a job reaches its computer, and what starts a workflow.</summary>
+/// <summary>Scripts, jobs and workflows on Devices computers: who can run what, how a job reaches its computer, and what starts a workflow.</summary>
 public sealed class DevicesTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-devices-" + Guid.NewGuid().ToString("N"));
@@ -49,7 +49,7 @@ public sealed class DevicesTests : IDisposable
         return admin;
     }
 
-    /// <summary>Minutes pass with the page open, so its session stays: one ends five minutes after its page was last heard from.</summary>
+    /// <summary>Advances the clock with the page open so its session stays alive: a session ends 5 minutes after its page was last heard from.</summary>
     private async Task Later(HttpClient page, int minutes)
     {
         for (; minutes > 0; minutes -= 2)

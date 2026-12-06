@@ -1,7 +1,4 @@
-// Connected apps (ConnectedApps.cs), a part of the sidebar of their own: the apps, and the access rules that give their
-// groups and roles to the members of Active Directory groups. An app opens in the side panel: Access (what each rule
-// gives there), Accounts (how each matches an AD user, and the fix when one doesn't), Provisioning and Activity. A rule
-// gives one or several groups and roles in each app. Review changes lists every difference before anything is changed.
+// Connected apps (ConnectedApps.cs): the apps, and the access rules that give AD group members groups and roles in them. An app opens in the side panel. Review changes lists every difference before anything changes.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, panel, toast, sure, get, send, count, listed: list, none, oops, closeX } = R;
@@ -40,7 +37,7 @@
     }
   };
 
-  // --- The lists -------------------------------------------------------------------------------------------------
+  // --- Lists ---
   let GA = null;
   let GR = null;
   const tick = (id, name) => `<label class="tk"><input type="checkbox" data-ap-tick="${esc(id)}" aria-label="Select ${esc(name)}"${picked.has(id) ? ' checked' : ''}></label>`;
@@ -153,7 +150,7 @@
         pick: (act) => (act === 'sync' ? sync(xs) : act === 'remove' ? removeApps(xs) : pause(xs, act === 'pause')) });
   });
 
-  // --- What an app does -------------------------------------------------------------------------------------------
+  // --- App actions ---
   const sync = async (xs) => {
     toast(xs.length === 1 ? `Syncing ${xs[0].name}` : `Syncing ${xs.length} apps`, 'Reading accounts, groups and roles…', { stay: true });
     const failed = [];
@@ -334,7 +331,7 @@
     await load();
   };
 
-  // --- A rule in the side panel -----------------------------------------------------------------------------------
+  // --- A rule in the side panel ---
   const planRow = (i, act = '') => `<div class="mrow"><span class="ap-mark ${i.kind}">${MARK[i.kind]}</span><div class="two"><b class="ap-wrap">${esc(i.text)}</b><small>${esc(`${i.appName} · ${i.why}`)}</small></div>${act}</div>`;
   const openRule = (r, again = false) => {
     const mine = planFor((i) => i.rule === r.id);
@@ -356,7 +353,7 @@
     else panel.open('aprule', r.id);
   };
 
-  // --- Connect an app, or change its connection --------------------------------------------------------------------
+  // --- Connect an app, or change its connection ---
   let draft = null; // { id, kind, name, match, create }
   const drawConnect = () => {
     const edit = !!draft.id;
@@ -418,7 +415,7 @@
     }
   });
 
-  // --- Give access: an AD group, and one or several groups and roles in each app -----------------------------------
+  // --- Give access: an AD group, and groups and roles in each app ---
   let giving = null; // { id, ad, adName, mode, to: Map(app id, Set(group id)), plan, asked }
   let adGroups = [];
   const givingTo = () => [...giving.to].flatMap(([app, set]) => [...set].map((group) => ({ app, group })));
@@ -511,7 +508,7 @@
     }
   });
 
-  // --- Review changes: every difference, by app, ticked for what happens now ---------------------------------------
+  // --- Review changes: every difference, by app, ticked for what happens now ---
   let reviewing = null; // { items, ticked }
   const drawReview = () => {
     const { items, ticked } = reviewing;

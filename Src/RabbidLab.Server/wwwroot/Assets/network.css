@@ -1,5 +1,4 @@
-/* Network (network.js): the banner, a small card of address strips with Scan now on its bar, the filter bar, then the
-   list's card. */
+/* Network (network.js): the banner, a small card of address strips with Scan now on its bar, the filter bar, then the list card. */
 .net-body { display: grid; gap: 14px; padding: 16px var(--side) 40px; }
 .net-body > .gcard { margin-top: 0; }
 .net-page .tk { display: grid; place-items: center; align-self: stretch; cursor: pointer; }
@@ -9,7 +8,7 @@
 #net-table .tr.picked { background: #141827; }
 #net-table .tr.dw-on { background: #171B2C; }
 #net-table .tr:hover .at-more, #net-table .at-more:focus-visible { opacity: 1; }
-/* Each type's colour, by data-net-kind: the console's CSP refuses style attributes, so it can't come from the markup. */
+/* Each type's colour, by data-net-kind. CSP blocks style attributes, so it can't come from the markup. */
 [data-net-kind="router"] { --t: #FF8A3D; }
 [data-net-kind="switch"] { --t: #F2BE6B; }
 [data-net-kind="ap"] { --t: #6FA8FF; }
@@ -84,11 +83,7 @@
 .net-u.dim { opacity: .15; }
 .net-u:not(.free):hover { background: color-mix(in srgb, var(--t) 85%, #000); filter: brightness(1.35); } /* its own colour, brighter: every button:hover would paint it dark */
 .net-u.on { z-index: 1; box-shadow: 0 0 0 2px #fff; }
-/* A scan on a strip (network.js, the beam): a bright head with a soft tail glides to where the ping has got to, and a
-   line fills under the strip behind it. A device the beam has not reached, or that has not answered yet, waits quietly.
-   One that answers jumps up white and settles into its colour, then sharpens once as it is identified; a free address
-   blinks as it is pinged; one wave runs across what answered when the scan ends. A new device grows in white, glows in
-   its type's colour, then cools into it, with New over it for a moment. */
+/* A scan on a strip (network.js, the beam): a bright head moves to where the ping has got to, with a line filling behind it. An answering device flashes and settles into its colour; a free address blinks; a new device shows New briefly. */
 .net-strip { position: relative; overflow-x: clip; } /* the beam's tail stays inside the strip */
 .net-u { transition: opacity .6s ease; }
 .net-u.ahead:not(.free):not(.dim) { opacity: .38; filter: saturate(.45); }
@@ -200,8 +195,7 @@
 .net-tag { height: 22px; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 11.5px; font-weight: 650; cursor: pointer; }
 .net-tag:hover { border-color: var(--accent); background: none; color: var(--title); }
 
-/* Settings › Network: the ranges are a grid that fills its section, and a row opens its Edit window. Add range, on the
-   section's heading, is the app's small button. */
+/* Settings > Network: the ranges are a grid filling its section, and a row opens its Edit dialog. Add range, on the section heading, is the app's small button. */
 .ns-ranges-sec { padding-bottom: 6px; }
 .ds-h.has-reset .ds-btn.ns-add { gap: 6px; height: 32px; padding: 0 13px; font-size: 13px; }
 .ns-add svg { width: 14px; height: 14px; }
@@ -209,7 +203,7 @@
 #ns-ranges .tr:not(.th) { cursor: pointer; }
 #ns-ranges .mono { font-family: Consolas, "Cascadia Mono", monospace; }
 #ns-community { width: 200px; }
-/* The window that adds a range or edits one: its name, its range (checked as it is typed) and whether it is scanned. */
+/* The dialog that adds or edits a range: name, range (validated as typed) and whether it is scanned. */
 #range-dialog { width: min(480px, calc(100vw - 32px)); }
 .rg-form { display: grid; gap: 6px; margin-top: 12px; }
 .rg-form label { margin-top: 8px; color: #D7DAE8; font-size: 13.5px; font-weight: 600; }

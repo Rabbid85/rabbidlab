@@ -8,7 +8,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The live tools on a computer: its processes and services through its client, who may use them, and what is logged.</summary>
+/// <summary>Live tools on a computer: processes and services through its client, who can use them, and what is logged.</summary>
 public sealed class ToolsTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-tools-" + Guid.NewGuid().ToString("N"));

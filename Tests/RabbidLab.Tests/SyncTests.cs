@@ -2,7 +2,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Sync: reading replication metadata, where each change has got to, the words for it, and Entra Connect's answer.</summary>
+/// <summary>Sync: reading replication metadata, how far each change has replicated, its wording, and Entra Connect's answer.</summary>
 public sealed class SyncTests
 {
     private const string BaseDn = "DC=amw,DC=com";

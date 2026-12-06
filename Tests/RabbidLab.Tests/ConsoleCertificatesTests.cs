@@ -10,10 +10,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// The certificates for added console addresses: the certificate authority that can only sign for the domain, what it
-/// signs, the self-signed one for the rest, and the client knowing the server by its key at every address.
-/// </summary>
+/// <summary>Certificates for added console addresses: the CA constrained to the domain, what it signs, the self-signed cert for the rest, and the client recognising the server by its key at every address.</summary>
 public sealed class ConsoleCertificatesTests : IDisposable
 {
     private const X509ChainStatusFlags NameLimits = X509ChainStatusFlags.HasNotPermittedNameConstraint | X509ChainStatusFlags.HasExcludedNameConstraint

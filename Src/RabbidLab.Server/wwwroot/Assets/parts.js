@@ -1,12 +1,10 @@
-// The small parts every page draws the same way, and the words they say the same way. One copy, here, on RabbidLab
-// beside what console.js gives (dates are there, with when): a page takes what it needs and never has its own.
+// Small parts and wording every page shares. One copy, here, on RabbidLab next to what console.js provides (dates are there, with when). Pages use these and never keep their own.
 (() => {
   const R = window.RabbidLab;
   const { esc, svg, toast, closeX } = R;
   const COLOURS = R.palette.slice(0, 9); // the grey at the end is left to roles
 
-  // The side panel: its head (a picture, a name, a line under it), a section with its heading, a strip of label and
-  // value pairs, a list of facts, a quick action, and the line that says a list is empty.
+  // Side panel parts: head (picture, name, subtitle), a section with heading, a strip of label/value pairs, a facts list, a quick action, and the empty-list line.
   const head = (icon, title, sub) => `<div class="dw-head"><span class="pic dw-pic">${svg(icon)}</span><div class="dw-name"><h2 id="dw-title">${esc(title)}</h2><p>${esc(sub)}</p></div>${closeX}</div>`;
   const section = (title, body, right = '') => `<section class="dw-sec"><div class="dw-sec-head"><h3>${title}</h3>${right}</div>${body}</section>`;
   const strip = (pairs) => `<div class="dw-strip">${pairs.map(([l, v]) => `<div><span class="l">${esc(l)}</span><span class="v">${v}</span></div>`).join('')}</div>`;
@@ -22,8 +20,7 @@
   const letter = (name) => esc((String(name).match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase());
   const colour = (name) => COLOURS[[...String(name)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % COLOURS.length];
 
-  // Words: a number with its noun, computers counted and named, a list as words, minutes, and two texts that differ
-  // only in case.
+  // Wording helpers: a number with its noun, computers counted and named, a list in words, minutes, and case-insensitive text comparison.
   const count = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
   const many = (n, one = 'computer') => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`;
   const names = (list) => (list.length <= 4 ? list.map((c) => c.computer).join(', ') : many(list.length));

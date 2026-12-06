@@ -322,11 +322,11 @@ public sealed class RolesTests : IDisposable
         var roles = (await Json(page, "/api/roles")).GetProperty("roles").EnumerateArray().ToDictionary(r => r.GetProperty("id").GetString()!,
             r => r.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).ToList());
 
-        // Group Policy came after: seeing it for roles that see all of AD, all of it for roles that set up the AD account.
+        // v3 upgrade: Group Policy view for roles that see all of AD, full access for roles that set up the AD account.
         Assert.Equal(["ad.change", "ad.enable", "ad.groups", "ad.password", "ad.view", "gpo.view"], roles[old]);
         Assert.Equal(["ad.view", "gpo.view"], roles[viewer]);
         Assert.Equal(["ad.connect", "ad.view", "gpo.change", "gpo.delete", "gpo.link", "gpo.view"], roles[setup]);
-        // Install apps came after that: roles that run scripts get it. Network came after that: roles that see computers see it.
+        // v4 upgrade: Install apps for roles that run scripts. v5: Network view for roles that see computers.
         Assert.Equal(["network.view", "seats.installs", "seats.scripts.run", "seats.view"], roles[scripts]);
         Assert.DoesNotContain("seats.installs", roles[viewer]);
         Assert.DoesNotContain("network.view", roles[viewer]);

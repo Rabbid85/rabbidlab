@@ -1,4 +1,4 @@
-/* Lifecycle (lifecycle.js): a card for each person with something dated, and under its head a line for each step or stage. */
+/* Lifecycle (lifecycle.js): a card per person with something scheduled, and a line per step or stage under its header. */
 .lc-list { display: grid; gap: 12px; }
 .lc-none { margin: 24px 0; text-align: center; }
 .lc-card { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }

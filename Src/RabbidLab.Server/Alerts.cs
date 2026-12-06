@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>One kind of alert as set in Settings, Alert rules: whether it's on, its times or limit, and the notifications it goes to.</summary>
+/// <summary>One alert kind from Settings &gt; Alert rules: on or off, its times or limit, and where it goes.</summary>
 public sealed class AlertSetting
 {
     public bool On { get; set; } = true;
@@ -53,10 +53,7 @@ public sealed class AlertsFile
     public string? StartType { get; set; }
 }
 
-/// <summary>
-/// A named way to alert, such as Default or Critical, that sensors and watched links pick by name: how long down before
-/// the alert, reminders while it stays down, the all-clear, and the notifications it goes to.
-/// </summary>
+/// <summary>A named alert type (Default, Critical...) that sensors and watched links pick: how long down before alerting, reminders, the all-clear, and where it goes.</summary>
 public sealed class AlertType
 {
     public string Id { get; set; } = "";
@@ -83,10 +80,7 @@ public sealed record AlertSettingForm(bool? On, int? After, int? Again, bool? Ba
 
 public sealed record QuietForm(bool? On, string? From, string? To, bool? DownStillGoes);
 
-/// <summary>
-/// The alert rules (alerts.json), quiet hours, and the history of every alert (alert-history.json). Alerts go out through
-/// here, so each one is written down with where it went and whether it got there.
-/// </summary>
+/// <summary>Alert rules (alerts.json), quiet hours and alert history (alert-history.json). Every alert goes out through here and is logged with where it went and whether it arrived.</summary>
 public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider clock)
 {
     /// <summary>The rules, in the order the page shows them.</summary>
@@ -134,10 +128,9 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
         return new AlertRule { Id = "follow", Name = "Follows its rule", Color = "#8A8FA8", After = r.On ? r.After : -1, Again = r.On ? r.Again : 0, Back = r.On && r.Back };
     }
 
-    // --- Alert types: named ways to alert that sensors and watched links pick ----------------------------------------------
+    // --- Alert types ---
 
-    // The first time: Default from how sensors went down, and Watched links too when links went down another way. Then,
-    // once, each rule that sends somewhere goes through the alert type sending to the same place (one is made if none does).
+    // First run: create Default from the old sensor settings, and Watched links if links differed. Then, once, point each rule that sends somewhere at the alert type with the same destination (created if missing).
     private void EnsureTypes(AlertsFile f)
     {
         if (f.Types.Count == 0)
@@ -218,8 +211,7 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
         }
     }
 
-    /// <summary>The alert type new sensors and watched links start with.</summary>
-    /// <summary>Every notification in a few words: its id, kind, name and what it gets by severity.</summary>
+    /// <summary>Every notification in brief: id, kind, name and what it gets by severity.</summary>
     public object Notifications() => channels.Brief();
 
     /// <summary>Every notification's id, for checking what an alert is sent to.</summary>
@@ -325,10 +317,7 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
         }
     }
 
-    /// <summary>
-    /// The alert type with these times and notifications, made with this name (or one like it) when there isn't one yet.
-    /// For sensors from before alert types.
-    /// </summary>
+    /// <summary>Finds the alert type with these times and notifications, or creates it with this name. For sensors from before alert types.</summary>
     public string Match(int after, int again, bool back, IReadOnlyCollection<string> to, string name)
     {
         lock (file.Gate)
@@ -352,10 +341,7 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
         }
     }
 
-    /// <summary>
-    /// Starts the rules from how alerts used to be set: the times new sensors started with, for the down rules, and the
-    /// notifications that were on for new sensors, for all of them. Once.
-    /// </summary>
+    /// <summary>Seeds the rules from the old settings, once: the default sensor times for the down rules, and the default notifications for all of them.</summary>
     public void Seed(AlertRule start, List<string> to)
     {
         lock (file.Gate)
@@ -527,10 +513,7 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
         return !down && Quiet(utc);
     }
 
-    /// <summary>
-    /// Sends an alert to its notifications and writes it down. What went (by name) and what didn't (with why), for the
-    /// sensor's own history.
-    /// </summary>
+    /// <summary>Sends an alert to its notifications and logs it. Returns what went (by name) and what failed (with why) for the sensor's history.</summary>
     public async Task<(List<string> Went, List<string> Failed)> Send(string key, MailNote note, IReadOnlyList<string> to, CancellationToken stop)
     {
         var went = new List<string>();
@@ -603,10 +586,7 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
     }
 }
 
-/// <summary>
-/// The alerts nothing else sends, checked every 30 seconds: a computer whose client went quiet (and its all-clear), an update
-/// that's ready or didn't install, and sign-ins that keep failing for one account.
-/// </summary>
+/// <summary>Alerts nothing else raises, checked every 30 seconds: a client that went quiet (and its all-clear), an update that is ready or failed, repeated failed sign-ins for one account.</summary>
 public sealed class AlertWatch(Alerts alerts, Clients clients, RabbidLab.Updater.UpdateEngine updates, ActivityLog activity, TimeProvider clock, ILogger<AlertWatch> log) : BackgroundService
 {
     private readonly Dictionary<string, DateTime> quietSeats = []; // computers told about, by id

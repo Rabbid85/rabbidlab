@@ -1,15 +1,11 @@
-// Devices: Files in a computer's Tools tab (tools.js). The folders as a tree beside the open folder's list, as File
-// Explorer has them, read as SYSTEM (the client's Files.cs). Hidden and system files are listed, greyed. Downloads and
-// uploads go a piece at a time and show their progress where the size goes; New folder, Rename and Delete ask who you
-// are first. Every download, upload and change is in the activity log (FilesApi.cs).
+// Devices: Files in a computer's Tools tab (tools.js). A folder tree beside the open folder's list, read as SYSTEM (the client's Files.cs). Chunked download and upload with progress. Changes need Confirm it's you (FilesApi.cs).
 (() => {
   const R = window.RabbidLab;
   const T = R.tools;
   const { $, esc, svg, send, get, toast, sure, panel, none, when } = R;
   const ID = 'files';
   const FILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h6.5L18 8v12a.5.5 0 0 1-.5.5h-10.5A.5.5 0 0 1 6.5 20V4a.5.5 0 0 1 .5-.5z M13.5 3.5V8H18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-  // One computer's files: the open folder ('' is This PC), each folder read so far, the drives, the folders opened in the
-  // tree, the ticked rows, and the files on their way (name -> per cent).
+  // One computer's file state: open folder ('' = This PC), folders read so far, drives, expanded tree folders, ticked rows, and transfers in progress (name -> percent).
   const fresh = () => ({ path: '', got: new Map(), drives: null, open: new Set(), picked: new Set(), moving: {}, error: '', reading: false, typing: false });
   let st = fresh();
   const pc = () => T.computer()?.computer || 'the computer';
@@ -22,7 +18,7 @@
   const items = () => (st.path ? st.got.get(st.path)?.items || [] : []);
   const shown = () => T.shows(ID);
 
-  // --- Reading ---------------------------------------------------------------------------------------------------------
+  // --- Reading ---
   const load = async (path) => {
     const id = T.id();
     st.reading = true;
@@ -62,7 +58,7 @@
     }
   };
 
-  // --- Drawing -----------------------------------------------------------------------------------------------------------
+  // --- Drawing ---
   const kids = (key) => {
     if (key === '') return (st.drives || []).map((d) => ({ key: `${d.name}\\`, label: `${d.label || (d.usb ? 'USB drive' : 'Local disk')} (${d.name})`, icon: 'disk' }));
     const got = st.got.get(key);
@@ -149,7 +145,7 @@
     else if (st.path) load(st.path);
   };
 
-  // --- Download, upload and changes ----------------------------------------------------------------------------------
+  // --- Download, upload and changes ---
   const download = async (names) => {
     const dir = st.path;
     for (const name of names) {
@@ -291,7 +287,7 @@
     });
   };
 
-  // --- Clicks and typing ---------------------------------------------------------------------------------------------
+  // --- Clicks and typing ---
   panel.el.addEventListener('click', async (e) => {
     if (!shown()) return;
     const on = (attr) => e.target.closest(`[${attr}]`);

@@ -1,7 +1,4 @@
-// Devices: the tier each computer is in, and putting one in another tier by hand. A Windows Server starts in tier 0 and
-// everything else in tier 2; a role works on computers in its own tier and the tiers below it (the server's Tiers.cs
-// decides, this shows it). Three ways to move a computer: Change tier in the Actions menu, for one or many; the Tier
-// card on a computer's Summary tab; and the tier in the list. The page itself is console.js and devices.js.
+// Devices: each computer's tier, and changing it by hand: Change tier in Actions, the Tier card on a computer's Summary tab, or the tier cell in the list. The server's Tiers.cs decides who can work on what; this just shows it.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -16,7 +13,7 @@
   const whoWhy = (c) => `Set by ${c.tierBy}${c.tierWhy ? `: ${c.tierWhy}` : ''}`;
   const pin = (c) => (hand(c) ? `<i class="tier-hand" data-tip="${esc(whoWhy(c))}">${svg('pin')}</i>` : '');
 
-  // --- Saving ---------------------------------------------------------------------------------------------------------
+  // --- Saving ---
   const save = async (on, tier, reason) => {
     try {
       const said = await D.confirmed(() => send('/api/clients/tier', { clients: on.map((c) => c.id), tier, reason }));
@@ -45,7 +42,7 @@
     return null;
   };
 
-  // --- The Change tier window, for one computer or the ticked ones -------------------------------------------------------
+  // --- The Change tier dialog, for one computer or the ticked ones ---
   let win = null; // { on, tier } while it's open
   const dialog = document.createElement('dialog');
   dialog.className = 'dialog tier-dialog';
@@ -98,7 +95,7 @@
   });
   D.hooks.changeTier = openWin;
 
-  // --- The tier in the list: a drop-down for whoever may move the computer -----------------------------------------------
+  // --- The tier in the list: a drop-down for whoever can move the computer ---
   D.hooks.tierCell = (c) => (moves(c)
     ? `<span class="tier-cell"><button type="button" class="tier-pick" data-tier-pick="${esc(c.id)}" aria-haspopup="menu">Tier ${c.tier}${svg('chevron-down')}</button>${pin(c)}</span>`
     : `<span class="tier-cell">Tier ${c.tier}${pin(c)}</span>`);
@@ -112,7 +109,7 @@
     });
   });
 
-  // --- The Tier card on a computer's Summary tab -------------------------------------------------------------------------
+  // --- The Tier card on a computer's Summary tab ---
   D.hooks.seatCards = (c) => {
     if (c.server || c.tier == null) return '';
     const can = moves(c);

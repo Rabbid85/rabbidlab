@@ -6,10 +6,7 @@ using System.Security.Cryptography.X509Certificates;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// HTTPS to a device a sensor signs in to (an iDRAC, vCenter, a NAS). Credentials only go to a certificate Windows trusts,
-/// or to the one pinned when the sensor was added; Check now (trying) reads any certificate so it can offer that pin.
-/// </summary>
+/// <summary>HTTPS to a device a sensor signs in to (iDRAC, vCenter, NAS). Credentials only go to a cert Windows trusts or the one pinned when the sensor was added. Check now (trying) accepts any cert so it can offer the pin.</summary>
 public sealed class DeviceHttp : IDisposable
 {
     public DeviceHttp(string? pin, bool trying, TimeSpan timeout)
@@ -69,7 +66,7 @@ public sealed class DeviceHttp : IDisposable
             : e is HttpRequestException { StatusCode: { } code } ? $"HTTP {(int) code}" : null;
     }
 
-    /// <summary>The certificate a device sends, for a sensor saved without Check now: null when Windows trusts it, so nothing is pinned.</summary>
+    /// <summary>The cert a device presents, for a sensor saved without Check now. Null if Windows trusts it (nothing to pin).</summary>
     public static async Task<string?> Peek(string target, CancellationToken stop)
     {
         using var device = new DeviceHttp(null, trying: true, TimeSpan.FromSeconds(8));

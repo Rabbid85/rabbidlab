@@ -1,8 +1,4 @@
-// Alerts (EventAlerts.cs): an alert for anything that can happen. Its own page in the sidebar: Everything that can happen
-// (a switch on each), Rules (the AD security alerts to start with, and every one added), Fired and Where alerts go. New
-// alert and a rule's side panel take its name, how often (so many times, or so many different accounts, addresses or
-// computers, in so many minutes, for each of something), conditions of our own, and then; unusual sign-ins have the
-// learning period. A user's Actions › Alert me about this user, and their Alerts tab (users.js), are about one person.
+// Alerts page (EventAlerts.cs). Tabs: Everything that can happen, Rules, Fired, Where alerts go. New alert and a rule's side panel set its name, count, conditions and Then. Alert me about this user (users.js) is per person.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, panel, toast, sure, get, send, count, listed: list, section, none, oops, closeX } = R;
@@ -30,15 +26,14 @@
   const ev = (id) => data?.events.find((e) => e.id === id);
   const ruleOf = (id) => data?.rules.find((r) => r.id === id);
   const firedOf = (id) => data?.fired.find((f) => f.id === id);
-  // Notification channels (data.channels): an alert is sent to the ones selected for it, and to the ones set to get
-  // every alert of its severity. A channel's level gets that severity and the ones before it.
+  // Notification channels (data.channels): an alert goes to the ones selected for it and to the ones set to get every alert of its severity. A channel's level includes the more severe ones.
   const LEVELS = ['critical', 'warning', 'info'];
   const LEVEL = { '': 'Only the alerts it is selected for', critical: 'Every Critical alert', warning: 'Every Warning and Critical alert', info: 'Every alert' };
   const KINDS = { email: 'Email', discord: 'Discord', teams: 'Teams', slack: 'Slack', ntfy: 'ntfy', webhook: 'Webhook', console: 'Console banner' };
   const chan = (id) => data?.channels.find((c) => c.id === id);
   const bySev = (sev) => (data?.channels || []).filter((c) => LEVELS.indexOf(c.level) >= LEVELS.indexOf(sev)).map((c) => c.id);
   const goesTo = (r) => [...new Set([...r.to, ...bySev(r.severity)])].filter(chan);
-  // A row of a window, as the app's settings have them: a name and what it is for at the left, its control at the right.
+  // A settings-style row: name and description at the left, control at the right.
   const row = (name, about, right) => `<div class="ds-row"><div class="ds-l"><b>${name}</b><span>${about}</span></div><div class="ds-r">${right}</div></div>`;
   const fresh = () => (data?.fired || []).filter((f) => f.state === 'new').length;
   const week = (r) => (data?.fired || []).filter((f) => f.rule === r.id && Date.now() - new Date(f.at) < 7 * 86400000).length;
@@ -59,7 +54,7 @@
       fixed.includes('after') ? `after ${r.after} minutes` : '', fixed.includes('percent') ? `${r.percent}% full` : ''].filter(Boolean);
   };
   const sendTo = (r) => list(goesTo(r).map((id) => chan(id).name)) || 'nobody yet';
-  // An alert type's wait and reminders, in the words its window has (alerts.js); and how many alerts a channel is selected for.
+  // An alert type's wait and reminders in words (as alerts.js shows them), and how many alerts a channel is selected for.
   const waits = (m) => (!m ? 'Immediately' : m % 60 ? count(m, 'minute') : count(m / 60, 'hour'));
   const reminds = (m) => ({ 0: 'Alert once', 60: 'Repeat every hour', 360: 'Repeat every 6 hours', 1440: 'Repeat every day' }[m] || `Repeat every ${waits(m)}`);
   const picks = (id) => (data?.rules || []).filter((r) => r.to.includes(id)).length;
@@ -93,7 +88,7 @@
     $('rail-alerts-n').classList.toggle('tone', n > 0);
   };
 
-  // --- The page --------------------------------------------------------------------------------------------------
+  // --- The page ---
   const TABS = [['catalog', 'Everything that can happen', 'list'], ['rules', 'Rules', 'bell'], ['fired', 'Fired', 'history'], ['types', 'Where alerts go', 'message']];
   const allOf = (t) => (t === 'catalog' ? data?.events || [] : t === 'rules' ? data?.rules || [] : t === 'fired' ? data?.fired || [] : data?.types || []);
   const rowsOf = (t) => (byArea(t) ? allOf(t).filter((x) => areaOf(x) === area) : allOf(t));
@@ -196,7 +191,7 @@
   const bar = R.filter.bar({ el: $('ea-fbar'), store: 'rabbidlab.alerts', key: () => tab, grid: () => (G[tab] ||= grids[tab]()),
     noun: () => (tab === 'catalog' ? 'things' : tab === 'types' ? 'alert types' : 'alerts'), rows: () => rowsOf(tab), redraw: () => draw() });
   const shownOf = (t) => rowsOf(t).filter(bar.test());
-  // The areas, each with how many of its alerts are on (Rules) or how many things it can alert on (Everything that can happen).
+  // The areas, each with how many of its alerts are on (Rules) or how many events it has (Everything that can happen).
   const sections = () => {
     const have = [...new Set((data?.events || []).map((e) => e.area))];
     const known = SECTIONS.flatMap(([, as]) => as);
@@ -300,7 +295,7 @@
       if (r) await saveRule(r, { on: t.checked }, t.checked ? 'Alert on.' : 'Alert off.');
     }
   });
-  // On from the list: the usual settings (its own severity and counting, the alert type new things start with), and its panel to change them.
+  // Turn on from the list: default settings (its own severity and counting, the default alert type), then open its panel to change them.
   const turnOn = async (e) => {
     try {
       const r = took(await send('/api/event-alerts/rules', { event: e.id, to: data.startTo, from: 'list' }));
@@ -322,7 +317,7 @@
       return false;
     }
   };
-  // A row's ⋯: an alert's Edit, test, on or off and delete; a fired alert's panel, its alert's Edit, acknowledge, and the workflow waiting.
+  // A row's menu. Alert: Edit, test, on/off, delete. Fired alert: its panel, its alert's Edit, acknowledge, and the pending workflow.
   const rowMenu = (anchor, id) => {
     if (tab === 'rules') {
       const r = ruleOf(id);
@@ -425,13 +420,13 @@
     draw();
     load();
   });
-  // Every 30 seconds while open (and for the count in the sidebar on any page), and as soon as the tab shows again.
+  // Reload every 30 seconds while visible (also feeds the sidebar count), and when the tab becomes visible again.
   setInterval(() => { if (document.visibilityState === 'visible') load(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
   document.addEventListener('rabbidlab:me', () => load());
 
-  // --- What a rule waits for: its name, how often, its conditions and fixed settings; then where it goes ------------
-  // pre names the data attributes: ea-r in a rule's panel, ea-b in New alert. d is the rule or the draft.
+  // --- A rule's trigger (name, count, conditions, fixed settings), then where it goes ---
+  // pre is the data-attribute prefix: ea-r in a rule's panel, ea-b in New alert. d is the rule or the draft.
   const often$ = (d, e, pre) => {
     const per = Object.entries(PER).filter(([k]) => k === 'all' || e.fields.includes(k) || (k === 'computer' && e.fields.includes('address')));
     const distinct = Object.entries(DISTINCT).filter(([k]) => !k || e.fields.includes(k) || (k === 'computer' && e.fields.includes('address')));
@@ -461,9 +456,7 @@
     + (pre === 'ea-m' ? '' : `<span>Quiet hours</span><label class="ea-sw"><input type="checkbox" class="switch" data-${pre}-quiet${r.quiet ? ' checked' : ''}><span>${r.quiet ? 'Sends even in quiet hours' : 'Waits until quiet hours end'}</span></label>`)
     + (e?.user && pre !== 'ea-m' ? `<span>Also</span><select data-${pre}-flow aria-label="Also run a workflow"><option value="">Do nothing else</option>${data.workflows.map((w) => `<option value="${esc(w.id)}"${w.id === r.workflow ? ' selected' : ''}>${esc(`Run ${w.name} on the user, after someone approves`)}</option>`).join('')}</select>` : '')
     + '</div>';
-  // Send to: the picker of notification channels (alerts.js). The channels that get every alert of this severity are
-  // ticked and locked. to is changed in place; open: its list was open before a redraw, so it opens again, a moment
-  // later: the side panel moves what was just drawn into its scrolling part (console.js), and a list that is moved closes.
+  // Send to: the notification picker (alerts.js). Channels that get every alert of this severity are ticked and locked. to is changed in place. open: the list was open before a redraw, so reopen it a moment later (the side panel moves new content into its scroller, which closes an open list).
   const mountSend = (root, to, sev, then = () => {}, open = false) => {
     const host = root.querySelector('[data-ea-send]');
     if (!host) return;
@@ -587,7 +580,7 @@
     else if (t.matches('[data-ea-r-quiet]')) saveRule(r, { quiet: t.checked });
     else if (t.matches('[data-ea-r-flow]')) saveRule(r, { workflow: t.value });
   });
-  // Approve: the workflow runs on the user now, within the approver's roles (Confirm it's you when a step needs it).
+  // Approve: runs the workflow on the user now, within the approver's roles (Confirm it's you if a step needs it).
   const approve = async (f) => {
     const r = ruleOf(f.rule);
     const flow = data.workflows.find((w) => w.id === r?.workflow);
@@ -607,13 +600,12 @@
     }
   };
 
-  // --- New alert: what happens (everything, found by a word), only when, then --------------------------------------
+  // --- New alert: the event (searchable), only when, then ---
   let draft = null;
   let find = '';
   const blank = () => ({ event: '', name: '', times: 1, minutes: 10, per: 'account', distinct: '', conditions: [], computers: '', after: 15, percent: 90, severity: 'warning',
     to: [...(data?.startTo || [])], quiet: false, workflow: '' });
-  // The window is one screen, as the mock has it: what can happen down the left, and the one selected with its settings
-  // in rows at the right.
+  // One screen: events down the left, the selected one and its settings in rows at the right.
   const drawBuild = (part = 'all') => {
     const d = draft;
     const e = ev(d.event);
@@ -728,7 +720,7 @@
     }
   });
 
-  // --- Alert me about one user (their Actions in Active Directory), and their Alerts tab ---------------------------
+  // --- Alert me about one user (their Actions in Active Directory), and their Alerts tab ---
   let me = null; // { user, picks, severity, to }
   const about = (x) => (data?.rules || []).filter((r) => same(r.about, x.username) || same(r.aboutName, x.name));
   const drawMe = () => {

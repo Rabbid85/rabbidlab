@@ -1,6 +1,4 @@
-// Windows accounts on Devices: a computer's Accounts tab (its local accounts and who's in its Administrators group), the
-// Local admins list across computers, and this server as a row of Computers. console.js draws the page; this adds to it
-// through RabbidLab.devices, as devices.js does. Changes go to /api/windows; users.js has the account and password windows.
+// Windows accounts on Devices: a computer's Accounts tab, the Local admins list, and this server as a row in Computers. Plugs into console.js through RabbidLab.devices. Changes go to /api/windows.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -22,7 +20,7 @@
   const short = (name) => name.slice(name.indexOf('\\') + 1); // AMW\mwiles -> mwiles
   const prefix = (name) => (name.includes('\\') ? name.slice(0, name.indexOf('\\')) : '');
 
-  // --- What's known -----------------------------------------------------------------------------------------------
+  // --- State ---
   let adm = null; // /api/devices/admins: { computers: [{ id, computer, server, online, version, checked, admins, locals }], groups }
   let admAt = 0;
   const loadAdm = async () => {
@@ -33,8 +31,7 @@
   const known = (id) => adm?.computers.find((c) => c.id === id);
   const groupOf = (sid) => (sid && adm?.groups ? adm.groups[sid] : null);
 
-  // The people a computer's Administrators come to: local accounts and domain users added directly, and the people in
-  // its domain groups (read from AD on the server). Groups whose people aren't known stay as they are.
+  // The people behind a computer's Administrators: local accounts and domain users added directly, plus members of its domain groups (read from AD on the server). Groups that couldn't be expanded stay as groups.
   const peopleOf = (admins, locals) => {
     const out = new Map();
     const add = (key, base, via) => {
@@ -62,7 +59,7 @@
     return [...out.values()].sort((a, b) => (a.kind === b.kind ? a.shown.localeCompare(b.shown) : a.kind === 'user' ? -1 : b.kind === 'user' ? 1 : a.kind.localeCompare(b.kind)));
   };
 
-  // --- This server, as a row of Computers ---------------------------------------------------------------------------
+  // --- This server, as a row in Computers ---
   let server = null; // from /api/windows/computers
   let ready = {}; // computer id -> why it can't take changes now, or null
   const loadComputers = async () => {
@@ -86,7 +83,7 @@
     loadComputers();
   });
 
-  // --- A computer's Accounts tab ------------------------------------------------------------------------------------
+  // --- A computer's Accounts tab ---
   const live = {}; // computer id -> { accounts, groups, admins } as it last answered, plus { error, loading }
   let at = null; // the computer open in the panel
   let open = null; // { kind: 'local' | 'user', name } opened inside the tab
@@ -215,8 +212,7 @@
 
   const H = D.hooks;
   const tabs0 = H.seatTabs;
-  // Its count before the tab opens comes from the last fleet read (known), until the computer itself answers; null (a grey
-  // pill) while the fleet is being read for it.
+  // The count shown before the tab opens comes from the last fleet read (known) until the computer answers. null (grey pill) while the fleet is being read for it.
   const reading = new Set();
   const accCount = (c) => { const list = live[c.id]?.accounts || known(c.id)?.locals; return list ? list.filter((a) => !a.builtIn).length : reading.has(c.id) || live[c.id]?.loading ? null : '–'; };
   H.seatTabs = (c) => [...(tabs0?.(c) || []), ...(has('windows.view') && c.approved ? [['accounts', 'Accounts', accCount(c)]] : [])];
@@ -383,7 +379,7 @@
     change(at, `/api/windows/${encodeURIComponent(at)}/accounts/${encodeURIComponent(open.name)}/groups`, { add: [e.target.value] }, `${open.name} added to ${e.target.value}.`);
   });
 
-  // --- Local admins: one list across the computers -------------------------------------------------------------------
+  // --- Local admins: one list across computers ---
   let tab = 'members';
   const typeOf = (m, c) => {
     const a = m.kind === 'local' ? (c.locals || []).find((y) => y.name.toUpperCase() === short(m.name).toUpperCase()) : null;
@@ -467,7 +463,7 @@
 
   D.lists.admins = ['Local admins', 'shield', 'Members of the Administrators group on each computer.'];
   D.more.admins = {
-    // A tab beside Computers, not a list of its own down the left. Members and People are its views, where Computers' are.
+    // A tab next to Computers, not its own list in the left nav. Members and People are its views.
     under: 'computers',
     tabs: (make) => make('#seats/admins', D.at() === 'admins', 'shield', 'Local admins', adm ? memberList().length : ''),
     views: () => [['members', 'Members', memberList], ['people', 'Effective members', personList]].map(([key, label, rows]) =>
@@ -485,7 +481,7 @@
     acts: { can: canTick, count: () => pickedRows().length, open: (button) => openActs(button) },
   };
 
-  // --- What the ticks can do: take people out of Administrators, delete local accounts ------------------------------
+  // --- Bulk actions: remove from Administrators, delete local accounts ---
   const pickedRows = () => (tab === 'people' ? personList() : memberList()).filter((r) => picked.has(r.key));
   // Each computer a ticked row was added to directly, with the SID it was added with.
   const outOf = (rows) => rows.flatMap((r) => (tab === 'people'
@@ -629,7 +625,7 @@
       if (row) openRow(row.dataset.accRow);
     });
   }
-  // A computer there opens its own panel, on its Accounts tab; its x takes the account out of Administrators there.
+  // Clicking a computer there opens its panel on the Accounts tab; its x removes the account from Administrators there.
   panel.el.addEventListener('click', (e) => {
     const out = e.target.closest('[data-adm-out]');
     if (out && panel.is('admins')) {

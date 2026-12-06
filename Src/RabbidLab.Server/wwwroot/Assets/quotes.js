@@ -1,5 +1,4 @@
-// The quotes on the sign-in card (Settings, Appearance, Sign-in page): a list for each kind, and how to pick one. The lab's
-// own quotes join whichever kind is picked; Only your own uses just those.
+// Quotes on the sign-in card (Settings > Appearance > Sign-in page): a list per kind, and how one is picked. The lab's own quotes join whichever kind is selected; Only your own uses just those.
 (() => {
   const KINDS = {
     motivational: [
@@ -62,14 +61,14 @@
       ['Change one thing at a time.', 'Sysadmin wisdom'],
     ],
   };
-  // The quotes for a kind, with the lab's own ([{ text, by }]) added; Only your own falls back to motivational when it has none.
+  // The quotes for a kind, plus the lab's own ([{ text, by }]). Only your own falls back to motivational if there are none.
   const list = (kind, own = []) => {
     const mine = own.filter((q) => q?.text).map((q) => [q.text, q.by || '']);
     if (kind === 'own') return mine.length ? mine : KINDS.motivational;
     const base = kind === 'mix' ? [...KINDS.motivational, ...KINDS.funny, ...KINDS.wisdom] : KINDS[kind] || KINDS.motivational;
     return [...base, ...mine];
   };
-  // Which one shows: by the day of the year, or any one at random (never the same twice in a row when there's a choice).
+  // Which one shows: by day of the year, or random (never the same twice in a row when there is a choice).
   const pick = (quotes, mode, not = -1) => {
     if (!quotes.length) return -1;
     if (mode === 'day') {

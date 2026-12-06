@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
 
-/// <summary>What was pulled for the admin portals: when, and each site's icon as a data: URL (null for a site that gave none).</summary>
+/// <summary>Admin portal icons as fetched: when, and each site's icon as a data: URL (null if it gave none).</summary>
 public sealed class PortalIconsFile
 {
     public DateTime? Pulled { get; set; }
@@ -26,10 +26,7 @@ public interface IPortalSites
     Task<string?> Icon(string url, CancellationToken stop);
 }
 
-/// <summary>
-/// The catalogue is the page's own file (Assets/portal-catalog.js), so there is one list of portals. Each site is read the
-/// way Add a link reads one (Links.Look): never this server or a link-local address, twelve seconds at most.
-/// </summary>
+/// <summary>The catalogue is the page's own file (Assets/portal-catalog.js), so there is one list of portals. Each site is read as Add a link reads one (Links.Look): never this server or link-local, 12 seconds max.</summary>
 public sealed partial class PortalSites(IWebHostEnvironment env) : IPortalSites
 {
     private readonly Lazy<IReadOnlyList<PortalSite>> sites = new(() =>
@@ -50,20 +47,13 @@ public sealed partial class PortalSites(IWebHostEnvironment env) : IPortalSites
 
     public async Task<string?> Icon(string url, CancellationToken stop) => (await Links.Look(url, stop)).Icon;
 
-    /// <summary>The sites in the catalogue's text: every https address in quotes, one for each host, named as the page names it.</summary>
+    /// <summary>Sites from the catalogue text: every quoted https address, one per host, named as the page names it.</summary>
     public static IReadOnlyList<PortalSite> From(string catalogue) => [.. Address().Matches(catalogue).Select(m => m.Groups[1].Value)
         .Where(u => Uri.TryCreate(u, UriKind.Absolute, out _)).Select(u => (Url: u, At: new Uri(u)))
         .Select(s => new PortalSite(s.At.IsDefaultPort ? s.At.Host : $"{s.At.Host}:{s.At.Port}", s.Url)).DistinctBy(s => s.Host)];
 }
 
-/// <summary>
-/// The admin portals' own icons (Links, Admin portals). The first time someone opens Admin portals, each site in the
-/// catalogue is asked for its icon, six at a time, and what comes is kept in the data folder (portal-icons.json). They are
-/// asked again after 30 days, or after a day when nothing came at all (the server was offline). Nothing about the lab is
-/// sent: each request is what a browser opening the site's front page sends.
-/// An icon is a site's own when fewer than four sites give the same one: the plain Microsoft mark that twenty of them
-/// share tells no portal from another, so those keep their letter.
-/// </summary>
+/// <summary>Admin portal icons (Links &gt; Admin portals). Each catalogue site is asked for its icon, six at a time, cached in portal-icons.json for 30 days. An icon shared by four or more sites isn't counted as the site's own.</summary>
 public sealed class PortalIcons(DataFolder folder, TimeProvider clock, IPortalSites sites, ILogger<PortalIcons> log)
 {
     public static readonly TimeSpan KeptFor = TimeSpan.FromDays(30);
@@ -93,10 +83,7 @@ public sealed class PortalIcons(DataFolder folder, TimeProvider clock, IPortalSi
         }
     }
 
-    /// <summary>
-    /// The sites that have an icon of their own, each with its picture's stamp (the picture's address carries it, so a
-    /// browser keeps the picture until it changes), and whether more are on their way. Asking starts the pull when it's due.
-    /// </summary>
+    /// <summary>Sites with their own icon, each with its stamp (in the icon's URL, so the browser caches until it changes), and whether a fetch is still running. Calling this starts the fetch when due.</summary>
     public (IReadOnlyDictionary<string, string> Icons, bool Pulling) Now()
     {
         Start();
@@ -170,8 +157,7 @@ public sealed class PortalIcons(DataFolder folder, TimeProvider clock, IPortalSi
         }
     }
 
-    // What came is added to what was kept. A site that gave nothing this time keeps the icon it gave before; a site the
-    // catalogue no longer has is dropped. whole: every site was asked, so the time is noted.
+    // Merges new results into what is stored. A site that gave nothing keeps its old icon; a site no longer in the catalogue is dropped. whole: every site was asked, so record the time.
     private void Keep(ConcurrentDictionary<string, string?> got, IReadOnlyList<PortalSite> all, bool whole)
     {
         lock (gate)

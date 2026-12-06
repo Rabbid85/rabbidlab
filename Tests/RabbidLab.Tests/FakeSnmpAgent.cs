@@ -6,7 +6,7 @@ using Lextm.SharpSnmpLib.Security;
 
 namespace RabbidLab.Tests;
 
-/// <summary>A stand-in SNMP v2c device on this computer: answers gets for the values it was given, to the right community only.</summary>
+/// <summary>A fake SNMP v2c agent on localhost: answers GETs for the values it was given, to the right community only.</summary>
 internal sealed class FakeSnmpAgent : IDisposable
 {
     private readonly UdpClient udp = new(new IPEndPoint(IPAddress.Loopback, 0));

@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>One JSON file in the data folder: kept in memory, saved atomically with a .bak, and read from the .bak when it's missing or broken.</summary>
+/// <summary>One JSON file in the data folder: cached in memory, saved atomically with a .bak, and read from the .bak if missing or corrupt.</summary>
 public sealed class JsonFile<T>(string path, JsonSerializerOptions options, ILogger? log = null, bool watch = false) where T : class, new()
 {
     private T? value;

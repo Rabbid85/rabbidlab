@@ -4,7 +4,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>Sends Wake-on-LAN from this server and says which networks it's on. Tests swap it for one that only notes what was sent.</summary>
+/// <summary>Sends Wake-on-LAN from this server and reports which networks it is on. Tests swap in a fake that records what was sent.</summary>
 public interface IWakeSender
 {
     IReadOnlyList<(IPAddress Address, int Prefix)> Networks();
@@ -25,12 +25,7 @@ public sealed record WakeResult(string Client, string Computer, List<string> Via
 
 public sealed record WakeForm(List<string>? Clients);
 
-/// <summary>
-/// Wakes computers in Devices with Wake-on-LAN, from the network cards their clients last reported. One on a network
-/// this server is on gets it from the server; one on another network from an online client there, because routers
-/// don't pass broadcasts on. Nothing answers a magic packet: whether it wakes is up to its BIOS and network card,
-/// and the page sees it come online.
-/// </summary>
+/// <summary>Wakes Devices computers with Wake-on-LAN, using the NICs their clients last reported. The server sends it on its own networks; an online client sends it on others, because routers don't forward broadcasts.</summary>
 public sealed class Waker(Clients clients, Inventories inventories, ClientCommands commands, IWakeSender sender)
 {
     /// <summary>The first client that reports its network cards and passes wake-ups on.</summary>

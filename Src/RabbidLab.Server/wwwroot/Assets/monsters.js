@@ -1,13 +1,4 @@
-// The monsters on Overview's banner ("Dev it", the monsters mock's take A). One runner is always on the far shore, hiding in
-// the pines: Sasquatch, small and black like a shadow, or Santa at Christmas ("1 on the screen at all times... he spawns from
-// the same tree he hides behind"). The pines he is behind rustle, shake when he bursts out, and he runs to another clump and
-// hides again ("Move the tree, the monster hides behind. Like shake it like he's hiding."); nothing of him shows through
-// them. Now and then Nessie's neck rises out of the lake in the moon's path, she swims across, and her head turns down into
-// the water with her neck following it like a snake's ("The head needs to bend in the water like a snake turns"). Laid on a
-// stage over the banner's drawing (scene.js, RabbidLabScene, which says how everything on a banner moves), in its 3200 by
-// 600 units. Both are stepped on the engine's beat, 30 times a second while they move: the runner's every limb is a small
-// drawing turned about its joint, and Nessie's own small drawing glides and fades with her neck drawn inside it, the one
-// shape on the banner the page draws. Each pine that shakes is a small drawing the graphics card turns for that second.
+// The monsters on Overview's banner. A runner (Sasquatch, or Santa at Christmas) hides in the far shore's pines and bolts between clumps. Now and then Nessie surfaces and swims across. Drawn on a stage over the banner (scene.js), stepped on the beat.
 (() => {
   const S = window.RabbidLabScene;
   if (!S) return;
@@ -15,11 +6,7 @@
   const sm = (v) => { const c = Math.max(0, Math.min(1, v)); return c * c * (3 - 2 * c); };
   const lerp = (a, b, t) => a + (b - a) * t;
 
-  // Each monster's options, kept in this browser as the sky's are, and set in Settings, Banner ("Nessie should be rare.",
-  // "All monsters need frequency options.", then "there needs to be an options page for the banner. There we can show
-  // monster times etc."): how often it comes, and at which times of day. A visit is Overview opening. odds: the chance of
-  // coming on a visit, and first: how soon then. open: how long until it comes when the visit goes on without it. gap:
-  // how long from one time to the next. idle: the pines rustle while he waits.
+  // Per-monster options (this browser, Settings > Banner): frequency and times of day. odds: chance of appearing on a visit. first: how soon then. open: delay otherwise. gap: time between appearances. idle: pines rustle while he waits.
   const KEY = 'rabbidlab.monsters';
   const MIN = 60000;
   const TIMES = [['dawn', 'Dawn', 'sunrise'], ['day', 'Day', 'sun'], ['dusk', 'Dusk', 'sunset'], ['night', 'Night', 'moon']]; // and its icon
@@ -27,10 +14,10 @@
   const RULES = {
     rarely: { odds: 0.1, first: [3000, 15000], open: [20 * MIN, 40 * MIN], gap: [20 * MIN, 40 * MIN] },
     sometimes: { odds: 0, open: [MIN, 3 * MIN], gap: [3 * MIN, 8 * MIN] },
-    // As they were until 1.1.438: Nessie on the lake about two thirds of the time, the runner bolting every few seconds.
+    // The pre-1.1.438 behaviour: Nessie out about two thirds of the time, the runner bolting every few seconds.
     often: { nessie: { odds: 1, first: [3000, 9000], gap: [6000, 20000] }, runner: { odds: 1, first: [4000, 11000], gap: [4000, 11000], idle: true } },
   };
-  // Each one's name, what it is, and how often it comes until someone says otherwise: rarely ("This should be default.").
+  // Each monster's name, description and default frequency: rarely.
   const WHO = {
     nessie: ['Nessie', 'Swims in the lake.', 'rarely'],
     sasquatch: ['Sasquatch', 'Runs along the far shore.', 'rarely'],
@@ -62,13 +49,12 @@
     const o = opts[k];
     return o.often === 'never' || !o.times.length ? null : o.often === 'often' ? RULES.often[k === 'nessie' ? k : 'runner'] : RULES[o.often];
   };
-  // How long into a visit it first comes: within the first seconds when the visit is one it comes on, or after its wait.
+  // When it first appears in a visit: within the first seconds if this is a visit it appears on, otherwise after its wait.
   const first = (r) => (Math.random() < r.odds ? between(r.first) : between(r.open));
   // Whether it comes at the time of day the banner shows now (scene.js keeps that on the page).
   const allowed = (k) => opts[k].times.includes(document.documentElement.dataset.sky || 'night');
 
-  // The options as Settings, Banner shows them: a line a monster. Under its name what it is and how often it shows, always
-  // one short sentence; at the right how often as a drop-down and the four times of day as buttons, their names as hints.
+  // The options as Settings > Banner shows them: one line per monster. Under the name, one short sentence on what it is and how often; at the right, frequency as a drop-down and four time-of-day buttons with hints.
   const about = (k) => {
     const o = opts[k];
     const how = o.often === 'never' ? 'Turned off.' : !o.times.length ? 'No times of day selected.'
@@ -79,7 +65,7 @@
     + `<select data-mon-often="${k}" aria-label="How often ${name} appears">${OFTEN.map(([v, l]) => `<option value="${v}"${opts[k].often === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`
     + `<div class="mon-times" data-mon-times="${k}" role="group" aria-label="Times of day ${name} appears">${TIMES.map(([v, l, icon]) => `<button type="button" data-v="${v}" data-tip="${l}" aria-label="${l}" aria-pressed="${opts[k].times.includes(v)}"${opts[k].often === 'never' ? ' disabled' : ''}><svg><use href="#i-${icon}"/></svg></button>`).join('')}</div>`
     + '</div></div>').join('');
-  // Drawn into Settings, Banner; a change is kept at once and the banner goes by it from then. reset: its Reset button.
+  // Renders into Settings > Banner. A change is saved at once and the banner follows it. reset: its Reset button.
   const mount = (el, reset) => {
     const draw = () => {
       // The control that was used keeps the keyboard's place when the lines are drawn again.
@@ -110,16 +96,12 @@
   const page = document.getElementById('set-monsters');
   if (page) mount(page, document.getElementById('mon-reset'));
 
-  // Nessie: a plesiosaur low in the water, a sliver of her back above the water line (y 0), her body and flippers faint
-  // through the water under it.
+  // Nessie: a plesiosaur low in the water, a sliver of back above the water line (y 0), body and flippers faint below it.
   const BODY = '<path d="M6 0C6 -2.2 3 -3.4 -2 -3.6C-10 -4 -18 -3.2 -23 -1C-30 1.5 -38 3.5 -46 5.5C-38 6.2 -30 6.4 -23 6C-18 9 -8 10.5 0 9.2C4.5 8.2 6.5 4 6 0Z"/>'
     + '<g class="ovm-paddle"><path d="M1 5C-1 9 -4 13 -9 15.5C-6 12 -3 8.5 -2 5.5Z"/></g><g class="ovm-paddle ovm-b"><path d="M-17 6C-20 9 -24 12 -29 13.5C-26 10.5 -22 8 -20 5.5Z"/></g>';
   // Her size on the lake: 1.75 was "rather fucking large".
   const NS = 1.1;
-  // Her neck, drawn each frame along a spine of SEG pieces from its foot, each turned from straight up toward where she
-  // swims. Her shape is the user's cartoon ("Nesse look"): a thick neck rising a little back, then arching right over, her
-  // head hanging at the front, spines down her back. The head stands out from the neck ("Head needs to be more pronounced",
-  // with a dragon's head): a pinch at the throat, a skull wider than the neck, a long snout to a round nose, swept-back horns.
+  // Her neck, drawn each frame along a spine of SEG segments from its base. A thick neck arching over, head hanging at the front, spines down the back, and a distinct head: wider skull, long snout, swept-back horns.
   const SEG = 30;
   const LONG = 50;
   const REST = (s) => (s < 0.42 ? -10 + 8 * (s / 0.42) : s < 0.8 ? -2 + 140 * ((s - 0.42) / 0.38) : 138 + 8 * ((s - 0.8) / 0.2));
@@ -129,8 +111,7 @@
   const SWAY = (s, t) => 9 * s ** 1.3 * Math.sin((2 * Math.PI * t) / 4600 - 2.4 * s) + 6 * sm((s - 0.7) / 0.15) * Math.sin((2 * Math.PI * t) / 6600 + 0.8);
   // Where the arch starts: the top of her turns from here when she looks round.
   const TURN = 0.42;
-  // Looking round, her head turns as an owl's does ("just turn the fucking head like an owl"): the neck stays, the arch and
-  // head turn about their own upright. turn: 1 forward, 0 at us (three-quarter on), -1 back over her shoulder.
+  // Looking round, only the arch and head turn about their own vertical; the neck stays. turn: 1 forward, 0 toward the viewer (three-quarter), -1 back over her shoulder.
   const thetaOf = (h) => (h >= 0 ? (1 - h) * 1.08 : 1.08 + -h * (Math.PI - 1.08));
   const area = (q) => q.reduce((s, p, i) => { const n = q[(i + 1) % q.length]; return s + p[0] * n[1] - n[0] * p[1]; }, 0);
   const wound = (q) => `M${(area(q) < 0 ? q.reverse() : q).map(f2).join('L')}Z`;
@@ -142,10 +123,7 @@
     const at = (x, y, w, an) => [x + w * Math.cos(an), y + w * Math.sin(an)];
     return wound([at(x1, y1, r1, phi + al), at(x2, y2, r2, phi + al), at(x2, y2, r2, phi - al), at(x1, y1, r1, phi - al)]);
   };
-  // u: how far she has come up; d: how far into her dive; t: the time, for the sway. o.turn: which way her head faces;
-  // o.dip: how far her head is down in the water; o.theta: a turn given as the angle itself, below 0 turned away from us
-  // toward the far shore. Going down, she dips her head first and her neck follows it in ("she
-  // should dip her head to go down too").
+  // u: how far she has surfaced. d: how far into her dive. t: time, for the sway. o.turn: head direction. o.dip: how far her head is under. o.theta: a turn given as an angle, below 0 = turned away toward the far shore. Diving, her head goes under first and the neck follows.
   const neck = (u, d, t, o = {}) => {
     const P = [];
     let [x, y, prev] = [1.8, 0.6, null];
@@ -169,8 +147,7 @@
     const x0 = P[Math.round(SEG * TURN)][0];
     const k = (i) => sm((i / SEG - TURN + 0.04) / 0.1);
     const turned = ([px, py], kk) => [x0 + (px - x0) * (1 - kk + kk * c), py];
-    // The neck up to the arch as an outline; the arch and head as round slices along it, each joined to the next, so the
-    // head keeps its shape however far it has turned ("her shape goes away when looking"). All wound the same way.
+    // The neck up to the arch is one outline; the arch and head are round slices along it, each joined to the next, so the head keeps its shape at any turn. All wound the same way.
     const CUT = Math.round(SEG * TURN);
     const low = P.slice(0, CUT + 1);
     const pts = [...low.map(([px, py, r, w]) => [px - Math.cos(r) * w, py - Math.sin(r) * w]), ...low.map(([px, py, r, w]) => [px + Math.cos(r) * w, py + Math.sin(r) * w]).reverse()];
@@ -183,8 +160,7 @@
       path += ring(Q[i], P[i][3]);
       if (i < SEG) path += join(Q[i], P[i][3], Q[i + 1], P[i + 1][3]);
     }
-    // Spines down her back, on the outside of the arch, each leaning a little toward her head; then the horns at the back of
-    // her head, swept back along her neck.
+    // Spines down her back on the outside of the arch, each leaning slightly toward the head; then the horns at the back of the head, swept back along the neck.
     const spike = (i, a, b) => {
       const [px, py, r, w] = P[i];
       const at = (o1, o2) => turned([px - Math.cos(r) * o1 + Math.sin(r) * o2, py - Math.sin(r) * o1 - Math.cos(r) * o2], k(i));
@@ -192,8 +168,7 @@
     };
     for (let i = Math.round(SEG * 0.22); i <= Math.round(SEG * 0.72); i += 2) path += spike(i, 1.05, 0.3);
     [0.8, 0.84, 0.88].forEach((s) => { path += spike(Math.round(SEG * s), 1.7, -1.7); });
-    // Her eyes, one each side of her head up near the snout, a little above its line: each shows while it faces us, so side
-    // on the near one, turned to us both, looking back the other, turned away to the far shore neither.
+    // Her eyes, one each side of the head near the snout, slightly above its line. Each shows only while it faces the viewer: side-on the near one, facing us both, looking back the other, turned away neither.
     const [ex, ey, er] = P[Math.round(SEG * 0.93)];
     const up = -Math.sin(er) <= 0 ? [-Math.cos(er), -Math.sin(er)] : [Math.cos(er), Math.sin(er)];
     const [X, Y] = [ex + up[0] * 0.42 - x0, ey + up[1] * 0.42];
@@ -204,27 +179,16 @@
   // Her eyes are small and pale, up by the snout where a reptile's are ("Small, by the snout", the eyes mock).
   const EYE = (op) => `<g class="ovm-eye" opacity="${op}"><circle r=".3"/></g>`;
   const NECK = (eyes) => `<path class="ovm-neck" d="${REST_NECK.d}"/>${eyes ? EYE(1) + EYE(0) : ''}`;
-  // A drawing of her own, the size of what can be seen of her (240 by 160 of her units, the water line across its middle).
-  // The graphics card glides it across and fades it in and out (overview.css), so only this small drawing is painted as her
-  // neck moves, not the whole banner. ovm-face turns her to face the way she goes.
+  // Her own small SVG, sized to her visible part (240 x 160 units, water line across the middle). The GPU moves and fades it (overview.css), so only this is repainted as her neck moves, not the whole banner. ovm-face flips her to face her heading.
   const NESSIE = '<svg class="ovm ovm-nessie" viewBox="-120 -80 240 160" aria-hidden="true"><defs><clipPath id="ovm-above"><rect x="-120" y="-80" width="240" height="80.4"/></clipPath>'
     + '<clipPath id="ovm-below"><rect x="-120" y=".4" width="240" height="80"/></clipPath></defs><g class="ovm-face">'
     + `<g clip-path="url(#ovm-below)"><g class="ovm-rise" transform="translate(0 40)"><g class="ovm-under" filter="url(#ovs-b1)">${BODY}${NECK(false)}</g></g></g>`
     + `<g clip-path="url(#ovm-above)"><g class="ovm-rise" transform="translate(0 40)"><g class="ovm-dark">${BODY}${NECK(true)}</g></g></g></g></svg>`;
-  // Her flippers turn about their top right corners, and how far under the water she is through her round: up in the first
-  // tenth, bobbing, down in the last. Both are drawn with her neck.
+  // Her flippers rotate about their top right corners, and her depth changes through the round: up in the first tenth, bobbing, down in the last. Both are drawn with the neck.
   const PADDLE = [[1, 5], [-17, 5.5]];
   const RISE = [[0, 40], [0.1, 0], [0.3, -0.7], [0.55, 0.5], [0.89, 0], [1, 40]];
 
-  // The runner: one body on joints, facing left with his feet on y 0, and the outfits it wears ("Basically the yet monster
-  // just changes outfits/styles lol. Engine would be amazing."). A body gives each limb's pieces drawn from their joint at
-  // (0 0) down, where the joints are (hip and shoulder: [near, far]; knee and elbow: how far down the thigh and upper arm),
-  // and the torso and head. A piece is a path's d, or its own markup when it has colours of its own (Santa's suit). Every
-  // outfit moves in its own gait (GAITS below), and which he wears follows the banner (outfit below).
-  // Upright and broad ("Looks like a hunchback lol." of the one before, then a Bigfoot in silhouette, "More like this lol";
-  // the shaggier of the two, "All these are my choices."): his head up on his shoulders with a crest, a brow, a nose and a
-  // beard in profile, a deep chest and a straight back with long locks down it, long thick arms that reach his knees and end
-  // in big hands with fingers, thick thighs with fur at the back, and big feet.
+  // The runner: one jointed body facing left with feet on y 0, plus outfits. A body defines each limb's pieces from the joint at (0 0), the joint positions, and the torso and head. Each outfit has its own gait (GAITS). WOODS is the Sasquatch.
   const WOODS = {
     hip: [[-1.4, -13.5], [1.6, -13.5]], knee: 7, shoulder: [[-1.2, -28.2], [2.6, -28.8]], elbow: 8.6,
     thigh: 'M-2.6 -1.2L2.6 -1.2L3 1.4L4.2 2.6L2.8 3L2.6 4.8L3.8 6L2.2 6.4L1.9 7.2L-1.9 7.2L-2.3 3Z',
@@ -235,8 +199,7 @@
       + 'C-4.6 -37.6 -2.6 -39.2 -.8 -39.4L-.2 -40.6L.6 -39.6L1.6 -40.4L2 -39C2.8 -37.6 3 -36 2.8 -34.6L4.2 -34L3.2 -32.6C5 -32.2 6.6 -30.8 7 -28.8L8.8 -28.4L7.5 -26.6L9 -25.4L7.6 -24.2'
       + 'C7.7 -22.6 7.4 -21 7 -19.6L8.6 -18.6L6.8 -17.6L7.8 -16L6 -15.4C5.6 -14.2 5 -13.2 4.4 -12.4L3.6 -10.6L2.4 -12L1.4 -10.4L0 -12L-1.2 -10.6L-2.4 -12.2Z"/>',
   };
-  // Santa on the same joints: red trousers and black boots, red sleeves with white cuffs and black mittens; his round suit
-  // with its white hem, black belt and gold buckle, his beard, his hat flying back, his sack high on his back.
+  // Santa on the same joints: red trousers and black boots, red sleeves with white cuffs and black mittens, a round suit with white hem, black belt and gold buckle, beard, hat flying back, sack high on his back.
   const RED = '#c8202a';
   const SANTA = {
     hip: [[-1, -10.8], [1, -10.8]], knee: 5.4, shoulder: [[-3.2, -24.6], [1.2, -24.6]], elbow: 6.2,
@@ -251,14 +214,7 @@
       + `<path d="M-6.4 -27.2C-5.6 -31.4 -1 -32.4 2.4 -30.2L6.6 -26.6L4.7 -25.9L1 -27.8Z" fill="${RED}"/>`
       + '<path d="M-6.9 -27.4Q-3 -28.8 1.4 -27.3" fill="none" stroke="#f8f6f2" stroke-width="1.7" stroke-linecap="round"/><circle cx="6.4" cy="-26.3" r="1.35" fill="#f8f6f2"/></g>',
   };
-  // The gaits. t: how long a stride is, in seconds; lean: how far he leans in, in degrees; and for each joint how far it
-  // is turned through a stride, [part of the stride, degrees], eased from each to the next. The body stays level ("He just
-  // fucking bvounces when running?") and the elbows straighten as the arms come forward, so a hand never reaches the face
-  // ("Arm in his mouth lol").
-  // A real stride ("All these are picked now.", Sasquatch and the yeti): the heel lands with the leg out in front, the knee
-  // takes the weight, the leg passes under him and pushes off, the shin folds up as it swings through; the arms pump
-  // against the legs, bent at the elbow.
-  // The jolly jog: short quick steps, each foot landing under him and springing off, the knee folding as it swings through.
+  // Gaits. t: stride length in seconds. lean: forward lean in degrees. Per joint: [fraction of stride, degrees] keys, eased between. The body stays level. stride is for Sasquatch and the yeti, jog for Santa.
   const GAITS = {
     stride: { t: 0.5, lean: -10, thigh: [[0, 36], [0.18, 20], [0.4, -22], [0.52, -34], [0.66, -12], [0.84, 30], [1, 36]],
       shin: [[0, -6], [0.18, -22], [0.4, -14], [0.52, -38], [0.66, -110], [0.84, -44], [1, -6]], upper: [[0, 34], [0.5, -40], [1, 34]], fore: [[0, 44], [0.5, 72], [1, 44]] },
@@ -271,8 +227,7 @@
     const [[a, ha], [b, hb]] = [keys[i], keys[i + 1] || keys[i]];
     return b === a ? ha : lerp(ha, hb, sm((p - a) / (b - a)));
   };
-  // Each outfit's own gait, and how fast it covers ground against 260 units in 8 seconds: Sasquatch and the yeti stride,
-  // Santa jogs (the walk items in the mock).
+  // Each outfit's gait and its ground speed relative to 260 units in 8 seconds: Sasquatch and the yeti stride, Santa jogs.
   const OUTFITS = {
     sasquatch: { body: WOODS, cls: 'ovm-fur', gait: 'stride', pace: 1 }, // dark, the colour of the shore's pines a shade darker
     yeti: { body: WOODS, cls: 'ovm-snowfur', gait: 'stride', pace: 1 }, // the same in white, while it snows where the lab is
@@ -280,9 +235,7 @@
   };
   // Which outfit: Santa at Christmas; the yeti while it snows where the lab is; Sasquatch otherwise.
   const outfit = () => (S.holiday === 'christmas' ? 'santa' : S.snowing ? 'yeti' : 'sasquatch');
-  // The far arm and leg behind, the near leg, the torso and head, the near arm in front. Every piece is a small drawing of
-  // its own with its joint at its middle, in a box placed at the joint (its --x and --y) that turns about it, so a step
-  // of his run turns boxes and draws nothing again.
+  // Draw order: far arm and leg, near leg, torso and head, near arm. Each piece is its own small drawing with the joint at its centre, in a box placed at the joint (--x, --y) that rotates about it, so a step only rotates boxes and repaints nothing.
   const part = (p) => (p.startsWith('<') ? p : `<path d="${p}"/>`);
   const piece = (p, cls) => `<svg class="ovm-piece ${cls}" viewBox="-12 -12 24 24" aria-hidden="true">${part(p)}</svg>`;
   const build = (m, cls) => {
@@ -294,18 +247,14 @@
   };
   const RUNNER = (name) => `<div class="ovm-at"><div class="ovm ovm-runner"><div class="ovm-walk"><div class="ovm-bob">${build(OUTFITS[name].body, OUTFITS[name].cls)}</div></div></div></div>`;
 
-  // Where he hides, placed by hand with the banner's pines ("Push this to dev, this is it."): on the far shore (base 436),
-  // two big pines on their own and two clumps, each [x, height] for its pines. Each pine sways from its foot when its
-  // place rustles; each place is mirrored in the lake under it; at Christmas they wear the same lights as the big pines.
-  // A pine is a sprite with its foot at the bottom middle, and a place is there twice: its pines, and the same again
-  // blurred for their mirror image (overview.css turns that one over about the water line).
+  // Where he hides, hand-placed on the far shore (base 436): two big single pines and two clumps, each pine as [x, height]. A pine is a sprite anchored bottom centre; each spot is drawn twice, the second blurred and flipped for the reflection.
   const GROVES = [[[2244, 105]], [[2496, 94], [2518, 148], [2552, 91]], [[2831, 56], [2844, 79], [2868, 69]], [[2986, 66]]];
   const CLUMPS = [2244, 2517, 2840, 2986];
   const corners = (x, h) => S.corners(x, 436, h);
   const pines = (g, soft) => g.map(([px, h]) => S.sprite('ovm-sway', [px - h * 0.34 - 2, 434 - h, h * 0.68 + 4, h + 2],
     `<g${soft ? ' filter="url(#ovs-b1)"' : ''}><path d="${S.pine(px, 436, h)}"/><g class="ovm-lit">${S.lights(px, 436, h)}</g></g>`)).join('');
   const CLUMP = GROVES.map((g, i) => `<div class="ovm-clump" data-clump="${i}">${pines(g, false)}</div><div class="ovm-clump ovm-refl" data-clump="${i}">${pines(g, true)}</div>`).join('');
-  // What hides him: the outline round each clump's pines, gaps and all, a little wider, and the big pines in the corners.
+  // What hides him: the outline around each clump's pines, gaps included, slightly widened, plus the big pines in the corners.
   const around = (pts) => {
     const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -320,9 +269,7 @@
     const cy = pts.reduce((s, [, b]) => s + b, 0) / pts.length;
     return `M${pts.map(([a, b]) => { const d = Math.hypot(a - cx, b - cy) || 1; return `${(a + ((a - cx) / d) * 1.5).toFixed(1)} ${(b + ((b - cy) / d) * 1.5).toFixed(1)}`; }).join('L')}Z`;
   };
-  // The strip of far shore he crosses, [x, y, width, height] in the drawing's units. His pieces are layers, so what hides
-  // him is a still picture laid over the strip as its mask: clear where the clumps and the big front pines are.
-  // In wind the big pines lean, in a drawing in front of him (weather.js, data-gale), so they hide him themselves.
+  // The strip of far shore he crosses, [x, y, width, height] in drawing units. A static mask over the strip hides him behind the clumps and big pines. In wind the big pines are a drawing in front of him and hide him themselves.
   const BAND = [2204, 392, 827, 50]; // from a little left of the first place to a little right of the last (overview.css .ovm-band, .ovm-at)
   const hideMask = (windy) => {
     const [x, y, w, h] = BAND;
@@ -335,8 +282,7 @@
 
   const lay = (box) => {
     box.dataset.monsters = '';
-    // A stage laid exactly as the drawing is, and on it: the strip the runner crosses, the clumps' pines, and Nessie's own
-    // small drawing.
+    // A stage laid out exactly like the drawing, holding the strip the runner crosses, the clumps' pines, and Nessie's small drawing.
     box.insertAdjacentHTML('beforeend', `<div class="ovm-layer"><div class="ovm-stage"><div class="ovm-band">${RUNNER(outfit())}</div>`
       + `<div class="ovm-clumps">${CLUMP}</div>${NESSIE}</div></div>`);
     const layer = box.querySelector(':scope > .ovm-layer');
@@ -344,8 +290,7 @@
     const { later, on, showing, rest } = S.life(layer);
     const q = (sel) => layer.querySelector(sel);
     S.vars(layer);
-    // The big pines move with the window's width (scene.js draws the banner again), so what hides him is made again then,
-    // and when the wind starts or stops.
+    // The big pines move with the window width (scene.js redraws the banner), so the mask is rebuilt then, and when wind starts or stops.
     const hide = () => { const m = hideMask(box.hasAttribute('data-gale')); ['mask-image', '-webkit-mask-image'].forEach((k) => q('.ovm-band').style.setProperty(k, m)); };
     hide();
     on(box, 'rabbidlab:scene', hide);
@@ -408,9 +353,7 @@
     // One wait at a time for each thing waited for: a new visit, or a change of the options, starts it over.
     const waits = {};
     const hold = (k, fn, ms) => { clearTimeout(waits[k]); waits[k] = fn && later(fn, ms); };
-    // Waiting behind the pines until he next bolts, by his options (monsters' options, above); opening: Overview has just
-    // opened. Often, the pines rustle once or twice while he waits; otherwise they hold still until just before he goes.
-    // With nobody to see him he stays put, and the banner coming back is a new visit.
+    // Waits behind the pines until his next bolt, per his options. opening: Overview just opened. The pines may rustle once or twice while he waits; otherwise they stay still until just before he goes. With the banner hidden he stays put, and the banner returning counts as a new visit.
     const who = outfit();
     const wait = (opening) => {
       const r = rule(who);
@@ -426,11 +369,7 @@
     };
     wait(true);
 
-    // Nessie, now and then: somewhere new on the lake in the moon's part of it each time, going one way or the other. She
-    // glides ("She also just needs to glide, not row"), and on the way looks at us and back over her shoulder, and dips her
-    // head into the water twice ("Rowing, looking, dipping", less the rowing). Her round is 24 seconds, stepped on the
-    // engine's beat while she's out: where her drawing is and how much of it shows, and inside it her neck, her rise out
-    // of the water and her flippers. Each step is under a pixel.
+    // Nessie, now and then: a new spot in the moonlit part of the lake, heading either way. She glides, looks around and dips her head twice. A round is 24 seconds, stepped on the beat. Each step moves under a pixel.
     const ness = q('.ovm-nessie');
     const face = ness.querySelector('.ovm-face');
     const rises = ness.querySelectorAll('.ovm-rise');
@@ -440,11 +379,7 @@
     const span = (p, a, b, c, e) => (p < a || p > e ? 0 : p < b ? sm((p - a) / (b - a)) : p <= c ? 1 : 1 - sm((p - c) / (e - c)));
     // Which way her head faces through her round: [part of her round, 1 forward / 0 at us / -1 back], eased between.
     const LOOK = [[0, 1], [0.3, 1], [0.35, 0], [0.4, 0], [0.46, -1], [0.52, -1], [0.57, 0], [0.62, 1], [1, 1]];
-    // When the runner bolts while she is up, she stops swimming and watches him until he is in the pines again ("She stops
-    // to watch", the Nessie sees the monster mock): her head turns away from us toward him on the far shore and follows
-    // him, forward when he is ahead of her, back over her shoulder when he is behind. While she is stopped her neck sways
-    // slower ("floating around is a little too fast when stopped"). seen eases her in and out of watching.
-    // at: how far into her round she is, in ms; out: whether she is up at all.
+    // If the runner bolts while she is up, she stops and watches him until he is back in the pines. seen eases her in and out of watching. at: ms into her round. out: whether she is up at all.
     let [nessAt, nessDir, seen, aim, stopped, swayT, paddleT, last, faced, at, out] = [2480, 1, 0, 0, false, 0, 0, null, 1, 0, false];
     // When she next comes up, by her options; opening: Overview has just opened.
     const due = (opening) => { const r = rule('nessie'); hold('nessie', r && swim, r ? (opening ? first(r) : between(r.gap)) : 0); };
@@ -454,8 +389,7 @@
       const [u, d] = [Math.max(0, Math.min(1, p / 0.12)), Math.max(0, Math.min(1, (p - 0.8) / 0.13))];
       const turn = along(LOOK, p);
       const dip = span(p, 0.14, 0.165, 0.185, 0.21) + span(p, 0.68, 0.705, 0.725, 0.75);
-      // Drawn 30 times a second while she comes up, goes down, turns her head, dips it or watches the runner; 15 while she
-      // only glides and sways, when a step moves no part of her a pixel.
+      // 30 fps while she surfaces, dives, turns or dips her head, or watches the runner; 15 fps while she only glides and sways, when a step moves nothing a full pixel.
       if (n % 2 && u === 1 && d === 0 && dip === 0 && turn === faced && seen <= 0.01) return;
       faced = turn;
       const dt = Math.min(100, now - (last ?? now));
@@ -470,7 +404,7 @@
       if (!stopped) { paddleT += dt; at += dt; }
       // Down again: nothing of hers shows or is drawn until she next comes up.
       if (at >= LEN) { out = false; ness.style.opacity = '0'; due(false); return; }
-      // Her drawing fades in over the first 6% of her round and out over the last, and glides 88 units the way she faces.
+      // Fades in over the first 6% of her round and out over the last 6%, and glides 88 units in the direction she faces.
       ness.style.opacity = Math.min(1, p / 0.06, (1 - p) / 0.06).toFixed(3);
       ness.style.transform = `translateX(${(nessDir * 88 * p * Math.max(box.width / 3200, box.height / 600)).toFixed(2)}px)`;
       const drawn = neck(u, d, swayT, { turn, theta: lerp(thetaOf(turn), aim, seen), dip });
@@ -487,9 +421,7 @@
         g.setAttribute('transform', `rotate(${(1 + (b ? 13 : -13) * Math.cos((Math.PI * paddleT) / 1400)).toFixed(1)} ${PADDLE[b ? 1 : 0].join(' ')})`);
       });
     };
-    // A round, and the next some time after it ends (a stop to watch makes it longer). None begins while the banner can't
-    // be seen (its coming back is a new visit) or at a time of day she doesn't come at, and one under way waits where it
-    // is until the banner is back.
+    // One round, then the next some time after it ends (stopping to watch extends it). None starts while the banner is hidden (its return is a new visit) or at a time of day she doesn't appear, and one in progress pauses until the banner is back.
     const swim = () => {
       if (!showing()) { rest(() => due(true)); return; }
       if (!allowed('nessie')) { due(false); return; }

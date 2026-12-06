@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
 
-/// <summary>A place in the lab: its address, what it is, the machine it's on, and its icon (a data: URL, so the page's rules allow it).</summary>
+/// <summary>A link: address, what it is, the machine it is on, and its icon (a data: URL, so CSP allows it).</summary>
 public sealed class Link
 {
     public string Id { get; set; } = "";
@@ -21,7 +21,7 @@ public sealed class Link
     public string? Group { get; set; }
     public string? Icon { get; set; }
 
-    /// <summary>Where the icon came from: a path on the site (or DuckDuckGo), or "own" for one someone uploaded. Null for one saved before this was kept.</summary>
+    /// <summary>Where the icon came from: a path on the site (or DuckDuckGo), or "own" if uploaded. Null for links saved before this was tracked.</summary>
     public string? IconFrom { get; set; }
 
     /// <summary>Where it sits in its group once it has been dragged there; links nobody has placed follow, by name.</summary>
@@ -80,17 +80,13 @@ public sealed class LinksFile
 /// <summary>What a site says about itself, for filling in a new link.</summary>
 public sealed record LinkLook(string? Name, string? Description, string? Address, string? Icon, string? Problem, string? IconFrom = null, bool Served = false);
 
-/// <summary>Whether a link's site answered its last check, made At. Down only once it has gone unanswered, since Since, for the time set.</summary>
+/// <summary>Whether the link's site answered its last check (At). Down only after it has failed since Since for the configured time.</summary>
 public sealed record LinkState(bool Up, bool Down, int? Ms, int? Code, DateTime? Since, DateTime? At, string? Why = null);
 
-/// <summary>What the page gets: each link's state, in how many seconds to ask again, and Revision, which goes up whenever the links change.</summary>
+/// <summary>What the page gets: each link's state, seconds until the next poll, and Revision, which bumps whenever the links change.</summary>
 public sealed record LinkStates(Dictionary<string, LinkState> States, int Next, int Revision);
 
-/// <summary>
-/// The Links page's links, kept in links.json in the data folder. Looking a site up reads its title, description and
-/// icon the way a browser would, and its address from DNS. Homelab sites mostly have self-signed certificates, so these
-/// reads take any certificate: they only read what the page shows anyone.
-/// </summary>
+/// <summary>The Links page's links (links.json). A lookup reads the site's title, description and icon like a browser, and its IP from DNS. Homelab sites are mostly self-signed, so these reads accept any cert: they only read what the page shows anyone.</summary>
 public sealed class Links(DataFolder folder, TimeProvider clock)
 {
     private const int MaxPage = 512 * 1024;
@@ -155,7 +151,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         return c;
     }
 
-    /// <summary>Whether this person sees the link: their own, one for everyone, one for a role they have, or any for someone who manages links.</summary>
+    /// <summary>True if this person sees the link: their own, one for everyone, one for a role they have, or any if they manage links.</summary>
     public static bool Sees(Link l, string person, IReadOnlySet<string> roles, bool manages) =>
         l.Owner is { } owner ? owner == person : l.Roles is not { Count: > 0 } || manages || l.Roles.Any(roles.Contains);
 
@@ -240,7 +236,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         }
     }
 
-    /// <summary>Gives the links here with no description one when they're a known product, once each time describing is turned on. The pass under way, or a new one.</summary>
+    /// <summary>Gives undescribed links of known products a description, once each time describing is turned on. Returns the running pass or a new one.</summary>
     public Task Describing()
     {
         lock (gate)
@@ -254,8 +250,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         }
     }
 
-    // A link with no description gets the known one; so does one whose description is only the site's own (vCenter's
-    // marketing line, ESXi's "ESXi Host Client"), which Fill in copied. One typed by hand stays.
+    // A link with no description, or only the site's own tagline (which Fill in copied), gets the known one. A typed description stays.
     private async Task DescribeAll()
     {
         List<Link> links;
@@ -368,7 +363,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         }
     }
 
-    /// <summary>Deletes a group and keeps its links, with no group. How many links that was, or null when the group isn't there.</summary>
+    /// <summary>Deletes a group; its links stay, ungrouped. Returns how many links, or null if the group doesn't exist.</summary>
     public int? DeleteGroup(string? name)
     {
         lock (gate)
@@ -415,11 +410,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         return moved;
     }
 
-    /// <summary>
-    /// The link saved (new when id is null), or why it can't be. Testing: Developer tools are on, so a test address makes
-    /// a test link. Owner: the person it belongs to, for a link only they see (form.Who "me"); roles come from form.Roles
-    /// when form.Who is "roles", already checked against Roles and people by the caller.
-    /// </summary>
+    /// <summary>Saves a link (new if id is null) or returns why not. testing: Developer tools are on, so a test address makes a test link. owner: who it belongs to for a private link (form.Who "me"). Roles come from form.Roles when form.Who is "roles", already validated by the caller.</summary>
     public (Link? Link, string? Problem) Save(string? id, LinkForm form, string by, bool testing = false, string? owner = null)
     {
         var roles = form.Who == "roles" ? (form.Roles ?? []).Where(r => !string.IsNullOrWhiteSpace(r)).Select(r => r.Trim()).Distinct().ToList() : null;
@@ -544,7 +535,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         }
     }
 
-    /// <summary>Everything Links keeps, as one file to save: the links and groups in their order, and the check times. Links only one person sees stay out.</summary>
+    /// <summary>Everything Links stores as one export: links and groups in order, and the check intervals. Private links are left out.</summary>
     public LinksExport Export()
     {
         lock (gate)
@@ -556,10 +547,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         }
     }
 
-    /// <summary>
-    /// Brings an exported file in beside what's here: its groups that aren't here, its links whose address isn't here
-    /// already, and its check times. Null when the file isn't a Links export.
-    /// </summary>
+    /// <summary>Imports an export alongside what is here: groups and link addresses not already present, and the check intervals. Null if the file isn't a Links export.</summary>
     public LinksImported? Import(LinksExport data, string by)
     {
         if (data.Kind != LinksExport.Is || (data.Links is null && data.Groups is null))
@@ -592,11 +580,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         return new LinksImported(added, Groups().Count - groups, skipped, refused, checks);
     }
 
-    /// <summary>
-    /// Reads a link's site again, the way Fill in does: an icon that came from the site follows what the site serves now,
-    /// a description is filled in where it has none or only Rabbid Lab's own, and its IP when that's on the lab's network.
-    /// An uploaded icon, No icon, a typed description and the name stay. Null when the link is gone.
-    /// </summary>
+    /// <summary>Re-reads a link's site, as Fill in does: a site-sourced icon is updated, a missing or auto-written description is filled, and its IP if on the lab's network. An uploaded icon, No icon, a typed description and the name stay. Null if the link is gone.</summary>
     public async Task<LinkRefreshed?> Refresh(string id, CancellationToken stop, bool guarded = true)
     {
         Link? was;
@@ -615,7 +599,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         {
             return new LinkRefreshed(was, [], null);
         }
-        // An icon of unknown origin (saved before Rabbid Lab kept that, or its site didn't answer last time) is checked against the ones the site serves.
+        // An icon of unknown origin (saved before origin was tracked, or the site didn't answer last time) is compared with what the site serves.
         var unsure = was.Icon is { } saved && saved != NoIcon && was.IconFrom is null or "kept" ? saved : null;
         var look = await Look(was.Url, stop, guarded, describe, served: unsure);
         lock (gate)
@@ -648,8 +632,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
             }
             else if (unsure is not null && now.Icon == unsure)
             {
-                // One of the site's own (Plex's phone icon, from when that came first) gives way to the one its browser tab shows;
-                // any other is someone's own, and stays. A site that doesn't answer keeps what it has ("kept") until the next refresh.
+                // If the saved icon is one of the site's own, switch to the one its browser tab shows. Any other icon is someone's upload and stays. A site that doesn't answer keeps what it has ("kept") until the next refresh.
                 if (look.Problem is null && look.Served && look.Icon is { } tab && tab != now.Icon)
                 {
                     icon = tab;
@@ -660,7 +643,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
             var description = now.Description;
             if (now.Description is null || KnownSites.IsOurs(now.Description))
             {
-                // Its own name first, as the dialog would; one of ours that no longer fits (an old "UniFi" on Hulu) goes once the site has answered.
+                // Known-product description first, as the dialog does; an old one of ours that no longer fits is dropped once the site has answered.
                 var text = (describe ? KnownSites.Describe(now.Name, now.Url) : null) ?? Blank(look.Description);
                 var next = text is not null ? (text.Length > 200 ? text[..200] : text) : look.Problem is null ? null : now.Description;
                 if (next != now.Description)
@@ -675,7 +658,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
                 address = ip;
                 changed.Add("IP");
             }
-            // Not a link that was changed while its site was read; nothing to save when nothing changed, not even where its icon came from.
+            // Skip if the link was edited while its site was being read, or if nothing changed (including the icon's origin).
             if ((changed.Count == 0 && from == now.IconFrom) || now.Url != was.Url)
             {
                 return new LinkRefreshed(now, [], changed.Count == 0 ? look.Problem : null);
@@ -688,10 +671,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         }
     }
 
-    /// <summary>
-    /// The site's name, description, address and icon. Guarded (always, but in tests): not from this server or a
-    /// link-local address. With describe, a product it recognises gets its description from KnownSites.
-    /// </summary>
+    /// <summary>Reads a site's name, description, IP and icon. guarded (always, except in tests): not this server or a link-local address. describe: a recognised product gets its description from KnownSites.</summary>
     public static async Task<LinkLook> Look(string? address, CancellationToken stop, bool guarded = true, bool describe = false, string? served = null)
     {
         if (Clean(address) is not { } url)
@@ -711,8 +691,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         {
             var http = guarded ? Reader : Http;
             var (html, where, ok) = await Page(http, uri, cut.Token);
-            // Sent on to another site, such as a sign-in page somewhere else: that page's name and icon aren't this site's
-            // ("Something went wrong" with Microsoft's logo). The site's own icon is still asked for, where it usually is.
+            // Redirected to another site (an external sign-in page, say): that page's name and icon aren't this site's. The site's own icon is still tried at the usual paths.
             if (!SameSite(uri.Host, where.Host) && await Ip(where.Host, cut.Token) != ip)
             {
                 (html, where, ok) = ("", uri, false);
@@ -721,7 +700,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
             var about = ok ? Meta(html, "description") : null;
             var (icon, from, saw) = await Icon(http, html, where, cut.Token, same: served);
             var pages = html;
-            // A front page with no name or icon of its own is a way in to the real one (vCenter's is): the page behind its first link is read.
+            // A front page with no title or icon is a gateway to the real one (vCenter): read the page behind its first link.
             if (name is null && icon is null && FirstLink(html, where) is { } onward)
             {
                 (html, where, ok) = await Page(http, onward, cut.Token);
@@ -730,13 +709,13 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
                 pages += html;
                 (icon, from, saw) = await Icon(http, html, where, cut.Token, same: served);
             }
-            // An internet site that turns readers away (behind a bot check) still has an icon at DuckDuckGo. Never one on the lab's network.
+            // A public site behind a bot check still has an icon at DuckDuckGo. Never asked for a host on the lab's network.
             if (icon is null && ip is not null && Public(ip) && Uri.CheckHostName(uri.Host) == UriHostNameType.Dns)
             {
                 (icon, from, _) = await Icon(http, "", new Uri($"https://icons.duckduckgo.com/ip3/{uri.Host}.ico"), cut.Token, only: true);
                 saw |= served is not null && icon == served;
             }
-            // A page whose name a script fills in (ESXi, iDRAC, TrueNAS) goes by the machine's name in DNS, on the lab's network.
+            // A page whose title is set by script (ESXi, iDRAC, TrueNAS) uses the machine's DNS name, on the lab's network only.
             name ??= lan ? await Machine(ip, cut.Token) : null;
             // A known product's own description beats the site's, which is often marketing (vCenter's) or missing.
             return new LinkLook(name, (describe ? KnownSites.Describe(name, url, lan ? pages : null) : null) ?? about, ip, icon, null, from, saw);
@@ -750,11 +729,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         }
     }
 
-    /// <summary>
-    /// Whether a page that ended up at another host is still the same site: the same name, a shorter or longer form of it
-    /// (nas and nas.amw.com), or another name under the same domain (www.example.com and app.example.com). Addresses only
-    /// match themselves.
-    /// </summary>
+    /// <summary>True if a redirect landed on the same site: same name, a short or long form of it (nas and nas.amw.com), or another name under the same domain. IPs only match themselves.</summary>
     public static bool SameSite(string from, string to)
     {
         if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
@@ -847,11 +822,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         }
     }
 
-    /// <summary>
-    /// Whether each http(s) link answers (any answer counts: a sign-in page is up). Links are checked when someone asks and
-    /// their last check is older than the time set; one that didn't answer is tried again sooner, and shows as down once a
-    /// later check has failed too, the time set after the first.
-    /// </summary>
+    /// <summary>Whether each http(s) link answers (any response counts: a sign-in page is up). Checked on request when the last check is older than the interval. A failed one is retried sooner, and shows down once a later check also failed, the configured time after the first.</summary>
     public async Task<LinkStates> States(CancellationToken stop, Func<string, bool>? watched = null)
     {
         _ = Describing(); // once after describing is turned on, in the background; the page reads the links again when it changes one
@@ -891,10 +862,10 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         }
     }
 
-    // Down is a check that failed that long after the first one did: never the clock alone, so one missed check is never red.
+    // Down = a check that failed that long after the first failure. Never the clock alone, so one missed check is never red.
     private static bool Confirmed(Checked c, TimeSpan after) => !c.Up && c.At - (c.Since ?? c.At) >= after;
 
-    // The links due a check. One a sensor watches is left to the sensor, and one only its owner sees isn't checked while they hide it.
+    // Links due a check. One a sensor watches is left to the sensor; a private link isn't checked while its owner hides it.
     private List<Link> Due(LinksFile f, DateTime now, Func<string, bool>? watched = null)
     {
         var every = TimeSpan.FromSeconds(Every(f));
@@ -1006,10 +977,10 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
             MaxAutomaticRedirections = 5,
             AutomaticDecompression = DecompressionMethods.All, // an iDRAC only has its pages gzipped, and answers 404 to a reader that doesn't ask for that
             ConnectTimeout = TimeSpan.FromSeconds(8),
-            // Any certificate does (homelab gear signs its own), so none is fetched or checked online while connecting: that can hang.
+            // Accept any cert (homelab gear is self-signed) and skip online revocation while connecting: that can hang.
             SslOptions =
             {
-                // A full handshake every time: Netflix never answers a request on a resumed TLS session, so every second connection hung.
+                // Full TLS handshake every time: Netflix never answers on a resumed session, so every second connection hung.
                 AllowTlsResume = false,
                 RemoteCertificateValidationCallback = (_, _, _, _) => true,
                 CertificateChainPolicy = new System.Security.Cryptography.X509Certificates.X509ChainPolicy
@@ -1050,11 +1021,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         return http;
     }
 
-    /// <summary>
-    /// The body, up to the limit; null when it's bigger. A page (upTo) is read as far as the limit, and no further than the
-    /// end of its head once that has a title or an icon in it: Yahoo Finance's 1.5 MB page has all that in its first 80 KB.
-    /// Anything else that says it's bigger isn't fetched at all.
-    /// </summary>
+    /// <summary>Reads the body up to the limit; null if bigger. For a page (upTo) it stops at the end of the head once that has a title or icon (Yahoo Finance's 1.5 MB page has both in the first 80 KB). Anything else that declares a bigger size isn't fetched.</summary>
     private static async Task<byte[]?> Read(HttpResponseMessage answer, int limit, CancellationToken stop, bool upTo = false)
     {
         var said = answer.Content.Headers.ContentLength;
@@ -1074,7 +1041,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
             }
             var from = (int) Math.Max(0, into.Length - 6);
             into.Write(buffer, 0, n);
-            // The head has a name or an icon in it, read the way the lookup reads them (vCenter's title is only written by a script).
+            // The head has a title or icon in it, parsed the way the lookup does (vCenter's title is only set by script).
             if (upTo && Find(into.GetBuffer(), from, (int) into.Length, "</head") is var end and >= 0
                 && System.Text.Encoding.UTF8.GetString(into.GetBuffer(), 0, end) is var head && (Named(head) is not null || IconLinkTag.IsMatch(head)))
             {
@@ -1102,7 +1069,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         return -1;
     }
 
-    /// <summary>A page's HTML, where it ended up, and whether the site was happy to give it. One that only sends the browser on (ESXi's front page, to /ui) is followed, twice at most.</summary>
+    /// <summary>A page's HTML, its final URL, and whether the status was OK. A page that only redirects by script or meta (ESXi's front page to /ui) is followed, twice at most.</summary>
     private static async Task<(string Html, Uri Where, bool Ok)> Page(HttpClient http, Uri at, CancellationToken stop)
     {
         for (var hop = 0; ; hop++)
@@ -1150,7 +1117,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
 
     private static string? Named(string html) => Meta(html, "application-name") ?? Meta(html, "og:site_name") ?? Title(html);
 
-    /// <summary>The machine's own name from reverse DNS, without its domain: esxi01 for 192.168.2.21. Null when DNS has none, and for this computer.</summary>
+    /// <summary>The machine's name from reverse DNS, without the domain: esxi01 for 192.168.2.21. Null if there is no PTR, or for this computer.</summary>
     private static async Task<string?> Machine(string? ip, CancellationToken stop)
     {
         if (!IPAddress.TryParse(ip, out var address) || IPAddress.IsLoopback(address))
@@ -1198,11 +1165,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         return s.Length == 0 ? null : s.Length > 200 ? s[..200] : s;
     }
 
-    /// <summary>
-    /// The site's best icon as a data: URL: the icon its page lists for the browser tab (an SVG, else the biggest), else its
-    /// phone home-screen icon, else /favicon.ico and the other usual places; six tries at most. With only, just the picture
-    /// at page. With same, the others are read too, to say whether that icon is one the site serves (Saw).
-    /// </summary>
+    /// <summary>The site's best icon as a data: URL: the page's tab icon, else apple-touch, else /favicon.ico and the usual paths. Six tries max. only: just the picture at page. same: also report whether the site serves that icon.</summary>
     private static async Task<(string? Icon, string? From, bool Saw)> Icon(HttpClient http, string html, Uri page, CancellationToken stop, bool only = false, string? same = null)
     {
         (string Icon, string From)? chosen = null;
@@ -1221,9 +1184,9 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
             .ThenByDescending(l => l.Type == "image/svg+xml" || (l.Href ?? "").EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
             .ThenByDescending(l => int.TryParse(l.Sizes?.Split('x')[0], out var s) ? s : 0)
             .Select(l => l.Href!),
-            // Where icons often are when the page doesn't say: an iDRAC 8 sends its front page on by script, and keeps its icon in /images.
+            // Usual icon paths when the page lists none. An iDRAC 8 redirects by script and keeps its icon in /images.
             "/favicon.ico", "/favicon.png", "/images/favicon.png", "/images/favicon.ico"];
-        // TrueNAS sets its tab icon by script, black or white to suit the browser, and lists only the black one: the white one reads on a dark tile.
+        // TrueNAS sets its tab icon by script (black or white) and lists only the black one. Use the white one: it reads on a dark tile.
         if (!only && html.Contains("id=\"main-page-title\"", StringComparison.OrdinalIgnoreCase))
         {
             listed.Insert(0, "assets/images/truenas_ondark_favicon.png");
@@ -1273,7 +1236,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
                     }
                     continue;
                 }
-                // A picture too big to keep (Pelican's one-picture .ico is 260 KB): the same one by the same name is often there as an SVG or PNG.
+                // Icon too big to store (Pelican's .ico is 260 KB): try the same name as .svg or .png.
                 if (kind is not null && !only && at.AbsolutePath.LastIndexOf('.') is var dot and > 0)
                 {
                     tries.InsertRange(i + 1, new[] { ".svg", ".png" }.Select(e => at.AbsolutePath[..dot] + e).Where(p => !tries.Contains(p)));
@@ -1287,7 +1250,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         return (chosen?.Icon, chosen?.From, saw);
     }
 
-    /// <summary>A big .ico (Pelican's holds every size in 260 KB) cut down to its biggest picture that fits: a PNG one as itself, otherwise an .ico of one.</summary>
+    /// <summary>Cuts a big .ico down to its largest image that fits: a PNG entry as PNG, otherwise a one-image .ico.</summary>
     private static (byte[] Bytes, string? Type) OneIcon(byte[] b)
     {
         var count = b[4] | b[5] << 8;
@@ -1321,7 +1284,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         return (one, "image/x-icon");
     }
 
-    /// <summary>What kind of picture the bytes are, by their first bytes (servers often say the wrong type); null when they aren't one.</summary>
+    /// <summary>Image type by magic bytes (servers often send the wrong Content-Type). Null if it isn't an image.</summary>
     private static string? Kind(byte[] b, string? said)
     {
         if (b.Length > 4 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47)
@@ -1367,7 +1330,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
         return b[0] == 10 || (b[0] == 172 && b[1] is >= 16 and < 32) || (b[0] == 192 && b[1] == 168) || (b[0] == 100 && b[1] is >= 64 and < 128);
     }
 
-    /// <summary>Whether an address is out on the internet: not the lab's network, this computer, or a link-local one. Only those are asked about elsewhere.</summary>
+    /// <summary>True if the IP is public: not the lab's network, this computer or link-local. Only public hosts are looked up elsewhere.</summary>
     private static bool Public(string ip) =>
         IPAddress.TryParse(ip, out var a) && !OnLan(ip) && !IPAddress.IsLoopback(a) && !a.IsIPv6LinkLocal && !a.IsIPv6SiteLocal
         && !(a.AddressFamily == AddressFamily.InterNetwork && a.GetAddressBytes() is [169, 254, ..] or [0, ..]);
@@ -1410,29 +1373,29 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
     internal static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }
 
-/// <summary>A link to save. Who: "all" (or null), "roles" with Roles, or "me" for a link only the person saving it sees. Catalog: the admin portal it came from.</summary>
+/// <summary>A link to save. Who: "all" (or null), "roles" with Roles, or "me" for a private link. Catalog: the admin portal it came from.</summary>
 public sealed record LinkForm(string? Name, string? Url, string? Description, string? Address, string? Group, string? Icon, int? Place = null, string? IconFrom = null, LinkWatch? Watch = null,
     string? Who = null, List<string>? Roles = null, string? Catalog = null);
 
 public sealed record LinkHideForm(string? Id, bool Hidden);
 
-/// <summary>Watch it: a sensor checks the link and alerts by the alert type picked (null keeps its own, or the usual one). Off takes the sensor away.</summary>
+/// <summary>Watch it: a sensor checks the link and alerts by the chosen alert type (null keeps its own or the default). Off removes the sensor.</summary>
 public sealed record LinkWatch(bool On, string? Type = null);
 
 public sealed record LinkArrangeForm(string? Group, List<string>? Ids);
 
 public sealed record LinkChecksForm(int? Every, int? DownAfter, bool? Describe = null);
 
-/// <summary>Links as a file: the links (no ids, so they are new wherever they land), the groups in order, and the check times.</summary>
+/// <summary>Links export: the links (no ids, so they are new wherever imported), groups in order, check intervals.</summary>
 public sealed record LinksExport(string? Kind, int? Version, DateTime? Exported, LinkChecksForm? Checks, List<string>? Groups, List<LinkForm>? Links)
 {
     public const string Is = "rabbidlab-links";
 }
 
-/// <summary>What an import did: links and groups added, links left out as already here, links turned away, and whether the check times were set.</summary>
+/// <summary>Import result: links and groups added, links skipped as already here, links refused, and whether check intervals were set.</summary>
 public sealed record LinksImported(int Links, int Groups, int Skipped, int Refused, bool Checks);
 
-/// <summary>What Refresh filled in on a link (icon, description, IP), or why its site couldn't be read when it filled in nothing.</summary>
+/// <summary>What Refresh filled in (icon, description, IP), or why the site couldn't be read if nothing was.</summary>
 public sealed record LinkRefreshed(Link Link, List<string> Changed, string? Problem);
 
 
@@ -1457,8 +1420,7 @@ public static class LinksApi
             return Results.Ok(new { icons = own, pulling });
         });
 
-        // One of them, as a picture. Its address carries the picture's stamp, so the browser keeps it. A site's SVG opened
-        // by itself runs nothing: it is served with no permission to load or run anything.
+        // One portal icon. The URL carries the icon's stamp so the browser caches it. A site's SVG is served sandboxed (CSP), so opening it runs nothing.
         app.MapGet("/api/links/portals/icons/{host}", (string host, HttpContext context, PortalIcons icons) =>
         {
             if (!Access.Can(context, Permissions.LinksView))
@@ -1670,8 +1632,7 @@ public static class LinksApi
             return Results.Ok(new { link = done.Link, changed = c, problem = done.Problem });
         });
 
-        // Watch links, the page's select mode: the ones ticked get a sensor each, with the alert time picked and the rest as
-        // new sensors start; the ones unticked lose theirs. A link that isn't a web address is left as it is.
+        // Watch links in select mode: ticked links each get a sensor with the chosen alert type (other settings as for a new sensor); unticked ones lose theirs. Non-web links are left alone.
         app.MapPost("/api/links/watch", (WatchManyForm form, HttpContext context, Links links, Sensors sensors, ActivityLog log) =>
         {
             if ((Access.RefuseUnless(context, Permissions.LinksEdit) ?? Access.RefuseUnless(context, Permissions.SensorsEdit)) is { } refused)
@@ -1736,7 +1697,7 @@ public static class LinksApi
         });
     }
 
-    // Who is asking: the person, the roles they have now, and whether they manage links (and so see every role's links).
+    // Who is asking: the person, their current roles, and whether they manage links (and so see every role's links).
     private sealed record Viewer(string Person, IReadOnlySet<string> Roles, bool Manages)
     {
         public bool Sees(Link l) => Links.Sees(l, Person, Roles, Manages);
@@ -1749,8 +1710,7 @@ public static class LinksApi
         return new(UserKeys.PersonOf(who), roles, Access.Can(context, Permissions.LinksEdit));
     }
 
-    // The groups in their order, and the links this person sees: by group, then by name, the ones with no group last. With
-    // them, the ones they hid, and the roles a link can be for (their names show on the links for a role).
+    // Groups in order and the links this person sees: by group, then name, ungrouped last. Plus the ones they hid, and the roles a link can be for.
     internal static object Listed(Links links, HttpContext context)
     {
         var v = ViewerOf(context);
@@ -1769,7 +1729,7 @@ public static class LinksApi
         };
     }
 
-    // Changing a link: one only its owner sees takes Add links only you see (and being its owner), any other Manage links.
+    // Changing a link: a private one needs Add links only you see (and ownership), any other needs Manage links.
     private static IResult? RefuseChange(HttpContext context, Link link, Viewer v) =>
         link.Owner is null ? Access.RefuseUnless(context, Permissions.LinksEdit)
         : link.Owner == v.Person ? Access.RefuseUnless(context, Permissions.LinksOwn) : Results.NotFound(new { error = "Link not found. It may have been deleted." });
@@ -1784,8 +1744,7 @@ public static class LinksApi
         {
             return Results.NotFound(new { error = "Link not found. It may have been deleted." });
         }
-        // A link only you see takes Add links only you see. One for everyone or for roles takes Manage links, and so does
-        // taking a link away from everyone to make it your own.
+        // A private link needs Add links only you see. One for everyone or for roles needs Manage links, and so does making a shared link private.
         var mine = form.Who == "me";
         if (mine && old is { Owner: { } owner } && owner != v.Person)
         {
@@ -1804,7 +1763,7 @@ public static class LinksApi
         {
             return Results.BadRequest(new { error = $"The role {missing} no longer exists. Select another role." });
         }
-        // Watching makes or changes a sensor, so it's for people who may change sensors; checked before anything is saved.
+        // Watching creates or changes a sensor, so it needs the sensor permission. Checked before anything is saved.
         var watch = mine ? null : form.Watch;
         if (mine && form.Watch is { On: true })
         {
@@ -1861,5 +1820,5 @@ public static class LinksApi
     }
 }
 
-/// <summary>Watch links: which to watch and which to stop watching, and the alert type new ones get (null for the usual one).</summary>
+/// <summary>Watch links: which to watch, which to stop watching, and the alert type for new ones (null = default).</summary>
 public sealed record WatchManyForm(List<string>? Watch, List<string>? Unwatch, string? Type = null);

@@ -1,10 +1,6 @@
-// The lab's own look, on the console and the sign-in page: the accent colour everywhere it shows (buttons, bars, the flask,
-// the logo's dot, the browser tab's icon), and the lab's icon in the tab. The look last seen is kept in this browser and put
-// on before the page draws, so a reload or an update never starts in Rabbid Lab's orange; the page then gives the server's.
+// The lab's branding on the console and sign-in page: the accent colour everywhere (buttons, bars, flask, logo dot, favicon) and the lab's icon in the tab. The last look is cached in this browser and applied before first paint, so a reload never flashes the default; the server's value follows.
 (() => {
-  // Each accent: its name, a light shade for lines and a main one for buttons. Purple is what a new install starts with
-  // (Settings.cs); its light shade is the one a custom #5900FF got, so a lab that picked it looks the same. Amber was taken
-  // out ("remove the fucking yellow"): a lab that had it keeps it as a colour of its own.
+  // Each accent: name, a light shade for lines and a main one for buttons. Purple is the default for new installs (Settings.cs); its light shade matches what a custom #5900FF got. Amber was removed: a lab that had it keeps it as a custom colour.
   const SWATCHES = [['Ember', '#FF8A3D', '#E8542F'], ['Purple', '#7226FF', '#5900FF'], ['Green', '#7FE3B5', '#2FB37A'], ['Teal', '#6FDCDC', '#1FA3A8'],
     ['Blue', '#8DBBFF', '#3D7FE6'], ['Indigo', '#9EA3FF', '#5B62E8'], ['Violet', '#C79BF0', '#8E52D6'], ['Pink', '#F68CC6', '#D6448E'], ['Red', '#FF4D4D', '#E02424']];
   const KEY = 'rabbidlab.brand';
@@ -22,7 +18,7 @@
     const i = swatch(accent);
     return i >= 0 ? [SWATCHES[i][1], SWATCHES[i][2]] : [lighter(accent, 0.15), accent];
   };
-  // The sign-in card as the lab set it (Settings, Appearance, Sign-in page), and the lab's look for people on System.
+  // Sign-in card defaults (Settings > Appearance > Sign-in page), and the lab's look for people on System.
   const SIGNIN = { card: 'whole', style: 'black', glass: 52, size: 'larger', quote: 'visit', quoteKind: 'motivational', quotes: [] };
   let now = { name: null, icon: null, accent: null, tagline: null, background: null, ...SIGNIN, look: null };
   try {
@@ -57,8 +53,7 @@
     }
     if (mine === asked) link.href = href;
   };
-  // The sign-in card's look on <html>, so it's right before the page draws: which card and its size (signin.css), and its
-  // style and glass opacity through the style engine (style.js, the signin part).
+  // Sets the sign-in card's look on <html> before first paint: card and size (signin.css), style and glass opacity through the style engine (style.js, signin part).
   const card = () => {
     const d = document.documentElement;
     d.dataset.siCard = now.card || SIGNIN.card;
@@ -84,8 +79,7 @@
   colours();
   tabIcon();
   card();
-  // The tagline with its tags filled in from what the page knows; null when a tag has nothing here (the sign-in page
-  // knows no username), so the page shows Lab console rather than half a line.
+  // The tagline with its tags filled in from what the page knows. Null if a tag has no value here (the sign-in page has no username), so the page shows "Lab console" instead of half a line.
   const TAG = 'Lab console';
   const fill = (tagline, known = {}) => {
     if (!tagline) return null;
@@ -97,9 +91,7 @@
     });
     return missing ? null : text;
   };
-  // Before the page's own scripts run: the lab's name and icon wherever the page marks them (data-brand-name,
-  // data-brand-img, data-brand-mark), from what this browser kept, so a reload never shows Rabbid Lab's first.
-  // brand-paint.js calls it right after those parts are drawn.
+  // Runs before the page's own scripts: fills the lab's name and icon wherever marked (data-brand-name, data-brand-img, data-brand-mark) from the browser cache, so a reload never shows Rabbid Lab's first. brand-paint.js calls it right after those elements are parsed.
   const paint = (root = document) => {
     if (now.name) root.querySelectorAll('[data-brand-name]').forEach((e) => { e.textContent = now.name; });
     const tag = fill(now.tagline);

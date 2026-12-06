@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
 
-/// <summary>One domain controller, opened for replication: the partitions it holds, its partners for each, and pulling one.</summary>
+/// <summary>One DC opened for replication: its partitions, its partners for each, and pulling one.</summary>
 public interface IReplicaDc : IDisposable
 {
     IReadOnlyList<string> Partitions { get; }
@@ -51,7 +51,7 @@ public sealed class NoReplicator : IReplicator
     public IReplicaDc Open(string host, string user, string password) => throw new ToolProblem($"Syncing domain controllers needs {Product.Title} on Windows.");
 }
 
-/// <summary>Why a replication call failed, in words, and what to do. Windows' error codes from ActiveDirectoryOperationException.</summary>
+/// <summary>Why a replication call failed, in words, and what to do. From the Windows error codes in ActiveDirectoryOperationException.</summary>
 public static class SyncWhy
 {
     public static (string Said, string Advice) Explain(Exception e)
@@ -85,31 +85,28 @@ public static class SyncWhy
     };
 }
 
-/// <summary>Entra Connect: where it runs (from its MSOL_ account), the PowerShell its server's client runs, and what that said.</summary>
+/// <summary>Entra Connect: where it runs (from its MSOL_ account), the PowerShell its server's client runs, and what that returned.</summary>
 public static partial class SyncEntra
 {
-    /// <summary>The server in an MSOL_ account's description: "… running on computer SYNC01 configured to synchronize to tenant …".</summary>
+    /// <summary>The server from an MSOL_ account's description: "... running on computer SYNC01 configured to synchronize to tenant ...".</summary>
     public static string? Server(string? description) =>
         description is not null && Running().Match(description) is { Success: true } m ? m.Groups[1].Value.ToUpperInvariant() : null;
 
-    /// <summary>A sync from the domain to Entra ID that was found: "connect" (Entra Connect, with its server and tenant) or "cloud" (Entra Cloud Sync).</summary>
+    /// <summary>A domain-to-Entra sync that was found: "connect" (Entra Connect, with server and tenant) or "cloud" (Entra Cloud Sync).</summary>
     public sealed record Found(string Kind, string? Server, string? Tenant);
 
-    /// <summary>The tenant in an MSOL_ account's description: "… configured to synchronize to tenant contoso.onmicrosoft.com.".</summary>
+    /// <summary>The tenant from an MSOL_ account's description: "... configured to synchronize to tenant contoso.onmicrosoft.com.".</summary>
     public static string? Tenant(string? description) =>
         description is not null && ToTenant().Match(description) is { Success: true } m ? m.Groups[1].Value.TrimEnd('.').ToLowerInvariant() : null;
 
     /// <summary>Entra Connect, from its MSOL_ account's description; null when the description doesn't name a server.</summary>
     public static Found? Connect(string? description) => Server(description) is { } server ? new Found("connect", server, Tenant(description)) : null;
 
-    /// <summary>Whether a group managed service account is the one Entra Cloud Sync's agents run as (provAgentgMSA by default, pGMSA_ and an id from older agents).</summary>
+    /// <summary>True if a gMSA is the one Entra Cloud Sync agents run as (provAgentgMSA by default; pGMSA_ plus an id on older agents).</summary>
     public static bool CloudSyncAccount(string? sam) =>
         sam is not null && (sam.StartsWith("provAgentgMSA", StringComparison.OrdinalIgnoreCase) || sam.StartsWith("pGMSA_", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>
-    /// Waits for a sync that's already going, starts one (Delta, or Initial for full), waits for it to finish, then says
-    /// how it went as one RESULT line of JSON: the runs since it started, with what each sent to Entra ID.
-    /// </summary>
+    /// <summary>Waits for a running sync, starts one (Delta, or Initial for full), waits for it to finish, then prints one RESULT line of JSON: the runs since it started and what each exported to Entra ID.</summary>
     public static string Script(bool full) => """
         $ErrorActionPreference = 'Stop'
         try {
@@ -132,7 +129,7 @@ public static partial class SyncEntra
         }
         """.Replace("KIND", full ? "Initial" : "Delta", StringComparison.Ordinal);
 
-    /// <summary>How it went: ok, what to say when it isn't, when the next one runs on its own, and how many objects went to Entra ID.</summary>
+    /// <summary>Result: ok, the error if not, when the next scheduled sync runs, and how many objects went to Entra ID.</summary>
     public sealed record Said(bool Ok, string? Error, DateTime? Next, int? Sent, bool Waited, bool Finished);
 
     public static Said Read(string? output)
@@ -215,7 +212,7 @@ public sealed class SyncEntraFile
     public bool Full { get; set; }
 }
 
-/// <summary>sync.json: the copies seen (the newest 500), when every DC last had every change, Microsoft 365's last sync, and what it was sent.</summary>
+/// <summary>sync.json: the copies seen (newest 500), when every DC last had every change, Microsoft 365's last sync, and what it was sent.</summary>
 public sealed class SyncFile
 {
     public DateTime? Clean { get; set; }
@@ -227,11 +224,7 @@ public sealed class SyncFile
     public Dictionary<string, string> Sent { get; set; } = [];
 }
 
-/// <summary>
-/// Sync all, Sync DCs and Sync Microsoft 365, one at a time for everyone. Domain controllers always all sync with each
-/// other: each pulls every partition from every partner, up to three times, until each has every change. Microsoft 365
-/// syncs through Entra Connect's server's client. The page asks how it's going; each sync goes in the activity log.
-/// </summary>
+/// <summary>Sync all, Sync DCs and Sync Microsoft 365, one at a time. DCs sync in full mesh, up to three passes, until all have every change. Microsoft 365 syncs through the client on the Entra Connect server.</summary>
 public sealed class SyncEngine(DirectoryTools tools, IReplicator replicator, DeviceJobs jobs, Clients clients, ActivityLog activity, DataFolder folder,
     ILogger<SyncEngine> log)
 {
@@ -244,7 +237,7 @@ public sealed class SyncEngine(DirectoryTools tools, IReplicator replicator, Dev
     private (DateTime At, List<SyncDc> Dcs, SyncScan Scan, string? Entra)? seen;
     private SyncEntra.Found? found; // the sync to Entra ID the last scan found in the domain, if any
 
-    /// <summary>A domain controller or Microsoft 365 while it syncs: its state, how far (0 to 1), what to say, and what went wrong.</summary>
+    /// <summary>A DC or Microsoft 365 during a sync: state, progress (0 to 1), status text, and what went wrong.</summary>
     private sealed class Part
     {
         public string S { get; set; } = "wait";
@@ -328,7 +321,7 @@ public sealed class SyncEngine(DirectoryTools tools, IReplicator replicator, Dev
         return null;
     }
 
-    /// <summary>Everything the page shows: the domain controllers and Microsoft 365, what changed and where it is, and the copies seen.</summary>
+    /// <summary>Everything the page shows: DCs and Microsoft 365, what changed and where it has reached, and the copies seen.</summary>
     public async Task<object> View(bool fresh, CancellationToken stop)
     {
         if (seen is null || (!Running && (fresh || DateTime.UtcNow - seen.Value.At > Fresh)))
@@ -363,8 +356,7 @@ public sealed class SyncEngine(DirectoryTools tools, IReplicator replicator, Dev
         }
     }
 
-    // The window of changes: the last day, so a change stays listed after it has reached every DC, or from when every DC
-    // last had every change when that's longer ago, a week at most.
+    // The change window: the last day (so a change stays listed after it has reached every DC), or since every DC last had every change if that is longer ago, a week at most.
     private static DateTime Since(SyncFile f)
     {
         var day = DateTime.UtcNow.AddDays(-1);
@@ -440,7 +432,7 @@ public sealed class SyncEngine(DirectoryTools tools, IReplicator replicator, Dev
 
     private static string Key(SyncChange c) => $"{c.Id}|{c.At:O}";
 
-    // --- The sync itself ----------------------------------------------------------------------------------------------
+    // --- The sync itself ---
 
     private async Task Go(Live live, (string User, string Password) login, string? from)
     {
@@ -601,7 +593,7 @@ public sealed class SyncEngine(DirectoryTools tools, IReplicator replicator, Dev
         }
     }
 
-    // The copies seen: what was missing on a DC before and is there now, and what's still missing on one that failed.
+    // Records the copies seen: what was missing on a DC before and is there now, and what is still missing on one that failed.
     private void Record(Live live, SyncScan before, SyncScan after, List<SyncDc> dcs)
     {
         var events = new List<SyncEvent>();
@@ -775,7 +767,7 @@ public static class SyncApi
 
     public static void MapSyncApi(this WebApplication app)
     {
-        // The page: domain controllers, Microsoft 365, what changed and where it is, and the copies seen. Quick while a sync runs.
+        // Sync page data: DCs, Microsoft 365, what changed and where it is, and the copies seen. Fast while a sync runs.
         app.MapGet("/api/sync", (bool? fresh, HttpContext context, SyncEngine sync) => UsersApi.Try(context, Permissions.AdView, async () =>
             Results.Ok(await sync.View(fresh == true, context.RequestAborted)), change: false, whole: true));
 

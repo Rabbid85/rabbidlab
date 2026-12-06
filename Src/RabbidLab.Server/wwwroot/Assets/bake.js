@@ -1,19 +1,11 @@
-// Baking the banners ("could this be rebuilt to be better performance GPU handling?", then "baked, lake."). Each banner's
-// drawing (scene.js) is drawn by the browser once into pictures at the screen's own pixels, and its SVG put away: the sky
-// with its still stars, and the land and the lake, each a canvas in its drawing's place. The stars that twinkle, the
-// moon's light on the water and the Christmas bulbs become small pictures drawn on one canvas on the banner's beat, faded
-// and stretched as their own layers are; those layers stay, unseen, for the beat and the setting sun to step as before.
-// The moon or the sun, the shooting star, the snow, the weather, the wind's pines and the monsters stay as they are.
-// It bakes again for a new size or pixel density, for a new drawing (scene.js lay), when the wind hides the still pines,
-// and once a new sky's colours have finished turning. If baking fails the drawing stays as it was.
+// Bakes the banners for GPU performance. Each drawing (scene.js) is rasterised once into canvases and its SVG hidden; twinkle and shimmer are sprites on one canvas. Re-bakes on resize, a new drawing or a sky change. If baking fails the SVG stays.
 (() => {
   const S = window.RabbidLabScene;
   // ?bake=off shows the drawings unbaked, to compare (as scene.js's ?time=).
   if (!S || typeof createImageBitmap !== 'function' || new URLSearchParams(location.search).get('bake') === 'off') return;
   const root = document.documentElement;
 
-  // A copy of a drawing that stands on its own: each part's look as the page's styles worked it out, written on it as
-  // attributes (style attributes are refused by the page's policy), with the shared gradients and blurs in it.
+  // A standalone copy of a drawing: each element's computed look written as attributes (CSP blocks style attributes), with the shared gradients and blurs included.
   const LOOK = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin',
     'opacity', 'stop-color', 'stop-opacity', 'filter', 'clip-path', 'mask', 'display', 'visibility'];
   const local = (v) => v.replace(/url\("?[^"#)]*(#[^")]+)"?\)/g, 'url($1)');
@@ -56,7 +48,7 @@
   // The layers baked onto the canvas: what twinkles, what shimmers, the Christmas bulbs.
   const MOVING = '.ovs-tw, .ovs-shim, .ovs-twinkle';
 
-  // Whether the page is hiding the banner (console.css body.booting): every part takes that on, and would be copied hidden.
+  // True if the page is hiding the banner (console.css body.booting): every element inherits that and would be copied hidden.
   const hidden = (box) => getComputedStyle(box).visibility !== 'visible';
 
   const boxes = new Map(); // each banner's box and what is baked of it
@@ -67,7 +59,7 @@
     [['left', x], ['top', y], ['width', w], ['height', h]].forEach(([k, v]) => c.style.setProperty(k, `${v / dpr}px`));
     return c;
   };
-  // The moving layers' pictures, each as its own layer is now: its fade (the beat's, or the setting sun's), its stretch.
+  // Draws the moving layers' sprites, each as its layer is now: its fade (the beat's or the setting sun's) and its stretch.
   const draw = (b) => {
     const p = b.p;
     if (!p) return;
@@ -165,15 +157,14 @@
     }
   };
 
-  // A banner baked, and kept baked: again for a new size (once the window stops changing), a new drawing in it, or the
-  // wind hiding its still pines.
+  // Keeps a banner baked: re-bake on a new size (once resizing stops), a new drawing, or wind hiding its still pines.
   const sized = new ResizeObserver((list) => list.forEach((e) => {
     const b = boxes.get(e.target);
     if (!b) return;
     const now = `${Math.round(e.contentRect.width)}x${Math.round(e.contentRect.height)}`;
     if (now !== b.size) b.again();
   }));
-  // Only a drawing laid again counts (scene.js lay), not the weather, the monsters or these canvases coming and going.
+  // Only a re-laid drawing counts (scene.js lay), not weather, monsters or these canvases being added and removed.
   const drawing = (n) => n.nodeType === 1 && n.matches('svg.ovs:not(.ovs-live), .ovs-lives');
   const changed = new MutationObserver((list) => {
     const hit = new Set();
@@ -211,8 +202,7 @@
   new MutationObserver(() => boxes.forEach((b) => { if (b.unseen && !hidden(b.box)) b.again(0); }))
     .observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
-  // A new sky (the time of day, a holiday's colours, light or dark, the accent, the sun setting or rising): the drawings
-  // show as they are while their colours turn, and bake again once they have (2.4 s, overview.css).
+  // New sky (time of day, holiday colours, light or dark, accent, sunset or sunrise): show the live drawings while colours transition, then re-bake (2.4 s, overview.css).
   const sky = () => {
     const cs = getComputedStyle(root);
     return [root.dataset.theme, root.dataset.sky, [...root.classList].filter((c) => c.startsWith('ovs-')).join(' '), cs.getPropertyValue('--accent'),

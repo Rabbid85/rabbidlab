@@ -11,10 +11,7 @@ public sealed class KeysFile
 
 public sealed record KeysForm(Dictionary<string, string>? Keys);
 
-/// <summary>
-/// Keyboard shortcuts of a person's own, kept here in keys.json so they follow the person to any browser. A person with
-/// none kept has the page's defaults; Reset puts those back. Only the letters are kept: the page knows what each key is.
-/// </summary>
+/// <summary>Per-person keyboard shortcuts (keys.json), so they follow the person to any browser. None stored = the page's defaults; Reset restores them. Only the keys are stored; the page knows what each does.</summary>
 public sealed partial class UserKeys(DataFolder folder)
 {
     public const int Most = 40;

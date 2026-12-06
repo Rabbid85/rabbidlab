@@ -1,4 +1,4 @@
-/* Settings, Alerts: the alert rules, the notifications by name, the history of every alert, and the Send to drop-down. */
+/* Settings > Alerts: alert rules, notifications, alert history, and the Send to drop-down. */
 
 /* Send to: the picked notifications as chips on a button; its menu is a popover, so a dialog doesn't clip it. */
 .np { min-width: 0; }
@@ -119,8 +119,7 @@
 .ar-h .ar-add { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--accent-soft); font-size: 12.5px; font-weight: 650; letter-spacing: 0; text-transform: none; }
 .ar-h .ar-add svg { width: 14px; height: 14px; }
 
-/* Alert rules as one list (1.1.371): the alert types as chips, then every alert with its alert type. The page takes the
-   whole width, so the list's columns fit. */
+/* Alert rules as one list: alert types as chips, then every alert with its type. Full width so the columns fit. */
 .set-area .sub[data-sub="alerts"] { max-width: none; }
 .set-area .ds-sec.ar-sec[data-sec="types"] { max-width: none; }
 .ar-types { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -173,11 +172,11 @@
 .ar-mline { color: var(--text); font-size: 13.5px; }
 .ar-mfoot { color: #6D7290; font-size: 11.5px; }
 .ty-name { display: grid; gap: 6px; margin-top: 8px; }
-/* A channel that gets it whatever is picked (an alert's severity): its chip is outlined, its line is ticked and locked. */
+/* A channel that gets it regardless (by severity): outlined chip, row ticked and locked. */
 .np-chip.fixed { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .np-opt.fixed { cursor: default; }
 .np-opt.fixed:hover { background: none; }
 .np-opt.fixed .np-box { opacity: .6; }
 
-/* Discord's own logo fills a little over half of its tile, wherever a channel shows (the user's pick, 2026-12-01). */
+/* Discord's logo fills a bit over half its tile wherever a channel is shown. */
 .chan-ic.discord svg { width: 56%; height: 56%; }

@@ -2,11 +2,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The user tools: Active Directory accounts, made and changed as Rabbid Lab's own AD account (DirectoryTools.cs), and
-/// Windows accounts on this server or on a computer in Devices, which its client changes when the server asks
-/// (ClientCommands.cs). Each change takes its permission and goes in the activity log; passwords never do.
-/// </summary>
+/// <summary>User tools API: AD accounts, changed as Rabbid Lab's AD account (DirectoryTools.cs), and Windows accounts on this server or a Devices computer (ClientCommands.cs). Changes are logged; passwords never are.</summary>
 public static class UsersApi
 {
     /// <summary>The id the page uses for this server among the computers.</summary>
@@ -42,9 +38,7 @@ public static class UsersApi
     {
         // --- Active Directory ----------------------------------------------------------------------------------------
 
-        // scoped: this person's roles only show part of Active Directory, so the pages about the whole domain aren't theirs.
-        // reading and canRead: until the service account is set up, read-only as this computer, which only people who can
-        // set up the account may turn on, and only they and roles allowed to see it while read-only may see.
+        // scoped: this person's roles cover only part of AD, so whole-domain pages aren't for them. reading and canRead: read-only mode as the computer account, before the service account exists.
         app.MapGet("/api/ad", (HttpContext context, IDirectoryTools tools, Roles roles) =>
         {
             if (!Access.Can(context, Permissions.AdView) && !Access.Can(context, Permissions.AdConnect))
@@ -58,7 +52,7 @@ public static class UsersApi
                 scoped = Access.Can(context, Permissions.AdView) && roles.Reach(Who.Of(context.User), Permissions.AdView) is not null });
         });
 
-        // Not now on the setup card: read-only as this computer for the whole server, confirmed and logged. Off again in Settings.
+        // "Not now" on the setup card: read-only mode as the computer account for the whole server, confirmed and logged. Turned off in Settings.
         app.MapPost("/api/ad/read-only", (ReadOnlyForm form, HttpContext context, IDirectoryTools tools, Confirmations confirm, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.AdConnect) is { } refused)
@@ -253,7 +247,7 @@ public static class UsersApi
             return Results.Ok();
         }));
 
-        // --- Windows accounts, on this server or a computer in Devices -------------------------------------------------
+        // --- Windows accounts, on this server or a computer in Devices ---
 
         app.MapGet("/api/windows/computers", (HttpContext context, Clients clients, ClientCommands commands) =>
         {
@@ -327,8 +321,7 @@ public static class UsersApi
                 }, confirm: true);
         });
 
-        // Local admins on Devices: each computer's Administrators group as last read (this server's, read now), and the
-        // people in the domain groups among them. Groups is null when Active Directory can't be read from here.
+        // Local admins on Devices: each computer's Administrators group as last read (this server's is read now), and the people in the domain groups among them. Groups is null if AD can't be read from here.
         app.MapGet("/api/devices/admins", async (HttpContext context, Clients clients, Inventories inventories, IWindowsAccounts windows, IAdminGroups groups, TimeProvider clock) =>
         {
             if (!Access.Can(context, Permissions.WindowsView))
@@ -429,19 +422,14 @@ public static class UsersApi
         }
     }
 
-    /// <summary>
-    /// Allowed, then done, with what went wrong said for the page. A change must also come from Rabbid Lab's own page.
-    /// The tools are told who's asking (Caller), so they stay inside the scope of that person's roles; a page about the
-    /// whole domain (whole) is only for roles that cover all of it. What a change does is noted (ChangeNote) for the
-    /// change journal, and its answer says which change it made.
-    /// </summary>
+    /// <summary>Wrapper for an API call: checks permission, runs it, and turns failures into messages. Sets Caller so the tools stay inside the person's role scope. Changes are recorded (ChangeNote) for the journal.</summary>
     internal static async Task<IResult> Try(HttpContext context, string permission, Func<Task<IResult>> work, bool change = true, bool whole = false, bool confirm = false)
     {
         if ((change ? Access.RefuseUnless(context, permission) : Access.Can(context, permission) ? null : Access.NotAllowed()) is { } refused)
         {
             return refused;
         }
-        // Passwords, new accounts and group changes take Confirm it's you, so a session someone else got hold of can't take over accounts.
+        // Passwords, new accounts and group changes need Confirm it's you, so a hijacked session can't take over accounts.
         if (confirm && context.RequestServices.GetRequiredService<Confirmations>().Refuse(context) is { } unconfirmed)
         {
             return unconfirmed;

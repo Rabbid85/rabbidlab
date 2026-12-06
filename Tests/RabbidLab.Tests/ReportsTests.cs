@@ -7,7 +7,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The Activity report: the Summary over the log, the schedule and its catch-up, the email, and Settings, Reports.</summary>
+/// <summary>The Activity report: the Summary above the log, the schedule and its catch-up, the email, and Settings &gt; Reports.</summary>
 public sealed class ReportsTests : IDisposable
 {
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);

@@ -1,4 +1,4 @@
-/* Offboarding (offboard.js): the window with its ruler of stages, the Offboarding tab's timeline, and the column. */
+/* Offboarding (offboard.js): the dialog with its stage ruler, the Offboarding tab's timeline, and the column. */
 .dialog.ob { width: min(760px, calc(100vw - 32px)); }
 .ob-body { max-height: min(56vh, 560px); margin-top: 14px; padding-right: 6px; overflow-y: auto; }
 .ob-body h3 { margin: 0 0 6px; color: var(--title); font-size: 15px; font-weight: 650; }

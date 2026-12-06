@@ -6,12 +6,7 @@ using Microsoft.Extensions.FileProviders;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The themes besides Dark (Light, Carbon, Mocha, Slate), worked out from the app's own style sheets the first time they're
-/// asked for: every colour in them turned for each theme, served as one style sheet, /Assets/themes.css, scoped by
-/// html[data-theme]. theme.js sets data-theme before the page draws; theme-fixes.css has the few things this gets wrong.
-/// A new style sheet or colour is in every theme with nothing more to do. Dark is the style sheets as they are.
-/// </summary>
+/// <summary>Themes other than Dark (Light, Carbon, Mocha, Slate), generated from the app's style sheets on first request and served as /Assets/themes.css, scoped by html[data-theme]. theme-fixes.css patches what this gets wrong.</summary>
 public static partial class Themes
 {
     public static readonly string[] Names = ["light", "carbon", "mocha", "slate"];
@@ -23,7 +18,7 @@ public static partial class Themes
     /// <summary>Not turned: this one is made here, and the fixes are already written for the themes.</summary>
     private static readonly string[] Skip = ["themes.css", "theme-fixes.css"];
 
-    // Tinted darks: the hue, how much of it in the dark layers and in the light text, and how far the dark layers are lifted.
+    // Tinted dark themes: hue, how much of it goes into dark layers and light text, and how far dark layers are lifted.
     private static readonly Dictionary<string, (double Hue, double Dark, double Text, double Times, double Lift)> Tints = new()
     {
         ["carbon"] = (0, 0, 0, 1.28, 0.028),
@@ -41,8 +36,7 @@ public static partial class Themes
     [GeneratedRegex(@"url\([^)]*\)|#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})\b|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*(?:,\s*[\d.]+\s*)?\)")]
     private static partial Regex Colour();
 
-    /// <summary>The properties a theme writes again under its own name, colour or not, so a rule that sets one with a variable
-    /// still wins over another rule's turned colour as it did before.</summary>
+    /// <summary>Properties a theme rewrites under its own selector, colour or not, so a rule that sets one through a variable still beats another rule's themed colour.</summary>
     [GeneratedRegex(@"^(--|color$|background(-color|-image)?$|border(-(top|right|bottom|left|block|inline)(-(start|end))?)?(-color)?$|outline(-color)?$|box-shadow$|text-shadow$|fill$|stroke$|caret-color$|accent-color$|text-decoration(-color)?$|column-rule(-color)?$|color-scheme$)")]
     private static partial Regex Painted();
 
@@ -104,8 +98,7 @@ public static partial class Themes
         return o.ToString();
     }
 
-    // Walks the rules between from and to: a style rule gets its theme's copy, @media and @supports are walked into, and the
-    // rest (@keyframes, @font-face) are left alone.
+    // Walks the rules between from and to: a style rule gets its themed copy, @media and @supports are walked into, the rest (@keyframes, @font-face) are left alone.
     private static void Rules(StringBuilder o, string theme, string css, int from, int to)
     {
         var at = from;

@@ -4,10 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// The page's reads carry no X-Rabbid-Lab header: only its changes do. Every GET is asked the way the page asks it, signed in
-/// and without the header, and none may answer that the header is missing.
-/// </summary>
+/// <summary>The page's reads carry no X-Rabbid-Lab header; only its changes do. Every GET is requested as the page does, signed in and without the header, and none may answer that the header is missing.</summary>
 public sealed class ReadsTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-reads-" + Guid.NewGuid().ToString("N"));

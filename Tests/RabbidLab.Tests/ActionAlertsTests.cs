@@ -7,7 +7,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Three more things an alert can be for: an action run on a computer, many of them from one person, and someone signing in to or out of a computer.</summary>
+/// <summary>Three more alert events: an action run on a computer, many actions from one person, and a sign-in or sign-out at a computer.</summary>
 public sealed class ActionAlertsTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-actions-" + Guid.NewGuid().ToString("N"));

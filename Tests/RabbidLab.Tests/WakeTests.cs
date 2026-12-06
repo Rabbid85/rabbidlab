@@ -95,7 +95,7 @@ public sealed class WakeTests : IDisposable
         Assert.Equal("192.168.2.10", sent.From);
         Assert.Equal(["60:CF:84:65:16:51"], sent.Macs);
 
-        // A client that sends no cards (older, or Windows wouldn't say) leaves the last ones, since Wake needs them while it's off.
+        // A client that sends no NICs (older, or Windows wouldn't say) keeps the last ones, since Wake needs them while it is off.
         (await garageClient.PostAsJsonAsync("/api/clients/inventory", new { disks = Array.Empty<object>() })).EnsureSuccessStatusCode();
         var inventory = (await Json(await admin.GetAsync($"/api/clients/{garage}/inventory"))).GetProperty("inventory");
         Assert.Equal("60:CF:84:65:16:51", inventory.GetProperty("nics")[0].GetProperty("mac").GetString());

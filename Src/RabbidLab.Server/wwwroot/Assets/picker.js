@@ -1,7 +1,4 @@
-// Pickers and small menus, for every list: the one place a pop-up list comes from. R.picker.open shows things to tick,
-// with a find box and Clear all, and on each row a star (keeps it on top) or a number (how many rows have it).
-// R.picker.menu shows a plain menu, R.picker.range a span of time to pick or type, and R.picker.choose a drop-down's own
-// list. There's one box; it opens under the button that asked and closes on a click elsewhere.
+// Pickers and small menus for every list. R.picker.open: items to tick with a find box. R.picker.menu: a plain menu. R.picker.range: a time span. R.picker.choose: a drop-down's list. One box, opened under the button that asked.
 (() => {
   const R = window.RabbidLab;
   const { esc, svg, saved: read, save: keep } = R;
@@ -20,9 +17,9 @@
   });
   ['click', 'change', 'input', 'keydown'].forEach((ev) => box.addEventListener(ev, (e) => now?.[ev]?.(e)));
 
-  // Under the button, kept inside the window; above it when there's no room below. wide: at least as wide as the button.
+  // Placed under the button, kept inside the window; above it if there is no room below. wide: at least as wide as the button.
   const place = (anchor, right, wide) => {
-    // A window that is open over the page takes clicks only on what is inside it, so the box goes into the button's window.
+    // An open modal dialog only takes clicks inside itself, so the box is appended to the button's dialog.
     const home = anchor.closest('dialog') || document.body;
     if (box.parentNode !== home) home.append(box);
     const r = anchor.getBoundingClientRect();
@@ -46,8 +43,7 @@
     return true;
   };
 
-  // o: { key, items: [{ key, label, n }], picked (a Set, changed in place), change(picked), stars (true), starKey,
-  //      clear (true), foot: [{ label, icon, run }], right }. An item with n shows the number where its star would be.
+  // o: { key, items: [{ key, label, n }], picked (a Set, changed in place), change(picked), stars (true), starKey, clear (true), foot: [{ label, icon, run }], right }. An item with n shows the count where its star would be.
   const open = (anchor, o) => {
     if (!start(o.key)) return;
     const starKey = `rabbidlab.pick.star.${o.starKey || o.key}`;
@@ -102,8 +98,7 @@
     find.focus();
   };
 
-  // items: { label, icon, tip, on, off, danger, run, edit, remove } (edit puts a pencil beside it, remove a ×),
-  // { head }, or '-' for a line.
+  // items: { label, icon, tip, on, off, danger, run, edit, remove } (edit adds a pencil, remove an x), { head }, or '-' for a divider.
   const menu = (anchor, items, o = {}) => {
     if (!start(o.key)) return;
     const list = items.filter(Boolean);
@@ -129,9 +124,7 @@
     place(anchor, o.right);
   };
 
-  // A span of time, for a Date filter ("should be a filter I can type or pick. not 12 buttons."): ready-made ones to pick,
-  // a number of days to type, or two dates. o: { key, now (the label that is set), most (how many days back there is),
-  // pick({ label, since, until }) } where since is the first moment and until the last, or null for up to now.
+  // A time span for a Date filter: presets to pick, a number of days to type, or two dates. o: { key, now (the current label), most (how many days back exist), pick({ label, since, until }) }. since is the first moment and until the last, or null for up to now.
   const midnight = (back = 0) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - back); return d; };
   const days = (n) => ({ label: n === 1 ? 'Today' : `Last ${n} days`, since: midnight(n - 1), until: null });
   const range = (anchor, o) => {
@@ -172,9 +165,7 @@
     place(anchor, o.right);
   };
 
-  // A drop-down's own list, under its box and as wide: one line for each thing, the one chosen filled with its check at
-  // the right end. What makes a new one is the first line, over a rule. A line that is ticked keeps the list open.
-  // o: { key, items() giving [{ key, label, on, tick, off, tip } | { head } | { key, add: label }], pick(key) }.
+  // A drop-down's list, under its box and the same width. The "new" entry is first, above a divider. o: { key, items() returning [{ key, label, on, tick, off, tip } | { head } | { key, add: label }], pick(key) }.
   const choose = (anchor, o) => {
     if (!start(o.key)) return;
     const line = (it) => (it.head ? `<p class="xch-head">${esc(it.head)}</p>`

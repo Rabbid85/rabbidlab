@@ -1,5 +1,4 @@
-/* Blocking a computer's network (netblock.js). The menus, the side panel, the switch and the confirm window are the
-   app's own; the block window, the note in the panel and the switch's line are here. */
+/* Network block for a computer (netblock.js). Menus, side panel, switch and confirm dialog are the app's own; the block dialog, the note in the panel and the switch's line are here. */
 
 /* The block window: the question, one line, a plain box for the reason, three short quiet lines. */
 .nb-dialog { width: min(460px, calc(100vw - 32px)); }

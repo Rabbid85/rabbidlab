@@ -4,13 +4,7 @@ namespace RabbidLab.Server;
 
 public sealed record BlockForm(string? Why = null);
 
-/// <summary>
-/// Blocking a computer's network and opening it again. The computer's client does it (its NetBlock.cs): everything in
-/// and out is cut off but the client's own connection here, so a blocked computer still checks in, can still be worked
-/// on, and is unblocked from here. The block is kept on the computer's record: who, when and why; whether its client has
-/// said it is in place; and an unblock that waits for a computer that is out of contact. A computer unblocked at the
-/// computer (its uninstall code, or its administrator after a day without this server) says so at its next check-in.
-/// </summary>
+/// <summary>Network block and unblock for a computer. The client does it (its NetBlock.cs) and keeps its own connection here, so a blocked computer still checks in and is unblocked from here. State is stored on the computer's record.</summary>
 public static class NetBlocks
 {
     /// <summary>The first client that can block its network.</summary>
@@ -34,8 +28,7 @@ public static class NetBlocks
 
     public static void MapNetBlocksApi(this WebApplication app)
     {
-        // Blocks one computer's network. Its client is told at once when it is listening, and says whether it did; a
-        // computer that is out of contact is blocked when it next checks in.
+        // Blocks one computer's network. A listening client is told at once and confirms; an offline one is blocked at its next check-in.
         app.MapPost("/api/clients/{id}/block", async (string id, BlockForm form, HttpContext context, Clients clients, ClientCommands commands, Confirmations confirm, ActivityLog log, DeviceActivity activity, CancellationToken stop) =>
         {
             if ((Access.RefuseUnless(context, Permissions.SeatsBlock) ?? confirm.Refuse(context)) is { } refused)
@@ -96,8 +89,7 @@ public static class NetBlocks
             return Results.Ok(new { state = "blocked" });
         });
 
-        // Unblocks it. A computer that is out of contact is unblocked as soon as it is back; until then its uninstall
-        // code unblocks it at the computer.
+        // Unblocks it. An offline computer is unblocked when it is back; until then its uninstall code unblocks it locally.
         app.MapPost("/api/clients/{id}/unblock", async (string id, HttpContext context, Clients clients, ClientCommands commands, Confirmations confirm, ActivityLog log, DeviceActivity activity, CancellationToken stop) =>
         {
             if ((Access.RefuseUnless(context, Permissions.SeatsBlock) ?? confirm.Refuse(context)) is { } refused)
@@ -137,11 +129,7 @@ public static class NetBlocks
         });
     }
 
-    /// <summary>
-    /// At a check-in: what the computer says of its block against what is kept here. An unblock made at the computer is
-    /// written down and taken as done; a block the computer made itself (a watched program) is taken up; a block or an
-    /// unblock that was waiting is seen to have happened. What the client is to do is the answer's (Wanted).
-    /// </summary>
+    /// <summary>At check-in: compares what the computer says about its block with what is stored. A local unblock is recorded, a block the client made itself is adopted. What the client should do next is in the response (Wanted).</summary>
     public static void CheckedIn(Client c, CheckInForm form, Clients clients, ActivityLog log, DeviceActivity activity, string? from)
     {
         var since = DateTime.TryParse(form.BlockedSince, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at.ToUniversalTime() : (DateTime?) null;

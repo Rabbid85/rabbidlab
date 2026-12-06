@@ -1,7 +1,4 @@
-// The dock: once a page's command bar scrolls out of sight, a pill at the top keeps its views, Refresh and Add in reach.
-// A bar opts in with data-dock="id id id" (a .vswitch, icon commands, then the main command last, in the accent). The
-// main command can name others after a + (ln-add+ln-newgroup): it becomes a split button whose arrow lists them. The
-// dock's buttons press the bar's own, so whatever the page does on a click happens the same way.
+// The dock: once a page's command bar scrolls out of view, a pill at the top keeps its views, Refresh and Add in reach. A bar opts in with data-dock="id id id". The dock's buttons click the bar's own.
 (() => {
   const main = document.querySelector('.main');
   const docks = [];

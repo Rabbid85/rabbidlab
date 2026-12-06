@@ -7,10 +7,7 @@ using Lextm.SharpSnmpLib.Security;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// SNMP v2c (a community) or v3 (a user with SHA authentication and AES privacy): one value watched, such as a UPS's battery
-/// or whether a switch port is up.
-/// </summary>
+/// <summary>SNMP v2c (community) or v3 (user with SHA auth and AES privacy): reads one value, such as a UPS battery level or a switch port's state.</summary>
 public static class Snmp
 {
     public static readonly string[] Values = ["uptime", "ups", "iface", "oid"];

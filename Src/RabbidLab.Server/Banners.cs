@@ -24,10 +24,7 @@ public sealed class BannersFile
 /// <summary>One to acknowledge by id, or every one when Id is empty.</summary>
 public sealed record BannerAckForm(string? Id);
 
-/// <summary>
-/// The Console banner: an alert sent to it stays across every page, for people who may see alert banners, until one of
-/// them acknowledges it. Kept in banners.json so a restart doesn't lose one nobody has seen.
-/// </summary>
+/// <summary>Console banner: an alert shown on every page to people who can see alert banners, until one acknowledges it. Stored in banners.json so a restart doesn't lose it.</summary>
 public sealed class Banners(DataFolder folder, TimeProvider clock)
 {
     private const int Most = 200; // kept, acknowledged ones included; the oldest go first
@@ -142,7 +139,7 @@ public static class BannersApi
 
     public static void MapBannersApi(this WebApplication app)
     {
-        // The open ones. With since, it waits for a change (25 s at most), so an open console hears at once and asks rarely.
+        // Open banners. With since it long-polls for a change (25 s max).
         app.MapGet("/api/banners", async (long? since, HttpContext context, Banners banners, CancellationToken stop) =>
         {
             if (!Access.Can(context, Permissions.AlertsBanner))

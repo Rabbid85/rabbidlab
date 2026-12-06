@@ -1,8 +1,4 @@
-// Domain health › On each computer (DcSettings.cs): security settings read from each domain controller, server and PC.
-// users.js lists them as its dcs page, the second tab of Domain health beside Checks, with a view for each kind of computer
-// (All computers, Domain controllers, Servers, PCs): one row per setting with its current value, how many computers are
-// compliant and which are not. This reads them, draws a setting's side panel with every computer's value, and the line
-// over the list. kind is the view open: all, dc, server or pc.
+// Domain health > On each computer (DcSettings.cs): security settings from each DC, server and PC, one row per setting. This file loads them and draws a setting's side panel. kind is the open view: all, dc, server or pc.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, count, listed: list, muted, clock: time, closeX } = R;
@@ -21,7 +17,7 @@
   const at = (iso) => (!iso ? 'Never' : today(iso) ? time(iso) : R.when(iso));
   const words = (n, kind) => count(n, ...WORDS[kind]);
 
-  // Each setting as a row, with, for each kind of computer, the ones where it's compliant, not compliant and couldn't be read.
+  // Each setting as a row with, per kind of computer, the compliant, non-compliant and unreadable ones.
   const rows = (j) => {
     const computers = j.computers || [];
     const kindOf = Object.fromEntries(computers.map((c) => [c.name, c.kind]));
@@ -43,8 +39,8 @@
   const applies = (s, kind) => kind === 'all' || s.kinds.includes(kind);
   const computersOf = (rs, kind) => (rs?.info.computers || []).filter((c) => kind === 'all' || c.kind === kind);
 
-  // --- The list's cells -------------------------------------------------------------------------------------------------
-  // A mark and the words: green with a tick, red with !, grey when nothing could be read.
+  // --- List cells ---
+  // A mark and text: green tick, red !, grey when nothing could be read.
   const mark = (tone, text) => `<span class="dcs-v"><span class="ubadge ${tone}"><span class="dcs-t">${esc(text)}</span></span></span>`;
   const countCell = (s, kind) => {
     const t = of(s, kind);
@@ -56,7 +52,7 @@
     const cut = names.length > max + 1;
     return `<span class="ell">${esc((cut ? names.slice(0, max) : names).join(', '))}${cut ? ` <span class="muted">+${names.length - max} more</span>` : ''}</span>`;
   };
-  // What it's set to now: the one value when every computer says the same, else each value and on how many, the ones to fix first.
+  // Current value: the single value if every computer agrees, else each value with its count, worst first.
   const current = (s, kind = 'all') => {
     const by = new Map();
     Object.entries(s.values || {}).forEach(([n, v]) => {
@@ -73,7 +69,7 @@
   const sevCell = (s) => `<span class="dcs-sev ${esc(String(s.severity).toLowerCase())}">${esc(s.severity)}</span>`;
   const sevRank = (s) => SEV[s.severity] ?? 3;
 
-  // --- The banner's state and numbers, and the line over the list ------------------------------------------------------
+  // --- Banner state and numbers, and the line above the list ---
   const shown = (rs, kind) => rs.filter((s) => applies(s, kind));
   const offCount = (rs, kind) => shown(rs, kind).filter((s) => of(s, kind).off.length).length;
   const state = (rs, kind) => (!computersOf(rs, kind).length ? 'On each computer.' : offCount(rs, kind)
@@ -132,11 +128,11 @@
     }
   };
 
-  // --- A setting's side panel: every computer's value, not compliant first, then why it matters and how to fix it ---------
+  // --- A setting's side panel: every computer's value (non-compliant first), why it matters, how to fix it ---
   const P = { for: '', q: '', group: false };
   const status = (v) => (v.ok === true ? badge('Compliant', 'green') : v.ok === false ? badge('Not compliant', 'red') : badge('Could not be read', 'grey', v.problem || ''));
   const rank = (v) => (v.ok === false ? 0 : v.ok == null ? 1 : 2);
-  // The second column and what Group by gathers under: the AD site for DCs, the kind of computer for All computers.
+  // Second column, and what Group by groups on: AD site for DCs, kind of computer for All computers.
   const place = (c, kind) => (kind === 'dc' ? c.site || 'No site' : TYPE[c.kind] || c.kind);
   const groupable = (kind) => kind === 'dc' || kind === 'all';
   const rowsHtml = (s, rs, kind) => {
@@ -163,7 +159,7 @@
     return `<div class="dcs-mini"><div class="dcs-mini-h"><span>Computer</span><span>${kind === 'dc' ? 'Site' : 'Type'}</span><span>Value</span><span>Status</span><span>Last read</span></div>`
       + `${body || '<p class="dcs-none">No computer matches the search.</p>'}</div>`;
   };
-  // Where the fix goes: the DCs' policy for DC settings, a GPO on the members' OUs for theirs, both for settings everywhere.
+  // Where the fix goes: the DCs' policy for DC settings, a GPO on the members' OUs for theirs, both for settings that apply everywhere.
   const gpoOf = (s, kind) => s.gpo || (kind === 'dc' ? DC_GPO : kind === 'all' ? `${DC_GPO} for the DCs, and a GPO linked to the servers’ and PCs’ OUs` : MEMBER_GPO);
   const dcGpo = (s, kind) => s.gpo === DC_GPO || (!s.gpo && kind === 'dc');
   // Domain controllers are read over the network; servers and PCs by their own client.
@@ -201,7 +197,7 @@
       + `<section class="dw-sec"><div class="dw-sec-head"><h3>Why it matters</h3></div><p class="dw-how">${esc(s.about)}</p></section>`
       + fix;
   };
-  // The panel's own controls. again(names) reads those computers again (users.js, which draws the list and the panel after).
+  // The panel's controls. again(names) re-reads those computers (users.js then redraws the list and panel).
   const click = (e, s, rs, again, kind) => {
     if (e.target.closest('[data-dcs-recheck]')) {
       // DCs are read again here; servers and PCs send their own with their next inventory.

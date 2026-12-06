@@ -1,6 +1,4 @@
-// Installs on Devices: the apps that can be put on computers with winget, for everyone on them. The list with the
-// computers that have each app, an app in the side panel, Install (a job like any other, DeviceApps.cs), and adding an
-// app by its winget ID. Installing confirms who's asking and shows under Jobs.
+// Installs on Devices: apps that can be installed machine-wide with winget. The list with the computers that have each app, an app's side panel, Install (a normal job, DeviceApps.cs), and adding an app by winget ID. Installing needs Confirm it's you and shows under Jobs.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -156,8 +154,8 @@
     else if (on('data-app-pc')) D.open(on('data-app-pc').dataset.appPc, 'software');
   });
 
-  // --- Install: which apps, on which computers ------------------------------------------------------------------
-  // From this page the apps are given and the computers are picked; from Computers' Actions it's the other way round.
+  // --- Install: which apps on which computers ---
+  // From this page the apps are given and the computers are picked; from Computers' Actions it is the other way round.
   let ins = null; // { apps, on } while the window is open
   const approved = () => D.computers().filter((c) => c.approved).sort((a, b) => a.computer.localeCompare(b.computer));
   const targets = () => {

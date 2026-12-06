@@ -7,12 +7,7 @@ using RabbidLab.Updater;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Rabbid Lab around the update engine: the version running, the data folder, whether it can install itself (as a Windows
-/// service, not in Docker), whether new versions install by themselves, and the activity log, which records the
-/// installations the engine starts by itself (Install now records its own, as whoever chose it). Where the updates come
-/// from is Updates.cs: GitHub.
-/// </summary>
+/// <summary>The console's side of the update engine: running version, data folder, whether it can install itself (Windows service, not Docker), whether updates install automatically, and the activity log for installs the engine starts itself. Updates come from GitHub (Updates.cs).</summary>
 public sealed class ConsoleUpdateHost(SettingsStore store, DataFolder folder, ActivityLog activity) : IUpdateHost
 {
     /// <summary>Who the activity log says installed an update that installed by itself.</summary>
@@ -37,12 +32,7 @@ public sealed class ConsoleUpdateHost(SettingsStore store, DataFolder folder, Ac
         activity.Record(AutomaticBy, null, "admin", "update.install", $"Install update: {Product.Software} {attempt.Version}", attempt.Problem is null ? "ok" : "failed", attempt.Problem);
 }
 
-/// <summary>
-/// Runs the installer an update downloaded (InstallerRunner). When Windows won't let it run, it says what stopped it, as
-/// Setup does for a blocked service: what Microsoft Defender, AppLocker and Windows Defender Application Control recorded
-/// about it a moment later, and how to allow Rabbid Lab's updates there (its Updates folder, and the program the installer
-/// puts in place, which a rule that blocks the one blocks after the update too).
-/// </summary>
+/// <summary>Runs the installer an update downloaded (InstallerRunner). If Windows blocks it, reports what Defender, AppLocker or WDAC logged about it and how to allow Rabbid Lab's updates (the Updates folder and the installed program).</summary>
 public sealed class ConsoleInstallerRunner(InstallerRunner runner) : IInstallerRunner
 {
     /// <summary>The attack surface reduction rules that stop a program from running, by their IDs.</summary>
@@ -133,7 +123,7 @@ public sealed class ConsoleInstallerRunner(InstallerRunner runner) : IInstallerR
         return null;
     }
 
-    /// <summary>Who sets this machine's attack surface reduction rules, when it isn't the machine itself: Intune or Group Policy.</summary>
+    /// <summary>Who manages this machine's ASR rules when it isn't the machine itself: Intune or Group Policy.</summary>
     [SupportedOSPlatform("windows")]
     private static string? DefenderManagedBy()
     {
@@ -168,11 +158,7 @@ public sealed class UpdateWorker(UpdateEngine engine) : BackgroundService
 
 public static class UpdateApi
 {
-    /// <summary>
-    /// Where updating stands: this version and any newer one, the status and what to say, when GitHub was last asked and why
-    /// it didn't answer, the version this one updated from, whether new versions install by themselves, the download's
-    /// progress, whether it can install itself here, where it looks, and whether someone chose Install now or it went by itself.
-    /// </summary>
+    /// <summary>Update status: this version and any newer one, status and message, when GitHub was last asked and why it didn't answer, the version updated from, automatic or not, download progress, whether it can install itself here, the source, and whether someone chose Install now.</summary>
     public sealed record UpdateView(string Version, string? Available, string Status, string Message, DateTime? CheckedAt, string? UpdatedFrom, bool Automatic,
         long? Downloaded, long? Total, string? Problem, bool CanInstall, string Source, double? InstallingFor, bool Chosen, int Sessions = 0);
 
@@ -205,14 +191,7 @@ public static class UpdateApi
                 activity.Record(by, from, "admin", "update.install", $"{title}: {Product.Software} {done.Available ?? done.Version}", ok ? "ok" : "failed", ok ? null : done.Message);
             });
         }
-        // What GitHub last said, and any update under way. An open page asks GitHub again as the sign-in page does: when it
-        // opens (opened=true) if the last check is over a minute old, and while it stays open once it's CheckWhileOpen old.
-        // The answer doesn't wait for GitHub; a held request hears of a new version the moment it's known.
-        // With how many people are signed in: after an update every open page loads the new version, and with many of
-        // them they do it a little apart, not all in the same second.
-        // A page that already shows the step it names (?after=) is answered when the step changes, or after 25 seconds: every
-        // open page hears an update has started the moment it does, not at its next look. Let go when this server stops,
-        // so stopping to install is never held up by the pages waiting.
+        // Update status, long-polled. With ?after= it is held until the step changes or 25 seconds pass, so every open page hears an update start at once. Released on shutdown so stopping to install is never held up.
         app.MapGet("/api/update", async (string? after, bool? opened, HttpContext context, UpdateEngine updates, IUpdateSource source, IUpdateHost host, SettingsStore store, GitHubOptions github,
             Sessions sessions, TimeProvider clock, IHostApplicationLifetime life) =>
         {
@@ -238,18 +217,14 @@ public static class UpdateApi
             var lately = clock.GetUtcNow() - TimeSpan.FromMinutes(2);
             return Results.Ok(View(updates.State, updates, source, host, store, github) with { Sessions = sessions.All().Count(s => s.LastSeen > lately) });
         });
-        // The sign-in page, when it opens (opened=true) and every 30 seconds while it's open: it asks GitHub when opened if
-        // the last check is over a minute old, and otherwise over 5 minutes old. With wait=true the answer comes once the
-        // check is done, or an update is on its way, or eight seconds are up. Anyone may ask, so it says versions and
-        // progress only: why an update failed stays behind sign-in.
+        // For the sign-in page: on open and every 30 seconds. wait=true holds until the check is done, an update is starting, or 8 seconds pass. No sign-in needed, so it never returns why an update failed.
         app.MapGet("/api/update/watch", async (bool? opened, bool? wait, UpdateEngine updates, IUpdateSource source, IUpdateHost host, IHostApplicationLifetime life, CancellationToken cancel) =>
         {
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel, life.ApplicationStopping);
             var s = wait == true ? await updates.Watch(opened == true, TimeSpan.FromSeconds(8), stop.Token) : updates.Watch(opened == true);
             return Watched(s, updates, source, host);
         });
-        // Install now on the sign-in page: only while new versions install by themselves, so it starts sooner what would
-        // install anyway once nobody is using the console, and nothing else.
+        // Install now on the sign-in page: only while automatic updates are on, so it just starts sooner what would install anyway.
         app.MapPost("/api/update/watch/install", (HttpContext context, UpdateEngine updates, IUpdateSource source, IUpdateHost host, ActivityLog activity) =>
         {
             if (Access.Refuse(context) is { } refused)
@@ -277,8 +252,7 @@ public static class UpdateApi
         app.MapPost("/api/update/check", async Task<IResult> (HttpContext context, UpdateEngine updates, IUpdateSource source, IUpdateHost host, SettingsStore store,
             GitHubOptions github, CancellationToken cancel) =>
             Access.RefuseUnless(context, Permissions.UpdatesCheck) ?? Results.Ok(View(await updates.CheckNow(cancel), updates, source, host, store, github)));
-        // Answers at once; the page then shows the download's progress from /api/update. The activity log records how it
-        // went once that is known: installing, or why not. In Docker it can't install itself: it's updated with its download.
+        // Returns at once; the page follows progress on /api/update. The activity log records the outcome. In Docker it can't install itself.
         app.MapPost("/api/update/install", (HttpContext context, UpdateEngine updates, IUpdateSource source, IUpdateHost host, SettingsStore store, GitHubOptions github,
             ActivityLog activity) =>
         {

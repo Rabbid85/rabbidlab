@@ -1,5 +1,4 @@
-/* Alerts (alerts-page.js): the page's list area, a severity as an icon, a rule's conditions and Then in the side panel,
-   New alert's two columns, and Alert me. */
+/* Alerts page (alerts-page.js): list area, severity icons, a rule's conditions and Then in the side panel, New alert's two columns, Alert me. */
 .ea-body { padding: 18px var(--side, 44px) 48px; }
 .ea-lead { margin: 4px 0 12px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .rail a small#rail-alerts-n.tone { color: var(--amber); font-weight: 700; }
@@ -83,7 +82,7 @@
 }
 /* Where alerts go: the alert type new ones start with says so beside its name. */
 .ea-start { flex: none; margin-left: 10px; font-size: 12px; }
-/* Where alerts go: a heading over each list, with its button at the right; a channel's own mark; what it gets by severity. */
+/* Where alerts go: a heading over each list with its button at the right, a channel's mark, what it gets by severity. */
 .ea-sec-h { gap: 12px; margin-top: 22px; border-bottom: 0; }
 .ea-sec-h[hidden] { display: none; }
 #ea-where > .ea-sec-h { margin-top: 6px; }
@@ -96,8 +95,7 @@
 .ar-sel.ea-level { max-width: 280px; height: 30px; }
 /* Send to in a side panel or a small window: the picker takes the room it is given. */
 .ea-then .np { min-width: 0; }
-/* New alert, one screen: what can happen down the left, the one selected and its settings in rows at the right. It keeps
-   one size; each side scrolls by itself. */
+/* New alert, one screen: events down the left, the selected one and its settings in rows at the right. Fixed size; each side scrolls on its own. */
 .dialog.wide.ea-build { width: min(1120px, calc(100vw - 32px)); }
 .ea-two { display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 26px; height: min(590px, calc(100vh - 250px)); margin-top: 8px; }
 .ea-two .ea-left { display: flex; flex-direction: column; min-height: 0; padding-right: 18px; border-right: 1px solid var(--line); }

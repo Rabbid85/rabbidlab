@@ -11,7 +11,7 @@ public sealed class LockEntry
     /// <summary>The name's key (SignInLocks.Key); for a name that isn't an account here, a keyed hash of it.</summary>
     public string Id { get; set; } = "";
 
-    /// <summary>The account's name, from its key. Empty for a name that isn't an account here: it may be a password in the wrong box.</summary>
+    /// <summary>The account's name, from its key. Empty for a name that isn't an account here (may be a password in the wrong box).</summary>
     public string Name { get; set; } = "";
 
     public int Wrong { get; set; }
@@ -59,27 +59,13 @@ public enum LockState
     Locked,
 }
 
-/// <summary>Where a name stands: open, waiting this many seconds, or locked. Just: this wrong password is the one that locked it.</summary>
+/// <summary>Where a name stands: open, waiting N seconds, or locked. Just: this wrong password is the one that locked it.</summary>
 public readonly record struct LockAnswer(LockState State, int Seconds = 0, bool Just = false);
 
-/// <summary>
-/// Who is trying, as far as counting goes: anyone (the default), the server itself, or a browser that has signed in as
-/// this name before (Browser: its id). The last two have counts of their own, so wrong passwords from elsewhere never
-/// keep them out.
-/// </summary>
+/// <summary>Who is trying, for counting: anyone (default), the server itself, or a browser that has signed in as this name before (Browser = its id). The last two have their own counts, so tries from elsewhere never lock them out.</summary>
 public readonly record struct Asker(string? Browser = null, bool Here = false);
 
-/// <summary>
-/// Wrong passwords, counted by the name they were typed for, whoever sent them and whether or not the name is an account,
-/// so the answer never says which names exist. Each one doubles the wait before the next try, up to five minutes, and
-/// enough of them lock the name: an account here until an administrator unlocks it, any other name for a day. A count
-/// starts over after a sign-in that went through, or a day without a wrong one. One try per name is checked at a time, so
-/// tries sent together can't all get in before the first is counted.
-/// Two kinds of try are counted apart, so nobody can be kept out of their own lab by someone hammering their name: tries
-/// from the server itself, which never lock, and tries from a browser that has signed in as that name before (it keeps a
-/// token in a cookie), which gets ten of its own and is then a stranger again.
-/// Kept in signin-locks.json, so a restart or an update forgets nothing.
-/// </summary>
+/// <summary>Wrong-password counting per name typed, whether or not the account exists. Each one doubles the wait (5 minutes max) and enough lock the name. The server itself and a browser that signed in before are counted separately. Stored in signin-locks.json.</summary>
 public sealed class SignInLocks : IDisposable
 {
     public const int Most = 10;
@@ -125,11 +111,7 @@ public sealed class SignInLocks : IDisposable
     /// <summary>How long the next try waits after this many wrong ones: 2 seconds, doubling, five minutes at the most.</summary>
     public static int WaitAfter(int wrong) => (int) Math.Min(LongestWait, Math.Pow(2, Math.Clamp(wrong, 1, 9)));
 
-    /// <summary>
-    /// Unlocks accounts from outside the running server (--unlock), which sees the file change. The file is changed as it
-    /// is, without its secret: only the service's own account can open that. So names that aren't accounts can't be found
-    /// here; their locks end by themselves.
-    /// </summary>
+    /// <summary>Unlocks accounts from outside the running server (--unlock). Edits the file directly without its secret (only the service account can read that), so hashed names that aren't accounts can't be found here; their locks expire by themselves.</summary>
     public static int UnlockInFile(DataFolder folder, IReadOnlyCollection<string> keys)
     {
         var file = folder.Json<LocksFile>(FileName, Json);
@@ -159,11 +141,7 @@ public sealed class SignInLocks : IDisposable
         }
     }
 
-    /// <summary>
-    /// Where a name stands, asked before any password is looked at, and its turn when a try may go ahead: one try for a
-    /// name is checked at a time, and the others sent meanwhile are told to wait. Dispose the turn when the try is over.
-    /// Null when there's no turn to take: the name is waiting, or another try for it is being checked.
-    /// </summary>
+    /// <summary>Where a name stands, asked before any password is checked, plus its turn if a try may proceed: one try per name at a time, others are told to wait. Dispose the turn when done. Null if there is no turn: the name is waiting, or another try is in progress.</summary>
     public IDisposable? Begin(string key, Asker asker, out LockAnswer standing)
     {
         lock (gate)
@@ -183,12 +161,7 @@ public sealed class SignInLocks : IDisposable
         }
     }
 
-    /// <summary>
-    /// A wrong password or code for this name: the next try waits twice as long, and at most (3, 5 or 10, fewer when the
-    /// domain locks sooner) the name locks. known: it's an account here, so it's kept by name and listed. On a locked name
-    /// it's a failed try to unlock with the code, and the next waits five minutes; heavy: its code was right, so whoever
-    /// sent it has the authenticator, and five of those make it a day.
-    /// </summary>
+    /// <summary>A wrong password or code for this name: the next try waits twice as long, and at most (3, 5 or 10) the name locks. known: an account here, stored by name. heavy: the code was right; five of those lock for a day.</summary>
     public LockAnswer Wrong(string key, string? from, Asker asker = default, bool known = false, int most = Most, bool heavy = false)
     {
         lock (gate)
@@ -231,7 +204,7 @@ public sealed class SignInLocks : IDisposable
             }
             if (asker.Browser is { } browser && e.Wrong >= most)
             {
-                // A remembered browser that used up its own tries is a stranger from here on, and this one counts as a stranger's.
+                // A remembered browser that used up its own tries is a stranger from now on, and this try counts as a stranger's.
                 names.Remove(e.Id);
                 browsers.Remove(browser);
                 return Wrong(key, from, default, known, most);
@@ -293,10 +266,7 @@ public sealed class SignInLocks : IDisposable
         }
     }
 
-    /// <summary>
-    /// The browser's id when the token in its cookie is one it got by signing in, within the last 180 days: as this
-    /// account (key), or as any when no key is given. Null for every other browser.
-    /// </summary>
+    /// <summary>The browser's id if its cookie token was issued by a sign-in in the last 180 days: as this account (key), or as any if no key. Null otherwise.</summary>
     public string? Browser(string? token, string? key = null)
     {
         if (string.IsNullOrEmpty(token) || token.Length > 100)
@@ -311,7 +281,7 @@ public sealed class SignInLocks : IDisposable
         }
     }
 
-    /// <summary>The token for the cookie of a browser that just signed in as this account: the one it has when that's its own, else a new one.</summary>
+    /// <summary>The cookie token for a browser that just signed in as this account: its existing one if valid, else a new one.</summary>
     public string Remember(string? token, string key)
     {
         lock (gate)
@@ -391,7 +361,7 @@ public sealed class SignInLocks : IDisposable
         }
     }
 
-    /// <summary>Reads the file. Names that aren't accounts and browser tokens are hashed with its secret; without it they can't be found again and go.</summary>
+    /// <summary>Reads the file. Non-account names and browser tokens are hashed with its secret; without the secret they can't be matched and are dropped.</summary>
     private void Load()
     {
         stamp = File.GetLastWriteTimeUtc(path); // taken first: a write that lands meanwhile is noticed next time
@@ -422,7 +392,7 @@ public sealed class SignInLocks : IDisposable
         }
     }
 
-    // The server itself and each remembered browser have counts of their own; a name that isn't an account is kept as a keyed hash.
+    // The server itself and each remembered browser have separate counts. A name that isn't an account is stored as a keyed hash.
     private static string Plain(string key, Asker asker) => asker.Here ? "here|" + key : asker.Browser is { } b ? $"b:{b}|{key}" : key;
 
     private string Hash(string key, Asker asker) => "#" + Mark(Plain(key, asker));
@@ -472,10 +442,7 @@ public sealed class SignInLocks : IDisposable
         }
     }
 
-    /// <summary>
-    /// A lock, an unlock or a new browser is written at once. Counts are written every two seconds at the most: the ones
-    /// in between wait for a timer set just for them, or for the server stopping.
-    /// </summary>
+    /// <summary>A lock, unlock or new browser is saved at once. Counts are saved at most every 2 seconds; ones in between wait for a timer, or for shutdown.</summary>
     private void Save(DateTime now, bool atOnce)
     {
         if (!atOnce && now - saved < SaveEvery)

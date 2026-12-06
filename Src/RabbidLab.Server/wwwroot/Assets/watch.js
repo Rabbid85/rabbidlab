@@ -1,6 +1,4 @@
-// Watched programs on Devices, a tab beside Computers: the programs every client looks for as they start, are
-// installed or their file arrives (Watching.cs). The list, a program in the side panel with each time it was seen, and
-// the window that adds or changes one. Where a sighting is sent is the Alerts page's: "A watched program is seen".
+// Watched programs on Devices, a tab next to Computers (Watching.cs): the list, a program's side panel with each sighting, and the add/edit dialog. Where a sighting goes is set on the Alerts page.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -8,8 +6,7 @@
 
   const can = () => has('seats.view');
   const canEdit = () => has('seats.watch');
-  // An example of each way to match, and what it catches, said under the list of them in the window. None is a text the
-  // starting list looks for: the installer carries this file, and must not hold one (WatchingTests).
+  // An example for each way to match, shown under the list in the dialog. None may be a text the preset list searches for: the installer carries this file and must not contain one (WatchingTests).
   const EG = { name: 'mimikatz*.exe', inside: 'mimikatz*', publisher: 'AnyDesk Software GmbH', text: 'kerberos::golden', hash: '64 characters, 0 to 9 and A to F', cmd: 'privilege::debug', product: 'AnyDesk*' };
   const ABOUT = {
     name: 'The name of the file on the computer, with * and ?. A copy under another name does not match.',

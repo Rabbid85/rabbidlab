@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>How Ask IT for help works on computers with the client (help-requests.json). Set under Settings, Help requests.</summary>
+/// <summary>Ask IT for help settings for computers with the client (help-requests.json). Set in Settings &gt; Help requests.</summary>
 public sealed class HelpSettings
 {
     /// <summary>Whether the client shows Ask IT for help, and the box with how to reach IT, under Details.</summary>
@@ -39,11 +39,7 @@ public sealed record HelpFact(string? Label, string? Value);
 /// <summary>Ask IT for help, from the client: the title (required), what they wrote, who, the pictures and the facts.</summary>
 public sealed record HelpForm(string? Title, string? Detail, string? User, List<HelpPicture>? Pictures, List<HelpFact>? Facts);
 
-/// <summary>
-/// Ask IT for help from the Rabbid Lab client: its settings, and a request sent on through the notifications picked (an
-/// email gets the pictures of the screens attached), written in Alert history when that's on. A computer sends ten an hour
-/// at most, so a stuck button or a script can't flood the help desk.
-/// </summary>
+/// <summary>Ask IT for help from the client: its settings, and forwarding a request to the chosen notifications (email gets the screen pictures attached), logged in Alert history when that is on. Ten per hour per computer, so a stuck button or script can't flood the help desk.</summary>
 public sealed class HelpRequests(DataFolder folder, Alerts alerts, Channels channels, TimeProvider clock)
 {
     public const string DefaultSubject = "Help request: {title} on {computer}";
@@ -122,10 +118,7 @@ public sealed class HelpRequests(DataFolder folder, Alerts alerts, Channels chan
         return null;
     }
 
-    /// <summary>
-    /// A request from a computer, sent on. Null when it went; otherwise why not, in words for the person who asked. The
-    /// computer's own name comes from Devices, not from what it sends.
-    /// </summary>
+    /// <summary>Forwards a request from a computer. Returns null if sent, otherwise the reason in words for the person who asked. The computer's name comes from Devices, not from the request.</summary>
     public async Task<string?> Send(Client from, HelpForm form, CancellationToken stop)
     {
         var s = Read();

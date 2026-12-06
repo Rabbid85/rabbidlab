@@ -57,13 +57,7 @@ public sealed class CloudHttp(HttpMessageHandler? handler = null)
 
 public sealed class CloudProblem(string message) : Exception(message);
 
-/// <summary>
-/// Microsoft 365, Entra ID, Exchange and Azure, through Rabbid Lab's own app registration in the tenant. Connecting: a
-/// Global Administrator signs in once with Microsoft's device sign-in, and that sign-in is used only to create the app
-/// registration, consent to its permissions, give it a certificate, the Exchange Administrator role and Reader on the
-/// Azure subscriptions it can; it is never kept. Afterwards Rabbid Lab signs in as the app with the certificate.
-/// Disconnecting deletes the app registration (the app owns itself, so it may).
-/// </summary>
+/// <summary>Microsoft 365, Entra ID, Exchange and Azure through Rabbid Lab's own app registration. A Global Administrator signs in once to create it (never stored); after that Rabbid Lab authenticates as the app with a certificate.</summary>
 public sealed class MicrosoftCloud(DataFolder folder, IDataProtectionProvider protection, CloudHttp http, TimeProvider clock)
 {
     // Azure CLI's public client: Microsoft's own, so one device sign-in gives tokens for Graph and for Azure.
@@ -76,8 +70,7 @@ public sealed class MicrosoftCloud(DataFolder folder, IDataProtectionProvider pr
     private const string AzureReader = "acdd72a7-3385-48ef-bd42-f606fba81ae7";
     private const string Arm = "https://management.azure.com";
 
-    /// <summary>The Graph application permissions the app is given, agreed 2026-11-22. Never Directory.ReadWrite.All,
-    /// AppRoleAssignment.ReadWrite.All or RoleManagement.ReadWrite.Directory, which would let it make itself an admin.</summary>
+    /// <summary>Graph application permissions the app gets. Never Directory.ReadWrite.All, AppRoleAssignment.ReadWrite.All or RoleManagement.ReadWrite.Directory: those would let it make itself an admin.</summary>
     public static readonly IReadOnlyList<string> GraphPermissions =
     [
         "User.ReadWrite.All", "User-PasswordProfile.ReadWrite.All", "User.RevokeSessions.All", "LicenseAssignment.ReadWrite.All", "Group.ReadWrite.All",
@@ -93,7 +86,7 @@ public sealed class MicrosoftCloud(DataFolder folder, IDataProtectionProvider pr
     private CloudConnecting? connecting;
     private X509Certificate2? certificate;
 
-    /// <summary>How long between asking Microsoft whether the sign-in is done; null waits as long as Microsoft says. Tests set it.</summary>
+    /// <summary>Polling interval for the device-code sign-in. Null uses what Microsoft says. Tests set it.</summary>
     public TimeSpan? Every { get; set; }
 
     public CloudFile Now()
@@ -117,7 +110,7 @@ public sealed class MicrosoftCloud(DataFolder folder, IDataProtectionProvider pr
         }
     }
 
-    // --- Connecting -----------------------------------------------------------------------------------------------------
+    // --- Connecting ---
 
     /// <summary>Starts Microsoft's device sign-in; the person enters the code at Microsoft, and the rest happens here.</summary>
     public async Task<CloudConnecting> Connect(string by, CancellationToken stop)
@@ -193,7 +186,7 @@ public sealed class MicrosoftCloud(DataFolder folder, IDataProtectionProvider pr
         }
     }
 
-    // The tenant, the app registration with its certificate, consent, the Exchange role, then Azure. The admin's tokens go with this method.
+    // Tenant, app registration and certificate, consent, the Exchange role, then Azure. The admin's tokens don't outlive this method.
     private async Task SetUp(CloudConnecting c, string token, string? refresh)
     {
         Step(c, "Reading your tenant");
@@ -346,7 +339,7 @@ public sealed class MicrosoftCloud(DataFolder folder, IDataProtectionProvider pr
         return Text(answer, "access_token");
     }
 
-    /// <summary>Forgets the connection and deletes the app registration in the tenant, which takes its permissions and role with it.</summary>
+    /// <summary>Forgets the connection and deletes the app registration in the tenant, with its permissions and role.</summary>
     public async Task<string?> Disconnect()
     {
         string? problem = null;
@@ -372,9 +365,9 @@ public sealed class MicrosoftCloud(DataFolder folder, IDataProtectionProvider pr
         return problem;
     }
 
-    // --- Signing in as the app, and calling Microsoft ---------------------------------------------------------------------
+    // --- Authenticating as the app and calling Microsoft ---
 
-    /// <summary>A token for the app (client credentials with a certificate assertion), kept until five minutes before it runs out.</summary>
+    /// <summary>An app token (client credentials with a certificate assertion), cached until 5 minutes before expiry.</summary>
     public async Task<string> Token(string scope)
     {
         X509Certificate2 cert;

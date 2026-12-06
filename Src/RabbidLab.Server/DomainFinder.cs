@@ -6,13 +6,13 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace RabbidLab.Server;
 
-/// <summary>A domain controller DNS gives for a domain, and whether it answered on the LDAP port, in how many milliseconds.</summary>
+/// <summary>A DC from DNS for a domain, whether it answered on the LDAP port, and in how many ms.</summary>
 public sealed record FoundController(string Name, bool Online, int? Ms);
 
 /// <summary>Why no domain controller answers, as the sign-in page's warning says it: a bold title, then what to do.</summary>
 public sealed record NoController(string Title, string Text)
 {
-    /// <summary>The warning for what was found: a VPN on the server, names its DNS can't look up, no controllers in DNS, or no answer.</summary>
+    /// <summary>The warning for what was found: a VPN on the server, names DNS can't resolve, no DCs in DNS, or no answer.</summary>
     public static NoController Say(string domain, string server, string? vpn, int found, string? lost)
     {
         var who = $"The {Product.Title} server ({server})";
@@ -40,18 +40,13 @@ public interface IDomainFinder
     /// <summary>Why none of a domain's controllers answer, for the sign-in page; null when one does.</summary>
     Task<NoController?> WhyNone(string domain, IReadOnlyList<FoundController> found, CancellationToken stop) => Task.FromResult<NoController?>(null);
 
-    /// <summary>Where to connect for a domain: the domain controller chosen, else the quickest that answers now, else the domain's own name.</summary>
+    /// <summary>Where to connect for a domain: the chosen DC, else the fastest one answering, else the domain name.</summary>
     async Task<string> Host(string domain, string? server, CancellationToken stop) =>
         !string.IsNullOrWhiteSpace(server) ? server.Trim().ToLowerInvariant()
         : (await Controllers(domain, stop)).FirstOrDefault(c => c.Online)?.Name ?? domain;
 }
 
-/// <summary>
-/// What setup offers in its Domain and Domain controller boxes, found through DNS so it works the same in Docker as on
-/// Windows. The domains are this machine's own and its network cards' DNS suffixes, and their parents, kept when DNS has
-/// domain controllers for them. A domain's controllers are each tried on the LDAP port for 1.5 seconds at most, all at
-/// once, the quickest first. Kept for a minute once one answers, else for 5 seconds.
-/// </summary>
+/// <summary>What setup offers for Domain and Domain controller, found through DNS. Domains: this machine's own, its NICs' DNS suffixes and their parents. Each DC is probed on the LDAP port, 1.5 s max, fastest first.</summary>
 public sealed partial class DomainFinder(IMemoryCache cache) : IDomainFinder
 {
     private static readonly LookupClient Dns = new(new LookupClientOptions { Timeout = TimeSpan.FromSeconds(2), Retries = 1, UseCache = true });
@@ -122,7 +117,7 @@ public sealed partial class DomainFinder(IMemoryCache cache) : IDomainFinder
     // Nothing found may just be DNS failing for a moment, so that's asked again soon.
     private static TimeSpan Keep(int found) => found > 0 ? TimeSpan.FromMinutes(1) : TimeSpan.FromSeconds(5);
 
-    /// <summary>Names this machine is told it's in: its own domain, its network cards' DNS suffixes, the resolver's search list, and their parents.</summary>
+    /// <summary>Domain names this machine knows: its own domain, NIC DNS suffixes, the resolver search list, and their parents.</summary>
     private static IEnumerable<string> Candidates()
     {
         var names = new List<string> { IPGlobalProperties.GetIPGlobalProperties().DomainName };
@@ -160,14 +155,14 @@ public sealed partial class DomainFinder(IMemoryCache cache) : IDomainFinder
             return answer.Answers.SrvRecords().OrderBy(r => r.Priority).ThenByDescending(r => r.Weight).Select(r => r.Target.Value.TrimEnd('.').ToLowerInvariant())
                 .Where(h => h.Length > 0).Distinct().ToList();
         }
-        // A request that was cancelled says so, and nothing is kept for the next one; DNS's own timeout is just no answer.
+        // A cancelled request rethrows and caches nothing. A DNS timeout is just no answer.
         catch (Exception e) when (e is DnsResponseException or SocketException || (e is OperationCanceledException && !stop.IsCancellationRequested))
         {
             return [];
         }
     }
 
-    /// <summary>How many milliseconds a domain controller took to accept a connection on the LDAP port, or null when it didn't.</summary>
+    /// <summary>Milliseconds a DC took to accept a TCP connection on the LDAP port, or null.</summary>
     private static async Task<int?> Answers(string host)
     {
         using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(1500));

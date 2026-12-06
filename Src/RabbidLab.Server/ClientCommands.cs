@@ -3,11 +3,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The server's way to ask a client to do something (only the account changes in AccountOrder, nothing else). Each
-/// client keeps one request open to /api/clients/next; an order goes down it straight away, and the client sends how it
-/// went to /api/clients/done. Orders live only in memory, passwords and all, and are gone once answered or given up on.
-/// </summary>
+/// <summary>Server-to-client orders (only the account changes in AccountOrder). Each client long-polls /api/clients/next; an order goes down it at once and the result comes back on /api/clients/done. Orders are memory-only, passwords included, and dropped once answered or abandoned.</summary>
 public sealed class ClientCommands
 {
     /// <summary>How long a client's request is held open when there's nothing for it.</summary>
@@ -86,10 +82,7 @@ public sealed class ClientCommands
         }
     }
 
-    /// <summary>
-    /// The next order for the client, or null when there's none within Hold, or the client has gone. With jobs, a client
-    /// that has some waiting is told to come and take them (AccountOrder.Jobs), which nobody waits for an answer to.
-    /// </summary>
+    /// <summary>Next order for the client, or null if none within Hold or the client has gone. With jobs: a client that has some waiting is told to fetch them (AccountOrder.Jobs); nobody waits on that.</summary>
     public async Task<AccountOrder?> Next(string client, CancellationToken stop, Func<bool>? jobs = null, bool secure = true)
     {
         var until = DateTime.UtcNow + Hold;

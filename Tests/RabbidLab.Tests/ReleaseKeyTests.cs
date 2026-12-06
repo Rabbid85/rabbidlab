@@ -5,7 +5,7 @@ using RabbidLab.Updater;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The release key (Release.cs) and what a signature covers: Setup (SetupUpdate.cs) must trust exactly the same key.</summary>
+/// <summary>The release key (Release.cs) and what a signature covers. Setup (SetupUpdate.cs) must trust exactly the same key.</summary>
 public sealed class ReleaseKeyTests
 {
     /// <summary>The repository's root: the folder with Installer and Src in it, above the test's build output.</summary>

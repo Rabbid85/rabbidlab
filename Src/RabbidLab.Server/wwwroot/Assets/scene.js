@@ -1,16 +1,9 @@
-// The night scene behind every banner: stars, the moon, layered hills with fog between them, a treeline, and a lake with the
-// moon's light on it. One drawing for every page ("This is the same banner on all pages, just size changes right?"): Overview's,
-// and on the lower banners the same one drawn again for their height, with the same hills, moon and lake in the same places
-// across and the heights squeezed to fit. Drawn from fixed seeds, so it looks the same every time. The colours come from
-// overview.css, mixed from the accent, so the scene follows the lab's colour.
+// The night scene behind every banner: stars, moon, layered hills, a treeline and a lake. One drawing for every page, redrawn for the lower banners' height. Fixed seeds, so it looks the same every time. Colours come from overview.css.
 (() => {
   const rnd = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
   const f1 = (n) => n.toFixed(1);
   const PINE = [[0, -1], [0.5, -0.58], [0.26, -0.58], [0.78, -0.24], [0.42, -0.24], [1, 0], [-1, 0], [-0.42, -0.24], [-0.78, -0.24], [-0.26, -0.58], [-0.5, -0.58]];
-  // The pines, placed by hand ("Push this to dev, this is it."): [x across the drawing, height on Overview's banner]. The
-  // far hills and the far shore across the whole drawing; in front, the corner on the right, and on the far-left hill
-  // that stands at the window's left edge, x along that hill. Nothing in the middle. The runner's hiding places are
-  // monsters.js's.
+  // The pines, placed by hand: [x across the drawing, height on Overview's banner]. Far hills and far shore across the drawing; in front, the right corner and the far-left hill. Nothing in the middle.
   const PLANTED = {
     hills: [[502, 17], [567, 17], [659, 58], [714, 16], [846, 64], [1005, 15], [1073, 65], [1186, 24], [1223, 29], [1488, 57], [1575, 25], [1713, 57], [1795, 16], [1881, 58], [1967, 26], [2048, 94], [2175, 40],
       [2328, 14], [2402, 85], [2583, 15], [2613, 67], [2677, 40], [2709, 14], [2778, 96], [2859, 14], [2906, 45], [2958, 59], [3005, 15], [3140, 15]],
@@ -37,51 +30,33 @@
     }
     return `<path class="ovs-rays" d="${s}" filter="url(#ovs-b24)"/>`;
   };
-  // How strong the haze round the moon is ("This moon glow is WAYYYY too much", then "less bright, the clouds + the moon haze").
+  // Strength of the haze around the moon.
   const HAZE = 0.2;
-  // The moon: evenly lit with its edge a touch darker and softened by a little light, a close glow, and broad faint patches
-  // where the real moon's seas are, blurred so they never read as spots ("The moon looks odd", of crisp ones and an outline).
-  // [x, y, rx, ry, turn] as parts of the radius. Its outline for the seas is in the shared defs, one for each size.
+  // The moon: evenly lit with a slightly darker, softened edge, a close glow, and broad faint blurred patches where the real moon's seas are. [x, y, rx, ry, turn] as fractions of the radius. The clip outline for the seas is in the shared defs, one per size.
   const SEAS = [[-0.42, -0.1, 0.36, 0.5, 15], [-0.2, -0.42, 0.24, 0.18, -10], [0.3, -0.25, 0.24, 0.17, 25], [0.45, 0.08, 0.2, 0.2, 0], [-0.1, 0.38, 0.16, 0.1, -15]];
   const moon = (x, y, rad) => `<circle cx="${x}" cy="${f1(y)}" r="${rad * 2.4}" class="ovs-halo" fill="url(#ovs-glow)" opacity="${HAZE}"/>`
     + `<g transform="translate(${x} ${f1(y)})"><circle class="ovs-rimglow" r="${rad + 1.2}" fill="#efeaff" opacity=".35" filter="url(#ovs-b05)"/><circle r="${rad}" fill="url(#ovs-moonfill)"/>`
     + `<g class="ovs-seas" clip-path="url(#ovs-mc${rad})" fill="#9C94C6" opacity=".16"><g filter="url(#ovs-b2)">${SEAS.map(([a, b, rx, ry, t]) => `<ellipse transform="rotate(${t} ${f1(a * rad)} ${f1(b * rad)})" cx="${f1(a * rad)}" cy="${f1(b * rad)}" rx="${f1(rx * rad)}" ry="${f1(ry * rad)}"/>`).join('')}</g></g></g>`;
-  // A shooting star: a streak that crosses its path and fades as it goes, so it never stops on screen. It carries the band of
-  // sky it may cross and where the moon is, for wander() to put it somewhere new each time.
+  // A shooting star: a streak that travels along its path and fades as it goes, so it never stops on screen. It carries the band of sky it may cross and the moon's position, so wander() can place it somewhere new each time.
   const meteor = (x, y, deg, [y0, y1], [mx, my, mr]) => `<g class="ovs-mpos" data-sky="${f1(y0)} ${f1(y1)}" data-moon="${mx} ${f1(my)} ${mr}" transform="translate(${x} ${f1(y)}) rotate(${deg})"><g class="ovs-meteor">`
     + '<rect x="-110" y="-.9" width="110" height="1.8" rx=".9" fill="url(#ovs-tail)"/><circle r="1.7" fill="#fff"/><circle r="5" fill="#fff" opacity=".35" filter="url(#ovs-b3)"/></g></g>';
-  // A scene twice as wide as it is drawn: the drawing on the right, and on its left its mirror image without the moon and its
-  // light, so a wide banner shows more land and sky instead of zooming in and lifting the moon out of sight ("When dev is
-  // full screen the moon goes way up"). Each layer is [where, svg]: 'all' drawn once across the whole width, 'right' on the
-  // drawing only, 'both' on both sides overlapping by one unit so solid land shows no seam, 'soft' on both without the
-  // overlap, for what can be seen through.
-  // 'pair': the drawing's own and the mirror's own, for where they differ.
-  // A layer whose key the left half draws for itself (own, leftHalf below) has that on the left in place of the mirror,
-  // overlapping the drawing by one unit so no hairline shows where they meet.
+  // The scene is twice as wide as it is drawn: the drawing on the right and its mirror (no moon) on the left, so a wide banner shows more land instead of zooming in. Each layer is [where, svg]: 'all', 'right', 'both' (1 unit overlap), 'soft' or 'pair'.
   const twice = (W, layers, own = {}) => layers.map(([where, s, key]) => (own[key] != null
     ? `<g transform="translate(${W} 0)">${where === 'pair' ? own.nearRight ?? s[0] : s}</g><g transform="translate(1 0)">${own[key]}</g>`
     : where === 'all' ? s
       : where === 'pair' ? `<g transform="translate(${W} 0)">${s[0]}</g><g transform="translate(${W + 1} 0) scale(-1 1)">${s[1]}</g>`
         : `<g transform="translate(${W} 0)">${s}</g>${where === 'right' ? '' : `<g transform="translate(${where === 'both' ? W + 1 : W} 0) scale(-1 1)">${s}</g>`}`)).join('');
 
-  // The engine: what every picture behind a banner, and everything laid on one (the weather, the monsters), shares.
-  // Whether people asked for less motion.
+  // The engine: what every banner picture and everything laid on one (weather, monsters) shares. still(): prefers-reduced-motion.
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // How everything on a banner moves, one of two ways:
-  // - What moves slowly and all the time (stars twinkling, the moon's light on the water, clouds swaying, fog, Nessie) is
-  //   stepped on the beat below, 15 or 30 times a second. Left running as an animation, the graphics card drew the whole
-  //   banner again for every frame of the screen, 171 a second on a fast one, however slowly the thing moved: a clear
-  //   night's twinkling alone took a seventh of a processor core, and takes a fiftieth stepped.
-  // - What moves fast (rain, snow, a bolt, the shooting star, the runner, a pine shaking) is a drawing of its own that the
-  //   graphics card moves, fades or uncovers whole, and only while it plays. Nothing ever changes inside a drawing.
-  // Nothing runs for a banner nobody can see.
+  // How things on a banner move, one of two ways:
+  // - Slow, constant motion (stars, moonlight on water, clouds, fog, Nessie) is stepped on the beat below, 15 or 30 times a second. As CSS animations the GPU redrew the whole banner every display frame.
+  // - Fast motion (rain, snow, lightning, the shooting star, the runner, a shaking pine) is its own drawing that the GPU moves, fades or reveals as a whole, only while it plays.
+  // Nothing changes inside a drawing, and nothing runs for a banner that can't be seen.
 
-  // Whether el's banner can be seen: its tab in front, its page the one open, some of it in the window, and a picture on
-  // it, not a solid colour.
+  // True if el's banner is visible: tab in front, its page open, partly in the viewport, and showing a picture, not a solid colour.
   const seen = (el) => !document.hidden && el.getClientRects().length > 0 && !el.closest('[data-away]') && !document.documentElement.classList.contains('ovs-flat');
-  // The life of something laid on a banner, on its element el: it does nothing once it has left the page, and rests while
-  // its banner can't be seen. later: a timer that only fires while el is on the page. on: a listener that goes when el
-  // does. showing: whether it can be seen now. rest(fn): fn waits, and runs when the banner is next seen.
+  // Lifecycle for something laid on a banner, tied to its element el. later: a timer that only fires while el is on the page. on: a listener removed with el. showing: visible now. rest(fn): run fn when the banner is next visible.
   const lives = new Set();
   const life = (el) => {
     const end = new AbortController();
@@ -101,8 +76,7 @@
   };
   // What has left the page lets go of its listeners now, not when one of them next fires.
   const sweep = () => lives.forEach((l) => l.gone());
-  // A loop laid on a banner (snow, rain, drifting cloud) steps 30 times a second, as the beat does, so the screen is drawn
-  // for it 30 times a second and not once for every refresh. Its animation is given the steps as it starts.
+  // A loop laid on a banner (snow, rain, drifting cloud) steps 30 times a second like the beat, so the screen repaints 30 times a second, not once per refresh. Its animation gets steps() when it starts.
   const RATE = 30;
   document.addEventListener('animationstart', (e) => {
     if (!e.target.closest?.('[data-live]')) return;
@@ -111,9 +85,7 @@
       if (t.iterations === Infinity && t.duration > 0) a.effect.updateTiming({ easing: `steps(${Math.max(2, Math.round((t.duration / 1000) * RATE))}, end)` });
     });
   }, true);
-  // The beat: one timer for every banner. beat(el, fn, every): fn(now, box, n) runs every `every` steps of 33 ms while el
-  // is on the page and can be seen; box is where el is in the window, n the step's number. All of a step's drawing is
-  // done together, so the page works once for it. With nothing to be seen the timer stops; stir starts it again.
+  // The beat: one timer for every banner. beat(el, fn, every): fn(now, box, n) runs every `every` steps of 33 ms while el is on the page and visible. The timer stops when nothing is visible; stir restarts it.
   const beats = new Set();
   let [beating, step] = [0, 0];
   const tick = () => {
@@ -124,36 +96,27 @@
     if (!up.length) { clearInterval(beating); beating = 0; return; }
     up.forEach(([b, box]) => { if (step % b.every === 0) b.fn(now, box, step); });
   };
-  // A banner may be in sight again (a page opened, the tab came in front, it scrolled back in): the beat starts and what
-  // rested wakes.
+  // A banner may be visible again (page opened, tab in front, scrolled back in): start the beat and wake what rested.
   const stir = () => {
     if (!beating && beats.size && !document.hidden) beating = setInterval(tick, 33);
     lives.forEach((l) => l.wake());
   };
   const beat = (el, fn, every = 2) => { beats.add({ el, fn, every }); stir(); };
   ['rabbidlab:show', 'visibilitychange'].forEach((type) => document.addEventListener(type, stir));
-  // A banner scrolled out of the window is marked data-away: its animations pause (overview.css) and what steps it rests.
+  // A banner scrolled out of the viewport gets data-away: its animations pause (overview.css) and its beat steps rest.
   const inView = new IntersectionObserver((list) => { list.forEach((e) => e.target.toggleAttribute('data-away', !e.isIntersecting)); stir(); });
-  // The page allows no style attributes, so what is laid carries its own properties as data-vars="name:value;…", set here.
+  // CSP blocks style attributes, so laid-on elements carry their custom properties as data-vars="name:value;..." and they are set here.
   const vars = (root) => root.querySelectorAll('[data-vars]').forEach((e) => {
     e.dataset.vars.split(';').forEach((p) => { const [k, v] = p.split(':'); e.style.setProperty(`--${k}`, v); });
     e.removeAttribute('data-vars');
   });
 
-  // The holiday the banner wears (overview.css .ovs-halloween, .ovs-christmas). Halloween, October 15 to 31: a purple night
-  // with an orange moon and mist, and three tiny bats flitting past the moon ("Holloween is the bats."). Christmas, December 1
-  // to 26 (sky.js has the dates): a cold blue night, snow on the shore and the
-  // ground and falling, the pines dark, coloured lights on the big pines in the corners ("Christmas is done"); the
-  // monsters' pines are lit too, and Santa runs between them (monsters.js). Which one is on today, and whether this person
-  // shows holidays at all, is the sky's to say (sky.js); when that changes, every banner is drawn again (again, below).
+  // The holiday the banner wears (overview.css .ovs-halloween, .ovs-christmas). Halloween, October 15 to 31: purple night, orange moon, bats. Christmas, December 1 to 26: snow, lit pines, Santa (monsters.js). sky.js says which is on.
   const Sky = window.RabbidLabSky;
   let holiday = Sky?.holiday() ?? '';
   if (holiday) document.documentElement.classList.add(`ovs-${holiday}`);
 
-  // The time of day, from the clock: dawn, the day with the sun, dusk, night ("Day and night, dawn, dusk look amazing", then
-  // "Write this to dev" of take B in the day-and-night mock): the same bright dawn, day and dusk in dark and light mode, with
-  // white words on a soft dark shade at every time of day, and the night drawn from the accent. The colours go on <html> as --sk-* (overview.css falls back to the
-  // night): at night a holiday's own, at other times its tint on the time's. ?time=dawn, day, dusk or night shows one.
+  // Time of day from the clock: dawn, day, dusk, night. Colours go on <html> as --sk-* (overview.css falls back to night): a holiday's own at night, its tint at other times. ?time=dawn, day, dusk or night forces one.
   const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
   const mix = (a, b, t) => { const [x, y] = [rgb(a), rgb(b)]; return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('')}`; };
   const toward = (pal, keys, c, t) => Object.fromEntries(keys.filter((k) => /^#[0-9a-f]{6}$/i.test(pal[k] || '')).map((k) => [k, mix(pal[k], c, t)]));
@@ -187,10 +150,7 @@
   };
   const NAMES = { dawn: 'Dawn', day: 'Day', dusk: 'Dusk', night: 'Night' };
   const asked = new URLSearchParams(location.search).get('time');
-  // How high the sun stands over the horizon, in degrees, at a moment (ms) and a place: the Astronomical Almanac's short
-  // formulas, right to a small part of a degree. Worked from the moment itself, so the season and daylight saving time
-  // are in it ("This needs to take into account daylight savings time, it's dark as fuck outside.", of dusk drawn at
-  // 7:09 PM in late November, when dusk was 5 to 7:30 PM by the clock all year).
+  // Sun elevation in degrees at a moment (ms) and place, using the Astronomical Almanac's low-precision formulas (good to a fraction of a degree). Computed from the actual instant, so season and daylight saving are accounted for.
   const sunHeight = (ms, lat, lon) => {
     const rad = Math.PI / 180;
     const d = ms / 86400000 - 10957.5; // days since noon on 1 January 2000
@@ -201,29 +161,24 @@
     const turn = ((18.697374558 + 24.06570982441908 * d) * 15 + lon) * rad - Math.atan2(Math.cos(tilt) * Math.sin(along), Math.cos(along));
     return Math.asin(Math.sin(lat * rad) * Math.sin(dec) + Math.cos(lat * rad) * Math.cos(dec) * Math.cos(turn)) / rad;
   };
-  // Where the sun is worked out for: the lab's place when the server knows it (its ZIP code, sky.js), otherwise a guess
-  // from this computer's time zone: the middle of the zone across, and a middling latitude on its side of the equator
-  // (clocks that go forward in January are south of it).
+  // Where the sun is computed for: the lab's location if the server knows it (its ZIP, sky.js), otherwise a guess from this computer's time zone: the zone's central meridian and a mid latitude on its side of the equator (clocks that go forward in January are south).
   const guess = () => {
     const y = new Date().getFullYear();
     const [jan, jul] = [new Date(y, 0, 1).getTimezoneOffset(), new Date(y, 6, 1).getTimezoneOffset()];
     return [jan < jul ? -35 : 38, -Math.max(jan, jul) / 4];
   };
-  // The time of day by the sun: day while it stands 6 degrees or more over the horizon, night once it is 6 under (the
-  // end of civil twilight), and dawn or dusk between, as it rises or sets.
+  // Time of day by the sun: day at 6 degrees or more above the horizon, night at 6 below (end of civil twilight), dawn or dusk in between, by whether it is rising or setting.
   const timeAt = (ms, [lat, lon]) => {
     const up = sunHeight(ms, lat, lon);
     return up >= 6 ? 'day' : up < -6 ? 'night' : sunHeight(ms + 600000, lat, lon) > up ? 'dawn' : 'dusk';
   };
   const timeNow = () => (NAMES[asked] ? asked : timeAt(Date.now(), Sky?.place?.() ?? guess()));
 
-  // Christmas lights: along the lower edge of each of a pine's three tiers, from one branch tip to the other, 3, 4 and 5
-  // plain coloured bulbs, the same colours in the same order on every pine ("Each tree needs the same light setup").
+  // Christmas lights: along the lower edge of each of a pine's three tiers, tip to tip, 3, 4 and 5 plain bulbs, same colours in the same order on every pine.
   const BULBS = ['#ff4b4b', '#ffd34d', '#46d46e', '#4fa8ff', '#ff8f3a'];
   const TIERS = [[-1, -0.58, 0, 0.5], [-0.58, -0.24, 0.26, 0.78], [-0.24, 0, 0.42, 1]]; // top, bottom, half widths (pine)
   const ROW = [3, 4, 5];
-  // A pine's bulbs, standing at (cx, y), h tall. big: a soft glow round each, and some twinkle (r says which). lift takes a
-  // twinkling bulb into its beat's own drawing, and says whether it did.
+  // A pine's bulbs, for a pine at (cx, y), h tall. big: a soft glow around each, and some twinkle (r decides which). lift moves a twinkling bulb into its beat's own drawing and returns whether it did.
   const lights = (cx, y, h, big, r, lift) => {
     const w = h * 0.34;
     const rad = big ? Math.min(1.8, h * 0.016) : Math.max(0.6, h * 0.022);
@@ -242,23 +197,15 @@
       return beat && lift?.(x, yy, rad, beat, bulb) ? '' : bulb;
     }).join('');
   };
-  // What is laid on a banner needs from the engine: the seeded randoms, a number to one decimal, a blur, less motion or
-  // not, a life, the beat and its own properties set (above); a layer, a stage, a sprite and the snow (below), and how a
-  // size is fitted (Scene.fit).
-  // And from the picture: the holiday, a pine with its corners and its lights, where the big pines stand in each size
-  // ([x, base, height] across the whole banner in drawing order, for the monsters and the wind), the far shore's pines in
-  // each size ([the drawing's, its left half's], for the wind), and how far below the moon's place the sun or moon stands
-  // now (disc). solid: a solid colour is shown in place of the picture.
+  // What laid-on things get from the engine: randoms, blur, lifecycle, the beat, data-vars, layers, stages, sprites, snow and Scene.fit. From the picture: the holiday, pine shapes, where the big pines and far-shore pines stand, and disc.
   const blur = (id, sd) => `<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${sd}"/></filter>`;
   const Scene = { holiday, snowing: false, solid: false, disc: 0, rnd, f1, blur, still, life, beat, vars, pine, corners, sunHeight, timeAt, lights: (cx, y, h) => lights(cx, y, h, false, () => 1), near: {}, shore: {} };
   window.RabbidLabScene = Scene;
-  // A bat: a body, a head with ears, and two scalloped wings that flap from the shoulders, bobbing as it flies. The body
-  // and each wing are drawings of their own, so the graphics card flaps, bobs and flies it (overview.css).
+  // A bat: body, head with ears, and two scalloped wings that flap from the shoulders, bobbing in flight. Body and each wing are separate drawings so the GPU flaps, bobs and moves it (overview.css).
   const WING = '<svg class="ovs-wing" viewBox="0 -14 32 20" aria-hidden="true"><path d="M2 -1C9 -8 18 -11 30 -6C27 -3 26 0 25 3C22 0 19 0 16 3C14 0 11 0 8 4C6 2 4 2 2 3Z"/></svg>';
   const BAT = `<div class="ovs-bob">${WING}<div class="ovs-flip">${WING}</div><svg class="ovs-batbody" viewBox="-6 -12 12 22" aria-hidden="true">`
     + '<ellipse cy="2" rx="3.2" ry="6.2"/><circle cy="-5" r="3.1"/><path d="M-2.8 -6.4L-2.2 -11.2L-0.6 -7.2ZM2.8 -6.4L2.2 -11.2L0.6 -7.2Z"/></svg></div>';
-  // Three, each on its own wandering path past the moon at (mx, my) across the whole drawing: in from one side, three
-  // turns near the moon, out the other, at its own size, speed and bob.
+  // Three bats, each on its own wandering path past the moon at (mx, my) across the whole drawing: in from one side, three turns near the moon, out the other, each with its own size, speed and bob.
   const bats = (mx, m, sc) => {
     const r = rnd(53);
     let s = '';
@@ -273,9 +220,7 @@
     return s;
   };
 
-  // How the drawing is fitted to a banner. h: its height in its own units (a 270 px banner shows 300); map: Overview's heights
-  // to this one's, squeezing the sky most and the hills least so they keep their shape; the sizes of the trees, the moon and
-  // its light, so nothing is squashed.
+  // How the drawing is fitted to a banner. h: its height in drawing units (a 270 px banner shows 300). map: Overview's heights mapped to this one's, squeezing the sky most and the hills least so they keep their shape. Plus the sizes of trees, moon and moonlight, so nothing is squashed.
   const SIZES = {
     tall: { h: 600, map: [[0, 0], [600, 600]], tree: 1, near: 1, moonR: 28, glowR: 240, rayLen: 520, glint: 1, sheen: [80, 56, 110] },
     low: { h: 300, map: [[0, 0], [130, 44], [230, 60], [350, 116], [436, 166], [600, 300]], tree: 0.8, near: 0.55, moonR: 22, glowR: 170, rayLen: 200, glint: 0.75, sheen: [46, 44, 60] },
@@ -289,20 +234,15 @@
     }
     return y;
   };
-  // For what is laid over a drawing (weather.js): its height in its own units, its heights, and how big its near things are.
+  // For things laid over a drawing (weather.js): its height in units, its height map, and how big its near objects are.
   Scene.fit = (size) => ({ H: SIZES[size].h, m: mapOf(SIZES[size]), near: SIZES[size].near, moonR: SIZES[size].moonR });
-  // One layer: a drawing laid exactly as the picture is, 3200 wide and its size's height, fitted the same way. wave: how
-  // the beat moves it (sway, below); own: its own properties (vars, above).
+  // One layer: a drawing laid out exactly like the picture, 3200 wide and its size's height, fitted the same way. wave: how the beat moves it (sway, below). own: its custom properties (vars, above).
   const layer = (size, cls, body, { wave, own } = {}) => `<svg class="ovs${cls ? ` ${cls}` : ''}" data-size="${size}"${wave ? ` data-wave="${wave}"` : ''}${own ? ` data-vars="${own}"` : ''}`
     + ` viewBox="0 0 3200 ${SIZES[size].h}" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">${body}</svg>`;
-  // A stage: a box laid exactly as the drawing is, for small things placed on it in the drawing's units. A sprite: a small
-  // drawing on a stage showing only its own part of the picture, [x, y, width, height], so the graphics card moves that
-  // and nothing else.
+  // A stage: a box laid out exactly like the drawing, for small things positioned in drawing units. A sprite: a small drawing on a stage showing only its own part of the picture, [x, y, width, height], so the GPU moves just that.
   const stage = (size, cls, body) => `<div class="ovs-stage ${cls}" data-size="${size}">${body}</div>`;
   const sprite = (cls, [x, y, w, h], body) => `<svg class="ovs-sprite ${cls}" data-vars="x:${f1(x)};y:${f1(y)};w:${f1(w)};h:${f1(h)}" viewBox="${f1(x)} ${f1(y)} ${f1(w)} ${f1(h)}" aria-hidden="true">${body}</svg>`;
-  // A wave: a layer going slowly to and fro, stepped on the beat. data-wave="what from to seconds start hold": what is o
-  // (how see-through), sx (how wide) or x (where across, in the drawing's units); seconds is one way; start is how far
-  // into it it begins; hold is the part of each way it waits at "from".
+  // A wave: a layer oscillating slowly, stepped on the beat. data-wave="what from to seconds start hold". what: o (opacity), sx (horizontal scale) or x (horizontal position in drawing units). seconds: one direction. start: phase offset. hold: the fraction of each direction it waits at "from".
   const sway = (box, now, at) => box.querySelectorAll('[data-wave]').forEach((el) => {
     const [what, ...n] = el.dataset.wave.split(' ');
     const [a, b, secs, start = 0, hold = 0] = n.map(Number);
@@ -312,11 +252,7 @@
     if (what === 'o') el.style.opacity = v.toFixed(3);
     else el.style.transform = what === 'sx' ? `scaleX(${v.toFixed(4)})` : `translateX(${(v * Math.max(at.width / 3200, at.height / SIZES[el.dataset.size].h)).toFixed(2)}px)`;
   });
-  // Snow falling, at Christmas and when it snows where the lab is (weather.js): flakes in three sizes, each size a layer of
-  // its own with its flakes twice, one banner's height above the other, which the graphics card slides down one height
-  // and starts again (overview.css ovs-snows). counts: how many flakes of each size. A layer's flakes are four shapes, one
-  // for each of four brightnesses (SOFT), not a shape to every flake: the page goes over every shape on a banner each
-  // time anything on it changes, and with a shape to every flake or streak of rain that was half its work in a storm.
+  // Falling snow (Christmas, and when it snows at the lab): three flake sizes, each its own layer drawn twice one banner height apart, slid down by the GPU and looped. A layer's flakes are four shapes, one per brightness (SOFT), not one per flake.
   const SOFT = [0.42, 0.56, 0.69, 0.83];
   // The same for the stars, in six brightnesses, and for the strokes of moonlight on the water, in four strengths.
   const DIM = [0.31, 0.44, 0.56, 0.69, 0.81, 0.94];
@@ -335,9 +271,7 @@
     }).join('');
   };
   Object.assign(Scene, { layer, stage, sprite, snow });
-  // A colour in place of the times of day (the sky's window, Colour): the same drawing with every part a shade of the one
-  // colour, deep in dark mode and pale in light mode with dark words ("Can change color here, like the actual background
-  // color"). It is the night's drawing, with the moon.
+  // A single colour instead of times of day (the sky dialog's Colour): the same drawing with every part a shade of that colour, deep in dark mode and pale in light mode with dark text. It is the night drawing, with the moon.
   const mono = (c, light) => {
     const d = (t) => mix(c, '#05040c', t);
     const l = (t) => mix(c, '#ffffff', t);
@@ -349,9 +283,7 @@
         fog: l(0.25), glow: l(0.7), rim: l(0.5), mist: l(0.4), glint: l(0.8), moon0: '#ffffff', moon1: l(0.9), moon2: l(0.7) };
   };
   const root = document.documentElement;
-  // What this person picked for the mode the console is in (sky.js): the clock's time of day or one time for good, with the
-  // holiday's colours and the weather's over it (weather.js, which also lays what falls and drifts); the drawing in one
-  // colour; or one solid colour in place of the drawing, with nothing moving (overview.css .ovs-flat).
+  // What this person picked for the console's current mode (sky.js): the clock's time of day or one fixed time, with holiday colours and weather on top (weather.js, which also lays what falls and drifts); the drawing in one colour; or a solid colour with nothing moving (overview.css .ovs-flat).
   const look = () => {
     const sky = Sky?.now() ?? { time: 'clock' };
     if (sky.solid) return { time: 'night', pal: { flat: sky.solid, shade: 'transparent' }, sky };
@@ -376,12 +308,7 @@
     }
     Scene.disc = DISC[time];
   };
-  // The sun and the moon ("Sun drops, mooon rises, visa versa when time changes.", then "This one." of the take where the
-  // sun also climbs). The disc, with its halo and rays, is a drawing of its own between the sky and the hills, which the
-  // graphics card moves (overview.css .ovs-disc). When night gives way to a time with the sun, or the sun to the night, it
-  // sets behind the far hills, its light on the water going out; out of sight it becomes the other and the sky turns; the
-  // other rises. Through the day it is the same sun: low over the hills at dawn, high by day, low again at dusk.
-  // DISC: how far below the moon's place it stands at each time, in Overview's units; DOWN: out of sight.
+  // The sun and moon. The disc is its own drawing between the sky and the hills, moved by the GPU (overview.css .ovs-disc). On a day/night change it sets, swaps while out of sight, then rises. DISC: how far below the moon's position it is at each time.
   const DISC = { night: 0, dawn: 150, day: -34, dusk: 150 };
   const DOWN = 270;
   const place = (y, ms = 0, ease = 'ease') => {
@@ -395,7 +322,7 @@
   const paint = () => {
     const v = look();
     const later = (fn, ms) => turn.push(setTimeout(fn, ms));
-    // At once: the first time, in a tab that is not showing, for people who asked for less motion, and a solid colour.
+    // Apply at once, with no animation: the first time, in a hidden tab, with reduced motion, and for a solid colour.
     if (shown === null || document.hidden || v.sky.solid || root.classList.contains('ovs-flat') || still()) {
       turn.forEach(clearTimeout);
       [turn, goal, sankAt, shown] = [[], null, 0, v.time];
@@ -408,7 +335,7 @@
     if (v.time === goal) return;
     turn.forEach(clearTimeout);
     [turn, goal] = [[], v.time];
-    // The colours as they are when it lands, and what is laid on the drawings told (the clouds keep clear of the disc).
+    // Applies the colours as they are on landing and notifies what is laid on the drawings (clouds keep clear of the disc).
     const land = (told) => { const now = look(); apply(now); shown = now.time; if (told) document.dispatchEvent(new CustomEvent('rabbidlab:scene')); };
     if (sankAt || (shown === 'night') !== (v.time === 'night')) {
       if (!sankAt) {
@@ -428,9 +355,7 @@
   };
   paint();
   Scene.solid = !!Sky?.now().solid;
-  // The lake: the picture behind every banner. fit: on a window wide enough to show the middle of the drawing well in from
-  // its left edge, how far in that edge is across the drawing (0 when all of it shows); null on a narrower one. extra: how
-  // much more sky stands above it, in its units, when the picture is zoomed out to a lower box (lay, below).
+  // The lake: the picture behind every banner. fit: on a wide window, how far in the window's left edge is across the drawing (0 when all of it shows); null on a narrower one. extra: extra sky above it when zoomed out (lay, below).
   const lake = (size, fit = null, extra = 0) => {
     const W = 1600;
     const k = SIZES[size];
@@ -468,15 +393,10 @@
       const [x2, y2] = pts[i + 1];
       return y1 + ((y2 - y1) * (x - x1)) / (x2 - x1);
     };
-    // A layer of land, and on far layers a thin moonlit line along its ridge.
-    // It starts a unit before its first point: the left half lies a unit in (twice, above), and so its land still reaches
-    // the left edge of the widest window.
+    // A layer of land and, on far layers, a thin moonlit line along its ridge. It starts one unit before its first point: the left half sits one unit in (twice, above), so its land still reaches the left edge of the widest window.
     const land = (pts, cls, rim = 0) => `<path class="${cls}" d="M-1 ${H}L-1 ${f1(pts[0][1])}L${pts.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L')}L${W} ${H}Z"/>`
       + (rim ? `<polyline class="ovs-rim" opacity="${rim}" points="${pts.map(([x, y]) => `${f1(x)},${f1(y)}`).join(' ')}"/>` : '');
-    // The picked pines (PLANTED) standing on a piece of land: pts its ridge in its own units, offset where those lie across
-    // the drawing. Each stands as low as the land under its whole foot, so on a slope no bough hangs over air ("Some trees
-    // don't go all the way down"). s: how big pines are on this banner; keep: notes each in [x across the drawing, base,
-    // height], for what stands on them (the Christmas lights, the monsters, the wind).
+    // The planted pines (PLANTED) on a piece of land. pts: its ridge. offset: where it sits across the drawing. Each pine stands as low as the land under its whole base. keep: records [x, base, height] for the lights, monsters and wind.
     const stand = (pts, list, offset, s, keep = null) => {
       const [lo, hi] = [pts[0][0], pts[pts.length - 1][0]];
       return list.map(([X, h0]) => {
@@ -487,15 +407,14 @@
         return pine(x, y, h);
       }).join('');
     };
-    // The numbers the far shore's own pines once took from its stream, still taken, so the moon's light on the water and
-    // the hill in front, drawn from the same stream after them, stay exactly where they were.
+    // Burns the random numbers the far shore's own pines used to take, so the moonlight on the water and the hill in front, drawn from the same stream after them, stay exactly where they were.
     const pass = (r, to, gap) => { for (let x = 0; x < to; x += gap * (0.5 + r())) r(); };
     // The stars, each [x, y, radius, brightness, the beat it twinkles on or 0].
     const stars = (r, n, maxY) => Array.from({ length: n }, () => {
       const beat = r() < 0.25 ? 1 + Math.floor(r() * 4) : 0;
       return [Number(f1(r() * W)), Number(f1(m(r() * maxY))), Number(f1(0.5 + r() * r() * 1.5)), 0.25 + r() * 0.75, beat];
     });
-    // Drawn as a few shapes, one for each of six brightnesses (DIM), not a shape to every star (snow, above, says why).
+    // Drawn as a few shapes, one per brightness (six, DIM), not one shape per star (see snow, above).
     const dots = (list) => {
       const d = DIM.map(() => '');
       list.forEach(([x, y, rad, o]) => { d[Math.min(DIM.length - 1, Math.floor(((o - 0.25) / 0.75) * DIM.length))] += `M${f1(x - rad)} ${y}a${rad} ${rad} 0 1 0 ${f1(2 * rad)} 0a${rad} ${rad} 0 1 0 ${f1(-2 * rad)} 0`; });
@@ -511,9 +430,7 @@
     const sky = stars(r, 190, 320);
     const beams = rays(mx, my, 7, r, k.rayLen);
     const trees = stand(L3, PLANTED.hills, W, k.tree);
-    // The lake: the far shore with its pines (rising where it meets the hills at 1240), the water, the shore upside down in it,
-    // and the moon's light breaking across it in rows of short strokes with gaps, wider toward the viewer ("the light on the
-    // river here looks a bit too much": two thirds as bright).
+    // The lake: the far shore with its pines (rising where it meets the hills at 1240), the water, the shore reflected in it, and the moonlight broken across it in rows of short strokes with gaps, wider toward the viewer.
     const q = rnd(19);
     const SH = m(436);
     const shore = ridge(q, 436 - 9, 10, 0.5, [[1240, 16, 170]]);
@@ -523,9 +440,7 @@
     const shoreSize = k.tree * 0.7 + k.near * 0.3;
     const shorePines = stand(shore.map(([a, b]) => [a, Math.min(b, SH)]), PLANTED.shore, W, shoreSize);
     const band = `<path class="ovs-l4" d="${shoreLand}"/><path class="ovs-l4 ovs-pines ovs-shorep" d="${shorePines}"/>`;
-    // Every other row is drawn, a little blurred and gently shimmering, with no sharp copy on top ("This needs to be softened,
-    // the light looks... odd", then "this is sexy" of the fewer strokes). They fade to nothing halfway down the water, so no
-    // light glows above the strip ("what is this glow above the bar, get rid of this").
+    // Every other row is drawn, slightly blurred and gently shimmering, with no sharp copy on top. They fade to nothing halfway down the water, so no light glows above the strip.
     const BEATS = [1, 2, 3, 4]; // the four beats the stars twinkle and the water's light shimmers on, each starting START seconds in
     const START = [0.8, 1.9, 2.7, 3.3];
     const glints = BEATS.map(() => LIT.map(() => '')); // each beat's strokes, a shape for each of four strengths (LIT)
@@ -546,14 +461,11 @@
       }
     }
     const near = ridge(q, 660, 20, 0.5, [[0, 175, 170], [W, 185, 200]]);
-    // The big pines in the right corner. Where each stands is kept for the lights, the monsters and the wind (Scene.near).
+    // The big pines in the right corner. Each position is kept for the lights, the monsters and the wind (Scene.near).
     const keepA = [];
     const pinesA = stand(near, PLANTED.front, W, k.near, keepA);
     const [sy, srx, sry] = k.sheen;
-    // The left half is land of its own, not the right half flipped over ("This spot looks mirrorred.... this looks bad",
-    // then "Pines at both edges", "This is 100% my choice too"): hills, far trees and a far shore that carry on from where
-    // the drawing's begin, their peaks placed so none sits where a mirror's would, big pines where the halves meet, and a
-    // far-left wooded hill that moves fit units in, to stand at the window's left edge however wide the window is.
+    // The left half is its own land, not the right half mirrored: hills, far trees and a far shore that continue from the drawing's, big pines where the halves meet, and a far-left hill that moves in by fit units to the window's left edge.
     const g = rnd(41);
     const A1 = join(g, L1.y0, 350, 80, 0.55, [[430, 105, 170], [1010, 62, 150]]);
     const A2 = join(g, L2.y0, 395, 70, 0.55, [[260, 70, 170], [770, 44, 150]]);
@@ -571,42 +483,31 @@
     const edge = [];
     const pinesEdge = stand(nearL, PLANTED.edge, 0, k.near, edge);
     const dx = fit ?? 0;
-    // The front land cut where it lies below the banner's foot, so the far-left piece can move on its own. That piece
-    // starts exactly at the window's left edge (the half it is in lies a unit in, so it goes a unit back), and runs a
-    // little way under the rest, so no line shows between them.
+    // The front land is cut where it drops below the banner's foot, so the far-left piece can move on its own. That piece starts exactly at the window's left edge (its half sits one unit in, so it goes one unit back) and runs slightly under the rest, so no seam shows.
     const cut = (a, b) => { const pts = nearL.filter(([x]) => x >= a && x <= b); return `M${f1(pts[0][0])} ${H}L${pts.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L')}L${f1(pts[pts.length - 1][0])} ${H}Z`; };
     const own = {
       l1: land(A1, 'ovs-l1', 0.5), l2: land(A2, 'ovs-l2', 0.4), l3: land(A3, 'ovs-l3', 0.3) + `<path class="ovs-l3 ovs-pines" d="${treesL}"/>`,
       reflect: `<g transform="translate(0 ${f1(2 * SH)}) scale(1 -1)" opacity=".26" filter="url(#ovs-b1)">${bandL}</g>`,
       band: bandL,
     };
-    // The middle: nothing there, the lake open across ("Nothin in middle"), at every width. The front land keeps only its
-    // corner on the right, where it rises from below the banner's foot, and this half only its far-left hill, at the
-    // window's left edge when the middle shows well in from it (fit), else off to the left. Drawn only when fit was set,
-    // the old middle hill came back bare on windows where the middle shows near the left edge ("Empty mound? lol").
+    // The middle is empty at every width: open lake. The front land keeps only its right corner, and this half keeps only its far-left hill, at the window's left edge when fit is set, otherwise off to the left.
     const corner = near.filter(([x]) => x >= 380);
     own.nearRight = `<path class="ovs-l5" d="M380 ${H}L${corner.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L')}L${W} ${H}Z"/><path class="ovs-l5 ovs-pines ovs-big" d="${pinesA}"/>`;
     own.near = `<g transform="translate(${dx - 1} 0)"><path class="ovs-l5" d="${cut(0, 610)}"/><path class="ovs-l5 ovs-pines ovs-big" d="${pinesEdge}"/></g>`;
-    // Where each big pine stands across the whole banner, in the order they are drawn, for the lights and the monsters.
+    // Each big pine's position across the whole banner, in drawing order, for the lights and the monsters.
     const standing = keepA.concat(edge.map(([x, y, h]) => [x + dx, y, h]));
     Scene.near[size] = standing;
-    // What moves is in drawings of its own on top (ovs-live), each one faded, stretched or moved whole, never changed
-    // inside: moving inside the big drawing, every twinkle painted all of it again, blurs and all. The stars that twinkle,
-    // clear of the hills: one drawing for each of their four beats (the ones lower down hold still), each fading to .3 and
-    // back in 3.6 s. The moon's light on the water the same, stretching about the moon's column. The shooting star. At
-    // Christmas the bulbs that twinkle, and the snow.
+    // Moving parts are separate drawings on top (ovs-live), each faded, stretched or moved as a whole: twinkling stars (one drawing per beat), moonlight on the water, the shooting star and, at Christmas, the bulbs and snow.
     const live = (cls, body, wave) => layer(size, `ovs-live ${cls}`, body, { wave });
     const liveY = m(185);
     // The stars that hold still, and each beat's that twinkle (those clear of the hills).
     const split = (list) => [dots(list.filter(([, y, , , beat]) => !beat || y >= liveY)), BEATS.map((d) => dots(list.filter(([, y, , , beat]) => beat === d && y < liveY)))];
-    // The sky above the drawing when it is zoomed out (extra): still stars as thick as the sky's own, on both halves.
+    // The sky above the drawing when zoomed out (extra): still stars at the same density as the sky's own, on both halves.
     const above = (r) => Array.from({ length: Math.round(W * extra * 0.00037) }, () => [Number(f1(r() * W)), Number(f1(-r() * extra)), Number(f1(0.5 + r() * r() * 1.5)), 0.25 + r() * 0.75, 0]);
     const [skyStill, skyLive] = split(sky.concat(above(rnd(59))));
     const [skyStillL, skyLiveL] = split(stars(rnd(53), 190, 320).concat(above(rnd(61))));
     own.stars = `<g>${skyStillL}</g>`;
-    // Christmas: each big pine drawn again over its own with its lights, one at a time in drawing order, so a pine in front
-    // hides the lights of the one behind. A bulb that twinkles goes in its beat's own drawing on top, unless a pine in
-    // front covers any of it; then it holds still where it is.
+    // Christmas: each big pine is redrawn over itself with its lights, one at a time in drawing order, so a pine in front hides the lights of the one behind. A twinkling bulb goes into its beat's drawing on top, unless a pine in front covers part of it; then it stays still.
     const lit = rnd(83);
     const twinkle = BEATS.map(() => '');
     const hidden = (i, x, y, rad) => standing.slice(i + 1).some((t) => [[0, 0], [rad, 0], [-rad, 0], [0, rad], [0, -rad]].some(([a, b]) => inPine(t, x + a, y + b)));
@@ -617,10 +518,7 @@
       + (twinkle[d - 1] ? live('ovs-twinkle', twinkle[d - 1], `o 1 .35 1.8 ${START[d - 1]} .4`) : '')).join('')
       + live('ovs-met', `<g transform="translate(${W} 0)">${meteor(300, m(90), 14, [m(30), m(220)], [mx, my, k.moonR * 5])}</g>`)
       + (holiday === 'christmas' ? snow(size, [42, 24, 12]) : '');
-    // Three drawings, one over the other: the sky and its still stars; the moon or the sun with its halo and rays, a drawing
-    // of its own that the graphics card moves, so it can set behind the hills and rise (paint, above); and the land and the
-    // lake. At Halloween the bats, between the moon and the hills, on a stage.
-    // The sky's gradient runs from the top of what shows, the room above too, so it is one sky with no line in it.
+    // Three stacked drawings: the sky with its still stars; the moon or sun, moved by the GPU so it can set and rise (paint, above); and the land and lake. At Halloween the bats sit between the moon and the hills, on a stage.
     return layer(size, '', twice(W, [['all', `<rect y="${f1(-extra)}" width="${2 * W}" height="${f1(H + extra)}" fill="url(#ovs-sky)"/>`], ['soft', `<g>${skyStill}</g>`, 'stars']], own))
       + live('ovs-disc', `<g transform="translate(${W} 0)"><circle cx="${mx}" cy="${f1(my)}" r="${k.glowR}" class="ovs-halo" fill="url(#ovs-glow)" opacity="${HAZE}"/>${beams}${moon(mx, my, k.moonR)}</g>`)
       + (holiday === 'halloween' ? stage(size, 'ovs-bats', bats(W + mx, m, k.moonR / 28)) : '')
@@ -632,8 +530,7 @@
       ['both', land(L3, 'ovs-l3', 0.3) + `<path class="ovs-l3 ovs-pines" d="${trees}"/>`, 'l3'], ['all', fog(395, 130, 0.42)],
       ['soft', `<ellipse class="ovs-mist" cx="700" cy="${f1(m(455))}" rx="420" ry="${f1(m(481) - m(455))}" filter="url(#ovs-b24)"/>`],
       ['all', `<rect x="0" y="${f1(SH)}" width="${2 * W}" height="${f1(H - SH)}" fill="url(#ovs-water)"/>`],
-      // The far shore upside down in the water, faint ("TOO bright"), and the moon's sheen kept up by the far shore. No lines
-      // across the water ("What are these lines in the water. no.").
+      // The far shore reflected in the water, faint, and the moon's sheen kept up near the far shore. No lines across the water.
       ['soft', `<g transform="translate(0 ${f1(2 * SH)}) scale(1 -1)" opacity=".26" filter="url(#ovs-b1)">${band}</g>`, 'reflect'],
       ['right', `<ellipse class="ovs-sheen" cx="${mx}" cy="${f1(SH + sy * 0.35)}" rx="${srx}" ry="${f1(sry * 0.45)}" filter="url(#ovs-b24)"/>`],
       ['both', band, 'band'],
@@ -641,12 +538,10 @@
       ['all', christmas],
     ], own)) + `<div class="ovs-lives">${lives}</div>`;
   };
-  // The pictures a banner can show. One so far, the lake; another is one more entry here, drawn to the same sizes with the
-  // same fit, and the engine, the sky, the weather and the holidays' colours work on it as they are.
+  // The pictures a banner can show. Only the lake so far. Another is one more entry here, drawn to the same sizes with the same fit; the engine, sky, weather and holiday colours work on it unchanged.
   const PICTURES = { lake };
   const picture = 'lake';
-  // The gradients, blurs and the moon's outlines, once for every scene, in a drawing that is always laid out: a scene on a
-  // hidden page can't lend its own to the one on the page that's open.
+  // Shared gradients, blurs and moon outlines, defined once in an SVG that is always laid out: a scene on a hidden page can't lend its defs to the visible one.
   document.body.insertAdjacentHTML('beforeend', '<svg class="ovs-defs" aria-hidden="true" focusable="false"><defs>'
     + '<linearGradient id="ovs-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ovs-sky0"/><stop offset=".62" class="ovs-sky1"/><stop offset="1" class="ovs-sky2"/></linearGradient>'
     + '<linearGradient id="ovs-fogg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ovs-fogc" stop-opacity="0"/><stop offset="1" class="ovs-fogc" stop-opacity="1"/></linearGradient>'
@@ -658,8 +553,7 @@
     + blur('ovs-b05', 0.8) + blur('ovs-b1', 1.2) + blur('ovs-b2', 2) + blur('ovs-b3', 3) + blur('ovs-b24', 24)
     + '</defs></svg>');
 
-  // The shooting star starts somewhere new in the sky every time it comes, well away from where it last was and from the
-  // moon, mostly falling to the right, now and then to the left ("Never in the same place").
+  // The shooting star starts somewhere new each time, well away from its last position and from the moon, mostly falling right, sometimes left.
   const wander = (g) => {
     const [y0, y1] = g.dataset.sky.split(' ').map(Number);
     const [mx, my, mr] = g.dataset.moon.split(' ').map(Number);
@@ -693,29 +587,20 @@
     later(fly, 2000);
   };
 
-  // How a banner's box shows the drawing (laid xMaxYMid slice, 3200 wide and H tall): on a window wide enough to show the
-  // middle well in from its left edge, how far in that edge is across the drawing; null on a narrower one, and null when
-  // the box is not laid out yet (a hidden page).
+  // How a banner's box shows the drawing (xMaxYMid slice, 3200 wide and H tall): on a window wide enough to show the middle well in from its left edge, how far in that edge is across the drawing. Null on a narrower one, and null when the box isn't laid out yet (hidden page).
   const fitOf = (box, H) => {
     const { width: w, height: h } = box.getBoundingClientRect();
     if (!w || !h) return undefined;
     const left = Math.max(0, 3200 - w / Math.max(w / 3200, h / H));
     return 1600 - left > 500 ? Math.floor(left) : null; // never past the edge, so the hill that stands at it leaves no gap
   };
-  // The drawing in a box for how wide it is now, drawn again only when that changes; the monsters laid on it (monsters.js)
-  // stay, and are told. The last drawing made for each size is kept, for the other banners of that size; a window dragged
-  // through many widths makes many drawings, and none of the old ones is kept.
+  // Draws the picture in a box for its current width, redrawing only when that changes. The monsters laid on it (monsters.js) are kept and notified. The last drawing per size is cached for other banners of that size; older ones are discarded.
   const drawn = {};
-  // A banner made wider or narrower is drawn for its new width at once, before the browser shows it at that width. Drawn a
-  // moment later, the hill at the window's left edge showed where the old width had it, and then jumped.
+  // A resized banner is redrawn for its new width before the browser paints it. Drawn a frame later, the hill at the window's left edge showed at the old position and then jumped.
   const sized = new ResizeObserver((list) => list.forEach((e) => lay(e.target, e.target.dataset.live)));
-  // Zoomed out on a narrower window ("looks like it's not zoomed out enough, i'm confused", then the banzoom mock's take A,
-  // "Do this"): Overview's picture never shows less than ZOOM_OUT of the lake's width. On a narrower window it gets smaller,
-  // its box lower at the banner's foot, and the room above is more of the same sky; on a wide window nothing changes. The
-  // room above in pixels, or 0.
+  // Zoom-out on a narrower window: Overview's picture never shows less than ZOOM_OUT of the lake's width. On a narrower window it shrinks, its box drops to the banner's foot, and the space above is more of the same sky. A wide window is unchanged. Returns the space above in pixels, or 0.
   const ZOOM_OUT = 2300;
-  // Not on a narrow window (overview.css, 1100px), where the banner grows and its strip stacks on two lines: there it hid the
-  // whole picture behind the strip ("This is AI garbage.").
+  // Not on a narrow window (overview.css, 1100px), where the banner grows and its strip wraps to two lines: there it hid the whole picture behind the strip.
   const NARROW = matchMedia('(max-width: 1100px)');
   const bandOf = (box, size) => {
     if (size !== 'tall' || root.classList.contains('ovs-flat') || NARROW.matches) return 0;
@@ -735,8 +620,7 @@
     // The room above in the drawing's units, for its sky and stars to carry on into.
     const extra = band ? Math.round((band * SIZES[size].h) / box.getBoundingClientRect().height) : 0;
     if (fit === undefined || (box.dataset.fit === String(fit) && box.dataset.hol === holiday && (box.dataset.extra || '0') === String(extra))) return;
-    // The first time: it is watched for its size and for being in the window, its slow layers step on the beat, its
-    // shooting star flies.
+    // First time: observe its size and visibility, step its slow layers on the beat, start its shooting star.
     if (!('live' in box.dataset)) {
       box.dataset.live = size;
       sized.observe(box);
@@ -755,8 +639,7 @@
     box.dataset.extra = String(extra);
     box.dispatchEvent(new CustomEvent('rabbidlab:scene', { bubbles: true }));
   };
-  // Overview's now; another page's banner the first time its page opens, so pages never opened never draw one. Every
-  // banner of a size shares one drawing for a width.
+  // Draw Overview's now, and another page's banner the first time its page opens, so pages never opened never draw one. Banners of the same size share one drawing per width.
   const fill = () => {
     document.querySelectorAll('[data-scene]').forEach((el) => lay(el, 'tall'));
     document.querySelectorAll('.page:not([hidden]) .hero').forEach((hero) => {
@@ -766,10 +649,7 @@
   };
   fill();
   document.addEventListener('rabbidlab:show', fill);
-  // The sky changed (sky.js: a pick in its window, a holiday starting or ending at midnight): painted again, and with
-  // another holiday every banner is drawn again and the monsters laid on the new drawing (Santa at Christmas).
-  // Snow where the lab is brings the yeti out in Sasquatch's place (monsters.js), so the monsters are laid again then too;
-  // under a solid colour there are none, so they are taken away, and laid again when the drawing is back.
+  // The sky changed (sky.js): repaint. With a different holiday every banner is redrawn and the monsters re-laid. Snow at the lab swaps Sasquatch for the yeti (monsters.js). Under a solid colour the monsters are removed.
   const again = () => {
     const h = Sky?.holiday() ?? '';
     const now = Sky?.now();
@@ -783,14 +663,13 @@
     }
     paint();
     fill();
-    // For what is laid on the drawings and follows the sky (the monsters, the weather), also when no drawing changed.
+    // Notify what is laid on the drawings and follows the sky (monsters, weather), even when no drawing changed.
     document.dispatchEvent(new CustomEvent('rabbidlab:scene'));
     stir(); // a picture may be back in place of a solid colour
   };
   window.addEventListener('rabbidlab:sky', again);
   window.addEventListener('rabbidlab:theme', again); // dark mode and light mode each have a sky of their own
-  // The clock is looked at twice a minute, for the time of day and the chip; not while the tab is behind another, and at
-  // once when it comes back in front.
+  // Check the clock twice a minute for the time of day and the chip. Not while the tab is hidden; at once when it is visible again.
   setInterval(() => { if (!document.hidden) again(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); });
 })();

@@ -1,10 +1,6 @@
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The Lifecycle page: what is dated. Workflow runs saved for a day (a new user set up for their start date), and
-/// offboardings with their stages. The page adds the accounts about to expire from the Users list it already has.
-/// A saved run can be run now, by someone who could run the workflow by hand, or cancelled.
-/// </summary>
+/// <summary>Lifecycle page: what is scheduled. Workflow runs saved for a date (a new user's start date) and offboardings with their stages. The page adds expiring accounts from the Users list. A saved run can be run now (by someone who could run the workflow) or cancelled.</summary>
 public static class LifecycleApi
 {
     /// <summary>How far back what's finished still shows.</summary>

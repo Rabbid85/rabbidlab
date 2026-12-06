@@ -1,5 +1,4 @@
-// Every password box in the console gets an eye that shows what's typed and hides it again, including boxes drawn
-// later. Each one is hidden again when its dialog closes.
+// Every password input in the console gets an eye toggle, including ones drawn later. Each is hidden again when its dialog closes.
 (() => {
   const icon = (shown) => `<svg aria-hidden="true"><use href="#i-${shown ? 'eye-off' : 'eye'}"/></svg>`;
 

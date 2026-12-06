@@ -10,7 +10,7 @@ public sealed class AppHttp(HttpMessageHandler? handler = null)
 {
     public HttpClient Client { get; } = handler is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(30) } : new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
 
-    /// <summary>Sends JSON and gives the answer as JSON (null for none). An answer that isn't a success is an AppProblem with what the app said.</summary>
+    /// <summary>Sends JSON, returns JSON (null if empty). A non-success status throws AppProblem with the app's message.</summary>
     public async Task<JsonNode?> Send(HttpMethod method, string url, string token, JsonNode? body, CancellationToken stop, string media = "application/json")
     {
         using var request = new HttpRequestMessage(method, url);
@@ -51,10 +51,7 @@ public sealed class AppHttp(HttpMessageHandler? handler = null)
     }
 }
 
-/// <summary>
-/// Any app with a SCIM 2.0 endpoint (RFC 7644): users and groups, read a page at a time, group members changed with
-/// PATCH, users made with POST and turned off with active false. Signs in with a bearer token.
-/// </summary>
+/// <summary>Any app with a SCIM 2.0 endpoint (RFC 7644): users and groups paged, members changed with PATCH, users created with POST and disabled with active=false. Bearer token auth.</summary>
 public sealed class ScimConnector(AppHttp http) : IAppConnector
 {
     private const string PatchOp = "urn:ietf:params:scim:api:messages:2.0:PatchOp";

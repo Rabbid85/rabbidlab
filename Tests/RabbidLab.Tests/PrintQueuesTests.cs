@@ -9,11 +9,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// Print queues and their history: one read shared by everyone watching, job and printer actions as the service account
-/// (refused without Manage print queues, or when Windows says no), and finished jobs read from the servers' logs and kept
-/// as long as Settings says.
-/// </summary>
+/// <summary>Print queues and history: one read shared by everyone watching, job and printer actions as the service account (refused without Manage print queues, or when Windows says no), and finished jobs read from the servers' logs and kept for the configured period.</summary>
 public sealed class PrintQueuesTests : IDisposable
 {
     private const string Front = @"\\print01.amw.com\Front";

@@ -1,6 +1,4 @@
-// What Rabbid Lab gave a person (Given.cs): the Given tab on a user's panel. Three lists: what Rabbid Lab gave and they
-// still have, what they have in Active Directory that it has no record of giving, and what was taken back. Offboarding
-// takes away the first two.
+// What Rabbid Lab gave a person (Given.cs): the Given tab in a user's panel. Three lists: given by Rabbid Lab and still held, held in AD with no record of being given, and taken back. Offboarding removes the first two.
 (() => {
   const R = window.RabbidLab;
   const { esc, svg } = R;
@@ -9,7 +7,7 @@
   const ICON = { account: 'user', group: 'users' };
   const SYSTEM = { ad: 'Active Directory' };
 
-  // Read as the panel opens, and again when it's drawn after a few seconds: a change made in the panel shows straight away.
+  // Loaded when the panel opens, and again when redrawn a few seconds later, so a change made in the panel shows right away.
   const load = (x, again) => {
     const k = lower(x.username);
     const had = got.get(k);

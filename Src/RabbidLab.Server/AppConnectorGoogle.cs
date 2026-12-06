@@ -5,10 +5,7 @@ using System.Text.Json.Nodes;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Google Workspace through the Admin SDK Directory API: users, groups and their members. It signs in as a Google Cloud
-/// service account with domain-wide delegation (its JSON key is the secret), acting as an admin of the domain.
-/// </summary>
+/// <summary>Google Workspace via the Admin SDK Directory API: users, groups, members. Authenticates as a service account with domain-wide delegation (its JSON key is the secret), impersonating a domain admin.</summary>
 public sealed class GoogleConnector(AppHttp http, TimeProvider clock) : IAppConnector
 {
     private const string Api = "https://admin.googleapis.com/admin/directory/v1";
@@ -48,7 +45,7 @@ public sealed class GoogleConnector(AppHttp http, TimeProvider clock) : IAppConn
         }
     }
 
-    // An access token for the admin, from a JWT signed with the service account's key; kept until shortly before it ends.
+    // Access token for the admin from a JWT signed with the service account key. Cached until just before it expires.
     private async Task<string> Token(AppLink link, CancellationToken stop)
     {
         var now = clock.GetUtcNow();

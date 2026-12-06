@@ -5,14 +5,11 @@ using Microsoft.Win32.SafeHandles;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Work done over the network as another account: the service account, or an admin typed in. Windows uses the login for
-/// connections out (shares, print servers, SYSVOL), not on this computer. The one place Rabbid Lab does this.
-/// </summary>
+/// <summary>Runs work over the network as another account (the service account, or an admin's login). Windows uses the credentials for outbound connections only (shares, print servers, SYSVOL), not locally. The only place Rabbid Lab does this.</summary>
 [SupportedOSPlatform("windows")]
 public static class NetworkLogon
 {
-    /// <summary>Runs work as username (DOMAIN\user, user@domain, or a bare name). refused is said when Windows won't take the login.</summary>
+    /// <summary>Runs work as username (DOMAIN\user, user@domain or a bare name). refused: the message if Windows rejects the login.</summary>
     public static T Run<T>(string username, string password, Func<T> work, string refused)
     {
         var at = username.IndexOf('\\');

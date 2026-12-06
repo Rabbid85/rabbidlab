@@ -2,16 +2,16 @@ using System.Globalization;
 
 namespace RabbidLab.Server;
 
-/// <summary>How the service account's sign-in is doing: ok, or why it fails (rejected, locked, disabled), and when that was tested.</summary>
+/// <summary>Service account sign-in health: ok, or why it fails (rejected, locked, disabled), and when it was tested.</summary>
 public sealed record ServiceHealth(string State, string? Text, DateTime At);
 
-/// <summary>What Test sign-in found with the sign-in typed in the set-up window: who it is, whether a domain admin, how many OUs it read.</summary>
+/// <summary>What Test sign-in found for the credentials typed in setup: who it is, whether a domain admin, and how many OUs it could read.</summary>
 public sealed record SignInTest(string Account, bool DomainAdmin, int Ous);
 
-/// <summary>A domain admin sign-in to fix the account with (used once), or the account's own new password when its owner changed it.</summary>
+/// <summary>A domain admin login to repair the account (used once), or the account's new password if its owner changed it.</summary>
 public sealed record RepairForm(string? Username, string? Password, string? AccountPassword);
 
-/// <summary>Looking after the service account once it's set up: testing it, fixing it, and changing the password Rabbid Lab manages.</summary>
+/// <summary>Looks after the service account once set up: test it, repair it, rotate the password Rabbid Lab manages.</summary>
 public interface IServiceAccount
 {
     /// <summary>How its sign-in did the last time it was tested, or null when it hasn't been, or there's no account.</summary>
@@ -72,7 +72,7 @@ public sealed partial class DirectoryTools : IServiceAccount
         ServiceHealth now;
         try
         {
-            // A sign-in of its own, not one of the connections kept open: those stay signed in after the account stops working.
+            // Fresh bind, not a pooled connection: pooled ones stay bound after the account stops working.
             var password = secrets.TryDecrypt(f.Password);
             using var ldap = password is null ? null : await open(f.Domain, await Host(f.Domain, stop), $"{f.Account}@{f.Domain}", password, stop);
             now = ldap is not null ? new ServiceHealth("ok", null, DateTime.UtcNow) : await Why(f, stop);
@@ -90,7 +90,7 @@ public sealed partial class DirectoryTools : IServiceAccount
         return now;
     }
 
-    /// <summary>Why the sign-in failed, read as this computer: disabled or expired, locked out, or (anything else) the password.</summary>
+    /// <summary>Why the sign-in failed, read as the computer account: disabled or expired, locked out, or otherwise the password.</summary>
     private async Task<ServiceHealth> Why(DirectoryToolsFile f, CancellationToken stop)
     {
         var at = DateTime.UtcNow;
@@ -219,7 +219,7 @@ public sealed partial class DirectoryTools : IServiceAccount
 
     public bool PasswordDue(DateTime now) => Load() is { Rotates: true } f && (f.PasswordSet ?? f.At ?? now) + PasswordLife <= now;
 
-    /// <summary>A newly set up account, kept: where new things go carries over from the one before where its scope still covers them, and it starts out working.</summary>
+    /// <summary>Stores a newly set up account. Default OUs carry over where the new scope still covers them. Starts healthy.</summary>
     private void Connected(DirectoryToolsFile next)
     {
         var was = Load();
@@ -251,11 +251,7 @@ public sealed partial class DirectoryTools : IServiceAccount
     }
 }
 
-/// <summary>
-/// Tests the service account every 15 minutes. When its sign-in starts failing it says so in the activity log, which the
-/// alert for a service account that stops working goes off on. It also changes the password of the domain admin Rabbid
-/// Lab made, every 30 days.
-/// </summary>
+/// <summary>Tests the service account every 15 minutes. A failure is logged, which the "service account stops working" alert fires on. Also rotates the password of the domain admin account Rabbid Lab created, every 30 days.</summary>
 public sealed class ServiceAccountWatch(IServiceAccount account, ActivityLog log, TimeProvider clock, ILogger<ServiceAccountWatch> logger) : BackgroundService
 {
     public static readonly TimeSpan Every = TimeSpan.FromMinutes(15);

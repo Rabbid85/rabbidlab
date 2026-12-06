@@ -31,7 +31,7 @@ public sealed class DirectoryToolsFile
     public string? By { get; set; }
     public DateTime? At { get; set; }
 
-    /// <summary>delegated (rights on the scope only) or admin (a member of Domain Admins); not set on accounts from before there were two.</summary>
+    /// <summary>delegated (rights on the scope only) or admin (member of Domain Admins). Unset on accounts from before there were two kinds.</summary>
     public string? Kind { get; set; }
 
     /// <summary>Rabbid Lab made this domain admin and changes its password itself every 30 days.</summary>
@@ -61,10 +61,7 @@ public sealed class DirectoryReadOnlyFile
     public DateTime? At { get; set; }
 }
 
-/// <summary>
-/// What the tools are working with, for the page. Kind is delegated, admin or existing (one it was given before there
-/// were two kinds). Problem is why its sign-in fails (rejected, locked, disabled) or null, and ReadOnly is on while it does.
-/// </summary>
+/// <summary>State of the directory tools for the page. Kind: delegated, admin, or existing (from before there were two kinds). Problem: why its sign-in fails (rejected, locked, disabled) or null. ReadOnly is on while it fails.</summary>
 public sealed record DirectoryToolsState(string Domain, string Account, string Scope, string ScopeName, string NewUsers, string NewUsersName, bool Made, string? By, DateTime? At,
     string NewGroups = "", string NewGroupsName = "", string NewComputers = "", string NewComputersName = "", bool ReadOnly = false,
     string Kind = "delegated", bool Rotates = false, DateTime? PasswordSet = null, DateTime? PasswordNext = null, string? Problem = null, string? ProblemText = null, DateTime? Tested = null);
@@ -74,7 +71,7 @@ public sealed record AdOu(string Dn, string Name, string Path, string? Fixed = n
 
 public sealed record AdGroupRef(string Dn, string Name);
 
-/// <summary>A group: its scope (Global, Domain local or Universal), whether it's a security group, and how many members it has.</summary>
+/// <summary>A group: scope (Global, Domain local, Universal), security or distribution, member count.</summary>
 public sealed record AdGroup(string Dn, string Name, string? Description, string Where, string Scope = "Global", bool Security = true, int Members = 0, bool MoreMembers = false,
     bool Protected = false, bool System = false, List<AdGroupRef>? Groups = null, string? Email = null, string? Notes = null,
     string? Username = null, string? ManagedBy = null, DateTime? Created = null, DateTime? Changed = null, string? Sid = null);
@@ -147,7 +144,7 @@ public interface IDirectoryTools
 
     Task SetNewUsers(string dn, CancellationToken stop);
 
-    /// <summary>Where New user (users), New group (groups) or New computer (computers) puts things unless another OU is picked.</summary>
+    /// <summary>Default OU for New user (users), New group (groups) or New computer (computers).</summary>
     Task SetNewPlace(string kind, string dn, CancellationToken stop);
 
     Task<List<AdOu>> Places(CancellationToken stop);
@@ -193,7 +190,7 @@ public interface IDirectoryTools
     Task<List<AdMember>> Find(string? search, CancellationToken stop);
 }
 
-/// <summary>Passwords Rabbid Lab makes: random, with every kind of character the usual rules want, and none that look alike.</summary>
+/// <summary>Generated passwords: random, with every character class the usual complexity rules want, and no look-alike characters.</summary>
 public static class Passwords
 {
     private const string Upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -212,12 +209,7 @@ public static class Passwords
     }
 }
 
-/// <summary>
-/// Making and changing Active Directory accounts as Rabbid Lab's own account. Someone signs in once with an account that
-/// may make accounts (a domain admin); Rabbid Lab makes svc-rabbidlab with a long random password that nobody sees, gives
-/// it the rights Delegate Control would give over users and groups in the domain or one OU, and keeps only that. Every
-/// change is checked against that scope here too, since an account it was given may be allowed more.
-/// </summary>
+/// <summary>Creates and changes AD accounts as Rabbid Lab's service account. A domain admin signs in once; Rabbid Lab creates svc-rabbidlab, delegates it rights on the domain or one OU, and keeps only that. Scope is checked here too.</summary>
 public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secrets, Accounts accounts, IDomainFinder finder, LdapOpener? opener = null)
     : IDirectoryTools, IDirectoryExtras, IDisposable
 {
@@ -253,7 +245,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
 
     private static readonly string[] MemberAttributes = ["objectClass", "sAMAccountName", "displayName", "cn"];
 
-    // Domain Users, Domain Guests, Domain Computers, Domain Controllers and Read-only Domain Controllers: the groups Windows gives as primary group.
+    // RIDs of the default primary groups: Domain Users, Domain Guests, Domain Computers, Domain Controllers, Read-only Domain Controllers.
     private static readonly long[] PrimaryRids = [513, 514, 515, 516, 521];
 
     private readonly string file = System.IO.Path.Combine(folder.Path, "directory-tools.json");
@@ -264,10 +256,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
 
     public string? Domain => accounts.Directory?.Domain ?? ActiveDirectory.ThisDomain();
 
-    /// <summary>
-    /// Until the service account is set up, Active Directory is read as this computer, which can read most of it, and
-    /// every change is refused. Null where that can't be: tests, Docker, a server outside a domain.
-    /// </summary>
+    /// <summary>Before the service account is set up, AD is read as the computer account and every change is refused. Null where that isn't possible: tests, Docker, a non-domain server.</summary>
     public Func<string, string, CancellationToken, Task<ILdap?>>? AsComputer { get; set; } =
         opener is null && OperatingSystem.IsWindows() && !Product.InContainer ? Ldap.OpenAnonymous : null;
 
@@ -323,7 +312,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
     /// <summary>The domain this computer is in (tests give one).</summary>
     public Func<string?> ComputerDomain { get; set; } = ActiveDirectory.ThisDomain;
 
-    /// <summary>The whole of this computer's domain, as this computer: what Ready gives until it's set up, once read-only is on.</summary>
+    /// <summary>The whole of this computer's domain, read as the computer account: what Ready returns in read-only mode before setup.</summary>
     private DirectoryToolsFile? ReadOnlyFile() => AsComputer is not null && ComputerDomain() is { Length: > 0 } domain && ReadingHere()
         ? new DirectoryToolsFile { Domain = domain, Account = Environment.MachineName.ToUpperInvariant() + "$", Scope = BaseOf(domain), ReadOnly = true }
         : null;
@@ -526,7 +515,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
     {
         using var ldap = await Open(stop);
         var rows = await Look(ldap, ldap.BaseDn, $"(&(objectCategory=group){Match(search, "cn", "sAMAccountName", "description")})", GroupAttributes, Limit, stop);
-        // Whoever has a group as primary group isn't in its member attribute, so they're counted apart. Not for a search: pickers don't show counts.
+        // Members by primary group aren't in the member attribute, so they are counted separately. Skipped for searches: pickers don't show counts.
         var primary = new Dictionary<long, int>();
         if (rows.Count > 0 && string.IsNullOrWhiteSpace(search))
         {
@@ -844,7 +833,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
 
     public void Dispose() => pool?.Dispose();
 
-    // --- Helpers ---------------------------------------------------------------------------------------------------
+    // --- Helpers ---
 
     /// <summary>A connection signed in as Rabbid Lab's own account, lent from the few kept open. Disposing gives it back.</summary>
     private Task<ILdap> Open(CancellationToken stop)
@@ -894,7 +883,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
             return Broken && AsComputer is not null ? f.With(x => x.ReadOnly = true) : f;
         }
         var read = ReadOnlyFile() ?? throw new ToolProblem("The Active Directory service account is not configured. Configure it first.", StatusCodes.Status409Conflict);
-        // Read-only is for people who can set up the service account, or whose role may see it: never anyone else, nor nobody.
+        // Read-only mode is only for people who can set up the service account, or whose role may see it.
         return Caller.Current is { } c && c.Roles.Allowed(c.Who) is var may && (may.Contains(Permissions.AdConnect) || may.Contains(Permissions.AdReadOnly)) ? read
             : throw new ToolProblem(OnlyAdminsText, StatusCodes.Status403Forbidden);
     }
@@ -907,11 +896,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
         (await ldap.Find(root, $"(&(objectCategory=person)(objectClass=user)(sAMAccountName={ActiveDirectory.Escape(username.Trim())}))", true, UserAttributes, 1, stop)).FirstOrDefault()
         ?? throw new ToolProblem($"The account {username} no longer exists.", StatusCodes.Status404NotFound);
 
-    /// <summary>
-    /// Found and in scope. Protected and built-in accounts go to Active Directory like any other, and it refuses what the
-    /// service account may not do. Rabbid Lab's own account keeps its password and sign-in settings (signIn), or Rabbid
-    /// Lab would lock itself out. Every change to a user goes through here.
-    /// </summary>
+    /// <summary>Finds the user and checks scope. AD refuses what the service account can't do. Rabbid Lab's own account keeps its password and sign-in settings (signIn) so it can't lock itself out.</summary>
     private static async Task<LdapRow> Changeable(ILdap ldap, DirectoryToolsFile f, string username, CancellationToken stop, bool signIn = false)
     {
         var row = await Find(ldap, ldap.BaseDn, username, stop);
@@ -933,7 +918,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
         return row; // built-in ones too: Active Directory refuses what may not be done
     }
 
-    /// <summary>The computer by name, when it's in scope and isn't a domain controller (those are only changed in Active Directory itself).</summary>
+    /// <summary>The computer by name, if in scope and not a DC (DCs are only changed in AD itself).</summary>
     private static async Task<LdapRow> ComputerRow(ILdap ldap, DirectoryToolsFile f, string name, CancellationToken stop)
     {
         var row = (await ldap.Find(ldap.BaseDn, $"(&(objectCategory=computer)(sAMAccountName={ActiveDirectory.Escape(name.Trim().TrimEnd('$'))}$))", true, ComputerAttributes, 1, stop)).FirstOrDefault()
@@ -944,7 +929,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
             : row;
     }
 
-    /// <summary>Refused when it's outside the OU (or domain) the service account was set up for, or outside the caller's roles.</summary>
+    /// <summary>Throws if the DN is outside the service account's OU or domain, or outside the caller's roles.</summary>
     private static void InScope(string dn, DirectoryToolsFile f, string baseDn)
     {
         if (!Ldap.Under(dn, f.Scope!))
@@ -985,10 +970,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
         return rows;
     }
 
-    /// <summary>
-    /// Refused when the account or group is in a role the caller isn't in and isn't above: a new password for that
-    /// account, or a new member of that group, would hand over the role. A group inside such a group counts too.
-    /// </summary>
+    /// <summary>Throws if the account or group is in a role the caller isn't in and doesn't outrank: resetting its password or adding a member would hand over that role. Nested groups count.</summary>
     private static async Task Ranked(ILdap ldap, string dn, string? sam, string? cn, bool group, CancellationToken stop)
     {
         if (Caller.Current?.Outranking() is not { Count: > 0 } above)
@@ -1037,10 +1019,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
         }
     }
 
-    /// <summary>
-    /// Refused when a role in the caller's tier or above names this account or group: making one by that name (after the old one was
-    /// deleted, say) would put its maker in the role. Null checks both kinds.
-    /// </summary>
+    /// <summary>Throws if a role at or above the caller's tier names this account or group: creating one with that name would put its creator in the role. Null checks both kinds.</summary>
     private static void Unclaimed(string name, bool? group)
     {
         if (Caller.Current?.Outranking() is not { Count: > 0 } above)
@@ -1104,7 +1083,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
         }
     }
 
-    /// <summary>One member into a group or out of it: whether that changed it (not when it was already so), or Active Directory's refusal.</summary>
+    /// <summary>Adds or removes one group member. Returns whether it changed anything, or AD's refusal.</summary>
     private static async Task<(bool Changed, LdapRefused? Refused)> SetMember(ILdap ldap, string group, string member, bool add, CancellationToken stop)
     {
         try
@@ -1122,7 +1101,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
         }
     }
 
-    /// <summary>Into the groups (or out of them); what didn't work, or null. Each group must be in scope and not built-in. Done gets the groups it changed.</summary>
+    /// <summary>Adds to (or removes from) the groups. Returns what failed, or null. Each group must be in scope and not built-in. Done collects the groups changed.</summary>
     private static async Task<string?> Join(ILdap ldap, DirectoryToolsFile f, string userDn, IEnumerable<string> groups, bool add, CancellationToken stop, List<string>? done = null)
     {
         var problems = new List<string>();
@@ -1154,8 +1133,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
         return (add ? "Could not add to all groups: " : "Could not remove from all groups: ") + text + ".";
     }
 
-    // Every OU and container Active Directory Users and Computers shows: not the advanced-only system ones, nor anything
-    // inside System. The ones nothing new can be created in are listed too, with why, so the tree matches ADUC.
+    // Every OU and container ADUC shows (no advanced-only system ones, nothing under System). Ones nothing can be created in are listed too, with why, so the tree matches ADUC.
     private static async Task<List<AdOu>> PlacesIn(ILdap ldap, string root, CancellationToken stop)
     {
         var rows = await ldap.Find(root, "(&(|(objectClass=organizationalUnit)(objectClass=container)(objectClass=builtinDomain))(!(showInAdvancedViewOnly=TRUE)))",
@@ -1213,7 +1191,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
             Groups: [.. r.Texts("memberOf").Select(g => new AdGroupRef(g, Ldap.Name(g))).OrderBy(g => g.Name, StringComparer.OrdinalIgnoreCase)],
             Department: r.Text("department"),
             Manager: r.Text("manager") is { } boss ? Ldap.Name(boss) : null,
-            // Worked out by Active Directory from the domain's (or a fine-grained) policy; never for accounts that don't expire.
+            // Computed by AD from the domain or fine-grained policy. Not for accounts that never expire.
             PasswordExpires: (flags & DontExpire) == 0 ? FileTime(r.Number("msDS-UserPasswordExpiryTimeComputed")) : null,
             AccountExpires: FileTime(r.Number("accountExpires")),
             ManagerDn: r.Text("manager"),
@@ -1366,11 +1344,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
     }
 }
 
-/// <summary>
-/// A few signed-in connections kept open, so each request doesn't connect and bind again. One request has a connection
-/// to itself at a time (the managed client isn't safe to share), so requests at once each get their own. A connection
-/// idle for five minutes closes, one that failed isn't kept, and one that sat a while is checked before it's lent again.
-/// </summary>
+/// <summary>Small pool of bound LDAP connections so each request doesn't reconnect. One request per connection at a time (the managed client isn't thread-safe). Idle for 5 minutes = closed, a failed one is dropped, and a stale one is checked before reuse.</summary>
 public sealed class LdapPool : IDisposable
 {
     private const int Most = 4;
@@ -1500,7 +1474,7 @@ public sealed class LdapPool : IDisposable
         }
     }
 
-    /// <summary>A kept connection while one request has it. Anything but a refusal from the directory means it isn't kept afterwards.</summary>
+    /// <summary>A pooled connection on loan to one request. Any error except a refusal from the directory means it isn't returned to the pool.</summary>
     private sealed class Lease(LdapPool pool, ILdap ldap, long opened, int generation) : ILdap
     {
         private bool broken;
@@ -1570,7 +1544,7 @@ public sealed class LdapPool : IDisposable
     }
 }
 
-/// <summary>Active Directory read as this computer until the service account is set up: reads go through, every change is refused.</summary>
+/// <summary>AD read as the computer account until the service account is set up: reads pass, every write is refused.</summary>
 public sealed class ReadOnlyLdap(ILdap inner, string why) : ILdap
 {
     public string BaseDn => inner.BaseDn;

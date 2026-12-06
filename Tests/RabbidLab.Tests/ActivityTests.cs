@@ -5,7 +5,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Settings, Activity log: found on the server by kind, person, words, time and problems, a page at a time, and as CSV.</summary>
+/// <summary>Settings &gt; Activity log: server-side search by kind, person, text, time and problems, paged, and as CSV.</summary>
 public sealed class ActivityTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-activity-" + Guid.NewGuid().ToString("N"));

@@ -1,9 +1,4 @@
-// Network (NetworkScan.cs): everything that answers on the network ranges. Every address is pinged, as a network scanner
-// does, and whatever answers is identified by its ports, names, MAC vendor, SNMP and the TTL of its reply. A small card
-// above the list has Scan now and each range as one thin strip of its addresses, coloured by what answered, which the ping
-// sweeps along. Under it the list, or Map: every address of every range, numbered (List or Map on the list's bar). A
-// device opens the side panel, and what a scan finds comes in while the page is open. Settings › Lab › Network has the
-// ranges, the schedule and the SNMP community.
+// Network (NetworkScan.cs): everything that answers on the network ranges. A card above the list has Scan now and each range as a strip of its addresses. Below it the list or Map. Settings > Lab > Network has the ranges and schedule.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, panel, toast, sure, get, send, stored: read, count, oops, section, qa, facts, strip, closeX } = R;
@@ -16,9 +11,7 @@
     445: 'SMB', 515: 'LPD printing', 554: 'RTSP video', 631: 'IPP printing', 902: 'VMware ESXi', 3389: 'Remote Desktop', 5000: 'Web (Synology DSM and others)',
     5001: 'Web, secure (Synology DSM and others)', 5985: 'WinRM', 8000: 'Web (alternate)', 8080: 'Web (alternate)', 9100: 'Raw printing (JetDirect)', 62078: 'Apple device sync' };
   const WEB = { 80: 'http', 443: 'https', 5000: 'http', 5001: 'https', 8000: 'http', 8080: 'http' };
-  // The ways into a device, by open port: the service's tag, what it opens ({ip} is the device's address) and how. web: a new
-  // tab. link: handed to whatever this PC opens such addresses with (an SSH or file transfer app). copy: a share's path,
-  // which a browser cannot open. rdp: a Remote Desktop file to open.
+  // Ways into a device, by open port: the service tag, what it opens ({ip} = the device's address) and how. web: a new tab. link: handed to this PC's handler for that scheme (an SSH or SFTP app). copy: a share path, which a browser can't open. rdp: an .rdp file to open.
   const WAYS = { 21: [['FTP', 'ftp://{ip}', 'link']], 22: [['SSH', 'ssh://{ip}', 'link'], ['SFTP', 'sftp://{ip}', 'link']], 23: [['Telnet', 'telnet://{ip}', 'link']], 80: [['HTTP', 'http://{ip}', 'web']],
     443: [['HTTPS', 'https://{ip}', 'web']], 445: [['SMB', '\\\\{ip}', 'copy']], 554: [['RTSP', 'rtsp://{ip}', 'link']], 631: [['IPP', 'http://{ip}:631', 'web']], 3389: [['RDP', 'Remote Desktop file', 'rdp']],
     5000: [['HTTP', 'http://{ip}:5000', 'web']], 5001: [['HTTPS', 'https://{ip}:5001', 'web']], 8000: [['HTTP', 'http://{ip}:8000', 'web']], 8080: [['HTTP', 'http://{ip}:8080', 'web']] };
@@ -73,7 +66,7 @@
   const noClient = (d) => windows(d) && !d.managed;
   const statusOf = (d) => (d.isNew ? 'New' : d.online ? 'Online' : 'Offline');
 
-  // --- The list ------------------------------------------------------------------------------------------------------
+  // --- The list ---
   const mono = (v) => (v ? `<span class="mono muted ell">${esc(v)}</span>` : '<span class="muted">-</span>');
   const pic = (d) => `<span class="pic net-pic"${tone(d.kind)}>${svg(kindOf(d)[1])}</span>`;
   const COLS = [
@@ -109,11 +102,11 @@
       : !data.lastScan && !data.scan ? 'Nothing found yet. Select Scan now.' : data.devices.length ? 'No devices match this filter.' : 'Nothing answered on the ranges.'),
     loading: () => !data && !problem, redraw: () => draw(), picked: () => picked.size,
   });
-  // The filter bar (filter.js): a search, a chip for Range, Type, Vendor, Status and Management, and saved filters.
+  // The filter bar (filter.js): search, chips for Range, Type, Vendor, Status and Management, and saved filters.
   const bar = R.filter.bar({ el: $('net-fbar'), store: 'rabbidlab.network', key: 'devices', grid: () => grid, noun: 'devices', rows: () => data?.devices || [], redraw: () => draw() });
   const shown = () => (data?.devices || []).filter(bar.test());
 
-  // --- The banner, the bar and the map --------------------------------------------------------------------------------
+  // --- The banner, the bar and the map ---
   const nums = () => {
     const list = data?.devices || [];
     return { all: list.length, new: list.filter((d) => d.isNew).length, unmanaged: list.filter((d) => !d.managed).length, noclient: list.filter(noClient).length };
@@ -160,10 +153,7 @@
     document.querySelectorAll('[data-net-view]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.netView === view)));
   };
 
-  // The strips: each range that's on as one thin strip of its addresses in order, a tick each, coloured by the type of
-  // what answered there, dark where nothing did. A range bigger than 1,022 addresses shares each tick between a few. Point
-  // at a tick for what it is, click it to open it; ↻ at the row's end scans that range alone. A filter on the list dims
-  // what it leaves out.
+  // The strips: each enabled range as a strip of its addresses, one tick each, coloured by what answered. A range over 1,022 addresses shares ticks. Hover a tick for what it is, click to open it. A list filter dims what it excludes.
   const MOST = 1022;
   const spanOf = (r) => {
     const [ip, b] = r.cidr.split('/');
@@ -182,8 +172,7 @@
       + ` data-tip="${esc(`${d.ip} · ${nameOf(d)} · ${kindOf(d)[0]} · ${pingText(d)}`)}" aria-label="${esc(`${d.ip}, ${nameOf(d)}`)}"></button>`;
   };
   let stripsShell = null; // the rows as drawn, without their ticks (null until the first draw)
-  // One line until it scans: the card is its bar, and Show ranges opens every strip (kept in this browser). While a scan
-  // runs with the strips shut, the range being pinged shows by itself, with a dot for each range of the scan.
+  // Collapsed until it scans: the card is just its bar, and Show ranges expands every strip (stored in this browser). During a scan with strips collapsed, the range being pinged shows alone, with a dot per range in the scan.
   let stripsOpen = read('rabbidlab.network.strips') === 'open';
   let stripRows = []; // the list's rows at the last draw, for a draw the beam asks for
   let stripNow = ''; // the range shown by itself
@@ -192,7 +181,7 @@
   let ticksDrawn = new Map(); // range id -> each tick as drawn
   let keyDrawn = '';
   const flagged = new Set(); // new devices that have had New over their tick
-  // A tick drawn (again): a device found while the page is open grows in, and a new one says New over it for a moment.
+  // A tick drawn or redrawn: a device found while the page is open grows in, and a new one shows New above it briefly.
   const arrived = (strip, c) => {
     const t = came.get(c.dataset.netCell);
     if (!t || Date.now() - t >= 1900) return;
@@ -268,11 +257,7 @@
     if (ended) { wave(ended); ended = null; }
   };
 
-  // A scan on the strips: a beam. The server pings one address after another at a steady pace and says, about once a
-  // second, how many have had their turn (ranges[].at) and which have answered (scan.up). The beam glides to there
-  // between those answers, and each tick is shown as the beam reaches it: a device that answered jumps up in its colour,
-  // a free address blinks, and a known device that has not answered waits quietly. A line fills under the strip behind
-  // the beam; each device sharpens once as it is identified; one wave runs across the devices when the scan ends.
+  // A scan on the strips: a beam. The server reports about once a second how far the ping has got (ranges[].at) and which addresses answered (scan.up). The beam glides to that point and each tick is revealed as it passes.
   const beams = new Map(); // range id -> { scan, pos (addresses the beam has passed), shown (ticks shown), popped, named }
   let ended = null; // a scan that has just ended, until its wave is drawn
   let upNow = new Set(); // the addresses that have answered this scan, as numbers
@@ -364,12 +349,10 @@
     }
   };
 
-  // How a scan shows on the map, calmly. While a range is pinged, what the ping hasn't reached yet is dimmed. Devices not
-  // identified yet stay dimmed, the ones being asked just now (scan.busy) breathe slowly, out of step, and each brightens
-  // once as it's done.
+  // How a scan shows on the map. While a range is pinged, what the ping hasn't reached is dimmed. Unidentified devices stay dimmed, ones being queried now (scan.busy) pulse slowly out of step, and each brightens once done.
   const busyNow = () => new Set((data?.scan?.busy || []).map(ipNum));
   const waitingMap = new Set();
-  // was: the devices still waiting at the last look, so one done since brightens even when its cell was drawn again.
+  // was: the devices still waiting at the last update, so one finished since brightens even if its cell was redrawn.
   const stage = (sec, r, s, per, busy, was) => {
     const sc = data.scan;
     const mine = !!sc && sc.ranges.includes(r.id);
@@ -391,15 +374,14 @@
       }
       if (d) { if (waits) was.add(d.id); else was.delete(d.id); }
       c.classList.toggle('waiting', waits);
-      // Being asked just now: a device, or in the last few (found only in the ARP table) an address with none yet. An
-      // address being pinged doesn't count, or a hundred would breathe at once.
+      // Being queried now: a device, or in the last few (found only in the ARP table) an address with no device yet. An address just being pinged doesn't count, or a hundred would pulse at once.
       let asked = false;
       for (let x = a; x < a + per && (d || naming) && !ahead && !asked; x += 1) asked = busy.has(x);
       c.classList.toggle('asking', asked);
       if (asked) c.style.setProperty('--d', `${-((i * 0.37) % 2.4).toFixed(2)}s`);
     });
   };
-  // Once the ping is done, what's still being asked, by name: one or two of them, or how many (s: a range, or all).
+  // After the ping finishes, what is still being queried, by name: one or two of them, or a count (s: a range, or all).
   const stillAsking = (s = null) => {
     const ips = (data.scan?.busy || []).filter((ip) => !s || (ipNum(ip) >= s.first && ipNum(ip) < s.first + s.n));
     const named = ips.map((ip) => { const d = data.devices.find((x) => x.ip === ip); return d?.name ? `${d.name} (${ip})` : ip; });
@@ -428,9 +410,7 @@
     if (data.scan && !gliding) { glidAt = performance.now(); gliding = requestAnimationFrame(glide); }
   };
 
-  // Map, in the list's place: every address of every range that's on, numbered by its last part. A device is filled in
-  // its type's colour, no reply is an outline, New has a dot; a free address is only its faint number. A range bigger
-  // than a /24 shows the /24 blocks where something answered. The key, with how many of each, picks out a type.
+  // Map, in place of the list: every address of every enabled range, numbered by last octet. A device is filled in its type's colour, no reply is an outline, New has a dot. A range bigger than a /24 shows only blocks with answers.
   const blocksOf = (r) => {
     const s = spanOf(r);
     const last = s.first + s.n - 1;
@@ -488,7 +468,7 @@
     }
   };
 
-  // --- Drawing the page ----------------------------------------------------------------------------------------------
+  // --- Drawing the page ---
   const done = new WeakSet(); // rows already brought in
   const draw = () => {
     if (R.where()[0] !== 'network') return;
@@ -530,9 +510,8 @@
     grid.recount();
   };
 
-  // --- Reading -------------------------------------------------------------------------------------------------------
-  // What a new answer brings: devices that weren't there before come in (and say so, unless it's the first scan), and a
-  // scan that has just finished says how it went.
+  // --- Reading ---
+  // On a new response: devices that weren't there before come in (and are announced, except on the first scan), and a scan that just finished reports how it went.
   let wasScan = null;
   const took = (next) => {
     const before = data ? new Set(data.devices.map((d) => d.id)) : null;
@@ -575,8 +554,7 @@
     else { wanted = id; location.hash = '#network'; }
   };
   R.networkNow = () => data;
-  // Every second while a scan runs, so the sweep and each device show as they happen; every 15 seconds otherwise.
-  // soon(): a scan has just started (here or found running), so the next look is in a second, not at the slow pace.
+  // Poll every second during a scan, so the sweep and each device show live; every 15 seconds otherwise. soon(): a scan just started (here or found running), so look again in a second.
   const soon = () => setTimeout(() => live.now(), 900);
   const live = R.live({
     page: () => R.where()[0] === 'network' && has('network.view'),
@@ -600,7 +578,7 @@
   // The rail's count and dot, as soon as the console is up, for whoever can see Network.
   document.addEventListener('rabbidlab:me', () => { if (has('network.view') && R.where()[0] !== 'network') get('/api/network').then((v) => { if (!data) { data = v; wasScan = v.scan; drawRail(); } }).catch(() => {}); });
 
-  // --- Doing things --------------------------------------------------------------------------------------------------
+  // --- Actions ---
   const act = async (work) => {
     acting += 1;
     drawBar();
@@ -662,7 +640,7 @@
     setTimeout(tryOpen, 50);
   };
 
-  // --- A device in the side panel ------------------------------------------------------------------------------------
+  // --- A device in the side panel ---
   const openDevice = (d, again2 = false) => {
     if (!d) return;
     const k = kindOf(d);
@@ -721,7 +699,7 @@
   });
   panel.el.addEventListener('close', () => mark());
 
-  // --- Edit: a name and type of our own ------------------------------------------------------------------------------
+  // --- Edit: a custom name and type ---
   let editing = null;
   const openEdit = (d) => {
     editing = d.id;
@@ -752,7 +730,7 @@
   });
   $('net-edit-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('net-edit-save').click(); });
 
-  // --- The list's clicks: ticks, rows, ⋯, Actions, the map, List or Map ----------------------------------------------
+  // --- List clicks: ticks, rows, menu, Actions, the map, List or Map ---
   $('net-table').addEventListener('click', (e) => {
     const ticked = R.grid.tick(e, $('net-table'), 'netTick', picked);
     if (ticked !== null) {
@@ -825,15 +803,14 @@
     if (c) rowClick(c.dataset.netCell);
   });
 
-  // --- Settings › Lab › Network ----------------------------------------------------------------------------------
-  // The ranges are a grid, a row for each, and a row opens the window that edits it (no side panel: "Don't like the slide
-  // out"). Add range and Edit are that one window, which checks the range as it is typed. Every change saves at once.
+  // --- Settings > Lab > Network ---
+  // The ranges are a grid, one row each, and a row opens the dialog that edits it (no side panel). Add range and Edit are the same dialog, which validates the range as it is typed. Every change saves at once.
   const SCHEDULES = { '10m': 'Every 10 minutes', '30m': 'Every 30 minutes', '1h': 'Every hour', '2h': 'Every 2 hours', '6h': 'Every 6 hours', day: 'Every day at 6:00 AM', off: 'Only when someone selects Scan now' };
   const rangeBy = (id) => data?.ranges.find((r) => r.id === id);
   const answering = (r) => data.devices.filter((d) => d.range === r.id && d.online).length;
   const answerText = (r) => (answering(r) ? `${answering(r).toLocaleString()} answering` : 'None yet');
   const lastText = (r) => (r.last ? ago(r.last) : 'Not scanned yet');
-  // A range as typed: its network, how many addresses and from where to where, or why it can't be scanned (the server's rule).
+  // A range as typed: its network, address count and first to last address, or why it can't be scanned (same rule as the server).
   const readRange = (text) => {
     const m = /^\s*(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\s*\/\s*(\d{1,2})\s*$/.exec(text);
     if (!m || m.slice(1, 5).some((p) => Number(p) > 255)) return { error: 'Enter IPv4 in CIDR form, such as 10.10.40.0/24.' };
@@ -879,7 +856,7 @@
     }
     drawSettings();
   };
-  // Every change saves at once: the ranges as they stand, the schedule and the community. where: the line that says why not.
+  // Every change saves at once: the ranges, the schedule and the community. where: the element that shows why not.
   const save = async (change, said, where = 'ns-problem') => {
     const form = { ranges: data.ranges.map((r) => ({ id: r.id, name: r.name, cidr: r.cidr, on: r.on })), schedule: data.schedule, community: data.community, ...change(data) };
     try {

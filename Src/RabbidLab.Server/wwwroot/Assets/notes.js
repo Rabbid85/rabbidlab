@@ -1,6 +1,4 @@
-// Notes in the side panel: on a computer (seat:{id}), an AD user, group or computer (ad:{SID}) and a GPO (gpo:{id}).
-// One engine for every panel: a page puts R.notesTab.count(on, again) in its tabs and R.notesTab.pane(on, name) as the
-// Notes tab. The notes themselves are /api/notes (Notes.cs). Devices gets its tab through the panel hooks here.
+// Notes in the side panel: on a computer (seat:{id}), an AD object (ad:{SID}) and a GPO (gpo:{id}). A page adds R.notesTab.count(on, again) to its tabs and R.notesTab.pane(on, name) as the tab. Data is /api/notes (Notes.cs).
 (() => {
   const R = window.RabbidLab;
   const { esc, svg } = R;
@@ -11,8 +9,7 @@
   const names = new Map(); // on → its name, for the activity log
   const boxes = new Map(); // on → its Notes element, kept while the panel is drawn again so a half-written note stays
 
-  // What notes keep: the tags the editor makes, links to web and mail addresses, and text. Anything else keeps only its
-  // text. The server takes nothing more (Notes.BadText).
+  // What a note may contain: the editor's own tags, links to web and mail addresses, and text. Anything else keeps only its text. The server allows nothing more (Notes.BadText).
   const ALLOW = { B: 'b', STRONG: 'b', I: 'i', EM: 'i', U: 'u', S: 's', STRIKE: 's', DEL: 's', CODE: 'code', PRE: 'pre', BLOCKQUOTE: 'blockquote',
     UL: 'ul', OL: 'ol', LI: 'li', BR: 'br', P: 'p', DIV: 'div', H1: 'h3', H2: 'h3', H3: 'h3', H4: 'h3', A: 'a' };
   const SKIP = /^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT|IFRAME|OBJECT|EMBED|SVG|MATH|HEAD|TITLE)$/;
@@ -36,7 +33,7 @@
     }
     return to;
   };
-  // A kept note as nodes: parsed where nothing runs, then rebuilt from the allowed tags only. Links open in a new tab.
+  // A stored note as DOM nodes: parsed inertly, then rebuilt from the allowed tags only. Links open in a new tab.
   const shown = (html) => {
     const frag = clean(new DOMParser().parseFromString(html, 'text/html').body, document.createDocumentFragment());
     frag.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });

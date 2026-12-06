@@ -3,16 +3,10 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
 
-/// <summary>One thing that happened on a computer: when, its kind (task, update, link, help, watch), how it went (ok or bad), what, the detail, and who or what did it.</summary>
+/// <summary>One event on a computer: when, kind (task, update, link, help, watch), tone (ok or bad), title, detail, and who or what did it.</summary>
 public sealed record DeviceEvent(DateTime At, string Kind, string Tone, string Title, string? Detail, string? By);
 
-/// <summary>
-/// Each computer's activity, for the Activity tab of its side panel: what was run on it and how it ended, its client's
-/// updates and software changes, when it went offline and came back, and its help requests, with who or what did each.
-/// The client's own window used to list this at the computer, without the names ("This should be our way too eh?", of
-/// Datto keeping it in the console). A file for each computer in the data folder's DeviceActivity folder, one JSON line
-/// an entry, kept 180 days.
-/// </summary>
+/// <summary>Per-computer activity for the side panel: jobs, client updates, software changes, offline and online, help requests. One JSONL file per computer in the DeviceActivity folder, kept 180 days.</summary>
 public sealed partial class DeviceActivity
 {
     public const int Days = 180;
@@ -51,7 +45,7 @@ public sealed partial class DeviceActivity
 
     private string? PathOf(string client) => Id().IsMatch(client) ? Path.Combine(dir, client + ".jsonl") : null;
 
-    /// <summary>Writes one entry for a computer. at: when it happened, when that is not now (a computer is seen to have gone offline only once it is back).</summary>
+    /// <summary>Writes one entry for a computer. at: when it happened, if not now (going offline is only known once the computer is back).</summary>
     public void Note(string client, string kind, string title, string? detail = null, string? by = null, bool bad = false, DateTime? at = null)
     {
         if (PathOf(client) is not { } file)
@@ -150,7 +144,7 @@ public sealed partial class DeviceActivity
         }
     }
 
-    // --- What gets written ---------------------------------------------------------------------------------------------
+    // --- What gets written ---
 
     // A job ended on a computer (DeviceJobs): what ran, who started it, and how it went there.
     private void Ended(DeviceJob job, JobTarget on)
@@ -183,10 +177,7 @@ public sealed partial class DeviceActivity
     public static string Span(TimeSpan t) =>
         t.TotalMinutes < 1.5 ? "1 minute" : t.TotalMinutes < 90 ? $"{Math.Round(t.TotalMinutes)} minutes" : t.TotalHours < 36 ? $"{Math.Round(t.TotalHours)} hours" : $"{Math.Round(t.TotalDays)} days";
 
-    /// <summary>
-    /// A check-in from a computer that is in Devices: back after being away longer than a restart or an update takes, and
-    /// its client on another version than before. seen: when it was last heard from; stopped: its client had said it was stopping.
-    /// </summary>
+    /// <summary>A check-in from a computer in Devices: logs back online (after longer than a restart or update takes) and a client version change. seen: last heard from. stopped: the client had said it was stopping.</summary>
     public void CheckedIn(Client c, string? versionBefore, DateTime seen, bool stopped)
     {
         var gone = c.LastSeen - seen;
@@ -201,7 +192,7 @@ public sealed partial class DeviceActivity
         }
     }
 
-    /// <summary>An inventory arrived: the first one, or what changed in the installed software since the one before. Nothing when nothing did.</summary>
+    /// <summary>An inventory arrived: logs the first one, or what software changed since the last. Nothing if unchanged.</summary>
     public void Inventory(Client c, DeviceInventory? before, DeviceInventory now)
     {
         if (before is null)

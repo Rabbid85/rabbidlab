@@ -1,5 +1,4 @@
-/* What's new as a timeline, a card per version (console.js, notes()). The tag of a kind is on the dashboard's What's new
-   card too (dashboard.js). */
+/* What's new as a timeline, one card per version (console.js, notes()). The kind tag is also used on the dashboard's What's new card (dashboard.js). */
 
 /* What every card has: the date and kind, the author, the notes. */
 .nw-tag { display: inline-flex; flex: none; align-items: center; gap: 5px; height: 22px; padding: 0 9px 0 7px; border-radius: 6px; font-size: 11.5px; font-weight: 650; line-height: 1; white-space: nowrap; }

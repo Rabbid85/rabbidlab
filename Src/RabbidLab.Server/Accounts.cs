@@ -9,7 +9,7 @@ public sealed class LocalAccount
     public string Username { get; set; } = "";
     public string Hash { get; set; } = "";
 
-    /// <summary>What it was made as, admin or user, read when roles.json has to be made. Accounts from before roles were admins.</summary>
+    /// <summary>Created as admin or user; read when roles.json has to be built. Accounts from before roles were admins.</summary>
     public string Role { get; set; } = Roles.Admin;
 
     /// <summary>Changes with the password, which signs out every session of the account.</summary>
@@ -38,17 +38,14 @@ public sealed class AccountsFile
     public List<LocalAccount> Local { get; set; } = [];
     public DirectorySignIn? Directory { get; set; }
 
-    /// <summary>Roles have been kept for this Rabbid Lab, so a lost roles.json is never rebuilt the way one from before roles is.</summary>
+    /// <summary>Roles exist for this install, so a lost roles.json is never rebuilt the pre-roles way.</summary>
     public bool HasRoles { get; set; }
 }
 
-/// <summary>
-/// Who may sign in, kept in accounts.json in the data folder: Rabbid Lab's own accounts, and Active Directory once it's
-/// set up. Until one of them is, Rabbid Lab isn't set up and signin.html sets it up.
-/// </summary>
+/// <summary>Who can sign in (accounts.json): local accounts, and AD once set up. Until one exists, Rabbid Lab isn't set up and signin.html runs setup.</summary>
 public sealed class Accounts(DataFolder folder)
 {
-    // OWASP's number for PBKDF2 with SHA-256. Hashes made with fewer are made again at the next sign-in (Strengthen).
+    // OWASP's iteration count for PBKDF2-SHA256. Weaker hashes are redone at the next sign-in (Strengthen).
     private const int Iterations = 600_000;
     // Passwords that are tried first by anyone guessing: not taken, however long.
     private static readonly HashSet<string> Common = new(StringComparer.OrdinalIgnoreCase)

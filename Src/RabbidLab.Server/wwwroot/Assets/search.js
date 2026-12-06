@@ -1,8 +1,4 @@
-// Ctrl+K search: one window in the middle of the screen that finds pages, Active Directory users, groups and computers,
-// devices, network devices, links, sensors, settings and actions. Ctrl+K or / opens it, and so does Search in the top bar;
-// arrows move, Enter opens, Esc closes. What is highlighted shows at the right with its facts and what you can do to it; the
-// right arrow moves into that. G then a letter goes to a page. Each person can change those letters in Settings ›
-// Keyboard shortcuts; they're kept on the server for them (UserKeys.cs), and Reset puts the defaults back.
+// Ctrl+K search: one dialog that finds pages, AD objects, devices, links, sensors, settings and actions. Ctrl+K, / or the top bar opens it. G then a letter goes to a page; letters are set in Settings > Keyboard shortcuts (UserKeys.cs).
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, get, send, toast } = R;
@@ -32,7 +28,7 @@
   ];
   const GROUPS = ['Recent', 'Pages', 'Users', 'Groups', 'Computers', 'Devices', 'Network', 'Links', 'Sensors', 'Settings', 'Actions'];
 
-  // --- Your keys: the defaults, with yours over them ------------------------------------------------------------------
+  // --- Your keys: defaults, with yours on top ---
   let mine = {}; // page id -> letter, or '-' for none (/api/me/keys)
   const keyOf = (p) => {
     const k = mine[p.id] ?? p.key;
@@ -40,7 +36,7 @@
   };
   const loadKeys = () => get('/api/me/keys').then((r) => { mine = r.keys || {}; drawKeys(); }).catch(() => {});
 
-  // --- Doing what an item says ------------------------------------------------------------------------------------------
+  // --- Running an item ---
   // Goes to a page, then waits for something on it (a button, a list) before doing the rest.
   const after = (hash, find, then) => {
     if (location.hash !== hash) location.hash = hash;
@@ -73,14 +69,14 @@
     { id: 'signout', label: 'Sign out', icon: 'logout', hint: 'Your account', words: 'log off logout', run: () => $('signout').click() },
   ];
 
-  // --- What there is to find ------------------------------------------------------------------------------------------
+  // --- What can be found ---
   let sensors = null; // /api/sensors, read when the window opens
   let net = null; // /api/network, when Network hasn't read it
   const fresh = () => {
     if (can('sensors.view')) get('/api/sensors').then((r) => { sensors = r.sensors || []; if (open) draw(); }).catch(() => {});
     if (can('network.view') && !R.networkNow?.()) get('/api/network').then((r) => { net = r; if (open) draw(); }).catch(() => {});
   };
-  // Settings' pages and their parts, as the Settings sidebar lists them for you; one that's also under Pages shows there only.
+  // Settings pages and their sections, as the Settings sidebar lists them for you. One that is also under Pages only shows there.
   const nameOf = (a) => (a?.querySelector('span') || a)?.textContent.trim() || ''; // without a count beside it
   const settingsItems = () => [...document.querySelectorAll('#page-settings nav a[data-sub]')].filter((a) => !a.hidden && !a.classList.contains('dev-only')
     && can(a.dataset.can) && can(document.querySelector(`#page-settings nav a[data-sub="${a.dataset.sub}"]:not([data-sec])`)?.dataset.can)
@@ -129,7 +125,7 @@
     }, 220);
   };
 
-  // --- Recent: the last few things opened from here, in this browser ---------------------------------------------------
+  // --- Recent: the last few things opened from here, in this browser ---
   const recentKey = () => `rabbidlab.search.recent.${R.me()?.username || ''}`;
   const recent = () => { try { return JSON.parse(localStorage.getItem(recentKey()) || '[]'); } catch { return []; } };
   const remember = (x) => {
@@ -138,7 +134,7 @@
     try { localStorage.setItem(recentKey(), JSON.stringify([item, ...recent().filter((r) => r.ref !== x.ref)].slice(0, 6))); } catch { /* not kept, then */ }
   };
 
-  // --- Matching -----------------------------------------------------------------------------------------------------------
+  // --- Matching ---
   const words = (q) => q.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = (list, q) => {
     const w = words(q);
@@ -152,7 +148,7 @@
     return i < 0 ? esc(label) : `${esc(label.slice(0, i))}<mark>${esc(label.slice(i, i + w.length))}</mark>${esc(label.slice(i + w.length))}`;
   };
 
-  // --- The window -------------------------------------------------------------------------------------------------------
+  // --- The dialog ---
   const layer = $('search');
   const input = $('search-q');
   const list = $('search-list');
@@ -198,7 +194,7 @@
     drawPrev();
   };
 
-  // --- The preview: what is highlighted, at the right, with its facts and what you can do to it ------------------------
+  // --- The preview: the highlighted item at the right, with its facts and actions ---
   const prev = $('search-prev');
   let side = -1; // the row of the preview the keys are on; -1 while they are in the list
   let acts = []; // what the preview's rows do, in order
@@ -242,8 +238,7 @@
     };
     setTimeout(look, 150);
   };
-  // What you can do to it from here: rows for what is done most, and Actions, which opens the thing's own panel with its
-  // Actions menu open (the whole menu, as on its page).
+  // What can be done to it from here: rows for the most common actions, and Actions, which opens the item's own panel with its full Actions menu open.
   const does = (x) => {
     const open = { label: x.group === 'Actions' ? 'Run' : 'Open', icon: 'arrow', run: () => run(x.go) };
     if (x.go.t === 'ad') {
@@ -322,7 +317,7 @@
   layer.querySelector('[data-search-shut]').addEventListener('click', hide);
   $('top-search').addEventListener('click', show);
 
-  // --- The keys: Ctrl+K and / anywhere, arrows, Enter and Esc while it's open, G then a letter for a page ------------------
+  // --- Keys: Ctrl+K and / anywhere; arrows, Enter and Esc while open; G then a letter for a page ---
   const chord = $('search-chord');
   let waitG = 0;
   let chordTimer = 0;
@@ -344,7 +339,7 @@
       return;
     }
     if (open) {
-      // Up and down move in the list, or in the preview once the right arrow has gone into it (the left arrow comes back).
+      // Up and down move in the list, or in the preview once the right arrow has entered it (left arrow goes back).
       if (k === 'arrowdown' || k === 'arrowup') {
         e.preventDefault();
         const n = side >= 0 ? sideRows().length : items.length;
@@ -370,7 +365,7 @@
     else if (k === '/') { e.preventDefault(); show(); }
   }, true);
 
-  // --- Settings › Keyboard shortcuts: a letter for each page you can see, kept for you ----------------------------------
+  // --- Settings > Keyboard shortcuts: a letter for each page you can see, stored per person ---
   const drawKeys = () => {
     const box = $('keys-list');
     if (!box || box.contains(document.activeElement)) return;

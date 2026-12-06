@@ -1,6 +1,4 @@
-// The page area's scroll bar: a thin thumb drawn over the right edge of .main, so the page never gets narrower or wider
-// when it comes or goes, and banners run right to the edge. The browser's own bar is hidden there (console.css); the
-// scrolling itself is still the browser's: wheel, keys and touch work as ever.
+// .main's scroll bar: a thin thumb drawn over its right edge, so the page never changes width when it appears and banners run to the edge. The native bar is hidden there (console.css); scrolling is still the browser's (wheel, keys, touch).
 (() => {
   const main = document.querySelector('.main');
   if (!main) return;

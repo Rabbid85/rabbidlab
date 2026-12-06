@@ -13,10 +13,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// The real DirectoryTools against a stand-in for Active Directory (FakeLdap): what it may change and what it refuses,
-/// what it leaves behind when something stops it, and how it finds who signed in. No test reaches a domain.
-/// </summary>
+/// <summary>The real DirectoryTools against a fake AD (FakeLdap): what it may change and what it refuses, what it leaves behind when something stops it, and how it finds who signed in. No test touches a domain.</summary>
 public sealed class DirectoryToolsTests : IDisposable
 {
     private const string Lab = "OU=Lab,DC=amw,DC=com";
@@ -49,7 +46,7 @@ public sealed class DirectoryToolsTests : IDisposable
         }
     }
 
-    /// <summary>Set up with an account it was given (svc-existing), which Active Directory would let change anything, limited to the Lab OU.</summary>
+    /// <summary>Sets up with an existing account (svc-existing), which AD would let change anything, scoped to the Lab OU.</summary>
     private Task<string?> Connect(string scope = Lab) =>
         tools.Connect(new SetupForm("amw.com", "svc-existing", "right", Existing: true, null, null, scope), "admin", CancellationToken.None);
 
@@ -466,7 +463,7 @@ public sealed class DirectoryToolsTests : IDisposable
         await Connect();
         var none = CancellationToken.None;
 
-        // Every attribute it may have is listed, set or not, with its type; only typed ones the account may write are editable.
+        // Every allowed attribute is listed, set or not, with its type. Only typeable ones the account can write are editable.
         var o = await tools.Attributes(casey, none);
         var description = o.Attributes.Single(a => a.Name == "description");
         Assert.Equal("String", description.Type);
@@ -804,7 +801,7 @@ public sealed class DirectoryToolsTests : IDisposable
             Groups = [new() { Name = "Administrators", Sid = "S-1-5-32-544", Description = "Admins" }],
         };
 
-        // The server writes an order with its own JSON options and the client (DataContractJsonSerializer, by [DataMember] name) reads it; answers go the other way.
+        // The server serializes an order with its own JSON options and the client (DataContractJsonSerializer, by [DataMember] name) reads it. Answers go the other way.
         var orderRead = AsClient<AccountOrder>(JsonSerializer.Serialize(order, web));
         var answerRead = JsonSerializer.Deserialize<AccountAnswer>(FromClient(answer), web)!;
 
@@ -834,11 +831,7 @@ public sealed class DirectoryToolsTests : IDisposable
     }
 }
 
-/// <summary>
-/// Active Directory as these tests see it: amw.com (NetBIOS name AMW) with a Lab OU and an Other OU, kept in memory.
-/// It answers the filters DirectoryTools sends, and notes every change it's asked for instead of making it anywhere.
-/// </summary>
-/// <summary>SYSVOL as a dictionary of files; it checks nothing about who signs in.</summary>
+/// <summary>SYSVOL as a dictionary of files. No authentication checks.</summary>
 public sealed class FakeSysvol : ISysvol
 {
     public Dictionary<string, byte[]> Files { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -987,7 +980,7 @@ public sealed class FakeLdap : ILdap
 
     public Task Restore(string dn, string newDn, CancellationToken stop) => Do($"restore {dn} -> {newDn}", () => true);
 
-    // Everything stored on it as bytes, as a "*" read gives; not the constructed allowed* ones, which only come when asked for.
+    // Everything stored on the object as bytes, as a "*" read returns. Not the constructed allowed* attributes, which are only returned on request.
     public Task<Dictionary<string, byte[][]>?> ReadAll(string dn, CancellationToken stop) => Task.FromResult(Rows.FirstOrDefault(r => Same(r.Dn, dn)) is { } r
         ? r.Values.Where(kv => !kv.Key.StartsWith("allowed", StringComparison.OrdinalIgnoreCase)).ToDictionary(kv => kv.Key,
             kv => kv.Value.Select(v => v as byte[] ?? Encoding.UTF8.GetBytes(Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) ?? "")).ToArray(), StringComparer.OrdinalIgnoreCase)

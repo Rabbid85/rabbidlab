@@ -6,12 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The folder where Rabbid Lab keeps everything it saves: its settings, the activity log, the encryption keys and the
-/// updates it downloads. DataPath in the configuration (or the RABBIDLAB_DATA environment variable) says where; otherwise
-/// /data in a container (mounted as a volume), %ProgramData%\Rabbid Lab on Windows, and /var/lib/rabbidlab elsewhere. Only
-/// the account it runs as (and on Windows, administrators and SYSTEM) can open it, whether Rabbid Lab made it or found it.
-/// </summary>
+/// <summary>The data folder. Location: DataPath in config or RABBIDLAB_DATA; else /data in a container, %ProgramData%\Rabbid Lab on Windows, /var/lib/rabbidlab elsewhere. ACL: the service account (plus Administrators and SYSTEM).</summary>
 public sealed class DataFolder
 {
     public string Path { get; }

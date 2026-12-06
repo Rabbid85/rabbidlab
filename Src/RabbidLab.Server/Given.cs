@@ -3,10 +3,7 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// One thing Rabbid Lab gave someone: the system it is in (ad), what kind of thing (account, group), what identifies it
-/// there (a group's DN), how it reads, who gave it, when, and in which change. Took* once it was taken back.
-/// </summary>
+/// <summary>One thing Rabbid Lab gave someone: system (ad), kind (account, group), its identifier there (a group's DN), display text, who gave it, when, and in which change. Took* is set once it was taken back.</summary>
 public sealed class GivenEntry
 {
     public string Id { get; set; } = "";
@@ -36,12 +33,7 @@ public sealed class GivenFile
     public List<GivenPerson> People { get; set; } = [];
 }
 
-/// <summary>
-/// The record of what Rabbid Lab gave each person (given.json), kept for as long as they have it: the account it made
-/// and the groups it put them in, by hand, in a workflow or any other way. It is written from the change journal, so
-/// every Active Directory change counts without each one having to say so. Offboarding and the person's panel read it:
-/// what was given can be taken back exactly, and anything else they have was given somewhere else.
-/// </summary>
+/// <summary>What Rabbid Lab gave each person (given.json): the account it made and the groups it added. Built from the change journal. Offboarding and the person's panel use it to take back exactly what was given.</summary>
 public sealed class GivenStore
 {
     /// <summary>The most kept for one person; the oldest that were taken back go first.</summary>
@@ -65,7 +57,7 @@ public sealed class GivenStore
         }
     }
 
-    /// <summary>Reads a change the journal kept: an account made, groups joined or left, members added or removed, an account deleted.</summary>
+    /// <summary>Records a journal change: account created, groups joined or left, members added or removed, account deleted.</summary>
     public void Note(Change c)
     {
         var o = c.Object;
@@ -122,7 +114,7 @@ public sealed class GivenStore
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>By GUID first, then by DN. A record made from a group's member list has only the DN until a change to the person gives the GUID.</summary>
+    /// <summary>Finds by GUID first, then DN. A record built from a group's member list has only the DN until a change to the person supplies the GUID.</summary>
     private static GivenPerson? Find(GivenFile f, string? guid, string dn)
     {
         var byGuid = guid is null ? null : f.People.FirstOrDefault(p => p.Guid is { } g && Same(g, guid));

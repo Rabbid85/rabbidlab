@@ -106,7 +106,7 @@
 <script src="Assets/quotes.js" defer></script>
 <script src="Assets/ovinfo.js" defer></script>
 </head>
-<!-- The console: the top bar, the rail down the left, and one page at a time (console.js picks it from the address). -->
+<!-- The console: top bar, left rail, and one page at a time (console.js picks it from the hash). -->
 <body class="app booting">
 <svg class="sprite" aria-hidden="true">
   <symbol id="i-overview" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></symbol>
@@ -310,24 +310,20 @@
 </nav>
 
 <main class="main">
-  <!-- Back to the page you came from, when you jumped here from it rather than from the sidebar (console.js moves it into the page). -->
+  <!-- Back link to the page you came from, when you got here from a link in it and not the sidebar (console.js moves it into the page). -->
   <a class="backlink" id="backlink" hidden><svg><use href="#i-back"/></svg><span id="backlink-text"></span></a>
   <!-- Role preview: the console as a role sees it, until Stop. -->
   <div class="viewas" id="viewas" hidden><svg><use href="#i-eye"/></svg><span>Previewing as <b id="viewas-name"></b>. Only the view changes. Your own permissions still apply.</span><button type="button" id="viewas-stop">Stop</button></div>
-  <!-- This computer isn't in Devices yet: the client to download and run. The download already knows this server (its file
-       name says which, ClientFiles.DownloadName), so there is nothing to click after it. -->
+  <!-- This computer isn't in Devices yet: offer the client download. The file name already carries this server (ClientFiles.DownloadName), so nothing is clicked afterwards. -->
   <div class="herebar" id="herebar" hidden><svg><use href="#i-monitor"/></svg>
     <span id="here-text">This computer is not connected. Download the client and run it. It already knows this server.</span>
     <a class="button small primary" id="here-download" href="/api/clients/download" download><svg><use href="#i-download"/></svg><span>Download the client</span></a>
     <button type="button" class="link" id="here-later">Not now</button></div>
   <section class="page home" id="page-overview" data-page="overview" data-title="Overview" hidden>
-    <!-- The banner: a scene drawn from the accent (scene.js), one line of words across it, and a glass strip along the
-         bottom with the numbers and the buttons. Nothing on it changes size, so it never moves. -->
+    <!-- The banner: a scene drawn from the accent (scene.js), one line of text across it, and a glass strip along the bottom with numbers and buttons. Nothing on it resizes, so it never moves. -->
     <header class="ovb" id="hero" data-line="top" data-quote="off">
       <div class="ovb-art" data-scene aria-hidden="true"></div>
-      <!-- The words (ovinfo.js): one line with the lab's name at its left and the date, the time and the weather where the
-           lab is at its right. The weather opens the next hours; the time opens the banner's settings. The line is at the
-           top or at the bottom, with the quote of the day at the other end (Settings, Banner). -->
+      <!-- The text (ovinfo.js): the lab's name at the left and the date, time and local weather at the right. The weather opens the hourly forecast; the time opens the banner's settings. Top or bottom per Settings, Banner. -->
       <div class="ovw-line">
         <div class="ovw-lab"><h1><span id="hero-name">Rabbid Lab</span><em id="hero-dev" hidden>DEV</em></h1><p id="hero-eyebrow">Lab console</p></div>
         <div class="ovw-end">
@@ -357,8 +353,7 @@
       </div>
     </header>
 
-    <!-- The dashboard (dashboard.js): cards of what the lab knows, each person's own arrangement. Edit dashboard turns
-         editing on; Add a card, here and as the last tile, is there only then. -->
+    <!-- The dashboard (dashboard.js): cards, arranged per person. Edit dashboard turns on editing; Add a card (here and as the last tile) only shows then. -->
     <section class="dash" id="dash" aria-labelledby="dash-title">
       <div class="dash-top"><span id="dash-title">Dashboard</span><i aria-hidden="true"></i>
         <button type="button" class="small" id="dash-add" hidden><svg><use href="#i-plus"/></svg><span>Add a card</span></button>
@@ -367,8 +362,7 @@
     </section>
   </section>
 
-  <!-- Settings: every setting in one place. Headings with their pages down the left; a page with a flask has a sub-menu
-       that shows only one of its sections (#settings/<page>/<section>), and the page itself shows them all. -->
+  <!-- Settings: every setting in one place. Headings with their pages down the left. A page with a flask has a sub-menu that shows one of its sections (#settings/<page>/<section>); the page itself shows them all. -->
   <section class="page settings-page set-area" id="page-settings" data-page="settings" data-title="Settings" hidden>
     <header class="page-head dhead"><h1>Settings</h1></header>
     <nav class="dnav srail lists" aria-label="Settings">
@@ -553,8 +547,7 @@
       </section>
     </section>
 
-    <!-- Banner: what every page's banner shows (sky.js draws its options here and in its window), and the monsters on
-         Overview's banner (monsters.js). Kept in this browser. -->
+    <!-- Banner: what every page's banner shows (sky.js renders its options here and in its dialog), and the monsters on Overview's banner (monsters.js). Stored in this browser. -->
     <section class="sub" data-sub="banner" data-title="Banner" hidden>
       <header class="sub-head"><h2>Banner</h2><p>Choose what the banner at the top of each page shows: the text on Overview, the sky, holidays, weather, and the monsters on Overview.</p></header>
       <section class="ds-sec" data-sec="words"><h3 class="ds-h">Overview text <small class="ds-scope">Just you</small></h3>
@@ -612,7 +605,7 @@
     </section>
 
     <!-- Sign-in: how long people stay signed in (console.js, SignIn.cs). -->
-    <!-- Roles and people (take A): the roles in a grid by tier, every assignment, the people who signed in and the local accounts, each in a tab; a role, an assignment or a person opens in the side panel (people.js). In Settings since 1.1.370. -->
+    <!-- Roles and people: roles in a grid by tier, every assignment, people who have signed in, and local accounts, each in a tab. A role, assignment or person opens in the side panel (people.js). -->
     <section class="sub people-sub" data-sub="people" data-title="Roles and people" id="set-people" hidden>
       <header class="sub-head"><h2>Roles and people</h2>
         <p>Roles set what people can do. Give a role to a user, an AD group or a local account, for all of Active Directory or chosen OUs, until a date if you like.</p></header>
@@ -683,7 +676,7 @@
       </section>
     </section>
 
-    <!-- Alert rules: every kind of alert, when it goes and to which notifications; then gathering and quiet hours (alerts.js). -->
+    <!-- Alert rules: every kind of alert, when it fires and where it goes, then gathering and quiet hours (alerts.js). -->
     <section class="sub" data-sub="alerts" data-title="Alert rules" hidden>
       <header class="sub-head"><h2>Alert rules</h2><p id="ar-lead">Every alert in one list. Select an alert type for each alert, or Don't alert.</p></header>
       <!-- One list (1.1.371): the alert types on top, then every alert with its alert type (alerts.js). -->
@@ -724,7 +717,7 @@
       <p class="hint problem" id="nt-problem" hidden></p>
     </section>
 
-    <!-- Help requests: Ask IT for help in the client on computers (help.js, HelpRequests.cs): who it goes to, what's sent. -->
+    <!-- Help requests: Ask IT for help in the client (help.js, HelpRequests.cs): who it goes to and what is sent. -->
     <section class="sub" data-sub="help" data-title="Help requests" hidden>
       <header class="sub-head"><h2>Help requests</h2><p>When someone clicks Ask IT for help in the <span data-app>Rabbid Lab</span> client on their computer.</p></header>
       <div id="hr-page">
@@ -823,7 +816,7 @@
       </section>
     </section>
 
-    <!-- Links: how often each link is checked, the descriptions, and export and import (links.js). Saved as they're changed. -->
+    <!-- Links: the check interval, descriptions, and export and import (links.js). Saved on change. -->
     <section class="sub" data-sub="links" data-title="Links" hidden>
       <header class="sub-head"><h2>Links</h2><p>Link checks, icons and descriptions.</p></header>
       <div id="lc-form">
@@ -869,7 +862,7 @@
         <div class="ds-row"><div class="ds-l"><b>Release the lock after 30 days offline</b><span>If a computer cannot reach this server for 30 days, the client can be uninstalled without a code. This prevents computers from staying locked if this server is permanently removed.</span></div>
           <div class="ds-r"><span class="sw-label" id="seat-unlock-label"></span><input type="checkbox" class="switch" id="seat-unlock" role="switch" aria-label="Release the uninstall lock after 30 days offline" disabled></div></div>
       </section>
-      <!-- The recovery file: this server's identity and every computer's uninstall code, under a passphrase (recovery.js). -->
+      <!-- Recovery file: this server's identity and every computer's uninstall code, encrypted with a passphrase (recovery.js). -->
       <section class="ds-sec" data-sec="recovery" data-can="seats.recovery"><h3 class="ds-h">Recovery file</h3>
         <div class="ds-row"><div class="ds-l"><b>Make a recovery file</b><span>This server's identity and every computer's uninstall code, in one file encrypted with a passphrase. If this server is lost and built again, the file makes the new server this one to its computers. Without it, every client has to be removed and installed again. <span id="rc-last"></span></span></div>
           <div class="ds-r"><button type="button" class="ds-btn" id="rc-make">Make a file…</button></div></div>
@@ -1007,7 +1000,7 @@
       <div class="hero-row">
       <div class="hero-stats" id="dv-stats"></div>
       <div class="cmdbar" id="dv-cmd" role="toolbar" aria-label="Devices">
-        <!-- New adds what the open list holds; its arrow has Add computers, Add an app, New script and New workflow (devices.js). -->
+        <!-- New adds what the open list holds. Its arrow has Add computers, Add an app, New script and New workflow (devices.js). -->
         <div class="cmd-pair" id="dv-new-pair" data-can="seats.add seats.installs seats.scripts.edit seats.workflows">
           <button type="button" class="cmd" id="dv-new" data-tip="Add computers"><svg><use href="#i-plus"/></svg><span>New</span></button><i class="cmd-rule"></i>
           <button type="button" class="cmd cmd-arrow" id="dv-new-more" aria-haspopup="menu" data-tip="More options" aria-label="More options"><svg class="chev"><use href="#i-chevron-down"/></svg></button>
@@ -1016,8 +1009,7 @@
       </div>
     </header>
     <div class="dir-area">
-      <!-- The lists of the Devices page down the left; Computers has views of its own under it (console.js), and
-           Local admins as a tab beside it (accounts.js). -->
+      <!-- The Devices lists down the left. Computers has its own views under it (console.js) and Local admins as a tab next to it (accounts.js). -->
       <nav class="dnav lists" id="dv-rail" aria-label="Devices">
         <p class="rail-label" data-can="seats.view">Browse</p>
         <a href="#seats" data-dv="computers" data-can="seats.view"><svg><use href="#i-monitor"/></svg><span>Computers</span><i class="rail-dot" id="dv-dot" hidden></i><small id="dv-n-computers"></small></a>
@@ -1035,13 +1027,12 @@
         <a href="#seats/sessions" data-dv="sessions" data-can="sessions.view"><svg><use href="#i-users"/></svg><span>Sessions</span><small id="dv-n-sessions"></small></a>
       </nav>
       <div class="dmain"><div class="lib" id="dv-lib"><div class="lib-body">
-        <!-- The open list's tabs, with its rows (Compact or Relaxed, grid.js), Refresh and Export at their right end. Its
-             filter bar and its card with the list's own bar come after the WMI query box. -->
+        <!-- The open list's tabs, with the rows switch (Compact or Relaxed, grid.js), Refresh and Export at the right. Its filter bar and its card with the list bar come after the WMI query box. -->
         <div class="dbar"><div class="tabs2" id="dv-tabs"></div><span class="grow"></span>
           <div class="cmd-side" id="dv-side"><span class="cmd-l">View</span><span id="dv-rows"></span>
             <div class="gdock"><button type="button" id="dv-refresh" data-tip="Refresh" aria-label="Refresh"><svg><use href="#i-refresh"/></svg></button>
               <button type="button" class="gexp" id="dv-export" data-tip="Export" aria-label="Export"><svg><use href="#i-download"/></svg></button></div></div></div>
-        <!-- WMI query: which computers, the namespace and the query, then what they answered in the list below (devices.js). -->
+        <!-- WMI query: computers, namespace and query, with the results in the list below (devices.js). -->
         <div class="wq" id="dv-wq" hidden>
           <div class="wq-row">
             <label class="wq-field wq-on"><span>Computers</span><select id="wq-on"></select></label>
@@ -1054,8 +1045,7 @@
             <span class="wq-note">Read-only. Runs as SYSTEM on each computer, with a 30-second timeout. Press Ctrl+Enter to run.</span></div>
           <ul class="wq-problems" id="wq-problems" hidden></ul>
         </div>
-        <!-- The filter bar (filter.js), then whichever list is open in its card: Actions, Group by and the count (grid.js).
-             Deploy the client is a page of its own, with neither. -->
+        <!-- The filter bar (filter.js), then the open list in its card: Actions, Group by and the count (grid.js). Deploy the client is its own page, with neither. -->
         <div id="dv-fbar"></div>
         <div class="dv-deploy" id="dv-deploy" hidden></div>
         <div class="gcard" id="dv-card">
@@ -1084,8 +1074,7 @@
     </div>
   </section>
 
-  <!-- Network: everything that answers on the network ranges, pinged and identified like a network scanner (network.js,
-       NetworkScan.cs). A small card of address strips with Scan now on its bar, then the list or the map. -->
+  <!-- Network: everything that answers on the network ranges, pinged and identified like a network scanner (network.js, NetworkScan.cs). A small card of address strips with Scan now on its bar, then the list or the map. -->
   <section class="page home net-page" id="page-network" data-page="network" data-title="Network" hidden>
     <header class="hero" id="net-hero">
       <h1 class="hero-title">Network</h1>
@@ -1134,8 +1123,7 @@
       <p class="hero-lead"><b id="ln-lead"></b> <span id="ln-lead-more"></span></p>
     </header>
     <section class="sn-body">
-    <!-- Two tabs: the links, and the admin portals catalogue browsed like Active Directory (portals.js). At the end of their
-         line, Your links' own commands: Add a link and New group, then what changes how the list shows, and the gear. -->
+    <!-- Two tabs: the links, and the admin portals catalogue browsed like Active Directory (portals.js). At the end of the line, Your links' commands: Add a link and New group, then the view controls and the gear. -->
     <div class="tabline">
     <nav class="tabs2 ln-tabs" id="ln-tabs" aria-label="Links"><a href="#links" data-ltab="yours"><svg><use href="#i-link"/></svg>Your links <small id="ln-tab-yours"></small></a>
       <a href="#links/portals" data-ltab="portals"><svg><use href="#i-globe"/></svg>Admin portals <small id="ln-tab-portals"></small></a></nav>
@@ -1184,7 +1172,7 @@
     </div>
     </div>
     </div>
-    <!-- Admin portals: the catalogue's groups down the left and its portals in a list; the star adds one for you (portals.js). -->
+    <!-- Admin portals: the catalogue's groups down the left and its portals in a list. The star adds one for you (portals.js). -->
     <div class="lp-dir" id="ln-portals" hidden>
       <nav class="dnav lists lp-nav" id="lp-nav" aria-label="Admin portals"></nav>
       <div class="lp-main">
@@ -1220,7 +1208,7 @@
         <div><b id="sn-week"><i class="sk sk-num"></i></b><span>Uptime (7 days)</span></div>
         <div><b id="sn-last"><i class="sk sk-num"></i></b><span>Last check</span></div>
       </div>
-      <!-- The commands at the end of the strip, as on Links. With no sensors only the gear shows: the empty card has Add. -->
+      <!-- Commands at the end of the strip, as on Links. With no sensors only the gear shows; the empty card has Add. -->
       <div class="cmdbar" id="sn-tools" role="toolbar" aria-label="Sensors" data-dock="sn-view sn-add">
         <button type="button" class="cmd" id="sn-add" data-can="sensors.edit"><svg><use href="#i-plus"/></svg><span>Add a sensor</span></button>
         <div class="cmd-grp">
@@ -1250,16 +1238,15 @@
     </section>
   </section>
 
-  <!-- Active Directory: users, groups and computers, each with its views down the left, changed as Rabbid Lab's own AD account (users.js). -->
+  <!-- Active Directory: users, groups and computers, each with its views down the left, changed as Rabbid Lab's AD account (users.js). -->
   <section class="page home dir-top people-page dir-page" id="page-ad" data-page="ad" data-title="Active Directory" hidden>
-    <!-- The banner over every directory page (Active Directory, Domain health, Org chart, Attribute browser): console.js moves it to the open one, users.js fills it. -->
+    <!-- The banner above every directory page (Active Directory, Domain health, Org chart, Attribute browser). console.js moves it to the open one and users.js fills it. -->
     <header class="hero" id="dir-hero">
       <h1 class="hero-title" id="dir-title">Active Directory</h1>
       <p class="hero-lead"><b id="dir-state"></b> <span id="dir-lead"></span></p>
       <div class="hero-row">
       <div class="hero-stats" id="dir-stats"></div>
-      <!-- The commands at the end of the strip, as on Links (users.js). New makes what the open list holds; its arrow has
-           New user, New group and New computer. -->
+      <!-- Commands at the end of the strip, as on Links (users.js). New makes what the open list holds; its arrow has New user, New group and New computer. -->
       <div class="cmdbar" id="dir-cmd" role="toolbar" aria-label="Active Directory">
         <div class="cmd-pair" id="dir-new-split" data-can="ad.create">
           <button type="button" class="cmd" id="dir-new" data-tip="New user"><svg><use href="#i-plus"/></svg><span>New</span></button><i class="cmd-rule"></i>
@@ -1270,11 +1257,11 @@
     </header>
   <div class="dir-area">
     <div class="dgate" id="dir-setup" hidden></div>
-    <!-- Active Directory's pages, down the left of whichever of them is open (console.js moves this there), then the open page's views (users.js). -->
+    <!-- Active Directory's pages, down the left of whichever is open (console.js moves this there), then the open page's views (users.js). -->
     <nav class="dnav" id="dir-rail" aria-label="Active Directory">
       <!-- Placeholders while the setup cover is up (console.css), like the page behind it. -->
       <div class="dnav-sk" aria-hidden="true"><i class="sk sk-head"></i><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span><i class="sk sk-head"></i><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span></div>
-      <!-- The Attribute browser's own find, at the top of the list: anything in the domain by name, shown in place of the tree (directory.js). -->
+      <!-- The Attribute browser's find box at the top of the list: anything in the domain by name, shown in place of the tree (directory.js). -->
       <label class="side-find rail-own" data-on="attrs"><svg><use href="#i-search"/></svg><input type="search" id="at-obj" placeholder="Find" aria-label="Find a user, group, computer or OU" autocomplete="off" spellcheck="false"></label>
       <label class="side-find rail-own" data-on="org"><svg><use href="#i-search"/></svg><input type="search" id="org-find" placeholder="Find a person" aria-label="Find a person" autocomplete="off" spellcheck="false"></label>
       <!-- Who matches what's typed in the org chart's Find; picking one goes to them on the chart (directory.js). -->
@@ -1298,8 +1285,7 @@
     <p class="hint problem dir-broken" id="dir-broken" role="alert" hidden><span id="dir-broken-text"></span><a href="#settings/ad" data-can="ad.connect">Fix in Settings</a></p>
     <div class="lib" id="dir-lib" hidden>
       <div class="lib-body">
-        <!-- The list's tabs with its rows (Compact or Relaxed, grid.js), Refresh and Export at their right end, the filter
-             bar (filter.js), then the list in its card under its own bar: Actions, Group by and the count (grid.js). -->
+        <!-- The list's tabs with the rows switch (Compact or Relaxed, grid.js), Refresh and Export at the right, the filter bar (filter.js), then the list in its card under its bar: Actions, Group by and the count (grid.js). -->
         <div class="dbar"><div class="tabs2" id="dir-tabs"></div><span class="grow"></span>
           <div class="cmd-side"><span class="cmd-l">View</span><span id="dir-rows"></span>
             <div class="gdock"><button type="button" id="dir-refresh" data-tip="Refresh" aria-label="Refresh"><svg><use href="#i-refresh"/></svg></button>
@@ -1323,7 +1309,7 @@
   </div>
   </section>
 
-  <!-- Group Policy: GPOs, where they're linked, WMI filters and backups, laid out like Active Directory with a banner and list of its own (gpo.js). -->
+  <!-- Group Policy: GPOs, links, WMI filters and backups, laid out like Active Directory with its own banner and list (gpo.js). -->
   <section class="page home dir-top people-page dir-page gpo-page" id="page-gpo" data-page="gpo" data-title="Group Policy" hidden>
     <header class="hero" id="gpo-hero">
       <h1 class="hero-title">Group Policy</h1>
@@ -1349,8 +1335,7 @@
       </nav>
       <div class="dmain">
         <div class="lib" id="gpo-lib"><div class="lib-body">
-          <!-- The list's tab with its rows, Refresh and Export at the right end, the filter bar (filter.js), then the list in
-               its card under its own bar, like every list. -->
+          <!-- The list's tab with the rows switch, Refresh and Export at the right, the filter bar (filter.js), then the list in its card under its bar, like every list. -->
           <div class="dbar"><div class="tabs2" id="gpo-tabs"></div><span class="grow"></span>
             <div class="cmd-side"><span class="cmd-l">View</span><span id="gpo-rows"></span>
               <div class="gdock"><button type="button" id="gpo-refresh" data-tip="Refresh" aria-label="Refresh"><svg><use href="#i-refresh"/></svg></button>
@@ -1400,7 +1385,7 @@
   </div>
   </section>
 
-  <!-- Workflows: steps that run in order, with fields asked for each run, on its own page under Automation (people-flows.js). -->
+  <!-- Workflows: steps run in order, with fields asked per run, on its own page under Automation (people-flows.js). -->
   <section class="page home flows-page" id="page-workflows" data-page="workflows" data-title="Workflows" hidden>
     <header class="hero" id="pf-hero">
       <h1 class="hero-title">Workflows</h1>
@@ -1421,7 +1406,7 @@
     </div>
   </section>
 
-  <!-- Lifecycle: what is dated. Workflow runs saved for a day, offboardings with their stages, and accounts about to expire (lifecycle.js). -->
+  <!-- Lifecycle: what is scheduled. Workflow runs saved for a date, offboardings with their stages, and accounts about to expire (lifecycle.js). -->
   <section class="page home lc-page" id="page-lifecycle" data-page="lifecycle" data-title="Lifecycle" hidden>
     <header class="hero" id="lc-hero">
       <h1 class="hero-title">Lifecycle</h1>
@@ -1443,7 +1428,7 @@
     </div>
   </section>
 
-  <!-- Connected apps: the apps, and the access rules that give their groups and roles to the members of Active Directory groups (apps.js). -->
+  <!-- Connected apps: the apps, and the access rules that give AD group members groups and roles in them (apps.js). -->
   <section class="page home apps-page" id="page-apps" data-page="apps" data-title="Connected apps" hidden>
     <header class="hero" id="ap-hero">
       <h1 class="hero-title">Connected apps</h1>
@@ -1492,7 +1477,7 @@
   </div>
   </section>
 
-  <!-- Wiki: how to do everything, step by step, with links to the pages it talks about (wiki.js reads Assets/wiki.html). -->
+  <!-- Wiki: how-to articles with links to the pages they cover (wiki.js reads Assets/wiki.html). -->
   <section class="page people-page wiki-page" id="page-wiki" data-page="wiki" data-title="Wiki" hidden>
     <header class="page-head"><h1>Wiki</h1><p>Step-by-step guides for <span data-app>Rabbid Lab</span>.</p></header>
     <div class="lib">
@@ -1507,8 +1492,8 @@
     </div>
   </section>
 
-  <!-- Sync: every domain controller with every other, and on to Microsoft 365, with what changed and where each change has got to (sync.js). -->
-  <!-- Alerts: an alert for anything that can happen, what went off, and where alerts go (alerts-page.js, EventAlerts.cs). -->
+  <!-- Sync: every DC with every other, then on to Microsoft 365, with what changed and how far each change has replicated (sync.js). -->
+  <!-- Alerts: an alert for anything that can happen, what fired, and where alerts go (alerts-page.js, EventAlerts.cs). -->
   <section class="page home" id="page-alerts" data-page="alerts" data-title="Alerts" hidden>
     <header class="hero" id="ea-hero">
       <h1 class="hero-title">Alerts</h1>
@@ -1607,7 +1592,7 @@
   <div class="dialog-foot"><button type="button" id="add-close">Done</button></div>
 </dialog>
 
-<!-- Give a role: who, which role, where in Active Directory it works, when it ends and why. The same window changes an assignment. -->
+<!-- Give a role: who, which role, where in AD it applies, when it ends and why. The same dialog edits an assignment. -->
 <dialog class="dialog wide" id="give-dialog" aria-labelledby="give-title">
   <h2 id="give-title">Give a role</h2>
   <p class="dialog-lead" id="give-lead">Choose who gets the role, which role, where in Active Directory it works, and when it ends.</p>
@@ -1627,7 +1612,7 @@
 </dialog>
 
 <!-- A new local account, for signing in without Active Directory. It has User; Give a role adds more. -->
-<!-- What IT gets from Ask IT for help (help.js): the email as it arrives, with the pictures of the screens attached. -->
+<!-- What IT receives from Ask IT for help (help.js): the email as it arrives, with the screen pictures attached. -->
 <dialog class="dialog wide" id="hr-dialog" aria-labelledby="hr-dialog-title">
   <h2 id="hr-dialog-title">What IT gets</h2>
   <div class="hr-mail" id="hr-mail"></div>
@@ -1662,7 +1647,7 @@
 </dialog>
 
 <!-- Your own password, for Rabbid Lab accounts: the current one first. Every session of the account ends. -->
-<!-- MFA for yourself (console.js): setting it up shows the QR code and takes the first code; turning it off takes a code too. -->
+<!-- Your own MFA (console.js): enrolling shows the QR code and takes the first code; turning it off takes a code too. -->
 <dialog class="dialog" id="mfa-dialog" aria-labelledby="mfa-title">
   <h2 id="mfa-title">Set up MFA</h2>
   <p class="dialog-lead" id="mfa-lead"></p>
@@ -1697,7 +1682,7 @@
   <div class="dialog-foot"><button type="button" id="pw-cancel">Cancel</button><button type="button" class="primary" id="pw-save">Save</button></div>
 </dialog>
 
-<!-- Rabbid Lab's own Active Directory account: delegated or a domain admin, the questions people ask about it, and the sign-in that makes it (users.js). -->
+<!-- Rabbid Lab's AD account: delegated or domain admin, the common questions about it, and the sign-in that creates it (users.js). -->
 <dialog class="dialog dset" id="dset-dialog" aria-labelledby="dset-title">
   <div class="dset-head"><span class="big-ic ember"><svg><use href="#i-shield"/></svg></span><span><b id="dset-title">Set up the service account</b><small id="dset-sub"></small></span>
     <button type="button" class="icon dset-x" id="dset-x" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
@@ -1724,7 +1709,7 @@
   <div class="dset-foot"><span class="dset-foot-note" id="dset-foot-note"></span><span class="grow"></span><button type="button" id="dset-cancel">Cancel</button><button type="button" class="primary" id="dset-go"></button></div>
 </dialog>
 
-<!-- Fixing a service account that can't sign in: a domain admin's sign-in, used once, or the account's own new password (users.js). -->
+<!-- Repairing a service account that can't sign in: a domain admin login, used once, or the account's new password (users.js). -->
 <dialog class="dialog" id="svcfix-dialog" aria-labelledby="svcfix-title">
   <h2 id="svcfix-title"></h2>
   <p class="dialog-lead" id="svcfix-lead"></p>
@@ -1737,7 +1722,7 @@
   <div class="dialog-foot"><button type="button" id="svcfix-cancel">Cancel</button><button type="button" class="primary" id="svcfix-go"></button></div>
 </dialog>
 
-<!-- Picking an OU: the OUs as a rail, the way Settings lists its pages, and the one picked beside it. Browse… beside an OU list opens it. -->
+<!-- Pick an OU: the OUs as a rail, like the Settings pages, with the selected one beside it. Opened by Browse next to an OU list. -->
 <dialog class="dialog oupick" id="oupick-dialog" aria-labelledby="oupick-title">
   <button type="button" class="oupick-x" id="oupick-x" aria-label="Close"><svg><use href="#i-x"/></svg></button>
   <h2 id="oupick-title">Select an OU</h2>
@@ -1752,7 +1737,7 @@
   <div class="dialog-foot"><button type="button" id="oupick-cancel">Cancel</button><button type="button" class="primary" id="oupick-use">Use this OU</button></div>
 </dialog>
 
-<!-- Browse… for the service account: the OUs as a rail, as Pick an OU shows them, and the accounts in the one picked. Read as this server (users.js). -->
+<!-- Browse for the service account: the OUs as a rail, as in Pick an OU, and the accounts in the selected one. Read as the computer account (users.js). -->
 <dialog class="dialog oupick" id="acctpick-dialog" aria-labelledby="acctpick-title">
   <button type="button" class="oupick-x" id="acctpick-x" aria-label="Close"><svg><use href="#i-x"/></svg></button>
   <h2 id="acctpick-title">Select the service account</h2>
@@ -1856,7 +1841,7 @@
   <p class="hint problem" id="pf-run-problem" hidden></p>
   <div class="dialog-foot"><button type="button" id="pf-run-cancel">Cancel</button><button type="button" class="primary" id="pf-run-go">Run</button></div>
 </dialog>
-<!-- Connected apps: connect an app or change its connection, give access with a rule, and review the changes waiting (apps.js). -->
+<!-- Connected apps: connect an app or change its connection, give access with a rule, and review pending changes (apps.js). -->
 <dialog class="dialog ap-dialog" id="ap-connect" aria-labelledby="ap-connect-title">
   <h2 id="ap-connect-title">Connect an app</h2>
   <p class="dialog-lead" id="ap-connect-lead"></p>
@@ -1944,7 +1929,7 @@
   <h2 id="link-title">Add a link</h2>
   <p class="dialog-lead" id="ln-dlead">Paste the address. The name, icon and description are filled in from the site.</p>
   <div class="seg sn-seg" id="ln-mode"><button type="button" data-mode="one">Single link</button><button type="button" data-mode="many">Bulk add</button></div>
-  <!-- Rabbid Lab Dev, Developer tools on: test addresses to watch the whole of adding, gone 30 seconds after they're added. -->
+  <!-- Dev with Developer tools on: test addresses for watching the whole add flow, removed 30 seconds after they are added. -->
   <div class="devstrip ld-dev" id="ln-dev"><b>DEV</b><span class="one">Test address:</span><button type="button" class="small one" data-fill="up">Working link</button>
     <button type="button" class="small one" data-fill="down">Unreachable link</button><span class="many">Test list:</span>
     <button type="button" class="small many" data-fill="12">12 links</button><button type="button" class="small many" data-fill="200">200 links</button>
@@ -1972,7 +1957,7 @@
       <div class="role-picks" id="ln-roles" hidden></div>
       <p class="hint ld-who-hint" id="ln-who-hint"></p></div>
   </div>
-  <!-- Alert when it is down: a sensor checks the link and alerts, with the same alert rows as a sensor (sensors.js fills it, links.js sends it). -->
+  <!-- Alert when it is down: a sensor checks the link and alerts, with the same alert rows as a sensor (filled by sensors.js, sent by links.js). -->
   <div class="form two sd-form ld-alerts one" id="ln-alerts" hidden>
     <div class="sd-div wide"><b>Alerts</b><i></i></div>
     <div class="wide al-rows" id="ln-watch"></div>
@@ -1992,8 +1977,7 @@
   <div class="dialog-foot"><button type="button" id="ln-cancel">Cancel</button><button type="button" class="primary" id="ln-save">Add link</button></div>
 </dialog>
 
-<!-- Edit a link: the link's card, where its name, description and address are the boxes and its picture opens the icons.
-     Under it Group, Who sees it and Alert when down, each with its list (links.js fills them, picker.js opens them). -->
+<!-- Edit a link: the link's card, where name, description and address are inputs and the picture opens the icon picker. Below it Group, Who sees it and Alert when down, each with its list (filled by links.js, opened by picker.js). -->
 <dialog class="dialog le-dialog" id="ledit-dialog" aria-labelledby="le-title">
   <header class="le-head"><h2 id="le-title">Edit link</h2><button type="button" class="le-x" id="le-close" aria-label="Close" data-tip="Close"><svg><use href="#i-x"/></svg></button></header>
   <div class="le-body">
@@ -2013,7 +1997,7 @@
     <button type="button" class="le-btn" id="le-cancel">Cancel</button><button type="button" class="le-btn le-go" id="le-save">Save</button></footer>
 </dialog>
 
-<!-- Add from the catalogue: its groups down the left, search and ticks on the right, then where they go and who sees them (portals.js). -->
+<!-- Add from the catalogue: groups down the left, search and ticks on the right, then the target group and who sees them (portals.js). -->
 <dialog class="dialog lp-catdlg" id="cat-dialog" aria-labelledby="cat-title">
   <h2 id="cat-title">Add from the catalogue</h2>
   <p class="dialog-lead">Admin portals for Microsoft 365, Azure, Apple and Google, plus the tools around them. Select the portals to add.</p>
@@ -2033,7 +2017,7 @@
   <div class="devstrip sd-dev" id="sd-dev"><b>DEV</b><span>Test sensor:</span><button type="button" class="small" data-fill="up">Working sensor</button>
     <button type="button" class="small" data-fill="down">Failing sensor</button><span class="grow">Test sensors run every 5 seconds, send no alerts and are deleted 30 seconds after they are added.</span></div>
   <div class="sd-grid">
-    <!-- The kinds of check, in groups, like Active Directory's pages; the open one has the bar (sensors.js fills it in). -->
+    <!-- The kinds of check, in groups, like Active Directory's pages. The selected one is marked (filled by sensors.js). -->
     <nav class="dnav sd-types" id="sd-types" aria-label="Check type"><label class="side-find sd-find"><svg><use href="#i-search"/></svg><input type="search" id="sd-find" placeholder="Find a check" aria-label="Find a check" autocomplete="off" spellcheck="false"></label><div id="sd-type-list"></div></nav>
     <div class="sd-pane" id="sd-pane">
       <div class="sd-head"><b id="sd-kind-name"></b><span id="sd-kind-about"></span></div>
@@ -2059,7 +2043,7 @@
     <button type="button" id="sd-cancel">Cancel</button><button type="button" class="primary" id="sd-save">Add sensor</button></div>
 </dialog>
 
-<!-- A console address: added (with its alias in DNS when there's a domain), what that did, or removed (console.js, ConsoleNames.cs). -->
+<!-- A console address: add it (with its DNS alias when there is a domain), see what that did, or remove it (console.js, ConsoleNames.cs). -->
 <dialog class="dialog nm-dialog" id="name-dialog" aria-labelledby="nm-title">
   <h2 id="nm-title">Add an address</h2>
   <p class="dialog-lead" id="nm-lead"></p>
@@ -2083,7 +2067,7 @@
 </dialog>
 
 
-<!-- A notification: somewhere alerts go, by its name. Email through Gmail, a mail server or Microsoft 365, or a webhook (alerts.js, Channels.cs). -->
+<!-- A notification: a named place alerts go. Email via Gmail, SMTP or Microsoft 365, or a webhook (alerts.js, Channels.cs). -->
 <dialog class="dialog wide" id="notify-dialog" aria-labelledby="nf-title">
   <h2 id="nf-title">Add a notification channel</h2>
   <p class="dialog-lead">A destination for alerts. Alert rules, sensors and links select a channel by its name.</p>
@@ -2117,7 +2101,7 @@
     <button type="button" id="nf-cancel">Cancel</button><button type="button" class="primary" id="nf-save">Add channel</button></div>
 </dialog>
 
-<!-- An alert rule: its times or number, where it goes, and for the down rules what follows it (alerts.js, Alerts.cs). -->
+<!-- An alert rule: its times or count, where it goes, and for down rules what follows it (alerts.js, Alerts.cs). -->
 <dialog class="dialog wide" id="rule-dialog" aria-labelledby="rl-title">
   <h2 id="rl-title"></h2>
   <p class="dialog-lead" id="rl-lead"></p>
@@ -2126,7 +2110,7 @@
   <div class="dialog-foot"><span class="grow"></span><button type="button" id="rl-cancel">Cancel</button><button type="button" class="primary" id="rl-save">Save</button></div>
 </dialog>
 
-<!-- An alert type: a name sensors and links pick it by, how long down before the alert, reminders, the all-clear and where it goes (alerts.js). -->
+<!-- An alert type: the name sensors and links pick it by, the delay before alerting, reminders, the all-clear and destinations (alerts.js). -->
 <dialog class="dialog wide" id="type-dialog" aria-labelledby="ty-title">
   <h2 id="ty-title">New alert type</h2>
   <p class="dialog-lead">Alert settings that sensors and watched links select by name.</p>
@@ -2197,8 +2181,7 @@
   <div class="dialog-foot"><button type="button" id="about-close">Close</button><button type="button" class="primary" id="about-copy">Copy</button></div>
 </dialog>
 
-<!-- An update under way: the flask in a ring that fills, the versions, what it's doing, and the steps as joined dots with an
-     icon each that turns into a tick (console.js). -->
+<!-- Update in progress: the flask in a ring that fills, the versions, the current step, and the steps as joined dots with icons that become ticks (console.js). -->
 <dialog class="dialog update-dialog" id="update-dialog" aria-labelledby="updlg-title">
   <div class="updlg-ring">
     <svg class="ring" viewBox="0 0 156 156" aria-hidden="true"><defs><linearGradient id="updlg-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="flask-a"/><stop offset="1" class="flask-b"/></linearGradient></defs>
@@ -2306,7 +2289,7 @@
   <div class="dialog-foot"><span class="pk-count" id="gp-count"></span><button type="button" id="gp-cancel">Cancel</button><button type="button" class="primary" id="gp-save">Add</button></div>
 </dialog>
 
-<!-- Edit an attribute, as ADSI Edit does: one box for one value, a line each for several, TRUE or FALSE for a Boolean. -->
+<!-- Edit an attribute, like ADSI Edit: one input for a single value, one line each for several, TRUE or FALSE for a Boolean. -->
 <dialog class="dialog" id="attr-dialog" aria-labelledby="attr-title">
   <h2 id="attr-title">Edit</h2>
   <p class="dialog-lead" id="attr-lead"></p>
@@ -2321,7 +2304,7 @@
 
 <!-- Are you sure: deleting, mostly. -->
 
-<!-- Before anything runs on computers: who's asking, by a code from their authenticator app or their password (devices.js). -->
+<!-- Confirm it's you, before anything runs on computers: an authenticator code or the password (devices.js). -->
 <dialog class="dialog" id="confirm-dialog" aria-labelledby="cf-title">
   <h2 id="cf-title">Verify your identity</h2>
   <p class="dialog-lead" id="cf-lead"></p>
@@ -2333,7 +2316,7 @@
   <div class="dialog-foot"><button type="button" id="cf-cancel">Cancel</button><button type="button" class="primary" id="cf-go">Confirm</button></div>
 </dialog>
 
-<!-- WMI classes: the namespaces down the left and the classes in the one picked, read from one computer (devices.js). -->
+<!-- WMI classes: namespaces down the left and the classes in the selected one, read from one computer (devices.js). -->
 <dialog class="dialog oupick" id="wqc-dialog" aria-labelledby="wqc-title">
   <button type="button" class="oupick-x" id="wqc-x" aria-label="Close"><svg><use href="#i-x"/></svg></button>
   <h2 id="wqc-title">WMI classes</h2>
@@ -2449,7 +2432,7 @@
   <div class="dialog-foot"><button type="button" id="rc-restore-cancel">Cancel</button><button type="button" class="primary" id="rc-restore-go" disabled>Restore</button></div>
 </dialog>
 
-<!-- Block a computer's network: the question, one line, a reason, and what else happens in three short lines (netblock.js). -->
+<!-- Block a computer's network: the question, one line, a reason, and three short lines on what else happens (netblock.js). -->
 <dialog class="dialog nb-dialog" id="nb-dialog" aria-labelledby="nb-title">
   <h2 id="nb-title"></h2>
   <p class="dialog-lead" id="nb-lead"></p>
@@ -2553,8 +2536,7 @@
   <div class="dialog-foot"><button type="button" id="idle-out">Sign out</button><button type="button" class="primary" id="idle-stay" autofocus>Stay signed in</button></div>
 </dialog>
 
-<!-- Group Policy: the one window its changes ask in (gpo.js fills the form), the domain admin login for a change the
-     service account isn't allowed to make (never saved), and the Actions menu. -->
+<!-- Group Policy: the single dialog its changes use (gpo.js fills the form), the domain admin login for a change the service account can't make (never stored), and the Actions menu. -->
 <dialog class="dialog" id="gpo-dialog" aria-labelledby="gpo-d-title">
   <h2 id="gpo-d-title"></h2>
   <p class="dialog-lead" id="gpo-d-lead"></p>

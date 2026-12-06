@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Your own keyboard shortcuts (UserKeys.cs): kept for you, one letter per page, and Reset puts the defaults back.</summary>
+/// <summary>Per-person keyboard shortcuts (UserKeys.cs): stored, one letter per page, and Reset restores the defaults.</summary>
 public sealed class UserKeysTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-keys-" + Guid.NewGuid().ToString("N"));

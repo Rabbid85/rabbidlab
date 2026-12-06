@@ -4,7 +4,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Finding the print servers: which computers Active Directory says to ask, what's kept of their answers, and one list from both.</summary>
+/// <summary>Finding print servers: which computers AD says to ask, what is kept of their answers, and one merged list.</summary>
 public sealed class PrintServersTests : IDisposable
 {
     private const string Lab = "OU=Lab,DC=amw,DC=com";
@@ -190,10 +190,7 @@ public sealed class PrintServersTests : IDisposable
     public void A_queues_status_is_said_only_when_something_is_wrong(uint status, uint attributes, string? text) =>
         Assert.Equal(text, PrintServers.QueueStatus(status, attributes));
 
-    /// <summary>
-    /// The real Windows calls, against this computer only: its own spooler lists its printers (a struct read wrong would
-    /// give junk names), and its own shares can be listed. Nothing on the network is asked.
-    /// </summary>
+    /// <summary>The real Windows calls, against this computer only: its spooler lists its printers (a struct read wrong would give junk names) and its shares can be listed. Nothing on the network is contacted.</summary>
     [Fact]
     public void The_Windows_calls_read_this_computers_own_printers_and_shares()
     {

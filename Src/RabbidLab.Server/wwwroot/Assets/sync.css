@@ -1,6 +1,4 @@
-/* Sync (sync.js): one card with the syncs and a grid of the domain controllers (and Microsoft 365), then a grid of every
-   change. One column. A domain controller's row has the flask, which fills and then gives way to a tick or a cross, and a
-   line along its foot. */
+/* Sync (sync.js): one card with the sync buttons and a grid of the DCs (and Microsoft 365), then a grid of every change. One column. A DC's row has the flask, which fills and then becomes a tick or a cross, and a progress line along its bottom. */
 .sync-body { display: grid; gap: 14px; padding: 24px var(--side, 44px) 48px; }
 .sync-body > .gcard { margin-top: 0; }
 #page-sync .grow { flex: 1; }
@@ -32,8 +30,7 @@
 .sy-info svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: #F2BE6B; }
 .sy-info b { color: #fff; }
 
-/* The lists are grids (grid.js), each with its bar. A row for each domain controller and Microsoft 365: the flask before
-   the name, the state's words, and the line along the row's foot. */
+/* The lists are grids (grid.js), each with its bar. One row per DC and for Microsoft 365: the flask before the name, the state in words, and the line along the row's bottom. */
 .sy-card > .gbar { padding-block: 0; }
 .sy-dcs .tr { position: relative; }
 .sy-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -45,7 +42,7 @@
 [data-s="ok"] .sy-lab { color: #C9CCDA; }
 [data-s="bad"] .sy-lab { color: #FF8D9B; }
 
-/* The flask: the liquid rises with the part's progress, bubbles while it runs, then a tick or a cross takes its place. */
+/* The flask: the liquid rises with progress and bubbles while running, then a tick or a cross replaces it. */
 .sy-ind { position: relative; display: grid; flex: none; place-items: center; width: 24px; height: 24px; }
 .sy-ind > svg { position: absolute; transition: opacity .25s, transform .3s cubic-bezier(.3, 1.4, .5, 1); }
 .sy-ok, .sy-bad { width: 17px; height: 17px; opacity: 0; transform: scale(.4); }

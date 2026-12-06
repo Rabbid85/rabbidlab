@@ -1,16 +1,14 @@
-// Settings, Alerts: the alert rules (#settings/alerts), the notifications they go to (#settings/notifications) and every
-// alert that went (#settings/history). Also R.notes, the Send to drop-down sensors and links pick notifications with, and
-// the dialog that adds one. Alerts.cs and Channels.cs on the server.
+// Settings > Alerts: alert rules (#settings/alerts), notifications (#settings/notifications) and alert history (#settings/history). Also R.notes, the Send to drop-down used by sensors and links, and the add-notification dialog. Server side: Alerts.cs and Channels.cs.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, say, has: can, panel, listed: and, mins, section: sec, closeX } = R;
 
-  // --- Notifications: the list, their marks, and words for them ----------------------------------------------------------
+  // --- Notifications: list, icons and labels ---
 
   let notes = null; // /api/channels, once read, for people who may change alert settings
   const KIND = { email: 'Email', discord: 'Discord', teams: 'Teams', slack: 'Slack', ntfy: 'ntfy', webhook: 'Webhook', console: 'Console banner' };
   const KINDS = ['email', 'discord', 'teams', 'slack', 'ntfy', 'webhook'];
-  // Each kind's mark, small and in its colour: an envelope, Discord's own logo, Teams' T, Slack's hash, ntfy's bubble, a link.
+  // Icon per kind, small and coloured: envelope, Discord logo, Teams T, Slack hash, ntfy bubble, link.
   const MARK = {
     email: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7.5 8 5.5 8-5.5"/></svg>',
     discord: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189z"/></svg>',
@@ -18,7 +16,7 @@
     slack: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M9.5 4v16M14.5 4v16M4 9.5h16M4 14.5h16"/></svg>',
     ntfy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-4 3v-3a2 2 0 0 1-2-2z"/><path d="m8 8.5 2.5 2-2.5 2M12.5 12.5h3.5"/></svg>',
   };
-  // The console's own banner (Banners.cs): a siren. It is always in the list, and is not one to add, edit or delete.
+  // The console banner (Banners.cs): a siren. Always listed; can't be added, edited or deleted.
   MARK.console = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18v-5a5 5 0 0 1 10 0v5M4 21h16M12 3v2M4.4 6.4l1.4 1.4M19.6 6.4l-1.4 1.4"/></svg>';
   const mark = (k) => MARK[k] || svg('link');
   // What sends it, as a tag: Gmail, Mail server, Microsoft 365, Webhook or Topic.
@@ -38,9 +36,7 @@
     return notes;
   };
 
-  // Send to: the picked notifications as chips on a button, and a menu of them all by kind to tick, with a line to add one.
-  // picked is changed in place; then() runs after every change. only: one kind, such as email, for what goes only that way.
-  // fixed: gives { ids, why }, the channels that get it whatever is picked (an alert's severity): ticked, locked, and saying why.
+  // Send to: picked notifications as chips on a button, plus a menu of all of them to tick. picked is changed in place; then() runs after each change. only: one kind (e.g. email). fixed: { ids, why } for channels that always get it.
   let pickers = 0;
   const pick = (host, picked, then = () => {}, only = '', fixed = null) => {
     const n = ++pickers;
@@ -87,7 +83,7 @@
   // open: a channel's own window from another page (the Alerts page), or a new one's when there is no id.
   R.notes = { load, list: () => notes, name: (id) => named(id)?.name || '', words, mark, pick, open: async (id) => { if (!notes) await load(); return openNotify(id ? named(id) : null); } };
 
-  // --- Add a notification, or change one ----------------------------------------------------------------------------------
+  // --- Add or edit a notification ---
 
   const SUB = { email: 'Gmail or a mail server', discord: 'A channel webhook', teams: 'A Workflows webhook', slack: 'An incoming webhook', ntfy: 'Push notifications to your phone', webhook: 'JSON to any URL' };
   const HOOK = {
@@ -283,7 +279,7 @@
     });
   });
 
-  // --- Settings, Notifications: every notification channel in a grid; a row opens the side panel --------------------------------
+  // --- Settings > Notifications: every channel in a grid; a row opens the side panel ---
 
   // A time as the list says it: Today 6:20 PM, Yesterday 9:14 PM, or Nov 3, 6:20 PM.
   const day = (d) => {
@@ -469,9 +465,8 @@
     drawNotes();
   });
 
-  // --- Settings, Alert rules: every alert in one list, each with its alert type, or Don't alert ---------------------------------
-  // The rules here (Alerts.cs) and the alerts on the Alerts page (EventAlerts.cs) side by side: picking an alert type turns an
-  // alert on and sends it there; Don't alert turns it off. A thing that can happen with no alert yet gets one when it's given a type.
+  // --- Settings > Alert rules: every alert in one list, each with its alert type or Don't alert ---
+  // Rules from Alerts.cs and alerts from the Alerts page (EventAlerts.cs) side by side. Picking an alert type turns an alert on; Don't alert turns it off. An event with no alert yet gets one when given a type.
 
   let rules = null; // /api/alerts: { now: { rules, types, startType, quiet }, counts, gather }
   let events = null; // /api/event-alerts: { events, rules, ... }
@@ -534,8 +529,7 @@
   const plainFor = (r, e) => !r.about && !r.conditions.length && r.times === e.times;
   const typeOf = (id) => rules?.now.types.find((t) => t.id === id);
 
-  // Every alert as a row: src rule (Alert rules), event (an alert on the Alerts page), new (no alert yet) or none (can't be detected).
-  // type: an alert type's id, none (Don't alert), own (its own notifications, from before), each (each sensor's), null (not available).
+  // Every alert as a row. src: rule (Alert rules), event (Alerts page), new (no alert yet) or none (can't be detected). type: an alert type id, none (Don't alert), own (its own notifications, legacy), each (per sensor) or null (not available).
   const items = () => {
     if (!rules) return [];
     const out = [];
@@ -578,7 +572,7 @@
     const to = ids.map(named).filter(Boolean);
     return to.length ? to.map(chip).join('') : '<span class="np-chip none">No notifications</span>';
   };
-  // The alert type list: Don't alert, every alert type, and New alert type…; a rule set per sensor or not detected says so instead.
+  // Alert type select: Don't alert, every alert type, New alert type. A per-sensor rule or an undetectable event shows text instead.
   const typeSel = (it) => {
     if (it.type === null) return `<span class="muted" data-tip="${esc(it.why || 'Not available yet.')}">Not available</span>`;
     if (it.type === 'each') return `<span class="muted">${typeWord(it)}</span>`;
@@ -675,7 +669,7 @@
     }
     drawRules();
   };
-  // Gives alerts an alert type (turning them on), or Don't alert (turning them off). A thing with no alert yet gets one.
+  // Gives alerts an alert type (on) or Don't alert (off). An event with no alert yet gets one.
   const assign = async (list, type) => {
     const on = type !== 'none';
     // An alert type goes on the alerts that have one; Its own notifications turns on an alert of the Alerts page.
@@ -706,7 +700,7 @@
     if (sel.value !== it.type) assign([it], sel.value);
   };
 
-  // The side panel: an alert, with its trigger, its alert type and a preview of it arriving; or an alert type with what uses it.
+  // Side panel: an alert with its trigger, alert type and a preview of it arriving, or an alert type with what uses it.
   const preview = (it) => `<div class="ar-msg"><span class="ar-av" aria-hidden="true">RL</span><div class="ar-mbody">`
     + `<p class="ar-mwho"><b>${esc(R.app())}</b><i>App</i><time>${esc(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</time></p>`
     + `<div class="ar-mcard ${esc(it.sev)}"><p class="ar-mtag">${SEV[it.sev] || ''}</p><p class="ar-mtitle">${esc(it.name)}</p><p class="ar-mline">${esc(it.trigger)}</p><p class="ar-mfoot">${esc(R.app())}</p></div></div></div>`;
@@ -918,7 +912,7 @@
     if (e.target.closest('[data-type-add]')) openType(null);
   });
 
-  // An alert type: its name, how long down before the alert, reminders, the all-clear, where it goes, and whether new ones start with it.
+  // An alert type: name, delay before alerting, reminders, all-clear, destinations, and whether it is the default.
   let editingType = null; // { id, vals, then }
   const drawType = () => {
     const v = editingType.vals;
@@ -979,7 +973,7 @@
   });
   R.alertTypes = { open: (t, then) => openType(t, then) };
 
-  // --- Settings, Alert history: every alert, where it went, and whether it got there --------------------------------------------
+  // --- Settings > Alert history: every alert, where it went, and whether it arrived ---
 
   let histDays = 7;
   let histFailed = false;
@@ -1040,7 +1034,7 @@
     histTimer = setTimeout(loadHistory, 250);
   });
 
-  // --- Showing the pages -----------------------------------------------------------------------------------------------------
+  // --- Showing the pages ---
 
   document.addEventListener('rabbidlab:show', async (e) => {
     if (e.detail[0] !== 'settings' || !can('sensors.alerts')) return;

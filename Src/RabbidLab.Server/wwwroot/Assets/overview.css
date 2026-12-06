@@ -1,17 +1,10 @@
-/* The banners. Overview's (.ovb): a rounded panel with the night scene (scene.js) behind it, one line of words across it at the top or
-   the bottom (ovinfo.js), and a glass strip along the bottom with the numbers and, at its end, the buttons. It has
-   a fixed height and nothing on it changes size when an update comes in, so it never moves. Every other page's (.hero) is
-   a smaller one of the same, further down. Their edges are the page's edges (--side, console.css), so every page's tabs
-   and lists line up with them ("Align all pages with borders"). */
+/* The banners. Overview's (.ovb): the night scene (scene.js), one line of text (ovinfo.js), and a glass strip with numbers and buttons. Fixed height. Other pages' (.hero) is a smaller version. Edges align with the page (--side). */
 .ovb, .hero { position: relative; isolation: isolate; margin: 20px var(--side) 0; overflow: hidden;
   border: 1px solid rgb(255 255 255 / .08); border-radius: 18px; background: #07071a; }
 .ovb { height: 580px; }
-/* Its box is a size container, so what the graphics card moves by a distance can say it in the drawing's units: --u is
-   one unit in pixels (the drawing is 3200 wide and 600 tall, 300 on the lower banners, and fills the box). */
+/* The art box is a size container, so GPU-moved distances can be given in drawing units: --u is one unit in pixels (the drawing is 3200 x 600, 300 tall on the lower banners, and fills the box). */
 .ovb-art, .hero-art { position: absolute; inset: 0; z-index: -1; container-type: size; }
-/* Zoomed out on a narrower window (scene.js bandOf): the picture's box lower at the banner's foot, the same sky carried on
-   above it (its colours are on the page's root), the drawing free to paint past its top for the sky's gradient, its stars
-   and the moon's glow, and the grain and the shades laid over the whole banner as before. */
+/* Zoomed out on a narrower window (scene.js bandOf): the picture's box sits lower at the banner's foot with the same sky continued above it (its colours are on :root). The drawing may paint past its top for the sky gradient, stars and moon glow; the grain and shades still cover the whole banner. */
 .ovb-art.ovs-low { top: var(--ovs-band, 0px); }
 /* The sky stops at the border: under it, a bright sky showed as a line all round the banner. */
 .ovb:has(> .ovs-low) { background: var(--sk-sky0, #03030c); background-clip: padding-box; }
@@ -20,13 +13,10 @@
 .ovs-flat .ovb-art.ovs-low { top: 0; }
 /* The gradients and blurs the scenes share (scene.js), in a drawing that takes no room. */
 .ovs-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
-/* A faint grain over the scene, so its fades show no steps; kept out of the drawing so its moving parts never redraw it. */
+/* A faint grain over the scene so its gradients don't band. Kept outside the drawing so moving parts never repaint it. */
 .ovb-art::before, .hero-art::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: .05; mix-blend-mode: overlay;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-/* Solid under the strip, so no moonlight glows up through its glass. The words are white at every time of day ("This
-   should also be in white, no?"), so each has a soft shade behind it: a band along the top for what stands there (the
-   line, or the quote when the line is at the bottom), the bottom left corner for the quote at the foot, and a band right
-   across for the line at the bottom. The top band is the sky's own shade, which is pale under a pale colour's dark words. */
+/* Solid under the strip so no moonlight shows through its glass. The text is white at every time of day, so each piece has a soft shade behind it: a band at the top, the bottom left corner for the quote, a full band for the bottom line. */
 .ovb-art::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
   --solid: linear-gradient(0deg, rgb(7 7 22) 0 84px, transparent 92px);
   --top: linear-gradient(180deg, color-mix(in srgb, var(--sk-shade, #070716) 52%, transparent), color-mix(in srgb, var(--sk-shade, #070716) 24%, transparent) 64px, transparent 136px);
@@ -37,10 +27,7 @@
 .ovb[data-line="bottom"] .ovb-art::after { background: var(--foot); }
 .ovb[data-line="bottom"][data-quote="on"] .ovb-art::after { background: var(--foot), var(--top); }
 
-/* The words (ovinfo.js): one line across the banner, the lab's name with its own line at the left and the date, the time
-   and the weather at the right. At the top it stands on the sky, on the band there, in the sky's own word colour (white, or dark on a pale
-   colour); at the bottom it is white on its band. The time opens the banner's settings and the weather the next
-   hours, so the banner has no chip. */
+/* The text (ovinfo.js): one line with the lab's name at the left and the date, time and weather at the right. At the top it uses the sky's text colour; at the bottom it is white on its band. */
 .ovw-line { position: absolute; left: 48px; right: 48px; top: 26px; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 32px;
   color: var(--sk-text, #fff); transition: color 2.4s ease; }
 .ovw-lab { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
@@ -60,8 +47,7 @@
 .ovw-ic { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .ovw-wx .chev { width: 15px; height: 15px; color: var(--sk-lead, #C9CCDA); transition: transform .2s ease, color 2.4s ease; }
 .ovw-wx[aria-expanded="true"] .chev { transform: rotate(180deg); }
-/* The next hours: black glass on a layer behind them, popping in under the weather where it is. The menus' style when the
-   lab set one (style.js). */
+/* Hourly forecast: black glass on a layer behind it, popping in under the weather. Uses the menus' style if the lab set one (style.js). */
 .ovw-pop { position: absolute; right: 0; top: calc(100% + 16px); z-index: 4; isolation: isolate; width: 300px; padding: 16px 18px; border: 1px solid rgb(255 255 255 / .05); border-radius: 14px; color: #fff;
   transform-origin: 100% 0; animation: ovw-pop .22s ease backwards; }
 .ovw-pop[hidden] { display: none; }
@@ -76,16 +62,14 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 .ovw-rows .ovw-ic { width: 20px; height: 20px; }
 .ovw-rows b { font-weight: 700; font-variant-numeric: tabular-nums; }
 .ovw-pop > button { width: 100%; margin-top: 12px; justify-content: center; }
-/* The quote of the day: its words, then who said them, quieter. At the foot it is the picture's only words there, white
-   on the corner's shade. */
+/* Quote of the day: the text, then the author, quieter. At the foot it is the only text there, white on the corner's shade. */
 .ovw-quote { position: absolute; left: 48px; bottom: 116px; z-index: 3; max-width: 620px; margin: 0; color: #fff; font-size: 16px; font-style: italic; line-height: 1.45; }
 .ovw-quote[hidden] { display: none; }
 .ovw-quote q { quotes: "\201C" "\201D"; }
 .ovw-quote cite { margin-left: 10px; color: #D6D9E6; font-size: 13.5px; font-style: normal; font-weight: 600; white-space: nowrap; }
 .ovw-quote cite::before { content: "\2014\00a0"; }
 .ovw-quote cite:empty { display: none; }
-/* The line at the bottom, just over the strip: white on its band, the hours opening upward, and the quote alone at the
-   top in the sky's own colours. */
+/* Line at the bottom, just above the strip: white on its band, the forecast opening upward, and the quote alone at the top in the sky's colours. */
 .ovb[data-line="bottom"] .ovw-line { top: auto; bottom: 104px; color: #fff; }
 .ovb[data-line="bottom"] :is(.ovw-lab p, .ovw-wx .chev) { color: #D6D9E6; }
 .ovb[data-line="bottom"] .ovw-pop { top: auto; bottom: calc(100% + 16px); transform-origin: 100% 100%; }
@@ -97,13 +81,10 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 /* The other pages' words fade to their new colour with the sky. */
 :is(.hero-title, .hero-lead) { transition: color 2.4s ease; }
 
-/* The strip: the numbers with a thin line between each, each a fixed width so a changing number moves nothing, and the
-   buttons at its end. Every banner has the same one. */
+/* The strip: the numbers with a thin divider between them, each a fixed width so a changing number moves nothing, and the buttons at the end. Same on every banner. */
 .ovb-strip, .hero-row { isolation: isolate; display: flex; align-items: center; gap: 24px; padding: 0 48px; border-top: 1px solid rgb(255 255 255 / .06); }
 .ovb-strip { position: absolute; inset: auto 0 0; z-index: 1; height: 84px; }
-/* Its glass is black over the solid band under it (.ovb-art::after, and the lower banners' own .hero-row), so there is
-   nothing for a blur to blur. Only a narrow window's taller strip, which reaches above the band, has the scene behind it.
-   The blur was worked out again for every frame the scene moved, to show a plain colour. */
+/* The strip's glass is black over the solid band under it, so there is nothing to blur. A backdrop blur was being recomputed every frame the scene moved, just to show a plain colour. */
 .ovb-strip::before, .hero-row::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(0 0 0 / .52); }
 @media (max-width: 1100px) { .ovb-strip::before { backdrop-filter: blur(22px); } }
 .ovb-nums, .hero-stats { display: flex; }
@@ -114,7 +95,7 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 .ovb-nums b .sk-num, .hero-stats b .sk-num { width: 64px; height: 20px; vertical-align: top; }
 .ovb-nums span, .hero-stats span { color: #A9ADC2; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .ovb-btns { display: flex; flex-wrap: nowrap; gap: 10px; margin-left: auto; }
-/* The console's own button size. The main one keeps one width through Check, Checking and Install, so nothing beside it moves. */
+/* The console's standard button size. The main one keeps one width through Check, Checking and Install so nothing beside it moves. */
 .ovb-btns :is(button, .button) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px;
   border-radius: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .ovb-btns svg { width: 15px; height: 15px; }
@@ -126,8 +107,7 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 /* A narrow window: the banner grows to fit, the strip's buttons under its numbers. */
 @media (max-width: 1100px) {
   .ovb { display: flex; flex-direction: column; justify-content: flex-end; height: auto; min-height: 520px; }
-  /* The line wraps: the name, then the date, the time and the weather under it. What is at the foot goes in the flow
-     over the strip, which is as tall as its buttons make it there. */
+  /* The line wraps: name, then date, time and weather under it. What is at the foot flows above the strip, which is as tall as its buttons make it. */
   .ovw-line { left: 32px; right: 32px; top: 22px; flex-wrap: wrap; gap: 10px 24px; }
   .ovw-lab { flex-wrap: wrap; gap: 2px 14px; }
   .ovw-end { flex-wrap: wrap; gap: 8px 20px; }
@@ -147,29 +127,26 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
   .ovb-btns { flex-wrap: wrap; }
 }
 
-/* Every other page's banner: Overview's at the height the banners have always had. The title and its line at the foot on the
-   left, then the same strip with the page's numbers and, at its end, the page's own buttons (the .cmdbar, console.css).
-   Always this height, unless the window is too narrow for the strip on one line: then the buttons go under the numbers. */
+/* Every other page's banner: title and tagline at the bottom left, then the same strip with the page's numbers and buttons (.cmdbar, console.css). Fixed height unless the window is too narrow for the strip on one line. */
 .hero { display: flex; flex-direction: column; justify-content: flex-end; min-height: 270px; }
 .hero-art::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
   background: radial-gradient(ellipse 60% 110% at 0% 100%, color-mix(in srgb, var(--sk-shade, #070716) 75%, transparent), color-mix(in srgb, var(--sk-shade, #070716) 35%, transparent) 55%, transparent 85%); }
-/* By day the picture is bright and the words are white, so the shade is deeper there and runs right along the foot. */
+/* By day the picture is bright and the text is white, so the shade is deeper and runs along the whole foot. */
 :root[data-sky="day"] .hero-art::after { background: linear-gradient(0deg, color-mix(in srgb, var(--sk-shade, #070716) 64%, transparent) 0 84px, color-mix(in srgb, var(--sk-shade, #070716) 34%, transparent) 172px, transparent 250px),
   radial-gradient(ellipse 60% 110% at 0% 100%, color-mix(in srgb, var(--sk-shade, #070716) 62%, transparent), transparent 82%); }
-/* The room over the title keeps the sky open, so a strip on two lines makes the banner taller, not the scene shorter. */
+/* The space above the title keeps the sky open, so a two-line strip makes the banner taller, not the scene shorter. */
 .hero-title { margin: 86px 48px 0; color: var(--sk-text, #fff); font: 800 44px/1.04 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.04em; }
-/* The line under the title: always one line, so a longer one never makes the banner taller; cut short with … only where the
-   window is too narrow. */
+/* The line under the title is always one line, so a longer one never makes the banner taller. Truncated only when the window is too narrow. */
 .hero-lead { max-width: 1000px; margin: 6px 48px 22px; overflow: hidden; color: var(--sk-lead, #C9CCDA); font-size: 15px; line-height: 1.5; white-space: nowrap; text-overflow: ellipsis; }
 .hero-lead b { color: var(--sk-text, #fff); font-weight: 650; }
 /* Back to the page you came from, at the top left over the sky, on Overview's banner too. */
 :is(.ovb, .hero) > .backlink { position: absolute; top: 20px; left: 48px; margin: 0; }
-/* Solid under the strip's glass, as on Overview, so no moonlight shows up through it. A long label widens its number. */
+/* Solid under the strip's glass, as on Overview, so no moonlight shows through. A long label widens its number. */
 .hero-row { position: relative; flex-wrap: wrap; row-gap: 12px; min-height: 84px; padding-block: 14px; background: rgb(7 7 22); }
 .hero-stats > div { width: auto; min-width: 150px; }
 .hero-stats > div:first-child { width: auto; min-width: 122px; }
 .hero-row > .cmdbar { margin-left: auto; }
-/* Less room: the numbers only as wide as they are, and View without its word, so the buttons still fit beside them. */
+/* Less room: numbers only as wide as needed and View without its label, so the buttons still fit beside them. */
 @media (max-width: 1500px) {
   .hero-stats > div { min-width: 0; padding: 0 22px; }
   .hero-stats > div:first-child { min-width: 0; padding-left: 0; }
@@ -185,9 +162,7 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
   .hero-row > .cmdbar { flex-wrap: wrap; margin-left: 0; }
 }
 
-/* The scene. Every colour comes from a --sk-* variable on the page, which scene.js sets from the time of day (dawn, the day
-   with the sun, dusk, night) and the holiday. Without one, it falls back to the night drawn from the accent: deep, low
-   colours, each layer of land darker the nearer it is. */
+/* The scene. Every colour comes from a --sk-* variable that scene.js sets from the time of day (dawn, day, dusk, night) and the holiday. Without one it falls back to the accent-based night: deep colours, each layer of land darker the nearer it is. */
 .ovs { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* The monsters' stage takes its colours from the same ones (monsters.js). */
 .ovs, .ovm-layer, .wx-gales {
@@ -210,7 +185,7 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 .ovs-star { fill: #fff; fill-opacity: var(--sk-star, 1); }
 .ovs-sheen { fill: var(--sk-glint, color-mix(in srgb, var(--accent) 25%, #e4deff)); opacity: .09; }
 .ovs-glint { fill: var(--sk-glint, #EEEAFF); }
-/* The moon, or by day the sun: its colours, its seas (none on the sun), its halo and its soft edge. No shooting star by day. */
+/* The moon, or the sun by day: colours, seas (none on the sun), halo and soft edge. No shooting star by day. */
 #ovs-moonfill stop:nth-child(1) { stop-color: var(--sk-moon0, #fbfaff); }
 #ovs-moonfill stop:nth-child(2) { stop-color: var(--sk-moon1, #f0ecff); }
 #ovs-moonfill stop:nth-child(3) { stop-color: var(--sk-moon2, #d9d2f4); }
@@ -221,10 +196,7 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 /* As the time of day changes, the colours fade into the next over a couple of seconds. */
 .ovs :is(stop, path, rect, circle, ellipse, polyline) { transition: fill 2.4s ease, stop-color 2.4s ease, stroke 2.4s ease, fill-opacity 2.4s ease; }
 .ovs :is(.ovs-seas, .ovs-halo, .ovs-rimglow) { transition: fill 2.4s ease, opacity 2.4s ease; }
-/* The moon, or the sun, with its halo and rays: a drawing of its own between the sky and the hills, which the graphics
-   card moves, so it sets behind the hills and rises (scene.js paint). --disc: how far below the moon's place it is, in
-   Overview's units (--disc-low on the lower banners), and how long and how it gets there. It becomes the other while it
-   is out of sight, so its own colours change at once; its light on the water goes out while it is down (.ovs-set). */
+/* The moon or sun with halo and rays: its own drawing between the sky and the hills, moved by the GPU so it sets and rises (scene.js paint). --disc: how far below its position it is, in Overview's units (--disc-low on lower banners). */
 .ovs-disc { overflow: visible; transform: translateY(calc(var(--disc, 0) * var(--u))); transition: transform var(--disc-t, 0ms) var(--disc-e, ease); }
 .ovs-disc[data-size="low"] { transform: translateY(calc(var(--disc-low, 0) * var(--u))); }
 .ovs.ovs-disc * { transition: none; }
@@ -232,23 +204,18 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 .ovs .ovs-sheen { transition: opacity 1.4s ease, fill 2.4s ease; }
 .ovs-set .ovs-glint, .ovs-set .ovs .ovs-sheen { opacity: 0; transition-delay: .9s; }
 /* What moves: a few stars twinkle, a shooting star crosses now and then, the moonlight on the water shimmers. */
-/* Each is a drawing of its own on top of the scene (.ovs-live, scene.js) that is faded, stretched or moved whole; nothing
-   changes inside a drawing. What moves slowly is stepped by scene.js's beat (the stars, the moonlight, at Christmas the
-   bulbs); what moves fast is an animation here that runs only while it plays. --u is one of the drawing's units. */
+/* Each is its own drawing on top of the scene (.ovs-live, scene.js), faded, stretched or moved as a whole. Slow motion is stepped by scene.js's beat; fast motion is a CSS animation that only runs while playing. --u is one drawing unit. */
 .ovs-lives { position: absolute; inset: 0; pointer-events: none; }
 .ovs-live, .ovs-stage, .ovm-layer { --u: max(100cqw / 3200, 100cqh / 600); }
 :is(.ovs-live, .ovs-stage)[data-size="low"] { --u: max(100cqw / 3200, 100cqh / 300); }
 .ovs-live { pointer-events: none; will-change: transform, opacity; }
-/* Baked (bake.js): each drawing's picture, a canvas, in its drawing's place, and what twinkles and shimmers drawn on one
-   canvas from its own layers, which stay unseen for the beat to step. While it bakes, every colour is read as it ends and
-   every layer unstretched. */
+/* Baked (bake.js): each drawing as a canvas in its place, with twinkle and shimmer drawn on one canvas from their own layers, which stay hidden for the beat to step. While baking, colours are read at their end values and layers unstretched. */
 .ovs-bake { position: absolute; display: block; pointer-events: none; }
 .ovs.ovs-baked { display: none; }
 .ovs.ovs-unseen { visibility: hidden; will-change: auto; }
 .ovs-baking .ovs * { transition: none !important; }
 .ovs-baking :is(.ovs-tw, .ovs-shim, .ovs-twinkle) { transform: none !important; }
-/* A stage (scene.js): a box laid exactly as the drawing is, 3200 units by 600 (300 on the lower banners), and a sprite on
-   it, a small drawing of its own part of the picture (--x, --y, --w, --h in units). */
+/* A stage (scene.js): a box laid out exactly like the drawing, 3200 x 600 units (300 on the lower banners), holding sprites: small drawings of their own part of the picture (--x, --y, --w, --h in units). */
 .ovs-stage, .ovm-stage { position: absolute; right: 0; top: 50%; width: calc(3200 * var(--u)); height: calc(600 * var(--u)); margin-top: calc(-300 * var(--u)); pointer-events: none; }
 .ovs-stage[data-size="low"] { height: calc(300 * var(--u)); margin-top: calc(-150 * var(--u)); }
 .ovs-sprite { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); overflow: visible; }
@@ -256,24 +223,21 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 [data-away] * { animation-play-state: paused !important; }
 /* One beat's strokes of moonlight stretch together about the moon's column, 520 units in from the right. */
 .ovs-shim { transform-origin: calc(100% - 520 * var(--u)) 50%; }
-/* The shooting star's drawing flies the way its streak points (--fx, --fy from scene.js, which starts it): 420 units in
-   two thirds of a second, fading in and out as it goes, so it never stops in view. */
+/* The shooting star flies along its streak (--fx, --fy from scene.js, which starts it): 420 units in two thirds of a second, fading in and out, so it never stops in view. */
 .ovs-met { opacity: 0; }
 .ovs-met.ovs-go { animation: ovs-fly .66s linear both; }
 @keyframes ovs-fly { 0% { transform: translate(0, 0); opacity: 0; } 17% { opacity: 1; } 75% { opacity: .9; }
   100% { transform: translate(calc(var(--fx, 407.5) * var(--u)), calc(var(--fy, 101.6) * var(--u))); opacity: 0; } }
-/* Halloween (October 15 to 31) and Christmas (December 1 to 26) colour the scene through scene.js:
-   at night their own, at other times leaning the time of day their way. */
-/* Snow: each size of flake is a drawing of its own, its flakes drawn twice one banner's height apart, which slides down
-   one height and starts again. */
+/* Halloween (October 15 to 31) and Christmas (December 1 to 26) recolour the scene through scene.js: their own colours at night, a tint at other times of day. */
+/* Snow: each flake size is its own drawing with its flakes drawn twice, one banner height apart, sliding down one height and looping. */
 .ovs-snows { overflow: visible; fill: #fff; animation: ovs-fall 16s linear infinite; }
 .ovs-snows.ovs-f2 { animation-duration: 11s; } .ovs-snows.ovs-f3 { animation-duration: 7.5s; }
 .ovs-snows[data-size="low"] { animation-name: ovs-fall-low; }
+/* Rain or a storm at the lab: the Christmas snowfall stops (weather.js sets data-wx to the kind). */
+[data-wx^="rain"] > .ovs-lives > .ovs-snows, [data-wx^="storm"] > .ovs-lives > .ovs-snows { display: none; }
 @keyframes ovs-fall { from { transform: translateY(0); } to { transform: translateY(calc(600 * var(--u))); } }
 @keyframes ovs-fall-low { from { transform: translateY(0); } to { transform: translateY(calc(300 * var(--u))); } }
-/* The bats, on a stage: each on its own path past the moon (scene.js sets it), fading in and out at the ends, wings
-   flapping from the shoulders, bobbing as they fly. A bat is a point (its middle) that the graphics card flies, with its
-   body and wings drawn round it. */
+/* Bats, on a stage: each on its own path past the moon (set by scene.js), fading at the ends, wings flapping from the shoulders, bobbing in flight. A bat is a point (its centre) the GPU moves, with body and wings drawn around it. */
 .ovs-bat { position: absolute; left: 0; top: 0; fill: #07030b; opacity: 0; animation: ovs-bat var(--t) ease-in-out infinite; animation-delay: var(--d); }
 @keyframes ovs-bat {
   0% { transform: translate(calc(var(--x0) * var(--u)), calc(var(--y0) * var(--u))) scale(var(--s)); opacity: 0; }
@@ -293,8 +257,7 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 @keyframes ovs-bob { from { transform: translateY(calc(-2 * var(--u))); } to { transform: translateY(calc(2 * var(--u))); } }
 /* The monsters on Overview's banner (monsters.js). Hidden until each plays. */
 .ovm { opacity: 0; }
-/* Nessie: black whatever the banner, her eye catching the light; under the water a deeper shade of the lake's own colour,
-   faint, as if seen through it. She rises, glides 80 units in 24 s, and dives. */
+/* Nessie: black on any banner, with a highlight in her eye. Underwater she is a deeper shade of the lake's colour, faint. She rises, glides 80 units in 24 s, and dives. */
 .ovm-dark { fill: #07070d; }
 .ovm-eye { fill: var(--sk-rim, color-mix(in srgb, var(--accent) 30%, #cfc8ff)); } /* small and pale, by the snout */
 .ovm-eye circle { opacity: .9; }
@@ -302,16 +265,12 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 /* The monsters' stage (the engine's, above), in a box over the banner. */
 .ovm-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .ovm-clumps { position: absolute; inset: 0; will-change: transform; }
-/* Her own small drawing, 264 by 176 units, where she comes up (--x). It glides 88 units the way she faces and fades in and
-   out, and her neck, her rise and her flippers are drawn inside it, all stepped on the beat (monsters.js). */
+/* Her own small drawing, 264 x 176 units, placed where she surfaces (--x). It glides 88 units in the direction she faces and fades in and out; her neck, rise and flippers are drawn inside it, stepped on the beat (monsters.js). */
 .ovm-nessie { position: absolute; left: calc((var(--x, 2480) - 132) * var(--u)); top: calc(382 * var(--u)); width: calc(264 * var(--u)); height: calc(176 * var(--u));
   will-change: transform, opacity; }
-/* The runner, always there, out of sight behind the pines unless he's crossing between them, each outfit moving its own way
-   (monsters.js GAITS, which steps him on the beat). Each joint turns about its own point. */
+/* The runner: always there, hidden behind the pines unless crossing between them, each outfit with its own gait (monsters.js GAITS, stepped on the beat). Each joint rotates about its own point. */
 .ovm-runner.ovm-here { opacity: 1; }
-/* The strip of far shore he crosses, with a still mask that hides him behind the pines (monsters.js hideMask); where he
-   stands (--x) and which way he faces (--f); each joint's box at its place (--x, --y) and the piece in it, its joint at
-   its middle. */
+/* The strip of far shore he crosses, with a static mask that hides him behind the pines (monsters.js hideMask); his position (--x) and facing (--f); each joint's box at its position (--x, --y) with the piece in it, joint at its centre. */
 .ovm-band { position: absolute; left: calc(2204 * var(--u)); top: calc(392 * var(--u)); width: calc(827 * var(--u)); height: calc(50 * var(--u));
   -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
 .ovm-at { position: absolute; left: calc((var(--x, 2244) - 2204) * var(--u)); top: calc(42 * var(--u)); width: 0; height: 0; transform: scale(var(--f, .75), .75); }
@@ -321,10 +280,7 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 .ovm-piece.ovm-torso { left: calc(-20 * var(--u)); top: calc(-44 * var(--u)); width: calc(40 * var(--u)); height: calc(48 * var(--u)); }
 .ovm-fur { fill: color-mix(in srgb, var(--l4) 62%, #000); }
 .ovm-snowfur { fill: #eef3fa; stroke: #9fb0c8; stroke-width: .4; }
-/* The pines he hides behind: a shade darker than the shore's, dark on the snow at Christmas and lit then, mirrored in the
-   lake. They rustle while he's in there and shake hard when he bursts out or dives in, each pine from its foot, one a
-   moment after another. Each pine is a sprite, so a shake turns it without drawing anything again; a clump's mirror
-   image is the same pines, blurred, turned over about the water line. */
+/* The pines he hides behind: a shade darker than the shore, lit at Christmas, mirrored in the lake. They rustle while he is inside and shake when he bursts out. Each pine is a sprite, so a shake rotates it without repainting. */
 .ovm-clump { position: absolute; inset: 0; fill: color-mix(in srgb, var(--l4) 72%, #000); }
 .ovs-christmas .ovm-clump { fill: color-mix(in srgb, var(--sk-pines4, #0c1828) 82%, #000); }
 .ovm-lit { display: none; }
@@ -338,14 +294,13 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 @keyframes ovm-rustle { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(2.2deg); } 45% { transform: rotate(-1.8deg); } 70% { transform: rotate(1deg); } 86% { transform: rotate(-.4deg); } }
 @keyframes ovm-shake { 0%, 100% { transform: rotate(0); } 10% { transform: rotate(4.5deg) skewX(-2deg); } 24% { transform: rotate(-4deg) skewX(2deg); } 38% { transform: rotate(3.4deg); } 52% { transform: rotate(-2.6deg); } 66% { transform: rotate(1.6deg); } 80% { transform: rotate(-.8deg); } 92% { transform: rotate(.3deg); } }
 @media (prefers-reduced-motion: reduce) { .ovs *, .ovs-live, .ovs-stage *, .ovm-layer * { animation: none !important; } }
-/* A solid colour in place of the scene (the sky's window, Solid): only the colour. Nothing of the drawing is laid out, so
-   nothing moves ("solid color which turns off the animations"); no grain, and no shade behind the words (scene.js). */
+/* Solid colour instead of the scene (the sky dialog's Solid): just the colour. None of the drawing is laid out, so nothing animates; no grain and no shade behind the text (scene.js). */
 .ovs-flat :is(.ovb-art, .hero-art) > * { display: none; }
 .ovs-flat :is(.ovb-art, .hero-art) { background: var(--sk-flat); }
 .ovs-flat :is(.ovb-art, .hero-art)::before { display: none; }
 /* The sky's window (sky.js): what each row is on the left, its choices in a line on the right. */
 .sky-dialog { width: min(980px, calc(100vw - 32px)); }
-/* The banner changes behind it as you pick, so the page behind is neither blurred nor much dimmed, whatever the windows' style. */
+/* The banner changes behind the dialog as you pick, so the page behind is neither blurred nor much dimmed, whatever the dialog style. */
 #sky-dialog::backdrop { background: rgba(5, 6, 10, .3); backdrop-filter: none; }
 .sky-form { display: grid; gap: 22px; margin-top: 22px; }
 .sky-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: start; gap: 12px; }
@@ -362,7 +317,7 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 .set-area .sky-row { grid-template-columns: 190px minmax(0, 1fr); padding: 18px 0; }
 .set-area .sky-row + .sky-row { border-top: 1px solid var(--line); }
 .set-area .sky-row > span { color: #fff; font-size: 15px; }
-/* The monsters, a line each (monsters.js): how often as a drop-down, the four times of day as small buttons; pressed is on. */
+/* The monsters, one line each (monsters.js): frequency as a drop-down, the four times of day as small toggle buttons. */
 .mon-list .ds-row + .ds-row { border-top: 1px solid var(--line); }
 .mon-list .ds-r select { width: 150px; }
 .mon-times { display: inline-flex; gap: 6px; }
@@ -375,7 +330,7 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
    graphics card moves whole. The fog's box lies over the monsters too, and under the shade behind the words and the strip. */
 .wx-overs { position: absolute; inset: 0; pointer-events: none; }
 .wx-front { z-index: 1; }
-/* The clouds' box fades in over the one before it when the clouds are laid again (the sun or moon moved, or the cover changed). */
+/* The clouds' box cross-fades over the previous one when clouds are re-laid (the sun or moon moved, or the cover changed). */
 .wx-clouds { transition: opacity 1.2s ease; }
 .wx-clouds.wx-in { animation: wx-in 1.2s ease both; }
 .wx-clouds.wx-out { opacity: 0; }
@@ -383,8 +338,7 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 /* The overcast: a dim wash down from the top of the sky, as dark as the cover says (--sk-oc). */
 .wx-oc0 { stop-color: var(--sk-occ, #14142a); }
 .wx-oc { opacity: var(--sk-oc, 0); transition: opacity 2s; }
-/* Clouds: one flat colour, a little see-through, lit toward the moon or the sun near it. The far ones are fainter. Each
-   sways slowly in place, or in wind is carried across the sky, fading in and out at the ends of its run. */
+/* Clouds: one flat colour, slightly transparent, lit toward the moon or sun when near it. Far ones are fainter. Each sways slowly in place, or in wind drifts across the sky, fading at the ends of its run. */
 .wx-cmA { stop-color: color-mix(in srgb, var(--sk-glow, #ddd5ff) 85%, color-mix(in srgb, var(--sk-cloudy, #3e3e66) 85%, var(--sk-occ, #10101f))); }
 .wx-cmB { stop-color: color-mix(in srgb, var(--sk-glow, #ddd5ff) 35%, color-mix(in srgb, var(--sk-cloudy, #3e3e66) 85%, var(--sk-occ, #10101f))); }
 .wx-cmC { stop-color: color-mix(in srgb, var(--sk-cloudy, #3e3e66) 85%, var(--sk-occ, #10101f)); }
@@ -393,8 +347,7 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 .wx-cloud.wx-windy { animation: wx-drift 16s linear infinite; animation-delay: var(--d, 0s); }
 .wx-windy .wx-cg { opacity: 1; }
 @keyframes wx-drift { 0% { transform: translateX(calc(-500 * var(--u))); opacity: 0; } 12%, 88% { opacity: 1; } 100% { transform: translateX(calc(1900 * var(--u))); opacity: 0; } }
-/* Rain: each sheet slides down one banner's height along the slant of its streaks and starts again. Light falls slower and
-   fainter, heavy faster. */
+/* Rain: each sheet slides down one banner height along the slant of its streaks and loops. Light rain is slower and fainter, heavy is faster. */
 .wx-rain { overflow: visible; fill: none; stroke: #c4cde8; stroke-width: 1.2; stroke-linecap: round; animation: wx-rain .9s linear infinite; }
 .wx-rain.wx-r2 { stroke-width: 1.5; animation-duration: .7s; } .wx-rain.wx-r3 { stroke-width: 1.9; animation-duration: .55s; }
 .wx-rain.wx-light { opacity: .7; animation-duration: 1.25s; } .wx-rain.wx-light.wx-r2 { animation-duration: .98s; } .wx-rain.wx-light.wx-r3 { animation-duration: .78s; }
@@ -405,10 +358,7 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 /* Fog: soft banks that drift slowly as one (stepped on the beat, as the clouds' sway is). */
 .wx-fog { overflow: visible; }
 .wx-fogbank { fill: var(--sk-fog, #b9b4d6); opacity: .42; }
-/* Lightning, on a stage (weather.js strikes it): a white core, a soft violet glow round it, thinner branches; the sky lit
-   round the strike; a faint wash over the whole banner. Every piece is a sprite the graphics card fades. The core and
-   each branch start hidden and are uncovered from the top: a box that hides what is outside it slides down into place
-   while the piece in it slides up as far, so the piece stays where it is. */
+/* Lightning, on a stage (triggered by weather.js): a white core, a violet glow, branches, and a faint wash over the banner. Each piece is a sprite the GPU fades. The core and branches are revealed from the top by a sliding clip box. */
 .wx-lt-wash, .wx-lt-strike, .wx-lt-bolt { position: absolute; inset: 0; }
 .wx-lt-wash { background: #fff; opacity: 0; }
 .wx-lt-sky { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); opacity: 0;
@@ -421,9 +371,7 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 .wx-lt-wipe > svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: wx-lt-in var(--t) steps(var(--n), end) var(--d, 0ms) both; }
 @keyframes wx-lt-box { from { transform: translateY(-100%); } }
 @keyframes wx-lt-in { from { transform: translateY(100%); } }
-/* Wind ("make the trees move"): the pines lean and bend in gusts, the big ones in front most. The far shore's pines and
-   the big pines are each a drawing of their own while it blows (weather.js), which the graphics card leans about the
-   shore line and about the banner's foot; the still ones under them are hidden. The pines the monsters hide in lean too. */
+/* Wind: the pines lean and bend in gusts, the big front ones most. While it blows the far shore's pines and the big pines are their own drawings (weather.js), leaned by the GPU; the still ones under them are hidden. */
 .wx-gust { overflow: visible; transform-origin: 50% calc(50% + 136 * var(--u)); animation: wx-gust 3.4s ease-in-out infinite; }
 .wx-gust[data-size="low"] { transform-origin: 50% calc(50% + 16 * var(--u)); }
 .wx-gale { overflow: visible; transform-origin: 50% 100%; animation: wx-gale 2.9s ease-in-out infinite; }

@@ -75,12 +75,7 @@ public sealed class NoPrintLog : IPrintLog
     public IReadOnlyList<string> Read(string host, string user, string password, string query, int most) => throw new PrintLogProblem("Print history can only be read when Rabbid Lab runs on Windows.");
 }
 
-/// <summary>
-/// The print queues of the printers the print servers share (PrintServers.cs): read as this server's computer account,
-/// kept a few seconds so many people watching cost one read, and changed as the service account, since changing other
-/// people's jobs takes Manage documents on the printer. The history comes from each server's PrintService log (event 307),
-/// read every few minutes as the service account and kept for the days picked in Settings (print-history.jsonl).
-/// </summary>
+/// <summary>Print queues of printers the print servers share (PrintServers.cs). Read as the computer account, changed as the service account. History comes from each server's PrintService log (event 307), kept in print-history.jsonl.</summary>
 public sealed class PrintQueues(IPrintQueueProbe probe, IPrintLog printLog, PrintServers servers, IServiceLogin service, DataFolder folder, TimeProvider clock,
     ILogger<PrintQueues> log)
 {
@@ -99,7 +94,7 @@ public sealed class PrintQueues(IPrintQueueProbe probe, IPrintLog printLog, Prin
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
-    /// <summary>A printer a server shares, by its share as the page has it; null when it isn't one (nothing else is ever asked).</summary>
+    /// <summary>A shared printer by its share name as the page has it. Null if it isn't a known one (nothing else is ever queried).</summary>
     public SharedPrinter? Find(string? share) => servers.Known().Printers.FirstOrDefault(p => string.Equals(p.Share, share?.Trim(), StringComparison.OrdinalIgnoreCase));
 
     public async Task<QueueRead> Read(SharedPrinter p)
@@ -469,7 +464,7 @@ public static class PrintQueuesApi
     }
 }
 
-/// <summary>A print server's spooler over the network: jobs read as this computer, changed signed in as the service account.</summary>
+/// <summary>A print server's spooler over the network: jobs are read as the computer account and changed as the service account.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsPrintQueueProbe : IPrintQueueProbe
 {

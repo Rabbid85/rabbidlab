@@ -3,10 +3,7 @@ using System.Text;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The setup code: setting Rabbid Lab up from another computer takes it, so not just anyone becomes the administrator.
-/// It is in setup-code.txt in the data folder, in the server's log, and printed by --setup-code.
-/// </summary>
+/// <summary>Setup code: required to set Rabbid Lab up from another computer, so not just anyone becomes the administrator. Found in setup-code.txt in the data folder, in the server log, and printed by --setup-code.</summary>
 public sealed class SetupCode(DataFolder folder, Accounts accounts, TimeProvider clock)
 {
     public const string Header = "X-Rabbid-Lab-Setup";

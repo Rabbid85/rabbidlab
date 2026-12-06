@@ -58,11 +58,7 @@ public sealed class LdapRefused(int code, string said) : Exception(said)
     public int Code { get; } = code;
 }
 
-/// <summary>
-/// A connection to Active Directory signed in as one account, for reading and changing it. Windows: Kerberos or NTLM,
-/// signed and sealed, so passwords can be set without a certificate. Docker and Linux: LDAPS, then StartTLS, then plain
-/// LDAP, which can read and change everything except passwords.
-/// </summary>
+/// <summary>An LDAP connection to AD bound as one account, for reads and writes. Windows: Kerberos or NTLM, signed and sealed, so passwords can be set without a cert. Docker and Linux: LDAPS, then StartTLS, then plain LDAP (everything except passwords).</summary>
 public interface ILdap : IDisposable
 {
     string BaseDn { get; }
@@ -97,7 +93,7 @@ public interface ILdap : IDisposable
     /// <summary>What's directly inside an object (one level down).</summary>
     Task<List<LdapRow>> FindChildren(string dn, string[] attributes, int limit, CancellationToken stop);
 
-    /// <summary>Who the server says is signed in (RFC 4532; Active Directory answers u:DOMAIN\name), or null when it won't say.</summary>
+    /// <summary>Who the server says is bound (RFC 4532; AD answers u:DOMAIN\name). Null if it won't say.</summary>
     Task<string?> WhoAmI(CancellationToken stop);
 }
 
@@ -120,7 +116,7 @@ public static class Ldap
     // A domain's NetBIOS name never changes, so it's read once per base DN.
     private static readonly ConcurrentDictionary<string, string> NetBiosNames = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Signed in as the account, or null when its password is wrong. DirectoryProblem when the domain can't be reached.</summary>
+    /// <summary>Binds as the account. Null if the password is wrong. Throws DirectoryProblem if the domain can't be reached.</summary>
     public static async Task<ILdap?> Open(string domain, string host, string username, string password, CancellationToken stop)
     {
         var name = username.Trim();
@@ -133,7 +129,7 @@ public static class Ldap
             : await ManagedLdap.Open(domain, host, name.Contains('\\') || name.Contains('@') ? name : $"{name}@{domain}", password, stop);
     }
 
-    /// <summary>Connected without an account: as this computer (Windows) or anonymously (elsewhere). Null when this computer can't sign in there.</summary>
+    /// <summary>Connects with no account: as the computer (Windows) or anonymously (elsewhere). Null if this computer can't bind there.</summary>
     public static async Task<ILdap?> OpenAnonymous(string domain, string host, CancellationToken stop) =>
         OperatingSystem.IsWindows()
             ? await Task.Run(() => WindowsLdap.Open(domain, host, "", null), stop)
@@ -143,10 +139,7 @@ public static class Ldap
     public static async Task<byte[]?> ReadDacl(this ILdap ldap, string dn, CancellationToken stop) =>
         (await ldap.Find(dn, "(objectClass=*)", false, ["nTSecurityDescriptor"], 1, stop)).FirstOrDefault()?.Bytes("nTSecurityDescriptor");
 
-    /// <summary>
-    /// The account that signed in, found by who the server says it is, not by what was typed: OTHER\bob from a trusted
-    /// domain isn't this domain's bob. Null when it isn't a person here. DirectoryProblem when it's another domain's account.
-    /// </summary>
+    /// <summary>The account that bound, found from who the server says it is, not what was typed: OTHER\bob from a trusted domain isn't this domain's bob. Null if it isn't a user here. Throws DirectoryProblem for another domain's account.</summary>
     public static async Task<LdapRow?> Bound(ILdap ldap, string typed, string[] attributes, CancellationToken stop)
     {
         async Task<LdapRow?> By(string attribute, string value) =>
@@ -175,7 +168,7 @@ public static class Ldap
         return slash > 0 && slash < id.Length - 1 ? (id[..slash], id[(slash + 1)..]) : null;
     }
 
-    /// <summary>The domain's NetBIOS name (AMW for amw.com), from its crossRef in the configuration partition. Null when it can't be read.</summary>
+    /// <summary>The domain's NetBIOS name (AMW for amw.com), from its crossRef in the Configuration partition. Null if unreadable.</summary>
     private static async Task<string?> NetBios(ILdap ldap, CancellationToken stop)
     {
         if (NetBiosNames.TryGetValue(ldap.BaseDn, out var known))
@@ -305,7 +298,7 @@ public static class Ldap
         (e is LdapException { LdapErrorMessage: { Length: > 0 } said } ? said
             : Chain(e).LastOrDefault(x => x is not LdapException)?.Message ?? e.Message).Trim().TrimEnd('\0', '.');
 
-    // --- Windows: System.DirectoryServices.Protocols with Negotiate ------------------------------------------------
+    // --- Windows: System.DirectoryServices.Protocols with Negotiate ---
 
     private sealed class WindowsLdap(Protocols.LdapConnection ldap, string baseDn) : ILdap
     {
@@ -455,7 +448,7 @@ public static class Ldap
             })];
         }
 
-        /// <summary>One request and its answer. A search cut short at the size limit gives what it has; one whose root isn't there gives null.</summary>
+        /// <summary>Sends one request. A search cut at the size limit returns what it has; a missing search base returns null.</summary>
         private Protocols.DirectoryResponse? Ask(Protocols.DirectoryRequest request, string doing)
         {
             try
@@ -512,7 +505,7 @@ public static class Ldap
         public void Dispose() => ldap.Dispose();
     }
 
-    // --- Docker and Linux: the managed client ----------------------------------------------------------------------
+    // --- Docker and Linux: the managed client ---
 
     private sealed class ManagedLdap(LdapConnection ldap, string baseDn, bool secure) : ILdap
     {
@@ -527,7 +520,7 @@ public static class Ldap
 
         public bool Encrypted { get; } = secure;
 
-        /// <summary>Connected over LDAPS, else StartTLS, else plain LDAP, and signed in when there's an account. Null when the password is wrong.</summary>
+        /// <summary>Connects over LDAPS, else StartTLS, else plain LDAP, and binds if an account is given. Null if the password is wrong.</summary>
         public static async Task<ILdap?> Open(string domain, string host, string? bindAs, string? password, CancellationToken stop)
         {
             string? problem = null;
@@ -744,7 +737,7 @@ public static class Ldap
             }
         }
 
-        /// <summary>What went wrong, as the rest of Rabbid Lab takes it: refused by the directory, or the connection gone. Null for anything else.</summary>
+        /// <summary>Maps an exception to what the rest of Rabbid Lab expects: refused by the directory, or connection lost. Null for anything else.</summary>
         private static Exception? Failed(Exception e) => e switch
         {
             LdapException { ResultCode: LdapException.ServerDown or LdapException.ConnectError or LdapException.LdapTimeout } => new DirectoryProblem($"Could not reach Active Directory: {Said(e)}."),

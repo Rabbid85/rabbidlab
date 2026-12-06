@@ -7,7 +7,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The weather on the banners: the lab's ZIP code, what a station's reading becomes, and asking the weather service.</summary>
+/// <summary>Weather on the banners: the lab's ZIP, what a station reading becomes, and calling the weather service.</summary>
 public sealed class WeatherTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-weather-" + Guid.NewGuid().ToString("N"));

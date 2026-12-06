@@ -11,7 +11,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>People workflows run by the real tools against a fake domain: fields filled in, steps in order, the first failure stopping the rest, and a run undone as one.</summary>
+/// <summary>People workflows run by the real tools against a fake domain: fields filled in, steps in order, first failure stops the rest, and a run undone as one.</summary>
 public sealed class PeopleWorkflowsTests : IDisposable
 {
     private const string Lab = "OU=Lab,DC=amw,DC=com";

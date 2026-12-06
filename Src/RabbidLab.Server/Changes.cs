@@ -6,21 +6,17 @@ using Microsoft.Extensions.Options;
 
 namespace RabbidLab.Server;
 
-/// <summary>What a change was made to: where it is now, its objectGUID when AD gave one, its name and kind (user, group, computer, ou, domain, other).</summary>
+/// <summary>The object a change was made to: current DN, objectGUID if known, name and kind (user, group, computer, ou, domain, other).</summary>
 public sealed record ChangedObject(string Dn, string? Guid, string Name, string Kind);
 
-/// <summary>
-/// How a step is put back. Kind: set (Attribute back to Was, while it still holds Now), bit (a userAccountControl Bit back
-/// to On), mustchange and cannotchange (that option back to On), groups (the object back into Add and out of Remove),
-/// members (Add and Remove back on the group), place (back to Rdn under Parent, while it is still at Now), restore (from the Recycle Bin).
-/// </summary>
+/// <summary>How to undo a step, by Kind: set (attribute back to Was if it still holds Now), bit (a userAccountControl bit), mustchange, cannotchange, groups (object's memberships), members (group's members), place (back to Rdn under Parent if still at Now), restore (from the Recycle Bin).</summary>
 public sealed record StepUndo(string Kind, string? Attribute = null, List<string>? Was = null, List<string>? Now = null, int Bit = 0, bool On = false,
     List<string>? Add = null, List<string>? Remove = null, string? Rdn = null, string? Parent = null);
 
 /// <summary>One part of a change: its name, its values before and after as shown, and how it's put back.</summary>
 public sealed record ChangeStep(string Label, List<string> Before, List<string> After, StepUndo? Undo = null);
 
-/// <summary>One Active Directory change Rabbid Lab made: who, when, the permission it took, what it changed and how to put it back.</summary>
+/// <summary>One AD change Rabbid Lab made: who, when, permission used, what changed and how to undo it.</summary>
 public sealed class Change
 {
     public string Id { get; set; } = "";
@@ -62,10 +58,7 @@ public sealed record ChangeView(string Id, DateTime At, string By, string? From,
 
 public sealed record UndoForm(List<string>? Ids);
 
-/// <summary>
-/// What one request changes in Active Directory. The directory tools note each step as they make it; the activity log
-/// entry for the request keeps it in the journal and points at it.
-/// </summary>
+/// <summary>What one request changes in AD. The directory tools record each step; the request's activity entry stores it in the journal and links to it.</summary>
 public sealed class ChangeNote(ChangeJournal journal, string permission, bool confirm)
 {
     private static readonly AsyncLocal<ChangeNote?> Now = new();
@@ -117,10 +110,7 @@ public sealed class ChangeNote(ChangeJournal journal, string permission, bool co
     }
 }
 
-/// <summary>
-/// The change journal: every Active Directory change Rabbid Lab made in the last 30 days, with the values before and after,
-/// one JSON line each in changes.jsonl in the data folder. A change marked undone is written again; the last line wins.
-/// </summary>
+/// <summary>Change journal: every AD change Rabbid Lab made in the last 30 days with before and after values, one JSON line each in changes.jsonl. An undone change is written again; the last line wins.</summary>
 public sealed class ChangeJournal(DataFolder folder, TimeProvider clock, ILogger<ChangeJournal> log)
 {
     /// <summary>How long a change is kept and can be undone.</summary>
@@ -173,7 +163,7 @@ public sealed class ChangeJournal(DataFolder folder, TimeProvider clock, ILogger
         }
     }
 
-    /// <summary>The changes to one object, newest first: by its DN, and by its GUID so the ones from before a move or rename come too.</summary>
+    /// <summary>Changes to one object, newest first. Matched by DN and by GUID, so ones from before a move or rename are included.</summary>
     public IReadOnlyList<Change> For(string? dn, string? guid)
     {
         lock (gate)
@@ -258,10 +248,7 @@ public sealed class ChangeJournal(DataFolder folder, TimeProvider clock, ILogger
             [.. c.Steps.Select(s => new StepView(s.Label, s.Before, s.After))], c.UndoneAt is null && why is null, why, Undone(c), c.Of);
     }
 
-    /// <summary>
-    /// Whether this person may read it: anyone who can view the activity log, or who can view Active Directory where the
-    /// object is.
-    /// </summary>
+    /// <summary>True if this person can read it: can view the activity log, or can view AD where the object is.</summary>
     public static bool MaySee(HttpContext context, Change c)
     {
         if (Access.Can(context, Permissions.ActivityView))
@@ -319,8 +306,7 @@ public sealed class ChangeJournal(DataFolder folder, TimeProvider clock, ILogger
         return all;
     }
 
-    // Dropped a day after they can no longer be undone, so a panel opened then still says why. The file is written again
-    // when that happens, or when it's mostly lines written over since.
+    // Entries are dropped a day after they can no longer be undone, so a panel opened then still says why. The file is rewritten then, or when it is mostly superseded lines.
     private bool Prune()
     {
         var known = all ?? Load();
@@ -398,8 +384,7 @@ public static class ChangesApi
         app.MapPost("/api/changes/{id}/undo", (string id, HttpContext context, ChangeJournal journal, IDirectoryUndo tools, ActivityLog log) =>
             Undo(context, journal, tools, log, id, null));
 
-        // Several at once, newest first so later changes to an object are put back before earlier ones. Each is answered on
-        // its own; Confirm it's you is asked once, before any, when one of them needs it.
+        // Undo several, newest first so later changes to an object go back before earlier ones. Each gets its own result. Confirm it's you is asked once, up front, if any needs it.
         app.MapPost("/api/changes/undo", async (UndoForm form, HttpContext context, ChangeJournal journal, IDirectoryUndo tools, ActivityLog log, Confirmations confirm) =>
         {
             if (Access.Refuse(context) is { } refused)

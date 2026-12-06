@@ -2,10 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// What the Windows client must keep to, read from its source (it is .NET Framework, so it can't run here). Each was
-/// found broken in the audit of 1.1.435 and is easy to put back by accident.
-/// </summary>
+/// <summary>Rules the Windows client must keep, checked by reading its source (it is .NET Framework, so it can't run here). Each was found broken in the 1.1.435 audit and is easy to break again.</summary>
 public sealed partial class ClientGuardsTests
 {
     private static string ClientPath(params string[] parts)
@@ -86,7 +83,7 @@ public sealed partial class ClientGuardsTests
         var settings = Client("RabbidLab.Client", "Settings.cs");
         Assert.Contains("if (Text(installed, \"Server\") is not null || (policy is not null && Text(policy, \"Server\") is not null) || FromName(package) is not { } named)", settings);
 
-        // The name the server gives its download is one the client reads back: the same pattern, taken from the client's source.
+        // The server's download name must be one the client can parse: the same pattern, taken from the client's source.
         var pattern = new Regex(NamedIn().Match(settings).Groups[1].Value);
         var key = new string('A', 62) + "1F";
         var m = pattern.Match(RabbidLab.Server.ClientFiles.DownloadName("1.1.439", "https", new Microsoft.AspNetCore.Http.HostString("RabbidLab.amw.com", 8421), key).Replace(".msi", " (1).msi")); // as a browser names a second download
@@ -95,7 +92,7 @@ public sealed partial class ClientGuardsTests
         // The usual port is written too, and a server with no key of its own (behind a proxy) gives none.
         m = pattern.Match(RabbidLab.Server.ClientFiles.DownloadName("1.1.439", "https", new Microsoft.AspNetCore.Http.HostString("lab.example.com"), null));
         Assert.Equal(("lab.example.com", "443", false), (m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Success));
-        // Never over http, and never an address that can't be a file name: those get the plain name, which names no server.
+        // Never over http, and never an address that can't be a file name: those get the plain name with no server in it.
         Assert.Equal("RabbidLab-Client-1.1.439.msi", RabbidLab.Server.ClientFiles.DownloadName("1.1.439", "http", new Microsoft.AspNetCore.Http.HostString("lab.example.com", 8420), key));
         Assert.Equal("RabbidLab-Client-1.1.439.msi", RabbidLab.Server.ClientFiles.DownloadName("1.1.439", "https", new Microsoft.AspNetCore.Http.HostString("[::1]", 8421), key));
         Assert.False(pattern.IsMatch("RabbidLab-Client-1.1.439.msi"));
@@ -109,7 +106,7 @@ public sealed partial class ClientGuardsTests
     [Fact]
     public void The_client_that_ships_reads_nothing_from_the_environment()
     {
-        // Its folder and its server come from the installer and Group Policy only: the try-out variables are for debug builds.
+        // Its folder and server come only from the installer and Group Policy. The override variables are for debug builds only.
         foreach (var file in Directory.GetFiles(Path.GetDirectoryName(ClientPath("RabbidLab.Client", "Settings.cs"))!, "*.cs"))
         {
             var debug = false;

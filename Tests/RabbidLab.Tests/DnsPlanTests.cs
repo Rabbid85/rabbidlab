@@ -2,10 +2,7 @@ using RabbidLab.Setup;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// Setup's decision about adding a name of their own to DNS (DnsPlan), from what it read first. It may only ever add
-/// a new alias of this server; anything already at the name, or a computer's name, is left alone.
-/// </summary>
+/// <summary>Setup's decision about adding the console's own name to DNS (DnsPlan), from what it read first. It may only add a new alias to this server; anything already at the name, or a computer's name, is left alone.</summary>
 public sealed class DnsPlanTests
 {
     private const string Server = "srv01.contoso.local";

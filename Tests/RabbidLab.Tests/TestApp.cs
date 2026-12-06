@@ -12,10 +12,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// Rabbid Lab started in a test, with a data folder of the test's own and a stand-in for GitHub (FakeUpdateSource) so no
-/// test asks the real one. The client it makes carries the X-Rabbid-Lab header, as the page's changes do.
-/// </summary>
+/// <summary>Rabbid Lab started in a test with its own data folder and a fake GitHub (FakeUpdateSource), so no test contacts the real one. The client it creates sends the X-Rabbid-Lab header, like the page's changes.</summary>
 public sealed class TestApp(string data) : WebApplicationFactory<Program>
 {
     public FakeUpdateSource Updates { get; } = new();
@@ -53,7 +50,7 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
     /// <summary>Stands in for the printers: each says what the test gave it, and none gets a packet.</summary>
     public FakePrinterSnmp PrinterSnmp { get; } = new();
 
-    /// <summary>Stands in for the switch that puts the console on port 443: nothing is saved, opened in a firewall or restarted.</summary>
+    /// <summary>Fake for the port 443 switch: nothing is saved, no firewall rule is added and nothing restarts.</summary>
     public FakeAlsoPort AlsoPort { get; } = new();
 
     /// <summary>Stands in for the mail server: keeps what would have been sent.</summary>
@@ -65,7 +62,7 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
     /// <summary>Stands in for the domain's DNS and the certificate store, so no test changes either.</summary>
     public FakeConsoleDns Dns { get; } = new();
 
-    /// <summary>Stands in for the admin portals' sites, so no test asks the internet for an icon. Empty unless a test fills it.</summary>
+    /// <summary>Fake for the admin portals' sites, so no test fetches an icon from the internet. Empty unless a test fills it.</summary>
     public FakePortalSites Portals { get; } = new();
 
     public FakeNamesCertificate Named { get; } = new();
@@ -154,11 +151,7 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
         });
     }
 
-    /// <summary>
-    /// A browser on Rabbid Lab's own page: its changes carry the header. It keeps cookies and doesn't follow redirects. MFA
-    /// is required for everyone, so like a person it finishes the code step after a right password (AutoMfa); a test about
-    /// that step itself uses RawPage.
-    /// </summary>
+    /// <summary>A browser on Rabbid Lab's own page: its changes carry the header. Keeps cookies and doesn't follow redirects. MFA is required, so like a person it completes the code step after a correct password (AutoMfa). Tests about that step use RawPage.</summary>
     public HttpClient Page()
     {
         var client = CreateDefaultClient(new Uri("http://localhost"), new AutoMfa(this), new Microsoft.AspNetCore.Mvc.Testing.Handlers.CookieContainerHandler());
@@ -186,11 +179,7 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
     /// <summary>Each account's authenticator secret, as AutoMfa scanned it at setup: by username, lowercase.</summary>
     public Dictionary<string, string> MfaSecrets => SecretsByData.GetOrAdd(data, _ => []);
 
-    /// <summary>
-    /// A code from that account's app. A code works once, so it's the step after the last one used; the server also takes
-    /// the next 30 seconds' code, so the clock is left alone unless that's further ahead (or a Rabbid Lab started again has
-    /// an earlier clock), and then it moves just enough.
-    /// </summary>
+    /// <summary>A code from that account's authenticator. A code works once, so this returns the step after the last one used. The clock is only moved if the server wouldn't accept that code yet, and then just enough.</summary>
     public string MfaCode(string username)
     {
         var key = username.ToLowerInvariant();
@@ -205,10 +194,7 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
         return Totp.Code(MfaSecrets[key], step);
     }
 
-    /// <summary>
-    /// A page signed in as a local administrator, setting Rabbid Lab up first when it isn't yet. It has confirmed who it
-    /// is too (Confirm it's you, for ten minutes), unless the test is about that.
-    /// </summary>
+    /// <summary>A page signed in as a local administrator, running setup first if needed. It has also confirmed its identity (Confirm it's you, 10 minutes) unless the test is about that.</summary>
     public async Task<HttpClient> SignedIn(string username = "admin", string password = "correct horse", bool confirmed = true)
     {
         var client = Page();
@@ -224,10 +210,7 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
         return client;
     }
 
-    /// <summary>
-    /// Confirm it's you, for the next ten minutes. With MFA on (everyone, once set up) that takes a code from their app, so
-    /// it sends the signed-in account's code along with the password.
-    /// </summary>
+    /// <summary>Confirm it's you, for the next 10 minutes. With MFA on that needs an authenticator code, so the signed-in account's code is sent with the password.</summary>
     public static async Task Confirm(HttpClient page, string password)
     {
         string? code = null;
@@ -269,7 +252,7 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
     }
 }
 
-/// <summary>The admin portals' sites, pretended: the catalogue a test gives it, what each address gives as its icon, and how often it was asked.</summary>
+/// <summary>Fake admin portal sites: the catalogue a test supplies, what each address returns as its icon, and how often it was asked.</summary>
 public sealed class FakePortalSites : IPortalSites
 {
     private int asked;
@@ -394,8 +377,7 @@ public sealed class FakeDirectory : IDirectory
         return Task.FromResult(ListsAnonymously ? new DirectoryList(found, false) : null);
     }
 
-    /// <summary>awiles (password "domain pass") is in Domain Admins and Domain Users; jreyes ("user pass") only in Domain Users.</summary>
-    /// <summary>Other names an account signs in by (the first part of its UPN), and the account each is.</summary>
+    /// <summary>awiles (password "domain pass") is in Domain Admins and Domain Users; jreyes ("user pass") only in Domain Users. Upns: other names an account signs in by (the first part of its UPN) and the account each maps to.</summary>
     public Dictionary<string, string> Upns { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>How many passwords were sent to the domain to check.</summary>
@@ -577,10 +559,7 @@ public sealed class FakeWindowsAccounts : IWindowsAccounts
     }
 }
 
-/// <summary>
-/// Rabbid Lab's Active Directory account as the tests see it: set up with awiles ("domain pass"), with jreyes in the
-/// domain to begin with. Nothing is kept outside the test.
-/// </summary>
+/// <summary>Rabbid Lab's AD account as the tests see it: set up with awiles ("domain pass"), with jreyes already in the domain. Nothing is stored outside the test.</summary>
 public sealed class FakeDirectoryTools : IDirectoryTools
 {
     private DirectoryToolsState? state;
@@ -740,7 +719,7 @@ public sealed class FakeDirectoryTools : IDirectoryTools
         new(username, name, $"{username}@amw.com", null, null, null, $"CN={name},CN=Users,DC=amw,DC=com", "Users", true, false, false, false, false, false, false, null, null, null, []);
 }
 
-/// <summary>DNS as the tests see it: amw.com, with dc01 answering in 4 ms and dc02 not answering, and lab.amw.com with dc1.</summary>
+/// <summary>DNS as the tests see it: amw.com with dc01 answering in 4 ms and dc02 not answering, and lab.amw.com with dc1.</summary>
 public sealed class FakeDomainFinder : IDomainFinder
 {
     public Task<IReadOnlyList<string>> Domains(CancellationToken stop) => Task.FromResult<IReadOnlyList<string>>(["amw.com"]);
@@ -918,10 +897,7 @@ public sealed class FakeInstallName : IInstallName
     public void ForgetAlias() => SavedAlias = null;
 }
 
-/// <summary>
-/// What a person does after a right password, now that MFA is required: scans the code at setup (keeping the secret, as
-/// their phone would) or types the app's code, so tests that just sign in get a session. Only for /api/signin and setup.
-/// </summary>
+/// <summary>What a person does after a correct password now that MFA is required: scans the QR code at enrolment (keeping the secret, like a phone) or types the app's code, so tests that just sign in get a session. Only for /api/signin and setup.</summary>
 public sealed class AutoMfa(TestApp app) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

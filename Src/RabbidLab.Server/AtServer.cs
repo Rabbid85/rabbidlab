@@ -2,13 +2,10 @@ using System.Net;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Whether a request is from a browser on the server itself, which is never locked out and sets up without the setup code.
-/// A proxy or tunnel on this computer connects from the same address, so the address alone isn't enough.
-/// </summary>
+/// <summary>True if the request comes from a browser on the server itself (never locked out, no setup code needed). A local proxy or tunnel has the same address, so the address alone isn't enough.</summary>
 public static class AtServer
 {
-    // What a proxy or a tunnel adds to a request it passes on (X-Original-*: forwarded headers this server already took).
+    // Headers a proxy or tunnel adds (X-Original-* = forwarded headers this server already consumed).
     private static readonly string[] Passed =
     [
         "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Forwarded-Server", "X-Original-For", "X-Original-Host", "X-Original-Proto",
@@ -33,11 +30,11 @@ public static class AtServer
         {
             return false;
         }
-        // Asked for by a localhost name: a proxy that keeps the address people typed, or another site's page, has another.
+        // Must be asked for by a localhost name. A proxy that keeps the typed address, or another site's page, has a different host.
         var host = request.Host.Host.Trim('[', ']');
         var named = host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
             || (IPAddress.TryParse(host, out var ip) && IPAddress.IsLoopback(Addresses.Normal(ip)));
-        // On the port it arrived at: a forwarder listens on another. Unknown (0) when there is no socket, as in the tests.
+        // Must arrive on the console's own port: a forwarder listens on another. 0 when there is no socket (tests).
         var port = context.Connection.LocalPort;
         return named && (port <= 0 || (request.Host.Port ?? (request.IsHttps ? 443 : 80)) == port);
     }

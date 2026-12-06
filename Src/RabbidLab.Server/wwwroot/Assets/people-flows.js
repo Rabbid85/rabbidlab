@@ -1,6 +1,4 @@
-// Workflows (PeopleWorkflows.cs), their own page under Automation: the list, a workflow in the side panel with its recent
-// runs and Undo run, the Edit workflow window (fields asked for each run, then the steps), and Run. A user's Actions ›
-// Run workflow… opens Run for that user (users.js).
+// Workflows (PeopleWorkflows.cs), their own page under Automation: the list, a workflow's side panel with recent runs and Undo run, the Edit workflow dialog (fields asked per run, then the steps), and Run. A user's Actions > Run workflow opens Run for that user (users.js).
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, panel, toast, sure, get, send, count, section, none, oops, closeX } = R;
@@ -135,7 +133,7 @@
     }
   });
 
-  // --- A workflow in the side panel ------------------------------------------------------------------------------
+  // --- A workflow in the side panel ---
   const RUN_TONE = { done: ['Completed', 'green'], failed: ['Failed', 'red'] };
   const openFlow = (f, again = false) => {
     const runs = f.runs.map((r) => {
@@ -187,7 +185,7 @@
     R.undo([...r.changes].reverse(), { host: panel.body });
   };
 
-  // --- Edit workflow ---------------------------------------------------------------------------------------------
+  // --- Edit workflow ---
   let draft = null;
   let open = -1; // the step whose values show
   let lastInput = null; // where a field's chip goes
@@ -352,7 +350,7 @@
     }
   };
 
-  // --- Run -------------------------------------------------------------------------------------------------------
+  // --- Run ---
   let running = null; // { flow, user, make (a workflow that makes a user is picked), when (now or date), at }
   let people = [];
   // Tomorrow at 7:00 AM, as a date and time box takes it: where On a date starts.
@@ -447,7 +445,7 @@
     }
   });
 
-  // Lifecycle, New user: the workflow that makes a user, or a choice of them. With none yet, it says where to make one.
+  // Lifecycle > New user: the workflow that creates a user, or a choice of them. With none yet, says where to make one.
   const openCreate = async () => {
     try {
       if (!data) data = await get('/api/ad/workflows');

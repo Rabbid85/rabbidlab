@@ -11,10 +11,7 @@ public sealed record BrandForm(string? Name, string? Icon, string? Accent, strin
 /// <summary>One of the lab's own quotes for the sign-in card, and who said it (none: no name under it).</summary>
 public sealed record SignInQuote(string Text, string? By);
 
-/// <summary>
-/// The lab's own look, the same for everyone who signs in: its name in the top bar and the browser tab, its icon, and the
-/// accent colour. Set under Settings, Appearance; nothing set means Rabbid Lab's own.
-/// </summary>
+/// <summary>The lab's branding, same for everyone: name (top bar and tab), icon, accent colour. Set in Settings &gt; Appearance; unset means Rabbid Lab's own.</summary>
 public static partial class Brand
 {
     /// <summary>The lab's name as last read from the settings, for messages (Product.Lab); null when it has none.</summary>
@@ -31,10 +28,10 @@ public static partial class Brand
     /// <summary>What shows behind the sign-in card (backdrop.js draws them); none is the page's plain colour.</summary>
     public static readonly string[] Backgrounds = ["none", "squares", "bubbles", "glass", "net", "fireflies", "fizz", "lava", "stars", "embers"];
 
-    /// <summary>The sign-in card: the whole card in the style, the left side open on the background, or the left side in the style and the form solid.</summary>
+    /// <summary>Sign-in card layouts: whole card styled, left side open on the background, or left side styled with a solid form.</summary>
     public static readonly string[] Cards = ["whole", "open", "split"];
 
-    /// <summary>The style of the sign-in card: see-through glass (with an opacity; black is the one it starts with), nearly solid, or the console's card colour.</summary>
+    /// <summary>Sign-in card styles: glass (with opacity; black is the default), nearly solid, or the console's card colour.</summary>
     public static readonly string[] Styles = ["glass", "frost", "black", "dark", "solid"];
 
     /// <summary>The size of the sign-in card: as it was, a little larger, or larger (the left side grows most).</summary>

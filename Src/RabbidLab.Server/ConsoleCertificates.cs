@@ -5,11 +5,7 @@ using System.Security.Cryptography.X509Certificates;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Making the certificates for console addresses added in Settings: a certificate authority that can only sign for a
-/// few names, what it signs, and a self-signed one for the names it can't sign for. All of them carry the public key of
-/// the console's own certificate, so a client that knows the key's fingerprint knows the server at every address.
-/// </summary>
+/// <summary>Certificates for console addresses added in Settings: a CA constrained to a few names, the certs it signs, and a self-signed one for names it can't sign. All use the console certificate's public key, so a client that pins the key trusts the server at every address.</summary>
 public static class NameCerts
 {
     private const string ServerAuth = "1.3.6.1.5.5.7.3.1";
@@ -29,10 +25,7 @@ public static class NameCerts
     public static List<string> Names(X509Certificate2 cert) =>
         [.. cert.Extensions.OfType<X509SubjectAlternativeNameExtension>().SelectMany(e => e.EnumerateDnsNames())];
 
-    /// <summary>
-    /// A certificate authority for server certificates only, and only for these DNS names and the names under them
-    /// (name constraints, which Windows, Chrome, Edge and Firefox enforce on a trusted root). No IP addresses.
-    /// </summary>
+    /// <summary>A CA for server certs only, limited to these DNS names and their subdomains (name constraints, enforced by Windows, Chrome, Edge and Firefox on a trusted root). No IP addresses.</summary>
     public static X509Certificate2 Authority(string name, RSA key, IReadOnlyList<string> limitedTo, DateTimeOffset from, DateTimeOffset until)
     {
         var subject = new X500DistinguishedNameBuilder();
@@ -174,20 +167,14 @@ public static class NameCerts
     }
 }
 
-/// <summary>
-/// The certificates for the added names, as they are now. Signed is from this install's certificate authority, for the
-/// names it may sign for; Local is self-signed and trusted on this computer only, for the rest.
-/// </summary>
+/// <summary>Certificates for the added names, as they are now. Signed: from this install's CA, for names it may sign. Local: self-signed, trusted on this computer only, for the rest.</summary>
 public sealed record NamesCertificates(X509Certificate2? Authority, IReadOnlyList<string> LimitedTo, X509Certificate2? Signed,
     IReadOnlyList<string> SignedNames, X509Certificate2? Local, IReadOnlyList<string> LocalNames)
 {
     public static readonly NamesCertificates None = new(null, [], null, [], null, []);
 }
 
-/// <summary>
-/// The certificates for the added names. The console's own certificate never changes, because computers in Devices know
-/// it: an added name gets another, which the console shows only to a browser that asks for that name (SNI).
-/// </summary>
+/// <summary>Certificates for added names. The console's own cert never changes because clients pin it; an added name gets a separate cert, served only when the browser asks for that name (SNI).</summary>
 public interface INamesCertificate
 {
     /// <summary>Whether the console is served over HTTPS, so a name needs a certificate.</summary>
@@ -201,17 +188,11 @@ public interface INamesCertificate
     /// <summary>Whether what's there is right for these names, and has time left.</summary>
     bool Good(IReadOnlyList<string> names);
 
-    /// <summary>Makes the certificates for these names, keeping the ones that are still right; with no names they're taken away.</summary>
+    /// <summary>Makes the certs for these names, reusing ones that are still valid. No names = remove them.</summary>
     NamesCertificates Make(IReadOnlyList<string> names);
 }
 
-/// <summary>
-/// On Windows. In a domain, the names in that domain get one certificate signed by a certificate authority made for this
-/// install, which can sign only for the domain and this computer's name: trust the authority once on another computer
-/// and every such name works there, whatever is added later. Its key is in the computer's key store, and can't be
-/// exported. The other names (short ones, other domains, no domain at all) get one self-signed certificate, trusted on
-/// this computer. The certificates themselves are files in the data folder; their private key is the console's own.
-/// </summary>
+/// <summary>Windows only. Names in the domain get one cert signed by a CA made for this install and constrained to the domain. Other names get a self-signed cert trusted on this computer. All use the console's private key.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class StoreNamesCertificate : INamesCertificate
 {
@@ -403,13 +384,13 @@ public sealed class StoreNamesCertificate : INamesCertificate
         return new Held(shown, byName);
     }
 
-    // Whether the certificate is for exactly these names, with the console's key and time left; none is right for no names.
+    // True if the cert covers exactly these names, uses the console's key and has time left. No names needs no cert.
     private static bool Fits(X509Certificate2? cert, List<string> names, X509Certificate2 mine, DateTimeOffset at) =>
         cert is null ? names.Count == 0
             : names.Count > 0 && NameCerts.SameKey(cert, mine) && cert.NotAfter > at.Add(Early).LocalDateTime
                 && new HashSet<string>(NameCerts.Names(cert), StringComparer.OrdinalIgnoreCase).SetEquals(names);
 
-    // What a new authority would be limited to: the domain and this computer's own name. None outside a domain, so no authority.
+    // What a new CA would be constrained to: the domain and this computer's name. Empty outside a domain (no CA).
     private List<string> Wanted() => domain() is { Length: > 0 } d ? [d.ToLowerInvariant(), Environment.MachineName.ToLowerInvariant()] : [];
 
     // A new authority with a new key, trusted on this computer in place of the last one.

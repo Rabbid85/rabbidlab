@@ -6,10 +6,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// What stands in front of the sign-in besides the lock itself: the stopper for a script hammering it (SignInFlood), the
-/// number of wrong passwords that locks a name (Settings, Sign-in), and forgetting an account's remembered browsers.
-/// </summary>
+/// <summary>Sign-in guards besides the lock itself: the flood guard (SignInFlood), the wrong-password limit that locks a name (Settings &gt; Sign-in), and forgetting an account's remembered browsers.</summary>
 public sealed class SignInGuardTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-guard-" + Guid.NewGuid().ToString("N"));
@@ -74,7 +71,7 @@ public sealed class SignInGuardTests : IDisposable
     {
         await app.SignedIn();
         HttpResponseMessage last = null!;
-        // Without the page's own header a request is refused as ever, and isn't counted: another site can't use up a visitor's.
+        // A request without the page's own header is refused as usual and not counted, so another site can't burn a visitor's quota.
         var bare = app.CreateClient();
         for (var i = 0; i < SignInFlood.PerMinute + 5; i++)
         {

@@ -5,7 +5,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The data folder and the files kept in it: saved safely, read from a backup copy when broken, and closed to other accounts.</summary>
+/// <summary>The data folder and its files: saved atomically, read from the backup when corrupt, and closed to other accounts.</summary>
 public sealed class DataFolderTests : IDisposable
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

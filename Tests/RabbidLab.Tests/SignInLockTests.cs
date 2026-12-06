@@ -6,10 +6,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// Wrong passwords (SignInLocks.cs): each makes the name's next try wait longer, the tenth locks it, and only an
-/// administrator unlocks it. A test's page is a stranger unless it has signed in before; the clock is the tests' own.
-/// </summary>
+/// <summary>Wrong passwords (SignInLocks.cs): each makes the name's next try wait longer, the tenth locks it, and only an administrator unlocks it. A test page is a stranger unless it has signed in before. The clock is the tests' own.</summary>
 public sealed class SignInLockTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-locks-" + Guid.NewGuid().ToString("N"));

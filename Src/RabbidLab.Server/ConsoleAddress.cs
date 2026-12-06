@@ -8,13 +8,10 @@ using Microsoft.Win32;
 
 namespace RabbidLab.Server;
 
-/// <summary>Settings, Console address: the addresses Setup's last page lists, the HTTPS certificate, the port and the firewall.</summary>
+/// <summary>Settings &gt; Console address: the addresses Setup's last page lists, the HTTPS certificate, the port and the firewall.</summary>
 public static class ConsoleAddress
 {
-    /// <summary>
-    /// An address. Name is what removing it takes (a name added here, or Setup's host name), on its full name's row too; Dns
-    /// says where its alias is. Hide is this computer's own name or IP, which comes off the list only: the console still answers there.
-    /// </summary>
+    /// <summary>An address. Name: what to pass to remove it (a name added here, or Setup's host name). Dns: where its alias is. Hide: this computer's own name or IP, which only leaves the list; the console still answers there.</summary>
     public sealed record Address(string Url, string What, string? Name = null, string? Dns = null, string? Hide = null);
 
     public sealed record CertificateInfo(string Subject, string Issuer, bool SelfSigned, DateTime Expires, string Fingerprint);
@@ -25,10 +22,7 @@ public static class ConsoleAddress
     /// <summary>A certificate for added addresses, and which.</summary>
     public sealed record NamesInfo(DateTime Expires, IReadOnlyList<string> Names);
 
-    /// <summary>
-    /// Installed: Setup put it there, so running Setup again changes it. Firewall is null when Setup didn't say. Signed is
-    /// the certificate from the authority, Local the self-signed one for the names it can't sign for (ConsoleCertificates.cs).
-    /// </summary>
+    /// <summary>Installed: Setup put it there, so rerunning Setup changes it. Firewall is null if Setup didn't say. Signed: the cert from the CA. Local: the self-signed one for names the CA can't sign (ConsoleCertificates.cs).</summary>
     public sealed record Report(string Scheme, int Port, List<Address> Addresses, CertificateInfo? Certificate, int? RedirectPort,
         bool RedirectTaken, bool? Firewall, bool Installed, bool Docker, bool CanAdd, string? Domain, AuthorityInfo? Authority, NamesInfo? Signed, NamesInfo? Local,
         IReadOnlyList<RedirectByName.Claim>? RedirectNames = null, List<Address>? Hidden = null, ConsoleAlso.Plan? Also = null);
@@ -43,8 +37,7 @@ public static class ConsoleAddress
         {
             RedirectNames = byName?.Claims, Also = also,
         });
-        // The console's own certificate; with ?authority=true the certificate authority for added addresses, and with
-        // ?names=true the self-signed one for the added names the authority can't sign for.
+        // The console's certificate. ?authority=true returns the CA for added addresses; ?names=true the self-signed cert for added names the CA can't sign.
         app.MapGet("/api/console/certificate", (IConfiguration config, INamesCertificate named, bool? names, bool? authority) =>
             (authority == true ? named.Now.Authority : names == true ? named.Now.Local : ClientFiles.Certificate(config)) is { } cert
                 ? Results.File(cert.RawData, "application/pkix-cert", authority == true ? AuthorityFile : $"{Product.Name}.cer")
@@ -121,7 +114,7 @@ public static class ConsoleAddress
     /// <summary>The host name Setup was given, lower case, or null.</summary>
     public static string? ExtraName() => Saved("ExtraName") is string { Length: > 0 } s ? s.ToLowerInvariant() : null;
 
-    /// <summary>What Setup saved about the install (HKLM\SOFTWARE\Rabbid\&lt;product&gt;); null off Windows or when it isn't there.</summary>
+    /// <summary>What Setup saved about the install (HKLM\SOFTWARE\Rabbid\&lt;product&gt;). Null off Windows or if missing.</summary>
     private static object? Saved(string name)
     {
         if (!OperatingSystem.IsWindows())

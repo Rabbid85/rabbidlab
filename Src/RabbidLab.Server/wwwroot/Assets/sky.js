@@ -1,13 +1,4 @@
-// The banner's sky ("Push this to dev", the sky window in the mock). For dark mode and for light mode, each person picks
-// what every banner shows: the clock's time of day, one time of day for good, the drawing in one colour, or a solid colour
-// with nothing moving ("Can change color here, like the actual background color, or to solid color which turns off the
-// animations."); whether the holidays show on their dates; and whether the weather where the lab is shows. A colour shows
-// neither. Kept in this browser, as the theme is. The lab's place,
-// a US ZIP code, is the lab's own (Weather.cs), set here by whoever may change the lab's look. scene.js paints and draws
-// what this says, weather.js the weather. Here too, each person's own: where Overview's line of words is (the top or the
-// bottom) and whether its quote of the day shows (ovinfo.js draws them). The options are on a page, Settings, Banner (with
-// the monsters', monsters.js), and in a window that opens from the time on Overview's banner; the banner changes behind it
-// as you pick.
+// The banner's sky. Per mode (dark and light), each person picks what every banner shows: the clock's time of day, one fixed time, one colour, or a solid colour; plus holidays and local weather. Stored in this browser. scene.js and weather.js draw it. Options are in Settings > Banner and the dialog opened from the banner's time.
 (() => {
   const KEY = 'rabbidlab.sky';
   const TIMES = [['clock', 'Follow the clock'], ['dawn', 'Dawn'], ['day', 'Day'], ['dusk', 'Dusk'], ['night', 'Night'], ['colour', 'Colour'], ['solid', 'Solid']];
@@ -39,13 +30,12 @@
     }
     changed();
   };
-  // Light mode is the Light theme; every other theme is dark. Read from the page, so a mode shown from the window counts.
+  // Light mode is the Light theme; every other theme is dark. Read from the DOM, so a mode previewed from the dialog counts.
   const mode = () => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
   // A colour in place of the times of day, for the mode the console is in: the drawing in it, or a solid one.
   const plain = () => ['colour', 'solid'].includes(st[mode()]);
 
-  // The holidays and their dates, each year. Christmas is December 1 to 26 ("It's not even december1st, the fuck is this.",
-  // of one that began the day after Thanksgiving).
+  // The holidays and their dates, every year. Christmas is December 1 to 26.
   const HOLIDAYS = [
     { key: 'halloween', name: 'Halloween', from: (y) => new Date(y, 9, 15), to: (y) => new Date(y, 9, 31) },
     { key: 'christmas', name: 'Christmas', from: (y) => new Date(y, 11, 1), to: (y) => new Date(y, 11, 26) },
@@ -61,9 +51,7 @@
   // ?banner=halloween or ?banner=christmas shows one on any day.
   const asked = query.get('banner');
 
-  // The weather where the lab is, as the server last read it (/api/weather): { zip, reading, problem, checkedAt, every,
-  // canSet }. Asked for when the page opens and every five minutes (due, at the foot); the server itself checks every fifteen.
-  // ?weather=rain,heavy,most (the kind, how hard, how much cloud) shows one on any day, wherever the lab is.
+  // Local weather as the server last read it (/api/weather): { zip, reading, problem, checkedAt, every, canSet }. Fetched on page open and every 5 minutes (due, at the bottom); the server itself checks every 15. ?weather=rain,heavy,most (kind, amount, cloud cover) forces one for testing.
   const KINDS = ['clear', 'rain', 'storm', 'snow', 'ice', 'wind', 'fog'];
   const [tryKind, tryAmount, tryCover] = (query.get('weather') || '').split(',');
   const tried = KINDS.includes(tryKind) ? { kind: tryKind, amount: ['light', 'mid', 'heavy'].includes(tryAmount) ? tryAmount : 'mid',
@@ -71,9 +59,7 @@
   let wx = null;
   let asking = false;
   let askedAt = 0;
-  // Where the lab is (the middle of its ZIP code area, from the server), for where the sun stands there: Follow the clock
-  // goes by sunrise and sunset (scene.js). Kept in this browser with when it was learned, so the first banner drawn is
-  // right; null when the lab has no ZIP code.
+  // The lab's location (centre of its ZIP area, from the server), for the sun's position: Follow the clock uses sunrise and sunset (scene.js). Cached in this browser with a timestamp so the first banner drawn is right. Null if the lab has no ZIP.
   const PLACE = 'rabbidlab.sky.place';
   let lab = { at: 0, spot: null };
   try {
@@ -106,7 +92,7 @@
       asking = false;
     }
   };
-  // Fahrenheit and miles an hour where they are used (the weather service is the United States'), Celsius and km/h elsewhere.
+  // Fahrenheit and mph where they are used (the weather service is US-only), Celsius and km/h elsewhere.
   const imperial = (() => {
     try {
       const region = new Intl.Locale(navigator.language).maximize().region;
@@ -123,7 +109,7 @@
   const reading = () => tried || wx?.reading || null;
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  // data-sky-pick, not data-sky: the page itself carries data-sky (the time of day, scene.js), so a rule on that would match every button.
+  // data-sky-pick, not data-sky: <html> itself carries data-sky (the time of day, scene.js), so a rule on that would match every button.
   const seg = (k, choices, on) => `<div class="seg" data-sky-pick="${k}">${choices.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === on}">${esc(l)}</button>`).join('')}</div>`;
   // Colour and Solid share the mode's colour. Under the swatches, what each one shows.
   const swatches = (m) => (!['colour', 'solid'].includes(st[m]) ? '' : `<div class="sky-sw">${Object.entries(COLOURS).map(([c, name]) => `<button type="button" data-sky-colour="${m}" data-c="${c}" data-tip="${name}" aria-label="${name}" aria-pressed="${st[`${m}Colour`] === c}"></button>`).join('')}</div>`
@@ -141,7 +127,7 @@
     const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
     return min < 1 ? 'just now' : min === 1 ? 'a minute ago' : min < 60 ? `${min} minutes ago` : min < 120 ? 'an hour ago' : `${Math.round(min / 60)} hours ago`;
   };
-  // Under Current weather: the lab's ZIP code (a box for whoever may change the lab's look), and what was last read.
+  // Under Current weather: the lab's ZIP (an input for whoever can change the lab's look) and the last reading.
   const place = () => {
     if (!st.weather) return '';
     if (!wx) return '<p class="sky-note">Could not get the weather from the server.</p>';
@@ -159,7 +145,7 @@
     + '<p class="sky-note">Where the lab name, the date, the time and the weather appear on the Overview banner.</p></div></div>'
     + `<div class="sky-row"><span>Quote of the day</span><div><label class="sky-switch"><input type="checkbox" class="switch" data-sky-quote ${st.quote ? 'checked' : ''}><span>Show the quote of the day</span></label>`
     + '<p class="sky-note">Appears on the Overview banner. Quotes come from the kind set for the sign-in page under Settings, Appearance.</p></div></div>';
-  // inPage: in Settings, Banner, which has no Showing row (the window's look at the other mode ends when it closes).
+  // inPage: in Settings > Banner, which has no Showing row (the dialog's preview of the other mode ends when it closes).
   const form = (inPage) => (inPage ? '' : `<div class="sky-row"><span>Showing</span>${seg('showing', [['dark', 'Dark mode'], ['light', 'Light mode']], mode())}</div>`)
     + `<div class="sky-row"><span>Dark mode</span><div>${seg('dark', TIMES, st.dark)}${swatches('dark')}</div></div>`
     + `<div class="sky-row"><span>Light mode</span><div>${seg('light', TIMES, st.light)}${swatches('light')}</div></div>`
@@ -168,8 +154,7 @@
     + `<div class="sky-row"><span>Weather</span><div>${seg('weather', [['off', 'Off'], ['on', 'Current weather']], st.weather ? 'on' : 'off')}${place()}</div></div>`;
 
   let dialog = null;
-  // Where the options are drawn: Settings, Banner (its Overview text and its Sky sections), and the window once it has
-  // been opened, which has both.
+  // Where the options are rendered: Settings > Banner (its Overview text and Sky sections), and the dialog once opened, which has both.
   const places = [];
   const draw = () => places.forEach(({ el, part }) => {
     // The ZIP box keeps its place in the typing when the options are drawn again.
@@ -188,7 +173,7 @@
     window.dispatchEvent(new Event('rabbidlab:theme'));
   };
   const restore = () => { const T = window.RabbidLabTheme; if (!T) return; if (T.mine) T.set(T.picked); else T.follow(); };
-  // The lab's ZIP code goes to the server, which looks the weather up at once and says what it read or why it couldn't.
+  // Saves the lab's ZIP to the server, which looks up the weather at once and returns the reading or the reason it couldn't.
   const saveZip = async () => {
     if (saving) return;
     [saving, zipProblem] = [true, ''];
@@ -266,29 +251,25 @@
     place: () => lab.spot,
     // Overview's words (ovinfo.js): the line at the top or at the bottom, and whether the quote of the day shows.
     words: () => ({ line: st.line, quote: st.quote }),
-    // For Overview's words (ovinfo.js): a temperature as a figure, the wind, and the hours to come while the weather shows.
+    // For Overview's text (ovinfo.js): a temperature as a number, the wind, and the hourly forecast while weather is shown.
     deg: (c) => (c === null || c === undefined ? '' : `${Math.round(imperial ? (c * 9) / 5 + 32 : c)}°`),
     wind,
     ahead: () => (!plain() && st.weather && !tried && wx?.reading ? wx.ahead || [] : []),
-    // What the banners show now: the time of day picked for this mode ('clock' to follow it), and the weather where the
-    // lab is when this person shows it and there is a reading; or the colour the drawing is in (colour) or the solid
-    // colour in its place (solid), with the colour's name.
+    // What the banners show now: the time of day picked for this mode ('clock' to follow it) and local weather if this person shows it and there is a reading; or the colour the drawing is in (colour), or the solid colour replacing it (solid), with the colour's name.
     now() {
       const m = mode();
       const c = st[`${m}Colour`];
       if (plain()) return { time: 'night', colour: st[m] === 'colour' ? c : null, solid: st[m] === 'solid' ? c : null, name: COLOURS[c], weather: null };
       return { time: st[m], colour: null, solid: null, weather: tried || (st.weather ? reading() : null) };
     },
-    // The holiday the banners wear today: its key, or '' when none is on, this person turned holidays off, or a colour shows.
+    // Today's holiday key, or '' if none is on, this person turned holidays off, or a colour is shown.
     holiday() {
       if (plain()) return '';
       if (HOLIDAYS.some((h) => h.key === asked)) return asked;
       return (st.holidays && onNow()?.key) || '';
     },
   };
-  // The server is asked only while this person shows the weather (or has the window open, which shows the reading) and
-  // the tab is in front; a tab that comes back in front asks at once if its reading is five minutes old.
-  // A person who shows no weather still needs the lab's place for the sun: asked for once a day.
+  // The server is only polled while this person shows the weather (or has the dialog open) and the tab is visible; a tab that becomes visible polls at once if its reading is 5 minutes old. Someone who hides the weather still needs the lab's location for the sun: fetched once a day.
   const EVERY = 300000;
   const due = () => { if (!document.hidden && (st.weather || dialog?.open || Date.now() - lab.at > 86400000) && Date.now() - askedAt >= EVERY - 5000) ask(); };
   due();

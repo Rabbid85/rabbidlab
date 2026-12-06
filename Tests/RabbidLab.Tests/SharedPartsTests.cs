@@ -1,6 +1,6 @@
 namespace RabbidLab.Tests;
 
-/// <summary>The small parts every page shares are written once (parts.js, console.js, grid.js), never again in a page's own script.</summary>
+/// <summary>Shared page parts are defined once (parts.js, console.js, grid.js) and never redefined in a page's own script.</summary>
 public sealed class SharedPartsTests
 {
     private static readonly string Web = Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server", "wwwroot");
@@ -8,7 +8,7 @@ public sealed class SharedPartsTests
     [Fact]
     public void No_page_script_has_its_own_copy_of_a_shared_part()
     {
-        // 1.1.442 took 150 copies of these out of 26 scripts. A page takes them from RabbidLab: const { none, section } = R.
+        // 1.1.442 removed 150 copies of these from 26 scripts. Pages take them from RabbidLab: const { none, section } = R.
         string[] once =
         [
             "const none = (text) => `<p class=\"muted dw-empty\">", "const oops = (e) =>", "class=\"icon dw-close\" data-dw-close",

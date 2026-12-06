@@ -2,10 +2,10 @@ using System.Net.NetworkInformation;
 
 namespace RabbidLab.Server;
 
-/// <summary>Someone Active Directory signed in: their username, display name, which of the groups asked about they're in, and pwdLastSet.</summary>
+/// <summary>A user AD signed in: username, display name, which of the queried groups they are in, pwdLastSet.</summary>
 public sealed record DirectoryUser(string Username, string Name, IReadOnlyList<string> Groups, long? PasswordSet = null);
 
-/// <summary>An account as Active Directory has it now: whether it's there and enabled, its pwdLastSet, and which of the groups asked about it's in.</summary>
+/// <summary>An AD account now: found, enabled, pwdLastSet, and which of the queried groups it is in.</summary>
 public sealed record DirectoryAccount(bool Found, bool Enabled, long? PasswordSet, IReadOnlyList<string> Groups);
 
 /// <summary>A security group ("group") or a person ("user") found in the domain.</summary>
@@ -22,44 +22,23 @@ public sealed class DirectoryProblem(string message) : Exception(message);
 
 public interface IDirectory
 {
-    /// <summary>
-    /// The user, when the password is theirs; null when it isn't. DirectoryProblem when the domain can't be used. With it,
-    /// which of these groups they're in, nested groups and the primary group counting. Groups that aren't there are skipped.
-    /// </summary>
+    /// <summary>Returns the user if the password is right, null if not. Throws DirectoryProblem if the domain can't be used. Includes which of these groups they are in (nested and primary count). Missing groups are skipped.</summary>
     Task<DirectoryUser?> SignIn(string domain, string host, IReadOnlyCollection<string> groups, string username, string password, CancellationToken stop);
 
-    /// <summary>
-    /// Security groups and people whose names match the search; without a search, just the groups. Read as this computer
-    /// (Windows) or anonymously (elsewhere). Null when the domain won't say.
-    /// </summary>
+    /// <summary>Security groups and users matching the search; groups only without a search. Bound as the computer account (Windows) or anonymously (elsewhere). Null if the domain won't answer.</summary>
     Task<DirectoryList?> Search(string domain, string host, string? search, CancellationToken stop);
 
-    /// <summary>
-    /// The domains whose accounts may sign in: this one first, then the others in its forest and the domains it trusts.
-    /// Read as this computer (Windows) or anonymously (elsewhere); when the domain won't say, just the domain itself.
-    /// </summary>
+    /// <summary>Domains whose accounts can sign in: this one, the rest of its forest, and trusted domains. Bound as the computer account (Windows) or anonymously. Just the domain itself if it won't answer.</summary>
     Task<IReadOnlyList<DomainName>> Domains(string domain, CancellationToken stop);
 
-    /// <summary>
-    /// A signed-in account as it is now, read as this computer (Windows) or anonymously (elsewhere), for sessions that
-    /// last: whether it's there and enabled, when its password was set, and which of these groups it's in. Null when the
-    /// domain won't say.
-    /// </summary>
+    /// <summary>Rechecks a signed-in account: found, enabled, pwdLastSet, group membership. Bound as the computer account (Windows) or anonymously. Null if the domain won't answer.</summary>
     Task<DirectoryAccount?> Recheck(string domain, string host, string username, IReadOnlyCollection<string> groups, CancellationToken stop);
 
-    /// <summary>
-    /// How many wrong passwords the domain allows before it locks an account itself (0: it never does), read as this
-    /// computer (Windows) or anonymously (elsewhere). Null when the domain won't say.
-    /// </summary>
+    /// <summary>The domain's lockout threshold (0 = never locks). Bound as the computer account (Windows) or anonymously. Null if the domain won't answer.</summary>
     Task<int?> LockoutThreshold(string domain, CancellationToken stop);
 }
 
-/// <summary>
-/// Active Directory for signing in, over the same connections as the user tools (Ldap.cs). On Windows that's Kerberos or
-/// NTLM, signed and sealed, so the password never crosses the network and no certificate is needed. In Docker and on
-/// Linux it's LDAPS, StartTLS, or plain LDAP when the domain has neither. Group membership comes from tokenGroups, so
-/// nested groups and the primary group count.
-/// </summary>
+/// <summary>AD sign-in over the same connections as the user tools (Ldap.cs). Windows: Kerberos or NTLM, signed and sealed, no cert needed. Docker and Linux: LDAPS, StartTLS, or plain LDAP if the domain has neither. Groups come from tokenGroups, so nested and primary groups count.</summary>
 public sealed class ActiveDirectory : IDirectory
 {
     private const int Limit = 500;
@@ -104,7 +83,7 @@ public sealed class ActiveDirectory : IDirectory
             List<string> member = [];
             if (wanted.Count > 0)
             {
-                // tokenGroups is worked out on request, so it's read from the user's own entry: nested groups and the primary group count.
+                // tokenGroups is a constructed attribute: read it from the user's own entry (base search). Includes nested and primary groups.
                 var tokens = (await ldap.Find(user.Dn, "(objectClass=*)", false, ["tokenGroups"], 1, stop)).FirstOrDefault()?.AllBytes("tokenGroups").ToList() ?? [];
                 foreach (var g in await ldap.Find(ldap.BaseDn, GroupsFilter(wanted), true, ["objectSid", "cn", "sAMAccountName"], 1000, stop))
                 {
@@ -141,8 +120,7 @@ public sealed class ActiveDirectory : IDirectory
             List<string> member = [];
             if (wanted.Count > 0)
             {
-                // Nested groups by the in-chain match on member (anyone signed in may read it; tokenGroups of another
-                // account often isn't), and the primary group, which isn't in member, by its SID.
+                // Nested groups via LDAP_MATCHING_RULE_IN_CHAIN on member (any signed-in user can read it; another account's tokenGroups often can't be), plus the primary group by SID.
                 var inChain = $"(member:1.2.840.113556.1.4.1941:={Escape(user.Dn)})";
                 var named = GroupsFilter(wanted);
                 foreach (var g in await ldap.Find(ldap.BaseDn, $"(&{named}{inChain})", true, ["cn", "sAMAccountName"], 1000, stop))
@@ -207,7 +185,7 @@ public sealed class ActiveDirectory : IDirectory
         var entries = rows.Select(r =>
         {
             var sam = r.Text("sAMAccountName");
-            // A group goes by its readable name (some sAMAccountNames are generated, like $751000-...); a person by their username.
+            // Show a group by its name (some sAMAccountNames are generated, like $751000-...) and a user by username.
             return r.Texts("objectClass").Contains("group", StringComparer.OrdinalIgnoreCase)
                 ? new DirectoryEntry("group", r.Text("cn") ?? sam ?? "", null, r.Text("description"))
                 : new DirectoryEntry("user", sam ?? "", r.Text("displayName") ?? r.Text("cn"), r.Text("description"));

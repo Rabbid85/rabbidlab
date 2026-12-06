@@ -3,10 +3,7 @@ namespace RabbidLab.Server;
 /// <summary>What a client sends when someone signs in to its computer or out of it: in or out, who, and when.</summary>
 public sealed record SessionForm(string? What, string? User, string? At = null);
 
-/// <summary>
-/// Sign-ins and sign-outs at computers, as each client tells them the moment they happen (its Sessions.cs): written on
-/// the computer's activity, and handed to the alerts as "Someone signs in to or out of a computer".
-/// </summary>
+/// <summary>Sign-ins and sign-outs at computers, reported by each client as they happen (its Sessions.cs): written to the computer's activity and passed to the "Someone signs in to or out of a computer" alert.</summary>
 public static class ClientSessions
 {
     public const string Event = "dev.session";

@@ -142,7 +142,7 @@ public sealed class GitHubUpdateSourceTests : IDisposable
         Assert.Equal(Product.Dev ? Repository + "/releases/download/dev-latest/release.json" : Repository + "/releases/latest/download/release.json", options.Manifest);
     }
 
-    /// <summary>GitHub: answers every request with the JSON given (null: can't be reached, or the status given), and notes what was asked.</summary>
+    /// <summary>Fake GitHub: answers every request with the given JSON (null = unreachable, or the given status) and records what was asked.</summary>
     private sealed class GitHub(string? json, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler
     {
         public List<string> Asked { get; } = [];

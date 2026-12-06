@@ -8,9 +8,7 @@ using System.Xml.Linq;
 
 namespace RabbidLab.Server;
 
-// The AD audit: directory changes read from each domain controller's Security log (events 5136 to 5141), with the old
-// and new value of each attribute, who made the change and on which DC. Kept in ad-audit.jsonl for 30 days, 90 days or a
-// year. Where no log recorded a change, replication metadata (DirectoryTools.Changes) still says what changed and its value now.
+// AD audit: directory changes from each DC's Security log (events 5136 to 5141) with old and new values, who and which DC. Kept in ad-audit.jsonl. Replication metadata fills in what no log recorded.
 
 /// <summary>One event from a domain controller's Security log: its ID, record number, when, the DC, and its named data.</summary>
 public sealed record SecurityEvent(int Id, long Record, DateTime At, string Dc, IReadOnlyDictionary<string, string> Data)
@@ -25,10 +23,7 @@ public static partial class SecurityEvents
     // Directory service changes.
     public static readonly IReadOnlyList<int> Watched = [5136, 5137, 5138, 5139, 5141];
 
-    /// <summary>
-    /// Sign-ins, for alerts (EventAlerts.FromSignIns): lockouts, Kerberos tickets and pre-authentication failures; NTLM only
-    /// when it failed. The service tickets round a first ticket are asked for apart (Tickets).
-    /// </summary>
+    /// <summary>Sign-in events for alerts (EventAlerts.FromSignIns): lockouts, Kerberos TGTs and pre-auth failures; NTLM only on failure. Service tickets around a TGT are queried separately (Tickets).</summary>
     public static readonly IReadOnlyList<int> SignIns = [4740, 4768, 4771];
 
     /// <summary>Directory changes and sign-ins after the last one read; the first time (after is 0), the ones since then.</summary>
@@ -43,10 +38,7 @@ public static partial class SecurityEvents
     /// <summary>How close in time the tickets of one sign-in are: the first ticket, and the one for the computer signed in on.</summary>
     public static readonly TimeSpan Near = TimeSpan.FromSeconds(60);
 
-    /// <summary>
-    /// The service tickets (4769) given to anything at one address between two times; null when the address, as the log
-    /// wrote it, is not one. For telling a sign-in from a ticket Windows asks for by itself (EventAlerts.FromSignIns).
-    /// </summary>
+    /// <summary>XPath for service tickets (4769) issued to one address between two times; null if the address isn't valid. Used to tell a real sign-in from tickets Windows requests itself (EventAlerts.FromSignIns).</summary>
     public static string? Tickets(string address, DateTime from, DateTime to) => !Address().IsMatch(address) ? null
         : $"*[System[EventID=4769 and TimeCreated[@SystemTime>='{Iso(from)}' and @SystemTime<='{Iso(to)}']] and EventData[Data[@Name='IpAddress']='{address}' and Data[@Name='Status']='0x0']]";
 
@@ -89,15 +81,11 @@ public static partial class SecurityEvents
     }
 }
 
-/// <summary>
-/// One change as a Security log recorded it, as ad-audit.jsonl keeps it: the operation (OpCorrelationID) it was part of,
-/// made, changed, moved, deleted or restored, the object, the attribute with its values taken away (Old) and added (New),
-/// the account that made it and that account's display name.
-/// </summary>
+/// <summary>One change from a Security log, as stored in ad-audit.jsonl: operation (OpCorrelationID), kind (made, changed, moved, deleted, restored), object, attribute with removed (Old) and added (New) values, account and its display name.</summary>
 public sealed record AuditEntry(string Id, DateTime At, string Dc, int Event, string Op, string What, string Dn, string? Guid, string Kind, string Attribute,
     List<string> Old, List<string> New, string? Account, string? ByName = null);
 
-/// <summary>A Security log's directory events made into changes: the deleted and added values of an attribute in one operation are its old and new value.</summary>
+/// <summary>Turns Security log directory events into changes: an attribute's deleted and added values in one operation are its old and new value.</summary>
 public static class AuditEntries
 {
     /// <summary>The attribute of a change to the whole object: made, deleted or restored.</summary>
@@ -199,16 +187,11 @@ public static class AuditEntries
         || dn.Contains(",DC=DomainDnsZones,", StringComparison.OrdinalIgnoreCase) || dn.Contains(",DC=ForestDnsZones,", StringComparison.OrdinalIgnoreCase);
 }
 
-/// <summary>
-/// One row of the AD audit or a History tab: an attribute change, when, Modified by (the person in Rabbid Lab when it made
-/// the change, App), the object, the attribute's label, its old and new values in words, the originating DC and the
-/// operation. Event is null when no Security log recorded it: Old is then null (not recorded), and New is the value now
-/// (null when it isn't read). Change is the Undo journal's id for a change made in Rabbid Lab.
-/// </summary>
+/// <summary>One row of the AD audit or a History tab. App = made in Rabbid Lab. Event is null when no log recorded it: then Old is null and New is the current value. Change is the Undo journal id.</summary>
 public sealed record AuditRow(string Id, DateTime At, string? By, string? Account, bool App, string Dn, string Name, string Kind, string Where, string? Guid,
     string Attribute, string Label, List<string>? Old, List<string>? New, string? Dc, string Op, string What, int? Event, string? Change = null);
 
-/// <summary>A writable domain controller as the audit sees it: recording, silent (its log is read, but it didn't record changes made on it), waiting, denied, unreachable, error or unsupported.</summary>
+/// <summary>A writable DC as the audit sees it: recording, silent (log readable but changes made on it weren't recorded), waiting, denied, unreachable, error or unsupported.</summary>
 public sealed record AuditDc(string Name, string State, string? Problem);
 
 /// <summary>The rows the page shows: events in words, and replication metadata for what no event covers.</summary>
@@ -240,7 +223,7 @@ public static class AuditView
         ["gPLink"] = "Linked GPOs", ["gPOptions"] = "Block inheritance", ["isDeleted"] = "Deleted", ["primaryGroupID"] = "Primary group",
     };
 
-    /// <summary>The events in words, then the metadata changes no event covers, newest first. ours: Rabbid Lab's own AD entries in its activity log.</summary>
+    /// <summary>Events as rows, then metadata changes no event covers, newest first. ours: Rabbid Lab's own AD entries from its activity log.</summary>
     public static List<AuditRow> Rows(IReadOnlyList<AuditEntry> events, IReadOnlyList<AdChange> meta, IReadOnlyList<ActivityEntry> ours, string? service)
     {
         // Rabbid Lab's own changes, by the minute, so each change only looks at the few around it.
@@ -316,7 +299,7 @@ public static class AuditView
         return [.. rows.OrderByDescending(r => r.At).ThenBy(r => r.Id, StringComparer.Ordinal)];
     }
 
-    /// <summary>Each DC's state, with silent for one whose log is read but which recorded none of the changes made on it since.</summary>
+    /// <summary>Each DC's state. silent = log is read but none of the changes made on it since were recorded.</summary>
     public static List<AuditDc> Dcs(IReadOnlyList<(string Name, AuditDcState State)> dcs, IReadOnlyList<AuditRow> rows) => [.. dcs.Select(d =>
     {
         var s = d.State;
@@ -422,7 +405,7 @@ public static class AuditView
 /// <summary>Reads a domain controller's Security log, signed in as an account. Tests stand in for it.</summary>
 public interface ISecurityLog
 {
-    /// <summary>Up to most events' XML that match the query, oldest first. Throws SecurityLogProblem when the log can't be read.</summary>
+    /// <summary>Up to most events (XML) matching the query, oldest first. Throws SecurityLogProblem if the log can't be read.</summary>
     Task<IReadOnlyList<string>> Read(string host, AuditLogin login, string query, int most, CancellationToken stop);
 }
 
@@ -485,7 +468,7 @@ public sealed record AuditLogin(string Domain, string User, string Password, IRe
 /// <summary>What the audit asks of Active Directory. DirectoryTools does it; tests stand in for it.</summary>
 public interface IAuditDirectory
 {
-    /// <summary>The sign-in and the DCs, or null without a service account (read-only mode has no password to read the logs with).</summary>
+    /// <summary>The credentials and DCs, or null without a service account (read-only mode has no password for the logs).</summary>
     Task<AuditLogin?> AuditLogin(CancellationToken stop);
 
     /// <summary>Display names by username, for Modified by.</summary>
@@ -555,7 +538,7 @@ public sealed class AuditDcState
     public DateTime? NextTry { get; set; }
 }
 
-/// <summary>The changes read from Security logs: ad-audit.jsonl, one line each, kept in memory oldest first, for the days kept.</summary>
+/// <summary>Changes read from Security logs: ad-audit.jsonl, one line each, held in memory oldest first for the retention period.</summary>
 public sealed class AuditStore(DataFolder folder, TimeProvider clock, ILogger<AuditStore> log)
 {
     /// <summary>The most kept, however many days: the oldest go first.</summary>
@@ -723,10 +706,7 @@ public sealed class AuditStore(DataFolder folder, TimeProvider clock, ILogger<Au
     }
 }
 
-/// <summary>
-/// Reads every writable DC's Security log every few minutes, from where it got to last time: up to 2,000 events a read,
-/// five reads a round while they come back full. A DC that fails is tried again later and later, up to an hour.
-/// </summary>
+/// <summary>Reads every writable DC's Security log every few minutes from the last position: up to 2,000 events per read, 5 reads per round while full. A failing DC is retried with backoff up to an hour.</summary>
 public sealed class AuditCollector(IAuditDirectory ad, ISecurityLog logs, AuditStore store, SettingsStore settings, DataFolder folder, TimeProvider clock,
     ILogger<AuditCollector> log) : BackgroundService
 {
@@ -743,10 +723,7 @@ public sealed class AuditCollector(IAuditDirectory ad, ISecurityLog logs, AuditS
     private DateTime namesAt;
     private DateTime lastRound;
 
-    /// <summary>
-    /// Every event read from a DC's Security log, a batch at a time: the one place to listen for what DCs record. Alerts
-    /// (failed sign-ins, lockouts, deletes) subscribe here, adding the event IDs they need to SecurityEvents.Watched.
-    /// </summary>
+    /// <summary>Every event read from a DC's Security log, in batches. Alerts (failed sign-ins, lockouts, deletes) subscribe here and add their event IDs to SecurityEvents.Watched.</summary>
     public event Action<IReadOnlyList<SecurityEvent>>? Seen;
 
     /// <summary>How many days changes are kept: 30, 90 or 365.</summary>
@@ -889,12 +866,7 @@ public sealed class AuditCollector(IAuditDirectory ad, ISecurityLog logs, AuditS
     private async Task<IReadOnlyList<string>> Ask(SyncDc dc, AuditLogin login, string query, int most, CancellationToken stop) =>
         await logs.Read(dc.Host, login, query, most, stop).WaitAsync(Longest, stop);
 
-    // For telling a sign-in from a ticket Windows asked for by itself (EventAlerts.FromSignIns): the service tickets
-    // given at the same address within a minute of each first ticket a person's account was given, from every DC (the
-    // one that gave the first ticket need not be the one asked for the next). One small question for each sign-in and
-    // DC, the tickets of one burst asked for together; reading every service ticket would be thousands a minute on a
-    // busy DC. A DC that can't answer is left out: its sign-ins are then not told, which is better than telling every
-    // ticket as one.
+    // Service tickets issued at the same address within a minute of a user's TGT, to tell a real sign-in from tickets Windows requests itself. One small query per sign-in and DC. A DC that can't answer is skipped.
     private const int MostAsked = 200;
 
     private async Task<List<SecurityEvent>> Tickets(IReadOnlyList<SecurityEvent> take, IReadOnlyList<SyncDc> dcs, AuditLogin login, CancellationToken stop)
@@ -935,8 +907,7 @@ public sealed class AuditCollector(IAuditDirectory ad, ISecurityLog logs, AuditS
         return found;
     }
 
-    // An operation's last events may still be being written, or cut off by the end of a full batch: the last operation
-    // waits for the next read, unless it's the whole of a full batch.
+    // An operation's last events may still be arriving or cut off by a full batch: hold the last operation for the next read, unless it is the whole batch.
     private List<SecurityEvent> Settled(List<SecurityEvent> events, bool full)
     {
         if (events.Count == 0 || (!full && Now - events[^1].At >= Settle))
@@ -1010,8 +981,7 @@ public static class AuditApi
 
     public static void MapAuditApi(this WebApplication app)
     {
-        // Every attribute change with its old and new value, who made it and on which DC, for the days kept, and how each DC
-        // is recording. again=true reads the Security logs first (Refresh).
+        // AD audit: attribute changes with old and new values, who and which DC, for the retention period, plus each DC's recording state. again=true reads the Security logs first (Refresh).
         app.MapGet("/api/ad/audit", (int? days, bool? again, HttpContext context, IDirectoryExtras tools, AuditStore store, AuditCollector collector, IAuditDirectory ad,
             ActivityLog log) => UsersApi.Try(context, Permissions.AdView, async () =>
         {

@@ -6,13 +6,10 @@ using Lextm.SharpSnmpLib.Messaging;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// One supply of a printer (a toner, a drum, a waste box) and how much is left. Percent is null when the printer gives no
-/// gauge; Some says it only reports that there's some left (Brother's mono toners do).
-/// </summary>
+/// <summary>One printer supply (toner, drum, waste box) and what is left. Percent is null with no gauge; Some means it only reports "some left" (Brother mono toners).</summary>
 public sealed record PrinterSupply(string Name, int? Percent, bool Some);
 
-/// <summary>What a printer said about itself over SNMP, or that it didn't answer: its model, serial number, pages printed and supplies.</summary>
+/// <summary>What a printer reported over SNMP, or that it didn't answer: model, serial, page count, supplies.</summary>
 public sealed record PrinterDevice(string Ip, bool Answered, string? Model, string? Serial, long? Pages, List<PrinterSupply> Supplies, DateTime At);
 
 /// <summary>Asks one printer about itself. It only reads, and never throws.</summary>
@@ -21,11 +18,7 @@ public interface IPrinterSnmp
     PrinterDevice Ask(string ip, DateTime now);
 }
 
-/// <summary>
-/// What the printers say about themselves, kept for six hours: every address a server's queue or a computer's printer
-/// points at is asked once over SNMP (PrinterSnmp), a few at a time, and one printer only ever by one conversation.
-/// A read gives what's known and starts asking the ones that aren't, waiting a moment for quick answers.
-/// </summary>
+/// <summary>Printer SNMP data, cached 6 hours. Each address a server queue or a computer's printer points at is queried once (PrinterSnmp), a few at a time, one conversation per printer. A read returns what is known and starts querying the rest.</summary>
 public sealed partial class PrinterDevices(IPrinterSnmp snmp, TimeProvider? clock = null)
 {
     private static readonly TimeSpan Fresh = TimeSpan.FromHours(6);
@@ -101,11 +94,7 @@ public sealed partial class PrinterDevices(IPrinterSnmp snmp, TimeProvider? cloc
         }
     }
 
-    /// <summary>
-    /// The printer's own address, from what a computer says about a printer it has: a TCP/IP or LPR port's address, the
-    /// address in a WSD printer's location (http://192.168.3.20:3911/), or one in its port's name. Only private addresses:
-    /// nothing out on the internet is asked.
-    /// </summary>
+    /// <summary>The printer's IP from a computer's printer entry: a TCP/IP or LPR port address, the address in a WSD location (http://192.168.3.20:3911/), or one in the port name. Private addresses only.</summary>
     public static string? IpOf(DevicePrinter p)
     {
         var from = p.Kind is "tcpip" or "lpr" && IPAddress.TryParse(p.Address, out var given) && given.AddressFamily == AddressFamily.InterNetwork ? given.ToString()
@@ -122,13 +111,7 @@ public sealed partial class PrinterDevices(IPrinterSnmp snmp, TimeProvider? cloc
     private static partial Regex WebAddress();
 }
 
-/// <summary>
-/// Asks a printer about itself over SNMP v2c with the usual read community, public: the standard Printer MIB (RFC 3805)
-/// that network printers answer. Few and small packets, paced, because site firewalls drop bursts on UDP 161 and some
-/// printers drop big requests: the first values in one request, then one request for each supply. A printer that won't
-/// answer several values at once is asked for one at a time. It stops after three requests in a row go unanswered, or
-/// two supply slots in a row are empty.
-/// </summary>
+/// <summary>Queries a printer over SNMP v2c (community public) using the Printer MIB (RFC 3805). Few small paced packets, because firewalls drop bursts on UDP 161. Stops after three unanswered requests.</summary>
 public sealed class PrinterSnmp : IPrinterSnmp
 {
     private const string Community = "public";
@@ -187,10 +170,7 @@ public sealed class PrinterSnmp : IPrinterSnmp
         : level >= 0 && max > 0 ? new PrinterSupply(name, (int) Math.Min(100, level.Value * 100 / max.Value), false)
         : new PrinterSupply(name, null, false);
 
-    /// <summary>
-    /// The model as the printer names itself: its device name where it has one, else its description. HP's description is a
-    /// list of settings with the model at the end, after PID.
-    /// </summary>
+    /// <summary>The model: the device name if present, else the description. HP's description is a settings list with the model after PID.</summary>
     public static string? Model(string? device, string? description)
     {
         if (!string.IsNullOrWhiteSpace(device))
@@ -202,7 +182,7 @@ public sealed class PrinterSnmp : IPrinterSnmp
         return string.IsNullOrWhiteSpace(text) ? null : text.Length > 120 ? text[..120] : text;
     }
 
-    // One request for these values, tried twice. Null when nothing came back; a value the printer doesn't have is null in its place.
+    // One GET for these OIDs, tried twice. Null if nothing came back; a missing value is null in its slot.
     private static ISnmpData?[]? Get(IPEndPoint end, params string[] oids)
     {
         for (var attempt = 0; attempt < 2; attempt++)

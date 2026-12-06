@@ -194,11 +194,7 @@ public sealed record JobReport(string? Id, bool Refused = false, string? Problem
 
 public sealed record StepReport(int? Exit = null, string? Output = null, double Seconds = 0, bool TimedOut = false);
 
-/// <summary>
-/// Jobs: scripts and actions queued for computers, and how they went. A job waits for each computer until its client asks
-/// (ClientCommands rings a client that's listening), is handed over once, and the client reports back with the output.
-/// Kept in the data folder's Jobs folder, a file per job and one per computer's output, the newest 200.
-/// </summary>
+/// <summary>Jobs: scripts and actions queued for computers, and their results. A job waits until the client asks, is handed over once, and the client reports back. Stored in the Jobs folder, newest 200 kept.</summary>
 public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientCommands commands)
 {
     public const string Script = "script";
@@ -521,7 +517,7 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
         : string.Concat(text.AsSpan(0, most / 4), "\r\n\r\n[... output truncated ...]\r\n\r\n", text.AsSpan(text.Length - (most - most / 4)));
 }
 
-/// <summary>The actions Rabbid Lab has built in. Each is a script the client runs like any other, so a client needs nothing new for one.</summary>
+/// <summary>Built-in actions. Each is a script the client runs like any other, so no client change is needed.</summary>
 public static class DeviceActions
 {
     private const string Warning = "Your administrator is restarting this computer in 5 minutes. Save your work.";
@@ -553,8 +549,7 @@ public static class DeviceActions
             """),
     };
 
-    // The sessions people are signed in to, by their Explorer (one per desktop, at the screen or over Remote Desktop),
-    // and Windows' own tool from System32 even when PowerShell runs 32-bit.
+    // Signed-in sessions, found by their explorer.exe (one per desktop, console or RDP). Uses the System32 tool even from 32-bit PowerShell.
     private const string Sessions = """
         $ids = @(Get-Process -Name explorer -ErrorAction SilentlyContinue | Select-Object -ExpandProperty SessionId -Unique)
         if (-not $ids) { 'Nobody is signed in.'; exit 0 }
@@ -593,10 +588,7 @@ public static class DeviceActions
             """),
     };
 
-    /// <summary>
-    /// One person signed out of every session they have here, at the screen, over Remote Desktop or disconnected (quser
-    /// lists them; a disconnected one has no session name, so its ID moves one column left). Nobody else is touched.
-    /// </summary>
+    /// <summary>Signs one user out of all their sessions here (console, RDP, disconnected). Parsed from quser: a disconnected session has no session name, so its ID is one column left. Nobody else is touched.</summary>
     public static JobStep SignOutUser(string username) => new()
     {
         Title = $"Sign out {username}", Language = DeviceScripts.PowerShell, Minutes = 2,
@@ -627,12 +619,7 @@ public static class DeviceActions
             """),
     };
 
-    /// <summary>
-    /// The client installs this server's version now, not at its next try: the once-a-day wait after an install that
-    /// didn't take is cleared and the client restarts, and on its first round it fetches and installs the server's
-    /// version. The restart starts a few seconds after this step reports back, from outside it, so stopping the service
-    /// doesn't stop the restart. Any client that takes jobs can do it.
-    /// </summary>
+    /// <summary>Makes the client install this server's version now: clears the daily retry wait and restarts the client. The restart is launched from outside the step, so stopping the service doesn't kill it.</summary>
     public static JobStep UpdateClient() => new()
     {
         Title = "Update the client", Language = DeviceScripts.PowerShell, Minutes = 2,
@@ -647,10 +634,7 @@ public static class DeviceActions
 
     private const string ClientServiceName = "RabbidLabClient";
 
-    /// <summary>
-    /// Group Policy applied again now: the computer's here, as SYSTEM, and each signed-in person's through a scheduled task
-    /// that runs in their session, as Invoke-GPUpdate does it. The client reads the results again after any job.
-    /// </summary>
+    /// <summary>gpupdate now: the computer's as SYSTEM, and each signed-in user's via a scheduled task in their session (as Invoke-GPUpdate does). The client re-reads the results after any job.</summary>
     public static JobStep GpUpdate() => new()
     {
         Title = "Run gpupdate", Language = DeviceScripts.PowerShell, Minutes = 10,
@@ -698,15 +682,7 @@ public static class DeviceActions
         };
     }
 
-    /// <summary>
-    /// The start of both update scripts: what isn't installed, from everywhere Windows can be asked, the way its own
-    /// Windows Update page puts things together. The old Windows Update interface asked through one service gave a server
-    /// one update where its page showed five, and asked through every registered service still missed three. So it asks
-    /// the usual service, each registered one, Microsoft Update by its id, and Windows Server's own scan (the one sconfig
-    /// and Windows Admin Center use), and says at the end what each answered. It leaves $session, $missing (what Windows
-    /// would put in itself) and $apart (offered, not counted) from the old interface, $more and $moreApart from Windows'
-    /// own scan alone, Kind for why one is apart, and $said. The client asks the same way for the inventory (Inventory.cs).
-    /// </summary>
+    /// <summary>Start of both update scripts: finds missing updates the way the Settings page does, by asking every update service plus Windows Server's own scan. Leaves $session, $missing, $apart, $more, $moreApart and $said.</summary>
     private const string FindUpdates = """
         $ErrorActionPreference = 'Stop'
         $session = New-Object -ComObject Microsoft.Update.Session
@@ -770,7 +746,7 @@ public static class DeviceActions
 
         """;
 
-    /// <summary>Asks Windows Update what's missing now and says so. After any job the client asks again and sends its inventory, so Devices shows it.</summary>
+    /// <summary>Asks Windows Update what is missing and prints it. After any job the client rescans and sends its inventory, so Devices shows it.</summary>
     public static JobStep CheckUpdates() => new()
     {
         Title = "Check for updates", Language = DeviceScripts.PowerShell, Minutes = 15,
@@ -802,10 +778,7 @@ public static class DeviceActions
             """),
     };
 
-    /// <summary>
-    /// Every missing update Windows offers, from any of its update services, downloaded and installed, and antivirus
-    /// definitions with them. Not optional drivers or a new version of Windows. It doesn't restart the computer.
-    /// </summary>
+    /// <summary>Downloads and installs every missing update Windows offers from any update service, antivirus definitions included. Not optional drivers or a feature upgrade. Doesn't restart.</summary>
     public static JobStep InstallUpdates() => new()
     {
         Title = "Install Windows updates", Language = DeviceScripts.PowerShell, Minutes = 180,

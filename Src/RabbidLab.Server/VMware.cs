@@ -5,10 +5,7 @@ using System.Xml.Linq;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// vCenter or a standalone ESXi host over the vSphere API (SOAP, which both answer the same way): whether the hosts are
-/// connected and well, datastore free space, and triggered alarms. A user with the Read-only role is enough.
-/// </summary>
+/// <summary>vCenter or a standalone ESXi host over the vSphere API (SOAP): host connection and health, datastore free space, triggered alarms. A Read-only user is enough.</summary>
 public static class VMware
 {
     public static readonly string[] Parts = ["hosts", "space", "alarms"];

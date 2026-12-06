@@ -2,11 +2,7 @@ using System.Reflection;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// What this is: its name, its version, where its code lives, and where it's running. And which Rabbid Lab it is: the
-/// release, or Rabbid Lab Dev (built with -p:Dev=true), which installs beside the release with its own name, port (8421),
-/// data folder and service, and looks exactly like the release but for a DEV tag beside the name and a DEV band on its icon.
-/// </summary>
+/// <summary>Product name, version, repo and where it runs. Also which edition: the release, or Rabbid Lab Dev (-p:Dev=true), which installs side by side with its own name, port (8421), data folder and service, and differs only by a DEV tag and DEV icon.</summary>
 public static class Product
 {
 #if DEV
@@ -22,7 +18,7 @@ public static class Product
     /// <summary>The software's own name, where it names the software: versions, releases, signing.</summary>
     public const string Software = "Rabbid Lab";
 
-    /// <summary>The app's name in messages: always Rabbid Lab, never the lab's name. Name stays for the service, data folder and keys.</summary>
+    /// <summary>The app's name in messages: always Rabbid Lab, never the lab's custom name. Name is for the service, data folder and keys.</summary>
     public static string Title => Software;
 
     /// <summary>The lab's own name (Settings, Appearance), else Rabbid Lab: who alerts and mail come from.</summary>

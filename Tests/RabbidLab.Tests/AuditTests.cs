@@ -10,10 +10,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// The AD audit: Security log events made into changes with old and new values, kept for the days set, read from each DC
-/// by the collector, and shown with replication metadata for what no log recorded. No test reads a real DC's log.
-/// </summary>
+/// <summary>AD audit: Security log events turned into changes with old and new values, kept for the retention period, read from each DC by the collector, and shown with replication metadata for what no log recorded. No test reads a real DC's log.</summary>
 public sealed class AuditTests : IDisposable
 {
     private const string Greg = "CN=Greg Sutton,OU=Sales,OU=Staff,DC=amw,DC=com";
@@ -421,7 +418,7 @@ public sealed class AuditTests : IDisposable
 
         await collector.Round(None);
 
-        // One question for the person's first ticket (none for the computer's own), to each DC, for that address and minute.
+        // One query per user TGT (none for the computer's own), to each DC, for that address and minute.
         var asked = logs.Asked.Where(a => a.Query.Contains("EventID=4769", StringComparison.Ordinal)).ToList();
         Assert.Equal(["dc01.amw.com", "dc02.amw.com"], asked.Select(a => a.Host));
         Assert.All(asked, a => Assert.Contains("Data[@Name='IpAddress']='::ffff:192.168.2.186'", a.Query));

@@ -98,5 +98,5 @@ public static class Grouping
     }
 }
 
-/// <summary>A change to the groups: one to make or delete (Name), to rename (Name to To), or all of them in a new order (Names).</summary>
+/// <summary>A change to the groups: create or delete (Name), rename (Name to To), or reorder (Names).</summary>
 public sealed record GroupForm(string? Name, string? To, List<string>? Names);

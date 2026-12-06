@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.510 (2026-12-06)
+
+- Banner: at Christmas it no longer snows while it is raining or storming at the lab. The rain falls by itself.
+- Code comments in the server and console are shorter. Nothing works differently.
+
 ## 1.1.509 (2026-12-05)
 
 - Settings, Devices: Recovery file. Make a file that holds the identity of this server and the uninstall code of every computer, encrypted with a passphrase. If the server is lost and built again at the same address, restoring the file there makes it the same server to its computers: they take the new certificate by themselves, check in as before, and their uninstall codes work. Without it, every client has to be removed and installed again.

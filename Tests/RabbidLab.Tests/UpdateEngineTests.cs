@@ -7,10 +7,7 @@ using RabbidLab.Updater;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// The update engine on its own (Src/Utilities/RabbidLab.Updater): no console, no license and no settings, only a
-/// stand-in source of releases and a stand-in host. LicenseTests try it inside the console, with the license server.
-/// </summary>
+/// <summary>The update engine alone (Src/Utilities/RabbidLab.Updater): no console and no settings, just a fake release source and a fake host.</summary>
 public sealed class UpdateEngineTests : IDisposable
 {
     private readonly string folder = Path.Combine(Path.GetTempPath(), "rabbidlab-engine-" + Guid.NewGuid().ToString("N"));
@@ -148,7 +145,7 @@ public sealed class UpdateEngineTests : IDisposable
         File.AppendAllText(Path.Combine(folder, "Updates", "update-3.2.0.log"),
             "FAILED: System.IO.IOException: The process cannot access the file 'C:\\Program Files\\Rabbid Lab\\clrjit.dll' because it is being used by another process.\r\n   at System.IO.__Error.WinIOError()\r\nStarted the service again.\r\n");
 
-        // Back as the old version: it says what went wrong, with someone at the console or not, and doesn't just offer it again.
+        // Back on the old version: it reports what went wrong, whether or not someone is at the console, and doesn't just offer it again.
         var back = Engine();
         back.InUse();
         var state = await back.TryNow(CancellationToken.None);
@@ -208,7 +205,7 @@ public sealed class UpdateEngineTests : IDisposable
 
         Engine().Tidy();
 
-        // This version's (3.1.4), the newest (3.2.0) and the last one tried (3.1.0) stay; so does anything that isn't an update's.
+        // This version's file (3.1.4), the newest (3.2.0) and the last one tried (3.1.0) stay, and so does anything that isn't an update file.
         Assert.Equal(kept.Order(), Directory.GetFiles(updates).Select(Path.GetFileName).Order());
     }
 
@@ -375,8 +372,7 @@ public sealed class UpdateEngineTests : IDisposable
     [Fact]
     public void The_console_tells_the_engine_the_version_built_into_it()
     {
-        // The project's Version (the one publish.sh releases) is what the engine compares offers with. The library's own
-        // version (1.0.0) would make every server think it was newer than any release, and never update again.
+        // The engine compares offers with the project's Version (what publish.sh releases). The library's own version (1.0.0) would make every server think it was newer than any release and never update.
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "Src", "RabbidLab.Server", "RabbidLab.Server.csproj")))
         {

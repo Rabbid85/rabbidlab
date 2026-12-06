@@ -6,10 +6,7 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Server hardware over Redfish, the API iDRAC, iLO and Supermicro BMCs share: the system's own health, power supplies,
-/// fans, temperatures and disks. Read-only; a user with the Read Only role is enough.
-/// </summary>
+/// <summary>Server hardware over Redfish (iDRAC, iLO, Supermicro BMC): system health, PSUs, fans, temperatures, disks. Read-only; a Read Only user is enough.</summary>
 public static class Redfish
 {
     /// <summary>What a hardware sensor can watch, by key.</summary>

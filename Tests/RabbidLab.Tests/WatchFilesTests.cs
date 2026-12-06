@@ -4,7 +4,7 @@ using RabbidLab.Client;
 
 namespace RabbidLab.Tests;
 
-/// <summary>How the client recognises a watched program in a file: patterns, the file's hash, and text inside a program however it is written.</summary>
+/// <summary>How the client recognises a watched program in a file: patterns, the file's hash, and text inside an executable in either encoding.</summary>
 public sealed class WatchFilesTests : IDisposable
 {
     private static readonly byte[] Program = "MZ"u8.ToArray(); // how every Windows program file starts
@@ -41,7 +41,7 @@ public sealed class WatchFilesTests : IDisposable
     [Fact]
     public void Text_inside_a_program_is_found_plain_or_two_bytes_a_letter_in_any_case_and_across_the_parts_it_is_read_in()
     {
-        // The first text ends three bytes into the second megabyte read; the second is written as Windows writes text in programs.
+        // The first text ends three bytes into the second 1 MB chunk read; the second is UTF-16, as Windows stores strings in executables.
         var path = Path.Combine(dir, "tool.bin");
         using (var f = File.Create(path))
         {

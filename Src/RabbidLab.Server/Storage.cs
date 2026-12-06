@@ -50,7 +50,7 @@ internal static class JsonBits
         return e;
     }
 
-    /// <summary>A check that signed in: down for anything watched that's bad, a warning for anything watched that needs a look.</summary>
+    /// <summary>Result of a check that signed in: down if anything watched is bad, warning if anything watched needs a look.</summary>
     public static Probe Result(Sensor s, List<ProbePart> found, int ms, string title, string detail, string? pin)
     {
         var watched = found.Where(p => s.Watch is null || s.Watch.Contains(p.Key)).ToList();
@@ -150,7 +150,7 @@ public static class TrueNas
     }
 }
 
-/// <summary>Synology DSM over its web API: volume health, disks and free space. DSM only gives storage details to an administrator.</summary>
+/// <summary>Synology DSM over its web API: volume health, disks, free space. DSM only gives storage details to an administrator.</summary>
 public static class Synology
 {
     public static async Task<Probe> Check(Sensor s, Login login, bool trying, CancellationToken stop)

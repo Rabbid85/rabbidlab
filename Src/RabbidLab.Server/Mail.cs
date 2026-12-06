@@ -8,10 +8,7 @@ using MimeKit;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// How an email notification sends: Gmail with an app password, any mail server, or Microsoft 365 through Graph. Kept in
-/// the notification (Channels.cs). The password and client secret are stored encrypted.
-/// </summary>
+/// <summary>How an email notification sends: Gmail with an app password, an SMTP server, or Microsoft 365 via Graph. Stored in the notification (Channels.cs); password and client secret are encrypted.</summary>
 public sealed class MailSettings
 {
     /// <summary>gmail, smtp (any mail server) or m365 (Microsoft Graph with an app registration).</summary>
@@ -30,22 +27,14 @@ public sealed class MailSettings
     public string? ClientSecret { get; set; }
 }
 
-/// <summary>
-/// An alert to send: its subject, a tone for its colour (down, up, warn or note), and its facts as label and value. Card, when
-/// there is one, is the same alert laid out for Discord, Slack, Teams and ntfy (ChannelSender). Html replaces the email's
-/// own layout of the facts, and Files go with it as attachments (a report).
-/// </summary>
+/// <summary>An alert to send: subject, tone for its colour (down, up, warn, note), and facts as label/value pairs. Card: the same alert laid out for Discord, Slack, Teams and ntfy (ChannelSender). Html replaces the email's default layout; Files are attachments (a report).</summary>
 public sealed record MailNote(string Subject, string Tone, IReadOnlyList<(string Label, string Value)> Facts, AlertCard? Card = null, string? Html = null,
     IReadOnlyList<MailFile>? Files = null);
 
 /// <summary>A file attached to an email.</summary>
 public sealed record MailFile(string Name, string Type, byte[] Bytes);
 
-/// <summary>
-/// An alert laid out like release notes: a banner for its state (down, up, warn, test or many), a title, one line, short
-/// sections with an emoji heading and bullets, and a footer. {when} in the line is When, which Discord shows in each
-/// reader's own time zone.
-/// </summary>
+/// <summary>An alert laid out like release notes: a banner for its state (down, up, warn, test, many), title, one line, short sections with an emoji heading and bullets, footer. {when} in the line becomes When, which Discord shows in the reader's time zone.</summary>
 public sealed record AlertCard(string Banner, string Title, string Line, IReadOnlyList<AlertSection> Sections, string Footer, DateTime? When = null);
 
 public sealed record AlertSection(string Heading, IReadOnlyList<string> Items);
@@ -184,7 +173,7 @@ public sealed partial class Mail(SettingsStore secrets, ILogger<Mail> log) : IMa
         return null;
     }
 
-    // Microsoft 365 without a mailbox password: an app registration with the Mail.Send application permission sends as the From mailbox.
+    // Microsoft 365 with no mailbox password: an app registration with the Mail.Send application permission sends as the From mailbox.
     private async Task<string?> SendGraph(MailSettings s, MailNote note, CancellationToken stop)
     {
         using var asked = await Graph.PostAsync($"https://login.microsoftonline.com/{Uri.EscapeDataString(s.Tenant!)}/oauth2/v2.0/token", new FormUrlEncodedContent(new Dictionary<string, string>
@@ -267,6 +256,6 @@ public sealed partial class Mail(SettingsStore secrets, ILogger<Mail> log) : IMa
     private static partial Regex TenantName();
 }
 
-/// <summary>An email notification's settings as the page sends them. A password or secret left empty keeps the one that's stored.</summary>
+/// <summary>An email notification's settings from the page. An empty password or secret keeps the stored one.</summary>
 public sealed record MailForm(string? Provider, string? Host, int? Port, string? Security, string? Username, string? Password, string? From,
     List<string>? To, string? Tenant, string? ClientId, string? ClientSecret);

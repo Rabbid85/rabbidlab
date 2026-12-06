@@ -4,11 +4,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// Group Policy against the stand-in for Active Directory (FakeLdap) and a stand-in for Group Policy Management: links in
-/// the order Windows applies them, names, status, WMI filters, a domain admin's login when the service account isn't
-/// allowed, and new GPOs, deletes and backups through Group Policy Management. No test reaches a domain.
-/// </summary>
+/// <summary>Group Policy against the fake AD (FakeLdap) and a fake GPMC: link order as Windows applies it, names, status, WMI filters, a domain admin login when the service account isn't allowed, and new GPOs, deletes and backups through GPMC. No test touches a domain.</summary>
 public sealed class GroupPolicyTests : IDisposable
 {
     private const string Domain = "DC=amw,DC=com";

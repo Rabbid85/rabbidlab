@@ -15,7 +15,7 @@ public sealed class Session
     public string Name { get; set; } = "";
     public string Source { get; set; } = "";
 
-    /// <summary>The Active Directory domain or computer they signed in with, and the groups in roles they were in: what their roles come from.</summary>
+    /// <summary>The AD domain or computer they signed in with, and the role groups they were in: what their roles derive from.</summary>
     public string? Domain { get; set; }
     public List<string> Groups { get; set; } = [];
     public bool Remembered { get; set; }
@@ -32,10 +32,7 @@ public sealed class Session
     public string Ticket { get; set; } = "";
 }
 
-/// <summary>
-/// Sessions kept here instead of in the cookie, which carries only the session's id, so admins can see who is signed in
-/// and sign any of them out. Saved to sessions.json with the sign-ins encrypted, so updating or restarting signs nobody out.
-/// </summary>
+/// <summary>Server-side sessions; the cookie holds only the session id, so admins can see who is signed in and sign them out. Saved to sessions.json with the tickets encrypted, so an update or restart signs nobody out.</summary>
 public sealed class Sessions : ITicketStore, IDisposable
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -53,11 +50,10 @@ public sealed class Sessions : ITicketStore, IDisposable
     /// <summary>A console tab counts as open this long after it was last heard from: a hidden tab may check in once a minute.</summary>
     public static readonly TimeSpan TabAlive = TimeSpan.FromMinutes(3);
 
-    /// <summary>After the last tab closes, the session ends this long after, unless a tab opens again (a reload does, in a second or two).</summary>
+    /// <summary>After the last tab closes the session ends this long after, unless a tab reopens (a reload does, in a second or two).</summary>
     public static readonly TimeSpan Closing = TimeSpan.FromSeconds(5);
 
-    // The console tabs open on each session (by the id each tab made when it opened, and when each was last heard from),
-    // and when a session whose last tab closed ends. Kept in memory only.
+    // Open console tabs per session (tab id and last heartbeat), and when a session whose last tab closed should end. Memory only.
     private readonly Dictionary<string, Dictionary<string, DateTimeOffset>> tabs = [];
     private readonly Dictionary<string, DateTimeOffset> leaving = [];
 
@@ -371,7 +367,7 @@ public static class SessionsApi
     {
         app.Lifetime.ApplicationStopping.Register(() => app.Services.GetRequiredService<Sessions>().Flush());
 
-        // Who is signed in: everyone, with See everyone signed in; otherwise their own sessions. Each with their roles, highest first.
+        // Who is signed in: everyone with See everyone signed in, otherwise own sessions. Each with its roles, highest first.
         app.MapGet("/api/sessions", (HttpContext context, Sessions sessions, Roles roles) =>
         {
             var all = Access.Can(context, Permissions.SessionsView);
@@ -392,7 +388,7 @@ public static class SessionsApi
             });
         });
 
-        // The page saying its person clicked, typed or scrolled, which Sign out when idle counts from. Answers the setting.
+        // The page reporting user activity (click, key, scroll), which Sign out when idle counts from. Returns the setting.
         app.MapPost("/api/sessions/active", (HttpContext context, Sessions sessions, SettingsStore settings) =>
         {
             if (Access.Refuse(context) is { } refused)
@@ -406,8 +402,7 @@ public static class SessionsApi
             return Results.Ok(new { idle = settings.Current.IdleMinutes });
         });
 
-        // A console tab opening, still open (every half minute), or closing. When the last one closes, the session ends a few
-        // seconds later, so the console isn't open to whoever reopens the browser.
+        // A console tab opening, heartbeating (every 30 s) or closing. When the last one closes, the session ends a few seconds later.
         app.MapPost("/api/sessions/tab", (TabForm form, HttpContext context, Sessions sessions) =>
         {
             if (Access.Refuse(context) is { } refused)

@@ -1,7 +1,4 @@
-// Devices: Drives in a computer's Tools tab (tools.js). A table of its drives: kind, file system, BitLocker, free and
-// size, then the drives each signed-in person has mapped (the client's Drives.cs). Ticks and Actions as in the other
-// tools. Free up space, Check for errors and Eject run on the computer as jobs, so their output is in Jobs; Disconnect
-// runs as the person whose drive it is. Each asks who you are first and is in the activity log (DrivesApi.cs).
+// Devices: Drives in a computer's Tools tab (tools.js). Drives, then each signed-in user's mapped drives (the client's Drives.cs). Free up space, Check for errors and Eject run as jobs; Disconnect runs as the drive's owner (DrivesApi.cs).
 (() => {
   const R = window.RabbidLab;
   const T = R.tools;
@@ -88,7 +85,7 @@
     read();
   };
 
-  // --- What can be done ----------------------------------------------------------------------------------------------
+  // --- Actions ---
   const job = async (d, what, body, started) => {
     const k = key(d);
     st.busy[k] = 'Starting';

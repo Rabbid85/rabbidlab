@@ -15,7 +15,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The console on a second HTTPS port (443 for real): when it listens, with which certificate, and who may turn it on.</summary>
+/// <summary>The console on a second HTTPS port (443 in production): when it listens, with which certificate, and who can turn it on.</summary>
 public sealed class ConsoleAlsoTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-also-" + Guid.NewGuid().ToString("N"));

@@ -1,8 +1,9 @@
-// Rabbid Lab's page: this machine (/api/status), where updating stands (/api/update, with Check for updates, Install now
-// and the automatic switch), what's new, and the activity log (/api/activity). Changes carry the X-Rabbid-Lab header
-// (Access.cs). Setup's What's new reads RELEASE_NOTES from this file. Each version's notes are here and, word for word,
-// in CHANGELOG.md (ChangelogTests checks): newest first, each note one sentence first.
+// The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.510', [
+    'Banner: at Christmas it no longer snows while it is raining or storming at the lab. The rain falls by itself.',
+    'Code comments in the server and console are shorter. Nothing works differently.',
+  ]],
   ['1.1.509', [
     'Settings, Devices: Recovery file. Make a file that holds the identity of this server and the uninstall code of every computer, encrypted with a passphrase. If the server is lost and built again at the same address, restoring the file there makes it the same server to its computers: they take the new certificate by themselves, check in as before, and their uninstall codes work. Without it, every client has to be removed and installed again.',
     'Roles: Make and restore the recovery file is a new permission, under Devices.',
@@ -1643,9 +1644,9 @@ const RELEASE_NOTES = [
     'Roles and people: sign in with a local account or Active Directory, with roles that allow exactly the parts you pick and an activity log of every change.',
     'Updates come from GitHub, are checked against a release signature, and install from the console or by themselves.']],
 ];
-// Each version's date, as CHANGELOG.md says, and for newer ones its kind (feature, fix or update), a short title, and for a
-// feature a screenshot in Assets/news, for the news cards on Overview and the What's new timeline. A new version gets a line here.
+// Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.510': ['2026-12-06', 'fix', 'Banner: no snow while it rains'],
   '1.1.509': ['2026-12-05', 'update', 'Devices: a recovery file for the server'],
   '1.1.508': ['2026-12-05', 'update', 'Client: a second service keeps it running'],
   '1.1.507': ['2026-12-05', 'update', 'Alerts: sign-ins, actions, many commands'],
@@ -2170,8 +2171,7 @@ const RELEASE_INFO = {
 (() => {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  // Dates as every page says them: the day, the time, both, how long ago, and a day as a date box wants it. Nothing for
-  // no date; when says never.
+  // Date formats used on every page: day, time, both, relative, and the value a date input wants. Empty for no date; when returns never.
   const day = (iso) => (iso ? new Date(iso).toLocaleDateString([], { dateStyle: 'medium' }) : '');
   const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
   const stamp = (iso) => (iso ? new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
@@ -2204,8 +2204,7 @@ const RELEASE_INFO = {
   // A session that ended (signed out elsewhere, or a password changed) goes back to the sign-in page.
   const plainFetch = window.fetch.bind(window);
   let pending = 0; // requests still out, so starting can wait for the page's first reads
-  // { held: true } is a request the server holds open until something changes (the update watch): it isn't a read the
-  // page is waiting for, so starting doesn't wait for it.
+  // { held: true } marks a long-poll (the update watch). It isn't a read the page waits for, so startup doesn't wait on it.
   let lostFail = () => {}; // a read that couldn't reach the server: Connection lost checks and takes over (set further down)
   const fetch = async (...args) => {
     const held = !!args[1]?.held;
@@ -2233,8 +2232,7 @@ const RELEASE_INFO = {
     return r;
   };
 
-  // Sign out when idle: a click, key, scroll or mouse move in any open tab counts. A minute before the end, a warning;
-  // at the end, the sign-in page. The server hears at most once a minute and ends a session nobody used anyway.
+  // Sign out when idle: a click, key, scroll or mouse move in any open tab counts as activity. Warning a minute before, then the sign-in page. The server is told at most once a minute.
   const ACTIVE = 'rabbidlab.active';
   let idleMin = 30;
   let idleHere = Date.now();
@@ -2303,8 +2301,7 @@ const RELEASE_INFO = {
   });
   idleTell(); // opening the page counts
   setInterval(idleCheck, 1000);
-  // This tab, to the server: open, still open every half minute, and closed. When the last tab closes, the server ends
-  // the session a few seconds later, so reopening the console means signing in. A reload opens again well within that.
+  // This tab's heartbeat to the server: open, still open (every 30 s), closed. When the last tab closes the server ends the session a few seconds later. A reload reopens well within that.
   const TAB = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
   const tabSay = (gone) => plainFetch('/api/sessions/tab', { method: 'POST', headers, body: JSON.stringify({ id: TAB, gone }), keepalive: gone }).catch(() => {});
   tabSay(false);
@@ -2312,15 +2309,14 @@ const RELEASE_INFO = {
   addEventListener('pagehide', () => tabSay(true));
   let last = null;
   let timer = null;
-  // Check for updates rests for 3 seconds after each check (Updates page and Overview alike), so clicks can't pile up.
+  // Check for updates has a 3-second cooldown after each check (Updates page and Overview), so clicks can't pile up.
   const CHECK_REST = 3000;
   let checkedAt = 0;
   const resting = () => Date.now() - checkedAt < CHECK_REST;
   let product = 'Rabbid Lab'; // the app's name, in the page's sentences
   let labName = 'Rabbid Lab'; // the lab's own name: the top bar, the hero and the browser tab
 
-  // What the signed-in person's roles allow (can), and what the page shows: the same, or a role's while seeing Rabbid Lab
-  // as it. Anything marked data-can="a b" shows when either is allowed. Until sign-in is known, nothing marked shows.
+  // can: what the signed-in person's roles allow. The page shows the same, or a role's when previewing as that role. Anything with data-can="a b" shows if either is allowed. Nothing marked shows until sign-in is known.
   let can = new Set();
   let shown = null;
   let meInfo = null;
@@ -2338,9 +2334,7 @@ const RELEASE_INFO = {
   const home = () => ['overview', 'links', 'sensors', 'ad', 'seats', 'local'].find(pageOk) || 'wiki';
   const firstSetting = () => Object.keys(SUBS).find(subOk) || 'account';
 
-  // Which page shows comes from the address: #settings/<page> is a page of Settings (#updates, #activity and #developer
-  // still work). Roles and people is #settings/people, with /role/<id>/<tab> for one role (people.js); the old #people
-  // and #role/<id> open it there. The rails mark them.
+  // Routing from the hash: #settings/<page> is a Settings page (#updates, #activity and #developer still work). Roles and people is #settings/people, with /role/<id>/<tab> for one role (people.js); the old #people and #role/<id> redirect there. The rails mark the current one.
   const where = () => {
     const [h, ...rest] = location.hash.slice(1).split('/');
     if (['updates', 'activity', 'developer'].includes(h)) return ['settings', h, rest];
@@ -2381,9 +2375,7 @@ const RELEASE_INFO = {
     });
     sub.querySelectorAll('.ds-sec[data-sec]').forEach((s) => { s.hidden = !!one && s.dataset.sec !== one; });
     sub.classList.toggle('one-sec', !!one);
-    // Active Directory's pages are listed down the left of whichever of them is open, with that page's views (users.js).
-    // Domain health is its own area: its own entry in the sidebar, and only its views down the left.
-    // Devices, Group Policy and the Microsoft cloud pages are laid out the same way, with a banner and a list of their own.
+    // Active Directory's pages are listed down the left of whichever is open, with its views (users.js). Domain health is its own area with its own sidebar entry. Devices, Group Policy and the Microsoft cloud pages use the same layout with their own banner and list.
     const dir = now.classList.contains('dir-top') && now.id !== 'page-seats' && now.id !== 'page-gpo' && !now.classList.contains('cloud-page');
     const domain = now.dataset.page === 'ad' && (rest[0] === 'domain' || rest[0] === 'dcs'); // its checks, and its settings on each DC
     if (now.dataset.page !== 'ad') $('dir-rail').classList.remove('lists'); // Find, views and filters are for the pages that list things
@@ -2412,8 +2404,7 @@ const RELEASE_INFO = {
     title();
     document.dispatchEvent(new CustomEvent('rabbidlab:show', { detail: where() }));
   };
-  // Where you jumped here from: another page, by a link in it (a gear, a card, a shortcut in the top bar). Going there by
-  // the sidebar or the logo is moving across, not in, so it has no way back; and going back clears it.
+  // Where you came from: another page, by a link in it (a gear, a card, a top-bar shortcut). Going by the sidebar or logo is moving across, so there is no way back, and going back clears it.
   let back = null;
   let fromSidebar = false;
   document.addEventListener('click', (e) => { fromSidebar = !!e.target.closest('.rail a, .brand'); }, true);
@@ -2458,8 +2449,7 @@ const RELEASE_INFO = {
     lookDraw();
   });
   layout();
-  // The theme (Settings, Appearance), just for this browser: a tile per theme drawn in its own colours (set here, so no theme
-  // turns them), the one in use outlined. theme.js puts it on.
+  // Theme (Settings > Appearance), per browser: a tile per theme drawn in its own colours (set here so no theme transforms them), active one outlined. theme.js applies it.
   const Theme = window.RabbidLabTheme;
   const drawThemes = () => {
     const [, , lp, ls, lc] = Theme.THEMES.find(([t]) => t === 'light');
@@ -2534,8 +2524,7 @@ const RELEASE_INFO = {
   });
   apply();
 
-  // Rabbid Lab Dev's Developer tools: the switch in Settings, Developer, and the DEV buttons it shows in Add a link and Add a sensor.
-  // And Skip MFA this time: the checkbox the sign-in page shows on any computer (Rabbid Lab Dev only).
+  // Dev's Developer tools: the switch in Settings > Developer and the DEV buttons it shows in Add a link and Add a sensor. Also Skip MFA this time: the checkbox on the sign-in page (Dev only).
   const devTools = async (change) => {
     try {
       const d = change === undefined ? await get('/api/devtools') : await send('/api/devtools', typeof change === 'boolean' ? { on: change } : change);
@@ -2556,8 +2545,7 @@ const RELEASE_INFO = {
   };
   $('dev-tools').addEventListener('change', (e) => devTools(e.target.checked));
   $('dev-skip-mfa').addEventListener('change', (e) => devTools({ skipMfa: e.target.checked }));
-  // The lab's own look, the same for everyone (Settings, Appearance): its name, its icon, and the accent colour. Nothing set:
-  // Rabbid Lab's own. brand.js keeps the colours and the tab's icon; here are the name, the mark in the top bar, and Appearance.
+  // The lab's branding, same for everyone (Settings > Appearance): name, icon, accent. Unset = Rabbid Lab's own. brand.js handles the colours and favicon; this handles the name, the top-bar mark and the Appearance page.
   const Brand = window.RabbidLabBrand;
   let brand = Brand.now; // the look last seen in this browser, until the server's is read
   let productName = 'Rabbid Lab';
@@ -2645,7 +2633,7 @@ const RELEASE_INFO = {
   $('br-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('br-name').blur(); });
   $('br-tag').addEventListener('change', () => saveBrand({ tagline: $('br-tag').value }));
   $('br-tag').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('br-tag').blur(); });
-  // A tag goes in where the cursor last was (the end, before any typing), and is saved at once so the top bar shows it.
+  // A tag is inserted where the cursor last was (the end, before any typing) and saved at once so the top bar shows it.
   let tagAt = null;
   ['keyup', 'click', 'select', 'input'].forEach((ev) => $('br-tag').addEventListener(ev, () => { tagAt = [$('br-tag').selectionStart, $('br-tag').selectionEnd]; }));
   $('br-tags').addEventListener('click', (e) => {
@@ -2739,8 +2727,7 @@ const RELEASE_INFO = {
     return d.toDateString() === new Date().toDateString() ? `Last checked today at ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : `Last checked ${when(iso)}`;
   };
 
-  // An update under way takes the status card's place, and shows in a dialog mid screen: download, install, restart.
-  // Phase null puts the status card back.
+  // An update in progress replaces the status card and shows in a centred dialog: download, install, restart. Phase null restores the status card.
   let installSince = 0; // when installing began
   let heard = 0; // when the server last answered this page
   let began = 0; // when this page first saw the update under way
@@ -2772,8 +2759,7 @@ const RELEASE_INFO = {
     began ||= Date.now();
     const steps = { download: ['now', '', ''], install: ['done', 'now', ''], done: ['done', 'done', 'done'] }[phase];
     const names = [phase === 'download' ? 'Downloading' : 'Downloaded', done ? 'Installed' : 'Installing', done ? 'Restarted' : 'Restarting'];
-    // Mid screen too: the flask in a ring, the versions, and the steps as dots. It stays up until the update is over.
-    // Each word that changes shows its other form in the same spot (.upd-two), so nothing in the window moves as it ends.
+    // The update dialog: flask in a ring, versions, steps as dots. Stays until the update ends. Each changing word holds both forms in one spot (.upd-two) so nothing moves when it ends.
     const form = (two, second) => two.querySelectorAll(':scope > span').forEach((s, i) => s.classList.toggle('on', i === (second ? 1 : 0)));
     const title = `${done ? 'Updated' : 'Updating'} to Rabbid Lab ${version}`;
     $('updlg-flask').innerHTML ||= FLASK;
@@ -2799,8 +2785,7 @@ const RELEASE_INFO = {
       li.querySelector('.node use').setAttribute('href', `#${steps[i] === 'done' ? 'i-check' : STEP_ICONS[i]}`);
       li.querySelector('.cn i')?.style.setProperty('width', `${Math.min(100, 100 * part[i - 1])}%`);
     });
-    // Done: how long it took comes up in the foot, which keeps one height, so the window keeps its size.
-    // Counted from when installing began, which every page was told, so they all say the same.
+    // Done: the duration shows in the footer (fixed height, so the window keeps its size). Counted from when installing began, which every page was told, so they all agree.
     $('updlg-took').hidden = !(done && installSince);
     if (done && installSince) $('updlg-took').replaceChildren('Completed in ', Object.assign(document.createElement('b'), { textContent: took(secs(Date.now() - installSince)) }));
     if (!$('update-dialog').open) $('update-dialog').showModal();
@@ -2819,9 +2804,7 @@ const RELEASE_INFO = {
     $('inst-say').textContent = done ? 'Update complete. The new version loads in a moment.'
       : 'Rabbid Lab is unavailable for less than a minute while the update installs. The page reloads when the installation completes.';
   };
-  // The download fills two thirds of the bar; while Rabbid Lab is stopped to install, the bar moves on from when the
-  // server said installing began. It says so a few seconds before it stops, so every page open on the console counts
-  // from the same moment and shows the same number.
+  // The download fills two thirds of the bar. While Rabbid Lab is stopped to install, the bar advances from when the server said installing began (announced a few seconds early, so every open page shows the same number).
   const installing = (version, forSeconds) => {
     if (forSeconds != null) installSince = Date.now() - forSeconds * 1000;
     installSince ||= heard || Date.now();
@@ -2829,7 +2812,7 @@ const RELEASE_INFO = {
     tick ||= setInterval(() => installing(version), 250);
   };
 
-  // Whether this page can install it: a role that allows it, on a server that installs its own updates (not Docker).
+  // True if this page can install it: a role that allows it, on a server that self-updates (not Docker).
   const mayInstall = (u) => !!u.canInstall && allows('updates.install');
   // What someone who can't install it is told instead: how it gets installed.
   const whoInstalls = (u) => (!u.canInstall ? 'Update the container to install it.'
@@ -2839,8 +2822,7 @@ const RELEASE_INFO = {
     // Back as a new version: a full bar and the version for a moment, then the new page.
     if (last && u.version !== last.version) {
       clearInterval(tick);
-      // Every open page sees the new version within a second of each other. With many people's pages open they load
-      // it a little apart (40 ms for each, half a minute at most), so the server isn't asked for everything at once.
+      // Stagger reloads after an update: 40 ms per signed-in session, 30 s max, so the server isn't hit by every page at once.
       const apart = Math.random() * Math.min(30000, (u.sessions || 1) * 40);
       // A page that never showed the update under way loads the new version without a window that flashes Done.
       if (began) bar('done', 100, u.version, `From ${last.version}`);
@@ -2848,7 +2830,7 @@ const RELEASE_INFO = {
       return;
     }
     last = u;
-    // A dot on Settings, and on Updates in it, while there's something to see there (for people who can install it: index.html).
+    // A dot on Settings, and on Updates inside it, while there is something to see (for people who can install: index.html).
     for (const id of ['rail-dot', 'srail-dot']) {
       $(id).hidden = !['available', 'downloading', 'installing', 'failed'].includes(u.status);
       $(id).classList.toggle('bad', u.status === 'failed');
@@ -2861,8 +2843,7 @@ const RELEASE_INFO = {
     $('top-updates-text').textContent = TOP[u.status] || 'Updates';
     const busy = u.status === 'downloading' || u.status === 'installing';
     $('hero-check').disabled = busy || resting();
-    // An update ready that this page may install: the banner's Check for updates turns into Install <version> in the same
-    // place, and Install opens the update window.
+    // An update this page may install: the banner's Check for updates becomes Install <version> in place, and Install opens the update dialog.
     $('hero-install').hidden = !(u.status === 'available' || u.status === 'failed') || !mayInstall(u);
     if (u.available) $('hero-install-text').textContent = `Install ${u.available}`;
     $('hero-check').hidden = !$('hero-install').hidden;
@@ -2887,8 +2868,7 @@ const RELEASE_INFO = {
     $('upd-auto').checked = !!u.automatic;
     $('upd-auto-label').textContent = u.automatic ? 'On' : 'Off';
     $('upd-source').href = u.source;
-    // While an update is under way, every second. Otherwise the next request is held by the server until something
-    // changes (update below), so it's sent straight away; out of view, or to a server that doesn't hold, at the old pace.
+    // Poll every second during an update. Otherwise the server holds the next request until something changes, so send it right away; when hidden, or the server doesn't hold, use the slow pace.
     schedule(busy ? 1000 : document.hidden ? 60000 : unheld ? 15000 : 300);
   };
 
@@ -2901,8 +2881,7 @@ const RELEASE_INFO = {
     asking?.abort();
     asking = new AbortController();
     const mine = ++asks;
-    // Idle and in view: the server holds the request until the step changes, so this page hears of an update the moment
-    // it starts, whichever page started it.
+    // Idle and visible: the server holds the request until the step changes, so this page hears of an update the moment it starts.
     const hold = !!last && !document.hidden && !underWay();
     const sent = Date.now();
     try {
@@ -2918,8 +2897,7 @@ const RELEASE_INFO = {
     } catch {
       if (mine !== asks) return;
       const down = Date.now() - (failing ||= Date.now());
-      // Setup stops Rabbid Lab to install, sometimes before this page has seen the download finish. Asked every second,
-      // so every page finds the new version at about the same moment.
+      // Setup stops Rabbid Lab to install, sometimes before this page saw the download finish. Poll every second so every page finds the new version at about the same time.
       if (underWay()) {
         $('rail-dot').hidden = false;
         installing(last.available);
@@ -2973,8 +2951,7 @@ const RELEASE_INFO = {
     }
   };
 
-  // Check for updates says Checking while it asks, answers in a toast, then rests a moment saying Checked just now.
-  // A check that couldn't reach anything doesn't rest, so it can be tried again straight away.
+  // Check for updates: shows Checking, answers in a toast, then rests on Checked just now. A check that reached nothing doesn't rest, so it can be retried at once.
   const check = async (button) => {
     if (resting()) return;
     // The words change and its icon turns; an icon the button has stays.
@@ -3005,9 +2982,8 @@ const RELEASE_INFO = {
     else if (last?.status === 'current') toast("You're up to date.", `${product} ${last.version} is the latest version.`);
   };
 
-  // --- Pages that keep themselves up to date ----------------------------------------------------------------------
-  // live({ page, read, now, draw, every, hold, areas, key }): reads a page again while it shows; draws only when it differs from now().
-  // It waits out dialogs, menus, drags, hold() and typing in areas() or the panel; a failed read is tried again in 30 seconds.
+  // --- Pages that keep themselves up to date ---
+  // live({ page, read, now, draw, every, hold, areas, key }): re-reads a page while it is shown and draws only if the data differs from now(). Waits out dialogs, menus, drags, hold() and typing in areas() or the panel. A failed read retries in 30 seconds.
   let pressed = false; // a pointer is down: a click, a drag, a selection
   let lifted = false; // something is being dragged
   addEventListener('pointerdown', () => { pressed = true; }, true);
@@ -3090,10 +3066,7 @@ const RELEASE_INFO = {
     return { now: tick };
   };
 
-  // Settings, Activity log: found on the server, newest first, by day, and a run of the same change by the same person
-  // folded into one row that opens. The sub-menu picks a kind; the bar narrows by words, person, time and problems.
-  // A row opens its side panel: an Active Directory change there has its values before and after, and Undo. Ticked rows
-  // are undone together from Actions.
+  // Settings > Activity log: searched on the server, newest first, grouped by day, repeats folded into one row. The bar filters by kind, text, person, time and problems. A row opens the side panel; an AD change has Undo.
   const AL_KINDS = { signins: ['Sign-ins', 'user', '#6FA8FF'], accounts: ['People and accounts', 'users', '#B07CE8'], lab: ['Links and sensors', 'link', '#3CC7C7'],
     seats: ['Devices', 'monitor', '#F2BE6B'], admin: ['Updates and settings', 'updates', '#FF8A3D'] };
   const AREA_KIND = { 'sign-in': 'signins', access: 'accounts', users: 'accounts', links: 'lab', sensors: 'lab', clients: 'seats', admin: 'admin' };
@@ -3123,8 +3096,7 @@ const RELEASE_INFO = {
     const ago = Math.round((today - new Date(iso).setHours(0, 0, 0, 0)) / 86400000);
     return ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
   };
-  // A row: its tick (a folded run's ticks all of it), what happened, and Undone once its change was put back. at is
-  // [group] or [group, item] in al.groups, for the clicks.
+  // A row: its tick (a folded run ticks all of it), what happened, and Undone once reverted. at is [group] or [group, item] in al.groups, for click handling.
   const alRow = (g, at) => {
     const kid = at.length > 1;
     const k = AREA_KIND[g.e.area] || 'admin';
@@ -3287,8 +3259,7 @@ const RELEASE_INFO = {
     }
   });
 
-  // An entry in the side panel: who, when, from where and how it went; for an AD change, each value before and after,
-  // and Undo when this person can, or a line saying why not. again: read its change again.
+  // An entry in the side panel: who, when, from where, result. For an AD change: each value before and after, and Undo if this person can, or why not. again: re-read its change.
   const AL_RESULT = { ok: ['Completed', 'green'], warning: ['Warning', 'amber'], failed: ['Failed', 'red'] };
   const AL_OBJECT = { user: 'User', group: 'Group', computer: 'Computer', ou: 'Organizational unit', domain: 'Domain', container: 'Container' };
   const alWhy = (e, c) => {
@@ -3331,7 +3302,7 @@ const RELEASE_INFO = {
       + `${fact('Category', AL_KINDS[AREA_KIND[e.area] || 'admin'][0])}${fact('Details', e.detail)}${fact('Permission required to undo', c?.permissionName)}`
       + `${fact("Confirm it's you", c?.confirm ? 'Required to undo' : '')}${fact('Distinguished name', c?.object?.dn, ' mono')}</div></section>`;
   };
-  // again: the change is read again in the background, and the panel is drawn once it's back, still tucked if it was.
+  // again: re-read the change in the background and redraw the panel when it returns, still tucked if it was.
   const alOpen = async (e, again = false) => {
     if (!again) {
       al.entry = e;
@@ -3361,8 +3332,7 @@ const RELEASE_INFO = {
     if (panel.is('activity') && al.entry?.change && e.detail?.ids?.includes(al.entry.change)) alOpen(al.entry, true);
   });
 
-  // A change, as the page asks for it: the answer, or the error it gave.
-  // What the server said goes with the error (answer), for a caller that needs more than its words.
+  // Sends a change. Returns the response, or throws its error. The server's response rides on the error (answer) for callers that need more than the message.
   const send = async (path, body, again = false) => {
     const r = await fetch(path, { method: 'POST', headers, body: JSON.stringify(body || {}) });
     const j = await r.json().catch(() => ({}));
@@ -3394,11 +3364,11 @@ const RELEASE_INFO = {
   };
   const forget = () => kept.clear();
 
-  // --- What the pages share: search lists, Are you sure, and Copy -------------------------------------------------
+  // --- Shared: search lists, Are you sure, Copy ---
 
   // One line of a search list: a picture, a name and a detail.
   const option = (attrs, pic, name, detail) => `<button type="button" class="opt"${attrs}>${pic}<span class="t"><b>${esc(name)}</b><span>${esc(detail || '')}</span></span></button>`;
-  // A search box ([data-find]) over a list ([data-drop]) in host: find(text) gets the matches, draw(item, i) a line with data-pick, pick(item) the choice.
+  // A search box ([data-find]) over a list ([data-drop]) in host. find(text) returns matches, draw(item, i) returns a line with data-pick, pick(item) handles the choice.
   const dropdown = (host, { find, draw, pick, none = 'No results found.' }) => {
     let timer = null;
     let found = [];
@@ -3453,9 +3423,8 @@ const RELEASE_INFO = {
     + '<g class="flask-foam" fill="#F2BE6B"><circle cx="28.5" cy="15.5" r="5.5"/><circle cx="34.5" cy="12.5" r="6.2"/><circle cx="40.5" cy="16.5" r="4.5"/></g>'
     + '<g class="flask-pop" fill="#F2BE6B"><circle cx="46" cy="9.5" r="2.2"/><circle cx="21.5" cy="10" r="1.7"/></g></svg>';
 
-  // --- The opening screen: plays as the console's first reads come back, just after signing in or an update -----------
-  // Each step is a read the console makes as it opens, what it says while it runs and once it's done, the words for what
-  // came back, and the permission it needs.
+  // --- Opening screen: plays as the console's first reads return, right after sign-in or an update ---
+  // Each step: a read the console makes at start, its text while running and when done, the words for the result, and the permission it needs.
   const BOOT = [
     { path: '/api/signin', doing: 'Signing in', done: 'Signed in', said: (j) => j.user?.name || j.user?.username || '' },
     { path: '/api/links', doing: 'Loading links', done: 'Loaded links', can: 'links.view', said: (j) => `${(j.links || []).length} links` },
@@ -3468,9 +3437,7 @@ const RELEASE_INFO = {
     { path: '/api/clients', doing: 'Loading devices', done: 'Loaded devices', can: 'seats.view', said: (j) => `${(Array.isArray(j) ? j : []).filter((c) => c.approved && c.online).length} online` },
     { path: '/api/update', doing: 'Checking for updates', done: 'Checked for updates', can: 'updates.install', said: (j) => (j.status === 'available' ? `Version ${j.available} available` : 'Up to date') },
   ];
-  // The opening screen's settings (Settings, Appearance, Opening screen), just for this browser; someone on System gets the
-  // lab's. kind: the squares window, a small window with the flask, or the flask over the whole window; when: after sign-in and
-  // updates, or after updates only; note: after an update, the new version's first note or only the version.
+  // Opening screen settings (Settings > Appearance > Opening screen), per browser. kind: squares window, small window, or full-screen flask. when: after sign-in and updates, or updates only. note: first release note, or just the version.
   const OPENING_DEFAULT = { kind: 'squares', when: 'both', note: 'note' };
   const openingMine = () => {
     try { return JSON.parse(localStorage.getItem('rabbidlab.opening') || 'null'); } catch { return null; }
@@ -3479,7 +3446,7 @@ const RELEASE_INFO = {
     const o = { ...OPENING_DEFAULT, ...(window.RabbidLabBrand.now.look?.opening || {}), ...(openingMine() || {}) };
     return { kind: ['squares', 'small', 'full'].includes(o.kind) ? o.kind : 'squares', when: o.when === 'updates' ? 'updates' : 'both', note: o.note === 'version' ? 'version' : 'note' };
   };
-  // The squares window's wall: 160 squares that light in a scattered order, the same every time, each in one of three shades.
+  // The squares wall: 160 squares that light in a fixed scattered order, each in one of three shades.
   const BOOT_WALL = [16, 10];
   const bootMix = (k) => { let x = Math.imul(k + 1, 0x9E3779B1); x ^= x >>> 15; x = Math.imul(x, 0x85EBCA6B); return (x ^ (x >>> 13)) >>> 0; };
   const BOOT_ORDER = Array.from({ length: BOOT_WALL[0] * BOOT_WALL[1] }, (_, k) => k).sort((a, b) => bootMix(a) - bootMix(b));
@@ -3492,7 +3459,7 @@ const RELEASE_INFO = {
     let steps = BOOT; // narrowed to what this person's roles read, once sign-in has answered
     const got = {}; // path -> what it said
     let news = null; // { version } when this browser opens a version for the first time
-    // Played in full, one step at a time, just after signing in or an update. Never on a refresh, which looked like loading twice.
+    // Plays in full, one step at a time, right after sign-in or an update. Never on a refresh (it looked like loading twice).
     let playing = false;
     let signing = false; // came straight from the sign-in page
     let landed = 0; // steps shown as done
@@ -3501,8 +3468,7 @@ const RELEASE_INFO = {
     let stopBg = null; // the sign-in background behind the window
     const pace = () => (!playing ? 80 : 480); // between steps
     const doing = (s) => (s.path === '/api/signin' && !signing ? 'Checking your session' : s.doing);
-    // The squares window shows a share of the way, and everything on it comes from that share: the number, the step, the
-    // ticks and the wall. It moves on smoothly to where the reads have got to, a step's worth in a step's time.
+    // The squares window is driven by one progress value: the number, step, ticks and wall all derive from it. It eases toward where the reads have got to, one step's worth per step's time.
     let wall = null; // the window's moving parts, and what they last showed
     let at = 0;
     let frame = 0;
@@ -3557,7 +3523,7 @@ const RELEASE_INFO = {
       el.querySelector('.boot-step').innerHTML = next ? `<b>${esc(doing(next))}…</b>${last && got[last.path] ? `<span> · ${esc(got[last.path])}</span>` : ''}`
         : last ? `<b>${esc(doing(last))}</b>${got[last.path] ? `<span> · ${esc(got[last.path])}</span>` : ''}` : '';
     };
-    // Lands the next step when its read is back, then the welcome and the fade once all are in and the console is ready.
+    // Lands the next step when its read is back, then the welcome and fade once all are in and the console is ready.
     const tick = () => {
       if (!el) return;
       const next = steps[landed];
@@ -3604,8 +3570,7 @@ const RELEASE_INFO = {
       el.append(d);
       setTimeout(() => d.remove(), 800);
     };
-    // After an update: the new version's first note, or only the version (Settings, Appearance, Opening screen). Never
-    // "Updated to".
+    // After an update: the new version's first note, or just the version (Settings > Appearance > Opening screen). Never "Updated to".
     const note = (v, cls) => {
       const first = RELEASE_NOTES.find(([x]) => x === v)?.[1]?.[0];
       return openingPrefs().note === 'note' && first ? `<p class="${cls}"><b>New in ${esc(v)}:</b> ${esc(first)}</p>` : `<p class="${cls}"><b>Version ${esc(v)}</b> is installed.</p>`;
@@ -3629,14 +3594,12 @@ const RELEASE_INFO = {
     // The lab's icon as the top bar has it: its own picture, or the mark.
     const icon = () => (brand.icon ? `<img class="mark" alt="" src="${esc(brand.icon)}">`
       : document.querySelector('.brand svg.mark').outerHTML.replace(/class="[^"]*"/, 'class="mark"').replace(' data-brand-mark', ''));
-    // The squares window: the lab's icon and name, the number with what is being read under it, the wall of squares at
-    // the right, and a strip of ticks from edge to edge.
+    // Squares window: lab icon and name, the number with the current read under it, the wall on the right, a strip of ticks edge to edge.
     const squaresWindow = () => `<header class="boot-id">${icon()}<b>${esc(labName)}</b></header>`
       + '<div class="boot-mid"><div class="boot-left"><p class="boot-fig"><b>0</b><span>%</span></p><p class="boot-step">Starting…</p></div>'
       + `<div class="boot-pic"><svg viewBox="0 0 440 310" aria-hidden="true">${BOOT_ORDER.map((_, k) => `<rect class="s${bootMix(k + 500) % 3}" x="${31 + (k % BOOT_WALL[0]) * 24}" y="${38 + Math.floor(k / BOOT_WALL[0]) * 24}" width="18" height="18" rx="3"/>`).join('')}</svg></div></div>`
       + `<div class="boot-ticks">${'<i></i>'.repeat(BOOT_TICKS)}</div>`;
-    // Draws the screen in the window this person picked. A window shows the sign-in background behind it after signing in
-    // or an update, and fades in over it where it sits.
+    // Builds the screen in the window this person picked. After sign-in or an update a window shows the sign-in background behind it and fades in over it.
     const build = () => {
       kind = openingPrefs().kind;
       if (kind === 'full') unBackground();
@@ -3675,9 +3638,7 @@ const RELEASE_INFO = {
           got[s.path] = '';
         }
       },
-      // Sign-in answered: only the steps this person's roles read, and what's new when this browser hasn't seen this version.
-      // Just signed in (the sign-in page says so) or just updated: it comes up now and plays in full, unless this person
-      // has it play after updates only.
+      // Sign-in answered: keep only the steps this person's roles read, plus what's new if this browser hasn't seen this version. Just signed in or just updated: show now and play in full, unless set to play after updates only.
       signedIn(s) {
         steps = BOOT.filter((x) => !x.can || can.has(x.can));
         let seen = null;
@@ -3696,8 +3657,7 @@ const RELEASE_INFO = {
         } else unBackground();
         draw();
       },
-      // Just signed in (the sign-in page says so): the sign-in background comes up at once, before sign-in has answered,
-      // so the card fading on the sign-in page leads straight to the window rising on the same background.
+      // Just signed in (the sign-in page says so): show the sign-in background at once, before sign-in answers, so the card fading out leads straight into the window rising on the same background.
       early() {
         let fresh = false;
         try { fresh = sessionStorage.getItem('rabbidlab.signedin') === '1'; } catch { /* no */ }
@@ -3714,8 +3674,7 @@ const RELEASE_INFO = {
         timer = setTimeout(tick, 250);
         build();
       },
-      // Show it (Settings, Appearance, Opening screen): plays it now over the console with what the reads said at the
-      // start, and this version's note.
+      // Show it (Settings > Appearance > Opening screen): plays now over the console with what the reads returned at start and this version's note.
       preview() {
         if (el) return;
         clearTimeout(timer);
@@ -3728,8 +3687,7 @@ const RELEASE_INFO = {
         build();
       },
       get shown() { return !!el; },
-      // The console is ready underneath: the steps still to land do, then the welcome, then the screen fades away.
-      // Kept even when the screen isn't up yet, so one that comes up after can't wait for it forever.
+      // The console is ready underneath: land the remaining steps, show the welcome, fade out. Remembered even if the screen isn't up yet, so one that shows later doesn't wait forever.
       finish() {
         ready = true;
         for (const s of steps) if (!(s.path in got)) got[s.path] = ''; // a read the page didn't make this time
@@ -3739,11 +3697,7 @@ const RELEASE_INFO = {
   })();
   boot.early();
 
-  // Connection lost: a read can't reach the server while the console is open. One read of its own makes sure, then the
-  // opening screen's window comes up over the page, which stays there blurred. Its first row tries the server every 5
-  // seconds with the attempt beside it; when it answers, the reads land again, the window goes and the page reads again.
-  // After 2 minutes it stops waiting to carry on: the sign-in page opens as soon as the server answers (not before, or
-  // the browser would only show that it can't reach the site).
+  // Connection lost: a read can't reach the server. One extra read confirms it, then the opening screen's window shows over the blurred page and retries every 5 seconds. After 2 minutes it goes to sign-in as soon as the server answers.
   const LOST_TRY = 5000;
   const LOST_GIVE_UP = 120000;
   let lostEl = null;
@@ -3815,7 +3769,7 @@ const RELEASE_INFO = {
       if (!lostEl && !idleGone && $('upd-installing').hidden) lostShow();
     });
   };
-  // Covers a part of the page with the flask, a line of text and smaller lines under it; no text takes the cover away.
+  // Covers part of the page with the flask, a line of text and smaller lines under it. No text removes the cover.
   const busy = (host, text, detail) => {
     let cover = host.querySelector(':scope > .busy-cover');
     if (!text) {
@@ -3848,12 +3802,10 @@ const RELEASE_INFO = {
       button.classList.remove('turning');
     }
   };
-  // First loads show the skeleton engine's placeholders (skeleton.js); a page's lists start as them: data-skel="rows:6".
+  // First loads show skeleton placeholders (skeleton.js). A page's lists start as them: data-skel="rows:6".
   const skeleton = window.RabbidSkeleton;
   skeleton.scan(document);
-  // Toasts: the results of actions, stacked at one spot on the screen. Each person picks in Settings, Appearance, Toasts:
-  // the type (pills that stack, cards, a deck), where, the style, how long they stay, and whether errors stay until closed.
-  // Kept in this browser.
+  // Toasts: action results, stacked in one spot. Per person in Settings > Appearance > Toasts: type (stacking pills, cards, deck), position, style, duration, and whether errors stay until closed. Stored in this browser.
   const TOAST_FLASK = '<svg class="all-flask" viewBox="0 0 24 24" aria-hidden="true"><path class="liquid" d="M6.6 15.2h10.8l2 3.2A1.7 1.7 0 0 1 17.9 21H6.1a1.7 1.7 0 0 1-1.5-2.6z"/><path d="M9 3h6M10 3v6.2L4.6 18.4A1.7 1.7 0 0 0 6.1 21h11.8a1.7 1.7 0 0 0 1.5-2.6L14 9.2V3"/></svg>';
   const TOAST_DEFAULT = { type: 'stack', at: 'tc', look: 'glass', glass: 95, secs: 8, errors: true };
   const TOAST_MOST = { stack: 3, cards: 4, deck: 6 }; // how many show at once; the rest wait behind a "more" line
@@ -3876,8 +3828,7 @@ const RELEASE_INFO = {
     };
   };
   let toastBox = null;
-  // Lined up with the page rather than the window, so they never sit on the rail. Worked out again whenever the page area
-  // changes size (the window resized or maximised, the rail collapsed), so toasts that are up move with it.
+  // Aligns toasts to the page, not the window, so they never sit on the rail. Recomputed when the page area resizes (window resize, rail collapse), so toasts on screen move with it.
   const toastPlace = () => {
     const main = document.querySelector('.main').getBoundingClientRect();
     toastBox.style.setProperty('--toast-l', `${main.left + 24}px`);
@@ -3927,8 +3878,7 @@ const RELEASE_INFO = {
     toastPlace();
     return p;
   };
-  // How many show, and for a deck how they sit: the newest in front and up to two behind it at its height, each a step
-  // further out; "+2" in the front one says how many. The pointer fans them out (console.css).
+  // How many show, and for a deck how they stack: newest in front, up to two behind, each a step further out; "+2" in the front one shows how many more. Hover fans them out (console.css).
   const toastLayout = () => {
     if (!toastBox) return;
     const p = toastPrefs();
@@ -3968,10 +3918,7 @@ const RELEASE_INFO = {
       more.textContent = `${extra} more · Clear`;
     } else more?.remove();
   };
-  // A timed toast's line is its clock while the tab is in view: it holds the moment the pointer rests on the toast and
-  // runs on the moment it leaves. A tab in the background stops the line, so time spent there counts on the wall clock,
-  // and back on the tab the line catches up and the ones whose time ran out are gone. (Counting hover on a half-second
-  // tick made the line jump back or forward each time the pointer went in or out.)
+  // A timed toast's line is its clock while the tab is visible: it pauses on hover and resumes on leave. A hidden tab stops the line; back on the tab it catches up and expired toasts go. (Counting hover on a half-second tick made the line jump.)
   let toastClock = 0;
   let toastAway = false; // the tab was in the background since the last tick
   const toastTick = () => {
@@ -3993,8 +3940,7 @@ const RELEASE_INFO = {
       toastClock = 0;
     }
   };
-  // One toast's insides: its icon (the flask while work runs), the words, its link, a close, and the line for the time
-  // left. Work under way, and errors when this person wants, stay until closed.
+  // Draws a toast's contents: icon (the flask while working), text, link, close, and the countdown line. Work in progress, and errors if this person wants, stay until closed.
   const toastDraw = (el, t, p) => {
     const tone = t.tone === 'warn' ? 'warn' : t.tone === 'bad' ? 'bad' : t.stay ? 'work' : 'ok';
     el.dataset.tone = tone;
@@ -4015,8 +3961,7 @@ const RELEASE_INFO = {
     toastClock ||= setInterval(toastTick, 500);
     el.querySelector('.tst-bar i').addEventListener('animationend', () => toastGone(el), { once: true });
   };
-  // A new toast goes on top of the stack. One that follows work still under way takes its place instead, so long work
-  // turns into its result in the same toast. The same words as one already up renew that one, at the top, never a copy.
+  // A new toast goes on top. One that follows work still in progress replaces that toast, so long work turns into its result in place. A duplicate renews the existing toast and moves it to the top.
   const toast = (bold, text = '', { stay = false, tone = '', action = null } = {}) => {
     const p = toastHost();
     const key = `${tone}\n${bold}\n${text}`;
@@ -4036,8 +3981,7 @@ const RELEASE_INFO = {
     toastLayout();
   };
 
-  // Undo (R.undo): puts Active Directory changes back by their ids, with the flask over host (else the open panel) and
-  // in the toast, then the result in it. Every page that shows them hears rabbidlab:undone and reads again.
+  // Undo (R.undo): reverts AD changes by id, with the flask over host (or the open panel) and in the toast, then shows the result. Pages that show them listen for rabbidlab:undone and reload.
   const undo = async (ids, { host = null } = {}) => {
     const list = [...new Set([].concat(ids || []).filter(Boolean))];
     if (!list.length) return null;
@@ -4066,7 +4010,7 @@ const RELEASE_INFO = {
   document.addEventListener('rabbidlab:undone', (e) => {
     toastBox?.querySelectorAll('.tst').forEach((el) => { if (el.toastChanges?.every((id) => e.detail.ids.includes(id))) el.querySelector('.tst-acts')?.remove(); });
   });
-  // Toasts, in Settings, Appearance: type, where, style, glass opacity, how long, and errors. Each change shows a sample.
+  // Toast settings in Settings > Appearance: type, position, style, glass opacity, duration, errors. Each change shows a sample.
   const toastSettings = () => {
     const p = toastPrefs();
     $('toast-type').value = p.type;
@@ -4107,14 +4051,10 @@ const RELEASE_INFO = {
     toast('This is a test toast.', p.secs ? `It closes after ${p.secs} seconds.` : 'It stays until you close it.', { action: { label: 'Details', href: '#settings/appearance' } });
   });
   toastSettings();
-  // Style (Settings, Appearance), just for this browser: one for the whole app, and windows, the side panel and menus each
-  // the same as the app or their own; toasts choose theirs in Toasts. Someone on System gets the lab's. The style engine
-  // (style.js) puts each part's look on the page.
+  // Style (Settings > Appearance), per browser: one for the whole app, and dialogs, side panel and menus each same-as-app or their own; toasts pick theirs under Toasts. System uses the lab's. The style engine (style.js) applies each part's look.
   const STYLE_LOOKS = window.RabbidLabStyle.LOOKS;
   const STYLE_PARTS = ['win', 'panel', 'menus', 'boot'];
-  // The opening screen plays straight after sign-in, so it wears the sign-in card's look and opacity (1.1.377), and so does
-  // every window ("All modals like this, need to be exact settings as login style", 1.1.402); the rest follow the app, which
-  // is Solid. A style for one of them saved before then gives way: only one picked since (bootOwn, winOwn) stays.
+  // The opening screen plays right after sign-in, so it and every dialog use the sign-in card's look and opacity; the rest follow the app (Solid). A per-part style saved before that is ignored; only one picked since (bootOwn, winOwn) stays.
   const CARD_PARTS = ['win', 'boot'];
   const STYLE_DEFAULT = { look: 'solid', glass: 65, win: 'signin', winGlass: 65, panel: 'app', panelGlass: 65, menus: 'app', menusGlass: 65, boot: 'signin', bootGlass: 65 };
   const styleMine = () => {
@@ -4194,8 +4134,7 @@ const RELEASE_INFO = {
   styleApply();
   drawStyle();
 
-  // Opening screen (Settings, Appearance): which window it plays in, when, and what it says after an update. Show it
-  // plays it now.
+  // Opening screen settings (Settings > Appearance): which window, when, and what it says after an update. Show it plays it now.
   const openingSettings = () => {
     const p = openingPrefs();
     $('open-kind').value = p.kind;
@@ -4218,9 +4157,7 @@ const RELEASE_INFO = {
   $('open-test').addEventListener('click', () => boot.preview());
   openingSettings();
 
-  // System (Settings, Appearance): the lab's theme, layout, opening screen, style and toasts, saved on the server and
-  // followed as they change. Changing any of them makes it this person's own again. Someone allowed to change the lab's
-  // look can save theirs as the lab's.
+  // System (Settings > Appearance): the lab's theme, layout, opening screen, style and toasts, stored on the server and followed as they change. Changing any makes it the person's own again. Someone allowed to change the lab's look can save theirs as the lab's.
   const lookMine = () => Theme.mine || !!layoutMine() || !!openingMine() || !!styleMine() || !!toastMine();
   const lookDraw = () => {
     const mine = lookMine();
@@ -4259,9 +4196,7 @@ const RELEASE_INFO = {
   window.addEventListener('rabbidlab:brand', lookAll);
   document.addEventListener('rabbidlab:me', lookDraw);
   lookDraw();
-  // Are you sure: a title, what happens, the button's words, and what to do on yes. code: a command shown as it will run;
-  // safe: a plain button, for something that isn't destructive; type: a name to type before the button works; info: only
-  // the one button, for something to read (a one-time code).
+  // Are you sure: title, what happens, button label, and what to run on yes. code: a command shown as it will run. safe: a plain button for something non-destructive. type: a name to type before the button enables. info: one button only, for something to read (a one-time code).
   let sureDo = null;
   let sureType = '';
   const sure = (title, lead, button, then, { code = '', safe = false, type = '', info = false } = {}) => {
@@ -4281,7 +4216,7 @@ const RELEASE_INFO = {
     $('sure-dialog').showModal();
     if (type) $('sure-typed').focus();
   };
-  // The New button's left half says what it makes, with that thing's icon (the bar on AD, Devices and Group Policy).
+  // The New button's left half says what it creates, with that item's icon (the bar on AD, Devices and Group Policy).
   const newLabel = (button, icon, text) => {
     if (!button) return;
     button.innerHTML = `${svg(icon)}<span>${esc(text)}</span>`;
@@ -4322,29 +4257,26 @@ const RELEASE_INFO = {
   const ERR_AREA = { update: 'Client update', 'windows-update': 'Windows Update', inventory: 'Inventory', connection: 'Server connection', orders: 'Jobs and commands', client: 'Client', 'group policy': 'Group Policy', watch: 'Watched programs' };
   // State's pill; Waking for a few minutes after Wake (devices.js), until it comes online.
   const stateLabel = (c) => (stateOf(c) === 'offline' && dvHooks.waking?.(c) ? 'Waking' : STATE[stateOf(c)]);
-  // A computer whose network is blocked says that first (netblock.js): it is the state someone has to do something about.
+  // A network-blocked computer shows that first (netblock.js): it is the state someone has to act on.
   const stateCell = (c) => dvHooks.netState?.(c) || (stateLabel(c) === 'Waking' ? '<span class="state waiting">Waking</span>' : `<span class="state ${stateOf(c)}">${STATE[stateOf(c)]}</span>`);
   let seatPanel = null; // draws the computer open in the side panel again, once that's set up
   let seatOn = null; // opens a computer's side panel on one of its tabs
-  // What devices.js adds to this page: more lists (Scripts, Jobs, Workflows), the ticks on computers and what Actions
-  // does with them, and its parts of a computer's side panel.
+  // What devices.js adds to this page: more lists (Scripts, Jobs, Workflows), ticks on computers and their bulk actions, and its parts of a computer's side panel.
   const dvMore = {}; // key -> { table, grid(), rows(), load(), empty(), count(), can() }
   const dvHooks = {}; // lead(), drawn(), seatBar(c), seatTabs(c), seatPane(c, tab), seatCards(c), tierCell(c), seatOpened(c), seatInventory(c, got)
   const dvPicked = new Set(); // the ticked computers, by id
   // Every row of Computers: this server too (accounts.js gives it through hooks.extra), then the clients.
   const dvAll = () => [...(dvHooks.extra?.() || []), ...computers];
-  // The Devices page, laid out as Active Directory is: the lists down the left (Computers has views of its own), the
-  // banner with four numbers, and the list that's open. Inventory is what each computer's client sent (Inventory.cs).
+  // The Devices page, laid out like Active Directory: lists down the left (Computers has its own views), the banner with four numbers, and the open list. Inventory is what each client sent (Inventory.cs).
   const DV_VIEWS = [['all', 'All computers', () => true], ['online', 'Online', (c) => stateOf(c) === 'online'], ['offline', 'Offline', (c) => stateOf(c) === 'offline'],
     ['waiting', 'Pending approval', (c) => stateOf(c) === 'waiting', 'amber'], null,
     ['updates', 'Needs updates', (c) => c.inventory?.missing > 0, 'amber'], ['restart', 'Needs restart', (c) => !!c.inventory?.restartNeeded, 'amber'],
     ['disk', 'Low disk space', (c) => c.inventory?.disk != null && c.inventory.disk < 15, 'red'], ['errors', 'Has errors', (c) => c.problems?.length > 0, 'red'], ['behind', 'Client out of date', (c) => c.behind]];
-  // A computer's software and Windows updates are in its side panel (Software and Updates tabs), not lists of their own.
+  // A computer's software and Windows updates are in its side panel (Software and Updates tabs), not separate lists.
   const DV = { computers: ['Computers', 'monitor', 'All computers with the client installed.'],
     sessions: ['Active sessions', 'users', 'Users signed in to this console.'] };
   const dvStat = (n, label) => `<div><b>${n === null ? '<i class="sk sk-num"></i>' : n}</b><span>${esc(label)}</span></div>`;
-  // Filter (filter.js) on Computers, and on a list from devices.js that gives its own fields (WMI query). Kept per list
-  // until it's cleared or the page is opened again.
+  // Filter (filter.js) on Computers, and on any devices.js list that defines its own fields (WMI query). Kept per list until cleared or the page is reopened.
   const fld = (key, label, type, get, o = {}) => ({ key, label, type, get, ...o });
   const DV_FIELDS = [
     ['Computer', [fld('computer', 'Name', 'text', (c) => c.computer), fld('state', 'State', 'choice', (c) => STATE[stateOf(c)]), fld('os', 'Operating system', 'choice', (c) => c.os),
@@ -4357,8 +4289,7 @@ const RELEASE_INFO = {
       fld('memory', 'Memory (GB)', 'number', (c) => (c.inventory?.memory ? Math.round(c.inventory.memory / 1073741824) : undefined))]],
   ];
   const dvFields = (at = dvAt) => (at === 'computers' ? DV_FIELDS : dvMore[at]?.fields?.() || null);
-  // The filter bar over whichever list is open (filter.js), made the first time the page draws: a search, a chip for
-  // each column worth filtering by, saved filters, and the conditions window for a list that has fields.
+  // The filter bar over the open list (filter.js), created on first draw: search, a chip per filterable column, saved filters, and the conditions dialog for a list with fields.
   let dvBarOn = null;
   const dvBar = () => (dvBarOn ||= window.RabbidLab.filter.bar({ el: $('dv-fbar'), key: () => dvAt, grid: () => dvGrid(), rows: () => dvBase(), fields: () => dvFields(),
     noun: () => dvMore[dvAt]?.noun || { computers: 'computers', sessions: 'people' }[dvAt] || DV[dvAt][0].toLowerCase(), redraw: () => drawSeats() }));
@@ -4418,7 +4349,7 @@ const RELEASE_INFO = {
       ...Object.entries(dvMore).map(([key, more]) => [key, more.table])]) $(id).hidden = k !== dvAt;
     seatsEmpty = dvMore[dvAt] ? dvMore[dvAt].empty()
       : computers.length ? 'No computers match this view.' : !computersRead ? 'Could not load the computer list.' : `No computers yet. Click Add computers to install the ${esc(product)} client.`;
-    // The filter bar, and the grid's part of the list's bar (Group by, the count, Compact or Relaxed), for the list that shows.
+    // The filter bar and the grid's part of the list bar (Group by, count, Compact or Relaxed) for the list being shown.
     if (listed) {
       dvBar().draw();
       dvGrid().tools($('dv-tools'), $('dv-rows'));
@@ -4436,20 +4367,19 @@ const RELEASE_INFO = {
     return m < 60 ? say1(m, 'minute') : m < 2880 ? say1(Math.round(m / 60), 'hour') : say1(Math.round(m / 1440), 'day');
   };
   const gb = (bytes) => `${Math.round(bytes / 1073741824).toLocaleString()} GB`;
-  // The day something was installed, as the client sent it (2026-11-08), the way dates read here; anything else as it came.
+  // An install date as the client sent it (2026-11-08), formatted like other dates here. Anything else is passed through.
   const dvDay = (text) => {
     // A full time from Windows Update (2026-11-11T08:12:34Z) shows as its day where you are.
     if (/^\d{4}-\d\d-\d\dT/.test(text || '')) return new Date(text).toLocaleDateString([], { dateStyle: 'medium' });
     const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(text || '');
     return m ? new Date(Number(m[1]), m[2] - 1, Number(m[3])).toLocaleDateString([], { dateStyle: 'medium' }) : text || '';
   };
-  // The lists of the Devices page are data grids (grid.js), made the first time they're drawn. Columns and Export in the
-  // bar work on the one that shows.
+  // The Devices lists are data grids (grid.js), created on first draw. Columns and Export in the bar act on the one being shown.
   const dvGrid = () => (dvMore[dvAt]?.grid || { computers: seatsGrid, sessions: sessionsGrid }[dvAt])();
   const ms = (iso) => (iso ? new Date(iso).getTime() : 0);
   let seatsEmpty = '';
   let seatsG = null;
-  // Client shows by default since 1.1.186: put once into a column list someone already chose, keeping the rest of it.
+  // Client is a default column since 1.1.186: add it once to a column list someone already customised, keeping the rest.
   try {
     const k = 'rabbidlab.grid.cols.computers';
     const chosen = JSON.parse(localStorage.getItem(k) || 'null');
@@ -4513,8 +4443,7 @@ const RELEASE_INFO = {
       { key: 'processor', label: 'Processor', w: 220, get: (c) => c.inventory?.processor || '' },
       { key: 'memory', label: 'Memory', w: 80, get: (c) => c.inventory?.memory || 0, text: (c) => (c.inventory?.memory ? gb(c.inventory.memory) : ''), cell: (c) => (c.inventory?.memory ? esc(gb(c.inventory.memory)) : '') },
     ],
-    // Approve is on the row; removing a computer and uninstalling its client are in its side panel.
-    // Only takes room while a computer is waiting to be approved.
+    // Approve is on the row; remove and uninstall are in the side panel. Only takes space while a computer is waiting for approval.
     tail: () => (can.has('seats.approve') && computers.some((c) => stateOf(c) === 'waiting')
       ? { w: 84, cell: (c) => `<span class="acts">${stateOf(c) === 'waiting' ? '<button type="button" class="small primary" data-approve>Approve</button>' : ''}</span>` } : null),
     row: (c) => ` data-client="${esc(c.id)}"`,
@@ -4577,7 +4506,7 @@ const RELEASE_INFO = {
     dvDrawn = dvRows();
   };
   const seatProblem = (text) => say('seats-problem', text);
-  // While Devices is open: every 10 seconds, or a list's own every (Printers, a minute). The tick, the panel and the filters stay.
+  // While Devices is open: reload every 10 seconds, or at a list's own interval (Printers: a minute). Ticks, panel and filters are kept.
   live({
     page: () => where()[0] === 'seats' && pageOk('seats'),
     every: () => dvMore[dvAt]?.every || 10000,
@@ -4631,8 +4560,7 @@ const RELEASE_INFO = {
     $('gpo-fingerprint').hidden = !joining.fingerprint;
   };
 
-  // What's new as a timeline, a card per version; the dashboard's What's new card lists the newest (dashboard.js). Each
-  // version's date, kind, title and screenshot come from RELEASE_INFO; older ones have a date only.
+  // What's new as a timeline, one card per version; the dashboard's What's new card lists the newest (dashboard.js). Date, kind, title and screenshot come from RELEASE_INFO; older versions have a date only.
   const KINDS = { feature: ['Feature', 'new'], fix: ['Fix', 'wrench'], update: ['Update', 'refresh'] };
   const release = ([v, items]) => {
     const [d, k, t, img] = RELEASE_INFO[v] || [];
@@ -4668,9 +4596,7 @@ const RELEASE_INFO = {
     });
   });
 
-  // This computer, when it isn't in Devices yet: the client to download and run. The download already knows this server
-  // (the server puts its address in the file's name), as Datto's installer knows its site, so nothing is clicked after
-  // it and no link hands a client a server. Windows only, and not for a month after Not now.
+  // This computer, when it isn't in Devices yet: offer the client download. The file name already carries this server's address, so nothing is clicked afterwards. Windows only, and hidden for a month after Not now.
   const LATER = 'rabbidlab.here.later';
   let hereTimer = null;
   let hereInfo = null;
@@ -4687,11 +4613,10 @@ const RELEASE_INFO = {
     } catch {
       return;
     }
-    // Listed in Devices but not checking in, such as after its client was uninstalled, isn't connected: the bar offers the client.
-    // Not over http either: the client connects only over https (1.1.437).
+    // Listed in Devices but not checking in (e.g. client uninstalled) counts as not connected: offer the client. Not over http: the client only connects over https (1.1.437).
     if (hereInfo.seat?.online || hereInfo.thisServer || !hereInfo.server.startsWith('https://')) return;
     if (!hereInfo.msi) {
-      // No installer on this server to hand out: the one from GitHub doesn't know this server, so Settings has the command.
+      // No installer on this server to hand out: the GitHub one doesn't know this server, so Settings has the command.
       $('here-text').textContent = 'This computer is not connected. The client installer is not on this server.';
       $('here-download').href = '#settings/seats/client';
       $('here-download').removeAttribute('download');
@@ -4714,8 +4639,7 @@ const RELEASE_INFO = {
     }, 5000);
   };
 
-  // Sensors up on the Overview banner: how many of the sensors not paused are answering. Read when Overview shows, then
-  // each minute while it's open.
+  // Sensors up, on the Overview banner: how many unpaused sensors are answering. Read when Overview shows, then every minute while open.
   let sensorsRead = null;
   const sensorsUp = (answer) => {
     sensorsRead = answer;
@@ -4731,17 +4655,14 @@ const RELEASE_INFO = {
     notes();
     drawBrand(); // the lab's name and icon as this browser last saw them, before the server answers
     setInterval(uptime, 60000);
-    // Starting: the rail and the page stay hidden (body.booting) until sign-in has answered and the page's first reads are back, so a
-    // reload never shows the console half built. Just after signing in or an update the opening screen comes up (boot): the flask
-    // fills as each read comes back. The page shows as it is after a second and a half, or two and a half once the opening screen
-    // is up: the screen covers it until its own steps are in, so a slower read (Local admins, say) needn't hold it.
+    // Startup: the rail and page stay hidden (body.booting) until sign-in has answered and the first reads are back. After sign-in or an update the opening screen shows. The page is revealed after 1.5 s (2.5 s with the opening screen).
     const bootShow = setTimeout(() => boot.show(), 400);
     const started = () => {
       clearTimeout(bootShow);
       document.body.classList.remove('booting');
       boot.finish();
     };
-    // Whatever went wrong getting there, the page shows after 15 seconds: the opening screen never stays up for good.
+    // Failsafe: the page shows after 15 seconds no matter what, so the opening screen never stays up for good.
     setTimeout(() => { if (document.body.classList.contains('booting') || boot.shown) started(); }, 15000);
     const startWhenQuiet = () => {
       const from = Date.now();
@@ -4769,7 +4690,7 @@ const RELEASE_INFO = {
       meInfo = u;
       me = u.username;
       boot.signedIn(s);
-      // Whatever goes wrong drawing the rest, the page still starts: the opening screen waits for that, and would wait for good.
+      // Whatever fails while drawing the rest, the page still starts; the opening screen waits on that.
       try {
         account(s, u, name, letters, domain, dc);
       } catch (err) {
@@ -4857,9 +4778,7 @@ const RELEASE_INFO = {
     $('hero-install').addEventListener('click', () => post('/api/update/install'));
     $('upd-install').addEventListener('click', () => post('/api/update/install'));
     $('upd-auto').addEventListener('change', (e) => post('/api/update/settings', { automatic: e.target.checked }));
-    // Devices: the filters, Approve and Remove on a computer, Sign out on a session, and the Add computers dialog.
-    // Which list and which view come from the address: #seats/sessions, #seats/computers/waiting. The old Software and
-    // Windows updates lists' addresses open Computers.
+    // Devices: filters, Approve and Remove on a computer, Sign out on a session, and the Add computers dialog. List and view come from the hash: #seats/sessions, #seats/computers/waiting. The old Software and Windows updates addresses open Computers.
     document.addEventListener('rabbidlab:show', (e) => {
       if (e.detail[0] !== 'seats') return;
       const [list, view] = e.detail[2] || [];
@@ -4902,8 +4821,7 @@ const RELEASE_INFO = {
       else openSeat(c);
     });
 
-    // One computer in the side panel: what it is, approving or removing it, and uninstalling its client. The client is
-    // locked on the computer until it's allowed here, for an hour, or its uninstall code is entered there.
+    // A computer in the side panel: what it is, approve or remove, and uninstalling its client. The client is locked on the computer until allowed here (for an hour) or its uninstall code is entered there.
     let seat = null;
     let seatDrawn = { html: '', head: null }; // the panel as drawn last
     let seatCode = null; // its uninstall code once Show code was clicked: { code, held }
@@ -4942,8 +4860,7 @@ const RELEASE_INFO = {
       const waitingFor = !seatInv ? '<div data-seat-skel></div>' : none(seatInv.error ? `Could not read the inventory from this computer. ${seatInv.error}`
         : 'No inventory received yet. Computers send their inventory within 30 minutes of approval (client 1.1.165 or later).');
       const facts2 = (rows2) => `<ul class="does">${rows2.filter(Boolean).map(([k, v]) => `<li><b>${esc(k)}</b><span>${esc(v)}</span></li>`).join('')}</ul>`;
-      // A tab's count keeps its place: a grey pill while it is read (null), the number, and faint for 0 or for none known
-      // ('–'), so the row is as wide at every step and on every computer. '' is a tab that never has a count.
+      // A tab's count keeps its width: a grey pill while loading (null), the number, and faint for 0 or unknown ('–'), so the row never changes width. '' is a tab with no count.
       const tabCount = (n) => (n === null ? ' <small class="tab-wait" aria-hidden="true"><i class="sk"></i></small>' : n === '' ? '' : ` <small${n === 0 || n === '–' ? ' class="zero"' : ''}>${n}</small>`);
       const tabs = st === 'waiting' ? '' : `<div class="tabs2 dw-tabs" role="tablist">${[['summary', 'Summary', ''],
         ...(seat.server ? [] : [['software', 'Software', inv ? inv.software.length : seatInv ? '–' : null], ['updates', 'Updates', inv?.missingChecked ? inv.missing.filter((u) => !u.definition).length : seatInv ? '–' : null]]), ...(dvHooks.seatTabs?.(seat) || [])]
@@ -4962,7 +4879,7 @@ const RELEASE_INFO = {
       const card = wired.find((n) => n.wakeOff != null);
       const off = !wired.length ? null : inv?.fastStartup ? ['Blocked by Fast startup', fix] : card ? (card.wakeOff ? ['Enabled in Windows', ''] : ['Disabled on the network adapter', fix]) : null;
       const how = wol[1] || off?.[1] || '';
-      // Block network, a switch over the adapters (netblock.js): there for a computer that has sent no inventory yet, too.
+      // Block network: a switch above the adapters (netblock.js). Shown even for a computer with no inventory yet.
       const netSwitch = dvHooks.seatNet?.(seat) || '';
       const network = seat.server || (!inv && !netSwitch) ? '' : !inv ? section('Network', netSwitch) : !inv.nics ? section('Network', netSwitch + none('Network adapters appear here with client 1.1.195 or later.'))
         : section('Network', netSwitch + facts2([...inv.nics.map((n) => [n.name || (n.kind === 'wifi' ? 'Wi-Fi' : 'Ethernet'), [n.mac, n.ip].filter(Boolean).join(' · ')]),
@@ -4985,7 +4902,7 @@ const RELEASE_INFO = {
           : `<p class="dw-how">Last checked ${esc(when(inv.missingChecked))}. Updates are checked once a day, or on demand with Actions &gt; Check for updates. Antivirus definitions are listed but not counted.</p>`)
           + (!inv.history && inv.updates.length ? `<p class="dw-how">Update names appear with client 1.1.203 or later. Earlier clients report KB numbers only.</p>` : '')
           + `<div class="table" id="seat-upd"></div>`);
-      // Its name with what can be done to it at the end (Approve, then Actions), and under it the facts looked at first.
+      // Its name with the actions at the end (Approve, then Actions), and under it the facts looked at first.
       const model = [inv?.manufacturer, inv?.model].filter(Boolean).join(' ');
       const missing = inv?.missingChecked ? inv.missing.filter((u) => !u.definition).length : null;
       const strip = [['State', dvHooks.netState?.(seat) || `<span class="state ${stateLabel(seat) === 'Waking' ? 'waiting' : st}">${seat.server ? 'This server' : stateLabel(seat)}</span>`],
@@ -5005,7 +4922,7 @@ const RELEASE_INFO = {
       if (more == null && inv && seatTab === 'software') drawSoftware();
       if (more == null && inv && seatTab === 'updates') drawUpdates();
     };
-    // Software and Windows updates in the panel: data grids like every other table (grid.js), made again with the panel.
+    // Software and Windows updates in the panel: data grids like every other table (grid.js), recreated with the panel.
     let swFind = '';
     const drawSoftware = () => {
       const el = panel.body.querySelector('#seat-sw');
@@ -5060,7 +4977,7 @@ const RELEASE_INFO = {
       markSeat();
       dvHooks.seatOpened?.(c);
       if (c.server) return;
-      // Its inventory, asked for once as it opens: software and updates here, and the other tabs' counts (printers.js, gpo.js).
+      // Its inventory, fetched once as the panel opens: software and updates here, plus the other tabs' counts (printers.js, gpo.js).
       get(`/api/clients/${encodeURIComponent(c.id)}/inventory`).then((got) => {
         if (seat?.id !== c.id) return;
         seatInv = got;
@@ -5073,8 +4990,7 @@ const RELEASE_INFO = {
         if (panel.shows('seats', c.id)) drawSeat();
       });
     };
-    // The list was read again: the computer that's open shows what it is now, or closes when it's gone.
-    // Install the client here: the server installs it on itself; its row turns into the client's within a minute or two.
+    // The list was reloaded: the open computer shows its current data, or closes if it is gone. Install the client here: the server installs it on itself and its row becomes the client's within a minute or two.
     let hereStarted = false;
     const installHere = async () => {
       try {
@@ -5203,15 +5119,13 @@ const RELEASE_INFO = {
     document.addEventListener('visibilitychange', () => { if (!document.hidden && can.has('updates.view')) update(); });
   });
 
-  // Groups under headings, for Links and Sensors: a group is renamed where it stands, dragged by its handle to another
-  // place, or deleted. The page gives the list, the server's address for groups, and how to take an answer and draw.
+  // Groups under headings, for Links and Sensors: rename in place, drag by the handle, or delete. The page supplies the list, the server address for groups, and how to apply a response and redraw.
   let makeGroup = null; // what New group's dialog does with the name it's given
   const groupTools = (list, o) => {
     let renaming = null; // the group whose name is being typed: its name and the text so far
     let dragging = null; // the group being dragged to another place
     let moving = null; // the link or sensor being dragged to another group: its id, and the group it came from
-    // The group under the pointer. A redraw (after Sort, say) keeps its tools showing until the pointer moves, instead of
-    // the new heading starting hidden and fading back in.
+    // The group under the pointer. A redraw (e.g. after Sort) keeps its tools visible until the pointer moves, instead of the new heading starting hidden.
     let hot = null;
     list.addEventListener('mouseover', (e) => { hot = e.target.closest?.('.lgroup')?.dataset.name ?? null; });
     list.addEventListener('mouseleave', () => { hot = null; });
@@ -5290,7 +5204,7 @@ const RELEASE_INFO = {
     let pressedOn = null; // where the press that may become a drag began
     list.addEventListener('pointerdown', (e) => { pressedOn = e.target; }, true);
     list.addEventListener('dragstart', (e) => {
-      // A press on a button on a tile (not the tile's own face, .lgo) stays a click however far the pointer travels: it never drags the tile.
+      // A press on a button on a tile (not the tile face, .lgo) stays a click however far the pointer moves. It never drags the tile.
       if (pressedOn?.closest?.('button:not(.lgo)')) {
         e.preventDefault();
         return;
@@ -5322,7 +5236,7 @@ const RELEASE_INFO = {
         if (!into) return;
         e.preventDefault();
         list.querySelectorAll('.drop-into, .drop-before, .drop-after').forEach((el) => el.classList.remove('drop-into', 'drop-before', 'drop-after'));
-        // Over another tile, a line shows which side of it this one lands on (where the page keeps an order). Elsewhere in a group, it joins the end.
+        // Over another tile, a line shows which side this one will land on (where the page keeps an order). Elsewhere in a group it goes to the end.
         const tile = o.places && e.target.closest('[data-drag]');
         if (tile && tile.dataset.drag !== moving.id) {
           const box = tile.getBoundingClientRect();
@@ -5379,7 +5293,7 @@ const RELEASE_INFO = {
     });
     return {
       heading,
-      // Somewhere to drop a tile to take it out of its group, when the page shows nothing with no group. Seen only during a drag.
+      // A drop zone to take a tile out of its group, for when the page has no ungrouped section showing. Only visible during a drag.
       out: (shown) => (o.move && o.can() && o.names().length && !shown
         ? `<section class="lgroup lout" data-name=""><div class="lhead"><h2>No group</h2></div><p class="hint lnone">Drop here to remove it from its group.</p></section>` : ''),
       // A drag or a name being typed is under way: the page leaves the list alone until it's done.
@@ -5417,9 +5331,7 @@ const RELEASE_INFO = {
   $('lg-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveGroup(); });
   $('lg-cancel').addEventListener('click', () => $('lgroup-dialog').close());
 
-  // What there is to know about this Rabbid Lab, as label and value: This machine on the Overview shows it and Support
-  // info gives it as text to copy. Only what this person's roles let them see goes in, and nothing secret: no
-  // passwords, addresses of sensors or names of people.
+  // Facts about this Rabbid Lab as label/value pairs: shown in This machine on Overview and copied by Support info. Only what this person's roles can see, and nothing secret (no passwords, sensor addresses or names).
   const facts = async () => {
     const ask = async (path, allowed = true) => {
       if (!allowed) return null;
@@ -5459,8 +5371,7 @@ const RELEASE_INFO = {
     const list = [...await facts(), ['Page', location.origin], ['Browser', navigator.userAgent.replace(/^Mozilla\/5\.0 /, '')], ['Copied', new Date().toString().replace(/ \(.*\)$/, '')]];
     return `\`\`\`\n${list.map(([label, value]) => `${`${label}:`.padEnd(17)}${value}`).join('\n')}\n\`\`\``;
   };
-  // This machine, a card on Overview's dashboard (dashboard.js, which makes its box, st-facts, when the card shows): in two
-  // columns, filled each time the page is shown and kept up to date while it is.
+  // This machine, a card on Overview's dashboard (dashboard.js creates its box, st-facts, when the card shows): two columns, filled each time the page shows and kept current while open.
   let machineNow = null;
   const drawMachine = (list) => {
     machineNow = list;
@@ -5498,8 +5409,7 @@ const RELEASE_INFO = {
     await copy($('sup-text'), $('sup-copy'));
     setTimeout(() => { $('sup-copy').innerHTML = `${svg('csv')}Copy`; }, 2500);
   });
-  // Settings, Console address: the addresses Setup's last page lists, the HTTPS certificate, the port and the firewall.
-  // Each row: an icon, what it is, and its buttons on the right as icons.
+  // Settings > Console address: the addresses Setup's last page lists, the HTTPS certificate, the port and the firewall. Each row: icon, description, icon buttons on the right.
   const caRow = (icon, name, help, right, { tone = '', cls = '' } = {}) => `<div class="ca-row"><span class="ca-ic${tone ? ` ${tone}` : ''}">${svg(icon)}</span>`
     + `<div class="t"><b>${name}</b>${help ? `<span${cls ? ` class="${cls}"` : ''}>${help}</span>` : ''}</div>${right}</div>`;
   const caCopy = (text) => `<button type="button" class="ds-btn ds-ibtn" data-copy="${esc(text)}" data-tip="Copy" aria-label="Copy">${svg('copy')}</button>`;
@@ -5522,7 +5432,7 @@ const RELEASE_INFO = {
     const here = location.origin.toLowerCase();
     const list = c.addresses.length ? c.addresses : [{ url: location.origin, what: c.docker ? 'This page. In Docker, use the host address and the port you published.' : 'This page' }];
     ca = c;
-    // Every address can be removed: a name added here or Setup's goes for good, this computer's own only comes off the list.
+    // Every address can be removed: an added name or Setup's is deleted, this computer's own is only hidden from the list.
     const remove = (a) => (a.name
       ? `<button type="button" class="ds-btn ds-ibtn" data-name-remove="${esc(a.name)}" data-tip="Remove" aria-label="Remove ${esc(a.name)}">${svg('trash')}</button>`
       : `<button type="button" class="ds-btn ds-ibtn" data-addr-hide="${esc(a.hide)}" data-tip="Remove" aria-label="Remove ${esc(a.hide)} from the list">${svg('trash')}</button>`);
@@ -5550,9 +5460,7 @@ const RELEASE_INFO = {
         ? 'Other computers show a certificate warning until the certificate is trusted. Deploy it to Trusted Root Certification Authorities with Group Policy.'
         : `Issued by ${esc(cert.issuer)}.`, `<span class="ds-v">Expires ${caDate(cert.expires)}</span>`, { tone: cert.selfSigned ? 'warn' : 'ok' })
         + caRow('key', 'SHA-256 fingerprint', fp, `<span class="ds-pair">${caGet('/api/console/certificate')}${caCopy(fp)}</span>`, { cls: 'ds-code' })
-        // The added addresses have certificates of their own, so the one above never changes. In a domain, one signed by this
-        // install's certificate authority, which other computers trust once. Short names and names outside the domain get a
-        // self-signed one, trusted on this computer, made again with each one added or removed.
+        // Added addresses have their own certificates, so the one above never changes. In a domain: one signed by this install's CA, which other computers trust once. Short names and names outside the domain: a self-signed cert trusted on this computer, reissued on each add or remove.
         + (!c.authority ? '' : caRow('shield', 'Certificate authority', (c.signed ? `Issued the certificate for ${esc(c.signed.names.join(', '))}. ` : '')
           + `Can issue certificates only for names in ${esc(c.authority.limitedTo[0] || 'this domain')}. Trusted on this computer. Other computers open these addresses without a warning after it is added to their Trusted Root Certification Authorities.`,
           `<span class="ds-v">Expires ${caDate(c.authority.expires)}</span>${caGet('/api/console/certificate?authority=true')}`, { tone: 'ok' })
@@ -5584,8 +5492,7 @@ const RELEASE_INFO = {
         `<span class="ds-v">${c.firewall ? 'Allowed' : 'No rule'}</span>`, { tone: c.firewall ? 'ok' : 'warn' }));
     $('ca-setup').hidden = !c.installed;
   };
-  // Port 443 on or off (ConsoleAlso.cs). Rabbid Lab restarts to start or stop listening there, so the page waits for it
-  // to go and come back, then reads itself again.
+  // Port 443 on or off (ConsoleAlso.cs). Rabbid Lab restarts to apply it, so the page waits for it to go and come back, then reloads.
   const alsoPort = (on, box) => {
     box.checked = !on; // as it is, until it's really changed
     sure(on ? 'Also listen on port 443?' : 'Stop listening on port 443?',
@@ -5650,8 +5557,7 @@ const RELEASE_INFO = {
   $('ca-page').addEventListener('click', copyClick);
   $('name-dialog').addEventListener('click', copyClick);
 
-  // Add an address: a name of your own, its alias in the domain's DNS (with an account typed for that), and its
-  // certificate. Removing one takes its alias out the same way. The dialog then says what it did, step by step.
+  // Add an address: a name, its alias in the domain's DNS (with an account typed for that), and its certificate. Removing one takes the alias out the same way. The dialog then lists what it did, step by step.
   let ca = null; // /api/console, as the page was last drawn
   let nmMode = 'add'; // add, remove or done
   let nmName = ''; // the address being removed
@@ -5708,7 +5614,7 @@ const RELEASE_INFO = {
     const login = !!domain && nmDns && (adding || ours);
     $('nm-user-wrap').hidden = $('nm-pw-wrap').hidden = $('nm-lock').hidden = !login;
     $('nm-form').querySelector('.sd-div').hidden = !adding && !ours;
-    // The certificate: the added names have one of their own, so the console's, which computers in Devices trust, never changes.
+    // The certificate: added names have their own, so the console's, which clients trust, never changes.
     const https = ca?.scheme === 'https';
     $('nm-cert-head').hidden = $('nm-cert').hidden = !https;
     $('nm-cert').querySelector('span').textContent = adding
@@ -5833,7 +5739,7 @@ const RELEASE_INFO = {
   $('nm-cancel').addEventListener('click', () => $('name-dialog').close());
   $('nm-download').addEventListener('click', () => { location.href = '/api/console/certificate?names=true'; });
   $('name-dialog').addEventListener('close', () => { $('nm-pw').value = ''; });
-  // Where you're signed in: your own sessions, in the menu as a count and in Settings, Account, each with Sign out.
+  // Where you're signed in: your own sessions, as a count in the menu and in Settings > Account, each with Sign out.
   const mySessions = async () => {
     const r = await fetch('/api/sessions', { headers: { Accept: 'application/json' } });
     if (!r.ok) throw new Error('Could not load your sessions.');
@@ -5882,7 +5788,7 @@ const RELEASE_INFO = {
       say('si-problem', err.message);
     }
   });
-  // Settings, Sign-in: the accounts locked after too many wrong passwords (SignInLocks.cs). Unlock asks for UNLOCK to be typed.
+  // Settings > Sign-in: accounts locked after too many wrong passwords (SignInLocks.cs). Unlock requires typing UNLOCK.
   const drawLocks = async () => {
     say('si-locks-problem', '');
     try {
@@ -5934,8 +5840,7 @@ const RELEASE_INFO = {
     }
     drawMySessions();
   });
-  // MFA for yourself: a code from an authenticator app at sign-in, required for everyone. Move to a new phone takes a code
-  // from the old app first, then sets up the new one, so a browser left signed in can't swap it.
+  // Your own MFA: an authenticator code at sign-in, required for everyone. Move to a new phone asks for a code from the old app first, so a browser left signed in can't swap it.
   let mfaNow = null;
   const drawMfa = async () => {
     try {
@@ -6111,10 +6016,7 @@ const RELEASE_INFO = {
     if (sub === 'address') consoleAddress();
   });
 
-  // The side panel, for every page: a row opens what it is on the right, as the Microsoft 365 and Entra admin centers
-  // do, while the page beside it stays usable. There's one; the page that opened it last owns it, and draws into body.
-  // Its × ([data-dw-close]), Esc or going to another page closes it. The round › on its edge folds it to a strip at the
-  // right side instead (tucked): still open and kept up to date, and a click on the strip or its row brings it back.
+  // The side panel, shared by every page: a row opens its details on the right while the page stays usable. The page that opened it last owns it. Close button, Esc or changing page closes it; the edge button tucks it into a strip.
   const panel = {
     el: $('side-panel'),
     body: $('dw-body'),
@@ -6153,8 +6055,7 @@ const RELEASE_INFO = {
     else if (e.target.closest('[data-dw-close]')) panel.close();
   });
   panel.el.addEventListener('close', () => tuck(false));
-  // A press that starts outside the panel never leaves its text selected: a list redrawn under the pointer, or a quick
-  // double click on a row, can otherwise select the whole panel.
+  // A press that starts outside the panel never leaves its text selected (a list redrawn under the pointer, or a fast double click on a row, could select the whole panel).
   const unselect = () => {
     const s = getSelection();
     if (s && !s.isCollapsed && s.containsNode(panel.body, true)) s.removeAllRanges();
@@ -6163,8 +6064,7 @@ const RELEASE_INFO = {
   document.addEventListener('pointerdown', (e) => { pressedOutside = !panel.el.contains(e.target); }, true);
   document.addEventListener('pointerup', () => { if (pressedOutside && panel.el.open) setTimeout(unselect); }, true);
   panel.el.addEventListener('toggle', () => { if (panel.el.open) unselect(); });
-  // A click on the row it shows tucks it to the edge, like the ›, and brings it back while it's tucked. The page never
-  // sees that click, so it doesn't close the panel.
+  // A click on the row it shows tucks the panel like the edge button, and restores it when tucked. The page never sees that click, so it doesn't close the panel.
   document.addEventListener('click', (e) => {
     if (!panel.el.open || panel.el.contains(e.target) || e.target.closest('button, a, input, select, label')) return;
     if (!e.target.closest('.dw-on')) return;
@@ -6204,9 +6104,7 @@ const RELEASE_INFO = {
     widthTo(panel.el.getBoundingClientRect().width + step);
     keepWidth(panel.el.getBoundingClientRect().width);
   });
-  // The name, the first facts and the tabs stay put while what's under them scrolls. Pages draw the whole panel into
-  // body as always; this moves what comes after that top part into .dw-scroll, and keeps where it was scrolled to
-  // while the same thing and tab are drawn again.
+  // The name, first facts and tabs stay fixed while the rest scrolls. Pages draw the whole panel into body as before; this moves everything after the top part into .dw-scroll and keeps the scroll position while the same item and tab are redrawn.
   const TOP = '.dw-head, .dw-path, .dw-strip, .dw-status, .dw-note, .dw-tabs';
   let scrolled = { at: '', top: 0 };
   const spot = () => `${panel.owner}|${panel.key}|${panel.body.querySelector(':scope > .dw-tabs [aria-current]')?.textContent || ''}`;
@@ -6232,8 +6130,7 @@ const RELEASE_INFO = {
     if (scrolled.at === spot()) box.scrollTop = scrolled.top;
     else scrolled = { at: spot(), top: 0 };
   };
-  // A section of the panel folds on a click of its heading (not of a button in it), and stays folded while the panel
-  // is drawn again, until the console is opened again.
+  // A panel section folds when its heading is clicked (not a button in it) and stays folded across redraws until the console is reopened.
   const folded = new Set();
   const foldKey = (sec) => `${panel.owner}:${(sec.querySelector('h3')?.firstChild?.textContent || '').trim()}`;
   panel.el.addEventListener('click', (e) => {
@@ -6244,10 +6141,7 @@ const RELEASE_INFO = {
     else folded.add(k);
     head.parentElement.classList.toggle('shut', folded.has(k));
   });
-  // Every panel's buttons sit at the end of its name, as a list's do in its bar: the one it's opened for most, then
-  // the rest (one more beside it, several under Actions). A page draws them in a .dw-bar under the name as it always
-  // has, and they work as they did; this moves them up once the panel is drawn. A page that puts its own .dw-do in the
-  // heading is left alone.
+  // Every panel's buttons sit at the end of its name: the main one first, the rest beside it or under Actions. Pages still draw them in a .dw-bar; this moves them up. A page with its own .dw-do in the heading is left alone.
   const RISKY = /^(remove|delete|disable|cancel|uninstall|sign out|stop|turn off|forget)/i;
   const arrange = () => {
     const head = panel.body.querySelector('.dw-head');
@@ -6257,8 +6151,7 @@ const RELEASE_INFO = {
     if (!items.length) return;
     const box = document.createElement('div');
     box.className = 'dw-do';
-    // Edit (editButton) comes first when there is one. One with an Actions menu of its own keeps it; otherwise the
-    // first button that isn't a way to undo something is the main one.
+    // Edit (editButton) goes first if there is one. A button with its own Actions menu keeps it; otherwise the first button that isn't an undo is the main one.
     const edit = items.find((b) => b.classList.contains('dw-edit'));
     const rest = items.filter((b) => b !== edit);
     const own = rest.some((b) => b.matches('.dw-acts, [data-dw-more]'));
@@ -6302,7 +6195,7 @@ const RELEASE_INFO = {
     else head.append(box);
     bar.remove();
   };
-  // Every tab always shows: a row too long for the panel first closes up its gaps (tight), then wraps onto a second line.
+  // All tabs always show: a row too long for the panel first tightens its gaps (tight), then wraps to a second line.
   const fitTabs = () => {
     const bar = panel.body.querySelector(':scope > .dw-tabs');
     if (!bar) return;
@@ -6324,8 +6217,7 @@ const RELEASE_INFO = {
   });
   document.addEventListener('rabbidlab:show', () => { if (panel.el.open && where()[0] !== panel.page) panel.close(); });
 
-  // Number boxes: no browser spinner (console.css), and − and + of the console's own beside the box. stepper(attrs)
-  // gives the box with its buttons; a click steps it within its min and max, as if typed.
+  // Number inputs: no browser spinner (console.css), with the console's own minus and plus beside the box. stepper(attrs) returns the box with its buttons; a click steps within min and max, like typing.
   const stepper = (attrs) => `<span class="stepper"><button type="button" data-step="down" aria-label="Decrease">${svg('minus')}</button>`
     + `<input type="number" ${attrs}><button type="button" data-step="up" aria-label="Increase">${svg('plus')}</button></span>`;
   document.addEventListener('click', (e) => {
@@ -6340,8 +6232,7 @@ const RELEASE_INFO = {
 
   // A side panel's ×, in the corner of its head.
   const closeX = `<button type="button" class="icon dw-close" data-dw-close aria-label="Close">${svg('x')}</button>`;
-  // A side panel's Edit: the orange button with the pencil, first at the end of the name (arrange). With why (your role
-  // can't, or it's built in) it stays there, grey, with why as its hint, and does nothing.
+  // A side panel's Edit: the orange pencil button, first at the end of the name (arrange). With why (role can't, or built-in) it stays there greyed out with why as its hint.
   const editButton = (attrs, why = '') => (why
     ? `<button type="button" class="primary dw-edit" aria-disabled="true" data-tip="${esc(why)}">${svg('edit')}<span>Edit</span></button>`
     : `<button type="button" class="primary dw-edit" ${attrs}>${svg('edit')}<span>Edit</span></button>`);
@@ -6349,11 +6240,10 @@ const RELEASE_INFO = {
   // What the other scripts use. Hints are tips.js and data grids are grid.js.
   window.RabbidLab = { app: () => product, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, ymd, fld, send, get, keep, forget, has, paint, where, viewAs, option, dropdown, sure, newLabel, copy, busy, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
     palette: window.RabbidLabColours.roles, me: () => meInfo,
-    // For the dashboard (dashboard.js): every version with its date, kind and title, the tag of a kind, and This machine.
+    // For the dashboard (dashboard.js): every version with date, kind and title, a kind's tag, and This machine.
     releases: () => RELEASE_NOTES.map(release), relTag, machine,
     activityKinds: AL_KINDS, activityKind: (area) => AREA_KIND[area] || 'admin', // the Activity log's kinds, for report.js
-    // The Devices page, for devices.js: its lists, what's ticked, and drawing or reading it again. failed() is why the
-    // last read didn't work, so a list stops waiting for it; reading() is true until the computers are first read.
+    // The Devices page API for devices.js: lists, ticked rows, redraw and reload. failed() is why the last read failed, so a list stops waiting; reading() is true until computers are first loaded.
     devices: { lists: DV, more: dvMore, hooks: dvHooks, picked: dvPicked, computers: () => computers, rows: () => dvAll(), at: () => dvAt, grid: () => dvGrid(),
       failed: () => dvFailed, reading: () => !computersRead && !dvFailed,
       draw: () => drawSeats(), reload: () => seats(), panelAgain: () => seatPanel?.(), open: (id, tab = 'summary') => seatOn?.(id, tab), stateOf } };

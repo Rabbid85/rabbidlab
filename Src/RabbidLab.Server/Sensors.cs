@@ -12,7 +12,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>Something Rabbid Lab checks on a timer: a machine that answers ping, an open port, a web page, a DNS name or a certificate.</summary>
+/// <summary>A sensor: something checked on a timer. Ping, TCP port, web page, DNS name or certificate.</summary>
 public sealed class Sensor
 {
     public string Id { get; set; } = "";
@@ -28,7 +28,7 @@ public sealed class Sensor
     /// <summary>For dns: the DNS server to ask; null for the one this computer uses.</summary>
     public string? Server { get; set; }
 
-    /// <summary>For web: null when any answer counts, ok for a status from 200 to 399, text for that status with Text on the page.</summary>
+    /// <summary>Web sensors: null = any response counts, ok = status 200 to 399, text = that status plus Text on the page.</summary>
     public string? Expect { get; set; }
     public string? Text { get; set; }
 
@@ -55,7 +55,7 @@ public sealed class Sensor
     public string? Oid { get; set; }
     public string? Interface { get; set; }
 
-    /// <summary>For svc and disk: the computer in Devices, by id, whose client makes the check; the service, or the drive such as C:.</summary>
+    /// <summary>For svc and disk sensors: the Devices computer (by id) whose client runs the check, plus the service name or drive (C:).</summary>
     public string? Seat { get; set; }
     public string? Service { get; set; }
     public string? Drive { get; set; }
@@ -78,7 +78,7 @@ public sealed class Sensor
     /// <summary>Seconds between checks.</summary>
     public int Every { get; set; } = 60;
 
-    /// <summary>follow for its alert rule's times and notifications, custom for its own (Custom), or a saved setting from before rules by id.</summary>
+    /// <summary>Rule: follow (its alert rule's times and notifications), custom (its own, in Custom), or the id of a saved setting from before rules.</summary>
     public string Rule { get; set; } = "normal";
 
     /// <summary>It watches a link on Links, so its down alerts come under the watched-link rule.</summary>
@@ -211,7 +211,7 @@ public sealed class SensorStatesFile
     public Dictionary<string, SensorState> States { get; set; } = [];
 }
 
-/// <summary>What a check found. Warn is an answer that needs attention soon, such as a certificate about to expire. Detail is for Check now only.</summary>
+/// <summary>A check result. Warn: needs attention soon (e.g. a cert about to expire). Detail is for Check now only.</summary>
 public sealed record Probe(bool Ok, int? Ms = null, string? Note = null, bool Warn = false, string? Detail = null, string? Title = null, List<ProbePart>? Parts = null, string? Pin = null);
 
 /// <summary>One thing a sensor that signs in can watch, such as the power supplies: what it is now, and ok, warn or bad.</summary>
@@ -329,10 +329,10 @@ public sealed class NetworkProbe(TimeProvider clock, SensorLogins? logins = null
         return new Probe(true, (int) watch.ElapsedMilliseconds);
     }
 
-    // Certificates read for web sensors, by host and port: a certificate doesn't change by the minute, so once an hour.
+    // Certs read for web sensors, cached per host and port for an hour.
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime At, Probe Found)> Certificates = new();
 
-    // The page, then for a sensor that asks, its certificate: a warning when it's close to expiring, its days left otherwise.
+    // Checks the page, then its certificate if the sensor asks: a warning when close to expiry, otherwise the days left.
     private async Task<Probe> WebAndCertificate(Sensor s, CancellationToken stop)
     {
         var page = await Web(s, stop);
@@ -455,7 +455,7 @@ public sealed class NetworkProbe(TimeProvider clock, SensorLogins? logins = null
             AllowAutoRedirect = true,
             MaxAutomaticRedirections = 5,
             ConnectTimeout = TimeSpan.FromSeconds(8),
-            // A new connection each check (redirects within one still share it), so reply times don't jump between reused and new.
+            // New connection per check (redirects within one check share it), so response times don't jump between reused and new connections.
             PooledConnectionIdleTimeout = TimeSpan.FromSeconds(15),
             // No resumed TLS sessions, as for links: Netflix never answers on one.
             SslOptions = { RemoteCertificateValidationCallback = (_, _, _, _) => true, AllowTlsResume = false },
@@ -475,14 +475,10 @@ public sealed record SensorForm(string? Name, string? Kind, string? Target, int?
 
 public sealed record RuleForm(int? After, int? Again, bool? Back, string? Name = null);
 
-/// <summary>
-/// The Sensors page's sensors, kept in sensors.json, and how each is doing, kept in sensor-state.json. A sensor is down
-/// after its misses in a row (two unless it says, one for a sensor checked hourly). Its alert rule says how long it stays
-/// down before the alert goes to its channels, so something that comes straight back tells nobody.
-/// </summary>
+/// <summary>Sensors (sensors.json) and their state (sensor-state.json). A sensor is down after its consecutive misses (two by default, one for hourly sensors). Its alert rule sets how long it must stay down before alerting, so a blip tells nobody.</summary>
 public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISensorProbe probe, Alerts alerts, ILogger<Sensors> log, SensorLogins logins, Channels channels)
 {
-    /// <summary>How many sensors, and how many watched links, send their down alerts to a notification, and their names A to Z, for Settings, Notifications.</summary>
+    /// <summary>For Settings &gt; Notifications: how many sensors and watched links send down alerts to this notification, and their names A to Z.</summary>
     public (int Sensors, int Links, List<string> Names) Using(string channel)
     {
         lock (gate)
@@ -492,12 +488,12 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
         }
     }
 
-    // Where a sensor's down alerts go: its alert type's notifications. From before alert types: its rule's, or its own.
+    // Where a sensor's down alerts go: its alert type's notifications. Pre-alert-type sensors: its rule's, or its own.
     private List<string> Sends(Sensor s) => s.Rule == "none" ? []
         : alerts.Type(s.Rule) is { } t ? t.To
         : s.Rule == "follow" ? alerts.Rule(DownKey(s)).To : s.Channels ?? [Channels.Email];
 
-    // The notifications an alert of this kind goes to now: down alerts by the sensor's alert type, warnings by their rule.
+    // Notifications for this kind of alert: down alerts by the sensor's alert type, warnings by their rule.
     private List<string> To(Sensor s, string key) => [.. (key is Alerts.SensorDown or Alerts.LinkDown ? Sends(s) : alerts.Rule(key).To).Where(channels.Ready)];
 
     // The rule a sensor's down alerts come under, for quiet hours and the history.
@@ -509,7 +505,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
         : s.Kind == "disk" || st.Parts?.Any(p => p.Key == "space" && p.State != "ok") == true ? "sensor.space"
         : "sensor.hardware";
 
-    /// <summary>For each alert type, how many sensors and watched links use it; for the warning rules, how many sensors they cover.</summary>
+    /// <summary>Per alert type, how many sensors and watched links use it. Per warning rule, how many sensors it covers.</summary>
     public object RuleCounts()
     {
         lock (gate)
@@ -554,10 +550,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
         }
     }
 
-    /// <summary>
-    /// At start: marks the sensors that watch links, and the first time, gives every sensor the alert type that has its
-    /// times and notifications (made when there isn't one), so each picks a type by name from then on.
-    /// </summary>
+    /// <summary>At start: marks link-watching sensors and, the first time, gives each sensor the alert type matching its times and notifications (created if missing).</summary>
     public void Settle(IEnumerable<string> linkSensors)
     {
         var watching = linkSensors.ToHashSet();
@@ -601,7 +594,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
     // What a kind can watch, and whether its credentials have a username (a TrueNAS API key has none).
     private static string[] PartsOf(string kind) => kind switch { "hw" => Redfish.Parts, "nas" => Storage.Parts, "vmware" => VMware.Parts, "snmp" => Snmp.Parts, _ => [] };
 
-    // The kinds of credentials a sensor takes: an API key for TrueNAS, a community or v3 user for SNMP, else a username and password.
+    // Credential kinds a sensor accepts: API key for TrueNAS, community or v3 user for SNMP, else username and password.
     private static string[] LoginKinds(Sensor s) => s.Kind switch { "snmp" => ["community", "snmpv3"], "nas" when s.Product != "synology" => ["key"], _ => ["user"] };
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private static readonly JsonSerializerOptions Compact = new(JsonSerializerDefaults.Web);
@@ -619,7 +612,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
-    /// <summary>The saved alert settings: the four it starts with (their timings as changed), until the person names, adds or deletes one.</summary>
+    /// <summary>Saved alert settings: the four defaults (with any changed timings) until one is renamed, added or deleted.</summary>
     private static List<AlertRule> Rules(SensorsFile f)
     {
         if (f.RulesOwned)
@@ -659,7 +652,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
 
     private static AlertRule Own(AlertRule r) => new() { Id = "custom", Name = "Custom", Color = "#8A8FA8", After = r.After, Again = r.Again, Back = r.Back };
 
-    // When a sensor alerts: its alert type's times, never, or for one from before alert types, its rule's, its own, or a saved setting.
+    // When a sensor alerts: its alert type's times, never, or for pre-alert-type sensors its rule's, its own, or a saved setting.
     private AlertRule Alerting(SensorsFile f, Sensor s)
     {
         if (s.Rule == "none")
@@ -710,8 +703,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
         return state;
     }
 
-    // What a down sensor waits on instead of alerting: the furthest one up its chain that's down, or that came back
-    // since this one was last checked. Null when it doesn't wait. Called under the lock.
+    // What a down sensor waits on instead of alerting: the furthest sensor up its dependency chain that is down, or that recovered since this one was last checked. Null if none. Call under the lock.
     private Sensor? Waits(Dictionary<string, Sensor> byId, Sensor s)
     {
         var mine = State(s.Id);
@@ -756,9 +748,9 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
         : names.Count > most ? $"{string.Join(", ", names.Take(most))} and {names.Count - most} more"
         : names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
-    // --- What the page reads ------------------------------------------------------------------------------------------
+    // --- What the page reads ---
 
-    /// <summary>Everything the Sensors page shows: the sensors in their groups' order with how each is doing, the groups and the rules.</summary>
+    /// <summary>Everything the Sensors page shows: sensors in group order with their state, the groups and the rules.</summary>
     public object View()
     {
         lock (gate)
@@ -835,7 +827,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
         return total == 0 ? null : Math.Round(100.0 * counted.Sum(h => h.Ok) / total, 2);
     }
 
-    // --- Changing sensors, groups and rules -----------------------------------------------------------------------------
+    // --- Changing sensors, groups and rules ---
 
     /// <summary>A form made into a sensor that can be checked, or why it can't be.</summary>
     private static (Sensor? Sensor, string? Problem) Read(SensorForm form)
@@ -893,7 +885,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
         {
             return (null, "Names can be up to 60 characters.");
         }
-        // A certificate doesn't change by the minute: hourly unless something else was asked for. Hardware: every 5 minutes.
+        // Default interval: hourly for a cert, 5 minutes for hardware, unless one was chosen.
         var every = Intervals.Contains(form.Every ?? 0) ? form.Every!.Value : kind switch { "cert" => 3600, "hw" or "nas" or "vmware" => 300, _ => 60 };
         var parts = PartsOf(kind);
         var watch = parts.Length > 0 && form.Watch is { } w && !parts.All(w.Contains) ? parts.Where(w.Contains).ToList() : null;
@@ -1032,7 +1024,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
             next.Id = old?.Id ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant();
             next.Group = group;
             next.Link = old?.Link ?? false;
-            // Its alert type, by id, or none to never alert. Not sent keeps what it had; a new one starts with the usual type.
+            // Alert type by id, or none to never alert. Omitted keeps the current one; a new sensor gets the default type.
             next.Rule = form.Rule == "none" || alerts.Type(form.Rule) is not null ? form.Rule!
                 : old is not null && (old.Rule == "none" || alerts.Type(old.Rule) is not null) ? old.Rule : alerts.StartType().Id;
             next.Custom = null;
@@ -1119,11 +1111,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
         }
     }
 
-    /// <summary>
-    /// Pauses a sensor, for some minutes or until it's started again, or starts it again. A paused sensor isn't checked and
-    /// alerts nobody. With dependents, what depends on it and isn't paused already pauses with it, and starts again with it.
-    /// The sensor and how many others went with it, or null when it isn't there.
-    /// </summary>
+    /// <summary>Pauses a sensor (for N minutes or until resumed) or resumes it. A paused sensor isn't checked and doesn't alert. With dependents: unpaused sensors that depend on it pause and resume with it. Returns the sensor and how many others, or null if not found.</summary>
     public (Sensor Sensor, int Also)? Pause(string id, bool paused, int? minutes = null, bool dependents = false)
     {
         lock (gate)
@@ -1239,7 +1227,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
         }
     }
 
-    /// <summary>How the sensor watching a link is doing, as Links shows a link; null when it's paused, gone or not checked yet.</summary>
+    /// <summary>State of the sensor watching a link, in Links' format. Null if paused, gone or not checked yet.</summary>
     public LinkState? AsLink(string id)
     {
         lock (gate)
@@ -1274,10 +1262,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
         }
     }
 
-    /// <summary>
-    /// The sensor that watches a link: a web page sensor made for it, or the one it has, given the link's name, address,
-    /// group and alert type (null keeps the one it has, or a new one starts with the usual type). Its id, or why not.
-    /// </summary>
+    /// <summary>Creates or updates the sensor that watches a link, from the link's name, address, group and alert type (null keeps the current one, or the default for a new one). Returns its id, or why not.</summary>
     public (string? Id, string? Problem) Watch(string? sensor, string name, string url, string? group, string? type, string by)
     {
         Sensor? old;
@@ -1482,7 +1467,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
         file.Save(f);
     }
 
-    // --- Checking -------------------------------------------------------------------------------------------------------
+    // --- Checking ---
 
     /// <summary>Checks something once without keeping it, for Check now in the dialog.</summary>
     public async Task<(Probe? Probe, string? Problem)> Try(SensorForm form, CancellationToken stop, bool testing = false)
@@ -1539,7 +1524,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
         return true;
     }
 
-    /// <summary>One round: every sensor that's due is checked, then whoever should hear about one is emailed. Run every few seconds.</summary>
+    /// <summary>One round: check every sensor that is due, then send the alerts. Runs every few seconds.</summary>
     public async Task Tick(CancellationToken stop)
     {
         List<Sensor> due;
@@ -1698,9 +1683,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
         }
     }
 
-    // Who should hear about what, worked out under the lock and sent outside it, through the alert rules. A down sensor
-    // waiting on one it depends on says nothing. With Gather on, a first down alert waits a little for others to join it.
-    // In quiet hours what the rules hold back isn't marked as told, so it goes once they're over if it's still so.
+    // Works out who to alert under the lock and sends outside it, through the alert rules. A down sensor waiting on a dependency stays quiet. With Gather on, a first down alert waits briefly for others. Alerts held by quiet hours aren't marked as sent, so they go afterwards if still true.
     private async Task SendAlerts(CancellationToken stop)
     {
         var send = new List<(List<string> Ids, MailNote Note, string Key, List<string> To)>();
@@ -1854,7 +1837,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
         }
     }
 
-    // The alert for one sensor that's down: what it is, since when, what it said, what else is down, and what waits on it.
+    // Down alert for one sensor: what it is, since when, what it said, what else is down, and what depends on it.
     private static MailNote DownNote(Sensor s, SensorState st, DateTime now, bool again, List<Sensor> down, Dictionary<string, Sensor?> waits, Dictionary<string, Sensor> byId)
     {
         var behind = waits.Where(w => w.Value?.Id == s.Id).Select(w => byId[w.Key].Name).ToList();
@@ -1887,7 +1870,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
     private static string Where(Sensor s) =>
         $"{s.Group ?? "No group"} · checked every {(s.Every switch { 30 => "30 seconds", 60 => "minute", 300 => "5 minutes", 3600 => "hour", _ => $"{s.Every} seconds" })}";
 
-    // One alert for several that went down close together: what's down, what waits on each, when, and what's still up. Under the lock.
+    // One alert for several sensors that went down together: what is down, what depends on each, when, and what is still up. Call under the lock.
     private MailNote Gathered(List<Sensor> with, DateTime now, SensorsFile f, List<Sensor> down, Dictionary<string, Sensor?> waits, Dictionary<string, Sensor> byId)
     {
         List<(string, string)> facts = [("Down", Few([.. with.Select(s => s.Name)], 20))];
@@ -1927,10 +1910,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
             new AlertCard("many", $"{with.Count} sensors are down", spread.TotalSeconds < 1 ? "All went down at {when}." : $"All went down within {Span(spread)} of {{when}}.", sections, Product.Lab, times.Min()));
     }
 
-    /// <summary>
-    /// Sends a sensor's down alert, marked as a test, to the channels it alerts. Where it went and what didn't, or why it
-    /// couldn't be sent at all. One every 10 seconds per sensor, so a double click doesn't send two.
-    /// </summary>
+    /// <summary>Sends a sensor's down alert, marked as a test, to its notifications. Returns what went and what failed, or why it couldn't send. Limited to one per 10 seconds per sensor.</summary>
     public async Task<(List<string> Went, List<string> Failed, string? Problem)> TestAlert(string id, string by, CancellationToken stop)
     {
         MailNote note;
@@ -2010,7 +1990,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
     private static partial Regex HostName();
 }
 
-/// <summary>Checks the sensors every few seconds for as long as Rabbid Lab runs, and saves how they're doing when it stops.</summary>
+/// <summary>Checks the sensors every few seconds while Rabbid Lab runs and saves their state on shutdown.</summary>
 public sealed class SensorWorker(Sensors sensors, ILogger<SensorWorker> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
@@ -2186,7 +2166,7 @@ public static class SensorsApi
             return Results.Ok(sensors.View());
         });
 
-        // Saved alert settings: a new one, the default for new sensors, and deleting one (its sensors move to the default).
+        // Saved alert settings: create one, set the default for new sensors, delete one (its sensors move to the default).
         app.MapPost("/api/sensors/rules", (RuleForm form, HttpContext context, Sensors sensors, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.SensorsAlerts) is { } refused)

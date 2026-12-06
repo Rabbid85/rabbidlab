@@ -10,10 +10,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// Offboarding in three stages, run by the real tools against a fake domain (LiveLdap): what each stage changes, when it
-/// runs, that each change goes in the journal and the log, and the reminder, failure, retry, edit and cancel.
-/// </summary>
+/// <summary>Offboarding in three stages, run by the real tools against a fake domain (LiveLdap): what each stage changes, when it runs, that every change is journaled and logged, plus reminder, failure, retry, edit and cancel.</summary>
 public sealed class OffboardingTests : IDisposable
 {
     private const string Lab = "OU=Lab,DC=amw,DC=com";
@@ -110,7 +107,7 @@ public sealed class OffboardingTests : IDisposable
         (await Offboard(admin, "now")).EnsureSuccessStatusCode();
         var first = await Plan(admin);
 
-        // Stage 1, at once: disabled, the reports moved to Anthony, the manager and phone cleared, the note added, the manager told.
+        // Stage 1, immediately: disabled, reports moved to Anthony, manager and phone cleared, note added, manager notified.
         Assert.True(Disabled(Jordan));
         Assert.Equal(Anthony, (string) Row(Pat).Values["manager"][0]);
         Assert.False(Row(Jordan).Values.TryGetValue("manager", out var m) && m.Length > 0);

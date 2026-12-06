@@ -6,7 +6,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>The console banner: a notification that is always there, and an alert sent to it stays until someone acknowledges it.</summary>
+/// <summary>The console banner: a built-in notification, and an alert sent to it stays until acknowledged.</summary>
 public sealed class BannersTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-banners-" + Guid.NewGuid().ToString("N"));

@@ -19,11 +19,7 @@ public sealed class DnsProblem(string message) : Exception(message);
 /// <summary>Where a name leads now, as this computer looks it up: nowhere, here, or somewhere else (and where).</summary>
 public enum NameLeads { Nowhere, Here, Elsewhere }
 
-/// <summary>
-/// The domain's DNS, where a console address gets its alias (CNAME): read, added to and taken out of on a domain
-/// controller, as the account typed. The same rules as Setup's (DnsPlan): only ever a new alias, never a change to a
-/// record that's there, never a computer's name.
-/// </summary>
+/// <summary>The domain's DNS, where a console address gets its CNAME: read, add and remove on a DC, as the account typed. Same rules as Setup (DnsPlan): add-only, never change an existing record, never a computer's name.</summary>
 public interface IConsoleDns
 {
     /// <summary>The Active Directory domain this computer is in, such as amw.com; null when it isn't in one.</summary>
@@ -41,7 +37,7 @@ public interface IConsoleDns
     /// <summary>Adds the alias DnsPlan said may be added, and checks it's there.</summary>
     void Add(DnsFacts facts, string zone, DnsLogin login);
 
-    /// <summary>Takes out an alias added here: only a CNAME for that name that still points at this computer. Says what it did.</summary>
+    /// <summary>Removes an alias added here: only a CNAME for that name that still points at this computer. Returns what it did.</summary>
     string Remove(string name, string zone, string server, string target, DnsLogin login);
 }
 
@@ -244,8 +240,7 @@ public sealed class WindowsConsoleDns : IConsoleDns
         return servers;
     }
 
-    // WMI on the DNS server, as the account typed. On this computer (Rabbid Lab on a domain controller) Windows doesn't
-    // take an account for a local connection, so it's made as Rabbid Lab, which is an administrator there.
+    // WMI to the DNS server as the account typed. For a local connection (Rabbid Lab on a DC) Windows takes no credentials, so it connects as the service, which is an admin there.
     private ManagementScope Connect(string server, DnsLogin login)
     {
         var here = string.Equals(server, Target, StringComparison.OrdinalIgnoreCase) || string.Equals(server.Split('.')[0], Environment.MachineName, StringComparison.OrdinalIgnoreCase);
@@ -297,7 +292,7 @@ public sealed class WindowsConsoleDns : IConsoleDns
     private static bool PointsAt(ManagementObject record, string target) =>
         (string?) record["__CLASS"] == "MicrosoftDNS_CNAMEType" && DnsPlan.Clean((string?) record["RecordData"]) == DnsPlan.Clean(target);
 
-    // Another computer in Active Directory with this name, whose own record would clash with the alias. This one doesn't count.
+    // Another AD computer with this name, whose record would clash with the alias. Ignores this computer.
     private string? ComputerNamed(string name, string target, DnsLogin login)
     {
         var label = name.Split('.')[0];

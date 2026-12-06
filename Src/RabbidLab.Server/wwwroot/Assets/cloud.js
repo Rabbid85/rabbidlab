@@ -1,7 +1,4 @@
-// Microsoft cloud: Entra ID, Exchange, Microsoft 365 and Azure (/api/cloud, CloudApi.cs), each a page laid out like
-// Active Directory: a banner, its lists down the left with their views, the open list's grid, and a row's side panel.
-// Until the tenant is connected every page waits under a cover with Connect: Microsoft's device sign-in, then each
-// step as the server does it. Read-only for now.
+// Microsoft cloud: Entra ID, Exchange, Microsoft 365 and Azure (/api/cloud, CloudApi.cs), each laid out like Active Directory. Until the tenant is connected every page sits under a cover with Connect. Read-only for now.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, get, send, toast, sure, panel, head, day, stamp, badge, muted, facts, section, none, count: plural, stat, since } = R;
@@ -12,7 +9,7 @@
   const ENTRA = 'https://entra.microsoft.com/#view';
   const EXO = 'https://admin.exchange.microsoft.com/#';
 
-  // --- What each page lists ------------------------------------------------------------------------------------------
+  // --- What each page lists ---
   const on = (yes) => (yes ? badge('Enabled', 'green') : badge('Disabled', 'grey'));
   const users = (extra = []) => [
     { key: 'name', label: 'Name', w: 220, fixed: true, get: (u) => u.name || '', cell: (u) => who('user', u.name) },
@@ -238,7 +235,7 @@
   };
   const keyOf = (l, x) => (l.key ? l.key(x) : x.id) || '';
 
-  // --- What's known --------------------------------------------------------------------------------------------------
+  // --- State ---
   let cloud = null; // /api/cloud: connected, tenant, domain, connecting, ...
   let cloudProblem = '';
   const data = {}; // list path -> { rows, at } | { error }
@@ -267,7 +264,7 @@
   };
   const forget = () => Object.keys(data).forEach((p) => delete data[p]);
 
-  // --- The pages, built once from SERVICES ---------------------------------------------------------------------------
+  // --- The pages, built once from SERVICES ---
   const SKEL = '<div class="dnav-sk" aria-hidden="true"><i class="sk sk-head"></i>' + '<span><i class="sk sq"></i><i class="sk"></i></span>'.repeat(4) + '</div>';
   const shell = (k, s) => `<header class="hero" id="cl-${k}-hero"><h1 class="hero-title">${esc(s.name)}</h1>`
     + `<p class="hero-lead"><b id="cl-${k}-state"></b> <span id="cl-${k}-lead"></span></p><div class="hero-row"><div class="hero-stats" id="cl-${k}-stats"></div></div></header>`
@@ -352,7 +349,7 @@
     if (panel.is('cloud')) drawPanel();
   };
 
-  // --- Not connected: the cover, with Connect ------------------------------------------------------------------------
+  // --- Not connected: the cover, with Connect ---
   const gateCard = (title, text, body, acts) => `<div class="dgate-card cl-gate"><span class="big-ic cl-ms">${svg('ms')}</span><div class="ustatus-text"><b>${esc(title)}</b>`
     + `<span>${esc(text)}</span></div>${body}<div class="dgate-acts">${acts}</div></div>`;
   const drawGate = (k) => {
@@ -437,7 +434,7 @@
     setTimeout(() => { b.innerHTML = svg('copy'); }, 1500);
   };
 
-  // --- Ticks, and what Actions does with them ------------------------------------------------------------------------
+  // --- Ticks and bulk actions ---
   const ticked = (k) => all(L(k)).filter((x) => st[k].picked.has(keyOf(L(k), x)));
   const drawTicks = (k) => {
     const table = $(`cl-${k}-table`);
@@ -493,7 +490,7 @@
     });
   }
 
-  // --- A row's side panel, and the connection's ----------------------------------------------------------------------
+  // --- A row's side panel, and the connection's ---
   let open = null; // { k, list, id } or { connection: true }
   let tab = 'details';
   const tabsOf = (list) => `<div class="tabs2 dw-tabs" role="tablist">${list.map(([key, label, n = '']) => `<a role="tab" data-cl-tab="${key}"${tab === key ? ' aria-current="true"' : ''}>${esc(label)}${n === '' || n === 0 ? '' : ` <small>${n}</small>`}</a>`).join('')}</div>`;
@@ -606,7 +603,7 @@
     }
   });
 
-  // --- Going to a page -----------------------------------------------------------------------------------------------
+  // --- Navigation ---
   document.addEventListener('rabbidlab:show', async (e) => {
     const k = e.detail[0];
     if (!SERVICES[k] || !$(`page-${k}`)) return;
@@ -630,7 +627,7 @@
     page: () => !!showing() && !!cloud?.connected && canSee(),
     hold: () => Object.keys(reading).length > 0,
     every: 120000,
-    // Each list on its own, so one Microsoft refuses (Exchange without its role) still shows why and the others still update.
+    // Each list loads on its own, so one Microsoft refuses (Exchange without its role) shows why and the rest still update.
     read: async () => {
       const k = showing();
       const got = {};

@@ -8,7 +8,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Tests;
 
-/// <summary>WMI queries from Devices: only reads, only in a computer's own namespaces, only with the right, and each computer's rows come back.</summary>
+/// <summary>WMI queries from Devices: reads only, only in the computer's own namespaces, only with the permission, and each computer's rows come back.</summary>
 public sealed class WmiTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-wmi-" + Guid.NewGuid().ToString("N"));

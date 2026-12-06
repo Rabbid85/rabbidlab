@@ -2,12 +2,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Doing things on the computers in Devices: the script library, running a script or an action on computers, the jobs
-/// and their output, and workflows. Everything that puts code on a computer takes its own permission and a fresh
-/// confirmation of who's asking (Confirm.cs), and is written to the activity log with the SHA-256 of what ran.
-/// WMI queries are reads, so they take only their own permission and a line in the activity log.
-/// </summary>
+/// <summary>Devices actions: scripts, jobs and workflows. Anything that runs code on a computer needs its own permission plus Confirm it's you (Confirm.cs), and is logged with the SHA-256 of what ran. WMI queries are reads.</summary>
 public static class DevicesApi
 {
     /// <summary>More computers than this in one run and the page has to send how many, typed by the person.</summary>
@@ -95,8 +90,7 @@ public static class DevicesApi
             return Results.Ok();
         });
 
-        // The apps on the Installs page, each with the computers that have it, by what Windows lists under Installed apps.
-        // Whoever makes workflows sees them too, to name an install step.
+        // Apps on the Installs page with the computers that have each (from Installed apps). People who can edit workflows see them too, to pick an install step.
         app.MapGet("/api/devices/apps", (HttpContext context, DeviceApps apps, Clients clients, Inventories inventories, Workflows workflows) =>
         {
             if (!Seeing(context, Permissions.SeatsInstalls, Permissions.Workflows))
@@ -278,7 +272,7 @@ public static class DevicesApi
             {
                 return Results.NotFound(new { error = "That script no longer exists." });
             }
-            // Locking, signing out, shutting down and a message are for now: a computer that's offline longer doesn't get them later.
+            // Lock, sign out, shut down and message are for right now: an offline computer doesn't get them later.
             var now = form.Kind is DeviceJobs.Lock or DeviceJobs.SignOut or DeviceJobs.Shutdown or DeviceJobs.Message or DeviceJobs.Client or DeviceJobs.GpUpdate;
             if (steps.Count == 0)
             {
@@ -303,7 +297,7 @@ public static class DevicesApi
             return Results.Ok(new { id = job.Id });
         });
 
-        // Wake-on-LAN for the computers picked: a broadcast on the network, no code on any computer, so the permission and a line in the log.
+        // Wake-on-LAN for the selected computers: a broadcast, no code on any computer, so just the permission and a log line.
         app.MapPost("/api/devices/wake", async (WakeForm form, HttpContext context, Clients clients, Waker waker, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.SeatsActions) is { } refused)
@@ -457,7 +451,7 @@ public static class DevicesApi
             return Results.Ok();
         });
 
-        // The client's side. A client told jobs wait for it (ClientCommands) takes them here, each once, and answers below.
+        // Client side: a client told jobs are waiting (ClientCommands) takes them here, each once, and reports below.
         app.MapPost("/api/clients/jobs/take", (HttpContext context, Clients clients, DeviceJobs jobs) =>
             ClientsApi.Caller(context, clients) is not { Approved: not null } c ? ClientsApi.Unknown()
             : Results.Ok(new { jobs = jobs.Take(c.Id).Select(j => new { id = j.Id, steps = j.Steps.Select(s => new { language = s.Language, text = s.Text, minutes = s.Minutes }) }) }));
@@ -474,8 +468,7 @@ public static class DevicesApi
     /// <summary>Whether the caller may see what was run on computers: the jobs, and the tasks in a computer's activity.</summary>
     public static bool SeesJobs(HttpContext context) => Seeing(context, Doing);
 
-    // WMI queries: a read on each computer picked, as SYSTEM, down its client's open request. The page gets the rows;
-    // nothing is kept but the line in the activity log.
+    // WMI queries: a read on each selected computer as SYSTEM, over the client's open request. Rows go to the page; only the activity log line is kept.
     private static void MapWmi(WebApplication app)
     {
         app.MapPost("/api/devices/wmi", async (WmiForm form, HttpContext context, Clients clients, ClientCommands commands, ActivityLog log) =>
@@ -573,12 +566,12 @@ public static class DevicesApi
     };
 }
 
-/// <summary>A WMI query: which computers, the namespace (root\cimv2 when empty) and the query. The class list takes one computer.</summary>
+/// <summary>A WMI query: computers, namespace (root\cimv2 if empty) and WQL. The class list takes one computer.</summary>
 public sealed record WmiForm(List<string>? Clients, string? Space, string? Query);
 
 public sealed record ScriptForm(string? Id, string? Name, string? About, string? Language, string? Text, int? Minutes);
 
-/// <summary>What to run and where: a library script by id, or one typed in (Language, Text), or an action. Count is the brake's answer.</summary>
+/// <summary>What to run and where: a library script by id, a typed one (Language, Text), or an action. Count is the answer to the "this affects N computers" check.</summary>
 public sealed record RunForm(string? Kind, List<string>? Clients, string? Script = null, string? Language = null, string? Text = null, int? Minutes = null, int? Count = null,
     PrinterForm? Printer = null, List<string>? Apps = null);
 

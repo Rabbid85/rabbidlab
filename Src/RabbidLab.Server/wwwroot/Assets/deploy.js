@@ -1,7 +1,4 @@
-// Devices, Deploy the client: one button puts the client on every computer through the Rabbid Lab Client GPO
-// (ClientDeploy.cs); every computer in the domain with the client on it or not, and one computer's install log read from
-// that computer (ClientDeployStatus.cs); the installer for one computer; and what to add in Intune when Intune manages
-// Defender. Drawn where the other views draw a list.
+// Devices > Deploy the client: deploys the client through the Rabbid Lab Client GPO (ClientDeploy.cs). Also lists every domain computer, reads one computer's install log (ClientDeployStatus.cs), and has the single-computer installer.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -134,7 +131,7 @@
     el.innerHTML = html;
   };
 
-  // One computer in the side panel: its state, and for one without the client its install log, read when asked for.
+  // A computer in the side panel: its state and, if it has no client, its install log (read on request).
   const drawPanel = (name) => {
     const c = (computers || []).find((x) => x.name === name);
     if (!c) {
@@ -170,7 +167,7 @@
     panel.open('deploy', name);
     drawPanel(name);
   };
-  // Read from the computer itself, as an administrator there: the server asks for a login when its own account is not one.
+  // Read from the computer itself as a local admin. The server asks for a login if its own account isn't one.
   const readLog = async (name) => {
     try {
       const a = await R.gpoChange('/api/gpo/client/log', { computer: name }, panel.body, 'Reading the install log');

@@ -1,9 +1,4 @@
-// Devices: the Tools tab of a computer's panel. The tools are listed down the left and the open one fills the rest:
-// Processes (what is running now, and End), Services (Start, Stop, Restart), Command line (one PowerShell command at
-// a time, as SYSTEM or as someone who is signed in) and Event log (the newest events, to filter and read). Each is its
-// own permission, works only on computers in the tiers the person's roles reach (tiers.js), and asks the computer's
-// client over the request it keeps open. The lists are live while they show and stop when they don't. The page itself
-// is console.js.
+// Devices: the Tools tab of a computer's panel: Processes, Services, Command line and Event log. Each has its own permission, is limited by tier (tiers.js), and talks to the client over its open request. Lists are live while shown.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -15,8 +10,7 @@
   const SLOW = 12000; // how soon a list that could not be read is tried again
   const HOME = 'C:\\Windows\\System32'; // where SYSTEM's command line starts, until the computer says where a command ended
   const mine = () => TOOLS.filter((t) => has(t[3]));
-  // The tools that are files of their own (files.js, registry.js, drives.js, screen.js): each draws its own pane, reads
-  // for itself, and stops and starts over with the panel. before: the tool it goes in front of in the list.
+  // Tools in their own files (files.js, registry.js, drives.js, screen.js): each draws its own pane, loads its own data, and stops and restarts with the panel. before: the tool it is listed in front of.
   const MORE = {};
   // A small window that asks for a name (New folder, Rename): the name typed, or null when cancelled.
   const askName = (title, lead, value = '', button = 'Save') => new Promise((done) => {
@@ -42,16 +36,14 @@
       TOOLS.splice(at < 0 ? TOOLS.length : at, 0, [t.id, t.name, t.icon, t.perm, 0]);
       MORE[t.id] = t;
     },
-    // What a tool of its own needs from here: the computer open in the panel, its tools' address, and whether this tool shows.
+    // What a separate tool gets from here: the computer open in the panel, its tools endpoint, and whether this tool is shown.
     id: () => st.id,
     computer: () => D.computers().find((c) => c.id === st.id),
     url: (path) => `/api/clients/${encodeURIComponent(st.id)}/tools/${path}`,
     shows: (id) => showing() && st.tool === id,
     failed: (what, e) => failed(what, e),
     named: askName,
-    // A tree of folders or keys (Files, Registry): the root, then each open node's children, as far as they are known.
-    // kids(key) gives [{ key, label, icon, dim, tip, more }] or null while unknown; open holds the opened keys, on the one
-    // shown; p is the tool's attribute prefix: data-<p>-go on a node, data-<p>-twist on its arrow.
+    // A tree of folders or keys (Files, Registry). kids(key) returns [{ key, label, icon, dim, tip, more }] or null while unknown. open: expanded keys. on: the selected one. p: the attribute prefix (data-<p>-go, data-<p>-twist).
     tree: ({ root, kids, open, on, p, menu = false }) => {
       const node = (n, depth) => {
         const isOpen = open.has(n.key);
@@ -67,9 +59,9 @@
     },
     size: (n) => (n >= 2 ** 40 ? `${(n / 2 ** 40).toFixed(1)} TB` : n >= 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n >= 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} bytes`),
   };
-  // The command line of one computer: who it runs as now, and a session for each (its lines, its folder, what was typed).
+  // One computer's command line: who it runs as now, and a session per identity (its lines, folder and input).
   const newShell = () => ({ who: 'system', of: {} });
-  // The event log's filter (no log ticked is every log), the event that is open, and what the computer said of its answer.
+  // The event log filter (no log ticked = all logs), the open event, and what the computer said about its answer.
   const newEvents = () => ({ logs: new Set(), levels: new Set(['1', '2', '3']), hours: 24, open: -1, more: false, warning: '' });
   const st = { id: '', tool: '', find: '', rows: {}, error: '', busy: {}, picked: new Set(), timer: 0, reading: false, shell: newShell(), ev: newEvents() };
   const computer = () => D.computers().find((c) => c.id === st.id);
@@ -77,7 +69,7 @@
   const url = (path) => `/api/clients/${encodeURIComponent(st.id)}/tools/${path}`;
   const failed = (what, e) => { if (!e.cancelled) toast(what, e.message, { tone: 'warn' }); };
 
-  // --- The tab ----------------------------------------------------------------------------------------------------------
+  // --- The tab ---
   const tabs0 = D.hooks.seatTabs;
   D.hooks.seatTabs = (c) => [...(tabs0?.(c) || []), ...(!c.server && c.approved && mine().length ? [['tools', 'Tools', '']] : [])];
   const pane0 = D.hooks.seatPane;
@@ -99,13 +91,13 @@
       Object.values(MORE).forEach((t) => t.reset?.());
     }
     if (!reach.some((t) => t[0] === st.tool)) st.tool = reach[0][0];
-    // The panel is drawn after this returns. Drawn again with nothing changed, the tool that is open is left as it is.
+    // The panel is drawn after this returns. If redrawn with nothing changed, the open tool is left alone.
     queueMicrotask(() => { const pane = panel.body.querySelector('#tools-pane'); if (pane && !pane.firstChild) mount(); });
     return `<div class="tools"><nav class="tools-nav" aria-label="Tools">${mine().map(([id, label, icon, perm]) => `<button type="button" data-tools-tool="${id}"${id === st.tool ? ' class="on"' : ''}`
       + `${D.reaches(perm, c) ? '' : ' disabled data-tip="Above your tier"'}>${svg(icon)}${label}</button>`).join('')}</nav><div class="tools-pane" id="tools-pane"></div></div>`;
   };
 
-  // --- Processes and Services: a tick and one menu button on each row, and Actions in the bar for the ticked rows ---------
+  // --- Processes and Services: a tick and one menu button per row, and Actions in the bar for ticked rows ---
   const words = { Running: ['online', 'Running'], Stopped: ['offline', 'Stopped'], StartPending: ['waiting', 'Starting'], StopPending: ['waiting', 'Stopping'], Paused: ['waiting', 'Paused'],
     PausePending: ['waiting', 'Pausing'], ContinuePending: ['waiting', 'Resuming'] };
   const VERBS = [['restart', 'Restart', 'Restarting', 'restarted'], ['stop', 'Stop', 'Stopping', 'stopped'], ['start', 'Start', 'Starting', 'started']];
@@ -166,8 +158,7 @@
     grids[st.tool](el, listed());
     drawPicked();
   }
-  // One change for each row, one after another. The first asks who's there when that is due; when that is refused the
-  // rest are left. busy: what its row says meanwhile.
+  // One change per row, in sequence. The first triggers Confirm it's you if due; if that is refused the rest are skipped. busy: what the row shows meanwhile.
   const each = async (list, mark, busy, change) => {
     let done = 0;
     let wrong = null;
@@ -232,7 +223,7 @@
     draw();
   };
 
-  // --- The command line: a tab for SYSTEM and one for each person signed in, each with a session of its own ----------------
+  // --- Command line: a tab for SYSTEM and one per signed-in user, each with its own session ---
   const people = () => (computer()?.user || '').split(',').map((u) => u.trim()).filter(Boolean);
   const session = () => {
     const sh = st.shell;
@@ -291,7 +282,7 @@
     runShell(typed);
   });
 
-  // --- The event log: a list you filter, newest first. A row opens under itself -----------------------------------------
+  // --- Event log: a filterable list, newest first. A row expands below itself ---
   const LOGS = ['System', 'Application', 'Security'];
   const LEVELS = [['1', 'Critical', 'red'], ['2', 'Error', 'red'], ['3', 'Warning', 'amber'], ['4', 'Information', 'grey']];
   const TONE = Object.fromEntries(LEVELS.map(([, name, tone]) => [name, tone]));
@@ -342,8 +333,7 @@
       + '<span class="fchips" id="tools-chips"></span></div><div id="tools-ev"></div>';
     drawEvents();
   };
-  // Other logs, levels or time: what was read is no longer the answer, so the computer is asked again. A moment is
-  // left for a second tick.
+  // Different logs, levels or time range: the data no longer matches, so ask the computer again. Debounced to allow a second tick.
   const refilter = () => {
     st.ev.open = -1;
     delete st.rows.events;
@@ -357,7 +347,7 @@
     panel.body.querySelector(`[data-tools-ev="${i}"]`)?.focus();
   };
 
-  // --- The pane of the open tool ----------------------------------------------------------------------------------------
+  // --- The open tool's pane ---
   function mount() {
     const pane = panel.body.querySelector('#tools-pane');
     if (!pane) return;
@@ -371,7 +361,7 @@
     if (st.tool !== 'shell' && !st.timer) again(0);
   }
 
-  // --- Reading, while it shows ------------------------------------------------------------------------------------------
+  // --- Reading, while shown ---
   function stop() {
     clearTimeout(st.timer);
     st.timer = 0;
@@ -423,7 +413,7 @@
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && showing()) again(0); });
 
-  // --- Typing and clicks ------------------------------------------------------------------------------------------------
+  // --- Typing and clicks ---
   panel.el.addEventListener('input', (e) => {
     if (e.target.id !== 'tools-find') return;
     st.find = e.target.value;

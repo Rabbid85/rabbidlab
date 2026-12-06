@@ -1,6 +1,4 @@
-// The Activity report (Reports.cs, Activity.cs on the server), in three parts: the Summary over Settings, Activity log, by
-// user and by area, following what its bar picks; Report beside Export, a print preview of it (#report); and Settings,
-// Reports, where it's emailed on a schedule, with every report sent. Rows open the side panel.
+// Activity report (server: Reports.cs, Activity.cs): the Summary above Settings > Activity log, Report next to Export (a print preview, #report), and Settings > Reports (the email schedule and every report sent).
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, say, panel, toast, get, send, where, initials, listed: and, qa, strip, section, none, ymd, closeX } = R;
@@ -36,7 +34,7 @@
     return `<div class="mrow">${kindPic(k)}<div class="two"><b>${esc(e.title)}</b><small>${esc([stamp(e.at), by && e.by, e.detail].filter(Boolean).join(' · '))}</small></div>${e.result !== 'ok' ? badge(e.result) : ''}</div>`;
   };
 
-  // Ticks on a grid: each row's box and Select all (shift-click ticks a run), and the count on Actions and in the bar.
+  // Ticks on a grid: each row's box and Select all (shift-click ticks a range), and the count on Actions and in the bar.
   const tickLead = (keyOf) => ({ w: 18, head: '<label class="tk"><input type="checkbox" data-tick-all aria-label="Select all"></label>',
     cell: (x) => `<label class="tk"><input type="checkbox" data-tick="${esc(keyOf(x))}" aria-label="Select"></label>` });
   const ticker = (o) => {
@@ -62,8 +60,8 @@
   const halves = (key) => [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
   const markRows = (owner, root) => root.querySelectorAll('[data-rp-open]').forEach((r) => r.classList.toggle('dw-on', panel.shows(owner, r.dataset.rpOpen)));
 
-  // --- The Summary over the Activity log ------------------------------------------------------------------------------
-  // detail: what the log's bar picks, from console.js (rabbidlab:activity). data: /api/activity/summary for it.
+  // --- The Summary above the Activity log ---
+  // detail: the log bar's filters, from console.js (rabbidlab:activity). data: /api/activity/summary for them.
   const sum = { detail: null, data: null, key: '', seq: 0, problem: '', open: '' };
   const userRows = () => sum.data?.users || [];
   const areaRows = () => sum.data?.areas || [];
@@ -110,7 +108,7 @@
   };
   drawSummary();
 
-  // Each time the log is drawn from a new answer, the summary for the same picks; only when what's picked or found changed.
+  // Each time the log draws from a new response, fetch the summary for the same filters, but only if the filters or results changed.
   document.addEventListener('rabbidlab:activity', async (e) => {
     const d = e.detail;
     sum.detail = d;
@@ -225,8 +223,8 @@
     ], { key: 'rp.areas' });
   });
 
-  // --- Report: the print preview -----------------------------------------------------------------------------------
-  // r: the period (1 today, 7, 30, 'month', 0 all, 'custom' from and until, as yyyy-mm-dd). kinds: the areas in it.
+  // --- Report: the print preview ---
+  // r: the period (1 today, 7, 30, 'month', 0 all, 'custom' with from and until as yyyy-mm-dd). kinds: the areas included.
   const pv = { r: 7, from: '', until: '', who: '', kinds: new Set(ORDER), problems: false, sum: null, page: null, problem: '', seq: 0 };
   // Report from the log (or a row of its summary): what its bar picks, with o over it.
   const report = (o = {}) => {
@@ -288,8 +286,7 @@
     $('rp-probs').checked = pv.problems;
   };
 
-  // The pages: letter size, the same on screen as on paper. Each table row is one unit of a page's room; a table that
-  // doesn't fit goes on over the page with its headings again.
+  // Pages: letter size, same on screen as on paper. Each table row is one unit of a page's room; a table that doesn't fit continues on the next page with its headings repeated.
   const ROOM = 41;
   const COLS = {
     users: [['User', 'w-name'], ['Entries', 'w-n'], ['Sign-ins', 'w-n'], ['Changes', 'w-n'], ['Problems', 'w-n']],
@@ -444,7 +441,7 @@
   // While it's open: the summary again every 30 seconds, and the pages once it changed.
   R.live({ page: () => where()[0] === 'report' && has('activity.view'), every: 30000, hold: () => !pv.page, read: () => get(`/api/activity/summary?${pvQuery()}`), now: () => pv.sum, draw: () => pvLoad() });
 
-  // --- Settings, Reports: the schedule, and every report sent ------------------------------------------------------
+  // --- Settings > Reports: the schedule, and every report sent ---
   let rp = null; // /api/reports
   let rpTo = []; // the email notifications under Send to, as picked
   const canChange = () => has('sensors.alerts') && has('activity.view');
@@ -541,7 +538,7 @@
   $('rp-hour').addEventListener('change', () => save({ hour: Number($('rp-hour').value) }));
   $('rp-covers').addEventListener('change', () => save({ covers: Number($('rp-covers').value) }));
 
-  // Sending: a test from the form, or a report sent before, again. Work shows in a toast that turns into how it went.
+  // Sending: a test from the form, or resending an earlier report. Progress shows in a toast that becomes the result.
   const sentWords = (s) => (s.outcome === 'partial' ? s.why : `Sent to ${and(s.to)}. Check the junk folder too.`);
   $('rp-test').addEventListener('click', async () => {
     $('rp-test').disabled = true;

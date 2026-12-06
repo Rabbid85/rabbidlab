@@ -1,7 +1,4 @@
-// Roles and people, in Settings (take A): #settings/people with four tabs, Roles (a grid by tier), /assignments (every
-// assignment: who, where in Active Directory and until when), /people and /local. A role, an assignment or a person opens
-// in the side panel; a role's permissions are switched on and off there under Edit. A role is changed or given only by
-// someone in a higher tier (Roles.cs). It asks /api/roles when the page opens and after each change.
+// Roles and people, in Settings (#settings/people): tabs for Roles, /assignments, /people and /local. A role, assignment or person opens in the side panel. Only a higher tier can change or assign a role (Roles.cs).
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, say, initials, sure, sameText: same, count: plural, section: sec, qa, strip, badge, muted, closeX } = R;
@@ -47,13 +44,12 @@
   const findText = () => $('ppl-find').value.trim().toLowerCase();
   const hit = (...t) => !findText() || t.some((x) => String(x || '').toLowerCase().includes(findText()));
 
-  // --- Every assignment ----------------------------------------------------------------------------------------------
+  // --- Every assignment ---
 
   // A role does something in Active Directory, so where it works matters.
   const scoped = (r) => r.id !== 'admin' && r.permissions.some((p) => data.scoped.includes(p));
   const aid = (r, m) => `${r.id}|${m.kind}|${String(m.name).toLowerCase()}`;
-  // Every assignment as a row: each role's members, then the ones nobody gives or takes away (Windows administrators,
-  // everyone's User, a local account's User).
+  // Every assignment as a row: each role's members, then the built-in ones nobody assigns or removes (Windows administrators, everyone's User, a local account's User).
   const assignments = () => {
     const out = [];
     data.roles.forEach((r) => r.members.forEach((m) => out.push({ id: aid(r, m), r, m, kind: m.kind, name: m.name, display: m.display })));
@@ -91,7 +87,7 @@
   };
   const lastAdmin = (x) => x.r.id === 'admin' && x.r.members.filter((m) => !ended(m)).length <= 1 && !ended(x.m);
 
-  // A person or local account: every role they get, how (directly, from a group, or everyone), and the assignment behind it.
+  // A person or local account: every role they get, how (direct, from a group, or everyone), and the assignment behind it.
   const personOf = (kind, name) => {
     const p = data.people.find((q) => (kind === 'local' ? q.source === 'local' : q.source !== 'local') && same(q.username, name));
     const got = [];
@@ -110,7 +106,7 @@
     const can = all ? new Set(allParts()) : new Set(got.flatMap((g) => g.r.permissions));
     return { kind, name, display, p, got, can, top: Math.min(...got.map((g) => g.r.tier)), source: kind === 'local' ? 'local' : p?.source || 'ad' };
   };
-  // How many of the people who have signed in have a role, by any way; worked out once for each time the lists are drawn.
+  // How many people who have signed in hold a role, by any route. Computed once per draw of the lists.
   let counted = new Map();
   const peopleIn = (r) => {
     if (r.id === 'user') return null;
@@ -118,7 +114,7 @@
     return counted.get(r.id);
   };
 
-  // --- The four lists --------------------------------------------------------------------------------------------------
+  // --- The four lists ---
 
   const ticks = (key, set, head) => ({ w: 18, head: `<label class="tk"><input type="checkbox" data-${key}-all aria-label="Select all"></label>`,
     cell: (x) => (head(x) ? `<label class="tk"><input type="checkbox" data-${key}-tick="${esc(x.id)}" aria-label="${esc(`Select ${x.name}`)}"${set.has(x.id) ? ' checked' : ''}></label>` : '') });
@@ -247,7 +243,7 @@
     markRows();
   };
 
-  // --- A role in the side panel: Can and Can't (switched under Edit), its assignments, and its name and tier -----------
+  // --- A role in the side panel: Can and Can't (switched under Edit), its assignments, its name and tier ---
 
   const rp = { id: null, tab: 'can', edit: null, form: null };
   const editWhy = (r) => (r.id === 'admin' ? 'Administrator always has every permission.' : !r.manage ? `Only someone in a higher tier than ${r.name} can change it.` : !mine('access.roles') ? 'Your roles do not include changing roles.' : '');
@@ -346,7 +342,7 @@
     }
   };
 
-  // --- An assignment, or a person, in the side panel ---------------------------------------------------------------
+  // --- An assignment or a person in the side panel ---
 
   const keyOf = (x) => (x.via || (x.kind === 'local' && x.built) ? `p:${x.kind}:${x.name}` : `a:${x.id}`);
   const head = (picHtml, title, sub) => `<div class="dw-head">${picHtml}<div class="dw-name"><h2 id="dw-title">${esc(title)}</h2><p>${esc(sub)}</p></div>`
@@ -436,7 +432,7 @@
     }
   };
 
-  // --- Removing assignments and roles ----------------------------------------------------------------------------------
+  // --- Removing assignments and roles ---
 
   const TAKE_OUT = 'Permissions given only by these assignments are removed. Other roles are not affected.';
   const remove = (xs) => {
@@ -670,7 +666,7 @@
     }
   });
 
-  // --- Give a role, or change an assignment ------------------------------------------------------------------------
+  // --- Give a role, or change an assignment ---
 
   // The OUs to pick from, once asked for, with the problem when they can't be listed.
   let ous = null;
@@ -835,7 +831,7 @@
   const entry = (e, attrs) => R.option(attrs, `<span class="pic ${e.kind}">${e.kind === 'user' && e.display ? esc(initials(e.display)) : svg(ICON[e.kind])}</span>`,
     e.display || e.name, e.kind === 'user' && e.display ? `${e.name}${e.description ? ` · ${e.description}` : ''}` : e.description || KIND[e.kind]);
 
-  // --- New local account, new role, Preview as --------------------------------------------------------------------
+  // --- New local account, new role, Preview as ---
 
   $('ppl-local').addEventListener('click', () => {
     $('pd-user').value = '';
@@ -882,10 +878,9 @@
     });
   });
 
-  // --- Showing the page --------------------------------------------------------------------------------------------
+  // --- Showing the page ---
 
-  // Draws what the address asks for, from what's loaded. Going to another tab closes the side panel; an old
-  // #settings/people/role/<id> address opens that role in it.
+  // Draws what the hash asks for from loaded data. Changing tab closes the side panel; an old #settings/people/role/<id> address opens that role in it.
   let lastTab = '';
   const route = () => {
     const [pageName, sub, rest] = R.where();

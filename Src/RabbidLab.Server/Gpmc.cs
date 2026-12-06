@@ -104,11 +104,7 @@ public static class GpmcFiles
     }
 }
 
-/// <summary>
-/// Group Policy Management's COM engine (GPMgmt.GPM), in this process. Each job runs on a thread of its own, signed in
-/// for the network as the account given (as runas /netonly does), so Active Directory and SYSVOL see that account and
-/// nothing else changes here.
-/// </summary>
+/// <summary>GPMC's COM engine (GPMgmt.GPM), in-process. Each job runs on its own thread with network-only credentials for the account given (like runas /netonly), so AD and SYSVOL see that account and nothing else changes here.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsGpmc : IGpmc
 {

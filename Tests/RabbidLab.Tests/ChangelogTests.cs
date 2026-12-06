@@ -3,7 +3,7 @@ using System.Xml.Linq;
 
 namespace RabbidLab.Tests;
 
-/// <summary>CHANGELOG.md and What's new (RELEASE_NOTES in console.js) say the same, newest first, starting with this version.</summary>
+/// <summary>CHANGELOG.md and What's new (RELEASE_NOTES in console.js) must match, newest first, starting with this version.</summary>
 public sealed partial class ChangelogTests
 {
     private static string Root()

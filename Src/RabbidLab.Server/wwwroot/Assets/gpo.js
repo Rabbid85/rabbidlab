@@ -1,8 +1,4 @@
-// Group Policy: the domain's GPOs, where they're linked, WMI filters and backups (/api/gpo), with a GPO's side panel
-// (details, links, settings, who it applies to) and its Actions menu. On Devices, a Group Policy tab on each computer
-// and a Group Policy list: what applied, what didn't and why, errors, and the local policy it ended up with.
-// Changes are made as Rabbid Lab's AD account; when it isn't allowed, a domain admin's login is asked for (kept in this
-// tab for 15 minutes, never saved).
+// Group Policy: GPOs, links, WMI filters and backups (/api/gpo), with a GPO's side panel and Actions menu. On Devices: a Group Policy tab per computer. Changes run as Rabbid Lab's AD account, or with a domain admin login (never stored).
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -11,7 +7,7 @@
   const rows2 = (items) => `<div class="dw-list seat-list">${items.map(([a, b, right = '', attr = '']) => `<div class="mrow${attr ? ' acc-row' : ''}" ${attr}><div class="two"><b>${esc(a)}</b><small>${esc(b)}</small></div>${right}</div>`).join('')}</div>`;
   const WEEK = 7 * 86400000;
 
-  // --- What's known --------------------------------------------------------------------------------------------------
+  // --- State ---
   let gp = null; // /api/gpo: { domain, account, gpmc, gpos, places, filters, backups }
   let ad = null; // /api/ad: { domain, state }
   let problem = '';
@@ -44,12 +40,12 @@
   const computerOn = (g) => (g.status & 2) === 0;
   const userOn = (g) => (g.status & 1) === 0;
 
-  // --- The admin login, for a change the service account isn't allowed to make ---------------------------------------
-  // Typed for one action and sent with its requests. The password is never kept: it's gone when the action ends.
+  // --- The admin login, for a change the service account can't make ---
+  // Typed for one action and sent with its requests. The password isn't kept: it is cleared when the action ends.
   let login = null; // { username, password } while the action that asked for it runs
   let lastUser = ''; // the username typed last, to fill it in again
   let acting = 0; // actions under way
-  // Several changes as one action (the ticked GPOs, say): the login is asked for once, and forgotten after the last.
+  // Several changes as one action (e.g. the ticked GPOs): the login is asked for once and cleared after the last.
   const together = async (work) => {
     acting++;
     try {
@@ -93,7 +89,7 @@
     asking = null;
     no(Object.assign(new Error('Cancelled.'), { cancelled: true }));
   });
-  // A change: confirmed it's you (as Devices asks), then as the service account, or with the login when it isn't allowed.
+  // A change: Confirm it's you (as Devices does), then as the service account, or with the login if it isn't allowed.
   const change = (path, body = {}, where = $('gpo-lib'), what = 'Applying Group Policy changes') => together(async () => {
     const attempt = async () => {
       const l = login;
@@ -114,8 +110,7 @@
     }
   });
   R.gpoChange = change; // Devices, Deploy the client (deploy.js)
-  // Group Policy Management on this server: the command shows first, then runs as SYSTEM while the page asks how it's
-  // going. The Group Policy page and Devices, Deploy the client both offer it (rabbidlab:gpmc when it's done).
+  // Installs GPMC on this server: the command is shown first, then runs as SYSTEM while the page polls. Offered by both the Group Policy page and Devices > Deploy the client (fires rabbidlab:gpmc when done).
   const installGpmc = async (where) => {
     let s;
     try {
@@ -153,7 +148,7 @@
       setTimeout(poll, 2000);
     }, { code: s.command, safe: true });
   };
-  // Installed, with Windows waiting for a restart: asked once when a page finds it missing, and known after an install.
+  // GPMC installed but Windows is waiting for a restart: checked once when a page finds it missing, and known after an install.
   let gpmcWaits = null;
   const gpmcWaiting = () => {
     if (gpmcWaits === null) {
@@ -174,7 +169,7 @@
     if (R.where()[0] === 'gpo') load();
   });
 
-  // --- The page: four lists down the left, one grid ----------------------------------------------------------------
+  // --- The page: four lists down the left, one grid ---
   const VIEWS = [['all', 'All GPOs', () => true], ['linked', 'Linked', (g) => linksOf(g.id).length > 0], ['unlinked', 'Not linked', (g) => !linksOf(g.id).length, 'amber'],
     ['off', 'Settings disabled', (g) => g.status !== 0], ['recent', 'Modified this week', (g) => g.changed && Date.now() - new Date(g.changed) < WEEK]];
   const place = (p) => `<div class="who"><span class="pic">${svg(p.domain ? 'globe' : 'folder')}</span><b class="ell">${esc(p.name)}</b></div>`;
@@ -243,7 +238,7 @@
       cell: (x) => `<label class="tk"><input type="checkbox" data-gpo-tick="${esc(L().key(x))}" aria-label="Select"></label>` } : null),
     row: (x) => ` data-gpo-row="${esc(L().key(x))}"`, empty: () => (problem ? 'Could not load Group Policy.' : 'No items.'), loading: () => !gp && !problem, redraw: () => draw(),
   });
-  // The filter bar over the list (filter.js): a search, a chip for each column worth filtering by, and saved filters.
+  // The filter bar above the list (filter.js): search, a chip per filterable column, saved filters.
   const gpoBar = R.filter.bar({ el: $('gpo-fbar'), store: 'rabbidlab.gpo', key: () => list, grid: () => g0, noun: () => L().noun, rows: () => L().rows(), redraw: () => draw() });
   const shown = () => L().rows().filter(gpoBar.test());
   let drawnCmds = null; // what the banner's commands are, so a redraw keeps its buttons
@@ -270,8 +265,7 @@
     $('gpo-n-backups').textContent = gp ? gp.backups.length : '';
     const rows = shown();
     $('gpo-tabs').innerHTML = `<a aria-current="true">${svg(l.icon)}${esc(l.name)} <small>${gp ? rows.length : ''}</small></a>`;
-    // The banner's commands: New makes what the open list holds, its arrow has what every list makes; both wait until
-    // Group Policy has been read.
+    // The banner's commands: New makes what the open list holds; its arrow lists what every list makes. Both wait until Group Policy is loaded.
     const makes = Object.entries(LISTS).filter(([, x]) => x.make());
     const here = makes.find(([k]) => k === list) || makes[0];
     const off = gp ? '' : ' disabled';
@@ -308,7 +302,7 @@
     if (!gp && !loading && !problem) load();
     else openWanted();
   });
-  // Another page asks for one GPO (Domain health › On each DC, How to fix): it opens in the panel once the list is read.
+  // Another page asks for one GPO (Domain health > On each DC, How to fix): it opens in the panel once the list is loaded.
   let wanted = '';
   const openWanted = () => {
     if (!wanted || !gpoOf(wanted)) return;
@@ -332,7 +326,7 @@
     Object.keys(detail).forEach((k) => delete detail[k]);
     return load();
   }));
-  // While it's open: read again every 30 seconds, without the flask. A GPO's settings are read again only once it changed.
+  // While open: reload every 30 seconds, without the flask. A GPO's settings are re-read only if it changed.
   const versionOf = (g) => `${g.changed}|${g.computerVersion}|${g.userVersion}`;
   R.live({
     page: () => R.where()[0] === 'gpo' && has('gpo.view'),
@@ -361,7 +355,7 @@
     }
   });
 
-  // --- Ticks, and what Actions does with them --------------------------------------------------------------------
+  // --- Ticks and bulk actions ---
   const tickedRows = () => L().rows().filter((x) => picked.has(L().key(x)));
   const drawTicks = () => {
     R.grid.ticks($('gpo-table'), 'gpoTick', picked);
@@ -413,7 +407,7 @@
     menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - 278))}px`; // under the button, from its left edge
   });
 
-  // --- A row's side panel: a GPO, a place, a filter or a backup --------------------------------------------------
+  // --- A row's side panel: a GPO, a place, a filter or a backup ---
   let open = null; // { kind, id }
   let tab = 'details';
   const actsButton = (show = true) => (show ? `<div class="dw-bar"><button type="button" class="small dw-acts" data-gpo-menu aria-haspopup="menu">${svg('menu')}Actions${svg('chevron-down', 'chev')}</button></div>` : '');
@@ -683,7 +677,7 @@
     }
   };
 
-  // --- Doing things ----------------------------------------------------------------------------------------------
+  // --- Actions ---
   const after = async (said, more = '') => {
     if (said) toast(said, more);
     await load();
@@ -995,7 +989,7 @@
       await after(w ? `${name} saved.` : `${name} created.`);
     }, w ? 'Save' : 'Create');
 
-  // --- Devices: a Group Policy tab on each computer, and the Group Policy list --------------------------------------
+  // --- Devices: a Group Policy tab per computer, and the Group Policy list ---
   const NEEDS = '1.1.211';
   const WHY = { security: 'Denied by security filtering', wmi: 'Denied by WMI filter', disabled: 'Settings disabled in the GPO', link: 'Link disabled', empty: 'No settings' };
   const inv = {}; // computer id -> { data } | { error } | { loading }

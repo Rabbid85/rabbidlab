@@ -1,6 +1,4 @@
-// Devices: doing things on computers. The ticks on Computers and its Actions menu, the lists under Tools (Scripts, Jobs,
-// Workflows), the windows for running a script, writing one and making a workflow, and confirming who's asking before
-// anything runs. The page itself is console.js; this adds to it through RabbidLab.devices.
+// Devices: doing things on computers. Ticks and the Actions menu, the lists under Tools (Scripts, Jobs, Workflows), the script and workflow dialogs, and Confirm it's you. Plugs into console.js through RabbidLab.devices.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -25,9 +23,8 @@
   const pill = ([tone, label]) => `<span class="state ${tone}">${esc(label)}</span>`;
   const pressed = (seg, attr, value) => seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[attr] === value)));
 
-  // --- Confirming who it is ------------------------------------------------------------------------------------
-  // The server refuses to run or save anything until this session has confirmed lately, and says what it takes: a code
-  // from the authenticator app, or the password. confirmed() asks, then does what was refused once more.
+  // --- Confirm it's you ---
+  // The server refuses to run or save anything until this session has confirmed recently, and says what it needs: an authenticator code or the password. confirmed() asks, then retries what was refused.
   let asking = null; // { how, ok, no } while the window is open
   const askConfirm = (how) => new Promise((ok, no) => {
     asking = { how, ok, no };
@@ -77,7 +74,7 @@
     }
   };
 
-  // --- The lists under Tools -------------------------------------------------------------------------------------
+  // --- Lists under Tools ---
   let scripts = null; // /api/devices/scripts
   let jobs = null; // /api/devices/jobs
   let flows = null; // /api/devices/workflows
@@ -175,9 +172,8 @@
     load: async () => { [flows, scripts] = await Promise.all([get('/api/devices/workflows'), get('/api/devices/scripts'), D.loadApps?.()?.catch(() => {})]); },
     empty: () => (flows ? 'No workflows yet. Click New workflow to add one.' : 'Could not load the list.') };
 
-  // --- WMI query ------------------------------------------------------------------------------------------------
-  // Anything Windows keeps in WMI, read on each computer picked, as SYSTEM, by its client (the client's Wmi.cs). What
-  // comes back is a list like the others: Columns, Export and Filter work on it, and a row opens all it has in the panel.
+  // --- WMI query ---
+  // Anything in WMI, read on each selected computer as SYSTEM by its client (the client's Wmi.cs). The result is a list like the others: Columns, Export and Filter work on it, and a row opens in the panel.
   const WMI_FROM = '1.1.173'; // the first client that answers
   const WQ_EXAMPLES = [
     ['BIOS and serial number', '', 'SELECT Manufacturer, SMBIOSBIOSVersion, ReleaseDate, SerialNumber FROM Win32_BIOS'],
@@ -202,8 +198,7 @@
     ['Battery', '', 'SELECT Name, EstimatedChargeRemaining, BatteryStatus FROM Win32_Battery'],
     ['Running processes', '', 'SELECT Name, ProcessId, WorkingSetSize, ExecutablePath FROM Win32_Process'],
   ];
-  // What the last run brought back: its columns and their kinds, the rows (with the computer each came from), and
-  // what each computer that didn't answer said. want is the Computers choice to make when the page opens next.
+  // The last run's result: columns and their types, rows (with source computer), and what each non-answering computer said. want: the Computers choice to apply when the page next opens.
   const wq = { names: [], kinds: {}, rows: [], problems: [], cls: '', space: '', asked: false, want: '' };
   const dash = '<span class="muted">-</span>';
   // A column wide enough for its heading and what's in it, within reason.
@@ -343,8 +338,7 @@
     mark();
   };
 
-  // The class list: the namespaces down the left, the classes on the right, read from one of the computers picked.
-  // A class picked becomes SELECT * FROM it, and runs.
+  // Class picker: namespaces down the left, classes on the right, read from one of the selected computers. Picking a class runs SELECT * FROM it.
   const wqc = { space: '', spaces: [], classes: [] };
   let wqcAsking = 0;
   const openClasses = async (space) => {
@@ -427,13 +421,9 @@
   };
   const TICKED = ['seats-table'];
   for (const id of TICKED) $(id).addEventListener('click', (e) => { if (R.grid.tick(e, $(id), 'tick', D.picked)) drawPicked(); });
-  // What can be done on computers, from this one list: the Actions menu for the ticked ones, and the Actions button of
-  // a computer's panel (actions.js draws it). Related ones go in a sub-menu; a group of one is a row of its own.
-  // printers.js and installs.js add theirs through actItems.
+  // Everything that can be done on computers, from one list: the Actions menu for ticked rows and the Actions button in a computer's panel (drawn by actions.js). Related actions share a sub-menu; a group of one is its own row. printers.js and installs.js add theirs through actItems.
   const E = (act, label, hint = '', danger = false) => ({ act, label, hint: hint ? String(hint) : '', danger });
-  // A role works on computers in its own tier and the tiers below it (the server's Tiers.cs): whether a permission of
-  // this person reaches a computer. What each action takes is here; an action that does not reach every computer it is
-  // for is greyed out, and a computer nothing reaches says View only.
+  // A role works on computers in its own tier and below (server: Tiers.cs). reaches() says whether a permission of this person covers a computer. An action that doesn't reach every target is greyed out, and a computer nothing reaches shows View only.
   const reaches = (perm, c) => has(perm) && (R.me()?.tiers?.[perm] ?? 0) <= (c.tier ?? 2);
   D.reaches = reaches;
   const TAKES = { script: ['seats.scripts.run', 'seats.scripts.edit'], wmi: ['seats.wmi'], install: ['seats.installs'], remove: ['seats.remove'], tier: ['seats.tiers'], block: ['seats.block'], unblock: ['seats.block'] }; // the rest: seats.actions
@@ -471,7 +461,7 @@
   // One of those, on these computers: from the menu, or from one computer's panel.
   const doAct = async (act, on, fromPanel = false) => {
     if (act === 'wake') {
-      // The offline ones; when none are, all of them (one that just went to sleep still shows online for a few minutes).
+      // The offline ones; if none are offline, all of them (one that just went to sleep still shows online for a few minutes).
       const can = on.filter((c) => c.approved && !c.server);
       const off = can.filter((c) => !c.online);
       await wake(off.length ? off : can);
@@ -549,8 +539,7 @@
 
   // --- Running something on computers ---------------------------------------------------------------------------
   let run = null; // { kind, on, lang } while the window is open
-  // Each kind's words in the run window: its title, its button, what it does, the toast once sent, and whether it's
-  // for now (an offline computer gets it within 15 minutes, not a day).
+  // Text per kind in the run dialog: title, button, description, the toast once sent, and whether it is for now only (an offline computer gets it within 15 minutes, not a day).
   const KINDS = {
     script: { title: () => 'Run script', go: 'Run', sent: 'Script sent.', note: 'Runs as SYSTEM. The script, its output and who ran it are recorded under Jobs.' },
     updates: { title: () => 'Install Windows updates', go: 'Install', sent: 'Update installation started.', note: 'All missing updates are downloaded and installed. Computers are not restarted. Computers that need a restart are listed under Needs restart.' },
@@ -757,7 +746,7 @@
     $('run-go').disabled = false;
   });
 
-  // --- One job in the side panel: each computer, and what each step wrote there ----------------------------------
+  // --- A job in the side panel: each computer and what each step wrote there ---
   let job = null; // the one that's open, as /api/devices/jobs/{id} gave it
   let jobSeen = ''; // and as text, so the panel is only drawn again when something changed
   const outputs = {}; // 'job:client' -> what each step wrote
@@ -779,7 +768,7 @@
     const what = job.steps.map((s) => `<details class="job-what"><summary><b>${esc(s.title)}</b><small>${LANG[s.language] || s.language} · time limit ${s.minutes} min</small></summary><pre class="code-box">${esc(s.text)}</pre></details>`).join('');
     panel.body.innerHTML = head(JOB_ICON[job.kind] || 'code', jobTitle(job), esc(`${when(job.at)} · by ${job.by}`)) + bar + targets + section('Steps', what);
   };
-  // What a computer wrote is asked for once it has answered: for a few computers by itself, for many when it's clicked.
+  // A computer's output is fetched once it has answered: automatically for a few computers, on click for many.
   const loadOutputs = () => {
     const few = job.targets.length <= 5;
     for (const t of job.targets) {
@@ -802,8 +791,7 @@
     [job, jobSeen] = [got, text];
     return true;
   };
-  // While something is waiting or running: the open job, and the Jobs list when it shows, read every three seconds.
-  // It stops by itself when nothing is, when the page is hidden, and after ten minutes.
+  // While something is waiting or running, the open job (and the Jobs list if shown) is re-read every 3 seconds. Stops when nothing is pending, when the page is hidden, and after 10 minutes.
   let watching = null;
   let watched = 0;
   const busyNow = () => (jobOpen() && job.targets.some((t) => t.state === 'waiting' || t.state === 'running')) || (D.at() === 'jobs' && R.where()[0] === 'seats' && (jobs || []).some(open));
@@ -1062,8 +1050,7 @@
       if (row) openRow(row.dataset.row);
     });
   }
-  // New in the banner's bar: it adds what the open list holds (Add computers anywhere else), and its arrow has
-  // everything this page adds. Add computers is console.js's, Add an app installs.js's, New program watch.js's.
+  // New in the banner's bar: adds what the open list holds (Add computers elsewhere); its arrow lists everything this page can add. Add computers is console.js's, Add an app installs.js's, New program watch.js's.
   const ADDS = [
     ['computers', 'monitor', 'Add computers', () => has('seats.add'), () => D.hooks.addComputers?.()],
     ['installs', 'box', 'Add app', () => has('seats.installs'), () => D.hooks.addApp?.()],
@@ -1152,7 +1139,7 @@
     }
   });
 
-  // --- Wake-on-LAN: the server, or a client on the computer's network, sends the magic packet ----------------------
+  // --- Wake-on-LAN: the server, or a client on the computer's network, sends the magic packet ---
   const wakingAt = {}; // computer id -> when a wake-up went to it
   const WAKING = 3 * 60000; // State says Waking this long, unless it comes online first
   D.hooks.waking = (c) => !c.online && Date.now() - (wakingAt[c.id] || 0) < WAKING;

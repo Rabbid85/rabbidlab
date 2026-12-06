@@ -1,9 +1,4 @@
-// Data grids, for every table: the one place columns come from. A page hands R.grid its columns and rows and the grid
-// does the rest: a heading sorts (again turns it round), its ⋮ menu sorts, pins it to the left or right, groups by it,
-// hides it, fits every column or picks which show, a heading's right edge drags to resize and a double-click fits it to
-// what's in it, the button at the end of the headings picks what shows, Group by gathers the rows under a heading for
-// each value, rows are Compact or Relaxed, and a list longer than 25 rows comes a page at a time with a pager under it. Columns, widths, pins, sort and grouping are kept in this browser for
-// each grid; Compact or Relaxed is one setting for every list.
+// Data grids for every table. A page gives R.grid its columns and rows; the grid handles sort, the column menu, resize, Group by, row density and paging over 25 rows. Layout is stored per grid in this browser.
 (() => {
   const R = window.RabbidLab;
   const { esc, svg, saved: read, save: keep } = R;
@@ -17,7 +12,7 @@
   // What a cell says, without its markup: for grouping, filtering and finding.
   const ENT = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
   const plain = (html) => String(html).replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (m) => ENT[m]).trim();
-  // What a cell shows as plain words ('' for a blank one). A column whose cell says more than its value (Down 5 min) gives the value as word(x).
+  // A cell's plain text ('' if blank). A column whose cell shows more than its value (Down 5 min) supplies the value as word(x).
   const text = (c, x) => {
     const v = c.word ? c.word(x) : c.cell ? plain(c.cell(x)) : c.get(x);
     return v == null || v === '-' ? '' : String(v);
@@ -40,15 +35,11 @@
   const MOVE = 6; // pixels a press moves before it's a drag and not a click
   const EDGE = 48; // this near a table's side while dragging, it scrolls that way
 
-  // o: { el, key, store, cols, sort, lead: { w, head, cell }, tail: { w, cell }, row(x, i), rowClass(x), empty, loading,
-  // redraw, headButton }. el, key, cols, sort, lead, tail and empty can be functions, for a grid that shows different pages.
-  // loading: true (or a function saying so) while the list is still being read, so it shows grey placeholder rows
-  // under its headings and not what empty says.
-  // Columns is the button at the end of the heading row (headButton: false leaves it out). el is the table for
-  // draw(); for a page with several tables sharing the columns (one per group), el holds them and table() makes each.
-  // A column: { key, label, w, get(x), cell(x), text(x), word(x), on, fixed, nosort, nogroup, group }. group says how its
-  // headings look when the rows are grouped by it: { key(x), head(xs), side(xs), rank(x), cls(xs) }. o.group: grouped
-  // by these until someone picks otherwise, { on, keys }.
+  // o: { el, key, store, cols, sort, lead: { w, head, cell }, tail: { w, cell }, row(x, i), rowClass(x), empty, loading, redraw, headButton }.
+  // el, key, cols, sort, lead, tail and empty may be functions, for a grid that shows different pages. loading: true (or a function) shows placeholder rows instead of empty.
+  // headButton: false hides the Columns button. For several tables sharing columns (one per group), el holds them and table() makes each.
+  // Column: { key, label, w, get(x), cell(x), text(x), word(x), on, fixed, nosort, nogroup, group }. group: { key(x), head(xs), side(xs), rank(x), cls(xs) } for its group headings.
+  // o.group: default grouping, { on, keys }.
   const grid = (o) => {
     const el = () => of(o.el);
     const name = (what) => `${o.store || 'rabbidlab.grid'}.${what}.${of(o.key)}`;
@@ -67,7 +58,7 @@
     const groupSet = () => { const s = read(name('group')) ?? of(o.group); return { on: !!s?.on, keys: Array.isArray(s?.keys) ? s.keys : [] }; };
     const groupCols = () => { const s = groupSet(); return s.on ? s.keys.map((k) => cols().find((c) => c.key === k && !c.nogroup)).filter(Boolean) : []; };
     const folded = new Set(); // the groups that are closed, until the page is opened again
-    // Pinned columns: { key: 'left' | 'right' }. They show first or last, and stay put when the grid scrolls sideways.
+    // Pinned columns: { key: 'left' | 'right' }. Shown first or last and sticky during horizontal scroll.
     const pins = () => { const p = read(name('pins')); return p && typeof p === 'object' && !Array.isArray(p) ? p : {}; };
     g.shown = () => {
       const keys = read(name('cols'));
@@ -88,7 +79,7 @@
       const t = el();
       t.style.setProperty('--cols', `${lead ? `${lead.w}px ` : ''}${list.join(' ')} minmax(${tail}px, 1fr)`);
       t.style.setProperty('--minw', `${(lead ? lead.w + GAP : 0) + shown.reduce((n, c) => n + widthOf(c) + GAP, 0) + tail + 32}px`);
-      // Where each pinned column stays: its outer edge's distance from its side (a sticky cell is held by its border box).
+      // Sticky offset for each pinned column: the distance of its outer edge from its side (sticky uses the border box).
       const px = list.map((w) => parseFloat(w));
       if (px.some((w) => Number.isNaN(w))) return; // being measured
       const p = pins();
@@ -119,13 +110,11 @@
       const tail = of(o.tail);
       const by = groupCols();
       setTracks(shown);
-      // Pinned cells: left ones first, with a line after the last; right ones last, with a line before the first. With
-      // any pinned, the ticks (left) or the row's buttons (right) stay put beside them.
+      // Pinned cells: left ones first with a line after the last, right ones last with a line before the first. With any pinned, the ticks (left) or row buttons (right) stick too.
       const p = pins();
       const lefts = shown.filter((c) => p[c.key] === 'left').length;
       const rights = shown.filter((c) => p[c.key] === 'right').length;
-      // Where each pinned cell stays comes from grid.css by data-gpl / data-gpr (its column's --gpinN): the console's CSP
-      // refuses style attributes.
+      // Sticky offsets come from grid.css via data-gpl / data-gpr (the column's --gpinN), because CSP blocks style attributes.
       const pin = shown.map((c, i) => (i < lefts ? { cls: ` pin pin-l${i === lefts - 1 ? ' last' : ''}${i === 0 && !lead ? ' edge-l' : ''}`, at: ` data-gpl="${i}"` }
         : i >= shown.length - rights ? { cls: ` pin pin-r${i === shown.length - rights ? ' first' : ''}`, at: ` data-gpr="${i}"` } : { cls: '', at: '' }));
       const leadPin = lefts ? ' pin pin-l edge-l' : '';
@@ -143,8 +132,7 @@
           + shown.map((c, k) => { const v = c.cell ? c.cell(x) : c.get(x); return `<div${pin[k].cls ? ` class="${pin[k].cls.trim()}"${pin[k].at}` : ''}>${c.cell ? v : v === '' || v == null ? blank : `<span class="ell">${esc(v)}</span>`}</div>`; }).join('')
           + `<div class="tr-tail${tailPin}">${tail?.cell ? tail.cell(x, i) : ''}</div></div>`;
       };
-      // What there is to show, in order: a heading for each value of the column grouped by, then its rows (or the next
-      // column's headings) unless it's closed.
+      // What to show, in order: a heading per value of the grouped column, then its rows (or the next column's headings) unless collapsed.
       const seq = [];
       const walk = (part, depth, path) => {
         if (depth >= by.length) { part.forEach((x) => seq.push({ x })); return; }
@@ -163,8 +151,7 @@
         });
       };
       walk(sorted, 0, '');
-      // A page of it. Each row takes a place, and so does a closed group; an open group's heading shows above the first
-      // of its rows on the page.
+      // One page of it. Each row takes a slot, and so does a collapsed group. An open group's heading shows above its first row on the page.
       const places = seq.filter((e) => e.x || e.shut);
       const says = (e) => (e.x ? shown.slice(0, 3).map((c) => String(c.get(e.x) ?? '')).join('\u0001') : `\u0002${e.id}`);
       let from = 0;
@@ -175,8 +162,7 @@
         let page = 0;
         if (was?.go) page = was.page;
         else if (was?.page) {
-          // The page follows its first row as rows come and go. When that row has gone or moved a page or more (a filter,
-          // another view), it is the first page again.
+          // The page follows its first row as rows come and go. If that row is gone or moved a page or more (filter, another view), go back to page one.
           const at = places.findIndex((e) => says(e) === was.says);
           page = at >= 0 && Math.abs(at - was.page * was.per) < was.per ? Math.floor(at / per) : 0;
         }
@@ -204,9 +190,7 @@
         + (sorted.length ? out : `<div class="empty">${of(o.empty) || 'No items.'}</div>`);
       return { rows, html, total: sorted.length };
     };
-    // Pages: a list longer than 25 rows shows 25, 50 or 100 at a time (Rows per page, one setting for every list, kept in
-    // this browser), with the pager under it: where you are, Previous, the page numbers and Next. The page is the one
-    // scroll bar's, and what is under a list stays a short scroll away.
+    // Paging: a list over 25 rows shows 25, 50 or 100 at a time (Rows per page, one setting for all lists, stored in this browser), with the pager below. The page keeps the only scroll bar.
     const turned = new Map(); // a list's key -> { page, per, says }: the page it is on, and what that page's first row says
     let paging = null; // the last draw's pages
     const first = () => turned.delete(of(o.key)); // sorted or grouped another way: the first page again
@@ -277,13 +261,12 @@
       if (bar) drawTools();
       return rows;
     };
-    // The grid's part of a list bar: Group by with its switch and what it groups by, how many rows show, and Compact
-    // or Relaxed. A page gives the element once (again each draw, where several grids share one bar).
+    // The grid's part of a list bar: Group by with its switch and field, the row count, and Compact or Relaxed. A page passes the element once (or on each draw when several grids share a bar).
     let bar = null;
     let rowsBar = null; // where Compact or Relaxed goes, when not at the end of the bar
     let shownNow = 0;
     g.loading = () => !!of(o.loading);
-    // How many rows show; with some ticked (o.picked), how many of them: 3/7 Items selected. None while still being read.
+    // Row count; with ticks (o.picked), how many are ticked: "3/7 Items selected". Empty while loading.
     const count = () => {
       if (g.loading()) return '';
       const ticked = of(o.picked) || 0;
@@ -310,8 +293,7 @@
       R.picker.open(button, { key: `group.${name('g')}`, items: cols().filter((c) => !c.fixed && !c.nogroup).map((c) => ({ key: c.key, label: c.label })), picked: new Set(s.keys),
         change: (picked) => { keep(name('group'), { on: picked.size > 0, keys: [...picked] }); first(); o.redraw(); } });
     };
-    // el: the list bar's part for this grid (Group by, the count). rows: where Compact or Relaxed goes instead of the
-    // end of el, such as the banner's bar.
+    // el: the list bar's part for this grid (Group by, count). rows: where Compact or Relaxed goes instead of the end of el (e.g. the banner's bar).
     g.tools = (el, rows = null) => {
       bar = el;
       rowsBar = rows;
@@ -348,8 +330,7 @@
     };
     // One of several tables inside el, as HTML (cls: its own classes).
     g.table = (list, cls = '') => `<div class="table dgrid ${density()}${cls ? ` ${cls}` : ''}">${body(list).html}</div>`;
-    // The rows given, with the columns that show and in the order shown, as a CSV download. A column's text() is what
-    // it exports as, when get() is only for sorting.
+    // Downloads the given rows as CSV, with the visible columns in display order. A column's text() is what exports when get() is only for sorting.
     g.csv = (list, file) => {
       const cell = (v) => {
         // A leading quote keeps Excel from running a value that starts like a formula.
@@ -390,7 +371,7 @@
       keep(name('widths'), wd);
       setTracks(shown);
     };
-    // A heading's ⋮: sort by it either way, pin it to a side, group by it, hide it, fit every column, pick which show.
+    // A heading's menu: sort either way, pin to a side, group by it, hide it, fit all columns, choose columns.
     const colMenu = (button) => {
       const c = cols().find((x) => x.key === button.dataset.gridMenu);
       if (!c) return;
@@ -414,8 +395,7 @@
       ], { key: `col.${name('g')}.${c.key}` });
     };
 
-    // The heading: click to sort, drag a heading sideways to move its column, drag an edge to resize, double-click an
-    // edge to fit. Listened for once on el, so a redraw keeps them.
+    // Heading interactions: click to sort, drag sideways to move the column, drag an edge to resize, double-click an edge to fit. Bound once on el, so redraws keep them.
     const t0 = el();
     let sizing = false; // an edge is being dragged
     let moving = null; // the column whose heading is being dragged
@@ -493,9 +473,7 @@
       });
     };
 
-    // Moving: a press on a heading that travels sideways picks the column up. Its label follows the pointer, the column
-    // fades, and a line down the table shows where it lands; near a side the table scrolls. A press that doesn't
-    // travel is a click, and sorts.
+    // Moving a column: a press on a heading that travels sideways picks it up. The label follows the pointer, the column fades, a line shows where it lands, and the table scrolls near an edge. A press that doesn't travel is a click and sorts.
     const pickUp = (e, th) => {
       const key = th.dataset.gridCol;
       const row = th.parentElement;
@@ -592,9 +570,7 @@
   // A list that isn't a table (Links' tiles) still has columns to filter by: the cols() and text() a grid gives.
   grid.columns = (cols) => ({ cols: () => of(cols) || [], text });
 
-  // A row that came in while the list was open, for every list: its space opens so the rows under it glide down, its
-  // cells slide in one after another, the glow behind it fades and its chip pops (.tr.arrive, grid.css). since: when it
-  // came in, so a list drawn again meanwhile carries the glow on from there without opening the space again.
+  // Row-arrive animation for every list: the row's space opens so rows below glide down, its cells slide in, the glow fades and its chip pops (.tr.arrive, grid.css). since: when it arrived, so a redraw continues the glow without reopening the space.
   const EASE = 'cubic-bezier(.22, 1, .36, 1)';
   const GLOW = 2800;
   R.arrive = (row, since = Date.now()) => {
@@ -619,9 +595,7 @@
     el.classList.add('bump');
   };
 
-  // Ticks, for every list that has them. attr is the boxes' data attribute as a script says it: gpoTick for
-  // data-gpo-tick, and the box in the heading has the same with All after it. picked is a Set of the keys ticked.
-  // ticks: the boxes as picked has them, each one's row marked, and the heading's box all, some or none.
+  // Ticks for every list that has them. attr is the boxes' data attribute in camelCase (gpoTick for data-gpo-tick; the heading box adds All). picked is a Set of ticked keys. ticks(): syncs the boxes to picked, marks each row, and sets the heading box to all, some or none.
   const tickBoxes = (table, attr) => [...table.querySelectorAll(`[data-${attr.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}]`)];
   grid.ticks = (table, attr, picked) => {
     const boxes = tickBoxes(table, attr);
@@ -635,9 +609,7 @@
     all.checked = !!boxes.length && on === boxes.length;
     all.indeterminate = on > 0 && on < boxes.length;
   };
-  // tick: a click on a row's box picks it, with Shift every row from the last one clicked there to this one, and the
-  // heading's box picks or clears every row drawn. Answers null when the click was not on a tick, false for the
-  // label's own click (the box's follows it), and true when what is picked changed.
+  // tick(): a click on a row's box toggles it; with Shift, every row from the last one clicked to this one; the heading box ticks or clears all drawn rows. Returns null if the click wasn't on a tick, false for the label's own click (the box's follows), true if the selection changed.
   const lastTick = new WeakMap(); // a list → the row last clicked in it
   grid.tick = (e, table, attr, picked) => {
     const box = e.target.closest('.tk')?.querySelector('input');

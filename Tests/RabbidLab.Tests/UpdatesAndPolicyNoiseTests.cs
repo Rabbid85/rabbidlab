@@ -5,7 +5,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>What counts as a missing update, and what a computer's Group Policy "errors" leave out because they aren't errors.</summary>
+/// <summary>What counts as a missing update, and which Group Policy "errors" from a computer are dropped because they aren't errors.</summary>
 public sealed class UpdatesAndPolicyNoiseTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-updnoise-" + Guid.NewGuid().ToString("N"));

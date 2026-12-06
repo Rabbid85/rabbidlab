@@ -3,13 +3,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// HTTPS, or nothing secret over the network. A reverse proxy that does HTTPS for Rabbid Lab says so in X-Forwarded-Proto,
-/// and that's believed only from proxies it trusts: this computer, and the addresses or networks in Proxy:Trusted
-/// (console.json, or the Proxy__Trusted environment variable, such as 172.18.0.0/16). Over plain HTTP from another
-/// computer nobody signs in and no session works, so no password or session cookie crosses the network unencrypted,
-/// unless AllowPlainHttp is set to true. From this computer itself it always works: nothing leaves the machine.
-/// </summary>
+/// <summary>HTTPS, or nothing secret over the network. X-Forwarded-Proto is trusted only from this computer and Proxy:Trusted. Over plain HTTP from another computer nobody can sign in, unless AllowPlainHttp is true.</summary>
 public static class PlainHttp
 {
     public const string Refused = "This console uses plain HTTP, so your password and session would be sent unencrypted. Open the console with its https:// address.";
@@ -35,7 +29,7 @@ public static class PlainHttp
     /// <summary>Whether this request is plain HTTP from another computer, where no password or session may go.</summary>
     public static bool Exposed(HttpContext context) => Over(context) && !context.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>("AllowPlainHttp");
 
-    /// <summary>What the sign-in page says: "refused" over plain HTTP from another computer, "allowed" when AllowPlainHttp lets it, or null.</summary>
+    /// <summary>What the sign-in page is told: "refused" over plain HTTP from another computer, "allowed" if AllowPlainHttp permits it, else null.</summary>
     public static string? Said(HttpContext context) => !Over(context) ? null : Exposed(context) ? "refused" : "allowed";
 
     // Plain HTTP, from another computer.

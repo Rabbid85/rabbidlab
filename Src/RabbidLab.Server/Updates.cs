@@ -8,7 +8,7 @@ namespace RabbidLab.Server;
 /// <summary>Where Rabbid Lab's releases are, and how often it asks which is newest.</summary>
 public sealed class GitHubOptions
 {
-    /// <summary>The repository on GitHub whose releases are Rabbid Lab's. A download it offers is under this address, or it isn't fetched.</summary>
+    /// <summary>The GitHub repo whose releases are Rabbid Lab's. A download must be under this address or it isn't fetched.</summary>
     public string Repository { get; set; } = Product.Repository;
 
     /// <summary>How often it asks GitHub which version is newest, after asking when it starts.</summary>
@@ -17,29 +17,19 @@ public sealed class GitHubOptions
     /// <summary>How soon it asks again after a check that got no answer (GitHub unreachable, say).</summary>
     public TimeSpan RetryEvery { get; set; } = TimeSpan.FromHours(1);
 
-    /// <summary>
-    /// The newest release's manifest, release.json (publish.sh puts one in every release): GitHub's own link to the newest
-    /// release's files, so no API, no token and no rate limit. Rabbid Lab Dev reads the dev-latest pre-release's instead.
-    /// </summary>
+    /// <summary>The newest release's release.json (publish.sh adds one to every release), via GitHub's latest-release download link: no API, token or rate limit. Dev reads the dev-latest pre-release's instead.</summary>
     public string Manifest => Product.Dev ? Downloads + "dev-latest/release.json" : Repository.TrimEnd('/') + "/releases/latest/download/release.json";
 
     /// <summary>Where every release's files are: only a download under here is ever fetched.</summary>
     public string Downloads => Repository.TrimEnd('/') + "/releases/download/";
 }
 
-/// <summary>
-/// release.json, as publish.sh and dev.sh write it: the version, the Windows installer (its file name, size, SHA-256,
-/// download address and release signature) and the Docker download. Each part may be missing (a release without one).
-/// </summary>
+/// <summary>release.json as publish.sh and dev.sh write it: version, the Windows installer (file name, size, SHA-256, URL, release signature) and the Docker download. Any part may be missing.</summary>
 public sealed record ReleaseManifest(string? Product, string? Version, ReleaseFile? Windows, ReleaseFile? Docker);
 
 public sealed record ReleaseFile(string? Version, string? File, long Size, string? Sha256, string? Url, string? Signature);
 
-/// <summary>
-/// Where Rabbid Lab's updates come from: the releases of its GitHub repository. It reads the newest release's manifest and
-/// nothing else: no token, no name, nothing about this machine. Where it installs itself (a Windows service) the answer is
-/// the newest installer, which GitHub then hands over; elsewhere (Docker), the newest Docker download's version.
-/// </summary>
+/// <summary>Update source: the GitHub repo's releases. Reads only the newest release's manifest: no token, nothing about this machine. Where it self-installs (Windows service) the offer is the newest installer; elsewhere (Docker) the newest Docker download's version.</summary>
 public sealed class GitHubUpdateSource(IHttpClientFactory http, GitHubOptions options, IUpdateHost host, ILogger<GitHubUpdateSource> log) : IUpdateSource
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -58,7 +48,7 @@ public sealed class GitHubUpdateSource(IHttpClientFactory http, GitHubOptions op
         {
             using var client = http.CreateClient("updates");
             var manifest = await client.GetFromJsonAsync<ReleaseManifest>(options.Manifest, Json, cancel);
-            // Just after a release GitHub can hand out the old release.json for a while: one older than already read is ignored.
+            // Right after a release GitHub can serve the old release.json for a while: ignore one older than already seen.
             var read = Version.TryParse(manifest?.Version, out var v) ? v : null;
             if (read is not null && read < newest)
             {
@@ -108,7 +98,7 @@ public sealed class GitHubUpdateSource(IHttpClientFactory http, GitHubOptions op
         await read(body, cancel);
     }
 
-    // A piece of the installer by a byte range (GitHub's file servers honour them), for downloading over several connections.
+    // Fetches a byte range of the installer (GitHub's file servers honour Range), for parallel download.
     public async Task<bool> FetchPiece(UpdateOffer offer, long from, long to, Func<Stream, CancellationToken, Task> read, CancellationToken cancel)
     {
         if (!offer.Url.StartsWith(options.Downloads, StringComparison.OrdinalIgnoreCase))
@@ -135,14 +125,10 @@ public sealed class GitHubUpdateSource(IHttpClientFactory http, GitHubOptions op
     }
 }
 
-/// <summary>
-/// Asks GitHub which version is newest when Rabbid Lab starts, every 12 hours, and an hour after a check that got no answer.
-/// Check for updates and the page ask too (UpdateEngine), and the next check here is counted from whichever asked last. The
-/// update engine decides what to do with the answer.
-/// </summary>
+/// <summary>Asks GitHub for the newest version at start, every 12 hours, and an hour after a failed check. Check for updates and the page ask too (UpdateEngine); the next check here counts from whichever asked last. The update engine decides what to do.</summary>
 public sealed class GitHubChecks(IUpdateSource source, GitHubOptions options, ILogger<GitHubChecks> log) : BackgroundService
 {
-    /// <summary>When it's next time to ask: now, when it never has; otherwise CheckEvery after the last check, or RetryEvery after one that got no answer.</summary>
+    /// <summary>When to ask next: now if never asked, else CheckEvery after the last check, or RetryEvery after a failed one.</summary>
     public static DateTime Due(IUpdateSource source, GitHubOptions options) =>
         source.CheckedAt is { } at ? at + (source.Problem is null ? options.CheckEvery : options.RetryEvery) : DateTime.MinValue;
 

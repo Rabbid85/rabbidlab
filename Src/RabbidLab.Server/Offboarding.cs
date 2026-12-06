@@ -100,16 +100,12 @@ public sealed class OffboardFile
     public string? ArchiveTo { get; set; }
 }
 
-/// <summary>The window's answer: who, when (now, or yyyy-MM-ddTHH:mm on the server's clock), the days to stages 2 and 3, and what to do.</summary>
+/// <summary>Offboard form: who, when (now, or yyyy-MM-ddTHH:mm server time), days to stages 2 and 3, and what to do.</summary>
 public sealed record OffboardForm(List<string>? Users, string? When, int Days2, int Days3, OffboardOptions? Options);
 
 public sealed record OffboardLookForm(List<string>? Users);
 
-/// <summary>
-/// Offboarding in three stages, counted from the last day (offboarding.json). Each step goes through the same directory
-/// tools as a change made by hand, as the person who scheduled it with their roles as they are then, so scope, rank, the
-/// change journal and the activity log all hold. A failed stage holds the later ones until it's retried or cancelled.
-/// </summary>
+/// <summary>Offboarding in three stages from the last day (offboarding.json). Each step goes through the directory tools as the person who scheduled it, so scope, rank, journal and log all apply. A failed stage holds the rest.</summary>
 public sealed class Offboarding(DataFolder folder, TimeProvider clock, Roles roles, IDirectoryTools tools, IDirectoryActions actions, IOffboardDirectory directory,
     IHomeFolders homes, IPersonMail mail, ChangeJournal journal, ActivityLog log, Notes notes, Clients clients, DeviceJobs jobs, ILogger<Offboarding> logger)
 {
@@ -123,7 +119,7 @@ public sealed class Offboarding(DataFolder folder, TimeProvider clock, Roles rol
     public static readonly int[] Days2Choices = [7, 14, 30];
     public static readonly int[] Days3Choices = [30, 90, 180];
 
-    /// <summary>A step: its key, stage, what it's called, the permission it takes, and whether that permission's endpoint takes Confirm it's you.</summary>
+    /// <summary>A step: key, stage, label, the permission it needs, and whether that permission's endpoint needs Confirm it's you.</summary>
     public sealed record Step(string Key, int Stage, string Label, string Permission, bool Confirm = false);
 
     public static readonly IReadOnlyList<Step> Steps =
@@ -161,7 +157,7 @@ public sealed class Offboarding(DataFolder folder, TimeProvider clock, Roles rol
 
     public static string PermissionName(string key) => Permissions.Parts.SelectMany(p => p.Actions).FirstOrDefault(a => a.Key == key)?.Name ?? key;
 
-    // --- Reading -------------------------------------------------------------------------------------------------------
+    // --- Reading ---
 
     /// <summary>A copy, so the worker and the page can look while a stage saves.</summary>
     public OffboardFile Read()
@@ -181,7 +177,7 @@ public sealed class Offboarding(DataFolder folder, TimeProvider clock, Roles rol
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The stage that's next: scheduled, running or failed (which holds the rest). Null when it's all done or cancelled.</summary>
+    /// <summary>The next stage: scheduled, running or failed (which holds the rest). Null if all done or cancelled.</summary>
     public static OffboardStage? Next(OffboardPlan p) => p.Stages.FirstOrDefault(s => s.State is Scheduled or Running or Failed);
 
     private void Change(Action<OffboardFile> change)
@@ -196,7 +192,7 @@ public sealed class Offboarding(DataFolder folder, TimeProvider clock, Roles rol
         }
     }
 
-    // --- Saving ----------------------------------------------------------------------------------------------------
+    // --- Saving ---
 
     /// <summary>When stage 1 runs, from the window: now, or a time on this server's clock. Null when it's not a time to come.</summary>
     public DateTime? When(string? when)
@@ -214,10 +210,7 @@ public sealed class Offboarding(DataFolder folder, TimeProvider clock, Roles rol
         return utc > Now.AddMinutes(-1) ? utc : null;
     }
 
-    /// <summary>
-    /// Saves an offboarding for one person: new, or in place of the stages of theirs still to run (stages that ran stay as
-    /// they were, and a last day that has passed stays too).
-    /// </summary>
+    /// <summary>Saves an offboarding for one person: new, or replacing their stages not yet run. Stages already run stay, and so does a last day that has passed.</summary>
     public OffboardPlan Save(AdUser user, DateTime lastDay, int days2, int days3, OffboardOptions o, Who who, string name)
     {
         OffboardPlan? saved = null;
@@ -275,7 +268,7 @@ public sealed class Offboarding(DataFolder folder, TimeProvider clock, Roles rol
         return count;
     }
 
-    // --- Running ---------------------------------------------------------------------------------------------------
+    // --- Running ---
 
     /// <summary>One look: runs the stages that are due, and emails the day-before reminders. How many stages ran.</summary>
     public async Task<int> Tick(CancellationToken stop)
@@ -300,10 +293,7 @@ public sealed class Offboarding(DataFolder folder, TimeProvider clock, Roles rol
         return ran;
     }
 
-    /// <summary>
-    /// Runs the next stage now, as who: a scheduled one in full, or the steps of a failed one that didn't work. Null when
-    /// nothing is left to run.
-    /// </summary>
+    /// <summary>Runs the next stage now as who: a scheduled one in full, or the failed steps of a failed one. Null if nothing is left.</summary>
     public async Task<OffboardStage?> Run(string username, Who who, string by, CancellationToken stop)
     {
         await one.WaitAsync(stop);
@@ -592,7 +582,7 @@ public sealed class Offboarding(DataFolder folder, TimeProvider clock, Roles rol
         }
     });
 
-    /// <summary>The day before a stage, an email to whoever scheduled it, when they signed in with Active Directory and have an address.</summary>
+    /// <summary>The day before a stage, emails whoever scheduled it, if they signed in with AD and have an address.</summary>
     private async Task Remind(OffboardPlan p, OffboardStage s, CancellationToken stop)
     {
         Keep(p.Username, s.N, x => x.Reminded = true);
@@ -622,7 +612,7 @@ public sealed class Offboarding(DataFolder folder, TimeProvider clock, Roles rol
     /// <summary>A time as people read it, on this server's clock: Friday, November 27 at 5:00 PM.</summary>
     public string Shown(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone).ToString("dddd, MMMM d 'at' h:mm tt", CultureInfo.InvariantCulture);
 
-    // --- What the page gets ----------------------------------------------------------------------------------------
+    // --- What the page gets ---
 
     /// <summary>What a step does for this person, as a line on the timeline.</summary>
     public static string Line(OffboardPlan p, string key)
@@ -702,7 +692,7 @@ public static class OffboardingApi
             return Results.Ok(new { plan = off.View(p, Access.Can(context, Permissions.AdEnable) && Covers(roles.Reach(who, Permissions.AdEnable), p.Dn)) });
         });
 
-        // What the window shows for each person: groups, manager, direct reports, computers, home folder, and the defaults.
+        // What the window shows per person: groups, manager, direct reports, computers, home folder, and the defaults.
         app.MapPost("/api/offboarding/look", (OffboardLookForm form, HttpContext context, Offboarding off, IDirectoryTools tools, IOffboardDirectory directory, Clients clients) =>
             UsersApi.Try(context, Permissions.AdView, async () =>
             {

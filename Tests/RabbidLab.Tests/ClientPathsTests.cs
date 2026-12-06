@@ -3,10 +3,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// Every server address the Windows client calls is open to clients rather than behind sign-in: 1.1.405 shipped Ask IT for
-/// help and the lab's icon behind it, so neither ever reached the server.
-/// </summary>
+/// <summary>Every server endpoint the Windows client calls must be open to clients, not behind sign-in. 1.1.405 shipped Ask IT for help and the lab icon behind sign-in, so neither worked.</summary>
 public sealed partial class ClientPathsTests
 {
     private static string Root()

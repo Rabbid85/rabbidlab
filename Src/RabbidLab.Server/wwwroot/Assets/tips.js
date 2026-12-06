@@ -1,9 +1,6 @@
-// Hints, for every page: the one place a hint comes from. Give an element data-tip="A few words" and this shows it in the
-// console's own box (.tipbox in console.css) the moment the pointer is on it, or on keyboard focus. A title anywhere is turned into a data-tip the first time the pointer meets it, so the browser's grey box never
-// shows. Nothing else in the console draws hints.
+// Tooltips for every page. Give an element data-tip="A few words" and it shows in the console's own box (.tipbox in console.css) on hover or focus. Any title is converted to data-tip on first hover.
 (() => {
-  // A popover, so it sits in the top layer over any window, placed against the screen: inside a glass window the
-  // backdrop filter would make the window its frame, and the box would land off to the side and stretch it.
+  // A popover, so it is in the top layer above any dialog and positioned against the screen. Inside a glass dialog the backdrop filter would make the dialog its containing block and the box would land off to the side.
   const box = document.createElement('div');
   box.className = 'tipbox';
   box.popover = 'manual';
@@ -57,8 +54,7 @@
   };
 
   document.body.append(box);
-  // No hint while a button is held (a dragged column edge keeps passing under the pointer), and none for the thing
-  // just pressed until the pointer has left it.
+  // No tooltip while a button is held (a dragged column edge keeps passing under the pointer), and none for the element just pressed until the pointer leaves it.
   let pressed = null;
   document.addEventListener('pointerover', (e) => {
     const t = tipOf(e.target);

@@ -2,10 +2,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The Rabbid Lab client's side (joining with the server's address, then checking in with its own id and secret) and
-/// the admins' side (the clients, and whether new ones wait to be let in).
-/// </summary>
+/// <summary>Client-side endpoints (join with the server address, then check in with id and secret) and admin-side ones (the clients, and whether new ones wait for approval).</summary>
 public static class ClientsApi
 {
     /// <summary>The scheme a client signs its check-ins with: Authorization: RabbidLab-Client id:secret.</summary>
@@ -29,7 +26,7 @@ public static class ClientsApi
                 limiter.GiveBack(from); // not a join
                 return Results.BadRequest(new { error = "Computer name is required." });
             }
-            // This server's own client (Install the client here) is approved straight away: it joins from this computer, by its name.
+            // This server's own client (Install the client here) is approved at once: it joins from this computer under its own name.
             var self = Addresses.OnServer(context.Connection.RemoteIpAddress) && string.Equals(computer, Environment.MachineName, StringComparison.OrdinalIgnoreCase);
             var (client, secret, problem) = clients.Join(computer, form.Os, form.Version, from, self);
             if (client is null)
@@ -42,11 +39,7 @@ public static class ClientsApi
             return Results.Ok(new { id = client.Id, secret, approved = client.Approved is not null, version = Product.Version });
         });
 
-        // The answer carries the check for the computer's uninstall code and the days without this server after which the
-        // lock lets go, so both work there when this server can't be reached (the client's Removal.cs).
-        // The server vouching for the HTTPS key it serves now, signed with its identity key, so a client whose stored
-        // fingerprint no longer matches can take the new one without anyone visiting it. The client's own random number
-        // goes into the signature, so an old answer can't be played back; the key in it must be the one the client saw.
+        // The server vouches for the HTTPS key it serves now, signed with its identity key, so a client whose pinned fingerprint no longer matches can accept the new one unattended. The client's nonce is in the signature (no replay), and the key in it must be the one the client saw.
         app.MapPost("/api/clients/vouch", (VouchForm form, IConfiguration config, ServerIdentity identity) =>
         {
             var nonce = form.Nonce?.Trim() ?? "";
@@ -110,12 +103,11 @@ public static class ClientsApi
                 code = c.CodeCheck,
                 unlockAfterDays = clients.UnlockAfterDays,
                 identity = new { modulus, exponent },
-                // The lab's own name, accent and icon (Settings, Appearance), which the client's window wears too; the icon
-                // by its hash, fetched from lab-icon when it changes.
+                // The lab's name, accent and icon (Settings > Appearance) for the client window. The icon goes by hash; the client fetches lab-icon when it changes.
                 lab = Lab(settings.Current),
                 // Ask IT for help: on or off, how to reach IT, pictures of the screens (HelpRequests).
                 help = help.ForClient(),
-                // The programs to look for as they start, are installed or arrive, with a stamp that changes when the list does (Watching).
+                // The watch list for this client, with a stamp that changes when the list does (Watching).
                 watch = c.Approved is null ? null : watching.ForClient(c),
                 block, blockWhy,
             });
@@ -125,7 +117,7 @@ public static class ClientsApi
         app.MapGet("/api/clients/lab-icon", (HttpContext context, Clients clients, SettingsStore settings) =>
             Caller(context, clients) is null ? Unknown() : Results.Ok(new { icon = settings.Current.LabIcon }));
 
-        // Ask IT for help, from the client on a computer that's been let in (HelpRequests): sent on to the notifications picked.
+        // Ask IT for help from an approved computer (HelpRequests): forwarded to the chosen notifications.
         app.MapPost("/api/clients/help", async (HelpForm form, HttpContext context, Clients clients, HelpRequests help, ActivityLog log, DeviceActivity activity, CancellationToken stop) =>
         {
             if (Caller(context, clients) is not { Approved: not null } c)
@@ -168,11 +160,11 @@ public static class ClientsApi
             return problem is null ? Results.Ok() : Results.BadRequest(new { error = problem });
         });
 
-        // The client's service stopping: the computer shows as Offline at once, so the page open on it offers the client again.
+        // The client's service is stopping: show the computer Offline at once.
         app.MapPost("/api/clients/bye", (HttpContext context, Clients clients) =>
             Credentials(context) is (var id, var secret) && clients.Stopping(id, secret) ? Results.Ok() : Unknown());
 
-        // The client asking for its next order, held open until there is one (ClientCommands). Only computers let in get any.
+        // The client's long-poll for its next order (ClientCommands). Approved computers only.
         app.MapPost("/api/clients/next", async (HttpContext context, Clients clients, ClientCommands commands, DeviceJobs jobs, IHostApplicationLifetime life) =>
         {
             if (Caller(context, clients) is not { } c)
@@ -215,7 +207,7 @@ public static class ClientsApi
                 thisServer = Addresses.OnServer(context.Connection.RemoteIpAddress), // the page is open on the server itself: nothing to connect
                 msi = File.Exists(ClientFiles.Msi),
                 server = $"{context.Request.Scheme}://{context.Request.Host}",
-                // The key's fingerprint is the one a client keeps. The certificate's, of the one this address shows, is for clients before 1.1.150.
+                // Clients pin the key fingerprint. The certificate fingerprint for this address is for clients before 1.1.150.
                 fingerprint = named.For(context.Request.Host.Host) is { } shown ? ClientFiles.Fingerprint(shown) : ClientFiles.Fingerprint(config),
                 key = ClientFiles.KeyFingerprint(config),
                 version = Product.Version,
@@ -268,8 +260,7 @@ public static class ClientsApi
             return Results.Ok();
         });
 
-        // The client's inventory of its computer (Inventory.cs): hardware, drives, software, Windows updates. Kept only for
-        // a computer that's been approved.
+        // The client's inventory (Inventory.cs): hardware, drives, software, Windows updates. Stored only for approved computers.
         app.MapPost("/api/clients/inventory", (DeviceInventory inventory, HttpContext context, Clients clients, Inventories inventories, Workflows workflows, DeviceActivity activity) =>
         {
             if (Caller(context, clients) is not { } c)
@@ -287,8 +278,7 @@ public static class ClientsApi
             return Results.Ok();
         });
 
-        // The client's daily look found nothing changed since the inventory it last sent: that one is current as of now. Not
-        // Found when there isn't one here, and the client sends it all.
+        // The client's daily check found no change: mark the stored inventory current. 404 if there is none, and the client sends it in full.
         app.MapPost("/api/clients/inventory/same", (HttpContext context, Clients clients, Inventories inventories) =>
         {
             if (Caller(context, clients) is not { } c)
@@ -302,15 +292,13 @@ public static class ClientsApi
             return inventories.Same(c.Id) ? Results.Ok() : Results.NotFound();
         });
 
-        // One computer's whole inventory, for its side panel; null when its client hasn't sent one yet.
-        // Its Administrators and accounts only for whoever may see Windows accounts.
+        // One computer's full inventory for its side panel; null if none yet. Administrators and accounts only for people who can see Windows accounts.
         app.MapGet("/api/clients/{id}/inventory", (string id, HttpContext context, Clients clients, Inventories inventories) =>
             !Access.Can(context, Permissions.SeatsView) ? Access.NotAllowed()
             : clients.Find(id) is null ? Results.NotFound(new { error = "That computer is no longer in Devices." })
             : Results.Ok(new { inventory = Access.Can(context, Permissions.WindowsView) ? (object?) inventories.Get(id) : WithoutAccounts(inventories.Get(id)) }));
 
-        // One computer's activity, for the Activity tab of its side panel: newest first, between the two moments asked for
-        // (180 days back at most). What was run on it only for whoever may see jobs.
+        // One computer's activity for its Activity tab: newest first, between two times (180 days back at most). What ran on it only for people who can see jobs.
         app.MapGet("/api/clients/{id}/activity", (string id, string? since, string? until, HttpContext context, Clients clients, DeviceActivity activity) =>
         {
             if (!Access.Can(context, Permissions.SeatsView))
@@ -342,8 +330,7 @@ public static class ClientsApi
                 })
                 .OrderBy(x => x.name, StringComparer.OrdinalIgnoreCase)));
 
-        // Printers across the approved computers: a row for each printer (by name and address), with the computers that have it.
-        // Drivers is every printer driver each computer has, for Add a printer.
+        // Printers across approved computers: one row per printer (name and address) with the computers that have it. Drivers: every printer driver per computer, for Add a printer.
         app.MapGet("/api/devices/printers", (HttpContext context, Clients clients, Inventories inventories) =>
         {
             if (!Access.Can(context, Permissions.SeatsView))
@@ -371,9 +358,7 @@ public static class ClientsApi
             });
         });
 
-        // What the printers say about themselves over SNMP: model, serial number, pages printed and supply levels, for each
-        // address a computer's printer or a server's queue points at. Kept six hours; again=true asks them again now.
-        // The servers' queues only for someone who may see Active Directory, as on the list itself.
+        // Printer SNMP data (model, serial, page count, supply levels) for each address a computer's printer or a server queue points at. Cached 6 hours; again=true asks now. Server queues only for people who can see AD.
         app.MapGet("/api/devices/printers/supplies", async (bool? again, HttpContext context, Clients clients, Inventories inventories, PrintServers servers, PrinterDevices devices) =>
         {
             if (!Access.Can(context, Permissions.SeatsView))
@@ -386,7 +371,7 @@ public static class ClientsApi
             return Results.Ok(new { devices = said, asking });
         });
 
-        // Windows updates across the approved computers: a row for each update, with the computers missing it and the ones that have it.
+        // Windows updates across approved computers: one row per update, with the computers missing it and the ones that have it.
         app.MapGet("/api/devices/updates", (HttpContext context, Clients clients, Inventories inventories) =>
         {
             if (!Access.Can(context, Permissions.SeatsView))
@@ -450,8 +435,7 @@ public static class ClientsApi
             return Results.Ok();
         });
 
-        // Uninstalling the client is locked on its computer until it's allowed here, for an hour; with now, the client
-        // takes itself off at its next check-in, within a minute.
+        // Allow or lock uninstall for a client (one hour). With now, the client removes itself at its next check-in, within a minute.
         app.MapPost("/api/clients/{id}/removal", (string id, RemovalForm form, HttpContext context, Clients clients, ActivityLog log, DeviceActivity activity) =>
         {
             if (Access.RefuseUnless(context, Permissions.SeatsRemove) is { } refused)
@@ -515,7 +499,7 @@ public static class ClientsApi
             });
         });
 
-        // Install the client here: this server puts the client on itself, so it's in Devices with everything the others have.
+        // Install the client here: the server installs its own client so it appears in Devices like the rest.
         app.MapPost("/api/clients/install-here", (HttpContext context, Clients clients, IConfiguration config, IHereClient here, ActivityLog log, ILogger<HereClient> logger) =>
         {
             if (Access.RefuseUnless(context, Permissions.SeatsAdd) is { } refused)
@@ -554,8 +538,7 @@ public static class ClientsApi
             return Results.Accepted();
         });
 
-        // The client's MSI, for anyone: computers installing it, and clients updating themselves to this server's version.
-        // Its name says which server it came from, so a computer it is run on connects here (ClientFiles.DownloadName).
+        // The client MSI, no sign-in needed: for new installs and for clients updating to this server's version. The file name carries this server so the client connects here (ClientFiles.DownloadName).
         app.MapGet("/api/clients/download", (HttpContext context, IConfiguration config) => File.Exists(ClientFiles.Msi)
             ? Results.File(ClientFiles.Msi, "application/x-msi", ClientFiles.DownloadName(Product.Version, context.Request.Scheme, context.Request.Host, ClientFiles.KeyFingerprint(config)))
             : Results.NotFound(new { error = "The client installer is not on this server. Download it from the Rabbid Lab release on GitHub." }));
@@ -587,7 +570,7 @@ public static class ClientsApi
         });
     }
 
-    /// <summary>The lab's look for the client: its name (null for Rabbid Lab's own), accent, and its icon's hash (null for Rabbid Lab's own).</summary>
+    /// <summary>The lab's look for the client: name, accent and icon hash (null name or hash = Rabbid Lab's own).</summary>
     private static object Lab(ConsoleSettings s) => new
     {
         name = string.IsNullOrWhiteSpace(s.LabName) ? null : s.LabName,
@@ -634,8 +617,7 @@ public static class ClientsApi
         restartNeeded = i.RestartNeeded,
         // Free space on the Windows drive, as a percentage.
         disk = i.Disks.FirstOrDefault(d => d.Name.StartsWith('C') || d.Name.StartsWith('c')) is { Total: > 0 } c ? (int?) Math.Round(100.0 * c.Free / c.Total) : null,
-        // How many updates are missing; null until Windows Update has answered once.
-        // Antivirus definitions are listed but not counted: they come several times a day.
+        // Missing update count; null until Windows Update has answered once. Antivirus definitions are listed but not counted.
         missing = i.MissingChecked is null ? (int?) null : i.Missing.Count(u => !u.Definition),
         // When Windows Update last answered, and the newest update it has installed.
         missingChecked = i.MissingChecked,
@@ -669,10 +651,10 @@ public static class ClientsApi
 
 public sealed record JoinForm(string? Computer, string? Os, string? Version);
 
-/// <summary>A client asking the server to vouch for its HTTPS key: its own random number, base64 or hex, 32 to 128 characters.</summary>
+/// <summary>A client asking the server to vouch for its HTTPS key: its nonce, base64 or hex, 32 to 128 chars.</summary>
 public sealed record VouchForm(string? Nonce);
 
-/// <summary>A check-in: who and what the computer is, and its drives as they are now (every 5 minutes, so disk alerts never wait for the daily inventory).</summary>
+/// <summary>A check-in: computer, OS, version, user, and current drives (every 5 minutes, so disk alerts don't wait for the daily inventory).</summary>
 public sealed record CheckInForm(string? Computer, string? Os, string? Version, string? User, string? Code = null, string? CodeUsed = null, List<ProblemForm>? Problems = null, List<DeviceDisk>? Disks = null,
     bool? Blocked = null, string? BlockedSince = null, string? BlockedWhy = null, string? Opened = null, string? OpenedAt = null, bool? Dc = null);
 

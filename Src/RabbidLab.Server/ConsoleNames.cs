@@ -8,13 +8,13 @@ using RabbidLab.Setup;
 
 namespace RabbidLab.Server;
 
-/// <summary>A name added in Settings, Console address, to open the console by: as typed (lab), in full (lab.amw.com), and its DNS alias when Rabbid Lab added one.</summary>
+/// <summary>A name added in Settings &gt; Console address: as typed (lab), its FQDN (lab.amw.com), and its DNS alias if Rabbid Lab added one.</summary>
 public sealed class ConsoleName
 {
     public string Name { get; set; } = "";
     public string Full { get; set; } = "";
 
-    /// <summary>Where Rabbid Lab added the alias (CNAME), so removing the name can take it out: the zone, the DNS server, and the name it points at. Null when it didn't add one.</summary>
+    /// <summary>Where Rabbid Lab added the CNAME, so removal can take it out: zone, DNS server, target. Null if it didn't add one.</summary>
     public string? Zone { get; set; }
     public string? Server { get; set; }
     public string? Target { get; set; }
@@ -26,7 +26,7 @@ public sealed class ConsoleNamesFile
 {
     public List<ConsoleName> Names { get; set; } = [];
 
-    /// <summary>This computer's own addresses (its name, full name or an IP) taken off the list. The console still answers there.</summary>
+    /// <summary>This computer's own addresses (name, FQDN or IP) hidden from the list. The console still answers there.</summary>
     public List<string> Hidden { get; set; } = [];
 }
 
@@ -36,11 +36,7 @@ public sealed record NameForm(string? Name, bool Dns = false, string? Username =
 /// <summary>One thing adding or removing a name did, for the dialog: done, or something to know.</summary>
 public sealed record NameStep(bool Ok, string Title, string Text);
 
-/// <summary>
-/// Settings, Console address: names of your own to open the console by. Adding one can add its alias (CNAME) to the
-/// domain's DNS, as an account typed for that, by Setup's rules (DnsPlan), and makes the names a certificate of their own.
-/// Removing one takes its alias out again, only if Rabbid Lab added it, and only while it still points here.
-/// </summary>
+/// <summary>Settings &gt; Console address: extra names for the console. Adding one can add its CNAME to DNS (DnsPlan's rules) and reissues the names' cert. Removing one removes the CNAME only if Rabbid Lab added it.</summary>
 public sealed class ConsoleNames(DataFolder folder, IConsoleDns dns, INamesCertificate certificate, TimeProvider clock, IInstallName install) : IDisposable
 {
     private Timer? daily;
@@ -83,7 +79,7 @@ public sealed class ConsoleNames(DataFolder folder, IConsoleDns dns, INamesCerti
         }
     }
 
-    /// <summary>Setup's host name: its alias out of DNS when asked and Setup added it, then forgotten, so it stops opening the console.</summary>
+    /// <summary>Removes Setup's host name: its CNAME goes if asked and Setup added it, then the name is forgotten.</summary>
     private (List<NameStep>? Steps, string? Full, string? Problem) RemoveSetupName(NameForm form, string name)
     {
         var steps = new List<NameStep>();
@@ -185,7 +181,7 @@ public sealed class ConsoleNames(DataFolder folder, IConsoleDns dns, INamesCerti
 
     private static string Short(string server) => server.Split('.')[0].ToUpperInvariant();
 
-    /// <summary>As the name is typed: its full name, whether it can be added at all, and where it leads now from this computer.</summary>
+    /// <summary>Live check as the name is typed: its FQDN, whether it can be added, and where it resolves from this computer.</summary>
     public object Look(string? typed)
     {
         var name = Clean(typed);
@@ -225,7 +221,7 @@ public sealed class ConsoleNames(DataFolder folder, IConsoleDns dns, INamesCerti
         }
     }
 
-    /// <summary>Adds a name: its alias in DNS when asked, then the certificate, then whether it answers. What it did, or why not.</summary>
+    /// <summary>Adds a name: CNAME in DNS if asked, then the certificate, then checks it answers. Returns the steps, or why not.</summary>
     public (List<NameStep>? Steps, string? Full, string? Problem) Add(NameForm form, string by)
     {
         var name = Clean(form.Name);
@@ -292,7 +288,7 @@ public sealed class ConsoleNames(DataFolder folder, IConsoleDns dns, INamesCerti
         return (steps, full, null);
     }
 
-    /// <summary>Removes a name: its alias out of DNS when asked and Rabbid Lab added it, then the certificate made again without it.</summary>
+    /// <summary>Removes a name: CNAME out of DNS if asked and Rabbid Lab added it, then the certificate is reissued without it.</summary>
     public (List<NameStep>? Steps, string? Full, string? Problem) Remove(NameForm form)
     {
         var name = Clean(form.Name);
@@ -378,10 +374,7 @@ public sealed class ConsoleNames(DataFolder folder, IConsoleDns dns, INamesCerti
         }
     }
 
-    /// <summary>
-    /// At the start, then once a day: the names' certificates made again when they're missing, close to expiring, or
-    /// from before 1.1.150 (one self-signed certificate with a key of its own).
-    /// </summary>
+    /// <summary>At start, then daily: reissue the names' certs if missing, near expiry, or from before 1.1.150 (one self-signed cert with its own key).</summary>
     public void RenewDaily(ILogger log)
     {
         Renew(log);
@@ -405,7 +398,7 @@ public sealed class ConsoleNames(DataFolder folder, IConsoleDns dns, INamesCerti
         }
         catch (Exception e)
         {
-            // Whatever it is, the console still starts: the names are answered with the console's own certificate until this works.
+            // Never blocks startup: names are served with the console's own cert until this works.
             log.LogWarning(e, "The certificates for the console addresses could not be made again");
         }
     }
@@ -415,11 +408,7 @@ public sealed class ConsoleNames(DataFolder folder, IConsoleDns dns, INamesCerti
 
 public static class ConsoleNamesApi
 {
-    /// <summary>
-    /// The console shows a browser that asks for an added name (SNI) the names' own certificate, and everyone else its
-    /// own certificate, which computers in Devices pin. For the Console endpoint Setup writes in console.json, and the
-    /// same console on port 443 when that's on (Web, ConsoleAlso.cs).
-    /// </summary>
+    /// <summary>SNI: a browser asking for an added name gets the names' cert; everyone else gets the console's own cert, which clients pin. Applies to the Console endpoint in console.json and to port 443 when on (ConsoleAlso.cs).</summary>
     public static void ServeNames(this IWebHostBuilder host, Func<string?, X509Certificate2?> forName) =>
         host.ConfigureKestrel((context, kestrel) =>
         {
@@ -478,7 +467,7 @@ public static class ConsoleNamesApi
             return Results.Ok(new { full, steps });
         });
 
-        // This computer's own name, full name or an IP taken off the list (the console still answers there), or all put back.
+        // Hide this computer's own name, FQDN or IP from the list (the console still answers there), or show them all again.
         app.MapPost("/api/console/names/hide", (NameForm form, HttpContext context, ConsoleNames names, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.ConsoleAddresses) is { } refused)

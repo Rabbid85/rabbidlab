@@ -1,8 +1,7 @@
-/* Devices: the Activity tab on a computer's side panel (devact.js). The filter bar, its chips and what they open are the
-   lists' own (.fbar, .fcombo, .fchip, the picker); here its room in the panel, and the timeline under it. */
+/* Devices: the Activity tab in a computer's side panel (devact.js). The filter bar and chips are the lists' own (.fbar, .fcombo, .fchip, the picker); this is its spacing in the panel and the timeline below. */
 .da-bar { --end: 12px; margin-top: 0; }
 .da-bar .fcombo { flex: 1 1 200px; min-width: 200px; max-width: 340px; }
-/* A heading for each day; each entry its icon, what happened and the detail, then the time over who or what did it. */
+/* A heading per day. Each entry: icon, what happened and detail, then the time above who or what did it. */
 .da-day { margin: 20px 0 0; color: var(--muted); font-size: 12px; font-weight: 600; }
 .da-list { margin: 10px 0 0; padding: 0; list-style: none; }
 .da-list li { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: start; column-gap: 12px; padding-bottom: 14px; }

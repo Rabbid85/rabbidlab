@@ -1,8 +1,4 @@
-// Overview's dashboard: cards of what the lab knows, under the banner. Each person arranges their own, and it is kept for
-// them on the server (Dashboard.cs). Edit dashboard turns editing on: a card is taken hold of anywhere on it and the
-// others fly out of its way; four pictures in its head set its size; its gear names it; its × hides it; Add a card, beside
-// Done and as the last tile, lists the cards that are not showing. Done puts it all away. A card shows only what the
-// person's roles show, and keeps up to date while Overview is open.
+// Overview's dashboard: cards under the banner, arranged per person and stored on the server (Dashboard.cs). Edit dashboard: drag to move, header icons to resize, gear to rename, x to hide, Add a card for hidden ones.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, get, send, toast, where, live, count } = R;
@@ -15,8 +11,7 @@
   const wait = '<div class="dash-big"><b><i class="sk sk-num"></i></b></div><div class="sk-lines"><i class="sk w75"></i><i class="sk w45"></i></div>';
   const none = (text) => `<p class="dash-none">${esc(text)}</p>`;
 
-  // The cards there are: name, icon, usual size (columns by rows), the page it opens, a line for Add a card, whose roles
-  // show it, and how it draws from what was read (d) at w columns by h rows; nothing read yet draws as loading.
+  // Card types: name, icon, default size (columns x rows), the page it opens, its Add a card line, which roles see it, and how it draws from the data (d) at w x h. No data yet draws as loading.
   const TYPES = {
     news: { name: 'What\'s new', icon: 'new', size: [2, 2], page: 'whats-new', desc: 'The newest versions, newest first, and what changed in each.', can: () => true,
       draw: (d, w, h) => `<div class="dash-news">${R.releases().slice(0, h > 1 ? 6 : 3).map((x) => `<a href="#whats-new" data-wn="${esc(x.v)}">`
@@ -78,8 +73,7 @@
   let data = {}; // what the cards show, as last read
   let editing = false;
 
-  // Where every card goes, worked out here and told to the page, never left to it: each card in turn takes the first free
-  // place it fits, reading across and then down, so a smaller one fills a gap a bigger one left.
+  // Computes every card's place: each card in turn takes the first free spot it fits, left to right then down, so a smaller card fills a gap a bigger one left.
   const pack = (list, cols) => {
     const taken = [];
     const free = (c, r, w, h) => { for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) if (taken[y]?.[x]) return false; return true; };
@@ -156,7 +150,7 @@
     e.querySelector('.dash-body').innerHTML = html;
     TYPES[c.type].after?.();
   };
-  // The cards on the page made the same as the list: new ones in, gone ones out, each at its size and in its place.
+  // Syncs the cards on the page with the list: add new, remove gone, each at its size and place.
   const sync = (fresh) => {
     const have = new Map([...grid.querySelectorAll(':scope > [data-dash]')].map((e) => [e.dataset.dash, e]));
     cards.forEach((c) => {
@@ -192,7 +186,7 @@
       }
     }, 500);
   };
-  // What the cards show: what the console already keeps up to date where it does, and one light read each for the rest.
+  // Data for the cards: what the console already keeps current where it can, one light read each for the rest.
   const read = async () => {
     const on = (type) => cards.some((c) => c.type === type);
     const ask = (wanted, path) => (wanted ? get(path).catch(() => null) : null);
@@ -221,10 +215,7 @@
   };
   const size = (type, w, h) => { const c = cards.find((x) => x.type === type); if (c.w === w && c.h === h) return; [c.w, c.h] = [w, h]; flip(sync); keep(); };
 
-  // Carrying a card. It stays in the grid as the slot where it will land, and a copy of it follows the pointer. Where the
-  // slot goes is worked out from the pointer alone: of every place in the order the card could take, the one whose slot
-  // the pointer is in, or else is nearest. The same pointer always gives the same answer, so nothing can flicker between
-  // two places, and while the pointer stays in the slot nothing moves at all.
+  // Dragging a card. It stays in the grid as its landing slot and a copy follows the pointer. The slot is the position whose slot the pointer is in, else the nearest. Same pointer, same answer, so it can't flicker.
   let drag = null; // { c, f: its copy, x0, y0, left, top, x, y, rest: the other cards, from, at: its place in the order then and now }
   let press = null; // a pointer is down on a card: { c, x, y, id }
   let settle = null; // ends the last card's flight to its slot at once
@@ -277,8 +268,7 @@
     document.body.append(f);
     e.classList.add('dash-slot');
     document.documentElement.classList.add('dash-carrying');
-    // The grid keeps one height while a card is carried, with room under it for the card: a row coming or going would make
-    // the page longer or shorter, and at its foot the whole page would shift under the pointer.
+    // Lock the grid's height during a drag, with room below for the card: a row appearing or disappearing would shift the whole page under the pointer.
     grid.style.setProperty('min-height', `${grid.getBoundingClientRect().height + (c.h + 1) * (ROW + GAP)}px`);
     const from = cards.indexOf(c);
     drag = { c, f, x0: x, y0: y, left: r.left, top: r.top, x, y, rest: cards.filter((k) => k !== c), from, at: from };
@@ -394,7 +384,7 @@
     }
   });
 
-  // The arrangement is read once, the first time Overview shows; a card the person's roles no longer show is left out.
+  // The layout is loaded once, the first time Overview shows. A card the person's roles no longer allow is dropped.
   const start = async () => {
     let kept = null;
     try { kept = (await get('/api/me/dashboard')).cards; } catch { /* the usual cards, this visit */ }

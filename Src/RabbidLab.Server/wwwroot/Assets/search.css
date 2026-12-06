@@ -1,5 +1,4 @@
-/* Ctrl+K search (search.js): a window in the middle of the screen, results grouped by kind with each page's keys, and
-   the Search button in the top bar. It wears the windows' style from Appearance (style.js). */
+/* Ctrl+K search (search.js): a centred dialog, results grouped by kind with each page's shortcut keys, and the Search button in the top bar. Uses the dialog style from Appearance (style.js). */
 .kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border: 1px solid #34384F; border-bottom-width: 2px; border-radius: 5px;
   background: #171A27; color: #B8BCCB; font: 600 11px/1 "Segoe UI", system-ui, sans-serif; }
 .srch-keys { display: inline-flex; flex: none; align-items: center; gap: 3px; }

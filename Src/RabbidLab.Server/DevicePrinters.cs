@@ -2,18 +2,11 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
 
-/// <summary>A printer to add, remove or print a test page on, from the Printers tab or Add a printer.</summary>
-/// <param name="Action">add, remove or testpage.</param>
-/// <param name="Way">How to add it: ipp (an IPP address), tcpip (a TCP/IP port and a driver), lpr, share (\\server\printer) or url (a device URL).</param>
+/// <summary>A printer to add, remove or test (Action: add, remove, testpage), from the Printers tab or Add a printer. Way: ipp (IPP address), tcpip (port and driver), lpr, share (\\server\printer) or url (device URL).</summary>
 public sealed record PrinterForm(string? Action, string? Name, string? Way = null, string? Address = null, int? Port = null, string? Queue = null, string? Url = null,
     string? Share = null, string? Driver = null, string? Inf = null);
 
-/// <summary>
-/// Printers on computers, done as built-in jobs so the client needs nothing new. Each is added for everyone on the
-/// computer, as SYSTEM: by IPP address with Windows' own IPP driver, a TCP/IP or LPR port with a driver, a print server
-/// share (a per-computer connection, so everyone who signs in gets it), or a device URL. Every value is checked here, then
-/// goes into the script as a quoted string.
-/// </summary>
+/// <summary>Printer actions, run as built-in jobs. Each printer is added machine-wide as SYSTEM: IPP, a TCP/IP or LPR port with a driver, a print server share, or a device URL. Values are validated and quoted.</summary>
 public static partial class PrinterActions
 {
     [GeneratedRegex(@"^([A-Za-z0-9]([A-Za-z0-9\-\.]{0,251}[A-Za-z0-9])?|\[?[0-9A-Fa-f:\.]{2,45}\]?)$")]

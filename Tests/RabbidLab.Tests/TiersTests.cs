@@ -7,7 +7,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Computer tiers: the tier a computer gets by itself, who may work on it, and putting one in another tier by hand.</summary>
+/// <summary>Computer tiers: the automatic tier, who can work on a computer, and changing its tier by hand.</summary>
 public sealed class TiersTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-tiers-" + Guid.NewGuid().ToString("N"));
@@ -181,7 +181,7 @@ public sealed class TiersTests : IDisposable
         var job = await admin.GetFromJsonAsync<JsonElement>($"/api/devices/jobs/{ran.GetProperty("id").GetString()}");
         Assert.Equal(pc, job.GetProperty("targets")[0].GetProperty("client").GetString());
 
-        // An administrator's reaches every tier, and someone below can't change it or turn it on. Turning it off is never held up.
+        // An administrator's workflow reaches every tier, and someone below can't change it or turn it on. Turning it off is never blocked.
         var theirs = (await Json(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Patch", on = false, when = "updates", steps = new object[] { new { kind = "updates" } } }))).GetProperty("id").GetString();
         Assert.Equal(HttpStatusCode.Forbidden, (await desk.PostAsJsonAsync($"/api/devices/workflows/{theirs}/on", new { on = true })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await desk.PostAsJsonAsync("/api/devices/workflows", new { id = theirs, name = "Patch", on = true, when = "updates", steps = new object[] { new { kind = "updates" } } })).StatusCode);

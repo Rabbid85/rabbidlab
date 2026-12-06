@@ -3,17 +3,17 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>Credentials saved for sensors, such as an iDRAC's read-only user. Secrets are stored encrypted and never sent to the page.</summary>
+/// <summary>Saved credentials for sensors (e.g. an iDRAC read-only user). Secrets are encrypted and never sent to the page.</summary>
 public sealed class SavedLogin
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
 
-    /// <summary>user (a username and password), key (an API key), community (SNMP v2c) or snmpv3; null in older files, read from the username.</summary>
+    /// <summary>Kind: user (username and password), key (API key), community (SNMP v2c) or snmpv3. Null in older files, inferred from the username.</summary>
     public string? Kind { get; set; }
     public string? Username { get; set; }
 
-    /// <summary>Encrypted with the data protection keys (SettingsStore): the password, API key, community, or SNMPv3 auth password.</summary>
+    /// <summary>The password, API key, community or SNMPv3 auth password, encrypted with the data protection keys (SettingsStore).</summary>
     public string Password { get; set; } = "";
 
     /// <summary>SNMPv3: SHA-256 or SHA-1, AES-128 or None, and the privacy password, encrypted.</summary>
@@ -37,10 +37,7 @@ public sealed record LoginForm(string? Name, string? Username, string? Password,
 /// <summary>Credentials ready to use, the secrets decrypted.</summary>
 public sealed record Login(string? Username, string Password, string Kind = "user", string? Auth = null, string? Privacy = null, string? PrivacyPassword = null);
 
-/// <summary>
-/// The credentials sensors sign in with, kept in sensor-logins.json. One set serves every sensor that picks it, so the four
-/// iDRACs share one read-only user. A set no sensor uses any more is deleted.
-/// </summary>
+/// <summary>Credentials sensors sign in with (sensor-logins.json). One set can serve many sensors. A set no sensor uses is deleted.</summary>
 public sealed class SensorLogins(DataFolder folder, SettingsStore secrets, TimeProvider clock)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };

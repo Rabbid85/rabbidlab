@@ -7,10 +7,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// Blocking a computer's network from Devices: the order to its client, a computer that is out of contact, an unblock made
-/// at the computer, a block its client made itself, and what a blocked computer may not have done to it.
-/// </summary>
+/// <summary>Network block from Devices: the order to the client, an offline computer, an unblock done at the computer, a block the client made itself, and what a blocked computer is protected from.</summary>
 public sealed class NetBlocksTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-netblock-" + Guid.NewGuid().ToString("N"));
@@ -37,7 +34,7 @@ public sealed class NetBlocksTests : IDisposable
 
     private static async Task<JsonElement> Json(HttpResponseMessage r) => await r.Content.ReadFromJsonAsync<JsonElement>();
 
-    // A computer that joined and was approved, as its client. version: its client's, which has to be new enough to block.
+    // A computer that joined and was approved, as its client. version: the client version, which must be new enough to block.
     private async Task<(HttpClient Client, string Id)> Computer(HttpClient admin, string computer = "PC-SHOP", string version = "1.1.506")
     {
         var joined = await Json(await app.CreateClient().PostAsJsonAsync("/api/clients/join", new { computer, os = "Windows 11 Pro", version }));

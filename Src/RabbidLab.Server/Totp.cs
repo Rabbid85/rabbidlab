@@ -6,10 +6,7 @@ using QRCoder;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The codes an authenticator app shows (TOTP, RFC 6238): six digits from a shared secret and the time, new every 30
-/// seconds. SHA-1, as every authenticator app expects.
-/// </summary>
+/// <summary>TOTP (RFC 6238): six digits from a shared secret and the time, new every 30 seconds. SHA-1, as authenticator apps expect.</summary>
 public static class Totp
 {
     public const int Digits = 6;
@@ -35,10 +32,7 @@ public static class Totp
         return number.ToString("D6", CultureInfo.InvariantCulture);
     }
 
-    /// <summary>
-    /// The step a typed code is for, or null when it's wrong. The step before and the one after count too, for a phone
-    /// whose clock is a little off and for a code typed as it changes.
-    /// </summary>
+    /// <summary>The time step a typed code matches, or null if wrong. The steps before and after count too, for clock drift and codes typed as they roll over.</summary>
     public static long? Match(string secret, string? code, DateTimeOffset now)
     {
         var typed = Encoding.ASCII.GetBytes([.. (code ?? "").Where(char.IsAsciiDigit)]);

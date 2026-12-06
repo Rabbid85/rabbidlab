@@ -3,20 +3,19 @@ using Microsoft.AspNetCore.DataProtection;
 
 namespace RabbidLab.Server;
 
-/// <summary>Everything Rabbid Lab's settings hold. Secrets, when there are some, are stored encrypted, never as plain text.</summary>
+/// <summary>All console settings. Secrets are stored encrypted, never in plain text.</summary>
 public sealed class ConsoleSettings
 {
-    /// <summary>Whether a new version installs by itself once nobody is using Rabbid Lab. Off: only when someone chooses Install now.</summary>
+    /// <summary>Install a new version automatically once nobody is using Rabbid Lab. Off = only on Install now.</summary>
     public bool AutomaticUpdates { get; set; } = true;
 
-    /// <summary>Rabbid Lab Dev: the Developer tools switch in Settings, Developer, which shows the DEV buttons in Add a link and Add a sensor.</summary>
+    /// <summary>Dev only: the Developer tools switch (Settings &gt; Developer), which shows the DEV buttons in Add a link and Add a sensor.</summary>
     public bool DevTools { get; set; }
 
     /// <summary>Rabbid Lab Dev only: the MFA step shows Skip MFA this time, on any computer (SignIn.MaySkipMfa).</summary>
     public bool DevSkipMfa { get; set; } = true;
 
-    /// <summary>The lab's own name, icon (a PNG or SVG data URL) and accent colour, for everyone. Null: Rabbid Lab's own. A new
-    /// install starts in purple; a settings file from before keeps what it has, null included, as its null is written out.</summary>
+    /// <summary>The lab's own name, icon (PNG or SVG data URL) and accent colour, for everyone. Null = Rabbid Lab's own. New installs start purple; an existing settings file keeps what it has.</summary>
     public string? LabName { get; set; }
     public string? LabIcon { get; set; }
     public string? Accent { get; set; } = "#5900FF";
@@ -27,21 +26,21 @@ public sealed class ConsoleSettings
     /// <summary>What shows behind the sign-in card (Brand.Backgrounds). Null: squares.</summary>
     public string? SignInBackground { get; set; }
 
-    /// <summary>The sign-in card's look (Brand.Cards, Brand.Styles, Brand.Sizes) and its glass opacity (20 to 95). Null: whole card, smoked glass, 65, a little larger.</summary>
+    /// <summary>Sign-in card look (Brand.Cards, Brand.Styles, Brand.Sizes) and glass opacity (20 to 95). Null: whole card, smoked glass, 65, slightly larger.</summary>
     public string? SignInCard { get; set; }
     public string? SignInStyle { get; set; }
     public int? SignInGlass { get; set; }
     public string? SignInSize { get; set; }
 
-    /// <summary>The quote on the sign-in card: when it changes (Brand.QuoteModes), which kind (Brand.QuoteKinds), and the lab's own. Null: a random motivational one each visit.</summary>
+    /// <summary>Sign-in card quote: when it changes (Brand.QuoteModes), which kind (Brand.QuoteKinds), and the lab's own text. Null: a random motivational one per visit.</summary>
     public string? SignInQuote { get; set; }
     public string? SignInQuoteKind { get; set; }
     public List<SignInQuote>? SignInQuotes { get; set; }
 
-    /// <summary>The lab's look for people who pick System in Settings, Appearance (theme, layout, style, toasts), as the console sends it. Null: Rabbid Lab's own.</summary>
+    /// <summary>The lab's look for people who pick System in Settings &gt; Appearance (theme, layout, style, toasts), as sent by the console. Null = Rabbid Lab's own.</summary>
     public string? LabLook { get; set; }
 
-    /// <summary>Sign out when idle: minutes without a click, key press or scroll before a session ends (SignIn.IdleOut). 0 is never.</summary>
+    /// <summary>Sign out when idle: minutes with no click, key or scroll before a session ends (SignIn.IdleOut). 0 = never.</summary>
     public int IdleMinutes { get; set; } = 30;
 
     /// <summary>How many wrong passwords lock a name (SignInLocks): 3, 5 or 10.</summary>

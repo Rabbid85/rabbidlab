@@ -5,12 +5,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The Files tool on a computer in Devices (the client's Files.cs, as SYSTEM): a folder's contents, a file downloaded or
-/// uploaded a piece at a time down the client's open request, and New folder, Rename and Delete. Browsing is a read. A
-/// download is recorded with its size and SHA-256; an upload or a change takes a fresh confirmation (Confirm.cs) and is
-/// recorded the same way. Its own permission, by the computer's tier (ToolsApi.Check).
-/// </summary>
+/// <summary>Files tool for a computer in Devices (the client's Files.cs, as SYSTEM): browse, chunked download and upload, New folder, Rename, Delete. Downloads are logged with SHA-256; changes need Confirm it's you.</summary>
 public static class FilesApi
 {
     public const long MostUpload = 1024L * 1024 * 1024;
@@ -39,7 +34,7 @@ public static class FilesApi
                 });
         });
 
-        // A file, streamed to the browser as the computer sends it, a piece at a time. Cut off (not a short file) if a piece fails.
+        // Streams a file to the browser chunk by chunk as the computer sends it. A failed chunk aborts the response (not a short file).
         app.MapGet("/api/clients/{id}/tools/files/download", async (string id, string? path, HttpContext context, Clients clients, ClientCommands commands, ActivityLog log, DeviceActivity activity) =>
         {
             var file = path?.Trim() ?? "";
@@ -93,7 +88,7 @@ public static class FilesApi
             return Results.Empty;
         });
 
-        // A file sent up as the body (up to 1 GB), handed to the computer a piece at a time. Checked before any of it is read.
+        // Uploads the request body (1 GB max) to the computer in chunks. Validated before anything is read.
         app.MapPost("/api/clients/{id}/tools/files/upload", async (string id, string? folder, string? name, bool? replace, HttpContext context, Clients clients, ClientCommands commands, ActivityLog log,
             DeviceActivity activity) =>
         {

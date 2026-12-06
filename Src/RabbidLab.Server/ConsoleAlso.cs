@@ -7,13 +7,7 @@ using Microsoft.Win32;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The console on port 443 as well as its own port, so https://name opens it with no port typed. Its own port stays: the
-/// computers in Devices are set to it, and so are bookmarks. It's the same console with the same certificates, on a second
-/// HTTPS port. Turned on in Settings, Console address; kept beside Setup's choices, so an update keeps it; started with
-/// Rabbid Lab, which is why turning it on or off restarts the service. Only where Setup installed an HTTPS console on
-/// Windows. Another program holding port 443 is left alone, and the page says so.
-/// </summary>
+/// <summary>The console on port 443 as well as its own port, so https://name works with no port. Turned on in Settings &gt; Console address; toggling it restarts the service. Only for a Setup-installed HTTPS console on Windows.</summary>
 public static class ConsoleAlso
 {
     public const int Port = 443;
@@ -27,11 +21,7 @@ public static class ConsoleAlso
     /// <summary>Whether a second port makes sense here: an HTTPS console on another port.</summary>
     public static bool Fits(string? scheme, int port, int also = Port) => scheme == "https" && port != also;
 
-    /// <summary>
-    /// Decides at start: nothing unless it fits and was asked for; then the port is taken hold of, the way Kestrel binds
-    /// it, so no other program gets in between and a failed bind can't stop Rabbid Lab from starting. port: 443, but for
-    /// a test, which can't count on having that.
-    /// </summary>
+    /// <summary>Decides at start: nothing unless it applies and was asked for. Then binds the port the way Kestrel does, so nothing else grabs it and a failed bind can't stop Rabbid Lab starting. port: 443, except in tests.</summary>
     public static Plan PlanAlso(this WebApplicationBuilder builder, Func<bool> wanted, int port = Port)
     {
         var url = (builder.Configuration["Kestrel:Endpoints:Console:Url"] ?? "").Replace("://*", "://localhost").Replace("://+", "://localhost");
@@ -44,10 +34,7 @@ public static class ConsoleAlso
         return new Plan(true, true, held is not null, held is null, port) { Held = held };
     }
 
-    /// <summary>
-    /// Listens there: a second endpoint in Kestrel's own settings with the console's certificate, and the socket taken hold
-    /// of handed over when Kestrel asks for it. Called after the redirect port's, whose socket goes the same way.
-    /// </summary>
+    /// <summary>Adds a second Kestrel endpoint with the console's certificate and hands over the pre-bound socket. Called after the redirect port's, whose socket goes the same way.</summary>
     public static void AddAlso(this WebApplicationBuilder builder, Plan plan)
     {
         if (!plan.Listening)
@@ -76,8 +63,7 @@ public static class ConsoleAlso
 
     public static void MapConsoleAlsoApi(this WebApplication app, Plan plan)
     {
-        // Turning port 443 on or off: saved, the firewall rule made or taken away, and Rabbid Lab restarts to start or stop
-        // listening. The page waits for it to come back.
+        // Turns port 443 on or off: saves it, adds or removes the firewall rule, and restarts the service. The page waits for it to come back.
         app.MapPost("/api/console/443", (AlsoForm form, HttpContext context, IAlsoPort saved, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.ConsoleAddresses) is { } refused)
@@ -98,7 +84,7 @@ public static class ConsoleAlso
     }
 }
 
-/// <summary>Whether port 443 was asked for, kept where Setup keeps its choices, with the firewall rule and the restart it takes.</summary>
+/// <summary>Whether port 443 was asked for (stored with Setup's choices), plus the firewall rule and the restart it needs.</summary>
 public interface IAlsoPort
 {
     bool Wanted();
@@ -106,11 +92,11 @@ public interface IAlsoPort
     /// <summary>Saves the choice, and makes or removes the firewall rule when Setup made the console's.</summary>
     void Want(bool on);
 
-    /// <summary>Restarts Rabbid Lab's service in a moment, so the answer gets out first. False when it isn't running as a service.</summary>
+    /// <summary>Restarts the service after a short delay so the response gets out first. False if not running as a service.</summary>
     bool Restart();
 }
 
-/// <summary>On Windows: HKLM\SOFTWARE\Rabbid\&lt;product&gt;, netsh for the rule, and the service restarted from a process of its own.</summary>
+/// <summary>On Windows: HKLM\SOFTWARE\Rabbid\&lt;product&gt;, netsh for the rule, and the service restarted from a separate process.</summary>
 public sealed class InstalledAlsoPort(ILogger<InstalledAlsoPort> log) : IAlsoPort
 {
     private static string KeyPath => @"SOFTWARE\Rabbid\" + Product.Name;

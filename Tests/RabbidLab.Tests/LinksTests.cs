@@ -671,8 +671,7 @@ public sealed class LinksTests : IDisposable
         private readonly TcpListener listener;
         private readonly CancellationTokenSource stop = new();
 
-        /// <param name="pages">What each path answers.</param>
-        /// <param name="at">Another loopback address (127.0.0.2) for a site that has to be somewhere else.</param>
+        /// <summary>What each path returns. at: another loopback address (127.0.0.2) for a site that has to be a different host.</summary>
         public TinySite(Dictionary<string, (string Type, byte[] Body)> pages, string at = "127.0.0.1")
         {
             listener = new TcpListener(IPAddress.Parse(at), 0);
@@ -690,7 +689,7 @@ public sealed class LinksTests : IDisposable
                     {
                         // The headers: not needed.
                     }
-                    // A page asked for with its query, such as /webapi/entry.cgi?api=SYNO.DSM.Info, also answers a longer query that starts the same.
+                    // A page registered with a query (/webapi/entry.cgi?api=SYNO.DSM.Info) also answers a longer query with the same prefix.
                     var key = pages.ContainsKey(path) ? path : pages.Keys.FirstOrDefault(k => k.Contains('?') && path.StartsWith(k, StringComparison.Ordinal)) ?? path;
                     var (type, body) = pages.TryGetValue(key, out var page) ? page : ("text/plain", "no"u8.ToArray());
                     var head = $"HTTP/1.1 {(pages.ContainsKey(key) ? "200 OK" : "404 Not Found")}\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n";

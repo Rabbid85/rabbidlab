@@ -1,10 +1,9 @@
-// The skeleton engine: grey pulsing placeholders the shape of what's loading, until a first read is back. Every page,
-// tab, panel and window that waits on a first read uses it (R.skeleton); something the user started uses the flask (R.busy).
-//   R.skeleton(el, kind, count, options)  draws kind in el; kind '' takes it away again
-//   R.skeleton.scan(root)                 draws every [data-skel="kind:count"] inside root, for HTML drawn as a string
-//   R.skeleton.html(kind, count)          the placeholders as a string, to put inside HTML being built
-//   R.skeleton.inline('num' | 'text')     one placeholder inside a line, for a number or a few words
-// Kinds: rows, tiles, grid (lined up under a grid's headings), panel, facts, timeline, form, lines.
+// Skeleton engine: grey pulsing placeholders in the shape of what is loading, until a first read returns. Use it for anything waiting on a first read (R.skeleton); use the flask (R.busy) for something the user started.
+//   R.skeleton(el, kind, count, options)   draws kind in el; kind '' removes it
+//   R.skeleton.scan(root)                  draws every [data-skel="kind:count"] inside root, for HTML built as a string
+//   R.skeleton.html(kind, count)           the placeholders as a string
+//   R.skeleton.inline('num' | 'text')      one placeholder inside a line
+// Kinds: rows, tiles, grid (aligned under a grid's headings), panel, facts, timeline, form, lines.
 (() => {
   const W = [45, 60, 30, 75];
   const bar = (i, k = 0) => `<i class="sk w${W[(i + k) % 4]}"></i>`;
@@ -15,8 +14,7 @@
   const SHAPES = {
     rows: (n) => Array.from({ length: n }, (_, i) => row(i)).join(''),
     tiles: (n) => `<i class="sk sk-head"></i><div class="sk-tiles">${Array.from({ length: n }, (_, i) => `<div class="sk-tile"><i class="sk sq"></i>${lines(i, 3)}</div>`).join('')}</div>`,
-    // widths: the grid's heading cells, so each placeholder sits under its column; lead is a tick column first, tail the
-    // Columns button's cell last. Without widths, cols even columns after a tick column.
+    // widths: the grid's heading cell widths, so each placeholder sits under its column. lead: a tick column first. tail: the Columns button's cell last. Without widths: cols even columns after a tick column.
     grid: (n, o) => {
       const ws = gridWidths(o);
       const lead = !o.widths?.length || !!o.lead;

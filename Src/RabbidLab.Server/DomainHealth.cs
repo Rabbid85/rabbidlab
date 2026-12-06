@@ -4,10 +4,7 @@ using System.Net.Sockets;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Domain health: the checks Microsoft Defender for Identity, PingCastle and Purple Knight make, the ones Active Directory
-/// answers over LDAP as the service account. Each lists what it found (up to 50), why it matters and how it's fixed.
-/// </summary>
+/// <summary>Domain health: the checks Defender for Identity, PingCastle and Purple Knight make that AD answers over LDAP as the service account. Each lists what it found (up to 50), why it matters and the fix.</summary>
 public sealed partial class DirectoryTools
 {
     private const string BitIs = "userAccountControl:1.2.840.113556.1.4.803:=";
@@ -308,7 +305,7 @@ public sealed partial class DirectoryTools
     private static readonly string[] Areas = ["Passwords and lockout", "Privileged accounts", "Kerberos and delegation", "Stale objects", "Domain and forest", "Domain controllers",
         "Certificates (AD CS)", "Trusts", "DNS"];
 
-    /// <summary>A DNS zone property from dNSProperty (DNS_RPC_PROPERTY: lengths, flag, version, id, then the data), as a number; null when it isn't there.</summary>
+    /// <summary>A DNS zone property from dNSProperty (DNS_RPC_PROPERTY: lengths, flag, version, id, data) as a number. Null if absent.</summary>
     private static long? ZoneProperty(LdapRow zone, int id)
     {
         foreach (var b in zone.AllBytes("dNSProperty"))

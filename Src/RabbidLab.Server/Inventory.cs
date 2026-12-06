@@ -22,7 +22,7 @@ public sealed class DeviceProgram
     public string? Installed { get; set; }
 }
 
-/// <summary>A printer on a computer: its kind (tcpip, lpr, ipp, wsd, share, universal, virtual or local) and address when Windows says.</summary>
+/// <summary>A printer on a computer: kind (tcpip, lpr, ipp, wsd, share, universal, virtual, local) and address if Windows gives one.</summary>
 public sealed class DevicePrinter
 {
     public string Name { get; set; } = "";
@@ -35,7 +35,7 @@ public sealed class DevicePrinter
     public string? Location { get; set; }
 }
 
-/// <summary>A network card on a computer, for Wake-on-LAN: its MAC, wired or wifi, its IPv4 address and prefix when it had one.</summary>
+/// <summary>A NIC on a computer, for Wake-on-LAN: MAC, wired or Wi-Fi, IPv4 address and prefix if it had one.</summary>
 public sealed class DeviceNic
 {
     public string Name { get; set; } = "";
@@ -69,11 +69,11 @@ public sealed class DeviceUpdate
     public string? Kind { get; set; }
     public string? Installed { get; set; }
 
-    /// <summary>Antivirus definitions: listed, as Windows lists them, but they come several times a day, so they aren't counted as missing.</summary>
+    /// <summary>Antivirus definition update: listed, but not counted as missing (they come several times a day).</summary>
     public bool Definition { get; set; }
 }
 
-/// <summary>What Group Policy did on a computer: for the computer and the person signed in, its errors, and the local policy it ended up with.</summary>
+/// <summary>Group Policy results on a computer: for the computer and the signed-in user, its errors, and the resulting local policy.</summary>
 public sealed class DeviceGroupPolicy
 {
     public DateTime? Checked { get; set; }
@@ -83,7 +83,7 @@ public sealed class DeviceGroupPolicy
     public DeviceLocalPolicy? Local { get; set; }
 }
 
-/// <summary>One side's results: who, where it is in the domain, when Group Policy last finished and how long it took, what applied and what didn't.</summary>
+/// <summary>One side's results: who, its place in the domain, when Group Policy last finished and how long it took, what applied and what didn't.</summary>
 public sealed class DeviceGpSide
 {
     public string Who { get; set; } = "";
@@ -113,7 +113,7 @@ public sealed class DeviceGpError
     public bool Warning { get; set; }
 }
 
-/// <summary>The local policy Windows uses now: password and lockout rules, firewall, Remote Desktop, UAC, SMBv1, sign-in auditing.</summary>
+/// <summary>The effective local policy: password and lockout rules, firewall, Remote Desktop, UAC, SMBv1, sign-in auditing.</summary>
 public sealed class DeviceLocalPolicy
 {
     public int? MinLength { get; set; }
@@ -128,10 +128,7 @@ public sealed class DeviceLocalPolicy
     public string? AuditLogon { get; set; }
 }
 
-/// <summary>
-/// What a computer's client found on it: the hardware, the drives, the installed software, and the Windows updates
-/// installed and missing. The client sends it when it changes, and every few hours.
-/// </summary>
+/// <summary>What a client found on its computer: hardware, drives, installed software, Windows updates installed and missing. Sent when it changes, and every few hours.</summary>
 public sealed class DeviceInventory
 {
     public string? Manufacturer { get; set; }
@@ -169,29 +166,26 @@ public sealed class DeviceInventory
     /// <summary>When Admins was last read on the computer.</summary>
     public DateTime? AdminsChecked { get; set; }
 
-    /// <summary>Its network cards; null until a client from 1.1.195 on sends them. Kept while it's off, which is when Wake needs them.</summary>
+    /// <summary>Its NICs. Null until a 1.1.195+ client sends them. Kept while the computer is off, which is when Wake needs them.</summary>
     public List<DeviceNic>? Nics { get; set; }
 
     /// <summary>What Windows Update installed, by name, newest first; null until a client from 1.1.203 on sends it.</summary>
     public List<DeviceHistory>? History { get; set; }
 
-    /// <summary>Fast startup is on, which stops most computers waking after Shut down; null until a client from 1.1.204 on says.</summary>
+    /// <summary>Fast startup is on, which stops most computers waking after Shut down. Null until a 1.1.204+ client reports it.</summary>
     public bool? FastStartup { get; set; }
 
     /// <summary>What Group Policy did; null until a client from 1.1.211 on sends it. Kept when a report comes without it.</summary>
     public DeviceGroupPolicy? GroupPolicy { get; set; }
 
-    /// <summary>Its security settings, for Domain health › On each computer; null until a client from 1.1.360 on sends them. Kept when a report comes without it.</summary>
+    /// <summary>Its security settings for Domain health &gt; On each computer. Null until a 1.1.360+ client sends them. Kept when a report arrives without them.</summary>
     public DeviceHardening? Hardening { get; set; }
 
     /// <summary>When this server got it.</summary>
     public DateTime Received { get; set; }
 }
 
-/// <summary>
-/// The security settings a client read on its own computer, as raw values (null when not set): SMB from a negotiate to
-/// itself, the Print Spooler from the service, the rest from the registry. DcRules says what each means.
-/// </summary>
+/// <summary>Security settings a client read on its own computer, raw (null when not set): SMB from a negotiate to itself, Print Spooler from the service, the rest from the registry. DcRules interprets them.</summary>
 public sealed class DeviceHardening
 {
     public DateTime? Checked { get; set; }
@@ -211,10 +205,7 @@ public sealed class DeviceHardening
     public int? ChannelBinding { get; set; }
 }
 
-/// <summary>
-/// The inventory of every computer in Devices, one file each in the data folder's Inventory folder, and kept in memory
-/// once read. Only a computer's own client can replace its inventory, and what it sends is cut to size.
-/// </summary>
+/// <summary>Every computer's inventory, one file each in the Inventory folder, cached in memory once read. Only the computer's own client can replace it, and what it sends is size-limited.</summary>
 public sealed partial class Inventories(DataFolder folder, TimeProvider clock)
 {
     public const int MaxPrograms = 3000;
@@ -251,7 +242,7 @@ public sealed partial class Inventories(DataFolder folder, TimeProvider clock)
         {
             inventory.Nics = had.Nics;
         }
-        // A client that just started (after its own update, say) hasn't heard from Windows Update yet: the last answer stays.
+        // A client that just started hasn't heard from Windows Update yet: keep the last answer.
         if (inventory.MissingChecked is null && Get(id) is { MissingChecked: not null } knew)
         {
             (inventory.Missing, inventory.MissingChecked) = (knew.Missing, knew.MissingChecked);
@@ -289,10 +280,7 @@ public sealed partial class Inventories(DataFolder folder, TimeProvider clock)
         Save(id, inventory);
     }
 
-    /// <summary>
-    /// The drives as the computer said at its check-in (every 5 minutes), so the console and the disk alerts don't wait for
-    /// the daily inventory. Written only when a drive came or went or its use moved by a whole percent.
-    /// </summary>
+    /// <summary>Drives as reported at check-in (every 5 minutes), so the console and disk alerts don't wait for the daily inventory. Written only when a drive appears or disappears, or its usage moves a whole percent.</summary>
     public void SetDisks(string id, List<DeviceDisk> disks)
     {
         if (Get(id) is not { } inventory)
@@ -349,7 +337,7 @@ public sealed partial class Inventories(DataFolder folder, TimeProvider clock)
         try
         {
             var read = File(id) is { } path && System.IO.File.Exists(path) ? JsonSerializer.Deserialize<DeviceInventory>(System.IO.File.ReadAllBytes(path), Json) : null;
-            // What an older client called a Group Policy error and isn't goes, without waiting for the computer to send again.
+            // Drop what older clients wrongly reported as Group Policy errors, without waiting for a new report.
             read?.GroupPolicy?.Errors.RemoveAll(e => GpNoise(e.Text));
             return read;
         }
@@ -439,10 +427,7 @@ public sealed partial class Inventories(DataFolder folder, TimeProvider clock)
         };
     }
 
-    /// <summary>
-    /// Not a Group Policy error, though a client before 1.1.236 sends it as one: Windows couldn't measure the link's speed and
-    /// carried on, or a part of Group Policy "completed" with nothing saying what went wrong.
-    /// </summary>
+    /// <summary>Not a real Group Policy error, though clients before 1.1.236 send it as one: the link-speed check failed and GP carried on, or an extension "completed" with no detail.</summary>
     public static bool GpNoise(string? text) => text is not null && (text.StartsWith("Group Policy bandwidth estimation failed", StringComparison.OrdinalIgnoreCase)
         || GpCompleted().IsMatch(text.Trim()));
 

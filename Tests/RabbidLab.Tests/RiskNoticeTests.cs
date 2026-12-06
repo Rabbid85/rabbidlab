@@ -5,10 +5,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// The Use at your own risk notice: every account accepts it before its first session starts. Declining starts none, so
-/// the console never opens. It's asked once, and again only when its words change.
-/// </summary>
+/// <summary>The risk notice: every account accepts it before its first session. Declining starts none. Asked once, and again only when its text changes.</summary>
 public sealed class RiskNoticeTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-notice-" + Guid.NewGuid().ToString("N"));

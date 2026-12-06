@@ -10,17 +10,11 @@ using Microsoft.Win32;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// A security setting read from each computer: what's recommended, where it's read from, the Group Policy setting that fixes
-/// it, and the kinds of computer it's for (dc, server, pc).
-/// </summary>
+/// <summary>A security setting read from each computer: recommended value, where it is read, the GPO setting that fixes it, and which computers it applies to (dc, server, pc).</summary>
 public sealed record DcSetting(string Key, string Name, string Severity, string Recommended, string ReadFrom, string Gpo, string Path, string Policy, string SetTo, string About,
     IReadOnlyList<string> Kinds);
 
-/// <summary>
-/// A setting's value on one computer: its words, whether it's as recommended (null when it couldn't be read), why it couldn't
-/// be, and what kind of reason that is (denied, unreachable, registry or error), so the page can say it once for many.
-/// </summary>
+/// <summary>A setting's value on one computer: text, whether it matches the recommendation (null if unreadable), why it couldn't be read, and the reason class (denied, unreachable, registry, error) so the page can group them.</summary>
 public sealed record DcValue(string Value, bool? Ok, string? Problem = null, string? Why = null);
 
 /// <summary>What was last read from one computer, and what kind it is: dc, server or pc.</summary>
@@ -60,12 +54,7 @@ public sealed class ClientHardeningComputers(Clients clients, Inventories invent
         [.. clients.All().Where(c => c.Approved is not null && !c.Uninstall).Select(c => new ClientComputer(c.Computer, c.Os, inventories.Get(c.Id)?.Hardening))];
 }
 
-/// <summary>
-/// Hardening on each computer, for Domain health's On each computer tab. Domain controllers are read over the network as the
-/// service account and kept in dc-settings.json: read when nothing has been yet, again on Re-check, and in the background
-/// once the last read is 6 hours old, 15 at a time. Servers and PCs come from the Rabbid Lab client, which reads its own
-/// settings and sends them with its inventory, so only computers with the client are listed.
-/// </summary>
+/// <summary>Hardening per computer, for Domain health &gt; On each computer. DCs are read over the network as the service account and cached in dc-settings.json for 6 hours. Servers and PCs come from their clients' inventory.</summary>
 public sealed class DcSettings(DataFolder folder, IAuditDirectory directory, IHardeningComputers computers, IDcProbe probe, TimeProvider clock, ILogger<DcSettings> log)
 {
     public const string DcPolicy = "Default Domain Controllers Policy";
@@ -102,7 +91,7 @@ public sealed class DcSettings(DataFolder folder, IAuditDirectory directory, IHa
             "Turn off multicast name resolution", "Enabled", "LLMNR answers can be spoofed on the local network to capture NTLM hashes.", Everywhere),
     ];
 
-    /// <summary>The registry keys read, for Network access: Remotely accessible registry paths and subpaths when the service account isn't an admin on a computer.</summary>
+    /// <summary>Registry keys read. For "Network access: Remotely accessible registry paths and subpaths" when the service account isn't a local admin.</summary>
     public static readonly IReadOnlyList<string> RegistryPaths = [.. NetworkDcProbe.Keys.Select(k => k.Path).Distinct()];
 
     public static readonly TimeSpan Stale = TimeSpan.FromHours(6);
@@ -146,13 +135,13 @@ public sealed class DcSettings(DataFolder folder, IAuditDirectory directory, IHa
         return values.Where(v => Applies(v.Key, kind)).ToDictionary(v => v.Key, v => v.Value);
     }
 
-    // The servers and PCs with the client, as their clients last said. A DC with the client is still read over the network.
+    // Servers and PCs with the client, as last reported. A DC with the client is still read over the network.
     private List<DcReading> WithClient(AuditLogin? login) => [.. computers.List()
         .Where(c => login is null || !login.Dcs.Any(d => Same(d.Name, c.Name)))
         .Select(c => new DcReading { Name = c.Name, Kind = KindOf(c.Os), At = c.Hardening?.Checked ?? default, Values = FromClient(c.Name, KindOf(c.Os), c.Hardening) })
         .OrderBy(d => d.Kind == "server" ? 0 : 1).ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase)];
 
-    /// <summary>Reads the DCs named (every DC when none are), 15 at a time, and keeps what each said. False without a service account.</summary>
+    /// <summary>Reads the named DCs (all if none named), 15 at a time, and stores the results. False without a service account.</summary>
     public async Task<bool> Read(IReadOnlyCollection<string>? only, CancellationToken stop)
     {
         var login = await directory.AuditLogin(stop);
@@ -195,11 +184,7 @@ public sealed class DcSettings(DataFolder folder, IAuditDirectory directory, IHa
         }
     }
 
-    /// <summary>
-    /// What the page shows: each setting with its value on each computer it's for, and each computer's kind and when it was
-    /// read. again reads the DCs first (only those in only, when given). With a DC not read yet, or 6 hours old, they're read
-    /// in the background. Servers and PCs are as their clients last sent.
-    /// </summary>
+    /// <summary>Data for the page: each setting with its value per computer, and each computer's kind and read time. again: read the DCs first (only those in only, if given). Unread or 6-hour-old DCs are read in the background.</summary>
     public async Task<object> View(bool again, IReadOnlyCollection<string>? only, CancellationToken stop)
     {
         var login = await directory.AuditLogin(stop);
@@ -281,7 +266,7 @@ public static class DcRules
 
     public static DcValue LmLevel(object? v) => Number(v) is { } n ? new($"Level {n}", n >= 5) : new("Level 3 (not set)", false);
 
-    /// <summary>The spoolss pipe answers while the Print Spooler runs; its start type says whether it comes back after a restart.</summary>
+    /// <summary>The spoolss pipe answers while Print Spooler runs; its start type says whether it comes back after a restart.</summary>
     public static DcValue Spooler(bool running, object? start) => running ? new("Running", false)
         : Number(start) switch
         {
@@ -335,7 +320,7 @@ public static class DcRules
     public static DcValue Laps(object? backupDirectory, object? dsrm) => Number(backupDirectory) == 2 && Number(dsrm) == 1 ? new("Configured", true)
         : Number(backupDirectory) == 2 ? new("Backs up to AD, not for DSRM", false) : new("Not configured", false);
 
-    /// <summary>Windows LAPS backing up to Active Directory (2) or Microsoft Entra ID (1), or the legacy Microsoft LAPS turned on.</summary>
+    /// <summary>Windows LAPS backing up to AD (2) or Entra ID (1), or legacy Microsoft LAPS enabled.</summary>
     public static DcValue MemberLaps(object? backupDirectory, object? legacy) => Number(backupDirectory) switch
     {
         2 => new("Backs up to Active Directory", true),
@@ -346,7 +331,7 @@ public static class DcRules
     public static DcValue Llmnr(object? v) => Number(v) == 0 ? new("Disabled", true) : new(v is null ? "Enabled (not set)" : "Enabled", false);
 }
 
-/// <summary>An SMB negotiate, which a server answers before anyone signs in: whether it requires signing, and whether it still speaks SMBv1.</summary>
+/// <summary>SMB negotiate, answered before any sign-in: is signing required, and is SMBv1 still offered.</summary>
 public static class SmbProbe
 {
     /// <summary>An SMB2 NEGOTIATE offering 2.0.2 to 3.0.2, behind its 4-byte session header.</summary>
@@ -391,7 +376,7 @@ public static class SmbProbe
         return b;
     }
 
-    /// <summary>Whether an SMB2 NEGOTIATE response (after the session header) says signing is required; null when it isn't one.</summary>
+    /// <summary>True if an SMB2 NEGOTIATE response (after the session header) says signing is required. Null if it isn't one.</summary>
     public static bool? SigningRequired(byte[] reply)
     {
         if (reply.Length < 68 || reply[0] != 0xFE || !reply.AsSpan(1, 3).SequenceEqual("SMB"u8) || BinaryPrimitives.ReadUInt32LittleEndian(reply.AsSpan(8)) != 0)
@@ -459,10 +444,7 @@ public static class SmbProbe
     }
 }
 
-/// <summary>
-/// Reads a computer over the network: SMB signing and SMBv1 from how it answers on port 445 (no sign-in needed), then, signed
-/// in as the service account, whether its spoolss pipe answers and the registry values the rest come from.
-/// </summary>
+/// <summary>Reads a computer over the network: SMB signing and SMBv1 from port 445 (no sign-in), then as the service account whether spoolss answers and the registry values for the rest.</summary>
 public sealed class NetworkDcProbe : IDcProbe
 {
     public sealed record Key(string Path, string Value);
@@ -562,7 +544,7 @@ public sealed class NetworkDcProbe : IDcProbe
         };
     }, $"Windows did not accept the sign-in for {login.User}.");
 
-    /// <summary>Whether the computer's spoolss pipe answers, which it does while the Print Spooler runs. Access denied still means it's there.</summary>
+    /// <summary>True if the computer's spoolss pipe answers (Print Spooler running). Access denied still means it is there.</summary>
     [SupportedOSPlatform("windows")]
     private static bool SpoolerAnswers(string host)
     {
@@ -594,8 +576,7 @@ public static class DcSettingsApi
 
     public static void MapDcSettingsApi(this WebApplication app)
     {
-        // Domain health › On each computer: every setting's value on each DC, server and PC it's for. again=true reads them
-        // again first (Re-check), only the computers in dc (comma-separated) when it's given.
+        // Domain health > On each computer: every setting's value per DC, server and PC. again=true re-reads first (Re-check); dc= limits it to those computers (comma-separated).
         app.MapGet("/api/ad/dcs", (bool? again, string? dc, HttpContext context, DcSettings settings) => UsersApi.Try(context, Permissions.AdView, async () =>
             Results.Ok(await settings.View(again == true, dc?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), context.RequestAborted)),
             change: false, whole: true));

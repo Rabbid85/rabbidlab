@@ -15,7 +15,7 @@ internal static class Addresses
 
     public static IPAddress Normal(IPAddress ip) => ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip;
 
-    /// <summary>What an address is counted under by the limits: itself, or for IPv6 its /64, since one computer can use any address in it.</summary>
+    /// <summary>What rate limits count an address as: itself, or its /64 for IPv6 (one computer can use any address in it).</summary>
     public static string Network(string? address)
     {
         if (!IPAddress.TryParse(address, out var ip) || ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6 || ip.IsIPv4MappedToIPv6)

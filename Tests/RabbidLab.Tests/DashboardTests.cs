@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Your own dashboard (Dashboard.cs): the cards, their order and sizes are kept for you, checked, and Reset puts the page's own back.</summary>
+/// <summary>Per-person dashboard (Dashboard.cs): cards, order and sizes are stored and validated, and Reset restores the default.</summary>
 public sealed class DashboardTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-dash-" + Guid.NewGuid().ToString("N"));
@@ -37,7 +37,7 @@ public sealed class DashboardTests : IDisposable
         Assert.Equal("Releases", kept[1].GetProperty("title").GetString());
         Assert.Equal(2, kept[1].GetProperty("h").GetInt32());
 
-        // A card there isn't, the same card twice, or a size no card has, is refused with why, and nothing is kept of it.
+        // An unknown card, a duplicate card or an invalid size is rejected with a reason and nothing is stored.
         foreach (var bad in new object[][]
         {
             [new { type = "payroll", w = 1, h = 1 }],

@@ -7,10 +7,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// MFA: a code from an authenticator app after the password, required for everyone. Set up at the first sign-in (or when
-/// setting Rabbid Lab up); a reset leaves a one-time code that setting it up again takes, Datto's way.
-/// </summary>
+/// <summary>MFA: an authenticator code after the password, required for everyone. Enrolled at first sign-in (or during setup). A reset leaves a one-time code needed to enrol again.</summary>
 public sealed class MfaTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-mfa-" + Guid.NewGuid().ToString("N"));
@@ -53,7 +50,7 @@ public sealed class MfaTests : IDisposable
 
     private static async Task<bool> SignedIn(HttpClient page) => (await Json(await page.GetAsync("/api/signin"))).GetProperty("user").ValueKind == JsonValueKind.Object;
 
-    /// <summary>A right code at an account's first sign-in: the Use at your own risk notice comes next, with no session yet, and is accepted.</summary>
+    /// <summary>A correct code at an account's first sign-in: the risk notice comes next, with no session yet, and is accepted.</summary>
     private static async Task Noticed(HttpClient page, HttpResponseMessage coded)
     {
         Assert.Equal(HttpStatusCode.OK, coded.StatusCode);
@@ -62,7 +59,7 @@ public sealed class MfaTests : IDisposable
         (await page.PostAsJsonAsync("/api/signin/notice", new { ticket = said.GetProperty("ticket").GetString(), accept = true })).EnsureSuccessStatusCode();
     }
 
-    /// <summary>A role with these permissions and a local account in it that has signed in (and so set MFA up). Roles made later rank lower.</summary>
+    /// <summary>Creates a role with these permissions and a local account in it that has signed in (and so enrolled MFA). Roles created later rank lower.</summary>
     private async Task<(string Role, HttpClient Page)> InRole(HttpClient admin, string role, string account, params string[] permissions)
     {
         var id = (await Json(await admin.PostAsJsonAsync("/api/roles", new { name = role, color = "#5FD4A0" }))).GetProperty("id").GetString()!;
@@ -278,7 +275,7 @@ public sealed class MfaTests : IDisposable
         Assert.Equal(24, given.GetProperty("hours").GetInt32());
         Assert.DoesNotContain(oneTime.Replace("-", ""), File.ReadAllText(Path.Combine(data, "mfa.json"))); // only its hash
 
-        // desk1's old app no longer works; setting up a new one takes the password, the one-time code and the new app's code.
+        // desk1's old authenticator no longer works. Enrolling a new one needs the password, the one-time code and the new app's code.
         var page = app.RawPage();
         var first = await Json(await Password(page, "desk1"));
         var ticket = first.GetProperty("ticket").GetString();
@@ -314,7 +311,7 @@ public sealed class MfaTests : IDisposable
         object Desk() => new { source = "local", username = "desk1" };
         var first = (await Json(await admin.PostAsJsonAsync("/api/mfa/reset", Desk()))).GetProperty("code").GetString()!;
 
-        // A day on, nobody used the code. The password alone must not set up a new app: that's what MFA is there to stop.
+        // A day later nobody used the code. The password alone must not enrol a new app: that is what MFA is there to prevent.
         app.Clock.Advance(Mfa.ResetLife + TimeSpan.FromMinutes(1));
         var closed = await Password(app.RawPage(), "desk1");
         Assert.Equal(HttpStatusCode.Forbidden, closed.StatusCode);

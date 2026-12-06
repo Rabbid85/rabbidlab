@@ -1,10 +1,4 @@
-// Devices: the Activity tab on a computer's side panel. What happened on that computer, newest first under a heading for
-// each day: what was run on it and how it ended, its client's updates and software changes, when it went offline and
-// came back, and its help requests, each with who or what did it (/api/clients/{id}/activity, DeviceActivity.cs). The
-// client's own window used to list this at the computer; it is only here now, as Datto has it ("Activity should show up
-// here."). Over the list, the filter bar: a box to type in, a Date chip (pick a span, or type a number of days or two
-// dates: R.picker.range) and a Kind chip ("should be a filter I can type or pick. not 12 buttons."). The filter stays as
-// set from one computer to the next.
+// Devices: the Activity tab in a computer's side panel. What happened on that computer, newest first under day headings (/api/clients/{id}/activity, DeviceActivity.cs). Filter bar: search, a Date chip and a Kind chip.
 (() => {
   const R = window.RabbidLab;
   const { esc, svg, get, none } = R;

@@ -4,10 +4,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>
-/// Connected apps against an app kept in memory and a stand-in for Active Directory: how accounts match, what the rules
-/// owe, that one rule can give several groups, and that nothing changes in the app except what is applied.
-/// </summary>
+/// <summary>Connected apps against an in-memory app and a fake AD: how accounts match, what the rules owe, that one rule can give several groups, and that an app only changes through what is applied.</summary>
 public sealed class ConnectedAppsTests : IDisposable
 {
     private const string Lab = "OU=Lab,DC=amw,DC=com";

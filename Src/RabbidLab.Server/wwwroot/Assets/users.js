@@ -1,5 +1,4 @@
-// Active Directory (#ad/<users|groups|computers>/<view>), changed as Rabbid Lab's own AD account, and the New account and
-// password windows a computer's Accounts tab on Devices uses (accounts.js). console.js shares its helpers as window.RabbidLab.
+// Active Directory (#ad/<users|groups|computers>/<view>), changed as Rabbid Lab's AD account, plus the New account and password dialogs used by a computer's Accounts tab on Devices (accounts.js). console.js shares helpers as window.RabbidLab.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, say, initials, sure, has: can, daysAgo: ago, day, chip, badge, clock, count, fld, ymd, sameText: same, closeX, listed: listOf } = R;
@@ -17,7 +16,7 @@
   const stamp = (iso) => `${dayOf(iso)} ${clock(iso)}`;
   const kindWord = (kind) => (kind === 'ou' ? 'OU' : kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : '');
 
-  // --- Active Directory: what each page lists, its views down the left, its columns and its CSV -------------------
+  // --- Active Directory: what each page lists, its views, its columns and its CSV ---
 
   let ad = null; // /api/ad: the domain, and Rabbid Lab's account once it's set up
   let adPage = 'users';
@@ -28,13 +27,12 @@
   let viewed = []; // what the view and the filter leave, on every page of the list (Export)
   let places = null;
 
-  // What's ticked on Users, Groups, Computers and the AD audit (by each page's key), kept while the list is read again.
+  // Ticked rows on Users, Groups, Computers and the AD audit (by each page's key), kept across reloads of the list.
   const picked = { users: new Set(), groups: new Set(), computers: new Set(), audit: new Set() };
   const pickedHere = () => picked[adPage] || new Set();
   const keyOf = (x) => String(AD[adPage].key(x));
   const byKey = (key) => (lists[adPage] || []).find((x) => keyOf(x) === key);
-  // How many are ticked on the Actions button (greyed until there are some), the tick in the heading and each row's
-  // highlight, without drawing the list again.
+  // Updates the ticked count on the Actions button (disabled when zero), the heading tick and each row's highlight, without redrawing the list.
   const drawPicked = () => {
     const sel = pickedHere();
     $('dir-act').disabled = !sel.size;
@@ -66,7 +64,7 @@
   const WHAT_WORD = { made: 'Created', changed: 'Modified', moved: 'Moved', deleted: 'Deleted', restored: 'Restored' };
   const KIND_ICON = { user: 'user', group: 'users', computer: 'laptop', ou: 'folder', container: 'folder', other: 'folder' };
 
-  // --- AD audit and History: values, the operation in a sentence, and new changes easing in -----------------------
+  // --- AD audit and History: values, the operation in a sentence, and new changes easing in ---
   // An audit value on one line: missing when no Security log recorded it (or it wasn't read), - when it was empty.
   const auditVals = (vs, missing) => (vs == null ? `<span class="muted">${missing}</span>` : vs.length ? `<span class="ell">${esc(vs.join('; '))}</span>` : '<span class="muted">-</span>');
   const auditPic = (c, cls = '') => (c.kind === 'user' ? `<span class="pic user${cls}">${esc(initials(c.name))}</span>` : `<span class="pic${cls}">${svg(KIND_ICON[c.kind] || 'folder')}</span>`);
@@ -99,8 +97,7 @@
     }
     return opsFor.ops.get(c.op) || [c];
   };
-  // A row that arrived while the page was open eases in once: when it was first seen is kept, so a redraw carries the
-  // animation on (a negative delay) instead of starting it again.
+  // A row that arrived while the page was open eases in once. Its first-seen time is kept, so a redraw continues the animation (negative delay) instead of restarting it.
   const IN_MS = 2400;
   const born = new Map();
   let auditSeen = null; // the ids in the last list read; null before the first
@@ -212,8 +209,7 @@
       csv: [['Area', (s) => s.area], ['Check', (s) => s.name], ['Current', (s) => s.now], ['Recommended', (s) => s.recommended], ['Result', (s) => s.tone], ['Details', (s) => s.about],
         ['Found', (s) => (s.found || []).map((f) => f.name).join('; ')], ['Source', (s) => s.source]],
     },
-    // Domain health's second tab, On each computer: security settings read from each DC, server and PC (dc-settings.js).
-    // Its views are the kinds of computer; each counts its computers, and the list counts only those.
+    // Domain health's second tab, On each computer: security settings read from each DC, server and PC (dc-settings.js). Its views are the kinds of computer; each counts its own computers.
     dcs: {
       title: 'Domain health', noun: ['setting', 'settings'], add: null, key: (s) => s.key,
       lead: 'Security settings read from each domain controller, server and PC, against what Microsoft recommends.',
@@ -228,8 +224,7 @@
         ['Compliant on', (s) => `${R.dcSettings.of(s, hk()).good.length} of ${R.dcSettings.of(s, hk()).total}`], ['Not compliant on', (s) => R.dcSettings.of(s, hk()).off.join('; ')],
         ['Could not be read on', (s) => R.dcSettings.of(s, hk()).unread.join('; ')], ['Read from', (s) => s.readFrom], ['Policy setting', (s) => s.policy], ['Value', (s) => s.setTo]],
     },
-    // One row per attribute change (AdAudit.cs), grouped by the operation it was part of. The DCs' state and how long
-    // changes are kept come with the rows, as rows.info. Refresh reads the Security logs first (fresh).
+    // One row per attribute change (AdAudit.cs), grouped by operation. The DCs' state and the retention period come with the rows as rows.info. Refresh reads the Security logs first (fresh).
     audit: {
       title: 'AD audit', noun: ['change', 'changes'], add: null, key: (c) => c.id,
       lead: 'Every attribute change with its old and new value, who made it, and the domain controller it was made on.',
@@ -298,16 +293,13 @@
   const tab = () => tabs().find((t) => t.key === adTab) || tabs()[0];
   const inView = (v, x) => (!tab() || tab().where(x)) && (!v.where || v.where(x));
 
-  // --- Columns, sorting and the filter, on Users, Groups and Computers --------------------------------------------
-  // Each page lists every column it can show; Columns picks which (kept in this browser), the heading sorts by one,
-  // and Filter keeps the rows that match its conditions (field, test, value), all of them or any.
+  // --- Columns, sorting and the filter on Users, Groups and Computers ---
+  // Each page lists every column it can show. Columns picks which (stored in this browser), a heading sorts, and Filter keeps rows matching its conditions (field, test, value), all or any.
 
   const dateCell = (iso) => (iso ? esc(day(iso)) : '<span class="muted">Never</span>');
   const endOf = (iso) => (iso ? esc(day(new Date(new Date(iso) - 1))) : '<span class="muted">Never</span>');
   const time = (iso) => (iso ? new Date(iso).getTime() : 0);
-  // key, heading, width, the value (for sorting, and the cell unless it has its own), and options: on (shown by
-  // default), fixed (always shown), cell. A width in pixels, or the default one for that column.
-  // Sized so the columns that show at first fit the page without scrolling sideways (Role and Privileged since 1.1.205).
+  // key, heading, width, the value (for sorting, and the cell unless it has its own), and options: on (shown by default), fixed (always shown), cell. Width is in pixels, or the default for that column. Sized so the default columns fit without horizontal scroll.
   const DEFAULT_PX = { name: 180, username: 165, upn: 230, email: 210, department: 140, title: 150, company: 140, office: 120, phone: 120, manager: 160,
     where: 145, description: 240, lastSignIn: 105, passwordSet: 130, passwordExpires: 130, accountExpires: 130, created: 110, status: 100, type: 110, scope: 120,
     members: 90, notes: 200, os: 175, host: 200, location: 140, role: 120, privileged: 105 };
@@ -445,8 +437,7 @@
     col('about', 'Details', 320, (s) => s.about),
     col('source', 'Source', 240, (s) => s.source || '', { cell: (s) => `<span class="muted ell">${esc(s.source || '')}</span>` }),
   ];
-  // One row per setting, as wide with 900 computers as with 2: how many are compliant and the first of those that are not,
-  // counting the kind of computer whose view is open.
+  // One row per setting, the same width with 900 computers as with 2: how many comply and the first of those that don't, for the kind of computer in the open view.
   const dcsOf = (s) => R.dcSettings.of(s, hk());
   AD.dcs.cols = [
     col('name', 'Setting', 240, (s) => s.name, { fixed: true, cell: (s) => `<div class="who"><span class="pic">${svg('shield')}</span><b class="ell">${esc(s.name)}</b></div>` }),
@@ -502,13 +493,11 @@
   AD.dcs.sort = { key: 'severity', dir: 1 };
   AD.recycle.sort = { key: 'deleted', dir: -1 };
 
-  // Every AD list is a data grid (grid.js): columns, widths and sort kept per page in this browser. Users, Groups,
-  // Computers and the AD audit add a tick on the left and ⋯ on the right.
+  // Every AD list is a data grid (grid.js): columns, widths and sort stored per page in this browser. Users, Groups, Computers and the AD audit add a tick on the left and a menu button on the right.
   let emptyNow = '';
   let adFailed = ''; // why the open page couldn't be read, until it's read again
   let orgFailed = false; // the Org chart's people couldn't be counted, for the banner
-  // Role (Users, Computers) and Privileged (Groups) show by default since 1.1.205, out of Status and Group type:
-  // put once into a column list someone already chose, keeping the rest of it.
+  // Role (Users, Computers) and Privileged (Groups) are default columns since 1.1.205, split out of Status and Group type: add them once to a column list someone already customised, keeping the rest.
   try {
     for (const [list, key] of [['users', 'role'], ['computers', 'role'], ['groups', 'privileged'], ['dcs', 'current']]) {
       const k = `rabbidlab.ad.cols.${list}`;
@@ -535,7 +524,7 @@
     redraw: () => drawAd(),
   });
   const PAGE_ICON = { users: 'user', groups: 'users', computers: 'laptop', domain: 'shield', dcs: 'server', audit: 'history', recycle: 'trash' };
-  // Domain health's two tabs are two pages: its checks, and its settings on each DC. Both sit under its entry down the left.
+  // Domain health's two tabs are two pages: its checks, and its settings on each DC. Both sit under its entry on the left.
   const HEALTH = ['domain', 'dcs'];
   const healthAsked = {};
   let dwKind = 'all'; // the kind an open On each computer setting was drawn for
@@ -598,9 +587,7 @@
       fld('encryption', 'Kerberos encryption', 'choice', (c) => c.encryption)]],
     ['Membership', [fld('groups', 'Member of group', 'member', IN), fld('memberOf', 'Number of groups', 'number', (c) => (c.groups || []).length)]],
   ];
-  // The filter bar over the list (filter.js, the same for every list): a search, a chip for each column worth filtering
-  // by, saved filters, and the conditions window with the fields above. What's picked stays per page until it's cleared
-  // or the console is opened again.
+  // The filter bar above the list (filter.js, same for every list): search, a chip per filterable column, saved filters, and the conditions dialog with the fields above. Selections are kept per page until cleared or the console is reopened.
   const adBar = R.filter.bar({ el: $('dir-fbar'), store: 'rabbidlab.ad', key: () => adPage, grid: () => adGrid, noun: () => page().noun[1],
     rows: () => (lists[adPage] || []).filter((x) => inView(viewOf(adView), x)), find: (x) => page().find(x), fields: () => AD[adPage].fields || null, redraw: () => drawAd() });
 
@@ -677,8 +664,7 @@
     rows = list.filter((x) => inView(v, x) && test(x));
     viewed = rows; // every row of the view; rows becomes the page of them that is drawn
     drawTabs();
-    // Actions is for the pages that list users, groups, computers and changes. The filter bar and the grid's part of the
-    // list's bar (Group by, the count, Compact or Relaxed) draw themselves.
+    // Actions is for the pages that list users, groups, computers and changes. The filter bar and the grid's part of the list bar (Group by, count, Compact or Relaxed) draw themselves.
     const picks = !!picked[adPage];
     $('dir-act').hidden = !picks;
     adBar.draw();
@@ -716,8 +702,7 @@
     drawBanner();
   };
 
-  // The banner over the directory pages (index.html, #dir-hero): what's open and its numbers. Org chart and the Attribute
-  // browser get their name, what they show, and the counts read so far.
+  // The banner above the directory pages (index.html, #dir-hero): the open page and its numbers. Org chart and Attribute browser get their name, description and the counts loaded so far.
   const HERO_STATS = { users: ['all', 'locked', 'expired', 'inactive'], groups: ['all', 'security', 'privileged', 'empty'], computers: ['all', 'servers', 'workstations', 'stale'],
     domain: ['all', 'off', 'look', 'notes'], dcs: ['all', 'off', 'ok', 'unread'], audit: ['all', 'week', 'day', 'deleted'], recycle: ['all', 'users', 'groups', 'computers'] };
   const stat = (n, label) => `<div><b>${n === null ? '<i class="sk sk-num"></i>' : esc(n.toLocaleString())}</b><span>${esc(label)}</span></div>`;
@@ -760,7 +745,7 @@
       $('dir-stats').innerHTML = ad && !ad.state ? '' : R.dcSettings.stats(list, hk()).map(([v, label]) => stat(v ?? (adFailed ? '—' : null), label)).join('');
       return;
     }
-    // Placeholder numbers while it's read (ad not known yet, or the list not read), dashes if that failed; none when there's no account.
+    // Placeholder numbers while loading (ad not known yet, or the list not loaded), dashes if that failed, none when there is no account.
     $('dir-stats').innerHTML = ad && !ad.state ? '' : HERO_STATS[adPage].map((key) => {
       const v = allViews().find((x) => x.key === key);
       const label = key === 'all' ? p.noun[1].charAt(0).toUpperCase() + p.noun[1].slice(1) : v?.label || key;
@@ -778,7 +763,7 @@
         ad = await R.adInfo(); // the domain's name for the banner, when the page was opened first
         if (R.where()[0] === at) drawHero(at);
       }
-      // The Org chart's read of the people (directory.js) is the Users list's too: counted the same way for the banner.
+      // The Org chart's read of the people (directory.js) is also the Users list's, counted the same way for the banner.
       if (at === 'org' && ad.state && total.users === undefined) total.users = (await R.keep('/api/ad/users', 60000)).users.filter((u) => !u.system).length;
     } catch {
       orgFailed = true;
@@ -786,7 +771,7 @@
     if (R.where()[0] === at) drawHero(at);
   });
 
-  // A line above the table: the Recycle Bin's state and what the audit can say. Domain health's says it in the banner.
+  // A line above the table: the Recycle Bin's state and what the audit can tell. Domain health puts this in the banner.
   const drawBanner = () => {
     const b = $('dir-banner');
     let html = '';
@@ -804,7 +789,7 @@
     b.innerHTML = html;
     b.hidden = !html;
   };
-  // The audit's line: which DCs don't record changes and how to fix that, or whose logs it reads; and how long changes are kept.
+  // The audit's line: which DCs don't record changes and how to fix that, or whose logs it reads, plus the retention period.
   const KEEP = [[30, '30 days'], [90, '90 days'], [365, '1 year']];
   const keepWords = (d) => KEEP.find(([n]) => n === d)?.[1] || `${d} days`;
   const auditBanner = ({ dcs = [], keep, windows, account }) => {
@@ -931,8 +916,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   };
   $('dir-export').addEventListener('click', () => csvOf(adGrid.sorted(viewed), `${adPage}-${adView}`));
-  // Refresh: the open page's list read again from Active Directory (the AD audit reads the Security logs first), with the
-  // flask while it reads.
+  // Refresh: reloads the open page's list from AD (the AD audit reads the Security logs first), with the flask while loading.
   $('dir-refresh').addEventListener('click', () => R.refresh($('dir-refresh'), $('dir-lib'), adPage === 'audit' ? 'Reading Security logs…' : adPage === 'dcs' ? 'Reading each domain controller…' : 'Refreshing Active Directory…', async () => {
     const k = adPage;
     try {
@@ -945,9 +929,9 @@
     drawAd();
     if (R.panel.is('ad')) drawDrawer();
   }));
-  // The open list read again as Refresh does, without the flask; slower for the lists that cost more LDAP searches.
+  // Reloads the open list like Refresh, without the flask. Slower for lists that cost more LDAP searches.
   const EVERY = { users: 30000, computers: 30000, groups: 60000, audit: 60000, recycle: 60000, domain: 300000, dcs: 300000 };
-  // Re-check on On each DC: those DCs read again (every DC when none are named), with the flask, then the list and panel.
+  // Re-check on On each DC: re-reads those DCs (all if none named), with the flask, then redraws the list and panel.
   const recheckDcs = (names) => R.refresh($('dir-refresh'), $('dir-lib'), names ? `Reading ${names.length === 1 ? names[0] : `${names.length} domain controllers`}…` : 'Reading each domain controller…', async () => {
     try {
       lists.dcs = await AD.dcs.load(true, names);
@@ -985,7 +969,7 @@
     },
     areas: () => [$('dir-table')],
   });
-  // Offboarding: the column and the open panel draw again when someone's stages change, and a stage that ran reads the list again.
+  // Offboarding: the column and the open panel redraw when someone's stages change, and a stage that ran reloads the list.
   R.offboard?.onChange(() => {
     if (adPage === 'users' && lists.users) drawAd();
     if (R.panel.is('ad') && dw.kind === 'users') drawDrawer();
@@ -998,7 +982,7 @@
   });
   // Alerts added or changed (alerts-page.js): the open user's Alerts tab shows it.
   document.addEventListener('rabbidlab:alerts', () => { if (R.panel.is('ad')) drawDrawer(); });
-  // A change undone anywhere: the open list is read again now, and the other pages, a group's members and the attributes when shown.
+  // A change undone anywhere: reload the open list now, plus the other pages, a group's members and the attributes when shown.
   document.addEventListener('rabbidlab:undone', () => {
     Object.keys(lists).filter((k) => k !== adPage).forEach((k) => delete lists[k]);
     dw.membersFor = '';
@@ -1006,7 +990,7 @@
     if (hist.for) loadHistory({ dn: hist.for }); // its Undo turns into Undone
     adLive.now();
   });
-  // Domain health's dot from the start: its checks are read in the background once signed in, not only when it's opened.
+  // Domain health's dot from the start: its checks are loaded in the background after sign-in, not only when opened.
   document.addEventListener('rabbidlab:me', () => {
     if (!can('ad.view') || lists.domain) return;
     R.get('/api/ad/domain').then((list) => {
@@ -1016,7 +1000,7 @@
     }).catch(() => {}); // not set up, or a role that covers part of the domain: no dot
   });
 
-  // --- The side panel's helpers ---------------------------------------------------------------------------------------
+  // --- Side panel helpers ---
 
   // Local accounts close their panel when the list changes under it.
   const KIND_PIC = { user: 'user', group: 'users', computer: 'laptop', other: 'user' };
@@ -1035,8 +1019,7 @@
     const row = e.target.closest('[data-i]');
     if (row) openRow(Number(row.dataset.i), row);
   });
-  // Every row opens in the side panel (R.panel).
-  // Clicking the row that's open closes it; another row opens in its place.
+  // Every row opens in the side panel (R.panel). Clicking the open row closes it; another row replaces it.
   const openRow = (i) => (R.panel.shows('ad', `${adPage}:${keyOf(rows[i])}`) ? R.panel.close() : openDrawer(adPage, rows[i]));
   $('dir-table').addEventListener('keydown', (e) => {
     const row = e.target.closest('[data-i]');
@@ -1046,15 +1029,12 @@
     }
   });
 
-  // --- Users, groups and computers: ticked ones, and one menu of what can be done to them ---------------------------
-  // A row's ⋯ or a right-click opens it for that row, or for every selected row when it's one of them; Actions over the
-  // list opens it for the selected ones. Its categories open to the side. Changes go one at a time, and what this can't
-  // change is left out: protected and built-in accounts, built-in groups and domain controllers.
+  // --- Users, groups and computers: ticked rows, and one menu of what can be done to them ---
+  // A row's menu button or right-click opens it for that row, or for the selection if the row is part of it. Changes run one at a time. Protected and built-in accounts, built-in groups and DCs are left out.
 
   const CMD_W = 250;
   const nameOf = (x) => x.name || x.username;
-  // Everything goes to Active Directory, which refuses what the service account may not do. A few things are never sent:
-  // Rabbid Lab's own account keeps its password and sign-in, domain controllers stay put, built-in groups aren't deleted.
+  // Everything is sent to AD, which refuses what the service account can't do. A few things are never sent: Rabbid Lab's own account keeps its password and sign-in, DCs stay put, built-in groups aren't deleted.
   const mayChange = () => true;
   const SIGN_IN = ['enable', 'disable', 'password', 'flag-on', 'flag-off', 'expiry', 'expiry-clear', 'delete'];
   const blocked = (k, x) => new Set(k === 'users' && x.service ? SIGN_IN : k === 'computers' && x.controller ? ['enable', 'disable', 'move', 'delete']
@@ -1101,10 +1081,7 @@
     openCmd(menuObjs(rows[Number(row.dataset.i)]), e.clientX || r.left + 40, e.clientY || r.bottom);
   });
 
-  // The menu: Properties, then a category for each kind of change, More, and Delete. Only what applies is listed; for
-  // several, an item says how many of them it applies to.
-  // What each change takes: resetting passwords, turning accounts off and on, or group membership. Anything else is
-  // editing (ad.change); looking, copying and exporting take nothing more, and Delete is checked where it's listed.
+  // The menu: Properties, a category per kind of change, More, and Delete. Only what applies is listed. NEEDS maps each change to its permission; anything else is editing (ad.change). Viewing, copying and exporting need nothing more.
   const NEEDS = { password: 'ad.password', unlock: 'ad.password', 'flag-on:mustchange': 'ad.password', 'flag-off:mustchange': 'ad.password',
     enable: 'ad.enable', disable: 'ad.enable',
     'groups-add': 'ad.groups', 'groups-remove': 'ad.groups', 'groups-remove-all': 'ad.groups', 'groups-copy': 'ad.groups', 'groups-copy-to': 'ad.groups',
@@ -1239,7 +1216,7 @@
     m.style.setProperty('top', `${Math.max(8, y + h > innerHeight - 8 ? innerHeight - h - 8 : y)}px`);
     m.querySelector('.am-link:not(:disabled)')?.focus({ preventScroll: true });
   };
-  // A category's items open beside it: to the right, or to the left where the window ends, and up where it's short.
+  // A category's items open beside it: right, or left at the window edge, and upward when there is no room below.
   const openFly = (sub) => {
     $('cmd-menu').querySelectorAll('.cmd-sub.open').forEach((s) => {
       if (s === sub) return;
@@ -1294,8 +1271,7 @@
     }
   });
 
-  // Each one in turn under the flask; then the list is read again and a toast says how it went. Gives back what each
-  // that worked answered.
+  // Runs each one in turn under the flask, then reloads the list and shows a toast with the result. Returns what each successful one answered.
   const each = async (k, xs, doing, done, work, { gone = false } = {}) => {
     if (!xs.length) {
       if (R.panel.is('ad')) drawDrawer(); // a switch flipped for nothing goes back
@@ -1535,8 +1511,7 @@
     each('users', expFor, 'Setting account expiration', `${whoOf(expFor, 'users')} ${expFor.length === 1 ? 'expires' : 'expire'} at the end of ${day(`${date}T12:00`)}.`, (u) => post(u, '/expiry', { date }));
   });
 
-  // Edit properties: one's details, or for several only what's typed (blank leaves each as it is). Each field is for
-  // the kinds listed beside it; data-one fields are for one at a time.
+  // Edit properties: one object's details, or for several only what is typed (blank leaves each as is). Each field applies to the kinds listed beside it; data-one fields are single-object only.
   const UED = [['first', 'first', 'first', 'users'], ['last', 'last', 'last', 'users'], ['display', 'name', 'display', 'users'],
     ['description', 'description', 'description', 'users groups computers'], ['jobtitle', 'title', 'title', 'users'], ['department', 'department', 'department', 'users'],
     ['company', 'company', 'company', 'users'], ['office', 'office', 'office', 'users'], ['email', 'email', 'email', 'users groups'], ['phone', 'phone', 'phone', 'users'],
@@ -1636,8 +1611,7 @@
     each(k, to, 'Moving', `Moved ${whoOf(to, k)} to ${where}.`, (x) => moveOf(k, x, ou));
   });
 
-  // One window for picking, as NorthStack AD has it: every one there is in a list with a tick each, a box to find in
-  // it, Tick all shown, and how many are ticked. One: ticking one clears the others.
+  // One picker dialog: everything in a list with a tick each, a find box, Tick all shown, and the ticked count. One: ticking one clears the others.
   const KIND_OF = { users: 'user', groups: 'group', computers: 'computer' };
   const PK_ICON = { user: 'user', group: 'users', computer: 'laptop', other: 'user' };
   const PK_TAG = { user: 'User', group: 'Group', computer: 'Computer' };
@@ -1734,10 +1708,8 @@
     if (chosen.length) pk.go(chosen);
   });
 
-  // --- The panel from the right: one user, group or computer -------------------------------------------------------
-  // Clicking a row opens it beside the list, as the Microsoft 365 and Entra admin centers do: who or what it is, its
-  // status, the everyday actions (More has the rest), and tabs for its details and its groups (a group's members too).
-  // Each section has its own actions, and settings are switches. The list stays usable: another row opens in it.
+  // --- The side panel: one user, group or computer ---
+  // Clicking a row opens it beside the list: who or what it is, its status, the common actions (More has the rest), and tabs for details and groups (a group's members too). Each section has its own actions and settings are switches. The list stays usable; another row replaces it.
 
   const dw = { kind: '', key: '', tab: 'overview', members: null, membersFor: '', picks: new Set(), attrs: { for: '', obj: null, find: '', all: false } };
   const dwObj = () => (lists[dw.kind] || []).find((x) => String(AD[dw.kind].key(x)) === dw.key);
@@ -1768,8 +1740,7 @@
     // What else it is, beside its status in the strip below.
     const status = k === 'users' ? (x.protected ? badge('Privileged', 'amber') : '') + (x.service ? chip(R.app(), 'ember') : '')
       : k === 'computers' ? (x.controller ? chip('Domain controller', 'muted') : '') + (server(x) ? chip('Server', 'muted') : '') : x.protected ? badge('Privileged', 'amber') : '';
-    // Edit first (grey with why when this role can't), then the thing done most beside it (unlocking, when it's locked
-    // out); Actions opens the whole menu.
+    // Edit first (greyed with a reason when this role can't), then the most likely action beside it (Unlock when locked out). Actions opens the full menu.
     const what = k === 'users' ? 'user' : k === 'groups' ? 'group' : 'computer';
     const edit = dwNot.has('edit') ? '' : R.editButton('data-dw-cmd="edit"', may('edit') ? '' : `Your role can't edit this ${what}`);
     const main = !anyChange() ? '' : k === 'users' ? (x.locked ? qa('unlock', 'unlock', 'Unlock', 'small') : qa('password', 'key', 'Reset password', 'small'))
@@ -1825,7 +1796,7 @@
       + `<p class="hint dw-dn">${esc(x.dn)}</p>`;
   };
 
-  // Ticks on the panel's Member of and Members lists, like every list: tick some (or all), then Remove with the count.
+  // Ticks on the panel's Member of and Members lists, like every list: tick some or all, then Remove with the count.
   const dwPicked = (dn) => [...dw.picks].some((d) => same(d, dn));
   const dwTick = (dn, name) => `<label class="tk"><input type="checkbox" data-dw-pick="${esc(dn)}"${dwPicked(dn) ? ' checked' : ''} aria-label="Select ${esc(name)}"></label>`;
   const dwTickAll = (dns) => {
@@ -1848,8 +1819,7 @@
         : `<p class="muted dw-empty">${k === 'users' ? 'Domain Users (primary group) only.' : k === 'computers' ? 'Domain Computers (primary group) only.' : 'Not a member of any groups.'}</p>`)
       + '</section>';
   };
-  // Attributes: everything the account has in Active Directory, as ADSI Edit shows it (/api/ad/object), read as the
-  // panel opens. Find, Show empty, Export, and each row's menu (directory.js: Copy, Edit…, Clear) as in the Attribute browser.
+  // Attributes: everything the object has in AD, as ADSI Edit shows it (/api/ad/object), loaded when the panel opens. Find, Show empty, Export, and each row's menu (directory.js: Copy, Edit, Clear) as in the Attribute browser.
   const loadAttrs = (x) => {
     const dn = x.dn;
     dw.attrs = { ...dw.attrs, for: dn, obj: null };
@@ -1889,7 +1859,7 @@
       rowClass: (a) => (a.set ? '' : 'unset'),
     }).draw(rows);
   };
-  // The menu's Edit… and Clear save through directory.js, then the account is read again so every tab shows the change.
+  // The menu's Edit and Clear save through directory.js, then the object is reloaded so every tab shows the change.
   const attrTarget = (k, x) => ({
     get: () => dw.attrs.obj,
     set: (o) => { dw.attrs.obj = o; },
@@ -1928,8 +1898,7 @@
       + `${change ? `<span class="dw-sec-do">${ticks ? dwRemove() : ''}<button type="button" class="small" data-dw-cmd="members-add">${svg('user-plus')}Add members</button></span>` : ''}</div>${body}</section>`;
   };
 
-  // A domain setting: how it is, what's recommended and why, and changing it here (signed in as a domain admin for it,
-  // not saved), or how it's changed when that's done somewhere else.
+  // A domain setting: its value, the recommendation and why, and changing it here (as a domain admin for that change, not stored), or how to change it elsewhere.
   let dwsUser = '';
   const DWS_POLICY = ['length', 'complex', 'reversible', 'history', 'maxage', 'minage', 'lockout', 'duration'];
   const dwsLink = (key) => (key === 'recycle' ? `<a class="dw-link" href="#ad/recycle">${svg('trash')}Recycle Bin</a>`
@@ -2046,8 +2015,7 @@
   const dwTop = (icon, name, sub, status) => `<div class="dw-head"><span class="pic dw-pic">${svg(icon)}</span><div class="dw-name"><h2 id="dw-title">${esc(name)}</h2>`
     + `${sub ? `<p>${esc(sub)}</p>` : ''}</div>${closeX}</div><div class="dw-status">${status}</div>`;
   const PAGE_OF = { user: 'users', group: 'groups', computer: 'computers' };
-  // An AD audit row: the old value over the new one in full, every value on its own line, the operation's other changes,
-  // and the Security event that recorded it (or why there is none).
+  // An AD audit row: old value above new in full, each value on its own line, the operation's other changes, and the Security event that recorded it (or why there is none).
   const EVENT_SAYS = { 5136: 'A directory service object was modified.', 5137: 'A directory service object was created.', 5138: 'A directory service object was undeleted.',
     5139: 'A directory service object was moved.', 5141: 'A directory service object was deleted.' };
   const dwSide = (label, vs, missing, cls) => `<div class="dir-ba ${cls}"><span class="l">${label}</span><div class="v">${vs == null ? `<span class="muted">${esc(missing)}</span>`
@@ -2103,8 +2071,8 @@
       R.busy($('dw-body'), '');
     }
   };
-  // --- History: one user's, group's or computer's changes (/api/ad/history), a timeline of its operations -----------
-  // Read as the panel opens, so the tab says how many, and again when the panel is drawn a minute or more later.
+  // --- History: one user's, group's or computer's changes (/api/ad/history), as a timeline of operations ---
+  // Loaded when the panel opens, so the tab shows the count, and again when the panel is redrawn a minute or more later.
   const hist = { for: '', rows: null, error: '', at: 0, keep: 90 };
   const loadHistory = (x) => {
     const dn = x.dn;
@@ -2262,8 +2230,7 @@
   };
   // The side panel (R.panel, console.js) closes itself on Esc, its × and leaving the page; this marks the row.
   R.panel.el.addEventListener('close', markOpenRow);
-  // Attributes: Find and Show empty narrow the grid only, so the box keeps its focus; a right-click on a row opens its menu.
-  // On each DC: Find and Group by site redraw only the list of DCs, so the box keeps its focus.
+  // Attributes: Find and Show empty only filter the grid, so the input keeps focus; right-click on a row opens its menu. On each DC: Find and Group by site only redraw the DC list, so the input keeps focus.
   R.panel.el.addEventListener('input', (e) => {
     const x = R.panel.is('ad') && dw.kind === 'dcs' && dwObj();
     if (x) R.dcSettings.input(e, x, lists.dcs, hk());
@@ -2392,11 +2359,11 @@
     }
   });
 
-  // --- Windows accounts on a computer: the New account and password windows, for its Accounts tab on Devices (accounts.js) --
+  // --- Windows accounts on a computer: the New account and password dialogs for its Accounts tab on Devices (accounts.js) ---
 
   let pcTarget = null; // { id, name, server, groups, done } of the computer a new account is for
 
-  // --- Dialogs: a password, and showing a password once ---------------------------------------------------------------
+  // --- Dialogs: a password, and showing a password once ---
 
   const pwMode = (seg, input) => {
     $(seg).addEventListener('click', (e) => {
@@ -2478,7 +2445,7 @@
     }
   });
 
-  // --- A new user (AD) or account (one computer) ----------------------------------------------------------------------
+  // --- A new user (AD) or account (one computer) ---
 
   let joining = [];
   let edited = {};
@@ -2658,9 +2625,8 @@
     }
   });
 
-  // --- Picking an OU: Browse… beside an OU list ----------------------------------------------------------------------
-  // The list's own options are the OUs, shown as a rail like Settings: an OU with OUs inside has the flask and opens
-  // under itself when picked. The one picked is described beside it, and Use this OU puts it back in the list.
+  // --- Picking an OU: Browse next to an OU list ---
+  // The select's options are the OUs, shown as a rail like Settings: an OU with child OUs has the flask and expands when picked. The selected one is described beside it, and Use this OU puts it back in the select.
 
   const FLASK = '<svg class="all-flask" viewBox="0 0 24 24" aria-hidden="true"><path class="liquid" d="M6.6 15.2h10.8l2 3.2A1.7 1.7 0 0 1 17.9 21H6.1a1.7 1.7 0 0 1-1.5-2.6z"/><path d="M9 3h6M10 3v6.2L4.6 18.4A1.7 1.7 0 0 0 6.1 21h11.8a1.7 1.7 0 0 0 1.5-2.6L14 9.2V3"/></svg>';
   const dnParent = (dn) => { const m = String(dn).match(/^(?:[^,\\]|\\.)*,(.*)$/); return m ? m[1] : ''; };
@@ -2703,7 +2669,7 @@
   const lookInside = async (dn) => {
     inPlace.set(dn.toLowerCase(), { loading: true });
     try {
-      // While the service account is being set up there isn't one to read with yet: the login typed there reads it (not saved).
+      // During service account setup there is no account to read with yet: the login typed there is used (not stored).
       const r = pick.select?.id?.startsWith('dset-')
         ? await R.send('/api/ad/look/browse', { domain: $('dset-domain').value.trim(), username: $('dset-user').value.trim(), password: $('dset-password').value, dn })
         : await R.get(`/api/ad/browse?dn=${encodeURIComponent(dn)}`);
@@ -2801,11 +2767,8 @@
   $('oupick-use').addEventListener('click', usePick);
   ['oupick-cancel', 'oupick-x'].forEach((id) => $(id).addEventListener('click', () => $('oupick-dialog').close()));
 
-  // --- Setting up Rabbid Lab's AD account: one window, two kinds ------------------------------------------------------
-  // Delegated: svc-rabbidlab, with rights only in the OUs picked. Domain admin: svc-rabbidlab-admin, which Rabbid Lab
-  // makes and whose password it changes itself, or a domain admin that's there already. The questions under the kinds
-  // answer for the one picked. A domain admin's sign-in makes the account and isn't kept. Change… opens it on the kind
-  // in use, to switch to the other.
+  // --- Setting up Rabbid Lab's AD account: one dialog, two kinds ---
+  // Delegated: svc-rabbidlab, with rights only in the chosen OUs. Domain admin: svc-rabbidlab-admin, which Rabbid Lab creates and rotates, or an existing domain admin. The domain admin sign-in that creates the account isn't stored.
 
   let look = null; // what the sign-in read: the domain, its base DN and where accounts go
   const sa = { mode: 'setup', kind: 'delegated', how: 'make', open: new Set(['what']), test: null };
@@ -2893,7 +2856,7 @@
     $('dset-go').disabled = inUse || unticked;
     $('dset-go').innerHTML = `${svg('check')}${esc(cur && !inUse && cur.kind !== sa.kind ? `Switch to ${SA_KINDS[sa.kind]}` : have ? 'Use this domain admin account' : `Create ${saName() || 'the account'}`)}`;
   };
-  // The OUs a delegated account can be given. This server reads them before anyone signs in, where it can; the sign-in reads them otherwise.
+  // The OUs a delegated account can be given. The server reads them before anyone signs in where it can; otherwise the sign-in reads them.
   const saScopes = (list, baseDn, domain) => {
     const was = $('dset-scope').value;
     $('dset-scope').innerHTML = `<option value="${esc(baseDn)}">Entire domain (${esc(domain)})</option>`
@@ -2912,7 +2875,7 @@
     }
     if (n === scopeAsk && !look) saScopes(list, domain.split('.').map((p) => `DC=${p}`).join(','), domain);
   };
-  // Set it up, from any page that needs Rabbid Lab's AD account; or change it (Settings), which opens on the kind in use.
+  // Set it up, from any page that needs Rabbid Lab's AD account, or change it (Settings), which opens on the kind in use.
   const openSetup = (domain, mode = 'setup') => {
     const cur = mode === 'change' ? saState() : null;
     Object.assign(sa, { mode: cur ? 'change' : 'setup', kind: cur?.kind === 'admin' ? 'admin' : 'delegated', how: cur?.kind === 'admin' && !cur.made ? 'have' : 'make', open: new Set(['what']), test: null });
@@ -2931,8 +2894,7 @@
     $('dset-dialog').scrollTop = 0;
     saReadScopes();
   };
-  // The card each Active Directory page shows until the service account is set up (directory.js draws it too).
-  // No service account yet: Active Directory's pages wait under a cover, with what to do in the middle of it.
+  // The card each Active Directory page shows until the service account is set up (directory.js draws it too): the pages sit under a cover with what to do in the middle.
   const setupCard = (el, info) => {
     const allowed = can('ad.connect');
     const card = (title, text, acts) => `<div class="dgate-card"><span class="big-ic ember">${svg('key')}</span><div class="ustatus-text"><b>${esc(title)}</b>`
@@ -2942,7 +2904,7 @@
       el.innerHTML = card('This server is not joined to a domain', allowed ? 'Connect a domain to manage it here.' : 'No domain is connected.',
         allowed ? '<button type="button" class="primary" data-setup>Connect a domain</button>' : '');
     } else {
-      // Not now: read-only as this server for the whole server, which only people who can set up the account may choose and see.
+      // Not now: read-only mode as the computer account for the whole server. Only people who can set up the account can choose it and see it.
       el.innerHTML = card('Set up the service account', allowed ? `${R.app()} makes all changes in ${info.domain} as this account.` : 'An admin with permission to set up the service account must do this first.',
         (allowed ? '<button type="button" class="primary" data-setup>Set up</button>' : '') + (allowed && info.canRead ? '<button type="button" data-not-now>Not now</button>' : ''));
     }
@@ -2951,8 +2913,7 @@
     el.querySelector('[data-not-now]')?.addEventListener('click', () => readOnly(true));
   };
   R.adSetupCard = setupCard;
-  // Another page asks for a user, group or computer (the org chart, Ctrl+K search): its list, with it open. page is users,
-  // groups or computers; key is what that list keys rows by (username, DN or name).
+  // Another page asks for a user, group or computer (org chart, Ctrl+K search): open its list with that row open. page: users, groups or computers. key: what that list keys rows by (username, DN or name).
   let wanted = null;
   const openWantedAd = () => {
     if (!wanted || adPage !== wanted.page || !lists[adPage]) return;
@@ -2972,7 +2933,7 @@
       setTimeout(look, 60);
     } else if (then) runCmd(then, adPage, [x]);
   };
-  // What Search needs before it offers something: whether this role may do it, and the object when its list is read.
+  // What Search needs before offering something: whether this role can do it, and the object once its list is loaded.
   R.adMay = (cmd) => may(cmd);
   R.adPeek = (page, key) => (lists[page] || []).find((v) => same(AD[page].key(v), key)) || null;
   R.adOpen = (page, key, then = '') => {
@@ -3057,8 +3018,7 @@
     }
     saResult();
   });
-  // Use an existing account: type it, or pick it from AD as you type. AD is read as this server's own computer account,
-  // so no login is needed for the list; with nothing typed it shows the ones that look like service accounts.
+  // Use an existing account: type it, or pick from AD as you type. AD is read as the server's computer account, so no login is needed. With nothing typed it lists accounts that look like service accounts.
   let acctTimer = 0;
   let acctAsk = 0;
   let acctHits = [];
@@ -3098,8 +3058,7 @@
     $('dset-password').focus();
   });
 
-  // Browse… beside the box: the OUs down the left, as Pick an OU shows them, and the accounts in the one picked on
-  // the right; Find an account looks across the domain. Read as this server, like the list under the box.
+  // Browse next to the input: OUs down the left (as in Pick an OU) and the accounts in the selected one on the right. Find an account searches the whole domain. Read as the computer account, like the list under the input.
   const ap = { places: [], nodes: [], at: '', sel: '', find: '', got: new Map() };
   const apDomain = () => $('dset-domain').value.trim();
   const apKids = (dn) => ap.nodes.filter((n) => same(n.parent, dn));
@@ -3254,7 +3213,7 @@
     }
   });
 
-  // Settings, Active Directory: the service account, how it's doing, where new accounts go, and disconnecting it. The gear opens it.
+  // Settings > Active Directory: the service account, its health, default OUs for new accounts, and disconnecting it. The gear opens it.
   $('dir-settings').addEventListener('click', () => { location.hash = '#settings/ad'; });
   // How its sign-in can fail, and the button that fixes each.
   const BROKEN = {
@@ -3438,7 +3397,7 @@
       }, { type: s.account });
   });
 
-  // --- Showing the pages -------------------------------------------------------------------------------------------
+  // --- Showing the pages ---
 
   const refreshAd = async (fresh) => {
     const [, , rest] = R.where();
@@ -3446,9 +3405,7 @@
     adView = viewOf(rest[1]).key;
     adFailed = '';
     if (fresh) delete lists[adPage]; // read again below, so it's loading until then
-    // The placeholder rows straight away, every time a list has to be read, while the domain is looked at too. The
-    // setup card takes their place when there's no account. This page's tabs, views and bars, with no counts yet,
-    // not the last page's.
+    // Show placeholder rows at once whenever a list has to be loaded, while the domain is checked too. The setup card replaces them when there is no account. Draw this page's tabs, views and bars without counts, not the previous page's.
     if (fresh || !ad || !lists[adPage]) {
       $('dir-lib').hidden = false;
       R.skeleton($('dir-table'), 'rows', 8);

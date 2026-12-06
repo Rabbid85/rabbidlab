@@ -2,10 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The Microsoft cloud pages: the connection (MicrosoftCloud.cs), then read-only lists for Entra ID, Exchange, Microsoft
-/// 365 and Azure, each shaped for the page's grid. Seeing them takes View Microsoft cloud; connecting takes its own permission.
-/// </summary>
+/// <summary>Microsoft cloud pages: the connection (MicrosoftCloud.cs), then read-only lists for Entra ID, Exchange, Microsoft 365 and Azure, shaped for the grid. Needs View Microsoft cloud; connecting has its own permission.</summary>
 public static class CloudApi
 {
     public static void MapCloudApi(this WebApplication app)
@@ -28,7 +25,7 @@ public static class CloudApi
             });
         });
 
-        // Starts Microsoft's device sign-in. The person who connects signs in at Microsoft with a Global Administrator account.
+        // Starts Microsoft's device-code sign-in. The person connecting signs in at Microsoft as a Global Administrator.
         app.MapPost("/api/cloud/connect", async (HttpContext context, MicrosoftCloud cloud, Confirmations confirm, ActivityLog log) =>
         {
             if ((Access.RefuseUnless(context, Permissions.CloudConnect) ?? confirm.Refuse(context)) is { } refused)

@@ -5,18 +5,15 @@
   --accent: #E8542F; --accent-line: #FF6A45; --accent-hover: #FF7452; --accent-soft: #FF8A3D;
   --ok: #5FD4A0; --red: #FF6B7D; --amber: #F2BE6B;
   --ember: linear-gradient(90deg, #FF8A3D, #E8542F); /* primary buttons, switches that are on, progress bars */
-  /* The banner's squares and its second glow, from the accent: with Ember the orange, amber, purple and green they always were. */
+  /* Banner squares and second glow, derived from the accent. With Ember they are the original orange, amber, purple and green. */
   --tile-a: var(--accent); --tile-b: var(--accent-soft); --tile-c: hsl(from var(--accent-soft) calc(h + 15) s l);
   --tile-d: hsl(from var(--accent) calc(h + 270) s l); --tile-e: hsl(from var(--accent) calc(h + 140) calc(s * .7) l);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
-/* The window itself never scrolls: the top bar and the rail stay put and only the page area (.main) scrolls, so nothing gets
-   narrower or wider when a scroll bar comes or goes, and a short page has no empty strip down its right edge. */
+/* The window never scrolls: the top bar and rail stay put and only .main scrolls, so nothing changes width when a scroll bar appears and short pages have no empty strip on the right. */
 body { background: var(--night); color: var(--text); font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; position: relative; }
-/* A box the browser filled in (a saved name, address or password) keeps its own dark look: the browser's white or blue
-   fill never comes in (the long transition holds it back) and the text stays light. Every page loads this file; the
-   !important beats a box's own transition (signin.css has one), which would let the fill back in. */
+/* Autofilled inputs keep the dark look: the long transition holds off the browser's white or blue fill and the text stays light. !important beats an input's own transition (signin.css has one). */
 input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus, input:-webkit-autofill:active,
 textarea:-webkit-autofill, textarea:-webkit-autofill:hover, textarea:-webkit-autofill:focus, select:-webkit-autofill, select:-webkit-autofill:focus {
   -webkit-text-fill-color: var(--text) !important; caret-color: var(--text); transition: background-color 600000s 0s, color 600000s 0s !important;
@@ -82,18 +79,14 @@ body.app.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 .backlink:hover span { text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 700px) { .page { padding: 22px 18px 20px; } }
 
-/* Settings, on the section layout (see .dnav). A page: its big title and what it's for, then its sections one under another,
-   like Discord: each with its title, its settings as plain rows (name and help on the left, the value or control on the right),
-   a line between sections. Sizes step down: page, section, setting. */
+/* Settings, on the section layout (see .dnav). A page is a big title and description, then sections stacked like Discord: title, settings as plain rows (name and help left, control right), a line between sections. */
 .set-area .sub { max-width: 860px; }
 .layout-wide .set-area .sub { max-width: none; }
 .sub > .sub-head { margin-bottom: 26px; padding: 0 2px 16px; border-bottom: 1px solid var(--line); }
 .sub-head h2 { margin: 0; font: 800 26px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.01em; color: #fff; }
 .sub-head p { margin: 6px 0 0; color: #B4B8C8; font-size: 14px; }
 .ds-sec + .ds-sec { margin-top: 26px; padding-top: 26px; border-top: 1px solid var(--line); }
-/* Each section is its own panel, one under another, with a line between its settings, so a page reads as groups rather than
-   one long run of text. Help wraps at a readable width, and on Full width a section of settings stays narrow enough that
-   each control sits near its name (sections that hold a list keep the whole width). */
+/* Each section is its own panel with a line between settings. Help text wraps at a readable width, and on Full width a settings section stays narrow so controls sit near their names (list sections keep the full width). */
 .set-area .ds-sec { padding: 18px 22px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
 .set-area .ds-sec + .ds-sec { margin-top: 16px; padding-top: 18px; border-top: 1px solid var(--line); }
 .set-area .ds-row + .ds-row { border-top: 1px solid var(--line); }
@@ -103,7 +96,7 @@ body.app.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 .ds-h.danger { color: var(--red); }
 .ds-h.has-reset { display: flex; align-items: center; }
 .ds-h.has-reset .ds-btn { margin-left: auto; font: 600 14px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
-/* Two buttons joined into one, split by a line (Toasts: Show a test and Reset; Console address: Download and Copy). */
+/* Two buttons joined with a divider (Toasts: Show a test and Reset; Console address: Download and Copy). */
 .ds-pair { display: inline-flex; margin-left: auto; border-radius: 8px; background: #23263A; }
 .ds-pair .ds-btn, .ds-h.has-reset .ds-pair .ds-btn { margin-left: 0; background: none; }
 .ds-pair .ds-btn:first-child { border-radius: 8px 0 0 8px; }
@@ -139,7 +132,7 @@ body.app.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 .ds-sec .uinstall { margin: 8px 0 6px; }
 .set-area .about-text { max-height: none; margin: 6px 0 0; }
 .set-none { margin: 14px 0 0 12px; }
-/* Appearance: the lab's name, icon and accent; and Layout and Sidebar as little drawings, the one in use outlined. */
+/* Appearance: lab name, icon and accent, plus Layout and Sidebar as thumbnails with the active one outlined. */
 .ds-input { width: 260px; max-width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: #0C0E17; color: var(--title); font: inherit; font-size: 14px; }
 .ds-input:focus { border-color: var(--accent-line); outline: 0; }
 .ds-l > .br-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -161,7 +154,7 @@ body.app.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 .ds-sw.custom { overflow: hidden; background: conic-gradient(#FF6B7D, #F2BE6B, #5FD4A0, #3CC7C7, #6FA8FF, #B07CE8, #FF6B7D); }
 .ds-sw.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .ds-sw:disabled, .ds-sw.custom.off { opacity: .45; cursor: default; }
-/* Appearance: every row's controls in the same two slots, a 300px control then an 80px Reset, so they line up down the page. */
+/* Appearance rows: a 300px control then an 80px Reset in every row, so they line up. */
 .ap-rows .ds-r { display: grid; grid-template-columns: minmax(0, 300px) 80px; gap: 14px; align-items: center; }
 .ap-rows .ds-r .ds-btn { min-width: 0; }
 .ap-rows .ds-r > :first-child { grid-column: 1; }
@@ -171,7 +164,7 @@ body.app.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 /* Sign-in page: the background picked, moving in a little window under the list (backdrop.js). */
 .br-bg-preview { grid-column: 1; display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--night); }
 .ds-row:has(.br-bg-preview) { align-items: flex-start; }
-/* Appearance, Theme: a little drawing of each (its colours set by console.js, so no theme turns them), the one in use outlined. */
+/* Appearance > Theme: a thumbnail per theme (colours set by console.js so no theme transforms them), active one outlined. */
 .ap-rows .ds-r:has(.ap-themes) { grid-template-columns: minmax(0, 394px); }
 .ap-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
 .ap-th { display: grid; gap: 6px; padding: 6px 6px 8px; border: 1px solid var(--line-strong); border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; text-align: left; cursor: pointer; }
@@ -201,7 +194,7 @@ body.app.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
   .ds-r { max-width: none; justify-content: flex-start; }
 }
 /* Everything in the bar is the same height, 36px. */
-/* Settings, Activity log: the bar that narrows it, the day headings, and a row per change (a run of the same one folded). */
+/* Settings > Activity log: the filter bar, day headings, and a row per change (repeats folded). */
 .al-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; }
 .al-tools .al-find { flex: 1 1 190px; min-width: 170px; height: 36px; margin: 0; }
 .al-tools select { height: 36px; max-width: 150px; text-overflow: ellipsis; padding-left: 12px; border: 1px solid var(--line-strong); border-radius: 8px; background-color: #0C0E17; color: var(--title); font: inherit; font-size: 13.5px; }
@@ -304,11 +297,9 @@ body.app.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 @keyframes flask-fizz { 0% { transform: translateY(4px); opacity: 0; } 35% { opacity: 1; } 100% { transform: translateY(-6px); opacity: 0; } }
 @keyframes flask-pop { 0% { transform: translateY(6px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-7px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .flask * { animation: none; } }
-/* Starting: nothing of the console shows (top bar, rail or page) until sign-in has answered and the page has what it shows,
-   so a reload, however quick, never shows it half built: just the plain background, then all of it at once. */
+/* Booting: hide the whole console (top bar, rail, page) until sign-in has answered and the page has its data, so a reload never shows it half built. */
 body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { visibility: hidden; }
-/* The opening screen (console.js boot). Full screen: the lab's name under the flask, which fills as the first reads come
-   back, over the whole window. After an update, the new version's first note under it. */
+/* Opening screen (console.js boot), full screen: the lab's name under the flask, which fills as the first reads return. After an update, the new version's first note under it. */
 .boot { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; padding: 24px; overflow: hidden; text-align: center;
   background: radial-gradient(48% 70% at 88% 4%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), radial-gradient(40% 60% at 70% 100%, rgba(158, 89, 207, .10), transparent 70%), var(--night);
   transition: opacity .45s ease; }
@@ -325,9 +316,7 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-dots { display: flex; gap: 6px; margin-top: 12px; }
 .boot-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); transition: background .3s ease, box-shadow .3s ease; }
 .boot-dots i.on { background: var(--accent-line); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 70%, transparent); }
-/* In a window (Settings, Appearance, Opening screen: Squares or Small window): the window in the style engine's
-   boot part (Style, Opening screen), over the sign-in background (a backdrop canvas) or the plain page. It pops in where
-   it sits, growing a little as it comes, as the sign-in page's windows do, and fades out. */
+/* Opening screen in a window (Settings > Appearance > Opening screen: Squares or Small window): styled by the style engine's boot part, over the sign-in background or the plain page. Pops in and fades out like the sign-in page's windows. */
 .boot.win { background: var(--night); }
 .boot.win::before { display: none; }
 .boot-bg { position: absolute !important; inset: 0; width: 100%; height: 100%; }
@@ -338,8 +327,7 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 @media (prefers-reduced-motion: reduce) { .boot.win .boot-box { animation-name: boot-fade; } }
 .boot-box { display: grid; justify-items: center; width: min(380px, calc(100vw - 32px)); padding: 30px 36px 26px; border: 1px solid var(--sty-boot-edge, var(--line-strong)); border-radius: 20px;
   background: var(--sty-boot-bg, #11131D); backdrop-filter: var(--sty-boot-blur, none); }
-/* Connection lost (console.js lost) keeps the window with rows: the flask in the middle of the left side, the name and one
-   line on the right, then a row for each read that says what it's doing and then what it did, with what came back. */
+/* Connection lost (console.js lost) uses the window with rows: flask on the left, name and one line on the right, then a row per read saying what it is doing, then the result. */
 .boot.reads .boot-box { grid-template-columns: 104px minmax(0, 1fr); justify-items: stretch; align-items: start; gap: 22px; width: min(540px, calc(100vw - 32px)); padding: 28px 30px 24px; text-align: left; }
 .boot.reads .boot-flask { align-self: center; }
 .boot.reads .boot-name { margin: 0; }
@@ -359,8 +347,7 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-note { margin: 14px 0 0; color: #9DA2B8; font-size: 12.5px; line-height: 1.5; }
 .boot-note b { color: #fff; font-weight: 650; }
 .boot:not(.reads) .boot-note { max-width: 420px; text-align: center; }
-/* Squares (Settings, Appearance, Opening screen): a window with faint dots across it, the number at the left, a wall of
-   squares at the right, a strip of ticks along the foot. Flat. Drawn 980 px wide and shown 720: zoom scales it whole. */
+/* Squares opening screen: a window with faint dots, the number on the left, a wall of squares on the right, ticks along the bottom. Flat. Drawn 980 px wide and zoomed to 720. */
 .boot.squares .boot-box { --boot-k: .735; display: block; justify-items: normal; width: min(980px, calc((100vw - 32px) / var(--boot-k))); padding: 28px 36px 30px; border-radius: 18px; text-align: left; zoom: var(--boot-k);
   background-image: radial-gradient(circle, rgb(255 255 255 / .1) 1px, transparent 1.5px); background-position: 8px 8px; background-size: 28px 28px; }
 .boot-id { display: flex; align-items: center; gap: 14px; }
@@ -372,7 +359,7 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-fig span { margin-left: .04em; color: #7C8198; font-size: .42em; letter-spacing: 0; }
 .boot.squares .boot-step { min-height: 22px; margin: 20px 0 0; overflow: hidden; color: #C9CCDA; font-size: 16px; line-height: 22px; white-space: nowrap; text-overflow: ellipsis; }
 .boot.squares .boot-note { max-width: none; margin-top: 16px; font-size: calc(12.5px / var(--boot-k)); text-align: left; } /* the note stays its usual size */
-/* The wall: a square to come is faint, one lit is one of three shades of white, the newest few are the lab's colour. */
+/* The wall: pending squares are faint, lit ones are three shades of white, the newest few use the lab's colour. */
 .boot-pic { flex: none; width: 440px; height: 310px; }
 .boot-pic svg { display: block; width: 440px; height: 310px; }
 .boot-pic rect { fill: rgb(255 255 255 / .06); transition: fill .35s ease; }
@@ -380,7 +367,7 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-pic rect.on.s1 { fill: rgb(255 255 255 / .58); }
 .boot-pic rect.on.s2 { fill: #fff; }
 .boot-pic rect.on.new { fill: var(--accent-soft); }
-/* The ticks: short and faint to come, white once read, and each jumps a little as it is lit. console.js colours the beam. */
+/* The ticks: short and faint when pending, white once read, with a small jump as each lights. console.js colours the beam. */
 .boot-ticks { display: grid; grid-template-columns: repeat(100, minmax(0, 1fr)); align-items: end; gap: 3px; height: 30px; }
 .boot-ticks i { height: 56%; border-radius: 1px; background: rgb(255 255 255 / .13); transform-origin: 50% 100%; transition: height .2s ease, background .2s ease; }
 .boot-ticks i.on { height: 100%; background: #fff; animation: boot-jump .34s ease-out; }
@@ -389,8 +376,7 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 /* No room for the wall: the number has the window to itself. */
 @media (max-width: 700px), (max-height: 440px) { .boot-pic { display: none; } .boot-mid { height: auto; margin: 26px 0 30px; } }
 @media (max-width: 420px) { .boot.squares .boot-box { padding: 22px 22px 24px; } .boot-fig { font-size: 108px; } .boot-ticks { gap: 2px; } }
-/* Connection lost (console.js lost): the same window over the page, which stays there blurred, with the first row saying
-   it can't reach the server and trying again. */
+/* Connection lost (console.js lost): the same window over the blurred page, first row saying it can't reach the server and is retrying. */
 .boot.lost { background: rgba(8, 9, 14, .55); backdrop-filter: blur(6px); }
 .boot-row[data-s="bad"] { color: #FF8D9B; }
 .boot-row[data-s="bad"] .boot-ic i { background: var(--red); animation: sk-pulse 1s ease-in-out infinite; }
@@ -406,8 +392,7 @@ dialog.busy-host { position: fixed; } /* a dialog stays where it is under its co
 .busy-cover small:empty { display: none; }
 @keyframes busy-in { from { opacity: 0; } }
 .uinstall .say { margin: 14px 0 0; font-size: 12.5px; color: #5E6380; }
-/* An update under way, mid screen: the flask in a ring that fills, the versions, what it's doing, and the steps as joined
-   dots, each with its icon until it's done. The line into a dot fills while the step before it runs. Green when it's done. */
+/* Update in progress, centred: the flask in a ring that fills, the versions, the current step, and the steps as joined dots with icons. The line into a dot fills while the step before it runs. Green when done. */
 .update-dialog { width: min(460px, calc(100vw - 32px)); padding: 28px 26px 16px; border-radius: 18px; text-align: center; box-shadow: none; } /* no shadow: the user never wanted one */
 .update-dialog::backdrop { background: rgba(5, 6, 10, .62); backdrop-filter: blur(5px); }
 .updlg-ring { position: relative; width: 156px; height: 156px; margin: 0 auto 14px; }
@@ -441,8 +426,7 @@ dialog.busy-host { position: fixed; } /* a dialog stays where it is under its co
 .update-dialog.is-done .updlg-pct { border-color: rgba(95, 212, 160, .45); color: var(--ok); }
 .update-dialog.is-done .updlg-steps .done .node, .update-dialog.is-done .updlg-steps .cn i { background: var(--ok); }
 .update-dialog .dialog-foot { justify-content: center; align-items: center; height: 32px; margin-top: 14px; } /* one height, empty or with how long it took, so nothing moves when it is done */
-/* A word that changes as the update ends holds both forms in one spot: the wider sets the width, only which shows changes.
-   The verb in the title sits against the words after it. The percent keeps one width too. */
+/* A word that changes when the update ends holds both forms in one grid cell: the wider sets the width, only visibility changes. Same for the percent. */
 .upd-two { display: inline-grid; }
 .upd-two > span { grid-area: 1 / 1; visibility: hidden; text-align: center; }
 .upd-two > span.on { visibility: visible; }
@@ -494,7 +478,7 @@ input.pick:focus { outline: none; border-color: var(--accent); }
 /* Signed in now: the tick on the session this page is in. */
 .sess-here { display: grid; place-items: center; width: 28px; height: 28px; color: var(--ok); }
 .sess-here svg { width: 16px; height: 16px; }
-/* One computer in the side panel: whether its client is locked, the two ways to uninstall it, and its uninstall code. */
+/* A computer in the side panel: client lock state, the two ways to uninstall, and its uninstall code. */
 .seat-lock { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--muted); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .seat-lock svg { width: 14px; height: 14px; }
 .seat-lock.open { border-color: rgba(95, 212, 160, .4); color: var(--ok); }
@@ -504,12 +488,12 @@ input.pick:focus { outline: none; border-color: var(--accent); }
 .seat-code { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 12px 12px 12px 16px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--night); }
 .seat-code code { color: var(--title); font: 600 19px/1.2 Consolas, "Cascadia Mono", monospace; letter-spacing: .06em; user-select: all; }
 .dw-how.warn { color: var(--amber); }
-/* Devices: the tables of computers, software, updates and sessions. The page itself is laid out as Active Directory is (.dir-page). */
+/* Devices: tables for computers, software, updates and sessions. Page layout follows Active Directory (.dir-page). */
 /* A computer, a program or an update opens the side panel, and the open one is marked. */
 .seats-page :is(#seats-table, #dv-scripts, #dv-jobs, #dv-workflows, #dv-wmi) .tr:not(.th) { cursor: pointer; }
 .seats-page :is(#seats-table, #dv-scripts, #dv-jobs, #dv-workflows, #dv-wmi) .tr:not(.th):hover { background: #151827; }
 .seats-page :is(#seats-table, #dv-scripts, #dv-jobs, #dv-workflows, #dv-wmi) .tr.dw-on { background: #171B2C; }
-/* WMI query (devices.js): which computers, the namespace and the examples on one line, the query under them, then Run. */
+/* WMI query (devices.js): computers, namespace and examples on one line, the query below, then Run. */
 .wq { display: grid; gap: 10px; margin-top: 14px; }
 .wq[hidden] { display: none; }
 .wq-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
@@ -576,7 +560,7 @@ input.pick:focus { outline: none; border-color: var(--accent); }
 /* Send a message: plain words, not code, in a short box. */
 #run-form #run-message { min-height: 0; height: 84px; font-family: inherit; font-size: 14px; line-height: 1.5; }
 #run-form .code-box { max-height: 200px; margin: 8px 0 0; }
-/* Run a script: saving what was typed, a copy of a library script, and a test on one computer with what it wrote. */
+/* Run a script: save what was typed, copy a library script, and test on one computer with its output. */
 .run-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .run-save-form { display: inline-flex; align-items: center; gap: 8px; }
 .run-save-form input { width: 220px; }
@@ -628,8 +612,7 @@ input.pick:focus { outline: none; border-color: var(--accent); }
 /* A dialog over the page, such as Add computers. */
 .dialog { width: min(560px, calc(100vw - 32px)); padding: 24px 26px; border: 1px solid var(--line-strong); border-radius: 14px; background: #11131D; color: var(--text); }
 .dialog::backdrop { background: rgba(5, 6, 10, .66); }
-/* A window, the side panel or a menu takes focus itself when it opens: no browser focus ring round the whole of it (a white
-   box that showed when the keyboard was last used). The buttons and boxes in it keep theirs. */
+/* A dialog, the side panel or a menu takes focus when it opens: no focus ring around the whole thing. Controls inside keep theirs. */
 .dialog:focus-visible, dialog.drawer:focus-visible, .gear-menu:focus-visible, .account-menu:focus-visible { outline: none; }
 .dialog h2 { margin: 0; font: 750 22px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: var(--title); }
 .dialog-lead { margin: 4px 0 6px; color: var(--muted); font-size: 13.5px; }
@@ -653,7 +636,7 @@ a.small-link { margin-top: 8px; padding: 6px 12px; font-size: 12.5px; }
 
 /* Overview and the pages with a banner (overview.css) run edge to edge. */
 .page.home { max-width: none; padding: 0; gap: 0; }
-/* A cogwheel's menu on the banners of Links and Sensors. A popover, so the banner doesn't clip it; under its cogwheel where the browser can anchor it. */
+/* The gear menu on the Links and Sensors banners. A popover, so the banner doesn't clip it; anchored under its gear where supported. */
 .gear-menu { width: 210px; margin: auto; padding: 0; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 12px; background: #131522; color: var(--text); box-shadow: 0 20px 50px rgba(0, 0, 0, .55); }
 .gear-menu .am-links:first-child { border-top: 0; }
 .gear-menu .am-link:disabled, .gear-menu .am-link[aria-disabled="true"] { opacity: .45; cursor: default; }
@@ -670,9 +653,7 @@ a.button, label.button { display: inline-flex; cursor: pointer; align-items: cen
 a.button:hover, label.button:hover { background: #222536; text-decoration: none; }
 .more { color: var(--accent-soft); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 5px; background: color-mix(in srgb, var(--accent-soft) 12%, transparent); color: var(--accent-soft); font-size: 11px; font-weight: 650; }
-/* The page's commands at the end of its banner's strip (Links, Sensors, Active Directory, Devices, Group Policy), small and
-   quiet: the main one is its words with an accent icon and no box, the rest bare grey icons with a hint, in groups
-   (.cmd-grp) with a thin line before each, the same line as between the numbers. With nothing it may do here, it isn't there. */
+/* Page commands at the end of the banner strip: the main one is text with an accent icon, the rest are grey icons with a hint, in groups (.cmd-grp) separated by a thin line. Hidden if the person can do nothing here. */
 .cmdbar { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
 .cmdbar[hidden], .cmdbar:not(:has(> :not(.cant, [hidden], .cmd-set:empty, .cmd-grp), > .cmd-grp > :not(.cant, [hidden], .gear-menu, input))) { display: none; }
 .cmdbar .cmd-set { display: contents; } /* commands a page draws itself (Group Policy) */
@@ -681,8 +662,7 @@ a.button:hover, label.button:hover { background: #222536; text-decoration: none;
 /* A group with nothing it may show isn't there; nor is a line with nothing before it. */
 .cmd-grp:not(:has(> :not(.cant, [hidden], .gear-menu, input))) { display: none; }
 .cmdbar > .cmd-grp:first-child::before, .cmdbar > .cant:first-child + .cmd-grp::before { display: none; }
-/* The open list's own tools at the right end of its tabs (Active Directory, Devices, Group Policy): View with Compact
-   or Relaxed, then Refresh and Export in one box. */
+/* The open list's tools at the right end of its tabs (Active Directory, Devices, Group Policy): View (Compact or Relaxed), then Refresh and Export in one box. */
 .cmd-side { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .cmd-side[hidden] { display: none; }
 .cmd-side .cmd-l { margin-right: 2px; }
@@ -695,8 +675,7 @@ a.button:hover, label.button:hover { background: #222536; text-decoration: none;
 .cmdbar .cmd:hover:not(:disabled) { background: rgb(255 255 255 / .07); }
 .cmdbar .cmd svg { flex: none; width: 14px; height: 14px; color: var(--accent-soft); }
 .cmdbar .cmd.turning svg { animation: spin .8s linear infinite; } /* Refresh icons while it works */
-/* New (Active Directory, Devices, Group Policy) and Add a link: the words say what it makes for the open list (New user),
-   the arrow behind a thin line has everything the page makes. */
+/* New (Active Directory, Devices, Group Policy) and Add a link: the label says what it makes for the open list (New user); the arrow after the divider lists everything the page can make. */
 .cmdbar .cmd-pair { display: inline-flex; flex: none; align-items: center; }
 .cmdbar .cmd-pair[hidden] { display: none; }
 .cmd-pair > .cmd-rule { flex: none; width: 1px; height: 16px; background: rgb(255 255 255 / .14); }
@@ -746,7 +725,7 @@ a.button:hover, label.button:hover { background: #222536; text-decoration: none;
 button { font: inherit; font-size: 14px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line-strong); background: #1A1C28; color: var(--text); cursor: pointer; }
 button:hover { background: #222536; }
 button:disabled { opacity: .5; cursor: default; }
-/* Hints (data-tip, and any title): one box in the console's look, drawn by console.js at the element: quick to show, gone at once. */
+/* Tooltips (data-tip, and any title): one box in the console's look, positioned by console.js. Shows fast, hides at once. */
 .tipbox { position: fixed; inset: auto; z-index: 2147483000; max-width: min(340px, calc(100vw - 16px)); margin: 0; overflow: visible; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 8px;
   background: #141725; box-shadow: 0 12px 30px rgba(0, 0, 0, .55); color: var(--title); font: 600 12.5px/1.45 "Segoe UI", system-ui, sans-serif; overflow-wrap: anywhere;
   pointer-events: none; opacity: 0; translate: 0 -3px; transition: opacity .05s, translate .05s; }
@@ -767,7 +746,7 @@ a.button.primary:hover { background: var(--ember); }
 [hidden] { display: none !important; }
 /* What someone's roles don't allow stays out of sight (data-can, console.js). */
 .cant { display: none !important; }
-/* MFA: the QR code an authenticator app scans, and the key to type in its place. On the sign-in page and in Settings. */
+/* MFA: the QR code for an authenticator app and the key to type instead. Used on the sign-in page and in Settings. */
 .mfa-qr { width: 188px; margin: 2px auto 12px; padding: 6px; border-radius: 12px; background: #fff; }
 .mfa-qr svg { display: block; width: 100%; height: auto; }
 .mfa-key { margin: 0 0 16px; color: var(--muted); font-size: 12.5px; line-height: 1.5; text-align: center; }
@@ -815,7 +794,7 @@ body.hide-name .account-name { display: none; }
 .am-link small { margin-left: auto; color: #5E6380; font-size: 11.5px; }
 .am-link.out { color: #FF8A97; }
 .am-link.out svg { color: #FF6B7D; }
-/* An Actions menu (actions.js): one column of plain words under its button, sub-menus beside their row, a note on top. */
+/* Actions menu (actions.js): one column of plain labels under its button, sub-menus beside their row, a note on top. */
 .gear-menu.xact { width: auto; min-width: 250px; max-width: 360px; padding: 6px; overflow: visible; }
 .xact-note { display: flex; gap: 10px; margin: 0 0 6px; padding: 10px 12px; border: 1px solid rgba(242, 190, 107, .3); border-radius: 9px; background: rgba(242, 190, 107, .07); color: #F2CE8F; font-size: 12.5px; line-height: 1.45; white-space: normal; }
 .xact-note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--amber); }
@@ -835,17 +814,14 @@ button[aria-expanded="true"] > .chev { transform: rotate(180deg); }
 button.small[aria-haspopup="menu"][aria-expanded="true"] { border-color: var(--accent-line); color: var(--title); }
 @media (max-width: 560px) { .account-name { display: none; } }
 
-/* Scroll bars, everywhere: one thin, dark kind with no arrows. Chrome and Edge take the ::-webkit-scrollbar rules, which
-   leave the arrows out; the standard properties would win over them there, so they're only for other browsers. An open
-   drop-down list (::picker, below) takes only the standard ones and sets them itself. */
+/* Scroll bars: one thin dark style with no arrows. Chrome and Edge use the ::-webkit-scrollbar rules; the standard properties would override them there, so those are only for other browsers. An open drop-down (::picker, below) only takes the standard ones and sets them itself. */
 @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: #2B2F44 transparent; } }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { border-radius: 4px; background: #2B2F44; }
 ::-webkit-scrollbar-thumb:hover { background: #3A3F58; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-button { display: none; }
-/* The page area's own bar is drawn over its right edge (scroll.js), so the page never moves when it comes or goes and
-   banners run to the edge; the browser's is hidden there. */
+/* .main's scroll bar is drawn over its right edge (scroll.js), so the page doesn't shift when it appears and banners run to the edge. The native one is hidden. */
 .main { scrollbar-width: none; }
 .main::-webkit-scrollbar { display: none; }
 .sbar { position: fixed; z-index: 30; box-sizing: border-box; width: 12px; padding: 3px 3px; }
@@ -856,7 +832,7 @@ button.small[aria-haspopup="menu"][aria-expanded="true"] { border-color: var(--a
 /* Support info: the i in the top bar, and the text it gathers to copy. */
 .top .top-info { width: 32px; height: 32px; margin: 0 8px 0 6px; border-radius: 50%; color: var(--muted); }
 .top .top-info svg { width: 19px; height: 19px; }
-/* Shortcuts in the top bar, on every page: quiet links, and GitHub in neon purple so it stands out. Icons only when the window is narrow. */
+/* Top bar shortcuts on every page: quiet links, GitHub in neon purple. Icons only on a narrow window. */
 .top-links { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .top-links a, .top-version { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 8px; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .top-links a:hover { background: #1A1D2B; color: var(--title); text-decoration: none; }
@@ -864,7 +840,7 @@ button.small[aria-haspopup="menu"][aria-expanded="true"] { border-color: var(--a
 .top-version { cursor: default; }
 .top-links a.gh, .top-links a.gh svg { color: #9E59CF; } /* the purple the links on the page are */
 .top-links a.gh:hover, .top-links a.gh:hover svg { color: #B57BE6; }
-/* Updates in the top bar, with a version on its way: a pill in the accent saying which (red when it didn't install). */
+/* Updates in the top bar with a version pending: an accent pill naming it (red if the install failed). */
 .top-links a.top-updates.ready, .top-links a.top-updates.ready svg { color: #fff; }
 .top-links a.top-updates.ready { background: var(--accent); font-weight: 650; }
 .top-links a.top-updates.ready:hover { background: var(--accent); filter: brightness(1.1); }
@@ -873,15 +849,13 @@ button.small[aria-haspopup="menu"][aria-expanded="true"] { border-color: var(--a
 @media (max-width: 640px) { .top-links { display: none; } .top .top-info { margin-left: auto; } }
 .about-text { max-height: 52vh; margin: 12px 0 0; padding: 14px 16px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: #0C0E17; color: var(--text);
   font: 12.5px/1.6 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; word-break: break-word; user-select: all; }
-/* Active Directory and Settings: a big title, then the section's pages down the left (Find on top, small caps groups, the open
-   one with a bar down its edge, no boxes) and the open page beside them. A centred column, unless Appearance says Full width. */
+/* Active Directory and Settings: a big title, the section's pages down the left (Find on top, small-caps groups, the open one marked on its edge) and the open page beside them. A centred column unless Appearance is Full width. */
 section.page.dir-area, section.page.set-area { max-width: 1264px; padding: 52px 24px 40px; grid-template-columns: 224px minmax(0, 1fr); gap: 22px 16px; }
 .layout-wide section.page.dir-area, .layout-wide section.page.set-area { max-width: none; padding-left: 36px; padding-right: 36px; }
 .dir-area > .page-head, .set-area > .page-head { grid-column: 1 / -1; grid-row: 1; }
 .dir-area > .dnav, .set-area > .dnav { grid-column: 1; grid-row: 2; }
 .dir-area > .dmain, .set-area > .dmain { grid-row: 2; }
-/* The directory pages (Active Directory, Domain health, Org chart, Attribute browser): the same banner as Links and Sensors
-   across the top, then the pages down the left and the open one beside them. */
+/* Directory pages (Active Directory, Domain health, Org chart, Attribute browser): the same banner as Links and Sensors, then pages down the left and the open one beside them. */
 section.page.home.dir-top { max-width: none; padding: 0; gap: 0; }
 .dir-top > .dir-area { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 22px 16px; align-content: start; padding: 28px var(--side) 40px; }
 .dir-top > .dir-area > .dnav, .dir-top > .dir-area > .dmain { grid-row: 1; }
@@ -890,7 +864,7 @@ section.page.home.dir-top { max-width: none; padding: 0; gap: 0; }
 .dmain { grid-column: 2; display: grid; gap: 18px; align-content: start; min-width: 0; }
 .dnav { position: sticky; top: 20px; display: flex; flex-direction: column; align-self: start; max-height: calc(100vh - 90px); padding-bottom: 8px; overflow-y: auto; scrollbar-gutter: stable; }
 .dnav > .side-find { flex: none; height: 32px; margin: 0; border-radius: 7px; }
-/* On a section page Find lines up with the tab beside it: its top level with the tab text, its bottom on the tab underline. */
+/* On a section page Find lines up with the tab beside it: top with the tab text, bottom with the tab underline. */
 :is(#dir-rail, #dv-rail) > .side-find { margin-top: 10px; }
 .dnav .rail-label { flex: none; margin: 30px 0 8px 12px; font-size: 11px; color: #9DA1B3; }
 .dnav > .rail-label:first-child, .dnav > .dnav-sk + .rail-label, #dir-rail > p.rail-label:first-of-type, .dnav:not(.lists) > .side-find + .rail-label { margin-top: 10px; }
@@ -918,7 +892,7 @@ section.page.home.dir-top { max-width: none; padding: 0; gap: 0; }
 .dir-page .lib { grid-template-columns: minmax(0, 1fr); }
 /* Across the top of the list: tabs, then the sort, rows or tiles, Export and New. */
 .dbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
-/* A bar under another (the buttons under a page's tabs, on Alerts and Connected apps) keeps clear of the tabs' line. */
+/* A bar under another (buttons under a page's tabs, on Alerts and Connected apps) keeps clear of the tab line. */
 .dbar + .dbar { margin-top: 14px; }
 .dbar .tabs2 { gap: 6px; margin: 0; border: 0; }
 .dbar .tabs2 a { display: flex; align-items: center; gap: 8px; padding: 9px 12px 10px; color: #9DA1B3; font-size: 14px; font-weight: 600; }
@@ -938,7 +912,7 @@ section.page.home.dir-top { max-width: none; padding: 0; gap: 0; }
 .adt.drows:not(.dgrid) .tr.th { min-height: 28px; border-color: transparent; background: none; }
 .adt.drows .who .pic { width: 36px; height: 36px; }
 .adt .empty { border: 1px dashed var(--line); border-radius: 12px; }
-/* Active Directory with no service account yet: the list and the page wait under a cover, with what to do in a card in the middle of the window. */
+/* Active Directory with no service account yet: the list and page sit under a cover with a card in the middle saying what to do. */
 .dgate { position: fixed; inset: 52px 0 0 224px; z-index: 6; background: rgba(11, 12, 20, .9); } /* the whole page under the top bar, beside the sidebar */
 .rail-small .dgate { left: 60px; }
 .dgate-card { position: fixed; top: 50%; left: 50%; translate: -50% -50%; display: grid; justify-items: center; gap: 14px; width: min(580px, calc(100vw - 32px));
@@ -966,18 +940,17 @@ section.page.home.dir-top { max-width: none; padding: 0; gap: 0; }
   .dir-top > .dir-area > .dmain { grid-row: 2; }
   .dnav { position: static; max-height: none; }
 }
-/* Appearance, Layout: Centered puts every page in a column in the middle, its banner the column's width; Full width
-   (body.layout-wide) lets pages fill the window. Either way a page's tabs and lists start and end where its banner does. */
+/* Appearance > Layout: Centered puts every page in a centre column with its banner the same width; Full width (body.layout-wide) fills the window. Either way tabs and lists align with the banner. */
 body.layout-wide .page { max-width: none; margin-left: 0; margin-right: 0; }
 .home { --side: max(24px, calc((100% - 1216px) / 2)); }
 .layout-wide .home { --side: 24px; }
 @media (max-width: 700px) { .home, .layout-wide .home { --side: 12px; } }
-/* Every dropdown: the console's own arrow, set in from the edge, in place of the browser's, and a dark list when it opens. */
+/* Every select: the console's own arrow, inset from the edge, and a dark list when open. */
 select:not([multiple]):not([size]) { appearance: none; -webkit-appearance: none; padding-right: 38px; color-scheme: dark; cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A8FA8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 12px center; background-size: 16px 16px; }
 select:not([multiple]):not([size]):hover { border-color: #3A3E55; }
-/* Where the browser allows it (Edge and Chrome), the open list is the console's own as well: dark, rounded, the accent on the one picked. */
+/* Where supported (Edge, Chrome: appearance: base-select) the open list is styled too: dark, rounded, accent on the selected item. */
 @supports (appearance: base-select) {
   select:not([multiple]):not([size]), select:not([multiple]):not([size])::picker(select) { appearance: base-select; }
   select:not([multiple]):not([size])::picker-icon { display: none; } /* the arrow is the background image above */
@@ -997,7 +970,7 @@ select:not([multiple]):not([size]):hover { border-color: #3A3E55; }
 .vswitch button:hover { background: #151826; color: var(--title); }
 .vswitch button[aria-pressed="true"] { background: #232637; color: var(--title); }
 .vswitch svg { width: 16px; height: 16px; }
-/* Rabbid Lab Dev's Developer tools: their Settings entry in Dev only, and the test buttons only while they're turned on. */
+/* Dev's Developer tools: the Settings entry shows in Dev only, the test buttons only while turned on. */
 .srail .dev-only { display: none; }
 .is-dev .srail a.dev-only:not([hidden]) { display: flex; }
 .is-dev .srail p.dev-only:not([hidden]) { display: block; }
@@ -1014,18 +987,15 @@ body.dev-tools .devstrip:not([hidden]) { display: flex; flex-wrap: wrap; }
 .srail.finding .dkids.open { display: none; }
 .ds-sec.gone { display: none !important; }
 .one-sec .ds-sec { margin-top: 0 !important; }
-/* Toasts (R.toast): the results of actions, stacked at one spot on the screen. The type (pills that stack, cards, a deck),
-   where, the style, how long they stay and whether errors stay are each person's own (Settings, Appearance, Toasts).
-   --toast-l, -m and -t line them up with the page, not the window, and follow it as the window resizes. */
+/* Toasts (R.toast): action results, stacked in one spot. Type (stacking pills, cards, a deck), position, style, duration and whether errors stay are per person (Settings > Appearance > Toasts). --toast-l, -m and -t align them to the page, not the window. */
 .toasts { --dir: 1; position: fixed; z-index: 900; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-/* Where: the page's left, middle or right, at its top or the bottom of the window. The newest is nearest the edge. */
+/* Position: left, middle or right of the page, at its top or the bottom of the window. Newest is nearest the edge. */
 .toasts.at-tl, .toasts.at-tc, .toasts.at-tr { top: var(--toast-t, 70px); }
 .toasts.at-bl, .toasts.at-bc, .toasts.at-br { bottom: 24px; flex-direction: column-reverse; --dir: -1; }
 .toasts.at-tl, .toasts.at-bl { left: var(--toast-l, 24px); align-items: flex-start; }
 .toasts.at-tc, .toasts.at-bc { left: var(--toast-m, 50%); align-items: center; transform: translateX(-50%); }
 .toasts.at-tr, .toasts.at-br { right: 24px; align-items: flex-end; }
-/* One toast: its icon (the flask while work runs), the words, its link, a close, and a line along its foot for the time
-   left, which stops while the pointer is on it. One width from the start, so words changing never stretch it. */
+/* One toast: icon (the flask while working), text, link, close, and a countdown line along the bottom that pauses on hover. Fixed width so changing text never stretches it. */
 .tst { position: relative; display: flex; align-items: center; gap: 12px; width: min(620px, calc(100vw - 48px)); min-height: 48px; padding: 8px 8px 8px 10px; overflow: hidden;
   border: 1px solid var(--sty-toasts-edge, var(--line-strong)); border-radius: 16px; background: var(--sty-toasts-bg, #141725); backdrop-filter: var(--sty-toasts-blur, none); color: #D7DAE8; font-size: 14px; pointer-events: auto;
   animation: tst-in .22s ease-out; transition: opacity .22s ease, transform .22s ease; }
@@ -1069,8 +1039,7 @@ body.dev-tools .devstrip:not([hidden]) { display: flex; flex-wrap: wrap; }
 .t-cards .tst-tx span { font-size: 13px; }
 .t-cards .tst-acts { grid-column: 2; margin: 6px 0 0 -8px; padding: 0; border: 0; }
 .t-cards .tst-x { grid-row: 1; grid-column: 3; }
-/* A deck: the newest in front, and up to two behind it at its height, each a step further out, narrower and darker. "+2"
-   says how many. The pointer fans them out into a list. */
+/* Deck: the newest in front and up to two behind it, each a step further out, narrower and darker. "+2" shows how many more. Hover fans them out into a list. */
 .toasts.t-deck { display: block; width: min(640px, calc(100vw - 48px)); height: var(--tst-h, 48px); transition: height .25s ease; }
 .toasts.t-deck:hover { height: var(--tst-open, 200px); }
 .t-deck .tst { position: absolute; top: 0; left: 0; right: 0; width: auto; transform-origin: top center; z-index: calc(10 - var(--i, 0));
@@ -1097,19 +1066,16 @@ body.dev-tools .devstrip:not([hidden]) { display: flex; flex-wrap: wrap; }
 .ds-area { height: auto; min-height: 120px; padding: 9px 12px; line-height: 1.45; resize: vertical; }
 .ds-row:has(.ds-area), .ds-row:has(.ap-glass:not([hidden])) { align-items: flex-start; }
 
-/* The style engine's parts (style.js puts each part's look on <html>): one rule each, reading --sty-<part>-bg, -blur and
-   -edge. A part on Solid has none, so it keeps its usual look. Windows over the page dim it less and blur it, as the
-   loading window does. */
+/* Style engine parts (style.js sets each part's look on <html>): one rule each, reading --sty-<part>-bg, -blur and -edge. A part on Solid has none and keeps its default look. Dialogs dim the page less and blur it, like the loading window. */
 html[data-sty-win] :is(.dialog, .dgate-card) { border-color: var(--sty-win-edge); background: var(--sty-win-bg); backdrop-filter: var(--sty-win-blur); }
 html[data-sty-win] .dialog::backdrop { background: rgba(5, 6, 10, .45); backdrop-filter: blur(4px); }
 html[data-sty-panel] dialog.drawer { border-left-color: var(--sty-panel-edge); background: var(--sty-panel-bg); backdrop-filter: var(--sty-panel-blur); }
 html[data-sty-menus] :is(.gear-menu, .account-menu) { border-color: var(--sty-menus-edge); background: var(--sty-menus-bg); backdrop-filter: var(--sty-menus-blur); }
-/* The update window takes the opening screen's style (Style, Opening screen), so the update and the opening screen after
-   the reload look like one thing; the page behind is dimmed less and blurred, as behind the loading window. */
+/* The update dialog uses the opening screen's style (Style > Opening screen), so the update and the opening screen after the reload match. The page behind is dimmed less and blurred. */
 html[data-sty-boot] .update-dialog { border-color: var(--sty-boot-edge); background: var(--sty-boot-bg); backdrop-filter: var(--sty-boot-blur); }
 html[data-sty-boot] .update-dialog::backdrop { background: rgba(8, 9, 14, .55); backdrop-filter: blur(4px); }
 
-/* Console address: rows with an icon, what it is, and its buttons on the right as icons (Copy, Download, Remove). */
+/* Console address: rows with an icon, a description, and icon buttons on the right (Copy, Download, Remove). */
 .ca-row { display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 9px 0; }
 .ca-row .t { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .ca-row .t b { color: #fff; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
@@ -1130,7 +1096,7 @@ html[data-sty-boot] .update-dialog::backdrop { background: rgba(8, 9, 14, .55); 
 .nm-dialog .dialog-foot { align-items: center; }
 .nm-dialog .grow { flex: 1; }
 .nm-full { display: flex; align-items: center; height: 42px; padding: 0 12px; border: 1px dashed var(--line-strong); border-radius: 8px; color: #B8BCCB; font-size: 14.5px; }
-/* The name's state on its box: a green border and a tick when it can be added, red when it can't, a spinner while it looks. */
+/* The name's state on its input: green border and tick when it can be added, red when it can't, spinner while checking. */
 .nm-full { gap: 10px; }
 .nm-full > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nm-full > svg { flex: none; width: 18px; height: 18px; color: var(--muted); }
@@ -1170,7 +1136,7 @@ html[data-sty-boot] .update-dialog::backdrop { background: rgba(8, 9, 14, .55); 
 .nm-cert-dl { display: inline-flex; align-items: center; gap: 7px; }
 .nm-cert-dl svg { width: 15px; height: 15px; }
 
-/* Number boxes: never the browser's spinner. R.stepper (console.js) puts the console's own − and + beside the box. */
+/* Number inputs: no browser spinner. R.stepper (console.js) adds the console's own minus and plus buttons. */
 input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .stepper { display: inline-flex; flex: none; align-items: stretch; height: 38px; border: 1px solid var(--line-strong); border-radius: 8px; background: #0C0E17; overflow: hidden; }
@@ -1247,7 +1213,7 @@ input::-ms-reveal { display: none; }
 .pr-probs { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.45; }
 .pr-probs li { display: flex; align-items: flex-start; gap: 9px; color: var(--text); }
 .pr-probs svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--amber); }
-/* A printer's supplies in its panel: a bar each, in the ink's own colour; the number turns amber when it's nearly out. */
+/* A printer's supplies in its panel: one bar each in the ink's colour; the number turns amber when nearly empty. */
 .pr-sups { display: grid; gap: 9px; margin-bottom: 14px; }
 .pr-sup { display: grid; grid-template-columns: minmax(0, 1fr) 120px 40px; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text); }
 .pr-sup span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1265,7 +1231,7 @@ input::-ms-reveal { display: none; }
 .sure-code { margin: 0 0 18px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: #0C0E17; color: var(--title);
   font: 13px/1.5 "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; word-break: break-all; }
 
-/* The dock (dock.js): once a page's command bar has scrolled away, its views, Refresh and Add in a pill at the top. */
+/* The dock (dock.js): once a page's command bar scrolls away, its views, Refresh and Add show in a pill at the top. */
 .dock { position: fixed; top: 64px; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 8px 10px; transform: translateX(-50%); border: 1px solid var(--line-strong); border-radius: 14px; background: #161927; box-shadow: 0 18px 44px rgba(0, 0, 0, .6); animation: dock-in .16s ease-out; }
 .dock[hidden] { display: none; }
 .dock-sep { width: 1px; height: 22px; background: var(--line-strong); }
@@ -1284,9 +1250,7 @@ input::-ms-reveal { display: none; }
 @media (prefers-reduced-motion: reduce) { .dock { animation: none; } }
 
 
-/* An alert sent to the console banner (alarm.js): a red row under the top bar, on every page, until someone acknowledges
-   it. Its words and buttons sit in the page's own column; the rail, the page and a side panel all start below it. The
-   row itself is still: only the ring round its mark moves, in steps, so nothing is drawn again for every screen refresh. */
+/* Console banner alert (alarm.js): a red row under the top bar on every page until acknowledged. Its text and buttons sit in the page column; rail, page and side panel start below it. Only the ring around its icon animates, in steps, so there is no repaint per frame. */
 body.app.has-alarm { grid-template: "top top" 52px "alarm alarm" 60px "rail main" 1fr / 224px minmax(0, 1fr); }
 body.app.has-alarm.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 .alarm { grid-area: alarm; z-index: 9; display: grid; grid-template-columns: subgrid; border-bottom: 1px solid rgb(0 0 0 / .3); background: #B3283F; color: #fff; }

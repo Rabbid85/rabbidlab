@@ -4,7 +4,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>An account in a connected app, as last read: Pick is the AD user someone matched it to by hand, or "-" for not a person.</summary>
+/// <summary>An account in a connected app, as last read. Pick: the AD user matched by hand, or "-" for not a person.</summary>
 public sealed class AppAccount
 {
     public string Id { get; set; } = "";
@@ -35,10 +35,7 @@ public sealed class AppLogLine
     public string Result { get; set; } = "done";
 }
 
-/// <summary>
-/// An app Rabbid Lab is connected to: what kind, how to reach it (its secret encrypted), how its accounts are matched to
-/// Active Directory users (email, username or hand), whether Rabbid Lab may make accounts there, and what was last read.
-/// </summary>
+/// <summary>A connected app: kind, how to reach it (secret encrypted), how accounts match AD users (email, username or by hand), whether Rabbid Lab may create accounts there, and what was last read.</summary>
 public sealed class ConnectedApp
 {
     public string Id { get; set; } = "";
@@ -66,10 +63,7 @@ public sealed class AccessTarget
     public string Group { get; set; } = "";
 }
 
-/// <summary>
-/// An access rule: members of an Active Directory group get these groups and roles in the apps, one or several in each.
-/// Mode auto gives them at each sync; hand waits for someone to apply them. Keep holds the ones given by hand that stay.
-/// </summary>
+/// <summary>An access rule: members of an AD group get these groups and roles in the apps. Mode auto applies at each sync; hand waits for someone to apply. Keep lists hand-given ones that stay.</summary>
 public sealed class AccessRule
 {
     public string Id { get; set; } = "";
@@ -105,10 +99,7 @@ public sealed record AppSnapshot(List<AppAccount> Accounts, List<AppGroup> Group
 /// <summary>Someone in Active Directory, as an app needs them to make an account.</summary>
 public sealed record AppPerson(string Username, string Name, string Email, string First, string Last);
 
-/// <summary>
-/// One kind of app Rabbid Lab can connect to. Each kind is its own file. It reads the app's accounts and its groups or
-/// roles, and makes the changes an access rule asks for.
-/// </summary>
+/// <summary>One kind of connectable app, one file per kind. Reads the app's accounts, groups and roles, and makes the changes an access rule asks for.</summary>
 public interface IAppConnector
 {
     string Kind { get; }
@@ -139,10 +130,7 @@ public interface IAppConnector
 /// <summary>An Active Directory user as the rules see them: the groups they are in directly, by DN.</summary>
 public sealed record AppUser(string Username, string Name, string Email, bool Enabled, IReadOnlySet<string> Groups, string First, string Last);
 
-/// <summary>
-/// One difference between the rules and an app. Kind: create (an account to make), add (a group or role to give), drift
-/// (one given by hand: the person is in no AD group whose rule gives it), blocked (can't be done, with why).
-/// </summary>
+/// <summary>One difference between the rules and an app. Kind: create (account to make), add (group or role to give), drift (given by hand with no rule behind it), blocked (can't be done, with why).</summary>
 public sealed record PlanItem(string Key, string Kind, string Rule, string RuleName, string App, string AppName, string Group, string GroupName, string User, string UserName,
     string? Account, string Text, string Why, bool Auto);
 
@@ -157,12 +145,7 @@ public sealed record ConnectedAppForm(string? Id, string? Kind, string? Name, Di
 
 public sealed record AccessRuleForm(string? Id, string? Ad, string? AdName, List<AccessTarget>? To, string? Mode);
 
-/// <summary>
-/// Connected apps (connected-apps.json): the apps, what was last read from each, and the access rules that say which
-/// Active Directory group gets which groups and roles there. Every difference between the rules and the apps is worked
-/// out here as a plan, and nothing changes in an app except by applying items of that plan: at a sync for rules that give
-/// automatically, or when someone reviews and applies them.
-/// </summary>
+/// <summary>Connected apps (connected-apps.json): the apps, what was last read from each, and the access rules mapping AD groups to app groups and roles. An app only changes by applying items from the plan.</summary>
 public sealed class ConnectedApps(DataFolder folder, SettingsStore secrets, IEnumerable<IAppConnector> connectors, IDirectoryTools tools, TimeProvider clock, ActivityLog log)
 {
     public const int MostLog = 200;
@@ -217,7 +200,7 @@ public sealed class ConnectedApps(DataFolder folder, SettingsStore secrets, IEnu
         }
     }
 
-    // --- Active Directory's side -----------------------------------------------------------------------------------
+    // --- Active Directory side ---
 
     /// <summary>The people the rules are about, read at most once a minute. None while Active Directory can't be read.</summary>
     public async Task<List<AppUser>> People(CancellationToken stop, bool fresh = false)
@@ -241,9 +224,9 @@ public sealed class ConnectedApps(DataFolder folder, SettingsStore secrets, IEnu
         }
     }
 
-    // --- Matching ----------------------------------------------------------------------------------------------------
+    // --- Matching ---
 
-    /// <summary>Each account's AD user: the one picked by hand, else by email or username. A user two accounts claim gets neither until one is picked.</summary>
+    /// <summary>Each account's AD user: the hand pick, else by email or username. A user claimed by two accounts gets neither until one is picked.</summary>
     public static AppMatches Match(ConnectedApp app, IReadOnlyList<AppUser> users)
     {
         var byKey = users.GroupBy(u => (app.Match == "username" ? u.Username : u.Email).ToLowerInvariant()).Where(g => g.Key.Length > 0).ToDictionary(g => g.Key, g => g.First().Username);
@@ -263,7 +246,7 @@ public sealed class ConnectedApps(DataFolder folder, SettingsStore secrets, IEnu
         return new AppMatches(claims.Where(c => !torn.Contains(c.User)).ToDictionary(c => c.Account, c => c.User), torn);
     }
 
-    // --- The plan ----------------------------------------------------------------------------------------------------
+    // --- The plan ---
 
     /// <summary>Every difference between the rules and the apps, as they were last read.</summary>
     public List<PlanItem> Plan(ConnectedAppsFile f, IReadOnlyList<AppUser> users)
@@ -354,9 +337,9 @@ public sealed class ConnectedApps(DataFolder folder, SettingsStore secrets, IEnu
         return [.. Plan(f, await People(stop)).Where(i => i.Rule == rule.Id)];
     }
 
-    // --- Apps --------------------------------------------------------------------------------------------------------
+    // --- Apps ---
 
-    /// <summary>Connects an app, or changes how one is reached. It is read once first, so settings that don't work aren't saved.</summary>
+    /// <summary>Connects an app or changes how it is reached. It is read once first, so settings that don't work aren't saved.</summary>
     public async Task<ConnectedApp> Connect(ConnectedAppForm form, string by, CancellationToken stop)
     {
         var old = form.Id is { Length: > 0 } id ? Read().Apps.FirstOrDefault(a => a.Id == id) ?? throw new AppProblem("This app is no longer connected.") : null;
@@ -474,7 +457,7 @@ public sealed class ConnectedApps(DataFolder folder, SettingsStore secrets, IEnu
         return read is not null;
     }
 
-    // --- Rules -------------------------------------------------------------------------------------------------------
+    // --- Rules ---
 
     private AccessRule Shaped(ConnectedAppsFile f, AccessRuleForm form, string by)
     {
@@ -488,7 +471,7 @@ public sealed class ConnectedApps(DataFolder folder, SettingsStore secrets, IEnu
         return new AccessRule { Id = form.Id is { Length: > 0 } id ? id : NewId(), Ad = ad, AdName = Words.Blank(form.AdName) ?? Ldap.Name(ad), To = to, Mode = form.Mode == "hand" ? "hand" : "auto", By = by, Made = Now };
     }
 
-    /// <summary>Saves a rule: one for each Active Directory group, so saving one for a group that has a rule changes that rule.</summary>
+    /// <summary>Saves a rule. One rule per AD group, so saving for a group that has one replaces it.</summary>
     public AccessRule SaveRule(AccessRuleForm form, string by)
     {
         AccessRule saved = null!;
@@ -535,12 +518,9 @@ public sealed class ConnectedApps(DataFolder folder, SettingsStore secrets, IEnu
         }
     });
 
-    // --- Applying ----------------------------------------------------------------------------------------------------
+    // --- Applying ---
 
-    /// <summary>
-    /// Makes the changes picked from the plan, as it stands now: accounts first, then groups and roles, then what's taken
-    /// away. Each is a line in its app's activity. An account left in nothing is disabled. Then each app touched is read again.
-    /// </summary>
+    /// <summary>Applies the chosen plan items as they stand now: accounts first, then groups and roles, then removals. Each is logged in its app's activity. An account left with nothing is disabled. Each app touched is read again after.</summary>
     public async Task<(int Done, int Failed)> Apply(IReadOnlyCollection<string> keys, string by, CancellationToken stop, bool onlyAuto = false)
     {
         await working.WaitAsync(stop);
@@ -632,10 +612,7 @@ public sealed class ConnectedApps(DataFolder folder, SettingsStore secrets, IEnu
     }
 }
 
-/// <summary>
-/// Reads every connected app every 15 minutes and gives what the rules that give automatically are owed. A role given by
-/// hand is only reported: the first time one shows, the activity log says so, which its alert goes off on.
-/// </summary>
+/// <summary>Reads every connected app every 15 minutes and applies what auto rules owe. A role given by hand is only reported: the first sighting goes to the activity log, which its alert fires on.</summary>
 public sealed class ConnectedAppsWorker(ConnectedApps apps, ActivityLog log, TimeProvider clock, ILogger<ConnectedAppsWorker> logger) : BackgroundService
 {
     public static readonly TimeSpan Every = TimeSpan.FromMinutes(15);
@@ -675,7 +652,7 @@ public sealed class ConnectedAppsWorker(ConnectedApps apps, ActivityLog log, Tim
         {
             await apps.Apply([], Product.Title, stop, onlyAuto: true);
         }
-        // What is given by hand now that wasn't the last time: said once. The first look after a start only notes what's there.
+        // Report hand-given roles that are new since last time, once. The first pass after a start only records what is there.
         var plan = await apps.Plan(stop);
         var now = plan.Where(i => i.Kind == "drift").ToList();
         foreach (var i in now.Where(i => looked && !drift.Contains(i.Key)))

@@ -2,11 +2,7 @@ using System.Text;
 
 namespace RabbidLab.Server;
 
-/// <summary>
-/// Developer tools, in Rabbid Lab Dev only: a switch in Settings, and while it's on, DEV buttons in Add a link and Add a
-/// sensor that fill in test addresses (*.rabbidlab.test, a name that never resolves). Reading one plays a site that
-/// answers, or one that doesn't; what's added with one goes away after 30 seconds, so the whole of adding can be watched.
-/// </summary>
+/// <summary>Developer tools, Dev only: a switch in Settings that adds DEV buttons to Add a link and Add a sensor, filling in test addresses (*.rabbidlab.test, never resolves). A test address plays a site that answers or doesn't, and what is added with one disappears after 30 seconds.</summary>
 public static class DevTools
 {
     public static readonly TimeSpan Lasts = TimeSpan.FromSeconds(30);
@@ -25,7 +21,7 @@ public static class DevTools
 
     private static int Number(string? target) => int.TryParse(new string((Host(target) ?? "").TakeWhile(c => c != '.').Where(char.IsDigit).ToArray()), out var n) ? n : 1;
 
-    /// <summary>What reading a test address finds, after a moment so the flask shows: a name, detail, IP and icon, or no answer.</summary>
+    /// <summary>What reading a test address returns, after a short delay so the loader shows: name, detail, IP and icon, or no answer.</summary>
     public static async Task<LinkLook> Look(string url, CancellationToken stop)
     {
         await Task.Delay(Random.Shared.Next(700, 1600), stop);

@@ -17,10 +17,7 @@ public sealed partial class DirectoryTools : IServiceLogin
         Load() is { Account: { } account, Domain: { } domain, Scope: not null } f && secrets.TryDecrypt(f.Password) is { } password ? ($"{domain}\\{account}", password) : null;
 }
 
-/// <summary>
-/// Home folders on file shares, as the service account (NetworkLogon), so the share's own permissions decide. Only UNC
-/// paths with a folder below the share are touched, never a share itself.
-/// </summary>
+/// <summary>Home folders on file shares, as the service account (NetworkLogon), so the share's permissions decide. Only UNC paths with a folder below the share; never the share itself.</summary>
 public sealed class HomeFolders(IServiceLogin service) : IHomeFolders
 {
     public Task<string> Create(string path, string sid, CancellationToken stop) => As(path, "create", () =>

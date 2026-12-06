@@ -1,5 +1,4 @@
-// The sign-in page (SignIn.cs): one form for setting Rabbid Lab up and for signing in after. Before setup it makes the
-// first local account or connects Active Directory; after, the same form signs in. Someone signed in goes to the console.
+// The sign-in page (SignIn.cs): one form for first-run setup and for signing in. Before setup it creates the first local account or connects AD; afterwards the same form signs in. A signed-in visitor goes to the console.
 (() => {
   const $ = (id) => document.getElementById(id);
   const headers = { 'X-Rabbid-Lab': '1', 'Content-Type': 'application/json', Accept: 'application/json' };
@@ -13,8 +12,7 @@
   };
   const remember = (kind) => { try { localStorage.setItem(KIND, kind); } catch { /* private browsing */ } };
   const remembered = () => { try { return localStorage.getItem(KIND); } catch { return null; } };
-  // Each box's line: a fieldset over the box whose legend opens a gap as wide as the box's name, for the name to move up
-  // into (signin.css). The legend holds the name's words, kept the same as the label's whenever the page changes them.
+  // Each input's border: a fieldset over the input whose legend opens a gap the width of the label, for the label to float into (signin.css). The legend text is kept in sync with the label.
   document.querySelectorAll('.input').forEach((box) => {
     const label = box.querySelector('.fld');
     const line = document.createElement('fieldset');
@@ -32,15 +30,14 @@
     $('error').hidden = !text;
   };
 
-  // The left side's time, date and how much of the day has gone: this computer's, as a lock screen's are. Again on each minute.
+  // The left side's time, date and day-progress bar: this computer's, like a lock screen. Updated every minute.
   const ink = document.createElement('canvas').getContext('2d');
   const clock = () => {
     const now = new Date();
     const time = $('side-time');
     time.textContent = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }).formatToParts(now)
       .filter((p) => p.type !== 'dayPeriod').map((p) => p.value).join('').trim();
-    // Big digits start a few pixels in from their box, a 2 more than a 1: the first is pulled left by its own amount, so
-    // the time lines up with the date under it.
+    // Large digits have side bearing (a 2 more than a 1): shift the first digit left by its own bearing so the time lines up with the date below.
     const style = getComputedStyle(time);
     ink.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     time.style.marginLeft = `${Math.min(0, ink.measureText(time.textContent[0] || '0').actualBoundingBoxLeft)}px`;
@@ -65,7 +62,7 @@
     showBackdrop(bgNow());
     $('look-name').textContent = Backdrop.KINDS.find(([k]) => k === bgNow())?.[1] || 'Squares';
   };
-  // The quote on the left side: when it changes and which kind, as the lab set it; the button beside it shows another.
+  // The quote on the left side: when it changes and which kind, as the lab set it. The button next to it shows another.
   const Quotes = window.RabbidLabQuotes;
   let quotes = [];
   let quoteAt = -1;
@@ -83,7 +80,7 @@
     fig.classList.add('swap');
     setTimeout(put, 200);
   };
-  // Picked again only when the lab's quote settings change, so the server's answer never swaps the one that's showing.
+  // Re-picked only when the lab's quote settings change, so the server's response never swaps the one on screen.
   let quoteKey = '';
   const quote = (brand) => {
     const key = JSON.stringify([brand.quote, brand.quoteKind, brand.quotes]);
@@ -100,7 +97,7 @@
   };
   look(window.RabbidLabBrand.now);
 
-  // The page's foot: a pill opening tiles of every background, each moving as the page would (only while open), and the themes.
+  // The page's foot: a pill that opens tiles of every background, each animated like the page (only while open), plus the themes.
   let tiles = [];
   const drawLook = () => {
     tiles.forEach((stop) => stop());
@@ -183,8 +180,7 @@
     } catch { /* none */ }
     return back.startsWith('#') ? `/${back}` : '/';
   };
-  // Signed in just now: the console plays its opening screen for this one (not for a refresh).
-  // Signed in: the card fades away over the background, then the console's opening window comes up on the same one.
+  // Just signed in: flag it so the console plays its opening screen (not on a refresh). The card fades over the background, then the console's opening window appears on the same one.
   const enter = () => {
     try { sessionStorage.setItem('rabbidlab.signedin', '1'); } catch { /* it opens without it */ }
     document.body.classList.add('leaving');
@@ -192,8 +188,7 @@
   };
 
   const unreachable = (then) => `Could not connect to the server. Check that the Rabbid Lab service is running, then ${then}.`;
-  // Sends a form with its button off meanwhile. Null when the server can't be reached, which the page then says. Each
-  // carries the notice wording accepted in this tab, if it was (see the notice below).
+  // Posts a form with its button disabled meanwhile. Returns null if the server can't be reached (the page then says so). Includes the notice wording accepted in this tab, if any (see the notice below).
   const send = async (url, body, button) => {
     showError('');
     button.disabled = true;
@@ -208,8 +203,7 @@
     }
   };
 
-  // MFA, after a right password: the answer is a ticket to send the code with, and nobody is signed in yet. MFA is
-  // required for everyone, so an account without it gets the QR code to set it up with; after a reset, the one-time code too.
+  // MFA after a correct password: the response is a ticket to send the code with, and nobody is signed in yet. MFA is required for everyone, so an account without it gets the QR code to enrol, and after a reset the one-time code too.
   let ticket = '';
   const hideForms = () => ['setup-form', 'local-form', 'ad-form', 'other-kind', 'admin-unlock'].forEach((id) => { $(id).hidden = true; });
   const askCode = (said) => {
@@ -267,12 +261,7 @@
     $('mfa-code').select();
   });
 
-  // The Use at your own risk notice (RiskNotice.cs), once for each account and again for everyone when its wording changes
-  // (the notice-when mock, take B). It opens with the page, before anything is typed, while this browser hasn't accepted
-  // this wording; accepted there, it goes with this tab's sign-in and is kept for that account. An account that hasn't
-  // accepted it signs in without it and gets it after the password instead, with no session yet, even on a computer where
-  // someone else did. A new wording marks the sections that changed since the one accepted. The tick wakes up once it's
-  // read to the end, and Decline opens nothing.
+  // The risk notice (RiskNotice.cs): once per account, and again when its wording changes. It opens with the page if this browser hasn't accepted this wording; otherwise an account that hasn't accepted it gets it after the password. Decline opens nothing.
   const NOTICE = 'rabbidlab.notice'; // this browser's: { wording, prints } (older pages kept the wording alone)
   const NOTICE_HERE = 'rabbidlab.notice.here'; // this tab's: the wording accepted here, sent with the sign-in
   const noticeTaken = () => {
@@ -294,9 +283,7 @@
     const box = { x: card.left, y: Math.max(12, Math.min(card.top, innerHeight - high - 12)), w: card.width, h: high };
     Object.entries(box).forEach(([k, v]) => $('rn').style.setProperty(`--rn-${k}`, `${Math.round(v)}px`));
   };
-  // How far it has been read. The section being read is the one under a reading line that goes down the notice as it is
-  // scrolled: at its top when the notice opens, at its foot when the end is reached. The sections before it are read, and
-  // at the end all of them are; then the tick wakes up.
+  // Reading progress. The current section is the one under a reading line that moves down the notice as it scrolls: at the top when opened, at the bottom when the end is reached. Sections before it are read; at the end all are, and the tick box enables.
   const reading = () => {
     const doc = $('rn-doc');
     const most = doc.scrollHeight - doc.clientHeight;
@@ -315,9 +302,7 @@
       $('rn-tick-text').textContent = 'I understand and accept the risk';
     }
   };
-  // Why it opens, from what was accepted before: here, the wording this browser accepted (as the page opens); after the
-  // password, what the server says of the account. Nothing accepted before says nothing on the page and, after the
-  // password, that the account hasn't accepted it.
+  // Why it opens, from what was accepted before: on page open, the wording this browser accepted; after the password, what the server says about the account. With nothing accepted before, the page says nothing, and after the password it says the account hasn't accepted it.
   const whyNotice = (n, ticket) => {
     const was = noticeTaken();
     const before = ticket ? !!n.before : !!was.wording;
@@ -452,8 +437,7 @@
     document.querySelectorAll('[data-reveal]').forEach((button) => reveal(button, false));
   };
 
-  // Wrong passwords make the next try wait, longer each time, and enough of them lock the name (SignInLocks.cs). The
-  // button counts the wait down; a locked name offers an administrator the code box, to send with the password.
+  // Wrong passwords make the next try wait longer, and enough lock the name (SignInLocks.cs). The button counts the wait down. A locked name offers an administrator the code input, to send with the password.
   let counting = 0;
   const kindOf = (button) => button.form.id.split('-')[0]; // local or ad: what its boxes' ids start with
   const coded = (kind) => !$(`${kind}-code-box`).hidden;
@@ -498,7 +482,7 @@
     tick();
     counting = setInterval(tick, 1000);
   };
-  // Another name typed, or the other kind of account picked: whatever held the form is that name's, not this one's.
+  // A different name typed, or the other account kind picked: reset whatever was holding the form for the previous name.
   const fresh = (kind) => {
     const button = $(`${kind}-go`);
     if (!button.dataset.words) return;
@@ -536,8 +520,7 @@
     $(id).addEventListener('blur', () => { warn.hidden = true; });
   });
 
-  // A box with a list under it: typing filters the list (when it can be typed in), the arrow keys move, Enter picks.
-  // A row is one line: a dot in its tone (dots), its name, a word or two about it (brief), and a tick on the one in use.
+  // A combo box: typing filters the list (when typing is allowed), arrow keys move, Enter picks. A row is one line: a status dot (dots), its name, a short note (brief), and a tick on the one in use.
   const combo = ({ input, list, toggle, items, label, brief = () => '', tone = () => '', dots = false, empty, typing = true, pick }) => {
     let shown = [];
     let active = -1;
@@ -650,8 +633,7 @@
     dc.classList.toggle('unknown', !controllers.length);
   };
 
-  // Where updating stands, at the foot of the card: asked when the page opens and every 30 seconds while it's open, and
-  // every second while an update is under way. Once Rabbid Lab answers as another version, the page reloads as it.
+  // Update status at the foot of the card: checked on open and every 30 seconds, and every second during an update. Once Rabbid Lab answers with a different version, the page reloads.
   const watchUpdates = () => {
     let timer = null;
     let target = '';
@@ -659,8 +641,7 @@
     let running = ''; // the version that answered first: another one means it updated
     let since = 0; // when installing began
     let tick = null;
-    // Said only while something is happening: an update available, waiting, downloading, installing or failed. Up to date
-    // and checking say nothing, so the pill isn't there.
+    // Shown only while something is happening: update available, waiting, downloading, installing or failed. Up to date and checking show nothing, so there is no pill.
     const say = (text, tone = '', offerInstall = false) => {
       $('update-text').textContent = text;
       $('update').className = `update ${tone}`;
@@ -675,8 +656,7 @@
       $('update-bar').hidden = pct == null;
       if (pct != null) $('update-fill').style.width = `${Math.min(100, pct)}%`;
     };
-    // The download fills two thirds of the bar; while Rabbid Lab is stopped to install, it moves on the minute that takes.
-    // Counted from when the server said installing began, as the console's own pages do.
+    // The download fills two thirds of the bar; while Rabbid Lab is stopped to install, it advances over the minute that takes. Counted from when the server said installing began, like the console's pages.
     const installing = (forSeconds) => {
       if (forSeconds != null) since = Date.now() - forSeconds * 1000;
       since ||= Date.now();
@@ -719,7 +699,7 @@
         draw(u);
         busy = u.checking || under;
       } catch {
-        // Not answering in the middle of an update: restarting as the new version. Any other time, nothing is installing.
+        // No answer in the middle of an update means it is restarting as the new version. At any other time nothing is installing.
         if (under) installing();
       }
       timer = setTimeout(ask, busy ? 1000 : 30000);
@@ -754,7 +734,7 @@
     const name = brand.name || product;
     document.title = (setup ? 'Set up ' : 'Sign in to ') + name;
     document.querySelectorAll('[data-product]').forEach((e) => { e.textContent = name; });
-    // The tagline over the name, with what's known before anyone signs in; one asking for {username} or {name} isn't shown here.
+    // The tagline above the name, with what is known before sign-in. One that needs {username} or {name} isn't shown here.
     const tag = window.RabbidLabBrand.fill(brand.tagline, { hostname: s.machine, version: s.version, domain: s.domain });
     $('side-tag').textContent = tag || '';
     $('side-tag').hidden = !tag;
@@ -769,8 +749,7 @@
     $('heading').textContent = setup ? 'Set up' : 'Welcome back';
     $('other-kind').hidden = !setup && !s.domain;
     $('confirm-row').hidden = !setup;
-    // Signing in with Active Directory, the domain and its controller show on one line under the button. Their boxes are
-    // in the form only while setting up; signing in, they are in the Where you sign in window, which Change opens.
+    // For AD sign-in the domain and its DC show on one line under the button. Their inputs are in the form only during setup; when signing in they are in the Where you sign in window, opened by Change.
     $('ad-context').hidden = setup;
     if (!setup) $('where-boxes').append($('ad-where'));
     // The same line for a local account, where there is a domain to tell it from.
@@ -784,8 +763,7 @@
       $('local-password').autocomplete = 'new-password';
     }
 
-    // The Domain and Domain controller boxes. A domain can be typed or picked: setting up, any domain; signing in, one that
-    // accounts may sign in from (the one set up, the rest of its forest and the domains it trusts), which the server decides.
+    // The Domain and Domain controller inputs. A domain can be typed or picked: any domain during setup; when signing in, only one accounts can sign in from (the configured one, the rest of its forest, and trusted domains), decided by the server.
     let domains = setup ? [] : [s.domain];
     let controllers = [];
     let server = setup ? '' : s.server || ''; // empty is Automatic
@@ -822,7 +800,7 @@
       const url = `${setup ? '/api/setup/directory/controllers' : '/api/signin/controllers'}?domain=${encodeURIComponent(domain())}`;
       const r = await getJson(url).catch(() => null);
       if (mine !== asked) return; // the domain changed meanwhile
-      // Signing in, a typed domain that accounts can't sign in from: the server says why, and the box goes back to the last one it took.
+      // Signing in with a typed domain accounts can't sign in from: the server says why and the input reverts to the last accepted one.
       if (!setup && r && !r.ok && r.body.error && domain().toLowerCase() !== good) {
         whereError(r.body.error);
         $('ad-domain').value = good;
@@ -858,7 +836,7 @@
         domainChanged();
       },
     });
-    // A typed domain is used when the box is left, or on Enter. Signing in, an empty box goes back to the last domain.
+    // A typed domain is applied on blur or Enter. When signing in, an empty input reverts to the last domain.
     const typedDomain = () => {
       whereError('');
       home = null;
@@ -897,7 +875,7 @@
     });
     $('ad-server').value = server || 'Automatic';
 
-    // Opening Active Directory the first time: setting up, the domains this computer can find; then the domain's controllers.
+    // Opening Active Directory the first time: during setup, the domains this computer can find; then the domain's DCs.
     const startDirectory = async () => {
       if (started) return;
       started = true;
@@ -920,8 +898,7 @@
       showing = kind;
       $('local-form').hidden = kind !== 'local';
       $('ad-form').hidden = kind !== 'ad';
-      // Signing in where a domain is set up has no lead: the line under the button says which account it is, so switching
-      // between the two moves nothing.
+      // Sign-in with a domain configured has no lead text: the line under the button says which account it is, so switching kinds moves nothing.
       const lead = setup ? (kind === 'ad' ? 'Connect to your Active Directory domain.' : 'Create the administrator account.')
         : s.domain ? '' : 'Sign in with your local account.';
       $('lead').textContent = lead;
@@ -940,8 +917,7 @@
       home = null;
       choose(showing === 'ad' ? 'local' : 'ad');
     });
-    // The domains accounts may sign in from, with their short names (AMW for amw.com). Asked once: when Change opens, or
-    // when a name is typed with a domain in it.
+    // The domains accounts can sign in from, with NetBIOS names (AMW for amw.com). Fetched once: when Change opens, or when a name with a domain in it is typed.
     let named = setup || !s.domain ? [] : [{ name: s.domain, short: '' }];
     let listing = null;
     const list = () => {
@@ -957,9 +933,7 @@
       })();
       return listing;
     };
-    // Change, signing in with Active Directory: the Where you sign in window pops in over the form (signin.css) with the
-    // Domain and Domain controller boxes, and Back to sign in, its X or Esc closes it. The form under it fades out and
-    // can't be reached meanwhile.
+    // Change, for AD sign-in: the Where you sign in window pops in over the form (signin.css) with the Domain and Domain controller inputs. Back to sign in, its X or Esc closes it. The form under it fades out and is inert meanwhile.
     let gone = 0;
     const where = (open) => {
       const slot = $('where-slot');
@@ -989,9 +963,7 @@
       if (e.key === 'Escape' && !$('where-win').querySelector('.combo-list:not([hidden])')) where(false);
     }, true);
 
-    // A name typed with where it signs in takes the page there, as in Windows: .\name and SERVER\name to this server's
-    // accounts, DOMAIN\name and name@domain to that domain. The box keeps what was typed. A domain accounts can't sign in
-    // from is left alone. Once the name says nothing of where, the page goes back to where it was.
+    // A name typed with a location switches the page to it, as in Windows: .\name and SERVER\name to this server's accounts, DOMAIN\name and name@domain to that domain. Once the name no longer says where, the page goes back.
     let home = null; // where the page was before a typed name took it elsewhere
     const placeOf = (typed) => {
       const name = typed.trim();
@@ -1090,8 +1062,7 @@
       $('lead').hidden = false;
       $('setup-code').focus();
     }
-    // Plain HTTP from another computer (PlainHttp.cs): no form to type a password into, and what to do instead. When
-    // AllowPlainHttp lets it through anyway, a warning over the form.
+    // Plain HTTP from another computer (PlainHttp.cs): no form, just what to do instead. If AllowPlainHttp permits it, a warning above the form.
     if (s.plain) {
       const https = location.hostname ? ` (such as https://${location.hostname})` : '';
       $('plain-note').textContent = s.plain === 'refused'
@@ -1103,8 +1074,7 @@
     }
     document.body.classList.remove('loading'); // drawn once, already in its final layout
     watchUpdates();
-    // The notice, as the page opens, while this browser hasn't accepted this wording. Just declined after the password:
-    // the line saying so instead.
+    // Show the notice on page open if this browser hasn't accepted this wording. If it was just declined after the password, show the line saying so instead.
     if (s.notice && s.plain !== 'refused') {
       noticeShown = s.notice;
       if (declinedNow) declined(true);

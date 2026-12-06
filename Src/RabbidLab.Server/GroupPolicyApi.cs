@@ -1,6 +1,6 @@
 namespace RabbidLab.Server;
 
-/// <summary>Everything a Group Policy change can carry, and the domain admin's login when Rabbid Lab's own account isn't allowed (never kept).</summary>
+/// <summary>Everything a Group Policy change can carry, plus the domain admin login when Rabbid Lab's own account isn't allowed (never stored).</summary>
 public sealed record GpoForm(string? Name = null, string? From = null, string? Link = null, string? Gpo = null, string? Target = null, bool? Computer = null, bool? User = null,
     string? Filter = null, string? Trustee = null, bool? Apply = null, string? Comment = null, string? Backup = null, bool Add = false, bool Remove = false, bool? Enabled = null,
     bool? Enforced = null, int? Order = null, bool? Blocked = null, string? Id = null, string? Description = null, string? Query = null, string? Space = null,
@@ -9,11 +9,7 @@ public sealed record GpoForm(string? Name = null, string? From = null, string? L
     public GpoLogin Login => new(Username, Password);
 }
 
-/// <summary>
-/// The Group Policy page: GPOs, where they're linked, WMI filters and backups. Seeing takes gpo.view; each change takes
-/// its permission, a confirmed session, and goes in the activity log. A change Rabbid Lab's own account isn't allowed
-/// to make answers login: true, and the page asks for a domain admin's login for it.
-/// </summary>
+/// <summary>Group Policy API: GPOs, links, WMI filters, backups. Viewing needs gpo.view; each change needs its permission and a confirmed session, and is logged. A change the service account can't make returns login: true and the page asks for a domain admin login.</summary>
 public static class GroupPolicyApi
 {
     public static void MapGroupPolicyApi(this WebApplication app)
@@ -135,8 +131,7 @@ public static class GroupPolicyApi
         }));
 
 
-        // Devices, Deploy: the client on every computer through the Rabbid Lab Client GPO. Deploying takes adding computers
-        // and changing Group Policy both, a confirmed session, and goes in the activity log.
+        // Devices > Deploy: the client on every computer through the Rabbid Lab Client GPO. Needs both Add computers and the Group Policy permission, a confirmed session, and is logged.
         app.MapGet("/api/gpo/client", (HttpContext context, IGroupPolicy gp) => Gpo(context, Permissions.GpoView, async () =>
             Results.Ok(await gp.ClientDeploy(context.RequestAborted)), change: false));
 
@@ -150,21 +145,18 @@ public static class GroupPolicyApi
             {
                 return Results.BadRequest(new { error = "The client installer was not found on this server. Run Setup again to restore it." });
             }
-            // The key's fingerprint, as every other place gives clients: right at every console address. The certificate's
-            // own was given until 1.1.445, and a computer sent to an added address (which has a certificate of its own)
-            // installed the client and could never connect.
+            // Use the key fingerprint, as everywhere else: valid at every console address. Up to 1.1.445 the cert's own was given, and a computer sent to an added address could install but never connect.
             var fingerprint = ClientFiles.KeyFingerprint(config);
             var id = await gp.DeployClient(form.Server ?? "", fingerprint, await File.ReadAllBytesAsync(ClientFiles.Msi, context.RequestAborted), form.Login, ActivityLog.Who(context), context.RequestAborted);
             log.Record(context, "users", "gpo.client", $"Deployed client version {Product.Version} to all computers with the GPO {DirectoryTools.ClientGpoName}, using server {form.Server}");
             return Results.Ok(new { id });
         }));
 
-        // Every computer in the domain with the client on it or not, from Active Directory and the clients that check in.
+        // Every computer in the domain, with or without the client, from AD and the clients that check in.
         app.MapGet("/api/gpo/client/computers", (HttpContext context, DirectoryTools tools, Clients clients) => Gpo(context, Permissions.GpoView, async () =>
             Access.Can(context, Permissions.SeatsAdd) ? Results.Ok(await tools.DeployComputers(clients.All(), clients.IsOnline, context.RequestAborted)) : Access.NotAllowed(), change: false));
 
-        // One computer's install log, read from that computer as an administrator of it. The login is asked for when
-        // Rabbid Lab's own account is not one, used for this read and not kept. Confirmed and logged, like deploying.
+        // Reads one computer's install log from that computer as a local admin. Asks for a login if Rabbid Lab's own account isn't one; it is used once and not stored. Confirmed and logged, like deploying.
         app.MapPost("/api/gpo/client/log", (InstallLogForm form, HttpContext context, DirectoryTools tools, Clients clients, ActivityLog log) => Gpo(context, Permissions.GpoChange, async () =>
         {
             if (Access.RefuseUnless(context, Permissions.SeatsAdd) is { } refused)
@@ -183,7 +175,7 @@ public static class GroupPolicyApi
             return Results.Ok(new { });
         }));
 
-        // Group Policy Management on this server: whether it's here, and installing it, the command shown before it runs.
+        // GPMC on this server: whether it is installed, and installing it (the command is shown first).
         app.MapGet("/api/gpo/gpmc", (HttpContext context, DirectoryTools tools, GpmcSetup setup) => Gpo(context, Permissions.GpoView, () =>
             Task.FromResult(Results.Ok(setup.Now(tools.Gpmc.Here))), change: false));
 

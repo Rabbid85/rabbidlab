@@ -9,8 +9,7 @@ public sealed class PageLayoutTests
     [Fact]
     public void The_lists_on_Links_and_Sensors_start_and_end_where_their_banner_does()
     {
-        // 1.1.433 took Overview's News block out with its styles, which these lists had borrowed their side margins from:
-        // they ran to the very edge of the sidebar until 1.1.441. Their own rule now, by their own name.
+        // 1.1.433 removed Overview's News block and its styles, which these lists had borrowed their side margins from, so they ran to the edge of the sidebar until 1.1.441. They now have their own rule.
         Assert.Contains(".sn-body { padding: 26px var(--side) 26px; }", Web("Assets", "sensors.css"));
         var page = Web("index.html");
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(page, "<section class=\"sn-body\">").Count);

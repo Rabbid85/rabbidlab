@@ -1,10 +1,6 @@
 namespace RabbidLab.Server;
 
-/// <summary>
-/// The stopper for a script hammering the sign-in: 120 sign-in requests a minute from one address (an IPv6 /64 as one),
-/// and past that they are turned away before anything is read, looked up or written. An address that keeps at it, ten
-/// times over in its minute, is turned away for fifteen minutes. Requests from the server itself aren't counted.
-/// </summary>
+/// <summary>Flood guard for sign-in: 120 requests a minute per address (an IPv6 /64 counts as one). Beyond that they are rejected before anything is read, looked up or written. An address at 10x the limit in a minute is blocked for 15 minutes. The server itself isn't counted.</summary>
 public sealed class SignInFlood(TimeProvider clock)
 {
     public const int PerMinute = 120;

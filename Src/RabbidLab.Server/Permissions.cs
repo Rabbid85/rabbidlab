@@ -198,7 +198,7 @@ public static class Permissions
         ]),
     ];
 
-    /// <summary>The ones a role's scope narrows to its OUs. Setting up the service account isn't one: that's the whole domain's.</summary>
+    /// <summary>Permissions that a role's scope limits to its OUs. Setting up the service account isn't one: that is domain-wide.</summary>
     public static readonly IReadOnlySet<string> Scoped = new HashSet<string> { AdView, AdCreate, AdPassword, AdEnable, AdGroups, AdChange, AdDelete, AdAttributes };
 
     /// <summary>What Change users, groups and computers was split into. Roles that had it keep all of it.</summary>

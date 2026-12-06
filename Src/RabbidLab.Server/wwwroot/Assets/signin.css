@@ -1,17 +1,13 @@
-/* Setup and sign-in: a background (backdrop.js) behind one wide card, the time and the lab's name on its left side, the form
-   on its right and where updating stands at the form's foot. */
+/* Setup and sign-in: a background (backdrop.js) behind one wide card, with the time and the lab's name on the left, the form on the right, and update status at the form's foot. */
 body.auth { overflow-x: hidden; }
 .backdrop { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
-/* Until the page knows whether it's setting up or signing in, the form stays blank, so it's drawn once in its final layout. */
+/* Until the page knows whether it is setup or sign-in, the form stays hidden, so it is drawn once in its final layout. */
 body.loading .card-body > *, body.loading .card-foot > *, body.loading .side-sub { visibility: hidden; }
-/* The card sits in the middle of the window, whatever its height: the room over it and the room under it (the two
-   pseudo-elements) grow by the same amount. Where the window is too short for that, the room under it stays 72px (the
-   Background pill's) and the room over it gives way, down to 28px; then the page scrolls. */
+/* The card is vertically centred at any height: the space above and below (two pseudo-elements) grows equally. If the window is too short, the space below stays 72px (for the Background pill) and the space above shrinks to 28px; then the page scrolls. */
 .auth-shell { position: relative; z-index: 1; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 0 16px; }
 .auth-shell::before, .auth-shell::after { content: ""; flex: 1 1 0; min-height: 28px; }
 .auth-shell::after { min-height: 72px; }
-/* Where the card has room either side, the left padding also takes the scroll bar's width (100vw - 100%) when there is
-   one, so the card and the Background pill don't jump sideways when the page starts to scroll. */
+/* Where the card has room either side, the left padding also absorbs the scroll bar width (100vw - 100%), so the card and the Background pill don't shift sideways when the page starts to scroll. */
 @media (min-width: 901px) {
   .auth-shell { padding-left: calc(16px + 100vw - 100%); }
   .auth-shell > .look { left: calc(50% + (100vw - 100%) / 2); }
@@ -19,9 +15,9 @@ body.loading .card-body > *, body.loading .card-foot > *, body.loading .side-sub
 .signin-card { flex: none; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: 1fr auto; width: 100%; max-width: 840px;
   min-height: 480px; background: #11131D; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
 
-/* The left side: a plain panel, this computer's time at the top with a bar for the day, the lab's name at the foot. */
+/* Left side: a plain panel with this computer's time at the top (with a bar for the day) and the lab's name at the foot. */
 .side { position: relative; grid-row: 1 / 3; overflow: hidden; border-right: 1px solid var(--line); background: linear-gradient(180deg, #0C0D15, #090A10); }
-/* The time and the name share one left edge, and the ink of the time sits as far from the top as the name's from the foot. */
+/* The time and the name share a left edge, and the time's ink sits as far from the top as the name's from the foot. */
 .side-clock { position: absolute; left: 34px; right: 34px; top: 24px; z-index: 1; color: #fff; }
 /* The time in the same type as the tagline and the name over it: Segoe UI Variable, a little lighter than bold. */
 .side-time { display: block; font: 500 84px/.95 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; letter-spacing: -.045em; white-space: nowrap; }
@@ -36,17 +32,14 @@ body.loading .card-body > *, body.loading .card-foot > *, body.loading .side-sub
 .side-title .dev-tag { margin-top: 4px; vertical-align: top; font-family: "Segoe UI", system-ui, sans-serif; font-size: 12px; letter-spacing: .08em; }
 .side-sub { margin: 9px 0 0; color: #C9CCDA; font-size: 13.5px; }
 
-/* The form: the person icon on a flat disc in the accent over the heading, both centred, then the boxes, each with its
-   name in it, and Sign in with an arrow. All of it sits in the middle of its side of the card, with as much room over it
-   as under it. That is measured from what shows: the last link's words end 8px over the foot of their box, so the
-   padding is 8px more on top. */
+/* The form: the person icon on an accent disc above the heading, then the inputs with floating labels and Sign in. Vertically centred in its side of the card; the top padding is 8px more to match the last link's box. */
 .card-body { padding: 28px 36px 20px; display: flex; flex-direction: column; justify-content: center; }
 .hello-av { display: grid; place-items: center; align-self: center; width: 66px; height: 66px; margin: 0 0 16px; border-radius: 50%; background: var(--accent); color: #fff; }
 .hello-av svg { width: 30px; height: 30px; }
 .card-body h2 { margin: 0 0 22px; text-align: center; font: 800 30px/1.1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; color: var(--title); }
 .card-lead { margin: -18px 0 24px; text-align: center; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
 
-/* Signing in with Active Directory: where it signs in, as a line under the button; Change opens the Where you sign in window. */
+/* AD sign-in: where it signs in, as a line under the button. Change opens the Where you sign in window. */
 .context { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 18px 0 0; color: #8E92A8; font-size: 13px; }
 .context[hidden] { display: none; }
 .context-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
@@ -58,10 +51,7 @@ body.loading .card-body > *, body.loading .card-foot > *, body.loading .side-sub
 .context .change { padding: 0; border: 0; background: transparent; color: var(--accent-soft); font-size: 13px; font-weight: 600; }
 .context .change:hover { background: transparent; text-decoration: underline; text-underline-offset: 3px; }
 
-/* A box: its name starts in it and, once the box has focus or something in it, moves up onto the box's top line, into a
-   gap in the line, so what is typed has the whole box (:placeholder-shown says when the box is empty). The line is not the
-   input's own border but a fieldset over it (.in-line, made by signin.js): its legend holds the name's words unseen and
-   opens the gap, as wide as the name. A box's example, such as home.lan, shows as its hint only while the box has focus. */
+/* An input with a floating label: the label starts inside and moves up into a gap in the top border once the input has focus or a value. The border is a fieldset over the input (.in-line, added by signin.js) whose legend opens the gap. */
 .input { position: relative; display: flex; align-items: center; margin-bottom: 10px; }
 .input[hidden] { display: none; }
 .input input { width: 100%; height: 44px; padding: 0 42px 0 14px; border: 1px solid transparent; border-radius: 10px; background: #0C0E17;
@@ -96,11 +86,7 @@ body.loading .card-body > *, body.loading .card-foot > *, body.loading .side-sub
 .input .now::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .input .now.off { color: var(--red); }
 
-/* The lists under Domain and Domain controller: a dark panel of its own a little under the box, with all its corners and
-   the accent line all round it. The box keeps its own shape. One line a row: a dot for whether a domain controller
-   answers, the name, how it answers, and a tick on the one in use. It drops in from the box, and its rows come in one
-   after another (signin.js marks a list just opened as fresh); only opacity and transform move. --list-fill and
-   --list-band (the row pointed at) are the list's colours, which a card in a style changes (below). */
+/* The lists under Domain and Domain controller: a separate dark panel under the input. One line per row: a status dot, the name, how it answers, and a tick on the one in use. --list-fill and --list-band are its colours; a styled card changes them (below). */
 .signin-card { --list-fill: #151827; --list-band: #1D2133; }
 .combo { position: relative; }
 .combo-list { position: absolute; z-index: 5; left: 0; right: 0; top: 50px; max-height: 210px; overflow-y: auto; margin: 0; padding: 4px; list-style: none;
@@ -132,8 +118,7 @@ button.go::after { content: ""; width: 18px; height: 18px; background: currentCo
 button.go:hover { filter: brightness(1.08); background: var(--ember); }
 button.go:active { transform: translateY(1px); }
 button.go:disabled { filter: grayscale(.4); opacity: .6; }
-/* After a wrong password the next try waits, longer each time (SignInLocks.cs): the button fills as the wait runs down.
-   A locked name's button says so. */
+/* After a wrong password the next try has to wait, longer each time (SignInLocks.cs): the button fills as the wait counts down. A locked name's button says so. */
 button.go.wait, button.go.wait:hover { filter: none; opacity: 1; background: #23263A; color: #C9CCDA; font-variant-numeric: tabular-nums; }
 button.go.wait::after { display: none; }
 button.go.fill, button.go.fill:hover { background: linear-gradient(var(--accent), var(--accent)) left / 0% 100% no-repeat #23263A; color: #fff; }
@@ -152,8 +137,7 @@ button.go.locked, button.go.locked:hover { background: rgba(255, 107, 125, .14);
 .auth-note.net-note { align-items: flex-start; border-color: rgba(242, 190, 107, .35); }
 .auth-note.net-note svg { margin-top: 1px; }
 .auth-note.net-note b { color: #fff; font-weight: 650; }
-/* Local account or Active Directory: a link under the button, close under the domain line when that shows, with an icon of
-   what it switches to. */
+/* Local account or Active Directory: a link under the button (just under the domain line when shown), with an icon of what it switches to. */
 .other-kind { align-self: center; margin-top: 10px; padding: 4px 8px; border: 0; background: transparent; color: var(--muted); font-size: 13.5px; font-weight: 600; }
 .other-kind:hover { background: transparent; color: var(--accent-soft); text-decoration: underline; text-underline-offset: 3px; }
 .other-kind[hidden] { display: none; }
@@ -165,8 +149,7 @@ form:not([hidden]):has(.context:not([hidden])) ~ .other-kind { margin-top: 2px; 
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5'/%3E%3C/svg%3E") center / contain no-repeat; }
 #other-kind.to-ad::before { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3' width='6' height='5' rx='1'/%3E%3Crect x='3' y='16' width='6' height='5' rx='1'/%3E%3Crect x='15' y='16' width='6' height='5' rx='1'/%3E%3Cpath d='M12 8v4M6 16v-2h12v2'/%3E%3C/svg%3E"); }
 
-/* The foot, centred: this computer and the version, faint. Over them, only while an update is available, downloading,
-   installing or failed, a small pill that says so. */
+/* The foot, centred: this computer and the version, faint. Above them, only while an update is available, downloading, installing or failed, a small pill saying so. */
 .card-foot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 36px 14px; border-top: 1px solid var(--line); }
 .foot-pill { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 3px 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: #0C0E17; }
 .foot-pill:not(:has(.update:not([hidden]))) { display: none; }
@@ -183,8 +166,7 @@ form:not([hidden]):has(.context:not([hidden])) ~ .other-kind { margin-top: 2px; 
 .update-bar[hidden] { display: none; }
 .update-bar i { display: block; height: 100%; width: 0; background: var(--ember); transition: width .3s; }
 
-/* The page's foot: a two-part button, the background's name and an arrow, that opens a panel over it, the backgrounds as
-   moving tiles and the themes as chips. */
+/* The page's foot: a two-part button (the background's name and an arrow) that opens a panel above it with the backgrounds as animated tiles and the themes as chips. */
 .look { position: absolute; left: 50%; bottom: 20px; z-index: 6; transform: translateX(-50%); }
 body.loading .look { visibility: hidden; }
 .look-pill { display: inline-flex; align-items: stretch; height: 34px; padding: 0; border: 1px solid var(--line-strong); border-radius: 10px; background: #11131D;
@@ -240,9 +222,7 @@ body.loading .look { visibility: hidden; }
 .mfa-skip[hidden] { display: none; }
 .mfa-skip small { display: block; color: var(--muted); font-size: 12px; }
 
-/* The card's look, as the lab set it in Settings, Appearance, Sign-in page. brand.js puts it on <html> before the page draws:
-   data-si-card (whole, open or split) and data-si-size; its style comes from the style engine (style.js, the signin part:
-   data-sty-signin and --sty-signin-bg, -blur and -edge; none for Solid, the card as it always was). */
+/* The card's look, as the lab set it in Settings > Appearance > Sign-in page. brand.js sets data-si-card (whole, open or split) and data-si-size on <html> before first paint. Its style comes from the style engine (style.js, signin part). */
 /* Whole card: all of it in the style; the left side, the boxes and the foot a shade darker so they still read. */
 html[data-si-card="whole"][data-sty-signin] .signin-card { border-color: var(--sty-signin-edge); background: var(--sty-signin-bg); backdrop-filter: var(--sty-signin-blur); }
 html[data-si-card="whole"][data-sty-signin] .side { border-right-color: rgba(255, 255, 255, .08); background: rgba(6, 7, 12, .22); }
@@ -259,16 +239,13 @@ html[data-si-card="open"] .card-foot { border: 1px solid var(--sty-signin-edge, 
 html[data-si-card="split"][data-sty-signin] .signin-card { border-color: var(--sty-signin-edge); background: none; }
 html[data-si-card="split"][data-sty-signin] .side { background: var(--sty-signin-bg); backdrop-filter: var(--sty-signin-blur); }
 html[data-si-card="split"][data-sty-signin] .card-body, html[data-si-card="split"][data-sty-signin] .card-foot { background: #11131D; }
-/* Black glass, the card's style unless the lab picks another: one even sheet of glass. The left side and the foot get no
-   shade of their own, and the boxes are a shade darker than the card with a line a little brighter than its edge. */
+/* Black glass, the default card style: one even sheet of glass. The left side and foot have no shade of their own, and inputs are a shade darker than the card with a border slightly brighter than its edge. */
 html[data-si-card="whole"][data-sty-signin="black"] .side { border-right-color: var(--sty-signin-edge); background: none; }
 html[data-si-card="whole"][data-sty-signin="black"] .card-foot { border-top-color: var(--sty-signin-edge); background: none; }
 html[data-sty-signin="black"] .input input, html[data-sty-signin="black"] .foot-pill { background: rgb(0 0 0 / .28); }
 html[data-sty-signin="black"] .in-line, html[data-sty-signin="black"] .foot-pill { border-color: color-mix(in srgb, var(--sty-signin-edge), rgb(255 255 255 / .18)); }
-/* The lists under Domain and Domain controller, where the form is in a style: the card's own colour, solid and a shade
-   darker, so nothing behind shows through and no second blur is redrawn as the background moves. The rows light up with
-   a faint band, and the arrow and the eye brighten with no box behind them. */
-/* The list's fill is the card's colour, solid, lifted 30% of the way to the console's raised dark, a shade lighter than the card. */
+/* The lists under Domain and Domain controller when the form is styled: the card's colour, solid and a shade darker, so nothing shows through and no second blur is recomputed as the background moves. Rows highlight with a faint band, and the arrow and eye brighten with no box behind them. */
+/* The list's fill: the card's colour, solid, mixed 30% toward the console's raised dark, a shade lighter than the card. */
 html[data-sty-signin]:not([data-si-card="split"]) .signin-card { --list-fill: color-mix(in srgb, rgb(from var(--sty-signin-bg) r g b / 1), #1A1D2B 30%); --list-band: rgb(255 255 255 / .07); }
 html[data-sty-signin]:not([data-si-card="split"]) .input .end:hover { background: none; color: var(--title); }
 /* The arrow turns over while its list is open. */
@@ -281,12 +258,7 @@ html[data-sty-signin]:not([data-si-card="split"]) .input .end:hover { background
   html[data-si-size="largest"] .signin-card { grid-template-columns: minmax(0, 640fr) minmax(0, 480fr); max-width: 1120px; min-height: 600px; }
 }
 
-/* Where you sign in (signin.js): Change opens it over the sign-in side of the card, and Back to sign in closes it. It
-   pops in where it is, growing a little as it comes, and does not slide. The form under it fades out of sight
-   meanwhile, so the window has no fill of its own: it sits on the card's own glass and keeps the card's look, its
-   opacity, its darkness and its blur. Signing in, it holds the Domain and Domain controller boxes; setting up, they are
-   in the form. It is laid out as the form is, all of it in the middle of its side, with one wide button. Its slot is
-   the sign-in side of the card, placed by the card's own grid lines. Only opacity and transform move. */
+/* Where you sign in (signin.js): Change opens it over the sign-in side of the card and Back to sign in closes it. It pops in place and the form under it fades out, so it sits on the card's glass. When signing in it holds the Domain and Domain controller inputs. */
 .signin-card { position: relative; }
 .where-slot { position: absolute; inset: 0; grid-column: 2; grid-row: 1 / 3; z-index: 4; overflow: hidden; }
 .where-slot[hidden] { display: none; }
@@ -296,8 +268,7 @@ html[data-sty-signin]:not([data-si-card="split"]) .input .end:hover { background
 .where-slot.open .where-win { opacity: 1; transform: none; transition: transform .22s cubic-bezier(.16, 1, .3, 1), opacity .16s ease; }
 .card-body, .card-foot { transition: opacity .12s ease; }
 .signin-card:has(.where-slot.open) > .card-body, .signin-card:has(.where-slot.open) > .card-foot { opacity: 0; }
-/* Where the sign-in side has a fill of its own instead of the card's (the styled left side with a solid form, and the
-   open left side), that fill goes out of sight with the form, so the window wears the same one. */
+/* Where the sign-in side has its own fill instead of the card's (styled left side with a solid form, and the open left side), that fill fades with the form, so the window uses the same one. */
 html[data-si-card="split"][data-sty-signin] .where-win { background: #11131D; }
 html[data-si-card="open"] .where-slot { border-radius: 16px; }
 html[data-si-card="open"] .where-win { border: 1px solid var(--sty-signin-edge, #1F2232); border-radius: 16px; background: var(--sty-signin-bg, #11131D); backdrop-filter: var(--sty-signin-blur, none); }
@@ -313,7 +284,7 @@ html[data-si-card="open"] .where-win { border: 1px solid var(--sty-signin-edge, 
 @media (max-width: 900px) { .where-slot { grid-column: 1; grid-row: 2 / 4; } }
 @media (prefers-reduced-motion: reduce) { .where-win, .where-slot.open .where-win, .card-body, .card-foot { transition: none; } }
 
-/* The quote, in the middle of the left side between the time and the name. Another quote shows on the button beside it. */
+/* The quote, centred on the left side between the time and the name. The button next to it shows another. */
 .side-quote { position: absolute; left: 34px; right: 34px; top: 54%; z-index: 1; margin: 0; transform: translateY(-50%); transition: opacity .2s ease; }
 .side-quote[hidden] { display: none; }
 .side-quote.swap { opacity: 0; }
@@ -327,23 +298,16 @@ html[data-si-card="open"] .where-win { border: 1px solid var(--sty-signin-edge, 
 .quote-next svg { width: 15px; height: 15px; }
 @media (max-width: 900px) { .side-quote { display: none; } }
 
-/* Signed in: the card pops away where it is, shrinking a little as it fades, as the Where you sign in window closes, and
-   the look pill fades; then the console's opening window pops in in the middle of the same background (signin.js enter,
-   console.js boot). */
+/* Signed in: the card pops away in place (slight shrink and fade), like the Where you sign in window closing, and the look pill fades. Then the console's opening window pops in on the same background (signin.js enter, console.js boot). */
 body.leaving .signin-card { opacity: 0; transform: scale(.96); transition: transform .2s cubic-bezier(.4, 0, 1, 1), opacity .18s ease; pointer-events: none; }
 body.leaving .auth-shell > .look { opacity: 0; transition: opacity .35s ease; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { body.leaving .signin-card { transform: none; } }
-/* The next step after the password (the code from the authenticator app, or setting it up) pops in where the form was,
-   growing a little as it comes, as the Where you sign in window does (signin.js adds step-in). */
+/* The step after the password (authenticator code, or enrolment) pops in where the form was, like the Where you sign in window (signin.js adds step-in). */
 .card-body.step-in { animation: step-in .22s cubic-bezier(.16, 1, .3, 1); }
 @keyframes step-in { from { opacity: 0; transform: scale(.96); } }
 @media (prefers-reduced-motion: reduce) { .card-body.step-in { animation: none; } }
 
-/* The Use at your own risk notice (signin.js): the sign-in card turns into it. It takes the card's own place and size
-   (signin.js gives it the card's box as --rn-x, -y, -w and -h, and again whenever the window resizes) in the card's
-   look, with nothing dimmed behind it, while the card itself fades out of sight. Its sections are listed at the left and
-   tick off as they are read, the one being read in white; the notice scrolls at the right, over the tick and the buttons.
-   Where the card is one narrow column, the list goes and the title sits over the notice. */
+/* The risk notice (signin.js): the sign-in card turns into it, at the card's exact position and size (--rn-x, -y, -w, -h from signin.js). Sections are listed at the left and tick off as read; the notice scrolls at the right. */
 dialog.rn { position: fixed; left: var(--rn-x, 16px); top: var(--rn-y, 24px); width: var(--rn-w, calc(100vw - 32px)); height: var(--rn-h, calc(100dvh - 48px)); max-width: none; max-height: none; margin: 0; padding: 0;
   overflow: hidden; border: 1px solid var(--sty-signin-edge, var(--line-strong)); border-radius: 16px; background: var(--sty-signin-bg, var(--panel)); backdrop-filter: var(--sty-signin-blur, none); color: var(--text); }
 dialog.rn[open] { display: grid; grid-template-columns: minmax(0, 340fr) minmax(0, 660fr); animation: rn-in .3s ease both; }
@@ -377,7 +341,7 @@ body:has(dialog.rn[open]) .signin-card { opacity: 0; pointer-events: none; }
 .rn-sec { max-width: 62ch; padding-top: 14px; }
 .rn-sec h3 { margin: 0 0 4px; color: var(--title); font-size: 14.5px; font-weight: 650; }
 .rn-sec p { margin: 0; color: color-mix(in srgb, var(--text) 84%, transparent); font-size: 14px; line-height: 1.6; }
-/* Why it opened (signin.js whyNotice): a new wording, or an account that hasn't accepted it; the sections a new wording changed. */
+/* Why it opened (signin.js whyNotice): new wording, or an account that hasn't accepted it; plus the sections a new wording changed. */
 .rn-note { display: flex; gap: 10px; align-items: flex-start; max-width: 62ch; margin: 2px 0 2px; padding: 11px 14px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
   border-radius: 10px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); font-size: 13.5px; line-height: 1.5; }
 .rn-note svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--accent-soft); }

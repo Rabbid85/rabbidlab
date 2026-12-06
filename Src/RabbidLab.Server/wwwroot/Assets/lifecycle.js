@@ -1,6 +1,4 @@
-// Lifecycle (Lifecycle.cs), under Automation: what is dated, a card each, soonest first. A workflow run saved for a day
-// (a new user set up for their start date) with its steps, Run now and Cancel; an offboarding with its stages, which
-// opens the person on their Offboarding tab; and an account about to expire in Active Directory, with Offboard….
+// Lifecycle (Lifecycle.cs), under Automation: what is scheduled, one card each, soonest first. A workflow run saved for a date (with steps, Run now, Cancel), an offboarding with its stages (opens the person's Offboarding tab), and an AD account about to expire (with Offboard).
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, toast, sure, get, send, count, oops } = R;
@@ -47,7 +45,7 @@
       going(p.state) ? [p.creates ? 'New user' : 'Workflow', p.state === 'failed' ? 'red' : 'green'] : RUN[p.state], acts, p.user && p.state === 'done' ? p.user : '')}`
       + `<ol class="lc-tl">${steps || task('', '', 'The workflow was deleted.', '', null)}</ol></div>`;
   };
-  // An offboarding: its three stages, each with what it does. The person's panel has Run stage now, Edit and Cancel.
+  // An offboarding: its three stages and what each does. The person's panel has Run stage now, Edit and Cancel.
   const leaving = (o) => {
     const stages = o.stages.map((s) => task(s.state === 'done' ? 'done' : s.state === 'failed' ? 'failed' : '', s.ran ? `Ran ${s.ranWhen}` : s.when, `Stage ${s.n}: ${s.name}`, s.steps.map((x) => x.line).join(' · '),
       RUN[s.state] || RUN.scheduled)).join('');
@@ -137,7 +135,7 @@
     }
   });
   $('lc-list').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-lc-open]')) e.target.click(); });
-  // New user: a workflow that makes one, run now or on their start date. Offboard…: pick who, then the Offboard window.
+  // New user: a workflow that creates one, now or on their start date. Offboard: pick who, then the Offboard dialog.
   $('lc-new').addEventListener('click', () => R.flows.create());
   $('lc-off').addEventListener('click', () => {
     const list = users.filter((u) => u.enabled && !u.system && !R.offboard.active(u.username)).sort((a, b) => (a.name || a.username).localeCompare(b.name || b.username));

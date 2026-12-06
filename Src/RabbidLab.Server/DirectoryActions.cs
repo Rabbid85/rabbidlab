@@ -22,7 +22,7 @@ public sealed record ObjectMoveForm(string? Dn, string? Ou);
 /// <summary>A group or computer by DN, and the groups to put it in or take it out of.</summary>
 public sealed record ObjectGroupsForm(string? Dn, List<string>? Add, List<string>? Remove);
 
-/// <summary>A group's or computer's details: null leaves it, empty clears it. Email and notes are a group's, location a computer's.</summary>
+/// <summary>Details of a group or computer: null leaves a field, empty clears it. Email and notes are for groups, location for computers.</summary>
 public sealed record ObjectEdit(string? Dn, string? Description, string? Email, string? Notes, string? Location);
 
 /// <summary>A computer account made ahead of the computer joining (pre-staged): its name, OU and description.</summary>
@@ -76,7 +76,7 @@ public sealed partial class DirectoryTools : IDirectoryActions
     private static readonly string[] ObjectAttributes = ["objectClass", "sAMAccountName", "userAccountControl", "groupType", "adminCount", "isCriticalSystemObject",
         "objectSid", "cn", "member", "description", "mail", "info", "location", "memberOf", "displayName", "objectGUID"];
 
-    /// <summary>A user, group or computer in scope. Users go through Changeable; Active Directory refuses what may not be done.</summary>
+    /// <summary>A user, group or computer in scope. Users go through Changeable; AD refuses what isn't allowed.</summary>
     private static async Task<(LdapRow Row, string Kind)> ChangeableObject(ILdap ldap, DirectoryToolsFile f, string dn, CancellationToken stop)
     {
         var row = (await ldap.Find(Inside(dn, ldap.BaseDn), "(objectClass=*)", false, ObjectAttributes, 1, stop)).FirstOrDefault()

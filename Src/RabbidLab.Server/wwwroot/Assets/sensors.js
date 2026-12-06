@@ -1,6 +1,4 @@
-// Sensors: #sensors, the things Rabbid Lab checks on a timer. The hero says how the lab is doing; below, the sensors in their
-// groups as cards or as a table whose columns can be resized and reordered.
-// console.js shares its helpers as window.RabbidLab.
+// Sensors (#sensors): things Rabbid Lab checks on a timer. The hero shows overall status; below, the sensors in their groups as cards or as a table with resizable, reorderable columns. console.js shares helpers as window.RabbidLab.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, say, has: can, stored, listed: and, mins } = R;
@@ -23,7 +21,7 @@
   const store = (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing: it lasts until the page closes */ } };
   let view = stored('rabbidlab.sensors.view') === 'grid' ? 'grid' : 'cards';
 
-  // --- Words ----------------------------------------------------------------------------------------------------------
+  // --- Wording ---
 
   const short = (iso) => {
     const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
@@ -54,7 +52,7 @@
     root.querySelectorAll('[data-pct]').forEach((el) => { el.style.width = `${el.dataset.pct}%`; });
   };
 
-  // The icon of the link a sensor watches, by sensor id, read from Links when the sensors change and every few minutes.
+  // The icon of the link a sensor watches, by sensor id. Read from Links when the sensors change and every few minutes.
   let faces = {};
   let facesFor = '';
   let facesAt = 0;
@@ -73,7 +71,7 @@
   };
   const glyph = (s) => (s.kind === 'snmp' && (s.parts || []).some((p) => p.key === 'battery') ? 'power' : GLYPH[s.kind] || 'activity');
 
-  // The last hour of reply times as a line. Checks with no reply leave a gap; the line keeps the reply colour while it's down.
+  // The last hour of response times as a line. Checks with no reply leave a gap; the line keeps the reply colour while down.
   const line = (recent, status) => {
     const box = (inner) => `<svg class="sn-line" viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true">${inner}</svg>`;
     if (!recent.length || status === 'paused') return `<div class="sn-chart">${box('<path class="idle" d="M0 30H300"/>')}</div>`;
@@ -95,7 +93,7 @@
     return `<div class="sn-chart s-${hue}">${box(`<path d="${d}"/>`)}${end >= 0 ? `<i data-top="${(y(end) / 40 * 100).toFixed(1)}"></i>` : ''}</div>`;
   };
 
-  // --- The hero: how the lab is doing -----------------------------------------------------------------------------------------
+  // --- The hero: overall status ---
 
   const drawHero = () => {
     const live = sensors.filter((s) => s.status !== 'paused');
@@ -120,7 +118,7 @@
     $('sensors-dot').hidden = !down.length;
   };
 
-  // --- The Rows view's cells, one per column (the columns are grid.js's) ------------------------------------------------
+  // --- The Rows view's cells, one per column (columns are grid.js's) ---
   const CELL = {
     state: (s) => `<span class="state ${s.status}">${s.status === 'down' && s.since ? `Down ${short(s.since)}` : s.status === 'paused' && s.pausedUntil ? `Until ${clock(s.pausedUntil)}` : WORD[s.status] || s.status}</span>`,
     name: (s) => `<div class="nm"><span class="lic">${faces[s.id] ? `<img src="${esc(faces[s.id])}" alt="">` : svg(glyph(s))}</span><b>${esc(s.name)}</b></div>`,
@@ -136,10 +134,10 @@
   const snGrid = R.grid({
     el: $('sn-list'),
     key: 'sensors',
-    // filter: the filter bar always offers a chip for it; word: what the chip lists when the cell says more (Down 5 min).
+    // filter: the filter bar always offers a chip for it. word: what the chip lists when the cell shows more (Down 5 min).
     cols: [
       { key: 'state', label: 'State', w: 110, on: true, filter: true, get: (s) => STATE_ORDER[s.status] ?? 9, word: (s) => WORD[s.status] || s.status, cell: CELL.state },
-      // Each group is its own table, so this one is for the filter bar's Group chip (the page's order, No group last), and off unless picked.
+      // Each group is its own table, so this column exists for the filter bar's Group chip (page order, No group last) and is off unless picked.
       { key: 'group', label: 'Group', w: 130, filter: true, get: (s) => (s.group ? groups.indexOf(s.group) : groups.length), word: (s) => s.group || NO_GROUP },
       { key: 'name', label: 'Sensor', w: 200, fixed: true, get: (s) => s.name, cell: CELL.name },
       { key: 'check', label: 'Check', w: 110, on: true, filter: true, get: (s) => check(s), word: (s) => check(s), cell: CELL.check },
@@ -153,8 +151,7 @@
     rowClass: (s) => `sn s-${s.status}`,
     redraw: () => draw(),
   });
-  // The filter bar over the sensors (filter.js): a search, a chip for each column worth one (the groups too), saved
-  // filters, and the conditions window. It narrows both views.
+  // The filter bar above the sensors (filter.js): search, a chip per filterable column (groups too), saved filters, and the conditions dialog. It filters both views.
   const FILTER_FIELDS = [['Sensor', [
     { key: 'name', label: 'Name', type: 'text', get: (s) => s.name },
     { key: 'state', label: 'State', type: 'choice', get: (s) => WORD[s.status] || s.status },
@@ -175,7 +172,7 @@
     return picked.length === 1 && picked[0] !== NO_GROUP ? picked[0] : '';
   };
 
-  // --- The sensors, in their groups ----------------------------------------------------------------------------------------
+  // --- The sensors, in their groups ---
 
   // The card's one line: reply time and the week for a timed check that's up, else what the last check said.
   const said = (s) => (s.status === 'down' ? `${s.note || 'No response'}${s.since ? ` for ${long(s.since)}` : ''}`
@@ -254,7 +251,7 @@
     const find = bar().any(); // the filter bar narrows the page
     const shown = sensors.filter(bar().test());
     bar().draw();
-    // Every group in its order, the empty ones too unless something is being looked for; sensors with no group go last.
+    // Every group in order, empty ones too unless a search is active. Ungrouped sensors go last.
     const by = [...groups, ''].map((g) => [g, shown.filter((s) => (s.group || '') === g)])
       .filter(([g, list]) => list.length || (g && !find));
     $('sn-list').innerHTML = by.map(([g, list]) => `<section class="lgroup" data-name="${esc(g)}">${groups.length ? tools.heading(g, list.length) : ''}`
@@ -268,7 +265,7 @@
     paint($('sn-list'));
   };
 
-  // What the server answers to a read or a change: the sensors and groups in order, when new sensors alert, and gathering.
+  // The server's response to a read or a change: sensors and groups in order, when new sensors alert, and gathering.
   let answered = null; // that answer as it came, for the Overview and for telling what changed
   const take = (answer) => {
     answered = answer;
@@ -341,12 +338,11 @@
     draw();
   });
 
-  // --- One sensor: how it is and what happened to it -------------------------------------------------------------------------
+  // --- One sensor: its state and history ---
 
   let showing = null; // the sensor in the dialog
   const EVENT = { down: ['Down', 's-down'], up: ['Up', 's-up'], warn: ['Warning', 's-warn'], email: ['Alert sent', 's-new'], problem: ['Alert failed', 's-down'],
     pause: ['Paused', 's-paused'], resume: ['Resumed', 's-new'] };
-  // Names as a list: a, b and c.
   // What depends on a sensor, directly or through others.
   const behindOf = (id) => {
     const found = [];
@@ -420,7 +416,7 @@
     open(b.dataset.open);
   });
   $('sv-close').addEventListener('click', () => $('sview-dialog').close());
-  // Pause asks for how long, with when each would end; what depends on it can go along. A paused one just starts again.
+  // Pause asks for how long, showing when each option would end; dependents can be paused with it. A paused sensor just resumes.
   const shut = () => {
     $('sv-menu').hidden = true;
     $('sv-pause').setAttribute('aria-expanded', 'false');
@@ -480,7 +476,7 @@
     edit(showing);
   });
 
-  // --- Adding and changing one: the kinds of check down the left, the open one's fields beside them -------------------------
+  // --- Add or edit one: the kinds of check down the left, the selected one's fields beside them ---
 
   let editing = null; // the sensor being changed, or null for a new one
   let kind = 'ping';
@@ -510,7 +506,7 @@
   // Credentials: a saved set picked, or a new one typed and saved with the sensor.
   const NEW_LOGIN = ' new';
   let logins = [];
-  // The kind of credentials this sensor takes: an API key for TrueNAS, a community or v3 user for SNMP, else a username and password.
+  // Credential kind this sensor takes: API key for TrueNAS, community or v3 user for SNMP, else username and password.
   const loginKind = () => (kind === 'nas' && vals.product !== 'synology' ? 'key' : kind === 'snmp' ? (vals.snmpVersion === 'v3' ? 'snmpv3' : 'community') : 'user');
   const NEW_NAME = { user: 'New credentials…', key: 'New API key…', community: 'New community…', snmpv3: 'New SNMPv3 user…' };
   const signIn = (role) => {
@@ -650,9 +646,9 @@
     vals.tags = vals.tags.filter((t) => t !== b.dataset.untag);
     drawTags();
   });
-  // --- Alerts: when it alerts, reminders, the all-clear, and where alerts go. The same rows on a sensor, a watched link and in Settings --
+  // --- Alerts: when it alerts, reminders, the all-clear, and destinations. Same rows on a sensor, a watched link and in Settings ---
 
-  // Alert types: named ways to alert, set up in Settings, Alert rules (alerts.js). A sensor or a watched link picks one, or none.
+  // Alert types: named ways to alert, set up in Settings > Alert rules (alerts.js). A sensor or a watched link picks one, or none.
   let types = [];
   let startType = '';
   const typeOf = (id) => types.find((t) => t.id === id);
@@ -754,7 +750,7 @@
   });
   $('sd-group').addEventListener('change', pickGroup);
   ['sd-down', 'sd-every'].forEach((id) => $(id).addEventListener('change', () => drawAlerts())); // the words under the alert setting follow them
-  // Developer tools (Rabbid Lab Dev): a test address for a ping sensor, which answers or goes down. What's added with it goes in 30 seconds.
+  // Developer tools (Dev): a test address for a ping sensor that answers or goes down. What is added with it disappears after 30 seconds.
   $('sd-dev').addEventListener('click', (e) => {
     const b = e.target.closest('[data-fill]');
     if (!b) return;
@@ -838,7 +834,7 @@
     if (b) edit(null, b.dataset.addto);
   });
 
-  // --- A sensor's alerts: the times, what it depends on, where they go, and what that adds up to ----------------------------
+  // --- A sensor's alerts: timing, dependencies, destinations, and the summary ---
 
   // Down after its misses, in words: Down after 2 misses in a row, about 2 minutes.
   const downText = () => {
@@ -873,7 +869,7 @@
     drawAlerts();
   });
 
-  // --- Settings, Sensors: the credentials sensors sign in with -----------------------------------------------------------------
+  // --- Settings > Sensors: the credentials sensors sign in with ---
 
   // The cogwheel's menu shuts once a row in it is picked.
   $('sn-gear-menu').addEventListener('click', (e) => { if (e.target.closest('.am-link')) $('sn-gear-menu').hidePopover(); });
@@ -895,7 +891,7 @@
     if (e.detail[0] === 'settings' && e.detail[1] === 'sensors' && can('sensors.edit')) loadCreds();
   });
 
-  // --- Alert when it's down, in Add a link: a sensor checks the link and alerts by the alert type picked (links.js asks for these) ----------
+  // --- Alert when it's down, in Add a link: a sensor checks the link and alerts by the chosen alert type (links.js asks for these) ---
 
   let watching = null; // { on, type } for the link in the dialog; null when this person can't watch links
   const webAddress = (url = $('ln-url').value.trim()) => !url || /^https?:\/\//i.test(url) || !/^[a-z][a-z0-9+.-]*:\/\//i.test(url); // typed without a scheme, it's http
@@ -924,8 +920,7 @@
     }
   });
   $('ln-url').addEventListener('input', () => { if (watching) drawWatch(); }); // an ssh:// link can't be watched
-  // Reads the sensors and the alert types again, then the link's alert from them. Null when this person can't watch links
-  // or the read failed: the link is then saved as it is.
+  // Reloads the sensors and alert types, then derives the link's alert from them. Null if this person can't watch links or the read failed; the link is then saved as is.
   const readWatch = async (link) => {
     watching = null;
     if (!can('sensors.edit')) return null;
@@ -946,8 +941,7 @@
       $('ln-alerts').hidden = false;
       drawWatch();
     },
-    // For the Edit link window (links.js): the link's alert read again, to change in place; what is known of it before
-    // that read answers; whether an address can be checked; an alert type in words; and a new alert type, then picked.
+    // For the Edit link dialog (links.js): reload the link's alert to edit in place, what is known before that returns, whether an address can be checked, an alert type in words, and creating a new alert type and selecting it.
     read: readWatch,
     known: (link) => (can('sensors.edit') ? watchOf(link) : null),
     web: webAddress,
@@ -960,7 +954,7 @@
     start: () => startType,
   };
 
-  // --- Showing the page --------------------------------------------------------------------------------------------------------------
+  // --- Showing the page ---
 
   document.addEventListener('rabbidlab:show', (e) => {
     clearInterval(timer);
