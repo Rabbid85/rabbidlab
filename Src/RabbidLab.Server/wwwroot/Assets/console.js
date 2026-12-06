@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.511', [
+    'Banner: rain falls smoothly again. Since 1.1.503 it moved 30 times a second like the snow, which made fast rain look choppy. Snow and cloud still move 30 times a second.',
+  ]],
   ['1.1.510', [
     'Banner: at Christmas it no longer snows while it is raining or storming at the lab. The rain falls by itself.',
     'Code comments in the server and console are shorter. Nothing works differently.',
@@ -1646,6 +1649,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.511': ['2026-12-06', 'fix', 'Banner: smooth rain again'],
   '1.1.510': ['2026-12-06', 'fix', 'Banner: no snow while it rains'],
   '1.1.509': ['2026-12-05', 'update', 'Devices: a recovery file for the server'],
   '1.1.508': ['2026-12-05', 'update', 'Client: a second service keeps it running'],

@@ -76,10 +76,11 @@
   };
   // What has left the page lets go of its listeners now, not when one of them next fires.
   const sweep = () => lives.forEach((l) => l.gone());
-  // A loop laid on a banner (snow, rain, drifting cloud) steps 30 times a second like the beat, so the screen repaints 30 times a second, not once per refresh. Its animation gets steps() when it starts.
+  // A slow loop laid on a banner (snow, drifting cloud) steps 30 times a second like the beat, so the screen repaints 30 times a second, not once per refresh. Its animation gets steps() when it starts.
+  // Not .ovs-fast (rain): stepped, a streak jumps further than its own length and strobes.
   const RATE = 30;
   document.addEventListener('animationstart', (e) => {
-    if (!e.target.closest?.('[data-live]')) return;
+    if (!e.target.closest?.('[data-live]') || e.target.classList.contains('ovs-fast')) return;
     e.target.getAnimations().forEach((a) => {
       const t = a.effect.getComputedTiming();
       if (t.iterations === Infinity && t.duration > 0) a.effect.updateTiming({ easing: `steps(${Math.max(2, Math.round((t.duration / 1000) * RATE))}, end)` });

@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.511 (2026-12-06)
+
+- Banner: rain falls smoothly again. Since 1.1.503 it moved 30 times a second like the snow, which made fast rain look choppy. Snow and cloud still move 30 times a second.
+
 ## 1.1.510 (2026-12-06)
 
 - Banner: at Christmas it no longer snows while it is raining or storming at the lab. The rain falls by itself.

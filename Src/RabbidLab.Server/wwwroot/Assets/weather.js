@@ -119,7 +119,8 @@
         // Copies further up too, for the sky above a zoomed-out picture; off a normal banner they are never seen.
         d[b] += [0, 1, 2, 3].map((k) => line(y - k * H, x + k * 0.28 * H)).join('');
       }
-      return layer(size, `ovs-live wx-rain wx-${A} wx-r${i + 1}`, d.map((p, b) => (p ? `<path d="${p}" opacity="${FAINT[b]}"/>` : '')).join(''));
+      // ovs-fast: moved on every screen refresh, not stepped (scene.js).
+      return layer(size, `ovs-live ovs-fast wx-rain wx-${A} wx-r${i + 1}`, d.map((p, b) => (p ? `<path d="${p}" opacity="${FAINT[b]}"/>` : '')).join(''));
     }).join('');
   };
   // Snow: the engine's own (scene.js snow, also used at Christmas), with flake counts scaled by how hard it is snowing.
