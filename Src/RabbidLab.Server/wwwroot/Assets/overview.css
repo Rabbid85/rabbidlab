@@ -233,8 +233,8 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 .ovs-snows { overflow: visible; fill: #fff; animation: ovs-fall 16s linear infinite; }
 .ovs-snows.ovs-f2 { animation-duration: 11s; } .ovs-snows.ovs-f3 { animation-duration: 7.5s; }
 .ovs-snows[data-size="low"] { animation-name: ovs-fall-low; }
-/* Rain or a storm at the lab: the Christmas snowfall stops (weather.js sets data-wx to the kind). */
-[data-wx^="rain"] > .ovs-lives > .ovs-snows, [data-wx^="storm"] > .ovs-lives > .ovs-snows { display: none; }
+/* The Christmas snowfall follows the lab's weather: it falls when it snows there, and when there is no weather to go by (weather.js sets data-wx to the kind, or to nothing). */
+[data-wx]:not([data-wx=""]):not([data-wx^="snow"]) > .ovs-lives > .ovs-snows { display: none; }
 @keyframes ovs-fall { from { transform: translateY(0); } to { transform: translateY(calc(600 * var(--u))); } }
 @keyframes ovs-fall-low { from { transform: translateY(0); } to { transform: translateY(calc(300 * var(--u))); } }
 /* Bats, on a stage: each on its own path past the moon (set by scene.js), fading at the ends, wings flapping from the shoulders, bobbing in flight. A bat is a point (its centre) the GPU moves, with body and wings drawn around it. */

@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.516', [
+    'Banner: at Christmas the snowfall follows the weather at the lab. It falls when it is snowing there, or when Weather is off, and not on a clear, cloudy, windy or foggy day.',
+  ]],
   ['1.1.515', [
     'Top bar: the line under the lab name is in plain small words, like the role under your name.',
     'Panic mode: the Turn off window now says that people workflows and offboarding stages that came due while it was on run once it is off.',
@@ -1673,6 +1676,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.516': ['2026-12-07', 'fix', 'Banner: Christmas snow follows the weather'],
   '1.1.515': ['2026-12-07', 'update', 'Top bar: Lab console in plain words'],
   '1.1.514': ['2026-12-07', 'feature', 'Panic mode', 'panic.jpg'],
   '1.1.513': ['2026-12-07', 'feature', 'Your role, and what it lets you do', 'myrole.jpg'],

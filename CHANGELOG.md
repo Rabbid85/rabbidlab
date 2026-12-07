@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.516 (2026-12-07)
+
+- Banner: at Christmas the snowfall follows the weather at the lab. It falls when it is snowing there, or when Weather is off, and not on a clear, cloudy, windy or foggy day.
+
 ## 1.1.515 (2026-12-07)
 
 - Top bar: the line under the lab name is in plain small words, like the role under your name.
