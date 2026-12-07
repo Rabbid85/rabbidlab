@@ -1264,8 +1264,8 @@ input::-ms-reveal { display: none; }
 
 
 /* Console banner alert (alarm.js): a red row under the top bar on every page until acknowledged. Its text and buttons sit in the page column; rail, page and side panel start below it. Only the ring around its icon animates, in steps, so there is no repaint per frame. */
-body.app.has-alarm { grid-template: "top top" 52px "alarm alarm" 60px "rail main" 1fr / 224px minmax(0, 1fr); }
-body.app.has-alarm.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
+body.app:is(.has-alarm, .has-panic) { grid-template: "top top" 52px "alarm alarm" 60px "rail main" 1fr / 224px minmax(0, 1fr); }
+body.app:is(.has-alarm, .has-panic).rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 .alarm { grid-area: alarm; z-index: 9; display: grid; grid-template-columns: subgrid; border-bottom: 1px solid rgb(0 0 0 / .3); background: #B3283F; color: #fff; }
 .alarm[hidden] { display: none; }
 @keyframes alarm-ring { from { transform: scale(1); opacity: .9; } to { transform: scale(1.6); opacity: 0; } }
@@ -1280,9 +1280,9 @@ body.app.has-alarm.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 .alarm-in button:hover { background: rgb(0 0 0 / .2); }
 .alarm-in .alarm-ack { border-color: #fff; background: #fff; color: #7A1326; font-weight: 700; }
 .alarm-in .alarm-ack:hover { background: #FFE3E8; }
-body.has-alarm .rail { top: 112px; height: calc(100vh - 112px); }
-body.has-alarm dialog.drawer { inset: 112px 0 0 auto; height: calc(100% - 112px); max-height: calc(100% - 112px); }
-body.has-alarm .toasts.at-tl, body.has-alarm .toasts.at-tc, body.has-alarm .toasts.at-tr { top: calc(var(--toast-t, 70px) + 60px); }
+body:is(.has-alarm, .has-panic) .rail { top: 112px; height: calc(100vh - 112px); }
+body:is(.has-alarm, .has-panic) dialog.drawer { inset: 112px 0 0 auto; height: calc(100% - 112px); max-height: calc(100% - 112px); }
+body:is(.has-alarm, .has-panic) .toasts.at-tl, body:is(.has-alarm, .has-panic) .toasts.at-tc, body:is(.has-alarm, .has-panic) .toasts.at-tr { top: calc(var(--toast-t, 70px) + 60px); }
 @media (max-width: 700px) { .alarm-in { padding: 0 18px; } .alarm-in div > span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .alarm-mark::after { animation: none; opacity: 0; } }
 

@@ -211,6 +211,34 @@ public static class SignIn
                 await context.Response.WriteAsJsonAsync(new { error = PlainHttp.Refused, plain = true });
                 return;
             }
+            // Panic mode (Panic.cs). The clients' own requests are answered, with nothing handed to them (ClientCommands, DeviceJobs).
+            if (!ForClients(path) && context.RequestServices.GetRequiredService<Panic>().On)
+            {
+                var api = path.StartsWithSegments("/api");
+                var reads = HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method);
+                if (!OnServer(context))
+                {
+                    // Another computer gets the sign-in page and what it reads, and nothing else.
+                    if (api && !(reads && (path == "/api/signin" || path == "/api/health" || path.StartsWithSegments("/api/update/watch"))))
+                    {
+                        context.Response.StatusCode = signing ? StatusCodes.Status403Forbidden : StatusCodes.Status401Unauthorized;
+                        await context.Response.WriteAsJsonAsync(new { error = Panic.Away, panic = true });
+                        return;
+                    }
+                    if (!api && !Open(path))
+                    {
+                        context.Response.Redirect("/signin.html");
+                        return;
+                    }
+                }
+                else if (api && !reads && !Panic.Lets(path))
+                {
+                    // On the server itself people sign in and read, and change nothing until it is off.
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await context.Response.WriteAsJsonAsync(new { error = Panic.Held, panic = true });
+                    return;
+                }
+            }
             if (signedIn || open)
             {
                 await next(context);
@@ -274,6 +302,8 @@ public static class SignIn
             platform = Product.Platform,
             machine = Environment.MachineName,
             setUp = accounts.SetUp,
+            // Panic mode: "away" from another computer (nobody signs in), "here" on the server itself (sign in to turn it off).
+            panic = context.RequestServices.GetRequiredService<Panic>().On ? (OnServer(context) ? "here" : "away") : null,
             domain = accounts.Directory?.Domain,
             server = accounts.Directory?.Server,
             // Setting up: the domain this computer is in, for the server itself or once the setup code is in (SetupCode.cs).

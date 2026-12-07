@@ -1,0 +1,15 @@
+/* Panic mode (panic.js). */
+/* The window: what stops, a line each. */
+.pn-lines { display: grid; gap: 10px; margin: 14px 0 16px; padding: 0; list-style: none; }
+.pn-lines li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 12px; color: var(--text); font-size: 13.5px; }
+.pn-lines svg { width: 16px; height: 16px; margin-top: 2px; color: var(--muted); }
+#panic-dialog .sure-type { margin-top: 4px; }
+
+/* The bar on the server itself while it is on: in an alert bar's place, and over one. */
+#panic-bar { z-index: 10; }
+
+/* The account menu's last line: quiet, and a fill that grows while it is held. */
+.am-hold { position: relative; overflow: hidden; }
+.am-hold::before { content: ""; position: absolute; inset: 0 100% 0 0; background: color-mix(in srgb, var(--red) 22%, transparent); transition: inset 0s; }
+.am-hold.down::before { inset: 0; transition: inset 1.5s linear; }
+.am-hold > * { position: relative; }

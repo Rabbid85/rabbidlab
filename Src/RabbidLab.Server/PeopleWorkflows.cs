@@ -705,7 +705,7 @@ public static class PeopleWorkflowsApi
 }
 
 /// <summary>Runs the workflow runs saved for a date once they're due, looking every 30 seconds.</summary>
-public sealed class PlannedRunWorker(PeopleWorkflows flows, FlowRunner runner, TimeProvider clock, ILogger<PlannedRunWorker> log) : BackgroundService
+public sealed class PlannedRunWorker(PeopleWorkflows flows, FlowRunner runner, TimeProvider clock, ILogger<PlannedRunWorker> log, Panic? panic = null) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
@@ -715,7 +715,11 @@ public sealed class PlannedRunWorker(PeopleWorkflows flows, FlowRunner runner, T
             await Task.Delay(TimeSpan.FromSeconds(30), clock, stop);
             try
             {
-                await Tick(stop);
+                // Panic mode: what is due waits until it is off.
+                if (panic?.On != true)
+                {
+                    await Tick(stop);
+                }
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

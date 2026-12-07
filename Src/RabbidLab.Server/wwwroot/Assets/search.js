@@ -67,6 +67,8 @@
     { id: 'alert', label: 'New alert', icon: 'bell', hint: 'Alerts', words: 'notify notification rule', can: 'sensors.alerts', run: () => after('#alerts', () => $('ea-new'), (b) => b.click()) },
     { id: 'keys', label: 'Keyboard shortcuts', icon: 'grip', hint: 'Settings', words: 'keys hotkeys shortcut', run: () => { location.hash = '#settings/keys'; } },
     { id: 'signout', label: 'Sign out', icon: 'logout', hint: 'Your account', words: 'log off logout', run: () => $('signout').click() },
+    // Nothing to hit by accident: it lists only once three letters of "panic" are typed.
+    { id: 'panic', label: 'Turn on panic mode…', icon: 'lock', hint: 'Sign-in', words: 'emergency lock down lockdown incident', can: 'access.panic', typed: /^pan/i, run: () => R.panic.ask() },
   ];
 
   // --- What can be found ---
@@ -97,7 +99,7 @@
     (R.linksNow?.()?.links || []).forEach((l) => out.push({ ref: `link:${l.id}`, group: 'Links', icon: 'link', label: l.name || l.url, hint: String(l.url || '').replace(/^https?:\/\//, ''), words: l.url, go: { t: 'url', u: l.url }, of: l }));
     (sensors || []).forEach((s) => out.push({ ref: `sensor:${s.id}`, group: 'Sensors', icon: 'activity', label: s.name, hint: s.target || s.type || '', words: `${s.type || ''} ${s.target || ''}`, go: { t: 'hash', h: '#sensors' }, of: s }));
     out.push(...settingsItems());
-    ACTIONS.filter((a) => can(a.can)).forEach((a) => out.push({ ref: `act:${a.id}`, group: 'Actions', icon: a.icon, label: a.label, hint: a.hint, words: a.words, go: { t: 'act', id: a.id } }));
+    ACTIONS.filter((a) => can(a.can) && (!a.typed || a.typed.test(input.value.trim()))).forEach((a) => out.push({ ref: `act:${a.id}`, group: 'Actions', icon: a.icon, label: a.label, hint: a.hint, words: a.words, go: { t: 'act', id: a.id } }));
     return out;
   };
   // Active Directory is asked as you type: users, groups and computers whose names match (/api/ad/find).

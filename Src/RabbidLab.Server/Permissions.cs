@@ -42,6 +42,7 @@ public static class Permissions
     public const string AccessLocal = "access.local";
     public const string AccessMfa = "access.mfa";
     public const string AccessUnlock = "access.unlock";
+    public const string AccessPanic = "access.panic";
     public const string AdView = "ad.view";
     public const string AdCreate = "ad.create";
     public const string AdChange = "ad.change";
@@ -157,6 +158,7 @@ public static class Permissions
             new(AccessLocal, "Manage local accounts", "Create Rabbid Lab local accounts, set their passwords and remove them."),
             new(AccessMfa, "Reset MFA", "Clear another user's authenticator app, for example after a lost phone. Only for users in roles below their own."),
             new(AccessUnlock, "Unlock sign-ins", "Unlock usernames that are locked out after too many incorrect passwords, in Settings > Sign-in."),
+            new(AccessPanic, "Turn on panic mode", "Sign everyone out, turn sign-in off and stop everything sent to computers. It is turned off on the server itself."),
         ]),
         new("ad", "Active Directory", "users",
         [

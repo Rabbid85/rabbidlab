@@ -4,7 +4,7 @@ using RabbidLab.Shared;
 namespace RabbidLab.Server;
 
 /// <summary>Server-to-client orders (only the account changes in AccountOrder). Each client long-polls /api/clients/next; an order goes down it at once and the result comes back on /api/clients/done. Orders are memory-only, passwords included, and dropped once answered or abandoned.</summary>
-public sealed class ClientCommands
+public sealed class ClientCommands(Panic? panic = null)
 {
     /// <summary>How long a client's request is held open when there's nothing for it.</summary>
     public static readonly TimeSpan Hold = TimeSpan.FromSeconds(50);
@@ -44,6 +44,11 @@ public sealed class ClientCommands
     public async Task<AccountAnswer?> Send(string client, AccountOrder order, CancellationToken stop)
     {
         order.Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
+        // Panic mode: nothing is sent to any computer.
+        if (panic?.On == true)
+        {
+            return AccountAnswer.Failed(order.Id, Panic.Held);
+        }
         var job = new Job(client, order, new TaskCompletionSource<AccountAnswer>(TaskCreationOptions.RunContinuationsAsynchronously));
         Lane lane;
         lock (gate)
@@ -102,11 +107,13 @@ public sealed class ClientCommands
                 {
                     return null;
                 }
+                // Panic mode: an order still waiting fails here, and the client is handed nothing.
+                var held = panic?.On == true;
                 // A password never goes down a plain HTTP request: the order fails here and the page says why.
-                foreach (var open in lane.Jobs.Where(j => !secure && !string.IsNullOrEmpty(j.Order.NewPassword)).ToList())
+                foreach (var open in lane.Jobs.Where(j => held || (!secure && !string.IsNullOrEmpty(j.Order.NewPassword))).ToList())
                 {
                     lane.Jobs.Remove(open);
-                    open.Done.TrySetResult(AccountAnswer.Failed(open.Order.Id, PlainHttp));
+                    open.Done.TrySetResult(AccountAnswer.Failed(open.Order.Id, held ? Panic.Held : PlainHttp));
                 }
                 var job = lane.Jobs.FirstOrDefault();
                 if (job is not null)
@@ -115,7 +122,7 @@ public sealed class ClientCommands
                     taken[job.Order.Id!] = job;
                     return job.Order;
                 }
-                if (jobs?.Invoke() == true)
+                if (!held && jobs?.Invoke() == true)
                 {
                     return new AccountOrder { Id = AccountOrder.Jobs, Action = AccountOrder.Jobs };
                 }

@@ -831,7 +831,7 @@ public static class OffboardingApi
 }
 
 /// <summary>Runs the offboarding stages that are due, looking every 30 seconds.</summary>
-public sealed class OffboardWorker(Offboarding offboarding, TimeProvider clock, ILogger<OffboardWorker> log) : BackgroundService
+public sealed class OffboardWorker(Offboarding offboarding, TimeProvider clock, ILogger<OffboardWorker> log, Panic? panic = null) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
@@ -840,7 +840,11 @@ public sealed class OffboardWorker(Offboarding offboarding, TimeProvider clock, 
             await Task.Delay(TimeSpan.FromSeconds(30), clock, stop);
             try
             {
-                await offboarding.Tick(stop);
+                // Panic mode: the stages that are due wait until it is off.
+                if (panic?.On != true)
+                {
+                    await offboarding.Tick(stop);
+                }
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

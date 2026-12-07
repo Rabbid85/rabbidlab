@@ -367,6 +367,9 @@ body:has(dialog.rn[open]) .signin-card { opacity: 0; pointer-events: none; }
 body.leaving dialog.rn { opacity: 0; transition: opacity .3s ease; }
 /* Declined: the forms step aside, and the line says why, with the notice a click away. */
 body.declined #lead, body.declined #setup-form, body.declined #setup-note, body.declined #local-form, body.declined #ad-form, body.declined #other-kind, body.declined #admin-unlock { display: none; }
+/* Panic mode, from another computer: no forms, and no word of why a domain controller isn't answering. */
+body.panic-away #lead, body.panic-away #setup-form, body.panic-away #setup-note, body.panic-away #local-form, body.panic-away #ad-form, body.panic-away #other-kind, body.panic-away #admin-unlock,
+body.panic-away #net-note, body.panic-away #declined-note, body.panic-away .auth-error, body.panic-away [data-version] { display: none; }
 .auth-note .note-link { display: inline; padding: 0; border: 0; background: none; color: var(--accent-soft); font: inherit; font-weight: 600; white-space: nowrap; }
 .auth-note .note-link:hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
 /* A link that goes somewhere ends in a chevron, which nudges on hover. */

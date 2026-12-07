@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.514', [
+    'Panic mode, in Settings, Sign-in: everyone is signed out, nobody can sign in, and nothing is sent to any computer (no jobs, scripts, tools, installs or workflows, and no Active Directory changes) until it is turned off. Waiting jobs are cancelled. Computers keep checking in.',
+    'It is turned on from Settings, from Ctrl+K by typing panic, or by holding Panic mode at the foot of the account menu. Each asks you to type PANIC and to confirm it is you.',
+    'It is turned off on the server itself by an administrator, or from its command line with --panic off. Other computers only see that sign-in is turned off.',
+    'A new permission, Turn on panic mode, and a new alert, Panic mode is turned on or off.',
+  ]],
   ['1.1.513', [
     'Your role shows under your name in the top bar on every page.',
     'The role chips in the account menu open that role: how you have it, where it counts, until when, and what it can and cannot do. Nothing can be changed there.',
@@ -1663,6 +1669,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.514': ['2026-12-07', 'feature', 'Panic mode', 'panic.jpg'],
   '1.1.513': ['2026-12-07', 'feature', 'Your role, and what it lets you do', 'myrole.jpg'],
   '1.1.512': ['2026-12-07', 'update', 'Controls: one box for choices, click to copy'],
   '1.1.511': ['2026-12-06', 'fix', 'Banner: smooth rain again'],

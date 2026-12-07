@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.514 (2026-12-07)
+
+- Panic mode, in Settings, Sign-in: everyone is signed out, nobody can sign in, and nothing is sent to any computer (no jobs, scripts, tools, installs or workflows, and no Active Directory changes) until it is turned off. Waiting jobs are cancelled. Computers keep checking in.
+- It is turned on from Settings, from Ctrl+K by typing panic, or by holding Panic mode at the foot of the account menu. Each asks you to type PANIC and to confirm it is you.
+- It is turned off on the server itself by an administrator, or from its command line with --panic off. Other computers only see that sign-in is turned off.
+- A new permission, Turn on panic mode, and a new alert, Panic mode is turned on or off.
+
 ## 1.1.513 (2026-12-07)
 
 - Your role shows under your name in the top bar on every page.

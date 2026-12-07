@@ -613,7 +613,7 @@ public sealed class ConnectedApps(DataFolder folder, SettingsStore secrets, IEnu
 }
 
 /// <summary>Reads every connected app every 15 minutes and applies what auto rules owe. A role given by hand is only reported: the first sighting goes to the activity log, which its alert fires on.</summary>
-public sealed class ConnectedAppsWorker(ConnectedApps apps, ActivityLog log, TimeProvider clock, ILogger<ConnectedAppsWorker> logger) : BackgroundService
+public sealed class ConnectedAppsWorker(ConnectedApps apps, ActivityLog log, TimeProvider clock, ILogger<ConnectedAppsWorker> logger, Panic? panic = null) : BackgroundService
 {
     public static readonly TimeSpan Every = TimeSpan.FromMinutes(15);
     private HashSet<string> drift = [];
@@ -626,7 +626,11 @@ public sealed class ConnectedAppsWorker(ConnectedApps apps, ActivityLog log, Tim
             await Task.Delay(looked ? Every : TimeSpan.FromSeconds(40), clock, stop);
             try
             {
-                await Tick(stop);
+                // Panic mode: no app is changed, so the sync waits until it is off.
+                if (panic?.On != true)
+                {
+                    await Tick(stop);
+                }
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

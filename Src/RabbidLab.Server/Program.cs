@@ -91,6 +91,8 @@ builder.AddAlso(also); // after the redirect's, whose socket is handed to Kestre
 
 // Signing in: a local account or Active Directory, set up on the first visit (SignIn.cs).
 builder.Services.AddSignIn();
+// Panic mode: sign-in off and nothing sent to computers (Panic.cs).
+builder.Services.AddSingleton<Panic>();
 
 // The client on computers and what it is asked to do (ClientsApi.cs): inventory, wake, scripts, installs, jobs, workflows.
 builder.Services.AddSingleton<Clients>();
@@ -202,6 +204,12 @@ if (app.UnlockCommand(args) is int unlocked)
     return unlocked;
 }
 
+// --panic off: turns panic mode off, then it exits.
+if (app.PanicCommand(args) is int calmed)
+{
+    return calmed;
+}
+
 // --setup-code: prints the code that setting Rabbid Lab up from another computer takes, then it exits.
 if (SetupCode.Command(app, args) is int coded)
 {
@@ -280,6 +288,7 @@ app.MapActivityApi();
 app.MapReportsApi();
 app.MapSessionsApi();
 app.MapRolesApi();
+app.MapPanicApi();
 app.MapMfaApi();
 app.MapClientsApi();
 app.MapTiersApi();

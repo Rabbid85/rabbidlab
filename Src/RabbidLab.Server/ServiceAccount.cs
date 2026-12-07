@@ -252,7 +252,7 @@ public sealed partial class DirectoryTools : IServiceAccount
 }
 
 /// <summary>Tests the service account every 15 minutes. A failure is logged, which the "service account stops working" alert fires on. Also rotates the password of the domain admin account Rabbid Lab created, every 30 days.</summary>
-public sealed class ServiceAccountWatch(IServiceAccount account, ActivityLog log, TimeProvider clock, ILogger<ServiceAccountWatch> logger) : BackgroundService
+public sealed class ServiceAccountWatch(IServiceAccount account, ActivityLog log, TimeProvider clock, ILogger<ServiceAccountWatch> logger, Panic? panic = null) : BackgroundService
 {
     public static readonly TimeSpan Every = TimeSpan.FromMinutes(15);
 
@@ -292,7 +292,8 @@ public sealed class ServiceAccountWatch(IServiceAccount account, ActivityLog log
             {
                 log.Record(Product.Title, null, "users", "ad.service.ok", "The Active Directory service account signs in again", "ok");
             }
-            if (now.State == "ok" && account.PasswordDue(clock.GetUtcNow().UtcDateTime))
+            // Panic mode changes nothing in Active Directory: a password that is due waits until it is off.
+            if (now.State == "ok" && panic?.On != true && account.PasswordDue(clock.GetUtcNow().UtcDateTime))
             {
                 var next = await account.ChangePassword(stop);
                 log.Record(Product.Title, null, "users", "ad.service.password", "Changed the Active Directory service account password", "ok", $"Changed every 30 days. Next change {next:yyyy-MM-dd}.");

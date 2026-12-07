@@ -68,6 +68,9 @@
       <!-- No domain controller answers: why, when the server can tell (signin.js, DomainFinder.WhyNone). -->
       <p class="auth-note net-note" id="net-note" role="alert" hidden><svg aria-hidden="true"><use href="#i-alert"/></svg><span><b id="net-head"></b> <span id="net-text"></span></span></p>
       <p class="auth-note" id="declined-note" role="status" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span>You declined the Use at your own risk notice, so Rabbid Lab can't be used. <button type="button" class="note-link" id="declined-read">Read the notice<svg aria-hidden="true"><use href="#i-right"/></svg></button></span></p>
+      <!-- Panic mode (Panic.cs): from another computer the page says only that sign-in is off; on the server itself, that it is turned off here. -->
+      <p class="auth-note" id="panic-away" role="status" hidden><svg aria-hidden="true"><use href="#i-alert"/></svg><span>Nobody can sign in to this console. Ask your administrator.</span></p>
+      <p class="auth-note" id="panic-here" role="status" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span>Panic mode is on. You are on the server itself: an administrator can sign in here and turn it off.</span></p>
       <p class="auth-error plain-note" id="plain-note" role="alert" hidden></p>
       <!-- Setting up from another computer: where the setup code is (SetupCode.cs). -->
       <p class="auth-note" id="setup-note" role="status" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span>Find the setup code on the server: in the file setup-code.txt in the data folder, or by running RabbidLab.Server --setup-code. In Docker, it is in the container log. On the server itself, at its localhost address, no code is needed.</span></p>

@@ -355,7 +355,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
 }
 
 /// <summary>Every half minute: scheduled workflows whose time has come, and jobs that are overdue.</summary>
-public sealed class WorkflowWorker(Workflows workflows, DeviceJobs jobs, TimeProvider clock, ILogger<WorkflowWorker> log) : BackgroundService
+public sealed class WorkflowWorker(Workflows workflows, DeviceJobs jobs, TimeProvider clock, ILogger<WorkflowWorker> log, Panic? panic = null) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
@@ -364,7 +364,11 @@ public sealed class WorkflowWorker(Workflows workflows, DeviceJobs jobs, TimePro
             try
             {
                 jobs.Sweep();
-                workflows.Tick();
+                // Panic mode: no workflow starts.
+                if (panic?.On != true)
+                {
+                    workflows.Tick();
+                }
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

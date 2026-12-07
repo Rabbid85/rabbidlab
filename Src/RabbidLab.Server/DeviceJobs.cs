@@ -195,7 +195,7 @@ public sealed record JobReport(string? Id, bool Refused = false, string? Problem
 public sealed record StepReport(int? Exit = null, string? Output = null, double Seconds = 0, bool TimedOut = false);
 
 /// <summary>Jobs: scripts and actions queued for computers, and their results. A job waits until the client asks, is handed over once, and the client reports back. Stored in the Jobs folder, newest 200 kept.</summary>
-public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientCommands commands)
+public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientCommands commands, Panic? panic = null)
 {
     public const string Script = "script";
     public const string Restart = "restart";
@@ -296,6 +296,11 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
     /// <summary>The jobs waiting for this computer, oldest first. Each is handed over once.</summary>
     public IReadOnlyList<TakenJob> Take(string client)
     {
+        // Panic mode: nothing is handed to any computer.
+        if (panic?.On == true)
+        {
+            return [];
+        }
         List<(DeviceJob, JobTarget)> ended = [];
         List<TakenJob> taken = [];
         lock (gate)
@@ -373,6 +378,9 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
 
     /// <summary>Takes a job back from the computers that haven't taken it yet: how many.</summary>
     public int Cancel(string id) => Close(t => true, j => j.Id == id, Cancelled, null);
+
+    /// <summary>Takes every job back from the computers that haven't taken it yet (panic mode): how many.</summary>
+    public int CancelWaiting(string why) => Close(t => true, j => true, Cancelled, why);
 
     /// <summary>A computer was removed from Devices: nothing waits for it any more.</summary>
     public void Forget(string client) => Close(t => t.Client == client, j => true, Cancelled, "The computer was removed from Devices.", say: false);
