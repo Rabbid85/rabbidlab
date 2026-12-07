@@ -80,8 +80,92 @@ public sealed class LinksFile
 /// <summary>What a site says about itself, for filling in a new link.</summary>
 public sealed record LinkLook(string? Name, string? Description, string? Address, string? Icon, string? Problem, string? IconFrom = null, bool Served = false);
 
-/// <summary>Whether the link's site answered its last check (At). Down only after it has failed since Since for the configured time.</summary>
-public sealed record LinkState(bool Up, bool Down, int? Ms, int? Code, DateTime? Since, DateTime? At, string? Why = null);
+/// <summary>Whether the link's site answered its last check (At). Down only after it has failed since Since for the configured time. Week is the share of the last 7 days it answered, for a watched link; Cert is its site's certificate as last seen.</summary>
+public sealed record LinkState(bool Up, bool Down, int? Ms, int? Code, DateTime? Since, DateTime? At, string? Why = null, double? Week = null, LinkCert? Cert = null);
+
+/// <summary>A site's certificate: days until it runs out (below 0 once it has), and whether it signed itself.</summary>
+public sealed record LinkCert(int Days, bool Self);
+
+/// <summary>The certificates sites showed the link checks and the sensors, by host, read from the handshake those checks make anyway. Kept for the cards' Certificate figure.</summary>
+public static class SiteCerts
+{
+    private const int Most = 2048; // hosts kept; a lab has tens
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Ends, bool Self)> Seen = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>For SslOptions: notes the certificate, then accepts it, as the checks accept any (homelab gear signs its own).</summary>
+    public static bool Note(object sender, System.Security.Cryptography.X509Certificates.X509Certificate? cert, System.Security.Cryptography.X509Certificates.X509Chain? chain, System.Net.Security.SslPolicyErrors errors)
+    {
+        if (sender is System.Net.Security.SslStream { TargetHostName: { Length: > 0 } host } && cert is System.Security.Cryptography.X509Certificates.X509Certificate2 c && (Seen.Count < Most || Seen.ContainsKey(host)))
+        {
+            Seen[host] = (c.NotAfter.ToUniversalTime(), c.SubjectName.RawData.AsSpan().SequenceEqual(c.IssuerName.RawData));
+        }
+        return true;
+    }
+
+    /// <summary>The certificate of an https address's host, as last seen; null for http or a host not seen yet.</summary>
+    public static LinkCert? Of(string url, DateTime now) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && Seen.TryGetValue(u.Host, out var c) ? new((int) Math.Floor((c.Ends - now).TotalDays), c.Self) : null;
+}
+
+/// <summary>When each person opened each link from Links, kept a week (and always their last), for the cards' Last opened and Opened this week.</summary>
+public sealed class LinkOpensFile
+{
+    /// <summary>By person (UserKeys.PersonOf), then link id: the times it was opened.</summary>
+    public Dictionary<string, Dictionary<string, List<DateTime>>> People { get; set; } = [];
+}
+
+/// <summary>Each person's own opens of the links (link-opens.json), apart from links.json so an open never makes open pages read the links again.</summary>
+public sealed class LinkOpens(DataFolder folder, TimeProvider clock)
+{
+    private const int MostPerLink = 100; // a week of opens kept, per link and person
+    private static readonly TimeSpan Week = TimeSpan.FromDays(7);
+    private readonly JsonFile<LinkOpensFile> file = folder.Json<LinkOpensFile>("link-opens.json", new(JsonSerializerDefaults.Web));
+
+    /// <summary>Notes that this person opened the link now; returns what their card says of it.</summary>
+    public object Opened(string person, string id)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            var now = clock.GetUtcNow().UtcDateTime;
+            var mine = f.People.TryGetValue(person, out var had) ? new Dictionary<string, List<DateTime>>(had) : [];
+            var times = mine.TryGetValue(id, out var before) ? before.Where(t => now - t < Week).ToList() : [];
+            times.Add(now);
+            mine[id] = times.Count > MostPerLink ? times[^MostPerLink..] : times;
+            f.People = new(f.People) { [person] = mine };
+            file.Save(f);
+            return Said(mine[id], now);
+        }
+    }
+
+    /// <summary>This person's opens, by link id: when last, and how many in the last 7 days.</summary>
+    public Dictionary<string, object> Of(string person)
+    {
+        lock (file.Gate)
+        {
+            var now = clock.GetUtcNow().UtcDateTime;
+            return file.Read().People.TryGetValue(person, out var mine) ? mine.Where(p => p.Value.Count > 0).ToDictionary(p => p.Key, p => Said(p.Value, now)) : [];
+        }
+    }
+
+    // A week's opens are kept, and always the last, however long ago.
+    private static object Said(List<DateTime> times, DateTime now) => new { last = times[^1], week = times.Count(t => now - t < Week) };
+
+    /// <summary>Forgets a link that was deleted, for everyone.</summary>
+    public void Forget(string id)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            if (!f.People.Values.Any(m => m.ContainsKey(id)))
+            {
+                return;
+            }
+            f.People = f.People.ToDictionary(p => p.Key, p => p.Value.Where(l => l.Key != id).ToDictionary(l => l.Key, l => l.Value));
+            file.Save(f);
+        }
+    }
+}
 
 /// <summary>What the page gets: each link's state, seconds until the next poll, and Revision, which bumps whenever the links change.</summary>
 public sealed record LinkStates(Dictionary<string, LinkState> States, int Next, int Revision);
@@ -982,7 +1066,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
             {
                 // Full TLS handshake every time: Netflix never answers on a resumed session, so every second connection hung.
                 AllowTlsResume = false,
-                RemoteCertificateValidationCallback = (_, _, _, _) => true,
+                RemoteCertificateValidationCallback = SiteCerts.Note, // accepts any, and notes when it runs out for the cards
                 CertificateChainPolicy = new System.Security.Cryptography.X509Certificates.X509ChainPolicy
                 {
                     DisableCertificateDownloads = true,
@@ -1498,15 +1582,21 @@ public static class LinksApi
             }
             var now = await links.States(context.RequestAborted, sensors.Has);
             var v = ViewerOf(context);
+            var at = context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
             foreach (var l in links.All())
             {
                 if (!v.Sees(l))
                 {
                     now.States.Remove(l.Id); // someone else's own link, or a role's they don't have
+                    continue;
                 }
-                else if (l.Sensor is { } id && sensors.AsLink(id) is { } state)
+                if (l.Sensor is { } id && sensors.AsLink(id) is { } state)
                 {
                     now.States[l.Id] = state;
+                }
+                if (now.States.TryGetValue(l.Id, out var s) && SiteCerts.Of(l.Url, at) is { } cert)
+                {
+                    now.States[l.Id] = s with { Cert = cert };
                 }
             }
             return Results.Ok(now);
@@ -1602,6 +1692,18 @@ public static class LinksApi
             return Results.Ok(Listed(links, context));
         });
 
+        // Opening a link from Links: noted for that person alone, for their card's Last opened and Opened this week. Not logged.
+        app.MapPost("/api/links/{id}/opened", (string id, HttpContext context, Links links, LinkOpens opens) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.LinksView) is { } refused)
+            {
+                return refused;
+            }
+            var v = ViewerOf(context);
+            return links.All().FirstOrDefault(l => l.Id == id) is { } link && v.Sees(link) ? Results.Ok(opens.Opened(v.Person, link.Id))
+                : Results.NotFound(new { error = "Link not found. It may have been deleted." });
+        });
+
         app.MapPost("/api/links", (LinkForm form, HttpContext context, Links links, Sensors sensors, ActivityLog log, SettingsStore settings) => Save(null, form, context, links, sensors, log, settings));
 
         app.MapPost("/api/links/{id}", (string id, LinkForm form, HttpContext context, Links links, Sensors sensors, ActivityLog log, SettingsStore settings) => Save(id, form, context, links, sensors, log, settings));
@@ -1672,7 +1774,7 @@ public static class LinksApi
         });
 
         // Someone's own link is theirs to delete, even once their roles no longer let them add one.
-        app.MapPost("/api/links/{id}/delete", (string id, HttpContext context, Links links, Sensors sensors, ActivityLog log) =>
+        app.MapPost("/api/links/{id}/delete", (string id, HttpContext context, Links links, Sensors sensors, LinkOpens opens, ActivityLog log) =>
         {
             var v = ViewerOf(context);
             if (links.All().FirstOrDefault(l => l.Id == id) is not { } link || !v.Sees(link))
@@ -1688,6 +1790,7 @@ public static class LinksApi
                 return Results.NotFound(new { error = "Link not found. It may have been deleted." });
             }
             log.Record(context, "links", "link.delete", gone.Owner is null ? $"Deleted {gone.Name} from Links" : "Deleted a link of their own from Links");
+            opens.Forget(gone.Id);
             // The sensor that watched it was made for it, and goes with it.
             if (gone.Sensor is { } watcher && sensors.Delete(watcher) is { } sensor)
             {
@@ -1724,6 +1827,7 @@ public static class LinksApi
             checks = new { every, downAfter, describe = links.Describes() },
             revision = links.Revision,
             hidden = links.HiddenOf(v.Person),
+            opened = context.RequestServices.GetRequiredService<LinkOpens>().Of(v.Person),
             me = v.Person,
             roles = context.RequestServices.GetRequiredService<Roles>().Snapshot().Roles.Where(r => r.Id is not (Roles.Admin or Roles.User)).Select(r => new { id = r.Id, name = r.Name, color = r.Color }),
         };

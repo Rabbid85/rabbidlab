@@ -8,6 +8,7 @@
   let revision = 0; // goes up whenever the links change on the server; a new one means read them again
   let groups = []; // their names, in the order they are shown
   let hidden = new Set(); // the links this person hid from their own page
+  let opened = {}; // when this person last opened each link from here, and how often this week, by id
   let hiding = 0; // hides on their way to the server: the page shows them already, so no read in between may undo them
   let showHidden = false; // Hidden pressed: they show, faint, to bring back
   let roleList = []; // the roles a link can be for, by id and name
@@ -69,25 +70,75 @@
     + `<span class="lt"><b>${whoChip(l) ? `<span class="lnm">${esc(l.name)}</span>${whoChip(l)}` : esc(l.name)}</b>${l.description ? `<span>${esc(l.description)}</span>` : ''}`
     + `<code>${esc(l.address && l.address !== host(l.url) ? `${l.address} · ${host(l.url)}` : host(l.url))}</code></span></a>`
     + `${eye(l)}${dot(l)}${hideBtn(l)}${changes(l) && !ticking() ? `<button type="button" class="icon ledit" data-edit="${esc(l.id)}" aria-label="Edit ${esc(l.name)}">${svg('edit')}</button>` : ''}</div>`;
-  // Tiles view: a card per link. Logo, name and description, Up or Down in words; under a line, its address, Watched, and response time or how long it has been down.
-  const says = (l) => {
-    const s = states[l.id];
-    if (!checked(l)) return '';
-    if (!s) return '<i class="lsay">Checking…</i>';
-    const why = s.why ? `: ${esc(s.why)}` : '';
-    return s.up ? '<i class="lsay up">Up</i>' : s.down ? `<i class="lsay down" data-tip="No response${why}">Down</i>`
-      : `<i class="lsay late" data-tip="Retrying. Marked down after ${span(checks.downAfter)}">Not responding</i>`;
+  // What a card shows under its address: up to four figures, picked in Edit on the card itself, the same on every card and kept in this browser, as the view is.
+  const FIGS = [['answer', 'Answer time'], ['opened', 'Last opened'], ['times', 'Opened this week'], ['who', 'Who sees it'], ['where', 'Where'], ['week', 'This week'], ['cert', 'Certificate']];
+  const MOST_FIGS = 4;
+  const START_FIGS = ['answer', 'opened', 'who'];
+  const figsKept = () => {
+    try {
+      const got = JSON.parse(localStorage.getItem('rabbidlab.links.figures'));
+      return Array.isArray(got) ? got.filter((k, i) => FIGS.some(([f]) => f === k) && got.indexOf(k) === i).slice(0, MOST_FIGS) : null;
+    } catch {
+      return null;
+    }
   };
-  const took = (l) => {
-    const s = states[l.id];
-    if (!checked(l) || !s) return '';
-    return s.up ? `<i class="lms">${s.ms} ms</i>` : s.down ? `<i class="lms down">${s.since ? `Down since ${at(s.since)}` : 'Down'}</i>` : '<i class="lms late">Retrying</i>';
+  let figures = figsKept() || START_FIGS;
+  const keepFigs = (list) => {
+    figures = list;
+    try { localStorage.setItem('rabbidlab.links.figures', JSON.stringify(list)); } catch { /* not kept, then */ }
   };
-  const card = (l) => `<div class="ltile lcard${states[l.id]?.down ? ' down' : ''}${hidden.has(l.id) ? ' lhidden' : ''}${tickClass(l)}" data-id="${esc(l.id)}"${can('links.edit') && !ticking() ? ` draggable="true" data-drag="${esc(l.id)}"` : ''}>${tick(l)}<a class="lgo${l.icon === NO_ICON ? ' bare' : ''}" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" draggable="false">`
-    + (l.icon === NO_ICON ? '' : `<span class="lic${l.icon ? '' : ' letter'}" data-color="${colour(l.name)}">${pic(l)}</span>`)
-    + `<span class="lt"><b>${whoChip(l) ? `<span class="lnm">${esc(l.name)}</span>${whoChip(l)}` : esc(l.name)}</b><span>${esc(l.description || (checked(l) ? 'Web page' : `${protocol(l) || 'Other'} link`))}</span></span>${says(l)}`
-    + `<span class="lfoot"><code>${esc(l.address && l.address !== host(l.url) ? `${l.address} · ${host(l.url)}` : host(l.url))}</code>${l.sensor && !ticking() ? `<span class="lwatched" data-tip="Sends an alert when down">${svg('shield')}Watched</span>` : ''}${took(l)}</span></a>`
-    + `${hideBtn(l)}${changes(l) && !ticking() ? `<button type="button" class="icon ledit" data-edit="${esc(l.id)}" aria-label="Edit ${esc(l.name)}">${svg('edit')}</button>` : ''}</div>`;
+  const ago = (t) => {
+    const s = (Date.now() - new Date(t)) / 1000;
+    return s < 60 ? 'Just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : s < 172800 ? 'Yesterday'
+      : s < 30 * 86400 ? `${Math.floor(s / 86400)} days ago` : new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  };
+  // In the lab: a private or link-local address, or a name with no dots or a home suffix. The rest is out on the internet.
+  const inLab = (l) => {
+    const h = String(l.address || host(l.url)).toLowerCase().replace(/^\[([^\]]+)\].*$/, '$1').replace(/^([^:]+):\d+$/, '$1');
+    return /^(10|127)\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || /^169\.254\./.test(h) || /^(fc|fd|fe80:)/.test(h)
+      || !h.includes('.') || /\.(local|lan|home\.arpa|internal|localdomain)$/.test(h);
+  };
+  // A figure: what it says, what it is, how it reads (quiet when there's nothing to say, amber or red when it needs a look), and a hint. Who sees it can be the Edit window's own.
+  const figure = (k, l, who = null) => {
+    const s = states[l.id];
+    const o = opened[l.id];
+    switch (k) {
+      case 'answer':
+        return !checked(l) ? ['Not checked', 'Answer', 'quiet', 'Only web addresses are checked.'] : !s ? ['Checking…', 'Answer', 'quiet']
+          : s.up ? [`${s.ms} ms`, 'Answer', 'ok'] : s.down ? ['Down', 'Answer', 'bad', `No response${s.since ? ` since ${at(s.since)}` : ''}${s.why ? `: ${s.why}` : ''}.`]
+            : ['Retrying', 'Answer', 'warn', `Not responding${s.why ? `: ${s.why}` : ''}. Marked down after ${span(checks.downAfter)}.`];
+      case 'opened': return o ? [ago(o.last), 'Last opened', '', `You last opened it from here ${new Date(o.last).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`] : ['Never', 'Last opened', 'quiet', 'You haven\'t opened it from here.'];
+      case 'times': return !o?.week ? ['None', 'Opened this week', 'quiet'] : [o.week === 1 ? 'Once' : `${o.week} times`, 'Opened this week', '', 'By you, from here, in the last 7 days.'];
+      case 'who': return [who ?? whoWords(l), 'Who sees it', (who ? who === 'Everyone' : whoOf(l) === 'all') ? 'quiet' : ''];
+      case 'where': return inLab(l) ? ['In the lab', 'Where', ''] : ['Internet', 'Where', 'quiet'];
+      case 'week': return s?.week == null ? (l.sensor ? ['Not yet', 'This week', 'quiet', 'Its first checks are on the way.'] : ['Not watched', 'This week', 'quiet', 'Only a watched link keeps its week.'])
+        : [`${s.week >= 100 ? 100 : Math.floor(s.week * 10) / 10}%`, 'This week', s.week < 99 ? 'bad' : s.week < 100 ? 'warn' : '', 'How much of the last 7 days it answered.'];
+      case 'cert': {
+        if (!/^https:/i.test(l.url)) return ['None', 'Certificate', 'quiet', 'Not an https address.'];
+        const c = s?.cert;
+        if (!c) return ['Not read yet', 'Certificate', 'quiet', 'Read with its next check.'];
+        const when = c.days < 0 ? `It ran out ${-c.days} day${c.days === -1 ? '' : 's'} ago.` : `It runs out in ${c.days} day${c.days === 1 ? '' : 's'}.`;
+        return c.days < 0 ? ['Expired', 'Certificate', 'bad', when] : c.self && c.days >= 30 ? ['Self-signed', 'Certificate', 'quiet', `Signed by the site itself. ${when}`]
+          : [`${c.days} day${c.days === 1 ? '' : 's'}`, 'Certificate', c.days < 30 ? 'warn' : '', when];
+      }
+      default: return ['', '', 'quiet'];
+    }
+  };
+  const figCells = (l, list) => list.map((k) => {
+    const [v, label, tone, tip] = figure(k, l);
+    return `<span class="lfig${tone ? ` ${tone}` : ''}"${tip ? ` data-tip="${esc(tip)}"` : ''}><b>${esc(v)}</b><small>${label}</small></span>`;
+  }).join('');
+  // Tiles view: a card per link. Logo, name with Watched beside it, address under it (the description when you point at the name); then its figures, split by thin lines.
+  const card = (l) => {
+    const s = states[l.id];
+    return `<div class="ltile lcard${s?.down ? ' down' : s && !s.up && checked(l) ? ' late' : ''}${hidden.has(l.id) ? ' lhidden' : ''}${tickClass(l)}" data-id="${esc(l.id)}"${can('links.edit') && !ticking() ? ` draggable="true" data-drag="${esc(l.id)}"` : ''}>${tick(l)}`
+      + `<a class="lgo${l.icon === NO_ICON ? ' bare' : ''}" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" draggable="false">`
+      + (l.icon === NO_ICON ? '' : `<span class="lic${l.icon ? '' : ' letter'}" data-color="${colour(l.name)}">${pic(l)}</span>`)
+      + `<span class="lt"><b${l.description ? ` data-tip="${esc(l.description)}"` : ''}><span class="lnm">${esc(l.name)}</span>${l.sensor && !ticking() ? `<i class="lwatched" data-tip="Sends an alert when down">${svg('shield')}Watched</i>` : ''}${figures.includes('who') ? '' : whoChip(l)}</b>`
+      + `<code>${esc(l.address && l.address !== host(l.url) ? `${l.address} · ${host(l.url)}` : host(l.url))}</code></span>`
+      + (figures.length ? `<span class="lfigs" data-n="${figures.length}">${figCells(l, figures)}</span>` : '') + '</a>'
+      + `${hideBtn(l)}${changes(l) && !ticking() ? `<button type="button" class="icon ledit" data-edit="${esc(l.id)}" aria-label="Edit ${esc(l.name)}">${svg('edit')}</button>` : ''}</div>`;
+  };
   // Rows keep the tile; every other view that shows tiles (Tiles, and ticking links to watch) shows the card.
   const piece = (l) => (view === 'grid' ? tile(l) : card(l));
   // The Links and Icons views: a dot only when a link isn't answering.
@@ -261,6 +312,7 @@
     groups = answer.groups || [];
     checks = answer.checks || checks;
     hidden = new Set(answer.hidden || []);
+    opened = answer.opened || {};
     roleList = answer.roles || roleList;
     if (!hidden.size) showHidden = false;
     document.dispatchEvent(new Event('rabbidlab:links')); // Admin portals shows which are in Links (portals.js)
@@ -385,6 +437,7 @@
   });
   const openAll = (urls, of) => {
     waiting = openTabs(urls);
+    urls.filter((u) => !waiting.includes(u)).forEach((u) => noteOpen(linkOfUrl(u)));
     if (!waiting.length) {
       if ($('lopen-dialog').open) $('lopen-dialog').close();
       return;
@@ -394,6 +447,21 @@
     $('lopen-go').textContent = $('lopen-again').textContent = waiting.length === 1 ? 'Open the last link' : `Open the remaining ${waiting.length}`;
     if (!$('lopen-dialog').open) $('lopen-dialog').showModal();
   };
+  // A link opened from here is noted for this person, for their cards' Last opened and Opened this week. The card says so at once; the server's answer follows.
+  let openSoon = null; // one redraw for several opens, as Open all makes
+  const noteOpen = (l) => {
+    if (!l) return;
+    opened[l.id] = { last: new Date().toISOString(), week: (opened[l.id]?.week || 0) + 1 };
+    R.send(`/api/links/${encodeURIComponent(l.id)}/opened`, {}).then((got) => { opened[l.id] = got; }, () => { /* the next read has it right */ });
+    if (view !== 'cards' || !figures.some((k) => k === 'opened' || k === 'times')) return;
+    clearTimeout(openSoon);
+    openSoon = setTimeout(draw, 300);
+  };
+  const linkOfUrl = (url) => links.find((l) => { try { return new URL(l.url).href === url; } catch { return false; } });
+  ['click', 'auxclick'].forEach((type) => $('ln-list').addEventListener(type, (e) => {
+    const a = e.target.closest('a.lgo, a.lx-link, a.lapp');
+    if (a && (type === 'click' || e.button === 1) && !ticking()) noteOpen(links.find((l) => l.id === a.closest('.ltile[data-id]')?.dataset.id) || linkOfUrl(a.href));
+  }));
   $('ln-list').addEventListener('click', (e) => {
     const b = e.target.closest('[data-openall]');
     if (!b) return;
@@ -1053,6 +1121,7 @@
     R.doing($(f.save), 'Saving');
     try {
       await R.send(editing ? `/api/links/${encodeURIComponent(editing.id)}` : '/api/links', body);
+      if (editing) keepFigs(figDraft); // the figures on the card in Edit are every card's
       $(f.dialog).close();
       refresh();
     } catch (err) {
@@ -1070,6 +1139,20 @@
   let watch = null; // the link's alert, { on, type }: what was known as the card opened, then as read. Null when this person can't watch links
   let watchRead = ''; // 'yes' once it is read again, so it can be changed and is sent; 'no' when that read failed
   let faceNow = ''; // what the card's picture shows, so typing a name doesn't draw a picture again
+  let figDraft = []; // the figures under the card's address as changed here: every card's once saved
+  let figAt = null; // the figure whose list is open: its place, or 'add'
+  let figsNow = ''; // what the figures show, so they're drawn again only when that changes and an open list keeps its box
+  // The card's figures, as the page will show them: each a button for its list, and Add a figure while there are fewer than four.
+  const drawFigs = (seeing) => {
+    const more = figDraft.length < MOST_FIGS;
+    const html = `<span class="lfigs" data-n="${figDraft.length + (more ? 1 : 0)}">${figDraft.map((k, i) => {
+      const [v, label, tone] = figure(k, editing, k === 'who' ? seeing : null);
+      return `<button type="button" class="lfig${tone ? ` ${tone}` : ''}" data-le-fig="${i}" aria-haspopup="listbox" aria-expanded="false" data-tip="Change it or take it off"><b>${esc(v)}</b><small>${label}</small></button>`;
+    }).join('')}${more ? `<button type="button" class="lfig ladd" data-le-fig="add" aria-haspopup="listbox" aria-expanded="false">${svg('plus')}<small>Add a figure</small></button>` : ''}</span>`;
+    if (html === figsNow) return;
+    figsNow = html;
+    $('le-figs').innerHTML = html;
+  };
   const NO_ALERT = 'none';
   const NEW_TYPE = ' new'; // the alert list's first line: no alert type's id starts with a space
   const typeName = (id) => R.watchLink.types().find((t) => t.id === id)?.name || '';
@@ -1102,6 +1185,7 @@
     const seeing = who === 'roles' ? [...whoRoles].map(roleName).join(', ') : who === 'me' ? 'Only you' : 'Everyone';
     put('group', editGroup || 'No group', false, editGroup);
     put('who', seeing, false, seeing);
+    drawFigs(seeing);
     $('le-said').hidden = !watch;
     if (!watch) return;
     // A link only you see has no sensor, and only a web address can be checked.
@@ -1156,6 +1240,24 @@
         drawEdit();
       },
     },
+    // A figure's list: what goes in its place (one already on the card swaps with it), or Take it off. Add a figure's list is the ones not on it.
+    fig: {
+      items: () => {
+        const cur = figAt === 'add' ? null : figDraft[figAt];
+        return [...FIGS.map(([key, label]) => ({ key, label, on: key === cur, off: figAt === 'add' && figDraft.includes(key), tip: figAt === 'add' && figDraft.includes(key) ? 'On the card already' : '' })),
+          ...(figAt === 'add' ? [] : [{ key: 'off', label: 'Take it off' }])];
+      },
+      pick: (k) => {
+        const next = [...figDraft];
+        const there = next.indexOf(k);
+        if (k === 'off') next.splice(figAt, 1);
+        else if (figAt === 'add') next.push(k);
+        else if (there >= 0) [next[there], next[figAt]] = [next[figAt], next[there]];
+        else next[figAt] = k;
+        figDraft = next;
+        drawEdit();
+      },
+    },
     type: {
       items: () => {
         const now = watch.on && typeName(watch.type) ? watch.type : NO_ALERT;
@@ -1185,6 +1287,8 @@
     watch = R.watchLink?.known(l) || null;
     watchRead = '';
     faceNow = '';
+    figDraft = [...figures];
+    figsNow = '';
     $('le-chips').innerHTML = groupChip() + chip('who', 'Who sees it') + (watch ? chip('type', 'Alert when down') : '');
     $('le-delete').hidden = !(changes(l) || l.owner);
     say('le-problem', '');
@@ -1211,6 +1315,12 @@
     }
     const b = e.target.closest('button[data-le]');
     if (b) R.picker.choose(b, { key: `le-${b.dataset.le}`, ...LISTS[b.dataset.le] });
+  });
+  $('le-figs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-le-fig]');
+    if (!b) return;
+    figAt = b.dataset.leFig === 'add' ? 'add' : Number(b.dataset.leFig);
+    R.picker.choose(b, { key: `le-fig-${figAt}`, ...LISTS.fig });
   });
   $('le-chips').addEventListener('input', (e) => { if (e.target.id === 'le-group-new') newGroup = e.target.value; });
   // Escape in the new group's box goes back to the groups, not out of the window.

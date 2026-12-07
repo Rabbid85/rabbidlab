@@ -360,36 +360,56 @@
 #ln-list .lgroup h2 { gap: 10px; color: var(--title); font: 600 12px/16px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; letter-spacing: .55px; }
 #ln-list .lgroup h2 small { color: var(--muted); font-size: 12px; font-weight: 600; }
 
-/* Tiles view: a card per link. Logo, name and description, Up or Down in words; under a line, its address, Watched and response time. On hover the pencil and eye replace the response time. */
-.ltiles.lcards { grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); }
+/* Tiles view: a card per link. Logo, name with Watched beside it, address under it; then up to four figures split by thin lines, the number over what it is. Pointing shows Hide and Edit at the top right. */
+.ltiles.lcards { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
 .ltile.lcard { border-color: var(--line-strong); border-radius: 8px; font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
 .ltile.lcard:hover { border-color: var(--accent-line); transform: none; }
+.ltile.lcard.late, .ltile.lcard.late:hover { border-color: color-mix(in srgb, var(--amber) 50%, transparent); }
 .ltile.lcard.down, .ltile.lcard.down:hover { border-color: color-mix(in srgb, var(--red) 55%, transparent); background: var(--panel); }
-.lcard .lgo { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; min-height: 0; padding: 10px 12px 9px; }
-.lcard .lgo.bare { grid-template-columns: minmax(0, 1fr) auto; }
+.lcard .lgo { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 10px; align-items: center; min-height: 0; padding: 12px 14px; }
+.lcard .lgo.bare { grid-template-columns: minmax(0, 1fr); }
 .lcard .lic { width: 32px; height: 32px; border-radius: 6px; background: rgb(255 255 255 / .05); }
 .lcard .lic img { width: 22px; height: 22px; }
 .lcard .lic.letter b { font: 700 15px/1 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
-.lcard .lt b { font-size: 14px; font-weight: 600; line-height: 20px; transition: color .15s; }
+.lcard .lt b { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 0; font-size: 14px; font-weight: 600; line-height: 20px; transition: color .15s; }
 .lcard:hover .lt b { color: color-mix(in srgb, var(--accent) 55%, var(--title)); }
-.lcard .lt span { font-size: 12px; line-height: 16px; }
-.lsay { flex: none; padding: 2px 6px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 14%, transparent); color: var(--muted); font: 600 10px/15px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; font-style: normal; white-space: nowrap; }
-.lsay.up { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
-.lsay.late { background: color-mix(in srgb, var(--amber) 15%, transparent); color: var(--amber); }
-.lsay.down { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--red); }
-.lfoot { display: flex; grid-column: 1 / -1; align-items: center; gap: 8px; min-height: 24px; margin-top: 9px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--line-strong) 70%, transparent); }
-.lfoot code { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); font: 500 11px/16px "IBM Plex Mono", Consolas, "Cascadia Mono", monospace; white-space: nowrap; text-overflow: ellipsis; }
-.lwatched { display: inline-flex; flex: none; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 4px; background: color-mix(in srgb, var(--amber) 15%, transparent); color: var(--amber); font: 600 10px/15px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; white-space: nowrap; transition: opacity .15s; }
+.lcard .lt code { margin-top: 0; color: var(--muted); font: 500 11.5px/16px "IBM Plex Mono", Consolas, "Cascadia Mono", monospace; }
+.lwatched { display: inline-flex; flex: none; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--amber) 15%, transparent); color: var(--amber); font: 600 10px/15px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; font-style: normal; white-space: nowrap; }
 .lwatched svg { width: 11px; height: 11px; }
-.lms { flex: none; color: var(--ok); font: 500 11px/16px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; font-style: normal; white-space: nowrap; transition: opacity .15s; }
-.lms.late { color: var(--amber); }
-.lms.down { color: var(--red); }
-.lcard .ledit { right: 8px; bottom: 6px; width: 26px; height: 24px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--panel); color: var(--text); }
+/* The figures: one to four, the same on every card. */
+.lfigs { display: grid; grid-column: 1 / -1; margin-top: 12px; padding-top: 11px; border-top: 1px solid color-mix(in srgb, var(--line-strong) 70%, transparent); }
+.lfigs[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
+.lfigs[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lfigs[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lfigs[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lfig { position: relative; display: grid; justify-items: center; gap: 1px; min-width: 0; }
+.lfig + .lfig::before { content: ""; position: absolute; top: 4px; bottom: 4px; left: 0; width: 1px; background: color-mix(in srgb, var(--line-strong) 70%, transparent); }
+.lfig b { max-width: calc(100% - 8px); overflow: hidden; color: var(--title); font: 600 16px/22px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; text-overflow: ellipsis; }
+.lfigs[data-n="4"] .lfig b { font-size: 14px; }
+.lfig small { color: var(--muted); font-size: 11px; line-height: 14px; white-space: nowrap; }
+.lfig.ok b { color: var(--ok); }
+.lfig.warn b { color: var(--amber); }
+.lfig.bad b { color: var(--red); }
+.lfig.quiet b { color: var(--muted); font-weight: 500; }
+.lcard .ledit { top: 10px; right: 8px; bottom: auto; width: 26px; height: 24px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--panel); color: var(--text); }
 .lcard .ledit svg { width: 13px; height: 13px; }
 .lcard .ledit.lhide { right: 38px; }
 .lcard .ledit:only-of-type, .lcard .ledit.lhide:last-of-type { right: 8px; }
-.lcard:hover .lms, .lcard:hover .lwatched, .lcard:has(.ledit:focus-visible) .lms, .lcard:has(.ledit:focus-visible) .lwatched { opacity: 0; }
 .lcard.lhidden .ledit.lhide { opacity: 1; }
+/* In Edit, the card's figures are buttons: each opens its list; Add a figure while there are fewer than four. */
+.le-figs { grid-column: 1 / -1; margin-top: 2px; }
+.le-figs .lfigs { margin-top: 12px; padding-top: 12px; border-top-color: var(--le-line); }
+.le-figs .lfig { padding: 6px 4px; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit; transition: background .15s, border-color .15s; }
+.le-figs .lfig + .lfig::before { left: -1px; }
+.le-figs .lfig:hover { background: var(--le-hover); }
+.le-figs .lfig[aria-expanded="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.le-figs .lfig.ladd { align-content: center; border: 1px dashed var(--le-line); color: var(--muted); }
+.le-figs .lfig.ladd:hover { border-color: var(--accent); color: var(--title); }
+.le-figs .ladd svg { width: 14px; height: 14px; }
+.le-figs .lfig:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+/* Take it off, at the end of a figure's list, under a line. */
+.xpick-choose .xch[data-choose="off"] { margin-top: 5px; border-top: 1px solid var(--line-strong); border-top-left-radius: 0; border-top-right-radius: 0; }
+
 
 /* Groups down the left of Your links, as on Admin portals. Here the selected one is filled, not edge-marked. With no groups the list is hidden and the links take the full width. */
 .ln-dir:has(> .ln-nav[hidden]) { grid-template-columns: minmax(0, 1fr); }

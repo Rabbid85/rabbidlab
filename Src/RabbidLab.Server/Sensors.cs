@@ -458,7 +458,7 @@ public sealed class NetworkProbe(TimeProvider clock, SensorLogins? logins = null
             // New connection per check (redirects within one check share it), so response times don't jump between reused and new connections.
             PooledConnectionIdleTimeout = TimeSpan.FromSeconds(15),
             // No resumed TLS sessions, as for links: Netflix never answers on one.
-            SslOptions = { RemoteCertificateValidationCallback = (_, _, _, _) => true, AllowTlsResume = false },
+            SslOptions = { RemoteCertificateValidationCallback = SiteCerts.Note, AllowTlsResume = false }, // any cert, noted for the link cards
         };
         var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(31) }; // each check has its own limit: 5, 10 or 30 seconds
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"RabbidLab/{Product.Version}");
@@ -1244,7 +1244,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
             }
             var down = st.Status == "down";
             var why = st.Note is { Length: > 0 } n ? char.ToLowerInvariant(n[0]) + n[1..] : null;
-            return new LinkState(!down, down, st.Ms, null, down ? st.Since : null, st.Checked, down ? why : null);
+            return new LinkState(!down, down, st.Ms, null, down ? st.Since : null, st.Checked, down ? why : null, Week: Uptime(st, 168));
         }
     }
 

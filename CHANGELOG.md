@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.518 (2026-12-07)
+
+- Links: the cards are tidier. The name has Watched beside it and the address under it, and the description shows when you point at the name. Under them are up to four figures, split by thin lines.
+- The figures are picked in Edit, on the card itself: select one to put another in its place or take it off, or Add a figure. They start as Answer time, Last opened and Who sees it, and are the same on every card, kept in this browser.
+- The figures to pick from: Answer time, Last opened, Opened this week, Who sees it, Where (in the lab or on the internet), This week (for a watched link) and Certificate (days until it runs out, read from the check made anyway).
+- Last opened and Opened this week are yours alone: a link you open from Links is noted for you, and nobody else sees it.
+
 ## 1.1.517 (2026-12-07)
 
 - What needs you: a flask by your name in the top bar fills, with a count, as things wait on you. It opens a list of them: computers waiting for approval, alerts not acknowledged, an update ready to install and accounts that are locked out. Only what your roles let you act on is listed.

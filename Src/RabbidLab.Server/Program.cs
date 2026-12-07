@@ -123,6 +123,7 @@ builder.Services.AddSingleton<Notes>();
 builder.Services.AddUserTools();
 builder.Services.AddSync();
 builder.Services.AddSingleton<Links>();
+builder.Services.AddSingleton<LinkOpens>();
 // The admin portals' own icons, pulled from their sites once and kept (PortalIcons.cs).
 builder.Services.AddSingleton<IPortalSites, PortalSites>();
 builder.Services.AddSingleton<PortalIcons>();

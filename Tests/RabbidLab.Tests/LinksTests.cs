@@ -284,6 +284,30 @@ public sealed class LinksTests : IDisposable
     }
 
     [Fact]
+    public async Task Opening_a_link_is_kept_for_that_person_alone_and_forgotten_with_the_link()
+    {
+        var admin = await app.SignedIn();
+        var id = (await Json(await admin.PostAsJsonAsync("/api/links", new { url = "https://nas", name = "NAS" }))).GetProperty("id").GetString()!;
+        (await admin.PostAsJsonAsync("/api/accounts", new { username = "viewer", password = "viewer password" })).EnsureSuccessStatusCode();
+        var viewer = app.Page();
+        (await viewer.PostAsJsonAsync("/api/signin", new { username = "viewer", password = "viewer password" })).EnsureSuccessStatusCode();
+
+        (await admin.PostAsJsonAsync($"/api/links/{id}/opened", new { })).EnsureSuccessStatusCode();
+        var twice = await Json(await admin.PostAsJsonAsync($"/api/links/{id}/opened", new { }));
+        var adminSees = await Json(await admin.GetAsync("/api/links"));
+        var viewerSees = await Json(await viewer.GetAsync("/api/links"));
+        var missing = await admin.PostAsJsonAsync("/api/links/nothing/opened", new { });
+        (await admin.PostAsJsonAsync($"/api/links/{id}/delete", new { })).EnsureSuccessStatusCode();
+        var afterDelete = await Json(await admin.GetAsync("/api/links"));
+
+        Assert.Equal(2, twice.GetProperty("week").GetInt32());
+        Assert.Equal(2, adminSees.GetProperty("opened").GetProperty(id).GetProperty("week").GetInt32());
+        Assert.False(viewerSees.GetProperty("opened").TryGetProperty(id, out _)); // each person's own
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        Assert.False(afterDelete.GetProperty("opened").TryGetProperty(id, out _));
+    }
+
+    [Fact]
     public void A_link_is_seen_by_its_owner_by_the_roles_it_is_for_and_by_people_who_manage_links()
     {
         var everyone = new Link { Id = "a" };
