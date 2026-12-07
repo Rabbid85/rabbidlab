@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.515 (2026-12-07)
+
+- Top bar: the line under the lab name is in plain small words, like the role under your name.
+- Panic mode: the Turn off window now says that people workflows and offboarding stages that came due while it was on run once it is off.
+
 ## 1.1.514 (2026-12-07)
 
 - Panic mode, in Settings, Sign-in: everyone is signed out, nobody can sign in, and nothing is sent to any computer (no jobs, scripts, tools, installs or workflows, and no Active Directory changes) until it is turned off. Waiting jobs are cancelled. Computers keep checking in.

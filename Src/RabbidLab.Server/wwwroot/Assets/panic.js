@@ -57,7 +57,7 @@
   $('pn-on').addEventListener('click', ask);
 
   // --- Off: on the server itself, with who it is confirmed first ---
-  const calm = () => sure('Turn off panic mode?', `People can sign in again, and ${R.app()} sends to computers again. Nothing that was cancelled starts again. Workflows and schedules carry on from now.`, 'Turn off panic mode', async () => {
+  const calm = () => sure('Turn off panic mode?', `People can sign in again, and ${R.app()} sends to computers again. Jobs that were cancelled do not start again. People workflows and offboarding stages that came due while it was on run now.`, 'Turn off panic mode', async () => {
     try {
       await R.devices.confirmed(() => send('/api/panic/off', {}));
       toast('Panic mode is off.', 'People can sign in again.');

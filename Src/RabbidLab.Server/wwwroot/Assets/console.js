@@ -1,5 +1,9 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.515', [
+    'Top bar: the line under the lab name is in plain small words, like the role under your name.',
+    'Panic mode: the Turn off window now says that people workflows and offboarding stages that came due while it was on run once it is off.',
+  ]],
   ['1.1.514', [
     'Panic mode, in Settings, Sign-in: everyone is signed out, nobody can sign in, and nothing is sent to any computer (no jobs, scripts, tools, installs or workflows, and no Active Directory changes) until it is turned off. Waiting jobs are cancelled. Computers keep checking in.',
     'It is turned on from Settings, from Ctrl+K by typing panic, or by holding Panic mode at the foot of the account menu. Each asks you to type PANIC and to confirm it is you.',
@@ -1669,6 +1673,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.515': ['2026-12-07', 'update', 'Top bar: Lab console in plain words'],
   '1.1.514': ['2026-12-07', 'feature', 'Panic mode', 'panic.jpg'],
   '1.1.513': ['2026-12-07', 'feature', 'Your role, and what it lets you do', 'myrole.jpg'],
   '1.1.512': ['2026-12-07', 'update', 'Controls: one box for choices, click to copy'],
