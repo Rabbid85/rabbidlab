@@ -30,6 +30,7 @@
   <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
@@ -66,7 +67,7 @@
       <p class="auth-note" id="idle-note" role="status" hidden><svg aria-hidden="true"><use href="#i-clock"/></svg><span id="idle-text"></span></p>
       <!-- No domain controller answers: why, when the server can tell (signin.js, DomainFinder.WhyNone). -->
       <p class="auth-note net-note" id="net-note" role="alert" hidden><svg aria-hidden="true"><use href="#i-alert"/></svg><span><b id="net-head"></b> <span id="net-text"></span></span></p>
-      <p class="auth-note" id="declined-note" role="status" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span>You declined the Use at your own risk notice, so Rabbid Lab can't be used. <button type="button" class="note-link" id="declined-read">Read the notice</button></span></p>
+      <p class="auth-note" id="declined-note" role="status" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span>You declined the Use at your own risk notice, so Rabbid Lab can't be used. <button type="button" class="note-link" id="declined-read">Read the notice<svg aria-hidden="true"><use href="#i-right"/></svg></button></span></p>
       <p class="auth-error plain-note" id="plain-note" role="alert" hidden></p>
       <!-- Setting up from another computer: where the setup code is (SetupCode.cs). -->
       <p class="auth-note" id="setup-note" role="status" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span>Find the setup code on the server: in the file setup-code.txt in the data folder, or by running RabbidLab.Server --setup-code. In Docker, it is in the container log. On the server itself, at its localhost address, no code is needed.</span></p>

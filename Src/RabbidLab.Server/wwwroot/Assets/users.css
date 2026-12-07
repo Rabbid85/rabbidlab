@@ -297,7 +297,9 @@ a.ds-btn { text-decoration: none; }
 /* Active Directory while the service account can't sign in: why it's read-only, and where to fix it. */
 .dir-broken { display: flex; align-items: center; gap: 12px; }
 .dir-broken[hidden] { display: none; }
-.dir-broken a { flex: none; margin-left: auto; color: var(--accent-soft); font-weight: 600; white-space: nowrap; }
+.dir-broken a { display: inline-flex; flex: none; align-items: center; gap: 3px; margin-left: auto; color: var(--accent-soft); font-weight: 600; white-space: nowrap; }
+.dir-broken a svg { width: 14px; height: 14px; transition: translate .15s ease; }
+.dir-broken a:hover svg, .dir-broken a:focus-visible svg { translate: 3px 0; }
 
 /* An OU list with Browse… beside it */
 .ou-row { display: flex; gap: 8px; }
@@ -373,7 +375,7 @@ a.ds-btn { text-decoration: none; }
 .form .ou-row .adder { flex: 1; min-width: 0; }
 .form .adder .find { height: 38px; }
 .form .adder .find input { height: auto; padding: 0; border: 0; background: none; }
-.key-row code.many { white-space: pre; letter-spacing: 0; line-height: 1.7; font-size: 13px; overflow-x: auto; }
+.copybox code.many { white-space: pre; letter-spacing: 0; line-height: 1.7; font-size: 13px; overflow-x: auto; }
 
 
 

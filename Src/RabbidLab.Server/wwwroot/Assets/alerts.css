@@ -133,6 +133,7 @@
 .ar-fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
 .ar-fbar .side-find { width: min(280px, 100%); margin: 0; }
 .ar-fbar .seg { margin: 0; }
+.ar-fbar .seg button { height: 28px; }
 #ar-table .tr[data-ar-row] { cursor: pointer; }
 .ar-ric { width: 26px; height: 26px; border-radius: 7px; }
 .ar-ric svg { width: 14px; height: 14px; }

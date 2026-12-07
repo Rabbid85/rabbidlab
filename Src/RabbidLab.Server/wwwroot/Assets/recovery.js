@@ -34,7 +34,7 @@
     const [a, b] = [$('rc-pass').value, $('rc-pass2').value];
     if (a.length < min) { say('rc-make-problem', `Enter a passphrase of at least ${min} characters.`); $('rc-pass').focus(); return; }
     if (a !== b) { say('rc-make-problem', 'The two passphrases are not the same.'); $('rc-pass2').focus(); return; }
-    $('rc-make-go').disabled = true;
+    R.doing($('rc-make-go'), 'Making');
     try {
       const made = await send('/api/recovery/make', { passphrase: a });
       const link = document.createElement('a');
@@ -51,7 +51,7 @@
     } catch (e) {
       if (!e.cancelled) say('rc-make-problem', e.message);
     }
-    $('rc-make-go').disabled = false;
+    R.doing($('rc-make-go'));
   });
 
   // --- Restore: the file, what it is, its passphrase ---
@@ -90,9 +90,10 @@
   $('rc-restore-go').addEventListener('click', async () => {
     if (!text) return;
     if (!$('rc-open').value) { say('rc-restore-problem', "Enter the file's passphrase."); $('rc-open').focus(); return; }
-    $('rc-restore-go').disabled = true;
+    R.doing($('rc-restore-go'), 'Restoring');
     try {
       const done = await send('/api/recovery/restore', { file: text, passphrase: $('rc-open').value });
+      R.doing($('rc-restore-go'));
       $('rc-restore-dialog').close();
       $('rc-open').value = '';
       text = '';
@@ -100,7 +101,7 @@
       load();
     } catch (e) {
       if (!e.cancelled) say('rc-restore-problem', e.message);
-      $('rc-restore-go').disabled = false;
+      R.doing($('rc-restore-go'));
     }
   });
 })();

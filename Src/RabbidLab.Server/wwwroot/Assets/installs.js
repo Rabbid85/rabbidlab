@@ -226,7 +226,7 @@
     const list = chosen();
     const body = { kind: 'install', apps: list.map((a) => a.id), clients: on.map((c) => c.id) };
     if (on.length > BRAKE) body.count = Number($('ins-count').value) || 0;
-    $('ins-go').disabled = true;
+    R.doing($('ins-go'), 'Sending');
     try {
       const made = await D.confirmed(() => send('/api/devices/run', body));
       $('ins-dialog').close();
@@ -238,7 +238,7 @@
     } catch (e) {
       if (!e.cancelled) say('ins-problem', e.message);
     }
-    $('ins-go').disabled = false;
+    R.doing($('ins-go'));
   });
 
   // --- Add an app, or change one of your own --------------------------------------------------------------------
@@ -256,7 +256,7 @@
   $('app-save').addEventListener('click', async () => {
     const v = (id) => $(id).value.trim();
     const form = { id: editing, name: v('app-name'), winget: v('app-winget'), publisher: v('app-publisher'), about: v('app-about'), category: $('app-category').value, shows: v('app-shows') };
-    $('app-save').disabled = true;
+    R.doing($('app-save'), 'Saving');
     try {
       const made = await D.confirmed(() => send('/api/devices/apps', form));
       $('app-dialog').close();
@@ -268,7 +268,7 @@
     } catch (e) {
       if (!e.cancelled) say('app-problem', e.message);
     }
-    $('app-save').disabled = false;
+    R.doing($('app-save'));
   });
 
   // In Computers' Actions, for the ticked computers, and in a computer's own Actions.

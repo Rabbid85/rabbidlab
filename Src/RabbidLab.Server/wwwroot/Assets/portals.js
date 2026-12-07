@@ -242,14 +242,16 @@
     const list = ALL.filter((p) => cat.ticked.has(p.key));
     const to = $('cat-to').value === NEW ? PORTALS : $('cat-to').value;
     const who = $('cat-who').value;
-    $('cat-go').disabled = true;
+    R.doing($('cat-go'), 'Adding');
     let done = 0;
     try {
       done = await addLinks(list, to, who);
+      R.doing($('cat-go'));
       $('cat-dialog').close();
       const whom = who === 'all' ? 'Everyone sees them.' : who === 'me' ? 'Only you see them.' : `${now().roles.find((r) => r.id === who)?.name || 'That role'} sees them.`;
       R.toast(`${plural(done, 'link')} added${to ? ` to ${to}` : ''}.`, whom, { action: { label: 'Show', run: () => { location.hash = '#links'; } } });
     } catch (err) {
+      R.doing($('cat-go'));
       say('cat-problem', `${done ? `Added ${done} of ${list.length}. ` : ''}${err.message}`);
       catCount();
     }

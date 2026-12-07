@@ -75,14 +75,14 @@
     });
     $('hr-test').addEventListener('click', async () => {
       const b = $('hr-test');
-      b.disabled = true;
+      R.doing(b, 'Sending');
       try {
         await R.send('/api/help-requests/test');
         R.toast('Sent a test help request.', `To ${s.to.map((id) => note(id)?.name).filter(Boolean).join(' and ')}.`);
       } catch (err) {
         R.toast('Could not send the test.', err.message, { tone: 'warn' });
       } finally {
-        b.disabled = false;
+        R.doing(b);
       }
     });
     // Email preview: from the lab, subject filled in, who and which computer, their text, the details, two screens.

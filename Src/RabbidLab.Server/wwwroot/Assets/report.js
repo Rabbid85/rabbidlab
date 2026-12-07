@@ -541,7 +541,7 @@
   // Sending: a test from the form, or resending an earlier report. Progress shows in a toast that becomes the result.
   const sentWords = (s) => (s.outcome === 'partial' ? s.why : `Sent to ${and(s.to)}. Check the junk folder too.`);
   $('rp-test').addEventListener('click', async () => {
-    $('rp-test').disabled = true;
+    R.doing($('rp-test'), 'Sending');
     toast('Sending a test report…', '', { stay: true });
     try {
       const r = await send('/api/reports/activity/test', { to: rpTo, covers: rp.activity.covers });
@@ -551,6 +551,7 @@
       if (err.answer?.now) rp = err.answer.now;
       toast('Could not send the test report.', err.message, { tone: 'warn' });
     }
+    R.doing($('rp-test'));
     rpDraw();
   });
   const again = async (rows) => {

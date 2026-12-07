@@ -88,10 +88,10 @@
   $('tier-go').addEventListener('click', async () => {
     const { on, tier } = win;
     const reason = $('tier-why').value.trim();
-    $('tier-go').disabled = true;
+    R.doing($('tier-go'), 'Saving');
     // The window says what lowering a server means, so Save is the answer to it.
     if (await save(on, tier, reason)) dialog.close();
-    $('tier-go').disabled = false;
+    R.doing($('tier-go'));
   });
   D.hooks.changeTier = openWin;
 

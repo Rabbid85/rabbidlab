@@ -39,7 +39,7 @@
   });
   const confirmGo = async () => {
     if (!asking) return;
-    $('cf-go').disabled = true;
+    R.doing($('cf-go'), 'Confirming');
     const typed = asking.how === 'code' ? { code: $('cf-code').value } : { password: $('cf-password').value };
     $('cf-password').value = ''; // sent once, and not left in the page
     try {
@@ -51,7 +51,7 @@
     } catch (e) {
       say('cf-problem', e.message);
     }
-    $('cf-go').disabled = false;
+    R.doing($('cf-go'));
   };
   $('cf-go').addEventListener('click', confirmGo);
   $('cf-cancel').addEventListener('click', () => $('confirm-dialog').close());
@@ -274,7 +274,7 @@
     }
     const mine = ++wqAsking;
     const space = $('wq-space').value.trim() || 'root\\cimv2';
-    $('wq-run').disabled = true;
+    R.doing($('wq-run'), 'Running');
     R.busy($('dv-lib'), `Querying ${names(on)}…`, 'This can take up to 40 seconds.');
     try {
       const j = await send('/api/devices/wmi', { clients: on.map((c) => c.id), space, query });
@@ -306,7 +306,7 @@
     } finally {
       if (mine === wqAsking) {
         R.busy($('dv-lib'), '');
-        $('wq-run').disabled = false;
+        R.doing($('wq-run'));
       }
     }
     D.draw();
@@ -661,7 +661,7 @@
       $('run-save-name').focus();
       return;
     }
-    $('run-save-go').disabled = true;
+    R.doing($('run-save-go'), 'Saving');
     try {
       const made = await confirmed(() => send('/api/devices/scripts', { name, language: run.lang, text: $('run-text').value, minutes: 10 }));
       scripts = await get('/api/devices/scripts');
@@ -675,7 +675,7 @@
     } catch (e) {
       if (!e.cancelled) say('run-problem', e.message);
     }
-    $('run-save-go').disabled = false;
+    R.doing($('run-save-go'));
   };
   $('run-save-go').addEventListener('click', saveTyped);
   $('run-save-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveTyped(); } });
@@ -693,7 +693,7 @@
     const body = { kind: 'script', clients: [c.id] };
     if ($('run-script').value) body.script = $('run-script').value;
     else Object.assign(body, { language: run.lang, text: $('run-text').value });
-    $('run-test-go').disabled = true;
+    R.doing($('run-test-go'), 'Testing');
     try {
       const made = await confirmed(() => send('/api/devices/run', body));
       testing = made.id;
@@ -722,7 +722,7 @@
     } catch (e) {
       if (!e.cancelled) say('run-problem', e.message);
     }
-    $('run-test-go').disabled = false;
+    R.doing($('run-test-go'));
   });
   $('run-dialog').addEventListener('close', () => { testing = null; });
   $('run-go').addEventListener('click', async () => {
@@ -733,7 +733,7 @@
     }
     if (run.kind === 'message') body.text = $('run-message').value;
     if (run.on.length > BRAKE) body.count = Number($('run-count').value) || 0;
-    $('run-go').disabled = true;
+    R.doing($('run-go'), 'Sending');
     try {
       const made = await confirmed(() => send('/api/devices/run', body));
       $('run-dialog').close();
@@ -743,7 +743,7 @@
     } catch (e) {
       if (!e.cancelled) say('run-problem', e.message);
     }
-    $('run-go').disabled = false;
+    R.doing($('run-go'));
   });
 
   // --- A job in the side panel: each computer and what each step wrote there ---
@@ -908,7 +908,7 @@
   $('sc-cancel').addEventListener('click', () => $('script-dialog').close());
   $('sc-save').addEventListener('click', async () => {
     const form = { id: editing.id, name: $('sc-name').value, about: $('sc-about').value, language: editing.lang, text: $('sc-text').value, minutes: Number($('sc-minutes').value) || 10 };
-    $('sc-save').disabled = true;
+    R.doing($('sc-save'), 'Saving');
     try {
       const made = await confirmed(() => send('/api/devices/scripts', form));
       $('script-dialog').close();
@@ -919,7 +919,7 @@
     } catch (e) {
       if (!e.cancelled) say('sc-problem', e.message);
     }
-    $('sc-save').disabled = false;
+    R.doing($('sc-save'));
   });
 
   // --- A workflow: in the side panel, and the window that makes one ---------------------------------------------
@@ -1016,7 +1016,7 @@
   };
   $('fl-save').addEventListener('click', async () => {
     const form = { ...flow, name: $('fl-name').value, time: `${$('fl-hour').value}:${$('fl-minute').value}`, below: Number($('fl-below').value) || 10, ifText: $('fl-if-text').value, on: $('fl-on').checked };
-    $('fl-save').disabled = true;
+    R.doing($('fl-save'), 'Saving');
     try {
       const made = await confirmed(() => send('/api/devices/workflows', form));
       $('flow-dialog').close();
@@ -1027,7 +1027,7 @@
     } catch (e) {
       if (!e.cancelled) say('fl-problem', e.message);
     }
-    $('fl-save').disabled = false;
+    R.doing($('fl-save'));
   });
 
   // --- Clicks: the three lists, New, and the side panel -------------------------------------------------------

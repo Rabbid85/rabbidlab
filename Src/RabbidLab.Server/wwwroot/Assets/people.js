@@ -799,9 +799,10 @@
     const r = role(gv.role);
     if (!r || !gv.who) return;
     const body = { kind: gv.who.kind, name: gv.who.name, display: gv.who.display, scope: placesOf(r), ends: endsOf(), reason: $('gv-reason').value.trim() || null };
-    $('gv-go').disabled = true;
+    R.doing($('gv-go'), 'Saving');
     try {
       await R.send(`/api/roles/${encodeURIComponent(r.id)}/members${gv.edit ? '/edit' : ''}`, body);
+      R.doing($('gv-go'));
       $('give-dialog').close();
       const where = scoped(r) && body.scope.length ? ` in ${body.scope.map(pathOf).join(', ')}` : '';
       const until = body.ends ? ` until ${day(body.ends)}` : '';
@@ -812,6 +813,7 @@
       const x = assignOf(id);
       if (x && (gv.edit || !R.panel.is('people'))) openAssign(x, R.panel.is('people') && R.panel.key === keyOf(x));
     } catch (err) {
+      R.doing($('gv-go'));
       say('gv-problem', err.message);
       sumGive();
     }

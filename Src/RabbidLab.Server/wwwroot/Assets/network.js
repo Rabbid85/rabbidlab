@@ -715,7 +715,7 @@
   $('net-edit-save').addEventListener('click', async () => {
     const d = devOf(editing);
     if (!d) { $('net-edit').close(); return; }
-    $('net-edit-save').disabled = true;
+    R.doing($('net-edit-save'), 'Saving');
     try {
       took(await send(`/api/network/devices/${encodeURIComponent(d.id)}`, { name: $('net-edit-name').value.trim(), kind: $('net-edit-kind').value }));
       $('net-edit').close();
@@ -726,7 +726,7 @@
     } catch (e) {
       if (!e.cancelled) R.say('net-edit-problem', e.message);
     }
-    $('net-edit-save').disabled = false;
+    R.doing($('net-edit-save'));
   });
   $('net-edit-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('net-edit-save').click(); });
 

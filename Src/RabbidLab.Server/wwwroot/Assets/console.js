@@ -1,5 +1,13 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.512', [
+    'A choice of a few (Today, 7 days, 30 days and the like) is one box with the chosen one filled, on every page.',
+    'A box with something to copy is clicked to copy it: the install command under Add computers, and a password Rabbid Lab made.',
+    'A button shows a ring and what it is doing (Saving, Checking, Sending) while it works.',
+    'Tools, command line: the Runs as tabs are underlined like every other tab.',
+    'Workflows: a group chip is larger, with its remove button inside it.',
+    'Read the notice on the sign-in page and Fix in Settings end in a chevron.',
+  ]],
   ['1.1.511', [
     'Banner: rain falls smoothly again. Since 1.1.503 it moved 30 times a second like the snow, which made fast rain look choppy. Snow and cloud still move 30 times a second.',
   ]],
@@ -1649,6 +1657,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.512': ['2026-12-07', 'update', 'Controls: one box for choices, click to copy'],
   '1.1.511': ['2026-12-06', 'fix', 'Banner: smooth rain again'],
   '1.1.510': ['2026-12-06', 'fix', 'Banner: no snow while it rains'],
   '1.1.509': ['2026-12-05', 'update', 'Devices: a recovery file for the server'],
@@ -2968,7 +2977,7 @@ const RELEASE_INFO = {
     button.style.minWidth = `${button.getBoundingClientRect().width}px`;
     button.disabled = true;
     button.classList.add('turning');
-    say('Checking…');
+    say('Checking');
     const until = Date.now() + 700;
     await post('/api/update/check');
     await new Promise((r) => setTimeout(r, Math.max(0, until - Date.now())));
@@ -3806,6 +3815,28 @@ const RELEASE_INFO = {
       button.classList.remove('turning');
     }
   };
+  // A button while its work runs: off, with the ring and what it is doing ("Saving"). No word puts its own label back.
+  const doing = (button, word) => {
+    const now = button.querySelector(':scope > .btn-doing');
+    if (now) {
+      const own = now.previousElementSibling;
+      own.replaceWith(...own.childNodes);
+      now.remove();
+    }
+    button.style.minWidth = '';
+    button.disabled = !!word;
+    if (!word) return;
+    // Never narrower than its own label was, so the buttons beside it stay put.
+    const wide = button.getBoundingClientRect().width;
+    if (wide) button.style.minWidth = `${wide}px`;
+    const own = document.createElement('span');
+    own.className = 'btn-own';
+    own.append(...button.childNodes);
+    const show = document.createElement('span');
+    show.className = 'btn-doing';
+    show.innerHTML = `<i></i>${esc(word)}`;
+    button.append(own, show);
+  };
   // First loads show skeleton placeholders (skeleton.js). A page's lists start as them: data-skel="rows:6".
   const skeleton = window.RabbidSkeleton;
   skeleton.scan(document);
@@ -4238,6 +4269,24 @@ const RELEASE_INFO = {
       button.textContent = 'Press Ctrl+C';
     }
   };
+  // Copy boxes: a click or Enter on one copies its text, and its chip says so for a moment.
+  for (const box of document.querySelectorAll('.copybox')) {
+    const go = async () => {
+      const chip = box.querySelector('i span');
+      await copy(box.querySelector('code'), chip);
+      box.classList.toggle('done', chip.textContent === 'Copied');
+      setTimeout(() => {
+        chip.textContent = 'Click to copy';
+        box.classList.remove('done');
+      }, 2000);
+    };
+    box.addEventListener('click', go);
+    box.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      go();
+    });
+  }
 
   // Devices: the computers with the client and everyone signed in, kept up to date while it's open.
   let dvAt = 'computers'; // which list of the Devices page shows: computers, sessions, or one of devices.js's
@@ -5087,10 +5136,6 @@ const RELEASE_INFO = {
       drawJoining();
       $('join-approve').checked = joining.approve;
     };
-    $('line-copy').addEventListener('click', async () => {
-      await copy($('install-line'), $('line-copy'));
-      setTimeout(() => { $('line-copy').textContent = 'Copy'; }, 2000);
-    });
     $('add-close').addEventListener('click', () => $('add-dialog').close());
     $('join-approve').addEventListener('change', (e) => send('/api/clients/settings', { approve: e.target.checked }).catch(() => {}));
     $('sure-cancel').addEventListener('click', () => $('sure-dialog').close());
@@ -5705,14 +5750,14 @@ const RELEASE_INFO = {
   $('nm-check').addEventListener('click', async () => {
     say('nm-problem', '');
     if (!ca?.domain) return nmLook();
-    $('nm-check').disabled = true;
+    doing($('nm-check'), 'Checking');
     try {
       const r = await send('/api/console/names/check', nmForm());
       nmShow(r.ok ? 'ok' : 'bad', r.message);
     } catch (err) {
       say('nm-problem', err.message);
     }
-    $('nm-check').disabled = false;
+    doing($('nm-check'));
   });
   $('nm-go').addEventListener('click', async () => {
     if (nmMode === 'done') {
@@ -5877,7 +5922,7 @@ const RELEASE_INFO = {
       : `${moving ? 'Now scan this QR code with the authenticator app on your new phone' : 'Scan this QR code with an authenticator app, such as Microsoft Authenticator or Google Authenticator'}. Then enter the 6-digit code from the app.`;
     $('mfa-setup').hidden = mode === 'off';
     $('mfa-save').textContent = mode === 'off' ? 'Next' : 'Enable';
-    $('mfa-save').disabled = false;
+    doing($('mfa-save'));
     $('mfa-code').value = '';
     say('mfa-problem', '');
     try {
@@ -5897,7 +5942,7 @@ const RELEASE_INFO = {
   $('mfa-save').addEventListener('click', async () => {
     const off = $('mfa-dialog').dataset.mode === 'off';
     const moving = $('mfa-dialog').dataset.moving === '1';
-    $('mfa-save').disabled = true;
+    doing($('mfa-save'), 'Checking');
     say('mfa-problem', '');
     try {
       await send(off ? '/api/mfa/off' : '/api/mfa/on', { code: $('mfa-code').value });
@@ -5917,7 +5962,7 @@ const RELEASE_INFO = {
       if (!off && /took too long/.test(err.message)) mfaSecret().catch(() => {});
       $('mfa-code').select();
     }
-    $('mfa-save').disabled = false;
+    doing($('mfa-save'));
   });
   // Your own password, for Rabbid Lab accounts: every session of yours ends, so it's back to sign-in after.
   const myPassword = () => {
@@ -6242,7 +6287,7 @@ const RELEASE_INFO = {
     : `<button type="button" class="primary dw-edit" ${attrs}>${svg('edit')}<span>Edit</span></button>`);
 
   // What the other scripts use. Hints are tips.js and data grids are grid.js.
-  window.RabbidLab = { app: () => product, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, ymd, fld, send, get, keep, forget, has, paint, where, viewAs, option, dropdown, sure, newLabel, copy, busy, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
+  window.RabbidLab = { app: () => product, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, ymd, fld, send, get, keep, forget, has, paint, where, viewAs, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
     palette: window.RabbidLabColours.roles, me: () => meInfo,
     // For the dashboard (dashboard.js): every version with date, kind and title, a kind's tag, and This machine.
     releases: () => RELEASE_NOTES.map(release), relTag, machine,

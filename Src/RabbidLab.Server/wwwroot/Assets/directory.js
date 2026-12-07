@@ -894,9 +894,9 @@
     if (!editing) return;
     const bool = editing.type === 'Boolean';
     const values = bool ? [$('attr-bool').value] : editing.single ? [$('attr-one').value] : $('attr-many').value.split(/\r?\n/);
-    $('attr-save').disabled = true;
+    R.doing($('attr-save'), 'Saving');
     await saveAttr(editing, values);
-    $('attr-save').disabled = false;
+    R.doing($('attr-save'));
   });
   $('attr-cancel').addEventListener('click', () => $('attr-dialog').close());
 

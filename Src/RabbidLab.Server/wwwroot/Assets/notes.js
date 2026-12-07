@@ -226,13 +226,15 @@
     const ed = box.querySelector('.note-new [data-note-ed]');
     const button = box.querySelector('[data-note-add]');
     if (blank(ed) || button.disabled) return;
-    button.disabled = true;
+    R.doing(button, 'Adding');
     try {
       await R.send('/api/notes', { on: box.on, text: written(ed), name: names.get(box.on) || '' });
+      R.doing(button);
       ed.replaceChildren();
       refresh(box, ed);
       await load(box.on);
     } catch (e) {
+      R.doing(button);
       R.toast('Could not add the note.', e.message, { tone: 'warn' });
       refresh(box, ed);
     }

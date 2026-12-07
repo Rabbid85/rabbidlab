@@ -455,7 +455,7 @@
   // Send a test alert: this sensor's real alert, marked as a test, to its channels. The toast says where it went.
   $('sv-test').addEventListener('click', async () => {
     const id = showing.id;
-    $('sv-test').disabled = true;
+    R.doing($('sv-test'), 'Sending');
     try {
       const r = await R.send(`/api/sensors/${encodeURIComponent(id)}/test`, {});
       if (r.went.length) R.toast('Test alert sent.', `Sent to ${and(r.went)}.${r.failed.length ? ` ${r.failed.join(' ')}` : ''}`, { tone: r.failed.length ? 'warn' : '' });
@@ -464,12 +464,12 @@
     } catch (err) {
       R.toast('Could not send the test alert.', err.message, { tone: 'warn' });
     }
-    $('sv-test').disabled = false;
+    R.doing($('sv-test'));
   });
   $('sv-check').addEventListener('click', async () => {
-    $('sv-check').disabled = true;
+    R.doing($('sv-check'), 'Checking');
     await act('check', {});
-    $('sv-check').disabled = false;
+    R.doing($('sv-check'));
   });
   $('sv-change').addEventListener('click', () => {
     $('sview-dialog').close();
@@ -791,18 +791,20 @@
     say('sd-problem', '');
     $('sd-out').innerHTML = '';
     R.busy($('sd-pane'), 'Checking…');
-    $('sd-try').disabled = $('sd-save').disabled = true;
+    R.doing($('sd-try'), 'Checking');
+    $('sd-save').disabled = true;
     try {
       $('sd-out').innerHTML = foundAll(await R.send('/api/sensors/try', form()));
     } catch (err) {
       say('sd-problem', err.message);
     } finally {
       R.busy($('sd-pane'), '');
-      $('sd-try').disabled = $('sd-save').disabled = false;
+      R.doing($('sd-try'));
+      $('sd-save').disabled = false;
     }
   });
   $('sd-save').addEventListener('click', async () => {
-    $('sd-save').disabled = true;
+    R.doing($('sd-save'), 'Saving');
     try {
       take(await R.send(editing ? `/api/sensors/${encodeURIComponent(editing.id)}` : '/api/sensors', form()));
       $('sensor-dialog').close();
@@ -810,7 +812,7 @@
     } catch (err) {
       say('sd-problem', err.message);
     } finally {
-      $('sd-save').disabled = false;
+      R.doing($('sd-save'));
     }
   });
   $('sd-delete').addEventListener('click', () => {

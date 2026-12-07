@@ -268,7 +268,7 @@
     const tier = $('wp-tier').value;
     const form = { id: editing, name: $('wp-name').value.trim(), matches: ways.map((w) => ({ by: w.by, value: w.value.trim() })), tier: tier === '' ? null : Number(tier),
       start: $('wp-start').checked, install: $('wp-install').checked, arrive: $('wp-arrive').checked, end: $('wp-end').checked, block: $('wp-block').checked };
-    $('wp-save').disabled = true;
+    R.doing($('wp-save'), 'Saving');
     try {
       const made = await D.confirmed(() => send('/api/devices/watch', form));
       $('wp-dialog').close();
@@ -280,7 +280,7 @@
     } catch (e) {
       if (!e.cancelled) say('wp-problem', e.message);
     }
-    $('wp-save').disabled = false;
+    R.doing($('wp-save'));
   });
 
   // The tab's count shows before the tab is opened: the list is read once when Devices first shows.

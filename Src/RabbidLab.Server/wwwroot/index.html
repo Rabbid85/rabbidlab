@@ -1282,7 +1282,7 @@
         <button type="button" class="icon" id="dir-settings" data-can="ad.connect" title="Service account" aria-label="Service account"><svg><use href="#i-gear"/></svg></button></div>
     </nav>
     <div class="dmain">
-    <p class="hint problem dir-broken" id="dir-broken" role="alert" hidden><span id="dir-broken-text"></span><a href="#settings/ad" data-can="ad.connect">Fix in Settings</a></p>
+    <p class="hint problem dir-broken" id="dir-broken" role="alert" hidden><span id="dir-broken-text"></span><a href="#settings/ad" data-can="ad.connect">Fix in Settings<svg aria-hidden="true"><use href="#i-right"/></svg></a></p>
     <div class="lib" id="dir-lib" hidden>
       <div class="lib-body">
         <!-- The list's tabs with the rows switch (Compact or Relaxed, grid.js), Refresh and Export at the right, the filter bar (filter.js), then the list in its card under its bar: Actions, Group by and the count (grid.js). -->
@@ -1579,7 +1579,7 @@
   <p class="dialog-lead">Install the <span data-app>Rabbid Lab</span> client on a computer to add it to Devices. The installer downloaded here already knows this server: run it and the computer connects. Keep the file's name as it is, because the server's address is in it.</p>
   <div class="step"><span class="n">1</span><div><b>Install the client</b>
     <p class="hint" id="get-client">Download and run the installer, or install it silently from a command line or Intune:</p>
-    <div class="key-row"><code class="cmd" id="install-line"></code><button type="button" class="small" id="line-copy">Copy</button></div>
+    <div class="copybox" role="button" tabindex="0"><code class="cmd" id="install-line"></code><i><svg><use href="#i-copy"/></svg><span>Click to copy</span></i></div>
     <a class="button small-link" id="msi-link" href="/api/clients/download" download>Download the client (MSI)</a></div></div>
   <div class="step"><span class="n">2</span><div><b>Or with Group Policy</b>
     <p class="hint">Assign the MSI under Computer Configuration &gt; Policies &gt; Software Settings &gt; Software Installation. Add the template to PolicyDefinitions, then set Server address<span id="gpo-fingerprint"> and Server certificate fingerprint</span> under Administrative Templates &gt; Rabbid Lab &gt; Client.</p>
@@ -1875,7 +1875,7 @@
 <dialog class="dialog" id="secret-dialog" aria-labelledby="secret-title">
   <h2 id="secret-title">Password</h2>
   <p class="dialog-lead" id="secret-lead"></p>
-  <div class="key-row"><code id="secret-text"></code><button type="button" class="small" id="secret-copy">Copy</button></div>
+  <div class="copybox" role="button" tabindex="0"><code id="secret-text"></code><i><svg><use href="#i-copy"/></svg><span>Click to copy</span></i></div>
   <p class="hint">This password is shown only once and is not stored.</p>
   <p class="hint warn" id="secret-warning" hidden></p>
   <div class="dialog-foot"><button type="button" class="primary" id="secret-done">Done</button></div>

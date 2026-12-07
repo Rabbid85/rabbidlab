@@ -857,7 +857,7 @@
     $('recycle-dialog').close();
   });
   $('rb-go').addEventListener('click', async () => {
-    $('rb-go').disabled = true;
+    R.doing($('rb-go'), 'Enabling');
     try {
       await R.send('/api/ad/recycle/enable', { username: $('rb-user').value.trim(), password: $('rb-password').value });
       $('rb-password').value = '';
@@ -868,7 +868,7 @@
     } catch (err) {
       say('rb-problem', err.message);
     } finally {
-      $('rb-go').disabled = false;
+      R.doing($('rb-go'));
     }
   });
 
@@ -2389,10 +2389,8 @@
     $('secret-text').textContent = password;
     $('secret-text').classList.toggle('many', many);
     say('secret-warning', warning || '');
-    $('secret-copy').textContent = 'Copy';
     $('secret-dialog').showModal();
   };
-  $('secret-copy').addEventListener('click', () => R.copy($('secret-text'), $('secret-copy')));
   $('secret-done').addEventListener('click', () => {
     $('secret-text').textContent = '';
     $('secret-dialog').close();
@@ -2430,7 +2428,7 @@
       if (made.length) secret('', made.map(([u, a]) => `${u.username.padEnd(wide + 3)}${a.password}`).join('\n'), null, mustChange, true);
       return;
     }
-    $('reset-go').disabled = true;
+    R.doing($('reset-go'), 'Resetting');
     try {
       const answer = await R.send(resetting.path, { password, mustChange: $('reset-change').checked });
       $('reset-dialog').close();
@@ -2441,7 +2439,7 @@
     } catch (err) {
       say('reset-problem', err.message);
     } finally {
-      $('reset-go').disabled = false;
+      R.doing($('reset-go'));
     }
   });
 
@@ -2531,7 +2529,7 @@
       : { name: $('new-user').value.trim(), fullName: $('new-full').value, description: $('new-about').value, password, mustChange: $('new-change').checked,
         neverExpires: $('new-never').checked, groups: [...$('new-pc-groups').querySelectorAll('input:checked')].map((c) => c.value) };
     const who = kind === 'ad' ? body.username : body.name;
-    $('new-go').disabled = true;
+    R.doing($('new-go'), 'Creating');
     say('new-problem', kind === 'pc' && !pcTarget.server ? `Contacting ${pcTarget.name}…` : '');
     try {
       const answer = await R.send(kind === 'ad' ? '/api/ad/users' : `/api/windows/${encodeURIComponent(pcTarget.id)}/accounts`, body);
@@ -2546,7 +2544,7 @@
     } catch (err) {
       say('new-problem', err.message);
     } finally {
-      $('new-go').disabled = false;
+      R.doing($('new-go'));
     }
   });
   // For a computer's Accounts tab on Devices (accounts.js): a new account on it, and a new password for one of its accounts.
@@ -2596,7 +2594,7 @@
   $('grp-cancel').addEventListener('click', () => $('group-dialog').close());
   $('pcnew-cancel').addEventListener('click', () => $('pcnew-dialog').close());
   $('pcnew-go').addEventListener('click', async () => {
-    $('pcnew-go').disabled = true;
+    R.doing($('pcnew-go'), 'Creating');
     try {
       const c = await R.send('/api/ad/computers', { name: $('pcnew-name').value, description: $('pcnew-about').value, ou: $('pcnew-ou').value });
       $('pcnew-dialog').close();
@@ -2606,11 +2604,11 @@
     } catch (err) {
       say('pcnew-problem', err.message);
     } finally {
-      $('pcnew-go').disabled = false;
+      R.doing($('pcnew-go'));
     }
   });
   $('grp-go').addEventListener('click', async () => {
-    $('grp-go').disabled = true;
+    R.doing($('grp-go'), 'Creating');
     try {
       const g = await R.send('/api/ad/groups', { name: $('grp-name').value, description: $('grp-about').value, ou: $('grp-ou').value, scope: $('grp-scope').value,
         security: $('grp-type').querySelector('[aria-pressed="true"]').dataset.type === 'security' });
@@ -2621,7 +2619,7 @@
     } catch (err) {
       say('grp-problem', err.message);
     } finally {
-      $('grp-go').disabled = false;
+      R.doing($('grp-go'));
     }
   });
 
@@ -3293,7 +3291,7 @@
   $('as-ro-off').addEventListener('click', () => readOnly(false));
   $('as-test').addEventListener('click', async () => {
     const s = saState();
-    $('as-test').disabled = true;
+    R.doing($('as-test'), 'Testing');
     R.toast('Testing sign-in', `${s.domain}…`, { stay: true });
     try {
       const answer = await R.send('/api/ad/service/test', {});
@@ -3304,11 +3302,11 @@
     } catch (err) {
       R.toast('Could not test sign-in.', err.message, { tone: 'warn' });
     } finally {
-      $('as-test').disabled = false;
+      R.doing($('as-test'));
     }
   });
   $('as-rotate').addEventListener('click', async () => {
-    $('as-rotate').disabled = true;
+    R.doing($('as-rotate'), 'Changing');
     try {
       const answer = await R.devices.confirmed(() => R.send('/api/ad/service/password', {}));
       R.toast('Password changed.', `Next change on ${R.when(answer.next)}.`);
@@ -3316,7 +3314,7 @@
     } catch (err) {
       if (!err.cancelled) R.toast('Could not change the password.', err.message, { tone: 'warn' });
     } finally {
-      $('as-rotate').disabled = false;
+      R.doing($('as-rotate'));
     }
   });
   // The fix: a domain admin's sign-in, used once, or the account's own new password.

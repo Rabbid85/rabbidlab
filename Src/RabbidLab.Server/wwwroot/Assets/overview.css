@@ -305,8 +305,8 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 .sky-form { display: grid; gap: 22px; margin-top: 22px; }
 .sky-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: start; gap: 12px; }
 .sky-row > span { padding-top: 9px; color: var(--muted); font-size: 14px; font-weight: 600; }
-.sky-row .seg { margin: 0; gap: 6px; }
-.sky-row .seg button { height: 38px; padding: 0 14px; font-size: 14px; }
+.sky-row .seg { margin: 0; }
+.sky-row .seg button { height: 32px; padding: 0 14px; font-size: 14px; }
 .sky-sw { display: flex; gap: 10px; margin-top: 12px; }
 .sky-sw button { width: 30px; height: 30px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: var(--c); cursor: pointer; }
 .sky-sw button[aria-pressed="true"] { border-color: #fff; }

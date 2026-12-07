@@ -2,3 +2,6 @@
 [data-theme="light"] { color-scheme: light; }
 /* Light: the sign-in page's left side a soft grey of its own, so it doesn't melt into the page behind. */
 [data-theme="light"] .side { background: linear-gradient(180deg, #E6E7EE, #DFE0E8); }
+/* Light: a box of choices is a grey box with the chosen one white, so both show on the page and on a card. */
+html[data-theme="light"] .seg { background: #DFE1E8; }
+html[data-theme="light"] .seg button[aria-pressed="true"], html[data-theme="light"] .seg button[aria-pressed="true"]:hover { background: #FFFFFF; }

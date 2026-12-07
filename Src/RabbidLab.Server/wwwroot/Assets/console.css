@@ -199,9 +199,8 @@ body.app.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 .al-tools .al-find { flex: 1 1 190px; min-width: 170px; height: 36px; margin: 0; }
 .al-tools select { height: 36px; max-width: 150px; text-overflow: ellipsis; padding-left: 12px; border: 1px solid var(--line-strong); border-radius: 8px; background-color: #0C0E17; color: var(--title); font: inherit; font-size: 13.5px; }
 .al-tools .seg { margin: 0; }
-.al-tools .seg button, .al-tools .ds-btn { height: 36px; }
-.al-tools .seg button { padding: 0 10px; font-size: 13px; }
-.al-tools .ds-btn { padding: 0 14px; }
+.al-tools .seg button { height: 30px; padding: 0 10px; font-size: 13px; }
+.al-tools .ds-btn { height: 36px; padding: 0 14px; }
 .al-count { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
 .al-count b { color: #D7DAE8; }
 .al-day { margin: 18px 0 4px; color: #9DA1B3; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -616,8 +615,13 @@ input.pick:focus { outline: none; border-color: var(--accent); }
 .dialog:focus-visible, dialog.drawer:focus-visible, .gear-menu:focus-visible, .account-menu:focus-visible { outline: none; }
 .dialog h2 { margin: 0; font: 750 22px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: var(--title); }
 .dialog-lead { margin: 4px 0 6px; color: var(--muted); font-size: 13.5px; }
-.key-row { display: flex; align-items: center; gap: 8px; }
-.key-row code { flex: 1; padding: 9px 12px; border: 1px solid var(--line-strong); border-radius: 9px; background: #08090F; color: #D7DAE8; font: 14px Consolas, "Cascadia Mono", monospace; letter-spacing: .06em; }
+/* A copy box: click anywhere on it to copy its text. The chip in its corner says so. */
+.copybox { position: relative; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 9px; background: #08090F; cursor: pointer; }
+.copybox:hover, .copybox:focus-visible { border-color: #34384F; }
+.copybox code { display: block; min-height: 21px; padding-right: 112px; color: #D7DAE8; font: 14px Consolas, "Cascadia Mono", monospace; letter-spacing: .06em; }
+.copybox > i { position: absolute; top: 9px; right: 9px; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 6px; background: #1A1D2B; color: var(--muted); font-size: 11.5px; font-style: normal; font-weight: 600; }
+.copybox > i svg { width: 12px; height: 12px; }
+.copybox.done > i { color: var(--ok); }
 .dialog .small { padding: 7px 12px; font-size: 12.5px; }
 .dialog .rows { margin-top: 14px; }
 .dialog-foot { display: flex; justify-content: flex-end; margin-top: 18px; }
@@ -627,7 +631,7 @@ input.pick:focus { outline: none; border-color: var(--accent); }
 .step .n { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: color-mix(in srgb, var(--accent-soft) 12%, transparent); color: var(--accent-soft); font-size: 12.5px; font-weight: 700; }
 .step b { display: block; margin: 2px 0 6px; color: var(--title); font-size: 14px; }
 .step .hint { margin: 6px 0 8px; }
-.key-row code.cmd { font-size: 12px; letter-spacing: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.copybox code.cmd { font-size: 12px; letter-spacing: 0; line-height: 1.75; overflow-wrap: anywhere; }
 a.small-link { margin-top: 8px; padding: 6px 12px; font-size: 12.5px; }
 .fingerprint { display: grid; gap: 4px; margin-top: 4px; font-size: 12.5px; color: var(--muted); }
 .fingerprint code { overflow-wrap: anywhere; color: #D7DAE8; font: 12px Consolas, "Cascadia Mono", monospace; }
@@ -725,6 +729,11 @@ a.button:hover, label.button:hover { background: #222536; text-decoration: none;
 button { font: inherit; font-size: 14px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line-strong); background: #1A1C28; color: var(--text); cursor: pointer; }
 button:hover { background: #222536; }
 button:disabled { opacity: .5; cursor: default; }
+/* A button while its work runs: a ring, then what it is doing. Its own label waits out of sight. */
+.btn-own { display: none !important; }
+.btn-doing { display: inline-flex; align-items: center; gap: 9px; }
+.btn-doing i { flex: none; width: 1em; height: 1em; border: 2px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; border-radius: 50%; animation: spin .9s linear infinite; }
+button:has(> .btn-doing) { justify-content: center; }
 /* Tooltips (data-tip, and any title): one box in the console's look, positioned by console.js. Shows fast, hides at once. */
 .tipbox { position: fixed; inset: auto; z-index: 2147483000; max-width: min(340px, calc(100vw - 16px)); margin: 0; overflow: visible; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 8px;
   background: #141725; box-shadow: 0 12px 30px rgba(0, 0, 0, .55); color: var(--title); font: 600 12.5px/1.45 "Segoe UI", system-ui, sans-serif; overflow-wrap: anywhere;
@@ -1190,8 +1199,8 @@ input::-ms-reveal { display: none; }
 .dp-copy code { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: #0C0E17; color: var(--title); font-size: 12.5px; line-height: 38px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dp-copy .ds-btn.ds-ibtn { flex: none; width: 40px; height: 40px; }
 /* The computers: a filter, then a row each (name, Windows, state, a line about it) that opens the side panel. */
-.dp-seg { margin: 0; gap: 6px; }
-.dp-seg button { height: 34px; padding: 0 14px; font-size: 13.5px; }
+.dp-seg { margin: 0; }
+.dp-seg button { height: 30px; padding: 0 14px; font-size: 13.5px; }
 .dp-rows { display: grid; }
 .dp-row { display: grid; grid-template-columns: minmax(110px, 180px) minmax(110px, 190px) 136px minmax(0, 1fr) 16px; align-items: center; gap: 14px; min-height: 48px; padding: 6px 8px; border: 0;
   border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }

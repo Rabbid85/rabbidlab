@@ -104,7 +104,7 @@
     const open = e.target.closest('[data-lc-open]');
     if (run) {
       const p = data.planned.find((x) => x.id === run.dataset.lcRun);
-      run.disabled = true;
+      R.doing(run, 'Running');
       toast(`Running ${p.flow}`, p.name, { stay: true });
       try {
         const done = await send(`/api/lifecycle/planned/${p.id}/run`, {});
@@ -115,6 +115,7 @@
       } catch (err) {
         oops(err);
       }
+      R.doing(run);
       R.forget();
       await load();
     } else if (cancel) {

@@ -367,5 +367,8 @@ body:has(dialog.rn[open]) .signin-card { opacity: 0; pointer-events: none; }
 body.leaving dialog.rn { opacity: 0; transition: opacity .3s ease; }
 /* Declined: the forms step aside, and the line says why, with the notice a click away. */
 body.declined #lead, body.declined #setup-form, body.declined #setup-note, body.declined #local-form, body.declined #ad-form, body.declined #other-kind, body.declined #admin-unlock { display: none; }
-.auth-note .note-link { display: inline; padding: 0; border: 0; background: none; color: var(--accent-soft); font: inherit; font-weight: 600; }
+.auth-note .note-link { display: inline; padding: 0; border: 0; background: none; color: var(--accent-soft); font: inherit; font-weight: 600; white-space: nowrap; }
 .auth-note .note-link:hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
+/* A link that goes somewhere ends in a chevron, which nudges on hover. */
+.auth-note .note-link svg { width: 14px; height: 14px; margin-left: 3px; vertical-align: -2px; color: inherit; transition: translate .15s ease; }
+.auth-note .note-link:hover svg, .auth-note .note-link:focus-visible svg { translate: 3px 0; }

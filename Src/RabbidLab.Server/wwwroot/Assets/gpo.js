@@ -903,13 +903,15 @@
 
   // --- Windows: New GPO, Link, Rename, Copy, Back up, Restore, WMI filters --------------------------------------
   let onGo = null;
+  // What the window's button says while each of its labels works.
+  const DOING = { Rename: 'Renaming', Copy: 'Copying', 'Back up': 'Backing up', Restore: 'Restoring', Create: 'Creating', Link: 'Linking' };
   const ask = (title, lead, form, go, label = 'OK') => {
     $('gpo-d-title').textContent = title;
     $('gpo-d-lead').textContent = lead;
     $('gpo-d-form').innerHTML = form;
     $('gpo-d-problem').hidden = true;
     $('gpo-d-go').textContent = label;
-    $('gpo-d-go').disabled = false;
+    R.doing($('gpo-d-go'));
     onGo = go;
     $('gpo-dialog').showModal();
     $('gpo-d-form').querySelector('input:not([type=checkbox]), select, textarea')?.focus();
@@ -917,7 +919,7 @@
   $('gpo-d-cancel').addEventListener('click', () => $('gpo-dialog').close());
   $('gpo-d-go').addEventListener('click', async () => {
     if (!onGo) return;
-    $('gpo-d-go').disabled = true;
+    R.doing($('gpo-d-go'), DOING[$('gpo-d-go').textContent] || 'Saving');
     try {
       await onGo();
       $('gpo-dialog').close();
@@ -927,7 +929,7 @@
         $('gpo-d-problem').hidden = false;
       }
     } finally {
-      $('gpo-d-go').disabled = false;
+      R.doing($('gpo-d-go'));
     }
   });
   $('gpo-d-form').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) $('gpo-d-go').click(); });

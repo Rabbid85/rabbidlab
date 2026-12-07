@@ -64,11 +64,11 @@
   bar.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-alarm-ack]');
     if (!b) return;
-    b.disabled = true;
+    R.doing(b, 'Acknowledging');
     try {
       take(await R.send('/api/banners/acknowledge', { id: b.dataset.alarmAck }));
     } catch (err) {
-      b.disabled = false;
+      R.doing(b);
       R.toast('Could not acknowledge the alert.', err.message, { tone: 'warn' });
     }
   });

@@ -1050,7 +1050,7 @@
     const f = win();
     const body = { url: $(f.url).value, name: $(f.name).value, group: f.group(), description: $(f.about).value, address: ip, icon,
       iconFrom: uploaded ? 'own' : icon && icon !== NO_ICON && icon === siteIcon ? siteFrom : null, watch: who === 'me' ? undefined : R.watchLink?.form() ?? undefined, ...whoBody() };
-    $(f.save).disabled = true;
+    R.doing($(f.save), 'Saving');
     try {
       await R.send(editing ? `/api/links/${encodeURIComponent(editing.id)}` : '/api/links', body);
       $(f.dialog).close();
@@ -1058,7 +1058,7 @@
     } catch (err) {
       say(f.problem, err.message);
     } finally {
-      $(f.save).disabled = false;
+      R.doing($(f.save));
     }
   };
   $('ln-save').addEventListener('click', () => (!many ? saveOne() : rows ? addMany() : readMany()));
@@ -1315,9 +1315,10 @@
     const was = new Set(links.filter((l) => l.sensor).map((l) => l.id));
     const watch = [...ticked].filter((id) => !was.has(id));
     const unwatch = [...was].filter((id) => !ticked.has(id));
-    $('lw-go').disabled = true;
+    R.doing($('lw-go'), 'Saving');
     try {
       const r = await R.send('/api/links/watch', { watch, unwatch, type: $('lw-type').value || null });
+      R.doing($('lw-go'));
       const said = [r.watched ? `Started watching ${r.watched} link${r.watched === 1 ? '' : 's'}.` : '', r.stopped ? `Stopped watching ${r.stopped}.` : ''].filter(Boolean).join(' ');
       if (r.skipped.length) R.toast(said || 'No changes made.', `Skipped: ${r.skipped.join('; ')}`, { tone: 'warn' });
       else R.toast(said, r.watched ? 'Their sensors are listed under Sensors.' : '', r.watched ? { action: { href: '#sensors', label: 'Open Sensors' } } : {});
@@ -1325,7 +1326,7 @@
       refresh();
     } catch (err) {
       R.toast('Could not update watched links.', err.message, { tone: 'warn' });
-      $('lw-go').disabled = false;
+      R.doing($('lw-go'));
     }
   });
 

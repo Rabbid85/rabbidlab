@@ -405,7 +405,7 @@
     }, 2000);
   };
   const connect = async (button) => {
-    button.disabled = true;
+    R.doing(button, 'Connecting');
     try {
       await send('/api/cloud/connect');
       await status();
@@ -413,7 +413,7 @@
     } catch (e) {
       if (!e.cancelled) toast('Could not start connecting.', e.message, { tone: 'warn' });
     }
-    button.disabled = false;
+    R.doing(button);
     drawOpen();
   };
   const copy = async (b) => {

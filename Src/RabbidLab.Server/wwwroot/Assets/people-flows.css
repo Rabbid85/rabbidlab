@@ -17,7 +17,7 @@
 .pf-field .pf-choices { grid-column: 1 / -1; }
 .pf-field .tick { font-size: 12.5px; white-space: nowrap; }
 .pf-field .icon, .pf-sh .icon, .pf-groups .icon { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--muted); }
-.pf-field .icon svg, .pf-sh .icon svg, .pf-groups .icon svg { width: 14px; height: 14px; }
+.pf-field .icon svg, .pf-sh .icon svg { width: 14px; height: 14px; }
 .pf-steplist { display: grid; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
 .pf-steplist > li { border: 1px solid var(--line); border-radius: 10px; }
 .pf-steplist > li.open { border-color: var(--accent-line); }
@@ -32,7 +32,10 @@
 .pf-tok { display: inline-block; padding: 0 6px; border: 0; border-radius: 5px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--title); font: inherit; font-weight: 600; line-height: 1.6; }
 button.pf-tok { cursor: pointer; font-size: 11.5px; }
 .pf-groups { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-.pf-groups .uchip { display: inline-flex; align-items: center; gap: 4px; }
+/* A group's chip, with its × inside it. */
+.pf-groups .uchip { gap: 6px; height: 30px; padding: 0 6px 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+.pf-groups .uchip .icon { width: 20px; height: 20px; border-radius: 5px; }
+.pf-groups .uchip .icon svg { width: 12px; height: 12px; }
 .pf-on { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .pf-steps { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: 13px; }
 .pf-steps li > span { display: block; color: var(--muted); font-size: 12.5px; }

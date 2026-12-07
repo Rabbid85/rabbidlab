@@ -94,7 +94,7 @@
     if (!asking) return;
     const { list } = asking;
     const why = $('nb-why').value.trim();
-    $('nb-go').disabled = true;
+    R.doing($('nb-go'), 'Blocking');
     const [done, waits, failed] = [[], [], []];
     try {
       for (const c of list) {
@@ -115,7 +115,7 @@
       if (done.length) toast(`Network blocked on ${pcNames(done)}.`, `${done.length === 1 ? 'It is' : 'They are'} still connected to ${R.app()}.`);
       if (waits.length) toast(`${pcNames(waits)} ${waits.length === 1 ? 'is' : 'are'} out of contact.`, `${waits.length === 1 ? 'It is' : 'They are'} blocked as soon as ${waits.length === 1 ? 'it is' : 'they are'} back.`);
     } finally {
-      $('nb-go').disabled = false;
+      R.doing($('nb-go'));
     }
   });
 

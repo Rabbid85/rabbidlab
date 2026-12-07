@@ -231,7 +231,7 @@
   $('nf-test').addEventListener('click', async () => {
     say('nf-done', '');
     say('nf-problem', '');
-    $('nf-test').disabled = true;
+    R.doing($('nf-test'), 'Sending');
     R.busy($('notify-dialog').querySelector('.nf-body'), 'Sending a test…');
     try {
       await R.send('/api/channels/test', { id: editingNote?.id || null, form: noteForm() });
@@ -240,10 +240,10 @@
       say('nf-problem', err.message);
     }
     R.busy($('notify-dialog').querySelector('.nf-body'), '');
-    $('nf-test').disabled = false;
+    R.doing($('nf-test'));
   });
   $('nf-save').addEventListener('click', async () => {
-    $('nf-save').disabled = true;
+    R.doing($('nf-save'), 'Saving');
     try {
       if (editingNote) {
         notes = await R.send(`/api/channels/${encodeURIComponent(editingNote.id)}`, noteForm());
@@ -258,7 +258,7 @@
     } catch (err) {
       say('nf-problem', err.message);
     }
-    $('nf-save').disabled = false;
+    R.doing($('nf-save'));
   });
   $('nf-cancel').addEventListener('click', () => $('notify-dialog').close());
   // What uses one: 11 sensors and 2 links.
@@ -944,7 +944,7 @@
   $('ty-cancel').addEventListener('click', () => $('type-dialog').close());
   $('ty-save').addEventListener('click', async () => {
     const { id, vals: v, then } = editingType;
-    $('ty-save').disabled = true;
+    R.doing($('ty-save'), 'Saving');
     try {
       const r = await R.send(id ? `/api/alerts/types/${encodeURIComponent(id)}` : '/api/alerts/types', { name: $('ty-name').value, ...v });
       rules = r;
@@ -954,7 +954,7 @@
     } catch (err) {
       say('ty-problem', err.message);
     }
-    $('ty-save').disabled = false;
+    R.doing($('ty-save'));
   });
   $('ty-delete').addEventListener('click', () => {
     const t = rules.now.types.find((x) => x.id === editingType.id);

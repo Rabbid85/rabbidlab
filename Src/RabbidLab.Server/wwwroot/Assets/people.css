@@ -22,9 +22,11 @@
 .side a.role[aria-current]::before { background: var(--c); }
 .side a.role .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-sub { margin: 8px 0 6px 10px; color: #5E6380; font-size: 11.5px; font-weight: 600; }
-.seg { display: flex; flex-wrap: wrap; gap: 4px; margin-left: 8px; }
-.seg button { height: 26px; padding: 0 9px; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; font-weight: 600; }
-.seg button[aria-pressed="true"] { border-color: var(--accent-line); background: color-mix(in srgb, var(--accent-line) 10%, transparent); color: var(--title); }
+/* A choice of a few: one box, and the chosen one filled. */
+.seg { display: flex; flex-wrap: wrap; gap: 2px; width: fit-content; max-width: 100%; margin-left: 8px; padding: 3px; border-radius: 9px; background: #1A1D2B; }
+.seg button { height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; font-weight: 600; }
+.seg button:hover:not(:disabled) { background: none; color: var(--title); }
+.seg button[aria-pressed="true"], .seg button[aria-pressed="true"]:hover { background: #0B0C14; color: var(--title); }
 .tick { display: flex; align-items: center; gap: 9px; height: 34px; margin: 10px 0 0 8px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--text); font-size: 13px; cursor: pointer; }
 .tick input { margin: 0; accent-color: var(--accent); }
 .dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c, #8A8FA8); }

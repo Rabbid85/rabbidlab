@@ -149,7 +149,7 @@
     const printer = { action: 'add', way, name: v('pr-name') || v('pr-address'), address: v('pr-address'), url: way === 'ipp' ? v('pr-ipp') : v('pr-url'),
       port: Number(v('pr-port')) || 9100, queue: v('pr-queue'), share: v('pr-share'), driver: v('pr-driver') || v('pr-driver-typed'), inf: v('pr-inf') };
     if (way === 'ipp' && !printer.name && printer.url) printer.name = printer.url.replace(/^\w+:\/\//, '').split(/[:/]/)[0];
-    $('pr-go').disabled = true;
+    R.doing($('pr-go'), 'Sending');
     try {
       await runPrinter(adding.on, printer, adding.on.length > BRAKE ? Number(v('pr-count')) || 0 : 0);
       $('pr-dialog').close();
@@ -157,7 +157,7 @@
     } catch (e) {
       if (!e.cancelled) say('pr-problem', e.message);
     }
-    $('pr-go').disabled = false;
+    R.doing($('pr-go'));
   });
 
   // In Actions, for the ticked computers.

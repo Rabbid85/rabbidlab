@@ -2,6 +2,15 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.512 (2026-12-07)
+
+- A choice of a few (Today, 7 days, 30 days and the like) is one box with the chosen one filled, on every page.
+- A box with something to copy is clicked to copy it: the install command under Add computers, and a password Rabbid Lab made.
+- A button shows a ring and what it is doing (Saving, Checking, Sending) while it works.
+- Tools, command line: the Runs as tabs are underlined like every other tab.
+- Workflows: a group chip is larger, with its remove button inside it.
+- Read the notice on the sign-in page and Fix in Settings end in a chevron.
+
 ## 1.1.511 (2026-12-06)
 
 - Banner: rain falls smoothly again. Since 1.1.503 it moved 30 times a second like the snow, which made fast rain look choppy. Snow and cloud still move 30 times a second.
