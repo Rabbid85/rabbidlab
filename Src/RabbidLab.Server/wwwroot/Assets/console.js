@@ -1,5 +1,10 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.517', [
+    'What needs you: a flask by your name in the top bar fills, with a count, as things wait on you. It opens a list of them: computers waiting for approval, alerts not acknowledged, an update ready to install and accounts that are locked out. Only what your roles let you act on is listed.',
+    'Each line opens its page, and its button does the thing there: Approve, Acknowledge, Install or Unlock. With more than three computers waiting, or more than one account locked out, the line has no button and opens the page, so each is seen first.',
+    'An open menu in the top bar is over the toasts, so a toast no longer covers the line being pressed.',
+  ]],
   ['1.1.516', [
     'Banner: at Christmas the snowfall follows the weather at the lab. It falls when it is snowing there, or when Weather is off, and not on a clear, cloudy, windy or foggy day.',
   ]],
@@ -1676,6 +1681,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.517': ['2026-12-07', 'feature', 'What needs you, by your name', 'needs.jpg'],
   '1.1.516': ['2026-12-07', 'fix', 'Banner: Christmas snow follows the weather'],
   '1.1.515': ['2026-12-07', 'update', 'Top bar: Lab console in plain words'],
   '1.1.514': ['2026-12-07', 'feature', 'Panic mode', 'panic.jpg'],
@@ -2866,6 +2872,7 @@ const RELEASE_INFO = {
       return;
     }
     last = u;
+    window.RabbidLab?.needs?.look(); // an update ready to install is among what needs you (needs.js)
     // A dot on Settings, and on Updates inside it, while there is something to see (for people who can install: index.html).
     for (const id of ['rail-dot', 'srail-dot']) {
       $(id).hidden = !['available', 'downloading', 'installing', 'failed'].includes(u.status);
@@ -4378,6 +4385,7 @@ const RELEASE_INFO = {
   const seatRail = () => {
     $('rail-seats').textContent = dvAll().filter((c) => stateOf(c) === 'online').length || '';
     $('seats-dot').hidden = !dvAll().some((c) => stateOf(c) === 'waiting');
+    window.RabbidLab?.needs?.look(); // computers waiting for approval are among what needs you (needs.js)
   };
   // The open list of devices.js's, and what it was when it was last read and drawn.
   const dvRows = () => (dvMore[dvAt] && dvMore[dvAt].every !== 0 ? JSON.stringify(dvMore[dvAt].rows()) : '');
@@ -6313,6 +6321,8 @@ const RELEASE_INFO = {
   // What the other scripts use. Hints are tips.js and data grids are grid.js.
   window.RabbidLab = { app: () => product, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, ymd, fld, send, get, keep, forget, has, paint, where, viewAs, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
     palette: window.RabbidLabColours.roles, me: () => meInfo,
+    // For what needs you (needs.js): the version this person may install now, or null, and installing it.
+    updateReady: () => (last?.status === 'available' && mayInstall(last) ? last.available : null), installUpdate: () => post('/api/update/install'),
     // For the dashboard (dashboard.js): every version with date, kind and title, a kind's tag, and This machine.
     releases: () => RELEASE_NOTES.map(release), relTag, machine,
     activityKinds: AL_KINDS, activityKind: (area) => AREA_KIND[area] || 'admin', // the Activity log's kinds, for report.js

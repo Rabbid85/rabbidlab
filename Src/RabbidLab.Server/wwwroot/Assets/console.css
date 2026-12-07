@@ -779,6 +779,8 @@ body.hide-name .account-name { display: none; }
 .avatar.big { width: 52px; height: 52px; font-size: 17px; }
 /* The account menu: who, how they signed in, their own pages, and Sign out. Flat, no band. */
 .account-menu { position: absolute; z-index: 20; right: 0; top: calc(100% + 8px); width: 320px; overflow: hidden; background: #12141F; border: 1px solid var(--line-strong); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); }
+/* While one of the top bar's menus is open the bar is over the toasts, so a toast never lies on the line being pressed. */
+.top:has(.account-menu:not([hidden])) { z-index: 901; }
 .am-id { display: flex; align-items: center; gap: 14px; padding: 18px 18px 14px; }
 .am-who { min-width: 0; }
 .am-who b, .am-who small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

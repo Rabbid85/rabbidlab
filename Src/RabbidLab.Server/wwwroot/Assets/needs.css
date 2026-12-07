@@ -1,0 +1,33 @@
+/* What needs you (needs.js): the flask by your name, and its list. */
+.needs { position: relative; margin-right: 4px; }
+.needs[hidden] { display: none; }
+/* Empty when nothing needs you; it fills, with a count, as things wait. */
+.needs-flask { display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 10px 0 7px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 13.5px; font-weight: 700; }
+.needs-flask.on { color: var(--title); }
+.needs-flask:hover, .needs-flask[aria-expanded="true"] { background: #1A1C28; }
+.needs-flask svg { width: 24px; height: 24px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.needs-flask b:empty { display: none; }
+.needs-liquid { fill: var(--accent); stroke: none; }
+/* It bubbles for a few seconds when more is waiting, and while pointed at. */
+.needs-bub { fill: color-mix(in srgb, var(--accent) 55%, #fff); stroke: none; opacity: 0; }
+.needs-flask.on.fresh .needs-bub { animation: needs-rise 1.9s ease-in 4; }
+.needs-flask.on:hover .needs-bub { animation: needs-rise 1.9s ease-in infinite; }
+.needs-flask.on .needs-bub.two { animation-delay: .9s; }
+@keyframes needs-rise { from { translate: 0 0; opacity: 0; } 25% { opacity: 1; } to { translate: 0 -9px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .needs-flask .needs-bub { animation: none !important; } }
+
+/* The list: each thing's mark, its line and what is behind it, and its button. A line opens its page. */
+.needs-menu { width: 400px; }
+.needs-sec { padding: 10px 10px 8px; }
+.needs-h { margin: 0 6px 6px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.needs-row { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 8px; cursor: pointer; }
+.needs-row:hover, .needs-row:focus-visible { background: rgb(255 255 255 / .05); outline: none; }
+.needs-two { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.needs-two b { color: var(--title); font-size: 13.5px; font-weight: 600; }
+.needs-two small { color: var(--muted); font-size: 12px; }
+.needs-row .small { flex: none; padding: 6px 12px; font-size: 12.5px; }
+.needs-amber { color: var(--amber); }
+.needs-red { color: var(--red); }
+.needs-accent { color: var(--accent-soft); }
+.needs-none { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 6px; color: var(--muted); font-size: 13px; }
+.needs-none svg { width: 15px; height: 15px; color: var(--ok); }

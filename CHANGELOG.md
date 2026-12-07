@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.517 (2026-12-07)
+
+- What needs you: a flask by your name in the top bar fills, with a count, as things wait on you. It opens a list of them: computers waiting for approval, alerts not acknowledged, an update ready to install and accounts that are locked out. Only what your roles let you act on is listed.
+- Each line opens its page, and its button does the thing there: Approve, Acknowledge, Install or Unlock. With more than three computers waiting, or more than one account locked out, the line has no button and opens the page, so each is seen first.
+- An open menu in the top bar is over the toasts, so a toast no longer covers the line being pressed.
+
 ## 1.1.516 (2026-12-07)
 
 - Banner: at Christmas the snowfall follows the weather at the lab. It falls when it is snowing there, or when Weather is off, and not on a clear, cloudy, windy or foggy day.

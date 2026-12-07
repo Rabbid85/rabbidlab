@@ -46,8 +46,11 @@
     const fresh = items.some((i) => !known.has(i.id));
     known = new Set(items.map((i) => i.id));
     draw();
+    R.needs?.look(); // alerts not acknowledged are among what needs you (needs.js)
     if (fresh) blare(4);
   };
+  // For what needs you: the alerts on the bar now, and acknowledging one (or all, with no id).
+  R.alarms = { now: () => items, ack: async (id) => take(await R.send('/api/banners/acknowledge', { id })) };
   // Asks, then waits on the server for the next change, for as long as the tab can be seen.
   const watch = async () => {
     if (waiting || document.hidden || !R.has('alerts.banner')) return;
