@@ -41,6 +41,7 @@
 <link rel="stylesheet" href="Assets/dashboard.css">
 <link rel="stylesheet" href="Assets/news.css">
 <link rel="stylesheet" href="Assets/help.css">
+<link rel="stylesheet" href="Assets/myrole.css">
 <link rel="stylesheet" href="Assets/edition.css">
 <link rel="stylesheet" href="Assets/themes.css">
 <link rel="stylesheet" href="Assets/theme-fixes.css">
@@ -62,6 +63,7 @@
 <script src="Assets/grid.js" defer></script>
 <script src="Assets/filter.js" defer></script>
 <script src="Assets/people.js" defer></script>
+<script src="Assets/myrole.js" defer></script>
 <script src="Assets/offboard.js" defer></script>
 <script src="Assets/given.js" defer></script>
 <script src="Assets/dc-settings.js" defer></script>
@@ -254,7 +256,7 @@
   <div class="account" id="account" hidden>
     <button type="button" class="account-chip" id="account-chip" aria-haspopup="true" aria-expanded="false" aria-controls="account-menu">
       <span class="avatar" id="avatar" aria-hidden="true"></span>
-      <span class="account-name" id="account-name"></span>
+      <span class="account-name"><span id="account-name"></span><small id="account-role"></small></span>
       <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
     </button>
     <div class="account-menu" id="account-menu" hidden>
@@ -438,9 +440,16 @@
           <div class="ds-r"><span class="sw-label" id="acc-showname-label">On</span><input type="checkbox" class="switch" id="acc-showname" role="switch" aria-label="Show your name in the top bar"></div></div>
         <div class="ds-row"><div class="ds-l"><b>Username</b></div><div class="ds-r"><span class="ds-v" id="acc-user"></span></div></div>
         <div class="ds-row"><div class="ds-l"><b>Signed in with</b></div><div class="ds-r"><span class="ds-v" id="acc-how"></span></div></div>
-        <div class="ds-row"><div class="ds-l"><b>Roles</b></div><div class="ds-r"><span class="ds-v" id="acc-roles"></span></div></div>
         <div class="ds-row" data-can="access.view"><div class="ds-l"><b>Roles and people</b><span>Manage what each role can do.</span></div><div class="ds-r"><a class="ds-btn" href="#settings/people">Open</a></div></div>
         <div class="ds-row" id="acc-password-row" hidden><div class="ds-l"><b>Password</b><span>Changing your password signs you out of every session, including this one.</span></div><div class="ds-r"><button type="button" class="ds-btn" id="acc-password">Change</button></div></div>
+      </section>
+      <!-- Your own roles and what they add up to, with nothing to change here (myrole.js). -->
+      <section class="ds-sec" data-sec="roles"><h3 class="ds-h">Your roles</h3>
+        <p class="hint">Roles set what you can do in <span data-app>Rabbid Lab</span>, and they add up. An administrator gives them in Settings, Roles and people.</p>
+        <div id="my-roles" data-skel="rows:2"></div>
+      </section>
+      <section class="ds-sec" data-sec="can"><h3 class="ds-h">What you can do</h3>
+        <div id="my-can" data-skel="rows:6"></div>
       </section>
       <section class="ds-sec" data-sec="mfa"><h3 class="ds-h">Multi-factor authentication</h3>
         <div class="ds-row"><div class="ds-l"><b>Authenticator app</b><span id="acc-mfa-text"><i class="sk sk-text"></i></span><span class="acc-mfa-warn" id="acc-mfa-warn" hidden></span></div><div class="ds-r"><button type="button" class="ds-btn" id="acc-mfa" hidden>Set up</button></div></div>

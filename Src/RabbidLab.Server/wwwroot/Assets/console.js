@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.513', [
+    'Your role shows under your name in the top bar on every page.',
+    'The role chips in the account menu open that role: how you have it, where it counts, until when, and what it can and cannot do. Nothing can be changed there.',
+    'Settings, Account has Your roles and What you can do: every area, opening on each permission, Yes or No.',
+    'Roles and people: the Sessions area has its icon.',
+  ]],
   ['1.1.512', [
     'A choice of a few (Today, 7 days, 30 days and the like) is one box with the chosen one filled, on every page.',
     'A box with something to copy is clicked to copy it: the install command under Add computers, and a password Rabbid Lab made.',
@@ -1657,6 +1663,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.513': ['2026-12-07', 'feature', 'Your role, and what it lets you do', 'myrole.jpg'],
   '1.1.512': ['2026-12-07', 'update', 'Controls: one box for choices, click to copy'],
   '1.1.511': ['2026-12-06', 'fix', 'Banner: smooth rain again'],
   '1.1.510': ['2026-12-06', 'fix', 'Banner: no snow while it rains'],
@@ -4763,15 +4770,16 @@ const RELEASE_INFO = {
       document.dispatchEvent(new CustomEvent('rabbidlab:me', { detail: u }));
       here();
       $('account-name').textContent = name;
+      $('account-role').textContent = tagKnown.role; // what you are, under your name on every page
       $('menu-name').textContent = name;
       $('menu-user').textContent = u.source === 'ad' ? `${u.username}@${domain}` : u.source === 'windows' ? u.username : `${productName} account`;
       $('acc-name').textContent = name;
       $('acc-user').textContent = u.username;
       $('acc-how').textContent = u.source === 'ad' ? `Active Directory · ${u.username}@${domain}` : u.source === 'windows' ? `Windows · ${u.username}` : `${productName} account`;
-      $('acc-roles').textContent = (u.roles || []).map((r) => r.name).join(', ');
       $('avatar').textContent = letters;
       $('avatar-big').textContent = letters;
-      $('menu-roles').innerHTML = (top.length ? top : u.roles || []).map(chip).join('');
+      // Each chip opens that role, with nothing to change (myrole.js).
+      $('menu-roles').innerHTML = (top.length ? top : u.roles || []).map((r) => `<button type="button" class="rchip" data-my-role="${esc(r.id)}" data-color="${esc(r.color)}"><i class="dot"></i>${esc(r.name)}</button>`).join('');
       paint($('menu-roles'));
       const [howIcon, how, where2] = u.source === 'ad' ? ['globe', 'Signed in with Active Directory', dc ? `${domain} · via ${dc.split('.')[0].toUpperCase()}` : domain]
         : u.source === 'windows' ? ['monitor', 'Signed in with a Windows account', `On ${u.domain}`] : ['server', 'Signed in with a local account', 'Stored on this server'];
@@ -4804,7 +4812,7 @@ const RELEASE_INFO = {
       if (open) mySessions().catch(() => {}); // the count beside Where you're signed in
     };
     $('account-chip').addEventListener('click', () => menu($('account-menu').hidden));
-    $('account-menu').addEventListener('click', (e) => { if (e.target.closest('a, #menu-password')) menu(false); });
+    $('account-menu').addEventListener('click', (e) => { if (e.target.closest('a, #menu-password, [data-my-role]')) menu(false); });
     document.addEventListener('click', (e) => { if (!$('account').contains(e.target)) menu(false); });
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || $('account-menu').hidden) return;

@@ -128,6 +128,16 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
 
     public bool Can(ClaimsPrincipal user, string permission) => user.Identity?.IsAuthenticated == true && Allowed(Who.Of(user)).Contains(permission);
 
+    /// <summary>Someone's roles with the assignments that gave each one, highest first: what a person is shown about their own access. User and a Windows administrator's Administrator come with none.</summary>
+    public IReadOnlyList<(Role Role, IReadOnlyList<Member> Through)> Held(Who who)
+    {
+        lock (gate)
+        {
+            return [.. Mine(Fresh(), who).Select(r => (new Role { Id = r.Id, Name = r.Name, About = r.About, Color = r.Color, Tier = r.Tier, Permissions = [.. r.Permissions], Scope = [.. r.Scope] },
+                (IReadOnlyList<Member>) [.. r.Members.Where(m => Active(m) && Matches(m, who))]))];
+        }
+    }
+
     /// <summary>A copy of one role, or null.</summary>
     public Role? Find(string id)
     {

@@ -134,7 +134,7 @@ public static class Permissions
             new(NetworkScan, "Scan the network and edit devices", "Scan now, scan devices again, mark them as known, rename them, change their type and remove them from the list."),
             new(NetworkSettings, "Change network scan settings", "The ranges to scan, how often, and the SNMP community."),
         ]),
-        new("sessions", "Sessions", "signout",
+        new("sessions", "Sessions", "logout",
         [
             new(SessionsView, "View all sessions", "Everyone can always view their own sessions."),
             new(SessionsSignOut, "Sign out other users", "End another user's session immediately."),

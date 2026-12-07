@@ -54,6 +54,24 @@ public static class RolesApi
             });
         });
 
+        // Your own roles: how each reached you, where it counts, until when, and what it allows. Anyone signed in reads their own, and only their own.
+        app.MapGet("/api/me/roles", (HttpContext context, Roles roles) => Results.Ok(new
+        {
+            catalog = Permissions.Shown(),
+            scoped = Permissions.Scoped,
+            roles = roles.Held(Who.Of(context.User)).Select(h => new
+            {
+                id = h.Role.Id,
+                name = h.Role.Name,
+                about = h.Role.About,
+                color = h.Role.Color,
+                tier = h.Role.Tier,
+                permissions = h.Role.Id == Roles.Admin ? [.. Permissions.All] : h.Role.Permissions,
+                scope = h.Role.Scope.Select(d => new { dn = d, path = Place(d) }),
+                through = h.Through.Select(m => new { kind = m.Kind, name = m.Name, scope = m.Scope.Select(d => new { dn = d, path = Place(d) }), ends = m.Ends }),
+            }),
+        }));
+
         app.MapPost("/api/roles", (RoleForm form, HttpContext context, Roles roles, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.AccessRoles) is { } refused)

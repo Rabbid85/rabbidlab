@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.513 (2026-12-07)
+
+- Your role shows under your name in the top bar on every page.
+- The role chips in the account menu open that role: how you have it, where it counts, until when, and what it can and cannot do. Nothing can be changed there.
+- Settings, Account has Your roles and What you can do: every area, opening on each permission, Yes or No.
+- Roles and people: the Sessions area has its icon.
+
 ## 1.1.512 (2026-12-07)
 
 - A choice of a few (Today, 7 days, 30 days and the like) is one box with the chosen one filled, on every page.

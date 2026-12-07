@@ -1,0 +1,23 @@
+/* Your own roles (myrole.js). */
+/* A role's chip that opens the role. */
+button.rchip { cursor: pointer; }
+button.rchip:hover { background: color-mix(in srgb, var(--c) 16%, transparent); }
+
+/* Your roles: the chip and how it reached you at the left, where it counts and until when at the right. */
+.my-role .ds-l { display: grid; gap: 6px; justify-items: start; }
+.my-facts { display: flex; gap: 32px; }
+.my-facts span { display: grid; gap: 2px; color: var(--title); font-size: 13.5px; white-space: nowrap; }
+.my-facts small { color: var(--muted); font-size: 12px; }
+
+/* What you can do: a line for each area, which opens on its permissions. Nothing here can be changed, so each is Yes or No. */
+.my-area { border-top: 1px solid var(--line); }
+.my-area ul { display: grid; gap: 2px; margin: 0 0 10px; padding: 0 0 0 26px; list-style: none; }
+.my-ah { display: flex; align-items: center; gap: 10px; width: 100%; height: 46px; padding: 0 4px; border: 0; border-radius: 8px; background: none; color: var(--title); font-size: 14px; text-align: left; }
+.my-ah:hover { background: #151827; }
+.my-ah > svg:first-child { flex: none; width: 16px; height: 16px; color: #6D7290; }
+.my-ah b { font-weight: 600; }
+.my-ah span { margin-left: auto; color: var(--text); font-size: 13.5px; }
+.my-area.none .my-ah b, .my-area.none .my-ah span { color: var(--muted); }
+.my-ah .chev { flex: none; width: 14px; height: 14px; color: #6D7290; }
+.my-yes { flex: none; color: var(--ok); font-size: 13px; font-weight: 600; }
+.my-no { flex: none; color: var(--muted); font-size: 13px; }

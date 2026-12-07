@@ -145,6 +145,31 @@ public sealed class RolesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_person_reads_their_own_roles_and_how_each_reached_them()
+    {
+        const string lab = "OU=Lab,DC=amw,DC=com";
+        var admin = await app.SignedIn();
+        var desk = await Make(admin, "Desk", "ad.view", "ad.password");
+        await Make(admin, "Other", "seats.view");
+        (await admin.PostAsJsonAsync("/api/accounts", new { username = "temp", password = "temp password" })).EnsureSuccessStatusCode();
+        var ends = app.Clock.GetUtcNow().UtcDateTime.AddDays(3);
+        (await admin.PostAsJsonAsync($"/api/roles/{desk}/members", new { kind = "local", name = "temp", scope = new[] { lab }, ends, reason = "Covering for Sam" })).EnsureSuccessStatusCode();
+        var temp = await SignIn("temp", "temp password");
+
+        var mine = (await Json(temp, "/api/me/roles")).GetProperty("roles").EnumerateArray().ToList();
+        var held = mine[0];
+        var through = held.GetProperty("through")[0];
+
+        Assert.Equal([desk, "user"], mine.Select(r => r.GetProperty("id").GetString())); // not Other: they do not have it
+        Assert.Equal(["ad.password", "ad.view"], held.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).Order());
+        Assert.Equal(("local", "temp", "Lab"), (through.GetProperty("kind").GetString(), through.GetProperty("name").GetString(), through.GetProperty("scope")[0].GetProperty("path").GetString()));
+        Assert.Equal(ends, through.GetProperty("ends").GetDateTime().ToUniversalTime());
+        Assert.False(through.TryGetProperty("reason", out _)); // why it was given stays in Roles and people
+        Assert.Equal(0, mine[1].GetProperty("through").GetArrayLength()); // everyone has User
+        Assert.False((await app.Page().GetAsync("/api/me/roles")).IsSuccessStatusCode);
+    }
+
+    [Fact]
     public async Task Active_Directory_accounts_need_a_role_to_sign_in()
     {
         var setup = app.Page();
