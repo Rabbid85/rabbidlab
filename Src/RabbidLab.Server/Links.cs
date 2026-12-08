@@ -167,8 +167,8 @@ public sealed class LinkOpens(DataFolder folder, TimeProvider clock)
     }
 }
 
-/// <summary>What the page gets: each link's state, seconds until the next poll, and Revision, which bumps whenever the links change.</summary>
-public sealed record LinkStates(Dictionary<string, LinkState> States, int Next, int Revision);
+/// <summary>What the page gets: each link's state, seconds until the next poll, Revision, which bumps whenever the links change, and when the last check ran, how long it took (ms) and when the next is due.</summary>
+public sealed record LinkStates(Dictionary<string, LinkState> States, int Next, int Revision, DateTime? Checked = null, int Took = 0, DateTime? Due = null);
 
 /// <summary>The Links page's links (links.json). A lookup reads the site's title, description and icon like a browser, and its IP from DNS. Homelab sites are mostly self-signed, so these reads accept any cert: they only read what the page shows anyone.</summary>
 public sealed class Links(DataFolder folder, TimeProvider clock)
@@ -190,6 +190,8 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
     private static readonly int[] DownChoices = [0, 15, 30, 60, 300];
     private readonly Dictionary<string, Checked> seen = []; // each link's last check, by id
     private Task? check; // the check under way, or the last one
+    private DateTime? lastRound; // when the last check finished, and how long it took
+    private int lastTook;
     private Task? describing; // the links here being given descriptions of known products, or the last time they were
     private int revision; // goes up with every change to the links, so open pages read them again
 
@@ -942,27 +944,70 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
                 }
             }
             var waiting = states.Values.Any(s => !s.Up && !s.Down);
-            return new LinkStates(states, waiting ? Retry(f) : Math.Min(Every(f), 60), revision);
+            return new LinkStates(states, waiting ? Retry(f) : Math.Min(Every(f), 60), revision, lastRound, lastTook, NextDue(f, after, watched));
         }
+    }
+
+    /// <summary>Checks every link now (Check now on the page): one check for everyone asking, and none within 5 seconds of the last.</summary>
+    public async Task<LinkStates> CheckNow(CancellationToken stop, Func<string, bool>? watched = null)
+    {
+        Task running;
+        lock (gate)
+        {
+            if (check is null || check.IsCompleted)
+            {
+                var now = clock.GetUtcNow().UtcDateTime;
+                var due = lastRound is { } last && now - last < TimeSpan.FromSeconds(5) ? [] : Due(file.Read(), now, watched, all: true);
+                check = due.Count > 0 ? Task.Run(() => Check(due)) : Task.CompletedTask;
+            }
+            running = check;
+        }
+        await running.WaitAsync(stop);
+        return await States(stop, watched);
+    }
+
+    // When the soonest link is due its next check: the interval after its last, sooner while it is being retried.
+    private DateTime? NextDue(LinksFile f, TimeSpan after, Func<string, bool>? watched)
+    {
+        var every = TimeSpan.FromSeconds(Every(f));
+        var retry = TimeSpan.FromSeconds(Retry(f));
+        var next = (DateTime?) null;
+        foreach (var l in f.Links)
+        {
+            if (!Checkable(f, l, watched) || !seen.TryGetValue(l.Id, out var c) || c.Url != l.Url)
+            {
+                continue;
+            }
+            var at = c.At + (!c.Up && !Confirmed(c, after) ? retry : every);
+            if (next is null || at < next)
+            {
+                next = at;
+            }
+        }
+        return next;
     }
 
     // Down = a check that failed that long after the first failure. Never the clock alone, so one missed check is never red.
     private static bool Confirmed(Checked c, TimeSpan after) => !c.Up && c.At - (c.Since ?? c.At) >= after;
 
-    // Links due a check. One a sensor watches is left to the sensor; a private link isn't checked while its owner hides it.
-    private List<Link> Due(LinksFile f, DateTime now, Func<string, bool>? watched = null)
+    // Whether the server checks a link: http(s) only. One a sensor watches is left to the sensor; a private link isn't checked while its owner hides it.
+    private static bool Checkable(LinksFile f, Link l, Func<string, bool>? watched) =>
+        (l.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || l.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) && l.Test is null && !(l.Sensor is { } sensor && watched?.Invoke(sensor) == true)
+        && !(l.Owner is { } owner && f.Hidden.TryGetValue(owner, out var hid) && hid.Contains(l.Id));
+
+    // Links due a check, or every one with all.
+    private List<Link> Due(LinksFile f, DateTime now, Func<string, bool>? watched = null, bool all = false)
     {
         var every = TimeSpan.FromSeconds(Every(f));
         var retry = TimeSpan.FromSeconds(Retry(f));
         var after = TimeSpan.FromSeconds(After(f));
         return [.. f.Links.Where(l =>
         {
-            if (!l.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !l.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || l.Test is not null || (l.Sensor is { } sensor && watched?.Invoke(sensor) == true)
-                || (l.Owner is { } owner && f.Hidden.TryGetValue(owner, out var hid) && hid.Contains(l.Id)))
+            if (!Checkable(f, l, watched))
             {
                 return false;
             }
-            if (!seen.TryGetValue(l.Id, out var c) || c.Url != l.Url)
+            if (all || !seen.TryGetValue(l.Id, out var c) || c.Url != l.Url)
             {
                 return true;
             }
@@ -995,6 +1040,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
 
     private async Task Check(List<Link> links)
     {
+        var round = System.Diagnostics.Stopwatch.StartNew();
         using var room = new SemaphoreSlim(ChecksAtOnce);
         var answers = await Task.WhenAll(links.Select(async l =>
         {
@@ -1028,6 +1074,8 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
                     : seen.TryGetValue(l.Id, out var old) && old.Url == l.Url && !old.Up && now - old.At <= gap ? old.Since : now;
                 seen[l.Id] = new Checked(l.Url, a.Up, a.Ms, a.Code, now, since, a.Why);
             }
+            lastRound = now;
+            lastTook = (int) round.ElapsedMilliseconds;
             var kept = f.Links.Select(l => l.Id).ToHashSet();
             foreach (var id in seen.Keys.Where(id => !kept.Contains(id)).ToList())
             {
@@ -1580,26 +1628,17 @@ public static class LinksApi
             {
                 return Access.NotAllowed();
             }
-            var now = await links.States(context.RequestAborted, sensors.Has);
-            var v = ViewerOf(context);
-            var at = context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-            foreach (var l in links.All())
+            return Results.Ok(StatesFor(context, links, sensors, await links.States(context.RequestAborted, sensors.Has)));
+        });
+
+        // Check now: every link checked at once, then the states as above.
+        app.MapPost("/api/links/check", async (HttpContext context, Links links, Sensors sensors) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.LinksView) is { } refused)
             {
-                if (!v.Sees(l))
-                {
-                    now.States.Remove(l.Id); // someone else's own link, or a role's they don't have
-                    continue;
-                }
-                if (l.Sensor is { } id && sensors.AsLink(id) is { } state)
-                {
-                    now.States[l.Id] = state;
-                }
-                if (now.States.TryGetValue(l.Id, out var s) && SiteCerts.Of(l.Url, at) is { } cert)
-                {
-                    now.States[l.Id] = s with { Cert = cert };
-                }
+                return refused;
             }
-            return Results.Ok(now);
+            return Results.Ok(StatesFor(context, links, sensors, await links.CheckNow(context.RequestAborted, sensors.Has)));
         });
 
         app.MapPost("/api/links/checks", async (LinkChecksForm form, HttpContext context, Links links, ActivityLog log) =>
@@ -1811,6 +1850,30 @@ public static class LinksApi
         var who = Who.Of(context.User);
         var roles = context.RequestServices.GetRequiredService<Roles>().Of(who).Select(r => r.Id).ToHashSet();
         return new(UserKeys.PersonOf(who), roles, Access.Can(context, Permissions.LinksEdit));
+    }
+
+    // The states this person may see: a watched link's from its sensor, with its certificate.
+    private static LinkStates StatesFor(HttpContext context, Links links, Sensors sensors, LinkStates now)
+    {
+        var v = ViewerOf(context);
+        var at = context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        foreach (var l in links.All())
+        {
+            if (!v.Sees(l))
+            {
+                now.States.Remove(l.Id); // someone else's own link, or a role's they don't have
+                continue;
+            }
+            if (l.Sensor is { } id && sensors.AsLink(id) is { } state)
+            {
+                now.States[l.Id] = state;
+            }
+            if (now.States.TryGetValue(l.Id, out var s) && SiteCerts.Of(l.Url, at) is { } cert)
+            {
+                now.States[l.Id] = s with { Cert = cert };
+            }
+        }
+        return now;
     }
 
     // Groups in order and the links this person sees: by group, then name, ungrouped last. Plus the ones they hid, and the roles a link can be for.

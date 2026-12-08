@@ -1,5 +1,9 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.520', [
+    'Links: the banner has the page icon and its name, with one label beside it: All up, or how many are down or not responding (point at it to see which). The time, the day and the weather are at the right, as on Overview. The line under the name is gone.',
+    'Under the groups down the left: how many links are up, the time to the next check (press it to check every link now), and when the last check ran and how long it took. A group with a link down says how many.',
+  ]],
   ['1.1.519', [
     'Sign-in: the line under the lab name is gone. The left side of the card has only your tagline and the name; the domain is said once, on the right, where Change switches it.',
   ]],
@@ -1690,6 +1694,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.520': ['2026-12-08', 'update', 'Links: a new banner, checks under the groups'],
   '1.1.519': ['2026-12-08', 'update', 'Sign-in: no line under the name'],
   '1.1.518': ['2026-12-07', 'feature', 'Link cards with the figures you pick', 'linkcards.jpg'],
   '1.1.517': ['2026-12-07', 'feature', 'What needs you, by your name', 'needs.jpg'],

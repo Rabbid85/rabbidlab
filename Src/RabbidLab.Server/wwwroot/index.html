@@ -341,13 +341,13 @@
       <!-- The text (ovinfo.js): the lab's name at the left and the date, time and local weather at the right. The weather opens the hourly forecast; the time opens the banner's settings. Top or bottom per Settings, Banner. -->
       <div class="ovw-line">
         <div class="ovw-lab"><h1><span id="hero-name">Rabbid Lab</span><em id="hero-dev" hidden>DEV</em></h1><p id="hero-eyebrow">Lab console</p></div>
-        <div class="ovw-end">
-          <span class="ovw-date" id="ovw-date"></span>
-          <button type="button" class="ovw-time" id="ovw-time" data-sky-open data-tip="Banner settings"></button>
-          <button type="button" class="ovw-wx" id="ovw-wx" aria-expanded="false" aria-controls="ovw-pop" data-tip="Next hours" hidden><span id="ovw-icon"></span><b id="ovw-temp"></b><span id="ovw-says"></span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
-          <div class="ovw-pop" id="ovw-pop" hidden>
-            <p id="ovw-more"></p>
-            <div class="ovw-rows" id="ovw-hours"></div>
+        <div class="ovw-end" data-ovw-end>
+          <span class="ovw-date" data-ovw="date"></span>
+          <button type="button" class="ovw-time" data-ovw="time" data-sky-open data-tip="Banner settings"></button>
+          <button type="button" class="ovw-wx" data-ovw="wx" aria-expanded="false" aria-controls="ovw-pop" data-tip="Next hours" hidden><span class="ovw-icon" data-ovw="icon"></span><b data-ovw="temp"></b><span data-ovw="says"></span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+          <div class="ovw-pop" id="ovw-pop" data-ovw="pop" hidden>
+            <p data-ovw="more"></p>
+            <div class="ovw-rows" data-ovw="hours"></div>
             <button type="button" class="small" data-sky-open>Banner settings</button>
           </div>
         </div>
@@ -1146,8 +1146,20 @@
   <!-- Links: the places in the lab, in groups, with their icons and whether they're up (links.js). -->
   <section class="page home" id="page-links" data-page="links" data-title="Links" hidden>
     <header class="hero hero-bare" id="ln-hero">
-      <h1 class="hero-title">Links</h1>
-      <p class="hero-lead"><b id="ln-lead"></b> <span id="ln-lead-more"></span></p>
+      <!-- The page's icon, its name and one label for how the links are; across from it the time, the day and the weather, as on Overview (ovinfo.js). -->
+      <div class="ln-line">
+        <h1 class="hero-title"><span class="ln-hico" aria-hidden="true"><svg><use href="#i-link"/></svg></span>Links<em class="ln-state" id="ln-state" hidden></em></h1>
+        <div class="ovw-end" data-ovw-end>
+          <button type="button" class="ovw-time" data-ovw="time" data-sky-open data-tip="Banner settings"></button>
+          <span class="ovw-date" data-ovw="date"></span>
+          <button type="button" class="ovw-wx" data-ovw="wx" aria-expanded="false" aria-controls="ln-ovw-pop" data-tip="Next hours" hidden><span class="ovw-icon" data-ovw="icon"></span><b data-ovw="temp"></b><span data-ovw="says"></span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+          <div class="ovw-pop" id="ln-ovw-pop" data-ovw="pop" hidden>
+            <p data-ovw="more"></p>
+            <div class="ovw-rows" data-ovw="hours"></div>
+            <button type="button" class="small" data-sky-open>Banner settings</button>
+          </div>
+        </div>
+      </div>
     </header>
     <section class="sn-body">
     <!-- Two tabs: the links, and the admin portals catalogue browsed like Active Directory (portals.js). At the end of the line, Your links' commands: Add a link and New group, then the view controls and the gear. -->

@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.520 (2026-12-08)
+
+- Links: the banner has the page icon and its name, with one label beside it: All up, or how many are down or not responding (point at it to see which). The time, the day and the weather are at the right, as on Overview. The line under the name is gone.
+- Under the groups down the left: how many links are up, the time to the next check (press it to check every link now), and when the last check ran and how long it took. A group with a link down says how many.
+
 ## 1.1.519 (2026-12-08)
 
 - Sign-in: the line under the lab name is gone. The left side of the card has only your tagline and the name; the domain is said once, on the right, where Change switches it.

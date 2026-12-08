@@ -210,10 +210,13 @@
     // Groups down the left, as on Admin portals: the filter bar's Group chip as a list. Each shows its link count after the other selected filters are applied.
     const besides = links.filter(bar().test('group')).filter((l) => showHidden || !hidden.has(l.id));
     const pickedGroups = bar().picked('group');
-    $('ln-nav').hidden = !groups.length;
-    $('ln-nav').innerHTML = `<a href="#links" data-ln-g="*"${pickedGroups.length ? '' : ' aria-current="page"'}><span>All links</span><small>${besides.length}</small></a>`
+    // A group with links down says how many, and the checks are under the groups.
+    const downIn = (list) => { const n = list.filter((l) => states[l.id]?.down).length; return n ? `<i class="ln-gdown">${n} down</i>` : ''; };
+    $('ln-nav').hidden = !groups.length && !shownNow().some(checked);
+    $('ln-nav').innerHTML = `<a href="#links" data-ln-g="*"${pickedGroups.length ? '' : ' aria-current="page"'}><span>All links</span>${downIn(besides)}<small>${besides.length}</small></a>`
       + [...groups, ...(besides.some((l) => !l.group) ? [''] : [])].map((g) => `<a href="#links" data-ln-g="${esc(g)}"${pickedGroups.includes(g || NO_GROUP) ? ' aria-current="page"' : ''}>`
-        + `<span>${esc(g || NO_GROUP)}</span><small>${besides.filter((l) => (l.group || '') === g).length}</small></a>`).join('');
+        + `<span>${esc(g || NO_GROUP)}</span>${downIn(besides.filter((l) => (l.group || '') === g))}<small>${besides.filter((l) => (l.group || '') === g).length}</small></a>`).join('')
+      + whenHtml();
     // Every group in order, empty ones too unless a search is active. Ungrouped links go last.
     const by = [...groups, ''].map((g) => [g, shown.filter((l) => (l.group || '') === g)])
       .filter(([g, list]) => list.length || (g && !find));
@@ -233,42 +236,83 @@
     R.paint($('ln-list'));
     rail();
     drawHero();
+    clock();
   };
 
-  // --- The hero: link status ---
+  // --- How the links are: the label beside the page's name, and the checks under the groups ---
 
   const checked = (l) => /^https?:/i.test(l.url);
-  const EVERY_WORDS = { 15: 'every 15 seconds', 30: 'every 30 seconds', 60: 'every minute', 300: 'every 5 minutes' };
-  const drawHero = () => {
+  const tally = () => {
     const web = shownNow().filter(checked);
     const known = web.filter((l) => states[l.id]);
-    const up = known.filter((l) => states[l.id].up);
-    const down = known.filter((l) => states[l.id].down);
-    const late = known.filter((l) => !states[l.id].up && !states[l.id].down);
-    const first = down[0];
-    $('ln-lead').textContent = !links.length ? 'No links yet.' : first ? `${first.name} went down${states[first.id].since ? ` at ${at(states[first.id].since)}` : ''}.`
-      : !web.length ? 'Links to the sites and devices in your lab.' : late.length ? `${late[0].name} is not responding.`
-        : known.length < web.length ? 'Checking links…' : 'All links are up.';
-    // One down: why, after it. More than one: the others.
-    $('ln-lead-more').textContent = !links.length ? (can('links.edit') ? 'Add the devices and sites you sign in to every day, such as your router, NAS or iDRACs.' : 'No links have been added.')
-      : down.length > 1 ? `Also down: ${down.slice(1, 4).map((l) => l.name).join(', ')}${down.length > 4 ? ` and ${down.length - 4} more` : ''}.`
-        : first ? `No response from ${host(first.url)}${states[first.id].why ? `: ${states[first.id].why}` : ''}.`
-          : late.length ? `Retrying. Marked down after ${span(checks.downAfter)} without a response.` : '';
-    // Then the numbers the banner strip had, in words: how many still respond when one doesn't, the check interval, and how many are watched.
-    if (web.length && known.length === web.length) {
-      const seen = shownNow().filter((l) => l.sensor).length;
-      const facts = down.length || late.length ? (up.length ? `The other ${up.length} ${up.length === 1 ? 'is' : 'are'} responding.` : '')
-        : `Checked ${EVERY_WORDS[checks.every] || `every ${checks.every} seconds`}.${seen ? ` ${seen} ${seen === 1 ? 'is' : 'are'} watched.` : ''}`;
-      $('ln-lead-more').textContent = [$('ln-lead-more').textContent, facts].filter(Boolean).join(' ');
-    }
+    return { web, known, up: known.filter((l) => states[l.id].up), down: known.filter((l) => states[l.id].down), late: known.filter((l) => !states[l.id].up && !states[l.id].down) };
   };
+  const are = (list) => (list.length > 1 ? 'are' : 'is');
+  const names = (list) => `${list.slice(0, 3).map((l) => l.name).join(', ')}${list.length > 3 ? ` and ${list.length - 3} more` : ''}`;
+  // The label says it in a word or two; its hint names the ones that are wrong.
+  const drawHero = () => {
+    const { web, known, down, late } = tally();
+    const label = $('ln-state');
+    const [text, tone, tip] = down.length ? [`${down.length} down`, 'bad', `${names(down)} ${are(down)} down`]
+      : late.length ? [`${late.length} not responding`, 'warn', `${names(late)} ${are(late)} not responding. Marked down after ${span(checks.downAfter)} without a response.`]
+        : known.length < web.length ? ['Checking', '', ''] : ['All up', 'ok', ''];
+    label.hidden = !web.length;
+    write(label, text);
+    label.className = `ln-state${tone ? ` ${tone}` : ''}`;
+    if (tip) label.dataset.tip = tip;
+    else delete label.dataset.tip;
+  };
+
+  // Under the groups: how many are up, the time to the next check (pressed, it checks now) and when the last one ran, from the server's answer.
+  let round = { checked: null, took: 0, due: null };
+  let checking = false;
+  const RING = 2 * Math.PI * 8;
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const checkAgo = (iso) => { const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000)); return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : `at ${at(iso)}`; };
+  const write = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+  const whenHtml = () => {
+    const { web, up, down, late } = tally();
+    if (!web.length) return '';
+    const wrong = down.length ? down : late;
+    const head = wrong.length ? `${names(wrong)} ${are(wrong)} ${down.length ? 'down' : 'not responding'}` : `${up.length} of ${web.length} up`;
+    return `<div class="ln-when"><span class="ln-wstate${down.length ? ' bad' : late.length ? ' warn' : ''}"><i></i><b>${esc(head)}</b>${wrong.length ? `<em>${up.length} of ${web.length} up</em>` : ''}</span>`
+      + `<button type="button" class="ln-wbtn${checking ? ' busy' : ''}" id="ln-check"${checking ? ' aria-disabled="true"' : ''}>`
+      + `<svg class="ln-ring" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><circle class="v" cx="10" cy="10" r="8" stroke-dasharray="${RING.toFixed(2)}" stroke-dashoffset="0"/></svg>`
+      + `<span class="ln-wleft">${checking ? `Checking ${web.length} ${web.length === 1 ? 'link' : 'links'}` : 'Next check in <b data-ln-left></b>'}</span><span class="ln-wgo">Check now</span></button>`
+      + `<p class="ln-wdim"${round.checked ? '' : ' hidden'}>Last check <b data-ln-ago></b>, took ${(round.took / 1000).toFixed(1)} s</p></div>`;
+  };
+  // Once a second while Links is shown: the time to the next check runs down round its ring and the last check's age goes up. At nought the page asks, and the server checks.
+  let secs = 0;
+  let asked = '';
+  const clock = () => {
+    clearTimeout(secs);
+    if (R.where()[0] !== 'links' || document.hidden) return;
+    const now = Date.now();
+    const left = $('ln-nav').querySelector('[data-ln-left]');
+    if (left && round.due) {
+      const due = Date.parse(round.due);
+      const s = Math.max(0, Math.ceil((due - now) / 1000));
+      write(left, mmss(s));
+      const whole = Math.max(1, due - Date.parse(round.checked || round.due));
+      $('ln-nav').querySelector('.ln-ring .v')?.setAttribute('stroke-dashoffset', (RING * Math.min(1, Math.max(0, 1 - (due - now) / whole))).toFixed(2));
+      if (!s && asked !== round.due) {
+        asked = round.due;
+        liveLinks.now();
+      }
+    } else if (left) write(left, 'soon');
+    const old = $('ln-nav').querySelector('[data-ln-ago]');
+    if (old && round.checked) write(old, checkAgo(round.checked));
+    secs = setTimeout(clock, 1000 - (now % 1000) + 20);
+  };
+  ['rabbidlab:show', 'visibilitychange'].forEach((t) => document.addEventListener(t, clock));
+  const takeRound = (answer) => { round = { checked: answer.checked || null, took: answer.took || 0, due: answer.due || null }; };
 
   // The states, and the links too when they changed; the server says how soon to ask again.
   let wait = 60;
   const readStates = async () => {
     const answer = await R.get('/api/links/states');
     wait = answer.next || 60;
-    return { states: answer.states || {}, revision: answer.revision, links: answer.revision !== revision ? await R.get('/api/links') : null };
+    return { states: answer.states || {}, revision: answer.revision, round: { checked: answer.checked || null, took: answer.took || 0, due: answer.due || null }, links: answer.revision !== revision ? await R.get('/api/links') : null };
   };
   // Off the Links page only the rail's count and dot are updated, so the dot clears once a link is back. Not polled while the tab is hidden; it catches up when visible.
   const check = async () => {
@@ -278,6 +322,7 @@
       try {
         const got = await readStates();
         states = got.states;
+        round = got.round;
         if (got.links && !tools.busy() && !hiding) take(got.links);
         rail();
       } catch {
@@ -293,9 +338,10 @@
     hold: () => tools.busy() || refreshing || hiding > 0,
     every: () => Math.min(wait, 10) * 1000,
     read: readStates,
-    now: () => ({ states, revision, links: null }),
+    now: () => ({ states, revision, round, links: null }),
     draw: (got) => {
       states = got.states;
+      round = got.round;
       if (got.links && !hiding) {
         take(got.links);
         say('ln-problem', '');
@@ -1591,7 +1637,23 @@
   $('lb-hide').addEventListener('click', () => hideThem(true));
   $('lb-delete').addEventListener('click', deleteThem);
   // The groups down the left: picking one sets the filter bar's Group chip, so there is one filter, not two.
-  $('ln-nav').addEventListener('click', (e) => {
+  $('ln-nav').addEventListener('click', async (e) => {
+    // Check now: every link at once, and the page shows what came back.
+    if (e.target.closest('#ln-check')) {
+      if (checking) return;
+      checking = true;
+      draw();
+      try {
+        const got = await R.send('/api/links/check');
+        states = got.states || states;
+        takeRound(got);
+      } catch (err) {
+        R.toast('The links were not checked.', err.message, { tone: 'warn' });
+      }
+      checking = false;
+      draw();
+      return;
+    }
     const a = e.target.closest('[data-ln-g]');
     if (!a) return;
     e.preventDefault();

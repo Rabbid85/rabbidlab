@@ -284,6 +284,26 @@ public sealed class LinksTests : IDisposable
     }
 
     [Fact]
+    public async Task The_states_say_when_the_last_check_ran_and_when_the_next_is_due_and_Check_now_waits_5_seconds()
+    {
+        var links = app.Services.GetRequiredService<Links>();
+        // Port 9 on this computer refuses at once, so it is retried sooner than the interval.
+        links.Save(null, new LinkForm("Refuses", "http://127.0.0.1:9", null, null, null, null), "test");
+
+        var first = await links.States(CancellationToken.None);
+        app.Clock.Advance(TimeSpan.FromSeconds(3));
+        var tooSoon = await links.CheckNow(CancellationToken.None);
+        app.Clock.Advance(TimeSpan.FromSeconds(3));
+        var now = await links.CheckNow(CancellationToken.None);
+
+        Assert.NotNull(first.Checked);
+        Assert.True(first.Took >= 0);
+        Assert.Equal(first.Checked!.Value.AddSeconds(10), first.Due);
+        Assert.Equal(first.Checked, tooSoon.Checked);
+        Assert.Equal(first.Checked.Value.AddSeconds(6), now.Checked);
+    }
+
+    [Fact]
     public async Task Opening_a_link_is_kept_for_that_person_alone_and_forgotten_with_the_link()
     {
         var admin = await app.SignedIn();

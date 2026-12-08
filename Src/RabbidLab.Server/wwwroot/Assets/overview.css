@@ -43,7 +43,7 @@
 .ovw-wx[hidden] { display: none; }
 .ovw-time, .ovw-time:hover, .ovw-wx b { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 :is(.ovw-time, .ovw-wx):focus-visible { outline: 2px solid var(--accent-line); outline-offset: 6px; border-radius: 8px; }
-#ovw-icon { display: inline-flex; }
+.ovw-icon { display: inline-flex; }
 .ovw-ic { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .ovw-wx .chev { width: 15px; height: 15px; color: var(--sk-lead, #C9CCDA); transition: transform .2s ease, color 2.4s ease; }
 .ovw-wx[aria-expanded="true"] .chev { transform: rotate(180deg); }

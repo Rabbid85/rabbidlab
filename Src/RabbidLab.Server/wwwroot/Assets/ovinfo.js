@@ -1,9 +1,9 @@
-// Overview's banner text: the lab's name and tagline at the left, date, time and local weather at the right, at the top or bottom per person. The weather opens the hourly forecast; the time opens the banner's settings (sky.js).
+// The banners' date, time and local weather (Overview and Links), and Overview's text: the lab's name and tagline at the left, at the top or bottom per person. The weather opens the hourly forecast; the time opens the banner's settings (sky.js).
 (() => {
   const R = window.RabbidLab;
   const Sky = window.RabbidLabSky;
   const Quotes = window.RabbidLabQuotes;
-  const { $, esc, where } = R;
+  const { $, esc } = R;
   // The weather's pictures: a cloud with what falls from it, the sun and the moon.
   const CLOUD = '<path d="M7.2 15.5a4 4 0 0 1 .5-7.96 5.2 5.2 0 0 1 9.9 1.3 3.4 3.4 0 0 1-.4 6.66Z"/>';
   const ic = (body) => `<svg class="ovw-ic" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
@@ -23,10 +23,12 @@
   const NAMES = { clear: 'Clear', rain: 'Rain', storm: 'Thunderstorm', snow: 'Snow', ice: 'Ice', wind: 'Windy', fog: 'Fog' };
 
   const hero = $('hero');
-  const wxButton = $('ovw-wx');
-  const pop = $('ovw-pop');
+  // The date, time and weather on the page shown, if it has them; a part of them by name.
+  const block = () => document.querySelector('.page:not([hidden]) [data-ovw-end]');
+  const part = (b, name) => b.querySelector(`[data-ovw="${name}"]`);
   // The next hours, on glass under the weather (over it when the line is at the bottom).
-  const open = (on) => { pop.hidden = !on; wxButton.setAttribute('aria-expanded', String(on)); };
+  const open = (b, on) => { part(b, 'pop').hidden = !on; part(b, 'wx').setAttribute('aria-expanded', String(on)); };
+  const shut = () => document.querySelectorAll('[data-ovw="pop"]:not([hidden])').forEach((p) => open(p.closest('[data-ovw-end]'), false));
   // Today's quote: one of the kind the lab set for the sign-in page, with the lab's own, the same one all day.
   const quote = () => {
     const brand = window.RabbidLabBrand?.now || {};
@@ -34,50 +36,67 @@
     return all[Quotes.pick(all, 'day')] || null;
   };
   // An element's words, changed only when they differ.
-  const say = (id, text) => { const el = $(id); if (el.textContent !== text) el.textContent = text; };
+  const say = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
   const draw = () => {
+    const b = block();
+    if (!b) return;
     const now = new Date();
-    say('ovw-time', now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
-    say('ovw-date', now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }));
-    const set = Sky.words();
-    const said = set.quote ? quote() : null;
-    hero.dataset.line = set.line;
-    hero.dataset.quote = said ? 'on' : 'off';
-    $('ovw-quote').hidden = !said;
-    if (said) {
-      say('ovw-quote-text', said[0]);
-      say('ovw-quote-by', said[1] || '');
+    say(part(b, 'time'), now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+    say(part(b, 'date'), now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }));
+    if (hero.contains(b)) {
+      const set = Sky.words();
+      const said = set.quote ? quote() : null;
+      hero.dataset.line = set.line;
+      hero.dataset.quote = said ? 'on' : 'off';
+      $('ovw-quote').hidden = !said;
+      if (said) {
+        say($('ovw-quote-text'), said[0]);
+        say($('ovw-quote-by'), said[1] || '');
+      }
     }
     const wx = Sky.now().weather;
     const light = document.documentElement.dataset.sky !== 'night';
-    wxButton.hidden = !wx;
+    part(b, 'wx').hidden = !wx;
     if (!wx) {
-      open(false);
+      open(b, false);
       return;
     }
     const picture = icon(wx.kind, light, wx.cover);
-    if ($('ovw-icon').innerHTML !== picture) $('ovw-icon').innerHTML = picture;
-    say('ovw-temp', Sky.deg(wx.tempC));
-    say('ovw-says', wx.says || NAMES[wx.kind] || '');
+    if (part(b, 'icon').innerHTML !== picture) part(b, 'icon').innerHTML = picture;
+    say(part(b, 'temp'), Sky.deg(wx.tempC));
+    say(part(b, 'says'), wx.says || NAMES[wx.kind] || '');
     const more = [wx.place, wx.windKph ? `Wind ${Sky.wind(wx.windKph)}` : ''].filter(Boolean).join(' · ');
-    say('ovw-more', more);
-    $('ovw-more').hidden = !more;
-    $('ovw-hours').innerHTML = Sky.ahead().slice(0, 5).map((h) => `<div><small>${esc(new Date(h.at).toLocaleTimeString([], { hour: 'numeric' }))}</small>${icon(h.kind, h.day)}`
+    say(part(b, 'more'), more);
+    part(b, 'more').hidden = !more;
+    part(b, 'hours').innerHTML = Sky.ahead().slice(0, 5).map((h) => `<div><small>${esc(new Date(h.at).toLocaleTimeString([], { hour: 'numeric' }))}</small>${icon(h.kind, h.day)}`
       + `<span>${esc(NAMES[h.kind] || '')}</span><b>${esc(Sky.deg(h.tempC))}</b></div>`).join('');
   };
 
   // The weather opens and closes the hours; so do a click anywhere else, Esc, and the button to the settings.
-  wxButton.addEventListener('click', () => open(pop.hidden && !wxButton.hidden));
-  document.addEventListener('click', (e) => { if (!pop.hidden && (!e.target.closest('#ovw-wx, #ovw-pop') || e.target.closest('#ovw-pop [data-sky-open]'))) open(false); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { open(false); wxButton.focus(); } });
+  document.addEventListener('click', (e) => {
+    const wx = e.target.closest('[data-ovw="wx"]');
+    if (wx) {
+      const b = wx.closest('[data-ovw-end]');
+      open(b, part(b, 'pop').hidden && !wx.hidden);
+      return;
+    }
+    if (!e.target.closest('[data-ovw="pop"]') || e.target.closest('[data-ovw="pop"] [data-sky-open]')) shut();
+  });
+  document.addEventListener('keydown', (e) => {
+    const p = document.querySelector('[data-ovw="pop"]:not([hidden])');
+    if (e.key !== 'Escape' || !p) return;
+    const b = p.closest('[data-ovw-end]');
+    open(b, false);
+    part(b, 'wx').focus();
+  });
 
-  // The clock ticks on the minute while Overview is shown and the tab is visible, and catches up when either returns.
+  // The clock ticks on the minute while a page with it is shown and the tab is visible, and catches up when either returns.
   let timer = 0;
   const tick = () => {
     clearTimeout(timer);
-    if (where()[0] !== 'overview' || document.hidden) {
-      open(false);
+    if (!block() || document.hidden) {
+      shut();
       return;
     }
     draw();
@@ -85,7 +104,7 @@
   };
   ['rabbidlab:show', 'visibilitychange'].forEach((t) => document.addEventListener(t, tick));
   // The sky changed (a pick in its dialog, a new reading, day to night) or the lab's quotes did: update the text.
-  ['rabbidlab:sky', 'rabbidlab:theme', 'rabbidlab:brand'].forEach((t) => window.addEventListener(t, () => { if (where()[0] === 'overview') draw(); }));
-  document.addEventListener('rabbidlab:scene', () => { if (where()[0] === 'overview') draw(); });
+  ['rabbidlab:sky', 'rabbidlab:theme', 'rabbidlab:brand'].forEach((t) => window.addEventListener(t, draw));
+  document.addEventListener('rabbidlab:scene', draw);
   tick();
 })();
