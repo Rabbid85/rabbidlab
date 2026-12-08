@@ -2,7 +2,7 @@
 body.auth { overflow-x: hidden; }
 .backdrop { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
 /* Until the page knows whether it is setup or sign-in, the form stays hidden, so it is drawn once in its final layout. */
-body.loading .card-body > *, body.loading .card-foot > *, body.loading .side-sub { visibility: hidden; }
+body.loading .card-body > *, body.loading .card-foot > * { visibility: hidden; }
 /* The card is vertically centred at any height: the space above and below (two pseudo-elements) grows equally. If the window is too short, the space below stays 72px (for the Background pill) and the space above shrinks to 28px; then the page scrolls. */
 .auth-shell { position: relative; z-index: 1; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 0 16px; }
 .auth-shell::before, .auth-shell::after { content: ""; flex: 1 1 0; min-height: 28px; }
@@ -30,7 +30,6 @@ body.loading .card-body > *, body.loading .card-foot > *, body.loading .side-sub
 .side-tag { margin: 0 0 1px; font-size: 11px; line-height: 1.2; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .side-title { margin: 0; font: 800 31px/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.045em; color: #fff; overflow-wrap: anywhere; }
 .side-title .dev-tag { margin-top: 4px; vertical-align: top; font-family: "Segoe UI", system-ui, sans-serif; font-size: 12px; letter-spacing: .08em; }
-.side-sub { margin: 9px 0 0; color: #C9CCDA; font-size: 13.5px; }
 
 /* The form: the person icon on an accent disc above the heading, then the inputs with floating labels and Sign in. Vertically centred in its side of the card; the top padding is 8px more to match the last link's box. */
 .card-body { padding: 28px 36px 20px; display: flex; flex-direction: column; justify-content: center; }
@@ -208,7 +207,6 @@ body.loading .look { visibility: hidden; }
   .hello-av svg { width: 32px; height: 32px; }
   .side-name { position: relative; left: auto; right: auto; bottom: auto; padding: 24px 34px 22px; }
   .side-title { font-size: 28px; }
-  .side-sub { margin-top: 6px; font-size: 14px; }
   .card-body { padding: 26px 34px 18px; }
   .card-foot { padding: 15px 34px; }
 }

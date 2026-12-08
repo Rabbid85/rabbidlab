@@ -738,7 +738,6 @@
     const tag = window.RabbidLabBrand.fill(brand.tagline, { hostname: s.machine, version: s.version, domain: s.domain });
     $('side-tag').textContent = tag || '';
     $('side-tag').hidden = !tag;
-    $('side-sub').textContent = s.domain ? `Lab console for ${s.domain}` : window.RabbidLabBrand.TAG;
     look(brand);
     document.querySelectorAll('[data-version]').forEach((e) => {
       e.textContent = `${s.machine} · ${s.version}`;

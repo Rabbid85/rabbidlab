@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.519 (2026-12-08)
+
+- Sign-in: the line under the lab name is gone. The left side of the card has only your tagline and the name; the domain is said once, on the right, where Change switches it.
+
 ## 1.1.518 (2026-12-07)
 
 - Links: the cards are tidier. The name has Watched beside it and the address under it, and the description shows when you point at the name. Under them are up to four figures, split by thin lines.
