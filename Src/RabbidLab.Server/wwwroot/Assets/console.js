@@ -1,5 +1,10 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.522', [
+    'Sensors: a list down the left, as Devices has: all sensors, each state with its count (Warning in amber, Down in red) and each kind of check, then Alert rules, Notifications and Saved credentials. Picking one shows only those sensors.',
+    'A sensor opens in a window with its parts down the left: What it reports, Status, About it and On its card. Check now, Pause, Send a test alert and Edit are under one Actions at the top.',
+    'On its card: pick the four things a server, storage or VMware card shows and their order, with arrows to move one and a cross to take one off. Same for every sensor of a kind sets them all at once.',
+  ]],
   ['1.1.521', [
     'The side panel is now a flyout, 820 px wide. Its parts are listed down the left like the pages in the sidebar, each with its icon and count, and the one you are on shows at the right under its name. Sections sit under small labelled lines instead of in cards.',
     'The facts under the name show on the first part only. In a narrow window the parts stay as tabs across the top.',
@@ -1698,6 +1703,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.522': ['2026-12-08', 'feature', 'Sensors: a list down the left, and pick what a card shows', 'sensorcard.jpg'],
   '1.1.521': ['2026-12-08', 'feature', 'The side panel as a flyout', 'flyout.jpg'],
   '1.1.520': ['2026-12-08', 'update', 'Links: a new banner, checks under the groups'],
   '1.1.519': ['2026-12-08', 'update', 'Sign-in: no line under the name'],

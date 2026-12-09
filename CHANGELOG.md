@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.522 (2026-12-08)
+
+- Sensors: a list down the left, as Devices has: all sensors, each state with its count (Warning in amber, Down in red) and each kind of check, then Alert rules, Notifications and Saved credentials. Picking one shows only those sensors.
+- A sensor opens in a window with its parts down the left: What it reports, Status, About it and On its card. Check now, Pause, Send a test alert and Edit are under one Actions at the top.
+- On its card: pick the four things a server, storage or VMware card shows and their order, with arrows to move one and a cross to take one off. Same for every sensor of a kind sets them all at once.
+
 ## 1.1.521 (2026-12-08)
 
 - The side panel is now a flyout, 820 px wide. Its parts are listed down the left like the pages in the sidebar, each with its icon and count, and the one you are on shows at the right under its name. Sections sit under small labelled lines instead of in cards.

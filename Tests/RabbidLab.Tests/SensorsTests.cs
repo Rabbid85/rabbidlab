@@ -62,6 +62,33 @@ public sealed class SensorsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_card_shows_up_to_four_parts_in_the_order_picked_and_an_edit_keeps_them()
+    {
+        var admin = await app.SignedIn();
+        var typed = new { name = "iDRAC read-only", username = "monitor", password = "hunter2" };
+        (await admin.PostAsJsonAsync("/api/sensors", new { kind = "hw", target = "192.168.2.12", name = "idrac-a", newLogin = typed })).EnsureSuccessStatusCode();
+        var view = await Json(await admin.GetAsync("/api/sensors"));
+        var a = Named(view, "idrac-a").GetProperty("id").GetString();
+        var login = Named(view, "idrac-a").GetProperty("login").GetString();
+        (await admin.PostAsJsonAsync("/api/sensors", new { kind = "hw", target = "192.168.2.13", name = "idrac-b", login })).EnsureSuccessStatusCode();
+
+        var five = await admin.PostAsJsonAsync($"/api/sensors/{a}/card", new { keys = new[] { "temps", "fans", "power", "disks", "health" } });
+        view = await Json(await admin.PostAsJsonAsync($"/api/sensors/{a}/card", new { keys = new[] { "temps", "power" } }));
+        var mine = Named(view, "idrac-a").GetProperty("card").EnumerateArray().Select(k => k.GetString()).ToList();
+        var other = Named(view, "idrac-b").GetProperty("card").ValueKind;
+        view = await Json(await admin.PostAsJsonAsync($"/api/sensors/{a}", new { kind = "hw", target = "192.168.2.12", name = "idrac-a renamed", login }));
+        var kept = Named(view, "idrac-a renamed").GetProperty("card").EnumerateArray().Select(k => k.GetString()).ToList();
+        view = await Json(await admin.PostAsJsonAsync($"/api/sensors/{a}/card", new { keys = new[] { "fans" }, same = true }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, five.StatusCode);
+        Assert.Equal(["temps", "power"], mine);
+        Assert.Equal(JsonValueKind.Null, other);
+        Assert.Equal(["temps", "power"], kept);
+        Assert.Equal(["fans"], Named(view, "idrac-a renamed").GetProperty("card").EnumerateArray().Select(k => k.GetString()));
+        Assert.Equal(["fans"], Named(view, "idrac-b").GetProperty("card").EnumerateArray().Select(k => k.GetString()));
+    }
+
+    [Fact]
     public async Task A_web_page_can_need_a_good_status_or_text_and_a_name_an_address()
     {
         using var site = new LinksTests.TinySite(new() { ["/"] = ("text/html", "<h1>Welcome to the NAS</h1>"u8.ToArray()) });

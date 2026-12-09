@@ -44,6 +44,9 @@ public sealed class Sensor
     /// <summary>For hw and nas: the parts it watches (Redfish.Parts, Storage.Parts); null for all of them.</summary>
     public List<string>? Watch { get; set; }
 
+    /// <summary>The parts its card shows, by key and in order, at most four; null for the first four, empty for none.</summary>
+    public List<string>? Card { get; set; }
+
     /// <summary>For nas: truenas (an API key) or synology (a DSM account).</summary>
     public string? Product { get; set; }
 
@@ -780,7 +783,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
     // A sensor as the page has it. One that's down while something it depends on is down shows as wait.
     private object Row(Sensor s, SensorState st, Sensor? waits, AlertRule alert) => new
     {
-        s.Id, s.Name, s.Kind, s.Target, s.Port, s.Server, s.Expect, s.Text, s.Address, s.WarnDays, s.Login, s.Watch, s.Pin, s.Product, s.WarnFree, s.Value, s.Oid, s.Interface, s.Seat, s.Service, s.Drive, s.Group, s.Every, s.Rule, s.Custom, s.Paused,
+        s.Id, s.Name, s.Kind, s.Target, s.Port, s.Server, s.Expect, s.Text, s.Address, s.WarnDays, s.Login, s.Watch, s.Card, s.Pin, s.Product, s.WarnFree, s.Value, s.Oid, s.Interface, s.Seat, s.Service, s.Drive, s.Group, s.Every, s.Rule, s.Custom, s.Paused,
         alert = Times(alert), type = s.Rule, s.Link,
         channels = Sends(s), s.DownAfter, s.CertDays, s.Invert, s.Timeout, tags = s.Tags ?? [], s.DependsOn, s.PausedUntil,
         status = s.Paused ? "paused" : waits is not null ? "wait" : st.Status,
@@ -1057,6 +1060,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
             next.PausedWith = old?.PausedWith;
             next.Added = old?.Added ?? Now;
             next.AddedBy = old is null ? by : old.AddedBy;
+            next.Card = old?.Card;
             if (testing && DevTools.IsTest(next.Target))
             {
                 next.Expires = Now + DevTools.Lasts;
@@ -1196,6 +1200,32 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
             }
             s.Group = name;
             f.Groups = known;
+            file.Save(f);
+            return null;
+        }
+    }
+
+    public const int CardHolds = 4;
+
+    /// <summary>What a sensor's card shows: part keys in order, at most four; with same, every sensor of its kind shows those it has. Why not, or null.</summary>
+    public string? ShowOnCard(string id, List<string>? keys, bool same)
+    {
+        var picked = (keys ?? []).Select(k => k?.Trim() ?? "").Where(k => k.Length is > 0 and <= 40).Distinct().ToList();
+        if (picked.Count > CardHolds)
+        {
+            return $"A card shows at most {CardHolds} things.";
+        }
+        lock (gate)
+        {
+            var f = file.Read();
+            if (f.Sensors.FirstOrDefault(s => s.Id == id) is not { } s)
+            {
+                return "Sensor not found. It may have been deleted.";
+            }
+            foreach (var x in same ? f.Sensors.Where(x => x.Kind == s.Kind) : [s])
+            {
+                x.Card = [.. picked];
+            }
             file.Save(f);
             return null;
         }
@@ -2114,6 +2144,22 @@ public static class SensorsApi
             Access.RefuseUnless(context, Permissions.SensorsEdit) ?? (sensors.MoveTo(id, form.Group) is { } problem
                 ? (IResult) Results.BadRequest(new { error = problem }) : Results.Ok(sensors.View())));
 
+        // What a sensor's card shows, and in what order; with same, every sensor of its kind.
+        app.MapPost("/api/sensors/{id}/card", (string id, CardForm form, HttpContext context, Sensors sensors, ActivityLog log) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.SensorsEdit) is { } refused)
+            {
+                return refused;
+            }
+            if (sensors.ShowOnCard(id, form.Keys, form.Same) is { } problem)
+            {
+                return Results.BadRequest(new { error = problem });
+            }
+            var name = sensors.All().FirstOrDefault(s => s.Id == id)?.Name ?? id;
+            log.Record(context, "sensors", "sensor.card", form.Same ? $"Set what the cards of every sensor like {name} show" : $"Set what the card of {name} shows");
+            return Results.Ok(sensors.View());
+        });
+
         app.MapPost("/api/sensors/gather", (GatherForm form, HttpContext context, Sensors sensors, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.SensorsAlerts) is { } refused)
@@ -2251,6 +2297,8 @@ public static class SensorsApi
 public sealed record PauseForm(bool Paused, int? Minutes = null, bool Dependents = false);
 
 public sealed record MoveForm(string? Group);
+
+public sealed record CardForm(List<string>? Keys, bool Same);
 
 public sealed record GatherForm(bool On, int? Secs);
 

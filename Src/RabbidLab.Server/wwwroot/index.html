@@ -1269,11 +1269,17 @@
     </header>
     <section class="sn-body">
       <div id="sn-fbar" hidden></div>
+      <!-- Down the left as Devices has it: the sensors by state and by kind (a pick is the filter bar's State or Sensor type chip), and the gear's tools (sensors.js). -->
+      <div class="lp-dir sn-dir">
+      <nav class="dnav lists lp-nav sn-nav" id="sn-nav" aria-label="Sensors" hidden></nav>
+      <div class="lp-main">
       <div id="sn-list" data-skel="tiles:6"></div>
       <div class="ln-empty" id="sn-empty" hidden><span class="big-ic ember"><svg><use href="#i-activity"/></svg></span>
         <div><b>No sensors yet</b><span>A sensor runs a check on a schedule: ping, an open port, a web page, a DNS name or a certificate. <span data-app>Rabbid Lab</span> sends an alert when a sensor stays down.</span></div>
         <button type="button" class="primary" id="sn-add-first" data-can="sensors.edit"><svg><use href="#i-plus"/></svg>Add a sensor</button></div>
       <p class="hint problem" id="sn-problem" hidden></p>
+      </div>
+      </div>
     </section>
   </section>
 
@@ -2175,19 +2181,14 @@
 </dialog>
 
 <!-- One sensor: how it is, its last hour, and what happened to it. -->
-<dialog class="dialog wide" id="sview-dialog" aria-labelledby="sv-title">
-  <h2 id="sv-title"></h2>
-  <p class="dialog-lead" id="sv-what"></p>
-  <div class="sv-deps" id="sv-deps" hidden></div>
-  <div class="sv-now" id="sv-now"><span class="big-ic"><svg><use href="#i-activity"/></svg></span><div><b id="sv-state"></b><span id="sv-note"></span></div></div>
-  <div class="sv-stats"><div><b id="sv-ms"></b><span>Response time</span></div><div><b id="sv-up24"></b><span>Uptime (24 hours)</span></div><div><b id="sv-up7"></b><span>Uptime (7 days)</span></div></div>
-  <div class="sv-chart"><h3>Response time (last hour)</h3><div id="sv-line"></div></div>
-  <div class="rows sv-events" id="sv-events"></div>
+<!-- One sensor in a window: its name and state along the top with one Actions and the ×, its parts down the left as the side panel lists them, the one open at the right (sensors.js). -->
+<dialog class="dialog sv-win" id="sview-dialog" aria-labelledby="sv-title">
+  <header class="sv-top"><div class="sv-name"><h2 id="sv-title"></h2><p id="sv-what"></p></div>
+    <span class="sv-acts-at"><button type="button" class="small" id="sv-acts" aria-haspopup="menu" aria-expanded="false" data-can="sensors.edit sensors.alerts">Actions<svg class="chev"><use href="#i-chevron-down"/></svg></button>
+      <div class="sv-menu" id="sv-menu" role="menu" hidden></div></span>
+    <button type="button" class="icon" id="sv-close" aria-label="Close"><svg><use href="#i-x"/></svg></button></header>
+  <div class="sv-split"><nav class="sv-nav" id="sv-nav" aria-label="Sensor"></nav><div class="sv-pane" id="sv-pane"></div></div>
   <p class="hint problem" id="sv-problem" hidden></p>
-  <div class="dialog-foot"><button type="button" class="sv-test" id="sv-test" data-can="sensors.alerts"><svg><use href="#i-bell"/></svg>Send a test alert</button>
-    <span class="sv-pause-at"><button type="button" class="sv-pause" id="sv-pause" data-can="sensors.edit" aria-haspopup="menu" aria-expanded="false">Pause</button>
-      <span class="sv-menu" id="sv-menu" role="menu" hidden></span></span><button type="button" id="sv-check" data-can="sensors.edit">Check now</button><span class="grow"></span>
-    <button type="button" id="sv-change" data-can="sensors.edit">Edit</button><button type="button" class="primary" id="sv-close">Close</button></div>
 </dialog>
 
 

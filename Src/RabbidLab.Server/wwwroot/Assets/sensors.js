@@ -139,6 +139,8 @@
       { key: 'state', label: 'State', w: 110, on: true, filter: true, get: (s) => STATE_ORDER[s.status] ?? 9, word: (s) => WORD[s.status] || s.status, cell: CELL.state },
       // Each group is its own table, so this column exists for the filter bar's Group chip (page order, No group last) and is off unless picked.
       { key: 'group', label: 'Group', w: 130, filter: true, get: (s) => (s.group ? groups.indexOf(s.group) : groups.length), word: (s) => s.group || NO_GROUP },
+      // The kinds down the left are this column's chip.
+      { key: 'kind', label: 'Sensor type', w: 130, filter: true, get: (s) => KIND[s.kind] || s.kind, cell: (s) => `<span>${esc(KIND[s.kind] || s.kind)}</span>` },
       { key: 'name', label: 'Sensor', w: 200, fixed: true, get: (s) => s.name, cell: CELL.name },
       { key: 'check', label: 'Check', w: 110, on: true, filter: true, get: (s) => check(s), word: (s) => check(s), cell: CELL.check },
       { key: 'where', label: 'Address', w: 170, on: true, get: (s) => where(s), cell: CELL.where },
@@ -220,9 +222,17 @@
       : p.key === 'battery' ? t.replace(' %', '%')
       : p.key === 'uptime' ? t.replace(/^Up /, '') : t;
   };
+  // What its card shows: the parts picked in its window, in that order, or else the first four (health only when it's all there is).
+  const CARD_HOLDS = 4;
+  const onCard = (s) => {
+    const parts = s.parts || [];
+    const picked = Array.isArray(s.card) ? s.card.map((k) => parts.find((p) => p.key === k)).filter(Boolean) : [];
+    return picked.length || (Array.isArray(s.card) && !s.card.length) ? picked : (parts.length > 1 ? parts.filter((p) => p.key !== 'health') : parts).slice(0, CARD_HOLDS);
+  };
   const cells = (s) => {
-    const parts = s.parts.length > 1 ? s.parts.filter((p) => p.key !== 'health') : s.parts;
-    return `<span class="sn-cells">${parts.slice(0, 4).map((p) => `<span class="${esc(p.state)}" title="${esc(`${p.name}: ${p.now}`)}"><small>${esc(p.key === 'power' && s.kind === 'snmp' ? 'Power' : LABEL[p.key] || p.name)}</small><b>${esc(brief(s, p))}</b></span>`).join('')}</span>`;
+    const parts = onCard(s);
+    if (!parts.length) return quiet('Nothing picked for its card');
+    return `<span class="sn-cells">${parts.map((p) => `<span class="${esc(p.state)}" title="${esc(`${p.name}: ${p.now}`)}"><small>${esc(p.key === 'power' && s.kind === 'snmp' ? 'Power' : LABEL[p.key] || p.name)}</small><b>${esc(brief(s, p))}</b></span>`).join('')}</span>`;
   };
   // What's left, as a bar: days on a certificate (of 90) or free space on a drive.
   const left = (s) => {
@@ -243,8 +253,37 @@
     + `<span class="sn-main"><span class="sn-title"><b>${esc(s.name)}</b>${TAG[s.status] ? `<em>${TAG[s.status]}</em>` : ''}</span>`
     + `<small>${esc(said(s))}</small><span class="sn-foot">${foot(s)}</span></span></button></div>`;
 
+  // Down the left as Devices has it: Sensors with its views set in under it (every one, each state, each kind it has), then the gear's tools. A view is the filter bar's State or Sensor type chip.
+  const SIDE_STATES = [['Up', ''], ['Warning', 'amber'], ['Down', 'red'], ['Paused', '']];
+  const drawNav = () => {
+    const nav = $('sn-nav');
+    nav.hidden = !sensors.length;
+    if (!sensors.length) return;
+    const st = bar().picked('state');
+    const kd = bar().picked('kind');
+    const n = (test) => sensors.filter(test).length;
+    const line = (key, label, count, tone, on) => `<a href="#sensors" data-sn-side="${esc(key)}"${on ? ' aria-current="page"' : ''}><span class="nm">${esc(label)}</span><small class="${count && tone ? `tone ${tone}` : ''}">${count}</small></a>`;
+    const kinds = Object.keys(KIND).filter((k) => sensors.some((s) => s.kind === k));
+    const tool = (href, ic, label) => `<a href="${href}">${svg(ic)}<span>${label}</span></a>`;
+    const tools2 = [can('sensors.alerts') ? tool('#settings/alerts', 'alert', 'Alert rules') + tool('#settings/notifications', 'bell', 'Notifications') : '', can('sensors.edit') ? tool('#settings/sensors', 'key', 'Saved credentials') : ''].join('');
+    nav.innerHTML = `<p class="rail-label">Browse</p><a href="#sensors" data-sn-side="all" aria-current="page">${svg('activity')}<span>Sensors</span><small>${sensors.length}</small></a>`
+      + `<div class="dkids">${line('all', 'All sensors', sensors.length, '', !st.length && !kd.length)}`
+      + SIDE_STATES.map(([w, tone]) => line(`state:${w}`, w, n((s) => WORD[s.status] === w), tone, !kd.length && st.length === 1 && st[0] === w)).join('')
+      + (kinds.length > 1 ? `<i></i>${kinds.map((k) => line(`kind:${KIND[k]}`, KIND[k], n((s) => s.kind === k), '', !st.length && kd.length === 1 && kd[0] === KIND[k])).join('')}` : '')
+      + `</div>${tools2 ? `<p class="rail-label">Tools</p>${tools2}` : ''}`;
+  };
+  $('sn-nav').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-sn-side]');
+    if (!a) return;
+    e.preventDefault();
+    const [chip, value] = a.dataset.snSide.split(':');
+    bar().pick('state', chip === 'state' ? [value] : []);
+    bar().pick('kind', chip === 'kind' ? [value] : []);
+  });
+
   const draw = () => {
     drawHero();
+    drawNav();
     $('sn-tools').classList.toggle('bare', !sensors.length && !groups.length); // only the gear: the empty card has Add
     $('sn-fbar').hidden = !sensors.length;
     $('sn-view').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view));
@@ -338,11 +377,15 @@
     draw();
   });
 
-  // --- One sensor: its state and history ---
+  // --- One sensor, in a window: its name and state along the top with one Actions and the ×, its parts down the left (what it reports, how it is doing, about it, its card), the one open at the right ---
 
-  let showing = null; // the sensor in the dialog
+  let showing = null; // the sensor in the window
+  let shown = null; // its answer: uptime and events
+  let svTab = ''; // the part open; '' for the first
   const EVENT = { down: ['Down', 's-down'], up: ['Up', 's-up'], warn: ['Warning', 's-warn'], email: ['Alert sent', 's-new'], problem: ['Alert failed', 's-down'],
     pause: ['Paused', 's-paused'], resume: ['Resumed', 's-new'] };
+  const EVERY = { 30: 'Every 30 seconds', 60: 'Every minute', 300: 'Every 5 minutes', 3600: 'Every hour' };
+  const PART_TONE = { warn: 'amber', bad: 'red' };
   // What depends on a sensor, directly or through others.
   const behindOf = (id) => {
     const found = [];
@@ -356,48 +399,110 @@
     }
     return found;
   };
-  const fill = (d) => {
-    const s = d.sensor;
-    showing = s;
+  // How full or how many, for a bar: a percentage it says, the free share of a drive, or so many of so many.
+  const pctOf = (p) => {
+    const t = p.now || '';
+    const free = [...t.matchAll(/(\d+) % free/g)].pop();
+    const lead = /^(\d+(?:\.\d+)?) ?%/.exec(t);
+    const of = /^(\d+) of (\d+)/.exec(t);
+    return free ? Number(free[1]) : lead ? Math.min(100, Number(lead[1])) : of && Number(of[2]) ? Math.round((100 * of[1]) / of[2]) : null;
+  };
+  const worst = (parts) => (parts.some((p) => p.state === 'bad') ? 'bad' : parts.some((p) => p.state === 'warn') ? 'warn' : '');
+  // Its parts down the left: what it reports and its card only for a sensor that reports parts.
+  const svParts = (s) => [
+    ...(s.parts?.length ? [['reads', 'activity', 'What it reports', s.parts.length, PART_TONE[worst(s.parts)] || '']] : []),
+    ['now', 'history', 'Status', '', ''],
+    ['about', 'info', 'About it', '', ''],
+    ...(s.parts?.length ? [['card', 'view-tiles', 'On its card', `${onCard(s).length} of ${CARD_HOLDS}`, '']] : []),
+  ];
+  const svRow = (p, end = '') => {
+    const pct = pctOf(p);
+    return `<div class="sv-row ${esc(p.state)}"><em>${esc(p.name)}</em>${pct == null ? '<span></span>' : `<span class="sn-meter"><i data-pct="${Math.max(2, Math.round(pct))}"></i></span>`}`
+      + `<b title="${esc(p.now)}">${esc(p.now)}</b>${end}</div>`;
+  };
+  // How it is doing: what it waits on and what waits on it, its state, its numbers, the last hour and what happened.
+  const svStatus = (s, d) => {
     const a = s.alert;
-    $('sv-title').textContent = s.name;
-    $('sv-what').textContent = `${check(s)} · ${where(s)} · every ${{ 30: '30 seconds', 60: 'minute', 300: '5 minutes', 3600: 'hour' }[s.every] || `${s.every} s`} · ${a.after < 0 ? 'no alerts' : `${typeOf(s.type)?.name || 'alert'}: ${alertShort(a).toLowerCase()}`}`;
-    // What it waits on, and what waits on it.
     const mine = sensors.filter((x) => x.dependsOn === s.id).map((x) => x.name);
     const above = sensors.find((x) => x.id === s.dependsOn);
-    $('sv-deps').hidden = !mine.length && !above;
-    $('sv-deps').innerHTML = (above ? `<p>${svg('link')}<span>Depends on <b>${esc(above.name)}</b>. While that sensor is down, this one shows as Unreachable and does not alert.</span></p>` : '')
+    const deps = (above ? `<p>${svg('link')}<span>Depends on <b>${esc(above.name)}</b>. While that sensor is down, this one shows as Unreachable and does not alert.</span></p>` : '')
       + (mine.length ? `<p>${svg('link')}<span><b>${esc(and(mine))}</b> depend${mine.length === 1 ? 's' : ''} on this sensor. While this sensor is down, ${mine.length === 1 ? 'that sensor does' : 'those sensors do'} not alert.</span></p>` : '');
-    $('sv-now').className = `sv-now s-${s.status}`;
-    $('sv-state').textContent = s.status === 'down' ? `Down for ${s.since ? long(s.since) : 'a moment'}` : s.status === 'wait' ? `Unreachable (${s.waits} is down)`
+    const state = s.status === 'down' ? `Down for ${s.since ? long(s.since) : 'a moment'}` : s.status === 'wait' ? `Unreachable (${s.waits} is down)`
       : s.status === 'up' ? `Up${s.since ? ` for ${long(s.since)}` : ''}` : s.status === 'warn' ? 'Needs attention'
         : s.status === 'paused' ? (s.pausedUntil ? `Paused until ${clock(s.pausedUntil)}` : 'Paused') : 'Not checked yet';
     const alerted = s.status !== 'down' ? '' : d.alerted ? `Alert sent ${R.when(d.alerted)}` : a.after < 0 ? 'Alerts are disabled' : a.after ? `Alerts after ${a.after === 60 ? '1 hour' : `${a.after} minutes`} down` : 'Alerts immediately';
-    $('sv-note').textContent = s.status === 'paused' ? `Checks and alerts are paused.${s.pausedUntil ? ' Resumes automatically.' : ''}`
+    const note = s.status === 'paused' ? `Checks and alerts are paused.${s.pausedUntil ? ' Resumes automatically.' : ''}`
       : s.status === 'wait' ? `${s.note || 'No response'}. No alert is sent while ${s.waits} is down. If this sensor is still down when ${s.waits} is back up, an alert is sent then.`
         : `${[s.note, s.checked ? `Last checked ${short(s.checked)} ago` : '', alerted].filter(Boolean).join('. ')}.`;
-    $('sv-ms').textContent = s.status === 'up' || s.status === 'warn' ? (s.kind === 'cert' ? days(s.note) : s.ms == null ? '-' : ms(s.ms)) : '-';
-    $('sv-up24').textContent = percent(d.up24) || '-';
-    $('sv-up7').textContent = percent(d.up7) || '-';
-    $('sv-line').innerHTML = line(s.recent, s.status);
-    $('sv-events').hidden = !d.events.length;
-    $('sv-events').innerHTML = d.events.slice(0, 40).map((e) => `<div class="row still ${(EVENT[e.what] || ['', ''])[1]}"><i></i><time>${esc(R.when(e.at))}</time>`
-      + `<span class="t"><b>${esc((EVENT[e.what] || [e.what])[0])}</b><span>${esc(e.text)}</span></span></div>`).join('');
-    $('sv-pause').innerHTML = s.paused ? 'Resume' : `Pause${svg('right')}`;
-    $('sv-pause').classList.toggle('menu-btn', !s.paused);
-    shut();
-    paint($('sv-line'));
+    const took = s.status === 'up' || s.status === 'warn' ? (s.kind === 'cert' ? days(s.note) : s.ms == null ? '-' : ms(s.ms)) : '-';
+    return (deps ? `<div class="sv-deps">${deps}</div>` : '')
+      + `<div class="sv-now s-${esc(s.status)}"><span class="big-ic">${svg('activity')}</span><div><b>${esc(state)}</b><span>${esc(note)}</span></div></div>`
+      + `<div class="sv-stats"><div><b>${esc(took)}</b><span>Response time</span></div><div><b>${esc(percent(d.up24) || '-')}</b><span>Uptime (24 hours)</span></div><div><b>${esc(percent(d.up7) || '-')}</b><span>Uptime (7 days)</span></div></div>`
+      + `<div class="sv-chart"><h3>Response time (last hour)</h3>${line(s.recent, s.status)}</div>`
+      + (d.events.length ? `<div class="rows sv-events">${d.events.slice(0, 40).map((e) => `<div class="row still ${(EVENT[e.what] || ['', ''])[1]}"><i></i><time>${esc(R.when(e.at))}</time>`
+        + `<span class="t"><b>${esc((EVENT[e.what] || [e.what])[0])}</b><span>${esc(e.text)}</span></span></div>`).join('')}</div>` : '');
+  };
+  const svAbout = (s) => {
+    const a = s.alert;
+    const above = sensors.find((x) => x.id === s.dependsOn);
+    const rows = [['Check', check(s)], ['Address', where(s)], ['Checked', EVERY[s.every] || `Every ${s.every} seconds`],
+      ['Alerts', a.after < 0 ? 'No alerts' : `${typeOf(s.type)?.name || 'Alert'}, ${alertShort(a).toLowerCase()}`], above && ['Depends on', above.name],
+      ['Group', s.group || NO_GROUP], s.tags?.length && ['Tags', s.tags.join(', ')], s.checked && ['Last checked', `${long(s.checked)} ago`]].filter(Boolean);
+    return `<ul class="does sv-does">${rows.map(([k, v]) => `<li><b>${esc(k)}</b><span>${esc(v)}</span></li>`).join('')}</ul>`;
+  };
+  // Its card: the four places in order, each with its arrows and its cross; under them the rest, each with Put on its card. Its card as the page shows it beside them.
+  const svCard = (s) => {
+    const on = onCard(s);
+    const may = can('sensors.edit');
+    const rest = (s.parts || []).filter((p) => !on.includes(p));
+    const place = (p, i) => (!p ? `<div class="sv-place free"><i>${i + 1}</i><em>Empty</em></div>`
+      : `<div class="sv-place ${esc(p.state)}"><i>${i + 1}</i><em>${esc(p.name)}</em><b title="${esc(p.now)}">${esc(brief(s, p))}</b>${!may ? '' : '<span class="sv-place-do">'
+        + `<button type="button" class="icon" data-sv-move="${esc(p.key)}" data-by="-1" aria-label="Move up" data-tip="Move up"${i ? '' : ' disabled'}>${svg('chevron-up')}</button>`
+        + `<button type="button" class="icon" data-sv-move="${esc(p.key)}" data-by="1" aria-label="Move down" data-tip="Move down"${i < on.length - 1 ? '' : ' disabled'}>${svg('chevron-down')}</button>`
+        + `<button type="button" class="icon" data-sv-off="${esc(p.key)}" aria-label="Take off its card" data-tip="Take off its card">${svg('x')}</button></span>`}</div>`);
+    const full = on.length >= CARD_HOLDS;
+    const kin = sensors.filter((x) => x.kind === s.kind).length;
+    return `<div class="sv-cardpane"><div><p class="sv-rule"><span>On its card, in this order</span></p>${Array.from({ length: CARD_HOLDS }, (x, i) => place(on[i], i)).join('')}`
+      + `<p class="sv-rule"><span>Everything else it reports</span></p>${rest.map((p) => svRow(p, !may ? '' : `<button type="button" class="small" data-sv-on="${esc(p.key)}"${full ? ' disabled' : ''}>Put on its card</button>`)).join('')
+        || '<p class="hint">All of it is on its card.</p>'}${may && full && rest.length ? `<p class="hint">A card shows ${CARD_HOLDS}. Take one off to put another on.</p>` : ''}</div>`
+      + `<div class="sv-cardside"><p class="sv-cap">Its card on the page</p><div class="ltiles sn-tiles sv-prev" inert>${card(s)}</div>`
+      + (may && kin > 1 ? `<button type="button" class="small" data-sv-same>Same for every ${esc(KIND[s.kind] || s.kind)} sensor</button>` : '') + '</div></div>';
+  };
+  const svDraw = () => {
+    const s = showing;
+    const parts = svParts(s);
+    const was = $('sv-pane').dataset.tab;
+    if (!parts.some(([k]) => k === svTab)) [[svTab]] = parts;
+    $('sv-title').textContent = s.name;
+    $('sv-what').innerHTML = `<i class="sv-dot s-${esc(s.status)}"></i><span>${esc([WORD[s.status] || s.status, check(s), where(s), s.checked ? `Checked ${short(s.checked)} ago` : ''].filter(Boolean).join(' · '))}</span>`;
+    $('sv-nav').innerHTML = parts.map(([k, ic, label, n, tone]) => `<button type="button" data-sv-tab="${k}" aria-current="${k === svTab}">${svg(ic)}<span>${esc(label)}</span>`
+      + `${n === '' ? '' : `<small${tone ? ` class="tone ${tone}"` : ''}>${esc(String(n))}</small>`}</button>`).join('');
+    const top = was === svTab ? $('sv-pane').scrollTop : 0;
+    $('sv-pane').dataset.tab = svTab;
+    $('sv-pane').innerHTML = `<h3 class="sv-h">${esc(parts.find(([k]) => k === svTab)[2])}</h3>`
+      + (svTab === 'reads' ? `<div class="sv-rows">${s.parts.map((p) => svRow(p)).join('')}</div>` : svTab === 'about' ? svAbout(s) : svTab === 'card' ? svCard(s) : svStatus(s, shown));
+    $('sv-pane').scrollTop = top;
+    paint($('sv-pane'));
+  };
+  const shutMenu = () => {
+    $('sv-menu').hidden = true;
+    $('sv-acts').setAttribute('aria-expanded', 'false');
   };
   const open = async (id) => {
     say('sv-problem', '');
     try {
-      fill(await R.get(`/api/sensors/${encodeURIComponent(id)}`));
+      const d = await R.get(`/api/sensors/${encodeURIComponent(id)}`);
+      if (showing?.id !== d.sensor.id) svTab = '';
+      showing = d.sensor;
+      shown = d;
+      shutMenu();
+      svDraw();
       if (!$('sview-dialog').open) $('sview-dialog').showModal();
     } catch (err) {
       say('sn-problem', err.message);
     }
   };
-  // Pause and Check now answer with every sensor; the dialog then reads its own again.
+  // Pause and Check now answer with every sensor; the window then reads its own again.
   const act = async (path, body) => {
     if (!showing) return;
     const id = showing.id;
@@ -409,53 +514,29 @@
       say('sv-problem', err.message);
     }
   };
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest('#page-sensors [data-open]');
-    if (!b) return;
-    e.preventDefault();
-    open(b.dataset.open);
-  });
-  $('sv-close').addEventListener('click', () => $('sview-dialog').close());
-  // Pause asks for how long, showing when each option would end; dependents can be paused with it. A paused sensor just resumes.
-  const shut = () => {
-    $('sv-menu').hidden = true;
-    $('sv-pause').setAttribute('aria-expanded', 'false');
-  };
-  $('sv-pause').addEventListener('click', () => {
-    if (showing.paused) return act('pause', { paused: false });
-    if (!$('sv-menu').hidden) return shut();
-    const t = Date.now();
-    const eight = new Date();
-    eight.setDate(eight.getDate() + 1);
-    eight.setHours(8, 0, 0, 0);
-    const deps = behindOf(showing.id).filter((x) => x.status !== 'paused');
-    $('sv-menu').innerHTML = `<span class="sv-menu-h">Pause ${esc(showing.name)}</span>`
-      + [[15, 'For 15 minutes'], [60, 'For 1 hour'], [240, 'For 4 hours'], [Math.ceil((eight - t) / 60000), 'Until 8:00 AM tomorrow', eight], [0, 'Until resumed']]
-        .map(([m, text, end]) => `<button type="button" role="menuitem" data-mins="${m}">${text}${m ? `<small>${esc(clock(end || t + m * 60000))}</small>` : ''}</button>`).join('')
-      + (deps.length ? `<label class="sv-menu-all"><input type="checkbox" id="sv-menu-deps" checked> Also pause ${deps.length === 1 ? 'the dependent sensor' : `${deps.length} dependent sensors`}</label>` : '');
-    $('sv-menu').hidden = false;
-    $('sv-pause').setAttribute('aria-expanded', 'true');
-    $('sv-menu').querySelector('button')?.focus();
-  });
-  $('sv-menu').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-mins]');
-    if (!b) return;
-    const minutes = Number(b.dataset.mins) || null;
-    const dependents = !!$('sv-menu-deps')?.checked;
-    shut();
-    act('pause', { paused: true, minutes, dependents });
-  });
-  $('sview-dialog').addEventListener('click', (e) => { if (!$('sv-menu').hidden && !e.target.closest('.sv-pause-at')) shut(); });
-  $('sview-dialog').addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || $('sv-menu').hidden) return;
-    e.preventDefault(); // closes the menu, not the dialog
-    shut();
-    $('sv-pause').focus();
-  });
-  // Send a test alert: this sensor's real alert, marked as a test, to its channels. The toast says where it went.
-  $('sv-test').addEventListener('click', async () => {
+  // What its card shows: changed here and on the page at once, then saved. With same, every sensor of its kind shows the same, where it reports them.
+  const cardTo = async (keys, same = false) => {
     const id = showing.id;
-    R.doing($('sv-test'), 'Sending');
+    const kind = showing.kind;
+    for (const x of [showing, ...sensors.filter((y) => y.id === id || (same && y.kind === kind))]) x.card = [...keys];
+    svDraw();
+    draw();
+    try {
+      take(await R.send(`/api/sensors/${encodeURIComponent(id)}/card`, { keys, same }));
+      say('sv-problem', '');
+      if (same) R.toast('Cards changed.', `Every ${KIND[kind] || kind} sensor shows the same, where it reports them.`);
+    } catch (err) {
+      say('sv-problem', err.message);
+      await refresh();
+      showing = sensors.find((x) => x.id === id) || showing;
+    }
+    draw();
+    if ($('sview-dialog').open && showing.id === id) svDraw();
+  };
+  // Send a test alert: this sensor's real alert, marked as a test, to its channels. The toast says where it went.
+  const testAlert = async () => {
+    const id = showing.id;
+    R.doing($('sv-acts'), 'Sending');
     try {
       const r = await R.send(`/api/sensors/${encodeURIComponent(id)}/test`, {});
       if (r.went.length) R.toast('Test alert sent.', `Sent to ${and(r.went)}.${r.failed.length ? ` ${r.failed.join(' ')}` : ''}`, { tone: r.failed.length ? 'warn' : '' });
@@ -464,16 +545,99 @@
     } catch (err) {
       R.toast('Could not send the test alert.', err.message, { tone: 'warn' });
     }
-    R.doing($('sv-test'));
+    R.doing($('sv-acts'));
+  };
+  // Actions: Check now, Pause or Resume, Send a test alert and Edit, as this person may.
+  const menuItem = (k, ic, label, end = '') => `<button type="button" role="menuitem" data-sv-do="${k}">${svg(ic)}<span>${label}</span>${end}</button>`;
+  const openMenu = () => {
+    const s = showing;
+    $('sv-menu').innerHTML = [can('sensors.edit') ? menuItem('check', 'refresh', 'Check now') : '',
+      can('sensors.edit') ? (s.paused ? menuItem('resume', 'play', 'Resume') : menuItem('pause', 'pause', 'Pause', svg('right', 'go'))) : '',
+      can('sensors.alerts') ? menuItem('test', 'bell', 'Send a test alert') : '',
+      can('sensors.edit') ? `<hr>${menuItem('edit', 'edit', 'Edit')}` : ''].join('');
+    $('sv-menu').hidden = false;
+    $('sv-acts').setAttribute('aria-expanded', 'true');
+    $('sv-menu').querySelector('button')?.focus();
+  };
+  // Pause asks for how long, showing when each option would end; dependents can be paused with it.
+  const pauseMenu = () => {
+    const t = Date.now();
+    const eight = new Date();
+    eight.setDate(eight.getDate() + 1);
+    eight.setHours(8, 0, 0, 0);
+    const deps = behindOf(showing.id).filter((x) => x.status !== 'paused');
+    $('sv-menu').innerHTML = `<span class="sv-menu-h">Pause ${esc(showing.name)}</span>`
+      + [[15, 'For 15 minutes'], [60, 'For 1 hour'], [240, 'For 4 hours'], [Math.ceil((eight - t) / 60000), 'Until 8:00 AM tomorrow', eight], [0, 'Until resumed']]
+        .map(([m, text, end]) => `<button type="button" role="menuitem" data-mins="${m}"><span>${text}</span>${m ? `<small>${esc(clock(end || t + m * 60000))}</small>` : ''}</button>`).join('')
+      + (deps.length ? `<label class="sv-menu-all"><input type="checkbox" id="sv-menu-deps" checked> Also pause ${deps.length === 1 ? 'the dependent sensor' : `${deps.length} dependent sensors`}</label>` : '');
+    $('sv-menu').querySelector('button')?.focus();
+  };
+  $('sv-menu').addEventListener('click', async (e) => {
+    const m = e.target.closest('[data-mins]');
+    if (m) {
+      const minutes = Number(m.dataset.mins) || null;
+      const dependents = !!$('sv-menu-deps')?.checked;
+      shutMenu();
+      act('pause', { paused: true, minutes, dependents });
+      return;
+    }
+    const b = e.target.closest('[data-sv-do]');
+    if (!b) return;
+    const what = b.dataset.svDo;
+    if (what === 'pause') return pauseMenu();
+    shutMenu();
+    if (what === 'resume') act('pause', { paused: false });
+    if (what === 'test') testAlert();
+    if (what === 'edit') {
+      $('sview-dialog').close();
+      edit(showing);
+    }
+    if (what === 'check') {
+      R.doing($('sv-acts'), 'Checking');
+      await act('check', {});
+      R.doing($('sv-acts'));
+    }
   });
-  $('sv-check').addEventListener('click', async () => {
-    R.doing($('sv-check'), 'Checking');
-    await act('check', {});
-    R.doing($('sv-check'));
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('#page-sensors [data-open]');
+    if (!b) return;
+    e.preventDefault();
+    open(b.dataset.open);
   });
-  $('sv-change').addEventListener('click', () => {
-    $('sview-dialog').close();
-    edit(showing);
+  $('sview-dialog').addEventListener('click', (e) => {
+    const t = e.target;
+    if (t.closest('#sv-close')) return $('sview-dialog').close();
+    if (t.closest('#sv-acts')) return $('sv-menu').hidden ? openMenu() : shutMenu();
+    if (!$('sv-menu').hidden && t.isConnected && !t.closest('#sv-menu')) shutMenu(); // a line of the menu redrawn under the click (Pause's times) keeps it open
+    const tab = t.closest('[data-sv-tab]');
+    if (tab) {
+      svTab = tab.dataset.svTab;
+      return svDraw();
+    }
+    const keys = onCard(showing).map((p) => p.key);
+    const mv = t.closest('[data-sv-move]');
+    if (mv) {
+      const i = keys.indexOf(mv.dataset.svMove);
+      const j = i + Number(mv.dataset.by);
+      if (i < 0 || j < 0 || j >= keys.length) return;
+      [keys[i], keys[j]] = [keys[j], keys[i]];
+      return cardTo(keys);
+    }
+    const off = t.closest('[data-sv-off]');
+    if (off) return cardTo(keys.filter((k) => k !== off.dataset.svOff));
+    const on = t.closest('[data-sv-on]');
+    if (on && keys.length < CARD_HOLDS) return cardTo([...keys, on.dataset.svOn]);
+    if (t.closest('[data-sv-same]')) cardTo(keys, true);
+  });
+  $('sview-dialog').addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || $('sv-menu').hidden) return;
+    e.preventDefault(); // closes the menu, not the window
+    shutMenu();
+    $('sv-acts').focus();
+  });
+  $('sview-dialog').addEventListener('close', () => {
+    shutMenu();
+    svTab = '';
   });
 
   // --- Add or edit one: the kinds of check down the left, the selected one's fields beside them ---
