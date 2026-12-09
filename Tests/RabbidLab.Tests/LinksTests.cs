@@ -345,6 +345,42 @@ public sealed class LinksTests : IDisposable
     }
 
     [Fact]
+    public async Task Each_person_keeps_their_own_view_and_board_sizes_and_a_deleted_link_leaves_them()
+    {
+        var admin = await app.SignedIn();
+        var nas = (await Json(await admin.PostAsJsonAsync("/api/links", new { url = "https://nas" }))).GetProperty("id").GetString();
+        var router = (await Json(await admin.PostAsJsonAsync("/api/links", new { url = "https://router" }))).GetProperty("id").GetString();
+        (await admin.PostAsJsonAsync("/api/accounts", new { username = "viewer", password = "viewer password" })).EnsureSuccessStatusCode();
+        var viewer = app.Page();
+        (await viewer.PostAsJsonAsync("/api/signin", new { username = "viewer", password = "viewer password" })).EnsureSuccessStatusCode();
+        var start = (await Json(await admin.GetAsync("/api/links"))).GetProperty("layout");
+        var revision = (await Json(await admin.GetAsync("/api/links"))).GetProperty("revision").GetInt32();
+
+        (await admin.PostAsJsonAsync("/api/links/layout", new { view = "board" })).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync("/api/links/layout", new { id = nas, size = "b" })).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync("/api/links/layout", new { id = router, size = "w" })).EnsureSuccessStatusCode();
+        var noView = await admin.PostAsJsonAsync("/api/links/layout", new { view = "rows" });
+        var noSize = await admin.PostAsJsonAsync("/api/links/layout", new { id = nas, size = "huge" });
+        var noLink = await admin.PostAsJsonAsync("/api/links/layout", new { id = "nothing", size = "w" });
+        (await admin.PostAsJsonAsync("/api/links/layout", new { id = router, size = "s" })).EnsureSuccessStatusCode();
+        var mine = await Json(await admin.GetAsync("/api/links"));
+        var theirs = (await Json(await viewer.GetAsync("/api/links"))).GetProperty("layout");
+        (await admin.PostAsJsonAsync($"/api/links/{nas}/delete", new { })).EnsureSuccessStatusCode();
+        var after = (await Json(await admin.GetAsync("/api/links"))).GetProperty("layout");
+
+        Assert.Equal("panels", start.GetProperty("view").GetString());
+        Assert.Equal("board", mine.GetProperty("layout").GetProperty("view").GetString());
+        Assert.Equal("b", mine.GetProperty("layout").GetProperty("sizes").GetProperty(nas!).GetString());
+        Assert.False(mine.GetProperty("layout").GetProperty("sizes").TryGetProperty(router!, out _)); // small isn't kept
+        Assert.Equal(revision, mine.GetProperty("revision").GetInt32()); // a layout is no change to the links
+        Assert.Equal(HttpStatusCode.BadRequest, noView.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, noSize.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, noLink.StatusCode);
+        Assert.Equal("panels", theirs.GetProperty("view").GetString()); // only for the one who changed it
+        Assert.Empty(after.GetProperty("sizes").EnumerateObject());
+    }
+
+    [Fact]
     public void Every_change_to_the_links_moves_the_revision_on_so_open_pages_read_them_again()
     {
         var links = app.Services.GetRequiredService<Links>();

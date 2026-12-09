@@ -1,5 +1,9 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.524', [
+    'Links: six new views in place of Rows, Tiles, Links and Icons: Panels, No boxes, Big logos, Pictures, Board and Folders. One view button opens them, each with a small picture of your own links that way, and your view is kept with your account.',
+    'On the Board, Arrange beside a group makes each link small, wide or big. In Folders, a group opens over the page as a window of big logos. Big logos shows the links you opened lately first, and with a search typed, Enter opens the first link it leaves.',
+  ]],
   ['1.1.523', [
     'Roles: Permissions has a sentence of what the role can do, a find box, and each area with a level (No access, View only or Everything). An area opens on its permissions, each with its own switch. Changes wait in a bar at the foot until Save changes. No Edit button first.',
     'New role opens a window: start from a blank role, a template (Help desk, IT staff, Read-only or Everything) or a copy of a role, then name it and change anything before Create role. Copy role opens the same window.',
@@ -1707,6 +1711,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.524': ['2026-12-09', 'feature', 'Links: six new views, one button to pick them', 'linkviews.jpg'],
   '1.1.523': ['2026-12-08', 'feature', 'Roles: levels for each area, and New role from a template', 'newrole.jpg'],
   '1.1.522': ['2026-12-08', 'feature', 'Sensors: a list down the left, and pick what a card shows', 'sensorcard.jpg'],
   '1.1.521': ['2026-12-08', 'feature', 'The side panel as a flyout', 'flyout.jpg'],

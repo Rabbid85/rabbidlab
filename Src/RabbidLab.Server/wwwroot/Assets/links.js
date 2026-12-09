@@ -20,7 +20,21 @@
   let ip = ''; // the IP shown on the tile: looked up from the address, never typed
   let lookRun = 0; // the newest read: an older one's answer is dropped
   let timer = null;
-  let view = ['grid', 'links', 'icons'].includes(stored('rabbidlab.links.view')) ? stored('rabbidlab.links.view') : 'cards'; // tiles, rows, plain links or icons
+  // The six views, each person's own and kept on the server so it follows them: [key, name, icon, what it is].
+  const VIEWS = [
+    ['panels', 'Panels', 'view-tiles', 'Each group a panel, its links as tiles.'],
+    ['plain', 'No boxes', 'view-list', 'No boxes: the logo, the name and the address.'],
+    ['logos', 'Big logos', 'view-icons', 'Big logos, the ones you opened lately first.'],
+    ['pictures', 'Pictures', 'browser', 'A picture of each page.'],
+    ['board', 'Board', 'columns', 'Small, wide and big, as you arrange them.'],
+    ['folders', 'Folders', 'box', 'A folder for each group.'],
+  ];
+  const viewOf = (k) => VIEWS.find(([v]) => v === k) || VIEWS[0];
+  let view = 'panels';
+  let sizes = {}; // on the board: each link's size, w (wide) or b (big); small isn't kept
+  let arranging = null; // the group whose sizes are being changed on the board
+  let folder = null; // the group whose folder is open
+  let looking = 0; // view and size changes on their way to the server: until they land, a read doesn't undo them
 
   const NO_ICON = 'none'; // a link's icon when it's to show none at all; with no icon saved it shows its first letter
   const own = (l) => !!l.icon && l.icon !== NO_ICON; // it has a picture
@@ -43,34 +57,15 @@
     + `${svg(l.owner ? 'user' : 'shield')}${esc(whoWords(l))}</i>`);
   const shownNow = () => links.filter((l) => !hidden.has(l.id)); // what this person has on their page: hidden ones don't count
 
-  // --- Tiles, by group ---
+  // --- The links, by group ---
 
-  const dot = (l) => {
-    const s = states[l.id];
-    // The grid says it in words beside the dot (data-now), and keeps the column where a link isn't checked.
-    if (!/^https?:/i.test(l.url)) return view === 'grid' ? '<i class="lstate none"></i>' : '';
-    if (!s) return '<i class="lstate" title="Checking…" data-now="Checking…"></i>';
-    if (s.up) return `<i class="lstate up" title="Up · Responded in ${s.ms} ms" data-now="${s.ms} ms"></i>`;
-    const since = s.since ? new Date(s.since).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
-    // Amber until it has been quiet for as long as the settings say.
-    const why = s.why ? `: ${esc(s.why)}` : '';
-    return s.down ? `<i class="lstate down" title="Down · No response${since ? ` since ${since}` : ''}${why}" data-now="Down"></i>`
-      : `<i class="lstate late" title="Not responding${why} · Retrying. Marked down after ${span(checks.downAfter)}" data-now="Not responding"></i>`;
-  };
-  const span = (s) => (s < 60 ? `${s} seconds` : s === 60 ? 'a minute' : `${s / 60} minutes`);
+  const span =(s) => (s < 60 ? `${s} seconds` : s === 60 ? 'a minute' : `${s / 60} minutes`);
   // In select mode: a tick on each link, ticked or not. None on a link that isn't a web address.
   const tick = (l) => (!ticking() ? '' : tickable(l) ? `<span class="lw-tick">${svg('check')}</span>` : '');
   const tickClass = (l) => (!ticking() ? '' : !tickable(l) ? ' lw-off' : picking ? (picks.has(l.id) ? ' lw-on' : '') : ticked.has(l.id) ? ` lw-on${l.sensor ? ' lw-was' : ''}` : '');
-  // A watched link: a small eye beside its dot.
-  const eye = (l) => (l.sensor && !ticking() ? `<span class="lw-eye" title="Watched. Sends an alert when down.">${svg('eye')}</span>` : '');
   // The eye beside the pencil hides a link from this person's page, or shows a hidden one again.
   const hideBtn = (l) => (ticking() ? '' : `<button type="button" class="icon ledit lhide" data-hide="${esc(l.id)}" data-tip="${hidden.has(l.id) ? 'Show it again' : 'Hide from your links'}" aria-label="${hidden.has(l.id) ? 'Show' : 'Hide'} ${esc(l.name)}">${svg(hidden.has(l.id) ? 'eye' : 'eye-off')}</button>`);
-  const tile = (l) => `<div class="ltile${states[l.id]?.down ? ' down' : ''}${hidden.has(l.id) ? ' lhidden' : ''}${tickClass(l)}" data-id="${esc(l.id)}"${can('links.edit') && !ticking() ? ` draggable="true" data-drag="${esc(l.id)}"` : ''}>${tick(l)}<a class="lgo" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" draggable="false">`
-    + (l.icon === NO_ICON ? (view === 'grid' ? '<span class="lic gap"></span>' : '') : `<span class="lic${l.icon ? '' : ' letter'}" data-color="${colour(l.name)}">${pic(l)}</span>`)
-    + `<span class="lt"><b>${whoChip(l) ? `<span class="lnm">${esc(l.name)}</span>${whoChip(l)}` : esc(l.name)}</b>${l.description ? `<span>${esc(l.description)}</span>` : ''}`
-    + `<code>${esc(l.address && l.address !== host(l.url) ? `${l.address} · ${host(l.url)}` : host(l.url))}</code></span></a>`
-    + `${eye(l)}${dot(l)}${hideBtn(l)}${changes(l) && !ticking() ? `<button type="button" class="icon ledit" data-edit="${esc(l.id)}" aria-label="Edit ${esc(l.name)}">${svg('edit')}</button>` : ''}</div>`;
-  // What a card shows under its address: up to four figures, picked in Edit on the card itself, the same on every card and kept in this browser, as the view is.
+  // The figures a big link on the board shows, and the cards while ticking: up to four, picked in Edit on the card itself, the same everywhere and kept in this browser.
   const FIGS = [['answer', 'Answer time'], ['opened', 'Last opened'], ['times', 'Opened this week'], ['who', 'Who sees it'], ['where', 'Where'], ['week', 'This week'], ['cert', 'Certificate']];
   const MOST_FIGS = 4;
   const START_FIGS = ['answer', 'opened', 'who'];
@@ -128,7 +123,7 @@
     const [v, label, tone, tip] = figure(k, l);
     return `<span class="lfig${tone ? ` ${tone}` : ''}"${tip ? ` data-tip="${esc(tip)}"` : ''}><b>${esc(v)}</b><small>${label}</small></span>`;
   }).join('');
-  // Tiles view: a card per link. Logo, name with Watched beside it, address under it (the description when you point at the name); then its figures, split by thin lines.
+  // While ticking links (Select, Watch): a card per link. Logo, name with Watched beside it, address under it (the description when you point at the name); then its figures, split by thin lines.
   const card = (l) => {
     const s = states[l.id];
     return `<div class="ltile lcard${s?.down ? ' down' : s && !s.up && checked(l) ? ' late' : ''}${hidden.has(l.id) ? ' lhidden' : ''}${tickClass(l)}" data-id="${esc(l.id)}"${can('links.edit') && !ticking() ? ` draggable="true" data-drag="${esc(l.id)}"` : ''}>${tick(l)}`
@@ -139,23 +134,131 @@
       + (figures.length ? `<span class="lfigs" data-n="${figures.length}">${figCells(l, figures)}</span>` : '') + '</a>'
       + `${hideBtn(l)}${changes(l) && !ticking() ? `<button type="button" class="icon ledit" data-edit="${esc(l.id)}" aria-label="Edit ${esc(l.name)}">${svg('edit')}</button>` : ''}</div>`;
   };
-  // Rows keep the tile; every other view that shows tiles (Tiles, and ticking links to watch) shows the card.
-  const piece = (l) => (view === 'grid' ? tile(l) : card(l));
-  // The Links and Icons views: a dot only when a link isn't answering.
-  const off = (l) => (states[l.id] && !states[l.id].up ? (states[l.id].down ? 'down' : 'late') : '');
   const face = (l, cls) => `<span class="${cls}${l.icon && l.icon !== NO_ICON ? '' : ' letter'}" data-color="${colour(l.name)}">${l.icon === NO_ICON ? '' : pic(l)}</span>`;
-  // Dragged to another place or group, like the tiles, for people who may change links.
+  // Dragged to another place or group, for people who may change links.
   const drag = (l) => (can('links.edit') ? ` draggable="true" data-drag="${esc(l.id)}"` : '');
-  // Links: one line each, the name and then its address.
-  const plain = (l) => `<a class="lx-link${off(l) ? ` ${off(l)}` : ''}" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.description || l.name)}"${drag(l)}>`
-    + `${face(l, 'lx-ic')}<span class="lx-name">${esc(l.name)}</span><span class="lx-host">${esc(host(l.url))}</span>${off(l) ? `<i class="lx-dot ${off(l)}"></i>` : ''}</a>`;
-  // Icons: a square with the name under it, like a home screen.
-  const launch = (l) => `<a class="lapp${off(l) ? ` ${off(l)}` : ''}" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(`${l.name} · ${host(l.url)}`)}"${drag(l)}>`
-    + `${face(l, 'lapp-sq')}${off(l) ? `<i class="lx-dot ${off(l)}"></i>` : ''}<span class="lapp-n">${esc(l.name)}</span></a>`;
-  const body = (list) => (ticking() ? `<div class="ltiles${view === 'grid' ? ' lrows' : ' lcards'}">${list.map(piece).join('')}</div>` // ticking works on tiles
-    : view === 'links' ? `<div class="lx">${list.map(plain).join('')}</div>`
-    : view === 'icons' ? `<div class="lapps">${list.map(launch).join('')}</div>`
-      : `<div class="ltiles${view === 'grid' ? ' lrows' : ' lcards'}">${list.map(piece).join('')}</div>`);
+
+  // --- The six views ---
+
+  // A group's icon, from what its name says it holds.
+  const GICONS = [[/stream|media|movie|\btv\b|video|music/i, 'monitor'], [/idrac|\bilo\b|ipmi|\bbmc\b/i, 'server'], [/network|wi-?fi|router|switch|firewall|unifi/i, 'org'],
+    [/server|storage|\bnas\b|backup|host/i, 'disk'], [/home|smart|\biot\b|camera/i, 'plug'], [/tool|util/i, 'wrench']];
+  const gicon = (g) => GICONS.find(([re]) => re.test(g))?.[1] || 'link';
+  // A link's light: up, not responding, down or still checking; none for an address that isn't checked. Its hint says it in words.
+  const toneOf = (l) => (!checked(l) ? 'none' : !states[l.id] ? 'wait' : states[l.id].up ? 'up' : states[l.id].down ? 'down' : 'late');
+  const light = (l) => {
+    if (toneOf(l) === 'none') return '';
+    const [said, , , tip] = figure('answer', l);
+    return `<i class="lv-dot ${toneOf(l)}" data-tip="${esc(tip || said)}"></i>`;
+  };
+  // A watched link's alarm: amber while on, red and blinking once it went off.
+  const lamp = (l) => (!l.sensor ? '' : states[l.id]?.down ? '<i class="lv-lamp ringing" data-tip="Alerting"></i>' : '<i class="lv-lamp" data-tip="Alarm on"></i>');
+  // Under a name: the address, or how long it has been down.
+  const downFor = (l) => {
+    const since = states[l.id]?.since;
+    const m = since ? Math.max(1, Math.round((Date.now() - Date.parse(since)) / 60000)) : 0;
+    return m >= 120 ? `Down ${Math.floor(m / 60)} h` : m ? `Down ${m} min` : 'Down';
+  };
+  const addr = (l) => (states[l.id]?.down ? downFor(l) : host(l.url));
+  // When this person last opened it from here.
+  const openedWhen = (l) => {
+    const o = opened[l.id];
+    if (!o) return '';
+    const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(o.last).setHours(0, 0, 0, 0)) / 864e5);
+    return days <= 0 ? `today, ${at(o.last)}` : days === 1 ? 'yesterday' : days < 7 ? `${days} days ago` : days < 14 ? 'last week'
+      : new Date(o.last).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  };
+  const openedWords = (l) => (opened[l.id] ? `Opened ${openedWhen(l)}` : 'Never opened');
+  // Hide and Edit at the top right of a link when it's pointed at; words where there is room.
+  const toolsOf = (l, words = false) => {
+    const back = hidden.has(l.id);
+    return `<span class="lv-tools"><button type="button" data-hide="${esc(l.id)}"${words ? '' : ` data-tip="${back ? 'Show it again' : 'Hide from your links'}"`} aria-label="${back ? 'Show' : 'Hide'} ${esc(l.name)}">`
+      + `${words ? (back ? 'Show' : 'Hide') : svg(back ? 'eye' : 'eye-off')}</button>`
+      + (changes(l) ? `<button type="button" data-edit="${esc(l.id)}" data-tip="Edit the link" aria-label="Edit ${esc(l.name)}">${svg('edit')}</button>` : '') + '</span>';
+  };
+  const shell = (l, cls, inner, move = true) => `<div class="lv-card ${cls}${toneOf(l) === 'down' ? ' down' : toneOf(l) === 'late' ? ' late' : ''}${hidden.has(l.id) ? ' lhidden' : ''}" data-id="${esc(l.id)}"${move ? drag(l) : ''}>${inner}</div>`;
+  const go = (l, inner, cls = '') => `<a class="lv-go${cls}" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" draggable="false">${inner}</a>`;
+  // Pictures: the page drawn from what it is (a streaming site, a sign-in page in the lab, or a page out on the internet) in its site's colour, which tint() takes from its icon.
+  const STREAM = /netflix|hulu|disney|max\.com|hbo|plex|jellyfin|emby|youtube|twitch|spotify|primevideo|peacock|paramount|crunchyroll|tubi|sling|directv|espn/i;
+  const shot = (l) => {
+    const kind = STREAM.test(l.url) ? 'stream' : inLab(l) ? 'signin' : 'page';
+    const page = kind === 'stream' ? '<span class="lv-posters"><i></i><i></i><i></i><i></i><i></i></span>'
+      : kind === 'signin' ? '<i class="lv-field"></i><i class="lv-field"></i><i class="lv-btn"></i>' : '<i class="lv-line"></i><i class="lv-line short"></i><i class="lv-line"></i>';
+    return `<span class="lv-shot ${kind}" data-color="${colour(l.name)}" data-tint="${esc(l.id)}"><i class="lv-chrome"><u></u><u></u><u></u><em>${esc(host(l.url))}</em></i>`
+      + `<span class="lv-pg">${l.icon === NO_ICON ? '' : face(l, 'lv-slogo')}${page}</span></span>`;
+  };
+  const SIZE = { s: 'Small', w: 'Wide', b: 'Big' };
+  const CARDS = {
+    // Panels, like Dashy: each group a panel, its links tiles in it, the logo over the name and the address.
+    panels: (l) => shell(l, 'lv-tile', go(l, `${light(l)}${lamp(l)}${face(l, 'lv-ico')}<b>${esc(l.name)}</b><small>${esc(addr(l))}</small>`) + toolsOf(l)),
+    // No boxes, like Mafl: the logo in its own square, the name with its light, what it is, and the address in the accent colour.
+    plain: (l) => shell(l, 'lv-free', go(l, `${face(l, 'lv-ico')}<span class="lv-txt"><b><span>${esc(l.name)}</span>${light(l)}${l.sensor ? `<em class="lv-tag">${toneOf(l) === 'down' ? 'Alerting' : 'Alarm on'}</em>` : ''}${whoChip(l)}</b>`
+      + `${l.description ? `<small>${esc(l.description)}</small>` : ''}<code>${esc(addr(l))}</code></span>`) + toolsOf(l, true)),
+    // Big logos, like My Apps: the logo with its light on the corner, the name under it.
+    logos: (l) => shell(l, 'lv-app', go(l, `<span class="lv-big">${face(l, 'lv-ico')}${light(l)}${lamp(l)}</span><b>${esc(l.name)}</b>`) + toolsOf(l)),
+    // Pictures, like Linkwarden: a picture of the page over its name, its address and when you last opened it.
+    pictures: (l) => shell(l, 'lv-pic', go(l, `${shot(l)}<span class="lv-pinfo"><span class="lv-ptop"><b>${esc(l.name)}</b>${light(l)}${lamp(l)}</span><code>${esc(addr(l))}</code><small>${openedWords(l)}</small></span>`) + toolsOf(l)),
+    // The board, like Homarr: small is the logo and name, wide adds what it is and the address, big adds the card's figures. While its group is arranged, a press changes its size.
+    board: (l) => {
+      const z = sizes[l.id] || 's';
+      const inner = `<span class="lv-bhead">${face(l, 'lv-ico')}${light(l)}${lamp(l)}</span><b>${esc(l.name)}</b>`
+        + (z === 's' ? '' : `${l.description ? `<small>${esc(l.description)}</small>` : ''}<code>${esc(addr(l))}</code>`)
+        + (z === 'b' && figures.length ? `<span class="lfigs" data-n="${figures.length}">${figCells(l, figures)}</span>` : '');
+      return arranging === (l.group || '')
+        ? shell(l, `lv-bento ${z} arr`, `<button type="button" class="lv-bgo" data-size="${esc(l.id)}" aria-label="${esc(l.name)}: ${SIZE[z]}. Press to change its size.">${inner}<span class="lv-zchip">${SIZE[z]}</span></button>`, false)
+        : shell(l, `lv-bento ${z}`, go(l, inner) + toolsOf(l));
+    },
+  };
+  // Big logos: the links opened lately, once, over the groups.
+  const recent = (list) => {
+    const got = list.filter((l) => opened[l.id]).sort((a, b) => Date.parse(opened[b.id].last) - Date.parse(opened[a.id].last)).slice(0, 6);
+    return !got.length ? '' : `<section class="lv-recent"><p class="lv-rh">Opened lately</p><div class="lv-rrow">${got.map((l) => `<a class="lv-go lv-rapp" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" draggable="false" data-id="${esc(l.id)}">`
+      + `${face(l, 'lv-ico')}<span><b>${esc(l.name)}</b><small>${esc(openedWhen(l).replace(/^./, (c) => c.toUpperCase()))}</small></span></a>`).join('')}</div></section>`;
+  };
+  // Folders, like an iPhone's: one for each group with its first nine logos, and a red count when some are down. Pressed, it opens over the page.
+  const folders = (by) => `<div class="lv-flist">${by.filter(([, list]) => list.length).map(([g, list]) => {
+    const dn = list.filter((l) => states[l.id]?.down).length;
+    return `<button type="button" class="lv-folder${dn ? ' down' : ''}" data-folder="${esc(g)}"><span class="lv-fgrid">${list.slice(0, 9).map((l) => face(l, `lv-mini${states[l.id]?.down ? ' down' : ''}`)).join('')}</span>`
+      + `${dn ? `<em class="lv-fbad">${dn}</em>` : ''}<b>${esc(g || NO_GROUP)}</b><small>${list.length} ${list.length === 1 ? 'link' : 'links'}${dn ? `, ${dn} down` : ''}</small></button>`;
+  }).join('')}</div>`;
+  // While ticking, the cards; otherwise the view's own (an open folder shows big logos).
+  const body = (list) => (ticking() ? `<div class="ltiles lcards">${list.map(card).join('')}</div>` : `<div class="lv-cards">${list.map(CARDS[view === 'folders' ? 'logos' : view]).join('')}</div>`);
+  // A group's heading, with its icon.
+  const headOf = (g, n) => tools.heading(g, n).replace('<h2>', `<h2>${svg(gicon(g))}`);
+
+  // Pictures: each site's colour, from a few pixels of its icon, read once per icon.
+  const tints = new Map();
+  const tintOf = (src) => new Promise((done) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = c.height = 24;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0, 24, 24);
+        const px = g.getImageData(0, 0, 24, 24).data;
+        let [r, gr, b, w] = [0, 0, 0, 0];
+        for (let i = 0; i < px.length; i += 4) {
+          const hi = Math.max(px[i], px[i + 1], px[i + 2]);
+          const lo = Math.min(px[i], px[i + 1], px[i + 2]);
+          if (px[i + 3] < 128 || hi < 30 || lo > 225) continue; // see-through, black or white: not the site's colour
+          const k = (hi - lo) / hi + 0.05; // the brighter colours count most
+          [r, gr, b, w] = [r + px[i] * k, gr + px[i + 1] * k, b + px[i + 2] * k, w + k];
+        }
+        done(w ? `rgb(${Math.round(r / w)} ${Math.round(gr / w)} ${Math.round(b / w)})` : '');
+      } catch {
+        done('');
+      }
+    };
+    img.onerror = () => done('');
+    img.src = src;
+  });
+  const tint = (root) => root.querySelectorAll('[data-tint]').forEach((el) => {
+    const l = links.find((x) => x.id === el.dataset.tint);
+    if (!l || !own(l)) return;
+    if (!tints.has(l.icon)) tints.set(l.icon, tintOf(l.icon));
+    tints.get(l.icon).then((c) => { if (c) el.style.setProperty('--brand', c); });
+  });
 
   // The count and the down dot beside Links in the rail.
   const rail = () => {
@@ -197,10 +300,11 @@
     const picked = bar().picked('group');
     return picked.length === 1 && picked[0] !== NO_GROUP ? picked[0] : '';
   };
+  const shownList = () => links.filter(bar().test()).filter((l) => showHidden || !hidden.has(l.id));
   const draw = () => {
     $('ln-fbar').hidden = !links.length;
     const find = bar().any(); // the filter bar narrows the page
-    const shown = links.filter(bar().test()).filter((l) => showHidden || !hidden.has(l.id));
+    const shown = shownList();
     $('ln-hidden').hidden = !hidden.size;
     $('ln-hidden').setAttribute('aria-pressed', String(showHidden));
     $('ln-hidden').dataset.tip = showHidden ? 'Leave hidden links out' : 'Show the links you hid';
@@ -220,15 +324,24 @@
     // Every group in order, empty ones too unless a search is active. Ungrouped links go last.
     const by = [...groups, ''].map((g) => [g, shown.filter((l) => (l.group || '') === g)])
       .filter(([g, list]) => list.length || (g && !find));
-    $('ln-list').classList.toggle('lx-cols', view === 'links'); // the Links view flows its groups down columns
-    $('ln-list').innerHTML = by.map(([g, list]) => `<section class="lgroup" data-name="${esc(g)}">${groups.length ? tools.heading(g, list.length) : ''}`
-      + (list.length ? body(list)
-        : `<p class="hint lnone">No links in this group yet.${can('links.edit') ? ` <button type="button" class="link" data-addto="${esc(g)}">Add a link</button>` : ''}</p>`)
-      + '</section>').join('')
+    const list = $('ln-list');
+    const fold = view === 'folders' && !ticking();
+    list.classList.remove(...VIEWS.map(([k]) => `lv-${k}`));
+    if (!ticking()) list.classList.add(`lv-${view}`);
+    list.innerHTML = (fold ? (by.some(([, l]) => l.length) ? folders(by) : '')
+      : by.map(([g, ls]) => `<section class="lgroup" data-name="${esc(g)}">${groups.length ? headOf(g, ls.length) : ''}`
+        + (ls.length ? body(ls)
+          : `<p class="hint lnone">No links in this group yet.${can('links.edit') ? ` <button type="button" class="link" data-addto="${esc(g)}">Add a link</button>` : ''}</p>`)
+        + '</section>').join(''))
       || (links.length ? '<p class="hint">No links match the filter.</p>' : '');
-    if (!find) $('ln-list').insertAdjacentHTML('beforeend', tools.out(by.some(([g]) => !g)));
+    if (!find && !fold) list.insertAdjacentHTML('beforeend', tools.out(by.some(([g]) => !g)));
+    if (view === 'logos' && !ticking() && !find) list.insertAdjacentHTML('afterbegin', recent(shown));
+    // Big logos with a search typed: the first link it leaves is lit, and Enter opens it.
+    if (view === 'logos' && !ticking() && searchText()) list.querySelector('.lv-app')?.classList.add('first');
     tools.settle();
-    $('ln-view').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view));
+    drawPick();
+    tint(list);
+    drawFolder();
     $('ln-empty').hidden = links.length > 0 || groups.length > 0;
     $('ln-empty-text').textContent = can('links.edit')
       ? `Add the devices and sites you sign in to every day, such as your router, NAS or iDRACs. Paste an address and ${R.app()} fills in the name, icon and IP address.`
@@ -360,6 +473,10 @@
     hidden = new Set(answer.hidden || []);
     opened = answer.opened || {};
     roleList = answer.roles || roleList;
+    if (answer.layout && !looking) {
+      view = viewOf(answer.layout.view)[0];
+      sizes = answer.layout.sizes || {};
+    }
     if (!hidden.size) showHidden = false;
     document.dispatchEvent(new Event('rabbidlab:links')); // Admin portals shows which are in Links (portals.js)
     if (answer.revision != null) revision = answer.revision;
@@ -410,13 +527,152 @@
     draw();
   });
 
-  // Cards or a grid, remembered in this browser.
-  $('ln-view').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-view]');
-    if (!b) return;
-    view = b.dataset.view;
-    try { localStorage.setItem('rabbidlab.links.view', view); } catch { /* not kept, then */ }
+  // --- The view: one button on the tab line, opening the six, each with a small picture of your own links that way ---
+
+  const drawPick = () => {
+    const [, name, icon] = viewOf(view);
+    const b = $('ln-view');
+    b.querySelector('use').setAttribute('href', `#i-${icon}`);
+    b.querySelector('span').textContent = name;
+    b.setAttribute('aria-label', `View: ${name}`);
+  };
+  // One of your groups drawn in a view, then made small: the one with the most links, or for Folders the first four.
+  const mini = (k) => {
+    const mine = shownNow();
+    const by = [...groups, ''].map((g) => [g, mine.filter((l) => (l.group || '') === g)]).filter(([, ls]) => ls.length);
+    const [g, ls] = by.reduce((a, b) => (b[1].length > a[1].length ? b : a), ['', []]);
+    const inner = k === 'folders' ? folders(by.slice(0, 4))
+      : `<section class="lgroup"><div class="lhead"><h2>${svg(gicon(g))}${esc(g || NO_GROUP)}<small>${ls.length}</small></h2></div><div class="lv-cards">${ls.slice(0, 8).map(CARDS[k]).join('')}</div></section>`;
+    return `<div class="lv-prev" inert aria-hidden="true"><div class="lv-scale lv-${k}">${inner}</div></div>`;
+  };
+  const viewMenu = $('ln-view-menu');
+  viewMenu.addEventListener('beforetoggle', (e) => {
+    $('ln-view').setAttribute('aria-expanded', String(e.newState === 'open'));
+    if (e.newState !== 'open') return;
+    viewMenu.innerHTML = `<div class="lv-list" role="listbox" aria-label="View">${VIEWS.map(([k, name, , line]) => `<div class="lv-opt${view === k ? ' on' : ''}" role="option" tabindex="0" aria-selected="${view === k}" data-lv="${k}">`
+      + `${mini(k)}<span class="lv-words"><b>${name}</b><small>${line}</small></span>${view === k ? svg('check') : '<i></i>'}</div>`).join('')}</div>`;
+    R.paint(viewMenu);
+    tint(viewMenu);
+  });
+  viewMenu.addEventListener('toggle', (e) => {
+    if (e.newState !== 'open') return viewMenu.replaceChildren(); // its pictures go, so nothing else finds their links
+    // Opened from the dock, with the tab line scrolled away: under the dock's button instead.
+    const from = document.querySelector('.dock:not([hidden]) [data-for="ln-view"]');
+    const r = from?.getBoundingClientRect();
+    if (r && $('ln-view').getBoundingClientRect().bottom < r.bottom) {
+      Object.assign(viewMenu.style, { position: 'fixed', inset: 'auto', margin: '0', top: `${r.bottom + 8}px`, left: `${Math.max(8, Math.min(r.left, innerWidth - viewMenu.offsetWidth - 8))}px` });
+    } else viewMenu.removeAttribute('style');
+    viewMenu.querySelector('.lv-opt.on')?.focus();
+  });
+  viewMenu.addEventListener('click', (e) => {
+    const o = e.target.closest('[data-lv]');
+    if (!o) return;
+    viewMenu.hidePopover();
+    setView(o.dataset.lv);
+  });
+  viewMenu.addEventListener('keydown', (e) => {
+    const opts = [...viewMenu.querySelectorAll('[data-lv]')];
+    const i = opts.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      opts[(i + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length].focus();
+    } else if ((e.key === 'Enter' || e.key === ' ') && i >= 0) {
+      e.preventDefault();
+      opts[i].click();
+    }
+  });
+  // The view and the board's sizes go to the server, so they follow this person to any browser. The page has them already.
+  const keepLook = async (change) => {
+    looking++;
+    try {
+      const got = await R.send('/api/links/layout', change);
+      if (--looking === 0 && (got.view !== view || JSON.stringify(got.sizes) !== JSON.stringify(sizes))) {
+        view = got.view;
+        sizes = got.sizes || {};
+        draw();
+      }
+    } catch (err) {
+      looking--;
+      R.toast('Could not keep your layout.', err.message, { tone: 'warn' });
+    }
+  };
+  const setView = (k) => {
+    if (k === view) return;
+    view = k;
+    arranging = null;
+    folder = null;
     draw();
+    R.toast(`${viewOf(k)[1]}.`, 'Your links show this way, kept for you wherever you sign in.');
+    keepLook({ view: k });
+  };
+
+  // The board: Arrange in a group's heading, then a press on a link changes its size, small, wide, big and small again. Done says it's kept.
+  $('ln-list').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-arrange]');
+    if (a) {
+      const g = a.dataset.arrange;
+      const done = arranging === g;
+      arranging = done ? null : g;
+      draw();
+      if (done) R.toast(`${g || NO_GROUP} is arranged.`, 'Only for you: everyone arranges their own page.');
+      return;
+    }
+    const b = e.target.closest('[data-size]');
+    if (!b) return;
+    const id = b.dataset.size;
+    const next = { s: 'w', w: 'b', b: 's' }[sizes[id] || 's'];
+    if (next === 's') delete sizes[id];
+    else sizes[id] = next;
+    draw();
+    $('ln-list').querySelector(`[data-size="${CSS.escape(id)}"]`)?.focus();
+    keepLook({ id, size: next });
+  });
+
+  // Big logos: Enter in the search opens the first link it leaves, as in Raycast.
+  const searchText = () => $('ln-fbar').querySelector('[data-fb="text"]')?.value.trim() || '';
+  $('ln-fbar').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || view !== 'logos' || ticking() || !e.target.matches('[data-fb="text"]') || !searchText()) return;
+    const l = links.find((x) => x.id === $('ln-list').querySelector('.lv-app.first')?.dataset.id);
+    if (!l) return;
+    e.preventDefault();
+    window.open(l.url, '_blank', 'noopener,noreferrer');
+    noteOpen(l);
+  });
+
+  // Folders: a folder opens over the page with its links as big logos; outside it, its cross or Escape closes it. It keeps up while open, as the page does.
+  const fwin = $('ln-folder');
+  const drawFolder = () => {
+    if (folder === null || view !== 'folders' || ticking() || ![...groups, ''].includes(folder)) {
+      folder = null;
+      if (fwin.open) fwin.close();
+      return;
+    }
+    const list = shownList().filter((l) => (l.group || '') === folder);
+    const web = list.filter(checked);
+    const dn = web.filter((l) => states[l.id]?.down).length;
+    const late = web.filter((l) => states[l.id] && !states[l.id].up && !states[l.id].down).length;
+    $('ln-folder-ic').innerHTML = svg(gicon(folder));
+    $('ln-folder-title').textContent = folder || NO_GROUP;
+    $('ln-folder-sub').textContent = `${list.length} ${list.length === 1 ? 'link' : 'links'}${dn ? `, ${dn} down` : late ? `, ${late} not responding` : web.length && web.every((l) => states[l.id]?.up) ? ', all responding' : ''}`;
+    $('ln-folder-all').hidden = list.length < 2;
+    $('ln-folder-all').dataset.openall = folder;
+    $('ln-folder-links').innerHTML = list.length ? `<div class="lv-cards">${list.map(CARDS.logos).join('')}</div>` : '<p class="hint">None of its links match the filter.</p>';
+    R.paint($('ln-folder-links'));
+    if (!fwin.open) fwin.showModal();
+  };
+  $('ln-list').addEventListener('click', (e) => {
+    const f = e.target.closest('[data-folder]');
+    if (!f) return;
+    folder = f.dataset.folder;
+    drawFolder();
+  });
+  fwin.addEventListener('close', () => { folder = null; });
+  fwin.addEventListener('click', (e) => {
+    if (e.target === fwin || e.target.closest('[data-fx]')) return fwin.close();
+    const h = e.target.closest('[data-hide]');
+    if (h) return hide(h.dataset.hide, !hidden.has(h.dataset.hide));
+    const ed = e.target.closest('[data-edit]');
+    if (ed) open(links.find((l) => l.id === ed.dataset.edit));
   });
 
   // Names compared the way people read them: case ignored, esxi2 before esxi10.
@@ -450,8 +706,10 @@
     names: () => groups,
     order: (names) => { groups = names; },
     count: (name) => links.filter((l) => l.group === name).length,
-    // Open all: every link in the group, each in a tab of its own.
-    also: (g, n) => (ticking() ? tickAll(g) : n > 1 ? `<button type="button" class="link lopen" data-openall="${esc(g)}" title="Open every link in this group, each in a new tab">Open all</button>` : ''),
+    // Arrange on the board, and Open all: every link in the group, each in a tab of its own.
+    also: (g, n) => (ticking() ? tickAll(g)
+      : (view === 'board' && n ? `<button type="button" class="link lv-arr${arranging === g ? ' on' : ''}" data-arrange="${esc(g)}">${arranging === g ? 'Done' : 'Arrange'}</button>` : '')
+        + (n > 1 ? `<button type="button" class="link lopen" data-openall="${esc(g)}" title="Open every link in this group, each in a new tab">Open all</button>` : '')),
     places: true, // links keep the order they're dragged into
     move: arrange,
     // Sort: the group's links by name, A to Z or Z to A, saved like a drag.
@@ -499,20 +757,24 @@
     if (!l) return;
     opened[l.id] = { last: new Date().toISOString(), week: (opened[l.id]?.week || 0) + 1 };
     R.send(`/api/links/${encodeURIComponent(l.id)}/opened`, {}).then((got) => { opened[l.id] = got; }, () => { /* the next read has it right */ });
-    if (view !== 'cards' || !figures.some((k) => k === 'opened' || k === 'times')) return;
+    if (view === 'panels' || view === 'plain' || view === 'folders') return; // they don't say when
     clearTimeout(openSoon);
     openSoon = setTimeout(draw, 300);
   };
   const linkOfUrl = (url) => links.find((l) => { try { return new URL(l.url).href === url; } catch { return false; } });
-  ['click', 'auxclick'].forEach((type) => $('ln-list').addEventListener(type, (e) => {
-    const a = e.target.closest('a.lgo, a.lx-link, a.lapp');
-    if (a && (type === 'click' || e.button === 1) && !ticking()) noteOpen(links.find((l) => l.id === a.closest('.ltile[data-id]')?.dataset.id) || linkOfUrl(a.href));
-  }));
-  $('ln-list').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-openall]');
-    if (!b) return;
-    const urls = [...b.closest('.lgroup').querySelectorAll('.lgo')].map((a) => a.href);
-    openAll(urls, urls.length);
+  // The group's links as the page shows them, as the browser writes their addresses.
+  const hrefsOf = (g) => shownList().filter((l) => (l.group || '') === g).map((l) => { try { return new URL(l.url).href; } catch { return l.url; } });
+  [$('ln-list'), fwin].forEach((el) => {
+    ['click', 'auxclick'].forEach((type) => el.addEventListener(type, (e) => {
+      const a = e.target.closest('a.lgo, a.lv-go');
+      if (a && (type === 'click' || e.button === 1) && !ticking()) noteOpen(links.find((l) => l.id === a.closest('[data-id]')?.dataset.id) || linkOfUrl(a.href));
+    }));
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-openall]');
+      if (!b) return;
+      const urls = hrefsOf(b.dataset.openall);
+      openAll(urls, urls.length);
+    });
   });
   $('lopen-go').addEventListener('click', () => openAll(waiting, waiting.length));
   $('lopen-close').addEventListener('click', () => $('lopen-dialog').close());
@@ -556,7 +818,7 @@
   });
   // Import: adds an exported file alongside what is here. Refresh: re-reads every web link's site, four at a time, with the flask on each tile (or over the section in Settings > Links). One run at a time.
   let refreshing = false;
-  const tileOf = (id) => $('ln-list').querySelector(`.ltile[data-id="${CSS.escape(id)}"]`);
+  const tileOf = (id) => $('ln-list').querySelector(`:is(.ltile, .lv-card)[data-id="${CSS.escape(id)}"]`);
   const refreshLinks = async (host, note) => {
     if (refreshing) return;
     const onPage = host === $('ln-list');
@@ -609,9 +871,10 @@
         if (r?.link && at >= 0) links[at] = r.link;
         const now = onPage ? tileOf(l.id) : null;
         if (now && at >= 0) {
-          now.outerHTML = piece(links[at]);
+          now.outerHTML = ticking() ? card(links[at]) : CARDS[view === 'folders' ? 'logos' : view](links[at]);
           const fresh = tileOf(l.id);
           R.paint(fresh);
+          tint(fresh);
           if (r?.changed.length) fresh.classList.add('lfresh');
         } else if (now) R.busy(now, '');
         progress(l.name);

@@ -167,6 +167,88 @@ public sealed class LinkOpens(DataFolder folder, TimeProvider clock)
     }
 }
 
+/// <summary>How one person lays out Links: the view, and the size of each link on the board (w wide, b big; small isn't kept).</summary>
+public sealed class LinkLayout
+{
+    public string? View { get; set; }
+    public Dictionary<string, string> Sizes { get; set; } = [];
+}
+
+public sealed class LinkLayoutsFile
+{
+    /// <summary>By person (UserKeys.PersonOf).</summary>
+    public Dictionary<string, LinkLayout> People { get; set; } = [];
+}
+
+/// <summary>A change to your own layout: the view, or one link's size on the board.</summary>
+public sealed record LinkLayoutForm(string? View, string? Id, string? Size);
+
+/// <summary>Each person's Links view and board sizes (link-looks.json), so they follow them to any browser. Apart from links.json, so a change never makes open pages read the links again.</summary>
+public sealed class LinkLayouts(DataFolder folder)
+{
+    public const string Start = "panels";
+    public static readonly IReadOnlySet<string> Views = new HashSet<string> { "panels", "plain", "logos", "pictures", "board", "folders" };
+    private static readonly IReadOnlySet<string> Sizes = new HashSet<string> { "s", "w", "b" };
+    private readonly JsonFile<LinkLayoutsFile> file = folder.Json<LinkLayoutsFile>("link-layouts.json", new(JsonSerializerDefaults.Web));
+
+    /// <summary>This person's view and sizes; the panels and every link small until they change them.</summary>
+    public object Of(string person)
+    {
+        lock (file.Gate)
+        {
+            return Said(file.Read().People.GetValueOrDefault(person));
+        }
+    }
+
+    /// <summary>Sets the view, or one link's size. A size is only for a link this person sees (known).</summary>
+    public object Set(string person, LinkLayoutForm form, Func<string, bool> known)
+    {
+        if (form.View is { } view && !Views.Contains(view))
+        {
+            throw new ToolProblem("That is not a view Links has.");
+        }
+        if (form.Id is { } id && (form.Size is not { } size || !Sizes.Contains(size) || !known(id)))
+        {
+            throw new ToolProblem("Link not found, or not a size a link can be.");
+        }
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            var had = f.People.GetValueOrDefault(person);
+            var look = new LinkLayout { View = form.View ?? had?.View, Sizes = new(had?.Sizes ?? []) };
+            if (form.Id is { } link)
+            {
+                look.Sizes.Remove(link);
+                if (form.Size != "s")
+                {
+                    look.Sizes[link] = form.Size!;
+                }
+            }
+            look.Sizes = look.Sizes.Where(p => known(p.Key)).ToDictionary(p => p.Key, p => p.Value); // links since deleted go
+            f.People = new(f.People) { [person] = look };
+            file.Save(f);
+            return Said(look);
+        }
+    }
+
+    /// <summary>Forgets a link that was deleted, for everyone.</summary>
+    public void Forget(string id)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            if (!f.People.Values.Any(p => p.Sizes.ContainsKey(id)))
+            {
+                return;
+            }
+            f.People = f.People.ToDictionary(p => p.Key, p => new LinkLayout { View = p.Value.View, Sizes = p.Value.Sizes.Where(s => s.Key != id).ToDictionary(s => s.Key, s => s.Value) });
+            file.Save(f);
+        }
+    }
+
+    private static object Said(LinkLayout? look) => new { view = look?.View is { } v && Views.Contains(v) ? v : Start, sizes = look?.Sizes ?? [] };
+}
+
 /// <summary>What the page gets: each link's state, seconds until the next poll, Revision, which bumps whenever the links change, and when the last check ran, how long it took (ms) and when the next is due.</summary>
 public sealed record LinkStates(Dictionary<string, LinkState> States, int Next, int Revision, DateTime? Checked = null, int Took = 0, DateTime? Due = null);
 
@@ -1743,6 +1825,25 @@ public static class LinksApi
                 : Results.NotFound(new { error = "Link not found. It may have been deleted." });
         });
 
+        // Your own layout of Links: the view, or a link's size on the board. Only for you, and not logged.
+        app.MapPost("/api/links/layout", (LinkLayoutForm form, HttpContext context, Links links, LinkLayouts looks) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.LinksView) is { } refused)
+            {
+                return refused;
+            }
+            var v = ViewerOf(context);
+            var seen = links.All().Where(v.Sees).Select(l => l.Id).ToHashSet();
+            try
+            {
+                return Results.Ok(looks.Set(v.Person, form, seen.Contains));
+            }
+            catch (ToolProblem e)
+            {
+                return Results.BadRequest(new { error = e.Message });
+            }
+        });
+
         app.MapPost("/api/links", (LinkForm form, HttpContext context, Links links, Sensors sensors, ActivityLog log, SettingsStore settings) => Save(null, form, context, links, sensors, log, settings));
 
         app.MapPost("/api/links/{id}", (string id, LinkForm form, HttpContext context, Links links, Sensors sensors, ActivityLog log, SettingsStore settings) => Save(id, form, context, links, sensors, log, settings));
@@ -1813,7 +1914,7 @@ public static class LinksApi
         });
 
         // Someone's own link is theirs to delete, even once their roles no longer let them add one.
-        app.MapPost("/api/links/{id}/delete", (string id, HttpContext context, Links links, Sensors sensors, LinkOpens opens, ActivityLog log) =>
+        app.MapPost("/api/links/{id}/delete", (string id, HttpContext context, Links links, Sensors sensors, LinkOpens opens, LinkLayouts looks, ActivityLog log) =>
         {
             var v = ViewerOf(context);
             if (links.All().FirstOrDefault(l => l.Id == id) is not { } link || !v.Sees(link))
@@ -1830,6 +1931,7 @@ public static class LinksApi
             }
             log.Record(context, "links", "link.delete", gone.Owner is null ? $"Deleted {gone.Name} from Links" : "Deleted a link of their own from Links");
             opens.Forget(gone.Id);
+            looks.Forget(gone.Id);
             // The sensor that watched it was made for it, and goes with it.
             if (gone.Sensor is { } watcher && sensors.Delete(watcher) is { } sensor)
             {
@@ -1891,6 +1993,7 @@ public static class LinksApi
             revision = links.Revision,
             hidden = links.HiddenOf(v.Person),
             opened = context.RequestServices.GetRequiredService<LinkOpens>().Of(v.Person),
+            layout = context.RequestServices.GetRequiredService<LinkLayouts>().Of(v.Person),
             me = v.Person,
             roles = context.RequestServices.GetRequiredService<Roles>().Snapshot().Roles.Where(r => r.Id is not (Roles.Admin or Roles.User)).Select(r => new { id = r.Id, name = r.Name, color = r.Color }),
         };

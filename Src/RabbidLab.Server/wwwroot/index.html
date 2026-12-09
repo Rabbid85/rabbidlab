@@ -1176,7 +1176,9 @@
         <button type="button" class="cmd tl-quiet" id="ln-select" data-can="links.edit links.own" data-tip="Change several links" aria-label="Select links to change"><svg><use href="#i-check"/></svg><span>Select</span></button>
         <!-- The links someone hid from their own page: pressed, they show faint, each with its eye to bring it back. -->
         <button type="button" class="cmd tl-quiet" id="ln-hidden" aria-pressed="false" data-tip="Show the links you hid" aria-label="Show the links you hid" hidden><svg><use href="#i-eye-off"/></svg><span>Hidden</span><small id="ln-hidden-n"></small></button>
-        <div class="vswitch" id="ln-view" role="group" aria-label="View"><button type="button" data-view="grid" data-tip="Rows" aria-label="Rows"><svg><use href="#i-view-rows"/></svg></button><button type="button" data-view="cards" data-tip="Tiles" aria-label="Tiles"><svg><use href="#i-view-tiles"/></svg></button><button type="button" data-view="links" data-tip="Links" aria-label="Links"><svg><use href="#i-view-list"/></svg></button><button type="button" data-view="icons" data-tip="Icons" aria-label="Icons"><svg><use href="#i-view-icons"/></svg></button></div>
+        <!-- The view: one button, the view you're on; it opens the six, each with a small picture of your own links that way (links.js). -->
+        <button type="button" class="cmd lv-pick" id="ln-view" popovertarget="ln-view-menu" aria-haspopup="listbox" aria-expanded="false" aria-label="View: Panels"><svg><use href="#i-view-tiles"/></svg><span>Panels</span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+        <div class="gear-menu lv-menu" id="ln-view-menu" popover></div>
         <button type="button" class="cmd-gear" id="ln-checks" data-can="links.edit" data-tip="Settings and more" aria-label="Links settings, icons, export and import" popovertarget="ln-gear-menu"><svg><use href="#i-gear"/></svg></button>
         <div class="gear-menu" id="ln-gear-menu" popover>
           <div class="am-links"><a class="am-link" href="#settings/links"><svg><use href="#i-gear"/></svg>Links settings</a></div>
@@ -2224,6 +2226,16 @@
 </dialog>
 
 <!-- Open all, when the browser stopped some of the tabs: how to allow them, and the rest opened from here. -->
+<!-- Links in the Folders view: a group's folder, open over the page with its links as big logos (links.js). -->
+<dialog class="dialog lv-fwin" id="ln-folder" aria-labelledby="ln-folder-title">
+  <div class="lv-fin">
+    <div class="lv-fhead"><span id="ln-folder-ic"></span><h2 id="ln-folder-title"></h2><p id="ln-folder-sub"></p>
+      <button type="button" class="link lopen" id="ln-folder-all">Open all</button>
+      <button type="button" class="icon" data-fx aria-label="Close" data-tip="Close"><svg><use href="#i-x"/></svg></button></div>
+    <div id="ln-folder-links"></div>
+  </div>
+</dialog>
+
 <dialog class="dialog" id="lopen-dialog" aria-labelledby="lopen-title">
   <h2 id="lopen-title"></h2>
   <p class="dialog-lead">The browser opens only one tab per click until pop-ups are allowed for this site. Allow pop-ups for this console once, and Open all then opens every link in a group at once.</p>

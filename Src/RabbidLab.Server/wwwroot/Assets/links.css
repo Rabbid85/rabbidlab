@@ -39,10 +39,6 @@
 .lt b { color: var(--title); font-size: 14.5px; font-weight: 650; }
 .lt span { color: var(--muted); font-size: 12.5px; }
 .lt code { margin-top: 2px; color: #6D7290; font: 11.5px Consolas, "Cascadia Mono", monospace; }
-.lstate { position: absolute; top: 14px; right: 14px; width: 8px; height: 8px; border-radius: 50%; background: #3A3E55; }
-.lstate.up { background: var(--ok); box-shadow: 0 0 0 3px rgba(95, 212, 160, .12); }
-.lstate.late { background: var(--amber); box-shadow: 0 0 0 3px rgba(242, 190, 107, .14); }
-.lstate.down { background: var(--red); box-shadow: 0 0 0 3px rgba(255, 107, 125, .14); }
 .ledit { position: absolute; right: 6px; bottom: 6px; opacity: 0; }
 .ltile:hover .ledit, .ledit:focus-visible { opacity: 1; }
 .ln-empty > div { flex: 1; }
@@ -70,36 +66,6 @@
 .ltile.drop-before::before, .ltile.drop-after::after { content: ""; position: absolute; top: 4px; bottom: 4px; width: 3px; border-radius: 3px; background: var(--accent-soft); }
 .ltile.drop-before::before { left: -7px; }
 .ltile.drop-after::after { right: -7px; }
-/* Grid view: one row per link, each its own card: icon, name over detail, then address and status. */
-.ltiles.lrows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-.lrows .ltile { display: flex; align-items: center; border-radius: 10px; }
-.lrows .ltile:hover { background: #151826; transform: none; }
-.lrows .lgo { flex: 1; min-width: 0; min-height: 54px; gap: 14px; padding: 8px 14px; }
-.lrows .lic { width: 34px; height: 34px; border-radius: 9px; }
-.lrows .lic img { width: 24px; height: 24px; }
-.lrows .lic.letter b { font-size: 16px; }
-.lrows .lic.gap { visibility: hidden; }
-.lrows .lt { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) 250px; grid-template-areas: "name addr" "about addr"; align-items: center; column-gap: 18px; }
-.lrows .lt b { grid-area: name; }
-.lrows .lt span { grid-area: about; }
-.lrows .lt code { grid-area: addr; margin: 0; font-size: 12px; }
-.lrows .lstate { position: static; display: flex; flex: none; align-items: center; gap: 8px; width: 112px; height: auto; border-radius: 0; background: none; box-shadow: none;
-  color: var(--muted); font-size: 12.5px; font-style: normal; white-space: nowrap; }
-.lrows .lstate::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #3A3E55; }
-.lrows .lstate::after { content: attr(data-now); }
-.lrows .lstate.up::before { background: var(--ok); box-shadow: 0 0 0 3px rgba(95, 212, 160, .12); }
-.lrows .lstate.late::before { background: var(--amber); }
-.lrows .lstate.down { color: var(--red); }
-.lrows .lstate.down::before { background: var(--red); }
-.lrows .lstate.none::before { display: none; }
-.lrows .ledit { position: static; flex: none; margin-right: 10px; }
-.lrows .ltile.drop-before::before, .lrows .ltile.drop-after::after { top: auto; right: 8px; bottom: auto; left: 8px; width: auto; height: 3px; }
-.lrows .ltile.drop-before::before { top: -5px; }
-.lrows .ltile.drop-after::after { bottom: -5px; }
-@media (max-width: 800px) {
-  .lrows .lt { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "about"; }
-  .lrows .lt code { display: none; }
-}
 /* Open all, beside a group's name: there on hover, like its tools. */
 .lhead .lopen { padding: 2px 6px; opacity: 0; color: var(--accent-soft); font-size: 12px; transition: opacity .12s; }
 .lgroup:hover .lopen, .lopen:focus-visible, .lgroup.hot .lopen { opacity: 1; }
@@ -165,48 +131,11 @@
 .ltile.lfresh { animation: lfresh 1.8s ease-out; }
 @keyframes lfresh { from { border-color: var(--accent-line); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); } }
 .hint.ln-done { margin: -6px 0 14px; }
-/* Links view: one line per link, the name then its address, the groups flowing down columns. */
-#ln-list.lx-cols { columns: 3 330px; column-gap: 40px; }
-#ln-list.lx-cols .lgroup { break-inside: avoid; }
-.lx { display: grid; }
-.lx-link { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0 -8px; padding: 5px 8px; border-radius: 8px; }
-.lx-link:hover { background: #151827; text-decoration: none; }
+/* A link's small square in Admin portals' list (portals.js). */
 .lx-ic { display: grid; flex: none; place-items: center; width: 22px; height: 22px; overflow: hidden; border-radius: 6px; }
 .lx-ic img { width: 20px; height: 20px; object-fit: contain; }
 .lx-ic.letter { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
 .lx-ic.letter b { font: 750 12px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
-.lx-name { flex: none; max-width: 62%; overflow: hidden; color: var(--title); font-size: 14.5px; font-weight: 650; white-space: nowrap; text-overflow: ellipsis; }
-.lx-host { min-width: 0; overflow: hidden; color: #6D7290; font: 11.5px Consolas, "Cascadia Mono", monospace; white-space: nowrap; text-overflow: ellipsis; }
-.lx-dot { flex: none; width: 7px; height: 7px; margin-left: auto; border-radius: 50%; background: var(--amber); }
-.lx-dot.down { background: var(--red); box-shadow: 0 0 0 3px rgba(255, 107, 125, .14); }
-.lx-link.down .lx-name { color: #FF9AA7; }
-
-/* Icons view: a square per link with the name under it, like a home screen. */
-.lapps { display: grid; grid-template-columns: repeat(auto-fill, 92px); gap: 6px 8px; }
-.lapp { position: relative; display: grid; justify-items: center; gap: 7px; padding: 8px 2px 6px; border-radius: 10px; }
-.lapp:hover { background: #151827; text-decoration: none; }
-.lapp-sq { display: grid; place-items: center; width: 44px; height: 44px; overflow: hidden; border: 1px solid var(--line); border-radius: 24%; background: #1A1D2B; }
-.lapp-sq img { width: 28px; height: 28px; object-fit: contain; }
-.lapp-sq.letter { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
-.lapp-sq.letter b { font: 750 18px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
-.lapp .lx-dot { position: absolute; top: 5px; left: calc(50% + 17px); margin: 0; }
-.lapp.down .lapp-sq { border-color: rgba(255, 107, 125, .55); }
-.lapp-n { max-width: 100%; overflow: hidden; color: #D7DAE8; font-size: 12.5px; font-weight: 600; line-height: 1.25; white-space: nowrap; text-overflow: ellipsis; }
-.lapp.down .lapp-n { color: #FF9AA7; }
-/* Dragging in the Links and Icons views: a line where it lands. */
-.lx-link { position: relative; }
-.lx-link.dragged, .lapp.dragged { opacity: .4; }
-.lx-link.drop-before::before, .lx-link.drop-after::after { content: ""; position: absolute; right: 8px; left: 8px; height: 3px; border-radius: 3px; background: var(--accent-soft); }
-.lx-link.drop-before::before { top: -2px; }
-.lx-link.drop-after::after { bottom: -2px; }
-.lapp.drop-before::before, .lapp.drop-after::after { content: ""; position: absolute; top: 6px; bottom: 6px; width: 3px; border-radius: 3px; background: var(--accent-soft); }
-.lapp.drop-before::before { left: -5px; }
-.lapp.drop-after::after { right: -5px; }
-
-/* Watch links: a watched link has a small eye beside its dot. */
-.lw-eye { position: absolute; top: 11px; right: 28px; display: grid; place-items: center; width: 16px; height: 16px; color: var(--accent-soft); pointer-events: auto; }
-.lw-eye svg { width: 15px; height: 15px; }
-.lrows .lw-eye { position: static; flex: none; }
 /* Select mode: a tick on each web link, ticked ones in the accent, the rest faded, and the bar along the bottom. */
 .lw-mode .ltile { cursor: pointer; }
 .lw-mode .ltile:not(.lw-on) { opacity: .6; }
@@ -241,7 +170,6 @@
 .lwho.me { background: color-mix(in srgb, var(--amber) 14%, transparent); color: var(--amber); }
 .lwho svg { width: 11px; height: 11px; }
 .ltile .lhide { right: 40px; }
-.lrows .ltile .lhide { margin-right: 2px; }
 .ltile.lhidden { border-style: dashed; opacity: .5; }
 .ltile.lhidden .lhide { opacity: 1; }
 #ln-hidden small { margin-left: 6px; padding: 1px 7px; border-radius: 6px; background: #1A1D2B; color: var(--muted); font-size: 11.5px; }
@@ -375,14 +303,15 @@
 }
 
 /* A group heading on Links: name, count, tools on hover, a line, and Open all at the end. */
-#ln-list .lhead::after { content: ""; flex: 1; order: 2; height: 1px; background: var(--line-strong); }
+:is(#ln-list, .lv-scale) .lhead::after { content: ""; flex: 1; order: 2; height: 1px; background: var(--line-strong); }
 #ln-list .lhead > .ltools { order: 1; }
-#ln-list .lhead > .lopen { order: 3; opacity: 1; color: var(--muted); }
-#ln-list .lhead > .lopen:hover { color: var(--title); }
-#ln-list .lgroup h2 { gap: 10px; color: var(--title); font: 600 12px/16px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; letter-spacing: .55px; }
-#ln-list .lgroup h2 small { color: var(--muted); font-size: 12px; font-weight: 600; }
+#ln-list .lhead > :is(.lopen, .lv-arr) { order: 3; opacity: 1; padding: 2px 6px; color: var(--muted); font-size: 12px; }
+#ln-list .lhead > :is(.lopen, .lv-arr):hover, #ln-list .lhead > .lv-arr.on { color: var(--title); }
+:is(#ln-list, .lv-scale) .lgroup h2 { gap: 10px; color: var(--title); font: 600 12px/16px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; letter-spacing: .55px; }
+:is(#ln-list, .lv-scale) .lgroup h2 small { color: var(--muted); font-size: 12px; font-weight: 600; }
+:is(#ln-list, .lv-scale) .lgroup h2 svg { flex: none; width: 15px; height: 15px; margin-right: -2px; color: var(--lv-soft); }
 
-/* Tiles view: a card per link. Logo, name with Watched beside it, address under it; then up to four figures split by thin lines, the number over what it is. Pointing shows Hide and Edit at the top right. */
+/* While ticking links (Select, Watch): a card per link. Logo, name with Watched beside it, address under it; then up to four figures split by thin lines, the number over what it is. Pointing shows Hide and Edit at the top right. */
 .ltiles.lcards { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
 .ltile.lcard { border-color: var(--line-strong); border-radius: 8px; font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
 .ltile.lcard:hover { border-color: var(--accent-line); transform: none; }
@@ -546,3 +475,198 @@ button.le-chip:disabled:hover { background: var(--le-fill); }
 .le-btn.le-del:hover { background: color-mix(in srgb, var(--red) 16%, transparent); }
 .le-dialog :is(.le-x, .le-face, .le-ib, .le-btn, button.le-chip, .le-back):focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
 @media (max-width: 560px) { .le-chips { grid-auto-flow: row; } }
+
+/* The six views of Your links (links.js): Panels, No boxes, Big logos, Pictures, Board and Folders, each person's own. A link is a .lv-card: its link, and Hide and Edit at its top right when pointed at. */
+:is(#page-links, .lv-fwin) { --lv-soft: color-mix(in srgb, var(--accent) 55%, var(--title)); --lv-hover: color-mix(in srgb, var(--text) 6%, transparent);
+  --lv-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; --lv-mono: "IBM Plex Mono", Consolas, "Cascadia Mono", monospace; }
+.lv-cards { display: grid; gap: 8px; }
+.lv-card { position: relative; min-width: 0; font-family: var(--lv-sans); }
+.lv-go, .lv-go:hover { color: var(--title); text-decoration: none; }
+.lv-ico { display: grid; flex: none; place-items: center; width: 32px; height: 32px; overflow: hidden; border-radius: 7px; background: rgb(255 255 255 / .05); }
+.lv-ico img { width: 70%; height: 70%; object-fit: contain; }
+.lv-ico.letter, .lv-mini.letter, .lv-slogo.letter { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+.lv-ico.letter b { font: 700 15px/1 var(--lv-sans); }
+.lv-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #3A3E55; }
+.lv-dot.up { background: var(--ok); }
+.lv-dot.late { background: var(--amber); }
+.lv-dot.down { background: var(--red); }
+.lv-lamp { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
+.lv-lamp.ringing { background: var(--red); animation: lv-ring 1s ease-in-out infinite; }
+@keyframes lv-ring { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .lv-lamp.ringing { animation: none; } }
+.lv-tools { position: absolute; top: 6px; right: 6px; z-index: 2; display: flex; gap: 3px; opacity: 0; transition: opacity .12s; }
+.lv-tools button { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--night); color: var(--text); font: 600 11.5px/1 var(--lv-sans); cursor: pointer; }
+.lv-tools button:hover { border-color: var(--accent); background: var(--night); color: var(--title); }
+.lv-tools svg { width: 12px; height: 12px; }
+.lv-card:is(:hover, :focus-within) .lv-tools, .lv-card.lhidden .lv-tools { opacity: 1; }
+@media (hover: none) { .lv-tools { opacity: 1; } }
+.lv-card.lhidden { opacity: .5; }
+.lv-card[draggable="true"] :is(a, img) { -webkit-user-drag: none; }
+.lv-card.dragged { opacity: .4; }
+.lv-card.drop-before::before, .lv-card.drop-after::after { content: ""; position: absolute; top: 4px; bottom: 4px; z-index: 3; width: 3px; border-radius: 3px; background: var(--accent-soft); }
+.lv-card.drop-before::before { left: -6px; }
+.lv-card.drop-after::after { right: -6px; }
+.lv-card > .busy-cover { grid-auto-flow: column; align-items: center; gap: 10px; border-radius: inherit; font-size: 13px; font-weight: 600; background: rgba(14, 16, 25, .93); }
+.lv-card > .busy-cover .flask { width: 34px; height: 34px; }
+.lv-card > .busy-cover small { display: none; }
+.lv-card.lfresh { animation: lfresh 1.8s ease-out; }
+:is(.lv-go, .lv-bgo, .lv-folder, .lv-opt):focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+
+/* Panels, like Dashy: each group a panel with its icon and name; its links are tiles in it, the logo over the name and the address. */
+.lv-panels .lgroup { padding: 12px 14px 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); }
+:is(#ln-list, .lv-scale).lv-panels .lgroup h2 { color: var(--title); font: 600 14px/20px var(--lv-sans); letter-spacing: 0; text-transform: none; }
+:is(#ln-list, .lv-scale).lv-panels .lhead::after { background: none; }
+.lv-panels .lv-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.lv-tile { border: 1px solid color-mix(in srgb, var(--line-strong) 80%, transparent); border-radius: 7px; background: rgb(255 255 255 / .025); transition: border-color .15s, background .15s; }
+.lv-tile > .lv-go { display: grid; justify-items: center; gap: 4px; padding: 16px 10px 12px; text-align: center; }
+.lv-tile .lv-ico { width: 44px; height: 44px; margin-bottom: 6px; border-radius: 10px; }
+.lv-tile .lv-ico.letter b { font-size: 20px; }
+.lv-tile b { max-width: 100%; overflow: hidden; font: 600 13.5px/18px var(--lv-sans); white-space: nowrap; text-overflow: ellipsis; }
+.lv-tile small { max-width: 100%; overflow: hidden; color: var(--muted); font: 500 11px/15px var(--lv-mono); white-space: nowrap; text-overflow: ellipsis; }
+.lv-tile .lv-dot { position: absolute; top: 10px; left: 10px; }
+.lv-tile .lv-lamp { position: absolute; top: 10px; left: 23px; }
+.lv-tile:hover { border-color: var(--accent-line); background: rgb(255 255 255 / .05); }
+.lv-tile.down { border-color: color-mix(in srgb, var(--red) 55%, transparent); }
+.lv-tile.down small { color: var(--red); font-family: var(--lv-sans); }
+
+/* No boxes, like Mafl: the logo in its own rounded square, the name and its light, what it is, the address in the accent colour. */
+.lv-plain .lgroup { margin-bottom: 30px; }
+:is(#ln-list, .lv-scale).lv-plain .lgroup h2 { color: var(--title); font: 650 19px/26px var(--lv-sans); letter-spacing: 0; text-transform: none; }
+:is(#ln-list, .lv-scale).lv-plain .lgroup h2 svg { width: 18px; height: 18px; }
+:is(#ln-list, .lv-scale).lv-plain .lhead::after { background: none; }
+.lv-plain .lv-cards { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 4px 18px; }
+.lv-free { border-radius: 8px; transition: background .15s; }
+.lv-free > .lv-go { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 14px; align-items: center; padding: 10px; }
+.lv-free .lv-ico { width: 48px; height: 48px; border-radius: 12px; background: rgb(255 255 255 / .06); }
+.lv-free .lv-ico.letter b { font-size: 21px; }
+.lv-txt { display: grid; min-width: 0; }
+.lv-free b { display: flex; align-items: center; gap: 8px; min-width: 0; font: 650 15px/20px var(--lv-sans); }
+.lv-free b > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lv-tag { flex: none; padding: 0 6px; border-radius: 4px; background: color-mix(in srgb, var(--amber) 14%, transparent); color: var(--amber); font: 600 10.5px/17px var(--lv-sans); font-style: normal; }
+.down .lv-tag { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); }
+.lv-free small { overflow: hidden; color: var(--muted); font-size: 12.5px; line-height: 17px; white-space: nowrap; text-overflow: ellipsis; }
+.lv-free code { overflow: hidden; padding: 0; background: none; color: var(--lv-soft); font: 500 11.5px/17px var(--lv-mono); white-space: nowrap; text-overflow: ellipsis; }
+.lv-free.down code { color: var(--red); font-family: var(--lv-sans); }
+.lv-free:hover { background: var(--lv-hover); }
+.lv-free .lv-tools { top: 50%; right: 10px; transform: translateY(-50%); }
+
+/* Big logos, like My Apps: the links opened lately first, then every link a big logo with its name under it. A search lights the first it leaves, which Enter opens. */
+.lv-recent { margin: 0 0 22px; }
+.lv-rh { margin: 0 0 10px; color: var(--title); font: 600 14px/20px var(--lv-sans); }
+.lv-rrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.lv-rapp { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); transition: border-color .15s; }
+.lv-rapp:hover { border-color: var(--accent-line); }
+.lv-rapp > span:not(.lv-ico) { display: grid; min-width: 0; }
+.lv-rapp b { overflow: hidden; font: 600 13.5px/18px var(--lv-sans); white-space: nowrap; text-overflow: ellipsis; }
+.lv-rapp small { color: var(--muted); font-size: 12px; }
+:is(.lv-logos, .lv-fwin) .lv-cards { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 6px; }
+.lv-app { border: 1px solid transparent; border-radius: 10px; transition: background .15s, border-color .15s; }
+.lv-app > .lv-go { display: grid; justify-items: center; gap: 10px; padding: 16px 8px 14px; text-align: center; }
+.lv-big { position: relative; display: grid; place-items: center; }
+.lv-app .lv-ico { width: 64px; height: 64px; border-radius: 16px; background: rgb(255 255 255 / .06); }
+.lv-app .lv-ico.letter b { font-size: 28px; }
+.lv-app .lv-dot { position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border: 2px solid var(--night); }
+.lv-app .lv-lamp { position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border: 2px solid var(--night); }
+.lv-app b { max-width: 100%; overflow: hidden; font: 600 13px/17px var(--lv-sans); white-space: nowrap; text-overflow: ellipsis; }
+.lv-app:hover { background: var(--lv-hover); }
+.lv-app.first { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.lv-app .lv-tools { top: 4px; right: 4px; }
+
+/* Pictures, like Linkwarden: a picture of each page over its name, its address and when you last opened it. The picture is drawn: the address bar, then a sign-in page, a streaming page or a plain page in the site's colour. */
+.lv-pictures .lv-cards { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.lv-pic { overflow: hidden; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); transition: border-color .15s; }
+.lv-pic > .lv-go { display: grid; }
+.lv-pic:hover { border-color: var(--accent-line); }
+.lv-pic.down { border-color: color-mix(in srgb, var(--red) 55%, transparent); }
+.lv-shot { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; border-bottom: 1px solid var(--line-strong); background: color-mix(in srgb, var(--brand, var(--c, #3B82F6)) 38%, #10131C); }
+.lv-chrome { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 4px; height: 17px; padding: 0 7px; background: rgb(0 0 0 / .35); font-style: normal; }
+.lv-chrome u { width: 5px; height: 5px; border-radius: 50%; background: rgb(255 255 255 / .28); text-decoration: none; }
+.lv-chrome em { overflow: hidden; margin-left: 6px; color: rgb(255 255 255 / .55); font: 500 8.5px/1 var(--lv-mono); font-style: normal; white-space: nowrap; text-overflow: ellipsis; }
+.lv-pg { position: absolute; inset: 17px 0 0; display: grid; place-content: center; justify-items: center; gap: 7px; }
+.lv-slogo { display: grid; place-items: center; width: 40px; height: 40px; overflow: hidden; border-radius: 9px; }
+.lv-slogo img { width: 34px; height: 34px; object-fit: contain; }
+.lv-slogo.letter b { font: 700 20px/1 var(--lv-sans); }
+.lv-field { width: 112px; height: 9px; border-radius: 3px; background: rgb(255 255 255 / .13); }
+.lv-shot .lv-btn { width: 112px; height: 12px; border-radius: 3px; background: var(--brand, var(--c, var(--accent))); }
+.lv-posters { display: flex; gap: 5px; }
+.lv-posters i { width: 27px; height: 38px; border-radius: 3px; background: rgb(255 255 255 / .1); }
+.lv-line { width: 130px; height: 6px; border-radius: 3px; background: rgb(255 255 255 / .14); }
+.lv-line.short { width: 84px; }
+.lv-pinfo { display: grid; gap: 2px; min-width: 0; padding: 10px 12px 12px; }
+.lv-ptop { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.lv-ptop b { min-width: 0; margin-right: auto; overflow: hidden; font: 600 14px/19px var(--lv-sans); white-space: nowrap; text-overflow: ellipsis; }
+.lv-pinfo code { overflow: hidden; padding: 0; background: none; color: var(--muted); font: 500 11.5px/16px var(--lv-mono); white-space: nowrap; text-overflow: ellipsis; }
+.lv-pic.down .lv-pinfo code { color: var(--red); font-family: var(--lv-sans); }
+.lv-pinfo small { color: var(--muted); font-size: 12px; }
+
+/* The board, like Homarr: small, wide and big links fill the rows. Arrange in a group's heading, then a press on a link changes its size. */
+.lv-board .lv-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: 116px; grid-auto-flow: dense; gap: 10px; }
+.lv-bento { border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); transition: border-color .15s; }
+.lv-bento.w { grid-column: span 2; }
+.lv-bento.b { grid-column: span 2; grid-row: span 2; }
+.lv-bento > .lv-go, .lv-bgo, .lv-bgo:hover { box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; width: 100%; height: 100%; min-width: 0; padding: 12px 14px; border: 0; border-radius: inherit; background: none; color: var(--title); font: inherit; text-align: left; cursor: pointer; }
+.lv-bhead { display: flex; align-items: center; gap: 7px; margin-bottom: auto; }
+.lv-bhead .lv-dot { margin-left: auto; }
+.lv-bento b { overflow: hidden; font: 600 13.5px/18px var(--lv-sans); white-space: nowrap; text-overflow: ellipsis; }
+.lv-bento small { overflow: hidden; color: var(--muted); font-size: 12px; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
+.lv-bento code { overflow: hidden; padding: 0; background: none; color: var(--lv-soft); font: 500 11px/16px var(--lv-mono); white-space: nowrap; text-overflow: ellipsis; }
+.lv-bento.down code { color: var(--red); font-family: var(--lv-sans); }
+.lv-bento.w b { font-size: 15px; }
+.lv-bento.b .lv-ico { width: 56px; height: 56px; border-radius: 12px; }
+.lv-bento.b .lv-ico.letter b { font-size: 25px; }
+.lv-bento.b b { font-size: 21px; line-height: 27px; }
+.lv-bento.b small { font-size: 13px; }
+.lv-bento .lfigs { margin-top: 10px; padding-top: 9px; }
+.lv-bento:hover { border-color: var(--accent-line); }
+.lv-bento.down { border-color: color-mix(in srgb, var(--red) 55%, transparent); }
+.lv-bento.arr { border: 1px dashed var(--accent); }
+.lv-bento.arr :is(.lv-bhead .lv-dot, .lv-bhead .lv-lamp) { visibility: hidden; }
+.lv-zchip { position: absolute; top: 12px; right: 12px; padding: 2px 7px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--lv-soft); font: 600 11px/15px var(--lv-sans); }
+
+/* Folders, like an iPhone's: a folder for each group with its first nine logos; pressed, it opens over the page as a window of big logos. */
+.lv-flist { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 22px 14px; padding: 8px 0 24px; }
+.lv-folder, .lv-folder:hover { position: relative; display: grid; justify-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--title); font: inherit; cursor: pointer; }
+.lv-fgrid { display: grid; grid-template-columns: repeat(3, 36px); grid-auto-rows: 36px; gap: 8px; align-content: start; box-sizing: border-box; width: 156px; height: 156px; margin-bottom: 8px; padding: 14px;
+  border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); transition: border-color .15s; }
+.lv-mini { display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: rgb(255 255 255 / .06); }
+.lv-mini img { width: 24px; height: 24px; object-fit: contain; }
+.lv-mini.letter b { font: 700 14px/1 var(--lv-sans); }
+.lv-mini.down { box-shadow: inset 0 0 0 1.5px var(--red); }
+.lv-folder:hover .lv-fgrid { border-color: var(--accent-line); }
+.lv-folder b { font: 600 14.5px/20px var(--lv-sans); }
+.lv-folder small { color: var(--muted); font-size: 12.5px; }
+.lv-folder.down small { color: var(--red); }
+.lv-fbad { position: absolute; top: -8px; left: calc(50% + 64px); display: grid; place-items: center; box-sizing: border-box; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--red); color: #fff; font: 700 12px/1 var(--lv-sans); font-style: normal; }
+.dialog.lv-fwin { width: min(780px, calc(100vw - 48px)); max-height: calc(100vh - 80px); padding: 0; overflow: auto; font-family: var(--lv-sans); }
+.lv-fin { padding: 18px 20px 20px; }
+.lv-fhead { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.lv-fhead > span { display: grid; }
+.lv-fhead > span svg { width: 18px; height: 18px; color: var(--lv-soft); }
+.lv-fhead h2 { margin: 0; font-size: 19px; }
+.lv-fhead p { flex: 1; margin: 2px 0 0 6px; color: var(--muted); font-size: 13px; }
+.lv-fhead .lopen { padding: 2px 6px; color: var(--muted); font-size: 12px; }
+.lv-fhead .lopen:hover { color: var(--title); }
+.lv-fwin .lv-app .lv-dot, .lv-fwin .lv-app .lv-lamp { border-color: #11131D; }
+
+/* The view button on the tab line, and its list: each view with a small picture of your own links that way, its line, and a tick on yours. */
+.tl-cmds .lv-pick { gap: 7px; height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: none; color: var(--title); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.tl-cmds .lv-pick svg { width: 15px; height: 15px; color: var(--lv-soft); }
+.tl-cmds .lv-pick svg.chev { width: 12px; height: 12px; color: var(--muted); stroke: currentColor; }
+.tl-cmds .lv-pick:hover:not(:disabled), .tl-cmds .lv-pick[aria-expanded="true"] { border-color: var(--accent-line); background: var(--lv-hover); }
+.gear-menu.lv-menu { width: auto; padding: 6px; overflow: visible; }
+@supports (anchor-name: --a) {
+  #ln-view { anchor-name: --ln-view; }
+  #ln-view-menu { position-anchor: --ln-view; left: auto; right: anchor(right); }
+}
+.lv-list { display: grid; gap: 2px; width: 400px; }
+.lv-opt { display: grid; grid-template-columns: 116px minmax(0, 1fr) 16px; gap: 12px; align-items: center; padding: 6px 8px; border-radius: 6px; color: var(--title); cursor: pointer; }
+.lv-opt:hover, .lv-opt:focus-visible { background: var(--lv-hover); outline: none; }
+.lv-words { display: grid; gap: 2px; min-width: 0; }
+.lv-words b { font: 600 13.5px/18px var(--lv-sans); }
+.lv-words small { color: var(--muted); font: 400 12px/16px var(--lv-sans); }
+.lv-opt > svg { width: 15px; height: 15px; color: var(--lv-soft); }
+.lv-prev { position: relative; width: 116px; height: 70px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--night); }
+.lv-opt.on .lv-prev { border-color: var(--accent); }
+.lv-scale { position: absolute; top: 3px; left: 3px; width: 600px; transform: scale(.185); transform-origin: 0 0; pointer-events: none; }
+.lv-scale .lgroup { margin: 0; }
+.lv-scale .lv-flist { padding: 0; }

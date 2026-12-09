@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.524 (2026-12-09)
+
+- Links: six new views in place of Rows, Tiles, Links and Icons: Panels, No boxes, Big logos, Pictures, Board and Folders. One view button opens them, each with a small picture of your own links that way, and your view is kept with your account.
+- On the Board, Arrange beside a group makes each link small, wide or big. In Folders, a group opens over the page as a window of big logos. Big logos shows the links you opened lately first, and with a search typed, Enter opens the first link it leaves.
+
 ## 1.1.523 (2026-12-08)
 
 - Roles: Permissions has a sentence of what the role can do, a find box, and each area with a level (No access, View only or Everything). An area opens on its permissions, each with its own switch. Changes wait in a bar at the foot until Save changes. No Edit button first.
