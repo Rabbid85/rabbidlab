@@ -72,16 +72,28 @@ public static class RolesApi
             }),
         }));
 
-        app.MapPost("/api/roles", (RoleForm form, HttpContext context, Roles roles, ActivityLog log) =>
+        app.MapPost("/api/roles", (RoleForm form, HttpContext context, Roles roles, Confirmations confirm, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.AccessRoles) is { } refused)
             {
                 return refused;
             }
-            var (role, problem) = roles.Create(form.Name, form.About, form.Color, form.Copy, Who.Of(context.User), form.Tier);
+            // A role made with permissions (New role's window) is a grant, so it needs Confirm it's you, as a change that adds them does.
+            var given = form.Permissions ?? [];
+            if (given.Count > 0 && confirm.Refuse(context) is { } unconfirmed)
+            {
+                return unconfirmed;
+            }
+            var by = Who.Of(context.User);
+            var (role, problem) = roles.Create(form.Name, form.About, form.Color, form.Copy, by, form.Tier);
             if (role is null)
             {
                 return Results.BadRequest(new { error = problem });
+            }
+            if (given.Count > 0 && roles.Change(role.Id, role.Name, role.About, role.Color, given, by) is { } refusedPermissions)
+            {
+                roles.Delete(role.Id, by);
+                return Results.BadRequest(new { error = refusedPermissions });
             }
             log.Record(context, "access", "role.add", $"Created the role {role.Name} in tier {role.Tier}");
             return Results.Ok(new { id = role.Id });

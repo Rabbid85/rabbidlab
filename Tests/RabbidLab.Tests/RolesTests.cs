@@ -68,6 +68,27 @@ public sealed class RolesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_role_made_with_permissions_needs_Confirm_its_you_and_keeps_them()
+    {
+        var unconfirmed = await app.SignedIn(confirmed: false);
+        var refused = await unconfirmed.PostAsJsonAsync("/api/roles", new { name = "Service desk", color = "#5FD4A0", permissions = new[] { "seats.view", "ad.password" } });
+        var blank = await unconfirmed.PostAsJsonAsync("/api/roles", new { name = "Blank one", color = "#5FD4A0" });
+        var admin = await app.SignedIn();
+        var made = await admin.PostAsJsonAsync("/api/roles", new { name = "Service desk", about = "First-line support", color = "#5FD4A0", permissions = new[] { "seats.view", "ad.password" } });
+        var unknown = await admin.PostAsJsonAsync("/api/roles", new { name = "Odd one", color = "#5FD4A0", permissions = new[] { "no.such.thing" } });
+        var roles = (await Json(admin, "/api/roles")).GetProperty("roles").EnumerateArray().ToList();
+        var desk = roles.Single(r => r.GetProperty("name").GetString() == "Service desk");
+
+        Assert.False(refused.IsSuccessStatusCode);
+        Assert.True(blank.IsSuccessStatusCode); // a role with nothing in it grants nothing
+        made.EnsureSuccessStatusCode();
+        Assert.Equal(["ad.password", "seats.view"], desk.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).Order());
+        Assert.Equal("First-line support", desk.GetProperty("about").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        Assert.DoesNotContain(roles, r => r.GetProperty("name").GetString() == "Odd one"); // refused permissions leave no half-made role
+    }
+
+    [Fact]
     public async Task A_role_allows_what_it_says_and_nothing_else()
     {
         var admin = await app.SignedIn();

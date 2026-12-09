@@ -90,6 +90,9 @@
         return;
       }
       if (menu.matches(':popover-open')) menu.hidePopover();
+      // Inside a modal window everything else is inert, so the menu goes into that window (the New role window's levels).
+      const host = button.closest('dialog:modal') || document.body;
+      if (menu.parentElement !== host) host.append(menu);
       const list = items.filter((e, i, all) => e !== '-' || (i > 0 && i < all.length - 1 && all[i - 1] !== '-'));
       now = { button, items: list, pick };
       menu.innerHTML = (note ? `<p class="xact-note">${svg('alert')}<span>${esc(note)}</span></p>` : '')

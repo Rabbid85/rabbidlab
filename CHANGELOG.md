@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.523 (2026-12-08)
+
+- Roles: Permissions has a sentence of what the role can do, a find box, and each area with a level (No access, View only or Everything). An area opens on its permissions, each with its own switch. Changes wait in a bar at the foot until Save changes. No Edit button first.
+- New role opens a window: start from a blank role, a template (Help desk, IT staff, Read-only or Everything) or a copy of a role, then name it and change anything before Create role. Copy role opens the same window.
+
 ## 1.1.522 (2026-12-08)
 
 - Sensors: a list down the left, as Devices has: all sensors, each state with its count (Warning in amber, Down in red) and each kind of check, then Alert rules, Notifications and Saved credentials. Picking one shows only those sensors.

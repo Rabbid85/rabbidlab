@@ -1718,6 +1718,28 @@
   <div class="dialog-foot"><button type="button" id="mypw-cancel">Cancel</button><button type="button" class="primary" id="mypw-save">Change password</button></div>
 </dialog>
 
+<!-- New role: what it starts from down the left (a blank role, a template or a copy of a role), the whole role at the right, made only on Create role (people.js). -->
+<dialog class="dialog nr-dialog" id="newrole-dialog" aria-labelledby="nr-title">
+  <h2 id="nr-title">New role</h2>
+  <p class="dialog-lead">Pick what it starts from, then change anything. Nothing is made until you select Create role.</p>
+  <div class="nr-cols">
+    <aside class="nr-from"><p class="nr-lbl">Start from</p>
+      <label class="side-find"><svg><use href="#i-search"/></svg><input type="search" id="nr-ffind" placeholder="Find a template or a role" aria-label="Find a template or a role" autocomplete="off" spellcheck="false"></label>
+      <div class="nr-list" id="nr-list"></div></aside>
+    <div class="nr-main">
+      <div class="nr-top"><div><label class="form-label" for="nr-name">Role name</label><input id="nr-name" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Service desk, Night shift, Auditor"></div>
+        <div><p class="form-label">Colour</p><div class="swatches" id="nr-colors" role="radiogroup" aria-label="Colour"></div></div>
+        <div class="nr-wide"><label class="form-label" for="nr-about">Description</label><input id="nr-about" maxlength="160" autocomplete="off" placeholder="What the role is for, in a sentence"></div></div>
+      <p class="pp-short" id="nr-short"></p>
+      <p class="nr-h4">Permissions</p>
+      <label class="side-find pp-pfind"><svg><use href="#i-search"/></svg><input type="search" id="nr-pfind" placeholder="Find a permission" aria-label="Find a permission" autocomplete="off" spellcheck="false"></label>
+      <div id="nr-areas"></div>
+    </div>
+  </div>
+  <p class="hint problem" id="nr-problem" hidden></p>
+  <div class="dialog-foot"><span class="nr-sum" id="nr-sum"></span><span class="grow"></span><button type="button" id="nr-cancel">Cancel</button><button type="button" class="primary" id="nr-create">Create role</button></div>
+</dialog>
+
 <!-- A new password for a local account. -->
 <dialog class="dialog" id="password-dialog" aria-labelledby="password-title">
   <h2 id="password-title">New password</h2>

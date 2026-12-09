@@ -1,5 +1,9 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.523', [
+    'Roles: Permissions has a sentence of what the role can do, a find box, and each area with a level (No access, View only or Everything). An area opens on its permissions, each with its own switch. Changes wait in a bar at the foot until Save changes. No Edit button first.',
+    'New role opens a window: start from a blank role, a template (Help desk, IT staff, Read-only or Everything) or a copy of a role, then name it and change anything before Create role. Copy role opens the same window.',
+  ]],
   ['1.1.522', [
     'Sensors: a list down the left, as Devices has: all sensors, each state with its count (Warning in amber, Down in red) and each kind of check, then Alert rules, Notifications and Saved credentials. Picking one shows only those sensors.',
     'A sensor opens in a window with its parts down the left: What it reports, Status, About it and On its card. Check now, Pause, Send a test alert and Edit are under one Actions at the top.',
@@ -1703,6 +1707,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.523': ['2026-12-08', 'feature', 'Roles: levels for each area, and New role from a template', 'newrole.jpg'],
   '1.1.522': ['2026-12-08', 'feature', 'Sensors: a list down the left, and pick what a card shows', 'sensorcard.jpg'],
   '1.1.521': ['2026-12-08', 'feature', 'The side panel as a flyout', 'flyout.jpg'],
   '1.1.520': ['2026-12-08', 'update', 'Links: a new banner, checks under the groups'],
@@ -6306,7 +6311,7 @@ const RELEASE_INFO = {
   // The flyout (users.css): a panel with tabs lists them down its left, each with its icon, and names the one open over what it shows.
   const TAB_IC = { summary: 'overview', overview: 'overview', details: 'overview', software: 'box', updates: 'updates', activity: 'activity', jobs: 'list', 'group policy': 'policy',
     printers: 'printer', accounts: 'key', notes: 'message', tools: 'wrench', members: 'users', 'effective members': 'users', 'member of': 'users', history: 'history', changes: 'history',
-    attributes: 'list', links: 'link', settings: 'gear', delegation: 'shield', queue: 'list', access: 'lock', provisioning: 'refresh', "can and can't": 'shield', assignments: 'user-check',
+    attributes: 'list', links: 'link', settings: 'gear', delegation: 'shield', queue: 'list', access: 'lock', provisioning: 'refresh', permissions: 'shield', assignments: 'user-check',
     'name and tier': 'tag' };
   const flyout = () => {
     const bar = panel.body.querySelector(':scope > .dw-tabs');

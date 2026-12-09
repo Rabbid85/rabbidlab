@@ -243,9 +243,9 @@
     markRows();
   };
 
-  // --- A role in the side panel: Can and Can't (switched under Edit), its assignments, its name and tier ---
+  // --- A role in the side panel: its permissions (changed in place, then saved), its assignments, its name and tier ---
 
-  const rp = { id: null, tab: 'can', edit: null, form: null };
+  const rp = { id: null, tab: 'can', edit: null, form: null, open: new Set(), find: '' };
   const editWhy = (r) => (r.id === 'admin' ? 'Administrator always has every permission.' : !r.manage ? `Only someone in a higher tier than ${r.name} can change it.` : !mine('access.roles') ? 'Your roles do not include changing roles.' : '');
   const tierWhy = (r, t) => {
     if (r.id === 'admin') return 'Administrator is always tier 0.';
@@ -257,36 +257,100 @@
   const formOf = (r) => ({ name: r.name, about: r.about || '', color: r.color, tier: r.tier });
   const formDirty = (r) => !!rp.form && (rp.form.name !== r.name || rp.form.about !== (r.about || '') || rp.form.color !== r.color || rp.form.tier !== r.tier);
   const editChanges = (r) => (rp.edit ? allParts().filter((k) => rp.edit.has(k) !== permsOf(r).has(k)).length : 0);
-  const canTab = (r) => {
-    const perms = permsOf(r);
-    const edit = rp.edit;
-    const has = (k) => (edit ? edit.has(k) : perms.has(k));
-    const total = allParts().length;
-    const changes = editChanges(r);
-    // While editing, each line stays in the list it started in; a tag says what will change.
-    const list = (side) => data.catalog.map((p) => {
-      const acts = p.actions.filter((a) => (side === 'can' ? perms.has(a.key) : !perms.has(a.key)));
-      if (!acts.length) return '';
-      const n = p.actions.filter((a) => perms.has(a.key)).length;
-      return `<div class="pp-area"><p class="pp-ah">${svg(p.icon)}<b>${esc(p.name)}</b><span>${n} of ${p.actions.length}</span></p>`
-        + (p.key === 'ad' && side === 'can' && r.id !== 'admin' ? `<p class="pp-where">${svg('tree')}<span>Where these work is set on each assignment.</span></p>` : '')
-        // A role works on computers in its own tier and the tiers below it (tiers.js).
-        + (p.key === 'seats' && side === 'can' && r.id !== 'admin' ? `<p class="pp-where">${svg('monitor')}<span>${r.tier === 1 ? 'On computers in tier 1 and tier 2.' : `On computers in tier ${r.tier}.`}</span></p>` : '')
-        + `<ul>${acts.map((a) => {
-          const now = has(a.key);
-          const tag = edit && now !== perms.has(a.key) ? badge(now ? 'Will be added' : 'Will be removed', now ? 'green' : 'red') : '';
-          const lock = edit && !mine(a.key);
-          return `<li class="pp-li${edit ? ' editing' : ''}"><span class="pp-mk ${side === 'can' ? 'yes' : 'no'}">${svg(side === 'can' ? 'check' : 'x')}</span>`
-            + `<span class="pp-two"><b>${esc(a.name)}</b><small>${esc(a.about)}${lock ? ' You cannot grant a permission your roles do not include.' : ''}</small></span>${tag}`
-            + (edit ? `<input type="checkbox" class="switch" role="switch" data-pp-perm="${esc(a.key)}" aria-label="${esc(a.name)}"${now ? ' checked' : ''}${lock ? ' disabled' : ''}>` : '') + '</li>';
-        }).join('')}</ul></div>`;
-    }).join('');
-    return (edit ? `<div class="pp-editbar">${svg('edit')}<span>${changes ? `You have ${plural(changes, 'unsaved change', 'unsaved changes')}.` : 'Turn permissions on or off, then save.'}</span>`
-      + `<button type="button" class="link" data-pp-ecancel>Cancel</button><button type="button" class="primary small" data-pp-esave${changes ? '' : ' disabled'}>Save changes</button></div>` : '')
-      + `<p class="dw-how pp-lede">${esc(r.id === 'admin' ? 'Administrator can do everything. It cannot be changed.' : `${r.name} can do ${perms.size} of the ${total} things.`)}</p>`
-      + sec(`${svg('check')}Can <small>${perms.size}</small>`, list('can') || '<p class="muted dw-empty">Nothing yet.</p>')
-      + sec(`${svg('x')}Can't <small>${total - perms.size}</small>`, list('cant') || `<p class="muted dw-empty">Nothing. ${esc(r.name)} has every permission.</p>`);
+  // Permissions: a find box over the areas. Each area has a level (No access, View only, Everything, or some of it) and opens on its switches; while something is typed,
+  // only the areas with a match show, open on what was found. A change waits in the bar at the foot until it is saved.
+  const LEVEL = { none: 'No access', view: 'View only', all: 'Everything', some: 'Some' };
+  const DANGER = { 'seats.scripts.run': 'Runs code as SYSTEM', 'seats.scripts.edit': 'Runs any code as SYSTEM', 'seats.shell': 'Runs code as SYSTEM', 'seats.installs': 'Runs code as SYSTEM',
+    'seats.workflows': 'Runs code as SYSTEM', 'seats.registry': 'Changes the computer', 'seats.files': 'Changes the computer', 'access.roles': 'Changes who can do what',
+    'access.members': 'Changes who can do what', 'ad.connect': 'Holds the service account', 'gpo.change': 'Reaches every computer in the domain' };
+  const viewOf = (p) => p.actions.filter((a) => a.key.endsWith('.view') || a.key === 'alerts.banner').map((a) => a.key);
+  const levelOf = (has, p) => {
+    const on = p.actions.filter((a) => has(a.key)).map((a) => a.key);
+    const v = viewOf(p);
+    return !on.length ? 'none' : on.length === p.actions.length ? 'all' : v.length && on.length === v.length && v.every((k) => on.includes(k)) ? 'view' : 'some';
   };
+  const listed = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+  // In a sentence: everything in these areas, part of those, nothing in the rest.
+  const sentence = (name, has) => {
+    const n = (p) => p.actions.filter((a) => has(a.key)).length;
+    const got = data.catalog.filter(n);
+    if (!got.length) return `${name} can do nothing yet. Give it a level in the areas it is for.`;
+    const full = got.filter((p) => n(p) === p.actions.length);
+    const part = got.filter((p) => n(p) < p.actions.length);
+    const rest = data.catalog.length - got.length;
+    return `${name} can do ${allParts().filter(has).length} of the ${allParts().length} things.${full.length ? ` Everything in ${listed(full.map((p) => p.name))}.` : ''}`
+      + `${part.length ? ` Part of ${listed(part.map((p) => `${p.name} (${n(p)} of ${p.actions.length})`))}.` : ''}${rest ? ` Nothing in ${rest === 1 ? '1 other area' : `${rest} other areas`}.` : ''}`;
+  };
+  // The areas, for a role or for one being made. o: { at (the attributes' prefix), has(k), was(k), open, find, why (why it can't be changed, or ''), tier (for the computers line) }.
+  const permLine = (o, a) => {
+    const now = o.has(a.key);
+    const moved = now !== o.was(a.key);
+    const lock = !!o.why || !mine(a.key);
+    return `<label class="pp-p${now ? '' : ' off'}"><span class="pp-two pp-wrap"><b>${esc(a.name)}${DANGER[a.key] ? `<i class="pp-risk">${esc(DANGER[a.key])}</i>` : ''}`
+      + `${moved ? `<i class="pp-chg ${now ? 'add' : 'cut'}">${now ? 'Will be added' : 'Will be removed'}</i>` : ''}</b><small>${esc(a.about)}${!o.why && !mine(a.key) ? ' You cannot grant a permission your roles do not include.' : ''}</small></span>`
+      + `<input type="checkbox" class="switch" role="switch" data-${o.at}-perm="${esc(a.key)}" aria-label="${esc(a.name)}"${now ? ' checked' : ''}${lock ? ' disabled' : ''}></label>`;
+  };
+  const areasView = (o) => {
+    const q = (o.find || '').trim().toLowerCase();
+    const hit = (a) => !q || `${a.name} ${a.about}`.toLowerCase().includes(q);
+    const got = data.catalog.filter((p) => p.actions.some(hit));
+    if (!got.length) return `<p class="muted dw-empty">No permission has "${esc(o.find.trim())}" in its name or its sentence.</p>`;
+    return `<div class="pp-areas">${got.map((p) => {
+      const open = !!q || o.open.has(p.key);
+      const lv = levelOf(o.has, p);
+      const n = p.actions.filter((a) => o.has(a.key));
+      const brief = lv === 'none' ? 'Nothing here.' : lv === 'all' ? (p.actions.length === 1 ? p.actions[0].name : `All ${p.actions.length}.`)
+        : `${listed(n.slice(0, 3).map((a) => a.name))}${n.length > 3 ? `, and ${n.length - 3} more` : ''}.`;
+      return `<div class="pp-ar${open ? ' open' : ''}"><div class="pp-arh"><button type="button" class="pp-aopen" data-${o.at}-aopen="${esc(p.key)}" aria-expanded="${open}">${svg('chevron-down')}<span class="pic">${svg(p.icon)}</span>`
+        + `<span class="pp-two"><b>${esc(p.name)}</b><small>${esc(brief)}</small></span></button>`
+        + `<button type="button" class="pp-lv lv-${lv}" data-${o.at}-lv="${esc(p.key)}" aria-haspopup="menu" aria-expanded="false"${o.why ? ` disabled data-tip="${esc(o.why)}"` : ''}><span>${LEVEL[lv]}${lv === 'some' ? `: ${n.length} of ${p.actions.length}` : ''}</span>${svg('chevron-down')}</button></div>`
+        + (!open ? '' : `<div class="pp-ain">${p.key === 'ad' && o.tier ? `<p class="pp-where">${svg('tree')}<span>Where these work is set on each assignment.</span></p>` : ''}`
+          // A role works on computers in its own tier and the tiers below it (tiers.js).
+          + (p.key === 'seats' && o.tier ? `<p class="pp-where">${svg('monitor')}<span>${o.tier === 1 ? 'On computers in tier 1 and tier 2.' : `On computers in tier ${o.tier}.`}</span></p>` : '')
+          + `${p.actions.filter(hit).map((a) => permLine(o, a)).join('')}</div>`)
+        + '</div>';
+    }).join('')}</div>`;
+  };
+  // The list a level box opens: No access, View only (when the area has a view), Everything, or one by one, which opens the area.
+  const levelMenu = (button, p, has, done) => {
+    const lv = levelOf(has, p);
+    const v = viewOf(p);
+    R.actions.open(button, { items: [['none', 'No access', ''], ...(v.length && v.length < p.actions.length ? [['view', 'View only', `${v.length} of ${p.actions.length}`]] : []), ['all', 'Everything', `All ${p.actions.length}`]]
+      .map(([act, label, hint]) => ({ act, label, hint: act === lv ? 'Now' : hint, disabled: act === lv })).concat(['-', { act: 'pick', label: 'Choose one by one' }]),
+    pick: done });
+  };
+  // A level on a set of permissions: only what the maker's own roles include is added.
+  const levelTo = (set, p, lv) => {
+    const v = viewOf(p);
+    p.actions.forEach((a) => {
+      const want = lv === 'all' || (lv === 'view' && v.includes(a.key));
+      if (want && mine(a.key)) set.add(a.key);
+      if (!want) set.delete(a.key);
+    });
+  };
+  const hasNow = (r) => (k) => (rp.edit ? rp.edit.has(k) : permsOf(r).has(k));
+  const shortOf = (r) => (r.id === 'admin' ? 'Administrator can do everything. It cannot be changed.' : sentence(r.name, hasNow(r)));
+  const areasOf = (r) => areasView({ at: 'pp', has: hasNow(r), was: (k) => permsOf(r).has(k), open: rp.open, find: rp.find, why: editWhy(r), tier: r.id === 'admin' ? 0 : r.tier });
+  const saveBar = (r) => {
+    const n = editChanges(r);
+    return `<div class="pp-savebar${n ? ' on' : ''}" data-pp-savebar>${n ? `<span>${plural(n, 'change', 'changes')}, not saved yet.</span><span class="grow"></span>`
+      + `<button type="button" class="link" data-pp-ecancel>Discard</button><button type="button" class="primary small" data-pp-esave>Save changes</button>` : ''}</div>`;
+  };
+  const canTab = (r) => `<p class="pp-short">${esc(shortOf(r))}</p>`
+    + `<label class="side-find pp-pfind">${svg('search')}<input type="search" data-pp-pfind placeholder="Find a permission" aria-label="Find a permission" autocomplete="off" spellcheck="false" value="${esc(rp.find || '')}"></label>`
+    + `<div data-pp-areas>${areasOf(r)}</div>${saveBar(r)}`;
+  // After a change: the areas, the sentence and the bar again, the rest of the panel as it is.
+  const permsAgain = (r) => {
+    const b = R.panel.body;
+    const box = b.querySelector('[data-pp-areas]');
+    if (!box) return openRole(r, true);
+    box.innerHTML = areasOf(r);
+    b.querySelector('.pp-short').textContent = shortOf(r);
+    b.querySelector('[data-pp-savebar]').outerHTML = saveBar(r);
+    R.paint(box);
+  };
+  const stagePerms = (r) => { rp.edit ||= new Set(permsOf(r)); };
+  const settlePerms = (r) => { if (!editChanges(r)) rp.edit = null; };
   const whoTab = (r, as) => {
     const give = r.manage && mine('access.members');
     return `<div class="pp-ptools"><span class="grow"></span>${give ? `<button type="button" class="small primary" data-pp-rgive>${svg('user-plus')}Give this role</button>` : ''}</div>`
@@ -311,20 +375,19 @@
   };
   const openRole = (r, again = false, tabName = null) => {
     if (!r) { R.panel.close(); return; }
-    if (rp.id !== r.id) Object.assign(rp, { id: r.id, tab: 'can', edit: null, form: null });
+    if (rp.id !== r.id) Object.assign(rp, { id: r.id, tab: 'can', edit: null, form: null, open: new Set(), find: '' });
     if (tabName) rp.tab = tabName;
     panelOn = { role: r.id };
     const total = allParts().length;
     const can = permsOf(r).size;
     const as = assignments().filter((x) => x.r === r);
-    const why = editWhy(r);
     const y = R.panel.body.scrollTop;
     R.panel.body.innerHTML = `<div class="dw-head"><span class="pic dw-pic pp-rpic" data-color="${esc(r.color)}">${svg('shield')}</span><div class="dw-name"><h2 id="dw-title">${esc(r.name)}</h2>`
       + `<p>${esc(r.about || `${tierName(r.tier)}. ${TIER_SHORT[r.tier]}`)}</p></div>${closeX}</div>`
-      + `<div class="dw-bar">${rp.edit ? '' : R.editButton('data-pp-redit', why)}${r.manage && mine('access.members') ? qa('data-pp-rgive', 'user-plus', 'Give this role') : ''}`
+      + `<div class="dw-bar">${r.manage && mine('access.members') ? qa('data-pp-rgive', 'user-plus', 'Give this role') : ''}`
       + `${r.id === 'admin' ? '' : qa('data-pp-rpreview', 'eye', 'Preview as')}</div>`
       + strip([['Tier', esc(tierName(r.tier))], ['Can', `${can} of ${total}`], ['Can\'t', String(total - can)], ['Assignments', String(as.length)], ['People', r.id === 'user' ? 'Everyone' : String(peopleIn(r))]])
-      + `<div class="tabs2 dw-tabs" role="tablist">${[['can', 'Can and Can\'t'], ['who', 'Assignments', as.length], ['name', 'Name and tier']].map(([k, l, n]) => `<a role="tab" data-pp-rtab="${k}"${rp.tab === k ? ' aria-current="true"' : ''}>${esc(l)}${n == null ? '' : `<small>${n}</small>`}</a>`).join('')}</div>`
+      + `<div class="tabs2 dw-tabs" role="tablist">${[['can', 'Permissions'], ['who', 'Assignments', as.length], ['name', 'Name and tier']].map(([k, l, n]) => `<a role="tab" data-pp-rtab="${k}"${rp.tab === k ? ' aria-current="true"' : ''}>${esc(l)}${n == null ? '' : `<small>${n}</small>`}</a>`).join('')}</div>`
       + `<div class="dw-panel">${rp.tab === 'who' ? whoTab(r, as) : rp.tab === 'name' ? nameTab(r) : canTab(r)}</div>`;
     R.paint(R.panel.body);
     if (!again) R.panel.open('people', `r:${r.id}`);
@@ -471,17 +534,12 @@
       refresh();
     });
   };
-  const copyRole = async (r) => {
+  // Copy role: the New role window, starting from that role.
+  const copyRole = (r) => {
     let n = 1;
     const base = `${r.name} copy`;
     while (data.roles.some((x) => same(x.name, n === 1 ? base : `${base} ${n}`))) n++;
-    try {
-      const made = await R.send('/api/roles', { name: (n === 1 ? base : `${base} ${n}`).slice(0, 40), color: r.color, copy: r.id });
-      await refresh();
-      openRole(role(made.id), false, 'name');
-    } catch (err) {
-      R.toast('Could not copy the role.', err.message, { tone: 'warn' });
-    }
+    openNew({ name: (n === 1 ? base : `${base} ${n}`).slice(0, 40), from: `role:${r.id}` });
   };
   $('ppl-act').addEventListener('click', () => {
     const xs = [...picked].map(assignOf).filter(Boolean);
@@ -498,7 +556,7 @@
   $('pp-roles-act').addEventListener('click', () => {
     const rs = [...pickedRoles].map(role).filter(Boolean);
     R.actions.open($('pp-roles-act'), {
-      items: [{ act: 'copy', label: 'Copy role', disabled: rs.length !== 1 }, { act: 'clear', label: 'Clear selection' }, '-', { act: 'delete', label: 'Delete roles…', hint: String(rs.length), danger: true }],
+      items: [{ act: 'copy', label: 'Copy role…', disabled: rs.length !== 1 }, { act: 'clear', label: 'Clear selection' }, '-', { act: 'delete', label: 'Delete roles…', hint: String(rs.length), danger: true }],
       pick: (act) => {
         if (act === 'copy' && rs.length === 1) copyRole(rs[0]);
         else if (act === 'clear') { pickedRoles.clear(); drawTab(); }
@@ -562,8 +620,27 @@
       const r = role(panelOn.role);
       if (!r) return;
       if (on('data-pp-rtab')) { rp.tab = on('data-pp-rtab').dataset.ppRtab; openRole(r, true); return; }
-      if (on('data-pp-redit') && !editWhy(r)) { rp.edit = new Set(permsOf(r)); rp.tab = 'can'; openRole(r, true); return; }
-      if (on('data-pp-ecancel')) { rp.edit = null; openRole(r, true); return; }
+      if (on('data-pp-aopen')) {
+        const k = on('data-pp-aopen').dataset.ppAopen;
+        if (!(rp.find || '').trim()) { if (rp.open.has(k)) rp.open.delete(k); else rp.open.add(k); }
+        permsAgain(r);
+        return;
+      }
+      const lvb = on('data-pp-lv');
+      if (lvb && !lvb.disabled) {
+        const p = data.catalog.find((x) => x.key === lvb.dataset.ppLv);
+        levelMenu(lvb, p, hasNow(r), (act) => {
+          if (act === 'pick') rp.open.add(p.key);
+          else {
+            stagePerms(r);
+            levelTo(rp.edit, p, act);
+            settlePerms(r);
+          }
+          permsAgain(r);
+        });
+        return;
+      }
+      if (on('data-pp-ecancel')) { rp.edit = null; permsAgain(r); return; }
       if (on('data-pp-esave') && rp.edit) {
         const n = editChanges(r);
         if (await saveRole(r, { permissions: [...rp.edit] }, `${r.name}: ${plural(n, 'permission', 'permissions')} changed.`)) { rp.edit = null; await refresh(); }
@@ -634,15 +711,25 @@
     }
   });
   R.panel.el.addEventListener('change', (e) => {
-    if (!R.panel.is('people') || !panelOn?.role || !rp.edit) return;
+    if (!R.panel.is('people') || !panelOn?.role) return;
     const s = e.target.closest('[data-pp-perm]');
-    if (!s) return;
+    const r = role(panelOn.role);
+    if (!s || !r || editWhy(r)) return;
+    stagePerms(r);
     if (s.checked) rp.edit.add(s.dataset.ppPerm);
     else rp.edit.delete(s.dataset.ppPerm);
-    openRole(role(panelOn.role), true);
+    settlePerms(r);
+    permsAgain(r);
   });
   R.panel.el.addEventListener('input', (e) => {
-    if (!R.panel.is('people') || !panelOn?.role || !rp.form) return;
+    if (!R.panel.is('people') || !panelOn?.role) return;
+    if (e.target.matches('[data-pp-pfind]')) {
+      rp.find = e.target.value;
+      const r = role(panelOn.role);
+      if (r) R.panel.body.querySelector('[data-pp-areas]').innerHTML = areasOf(r);
+      return;
+    }
+    if (!rp.form) return;
     if (e.target.id === 'pp-rname') rp.form.name = e.target.value;
     else if (e.target.id === 'pp-rabout') rp.form.about = e.target.value;
     else return;
@@ -855,17 +942,133 @@
       say('pd-problem', err.message);
     }
   });
-  // New role: made in the tier under the maker's own, then opened on Name and tier to name it.
-  $('role-new').addEventListener('click', async () => {
-    let n = 1;
-    while (data.roles.some((r) => same(r.name, n === 1 ? 'New role' : `New role ${n}`))) n++;
-    try {
-      const made = await R.send('/api/roles', { name: n === 1 ? 'New role' : `New role ${n}`, color: SWATCHES[(data.roles.length * 3) % SWATCHES.length] });
-      await refresh();
-      if (tab !== 'roles') location.hash = '#settings/people';
-      openRole(role(made.id), false, 'name');
-    } catch (err) {
-      problem(err.message);
+  // --- New role: a blank role, a template or a copy of a role down the left; the whole role at the right, made in the tier under the maker's own on Create role ---
+  // NinjaOne's blank and full roles, and Datto's Tier 1 Helpdesk, Internal IT and Account Manager, in Rabbid Lab's permissions.
+  const TEMPLATES = [
+    { id: 'none', name: 'New role', about: 'Blank. Nothing is turned on.', keys: () => [] },
+    { id: 'help', name: 'Help desk', about: 'First-line support: resets passwords, looks at a workstation, runs scripts on it. No command line, files or registry.',
+      keys: () => ['overview.view', 'links.view', 'sensors.view', 'alerts.banner', 'seats.view', 'seats.processes', 'seats.screen', 'seats.scripts.run', 'ad.view', 'ad.password'] },
+    { id: 'it', name: 'IT staff', about: 'Day-to-day administration: every tool on a computer, and users and groups. No roles, settings, script editing or new computers.',
+      keys: () => ['overview.view', 'links.view', 'sensors.view', 'alerts.banner', 'network.view', 'seats.view', 'seats.wmi', 'seats.actions', 'seats.printers', 'seats.processes', 'seats.services',
+        'seats.events', 'seats.shell', 'seats.files', 'seats.registry', 'seats.drives', 'seats.screen', 'seats.scripts.run', 'seats.installs', 'ad.view', 'ad.create', 'ad.password', 'ad.enable',
+        'ad.groups', 'ad.change', 'ad.delete', 'gpo.view', 'gpo.link', 'windows.view'] },
+    { id: 'read', name: 'Read-only', about: 'For an auditor or a manager: sees every page, changes nothing.', keys: () => data.catalog.flatMap(viewOf) },
+    { id: 'all', name: 'Everything', about: 'Every permission your roles let you give. Turn off what it should not do.', keys: () => allParts() },
+  ];
+  let nr = null; // the role being made, while the window is open
+  const nrSource = (id) => (id.startsWith('role:') ? role(id.slice(5)) : TEMPLATES.find((t) => t.id === id));
+  const nrKeys = (id) => {
+    const s = nrSource(id);
+    const known = new Set(allParts());
+    return new Set((s.keys ? s.keys() : [...permsOf(s)]).filter((k) => known.has(k) && mine(k)));
+  };
+  const nrLoad = (id) => {
+    const was = nr.from ? nrSource(nr.from) : null;
+    const s = nrSource(id);
+    nr.from = id;
+    nr.perms = nrKeys(id);
+    // The description follows what it starts from until it is typed over.
+    if (!nr.about || (was && nr.about === (was.about || ''))) nr.about = id === 'none' ? '' : s.about || '';
+  };
+  const nrTaken = () => data.roles.some((r) => same(r.name, nr.name.trim()));
+  const nrList = () => {
+    const q = nr.ffind.trim().toLowerCase();
+    const has = (...t) => !q || t.join(' ').toLowerCase().includes(q);
+    const total = allParts().length;
+    const line = (id, name, about, n) => `<button type="button" class="nr-src" data-nr-from="${esc(id)}" aria-pressed="${nr.from === id}"><span class="nr-line"><b>${esc(name)}</b><i>${n} of ${total}</i></span><small>${esc(about)}</small></button>`;
+    const [blank, ...rest] = TEMPLATES;
+    const ts = rest.filter((t) => has(t.name, t.about));
+    const rs = data.roles.filter((r) => r.id !== 'admin' && has(r.name, r.about || ''));
+    return (has(blank.name, blank.about, 'empty') ? line(blank.id, blank.name, blank.about, 0) : '')
+      + (ts.length ? `<p class="nr-h">A template</p>${ts.map((t) => line(t.id, t.name, t.about, nrKeys(t.id).size)).join('')}` : '')
+      + (rs.length ? `<p class="nr-h">A copy of a role</p>${rs.map((r) => line(`role:${r.id}`, r.name, r.about || 'As it is now.', nrKeys(`role:${r.id}`).size)).join('')}` : '')
+      || `<p class="muted dw-empty">No template or role has "${esc(nr.ffind.trim())}" in its name or description.</p>`;
+  };
+  const nrAreas = () => areasView({ at: 'nr', has: (k) => nr.perms.has(k), was: (k) => nr.perms.has(k), open: nr.open, find: nr.find, why: '', tier: 0 });
+  const nrDraw = () => {
+    $('nr-list').innerHTML = nrList();
+    $('nr-areas').innerHTML = nrAreas();
+    $('nr-short').textContent = sentence(nr.name.trim() || 'This role', (k) => nr.perms.has(k));
+    $('nr-colors').querySelectorAll('[data-nr-color]').forEach((b) => b.setAttribute('aria-checked', String(same(b.dataset.nrColor, nr.color))));
+    const s = nr.from && nrSource(nr.from);
+    $('nr-sum').textContent = `${nr.perms.size} of ${allParts().length} things${nr.from === 'none' ? ' · started blank' : s ? ` · started from ${nr.from.startsWith('role:') ? `a copy of ${s.name}` : s.name}` : ''}`;
+    $('nr-create').disabled = !nr.name.trim() || nrTaken();
+    say('nr-problem', nr.name.trim() && nrTaken() ? `A role called ${nr.name.trim()} already exists.` : '');
+    R.paint($('newrole-dialog'));
+  };
+  const openNew = (start = {}) => {
+    nr = { name: start.name || '', about: '', color: SWATCHES[(data.roles.length * 3) % SWATCHES.length], from: '', perms: new Set(), open: new Set(), ffind: '', find: '' };
+    nrLoad(start.from || 'none');
+    $('nr-name').value = nr.name;
+    $('nr-about').value = nr.about;
+    $('nr-ffind').value = '';
+    $('nr-pfind').value = '';
+    $('nr-colors').innerHTML = SWATCHES.map((c) => `<button type="button" role="radio" data-nr-color="${c}" data-color="${c}" aria-label="${c}"></button>`).join('');
+    nrDraw();
+    $('newrole-dialog').showModal();
+    $('nr-name').focus();
+  };
+  $('role-new').addEventListener('click', () => openNew());
+  $('nr-cancel').addEventListener('click', () => $('newrole-dialog').close());
+  $('newrole-dialog').addEventListener('input', (e) => {
+    if (!nr) return;
+    const t = e.target;
+    if (t.id === 'nr-name') { nr.name = t.value; nrDraw(); }
+    if (t.id === 'nr-about') nr.about = t.value;
+    // A find box redraws only its own list, so it keeps the focus.
+    if (t.id === 'nr-ffind') { nr.ffind = t.value; $('nr-list').innerHTML = nrList(); }
+    if (t.id === 'nr-pfind') { nr.find = t.value; $('nr-areas').innerHTML = nrAreas(); }
+  });
+  $('newrole-dialog').addEventListener('change', (e) => {
+    const s = e.target.closest('[data-nr-perm]');
+    if (!s || !nr) return;
+    if (s.checked) nr.perms.add(s.dataset.nrPerm);
+    else nr.perms.delete(s.dataset.nrPerm);
+    nrDraw();
+  });
+  $('newrole-dialog').addEventListener('click', async (e) => {
+    if (!nr) return;
+    const on = (attr) => e.target.closest(`[${attr}]`);
+    if (on('data-nr-from')) {
+      nrLoad(on('data-nr-from').dataset.nrFrom);
+      $('nr-about').value = nr.about;
+      nrDraw();
+      return;
+    }
+    if (on('data-nr-color')) { nr.color = on('data-nr-color').dataset.nrColor; nrDraw(); return; }
+    if (on('data-nr-aopen')) {
+      const k = on('data-nr-aopen').dataset.nrAopen;
+      if (!nr.find.trim()) { if (nr.open.has(k)) nr.open.delete(k); else nr.open.add(k); }
+      $('nr-areas').innerHTML = nrAreas();
+      return;
+    }
+    const lvb = on('data-nr-lv');
+    if (lvb) {
+      const p = data.catalog.find((x) => x.key === lvb.dataset.nrLv);
+      levelMenu(lvb, p, (k) => nr.perms.has(k), (act) => {
+        if (act === 'pick') nr.open.add(p.key);
+        else levelTo(nr.perms, p, act);
+        nrDraw();
+      });
+      return;
+    }
+    if (e.target.closest('#nr-create') && !$('nr-create').disabled) {
+      const from = nr.from;
+      const s = nrSource(from);
+      R.doing($('nr-create'), 'Creating');
+      try {
+        // A copy brings the role's Active Directory scope along too; its permissions are the ones set here.
+        const made = await R.send('/api/roles', { name: nr.name.trim(), about: nr.about.trim(), color: nr.color, permissions: [...nr.perms], ...(from.startsWith('role:') && nr.perms.size ? { copy: from.slice(5) } : {}) });
+        $('newrole-dialog').close();
+        await refresh();
+        if (tab !== 'roles') location.hash = '#settings/people';
+        const r = role(made.id);
+        openRole(r, false, 'can');
+        R.toast(`${r.name} was made.`, `It can do ${permsOf(r).size} of the ${allParts().length} things. ${from.startsWith('role:') ? `It began as a copy of ${s.name}. ` : from === 'none' ? '' : `It began from the ${s.name} template. `}Nobody has it yet.`);
+      } catch (err) {
+        say('nr-problem', err.message);
+      }
+      R.doing($('nr-create'));
     }
   });
   $('ppl-preview').addEventListener('click', () => {
