@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.521 (2026-12-08)
+
+- The side panel is now a flyout, 820 px wide. Its parts are listed down the left like the pages in the sidebar, each with its icon and count, and the one you are on shows at the right under its name. Sections sit under small labelled lines instead of in cards.
+- The facts under the name show on the first part only. In a narrow window the parts stay as tabs across the top.
+
 ## 1.1.520 (2026-12-08)
 
 - Links: the banner has the page icon and its name, with one label beside it: All up, or how many are down or not responding (point at it to see which). The time, the day and the weather are at the right, as on Overview. The line under the name is gone.

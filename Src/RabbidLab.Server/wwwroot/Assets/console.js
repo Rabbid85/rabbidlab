@@ -1,5 +1,9 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.521', [
+    'The side panel is now a flyout, 820 px wide. Its parts are listed down the left like the pages in the sidebar, each with its icon and count, and the one you are on shows at the right under its name. Sections sit under small labelled lines instead of in cards.',
+    'The facts under the name show on the first part only. In a narrow window the parts stay as tabs across the top.',
+  ]],
   ['1.1.520', [
     'Links: the banner has the page icon and its name, with one label beside it: All up, or how many are down or not responding (point at it to see which). The time, the day and the weather are at the right, as on Overview. The line under the name is gone.',
     'Under the groups down the left: how many links are up, the time to the next check (press it to check every link now), and when the last check ran and how long it took. A group with a link down says how many.',
@@ -1694,6 +1698,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.521': ['2026-12-08', 'feature', 'The side panel as a flyout', 'flyout.jpg'],
   '1.1.520': ['2026-12-08', 'update', 'Links: a new banner, checks under the groups'],
   '1.1.519': ['2026-12-08', 'update', 'Sign-in: no line under the name'],
   '1.1.518': ['2026-12-07', 'feature', 'Link cards with the figures you pick', 'linkcards.jpg'],
@@ -6170,7 +6175,7 @@ const RELEASE_INFO = {
     tuck(!panel.tucked);
   }, true);
   // Its left edge drags it wider or narrower, and the width is kept for next time. A double-click puts it back.
-  const WIDE = 'rabbidlab.panel.width';
+  const WIDE = 'rabbidlab.panel.width2'; // a new name with the flyout, so every panel starts at its 820 px once
   const savedWidth = () => { try { return Number(localStorage.getItem(WIDE)) || 0; } catch { return 0; } };
   const widthTo = (w) => {
     if (w) panel.el.style.setProperty('width', `${Math.round(Math.min(Math.max(w, 480), innerWidth - 240))}px`);
@@ -6227,12 +6232,12 @@ const RELEASE_INFO = {
     if (scrolled.at === spot()) box.scrollTop = scrolled.top;
     else scrolled = { at: spot(), top: 0 };
   };
-  // A panel section folds when its heading is clicked (not a button in it) and stays folded across redraws until the console is reopened.
+  // A panel section folds when its heading is clicked (not a button in it) and stays folded across redraws until the console is reopened. The flyout's labelled lines don't fold.
   const folded = new Set();
   const foldKey = (sec) => `${panel.owner}:${(sec.querySelector('h3')?.firstChild?.textContent || '').trim()}`;
   panel.el.addEventListener('click', (e) => {
     const head = e.target.closest('.dw-sec > .dw-sec-head, .dw-sec > h3');
-    if (!head || e.target.closest('button, a, input, select, label')) return;
+    if (!head || panel.body.classList.contains('flyout') || e.target.closest('button, a, input, select, label')) return;
     const k = foldKey(head.parentElement);
     if (folded.has(k)) folded.delete(k);
     else folded.add(k);
@@ -6292,10 +6297,30 @@ const RELEASE_INFO = {
     else head.append(box);
     bar.remove();
   };
-  // All tabs always show: a row too long for the panel first tightens its gaps (tight), then wraps to a second line.
+  // The flyout (users.css): a panel with tabs lists them down its left, each with its icon, and names the one open over what it shows.
+  const TAB_IC = { summary: 'overview', overview: 'overview', details: 'overview', software: 'box', updates: 'updates', activity: 'activity', jobs: 'list', 'group policy': 'policy',
+    printers: 'printer', accounts: 'key', notes: 'message', tools: 'wrench', members: 'users', 'effective members': 'users', 'member of': 'users', history: 'history', changes: 'history',
+    attributes: 'list', links: 'link', settings: 'gear', delegation: 'shield', queue: 'list', access: 'lock', provisioning: 'refresh', "can and can't": 'shield', assignments: 'user-check',
+    'name and tier': 'tag' };
+  const flyout = () => {
+    const bar = panel.body.querySelector(':scope > .dw-tabs');
+    panel.body.classList.toggle('flyout', !!bar);
+    if (!bar) { delete panel.body.dataset.part; return; }
+    for (const a of bar.children) {
+      if (a.querySelector(':scope > .dw-ic')) continue;
+      const words = document.createElement('span');
+      words.className = 'dw-tl';
+      words.append(...[...a.childNodes].filter((n) => !(n.nodeType === 1 && n.tagName === 'SMALL')));
+      words.textContent = words.textContent.trim();
+      a.prepend(words);
+      words.insertAdjacentHTML('beforebegin', svg(TAB_IC[words.textContent.toLowerCase()] || 'list', 'dw-ic'));
+    }
+    panel.body.dataset.part = bar.querySelector('[aria-current] .dw-tl')?.textContent || '';
+  };
+  // All tabs always show: a row too long for the panel first tightens its gaps (tight), then wraps to a second line. Down the flyout's left they need neither.
   const fitTabs = () => {
     const bar = panel.body.querySelector(':scope > .dw-tabs');
-    if (!bar) return;
+    if (!bar || panel.body.classList.contains('flyout')) return;
     const tabs = [...bar.children];
     const rows = () => new Set(tabs.map((a) => a.offsetTop)).size;
     bar.classList.remove('tight');
@@ -6306,8 +6331,9 @@ const RELEASE_INFO = {
   new MutationObserver(() => {
     arrange();
     pin();
+    flyout();
     fitTabs();
-    if (folded.size) panel.body.querySelectorAll('.dw-sec').forEach((sec) => sec.classList.toggle('shut', folded.has(foldKey(sec))));
+    if (folded.size) panel.body.querySelectorAll('.dw-sec').forEach((sec) => sec.classList.toggle('shut', !panel.body.classList.contains('flyout') && folded.has(foldKey(sec))));
   }).observe(panel.body, { childList: true, subtree: true });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && panel.el.open && !document.querySelector('dialog[open]:modal, :popover-open:not(.tipbox)')) panel.close();

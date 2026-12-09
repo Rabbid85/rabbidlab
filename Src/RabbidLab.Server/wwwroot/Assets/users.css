@@ -576,8 +576,8 @@ dialog.drawer:not(:modal) { z-index: 60; }
 /* A hint under a section's facts (the Network section's Wake-on-LAN, say) keeps its distance. */
 .dw-sec .does + .dw-how { margin-top: 10px; }
 
-/* --- Side panel look: wide, actions at the end of the name, first facts in a row under it, counts as pills, sections as folding cards, facts as label and value in two columns --- */
-dialog.drawer { width: min(1100px, 62vw); min-width: min(580px, 100vw); max-width: calc(100vw - 240px); }
+/* --- Side panel look: 820 px, actions at the end of the name, first facts in a row under it, counts as pills, sections as folding cards, facts as label and value in two columns --- */
+dialog.drawer { width: min(820px, calc(100vw - 240px)); min-width: min(580px, 100vw); max-width: calc(100vw - 240px); }
 dialog.drawer { overflow: visible; }
 @media (max-width: 900px) { dialog.drawer { width: 100vw !important; max-width: 100vw; } dialog.drawer :is(.dw-grip, .dw-hide) { display: none; } }
 /* The round › on its left edge, half outside, closes it. */
@@ -664,6 +664,45 @@ button.primary.dw-edit[aria-disabled="true"], button.primary.dw-edit[aria-disabl
 .dw-fact .l, .dw-sec .does:not(.wide) b { color: #9DA1B3; font-size: 14.5px; font-weight: 400; }
 .dw-fact .v, .dw-sec .does:not(.wide) span { color: var(--title); }
 .dw-fact.dw-sw { grid-template-columns: minmax(0, 1fr) auto; }
+/* The flyout: a panel with tabs lists them down its left in the sidebar's style (console.css .rail), and shows the one open at the right under its name,
+   its sections under small labelled lines. The facts under the name show on the first part only. Narrow, it stays as tabs across. */
+.dw-tabs .dw-ic { display: none; }
+@media (min-width: 701px) {
+  .dw-body.pinned.flyout { display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: repeat(6, auto) minmax(0, 1fr);
+    grid-template-areas: "head head" "path path" "status status" "note note" "nav title" "nav strip" "nav page"; overflow: hidden; }
+  .dw-body.flyout > .dw-head { grid-area: head; }
+  .dw-body.flyout > .dw-path { grid-area: path; margin-left: 0; }
+  .dw-body.flyout > .dw-status { grid-area: status; }
+  .dw-body.flyout > .dw-note { grid-area: note; }
+  .dw-body.flyout > .dw-head .dw-pic { display: none; }
+  .dw-body.flyout > .dw-head h2 { font-size: 21px; }
+  .dw-body.flyout::before { content: attr(data-part); grid-area: title; margin: 22px 0 0; color: var(--title); font-size: 22px; font-weight: 700; line-height: 30px; }
+  .dw-body.flyout > .dw-strip { grid-area: strip; margin: 14px 0 4px; }
+  .dw-body.flyout:not(:has(> .dw-tabs > :first-child[aria-current])) > .dw-strip { display: none; }
+  .dw-body.flyout > .dw-scroll { grid-area: page; margin: 0 -28px 0 0; padding: 0 28px 32px 0; }
+  .dw-body.flyout > .dw-tabs { grid-area: nav; display: flex; flex-direction: column; flex-wrap: nowrap; gap: 1px; min-height: 0; margin: 22px 24px 0 -20px; padding: 0 0 28px 10px; border: 0; overflow-y: auto; }
+  .dw-body.flyout > .dw-tabs a { position: relative; display: flex; flex: none; align-items: center; gap: 11px; height: 34px; margin: 0; padding: 0 10px; border: 0; border-radius: 7px;
+    color: var(--muted); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+  .dw-body.flyout > .dw-tabs a:hover { background: #151827; color: var(--title); }
+  .dw-body.flyout > .dw-tabs a[aria-current] { background: #1A1D2B; color: var(--title); }
+  .dw-body.flyout > .dw-tabs a[aria-current]::before { content: ""; position: absolute; left: -10px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent-line); }
+  .dw-body.flyout > .dw-tabs .dw-ic { display: block; flex: none; width: 17px; height: 17px; }
+  .dw-body.flyout > .dw-tabs a[aria-current] .dw-ic { color: var(--accent-soft); }
+  .dw-body.flyout > .dw-tabs .dw-tl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .dw-body.flyout > .dw-tabs a small { min-width: 0; margin: 0 0 0 auto; padding: 0; border-radius: 0; background: none; color: #5E6380; font-size: 11px; font-weight: 600; text-align: right; }
+  .dw-body.flyout > .dw-tabs a small.tab-wait .sk { width: 22px; height: 12px; }
+  .dw-body.flyout .dw-sec, .dw-body.flyout .dw-sec:last-of-type { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+  .dw-body.flyout .dw-sec > h3:first-child, .dw-body.flyout .dw-sec > .dw-sec-head { display: flex; align-items: center; gap: 10px; margin: 22px 0 12px; cursor: default; }
+  .dw-body.flyout .dw-scroll > .dw-sec:first-child > :is(h3:first-child, .dw-sec-head) { margin-top: 12px; }
+  .dw-body.flyout .dw-sec > h3:first-child, .dw-body.flyout .dw-sec > .dw-sec-head > h3 { order: 1; margin: 0; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+  .dw-body.flyout .dw-sec h3 small { margin-left: 6px; padding: 0; background: none; color: #5E6380; }
+  .dw-body.flyout .dw-sec > :is(h3:first-child, .dw-sec-head)::before { content: ""; order: 0; flex: none; width: 14px; height: 1px; margin: 0; background: var(--line); mask: none; transform: none; }
+  .dw-body.flyout .dw-sec > :is(h3:first-child, .dw-sec-head)::after { content: ""; order: 2; flex: 1; width: auto; height: 1px; margin: 0; background: var(--line); mask: none; transform: none; }
+  .dw-body.flyout .dw-sec > .dw-sec-head > :not(h3) { order: 3; }
+  .dw-body.flyout :is(.dw-facts, .dw-sec .does:not(.wide)) { font-size: 13.5px; }
+  .dw-body.flyout :is(.dw-fact, .dw-sec .does:not(.wide) li) { padding: 7px 0; }
+  .dw-body.flyout :is(.dw-fact .l, .dw-sec .does:not(.wide) b) { font-size: 13.5px; }
+}
 /* A button that isn't the main one, beside it at the end of the name. */
 .dw-do > .dw-qa { height: 34px; padding: 0 12px; border: 1px solid var(--line-strong); background: #1A1C28; color: var(--text); font-size: 12.5px; white-space: nowrap; }
 .dw-do > .dw-qa:hover { background: #222536; text-decoration: none; }
