@@ -1,4 +1,4 @@
-# Rabbid Lab in a container: built with the .NET SDK, run on the ASP.NET runtime image (Debian).
+# Rabbid Lab in a container: built with the .NET SDK, run on the ASP.NET runtime image (Ubuntu).
 #   docker build -t rabbidlab .
 #   docker run -d -p 8420:8420 -v rabbidlab:/data --name rabbidlab rabbidlab
 # Everything it keeps is in /data: mount a volume there, or it's lost when the container is replaced.
@@ -7,7 +7,7 @@
 # It builds for x64 and ARM (a Raspberry Pi): the SDK runs on the machine building it and publishes for the one asked
 # for (docker buildx build --platform linux/arm64 .), so nothing is emulated but the last step.
 
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG TARGETARCH
 # DEV=true builds Rabbid Lab Dev (docker-compose.dev.yml): its own name and a DEV tag, beside the release.
 ARG DEV=false
@@ -20,7 +20,7 @@ RUN dotnet restore Src/RabbidLab.Server/RabbidLab.Server.csproj -a $TARGETARCH
 COPY Src/ Src/
 RUN dotnet publish Src/RabbidLab.Server/RabbidLab.Server.csproj -c Release -a $TARGETARCH -o /app --no-restore -p:Dev=$DEV -p:DebugType=None
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build /app .
 ENV ASPNETCORE_URLS=http://+:8420 \

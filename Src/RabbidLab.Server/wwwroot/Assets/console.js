@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.526', [
+    'Rabbid Lab now runs on .NET 11, the newest version of .NET. The installer still carries everything it needs, so there is nothing else to install.',
+  ]],
   ['1.1.525', [
     'Links: in Pictures, a picture no longer has an address bar across its top. The address is under the name already.',
   ]],
@@ -1714,6 +1717,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.526': ['2026-12-10', 'update', 'Runs on .NET 11'],
   '1.1.525': ['2026-12-09', 'fix', 'Links: no address bar on the pictures'],
   '1.1.524': ['2026-12-09', 'feature', 'Links: six new views, one button to pick them', 'linkviews.jpg'],
   '1.1.523': ['2026-12-08', 'feature', 'Roles: levels for each area, and New role from a template', 'newrole.jpg'],

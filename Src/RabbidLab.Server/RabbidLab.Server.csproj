@@ -3,10 +3,10 @@
   <PropertyGroup>
     <!-- Runs anywhere .NET does: in Docker (Linux), and on Windows as a Windows service. What only Windows has (DPAPI, the
          event log, installing its own updates) is used only there. -->
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>1.1.525</Version>
+    <Version>1.1.526</Version>
     <Product>Rabbid Lab</Product>
     <Company>Rabbid</Company>
     <Authors>Anthony Wiles</Authors>
@@ -34,12 +34,12 @@
     <PackageReference Include="DnsClient" Version="1.8.0" />
     <PackageReference Include="Lextm.SharpSnmpLib" Version="12.5.2" />
     <PackageReference Include="MailKit" Version="5.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.12" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="11.0.1" />
     <PackageReference Include="Novell.Directory.Ldap.NETStandard" Version="4.0.0" />
     <PackageReference Include="QRCoder" Version="1.6.0" />
-    <PackageReference Include="System.DirectoryServices.AccountManagement" Version="10.0.12" />
-    <PackageReference Include="System.DirectoryServices.Protocols" Version="10.0.12" />
-    <PackageReference Include="System.Management" Version="10.0.12" />
+    <PackageReference Include="System.DirectoryServices.AccountManagement" Version="11.0.1" />
+    <PackageReference Include="System.DirectoryServices.Protocols" Version="11.0.1" />
+    <PackageReference Include="System.Management" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

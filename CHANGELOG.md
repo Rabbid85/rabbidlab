@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.526 (2026-12-10)
+
+- Rabbid Lab now runs on .NET 11, the newest version of .NET. The installer still carries everything it needs, so there is nothing else to install.
+
 ## 1.1.525 (2026-12-09)
 
 - Links: in Pictures, a picture no longer has an address bar across its top. The address is under the name already.
