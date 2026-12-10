@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.525 (2026-12-09)
+
+- Links: in Pictures, a picture no longer has an address bar across its top. The address is under the name already.
+
 ## 1.1.524 (2026-12-09)
 
 - Links: six new views in place of Rows, Tiles, Links and Icons: Panels, No boxes, Big logos, Pictures, Board and Folders. One view button opens them, each with a small picture of your own links that way, and your view is kept with your account.

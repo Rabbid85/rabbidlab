@@ -184,7 +184,7 @@
     const kind = STREAM.test(l.url) ? 'stream' : inLab(l) ? 'signin' : 'page';
     const page = kind === 'stream' ? '<span class="lv-posters"><i></i><i></i><i></i><i></i><i></i></span>'
       : kind === 'signin' ? '<i class="lv-field"></i><i class="lv-field"></i><i class="lv-btn"></i>' : '<i class="lv-line"></i><i class="lv-line short"></i><i class="lv-line"></i>';
-    return `<span class="lv-shot ${kind}" data-color="${colour(l.name)}" data-tint="${esc(l.id)}"><i class="lv-chrome"><u></u><u></u><u></u><em>${esc(host(l.url))}</em></i>`
+    return `<span class="lv-shot ${kind}" data-color="${colour(l.name)}" data-tint="${esc(l.id)}">`
       + `<span class="lv-pg">${l.icon === NO_ICON ? '' : face(l, 'lv-slogo')}${page}</span></span>`;
   };
   const SIZE = { s: 'Small', w: 'Wide', b: 'Big' };

@@ -572,17 +572,14 @@ button.le-chip:disabled:hover { background: var(--le-fill); }
 .lv-app.first { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .lv-app .lv-tools { top: 4px; right: 4px; }
 
-/* Pictures, like Linkwarden: a picture of each page over its name, its address and when you last opened it. The picture is drawn: the address bar, then a sign-in page, a streaming page or a plain page in the site's colour. */
+/* Pictures, like Linkwarden: a picture of each page over its name, its address and when you last opened it. The picture is drawn: a sign-in page, a streaming page or a plain page in the site's colour. */
 .lv-pictures .lv-cards { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
 .lv-pic { overflow: hidden; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); transition: border-color .15s; }
 .lv-pic > .lv-go { display: grid; }
 .lv-pic:hover { border-color: var(--accent-line); }
 .lv-pic.down { border-color: color-mix(in srgb, var(--red) 55%, transparent); }
 .lv-shot { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; border-bottom: 1px solid var(--line-strong); background: color-mix(in srgb, var(--brand, var(--c, #3B82F6)) 38%, #10131C); }
-.lv-chrome { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 4px; height: 17px; padding: 0 7px; background: rgb(0 0 0 / .35); font-style: normal; }
-.lv-chrome u { width: 5px; height: 5px; border-radius: 50%; background: rgb(255 255 255 / .28); text-decoration: none; }
-.lv-chrome em { overflow: hidden; margin-left: 6px; color: rgb(255 255 255 / .55); font: 500 8.5px/1 var(--lv-mono); font-style: normal; white-space: nowrap; text-overflow: ellipsis; }
-.lv-pg { position: absolute; inset: 17px 0 0; display: grid; place-content: center; justify-items: center; gap: 7px; }
+.lv-pg { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 7px; }
 .lv-slogo { display: grid; place-items: center; width: 40px; height: 40px; overflow: hidden; border-radius: 9px; }
 .lv-slogo img { width: 34px; height: 34px; object-fit: contain; }
 .lv-slogo.letter b { font: 700 20px/1 var(--lv-sans); }
