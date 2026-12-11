@@ -314,6 +314,9 @@ public static class SignIn
             idle = settings.Current.IdleMinutes, // Sign out when idle, so the page can warn before it happens
             plain = PlainHttp.Said(context), // plain HTTP from another computer: refused, or allowed by AllowPlainHttp
             notice = RiskNotice.Shape(), // the Use at your own risk notice, shown as the page opens until this browser accepts it
+            // The company's sign-in once it is on: its button, and whether it is the only way in for AD accounts here (everywhere but the server itself).
+            company = context.RequestServices.GetRequiredService<CompanySignIn>().Live is { } co && accounts.Directory is not null
+                ? new { kind = co.Kind, word = CompanySignIn.Word(co.Kind), only = !OnServer(context) } : null,
         }));
 
         // For the sign-in page's Change: the domains accounts can sign in from, and a domain's DCs with which answer now. NetBIOS names too, so LAB\name maps to lab.amw.com.
@@ -451,6 +454,12 @@ public static class SignIn
             name = dotted ? name[2..] : name;
             var settings = accounts.Directory;
             var own = form.Local || dotted || settings is null; // Rabbid Lab's own accounts and this computer's, not the domain's
+            // The company's sign-in is on: it is the only way in for AD accounts, except on the server itself. No password goes to the domain.
+            if (!own && context.RequestServices.GetRequiredService<CompanySignIn>().Live is { } company && !OnServer(context))
+            {
+                return Results.Json(new { error = $"Sign in with {CompanySignIn.Word(company.Kind)}. Domain passwords are not used here while {CompanySignIn.Name(company.Kind)} sign-in is on.", company = true },
+                    statusCode: StatusCodes.Status403Forbidden);
+            }
             var key = name.Length == 0 ? null : SignInLocks.Key(own ? Local : Directory, name);
             // Too soon after a wrong password, or locked: answered before any password is checked, and the same for a name that isn't an account. An allowed try holds the name's turn until answered, so parallel tries are counted one by one.
             var asker = key is null ? default : Asking(context, locks, key);
@@ -711,7 +720,10 @@ public static class SignIn
             {
                 log.Record(username, from, "access", "mfa.on", "Enabled MFA", "ok", afterReset ? "At sign-in, using the one-time code from an MFA reset" : "At sign-in");
             }
-            return await Finish(context, roles, log, locks, waiting.Principal, waiting.Name, waiting.Keys, notice: form.Notice);
+            // After the company let them in without its own second step.
+            var via = waiting.Principal.FindFirstValue(CompanySignInApi.Via);
+            return await Finish(context, roles, log, locks, waiting.Principal, waiting.Name, waiting.Keys,
+                detail: via is null ? null : $"With {CompanySignIn.Name(via)} and the code from the authenticator app: {CompanySignIn.Word(via)} did not ask for its second step", notice: form.Notice);
         });
 
         // Last step for an account that hasn't accepted the risk notice: accept starts the session, decline starts none. Only with a ticket from Finish, which comes after password and code.
@@ -895,12 +907,12 @@ public static class SignIn
         return 0;
     }
 
-    /// <summary>MFA step for someone not enrolled: a ticket and the secret for their app. After a reset (reset: true) the page also asks for the one-time code. skip: the page may offer Skip MFA this time.</summary>
-    private static IResult SetUpMfa(ClaimsPrincipal principal, string shown, Mfa mfa, PendingSignIns pending, bool skip, IReadOnlyList<string>? keys = null)
+    /// <summary>MFA step for someone not enrolled: a ticket and the secret for their app. After a reset (reset: true) the page also asks for the one-time code. skip: the page may offer Skip MFA this time. company: the company that signed them in without a second step.</summary>
+    internal static IResult SetUpMfa(ClaimsPrincipal principal, string shown, Mfa mfa, PendingSignIns pending, bool skip, IReadOnlyList<string>? keys = null, string? company = null)
     {
         var who = Who.Of(principal);
         var secret = Totp.NewSecret();
-        return Results.Ok(new { mfa = "setup", ticket = pending.Add(principal, shown, secret, keys ?? []), setup = MfaApi.Setup(who, secret), reset = mfa.ResetWaiting(who), skip });
+        return Results.Ok(new { mfa = "setup", ticket = pending.Add(principal, shown, secret, keys ?? []), setup = MfaApi.Setup(who, secret), reset = mfa.ResetWaiting(who), skip, company });
     }
 
     /// <summary>The claim a session gets when its sign-in skipped MFA: it lasts only while skipping is still allowed for it.</summary>
@@ -914,7 +926,7 @@ public static class SignIn
     public static bool SkipsMfa(bool dev, bool allowed) => dev && allowed;
 
     /// <summary>Who signed in and how: the domain (or this computer), the DC that checked the password, and their role groups. Permissions are worked out per request, so role changes apply at once.</summary>
-    private static ClaimsPrincipal Principal(string username, string name, string source, string stamp, string? domain = null, string? server = null,
+    internal static ClaimsPrincipal Principal(string username, string name, string source, string stamp, string? domain = null, string? server = null,
         IEnumerable<string>? groups = null, string? password = null)
     {
         List<Claim> claims = [new(ClaimTypes.Name, username), new("name", name), new("source", source), new("stamp", stamp)];
@@ -976,7 +988,7 @@ public static class SignIn
         context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, new AuthenticationProperties { IsPersistent = false, AllowRefresh = true });
 
     /// <summary>End of every sign-in: start the session, clear the name's wrong-password counts (keys), record the person as seen, and log it.</summary>
-    private static async Task<IResult> Finish(HttpContext context, Roles roles, ActivityLog log, SignInLocks locks, ClaimsPrincipal principal, string shown,
+    internal static async Task<IResult> Finish(HttpContext context, Roles roles, ActivityLog log, SignInLocks locks, ClaimsPrincipal principal, string shown,
         IReadOnlyList<string> keys, string title = "Signed in", string? detail = null, string? notice = null)
     {
         var notices = context.RequestServices.GetRequiredService<RiskNotice>();
@@ -1009,11 +1021,15 @@ public static class SignIn
                 { HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = context.Request.IsHttps, MaxAge = TimeSpan.FromDays(SignInLocks.BrowserDays), IsEssential = true });
         }
         roles.Seen(Who.Of(principal), shown);
+        if (principal.FindFirstValue(CompanySignInApi.Via) is not null)
+        {
+            context.RequestServices.GetRequiredService<CompanySignIn>().Used(principal.Identity!.Name!);
+        }
         log.Record(principal.Identity!.Name!, ActivityLog.Address(context), "sign-in", "signin", title, "ok", detail);
         return Results.Ok(new { user = Me(principal, roles) });
     }
 
-    private static string? Stamp(long? passwordSet) => passwordSet?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    internal static string? Stamp(long? passwordSet) => passwordSet?.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>Takes one of the address's tries before a sign-in is checked and returns it unless the result is a wrong password (401).</summary>
     private static async ValueTask<object?> Limited(EndpointFilterInvocationContext invocation, EndpointFilterDelegate next)
@@ -1088,7 +1104,7 @@ public static class SignIn
     private static string LockedText(string name) => $"{name} is locked out after too many incorrect passwords. An administrator must unlock it.";
 
     /// <summary>A locked name: nothing is checked.</summary>
-    private static IResult LockedOut(string name) => Results.Json(new { error = LockedText(name), locked = true }, statusCode: StatusCodes.Status403Forbidden);
+    internal static IResult LockedOut(string name) => Results.Json(new { error = LockedText(name), locked = true }, statusCode: StatusCodes.Status403Forbidden);
 
     /// <summary>Too soon after a wrong password: nothing is checked, and the page counts the seconds down.</summary>
     private static IResult TooSoon(int seconds, bool locked) => Results.Json(new
@@ -1099,10 +1115,10 @@ public static class SignIn
     }, statusCode: StatusCodes.Status429TooManyRequests);
 
     /// <summary>True if the request comes from a browser on the server itself (AtServer.Here). Its wrong passwords are counted separately and never lock a name, so whoever can reach the server can always get in.</summary>
-    private static bool OnServer(HttpContext context) => AtServer.Here(context);
+    internal static bool OnServer(HttpContext context) => AtServer.Here(context);
 
     /// <summary>Whose count a try for this name goes on: the server itself and a previously signed-in browser each have their own.</summary>
-    private static Asker Asking(HttpContext context, SignInLocks locks, string key) =>
+    internal static Asker Asking(HttpContext context, SignInLocks locks, string key) =>
         OnServer(context) ? new(Here: true) : new(locks.Browser(context.Request.Cookies[Known], key));
 
     private const int UnknownDomain = 4; // a domain that won't say where it locks: one short of the usual five

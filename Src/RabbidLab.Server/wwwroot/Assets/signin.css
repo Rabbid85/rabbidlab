@@ -136,6 +136,18 @@ button.go.locked, button.go.locked:hover { background: rgba(255, 107, 125, .14);
 .auth-note.net-note { align-items: flex-start; border-color: rgba(242, 190, 107, .35); }
 .auth-note.net-note svg { margin-top: 1px; }
 .auth-note.net-note b { color: #fff; font-weight: 650; }
+/* The company's sign-in (CompanySignIn.cs): one button with the company's own mark, the size of the Sign in button. Under the AD form on the server itself, on its own elsewhere. */
+.co-ways { display: grid; }
+.co-ways[hidden] { display: none; }
+form:not([hidden]) ~ .co-ways { margin-top: 12px; }
+.co-go { display: flex; align-items: center; justify-content: center; gap: 10px; height: 44px; border: 1px solid rgb(255 255 255 / .16); border-radius: 10px;
+  background: rgb(255 255 255 / .04); color: var(--title, #fff); font-size: 14.5px; font-weight: 600; text-decoration: none; transition: background .15s; }
+.co-go:hover { background: rgb(255 255 255 / .08); }
+.co-go:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+.co-go.going { pointer-events: none; opacity: .6; }
+.co-mark { display: inline-flex; }
+.co-mark svg { width: 18px; height: 18px; }
+.co-mark.ms .g, .co-mark.g .ms { display: none; }
 /* Local account or Active Directory: a link under the button (just under the domain line when shown), with an icon of what it switches to. */
 .other-kind { align-self: center; margin-top: 10px; padding: 4px 8px; border: 0; background: transparent; color: var(--muted); font-size: 13.5px; font-weight: 600; }
 .other-kind:hover { background: transparent; color: var(--accent-soft); text-decoration: underline; text-underline-offset: 3px; }

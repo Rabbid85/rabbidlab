@@ -1,0 +1,14 @@
+/* Company accounts (company.js): the Set up window. The steps at the company, the address it sends people back to, the app's details two to a row, then what Try it found. */
+.co-dialog { width: min(640px, calc(100vw - 32px)); }
+.co-steps { display: grid; gap: 7px; margin: 2px 0 14px; padding-left: 20px; color: var(--text); font-size: 13.5px; line-height: 1.5; }
+.co-steps li::marker { color: var(--muted); font-weight: 600; }
+.co-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.co-fields > [hidden] { display: none; }
+.co-wide { grid-column: 1 / -1; }
+.co-fields .ds-input { width: 100%; }
+.co-rules { margin: 14px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+/* Always there, three lines tall, so the window never changes size when Try it answers. */
+.co-tried { min-height: calc(3 * 1.5em); margin: 10px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.co-tried.ok { color: var(--ok); }
+.co-tried.bad { color: var(--red); }
+#co-dlg-problem { margin-top: 6px; }

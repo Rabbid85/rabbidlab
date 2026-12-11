@@ -78,6 +78,9 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
     /// <summary>Stands in for Microsoft's sign-in, Graph, Exchange Online and Azure, so no test reaches a real tenant.</summary>
     public FakeMicrosoft Microsoft { get; } = new();
 
+    /// <summary>Stands in for Microsoft's and Google's sign-in (company sign-in), so no test reaches either.</summary>
+    public FakeCompany Company { get; } = new();
+
     /// <summary>When set, the real tools behind the domain pages (DirectoryTools) read this stand-in for Active Directory.</summary>
     public FakeLdap? Ldap { get; init; }
 
@@ -139,6 +142,8 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
             // Nor Microsoft: the cloud pages talk to a pretend tenant.
             services.RemoveAll<CloudHttp>();
             services.AddSingleton(new CloudHttp(Microsoft));
+            services.RemoveAll<CompanyHttp>();
+            services.AddSingleton(new CompanyHttp(Company));
             foreach (var worker in services.Where(d => d.ImplementationType == typeof(NetworkWorker)).ToList())
             {
                 services.Remove(worker);
@@ -421,6 +426,32 @@ public sealed class FakeDirectory : IDirectory
     public int Rechecks { get; private set; }
 
     private string[]? GroupsOf(string name) => Groups.GetValueOrDefault(name);
+
+    /// <summary>Each account's SID and email, which company sign-in finds it by.</summary>
+    public Dictionary<string, string> Sids { get; } = new(StringComparer.OrdinalIgnoreCase) { ["awiles"] = "S-1-5-21-100-200-300-1105", ["jreyes"] = "S-1-5-21-100-200-300-1106" };
+
+    public Dictionary<string, string> Emails { get; } = new(StringComparer.OrdinalIgnoreCase) { ["awiles"] = "anthony@amw.com", ["jreyes"] = "jordan@amw.com" };
+
+    public Task<DirectoryUser?> Match(string domain, string host, string by, string value, IReadOnlyCollection<string> groups, CancellationToken stop)
+    {
+        if (Problem is not null)
+        {
+            throw new DirectoryProblem(Problem);
+        }
+        var name = by switch
+        {
+            "sid" => Sids.FirstOrDefault(p => p.Value == value).Key,
+            "email" => Emails.FirstOrDefault(p => string.Equals(p.Value, value, StringComparison.OrdinalIgnoreCase)).Key,
+            "account" => Groups.Keys.FirstOrDefault(k => string.Equals(k, value, StringComparison.OrdinalIgnoreCase)),
+            _ => null,
+        };
+        if (name is null || Disabled.Contains(name) || GroupsOf(name) is not { } mine)
+        {
+            return Task.FromResult<DirectoryUser?>(null);
+        }
+        return Task.FromResult<DirectoryUser?>(new DirectoryUser(name, name == "awiles" ? "Anthony Wiles" : "Jordan Reyes",
+            [.. groups.Where(g => mine.Contains(g, StringComparer.OrdinalIgnoreCase))], PasswordSet.GetValueOrDefault(name)));
+    }
 
     public Task<DirectoryAccount?> Recheck(string domain, string host, string username, IReadOnlyCollection<string> groups, CancellationToken stop)
     {

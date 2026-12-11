@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.527 (2026-12-11)
+
+- Sign in with Microsoft 365 or Google Workspace. Set it up and try it in Settings, Sign-in, Company accounts. Once it is on, it is the only way in for AD accounts, except on the server itself.
+- When Microsoft or Google says it skipped its own second step, Rabbid Lab asks for its authenticator code before you are in.
+
 ## 1.1.526 (2026-12-10)
 
 - Rabbid Lab now runs on .NET 11, the newest version of .NET. The installer still carries everything it needs, so there is nothing else to install.

@@ -1,5 +1,13 @@
 // The sign-in page (SignIn.cs): one form for first-run setup and for signing in. Before setup it creates the first local account or connects AD; afterwards the same form signs in. A signed-in visitor goes to the console.
 (() => {
+  // Try it's window (Settings, Sign-in, Company accounts) back from the company: Settings is told, and the window closes. Opened some other way, it goes to Settings.
+  const came = new URLSearchParams(location.search);
+  if (came.has('tried')) {
+    try { new BroadcastChannel('rabbidlab-company').postMessage('tried'); } catch { /* Settings reads it again when it gets focus */ }
+    window.close();
+    setTimeout(() => location.replace('/#settings/signin'), 300);
+    return;
+  }
   const $ = (id) => document.getElementById(id);
   const headers = { 'X-Rabbid-Lab': '1', 'Content-Type': 'application/json', Accept: 'application/json' };
   const KIND = 'rabbidlab-signin-kind'; // which way this browser signed in last
@@ -205,7 +213,8 @@
 
   // MFA after a correct password: the response is a ticket to send the code with, and nobody is signed in yet. MFA is required for everyone, so an account without it gets the QR code to enrol, and after a reset the one-time code too.
   let ticket = '';
-  const hideForms = () => ['setup-form', 'local-form', 'ad-form', 'other-kind', 'admin-unlock'].forEach((id) => { $(id).hidden = true; });
+  let appName = 'Rabbid Lab'; // the lab's own name once the page knows it
+  const hideForms = () => ['setup-form', 'local-form', 'ad-form', 'co-ways', 'other-kind', 'admin-unlock'].forEach((id) => { $(id).hidden = true; });
   const askCode = (said) => {
     ticket = said.ticket;
     const setup = said.mfa === 'setup';
@@ -215,6 +224,11 @@
     $('lead').textContent = !setup ? 'Enter the 6-digit code from your authenticator app.'
       : said.reset ? 'Your MFA was reset. Enter the one-time code you received, then scan the QR code with your authenticator app and enter the 6-digit code.'
         : 'Sign-in requires a code from an authenticator app, such as Microsoft Authenticator or Google Authenticator. Scan the QR code with the app, then enter the 6-digit code.';
+    // Back from the company without its own second step: Rabbid Lab asks for its code instead, and says why.
+    if (said.company && !said.reset) {
+      $('lead').textContent = setup ? `${said.company} let you in without a second step, so ${appName} asks for its own. Scan the QR code with an authenticator app, then enter the 6-digit code.`
+        : `${said.company} let you in without a second step this time, so ${appName} asks for its own. Enter the 6-digit code from your authenticator app.`;
+    }
     $('mfa-reset').value = '';
     if (setup) {
       $('mfa-qr').innerHTML = said.setup.qr; // an SVG picture drawn by the server
@@ -732,6 +746,7 @@
     const brand = window.RabbidLabBrand.apply(s.brand);
     const product = s.product.replace(/ Dev$/, ''); // the DEV tag says it's Dev
     const name = brand.name || product;
+    appName = name;
     document.title = (setup ? 'Set up ' : 'Sign in to ') + name;
     document.querySelectorAll('[data-product]').forEach((e) => { e.textContent = name; });
     // The tagline above the name, with what is known before sign-in. One that needs {username} or {name} isn't shown here.
@@ -896,30 +911,39 @@
       if (domain()) domainChanged();
     };
 
-    // One way shows at a time; the link under the button switches to the other.
+    // One way shows at a time; the link under the button switches to the other. With the company's sign-in on, AD accounts use its button ('co'), except on the server itself, where it sits under the AD form.
+    const co = !setup && s.panic !== 'away' ? s.company : null;
+    const domainWay = co?.only ? 'co' : 'ad';
+    if (co) {
+      $('co-mark').className = `co-mark ${co.kind === 'google' ? 'g' : 'ms'}`;
+      $('co-word').textContent = `Sign in with ${co.word}`;
+      $('co-go').addEventListener('click', () => { remember(domainWay); $('co-go').classList.add('going'); });
+    }
     let showing = 'local';
     const choose = (kind, focus = true) => {
       showing = kind;
       $('local-form').hidden = kind !== 'local';
       $('ad-form').hidden = kind !== 'ad';
+      $('co-ways').hidden = !co || kind === 'local';
       // Sign-in with a domain configured has no lead text: the line under the button says which account it is, so switching kinds moves nothing.
       const lead = setup ? (kind === 'ad' ? 'Connect to your Active Directory domain.' : 'Create the administrator account.')
-        : s.domain ? '' : 'Sign in with your local account.';
+        : kind === 'co' ? 'Sign in with your work account.' : s.domain ? '' : 'Sign in with your local account.';
       $('lead').textContent = lead;
       $('lead').hidden = !lead;
-      $('other-kind').textContent = kind === 'ad' ? 'Use a local account instead' : 'Use Active Directory instead';
-      $('other-kind').classList.toggle('to-ad', kind !== 'ad'); // its icon: what it switches to
-      $('admin-unlock').hidden = !$(`${kind}-go`).classList.contains('locked');
+      $('other-kind').textContent = kind !== 'local' ? 'Use a local account instead' : domainWay === 'co' ? `Sign in with ${co.word} instead` : 'Use Active Directory instead';
+      $('other-kind').classList.toggle('to-ad', kind === 'local'); // its icon: what it switches to
+      $('admin-unlock').hidden = kind === 'co' || !$(`${kind}-go`).classList.contains('locked');
       showError('');
       showNet();
       if (kind === 'ad') startDirectory();
       if (!focus) return;
-      if (kind === 'ad') ($('ad-domain').value || s.thisDomain || s.domain ? $('ad-user') : $('ad-domain')).focus();
+      if (kind === 'co') $('co-go').focus();
+      else if (kind === 'ad') ($('ad-domain').value || s.thisDomain || s.domain ? $('ad-user') : $('ad-domain')).focus();
       else (setup ? $('local-password') : $('local-user')).focus();
     };
     $('other-kind').addEventListener('click', () => {
       home = null;
-      choose(showing === 'ad' ? 'local' : 'ad');
+      choose(showing === 'local' ? domainWay : 'local');
     });
     // The domains accounts can sign in from, with NetBIOS names (AMW for amw.com). Fetched once: when Change opens, or when a name with a domain in it is typed.
     let named = setup || !s.domain ? [] : [{ name: s.domain, short: '' }];
@@ -1014,7 +1038,7 @@
         go(back, box);
       }
     };
-    if (!setup && s.domain) ['local', 'ad'].forEach((kind) => $(`${kind}-user`).addEventListener('input', follow));
+    if (!setup && s.domain && domainWay === 'ad') ['local', 'ad'].forEach((kind) => $(`${kind}-user`).addEventListener('input', follow));
 
     $('local-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1041,7 +1065,7 @@
 
     // Setting up from another computer: the setup code first. Until the server takes it, only its box shows.
     const needsCode = setup && s.setupCode && s.plain !== 'refused';
-    choose(setup ? (!needsCode && location.hash === '#ad' ? 'ad' : 'local') : s.domain && remembered() !== 'local' ? 'ad' : 'local');
+    choose(setup ? (!needsCode && location.hash === '#ad' ? 'ad' : 'local') : s.domain && remembered() !== 'local' ? domainWay : 'local');
     $('setup-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       setupCode = $('setup-code').value.trim();
@@ -1078,6 +1102,18 @@
     }
     document.body.classList.remove('loading'); // drawn once, already in its final layout
     watchUpdates();
+    // Back from the company (CompanySignIn.cs): what it said waits on the server for this browser. The address is put back first, so a refresh doesn't ask again.
+    const from = came.get('company');
+    if (from) {
+      history.replaceState(null, '', location.pathname);
+      if (from === 'gone') showError('The sign-in timed out, or was started in another tab. Try again.');
+      else {
+        const r = await send('/api/signin/company', {}, $('co-go'));
+        if (r?.ok && !r.said?.mfa && !r.said?.notice) return enter();
+        if (r?.ok) return r.said.notice ? notice(r.said.notice, r.said.ticket) : askCode(r.said);
+        if (r) showError(r.problem);
+      }
+    }
     // Show the notice on page open if this browser hasn't accepted this wording. If it was just declined after the password, show the line saying so instead. Not in panic mode away from the server: nobody is signing in.
     if (s.notice && s.plain !== 'refused' && s.panic !== 'away') {
       noticeShown = s.notice;

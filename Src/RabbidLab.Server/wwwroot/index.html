@@ -43,6 +43,7 @@
 <link rel="stylesheet" href="Assets/help.css">
 <link rel="stylesheet" href="Assets/myrole.css">
 <link rel="stylesheet" href="Assets/panic.css">
+<link rel="stylesheet" href="Assets/company.css">
 <link rel="stylesheet" href="Assets/needs.css">
 <link rel="stylesheet" href="Assets/edition.css">
 <link rel="stylesheet" href="Assets/themes.css">
@@ -67,6 +68,7 @@
 <script src="Assets/people.js" defer></script>
 <script src="Assets/myrole.js" defer></script>
 <script src="Assets/panic.js" defer></script>
+<script src="Assets/company.js" defer></script>
 <script src="Assets/offboard.js" defer></script>
 <script src="Assets/given.js" defer></script>
 <script src="Assets/dc-settings.js" defer></script>
@@ -679,7 +681,15 @@
     </section>
 
     <section class="sub" data-sub="signin" data-title="Sign-in" hidden>
-      <header class="sub-head"><h2>Sign-in</h2><p>Panic mode, session timeout and account lockout for <span data-app>Rabbid Lab</span>.</p></header>
+      <header class="sub-head"><h2>Sign-in</h2><p>Company accounts, panic mode, session timeout and account lockout for <span data-app>Rabbid Lab</span>.</p></header>
+      <!-- Company accounts: signing in with the company's Microsoft 365 or Google Workspace (company.js, CompanySignIn.cs). -->
+      <section class="ds-sec" data-sec="company" data-can="access.roles"><h3 class="ds-h">Company accounts <small class="ds-scope">Everyone</small></h3>
+        <div class="ds-row"><div class="ds-l"><b>Company accounts sign in with</b><span id="co-says"></span></div>
+          <div class="ds-r"><select id="co-kind" aria-label="Company accounts sign in with" disabled><option value="">Nobody</option><option value="microsoft">Microsoft 365</option><option value="google">Google Workspace</option></select></div></div>
+        <div class="ds-row" id="co-live" hidden><div class="ds-l"><b id="co-live-head"></b><span id="co-live-text"></span></div>
+          <div class="ds-r"><button type="button" class="ds-btn" id="co-change">Change…</button></div></div>
+        <p class="hint problem" id="co-problem" hidden></p>
+      </section>
       <!-- Panic mode: sign-in off and nothing sent to computers (panic.js). -->
       <section class="ds-sec" data-sec="panic" data-can="access.panic"><h3 class="ds-h">Panic mode <small class="ds-scope">Everyone</small></h3>
         <div class="ds-row"><div class="ds-l"><b id="pn-head">Panic mode</b><span id="pn-text"></span></div>
@@ -2633,6 +2643,25 @@
 <div class="gear-menu" id="gpo-menu" popover role="menu"></div>
 <!-- The Activity log's Actions over the ticked entries: Undo, export and clear (console.js). -->
 <div class="gear-menu" id="al-menu" popover role="menu"></div>
+
+<!-- Company accounts: set up Microsoft 365 or Google Workspace sign-in, try it with your own account, then turn it on (company.js). -->
+<dialog class="dialog co-dialog" id="co-dialog" aria-labelledby="co-title">
+  <h2 id="co-title">Set up Microsoft 365 sign-in</h2>
+  <p class="dialog-lead" id="co-lead"></p>
+  <ol class="co-steps" id="co-steps"></ol>
+  <div class="form-in"><label>Redirect URI</label>
+    <div class="copybox" role="button" tabindex="0"><code id="co-back"></code><i><svg><use href="#i-copy"/></svg><span>Click to copy</span></i></div></div>
+  <div class="co-fields">
+    <div class="form-in" id="co-tenant-row"><label for="co-tenant">Tenant ID</label><input class="ds-input" id="co-tenant" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Directory (tenant) ID"></div>
+    <div class="form-in" id="co-domain-row"><label for="co-domain">Workspace domain</label><input class="ds-input" id="co-domain" maxlength="253" autocomplete="off" spellcheck="false" placeholder="amw.com"></div>
+    <div class="form-in"><label for="co-client">Client ID</label><input class="ds-input" id="co-client" maxlength="120" autocomplete="off" spellcheck="false"></div>
+    <div class="form-in co-wide"><label for="co-secret">Client secret</label><input class="ds-input" id="co-secret" type="password" maxlength="512" autocomplete="off" spellcheck="false"></div>
+  </div>
+  <p class="co-rules" id="co-rules"></p>
+  <p class="co-tried" id="co-tried" role="status"></p>
+  <p class="hint problem" id="co-dlg-problem" hidden></p>
+  <div class="dialog-foot"><button type="button" id="co-cancel">Cancel</button><button type="button" id="co-try">Try it</button><button type="button" class="primary" id="co-on" disabled>Turn on</button></div>
+</dialog>
 
 <!-- Panic mode: what stops, and the word that means it (panic.js). -->
 <dialog class="dialog" id="panic-dialog" aria-labelledby="panic-title">

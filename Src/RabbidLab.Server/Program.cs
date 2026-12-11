@@ -93,6 +93,9 @@ builder.AddAlso(also); // after the redirect's, whose socket is handed to Kestre
 builder.Services.AddSignIn();
 // Panic mode: sign-in off and nothing sent to computers (Panic.cs).
 builder.Services.AddSingleton<Panic>();
+// Signing in with the company's Microsoft 365 or Google Workspace (CompanySignIn.cs).
+builder.Services.AddSingleton(_ => new CompanyHttp());
+builder.Services.AddSingleton<CompanySignIn>();
 
 // The client on computers and what it is asked to do (ClientsApi.cs): inventory, wake, scripts, installs, jobs, workflows.
 builder.Services.AddSingleton<Clients>();
@@ -282,6 +285,7 @@ app.UseStaticFiles(new StaticFileOptions
 app.MapGet("/api/health", () => Results.Ok(new { ok = true })); // open, for Docker's health check
 app.MapThemesApi();
 app.MapSignIn();
+app.MapCompanySignIn();
 app.MapStatusApi();
 app.MapConsoleAddressApi(redirect, also);
 app.MapConsoleAlsoApi(also);

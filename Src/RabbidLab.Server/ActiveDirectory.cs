@@ -36,6 +36,9 @@ public interface IDirectory
 
     /// <summary>The domain's lockout threshold (0 = never locks). Bound as the computer account (Windows) or anonymously. Null if the domain won't answer.</summary>
     Task<int?> LockoutThreshold(string domain, CancellationToken stop);
+
+    /// <summary>The account a company sign-in names, with which of these groups it is in: by its SID (by "sid", Microsoft's onprem_sid), its email (by "email", mail or UPN, a Google account's first time) or its account name (by "account", a Google account linked before). Null if there is none, more than one, or it is turned off. Throws DirectoryProblem if the domain won't answer.</summary>
+    Task<DirectoryUser?> Match(string domain, string host, string by, string value, IReadOnlyCollection<string> groups, CancellationToken stop);
 }
 
 /// <summary>AD sign-in over the same connections as the user tools (Ldap.cs). Windows: Kerberos or NTLM, signed and sealed, no cert needed. Docker and Linux: LDAPS, StartTLS, or plain LDAP if the domain has neither. Groups come from tokenGroups, so nested and primary groups count.</summary>
@@ -146,6 +149,41 @@ public sealed class ActiveDirectory : IDirectory
         {
             return null; // this computer, or an anonymous connection, isn't allowed to read it
         }
+    }
+
+    public async Task<DirectoryUser?> Match(string domain, string host, string by, string value, IReadOnlyCollection<string> groups, CancellationToken stop)
+    {
+        // AD takes a SID as text in a filter. Only a domain account's shape is looked for.
+        var v = value.Trim();
+        var filter = by switch
+        {
+            "sid" when CompanySignIn.SidShape().IsMatch(v) => $"(objectSid={v})",
+            "email" when v.Length is > 2 and < 256 && v.Contains('@') => $"(|(mail={Escape(v)})(userPrincipalName={Escape(v)}))",
+            "account" when v.Length is > 0 and < 257 => $"(sAMAccountName={Escape(v)})",
+            _ => null,
+        };
+        if (filter is null)
+        {
+            return null;
+        }
+        List<LdapRow> found;
+        using (var ldap = await Ldap.OpenAnonymous(domain, host, stop) ?? throw new DirectoryProblem($"{domain} did not answer."))
+        {
+            try
+            {
+                found = await ldap.Find(ldap.BaseDn, $"(&(objectCategory=person)(objectClass=user){filter})", true, ["sAMAccountName", "displayName"], 2, stop);
+            }
+            catch (LdapRefused)
+            {
+                throw new DirectoryProblem($"This server may not read accounts in {domain}.");
+            }
+        }
+        if (found.Count != 1 || found[0].Text("sAMAccountName") is not { Length: > 0 } sam)
+        {
+            return null;
+        }
+        var now = await Recheck(domain, host, sam, groups, stop) ?? throw new DirectoryProblem($"{domain} did not answer.");
+        return now is { Found: true, Enabled: true } ? new DirectoryUser(sam, found[0].Text("displayName") ?? sam, now.Groups, now.PasswordSet) : null;
     }
 
     /// <summary>The primary group's SID: the account's own SID with its last part (the RID) replaced by primaryGroupID.</summary>
