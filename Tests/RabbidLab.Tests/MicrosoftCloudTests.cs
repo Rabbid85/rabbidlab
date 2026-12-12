@@ -49,6 +49,7 @@ public sealed class MicrosoftCloudTests : IDisposable
         var waiting = await Json(await admin.GetAsync("/api/cloud"));
         Assert.False(waiting["connected"]!.GetValue<bool>());
         Assert.Equal("Waiting for you to sign in at Microsoft", waiting["connecting"]!["step"]!.GetValue<string>());
+        Assert.Equal(0, waiting["connecting"]!["at"]!.GetValue<int>());
         app.Microsoft.SignedIn = true;
         for (var i = 0; i < 300; i++)
         {
@@ -56,6 +57,8 @@ public sealed class MicrosoftCloudTests : IDisposable
             Assert.Null(now["connecting"]?["problem"]?.GetValue<string>());
             if (now["connected"]!.GetValue<bool>())
             {
+                // Every step was counted, and the count is the one the page is told.
+                Assert.Equal(now["connecting"]!["of"]!.GetValue<int>(), now["connecting"]!["at"]!.GetValue<int>());
                 return admin;
             }
             await Task.Delay(20);

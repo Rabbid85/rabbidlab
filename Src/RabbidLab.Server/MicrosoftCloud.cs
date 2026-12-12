@@ -44,6 +44,8 @@ public sealed class CloudConnecting
     public DateTime Expires { get; init; }
     public string By { get; init; } = "";
     public string Step { get; set; } = "Waiting for you to sign in at Microsoft";
+    /// <summary>Which setup step it is on, from 1. 0 while it waits for the sign-in.</summary>
+    public int At { get; set; }
     public List<string> Done { get; } = [];
     public string? Problem { get; set; }
     public bool Finished { get; set; }
@@ -313,11 +315,18 @@ public sealed class MicrosoftCloud(DataFolder folder, IDataProtectionProvider pr
             certificate = null;
             tokens.Clear();
         }
-        Step(c, "Connected");
+        c.Step = "Connected";
         c.Finished = true;
     }
 
-    private static void Step(CloudConnecting c, string step) => c.Step = step;
+    /// <summary>How many steps SetUp has, for "Step 2 of 5".</summary>
+    public const int Steps = 5;
+
+    private static void Step(CloudConnecting c, string step)
+    {
+        c.Step = step;
+        c.At++;
+    }
 
     private static void Done(CloudConnecting c, string done)
     {

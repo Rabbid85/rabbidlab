@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.532 (2026-12-12)
+
+- The Connect card on the Microsoft cloud pages is one drawing: your lab’s icon, your sign-in, Microsoft, and what Rabbid Lab reads from Entra ID, Exchange, Microsoft 365 and Azure. After you sign in, the whole page shows the step it is on, such as Step 2 of 5, in place of a card that grew a line at a time.
+
 ## 1.1.531 (2026-12-12)
 
 - The sign-in page greets the last person who signed in on that browser by name, with their picture or their initials, and fills in their user name. Not you? forgets them there, and so does Sign out. Your picture is set in Settings, Account: your Microsoft 365 picture while Microsoft cloud is connected, or one you choose.

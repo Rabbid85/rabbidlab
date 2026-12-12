@@ -506,7 +506,7 @@
   <ol>
     <li>Open <a href="#entra">Entra ID</a> (or any of the four pages) and select <b>Connect</b>. Confirm it's you when asked.</li>
     <li>Select <b>Open Microsoft sign-in</b>, enter the code shown, and sign in with a <b>Global Administrator</b> account.</li>
-    <li>Rabbid Lab then sets itself up in your tenant, one step at a time on the card: it creates its own app registration with a certificate, grants that app its Microsoft Graph permissions, gives it the Exchange Administrator role, and gives it Reader on the Azure subscriptions your account can manage.</li>
+    <li>Rabbid Lab then sets itself up in your tenant, and the page shows the step it is on: it creates its own app registration with a certificate, grants that app its Microsoft Graph permissions, gives it the Exchange Administrator role, and gives it Reader on the Azure subscriptions your account can manage.</li>
   </ol>
   <p>Your sign-in is used only for those steps and is never stored. From then on Rabbid Lab signs in as its own app, with the certificate, whose private key is encrypted on the server. The gear at the foot of each page's list shows the connection: the tenant, the app registration, the permissions it has and anything that could not be set up.</p>
   <p class="tip"><b>Disconnect…</b> on the connection deletes Rabbid Lab's app registration in the tenant, which removes its permissions and its roles there. The app is the owner of its own registration, so it can delete itself and nothing else. What each person can do on these pages is set by their role, under <a href="#settings/people">Settings › Roles and people</a>: View Microsoft cloud, and Connect Microsoft cloud.</p>

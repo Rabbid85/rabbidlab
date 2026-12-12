@@ -21,7 +21,7 @@ public static class CloudApi
                 tenant = f.TenantName, domain = f.Domain, tenantId = f.Tenant, app = f.AppId, since = f.Connected, by = f.ConnectedBy,
                 exchange = f.Exchange, subscriptions = f.Subscriptions.Count, notes = f.Notes,
                 permissions = MicrosoftCloud.GraphPermissions,
-                connecting = c is null ? null : new { code = c.Code, url = c.Url, expires = c.Expires, step = c.Step, done = c.Done.ToList(), problem = c.Problem, finished = c.Finished },
+                connecting = c is null ? null : new { code = c.Code, url = c.Url, expires = c.Expires, step = c.Step, at = c.At, of = MicrosoftCloud.Steps, done = c.Done.ToList(), problem = c.Problem, finished = c.Finished },
             });
         });
 

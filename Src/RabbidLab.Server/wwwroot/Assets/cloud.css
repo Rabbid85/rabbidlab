@@ -1,27 +1,80 @@
-/* Microsoft cloud (cloud.js): the Connect card, the sign-in code and steps, and the connection's panel. */
-.cl-gate .big-ic.cl-ms { background: none; }
-.cl-gate .big-ic.cl-ms svg { width: 34px; height: 34px; }
+/* Microsoft cloud (cloud.js): the Connect card, the connecting screen, and the connection's panel. */
 
-/* What connecting gives, as ticks under the words. */
-.cl-gets { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; text-align: left; }
-.cl-gets li { display: flex; align-items: center; gap: 9px; color: var(--text); font-size: 13.5px; }
-.cl-gets svg { flex: none; width: 15px; height: 15px; color: var(--ok); }
+/* The Connect card sits in the middle of the page's cover and is the same size whatever it says: one drawing over a line of words and the button. */
+.cl-cover:not([hidden]) { display: grid; place-items: center; padding: 16px; overflow-y: auto; container-type: inline-size; }
+.dgate-card.cl-card { position: static; translate: none; display: block; justify-items: normal; width: 822px; max-height: none; padding: 0; overflow: hidden; border-radius: 12px; text-align: left;
+  font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
+/* The drawing: the lab's icon, your sign-in, Microsoft, and its branches to what Rabbid Lab reads. Everything in it is placed on an 820 by 250 sheet. */
+.cl-map { position: relative; width: 820px; height: 250px; border-bottom: 1px solid var(--line-strong);
+  background: var(--night) radial-gradient(circle, color-mix(in srgb, var(--muted) 34%, transparent) .9px, transparent 1.2px) 0 0 / 10px 10px; }
+.cl-map > svg { position: absolute; inset: 0; width: 820px; height: 250px; }
+.cl-map > svg > path { fill: none; stroke: var(--accent-soft); stroke-width: 1.5; }
+.cl-map > svg marker path { fill: var(--accent-soft); }
+.cl-map > :not(svg) { position: absolute; }
+.cl-mark { display: grid; flex: none; place-items: center; width: 52px; height: 52px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--night); }
+.cl-mark.cl-lab > * { width: 100%; height: 100%; object-fit: contain; }
+.cl-mark.cl-ms > svg { width: 26px; height: 26px; }
+.cl-map > .cl-lab { top: 99px; left: 39px; }
+.cl-map > .cl-ms { top: 99px; left: 353px; }
+.cl-you { top: 94px; left: 131px; display: grid; align-content: center; gap: 5px; width: 180px; height: 62px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel); }
+.cl-you small { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11.5px; line-height: 14px; }
+.cl-you small svg { width: 12px; height: 12px; }
+.cl-you b { color: var(--title); font-size: 13px; font-weight: 600; line-height: 18px; }
+.cl-leaf { left: 485px; display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 0 10px; align-content: center; width: 296px; height: 48px; padding: 0 12px;
+  border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel); }
+.cl-leaf[data-n="0"] { top: 17px; } .cl-leaf[data-n="1"] { top: 73px; } .cl-leaf[data-n="2"] { top: 129px; } .cl-leaf[data-n="3"] { top: 185px; }
+.cl-leaf svg { grid-row: 1 / 3; align-self: center; width: 15px; height: 15px; color: var(--accent-soft); }
+.cl-leaf b { color: var(--title); font-size: 13px; font-weight: 600; line-height: 17px; }
+.cl-leaf span { overflow: hidden; color: var(--muted); font-size: 11.5px; line-height: 15px; text-overflow: ellipsis; white-space: nowrap; }
+/* Under the drawing: what it is and a sentence at the left, the button at the right. */
+.cl-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; min-height: 110px; padding: 20px 22px; }
+.cl-words { flex: 1 1 300px; min-width: 0; }
+.cl-words h2 { margin: 0 0 4px; color: var(--title); font: 600 18px/26px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; letter-spacing: 0; }
+.cl-words p { max-width: 620px; margin: 0; color: var(--muted); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.cl-acts { display: flex; flex: none; align-items: center; gap: 8px; }
+.cl-acts:empty { display: none; }
+.cl-acts .primary { padding: 9px 22px; }
+/* The code to enter at Microsoft, with Copy beside it. */
+.cl-code { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 4px 0 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--night); }
+.cl-code b { color: var(--title); font: 700 21px/1 "Cascadia Mono", Consolas, monospace; letter-spacing: .1em; }
+/* A narrower page: the drawing smaller, then the words and the button alone. */
+@container (max-width: 830px) {
+  .dgate-card.cl-card { width: 658px; }
+  .cl-map { zoom: .8; }
+}
+@container (max-width: 665px) {
+  .dgate-card.cl-card { width: min(480px, 100%); }
+  .cl-map { display: none; }
+}
 
-/* The code to enter at Microsoft, big enough to read across the room, with Copy beside it. */
-.cl-code { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 20px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--night); }
-.cl-code b { color: var(--title); font: 700 28px/1.1 "Cascadia Mono", Consolas, monospace; letter-spacing: .12em; }
-.cl-how { max-width: 460px; margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
-
-/* Each step as the server does it: ticked when done, a spinner on the one under way. */
-.cl-steps { display: grid; gap: 6px; width: min(420px, 100%); margin: 0; padding: 0; list-style: none; text-align: left; }
-.cl-steps li { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 13px; }
-.cl-steps li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cl-steps li.done { color: var(--muted); }
-.cl-steps li.done svg { flex: none; width: 15px; height: 15px; color: var(--ok); }
-.cl-steps li.now { color: var(--title); font-weight: 600; }
-.cl-spin { flex: none; width: 13px; height: 13px; margin: 0 1px; border: 2px solid var(--line-strong); border-top-color: var(--accent-soft); border-radius: 50%; animation: cl-turn .8s linear infinite; }
-@keyframes cl-turn { to { rotate: 1turn; } }
-@media (prefers-reduced-motion: reduce) { .cl-spin { animation-duration: 2.4s; } }
+/* Signed in: the lab's icon and Microsoft's over the whole page, nothing showing through, with lights running from one to the other until it is set up. Then the line turns green with a check on it. */
+.cl-cover:has(> .cl-link) { background: var(--night); }
+.cl-link { display: grid; justify-items: center; gap: 8px; font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; text-align: center; }
+.cl-pair { position: relative; display: flex; align-items: center; }
+.cl-pair .cl-mark { width: 64px; height: 64px; border-radius: 14px; transition: border-color .4s; }
+.cl-pair .cl-ms > svg { width: 32px; height: 32px; }
+.cl-flow { position: relative; width: 260px; height: 2px; margin: 0 14px; border-radius: 1px; background: var(--line-strong); transition: background .4s; }
+.cl-flow i { position: absolute; top: -3px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-soft);
+  box-shadow: 0 0 8px 2px color-mix(in srgb, var(--accent-soft) 70%, transparent); opacity: 0; animation: cl-fly 1.75s linear infinite; }
+.cl-flow i:nth-child(2) { animation-delay: .35s; } .cl-flow i:nth-child(3) { animation-delay: .7s; } .cl-flow i:nth-child(4) { animation-delay: 1.05s; } .cl-flow i:nth-child(5) { animation-delay: 1.4s; }
+.cl-pair .cl-ms { animation: cl-take .35s ease-in-out infinite; }
+.cl-pair em { position: absolute; top: calc(50% - 14px); left: calc(50% - 14px); display: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ok); color: var(--night); }
+.cl-pair em svg { width: 14px; height: 14px; stroke-width: 3; }
+.cl-link.ok .cl-flow { background: var(--ok); }
+.cl-link.ok .cl-flow i { animation: none; }
+.cl-link.ok .cl-mark { border-color: var(--ok); animation: none; }
+.cl-link.ok em { display: grid; animation: cl-pop .35s cubic-bezier(.3, 1.6, .6, 1); }
+.cl-link > b { margin-top: 20px; color: var(--title); font-size: 15px; font-weight: 600; }
+.cl-link > small { color: var(--text); font-size: 13.5px; }
+.cl-link > p { max-width: 420px; margin: 10px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+.cl-link > p:empty { display: none; }
+@keyframes cl-fly { 0% { translate: 0; scale: .5; opacity: 0; } 12%, 88% { scale: 1; opacity: 1; } 100% { translate: 252px; scale: .5; opacity: 0; } }
+@keyframes cl-take { 50% { border-color: color-mix(in srgb, var(--accent-soft) 70%, var(--line-strong)); } }
+@keyframes cl-pop { from { scale: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .cl-flow i { animation-duration: 5s; }
+  .cl-pair .cl-ms { animation: none; }
+}
 
 /* The connection's panel: what needs a look, and the app's permissions. */
 .cl-notes { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }

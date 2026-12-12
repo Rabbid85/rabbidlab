@@ -268,7 +268,7 @@
   const SKEL = '<div class="dnav-sk" aria-hidden="true"><i class="sk sk-head"></i>' + '<span><i class="sk sq"></i><i class="sk"></i></span>'.repeat(4) + '</div>';
   const shell = (k, s) => `<header class="hero" id="cl-${k}-hero"><h1 class="hero-title">${esc(s.name)}</h1>`
     + `<p class="hero-lead"><b id="cl-${k}-state"></b> <span id="cl-${k}-lead"></span></p><div class="hero-row"><div class="hero-stats" id="cl-${k}-stats"></div></div></header>`
-    + `<div class="dir-area"><div class="dgate" id="cl-${k}-gate" hidden></div>`
+    + `<div class="dir-area"><div class="dgate cl-cover" id="cl-${k}-gate" hidden></div>`
     + `<nav class="dnav lists" id="cl-${k}-rail" aria-label="${esc(s.name)}">${SKEL}<p class="rail-label">Browse</p>`
     + Object.entries(s.lists).map(([l, x]) => `<a href="#${k}/${l}" data-cl-list="${l}">${svg(x.icon)}<span>${esc(x.name)}</span><small data-cl-n="${l}"></small></a><div class="dkids" data-cl-views="${l}"></div>`).join('')
     + `<div class="dir-acct" data-cl-acct hidden>${svg('cloud')}<span data-cl-tenant></span><button type="button" class="icon" data-cl-conn data-tip="Connection" aria-label="Connection">${svg('gear')}</button></div></nav>`
@@ -350,39 +350,69 @@
   };
 
   // --- Not connected: the cover, with Connect ---
-  const gateCard = (title, text, body, acts) => `<div class="dgate-card cl-gate"><span class="big-ic cl-ms">${svg('ms')}</span><div class="ustatus-text"><b>${esc(title)}</b>`
-    + `<span>${esc(text)}</span></div>${body}<div class="dgate-acts">${acts}</div></div>`;
+  // The card is one drawing over a line of words and the button: the lab's icon, your sign-in, Microsoft, and what Rabbid Lab reads from it.
+  const READS = [['user-check', 'Entra ID', 'Users, groups, devices and admin roles'], ['mail', 'Exchange', 'Mailboxes, distribution lists and mail flow rules'],
+    ['license', 'Microsoft 365', 'Licences and who has them'], ['cloud', 'Azure', 'Your subscriptions, as Reader']];
+  // The lab's icon as the top bar has it: its own picture, or the mark.
+  const labIcon = () => {
+    const own = $('brand-img');
+    if (own && !own.hidden) return `<img alt="" src="${esc(own.src)}">`;
+    const mark = document.querySelector('.brand svg.mark').cloneNode(true);
+    mark.removeAttribute('class');
+    mark.removeAttribute('data-brand-mark');
+    return mark.outerHTML;
+  };
+  // Each wire ends at the middle of the leaf it runs to (cloud.css places the leaves).
+  const drawing = (k) => `<div class="cl-map" aria-hidden="true"><svg viewBox="0 0 820 250"><defs><marker id="cl-tip-${k}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 Z"/></marker></defs>`
+    + `<path d="M91,125 L127,125" marker-end="url(#cl-tip-${k})"/><path d="M311,125 L347,125" marker-end="url(#cl-tip-${k})"/>`
+    + `${READS.map((r, i) => `<path d="M405,125 C445,125 445,${41 + i * 56} 481,${41 + i * 56}" marker-end="url(#cl-tip-${k})"/>`).join('')}</svg>`
+    + `<span class="cl-mark cl-lab">${labIcon()}</span><div class="cl-you"><small>${svg('user')}You</small><b>Sign in once, at Microsoft</b></div><span class="cl-mark cl-ms">${svg('ms')}</span>`
+    + `${READS.map(([icon, name, what], i) => `<div class="cl-leaf" data-n="${i}">${svg(icon)}<b>${esc(name)}</b><span>${esc(what)}</span></div>`).join('')}</div>`;
+  const gateCard = (k, title, text, acts) => `<div class="dgate-card cl-card">${drawing(k)}<div class="cl-row"><div class="cl-words"><h2>${esc(title)}</h2><p>${esc(text)}</p></div><div class="cl-acts">${acts}</div></div></div>`;
+  // Signed in: the lab's icon and Microsoft's over the whole page, lights running from one to the other, and the step the server is on.
+  const LINK = () => `<div class="cl-link" role="status"><div class="cl-pair"><span class="cl-mark cl-lab">${labIcon()}</span><span class="cl-flow">${'<i></i>'.repeat(5)}</span><span class="cl-mark cl-ms">${svg('ms')}</span><em>${svg('check')}</em></div><b></b><small></small><p></p></div>`;
+  const drawn = {}; // page -> what its cover shows
+  let linked = 0; // until when the cover says Connected
   const drawGate = (k) => {
     const gate = $(`cl-${k}-gate`);
     const c = cloud?.connecting;
+    const ok = linked > Date.now();
+    if (ok || (c && !c.finished && c.at)) {
+      // Drawn once, then only its words change, so the lights never start over.
+      if (drawn[k] !== 'link') {
+        gate.innerHTML = LINK();
+        drawn[k] = 'link';
+      }
+      const el = gate.firstElementChild;
+      el.classList.toggle('ok', ok);
+      el.querySelector('b').textContent = ok ? 'Connected' : 'Setting up Microsoft cloud';
+      el.querySelector('small').textContent = ok ? `${READS.slice(0, -1).map((r) => r[1]).join(', ')} and ${READS.at(-1)[1]} show their lists now.` : `Step ${c.at} of ${c.of}: ${c.step}`;
+      el.querySelector('p').textContent = ok ? '' : 'You are signed in. Rabbid Lab is making its own app registration in your tenant, which takes about a minute. It carries on if you leave this page.';
+      gate.hidden = false;
+      return;
+    }
     let html = '';
-    if (cloudProblem) html = gateCard('Could not read the Microsoft cloud connection', cloudProblem, '', '<button type="button" class="primary" data-cl-retry>Try again</button>');
+    if (cloudProblem) html = gateCard(k, 'Could not read the Microsoft cloud connection', cloudProblem, '<button type="button" class="primary" data-cl-retry>Try again</button>');
     else if (!cloud || cloud.connected) html = '';
     else if (c && !c.finished) {
-      const steps = `<ol class="cl-steps">${c.done.map((d) => `<li class="done">${svg('check')}<span>${esc(d)}</span></li>`).join('')}<li class="now"><i class="cl-spin"></i><span>${esc(c.step)}</span></li></ol>`;
-      // Before the sign-in: the code and where to enter it. After it: only the steps, as the server does them.
+      // Waiting for the sign-in: the code and where to enter it.
       const until = new Date(c.expires).toLocaleTimeString([], { timeStyle: 'short' });
-      html = !c.done.length ? gateCard('Sign in at Microsoft', 'Enter this code at Microsoft and sign in with a Global Administrator account. Rabbid Lab does the rest.',
+      html = gateCard(k, 'Sign in at Microsoft', `Enter this code at Microsoft and sign in with a Global Administrator account. It works until ${until}.`,
         `<div class="cl-code"><b>${esc(c.code)}</b><button type="button" class="icon" data-cl-copy="${esc(c.code)}" data-tip="Copy code" aria-label="Copy code">${svg('copy')}</button></div>`
-        + `<p class="cl-how">The code works until ${esc(until)}. Your sign-in is used once, to set up Rabbid Lab’s own app registration, and is never kept.</p>${steps}`,
-        `<button type="button" class="primary" data-cl-signin="${esc(c.url)}">Open Microsoft sign-in</button>`)
-        : gateCard('Setting up Microsoft cloud', 'You are signed in. Rabbid Lab is setting up its app registration in your tenant, which takes about a minute.', steps, '');
+        + `<button type="button" class="primary" data-cl-signin="${esc(c.url)}">Open Microsoft sign-in</button>`);
     } else if (c?.problem) {
-      html = gateCard('Microsoft cloud did not connect', c.problem,
-        c.done.length ? `<ol class="cl-steps">${c.done.map((d) => `<li class="done">${svg('check')}<span>${esc(d)}</span></li>`).join('')}</ol>` : '',
+      html = gateCard(k, 'Microsoft cloud did not connect', `${c.problem}${c.done.length ? ` Done before that: ${c.done.join(', ')}.` : ''}`,
         has('cloud.connect') ? '<button type="button" class="primary" data-cl-connect>Try again</button>' : '');
     } else if (has('cloud.connect')) {
-      html = gateCard('Connect Microsoft cloud', 'Sign in once with a Global Administrator account. Rabbid Lab makes its own app registration in your tenant with a certificate and signs in as that app from then on. Entra ID, Exchange, Microsoft 365 and Azure all use the one connection.',
-        `<ul class="cl-gets">${['Read users, groups, devices and admin roles', 'Read mailboxes, distribution lists, mail flow rules and quarantine', 'Read licences and who has them', 'Reader on your Azure subscriptions']
-          .map((x) => `<li>${svg('check')}<span>${esc(x)}</span></li>`).join('')}</ul>`,
+      html = gateCard(k, 'Connect Rabbid Lab to Microsoft cloud', 'Sign in once with a Global Administrator account. Rabbid Lab makes its own app registration in your tenant and signs in as that app from then on. Your sign-in is never kept.',
         '<button type="button" class="primary" data-cl-connect>Connect</button>');
     } else {
-      html = gateCard('Microsoft cloud is not connected', 'Someone with the Connect Microsoft cloud permission connects it once, for everyone.', '', '');
+      html = gateCard(k, 'Microsoft cloud is not connected', 'Someone with the Connect Microsoft cloud permission connects it once, for everyone.', '');
     }
     gate.hidden = !html;
-    if (gate.dataset.drawn !== html) {
+    if (drawn[k] !== html) {
       gate.innerHTML = html;
-      gate.dataset.drawn = html;
+      drawn[k] = html;
     }
   };
   // While someone is signing in at Microsoft: the connection is read every two seconds until it finishes.
@@ -395,8 +425,13 @@
       await status();
       if (cloud?.connected && !was) {
         forget();
-        toast('Microsoft cloud is connected.', cloud.tenant || '');
-        if (cloud.notes?.length) toast('Some of it needs a look.', cloud.notes.join(' '), { tone: 'warn', stay: true });
+        // The cover says Connected for a moment, then the lists show and the toast names the tenant.
+        linked = Date.now() + 1600;
+        setTimeout(() => {
+          drawOpen();
+          toast('Microsoft cloud is connected.', cloud?.tenant || '');
+          if (cloud?.notes?.length) toast('Some of it needs a look.', cloud.notes.join(' '), { tone: 'warn', stay: true });
+        }, 1650);
       }
       const k = showing();
       if (k) load(k);
