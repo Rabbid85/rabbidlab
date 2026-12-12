@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.529 (2026-12-11)
+
+- A simpler opening screen: the lab icon, a line under it that fills as the console opens, and what it is reading under that. No window. It takes the place of Squares in Settings, Appearance, Opening screen.
+
 ## 1.1.528 (2026-12-11)
 
 - Security fixes for the client and the server. Every computer updates its client by itself.

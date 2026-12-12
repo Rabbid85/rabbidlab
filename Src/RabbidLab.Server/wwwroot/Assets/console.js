@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.529', [
+    'A simpler opening screen: the lab icon, a line under it that fills as the console opens, and what it is reading under that. No window. It takes the place of Squares in Settings, Appearance, Opening screen.',
+  ]],
   ['1.1.528', [
     'Security fixes for the client and the server. Every computer updates its client by itself.',
     'Allow scripts and actions, turned off in Group Policy, now also stops the PowerShell prompt, ending processes, services, and changes to files and the registry. Reading them still works.',
@@ -1728,6 +1731,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.529': ['2026-12-11', 'update', 'A simpler opening screen', 'opening.jpg'],
   '1.1.528': ['2026-12-11', 'fix', 'Security fixes for the client and the server'],
   '1.1.527': ['2026-12-11', 'feature', 'Sign in with Microsoft 365 or Google', 'companysignin.jpg'],
   '1.1.526': ['2026-12-10', 'update', 'Runs on .NET 11'],
@@ -3538,25 +3542,21 @@ const RELEASE_INFO = {
     { path: '/api/clients', doing: 'Loading devices', done: 'Loaded devices', can: 'seats.view', said: (j) => `${(Array.isArray(j) ? j : []).filter((c) => c.approved && c.online).length} online` },
     { path: '/api/update', doing: 'Checking for updates', done: 'Checked for updates', can: 'updates.install', said: (j) => (j.status === 'available' ? `Version ${j.available} available` : 'Up to date') },
   ];
-  // Opening screen settings (Settings > Appearance > Opening screen), per browser. kind: squares window, small window, or full-screen flask. when: after sign-in and updates, or updates only. note: first release note, or just the version.
-  const OPENING_DEFAULT = { kind: 'squares', when: 'both', note: 'note' };
+  // Opening screen settings (Settings > Appearance > Opening screen), per browser. kind: the icon and a line, small window, or full-screen flask. when: after sign-in and updates, or updates only. note: first release note, or just the version.
+  const OPENING_DEFAULT = { kind: 'iconline', when: 'both', note: 'note' };
   const openingMine = () => {
     try { return JSON.parse(localStorage.getItem('rabbidlab.opening') || 'null'); } catch { return null; }
   };
   const openingPrefs = () => {
     const o = { ...OPENING_DEFAULT, ...(window.RabbidLabBrand.now.look?.opening || {}), ...(openingMine() || {}) };
-    return { kind: ['squares', 'small', 'full'].includes(o.kind) ? o.kind : 'squares', when: o.when === 'updates' ? 'updates' : 'both', note: o.note === 'version' ? 'version' : 'note' };
+    // squares and map, the windows before it, are the icon and a line now.
+    return { kind: ['iconline', 'small', 'full'].includes(o.kind) ? o.kind : 'iconline', when: o.when === 'updates' ? 'updates' : 'both', note: o.note === 'version' ? 'version' : 'note' };
   };
-  // The squares wall: 160 squares that light in a fixed scattered order, each in one of three shades.
-  const BOOT_WALL = [16, 10];
-  const bootMix = (k) => { let x = Math.imul(k + 1, 0x9E3779B1); x ^= x >>> 15; x = Math.imul(x, 0x85EBCA6B); return (x ^ (x >>> 13)) >>> 0; };
-  const BOOT_ORDER = Array.from({ length: BOOT_WALL[0] * BOOT_WALL[1] }, (_, k) => k).sort((a, b) => bootMix(a) - bootMix(b));
-  const BOOT_TICKS = 100;
   const boot = (() => {
     const SEEN = 'rabbidlab.version.seen'; // the version this browser last opened on
     const LEVEL = (share) => 14 - 24 * share; // the liquid's offset in the flask: 14 is empty, -10 is up the neck
     let el = null;
-    let kind = 'squares'; // the window it plays in, from the settings when it comes up
+    let kind = 'iconline'; // the window it plays in, from the settings when it comes up
     let steps = BOOT; // narrowed to what this person's roles read, once sign-in has answered
     const got = {}; // path -> what it said
     let news = null; // { version } when this browser opens a version for the first time
@@ -3569,40 +3569,38 @@ const RELEASE_INFO = {
     let stopBg = null; // the sign-in background behind the window
     const pace = () => (!playing ? 80 : 480); // between steps
     const doing = (s) => (s.path === '/api/signin' && !signing ? 'Checking your session' : s.doing);
-    // The squares window is driven by one progress value: the number, step, ticks and wall all derive from it. It eases toward where the reads have got to, one step's worth per step's time.
-    let wall = null; // the window's moving parts, and what they last showed
+    // The icon and a line is driven by one progress value: the line and the words derive from it. It eases toward where the reads have got to, one step's worth per step's time.
+    let solo = null; // its moving parts, and what they last showed
     let at = 0;
     let frame = 0;
     let before = 0;
+    // Words in a fixed box cross-fade, the old up and out and the new in, so nothing re-centres when they change.
+    const say = (w, text, hi = false) => {
+      if (text === w.said) return;
+      w.said = text;
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      w.words.querySelectorAll('span:not(.gone)').forEach((s) => {
+        if (calm) { s.remove(); return; }
+        s.classList.add('gone');
+        s.addEventListener('animationend', () => s.remove(), { once: true });
+      });
+      const s = document.createElement('span');
+      s.textContent = text;
+      if (hi) s.className = 'hi';
+      w.words.append(s);
+    };
     const paint = () => {
-      const w = wall;
+      const w = solo;
+      w.el.style.setProperty('--p', at);
       const k = Math.min(steps.length - 1, Math.floor(at * steps.length));
       if (k !== w.k) {
         w.k = k;
-        w.step.textContent = `${doing(steps[k])}…`;
+        say(w, `${doing(steps[k])}…`);
       }
-      const lit = Math.round(at * BOOT_TICKS);
-      if (lit !== w.lit) {
-        w.pct.textContent = Math.round(at * 100);
-        for (let t = Math.max(0, w.lit); t < lit; t++) w.ticks[t].classList.add('on');
-        w.lit = lit;
-        // The beam: the leading tick in the lab's colour, the ten behind it fading to white. Gone once all are lit.
-        for (let d = 0; d < 14; d++) {
-          const t = w.ticks[lit - 1 - d];
-          if (t) t.style.background = d < 10 && at < 1 ? `color-mix(in srgb, var(--accent-soft) ${100 - d * 10}%, #fff)` : '';
-        }
-      }
-      // The wall: the newest eight squares are in the lab's colour, until all are lit.
-      const on = Math.round(at * w.cells.length);
-      for (; w.on < on; w.on++) {
-        w.cells[BOOT_ORDER[w.on]].classList.add('on', 'new');
-        w.cells[BOOT_ORDER[w.on - 8]]?.classList.remove('new');
-      }
-      if (at >= 1) for (let i = w.on - 8; i < w.on; i++) w.cells[BOOT_ORDER[i]]?.classList.remove('new');
     };
     const flow = (now) => {
       frame = 0;
-      if (!el || !wall) return;
+      if (!el || !solo) return;
       const to = landed / steps.length;
       at = Math.min(to, at + Math.min(now - (before || now), 60) / (steps.length * pace()));
       before = now;
@@ -3612,7 +3610,7 @@ const RELEASE_INFO = {
     };
     const draw = () => {
       if (!el) return;
-      if (wall) {
+      if (solo) {
         if (!frame) frame = requestAnimationFrame(flow);
         return;
       }
@@ -3630,8 +3628,8 @@ const RELEASE_INFO = {
       const next = steps[landed];
       if (next && next.path in got) {
         landed++;
-        if (!wall) drop();
-        setTimeout(draw, playing && !wall ? 550 : 0);
+        if (!solo) drop();
+        setTimeout(draw, playing && !solo ? 550 : 0);
       }
       if (landed >= steps.length && ready) {
         timer = setTimeout(welcome, playing ? 650 : 150);
@@ -3644,11 +3642,11 @@ const RELEASE_INFO = {
       const first = (meInfo?.name || meInfo?.username || '').split(' ')[0];
       const last = [...steps].reverse().find((s) => got[s.path]);
       const hello = first ? `<b>${signing ? 'Welcome' : 'Welcome back'}, ${esc(first)}.</b>` : '';
-      if (wall) {
+      if (solo) {
         at = 1;
         paint();
-        if (first) wall.step.textContent = `${signing ? 'Welcome' : 'Welcome back'}, ${first}.`;
-        wall = null;
+        if (first) say(solo, `${signing ? 'Welcome' : 'Welcome back'}, ${first}.`, true);
+        solo = null;
       } else if (playing) el.querySelector('.boot-step').innerHTML = `${hello}${hello && last ? `<span> · ${esc(got[last.path])}</span>` : ''}`;
       const gone = el;
       el = null;
@@ -3695,11 +3693,8 @@ const RELEASE_INFO = {
     // The lab's icon as the top bar has it: its own picture, or the mark.
     const icon = () => (brand.icon ? `<img class="mark" alt="" src="${esc(brand.icon)}">`
       : document.querySelector('.brand svg.mark').outerHTML.replace(/class="[^"]*"/, 'class="mark"').replace(' data-brand-mark', ''));
-    // Squares window: lab icon and name, the number with the current read under it, the wall on the right, a strip of ticks edge to edge.
-    const squaresWindow = () => `<header class="boot-id">${icon()}<b>${esc(labName)}</b></header>`
-      + '<div class="boot-mid"><div class="boot-left"><p class="boot-fig"><b>0</b><span>%</span></p><p class="boot-step">Starting…</p></div>'
-      + `<div class="boot-pic"><svg viewBox="0 0 440 310" aria-hidden="true">${BOOT_ORDER.map((_, k) => `<rect class="s${bootMix(k + 500) % 3}" x="${31 + (k % BOOT_WALL[0]) * 24}" y="${38 + Math.floor(k / BOOT_WALL[0]) * 24}" width="18" height="18" rx="3"/>`).join('')}</svg></div></div>`
-      + `<div class="boot-ticks">${'<i></i>'.repeat(BOOT_TICKS)}</div>`;
+    // The icon and a line: no window. The lab's icon, a short line under it that fills, and what the console is reading under that.
+    const iconLine = () => `<div class="boot-solo">${icon()}<div class="boot-line"><i></i></div><p class="boot-words"></p>${news ? note(news.version, 'boot-note') : ''}</div>`;
     // Builds the screen in the window this person picked. After sign-in or an update a window shows the sign-in background behind it and fades in over it.
     const build = () => {
       kind = openingPrefs().kind;
@@ -3713,7 +3708,7 @@ const RELEASE_INFO = {
       const flask = `<div class="boot-flask">${FLASK.replace(/<path class="flask-wave"[^>]*\/>/, '<g class="boot-level"><path class="flask-wave" fill="url(#flask-ember)" d="M0 41Q8 37 16 41T32 41T48 41T64 41T80 41T96 41V96H0Z"/></g>')}</div>`;
       const name = `<h1 class="boot-name">${esc(labName)}</h1>`;
       let body;
-      if (kind === 'squares') body = `<div class="boot-box">${squaresWindow()}${news ? note(news.version, 'boot-note') : ''}</div>`;
+      if (kind === 'iconline') body = iconLine();
       else {
         const inner = `${flask}${name}<p class="boot-step"></p><div class="boot-dots"></div>${news ? note(news.version, 'boot-note') : ''}`;
         body = kind === 'small' ? `<div class="boot-box">${inner}</div>` : inner;
@@ -3723,9 +3718,9 @@ const RELEASE_INFO = {
       if (!had && kind !== 'full' && window.RabbidLabBackdrop) background(el);
       if (!el.isConnected) document.body.append(el);
       const q = (sel) => el.querySelector(sel);
-      wall = kind !== 'squares' ? null : { pct: q('.boot-fig b'), step: q('.boot-step'), ticks: [...el.querySelectorAll('.boot-ticks i')], cells: [...el.querySelectorAll('.boot-pic rect')], k: -1, lit: -1, on: 0 };
+      solo = kind !== 'iconline' ? null : { el: q('.boot-solo'), words: q('.boot-words'), k: -1, said: '' };
       [at, before] = [0, 0];
-      if (wall) paint();
+      if (solo) paint();
       draw();
     };
     return {

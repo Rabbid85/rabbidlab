@@ -315,7 +315,7 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-dots { display: flex; gap: 6px; margin-top: 12px; }
 .boot-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); transition: background .3s ease, box-shadow .3s ease; }
 .boot-dots i.on { background: var(--accent-line); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 70%, transparent); }
-/* Opening screen in a window (Settings > Appearance > Opening screen: Squares or Small window): styled by the style engine's boot part, over the sign-in background or the plain page. Pops in and fades out like the sign-in page's windows. */
+/* Opening screen over the sign-in background or the plain page (Settings > Appearance > Opening screen: Icon and a line, or Small window). The small window wears the style engine's boot part. Pops in and fades out like the sign-in page's windows. */
 .boot.win { background: var(--night); }
 .boot.win::before { display: none; }
 .boot-bg { position: absolute !important; inset: 0; width: 100%; height: 100%; }
@@ -346,35 +346,23 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-note { margin: 14px 0 0; color: #9DA2B8; font-size: 12.5px; line-height: 1.5; }
 .boot-note b { color: #fff; font-weight: 650; }
 .boot:not(.reads) .boot-note { max-width: 420px; text-align: center; }
-/* Squares opening screen: a window with faint dots, the number on the left, a wall of squares on the right, ticks along the bottom. Flat. Drawn 980 px wide and zoomed to 720. */
-.boot.squares .boot-box { --boot-k: .735; display: block; justify-items: normal; width: min(980px, calc((100vw - 32px) / var(--boot-k))); padding: 28px 36px 30px; border-radius: 18px; text-align: left; zoom: var(--boot-k);
-  background-image: radial-gradient(circle, rgb(255 255 255 / .1) 1px, transparent 1.5px); background-position: 8px 8px; background-size: 28px 28px; }
-.boot-id { display: flex; align-items: center; gap: 14px; }
-.boot-id .mark { flex: none; object-fit: cover; }
-.boot-id b { min-width: 0; overflow: hidden; color: #E8E9F2; font-size: 13px; font-weight: 500; letter-spacing: .28em; text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis; }
-.boot-mid { display: flex; align-items: center; height: 310px; margin: 8px 0 22px; }
-.boot-left { flex: 1; min-width: 0; }
-.boot-fig { display: flex; align-items: baseline; margin: 0; color: #fff; font: 600 150px/.84 Bahnschrift, "DIN Alternate", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-stretch: 78%; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.boot-fig span { margin-left: .04em; color: #7C8198; font-size: .42em; letter-spacing: 0; }
-.boot.squares .boot-step { min-height: 22px; margin: 20px 0 0; overflow: hidden; color: #C9CCDA; font-size: 16px; line-height: 22px; white-space: nowrap; text-overflow: ellipsis; }
-.boot.squares .boot-note { max-width: none; margin-top: 16px; font-size: calc(12.5px / var(--boot-k)); text-align: left; } /* the note stays its usual size */
-/* The wall: pending squares are faint, lit ones are three shades of white, the newest few use the lab's colour. */
-.boot-pic { flex: none; width: 440px; height: 310px; }
-.boot-pic svg { display: block; width: 440px; height: 310px; }
-.boot-pic rect { fill: rgb(255 255 255 / .06); transition: fill .35s ease; }
-.boot-pic rect.on { fill: rgb(255 255 255 / .3); }
-.boot-pic rect.on.s1 { fill: rgb(255 255 255 / .58); }
-.boot-pic rect.on.s2 { fill: #fff; }
-.boot-pic rect.on.new { fill: var(--accent-soft); }
-/* The ticks: short and faint when pending, white once read, with a small jump as each lights. console.js colours the beam. */
-.boot-ticks { display: grid; grid-template-columns: repeat(100, minmax(0, 1fr)); align-items: end; gap: 3px; height: 30px; }
-.boot-ticks i { height: 56%; border-radius: 1px; background: rgb(255 255 255 / .13); transform-origin: 50% 100%; transition: height .2s ease, background .2s ease; }
-.boot-ticks i.on { height: 100%; background: #fff; animation: boot-jump .34s ease-out; }
-@keyframes boot-jump { from { transform: scaleY(1.45); } }
-@media (prefers-reduced-motion: reduce) { .boot-ticks i.on { animation: none; } .boot-pic rect { transition: none; } }
-/* No room for the wall: the number has the window to itself. */
-@media (max-width: 700px), (max-height: 440px) { .boot-pic { display: none; } .boot-mid { height: auto; margin: 26px 0 30px; } }
-@media (max-width: 420px) { .boot.squares .boot-box { padding: 22px 22px 24px; } .boot-fig { font-size: 108px; } .boot-ticks { gap: 2px; } }
+/* Icon and a line (Settings > Appearance > Opening screen): no window. The lab's icon, a short line under it that fills (--p, set by console.js), and what the console is reading under that.
+   A dark clearing behind it, so the background's squares fade out before they reach it, and a soft rise as it appears. Every part has a fixed size, so nothing moves when the words change. */
+.boot-solo { isolation: isolate; display: grid; justify-items: center; animation: boot-rise .6s cubic-bezier(.16, 1, .3, 1) both; }
+.boot-solo::before { content: ""; position: absolute; inset: -110px -100px; z-index: -1; background: radial-gradient(closest-side, var(--night) 55%, transparent); pointer-events: none; }
+@keyframes boot-rise { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+.boot-solo .mark { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; }
+.boot-line { width: 168px; height: 3px; margin-top: 18px; overflow: hidden; border-radius: 2px; background: rgb(255 255 255 / .09); }
+.boot-line i { display: block; height: 100%; border-radius: 2px; background: #E8E9F2; transform: scaleX(var(--p, 0)); transform-origin: 0 50%; }
+/* The words cross-fade by colour and top: an opacity fade put them on a layer of their own, which drew a box round them. */
+.boot-words { position: relative; width: 260px; height: 20px; margin: 16px 0 0; }
+.boot-words span { position: absolute; inset: 0; color: #8B90A5; font-size: 13px; line-height: 20px; text-align: center; white-space: nowrap; animation: boot-word-in .32s ease both; }
+.boot-words span.gone { animation: boot-word-out .24s ease both; }
+.boot-words span.hi { color: #E8E9F2; }
+@keyframes boot-word-in { from { color: transparent; top: 5px; } }
+@keyframes boot-word-out { to { color: transparent; top: -5px; } }
+.boot-solo .boot-note { margin-top: 18px; }
+@media (prefers-reduced-motion: reduce) { .boot-solo, .boot-words span { animation: none; } }
 /* Connection lost (console.js lost): the same window over the blurred page, first row saying it can't reach the server and is retrying. */
 .boot.lost { background: rgba(8, 9, 14, .55); backdrop-filter: blur(6px); }
 .boot-row[data-s="bad"] { color: #FF8D9B; }
