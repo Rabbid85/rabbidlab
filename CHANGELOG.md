@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.530 (2026-12-12)
+
+- An icon you upload that is not square keeps its own shape in the top bar, the opening screen, Settings, reports, the browser tab and the client on each computer. Before, it was squashed or cropped.
+
 ## 1.1.529 (2026-12-11)
 
 - A simpler opening screen: the lab icon, a line under it that fills as the console opens, and what it is reading under that. No window. It takes the place of Squares in Settings, Appearance, Opening screen.

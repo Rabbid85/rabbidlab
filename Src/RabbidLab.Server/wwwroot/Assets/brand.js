@@ -35,6 +35,28 @@
       else document.documentElement.style.removeProperty(k);
     }
   };
+  // A lab icon that isn't square, in the middle of a square one, so the tab can't stretch it.
+  const squared = (src) => new Promise((done) => {
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      if (!w || !h || w === h) return done(src);
+      try {
+        const side = Math.min(Math.max(w, h), 128);
+        const k = side / Math.max(w, h);
+        const c = document.createElement('canvas');
+        c.width = side;
+        c.height = side;
+        c.getContext('2d').drawImage(img, (side - w * k) / 2, (side - h * k) / 2, w * k, h * k);
+        done(c.toDataURL('image/png'));
+      } catch {
+        done(src);
+      }
+    };
+    img.onerror = () => done(src);
+    img.src = src;
+  });
   // The tab's icon: the lab's own, or Rabbid Lab's with its dot in the accent.
   let asked = 0;
   const tabIcon = async () => {
@@ -42,7 +64,7 @@
     if (!link) return;
     const [, main] = shades(now.accent);
     const mine = ++asked;
-    let href = now.icon || 'favicon.svg';
+    let href = now.icon ? await squared(now.icon) : 'favicon.svg';
     if (!now.icon && main) {
       try {
         const svg = await (await fetch('favicon.svg')).text();

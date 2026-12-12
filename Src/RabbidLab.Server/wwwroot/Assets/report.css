@@ -58,7 +58,7 @@ section.page.rp-page { max-width: 1100px; }
 .rp-ph .grow { flex: 1; }
 .rp-ph.small { justify-content: space-between; padding-bottom: 8px; border-bottom-width: 1px; }
 .rp-ph.small b { font-size: 12px; }
-.rp-mark { flex: none; width: 30px; height: 30px; border-radius: 7px; }
+.rp-mark { flex: none; width: 30px; height: 30px; border-radius: 7px; object-fit: contain; }
 .rp-made { color: rgb(91 96 112); font-size: 11px; }
 .rp-paper h1 { margin: 20px 0 10px; color: rgb(17 17 17); font: 700 24px/1.2 "Segoe UI", system-ui, sans-serif; letter-spacing: -.01em; }
 .rp-meta { width: 100%; margin-bottom: 14px; border-collapse: collapse; font-size: 12px; }

@@ -207,7 +207,11 @@ internal static class Glyphs
     {
         if (LabIcon() is { } own)
         {
-            g.DrawImage(own, r);
+            // Whole and in its own shape, in the middle of the square.
+            var fit = Math.Min(r.Width / own.Width, r.Height / own.Height);
+            var w = own.Width * fit;
+            var h = own.Height * fit;
+            g.DrawImage(own, new RectangleF(r.X + (r.Width - w) / 2, r.Y + (r.Height - h) / 2, w, h));
             return;
         }
         var k = r.Width / 64f;
