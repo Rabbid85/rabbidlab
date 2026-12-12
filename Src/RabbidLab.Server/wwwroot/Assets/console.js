@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.533', [
+    'Connecting Microsoft cloud: Connect opens Microsoft’s own sign-in in a window, with no code to type, and takes a Privileged Role Administrator as well as a Global Administrator. It works in a browser on the server itself. From any other computer, Set up manually gives you a script to run and takes the two IDs it prints, so no administrator signs in to Rabbid Lab at all.',
+    'Rabbid Lab’s app in your tenant only reads now: six Microsoft Graph permissions where it asked for fourteen, and the Global Reader role where it took Exchange Administrator. If connecting fails part way, the app registration it started is deleted again.']],
   ['1.1.532', [
     'The Connect card on the Microsoft cloud pages is one drawing: your lab’s icon, your sign-in, Microsoft, and what Rabbid Lab reads from Entra ID, Exchange, Microsoft 365 and Azure. After you sign in, the whole page shows the step it is on, such as Step 2 of 5, in place of a card that grew a line at a time.',
   ]],
@@ -1740,6 +1743,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.533': ['2026-12-12', 'feature', 'Microsoft cloud: sign in in the browser, or set it up yourself', 'cloudmanual.jpg'],
   '1.1.532': ['2026-12-12', 'update', 'Microsoft cloud: a new Connect card', 'cloudconnect.jpg'],
   '1.1.531': ['2026-12-12', 'feature', 'Welcome back, by name'],
   '1.1.530': ['2026-12-12', 'fix', 'Lab icons keep their shape'],

@@ -94,7 +94,7 @@
     },
     exchange: {
       name: 'Exchange', icon: 'mail',
-      note: () => (cloud && !cloud.exchange ? 'Rabbid Lab’s app does not have the Exchange Administrator role, so Exchange Online refuses it. Give the role to the app in the Microsoft Entra admin center, under Roles and administrators, or disconnect and connect again.' : ''),
+      note: () => (cloud && !cloud.exchange ? `Rabbid Lab’s app does not have the ${cloud.role} role, so Exchange Online refuses it. Give the role to the app in the Microsoft Entra admin center, under Roles and administrators, or disconnect and connect again.` : ''),
       lists: {
         mailboxes: {
           name: 'Mailboxes', one: 'Mailbox', icon: 'mail', path: '/api/cloud/exchange/mailboxes', lead: 'User, shared, room and equipment mailboxes.', noun: 'mailboxes',
@@ -373,6 +373,7 @@
   const LINK = () => `<div class="cl-link" role="status"><div class="cl-pair"><span class="cl-mark cl-lab">${labIcon()}</span><span class="cl-flow">${'<i></i>'.repeat(5)}</span><span class="cl-mark cl-ms">${svg('ms')}</span><em>${svg('check')}</em></div><b></b><small></small><p></p></div>`;
   const drawn = {}; // page -> what its cover shows
   let linked = 0; // until when the cover says Connected
+  let away = false; // Connect was chosen in a browser that is not on the server
   const drawGate = (k) => {
     const gate = $(`cl-${k}-gate`);
     const c = cloud?.connecting;
@@ -385,27 +386,33 @@
       }
       const el = gate.firstElementChild;
       el.classList.toggle('ok', ok);
-      el.querySelector('b').textContent = ok ? 'Connected' : 'Setting up Microsoft cloud';
+      el.querySelector('b').textContent = ok ? 'Connected' : c.manual ? 'Checking the app' : 'Setting up Microsoft cloud';
       el.querySelector('small').textContent = ok ? `${READS.slice(0, -1).map((r) => r[1]).join(', ')} and ${READS.at(-1)[1]} show their lists now.` : `Step ${c.at} of ${c.of}: ${c.step}`;
-      el.querySelector('p').textContent = ok ? '' : 'You are signed in. Rabbid Lab is making its own app registration in your tenant, which takes about a minute. It carries on if you leave this page.';
+      el.querySelector('p').textContent = ok ? '' : c.manual ? 'Rabbid Lab is signing in as the app you made, to see what it can read. No administrator signs in here.'
+        : 'You are signed in. Rabbid Lab is making its own app registration in your tenant and giving it read access, which takes about a minute. It carries on if you leave this page.';
       gate.hidden = false;
       return;
     }
+    const manual = '<button type="button" data-cl-manual>Set up manually</button>';
     let html = '';
     if (cloudProblem) html = gateCard(k, 'Could not read the Microsoft cloud connection', cloudProblem, '<button type="button" class="primary" data-cl-retry>Try again</button>');
     else if (!cloud || cloud.connected) html = '';
     else if (c && !c.finished) {
-      // Waiting for the sign-in: the code and where to enter it.
+      // Waiting for the sign-in, which is open in a window of its own. Only the person who started it can open it again.
       const until = new Date(c.expires).toLocaleTimeString([], { timeStyle: 'short' });
-      html = gateCard(k, 'Sign in at Microsoft', `Enter this code at Microsoft and sign in with a Global Administrator account. It works until ${until}.`,
-        `<div class="cl-code"><b>${esc(c.code)}</b><button type="button" class="icon" data-cl-copy="${esc(c.code)}" data-tip="Copy code" aria-label="Copy code">${svg('copy')}</button></div>`
-        + `<button type="button" class="primary" data-cl-signin="${esc(c.url)}">Open Microsoft sign-in</button>`);
+      html = c.url ? gateCard(k, 'Sign in at Microsoft', `Microsoft’s sign-in is open in its own window. Pick your account there, and Rabbid Lab carries on by itself. It waits until ${until}.`,
+        '<button type="button" data-cl-cancel>Cancel</button><button type="button" class="primary" data-cl-signin>Open Microsoft sign-in</button>')
+        : gateCard(k, 'Someone is signing in at Microsoft', `${c.by || 'An administrator'} is connecting Microsoft cloud now. This page carries on by itself when they have signed in.`,
+          has('cloud.connect') ? '<button type="button" data-cl-cancel>Cancel it</button>' : '');
     } else if (c?.problem) {
       html = gateCard(k, 'Microsoft cloud did not connect', `${c.problem}${c.done.length ? ` Done before that: ${c.done.join(', ')}.` : ''}`,
-        has('cloud.connect') ? '<button type="button" class="primary" data-cl-connect>Try again</button>' : '');
+        has('cloud.connect') ? `${manual}<button type="button" class="primary" data-cl-connect>Try again</button>` : '');
+    } else if (away && has('cloud.connect')) {
+      html = gateCard(k, 'Connect from the server itself', `Microsoft sends the sign-in back to the computer the browser is on, so Connect works in a browser on ${cloud.computer || 'the server'}. From here, set it up manually.`,
+        '<button type="button" data-cl-back>Back</button><button type="button" class="primary" data-cl-manual>Set up manually</button>');
     } else if (has('cloud.connect')) {
-      html = gateCard(k, 'Connect Rabbid Lab to Microsoft cloud', 'Sign in once with a Global Administrator account. Rabbid Lab makes its own app registration in your tenant and signs in as that app from then on. Your sign-in is never kept.',
-        '<button type="button" class="primary" data-cl-connect>Connect</button>');
+      html = gateCard(k, 'Connect Rabbid Lab to Microsoft cloud', 'Sign in once as a Privileged Role Administrator. Rabbid Lab makes its own app in your tenant. Read only, and your sign-in is never kept.',
+        `${manual}<button type="button" class="primary" data-cl-connect>Connect</button>`);
     } else {
       html = gateCard(k, 'Microsoft cloud is not connected', 'Someone with the Connect Microsoft cloud permission connects it once, for everyone.', '');
     }
@@ -439,34 +446,109 @@
       poll();
     }, 2000);
   };
+  // Microsoft's own sign-in, in a window of its own in the middle of this one. Microsoft sends it back to the server, which is this computer.
+  const signIn = (url) => {
+    const w = 520;
+    const h = 680;
+    const win = window.open(url, 'rabbidlab-microsoft', `popup,width=${w},height=${h},left=${Math.round(window.screenX + (window.outerWidth - w) / 2)},top=${Math.round(window.screenY + (window.outerHeight - h) / 2)}`);
+    if (win) win.opener = null;
+    else toast('The browser stopped the sign-in window.', 'Select Open Microsoft sign-in on the card.', { tone: 'warn' });
+  };
   const connect = async (button) => {
+    // Away from the server the sign-in could not come back: the card says so, and offers the manual way.
+    if (cloud && !cloud.here) {
+      away = true;
+      drawOpen();
+      return;
+    }
     R.doing(button, 'Connecting');
     try {
-      await send('/api/cloud/connect');
+      const r = await send('/api/cloud/connect');
+      signIn(r.url);
       await status();
       poll();
     } catch (e) {
-      if (!e.cancelled) toast('Could not start connecting.', e.message, { tone: 'warn' });
+      if (e.answer?.away) away = true;
+      else if (!e.cancelled) toast('Could not start connecting.', e.message, { tone: 'warn' });
     }
     R.doing(button);
     drawOpen();
   };
-  const copy = async (b) => {
-    let ok = false;
+  const cancel = async () => {
     try {
-      await navigator.clipboard.writeText(b.dataset.clCopy);
-      ok = true;
-    } catch {
-      const t = document.createElement('textarea');
-      t.value = b.dataset.clCopy;
-      document.body.append(t);
-      t.select();
-      ok = document.execCommand('copy');
-      t.remove();
+      await send('/api/cloud/cancel');
+      await status();
+    } catch (e) {
+      toast('Could not cancel.', e.message, { tone: 'warn' });
     }
-    b.innerHTML = svg(ok ? 'check' : 'copy');
-    if (!ok) toast('Could not copy to the clipboard.', 'Select the code and press Ctrl+C.', { tone: 'warn' });
-    setTimeout(() => { b.innerHTML = svg('copy'); }, 1500);
+    drawOpen();
+  };
+
+  // --- Set up manually: a script the administrator runs themselves, then the two IDs it prints ---
+  const ID = /^\s*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\s*$/i;
+  let manual = null;
+  const openManual = async () => {
+    if (!manual) {
+      manual = document.createElement('dialog');
+      manual.className = 'dialog cl-manual';
+      manual.setAttribute('aria-labelledby', 'cl-m-title');
+      manual.innerHTML = '<h2 id="cl-m-title">Set up manually</h2>'
+        + '<p class="dialog-lead">Run this once in PowerShell, on any computer, and sign in as a Privileged Role Administrator or a Global Administrator. It makes the app registration and prints two IDs. Rabbid Lab never sees the sign-in.</p>'
+        + `<div class="copybox cl-script" tabindex="0" role="button" aria-label="Copy the script"><code class="cmd"></code><i>${svg('copy')}<span>Click to copy</span></i></div>`
+        + '<div class="cl-ids"><div><label for="cl-m-tenant">Tenant ID</label><input class="ds-input" id="cl-m-tenant" maxlength="40" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off" spellcheck="false"></div>'
+        + '<div><label for="cl-m-app">App ID</label><input class="ds-input" id="cl-m-app" maxlength="40" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off" spellcheck="false"></div></div>'
+        + '<div class="dialog-foot"><button type="button" data-cl-m-back>Back</button><button type="button" class="primary" data-cl-m-go disabled>Check and connect</button></div>';
+      document.body.append(manual);
+      const box = manual.querySelector('.copybox');
+      const go = manual.querySelector('[data-cl-m-go]');
+      const ready = () => { go.disabled = !(ID.test($('cl-m-tenant').value) && ID.test($('cl-m-app').value)); };
+      const copyScript = async () => {
+        const chip = box.querySelector('i span');
+        try {
+          await navigator.clipboard.writeText(box.querySelector('code').textContent);
+          chip.textContent = 'Copied';
+        } catch {
+          getSelection().selectAllChildren(box.querySelector('code'));
+          chip.textContent = 'Press Ctrl+C';
+        }
+        box.classList.toggle('done', chip.textContent === 'Copied');
+        setTimeout(() => {
+          chip.textContent = 'Click to copy';
+          box.classList.remove('done');
+        }, 2000);
+      };
+      box.addEventListener('click', copyScript);
+      box.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        copyScript();
+      });
+      manual.addEventListener('input', ready);
+      manual.querySelector('[data-cl-m-back]').addEventListener('click', () => manual.close());
+      go.addEventListener('click', async () => {
+        R.doing(go, 'Checking');
+        try {
+          await send('/api/cloud/manual', { tenant: $('cl-m-tenant').value.trim(), app: $('cl-m-app').value.trim() });
+          manual.close();
+          away = false;
+          await status();
+          poll();
+        } catch (e) {
+          if (!e.cancelled) toast('Could not check the app.', e.message, { tone: 'warn' });
+        }
+        R.doing(go);
+        ready();
+        drawOpen();
+      });
+    }
+    const code = manual.querySelector('code');
+    code.textContent = 'Getting the script…';
+    if (!manual.open) manual.showModal();
+    try {
+      code.textContent = (await send('/api/cloud/manual/script')).script;
+    } catch (e) {
+      code.textContent = `Could not get the script: ${e.message}`;
+    }
   };
 
   // --- Ticks and bulk actions ---
@@ -486,8 +568,10 @@
   function wire(k, page) {
     page.addEventListener('click', (e) => {
       if (e.target.closest('[data-cl-connect]')) connect(e.target.closest('[data-cl-connect]'));
-      else if (e.target.closest('[data-cl-copy]')) copy(e.target.closest('[data-cl-copy]'));
-      else if (e.target.closest('[data-cl-signin]')) window.open(e.target.closest('[data-cl-signin]').dataset.clSignin, '_blank', 'noopener');
+      else if (e.target.closest('[data-cl-signin]')) signIn(cloud?.connecting?.url);
+      else if (e.target.closest('[data-cl-cancel]')) cancel();
+      else if (e.target.closest('[data-cl-manual]')) openManual();
+      else if (e.target.closest('[data-cl-back]')) { away = false; drawOpen(); }
       else if (e.target.closest('[data-cl-retry]')) status().then(() => { load(k); draw(k); });
       else if (e.target.closest('[data-cl-conn]')) openConnection();
       else if (e.target.closest('[data-cl-export]')) SERVICES[k].grid.csv(SERVICES[k].grid.sorted(shown(k)), `${k}-${st[k].list}`);
@@ -585,7 +669,7 @@
       .map(([l, v]) => `<div><span class="l">${l}</span><span class="v">${v}</span></div>`).join('')}</div>`;
     panel.body.innerHTML = head('cloud', c.tenant || 'Microsoft cloud', c.domain || '') + strip
       + section('Connection', facts([['Tenant', esc(c.tenant || '')], ['Default domain', esc(c.domain || '')], ['Tenant ID', mono(c.tenantId)], ['App registration', mono(c.app)],
-        ['Connected', esc(`${stamp(c.since)} by ${c.by || 'unknown'}`)], ['Exchange Administrator role', c.exchange ? badge('Given', 'green') : badge('Not given', 'amber')],
+        ['Connected', esc(`${stamp(c.since)} by ${c.by || 'unknown'}`)], ['Set up', esc(c.manual ? 'By hand, with the script' : 'By signing in at Microsoft')], [esc(`${c.role} role`), c.exchange ? badge('Given', 'green') : badge('Not given', 'amber')],
         ['Azure Reader', c.subscriptions ? esc(plural(c.subscriptions, 'subscription')) : muted('None')]]))
       + (c.notes?.length ? section('Needs a look', `<ul class="cl-notes">${c.notes.map((n) => `<li>${svg('alert')}<span>${esc(n)}</span></li>`).join('')}</ul>`) : '')
       + section(`Microsoft Graph permissions <small>${c.permissions.length}</small>`, `<p class="dw-how">What Rabbid Lab’s app registration is allowed in the tenant. What each person can do here is set by their role, under Settings › Roles and people.</p>`

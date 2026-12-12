@@ -2,6 +2,9 @@ using System.Text.Json.Nodes;
 
 namespace RabbidLab.Server;
 
+/// <summary>The two IDs the Set up manually script prints.</summary>
+public sealed record ManualCloud(string? Tenant, string? App);
+
 /// <summary>Microsoft cloud pages: the connection (MicrosoftCloud.cs), then read-only lists for Entra ID, Exchange, Microsoft 365 and Azure, shaped for the grid. Needs View Microsoft cloud; connecting has its own permission.</summary>
 public static class CloudApi
 {
@@ -15,18 +18,27 @@ public static class CloudApi
             }
             var f = cloud.Now();
             var c = cloud.Connecting;
+            // Not connected until the connect has finished: an app made by hand is saved before Exchange and Azure are looked at.
+            var connected = cloud.Connected && c is not { Finished: false };
+            // The sign-in's address goes only to the person who started it: whoever has it can finish the sign-in.
+            var mine = c is not null && Access.Can(context, Permissions.CloudConnect) && c.By == ActivityLog.Who(context);
             return Results.Ok(new
             {
-                connected = cloud.Connected,
+                connected,
                 tenant = f.TenantName, domain = f.Domain, tenantId = f.Tenant, app = f.AppId, since = f.Connected, by = f.ConnectedBy,
-                exchange = f.Exchange, subscriptions = f.Subscriptions.Count, notes = f.Notes,
-                permissions = MicrosoftCloud.GraphPermissions,
-                connecting = c is null ? null : new { code = c.Code, url = c.Url, expires = c.Expires, step = c.Step, at = c.At, of = MicrosoftCloud.Steps, done = c.Done.ToList(), problem = c.Problem, finished = c.Finished },
+                exchange = f.Exchange, subscriptions = f.Subscriptions.Count, notes = f.Notes, manual = f.Manual,
+                permissions = connected ? MicrosoftCloud.Granted(f) : MicrosoftCloud.GraphPermissions, role = connected ? MicrosoftCloud.RoleOf(f) : MicrosoftCloud.RoleName,
+                // Microsoft's sign-in comes back to http://localhost, so Connect works only in a browser on this computer.
+                here = AtServer.Here(context), computer = Environment.MachineName,
+                connecting = c is null ? null : new
+                {
+                    url = mine ? c.Url : "", expires = c.Expires, by = c.By, manual = c.Manual, step = c.Step, at = c.At, of = c.Of, done = c.Done.ToList(), problem = c.Problem, finished = c.Finished,
+                },
             });
         });
 
-        // Starts Microsoft's device-code sign-in. The person connecting signs in at Microsoft as a Global Administrator.
-        app.MapPost("/api/cloud/connect", async (HttpContext context, MicrosoftCloud cloud, Confirmations confirm, ActivityLog log) =>
+        // Starts a connect: the page opens Microsoft's own sign-in in the browser, and Microsoft sends the browser back to this computer with a code (authorization code with PKCE).
+        app.MapPost("/api/cloud/connect", (HttpContext context, MicrosoftCloud cloud, Confirmations confirm, ActivityLog log) =>
         {
             if ((Access.RefuseUnless(context, Permissions.CloudConnect) ?? confirm.Refuse(context)) is { } refused)
             {
@@ -36,13 +48,71 @@ public static class CloudApi
             {
                 return Results.BadRequest(new { error = "Microsoft cloud is already connected. Disconnect it first." });
             }
+            if (!AtServer.Here(context))
+            {
+                return Results.Json(new { error = $"Microsoft's sign-in comes back to the computer the browser is on. Open Rabbid Lab in a browser on {Environment.MachineName} to connect, or set it up manually from here.", away = true }, statusCode: StatusCodes.Status409Conflict);
+            }
+            var who = ActivityLog.Who(context);
+            if (cloud.Active is { } busy && busy.By != who)
+            {
+                return Results.Json(new { error = $"{busy.By} is connecting Microsoft cloud now." }, statusCode: StatusCodes.Status409Conflict);
+            }
+            var c = cloud.Connect(who);
+            if (c.By != who || c.Manual)
+            {
+                return Results.Json(new { error = "Microsoft cloud is being connected already." }, statusCode: StatusCodes.Status409Conflict);
+            }
+            log.Record(context, "cloud", "cloud.connect", "Started connecting Microsoft cloud");
+            return Results.Ok(new { url = c.Url, expires = c.Expires });
+        });
+
+        app.MapPost("/api/cloud/cancel", (HttpContext context, MicrosoftCloud cloud, ActivityLog log) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.CloudConnect) is { } refused)
+            {
+                return refused;
+            }
+            var cancelled = cloud.Cancel();
+            if (cancelled)
+            {
+                log.Record(context, "cloud", "cloud.connect", "Cancelled connecting Microsoft cloud");
+            }
+            return Results.Ok(new { cancelled });
+        });
+
+        // Set up manually: the script that makes the app registration, for an administrator to run themselves. Asking for it makes the certificate it carries.
+        app.MapPost("/api/cloud/manual/script", (HttpContext context, MicrosoftCloud cloud) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.CloudConnect) is { } refused)
+            {
+                return refused;
+            }
+            return cloud.Connected ? Results.BadRequest(new { error = "Microsoft cloud is already connected. Disconnect it first." })
+                : Results.Ok(new { script = cloud.Script(), name = MicrosoftCloud.AppName, role = MicrosoftCloud.RoleName, permissions = MicrosoftCloud.GraphPermissions });
+        });
+
+        // Connects the app the script made, from the two IDs it printed. Nobody's Microsoft sign-in comes near the server.
+        app.MapPost("/api/cloud/manual", (ManualCloud form, HttpContext context, MicrosoftCloud cloud, Confirmations confirm, ActivityLog log) =>
+        {
+            if ((Access.RefuseUnless(context, Permissions.CloudConnect) ?? confirm.Refuse(context)) is { } refused)
+            {
+                return refused;
+            }
+            if (cloud.Connected)
+            {
+                return Results.BadRequest(new { error = "Microsoft cloud is already connected. Disconnect it first." });
+            }
+            if (!Guid.TryParse(form.Tenant?.Trim(), out var tenant) || !Guid.TryParse(form.App?.Trim(), out var made))
+            {
+                return Results.BadRequest(new { error = "Enter the Tenant ID and the App ID the script printed. Each is 32 letters and digits in five groups." });
+            }
             try
             {
-                var c = await cloud.Connect(ActivityLog.Who(context), context.RequestAborted);
-                log.Record(context, "cloud", "cloud.connect", "Started connecting Microsoft cloud");
-                return Results.Ok(new { code = c.Code, url = c.Url, expires = c.Expires });
+                cloud.ConnectManual(ActivityLog.Who(context), tenant.ToString(), made.ToString());
+                log.Record(context, "cloud", "cloud.connect", $"Started connecting Microsoft cloud with an app registration made by hand ({made})");
+                return Results.Ok(new { started = true });
             }
-            catch (Exception e) when (e is CloudProblem or HttpRequestException)
+            catch (CloudProblem e)
             {
                 return Results.BadRequest(new { error = e.Message });
             }

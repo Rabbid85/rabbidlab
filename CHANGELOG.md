@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.533 (2026-12-12)
+
+- Connecting Microsoft cloud: Connect opens Microsoft’s own sign-in in a window, with no code to type, and takes a Privileged Role Administrator as well as a Global Administrator. It works in a browser on the server itself. From any other computer, Set up manually gives you a script to run and takes the two IDs it prints, so no administrator signs in to Rabbid Lab at all.
+- Rabbid Lab’s app in your tenant only reads now: six Microsoft Graph permissions where it asked for fourteen, and the Global Reader role where it took Exchange Administrator. If connecting fails part way, the app registration it started is deleted again.
+
 ## 1.1.532 (2026-12-12)
 
 - The Connect card on the Microsoft cloud pages is one drawing: your lab’s icon, your sign-in, Microsoft, and what Rabbid Lab reads from Entra ID, Exchange, Microsoft 365 and Azure. After you sign in, the whole page shows the step it is on, such as Step 2 of 5, in place of a card that grew a line at a time.

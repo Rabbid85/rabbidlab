@@ -78,6 +78,9 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
     /// <summary>Stands in for Microsoft's sign-in, Graph, Exchange Online and Azure, so no test reaches a real tenant.</summary>
     public FakeMicrosoft Microsoft { get; } = new();
 
+    /// <summary>Where requests seem to come from. Null as the test server has it, with no address; loopback makes them a browser on the server itself.</summary>
+    public System.Net.IPAddress? From { get; set; }
+
     /// <summary>Stands in for Microsoft's and Google's sign-in (company sign-in), so no test reaches either.</summary>
     public FakeCompany Company { get; } = new();
 
@@ -139,6 +142,7 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
             // Nor the real network: Network scans a pretend one, and only when a test asks.
             services.RemoveAll<INetProbe>();
             services.AddSingleton<INetProbe>(Net);
+            services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter>(new FromFilter(() => From));
             // Nor Microsoft: the cloud pages talk to a pretend tenant.
             services.RemoveAll<CloudHttp>();
             services.AddSingleton(new CloudHttp(Microsoft));
@@ -1020,4 +1024,21 @@ public sealed class AutoMfa(TestApp app) : DelegatingHandler
         }
         return copy;
     }
+}
+
+/// <summary>Gives each request the address the test app says it comes from.</summary>
+internal sealed class FromFilter(Func<System.Net.IPAddress?> from) : Microsoft.AspNetCore.Hosting.IStartupFilter
+{
+    public Action<Microsoft.AspNetCore.Builder.IApplicationBuilder> Configure(Action<Microsoft.AspNetCore.Builder.IApplicationBuilder> next) => app =>
+    {
+        Microsoft.AspNetCore.Builder.UseExtensions.Use(app, (Microsoft.AspNetCore.Http.HttpContext context, Microsoft.AspNetCore.Http.RequestDelegate rest) =>
+        {
+            if (from() is { } address)
+            {
+                context.Connection.RemoteIpAddress = address;
+            }
+            return rest(context);
+        });
+        next(app);
+    };
 }

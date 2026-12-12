@@ -34,9 +34,14 @@
 .cl-acts { display: flex; flex: none; align-items: center; gap: 8px; }
 .cl-acts:empty { display: none; }
 .cl-acts .primary { padding: 9px 22px; }
-/* The code to enter at Microsoft, with Copy beside it. */
-.cl-code { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 4px 0 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--night); }
-.cl-code b { color: var(--title); font: 700 21px/1 "Cascadia Mono", Consolas, monospace; letter-spacing: .1em; }
+/* Set up manually: the script in a box to copy, then the two IDs it prints. */
+.dialog.cl-manual { width: min(680px, calc(100vw - 32px)); }
+.cl-manual .dialog-lead { margin-bottom: 14px; }
+.cl-script code.cmd { max-height: 228px; padding-right: 0; overflow: auto; white-space: pre; overflow-wrap: normal; line-height: 1.6; scrollbar-width: thin; scrollbar-color: #34384F transparent; }
+.cl-ids { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.cl-ids label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 13px; }
+.cl-ids .ds-input { width: 100%; font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+.cl-manual .dialog-foot { gap: 8px; }
 /* A narrower page: the drawing smaller, then the words and the button alone. */
 @container (max-width: 830px) {
   .dgate-card.cl-card { width: 658px; }

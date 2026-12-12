@@ -502,13 +502,22 @@
   <p class="tip">Requires client 1.1.211 or later.</p>
 </article>
 <article data-key="cloud-connect" data-group="Microsoft cloud" data-title="Connect Microsoft cloud">
-  <p>Entra ID, Exchange, Microsoft 365 and Azure all use one connection to your Microsoft 365 tenant. Someone with the <b>Connect Microsoft cloud</b> permission connects it once, for everyone.</p>
+  <p>Entra ID, Exchange, Microsoft 365 and Azure all use one connection to your Microsoft 365 tenant. Someone with the <b>Connect Microsoft cloud</b> permission connects it once, for everyone. Rabbid Lab only reads: it asks Microsoft for nothing that changes your tenant.</p>
+  <p><b>Connect</b>, in a browser on the server itself:</p>
   <ol>
-    <li>Open <a href="#entra">Entra ID</a> (or any of the four pages) and select <b>Connect</b>. Confirm it's you when asked.</li>
-    <li>Select <b>Open Microsoft sign-in</b>, enter the code shown, and sign in with a <b>Global Administrator</b> account.</li>
-    <li>Rabbid Lab then sets itself up in your tenant, and the page shows the step it is on: it creates its own app registration with a certificate, grants that app its Microsoft Graph permissions, gives it the Exchange Administrator role, and gives it Reader on the Azure subscriptions your account can manage.</li>
+    <li>Open Rabbid Lab on the server, go to <a href="#entra">Entra ID</a> (or any of the four pages) and select <b>Connect</b>. Confirm it's you when asked.</li>
+    <li>Microsoft's own sign-in opens in a window. Sign in as a <b>Privileged Role Administrator</b> or a <b>Global Administrator</b>. There is no code to type.</li>
+    <li>Rabbid Lab then sets itself up in your tenant, and the page shows the step it is on: it creates its own app registration with a certificate, grants that app its read permissions, gives it the Global Reader role, which is how an app reads Exchange, and gives it Reader on the Azure subscriptions your account can manage.</li>
   </ol>
-  <p>Your sign-in is used only for those steps and is never stored. From then on Rabbid Lab signs in as its own app, with the certificate, whose private key is encrypted on the server. The gear at the foot of each page's list shows the connection: the tenant, the app registration, the permissions it has and anything that could not be set up.</p>
+  <p>Your sign-in is used only for those steps and is never stored. Microsoft sends the sign-in back to the computer the browser is on, which is why Connect works on the server and not from another computer.</p>
+  <p><b>Set up manually</b>, from any computer:</p>
+  <ol>
+    <li>Select <b>Set up manually</b> and copy the script. Read it: it does the same steps, as you.</li>
+    <li>Run it in PowerShell. It opens Microsoft's sign-in in your browser, makes the app registration, and prints a Tenant ID and an App ID.</li>
+    <li>Paste the two IDs and select <b>Check and connect</b>. Rabbid Lab signs in as the app to see what it can read.</li>
+  </ol>
+  <p>This way no administrator's sign-in comes near Rabbid Lab. The script carries only the public half of a certificate; the private half stays on the server, encrypted.</p>
+  <p>From then on Rabbid Lab signs in as its own app, with the certificate. The gear at the foot of each page's list shows the connection: the tenant, the app registration, the permissions it has and anything that could not be set up.</p>
   <p class="tip"><b>Disconnect…</b> on the connection deletes Rabbid Lab's app registration in the tenant, which removes its permissions and its roles there. The app is the owner of its own registration, so it can delete itself and nothing else. What each person can do on these pages is set by their role, under <a href="#settings/people">Settings › Roles and people</a>: View Microsoft cloud, and Connect Microsoft cloud.</p>
 </article>
 
