@@ -55,7 +55,7 @@ internal sealed class InventoryReport
     /// <summary>What Windows Update installed, by name; left out until it's answered once.</summary>
     [DataMember(Name = "history", EmitDefaultValue = false)] public List<HistoryReport>? History { get; set; }
 
-    /// <summary>Fast startup is on (Shut down isn't a real one, and many cards then don't wake it); left out when Windows wouldn't say.</summary>
+    /// <summary>Fast startup is on (shutdown is a hibernate, and many NICs won't wake from it). Omitted if Windows didn't say.</summary>
     [DataMember(Name = "fastStartup", EmitDefaultValue = false)] public bool? FastStartup { get; set; }
 
     /// <summary>What Group Policy did here; left out until it's been read once.</summary>
@@ -95,7 +95,7 @@ internal sealed class NicReport
     /// <summary>Windows lets it wake the computer (powercfg's wake_armed list); left out when that couldn't be read.</summary>
     [DataMember(Name = "wake", EmitDefaultValue = false)] public bool? Wake { get; set; }
 
-    /// <summary>The card's own wake-from-shut-down switch is on (Shutdown Wake-On-Lan and the like); left out when it has none.</summary>
+    /// <summary>The NIC's wake-from-shutdown setting is on. Omitted if it has none.</summary>
     [DataMember(Name = "wakeOff", EmitDefaultValue = false)] public bool? WakeOff { get; set; }
 }
 
@@ -141,18 +141,11 @@ internal sealed class UpdateReport
     [DataMember(Name = "kind", EmitDefaultValue = false)] public string? Kind { get; set; }
     [DataMember(Name = "installed", EmitDefaultValue = false)] public string? Installed { get; set; }
 
-    /// <summary>Antivirus definitions: listed as Windows lists them, but they come several times a day, so not counted as missing.</summary>
+    /// <summary>Antivirus definition update: listed, but not counted as missing (they come several times a day).</summary>
     [DataMember(Name = "definition", EmitDefaultValue = false)] public bool Definition { get; set; }
 }
 
-/// <summary>
-/// The computer's inventory, for the server's Devices page, as Datto audits: once a day, after a job ran here, and when
-/// the client first joins; sent whole only when something changed, otherwise a short note that it's still the same. What
-/// Windows Update says is missing and what Group Policy applies take Windows a while to answer, so they're asked once a
-/// day on threads of their own and sent when they're in. When it last sent is kept on disk, so a restart or an update
-/// sends nothing new. The drives go with every check-in instead (Drives), for the disk alerts. Reading only: nothing on the
-/// computer is changed.
-/// </summary>
+/// <summary>Inventory for the Devices page: sent daily, after a job and at first join, in full only when it changed. Windows Update and Group Policy are asked once a day on their own threads. Read-only.</summary>
 internal static class Inventory
 {
     private static readonly TimeSpan Daily = TimeSpan.FromHours(24);
@@ -175,7 +168,7 @@ internal static class Inventory
     private static string? sentPolicy; // the Group Policy read that was last sent, by its time
     private static string? sentMissing; // the Windows Update answer that was last sent, by its time
 
-    /// <summary>Something here just changed (a job ran): it's looked at, and Windows Update and Group Policy asked again, at the next round.</summary>
+    /// <summary>Something changed (a job ran): re-read and ask Windows Update and Group Policy again next round.</summary>
     public static void Soon()
     {
         soon = true;
@@ -190,8 +183,7 @@ internal static class Inventory
         var now = DateTime.UtcNow;
         if (now - asked > Daily)
         {
-            // Windows Update can hang on a question for good. One still unanswered after a day is given up on and said, so
-            // the answer on the server doesn't quietly go stale.
+            // Windows Update can hang forever. A scan still running after a day is abandoned and reported, so the server's data doesn't go stale silently.
             if (asking is { IsCompleted: false })
             {
                 Problems.Note("windows-update", "The Windows Update scan for missing updates did not finish within a day. Starting a new scan.");
@@ -262,7 +254,7 @@ internal static class Inventory
         }
     }
 
-    // When it last sent, what and where, and when it last asked Windows Update and Group Policy: kept across restarts.
+    // Last sent (what, where) and last Windows Update and Group Policy scan times. Survives restarts.
     private static string StateFile => Folder.File("inventory-state.txt");
 
     private static void Load()
@@ -333,7 +325,7 @@ internal static class Inventory
         return list;
     }
 
-    // What firmware says where its maker filled nothing in. A PC built from parts has these for its model and serial number.
+    // Firmware placeholder strings (a self-built PC has these for model and serial).
     private static readonly HashSet<string> NotFilledIn = new(StringComparer.OrdinalIgnoreCase)
     {
         "System Product Name", "System Serial Number", "System manufacturer", "System Version", "To Be Filled By O.E.M.", "To be filled by O.E.M",
@@ -345,10 +337,7 @@ internal static class Inventory
     // A value the maker really set: not one of those, and not one character repeated (000000, xxxxxxxx).
     private static string? Real(object? value) => Text(value) is { } text && !NotFilledIn.Contains(text) && text.Distinct().Count() > 1 ? text : null;
 
-    /// <summary>
-    /// The computer's maker, model and serial number, for the inventory and the client's window. Where the firmware has
-    /// only fill-in words ("System Product Name", "System Serial Number"), the motherboard's own are given instead.
-    /// </summary>
+    /// <summary>Maker, model and serial for the inventory and the window. Where firmware has placeholders ("System Product Name"), use the motherboard's values.</summary>
     public static (string? Maker, string? Model, string? Serial) Hardware()
     {
         string? maker = null, model = null, serial = null;
@@ -501,11 +490,10 @@ internal static class Inventory
         r.PrinterDrivers = drivers.ToList();
     }
 
-    // Installed apps as Windows lists them: for the computer (64 and 32-bit), and for each person whose profile is loaded.
-    // The network cards in the computer (not VPN, Hyper-V or Bluetooth ones), wired first: what Wake-on-LAN needs.
+    // Physical NICs (no VPN, Hyper-V or Bluetooth), wired first: what Wake-on-LAN needs.
     private static void Nics(InventoryReport r)
     {
-        // The cards Windows calls hardware, as Get-NetAdapter -Physical does, by interface index: 14 is Ethernet, 9 Wi-Fi.
+        // Adapters Windows marks as hardware (like Get-NetAdapter -Physical), by interface index: 14 = Ethernet, 9 = Wi-Fi.
         var hardware = new Dictionary<int, int>();
         var asked = false;
         Wmi(@"root\StandardCimv2", "SELECT InterfaceIndex, HardwareInterface, NdisPhysicalMedium FROM MSFT_NetAdapter", o =>
@@ -559,8 +547,7 @@ internal static class Inventory
         r.Nics = cards.OrderBy(c => c.Kind == "wifi").ThenBy(c => !c.Up).Take(WakeOnLan.Most).ToList();
     }
 
-    // The card's own switch for waking from shut down, which each maker names its own way; null when it has none or
-    // Windows wouldn't say. Read only: the built-in script Turn on Wake-on-LAN changes it.
+    // The NIC's own wake-from-shutdown setting (vendors name it differently). Null if it has none. Read-only; the Turn on Wake-on-LAN script changes it.
     private static bool? WakesFromOff(string name)
     {
         try
@@ -609,7 +596,7 @@ internal static class Inventory
     private static bool Virtual(string? description) =>
         new[] { "virtual", "hyper-v", "vpn", "tap-", "bluetooth", "loopback", "miniport", "vmware", "virtualbox" }.Any(w => (description ?? "").IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0);
 
-    // The devices Windows lets wake the computer (Allow this device to wake the computer), by name; null when powercfg couldn't say.
+    // Devices allowed to wake the computer, by name. Null if powercfg failed.
     private static HashSet<string>? WakeArmed()
     {
         try
@@ -695,8 +682,7 @@ internal static class Inventory
     // The Microsoft Update service: Windows Update with Microsoft's other products.
     private const string MicrosoftUpdate = "7971f918-a847-4430-9279-4a52d1efe18d";
 
-    // Asks Windows Update what this computer is missing. It goes to Microsoft (or the WSUS server the computer uses),
-    // and can take minutes. When it doesn't answer, what it said last time stands.
+    // Asks Windows Update (Microsoft or the computer's WSUS) what is missing. Can take minutes. On failure the last answer stands.
     private static void AskWindowsUpdate()
     {
         try
@@ -707,10 +693,7 @@ internal static class Inventory
                 return;
             }
             dynamic session = Activator.CreateInstance(type);
-            // Windows keeps several update services (Windows Update, Microsoft Update, the one drivers come from) and its
-            // own Update page puts their answers together. Asking only the usual one gave a server one update where its
-            // page showed five, and each registered one still missed three. So each is asked, and Microsoft Update by its id,
-            // and Windows Server's own scan (the one sconfig uses), and an update counts once (DeviceJobs.FindUpdates does the same).
+            // Query every registered update service (Windows Update, Microsoft Update by id, the driver one) plus Windows Server's own scan, and count each update once. Asking only the default service missed updates the Settings page showed. DeviceJobs.FindUpdates does the same.
             var services = new List<object>();
             var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             try
@@ -748,9 +731,7 @@ internal static class Inventory
                 {
                     // Seen by name too, so Windows' own scan below doesn't count it a second time.
                     titles.Add((string) update.Title);
-                    // Windows marks each update as one it puts in itself (1) or an optional one (4), and its page keeps the
-                    // optional ones apart under Optional updates: not missing. AutoSelectOnWebSites isn't that mark: a
-                    // driver on the main list had it off, and was left out.
+                    // DeploymentAction 4 = optional update: not missing. Don't use AutoSelectOnWebSites for this; a driver on the main list had it off.
                     if (!seen.Add((string) update.Identity.UpdateID) || (int) update.DeploymentAction == 4)
                     {
                         continue;
@@ -777,7 +758,7 @@ internal static class Inventory
                     {
                         continue; // a new version of Windows is its own decision, not a missing update
                     }
-                    // Antivirus definitions come out several times a day: listed, as Windows lists them, and marked so they aren't counted.
+                    // Antivirus definitions: listed, flagged so they aren't counted.
                     list.Add(new UpdateReport { Kb = kb, Title = (string) update.Title, Kind = kind, Definition = definitions });
                 }
                 answered++;
@@ -800,8 +781,7 @@ internal static class Inventory
                     failed ??= e; // one service that won't answer doesn't lose the others
                 }
             }
-            // Windows Server's own scan, where the computer has it: what it lists that none of those did. It gives a title
-            // and a KB number and no more, so definitions are told by their name.
+            // Windows Server's own scan, where present: adds what the others missed. It gives only a title and KB, so definitions are spotted by name.
             try
             {
                 using var scan = new ManagementClass(@"root\Microsoft\Windows\WindowsUpdate", "MSFT_WUOperations", null);
@@ -843,15 +823,14 @@ internal static class Inventory
         }
         catch (Exception e)
         {
-            // Windows Update is off, unreachable or busy: the server is told, and it's asked again in half an hour, not a day.
+            // Windows Update is off, unreachable or busy: report it and retry in 30 minutes, not a day.
             Problems.Note("windows-update", $"Windows Update scan failed: {e.Message.Trim()} (0x{e.HResult:X8})");
             asked = DateTime.UtcNow - Daily + TimeSpan.FromMinutes(30);
             Keep();
         }
     }
 
-    // What Windows Update installed, by name (Installed has only KB numbers): newest first, the latest try of each
-    // update, without antivirus definitions, which come several times a day.
+    // Windows Update history by name (Installed has only KB numbers): newest first, latest attempt per update, no antivirus definitions.
     private static List<HistoryReport>? History(dynamic searcher)
     {
         try
@@ -886,8 +865,7 @@ internal static class Inventory
         }
     }
 
-    // What makes one inventory different from the next, without the things that change by themselves all day: free space
-    // counts to the nearest hundredth of the drive.
+    // Fingerprint of an inventory, ignoring what changes by itself all day. Free space is rounded to 1% of the drive.
     private static string Print(InventoryReport r)
     {
         var all = new StringBuilder().Append(r.Manufacturer).Append('|').Append(r.Model).Append('|').Append(r.Serial).Append('|').Append(r.Processor).Append('|').Append(r.Memory).Append('|').Append(r.FastStartup)

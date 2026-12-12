@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace RabbidLab.Setup
 {
-    /// <summary>A DNS zone on the DNS server Setup asked: its name, whether Setup can write to it, and whether it's a reverse zone.</summary>
+    /// <summary>A DNS zone: name, writable or not, reverse or not.</summary>
     public sealed class DnsZoneInfo
     {
         public string Name = "";
@@ -15,7 +15,7 @@ namespace RabbidLab.Setup
         public bool Reverse;
     }
 
-    /// <summary>A record in DNS: its type (A, AAAA, CNAME, TXT...) and what it holds (an address, or the name it's an alias of).</summary>
+    /// <summary>A DNS record: type (A, AAAA, CNAME, TXT...) and data.</summary>
     public sealed class DnsRecordInfo
     {
         public string Type = "";
@@ -60,7 +60,7 @@ namespace RabbidLab.Setup
         /// <summary>The name is in use for something else; Setup never changes it.</summary>
         Taken,
 
-        /// <summary>Setup can't add it here: no zone for it, a read-only copy, the zone's own name, this computer's own name, or a computer's.</summary>
+        /// <summary>Can't add: no zone, read-only zone, the zone's own name, this computer's name, or another computer's name.</summary>
         CantAdd,
 
         /// <summary>This computer's own name isn't in DNS (or points elsewhere), so an alias of it wouldn't lead here.</summary>
@@ -73,10 +73,7 @@ namespace RabbidLab.Setup
         Unreachable,
     }
 
-    /// <summary>
-    /// Whether Setup can add a name of their own to DNS as an alias (CNAME) of this computer, decided from what it read
-    /// (DnsFacts) before changing anything. It never changes or removes a record that's already there.
-    /// </summary>
+    /// <summary>Decides from DnsFacts whether the CNAME can be added. Never changes or removes an existing record.</summary>
     public static class DnsPlan
     {
         /// <summary>The zone a name belongs in: the longest forward zone that's the name itself or ends with "." and its name.</summary>
@@ -102,8 +99,7 @@ namespace RabbidLab.Setup
                 return DnsVerdict.AlreadyHere;
             }
 
-            // What's at the name now. An alias of this computer, or addresses that are all this computer's, is fine as it
-            // is. Anything else belongs to something else, and an alias can't share its name with any other record.
+            // Existing records: fine if already a CNAME to this computer, or only this computer's IPs. Anything else is a conflict (a CNAME can't share its name).
             var records = f.Records ?? new List<DnsRecordInfo>();
             var aliases = records.Where(r => r.Type == "CNAME").ToList();
             var addresses = records.Where(r => r.Type == "A" || r.Type == "AAAA").ToList();

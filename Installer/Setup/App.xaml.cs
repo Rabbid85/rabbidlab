@@ -94,8 +94,7 @@ namespace RabbidLab.Setup
             var logArg = args.Select(Choices.SplitArg).FirstOrDefault(a => a.Name == "log").Value;
             var log = string.IsNullOrEmpty(logArg) ? Path.Combine(Path.GetTempPath(), "RabbidLab-Setup.log") : logArg;
 
-            // When Setup removed the folder it was running from, it moved itself to the temporary folder; it deletes
-            // that copy a moment after it closes.
+            // If Setup deleted its own folder it is running from a temp copy; delete that copy on exit.
             Exit += (_, __) =>
             {
                 if (Engine.MovedSelf != null)
@@ -162,8 +161,7 @@ namespace RabbidLab.Setup
                     Shutdown(2);
                     return;
                 }
-                // Quiet installs can't ask about shortcuts, so a desktop shortcut only comes when asked for (/desktop, or
-                // Desktop="yes"). An update keeps what it had.
+                // Quiet install: desktop shortcut only with /desktop or Desktop="yes". An update keeps what was there.
                 if (choices.InstalledVersion == null && !Has("desktop") && choices.ConfigFile == null)
                 {
                     choices.Desktop = false;
@@ -246,8 +244,7 @@ namespace RabbidLab.Setup
             });
         }
 
-        /// <summary>A small window in Rabbid Lab's style with a message and OK, for /service.</summary>
-        /// <remarks>With work: the message shows while it runs off the window's thread, then what it returns, and OK waits for it.</remarks>
+        /// <summary>Small message box with OK, for /service. With work: runs it off the UI thread, then shows what it returned.</summary>
         private void Say(string message, Func<string> work = null, Func<bool> closes = null)
         {
             var ok = new Button { Content = "OK", Style = (Style) FindResource("Primary"), HorizontalAlignment = HorizontalAlignment.Right, IsDefault = true, IsCancel = true };

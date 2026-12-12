@@ -8,11 +8,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// The event log tool in Devices, as SYSTEM: the newest events of the System, Application and Security logs that are of
-/// the levels and from the hours asked for. Only a read. In the Security log an audit failure counts as a warning and an
-/// audit success as information.
-/// </summary>
+/// <summary>Event log tool, as SYSTEM, read-only: newest System, Application and Security events for the levels and hours asked. Security audit failure = warning, success = information.</summary>
 internal static class Events
 {
     private const int Most = 300;

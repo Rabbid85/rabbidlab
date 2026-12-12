@@ -73,6 +73,24 @@ public sealed class DeviceScripts(DataFolder folder, TimeProvider clock)
     /// <summary>A script's text the way it's run: Windows line ends, and none of the blank lines at its end.</summary>
     public static string Clean(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n').TrimEnd().Replace("\n", "\r\n") + "\r\n";
 
+    /// <summary>Text as a PowerShell single-quoted string: the only way a value goes into a script.</summary>
+    public static string Quote(string text) => "'" + Escape(text) + "'";
+
+    /// <summary>The inside of a single-quoted string. PowerShell ends one at the curly quotes too (‘ ’ ‚ ‛), so a name with one could run code: each is doubled, like '.</summary>
+    public static string Escape(string text)
+    {
+        var safe = new StringBuilder(text.Length + 8);
+        foreach (var ch in text)
+        {
+            safe.Append(ch);
+            if (ch is '\'' or '‘' or '’' or '‚' or '‛')
+            {
+                safe.Append(ch);
+            }
+        }
+        return safe.ToString();
+    }
+
     public static int Minutes(int? minutes) => Math.Clamp(minutes ?? UsualMinutes, 1, MaxMinutes);
 
     /// <summary>Adds a script, or changes the one with this id.</summary>
@@ -602,7 +620,7 @@ public static class DeviceActions
         Title = $"Sign out {username}", Language = DeviceScripts.PowerShell, Minutes = 2,
         Text = DeviceScripts.Clean($$"""
             function Tool($name) { @("$env:windir\Sysnative\$name", "$env:windir\System32\$name") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
-            $name = '{{username.Replace("'", "''")}}'
+            $name = {{DeviceScripts.Quote(username)}}
             $quser = Tool 'quser.exe'
             $logoff = Tool 'logoff.exe'
             if (-not $quser -or -not $logoff) { 'This edition of Windows has no quser.exe or logoff.exe.'; exit 1 }
@@ -683,7 +701,7 @@ public static class DeviceActions
                 {{Sessions}}
                 $tool = Tool 'msg.exe'
                 if (-not $tool) { 'This edition of Windows has no msg.exe.'; exit 1 }
-                & $tool * /TIME:3600 '{{line.Replace("'", "''")}}' 2>&1
+                & $tool * /TIME:3600 {{DeviceScripts.Quote(line)}} 2>&1
                 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 "Shown to $($ids.Count) session(s)."
                 """),

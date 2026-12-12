@@ -8,13 +8,7 @@ using Microsoft.Win32;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// The server's identity, and taking a changed HTTPS key on its word. While this computer trusts the server, each
-/// check-in hands it the public half of the server's identity key, kept in the registry. When the server's key no longer
-/// matches, the client sends a random number and the server signs it together with the key it serves now. A good
-/// signature from the identity kept here, over the key this computer was actually shown, means the same server made a new
-/// certificate: the new key is kept and the client carries on. Nobody posing as the server can make that signature.
-/// </summary>
+/// <summary>Server identity. Each check-in stores the server's identity public key. If the server's TLS key changes, the client sends a nonce and the server signs it with the new key; a valid signature means the new key is pinned.</summary>
 internal static class Vouch
 {
     private const string Value = "ServerIdentity"; // modulus:exponent, base64, beside the server's address
@@ -51,10 +45,7 @@ internal static class Vouch
             ? (parts[0], parts[1]) : null;
     }
 
-    /// <summary>
-    /// Asks the server to vouch for the key it shows now. That key's fingerprint when the server proved it holds the
-    /// identity kept here, or null: no identity yet, another identity, a key other than the one shown, or a bad signature.
-    /// </summary>
+    /// <summary>Asks the server to vouch for the key it shows now. Returns that key's fingerprint if the stored identity signed it, else null (no identity, different identity, different key, bad signature).</summary>
     public static async Task<string?> Ask(string server, CancellationToken stop)
     {
         if (Kept() is not { } id)

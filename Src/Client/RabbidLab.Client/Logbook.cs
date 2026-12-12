@@ -31,7 +31,7 @@ internal sealed class LabLook
     [DataMember(Name = "icon")] public string? Icon { get; set; }
 }
 
-/// <summary>Ask IT for help, from the server (Settings, Help requests): on or off, how to reach IT, pictures of the screens.</summary>
+/// <summary>Ask IT for help settings from the server: on or off, how to reach IT, screen pictures.</summary>
 [DataContract]
 internal sealed class HelpLook
 {
@@ -42,12 +42,7 @@ internal sealed class HelpLook
     [DataMember(Name = "pictures")] public string? Pictures { get; set; }
 }
 
-/// <summary>
-/// What the client remembers, in logbook.json in its Service folder, which only SYSTEM and administrators can open:
-/// what it did lately (for whoever diagnoses it; the window lists none of it, the console has each computer's activity),
-/// the minutes it checked in over the last day, the lab's look, Ask IT for help, and this computer's make, model and
-/// serial number from its inventory. What the window shows of that is copied into status.json each time that's written.
-/// </summary>
+/// <summary>logbook.json in the Service folder (SYSTEM and admins only): recent activity for diagnosis, check-in minutes for the last day, the lab's look, Ask IT for help, and make, model and serial. What the window needs is copied to status.json.</summary>
 [DataContract]
 internal sealed class Logbook
 {
@@ -210,10 +205,7 @@ internal sealed class Logbook
         }
     }
 
-    /// <summary>
-    /// The state as this round left it: what changed is written down (asked to join, approved, lost touch, back in touch),
-    /// then what the window shows goes into the status.
-    /// </summary>
+    /// <summary>Records what changed this round (asked to join, approved, lost contact, back), then fills the status with what the window shows.</summary>
     public static void Fill(Status s)
     {
         Change(j =>

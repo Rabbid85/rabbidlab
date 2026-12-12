@@ -15,7 +15,7 @@ public static partial class PrinterActions
     [GeneratedRegex(@"^\\\\[^\\/:*?""<>|\s][^\\/:*?""<>|]{0,253}\\[^\\/:*?""<>|]{1,256}$")]
     private static partial Regex ShareShape();
 
-    private static string Q(string s) => "'" + s.Replace("'", "''") + "'";
+    private static string Q(string s) => DeviceScripts.Quote(s);
 
     private static bool Plain(string? s, int most) => !string.IsNullOrWhiteSpace(s) && s.Trim().Length <= most && !s.Any(char.IsControl);
 

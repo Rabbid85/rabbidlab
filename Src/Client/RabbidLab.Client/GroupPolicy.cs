@@ -13,7 +13,7 @@ using Microsoft.Win32;
 
 namespace RabbidLab.Client;
 
-/// <summary>What Group Policy did on this computer: for the computer and whoever is signed in, its errors, and the local policy it ended up with.</summary>
+/// <summary>Group Policy results for this computer and the signed-in users, its errors, and the resulting local policy.</summary>
 [DataContract]
 internal sealed class GroupPolicyReport
 {
@@ -90,10 +90,7 @@ internal sealed class LocalPolicyReport
     [DataMember(Name = "auditLogon", EmitDefaultValue = false)] public string? AuditLogon { get; set; }
 }
 
-/// <summary>
-/// Group Policy's results, read with gpresult (as SYSTEM, for the computer and for each person signed in), its errors and
-/// warnings from the event logs since it last ran, and the local policy Windows uses now. Reading only.
-/// </summary>
+/// <summary>Group Policy results: gpresult as SYSTEM for the computer and each signed-in user, GP errors and warnings from the event logs since the last run, and the effective local policy. Read-only.</summary>
 internal static class GroupPolicy
 {
     private const string Infrastructure = "{00000000-0000-0000-0000-000000000000}";
@@ -128,7 +125,7 @@ internal static class GroupPolicy
             var args = user is null ? $"/scope computer /x \"{file}\" /f" : $"/user \"{user}\" /scope user /x \"{file}\" /f";
             if (!Run(Tool("gpresult.exe"), args, TimeSpan.FromSeconds(90)) || !File.Exists(file))
             {
-                // A person who signed in without Group Policy data (a local account, say) has none to read: only the computer's is a problem.
+                // A user with no Group Policy data (a local account) is normal; only missing computer data is a problem.
                 if (user is null)
                 {
                     Problems.Note("group policy", "gpresult could not read the computer's Group Policy results.");
@@ -195,7 +192,7 @@ internal static class GroupPolicy
         }
     }
 
-    // Errors and warnings Group Policy and its preference parts wrote since it last ran, newest first, each said once.
+    // Group Policy and preference errors and warnings since the last run, newest first, each once.
     private static List<GpErrorReport> Errors(DateTime since)
     {
         var found = new List<GpErrorReport>();
@@ -231,9 +228,7 @@ internal static class GroupPolicy
                             text = $"Event {e.Id}";
                         }
                         text = string.Join(" ", text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()));
-                        // A part of Group Policy that ended badly only says "Completed … Extension Processing in 16 milliseconds",
-                        // which reads like success. Its name and error code are in the event's data: said plainly, or left out
-                        // when the code is nothing or only that the computer is already enrolled in device management.
+                        // Events 6016/7016 read like success ("Completed ... Extension Processing"). The extension name and error code are in the event data: show them, skip code 0 and "already enrolled in MDM".
                         if (e.Id is 6016 or 7016)
                         {
                             var (part, code) = Ended(e);
@@ -388,7 +383,7 @@ internal static class GroupPolicy
         }
     }
 
-    // --- Small parts ------------------------------------------------------------------------------------------------
+    // --- Helpers ---
 
     private static string? Dc()
     {

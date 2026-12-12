@@ -14,14 +14,7 @@ using System.Windows.Forms;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// The client's window, drawn as the Ink mock has it, on one page: what can be done in a panel down the left (the lab's
-/// mark and name, a ring that counts down to the next check-in, Check in now, Ask IT for help with how to reach IT, and
-/// Uninstall), and at the right the computer's name over two cards to read, This computer (with Copy for IT) and Client
-/// (its version, its ID, when it was installed, updated and started, and its server's address). What the client did is
-/// not listed here: it is in the console, on the computer's Activity tab. Never the server's version, an admin's name or
-/// a script's. Light or dark as Windows' apps are; sizes are at 96 DPI and scaled for the screen it's on.
-/// </summary>
+/// <summary>Client window, one page. Left: lab name, countdown ring, Check in now, Ask IT for help, Uninstall. Right: This computer and Client cards. Never shows the server's version, an admin's name or a script's.</summary>
 internal sealed class ClientWindow : Form
 {
     private const float W = 880, H = 600, Aside = 300;
@@ -93,10 +86,9 @@ internal sealed class ClientWindow : Form
         }
     }
 
-    // --- Size and look ---------------------------------------------------------------------------------------------------
+    // --- Size and look ---
 
-    // At the scale of the screen it's on, never bigger than that screen (a small screen at a large scale draws it smaller).
-    // A new scale keeps the window's middle where it was, or puts its corner where Windows says when it was dragged.
+    // Scale for the screen it is on, never bigger than the screen. A new scale keeps the window centred, or uses Windows' position when it was dragged.
     private void Scale(int dpi, Point? at = null)
     {
         var was = Bounds;
@@ -165,7 +157,7 @@ internal sealed class ClientWindow : Form
         }
     }
 
-    // --- What it shows ---------------------------------------------------------------------------------------------------
+    // --- What it shows ---
 
     /// <summary>The status as the service last wrote it.</summary>
     public void Draw(Status now)
@@ -219,11 +211,7 @@ internal sealed class ClientWindow : Form
         _ => "Starting",
     };
 
-    /// <summary>
-    /// Why the server can't be reached, from what the service found (Status.Problem), in words of the window's own: the
-    /// service's text can name the server, which no window does. It said "No answer from the server" for every reason,
-    /// a certificate that does not match included.
-    /// </summary>
+    /// <summary>Why the server can't be reached, from Status.Problem, in the window's own words: the service's text can name the server, and no window shows that.</summary>
     private string Why()
     {
         var p = s.Problem ?? "";
@@ -259,7 +247,7 @@ internal sealed class ClientWindow : Form
         };
     }
 
-    // --- Drawing ---------------------------------------------------------------------------------------------------------
+    // --- Drawing ---
 
     private RectangleF R(float x, float y, float w, float h) => new(x * k, y * k, w * k, h * k);
 
@@ -292,8 +280,7 @@ internal sealed class ClientWindow : Form
         var fore = primary ? Color.White : ink.Head;
         if (glyph == "dots")
         {
-            // While it works ("When clicked add animation to let user know something is fucking happening."): the words, then
-            // three dots pulsing one after another, as in the ring while it waits for approval.
+            // Busy: the label, then three dots pulsing in turn.
             var tw = TextWidth(g, label, fBtn) * k;
             var w = tw + 6 * k + 20 * k;
             var x = r.X + (r.Width - w) / 2;
@@ -361,8 +348,7 @@ internal sealed class ClientWindow : Form
         Say(g, "Uninstall", fBtn, hover == "uninstall" ? ink.Head : ink.Soft, R(47, 556, 80, 30), TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
         Hit(un, "uninstall", Uninstall);
 
-        // The ring, the state and what to do, in the middle of the room between the lab and the foot. Under the buttons,
-        // how to reach IT (Settings, Help requests), where the lab has Ask IT for help on.
+        // Ring, state and what to do, centred between the lab and the footer. Under the buttons: how to reach IT, when Ask IT for help is on.
         var lead = Lead();
         var leadH = lead.Sum(l => Measure(g, l, fSub, 240, wrap: true));
         var buttons = Buttons();
@@ -508,8 +494,7 @@ internal sealed class ClientWindow : Form
         }
         else if (s.State == Status.Waiting)
         {
-            // Waiting ("This is for the waiting for approval"): one white dot goes slowly round the ring, and three dots
-            // pulse in the middle one after another, as when someone is typing.
+            // Waiting for approval: a dot circles the ring slowly and three dots pulse in the middle.
             var ms = now.TimeOfDay.TotalMilliseconds;
             var a = (ms % 4000 / 4000 * 2 * Math.PI) - Math.PI / 2;
             var (cx, cy) = (box.X + 60 * u, box.Y + 60 * u);
@@ -565,7 +550,7 @@ internal sealed class ClientWindow : Form
 
     private static string Me => string.IsNullOrEmpty(Environment.UserDomainName) ? Environment.UserName : $"{Environment.UserDomainName}\\{Environment.UserName}";
 
-    // --- The two cards ---------------------------------------------------------------------------------------------------
+    // --- The two cards ---
 
     /// <summary>This computer, as Copy for IT copies it. Its card leaves out what the top of the window already says.</summary>
     public List<(string Label, string Value, string? Note)> Facts()
@@ -677,8 +662,7 @@ internal sealed class ClientWindow : Form
 
     private const float CardHead = 46, CardRow = 29, CardPad = 4, CardGap = 14;
 
-    // The page: a card for the computer and a card for the client, one over the other in the middle of the room under the
-    // computer's name. The computer's card leaves out its name, its Windows and who is signed in: the top says them.
+    // Two stacked cards under the computer name: the computer, then the client. The computer card skips name, Windows and signed-in user (shown at the top).
     private void PaintCards(Graphics g)
     {
         var computer = Facts().Where(f => f.Label is "IP address" or "Domain" or "Make and model" or "Serial number").ToList();
@@ -735,7 +719,7 @@ internal sealed class ClientWindow : Form
         }
     }
 
-    // --- Mouse and keys --------------------------------------------------------------------------------------------------
+    // --- Mouse and keys ---
 
     private (RectangleF R, string Id, Action? Click, string? Tip)? HitAt(Point p) =>
         hits.LastOrDefault(h => h.R.Contains(p)) is var h && h.Id is not null ? h : null;
@@ -833,7 +817,7 @@ internal sealed class ClientWindow : Form
         base.Dispose(disposing);
     }
 
-    // --- What the buttons do ---------------------------------------------------------------------------------------------
+    // --- What the buttons do ---
 
     // Check in now (or Try again now): the service starts its round at once; a notification only when it fails.
     private void CheckIn()
@@ -923,7 +907,7 @@ internal sealed class ClientWindow : Form
 
     private void CopyForIt()
     {
-        // Everything, each part under its heading: the computer with what the top of the window says, the client with its state.
+        // Everything as text, each part under its heading: the computer (with what the top shows) and the client with its state.
         static string Lines(string head, IEnumerable<(string Label, string Value, string? Note)> facts) =>
             head + Environment.NewLine + string.Join(Environment.NewLine, facts.Select(f => $"{f.Label}: {f.Value}{(f.Note is null ? "" : $" ({f.Note.ToLowerInvariant()})")}"));
         var text = Lines("This computer", Facts()) + Environment.NewLine + Environment.NewLine + Lines("Client", new[] { ("Status", Title, (string?) null) }.Concat(About()));
@@ -938,8 +922,7 @@ internal sealed class ClientWindow : Form
         }
     }
 
-    // Ask IT for help: one at a time (another click brings it forward). It opens at once with a place for each screen, and
-    // takes their pictures itself (AskWindow.Take), so this window never freezes for them.
+    // Ask IT for help: one window at a time (a second click brings it forward). It takes the screen captures itself (AskWindow.Take) so this window doesn't freeze.
     private void Ask()
     {
         if (asked is { IsDisposed: false })

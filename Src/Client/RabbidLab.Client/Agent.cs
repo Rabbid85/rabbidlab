@@ -6,10 +6,7 @@ using System.Threading.Tasks;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// One round with the server: joins when this computer hasn't yet (or the server changed, or removed it), then checks
-/// in, saying the computer, its Windows, this version and who is signed in. Writes how it went to status.json.
-/// </summary>
+/// <summary>One round with the server: join if needed (not joined, server changed, or removed), then check in with the computer, Windows version, client version and signed-in user. Result goes to status.json.</summary>
 internal sealed class Agent
 {
     public static string Version { get; } = typeof(Agent).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "0.0.0";
@@ -35,8 +32,7 @@ internal sealed class Agent
             Lock(status, joined: false, null);
             return status.Save();
         }
-        // A computer that has checked in with a server stays locked when the server can't be reached or joined, whatever
-        // became of its identity: only the server, the uninstall code or the days without the server unlock it.
+        // Once it has checked in, the computer stays locked even if the server can't be reached or joined. Only the server, the uninstall code or the offline limit unlocks it.
         var held = Removal.Enrolled;
         using var api = new ServerApi(settings.Server, settings.Fingerprint);
         try
@@ -46,8 +42,17 @@ internal sealed class Agent
             status.Id = me?.Server == settings.Server ? me.Id : null; // for the window's Client tab
             if (me is null || me.Server != settings.Server)
             {
-                var (code, made) = await api.Post<JoinAnswer>("api/clients/join",
-                    new JoinRequest { Computer = Machine.Name, Os = Machine.Os, Version = Version }, null, stop).ConfigureAwait(false);
+                HttpStatusCode code;
+                JoinAnswer? made;
+                try
+                {
+                    (code, made) = await api.Post<JoinAnswer>("api/clients/join",
+                        new JoinRequest { Computer = Machine.Name, Os = Machine.Os, Version = Version, Proof = JoinProof.Make() }, null, stop).ConfigureAwait(false);
+                }
+                finally
+                {
+                    JoinProof.Forget();
+                }
                 if (code == (HttpStatusCode) 429)
                 {
                     status.State = Status.Refused;
@@ -93,14 +98,13 @@ internal sealed class Agent
             {
                 return Unreachable(status, held, $"The server returned an error (HTTP {(int) answered}).");
             }
-            settings.KeepKey(api.Key);
+            settings.KeepKey(api.Key, answer.Tls);
             Vouch.Keep(answer.Identity); // trusted now, so its identity is too: it vouches for a changed key later
             status.State = answer.Approved ? Status.Connected : Status.Waiting;
             status.ServerVersion = answer.Version;
             status.CheckedIn = DateTime.UtcNow;
             Reached(answer);
-            // What the window shows: when it last checked in, the lab's look and Ask IT for help, and the lab's own icon
-            // when it changed (lab-icon.png, which the tray icon reads).
+            // For the window: last check-in, the lab's look, Ask IT for help, and the lab icon when it changed (lab-icon.png, also used by the tray).
             Logbook.CheckedIn();
             Logbook.From(answer.Lab, answer.Help);
             Watch.Follow(answer.Approved ? answer.Watch : null);
@@ -125,7 +129,7 @@ internal sealed class Agent
         }
         catch (HttpRequestException e)
         {
-            // Another certificate key: the server vouches for it with the identity kept here, and it's taken without a visit.
+            // Server cert key changed: accept it only if the server proves itself with the identity stored here.
             if (api.Untrusted && !vouched && await Vouch.Ask(settings.Server, stop).ConfigureAwait(false) is { } key && settings.Repin(key))
             {
                 return await Round(stop, vouched: true).ConfigureAwait(false);
@@ -142,10 +146,7 @@ internal sealed class Agent
         }
     }
 
-    /// <summary>
-    /// The service is stopping: the server is told, so the computer shows as Offline at once and not three minutes
-    /// later. Three seconds at most, and nothing is done about an answer that doesn't come.
-    /// </summary>
+    /// <summary>Service stopping: tell the server so the computer shows Offline right away. 3-second limit, no retry.</summary>
     public static void Bye()
     {
         try
@@ -172,8 +173,7 @@ internal sealed class Agent
         try
         {
             var why = Removal.Apply(joined, until);
-            // The days without the server are up and the uninstall lock lets go: so does a network block, or uninstalling
-            // the client then would leave the computer cut off with nothing to open it.
+            // Offline limit reached and the uninstall lock releases: release a network block too, or the computer is left cut off.
             if (why == Unlocked.Offline)
             {
                 NetBlock.LetGo();
@@ -191,8 +191,7 @@ internal sealed class Agent
     }
 
 
-    // The lab's own icon, fetched when its hash changes: a PNG is kept as lab-icon.png; an SVG, which a Windows window
-    // can't draw, or none means the window draws its own mark.
+    // Fetch the lab icon when its hash changes. A PNG is saved as lab-icon.png; SVG or none means the window draws its own mark.
     private static async Task KeepIcon(ServerApi api, Identity me, LabLook? lab, CancellationToken stop)
     {
         try

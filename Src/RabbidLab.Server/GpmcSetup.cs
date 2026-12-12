@@ -81,7 +81,7 @@ public sealed class GpmcSetup(ActivityLog log)
     internal static string Script(string command) => $$"""
         $ErrorActionPreference = 'Stop'
         $ps = [powershell]::Create()
-        [void]$ps.AddScript('{{command.Replace("'", "''")}}')
+        [void]$ps.AddScript({{DeviceScripts.Quote(command)}})
         $seen = -1
         $run = $ps.BeginInvoke()
         while (-not $run.IsCompleted) {

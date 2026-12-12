@@ -21,12 +21,7 @@ internal sealed class SessionReport
     [DataMember(Name = "at")] public string At { get; set; } = "";
 }
 
-/// <summary>
-/// Tells the server the moment someone signs in to this computer or out of it, at the screen or over Remote Desktop.
-/// Windows tells the service (a session change); who it was is asked of Windows at sign-in and remembered for the
-/// sign-out, when Windows no longer says. Locking, unlocking and switching between people already signed in are neither.
-/// What can't be sent waits, a day at most, and goes with the next check-in.
-/// </summary>
+/// <summary>Tells the server when someone signs in or out (console or RDP), from Windows session-change events. The user name is captured at sign-in and reused at sign-out. Lock, unlock and user switching don't count. Unsent events wait up to a day and go with the next check-in.</summary>
 internal static class Sessions
 {
     /// <summary>The first server that takes them.</summary>

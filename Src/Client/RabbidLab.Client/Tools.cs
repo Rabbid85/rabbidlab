@@ -15,11 +15,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// The live tools in Devices, as SYSTEM: this computer's processes and services as they are now, ending a process, and
-/// starting, stopping or restarting a service, and one PowerShell command at a time. Each is asked for down the client's
-/// open request and answered at once; nothing here listens. Ending what would stop Windows, or this client, is refused.
-/// </summary>
+/// <summary>Live tools in Devices, as SYSTEM: processes and services, end a process, start, stop or restart a service, one PowerShell command at a time. Each comes down the open orders request and is answered at once. Refuses to end what Windows or this client needs.</summary>
 internal static class Tools
 {
     private static readonly CultureInfo Plain = CultureInfo.InvariantCulture;
@@ -56,9 +52,9 @@ internal static class Tools
         }
     }
 
-    // --- Processes ---------------------------------------------------------------------------------------------------
+    // --- Processes ---
 
-    /// <summary>Every process: its name, PID, who it runs as, its share of the processors since the last look, its memory and its path.</summary>
+    /// <summary>All processes: name, PID, owner, CPU share since the last look, memory, path.</summary>
     private static AccountAnswer Processes()
     {
         lock (gate)
@@ -240,7 +236,7 @@ internal static class Tools
         }
     }
 
-    // --- Services ----------------------------------------------------------------------------------------------------
+    // --- Services ---
 
     /// <summary>Every service: its display name, its name, its status, how it starts, and whether it takes a stop.</summary>
     private static AccountAnswer Services()
@@ -295,7 +291,7 @@ internal static class Tools
         }
     }
 
-    /// <summary>Starts, stops or restarts one service. What depends on it stops first, and for a restart starts again after it.</summary>
+    /// <summary>Starts, stops or restarts a service. Dependents stop first, and on a restart they start again after it.</summary>
     private static AccountAnswer Service(AccountOrder order)
     {
         var what = order.Query;
@@ -359,18 +355,14 @@ internal static class Tools
         }
     }
 
-    // --- Command line -------------------------------------------------------------------------------------------------
+    // --- Command line ---
 
     private const int MostCommand = 4000;
     private const int MostOutput = 200_000;
     private const string Ended = "<<rabbidlab-ended-in>>";
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
-    /// <summary>
-    /// One PowerShell command, as SYSTEM, in the folder the last one ended in. The answer has what it wrote, the folder it
-    /// ended in (so cd carries over to the next command), and its exit code. Stopped after half a minute. It runs as a
-    /// script file in the jobs folder, the way a job's script does (Jobs.cs).
-    /// </summary>
+    /// <summary>One PowerShell command as SYSTEM, in the folder the last one ended in. Returns output, the final folder (so cd carries over) and the exit code. 30-second limit. Runs as a script file in the jobs folder, like a job (Jobs.cs).</summary>
     private static AccountAnswer Shell(AccountOrder order)
     {
         var command = order.Query ?? "";
@@ -413,8 +405,7 @@ internal static class Tools
         try
         {
             Directory.CreateDirectory(Folder.Jobs);
-            // Windows PowerShell reads a script as UTF-8 only when it starts with the mark. What was typed is a file of
-            // its own, run in the session's own scope, so cd carries to the end, where the folder is said again.
+            // Windows PowerShell only reads a script as UTF-8 with a BOM. The command is its own file, dot-sourced so cd carries to the end, where the folder is printed.
             var mark = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
             File.WriteAllText(typed, command, mark);
             File.WriteAllText(runner, string.Join("\r\n",
@@ -484,17 +475,13 @@ internal static class Tools
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
-                    // Still held by what was stopped: the folder is only SYSTEM's and administrators', and is swept when the service starts.
+                    // File still locked by the killed process: the folder is SYSTEM and admins only, and is swept at service start.
                 }
             }
         }
     }
 
-    /// <summary>
-    /// The same command as someone who is signed in (FullName; the first person signed in when it names nobody), in
-    /// their own session with their own rights. It gets a folder of its own in their temp folder for the script and for
-    /// what it writes, which is read when it ends.
-    /// </summary>
+    /// <summary>The same command as a signed-in user (FullName, or the first signed-in user), in their session with their rights. Script and output use a folder in their temp folder.</summary>
     private static AccountAnswer ShellAsUser(AccountOrder order, string command, string system)
     {
         if (Machine.SessionOf(order.FullName) is not { } session)
@@ -507,18 +494,23 @@ internal static class Tools
             return AccountAnswer.Failed(order.Id, problem ?? $"Could not run the command on {Machine.Name}.");
         }
         var folder = string.IsNullOrWhiteSpace(order.Name) ? theirs.Profile : order.Name!.Trim();
+        // Their temp folder is theirs: everything in it is done as them (AsUser.As), never as SYSTEM.
         var work = Path.Combine(theirs.Temp, "RabbidLab-" + Guid.NewGuid().ToString("N"));
         var (typed, runner, wrote) = (Path.Combine(work, "command.ps1"), Path.Combine(work, "run.ps1"), Path.Combine(work, "out.txt"));
         try
         {
-            Directory.CreateDirectory(work);
             var mark = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
-            File.WriteAllText(typed, command, mark);
-            File.WriteAllText(runner, string.Join("\r\n",
-                "$ProgressPreference = 'SilentlyContinue'",
-                $"try {{ Set-Location -LiteralPath '{Quoted(folder)}' -ErrorAction Stop }} catch {{ Set-Location -LiteralPath '{Quoted(theirs.Profile)}' }}",
-                $"& {{ try {{ . '{Quoted(typed)}' 2>&1 | Out-String -Width 200 -Stream }} catch {{ ($_ | Out-String -Width 200).TrimEnd() }}; '{Ended}' + (Get-Location).Path }} | Out-File -LiteralPath '{Quoted(wrote)}' -Encoding UTF8",
-                "exit $(if ($LASTEXITCODE) { $LASTEXITCODE } else { 0 })"), mark);
+            AsUser.As(theirs, () =>
+            {
+                Directory.CreateDirectory(work);
+                File.WriteAllText(typed, command, mark);
+                File.WriteAllText(runner, string.Join("\r\n",
+                    "$ProgressPreference = 'SilentlyContinue'",
+                    $"try {{ Set-Location -LiteralPath '{Quoted(folder)}' -ErrorAction Stop }} catch {{ Set-Location -LiteralPath '{Quoted(theirs.Profile)}' }}",
+                    $"& {{ try {{ . '{Quoted(typed)}' 2>&1 | Out-String -Width 200 -Stream }} catch {{ ($_ | Out-String -Width 200).TrimEnd() }}; '{Ended}' + (Get-Location).Path }} | Out-File -LiteralPath '{Quoted(wrote)}' -Encoding UTF8",
+                    "exit $(if ($LASTEXITCODE) { $LASTEXITCODE } else { 0 })"), mark);
+                return true;
+            });
             var powershell = Path.Combine(system, "WindowsPowerShell", "v1.0", "powershell.exe");
             var ran = AsUser.Run(theirs, $"\"{powershell}\" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{runner}\"", theirs.Profile, Limit);
             if (ran.Error is not null)
@@ -526,21 +518,24 @@ internal static class Tools
                 return AccountAnswer.Failed(order.Id, ran.Error);
             }
             var lines = new List<string>();
-            var kept = 0;
-            var cut = false;
-            if (File.Exists(wrote))
+            var cut = AsUser.As(theirs, () =>
             {
+                var kept = 0;
+                if (!File.Exists(wrote))
+                {
+                    return false;
+                }
                 foreach (var line in File.ReadLines(wrote, Encoding.UTF8))
                 {
                     if (kept + line.Length > MostOutput)
                     {
-                        cut = true;
-                        break;
+                        return true;
                     }
                     kept += line.Length + 1;
                     lines.Add(line.Replace(typed, "command"));
                 }
-            }
+                return false;
+            });
             string? ended = null;
             var at = lines.FindLastIndex(l => l.StartsWith(Ended, StringComparison.Ordinal));
             if (at >= 0)
@@ -560,18 +555,35 @@ internal static class Tools
         }
         finally
         {
-            try
+            AsUser.As(theirs, () =>
             {
-                Directory.Delete(work, recursive: true);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // Still held by what was stopped: it is in that person's own temp folder.
-            }
+                try
+                {
+                    Directory.Delete(work, recursive: true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // Still held by what was stopped: it is in that person's own temp folder.
+                }
+                return true;
+            });
         }
     }
 
-    private static string Quoted(string text) => text.Replace("'", "''");
+    // The inside of a PowerShell single-quoted string: PowerShell ends one at the curly quotes too (‘ ’ ‚ ‛), so each is doubled, like '.
+    private static string Quoted(string text)
+    {
+        var safe = new StringBuilder(text.Length + 8);
+        foreach (var ch in text)
+        {
+            safe.Append(ch);
+            if (ch is '\'' or '‘' or '’' or '‚' or '‛')
+            {
+                safe.Append(ch);
+            }
+        }
+        return safe.ToString();
+    }
 
     // The command and everything it started.
     private static void Stop(Process p, string system)

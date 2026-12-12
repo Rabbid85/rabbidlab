@@ -10,17 +10,13 @@ using Microsoft.Win32;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// The tray icon for whoever is signed in: the lab's mark with a dot for the state. A click opens the client's window
-/// (ClientWindow); its menu says how it is and opens it. It starts at sign-in, and Windows starts it again after the
-/// client updates. Never Open Rabbid Lab in the browser: people need to know the console's address themselves.
-/// </summary>
+/// <summary>Tray icon for the signed-in user: the lab's mark with a state dot. Click opens the client window; the menu shows the state. Starts at sign-in and after a client update. Never opens the console in a browser.</summary>
 internal sealed class Tray : ApplicationContext
 {
     /// <summary>Set by a second copy (the Start menu shortcut) to have the one that's running open its window.</summary>
     public const string ShowSignal = @"Local\RabbidLab.Client.Show";
 
-    /// <summary>Set by the service before it installs an update, so this program closes and lets go of its file (TrayStarter.StepAside).</summary>
+    /// <summary>Event the service sets before installing an update, so the tray exits and frees its exe (TrayStarter.StepAside).</summary>
     public const string LeaveName = "RabbidLab.Client.Leave";
 
     private readonly NotifyIcon icon;
@@ -64,9 +60,7 @@ internal sealed class Tray : ApplicationContext
         timer.Tick += (_, _) => Refresh();
         timer.Start();
         Refresh();
-        // An update asks this program to close before it replaces its file, the way signing out does. Leaving at once
-        // takes the icon down with it. Waiting to be stopped left a dead icon in the tray after every update, which only
-        // went when the mouse passed over it.
+        // An update asks the tray to exit before replacing its exe, like a sign-out. Exit right away so the icon goes with it; waiting to be killed left a dead icon in the tray.
         SystemEvents.SessionEnding += Leaving;
         SystemEvents.SessionEnded += Left;
         SystemEvents.UserPreferenceChanged += Themed;
@@ -83,8 +77,7 @@ internal sealed class Tray : ApplicationContext
                 // Closing.
             }
         }, null, Timeout.Infinite, executeOnlyOnce: false);
-        // An update is about to replace this program: it closes, keeping an open window's place, and the new service
-        // starts the icon again.
+        // An update is about to replace this exe: exit, remember an open window's position, and let the new service start the icon again.
         ThreadPool.RegisterWaitForSingleObject(leave, (_, _) =>
         {
             try
@@ -105,8 +98,7 @@ internal sealed class Tray : ApplicationContext
 
     private void Refresh()
     {
-        // An update replaced this program, or it was uninstalled, while the icon was up: this icon goes, and after an
-        // update the new program's takes its place. The service starts one too, for anyone signed in without (TrayStarter).
+        // The exe was replaced or uninstalled while the icon was up: remove this icon. After an update the new exe shows its own (TrayStarter starts one too).
         if (Written() != written)
         {
             try
@@ -137,8 +129,7 @@ internal sealed class Tray : ApplicationContext
         {
             Toast.Show(ink, lab, "This computer was approved and is now connected.");
         }
-        // The network was blocked: a window in the middle of the screen says so, once, and stays until it is closed.
-        // Unblocked: that window goes, and a notification says so.
+        // Network blocked: show the blocked window once; it stays until closed. Unblocked: close it and show a notification.
         if (now.Blocked && blockedShown != (now.BlockedSince ?? DateTime.MinValue))
         {
             blockedShown = now.BlockedSince ?? DateTime.MinValue;
@@ -198,9 +189,7 @@ internal sealed class Tray : ApplicationContext
 
     private void Say(string title, string text) => Toast.Show(ink, title, text);
 
-    // Versions 1.1.155 to 1.1.161 turned on this icon's switch under Settings, Personalization, Taskbar, Other system
-    // tray icons, which put it on the taskbar itself. Where it sits is Windows' and the person's choice: the switch is
-    // put back once, so the icon is under the arrow with the others, and it's never touched again after that.
+    // 1.1.155 to 1.1.161 forced this icon onto the taskbar (Other system tray icons). Put that setting back once, then never touch it: where the icon sits is the user's choice.
     private void LeaveToWindows()
     {
         if (shownTries < 0)
@@ -254,7 +243,7 @@ internal sealed class Tray : ApplicationContext
         }
     }
 
-    // When this program's file was last written; the earliest time there is when the file is gone or can't be looked at.
+    // Last write time of this exe; DateTime.MinValue if it is gone or unreadable.
     private static DateTime Written()
     {
         try
@@ -290,9 +279,7 @@ internal sealed class Tray : ApplicationContext
         window.Activate();
     }
 
-    // An update closes this program to replace its file, and what Windows starts in its place is the icon alone, so a
-    // window that was open went away and stayed away ("I click the client and it dissapears sometimes"). On the way out
-    // an open window's place and tab are kept for this person, and the icon that starts within a minute opens it there.
+    // An update closes this exe and Windows restarts only the icon, so an open window used to vanish. On exit, save the window's position and tab; the icon that starts within a minute reopens it there.
     private const string Mine = @"Software\Rabbid Lab\Client";
 
     private void Keep()
@@ -312,7 +299,7 @@ internal sealed class Tray : ApplicationContext
         }
     }
 
-    /// <summary>The place and tab of a window an update closed in the last minute, or null. take: it is used now, and forgotten.</summary>
+    /// <summary>Position and tab of a window an update closed in the last minute, or null. take: use it and forget it.</summary>
     public static string? Kept(bool take)
     {
         try
@@ -357,7 +344,7 @@ internal sealed class Tray : ApplicationContext
 /// <summary>The colours and buttons of the Connect and Unlock windows (the main window draws its own, ClientWindow).</summary>
 internal static class Look
 {
-    // Ink, as the client's window (Ink.cs): the Connect and Unlock windows wear it too, with the lab's accent on the main button.
+    // Ink colours, shared with the client window (Ink.cs). The Connect and Unlock windows use them too, with the lab's accent on the main button.
     public static readonly Color Night = Color.FromArgb(0x0F, 0x0F, 0x12);
     public static readonly Color Field = Color.FromArgb(0x16, 0x16, 0x19);
     public static readonly Color Line = Color.FromArgb(0x27, 0x27, 0x2A);
@@ -436,10 +423,7 @@ internal static class Look
         }
     }
 
-    /// <summary>
-    /// Scales a window written for 96 DPI to the screen it opened on, once, and says by how much. Text is already drawn
-    /// at the screen's size; this makes the window and everything in it match, so nothing is cut off.
-    /// </summary>
+    /// <summary>Scales a window designed at 96 DPI to the screen it opened on, once. Returns the factor.</summary>
     public static float Fit(Form window)
     {
         float dpi;
@@ -497,16 +481,10 @@ internal static class Look
         }
     }
 
-    /// <summary>
-    /// WM_DPICHANGED: a window moved to a screen with another scale. Forms on .NET Framework never pass it on without an
-    /// App.config switch, so the drawn windows (ClientWindow, AskWindow) read it themselves.
-    /// </summary>
+    /// <summary>WM_DPICHANGED: the window moved to a screen with another scale. WinForms on .NET Framework doesn't forward it without an App.config switch, so ClientWindow and AskWindow handle it themselves.</summary>
     public const int DpiChanged = 0x02E0;
 
-    /// <summary>
-    /// The main screen's scale when the client started, in DPI: what windows are made at before they are on a screen.
-    /// (Forms has this as Control.DeviceDpi, but only since .NET Framework 4.7.)
-    /// </summary>
+    /// <summary>Main screen DPI at start: what windows are created at. (Control.DeviceDpi needs .NET Framework 4.7.)</summary>
     public static int StartDpi { get; } = ReadStartDpi();
 
     private static int ReadStartDpi()

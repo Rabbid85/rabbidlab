@@ -205,7 +205,7 @@ public sealed partial class DeviceApps(DataFolder folder, TimeProvider clock)
         return t.Length == 0 ? null : t.Length > most ? t[..most] : t;
     }
 
-    private static string Q(string s) => "'" + s.Replace("'", "''") + "'";
+    private static string Q(string s) => DeviceScripts.Quote(s);
 
     /// <summary>Several apps by name: all of them when they're few, otherwise how many.</summary>
     public static string Names(IReadOnlyList<DeviceApp> apps) => apps.Count <= 3 ? string.Join(", ", apps.Select(a => a.Name)) : $"{apps.Count} apps";

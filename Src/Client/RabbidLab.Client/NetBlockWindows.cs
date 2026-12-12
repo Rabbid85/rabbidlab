@@ -8,12 +8,7 @@ using System.Windows.Forms;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// What the person at a computer sees the moment its network is blocked: a small window in the middle of the screen,
-/// with the client's ring in red and a lock in it, that says IT did it and never names the server. It stays until it is
-/// closed. Under OK are the ways back: the code IT gives, and, once the computer has gone a day without its server, an
-/// administrator of the computer.
-/// </summary>
+/// <summary>Window shown when the network is blocked: centred, red ring with a lock, says IT did it, never names the server. Stays until closed. Under OK: unblock with a code, or as a local admin after a day without the server.</summary>
 internal sealed class BlockedWindow : Form
 {
     public const string Says = "Your IT team has blocked this computer's network. It cannot reach the network or the internet until they unblock it.";
@@ -143,10 +138,7 @@ internal sealed class BlockedWindow : Form
     }
 }
 
-/// <summary>
-/// Unblock with a code: the code IT gives for this computer (its uninstall code), typed by whoever is at it. The service
-/// checks it, with no server needed, and takes the block away.
-/// </summary>
+/// <summary>Unblock with a code: the computer's uninstall code from IT. The service checks it locally and removes the block.</summary>
 internal sealed class UnblockWindow : Form
 {
     private readonly TextBox code = new() { MaxLength = 40, CharacterCasing = CharacterCasing.Upper };

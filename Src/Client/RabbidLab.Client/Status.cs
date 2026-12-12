@@ -7,10 +7,7 @@ using System.Threading;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// How the last round went, written by the service to status.json for the tray icon to show. Anyone on the computer may
-/// read it; it holds nothing secret.
-/// </summary>
+/// <summary>Result of the last round, written by the service to status.json for the tray. World-readable; holds nothing secret.</summary>
 [DataContract]
 internal sealed class Status
 {
@@ -23,14 +20,10 @@ internal sealed class Status
     public const string Removed = "removed";
     public const string IdentityUnreadable = "identity-unreadable";
 
-    /// <summary>
-    /// How long the service waits for its next check-in in this state: 5 minutes once approved, as Datto's agents do (its
-    /// open request for orders keeps it online in between, Orders.cs); a minute while it waits for approval or can't reach
-    /// the server, so either is over quickly. The window's ring counts down the same.
-    /// </summary>
+    /// <summary>Check-in interval by state: 5 minutes once approved (the open orders request keeps it online in between, Orders.cs), 1 minute while waiting for approval or unreachable. The window's ring counts the same.</summary>
     public static TimeSpan Every(string state) => state is Connected or Refused ? TimeSpan.FromMinutes(5) : TimeSpan.FromMinutes(1);
 
-    /// <summary>Why uninstalling is allowed when the server didn't allow it: the uninstall code, or too long without the server.</summary>
+    /// <summary>Why uninstall is allowed when the server didn't allow it: the uninstall code, or the offline limit.</summary>
     public const string ByCode = "code";
     public const string ByOffline = "offline";
 
@@ -50,8 +43,7 @@ internal sealed class Status
     [DataMember(Name = "removalUntil")] public DateTime? RemovalUntil { get; set; }
     [DataMember(Name = "unlocked")] public string? Unlocked { get; set; }
 
-    // What the window shows, from the journal (Logbook.Fill): when it last checked in and asked to join, the lab's look,
-    // Ask IT for help, this computer's hardware, and the next round. Never what the client did: that is the console's.
+    // For the window (from Logbook.Fill): last check-in, join request, the lab's look, Ask IT for help, hardware, next round. Never what the client did.
     [DataMember(Name = "lastOk")] public DateTime? LastOk { get; set; }
     [DataMember(Name = "waitingSince")] public DateTime? WaitingSince { get; set; }
     [DataMember(Name = "lab")] public LabLook? Lab { get; set; }
@@ -63,15 +55,13 @@ internal sealed class Status
     /// <summary>When the service checks in next, so the window's ring counts down to it.</summary>
     [DataMember(Name = "next")] public DateTime? Next { get; set; }
 
-    // The window's Client tab: this computer's id in the lab (never its secret), when the client was first installed and
-    // last updated (the journal's), and when the service started.
+    // Window's Client card: this computer's id (never its secret), first install and last update dates, service start time.
     [DataMember(Name = "id")] public string? Id { get; set; }
     [DataMember(Name = "installed")] public DateTime? Installed { get; set; }
     [DataMember(Name = "updated")] public DateTime? Updated { get; set; }
     [DataMember(Name = "serviceStarted")] public DateTime? ServiceStarted { get; set; }
 
-    // The network block (NetBlock): whether this computer is cut off, since when, and whether an administrator of it may
-    // unblock it now (a day without the server).
+    // Network block (NetBlock): blocked or not, since when, and whether a local admin may unblock now (a day without the server).
     [DataMember(Name = "blocked")] public bool Blocked { get; set; }
     [DataMember(Name = "blockedSince")] public DateTime? BlockedSince { get; set; }
     [DataMember(Name = "adminUnblock")] public bool AdminUnblock { get; set; }

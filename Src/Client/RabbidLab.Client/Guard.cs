@@ -6,16 +6,7 @@ using System.Security.AccessControl;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// Keeps the client's two services from being stopped at the computer while it is locked to its server (Removal) or its
-/// network is blocked (NetBlock). Then only Windows itself (SYSTEM, which the installer and the services run as) may
-/// stop, pause, reconfigure or delete them; administrators at the computer may still look at them and start them.
-/// Unlocked (allowed in Rabbid Lab, the uninstall code, too long without the server, or no server), the permissions are
-/// Windows' usual ones again. And whenever a service's process is ended without the service being stopped, Windows
-/// starts it again. It stops the ordinary ways (Services, sc stop, net stop, Task Manager); an administrator who takes
-/// ownership of a service can still get round it. This was in 1.1.160 and 1.1.161, was taken out in 1.1.162 to be as
-/// Datto RMM's agent is, and was asked back with the second service in 1.1.508.
-/// </summary>
+/// <summary>Stops local admins from stopping the client's two services while the computer is locked (Removal) or network-blocked (NetBlock): only SYSTEM can stop or change them. Unlocking restores the default permissions.</summary>
 internal static class Guard
 {
     // Windows' usual permissions for a service, and the same with administrators left only reading and starting.
@@ -23,7 +14,7 @@ internal static class Guard
     private const string Guarded = "D:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCLCSWRPLOCRRC;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)";
     private static readonly string[] Services = { ClientService.Name, GuardService.Name };
 
-    /// <summary>Run by the service each time it works out whether the computer is locked: both services get the permissions for that.</summary>
+    /// <summary>Called each time the service works out the lock state: sets both services' permissions to match.</summary>
     public static void Set(bool locked)
     {
         foreach (var name in Services)
@@ -66,7 +57,7 @@ internal static class Guard
         }
     }
 
-    /// <summary>When a service's process ends without the service being stopped, Windows starts it again after five seconds. Set once as the client's service starts, for both.</summary>
+    /// <summary>Service recovery: restart after 5 seconds if the process dies without a stop. Set once at start, for both services.</summary>
     public static void StartAgainWhenEnded()
     {
         foreach (var name in Services)

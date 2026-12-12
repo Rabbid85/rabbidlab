@@ -3,13 +3,7 @@ using System.IO;
 
 namespace RabbidLab.Setup
 {
-    /// <summary>
-    /// Which Rabbid Lab this Setup installs: the release, or the dev build (-p:Dev=true, made by Installer\build.ps1 -Dev).
-    /// Rabbid Lab Dev installs beside the release on the same computer, with its own service, program and data folders,
-    /// port, Start menu folder, Apps entry, firewall rule and certificate, and looks exactly like the release but for a DEV
-    /// tag beside its name (DevLook) and a DEV band on its icon. It never takes port 80. Rabbid Lab is free and open
-    /// source: its Setup has no license key and no license agreement.
-    /// </summary>
+    /// <summary>Release or Dev (-p:Dev=true, build.ps1 -Dev). Dev installs side by side with its own service, folders, port, shortcuts, firewall rule and cert, and never takes port 80.</summary>
     public static class Edition
     {
 #if DEV
@@ -32,20 +26,13 @@ namespace RabbidLab.Setup
         public const string Updates = Repository + "/releases/latest/download/release.json";
 #endif
 
-        /// <summary>
-        /// What an install whose saved answers don't say how it's reached was set up with (Choices.ReadInstalled). Every
-        /// Rabbid Lab Setup saves it, so this only matters for an install made by hand: HTTPS, Setup's default.
-        /// </summary>
+        /// <summary>What an install with no saved answers (made by hand) is assumed to use: HTTPS.</summary>
         public const bool EarlierHttps = true;
 
         /// <summary>What to do once a new installation is done, on Setup's last page.</summary>
         public const string FirstSignIn = "Open Rabbid Lab to complete the setup. Create an administrator account, or connect Rabbid Lab to Active Directory.";
 
-        /// <summary>
-        /// Rabbid Lab's repository on GitHub, whose releases are where updates come from, as Rabbid Lab itself reads them
-        /// (Updates.cs): Setup installs the newest release when it's newer than itself, downloaded from GitHub only
-        /// (SetupUpdate), and only when it carries Rabbid Lab's release signature.
-        /// </summary>
+        /// <summary>GitHub repo the updates come from. Setup installs a newer release only if it carries the release signature.</summary>
         public const string Repository = "https://github.com/Rabbid85/rabbidlab";
 
         /// <summary>Where every release's files are: only a download under here is ever fetched.</summary>
@@ -56,7 +43,7 @@ namespace RabbidLab.Setup
         /// <summary>The one shortcut in the Start menu, and the one on the desktop: each checks the service and opens the console.</summary>
         public static readonly string StartMenuShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), Name + ".lnk");
         public static readonly string DesktopShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), Name + ".lnk");
-        /// <summary>What versions before 1.1.40 made, removed when found: a Start menu folder of four shortcuts, and a .url on the desktop.</summary>
+        /// <summary>Leftovers from before 1.1.40, removed when found: the four-shortcut Start menu folder and the desktop .url.</summary>
         public static readonly string OldStartMenuDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), Name);
         public static readonly string OldDesktopShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), Name + ".url");
     }

@@ -3,12 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// The deploy GPO's install tasks ("Install the Rabbid Lab client ...") left in Task Scheduler. Windows Server 2016
-/// keeps such a task after it has run. Once the client is installed and running they have done what they were for, so
-/// the service takes them away. One that is still running (the install that started this service) is left for the
-/// next time.
-/// </summary>
+/// <summary>The deploy GPO's leftover install tasks in Task Scheduler (Server 2016 keeps them after they run). The service deletes them once the client is running; one still running is left for next time.</summary>
 internal static class InstallTasks
 {
     private const string Prefix = "Install the Rabbid Lab client";

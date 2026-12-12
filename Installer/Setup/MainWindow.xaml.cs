@@ -19,11 +19,7 @@ using Path = System.Windows.Shapes.Path;
 
 namespace RabbidLab.Setup
 {
-    /// <summary>
-    /// Setup's window. Installing, updating or repairing: one page that says which, with the actions Setup will take on this
-    /// computer (Change installation settings opens the settings, each with its own page); then each action as it's taken;
-    /// then where to open it. Removing: what to remove, then each action, then the result.
-    /// </summary>
+    /// <summary>Setup's window. Install, update, repair: summary page, progress, finish. Remove: what to remove, progress, result.</summary>
     public partial class MainWindow : Window
     {
         public enum Mode { Install, Uninstall }
@@ -64,8 +60,7 @@ namespace RabbidLab.Setup
             pages = mode == Mode.Install
                 ? new List<Page>
                 {
-                    // New install: the license, one page per choice, then the summary. Update: straight to the summary,
-                    // after the license only when it changed.
+                    // New install: license, one page per choice, summary. Update: straight to the summary (license first only if it changed).
                     new Page { Key = "license", Step = "License agreement", Next = "Next", Element = LicensePage, Skip = () => licenseAccepted },
                     new Page { Key = "notice", Step = "Use at your own risk", Next = "Next", Element = NoticePage, Skip = () => noticeAccepted },
                     new Page { Key = "options", Step = "Installation options", Next = "Next", Element = OptionsPage, Skip = () => Updating },
@@ -180,10 +175,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>
-        /// Port 80 is another program's: the redirect can't work there, so it's off and says who has it. The Windows HTTP
-        /// service (IIS and the like) shares it by name, so with a host name of its own only that name is sent here.
-        /// </summary>
+        /// <summary>Port 80 is taken: turn the redirect off and say who has it. HTTP.sys shares it by host name.</summary>
         private async void CheckRedirectPort() => ShowPortUser(await Task.Run(() => Engine.PortUser(80)));
 
         /// <summary>Who has port 80, or null when it's free.</summary>
@@ -237,7 +229,7 @@ namespace RabbidLab.Setup
         /// <summary>The installed copy's notice is word for word this one: an update doesn't ask again.</summary>
         private bool noticeAccepted;
 
-        /// <summary>The Use at your own risk notice built into Setup (the console's notice.txt), with Windows line ends made plain.</summary>
+        /// <summary>The risk notice built into Setup (the console's notice.txt), line endings normalized.</summary>
         public static string RiskNotice()
         {
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("notice.txt"))
@@ -247,10 +239,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>
-        /// The notice on its page: the title and version from its first two lines, then each paragraph as a numbered heading
-        /// and its text, the way the console's sign-in shows it.
-        /// </summary>
+        /// <summary>Shows the notice: title and version from its first two lines, then each paragraph as a numbered heading with its text.</summary>
         private void ShowNotice(string notice)
         {
             var blocks = System.Text.RegularExpressions.Regex.Split(notice, @"\n[ \t]*\n").Select(b => b.Split('\n').Select(l => l.Trim()).ToArray()).ToArray();
@@ -295,7 +284,7 @@ namespace RabbidLab.Setup
             return first;
         }
 
-        /// <summary>The steps down the panel at the left, ticked off as they're done; the ring in place of the mark while it works.</summary>
+        /// <summary>Steps in the left panel, ticked as they finish; a spinner on the one running.</summary>
         private void ShowSteps()
         {
             var steps = pages.Where(p => !p.Skip() && p.Key != "settings").ToList();
@@ -392,8 +381,7 @@ namespace RabbidLab.Setup
             {
                 element.Visibility = element == page.Element ? Visibility.Visible : Visibility.Collapsed;
             }
-            // The button that starts says what it does: Install, Update or Repair. The settings say Done; a setting's page
-            // says Done, and Cancel goes back without it; the last page opens Rabbid Lab. On the first page, Cancel closes.
+            // Button labels: Install, Update or Repair starts the work; settings pages say Done; the last page opens Rabbid Lab. Cancel closes on the first page, otherwise goes back.
             var startsWork = mode == Mode.Install && editing == null && page.Key != "work" && page.Key != "done" && page.Key != "settings" && pages[NextShown(at)].Key == "work";
             var succeeded = page.Key == "done" && mode == Mode.Install && !failed;
             NextButton.Content = startsWork ? (choices.InstalledVersion == null ? "Install" : nextWord) : succeeded ? "Open " + Edition.Name : page.Key == "done" ? "Close" : page.Next;
@@ -422,12 +410,7 @@ namespace RabbidLab.Setup
             FitHeight();
         }
 
-        /// <summary>
-        /// The first page: what Setup is about to do (Install, Update or Repair Rabbid Lab), a sentence about this
-        /// server, and the actions it will take here, from the choices as they stand. An update or repair that keeps its
-        /// settings lists the four it takes; otherwise every one, as Engine.Install takes them. Under an update or a
-        /// repair: how long the console is unavailable, and what's new (or that it's the same version again).
-        /// </summary>
+        /// <summary>First page: what Setup will do (Install, Update, Repair) and the actions it takes with the current choices. For an update or repair: downtime and what's new.</summary>
         private void DrawPlan()
         {
             if (mode != Mode.Install || pages == null)
@@ -508,12 +491,7 @@ namespace RabbidLab.Setup
             FitHeight();
         }
 
-        /// <summary>
-        /// Grows the window when the page showing holds more than its usual height (a note about a newer version, or every
-        /// address and DNS note on the Console address page), so it never needs a scroll bar. It never shrinks (nothing jumps), and never goes past the screen.
-        /// It goes by the page as the window has just laid it out (GrowToFit), once that layout is done: measuring the page on
-        /// its own, at a width a little off the window's, left a sentence at the edge drawn both wrapped and not.
-        /// </summary>
+        /// <summary>Grows the window when a page needs more height, so there is never a scroll bar. Never shrinks, never past the screen. Measured after layout (GrowToFit): measuring the page alone wrapped text wrong.</summary>
         private void FitHeight()
         {
             if (mode != Mode.Install || fitQueued)
@@ -557,11 +535,7 @@ namespace RabbidLab.Setup
             Height = height;
         }
 
-        /// <summary>
-        /// The actions, as a numbered list under "Setup will perform the following actions on SERVER": the action in its
-        /// color (amber for stopping or replacing, blue for the rest, green for the last), what it acts on, and the
-        /// detail. A line at the foot says what's kept.
-        /// </summary>
+        /// <summary>The actions as a numbered list: verb in colour (amber stops or replaces, blue the rest, green the last), target and detail. Footer says what is kept.</summary>
         private UIElement PlanPanel(IList<(string Verb, string Tone, string What, string Detail)> steps, string footer)
         {
             var list = new StackPanel();
@@ -620,10 +594,7 @@ namespace RabbidLab.Setup
             return new Border { CornerRadius = new CornerRadius(8), BorderBrush = (Brush) FindResource("Line"), BorderThickness = new Thickness(1), Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(5, 0, 5, 0), Child = text, ToolTip = more ?? value };
         }
 
-        /// <summary>
-        /// Where to open it, on the last page: each address (it opens when clicked), what it is (a name not in DNS yet
-        /// says so, in amber), and a copy button.
-        /// </summary>
+        /// <summary>Last page: each console address (click opens it), what it is (amber if not in DNS yet) and a copy button.</summary>
         private void ShowAddresses()
         {
             DoneUrlList.Children.Clear();
@@ -698,10 +669,7 @@ namespace RabbidLab.Setup
             },
         };
 
-        /// <summary>
-        /// The installation settings (Change installation settings): the console address, the certificate, the folder
-        /// and the shortcuts, as they will be, each explained, with Change, which opens its page.
-        /// </summary>
+        /// <summary>Installation settings: console address, certificate, folder, shortcuts. Each has Change, which opens its page.</summary>
         private void ShowSettings()
         {
             SettingsList.Children.Clear();
@@ -853,12 +821,7 @@ namespace RabbidLab.Setup
         /// <summary>The newer version can be downloaded: there's one, and it hasn't been tried.</summary>
         private bool CanDownload() => newer != null && !newerTried;
 
-        /// <summary>
-        /// The welcome page says one thing everywhere: the version it installs, in place of which, in the title, the first
-        /// choice and the button. That's the newer version GitHub offers when Setup can download it, otherwise this
-        /// Setup's own; the same version as installed is a reinstall. The note above the title only says what the page
-        /// doesn't: for a new installation, the one Next downloads.
-        /// </summary>
+        /// <summary>Welcome page: the version to install (the newer one from GitHub if it can be downloaded, else this Setup's) in the title, first choice and button. Same version as installed is a reinstall.</summary>
         private void DescribeUpdate()
         {
             if (mode != Mode.Install)
@@ -903,10 +866,7 @@ namespace RabbidLab.Setup
             FitHeight();
         }
 
-        /// <summary>
-        /// Downloads the newer version and runs it in place of this Setup, with the same command line, and closes. If it
-        /// can't be downloaded, it says why, and the next Next installs this version.
-        /// </summary>
+        /// <summary>Downloads the newer Setup, runs it with the same command line and closes. If the download fails, says why and installs this version.</summary>
         private async Task SwitchToNewer()
         {
             newerTried = true;
@@ -1035,11 +995,7 @@ namespace RabbidLab.Setup
 
         // --- Doing it --------------------------------------------------------------------------------------
 
-        /// <summary>
-        /// The Remove page, about computers with this server's client: the one on this computer goes with everything
-        /// (Engine.Remove), and the others are counted, since removing all data leaves them locked. Looked up off the
-        /// window's thread: telling whether an address is this computer can take a DNS lookup.
-        /// </summary>
+        /// <summary>Remove page: the local client goes with everything (Engine.Remove); other computers are counted, since removing all data leaves them locked. Off the UI thread (may need a DNS lookup).</summary>
         private void ShowClients()
         {
 #if PREVIEW
@@ -1116,10 +1072,7 @@ namespace RabbidLab.Setup
 
         private string workingOn;
 
-        /// <summary>
-        /// What it's doing now, as a row under the ones it has done: a new step ticks off the one before and goes under it,
-        /// in bold; null ticks off the last.
-        /// </summary>
+        /// <summary>Current task as a new row; starting one ticks the row before it. null ticks the last.</summary>
         private void WorkTask(string what)
         {
             what = what?.TrimEnd('.', ' ', '…');
@@ -1430,10 +1383,7 @@ namespace RabbidLab.Setup
             dnsTimer.Start();
         }
 
-        /// <summary>
-        /// Offers to add the name of their own to DNS when it isn't there yet and it's in this computer's domain. Says so
-        /// instead when it already points here, points somewhere else, or is in a zone Setup can't add to.
-        /// </summary>
+        /// <summary>Offers to add the name to DNS when it is missing and in this computer's domain. Otherwise says why not: already here, points elsewhere, or a zone Setup can't write.</summary>
         private async Task CheckDns()
         {
             var probe = new Choices { ExtraName = TypedName };
@@ -1499,11 +1449,7 @@ namespace RabbidLab.Setup
         private int dnsChecks;
         private bool snapshotting;
 
-        /// <summary>
-        /// Asks the domain controller's DNS whether Setup can add the name (without changing anything), and says so under
-        /// the tickbox: where it would go, or why it can't. A name that turns out to be taken, or a computer's, isn't
-        /// offered at all; without DNS admin rights the tickbox is switched off.
-        /// </summary>
+        /// <summary>Asks the DC's DNS whether the name can be added (read-only) and shows the answer under the tick box. Taken names aren't offered; without DNS admin rights the box is disabled.</summary>
         private async void PreflightDns(string name)
         {
             var mine = ++dnsChecks;
@@ -1546,11 +1492,7 @@ namespace RabbidLab.Setup
             FitHeight();
         }
 
-        /// <summary>
-        /// The certificates on this computer Rabbid Lab could use, as rows to pick from: in Local Computer > Personal,
-        /// with their private key, valid now and good for a web server. Setup's own self-signed ones aren't listed.
-        /// The one chosen before (by name) is picked again.
-        /// </summary>
+        /// <summary>Lists the certs the console could use (LocalMachine\My, private key, valid, server auth). Setup's own self-signed ones are left out. Reselects the previous choice by name.</summary>
         private void FillCertificates()
         {
             CertList.Children.Clear();
@@ -1696,8 +1638,7 @@ namespace RabbidLab.Setup
                 else if (pages[i].Key == "done")
                 {
 #if PREVIEW
-                    // /previewfail=asr|asr-intune|asr-gpo|asr-managed|asr-excluded|defender|applocker|wdac|unknown|error|stopped|silent|notallowed:
-                    // the last page after Windows would not start the service, for each kind of block.
+                    // /previewfail=asr|asr-intune|asr-gpo|asr-managed|asr-excluded|defender|applocker|wdac|unknown|error|stopped|silent|notallowed: previews the last page for each kind of service-start block.
                     var kind = App.StartArgs.Select(Choices.SplitArg).FirstOrDefault(a => a.Name == "previewfail").Value;
                     if (kind != null)
                     {

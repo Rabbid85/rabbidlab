@@ -8,12 +8,7 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Setup
 {
-    /// <summary>
-    /// What's new, for the side of the window when updating: the console's own release notes (RELEASE_NOTES in console.js,
-    /// inside payload.zip), for the versions after the one installed, newest first, each note's headline. The same
-    /// words the console's What's new shows, so the two never differ. Empty when there are none (a build without the
-    /// console inside, or the same version again).
-    /// </summary>
+    /// <summary>What's new for the update window: headlines from RELEASE_NOTES in console.js (inside payload.zip) for versions after the installed one, newest first. Empty if none.</summary>
     internal static class WhatsNew
     {
         public static List<string> Since(string installed, int most = 4)
@@ -78,7 +73,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>A note's headline: its first sentence, or what comes before its colon when that's sooner ("Sync with Microsoft 365: …").</summary>
+        /// <summary>A note's headline: its first sentence, or the text before the colon if that comes first.</summary>
         private static string FirstSentence(string text)
         {
             var end = text.IndexOf(". ", StringComparison.Ordinal);

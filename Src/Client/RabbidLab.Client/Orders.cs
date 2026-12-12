@@ -9,12 +9,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// Listens for the server's account changes: one request to api/clients/next kept open, an order down it when someone
-/// makes or changes a Windows account on this computer in Rabbid Lab, and how it went sent back to api/clients/done.
-/// Group Policy can turn those off (Allow account changes). The same request is how the server says jobs wait for
-/// this computer (Jobs.cs).
-/// </summary>
+/// <summary>Long-poll for server orders: one open request to api/clients/next, results posted to api/clients/done. Carries Windows account changes (Group Policy can turn those off) and the signal that jobs are waiting (Jobs.cs).</summary>
 internal static class Orders
 {
     public static async Task Listen(CancellationToken stop)
@@ -99,8 +94,9 @@ internal static class Orders
                 }
                 continue;
             }
-            // Reads (sensors, WMI queries), wake-ups, the live tools and the network block go ahead whatever Group Policy says about account changes.
-            var answer = SeatChecks.Is(order) ? SeatChecks.Do(order) : Wmi.Is(order) ? Wmi.Do(order) : Wake.Is(order) ? Wake.Do(order) : NetBlock.Is(order) ? NetBlock.Do(order) : Tools.Is(order) ? Tools.Do(order) : Events.Is(order) ? Events.Do(order)
+            // Live tools that run or change something follow the scripts policy; reads, wake-ups and the network block run regardless.
+            var answer = !now.Scripts && Changes(order) ? AccountAnswer.Failed(order.Id, $"Scripts and actions are disabled by Group Policy on {Machine.Name}.")
+                : SeatChecks.Is(order) ? SeatChecks.Do(order) : Wmi.Is(order) ? Wmi.Do(order) : Wake.Is(order) ? Wake.Do(order) : NetBlock.Is(order) ? NetBlock.Do(order) : Tools.Is(order) ? Tools.Do(order) : Events.Is(order) ? Events.Do(order)
                 : Files.Is(order) ? Files.Do(order) : Hives.Is(order) ? Hives.Do(order) : Drives.Is(order) ? Drives.Do(order) : Screenshot.Is(order) ? Screenshot.Do(order) : now.AccountChanges ? Do(order)
                 : AccountAnswer.Failed(order.Id, $"Account changes are disabled by Group Policy on {Machine.Name}.");
             answer.Id = order.Id;
@@ -114,6 +110,10 @@ internal static class Orders
     }
 
     private static readonly TimeSpan Quick = TimeSpan.FromSeconds(5);
+
+    /// <summary>The live tools that run a command or change the computer: what Allow scripts and actions turned off refuses.</summary>
+    public static bool Changes(AccountOrder order) => order.Action is AccountOrder.Shell or AccountOrder.EndProcess or AccountOrder.ServiceDo
+        or AccountOrder.FileWrite or AccountOrder.FileDo or AccountOrder.RegSet or AccountOrder.RegDo or AccountOrder.RegImport;
 
     private static AccountAnswer Do(AccountOrder order)
     {

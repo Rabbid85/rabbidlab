@@ -52,12 +52,7 @@ internal sealed class StepReport
     [DataMember(Name = "timedOut")] public bool TimedOut { get; set; }
 }
 
-/// <summary>
-/// Jobs from the server's Devices page: scripts and actions, run here as SYSTEM. The server says when some wait
-/// (Orders.cs), they're taken in one go and run one after another on a thread of their own, each step from a file only
-/// SYSTEM and administrators can open, stopped when its time is up. What each step wrote goes back to the server.
-/// Group Policy can turn all of it off (Allow scripts and actions).
-/// </summary>
+/// <summary>Jobs from the Devices page: scripts and actions run as SYSTEM, one after another, each killed at its time limit. Output goes back to the server. Group Policy can turn it off (Allow scripts and actions).</summary>
 internal static class Jobs
 {
     private const int HeadChars = 32 * 1024;

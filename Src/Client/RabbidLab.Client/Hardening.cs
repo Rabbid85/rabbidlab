@@ -10,10 +10,7 @@ using Microsoft.Win32;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// This computer's security settings, for the server's Domain health › On each computer: raw values, null when not set.
-/// The server (DcSettings.cs) says what each means, the same way as for a domain controller it reads over the network.
-/// </summary>
+/// <summary>This computer's security settings for Domain health &gt; On each computer. Raw values, null when not set; the server interprets them (DcSettings.cs).</summary>
 [DataContract]
 internal sealed class HardeningReport
 {
@@ -35,11 +32,7 @@ internal sealed class HardeningReport
     [DataMember(Name = "channelBinding", EmitDefaultValue = false)] public int? ChannelBinding { get; set; }
 }
 
-/// <summary>
-/// Reads the security settings here, with the inventory: the registry, the Print Spooler service, and how this computer's
-/// SMB server answers a negotiate on port 445 from itself (the same negotiate the server sends a domain controller).
-/// Reading only: nothing is changed.
-/// </summary>
+/// <summary>Reads the security settings with the inventory: registry, Print Spooler state, and how the local SMB server answers a negotiate on 445. Read-only.</summary>
 internal static class Hardening
 {
     public static HardeningReport Read()
@@ -99,7 +92,7 @@ internal static class Hardening
         }
     }
 
-    // --- SMB: the same negotiates as the server's SmbProbe (DcSettings.cs), sent to this computer ----------------------------
+    // --- SMB: same negotiates as the server's SmbProbe (DcSettings.cs), sent to this computer ---
 
     /// <summary>An SMB2 NEGOTIATE offering 2.0.2 to 3.0.2, behind its 4-byte session header.</summary>
     private static byte[] Negotiate2()

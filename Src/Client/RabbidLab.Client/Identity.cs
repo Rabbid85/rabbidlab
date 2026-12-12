@@ -16,10 +16,7 @@ internal sealed class IdentityUnreadableException : Exception
     }
 }
 
-/// <summary>
-/// The id and secret this computer got when it joined, and the server they're for. Encrypted by Windows (DPAPI) for
-/// this computer, in a file only SYSTEM and administrators can open.
-/// </summary>
+/// <summary>The id and secret from joining, and the server they belong to. DPAPI-encrypted for this computer; the file is readable by SYSTEM and admins only.</summary>
 internal sealed class Identity
 {
     public string Id { get; private set; } = "";

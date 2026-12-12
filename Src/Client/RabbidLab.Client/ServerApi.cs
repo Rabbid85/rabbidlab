@@ -13,11 +13,7 @@ using System.Threading.Tasks;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// Talking to the server over HTTPS. With a fingerprint from Group Policy or the installer, its certificate or that
-/// certificate's key must be exactly that one (Pin; how a self-signed certificate is trusted); without one, a
-/// certificate Windows trusts.
-/// </summary>
+/// <summary>HTTPS to the server. With a fingerprint (Group Policy or installer) the cert or its key must match it (Pin); without one the cert must be trusted by Windows.</summary>
 internal sealed class ServerApi : IDisposable
 {
     private readonly HttpClient http;
@@ -31,13 +27,10 @@ internal sealed class ServerApi : IDisposable
     /// <summary>The key fingerprint of the certificate the server showed, accepted or not (for Vouch, which checks it itself).</summary>
     public string? Shown { get; private set; }
 
-    /// <summary>
-    /// With looking set, any certificate is let through and only noted (Shown): for asking the server to vouch for a
-    /// changed key, where the answer is trusted only when its signature checks out. Nothing else is sent that way.
-    /// </summary>
+    /// <summary>looking: accept any cert and just record it (Shown). Only for asking the server to vouch for a changed key; the answer is trusted only if its signature verifies.</summary>
     public ServerApi(string server, string? fingerprint, TimeSpan? timeout = null, bool looking = false)
     {
-        // WebRequestHandler's check, not HttpClientHandler's: that one came with .NET Framework 4.7.1, and this runs on 4.6.2.
+        // WebRequestHandler, not HttpClientHandler: its cert callback needs .NET Framework 4.7.1 and this runs on 4.6.2.
         var handler = new WebRequestHandler
         {
             ServerCertificateValidationCallback = (_, shown, _, errors) =>
@@ -137,6 +130,9 @@ internal sealed class JoinRequest
     [DataMember(Name = "computer")] public string Computer { get; set; } = "";
     [DataMember(Name = "os")] public string? Os { get; set; }
     [DataMember(Name = "version")] public string? Version { get; set; }
+
+    /// <summary>JoinProof: lets the server's own client in without approval.</summary>
+    [DataMember(Name = "proof", EmitDefaultValue = false)] public string? Proof { get; set; }
 }
 
 [DataContract]
@@ -202,7 +198,10 @@ internal sealed class CheckInAnswer
     /// <summary>The public half of the server's identity key, kept while this computer trusts the server (Vouch.cs).</summary>
     [DataMember(Name = "identity")] public IdentityKey? Identity { get; set; }
 
-    /// <summary>The lab's name, accent and icon (by hash), which the client's window wears; absent from servers before 1.1.405.</summary>
+    /// <summary>The key fingerprint of the server's own HTTPS certificate: a computer without a fingerprint pins it when it is the key it was shown. Absent from servers before 1.1.528.</summary>
+    [DataMember(Name = "tls")] public string? Tls { get; set; }
+
+    /// <summary>The lab's name, accent and icon hash for the client window. Missing from servers before 1.1.405.</summary>
     [DataMember(Name = "lab")] public LabLook? Lab { get; set; }
 
     /// <summary>Ask IT for help, as Settings, Help requests has it.</summary>

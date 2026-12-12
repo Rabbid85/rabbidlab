@@ -12,8 +12,7 @@ using System.Security.Principal;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
-// Compiled into the tests on .NET 10 as well, which warns about calls that are Windows' only and the older way to read a
-// signer; the client is .NET Framework, on Windows.
+// Also compiled into the .NET 10 tests, which warn about Windows-only calls and the old signer API. The client is .NET Framework on Windows.
 #pragma warning disable CA1416, SYSLIB0057
 
 namespace RabbidLab.Client;
@@ -31,7 +30,7 @@ internal sealed class FileNeed
     public string TextsKey = "";
 }
 
-/// <summary>What a file says about itself: the names and company in its properties, who signed it, its SHA-256, and which of the texts looked for are in it.</summary>
+/// <summary>File facts: version-info names and company, signer, SHA-256, and which searched texts it contains.</summary>
 internal sealed class FileFacts
 {
     public string[] Names = new string[0];
@@ -46,12 +45,7 @@ internal sealed class FileFacts
     public bool Whole; // read from end to end once, for the hash and these texts
 }
 
-/// <summary>
-/// Reads what a file says about itself, once: kept by its path, size and time, so a program that starts a hundred
-/// times is read the first time only. The whole file is read (for its hash and for text inside it) only when a watched
-/// program is matched that way, never for a file over 256 MB, and never for one of Windows' own (in the Windows folder
-/// and owned by TrustedInstaller, which only Windows' own installer writes as). Text is looked for in program files only.
-/// </summary>
+/// <summary>Reads a file's facts once, cached by path, size and time. The whole file is read (hash, text) only when a watched program needs that, never over 256 MB, and never for Windows' own files (in the Windows folder, owned by TrustedInstaller). Text search is for executables only.</summary>
 internal static class WatchFiles
 {
     public const long Most = 256L * 1024 * 1024;
@@ -72,7 +66,7 @@ internal static class WatchFiles
     /// <summary>The file's facts with everything the need asks for read, or null when the file can't be read at all.</summary>
     public static FileFacts? Of(string path, FileNeed need)
     {
-        // Never a file on another computer: opening one there as SYSTEM would sign this computer in to whoever serves it.
+        // Never open a UNC path: as SYSTEM that would authenticate this computer to whoever serves it.
         if (path.StartsWith(@"\", StringComparison.Ordinal))
         {
             return null;
@@ -121,7 +115,7 @@ internal static class WatchFiles
         }
     }
 
-    /// <summary>A matched file's SHA-256 for the report, read now when the list didn't need it read; null for one of Windows' own or one too big.</summary>
+    /// <summary>SHA-256 of a matched file for the report, read now if the list didn't need it. Null for a Windows file or one too big.</summary>
     public static string? HashOf(string path, FileNeed need) => Of(path, new FileNeed { Signer = need.Signer, Hash = true, Texts = need.Texts, TextsKey = need.TextsKey })?.Hash;
 
     // The names and company in its properties (the version resource). A file without one has none.
@@ -139,8 +133,7 @@ internal static class WatchFiles
         }
     }
 
-    // Who the file says signed it: the name on the certificate in the file. Not checked against Windows' trust, since a
-    // program on a watch list is looked for, not trusted.
+    // Signer name from the file's certificate. Not validated: a watched program is looked for, not trusted.
     private static string? SignerOf(string path)
     {
         try
@@ -172,8 +165,7 @@ internal static class WatchFiles
         }
     }
 
-    // The whole file once: its SHA-256, and which texts are in it, as plain text or as Windows writes text in programs
-    // (two bytes a letter), whatever the case of the letters.
+    // Reads the whole file once: SHA-256, and which texts it contains (ASCII or UTF-16, case-insensitive).
     private static void Read(string path, FileFacts f, FileNeed need)
     {
         var plain = need.Texts.Select(t => Encoding.UTF8.GetBytes(t)).ToArray();
@@ -184,15 +176,14 @@ internal static class WatchFiles
         {
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.SequentialScan);
             using var sha = SHA256.Create();
-            // One megabyte at a time, in a buffer each thread keeps: reading file after file makes nothing new to clear away.
+            // 1 MB chunks in a per-thread buffer, so reading many files allocates nothing.
             var buffer = part is { } has && has.Length >= over + Chunk ? has : part = new byte[over + Chunk];
             var carried = 0;
             var (first, program, whole) = (true, false, true);
             int read;
             while ((read = file.Read(buffer, carried, Chunk)) > 0)
             {
-                // Text is looked for in programs only (a file that starts MZ: .exe, .dll, .sys). A script, a web page or a
-                // note that names a tool is not the tool.
+                // Text search only in PE files (start with MZ: .exe, .dll, .sys). A script or page that names a tool is not the tool.
                 if (first)
                 {
                     first = false;
@@ -304,10 +295,7 @@ internal static class WatchFiles
         return p == pattern.Length;
     }
 
-    /// <summary>
-    /// Where Windows wrote down a file came from: the address a browser downloaded it from, or that it came from the
-    /// internet or another computer (the mark Windows keeps beside the file). Null when there is no mark.
-    /// </summary>
+    /// <summary>Where the file came from, per its Zone.Identifier: the download URL, or internet or another computer. Null if there is none.</summary>
     public static string? Source(string path)
     {
         try

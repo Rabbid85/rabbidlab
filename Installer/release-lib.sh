@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
-# What publish.sh and dev.sh both do: the release signature, release.json, and putting the files on the GitHub
-# release. Sourced by each of them (they set $repo and run from the repository's root); not run on its own.
+# Shared by publish.sh and dev.sh: release signature, release.json, GitHub upload. Sourced, not run. Callers set $repo and run from the repo root.
 
 # sign_release <installer> <version> <product>
-# Prints the release signature (base64), made with the offline release key on this PC and checked against the key built
-# into Rabbid Lab. product is "Rabbid Lab" or "Rabbid Lab Dev": it is part of what's signed. Returns 1 when it can't;
-# ReleaseSign's own words for why go to the screen.
+# Prints the base64 release signature, made with the offline key and checked against the built-in public key.
+# product is "Rabbid Lab" or "Rabbid Lab Dev" and is part of what is signed. Returns 1 on failure.
 sign_release() {
   local setup="$1" version="$2" product="$3" signature
   signature=$(dotnet run --project Tools/ReleaseSign -v q -- sign "$setup" "$version" "$product" | tail -1) || return 1
@@ -13,7 +11,7 @@ sign_release() {
   printf '%s\n' "$signature"
 }
 
-# write_manifest <release.json> <product> <version> <installer on disk> <installer's name on GitHub> <Docker zip's name on GitHub> <tag> <signature>
+# write_manifest <release.json> <product> <version> <installer path> <installer name on GitHub> <Docker zip name> <tag> <signature>
 # Writes release.json, which Rabbid Lab and Setup read to find a newer version.
 write_manifest() {
   local manifest="$1" product="$2" version="$3" setup="$4" file="$5" docker="$6" tag="$7" signature="$8" size sha
@@ -41,12 +39,11 @@ EOF
 }
 
 # put_release <tag> <title> <notes> <prerelease: yes|no> <file>... <release.json>
-# Creates the GitHub release with the files, or uploads them over the ones it has. A pre-release (the dev build) gets
-# the new title and notes each time. release.json goes last, so it never describes an installer that isn't there yet.
+# Creates the GitHub release, or re-uploads its files. release.json goes last so it never points at a missing installer.
 put_release() {
   local tag="$1" title="$2" notes="$3" prerelease="$4"
   shift 4
-  # The notes go through a file: a prod release lists every version since the last one, too long for a Windows command line.
+  # Notes go through a file: a prod release's notes are too long for a Windows command line.
   local said
   said=$(mktemp)
   printf '%s\n' "$notes" > "$said"

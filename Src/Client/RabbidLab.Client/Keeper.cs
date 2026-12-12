@@ -8,11 +8,7 @@ using System.Threading.Tasks;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// The client's second service (RabbidLabClientGuard, this same program run with --guard). It does one thing: keeps the
-/// Rabbid Lab Client service there and running (Keeper), as that service keeps this one. Someone who stops or removes
-/// one finds the other has put it back.
-/// </summary>
+/// <summary>The second service (RabbidLabClientGuard, this exe with --guard). Its only job is keeping the Rabbid Lab Client service installed and running (Keeper), as that service does for this one.</summary>
 internal sealed class GuardService : ServiceBase
 {
     public const string Name = "RabbidLabClientGuard";
@@ -37,13 +33,7 @@ internal sealed class GuardService : ServiceBase
     protected override void OnShutdown() => stop?.Cancel();
 }
 
-/// <summary>
-/// One of the client's two services keeping the other: started again when it has been stopped for two minutes, and
-/// repaired (Windows Installer's own repair of this client, which puts its services and files back) when it is gone or
-/// will not start. Only on a computer that is locked to its server: where uninstalling is allowed, nothing is kept. And
-/// never while an installer is running, so an update or an uninstall is left alone. A repair is tried three times at
-/// most while this service runs, an hour apart.
-/// </summary>
+/// <summary>Each service watches the other: restart it after 2 minutes stopped, and run an MSI repair if it is gone or won't start. Only while the computer is locked to its server, and never while an installer runs. At most 3 repairs per service run, an hour apart.</summary>
 internal static class Keeper
 {
     private static readonly TimeSpan Look = TimeSpan.FromSeconds(30);

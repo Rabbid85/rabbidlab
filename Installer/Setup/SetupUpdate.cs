@@ -13,27 +13,13 @@ using System.Xml.Linq;
 
 namespace RabbidLab.Setup
 {
-    /// <summary>
-    /// Setup installing the newest Rabbid Lab, not just its own version. Before it installs, it reads the newest release's
-    /// manifest on GitHub (Edition.Updates: release.json, which Installer\publish.sh puts in every release), as Rabbid Lab
-    /// itself does (Updates.cs), and checks Rabbid Lab's release signature on the installer it names. When that's newer
-    /// than this Setup, it downloads it from GitHub, makes sure it's exactly the file the signed manifest described, and
-    /// runs it to do the installation instead, with the same choices. The newer Setup is told not to look again
-    /// (/noupdatecheck). GitHub is asked nothing but for the files: no token, no name, nothing about this computer.
-    /// </summary>
+    /// <summary>Lets Setup install the newest release, not just its own version: reads release.json from GitHub, verifies the release signature, downloads the newer Setup, checks it matches the manifest and runs it with /noupdatecheck. Sends nothing about this computer.</summary>
     public sealed class SetupUpdate
     {
-        /// <summary>
-        /// Rabbid Lab's release key (Release.ReleaseKey in the update engine; a test checks the two match), in the form
-        /// .NET Framework reads. A newer Setup is used only when its release signature verifies against it, so GitHub
-        /// alone can't make Setup run anything.
-        /// </summary>
+        /// <summary>The release public key (same as Release.ReleaseKey in the update engine; a test checks they match). A newer Setup runs only if its signature verifies against it.</summary>
         public const string ReleaseKey = "<RSAKeyValue><Modulus>1ZEOG02KEfROevDV2KTCg32ipp/XU6HOeb4J1Q5CN92cQ4kt5v3nkcC/SMnI2Su/A6eHoD4behtrvHg8h4ixfPglN7IF62AyITgA9WbSrLXdwV5VuytSNoUkwMjllx94keCsTsYcGOR94PMilYEIvxVzu7CrTOTF0au0iwjyC8oW6vixKIIi0IFmt7a+Rrn3hWWDfQdqZW1qZZP4DgaGlh659xf23SxT/qZKMdjYiBNBUmp+PkUKjtaZVwCXjTKdYu0MmUnF/D9p7TFTFOWpko5Tuw8+jsgx7KzUcLpcCwyOwWPRlj5daNmCAY39zYF8ul7XJKqnOPO0J42eolCWrp06ppgVem23bT6b7NiRGoAvJ5iZIbbPNz3bYBeB6EZsDlK5Ev1prxVSa6gpy0wSTsVEL1DQGHCnH7HjBrfRyq9rPCjk8Ag4TqmV6LfnFt1F3Z7TqlZN6aWItqVBOO8hqCXcEUpGT81AbtQsUvMJABpRyZBBMAkM0NDlFXfgYNPB</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>";
 
-        /// <summary>
-        /// Whether a release signature is genuine for this edition, version and installer (the message is as in Release.cs).
-        /// The edition's name is in it, so a Rabbid Lab Dev build never passes for a release, or the other way round.
-        /// </summary>
+        /// <summary>Verifies a release signature for this edition, version and installer. The edition name is signed, so a Dev build can't pass as a release or the reverse.</summary>
         public static bool ReleaseSigned(string version, string sha256, long size, string signature)
         {
             if (string.IsNullOrEmpty(signature))
@@ -98,10 +84,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>
-        /// Downloads the newer Setup into its own new folder and returns its path. Throws, with the reason, when GitHub
-        /// won't hand it over or what arrived isn't exactly the file the signed manifest described.
-        /// </summary>
+        /// <summary>Downloads the newer Setup to a new folder and returns its path. Throws if the download fails or the file doesn't match the signed manifest.</summary>
         public string Download()
         {
             var folder = Path.Combine(Path.GetTempPath(), "RabbidLab-Setup-" + Version + "-" + Guid.NewGuid().ToString("N").Substring(0, 8));
@@ -146,10 +129,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>
-        /// Runs the newer Setup with this one's command line, plus $extra, and the answer file this one found next to
-        /// itself, which goes next to the new one where it looks.
-        /// </summary>
+        /// <summary>Runs the newer Setup with this one's command line plus extra, and copies the answer file next to it.</summary>
         public static Process Run(string setup, IEnumerable<string> args, Choices choices, params string[] extra)
         {
             if (choices.ConfigFile != null && !choices.ConfigNamed)

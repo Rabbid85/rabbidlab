@@ -4,11 +4,7 @@ using System.Text;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// The uninstall code: each computer has its own, made by the server and shown to admins in Devices. Typed on the
-/// computer, it unlocks uninstalling without the server. The computer is only given a check for it (a salt and the
-/// SHA-256 of salt and code), so nothing on the computer says what the code is. The server compiles this file in too.
-/// </summary>
+/// <summary>Uninstall code: one per computer, made by the server and shown to admins in Devices. Typed on the computer, it unlocks uninstall without the server. The computer only holds a check value (salt + SHA-256 of salt and code), never the code. Also compiled into the server.</summary>
 internal static class UninstallCode
 {
     // No I, L, O or U: nothing that reads as another letter or digit.

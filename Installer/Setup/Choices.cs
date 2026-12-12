@@ -33,10 +33,7 @@ namespace RabbidLab.Setup
         public bool Https = true;
         public bool Firewall = true;
 
-        /// <summary>
-        /// Also answer on port 80 and send people on to the console's address, so typing just its name in a browser
-        /// works. The console only takes port 80 when nothing else has it. Never Rabbid Lab Dev: port 80 is the release's.
-        /// </summary>
+        /// <summary>Also listen on port 80 and redirect to the console address. Only when port 80 is free. Never in Dev.</summary>
         public bool Redirect = !Edition.Dev;
 
         /// <summary>Blank: Setup makes a certificate. Otherwise what the subject of one already on the server contains.</summary>
@@ -145,10 +142,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>
-        /// An update that keeps the current settings (Setup's Update option): back to exactly what's installed, even
-        /// where an answer file next to Setup says otherwise, and nothing added to DNS.
-        /// </summary>
+        /// <summary>Update with current settings: reuse what is installed, ignore the answer file, add nothing to DNS.</summary>
         public void UseInstalledSettings()
         {
             ReadInstalled();
@@ -255,8 +249,7 @@ namespace RabbidLab.Setup
             askedAt = DateTime.UtcNow;
         }
 
-        // Hyper-V and WSL switches, VPNs and other virtual machines' adapters: nobody reaches the console on them, and their
-        // addresses change at every restart, so a certificate listing one would be made again (with a new key) each time.
+        // Skip virtual adapters (Hyper-V, WSL, VPN, VMs): their IPs change on restart and would force a new certificate every time.
         private static readonly string[] VirtualWords = { "hyper-v", "vethernet", "wsl", "virtualbox", "vmware", "tap-", "wireguard", "wintun", "vpn", "docker", "loopback" };
         private static bool Virtual(NetworkInterface n) =>
             n.NetworkInterfaceType == NetworkInterfaceType.Ppp || n.NetworkInterfaceType == NetworkInterfaceType.Tunnel
@@ -301,7 +294,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>A certificate with its private key, still valid, whose subject contains the text, in Local Computer > Personal.</summary>
+        /// <summary>Finds a valid cert with a private key in LocalMachine\My whose subject contains the text.</summary>
         public static X509Certificate2 FindCertificate(string subject)
         {
             using (var store = new X509Store(StoreName.My, StoreLocation.LocalMachine))
@@ -314,10 +307,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>
-        /// Certificates Rabbid Lab could use: in Local Computer > Personal, with their private key, valid now, and
-        /// good for a web server (no usage list, or one with server authentication). Not the ones Setup makes.
-        /// </summary>
+        /// <summary>Certs the console can use: LocalMachine\My, has a private key, valid now, server auth (or no EKU). Not ones Setup made.</summary>
         public static List<X509Certificate2> UsableCertificates()
         {
             using (var store = new X509Store(StoreName.My, StoreLocation.LocalMachine))

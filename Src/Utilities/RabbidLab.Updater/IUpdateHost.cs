@@ -3,11 +3,7 @@ namespace RabbidLab.Updater;
 /// <summary>An installation the engine started by itself: the installer started (Problem null), or why it couldn't.</summary>
 public sealed record UpdateAttempt(string Version, string? Problem);
 
-/// <summary>
-/// The program around the engine (the console): the version running, where the engine keeps its files, whether it can
-/// install itself (as a Windows service; not in Docker), whether a newer version may install by itself, and what it hears
-/// about the installations the engine starts by itself.
-/// </summary>
+/// <summary>The host around the engine (the console): running version, where the engine keeps its files, whether it can install itself (Windows service, not Docker), whether a newer version may install automatically, and a callback for installs the engine starts itself.</summary>
 public interface IUpdateHost
 {
     /// <summary>The product's name, which a release signature must cover: Rabbid Lab, or Rabbid Lab Dev.</summary>

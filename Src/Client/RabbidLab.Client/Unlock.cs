@@ -9,11 +9,7 @@ using System.Windows.Forms;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// Uninstall, while it's locked: this computer's uninstall code, checked here without the server (Removal.UnlockWith).
-/// The right code allows uninstalling for an hour, and moving the computer to another server. Run as an administrator
-/// (--unlock), which the client's window asks Windows for.
-/// </summary>
+/// <summary>Uninstall window while locked: checks the uninstall code locally (Removal.UnlockWith). A right code allows uninstall, and moving to another server, for an hour. Runs elevated (--unlock).</summary>
 internal sealed class UnlockWindow : Form
 {
     private readonly TextBox code = new() { MaxLength = 40, CharacterCasing = CharacterCasing.Upper };
@@ -172,11 +168,7 @@ internal static class Journal
         }
     }
 
-    /// <summary>
-    /// One check-in from this program, so the server hears the code was used before the client is gone. The service is
-    /// left alone: starting it again here could start it in the middle of the uninstall that follows, which leaves
-    /// Windows unable to remove it until a restart, and the client unable to be installed again.
-    /// </summary>
+    /// <summary>One check-in from this process so the server hears the code was used before the client is gone. Don't restart the service here: it could start mid-uninstall and Windows couldn't remove it until a restart.</summary>
     public static void TellServer()
     {
         try

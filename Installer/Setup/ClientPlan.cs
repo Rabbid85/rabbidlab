@@ -8,27 +8,20 @@ using System.Xml.Linq;
 
 namespace RabbidLab.Setup
 {
-    /// <summary>
-    /// What removing the server means for the computers with its client. A client can only be uninstalled when its
-    /// server allows it, so with the server and its data gone it would be stuck. Setup takes the client off this
-    /// computer when it's connected to the server being removed, and says how many other computers still have it.
-    /// </summary>
+    /// <summary>What removing the server means for its clients: uninstall the local one if it points here, and count the other computers still on it.</summary>
     public static class ClientPlan
     {
         /// <summary>The days without the server after which a client's lock lets go, unless the server's settings say otherwise.</summary>
         public const int UsualDays = 30;
 
-        /// <summary>Whether a client set to this address is connected to the server being removed: one of its ports, on this computer.</summary>
+        /// <summary>True if the client's server address is this computer on one of the server's ports.</summary>
         public static bool Ours(string server, ICollection<int> ports, Func<string, bool> here)
         {
             return Uri.TryCreate(server, UriKind.Absolute, out var at) && (at.Scheme == Uri.UriSchemeHttps || at.Scheme == Uri.UriSchemeHttp)
                 && ports.Contains(at.Port) && here(at.DnsSafeHost);
         }
 
-        /// <summary>
-        /// From the server's clients.json: how many computers other than this one have the client, and after how many
-        /// days without the server their lock lets go (0 for never). No file, or one that can't be read, is no computers.
-        /// </summary>
+        /// <summary>Reads clients.json: how many other computers have the client, and after how many days their lock releases (0 = never). Unreadable = none.</summary>
         public static (int Others, int Days) Others(byte[] clientsJson, string thisComputer)
         {
             if (clientsJson == null || clientsJson.Length == 0)

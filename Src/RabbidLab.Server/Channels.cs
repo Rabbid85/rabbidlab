@@ -535,6 +535,12 @@ public sealed class ChannelSender : IChannelSender
         : c.Line.Replace("{when}", discord ? $"<t:{new DateTimeOffset(DateTime.SpecifyKind(when, DateTimeKind.Utc)).ToUnixTimeSeconds()}:t>"
             : TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(when, DateTimeKind.Utc), TimeZoneInfo.Local).ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture));
 
+    // Text from a computer (a help request's title, say) never pings a Discord channel.
+    private static readonly object NoPings = new { parse = Array.Empty<string>() };
+
+    // Slack reads <!channel>, <!here> and links from &, < and >: written as text instead.
+    private static string Slack(string s) => s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+
     // Names can have * or _ in them, which Discord and Slack would read as formatting.
     private static string Plain(string s) => System.Text.RegularExpressions.Regex.Replace(s, @"([\\*_~`|>])", @"\$1");
 
@@ -556,7 +562,7 @@ public sealed class ChannelSender : IChannelSender
             parts.Add(new { type = 10, content = Cut(Sections(c, "**", "- "), 2200) });
         }
         parts.Add(new { type = 10, content = Cut($"-# {Plain(c.Footer)}", 200) });
-        return new { username = Product.Lab, flags = 32768, components = new object[] { new { type = 17, accent_color = CardColour(c.Banner), components = parts } } };
+        return new { username = Product.Lab, allowed_mentions = NoPings, flags = 32768, components = new object[] { new { type = 17, accent_color = CardColour(c.Banner), components = parts } } };
     }
 
     // Body per service: Discord embed, Slack blocks, Teams Adaptive Card, plain JSON for a webhook. With a card, laid out as one.
@@ -573,6 +579,7 @@ public sealed class ChannelSender : IChannelSender
             "discord" => new
             {
                 username = Product.Lab,
+                allowed_mentions = NoPings,
                 embeds = new[]
                 {
                     new
@@ -591,7 +598,7 @@ public sealed class ChannelSender : IChannelSender
                 blocks = new object[]
                 {
                     new { type = "header", text = new { type = "plain_text", text = Cut(note.Subject, 150) } },
-                    new { type = "section", fields = facts.Take(10).Select(f => new { type = "mrkdwn", text = Cut($"*{f.Label}*\n{f.Value}", 2000) }).ToArray() },
+                    new { type = "section", fields = facts.Take(10).Select(f => new { type = "mrkdwn", text = Cut($"*{Slack(f.Label)}*\n{Slack(f.Value)}", 2000) }).ToArray() },
                     new { type = "context", elements = new[] { new { type = "mrkdwn", text = by } } },
                 },
             },
@@ -644,6 +651,7 @@ public sealed class ChannelSender : IChannelSender
                 return new
                 {
                     username = Product.Lab,
+                    allowed_mentions = NoPings,
                     embeds = new[]
                     {
                         new
@@ -661,14 +669,14 @@ public sealed class ChannelSender : IChannelSender
                 {
                     new { type = "image", image_url = Banner(c.Banner), alt_text = c.Title },
                     new { type = "header", text = new { type = "plain_text", text = Cut(c.Title, 150) } },
-                    new { type = "section", text = new { type = "mrkdwn", text = Cut(line, 2900) } },
+                    new { type = "section", text = new { type = "mrkdwn", text = Cut(Slack(line), 2900) } },
                 };
                 if (c.Sections.Any(s => s.Items.Count > 0))
                 {
                     blocks.Add(new { type = "divider" });
-                    blocks.Add(new { type = "section", text = new { type = "mrkdwn", text = Cut(Sections(c, "*", "• "), 2900) } });
+                    blocks.Add(new { type = "section", text = new { type = "mrkdwn", text = Cut(Slack(Sections(c, "*", "• ")), 2900) } });
                 }
-                blocks.Add(new { type = "context", elements = new[] { new { type = "mrkdwn", text = Cut(c.Footer, 300) } } });
+                blocks.Add(new { type = "context", elements = new[] { new { type = "mrkdwn", text = Cut(Slack(c.Footer), 300) } } });
                 return new { text = c.Title, blocks };
             default:
                 var body = new List<object>

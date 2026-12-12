@@ -3,18 +3,7 @@ using Microsoft.Extensions.Logging;
 
 namespace RabbidLab.Updater;
 
-/// <summary>
-/// Rabbid Lab updating itself. The source (GitHub) says which version is newest, to every install:
-/// A newer one installs by itself once nobody has used the console for a couple of minutes; while
-/// someone is, it's offered, and installs when someone chooses Install now or once they've gone, so it never restarts
-/// under anyone. Installing downloads it from the source, makes sure it's exactly the file Rabbid Lab's release signature
-/// describes, and runs it quietly; the installer restarts the service as the new version. Never back to an older version,
-/// and a version that failed to install isn't tried again by itself for six hours. Where it can't install itself (in
-/// Docker), a newer version is only offered: it's updated with its new download (docker compose up -d --build).
-/// The engine knows nothing of the console around it: the source says what's offered and hands it over, and the host
-/// says which version is running, where files go, whether it can install itself and may do so by itself, and hears what
-/// it did.
-/// </summary>
+/// <summary>Self-update. A newer version from the source (GitHub) installs automatically once nobody has used the console for a couple of minutes; otherwise it is offered. It is verified against the release signature and installed silently. Never downgrades; a failed version waits 6 hours. In Docker it is only offered.</summary>
 public sealed class UpdateEngine(UpdateOptions options, IUpdateSource source, IUpdateHost host, IInstallerRunner runner, ILogger<UpdateEngine> log)
 {
     private readonly string current = host.Version;
@@ -49,7 +38,7 @@ public sealed class UpdateEngine(UpdateOptions options, IUpdateSource source, IU
         }
     }
 
-    /// <summary>Done when updating next moves to another step (downloading, installing, failed), for a page waiting to hear of it.</summary>
+    /// <summary>Completes when the update moves to another step (downloading, installing, failed), for a page waiting on it.</summary>
     public Task Stepped => Volatile.Read(ref stepped).Task;
 
     /// <summary>How long the installer has been running, while it is: every page counts from the same moment with it.</summary>
@@ -58,22 +47,13 @@ public sealed class UpdateEngine(UpdateOptions options, IUpdateSource source, IU
     /// <summary>Whether the last update started was someone choosing Install now, not installing by itself.</summary>
     public bool Chosen { get; private set; }
 
-    /// <summary>
-    /// The version this one replaced, when this is the first time it has run since updating itself ("earlier" when
-    /// that version isn't known, for an update from before version.txt was kept). Null otherwise.
-    /// </summary>
+    /// <summary>The version this one replaced, on the first run after updating itself ("earlier" if unknown, for an update from before version.txt existed). Null otherwise.</summary>
     public string? UpdatedFrom { get; } = Replaced(host.Folder, host.Version);
 
-    /// <summary>
-    /// Someone is using the console (a request from a signed-in person, other than the page's background polls). For
-    /// InUseFor, a new version is offered and waits: it never installs under anyone.
-    /// </summary>
+    /// <summary>Marks the console as in use (a request from a signed-in person, not background polling). For InUseFor a new version is only offered and waits.</summary>
     public void InUse() => Interlocked.Exchange(ref lastUsed, DateTime.UtcNow.Ticks);
 
-    /// <summary>
-    /// Whether anyone has used the console within InUseFor: a new version then waits. A session whose tab has gone (closed
-    /// without signing out) doesn't count, however long it has left: nobody is there to work under.
-    /// </summary>
+    /// <summary>True if anyone used the console within InUseFor; a new version then waits. A session whose tab is gone (closed without signing out) doesn't count.</summary>
     public bool InUseNow => DateTime.UtcNow.Ticks - Interlocked.Read(ref lastUsed) < options.InUseFor.Ticks;
 
     /// <summary>Whether a check a page asked for (Watch) is under way.</summary>
@@ -108,16 +88,10 @@ public sealed class UpdateEngine(UpdateOptions options, IUpdateSource source, IU
         }
     }
 
-    /// <summary>
-    /// Looks at what the source last offered: installs it, offers it or waits, as Decide says. Anything that looks while
-    /// an update is downloading is told how far it has got, at once.
-    /// </summary>
+    /// <summary>Acts on what the source last offered: install, offer or wait, per Decide. Callers during a download get its progress at once.</summary>
     public Task<UpdateState> TryNow(CancellationToken stop) => Attempt(stop, chosen: false);
 
-    /// <summary>
-    /// Check for updates (an administrator asking): asks the source straight away, unless anything asked it within
-    /// AskAgainAfter, then decides. While an update downloads or installs, it says how far that has got.
-    /// </summary>
+    /// <summary>Check for updates (an administrator asking): asks the source now, unless something asked within AskAgainAfter, then decides. During a download or install it returns the progress.</summary>
     public async Task<UpdateState> CheckNow(CancellationToken stop)
     {
         if (UnderWay)
@@ -131,13 +105,7 @@ public sealed class UpdateEngine(UpdateOptions options, IUpdateSource source, IU
         return await TryNow(stop);
     }
 
-    /// <summary>
-    /// A page is showing where updating stands (the sign-in page, before anyone signs in): opened, or asking again while
-    /// it stays open. When the last check-in is older than CheckWhenOpened (opened) or CheckWhileOpen, the source is asked
-    /// again in the background (one check at a time), and what it says is decided straight away: a newer version shows on
-    /// the page within moments, and installs by itself when nobody is using the console. A version offered while someone
-    /// was is installed as soon as a page asks after they have gone. Answers at once with what is known now.
-    /// </summary>
+    /// <summary>A page is showing update status (the sign-in page): opened, or polling while open. If the last check is older than CheckWhenOpened (opened) or CheckWhileOpen, the source is asked again in the background. Returns the current state immediately.</summary>
     public UpdateState Watch(bool opened)
     {
         var due = opened ? options.CheckWhenOpened : options.CheckWhileOpen;
@@ -172,10 +140,7 @@ public sealed class UpdateEngine(UpdateOptions options, IUpdateSource source, IU
         return State;
     }
 
-    /// <summary>
-    /// The same, answered once the check (the one it started, or one under way) is done, or an update is on its way, or
-    /// the wait is up: the sign-in page shows its form only once it's known nothing is about to install under it.
-    /// </summary>
+    /// <summary>Same, but returns once the check (the one it started, or one in progress) is done, an update is starting, or the wait is up. The sign-in page shows its form only once it knows nothing is about to install under it.</summary>
     public async Task<UpdateState> Watch(bool opened, TimeSpan wait, CancellationToken cancel)
     {
         Watch(opened);
@@ -187,11 +152,7 @@ public sealed class UpdateEngine(UpdateOptions options, IUpdateSource source, IU
         return State;
     }
 
-    /// <summary>
-    /// Install now: someone chose to install the newer version. It answers at once: the download and installation go on
-    /// in the background, and State shows how far they have got (the console polls it). Finished hears how it went:
-    /// installing, or why not. Chosen again while it is under way, it answers with where it is.
-    /// </summary>
+    /// <summary>Install now: returns at once while the download and install continue in the background; State shows progress (the console polls it). finished gets the outcome: installing, or why not. Called again while in progress, it returns the current state.</summary>
     public UpdateState InstallNow(Action<UpdateState>? finished = null)
     {
         lock (installLock)
@@ -238,7 +199,7 @@ public sealed class UpdateEngine(UpdateOptions options, IUpdateSource source, IU
         }
     }
 
-    /// <summary>Whether the offered version is newer than this one. A test build ("1.2.3-test") is older than the release 1.2.3.</summary>
+    /// <summary>True if the offered version is newer than this one. A test build ("1.2.3-test") is older than release 1.2.3.</summary>
     public static bool Newer(string? offered, string current)
     {
         var test = current.EndsWith("-test", StringComparison.Ordinal);
@@ -254,7 +215,7 @@ public sealed class UpdateEngine(UpdateOptions options, IUpdateSource source, IU
                 ? "This is a test build. No newer release is available." : "Rabbid Lab is up to date.");
         }
         var version = offer.Version;
-        // Docker: nothing installs here, so there's nothing to check the signature of; the new download is on the website.
+        // Docker: nothing installs here, so there is no signature to check. The new download is on the website.
         if (!host.CanInstall)
         {
             return Say(UpdateStatus.Available, version, $"Version {version} is available. To update in Docker, run docker compose up -d --build. Your data is preserved.");
@@ -273,8 +234,7 @@ public sealed class UpdateEngine(UpdateOptions options, IUpdateSource source, IU
         {
             return Installing(version);
         }
-        // Tried not long ago and still on the old version: it didn't install. Said with why before anything else, so the
-        // page doesn't offer it again as if nothing had happened. Install now tries again whenever it's clicked.
+        // Tried recently and still on the old version: the install failed. Report that with the reason first, so the page doesn't offer it again as if nothing happened. Install now retries whenever clicked.
         var tried = Path.Combine(updates, "last-try.txt");
         if (!chosen && File.Exists(tried) && File.ReadAllText(tried).Trim() == version && DateTime.UtcNow - File.GetLastWriteTimeUtc(tried) < options.RetryAfter)
         {
@@ -289,7 +249,7 @@ public sealed class UpdateEngine(UpdateOptions options, IUpdateSource source, IU
         {
             return Say(UpdateStatus.Available, version, $"Version {version} is ready to install. Installation takes about a minute, and Rabbid Lab is unavailable during that time.");
         }
-        // Someone is using the console: offered, never installed under anyone. Nobody has for a couple of minutes: installed.
+        // Someone is using the console: offer only, never install under them. Idle for a couple of minutes: install.
         if (!chosen && InUseNow)
         {
             return Say(UpdateStatus.Available, version, $"Version {version} is ready to install. It installs automatically when Rabbid Lab is not in use, or click Install now.");
@@ -322,8 +282,7 @@ public sealed class UpdateEngine(UpdateOptions options, IUpdateSource source, IU
         using var keep = held;
         var installer = held.Name;
         log.LogWarning("Updating Rabbid Lab from version {From} to {To}. The console will restart shortly.", current, version);
-        // Said a few seconds before Setup stops this service, so by the time nothing can be asked any more every open page
-        // has heard that installing began, and when: they all count from that moment.
+        // Announced a few seconds before Setup stops this service, so every open page has heard that installing began and when, and they all count from the same moment.
         installingVersion = version;
         installingAt = DateTime.UtcNow;
         State = Installing(version);
@@ -335,8 +294,7 @@ public sealed class UpdateEngine(UpdateOptions options, IUpdateSource source, IU
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            // Windows wouldn't run it: security software, most often (the runner says which, and how to allow it). Said in
-            // the service log, and in the installation log, as Setup would have, which Setup never got to write.
+            // Windows wouldn't run it: usually security software (the runner says which, and how to allow it). Written to the service log and to the install log, which Setup never got to write.
             var why = e is InstallerBlockedException ? e.Message : $"The installer could not be started ({e.Message.TrimEnd('.')}).";
             log.LogError(e, "Rabbid Lab {Version} could not be installed. {Why}", version, why);
             try
@@ -364,10 +322,7 @@ public sealed class UpdateEngine(UpdateOptions options, IUpdateSource source, IU
 
     private UpdateState Say(UpdateStatus status, string? available, string message) => new(current, available, status, message);
 
-    /// <summary>
-    /// Why the installation failed, from its log (update-version.log): the last FAILED line, which Setup writes when it stops,
-    /// and the engine when Windows wouldn't run Setup at all. Null if there's none.
-    /// </summary>
+    /// <summary>Why the install failed, from its log (update-version.log): the last FAILED line, written by Setup when it stops, or by the engine if Windows wouldn't run Setup. Null if none.</summary>
     private string? LogSaid(string version)
     {
         try

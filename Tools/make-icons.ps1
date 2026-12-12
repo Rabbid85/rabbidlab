@@ -1,5 +1,4 @@
-# Builds rabbidlab.ico and rabbidlab-dev.ico from favicon.svg and favicon-dev.svg.
-# Edge draws each SVG at 512 px; the sizes Windows asks for are scaled down from that.
+# Builds rabbidlab.ico and rabbidlab-dev.ico from favicon.svg and favicon-dev.svg. Edge renders each SVG at 512 px and the sizes Windows needs are scaled down from that.
 #   powershell -File Tools\make-icons.ps1
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing

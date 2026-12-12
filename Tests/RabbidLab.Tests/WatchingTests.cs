@@ -209,6 +209,30 @@ public sealed class WatchingTests : IDisposable
     }
 
     [Fact]
+    public async Task A_computer_sending_many_new_sightings_in_an_hour_is_counted_after_twenty_not_alerted_on_each()
+    {
+        var admin = await app.SignedIn();
+        var (pc, _) = await Computer(admin);
+        var mimikatz = Program(await admin.GetFromJsonAsync<JsonElement>("/api/devices/watch"), "Mimikatz").GetProperty("id").GetString();
+
+        for (var i = 0; i < Watching.MostAnHour + 5; i++)
+        {
+            (await pc.PostAsJsonAsync("/api/clients/seen", new { program = mimikatz, how = "started", path = $@"C:\Users\shop\Downloads\m{i}.exe", by = "inside", value = "mimikatz*" })).EnsureSuccessStatusCode();
+        }
+        var seen = (await admin.GetFromJsonAsync<JsonElement>("/api/devices/watch")).GetProperty("seen").EnumerateArray().ToList();
+        var fired = (await admin.GetFromJsonAsync<JsonElement>("/api/event-alerts")).GetProperty("fired").EnumerateArray().ToList();
+        app.Clock.Advance(TimeSpan.FromMinutes(61));
+        (await pc.PostAsJsonAsync("/api/clients/seen", new { program = mimikatz, how = "started", path = @"C:\Users\shop\Downloads\later.exe", by = "inside", value = "mimikatz*" })).EnsureSuccessStatusCode();
+        admin = await app.SignedIn(); // signed out after half an hour idle
+        var after = (await admin.GetFromJsonAsync<JsonElement>("/api/devices/watch")).GetProperty("seen").EnumerateArray().ToList();
+
+        Assert.Equal(Watching.MostAnHour, seen.Count);
+        Assert.Equal(6, seen.Max(s => s.GetProperty("times").GetInt32())); // the last new one, and the five after it
+        Assert.InRange(fired.Count, 1, Watching.MostAnHour);
+        Assert.Equal(Watching.MostAnHour + 1, after.Count);
+    }
+
+    [Fact]
     public async Task An_alert_that_names_a_program_takes_the_place_of_the_one_for_any_program()
     {
         var admin = await app.SignedIn();

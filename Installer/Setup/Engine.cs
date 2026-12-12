@@ -19,12 +19,7 @@ using Microsoft.Win32;
 
 namespace RabbidLab.Setup
 {
-    /// <summary>
-    /// Installs, upgrades and removes Rabbid Lab: the program, the certificate, console.json, the Windows
-    /// Firewall rule, the Windows service, the shortcuts the person asked for, and its entry in Settings > Apps.
-    /// Each step reports what it's doing; everything is also written to Setup\install.log.
-    /// </summary>
-    /// <summary>How to get Rabbid Lab's service past what stopped it: for the last page of Setup.</summary>
+    /// <summary>How to get the service past whatever blocked it, for Setup's last page.</summary>
     public sealed class StartFix
     {
         public string Title = "The Rabbid Lab service did not start";
@@ -57,7 +52,7 @@ namespace RabbidLab.Setup
     {
         public const string RuleName = Edition.Name;
 
-        /// <summary>The accepted Use at your own risk notice, next to the program, so an update with the same words doesn't ask again.</summary>
+        /// <summary>The accepted risk notice, saved next to the program so an update with the same text doesn't ask again.</summary>
         public const string NoticeFile = "RISK-NOTICE.txt";
         /// <summary>The rule for port 80 when the Windows HTTP service has it: its traffic comes in as System, not Rabbid Lab.</summary>
         public const string Port80RuleName = Edition.Name + " (port 80)";
@@ -70,7 +65,7 @@ namespace RabbidLab.Setup
         public static readonly string DataDir = Edition.DataDir;
         public static string Version => Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
 
-        /// <summary>What happened adding the name of their own to DNS (or taking it out), for the last page and the log. Null when not asked.</summary>
+        /// <summary>Result of adding or removing the DNS name, for the last page and the log. Null if not asked.</summary>
         public string DnsMessage { get; private set; }
 
         /// <summary>The alias Setup added (name|zone|domain controller|target), kept so removing everything takes it out.</summary>
@@ -82,7 +77,7 @@ namespace RabbidLab.Setup
         /// <summary>Removing: files Setup could not delete, for the last page. Null when it deleted them all.</summary>
         public string LeftoverMessage { get; private set; }
 
-        /// <summary>Removing: what became of the Rabbid Lab client on this computer, for the last page. Null when it wasn't this server's.</summary>
+        /// <summary>On removal: what happened to the local client, for the last page. Null if it wasn't this server's.</summary>
         public string ClientMessage { get; private set; }
 
         /// <summary>The log of what this Engine last did: Setup\install.log, or uninstall.log in the data folder.</summary>
@@ -91,10 +86,7 @@ namespace RabbidLab.Setup
         /// <summary>Setup's log of an installation.</summary>
         public static string InstallLog(string installDir) => Path.Combine(installDir, "Setup", "install.log");
 
-        /// <summary>
-        /// Why Setup won't install there, or null when it will: a folder that already has other files in it isn't
-        /// Rabbid Lab's to fill, or to delete when Rabbid Lab is removed.
-        /// </summary>
+        /// <summary>Why Setup won't install to this folder, or null if it will: it already holds other files.</summary>
         public static string FolderProblem(string installDir)
         {
             try
@@ -200,10 +192,7 @@ namespace RabbidLab.Setup
 #endif
         }
 
-        /// <summary>
-        /// Ends whatever else still runs from the install folder: the shortcut's opener, or a Setup window left open after
-        /// it started the service. Their files can't be replaced while they run, and the installation would fail on them.
-        /// </summary>
+        /// <summary>Kills anything else still running from the install folder (shortcut opener, an old Setup window) so its files can be replaced.</summary>
         private void EndOthers(string dir)
         {
             var root = Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
@@ -294,11 +283,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>
-        /// HTTPS: a certificate Setup makes (for the server's names, its IP addresses and their own name), trusted on
-        /// the server itself; or one already on the server. A certificate Setup made before is kept while it still
-        /// covers every name and has more than 30 days left.
-        /// </summary>
+        /// <summary>HTTPS cert: one Setup makes (server names, IPs, own name; trusted locally) or one already on the server. A Setup-made cert is reused while it covers every name and has over 30 days left.</summary>
         private void PrepareCertificate(Choices c)
         {
             if (c.CertificateSubject.Length > 0)
@@ -331,8 +316,7 @@ namespace RabbidLab.Setup
                     return;
                 }
 
-                // Computers running the client trust this console by its key, so a certificate made again for a new name or
-                // address keeps the key it had: a new key would cut every computer off until each one is connected again.
+                // Clients pin the console's key, so a reissued cert keeps the same key. A new key would cut every client off.
                 var had = mine.Where(x => x.HasPrivateKey).OrderByDescending(x => x.NotAfter).FirstOrDefault();
                 if (had != null)
                 {
@@ -418,10 +402,7 @@ namespace RabbidLab.Setup
             return names.All(covered.Contains) && ips.All(covered.Contains);
         }
 
-        /// <summary>
-        /// console.json next to the console: listen on every network card on the port, and which certificate. With
-        /// Redirect, also port 80, which only sends people on to that address.
-        /// </summary>
+        /// <summary>Writes console.json: listen on every NIC on the port, and which cert. With Redirect, also port 80.</summary>
         private void WriteConsoleJson(Choices c)
         {
             string Json(string s) => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
@@ -445,7 +426,7 @@ namespace RabbidLab.Setup
                 Run("netsh.exe", $"advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow protocol=TCP localport={ports} "
                     + $"program=\"{exe}\" profile=domain,private enable=yes description=\"Allows other computers to connect to the Rabbid Lab console.\"");
                 Log($"Windows Firewall allows inbound TCP port {ports} on domain and private networks.");
-                // Port 80 shared with the Windows HTTP service: the redirect's requests arrive through it, not Rabbid Lab's program.
+                // Port 80 is shared through HTTP.sys: the redirect's requests arrive through it.
                 if (c.Redirect && c.Port != 80 && PortUser(80) == HttpSys)
                 {
                     Run("netsh.exe", $"advfirewall firewall add rule name=\"{Port80RuleName}\" dir=in action=allow protocol=TCP localport=80 "
@@ -593,10 +574,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>
-        /// Who else has the port: a service's display name, or a program's name. Null when the port is free or Rabbid Lab
-        /// itself has it. Found by binding to it, then asking Windows which process listens there.
-        /// </summary>
+        /// <summary>Who holds the port: a service's display name or a process name. Null if it is free or Rabbid Lab's own.</summary>
         public static string PortUser(int port)
         {
             var dual = Socket.OSSupportsIPv6;
@@ -642,13 +620,7 @@ namespace RabbidLab.Setup
             return "another program";
         }
 
-        /// <summary>
-        /// Why Windows would not start the service, and how to fix it. "Access is denied" means Windows would not run the
-        /// program: what blocked it is looked for in what Microsoft Defender, AppLocker and Windows Defender Application Control
-        /// recorded in the last 15 minutes (written to the log too). Nothing recorded there is most likely other security
-        /// software, such as endpoint protection, which keeps its own records. Excluded: Setup has just excluded it from
-        /// Microsoft Defender's attack surface reduction rules on this computer, and that wasn't enough.
-        /// </summary>
+        /// <summary>Why the service won't start and how to fix it. "Access is denied" means blocked: checks Defender, AppLocker and WDAC events from the last 15 minutes. No events usually means other security software. excluded: the ASR exclusion was already tried.</summary>
         private StartFix StartProblem(System.ComponentModel.Win32Exception w, string exe, bool excluded)
         {
             if (w.NativeErrorCode != 5)
@@ -665,7 +637,7 @@ namespace RabbidLab.Setup
             var rule = said == null ? null : System.Text.RegularExpressions.Regex.Match(said, @"\bID:\s*([0-9A-Fa-f-]{36})").Groups[1].Value;
             var (managedBy, localCounts) = DefenderManagement();
             Log($"Microsoft Defender attack surface reduction is managed by {managedBy ?? "this computer"}; exclusions made on the server {(localCounts ? "count" : "do not count")}.");
-            // The program's hash only goes on the pages that show it. Reading it after an attack surface reduction block counts as another block.
+            // Only hash the exe for pages that show it: reading it after an ASR block counts as another block.
             var kind = source ?? "unknown";
             return Fix(kind, rule, exe, kind == "asr" ? null : Hash(exe), managedBy, localCounts, null, excluded);
         }
@@ -690,10 +662,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>
-        /// Who sets this computer's attack surface reduction rules ("Intune", "Group Policy", or null for the server itself), and
-        /// whether exclusions made on the server still count (not when the policy turns off local merging).
-        /// </summary>
+        /// <summary>Who manages this computer's ASR rules (Intune, Group Policy, or null for local), and whether local exclusions still apply.</summary>
         private static (string By, bool LocalCounts) DefenderManagement()
         {
             string by = null;
@@ -742,11 +711,7 @@ namespace RabbidLab.Setup
         private const string StartIt = "open " + Edition.Name + " from the Start menu, or run Start-Service " + Edition.Id + " in PowerShell.";
         private const string AdminShell = "Run in PowerShell as administrator";
 
-        /// <summary>
-        /// The fix, by what blocked it: Microsoft Defender's attack surface reduction (asr), its antivirus (defender), AppLocker,
-        /// Windows Defender Application Control (wdac), a crash after starting (stopped), no answer (silent), a refused
-        /// exclusion (notallowed), something that recorded nothing (unknown), or another error.
-        /// </summary>
+        /// <summary>Picks the fix by what blocked it: asr, defender, applocker, wdac, stopped, silent, notallowed, unknown, or another error.</summary>
         public static StartFix Fix(string source, string rule, string exe, string hash, string managedBy, bool localCounts, string error = null, bool excluded = false)
         {
             var fix = new StartFix();
@@ -897,10 +862,7 @@ namespace RabbidLab.Setup
             return fix;
         }
 
-        /// <summary>
-        /// Allow in Microsoft Defender: excludes Rabbid Lab from the attack surface reduction rules on this computer (the
-        /// person chose to), and starts it. Still blocked: a ServiceStartException with the steps for where Defender is managed.
-        /// </summary>
+        /// <summary>Allow in Microsoft Defender: adds the ASR exclusion and starts the service. Still blocked throws ServiceStartException with the steps.</summary>
         public void AllowAndStart(Choices c)
         {
 #if PREVIEW
@@ -937,7 +899,7 @@ namespace RabbidLab.Setup
         /// <summary>Set once Allow in Microsoft Defender has added the exclusion.</summary>
         private bool allowed;
 
-        /// <summary>Excludes the Rabbid Lab folder and its Updates folder from the attack surface reduction rules on this computer.</summary>
+        /// <summary>Adds ASR exclusions for the program folder and its Updates folder.</summary>
         private void AddExclusions(string installDir)
         {
             var paths = ExclusionPaths(installDir);
@@ -946,10 +908,7 @@ namespace RabbidLab.Setup
             Log($"Excluded {string.Join(" and ", paths)} from the attack surface reduction rules of Microsoft Defender on this computer.");
         }
 
-        /// <summary>
-        /// Allow in Microsoft Defender before the service first starts, so it's never blocked. Waits for Defender to report
-        /// the exclusion in effect (event 5007): starting a moment before that gets it blocked anyway.
-        /// </summary>
+        /// <summary>Adds the ASR exclusion before the first start and waits for Defender event 5007. Starting sooner still gets blocked.</summary>
         private void AllowBeforeStarting(string installDir)
         {
             var since = DateTime.UtcNow;
@@ -980,11 +939,7 @@ namespace RabbidLab.Setup
         }
 #endif
 
-        /// <summary>
-        /// Whether Defender would block a new Rabbid Lab: this computer has attack surface reduction rules (from Intune, Group
-        /// Policy or set here), exclusions made here count, and the folder isn't excluded yet. The rules themselves can't
-        /// always be read (Intune's aren't shown), so having any is enough: the exclusion only touches those rules.
-        /// </summary>
+        /// <summary>True if ASR would block a fresh install: rules exist (Intune, GPO or local), local exclusions apply, and the folder isn't excluded yet.</summary>
         public static bool DefenderWouldBlock(string installDir)
         {
             var (managedBy, localCounts) = DefenderManagement();
@@ -1067,10 +1022,10 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>What Allow in Microsoft Defender excludes: the program folder (the service, Setup's copy, the shortcuts) and where updates download.</summary>
+        /// <summary>What the Defender exclusion covers: the program folder and the Updates folder.</summary>
         public static string[] ExclusionPaths(string installDir) => new[] { installDir.TrimEnd('\\'), Path.Combine(DataDir, "Updates") };
 
-        /// <summary>Takes out the attack surface reduction exclusions that Allow in Microsoft Defender adds (and the single-program one earlier builds added).</summary>
+        /// <summary>Removes the ASR exclusions Setup added, and the single-exe one older builds added.</summary>
         public static void RemoveExclusions(string installDir)
         {
             var paths = ExclusionPaths(installDir).Concat(new[] { Path.Combine(installDir, "RabbidLab.Server.exe") });
@@ -1122,7 +1077,7 @@ namespace RabbidLab.Setup
             var server = Path.Combine(c.InstallDir, "RabbidLab.Server.exe");
 
             RemoveShortcuts();
-            // One shortcut, named for the product: it checks the service is answering, starts it if not, and opens the console.
+            // One Start menu shortcut: checks the service, starts it if needed, opens the console.
             if (c.StartMenu)
             {
                 WriteLink(Edition.StartMenuShortcut, server, $"--open {c.LocalUrl}", icon, $"Open {Edition.Name}");
@@ -1133,12 +1088,11 @@ namespace RabbidLab.Setup
                 WriteLink(Edition.DesktopShortcut, server, $"--open {c.LocalUrl}", icon, $"Open {Edition.Name}");
                 Log("Created a desktop shortcut.");
             }
-            // The shortcuts' icon is the program's, at the same path as before: without this, Explorer keeps showing the
-            // icon it cached for that path, the old version's, after an update that changed it.
+            // Tell Explorer the icon changed, or it keeps showing the old version's cached icon.
             SHChangeNotify(ShcneAssocChanged, 0, IntPtr.Zero, IntPtr.Zero);
         }
 
-        /// <summary>Takes away the shortcuts, and what older versions made: a Start menu folder of four, and a .url on the desktop.</summary>
+        /// <summary>Removes the shortcuts, and what older versions made (Start menu folder, desktop .url).</summary>
         private static void RemoveShortcuts()
         {
             if (Directory.Exists(Edition.OldStartMenuDir))
@@ -1182,11 +1136,7 @@ namespace RabbidLab.Setup
             link.Save();
         }
 
-        /// <summary>Settings > Apps, and the answers for next time.</summary>
-        /// <summary>
-        /// The name of their own into the domain's DNS, as an alias of this computer. If it can't, Setup carries on and
-        /// says so at the end: Rabbid Lab works by the server's own name meanwhile.
-        /// </summary>
+        /// <summary>Adds the console's own name to DNS as a CNAME to this computer. On failure Setup carries on and reports it at the end.</summary>
         private void AddToDns(Choices c)
         {
             var name = c.ExtraFullName.ToLowerInvariant();
@@ -1206,10 +1156,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>
-        /// When the name of their own has changed (or gone) since Setup added the old one to DNS, takes the old alias out,
-        /// so it doesn't lead here for ever. Only the one Setup added, and only while it still points at this computer.
-        /// </summary>
+        /// <summary>If the console name changed since Setup added the old CNAME, remove the old one. Only if Setup added it and it still points here.</summary>
         private void ReplaceOldAlias(Choices c)
         {
             string saved;
@@ -1297,12 +1244,7 @@ namespace RabbidLab.Setup
 
         // --- Removing --------------------------------------------------------------------------------------
 
-        /// <summary>
-        /// Removes Rabbid Lab: the service, program, firewall rule, the certificate Setup made (and its private
-        /// key), the shortcuts and its entries in Settings > Apps and the registry. With everything, also its
-        /// settings, saved logins and encryption keys (%ProgramData%\Rabbid Lab), its Event Log registrations,
-        /// Setup's logs and leftover temporary copies: nothing of it is left on the server.
-        /// </summary>
+        /// <summary>Uninstall: service, files, firewall rule, Setup's cert and key, shortcuts, Apps and registry entries. With everything: also data (%ProgramData%\Rabbid Lab), Event Log sources, logs and temp copies.</summary>
         public void Uninstall(bool everything)
         {
 #if PREVIEW
@@ -1421,8 +1363,7 @@ namespace RabbidLab.Setup
             Step("Removing program files", 0.55);
             if (Directory.Exists(dir))
             {
-                // Setup's own copy is in that folder, and Windows won't delete a running program, but it will
-                // move one. It goes to the temporary folder and deletes itself there once it closes.
+                // Setup runs from that folder. Windows won't delete a running exe but will move it: move to temp, delete after exit.
                 var self = Assembly.GetExecutingAssembly().Location;
                 if (self.StartsWith(Path.GetFullPath(dir).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) && File.Exists(self))
                 {
@@ -1457,8 +1398,7 @@ namespace RabbidLab.Setup
                 }
 
                 Step("Removing event log sources and temporary files", 0.92);
-                // The Windows Event Log registrations the console made for its messages (the entries already
-                // written stay in the log, as Windows keeps them).
+                // Remove the console's Event Log sources. Entries already written stay in the log.
                 foreach (var source in Edition.Dev ? new[] { Edition.Name } : new[] { "RabbidLab.Server", "Rabbid Lab", "RabbidLab" })
                 {
                     Registry.LocalMachine.DeleteSubKeyTree(@"SYSTEM\CurrentControlSet\Services\EventLog\Application\" + source, throwOnMissingSubKey: false);
@@ -1486,10 +1426,7 @@ namespace RabbidLab.Setup
             Step("Completed", 1);
         }
 
-        /// <summary>
-        /// The program folder. All of it when the program is in it; otherwise only the files Setup put there, so a folder
-        /// that holds other things keeps them. Files that will not go are reported, and removing carries on.
-        /// </summary>
+        /// <summary>Removes the program folder: all of it if the program is in it, otherwise only the files Setup put there. Files that won't delete are reported.</summary>
         private void RemoveProgramFiles(string dir)
         {
             try
@@ -1546,10 +1483,7 @@ namespace RabbidLab.Setup
         }
 #endif
 
-        /// <summary>
-        /// The aliases the console added in DNS for addresses added in Settings (console-names.json in the data folder):
-        /// each taken out only while it still points here, as the person removing Rabbid Lab.
-        /// </summary>
+        /// <summary>Removes the DNS aliases the console added for extra addresses (console-names.json), each only if it still points here.</summary>
         private void RemoveConsoleAliases()
         {
             var path = Path.Combine(Edition.DataDir, "console-names.json");
@@ -1626,8 +1560,7 @@ namespace RabbidLab.Setup
                     }
                     my.Remove(cert);
                 }
-                // From 1.1.150 the console keeps those as files in the data folder (ConsoleCertificates.cs): its certificate
-                // authority for added addresses and the self-signed certificate for the rest, both trusted here.
+                // From 1.1.150 the console's CA and self-signed cert are files in the data folder (ConsoleCertificates.cs), both trusted here.
                 foreach (var file in new[] { "console-ca.cer", "console-names-local.cer" })
                 {
                     try

@@ -4,12 +4,7 @@ using System.Text;
 
 namespace RabbidLab.Updater;
 
-/// <summary>
-/// Rabbid Lab's release key. Every release is signed with it on the publisher's own PC (Tools/ReleaseSign); the private
-/// key is never on GitHub or on any machine Rabbid Lab runs on. Rabbid Lab installs an update only when its signature
-/// verifies against this public key, so control of the GitHub account is not enough to make installs run anything. Setup
-/// checks the same signature (SetupUpdate.ReleaseKey; a test checks the two keys match).
-/// </summary>
+/// <summary>The release public key. Every release is signed on the publisher's own PC (Tools/ReleaseSign). An update installs only if its signature verifies against this key, so control of the GitHub account isn't enough. Setup checks the same key (SetupUpdate.ReleaseKey).</summary>
 public static class Release
 {
     public const string ReleaseKey = """
@@ -26,10 +21,7 @@ public static class Release
         -----END PUBLIC KEY-----
         """;
 
-    /// <summary>
-    /// What a release signature covers: the product, the version, and the installer's SHA-256 and size. The product is in
-    /// it so that no other product's signature, made with the same key, could pass for a Rabbid Lab release.
-    /// </summary>
+    /// <summary>What a release signature covers: product, version, installer SHA-256 and size. The product is included so another product's signature from the same key can't pass as a Rabbid Lab release.</summary>
     public static byte[] Message(string version, string sha256, long size, string product = "Rabbid Lab") =>
         Encoding.UTF8.GetBytes($"{product} release\n{version}\n{sha256.ToLowerInvariant()}\n{size.ToString(CultureInfo.InvariantCulture)}");
 

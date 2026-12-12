@@ -16,13 +16,7 @@ internal enum Unlocked
     Offline,
 }
 
-/// <summary>
-/// Whether this client may be uninstalled. Once it has joined a server, uninstalling is locked. Three things unlock it:
-/// an admin allows it in Rabbid Lab (Devices), for an hour at a time; the computer's uninstall code is typed here, for
-/// an hour, with no server needed (UninstallCode); or the server hasn't been reached for as many days as the server
-/// said (30 unless it's turned off there). The service writes the outcome to the registry, where the installer reads it
-/// and refuses an uninstall that isn't allowed. A client with no server isn't locked.
-/// </summary>
+/// <summary>Uninstall lock. Locked once joined. Unlocked for an hour by an admin in Devices or by the uninstall code (UninstallCode), or by the offline limit (30 days by default). Written to the registry, where the MSI checks it.</summary>
 internal static class Removal
 {
     private const string Yes = "yes";
@@ -48,10 +42,7 @@ internal static class Removal
     public static DateTime? Parse(string? text) =>
         DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) ? at.ToUniversalTime() : (DateTime?) null;
 
-    /// <summary>
-    /// Run by the service every round, with whether this computer belongs to a server and until when the server allowed
-    /// uninstalling. Writes what the installer reads, and says why it's allowed, or that it's locked.
-    /// </summary>
+    /// <summary>Called every round with whether the computer is joined and until when the server allows uninstall. Writes what the MSI reads; returns why it is allowed, or locked.</summary>
     public static Unlocked Apply(bool joined, DateTime? until)
     {
         using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
@@ -85,10 +76,7 @@ internal static class Removal
         return why;
     }
 
-    /// <summary>
-    /// The server answered a check-in: when, the check for this computer's uninstall code, and after how many days
-    /// without the server the lock lets go. Only what changed is written.
-    /// </summary>
+    /// <summary>Check-in answered: store the time, the uninstall-code check value and the offline limit. Writes only what changed.</summary>
     public static void Reached(string? check, int? offlineDays)
     {
         using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
@@ -126,10 +114,7 @@ internal static class Removal
         }
     }
 
-    /// <summary>
-    /// The uninstall code, typed on this computer by an administrator: when it's right, uninstalling is allowed for an
-    /// hour from now, and that it was used is kept for the server. Until when, or null for a wrong code.
-    /// </summary>
+    /// <summary>Uninstall code typed by a local admin: if right, uninstall is allowed for an hour and its use is recorded for the server. Returns until when, or null if wrong.</summary>
     public static DateTime? UnlockWith(string typed)
     {
         using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
@@ -166,7 +151,7 @@ internal static class Removal
         return null;
     }
 
-    /// <summary>Starts the uninstall: quietly when the server ordered it, with Windows' own prompts from the window. False when it couldn't start.</summary>
+    /// <summary>Starts the uninstall: quiet when the server ordered it, with Windows prompts from the window. False if it couldn't start.</summary>
     public static bool Uninstall(bool quiet)
     {
         if (ProductCode() is not { } code)

@@ -28,11 +28,7 @@ internal sealed class PipeAnswer
     [DataMember(Name = "error", EmitDefaultValue = false)] public string? Error { get; set; }
 }
 
-/// <summary>
-/// The tray icon (run as whoever is signed in) and the service (SYSTEM) talking on this computer: only the service holds
-/// the computer's identity, so Check in now and Ask IT for help go through it. The pipe is open to people signed in here
-/// and closed to the network. One message each way, its length first; 48 MB at most (the pictures of the screens).
-/// </summary>
+/// <summary>Named pipe between the tray (user) and the service (SYSTEM). Only the service has the computer's identity, so Check in now and Ask IT for help go through it. Local users only, not the network. One length-prefixed message each way, 48 MB max.</summary>
 internal static class Pipe
 {
     public const string Name = "RabbidLab.Client";
@@ -64,7 +60,7 @@ internal static class Pipe
         }
     }
 
-    // --- The service's side ---------------------------------------------------------------------------------------------
+    // --- Service side ---
 
     public static async Task Listen(CancellationToken stop)
     {
@@ -112,8 +108,7 @@ internal static class Pipe
             PipeAnswer answer;
             try
             {
-                // A program that connects and then says nothing is hung up on. Four of them held every place on the pipe,
-                // and nobody signed in could check in now or ask for help for as long as they stayed.
+                // Drop a client that connects and sends nothing. Four of those used every pipe instance and blocked Check in now and Ask IT for help.
                 PipeAsk? ask;
                 using (new Timer(_ => HangUp(pipe), null, AskWithin, Timeout.InfiniteTimeSpan))
                 {
@@ -139,7 +134,7 @@ internal static class Pipe
             }
             catch (Exception e) when (e is IOException or SerializationException or InvalidDataException or InvalidOperationException)
             {
-                // Not a message, or nothing came and it was hung up on (a pipe that was disconnected says so as an invalid operation).
+                // Not a valid message, or it timed out (a disconnected pipe throws InvalidOperation).
                 answer = new PipeAnswer { Error = "The request didn't come through. Try again." };
             }
             try
@@ -166,8 +161,7 @@ internal static class Pipe
         }
     }
 
-    // Whether whoever is at the other end is an administrator of this computer with Windows' say-so (elevated): asked of
-    // Windows about the program that connected, never taken from what it sent.
+    // True if the caller is an elevated local admin. Asked of Windows about the connecting process, never taken from the message.
     private static bool Administrator(NamedPipeServerStream pipe)
     {
         var admin = false;
@@ -243,7 +237,7 @@ internal static class Pipe
 
     private static string Cut(string text) => text.Length > 60 ? text.Substring(0, 57) + "…" : text;
 
-    // --- The tray icon's side -------------------------------------------------------------------------------------------
+    // --- Tray side ---
 
     /// <summary>Asks the service and waits for its answer; an answer with an error when the service isn't there.</summary>
     public static PipeAnswer Ask(PipeAsk ask, TimeSpan wait)
@@ -253,13 +247,12 @@ internal static class Pipe
         {
             using var pipe = new NamedPipeClientStream(".", Name, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
             pipe.Connect(3000);
-            // Only the service's own pipe is told anything. One another program made first, while the service was away for
-            // an update say, would be handed the request and the pictures of the screen with it.
+            // Only talk to the service's own pipe. A pipe another program created first (say during an update) would get the request and the screen pictures.
             if (!Services(pipe))
             {
                 return none;
             }
-            // A pipe can't time out a read (setting ReadTimeout throws): the talk runs on its own, and closing the pipe ends it.
+            // A pipe read can't time out (ReadTimeout throws), so the exchange runs as a task and closing the pipe ends it.
             var talk = Task.Run(() =>
             {
                 Write(pipe, ask);
@@ -281,8 +274,7 @@ internal static class Pipe
         }
     }
 
-    // Whether SYSTEM or the Administrators group owns the pipe, as the service's does: a program run by whoever is
-    // signed in can't make one that either owns.
+    // True if SYSTEM or Administrators owns the pipe. A program run by a normal user can't create one they own.
     private static bool Services(PipeStream pipe)
     {
         try
@@ -296,7 +288,7 @@ internal static class Pipe
         }
     }
 
-    // --- Messages: a length, then the JSON -------------------------------------------------------------------------------
+    // --- Messages: length, then JSON ---
 
     private static void Write<T>(Stream pipe, T message)
     {

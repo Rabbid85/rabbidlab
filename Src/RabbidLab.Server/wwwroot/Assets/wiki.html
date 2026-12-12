@@ -126,7 +126,7 @@
   </ul>
   <p><b>Verify your identity.</b> Before a job runs, or a script or workflow is saved, you are asked for a code from your authenticator app, or for your password if MFA is not set up. You are asked again after 10 minutes. To run a job on more than 10 computers, you also enter the number of computers.</p>
   <p><b>Permissions.</b> Four permissions under Devices in <a href="#settings/people">Roles and people</a> control this: Restart, wake and update computers; Run scripts; Manage scripts; and Manage workflows. Manage scripts allows running any code on every computer, so assign it to as few people as possible. Every run is recorded in the activity log with who ran it and the script's SHA-256 hash.</p>
-  <p class="tip">To block scripts and actions on specific computers, set <b>Allow scripts and actions</b> to Disabled in the Group Policy template. Their jobs then show as Rejected. Computers need client 1.1.168 or later to run jobs.</p>
+  <p class="tip">To block scripts and actions on specific computers, set <b>Allow scripts and actions</b> to Disabled in the Group Policy template. Their jobs then show as Rejected, and the live tools that run or change something (the PowerShell prompt, ending processes, services, and changes to files and the registry) are refused. Reading still works. Computers need client 1.1.168 or later to run jobs, and 1.1.528 or later for the live tools to follow the setting.</p>
 </article>
 
 <article data-key="workflows" data-group="Computers" data-title="Workflows">

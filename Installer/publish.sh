@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
-# Releases Rabbid Lab on GitHub:
-#   1. tags the version (v1.2.3) and pushes the tag,
-#   2. builds the installer and uninstaller here, on this PC (Installer/build.ps1),
-#   3. adds the release signature (Tools/ReleaseSign, with the release key on this PC) and writes release.json,
-#   4. makes the Docker download and creates the GitHub release with all of it attached.
-#   bash Installer/publish.sh            release what main holds
-# Nothing is built on GitHub: there is no workflow, and GitHub only holds the code and the releases.
-# Needs gh, signed in (gh auth login).
+# Releases Rabbid Lab on GitHub from this PC: tag and push (v1.2.3), build (Installer/build.ps1), sign (Tools/ReleaseSign) and write release.json, make the Docker zip, create the release.
+#   bash Installer/publish.sh   release what main holds
+# Nothing builds on GitHub. Needs gh signed in (gh auth login).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . Installer/release-lib.sh

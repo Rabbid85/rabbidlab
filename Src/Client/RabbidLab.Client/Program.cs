@@ -5,12 +5,7 @@ using System.Windows.Forms;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// One program, run several ways: --service is the RabbidLabClient service, which joins the server and checks in every
-/// minute; --check-in does one round in a console and says how it went, for trying it out (as an administrator);
-/// --join saves a server's address as an administrator (the Connect window runs it); with nothing it's the tray icon
-/// for whoever is signed in to Windows. Anything else is an error: no link or web page starts it.
-/// </summary>
+/// <summary>One exe, several modes: --service (the RabbidLabClient service), --check-in (one round in a console, for testing, as admin), --join (save the server address, as admin), no args (tray icon). Anything else is an error.</summary>
 internal static class Program
 {
     [STAThread]
@@ -18,8 +13,7 @@ internal static class Program
     {
         if (args.Length == 0 || (args.Length == 1 && args[0] == "--tray"))
         {
-            // Quiet (Group Policy only, the Rabbid Lab template): no icon at sign-in. Opened from the Start menu, it still shows, and so
-            // does a window an update just closed (Tray.Kept).
+            // Quiet (Group Policy only): no tray icon at sign-in. Still shows when opened from the Start menu or reopened after an update (Tray.Kept).
             if (args.Length == 1 && Tray.Kept(take: false) is null && Settings.Read().Quiet)
             {
                 return 0;
@@ -38,8 +32,7 @@ internal static class Program
                     }
                     return 0;
                 }
-                // Started as the icon while another is there. That one may be on its way out (an update replaced it and it
-                // started this one), so its place is waited for, for a few seconds.
+                // Another tray instance is running. It may be exiting after an update, so wait a few seconds for it.
                 try
                 {
                     if (!one.WaitOne(TimeSpan.FromSeconds(8)))
@@ -57,7 +50,7 @@ internal static class Program
             Application.Run(new Tray(open: args.Length == 0));
             return 0;
         }
-        // Started by the service in a signed-in person's session (Screenshot.cs): a picture of one screen, and the note after.
+        // Started by the service in a user's session (Screenshot.cs): capture one screen, then show the note.
         if (args.Length == 3 && args[0] == "--screenshot")
         {
             return Screenshot.Take(args[1], args[2]);
@@ -91,7 +84,7 @@ internal static class Program
         }
         if (args.Length == 1 && args[0] == "--unblock")
         {
-            // Unblock as an administrator, after a day without the server. The client's window starts this as an administrator.
+            // Unblock as a local admin after a day without the server. The client window launches this elevated.
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             return BlockedWindow.RunAsAdministrator();

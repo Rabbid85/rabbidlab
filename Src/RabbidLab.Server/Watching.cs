@@ -127,6 +127,7 @@ public sealed partial class Watching
     public const int Kept = 2000; // sightings, the oldest go first
     public const int Days = 180;
     public static readonly TimeSpan Same = TimeSpan.FromMinutes(2);
+    public const int MostAnHour = 20; // new sightings from one computer
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly JsonFile<WatchFile> file;
@@ -351,6 +352,14 @@ public sealed partial class Watching
                 again.Blocked |= form.Blocked;
                 file.Save(f);
                 return (again, program, false);
+            }
+            // A computer that reports more than this in an hour (its client taken over, say) is counted on its last one, not alerted on again, and can't push the other computers' sightings out of the list.
+            if (f.Seen.Where(s => s.Client == c.Id && Now - s.Last < TimeSpan.FromHours(1)).ToList() is { Count: >= MostAnHour } lately)
+            {
+                var last = lately[^1];
+                (last.Last, last.Times) = (Now, last.Times + 1);
+                file.Save(f);
+                return (last, program, false);
             }
             // When the client saw it; a clock that is ahead, or one sent long after, is this server's now.
             var at = DateTime.TryParse(form.At, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var said)

@@ -76,13 +76,7 @@ internal sealed class SeenAnswer
     [DataMember(Name = "known")] public bool Known { get; set; }
 }
 
-/// <summary>
-/// Looks for the server's watched programs on this computer: as a program starts (and what is already running when the
-/// list comes), as one is installed, and as a file arrives on a disk (WatchArrivals). A program is recognised by its file
-/// name, the names and publisher in the file, text inside it, its hash or its command line, so a copy under another
-/// name is still seen. A match is ended when the list says so, and told to the server at once, or as soon as it can be
-/// reached. With no list, or nothing on it, nothing here runs.
-/// </summary>
+/// <summary>Watches for the server's watched programs at process start, install and file arrival (WatchArrivals). Matched by file name, version info, publisher, text, hash or command line. A match is ended if the list says so, and reported.</summary>
 internal static class Watch
 {
     public const string Started = "started";
@@ -171,10 +165,7 @@ internal static class Watch
         }
     }
 
-    /// <summary>
-    /// The service's part: takes up the list kept from last time, then runs what the list in force needs until the service
-    /// stops. Each watcher is on its own thread and starts again a minute after anything it can't get past.
-    /// </summary>
+    /// <summary>Service side: load the saved list, then run the watchers the list needs until the service stops. Each watcher has its own thread and restarts a minute after a failure.</summary>
     public static async Task Listen(CancellationToken stop)
     {
         try
@@ -202,7 +193,7 @@ internal static class Watch
         await Send(stop).ConfigureAwait(false);
     }
 
-    // Runs one watcher until the service stops. What it can't get past is told to the server once, and it starts again in a minute.
+    // Runs one watcher until the service stops. A failure is reported once and the watcher restarts in a minute.
     private static void Keep(string name, Action<CancellationToken> work, CancellationToken stop)
     {
         while (!stop.IsCancellationRequested)
@@ -231,7 +222,7 @@ internal static class Watch
         }
     }
 
-    // --- Programs as they start ---------------------------------------------------------------------------------------
+    // --- Process starts ---
 
     private sealed class StartSeen
     {
@@ -243,8 +234,7 @@ internal static class Watch
 
     private static readonly BlockingCollection<StartSeen> StartQueue = new(new ConcurrentQueue<StartSeen>(), 4000);
 
-    // Windows says each time a program starts (Win32_ProcessStartTrace, for administrators and SYSTEM). While no program
-    // on the list is seen as it starts, Windows isn't asked.
+    // Win32_ProcessStartTrace events (admin and SYSTEM only). Not subscribed while no listed program is matched at start.
     private static void Starts(CancellationToken stop)
     {
         ManagementEventWatcher? watcher = null;
@@ -335,7 +325,7 @@ internal static class Watch
     private static readonly string Mine = Process.GetCurrentProcess().MainModule?.FileName ?? "";
     private static readonly HashSet<string> Needed = new(StringComparer.OrdinalIgnoreCase) { "csrss.exe", "wininit.exe", "smss.exe", "services.exe", "lsass.exe", "winlogon.exe" };
 
-    // One program that started: its file and command line are held against every program on the list seen as it starts.
+    // One started process: check its file and command line against every start-matched program on the list.
     private static void Check(StartSeen seen)
     {
         var now = plan;
@@ -524,12 +514,11 @@ internal static class Watch
         }
     }
 
-    // --- Programs as they are installed ------------------------------------------------------------------------------
+    // --- Installs ---
 
     private const string Uninstall = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
 
-    // What Windows lists under Installed apps, for every user: looked at when the list comes, whenever the list for all
-    // users changes, and every five minutes for the ones a single user installed. Each is told once, until it is gone.
+    // Installed apps for all users: checked when the list arrives, when the machine-wide Uninstall key changes, and every 5 minutes for per-user installs. Each is reported once until it is gone.
     private static void Installs(CancellationToken stop)
     {
         using var changed = new AutoResetEvent(false);
@@ -652,13 +641,13 @@ internal static class Watch
         }
     }
 
-    // --- Telling the server -------------------------------------------------------------------------------------------
+    // --- Reporting to the server ---
 
     private static readonly List<SeenReport> Waiting = new();
     private static readonly Dictionary<string, DateTime> Said = new(StringComparer.OrdinalIgnoreCase); // program|how|where -> when it was last told
     private static readonly SemaphoreSlim Nudge = new(0);
 
-    /// <summary>A sighting to tell the server. The same one again within a minute is not told twice. Kept on disk until the server has it.</summary>
+    /// <summary>Queues a sighting for the server. A repeat within a minute is dropped. Kept on disk until the server has it.</summary>
     internal static void Report(SeenReport report)
     {
         var key = $"{report.Program}|{report.How}|{report.Path}";

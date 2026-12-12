@@ -14,7 +14,9 @@ public static class NetBlocks
     /// <summary>Whether a client is new enough to block its network.</summary>
     public static bool Can(Client c) => Version.TryParse(c.Version, out var has) && has >= Version.Parse(Since);
 
-    public static bool ThisServer(Client c) => string.Equals(c.Computer, Environment.MachineName, StringComparison.OrdinalIgnoreCase);
+    /// <summary>The client on this server: its name, and it checks in from this computer. Not by name alone, or any computer could say the name and never be blocked.</summary>
+    public static bool ThisServer(Client c) => string.Equals(c.Computer, Environment.MachineName, StringComparison.OrdinalIgnoreCase)
+        && System.Net.IPAddress.TryParse(c.Address, out var from) && Addresses.OnServer(from);
 
     /// <summary>What the Devices list shows of it: null when the computer is not blocked.</summary>
     public static object? View(Client c) => c.Blocked is null ? null : new

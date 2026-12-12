@@ -8,10 +8,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// Where the server is. Group Policy first (Software\Policies\Rabbid Lab\Client, from the Rabbid Lab template), then what
-/// the MSI or Connect was given (SERVER and FINGERPRINT, kept in Software\Rabbid Lab\Client).
-/// </summary>
+/// <summary>Where the server is: Group Policy first (Software\Policies\Rabbid Lab\Client), then what the MSI or Connect saved (SERVER and FINGERPRINT in Software\Rabbid Lab\Client).</summary>
 internal sealed class Settings
 {
     public const string PolicyKey = @"SOFTWARE\Policies\Rabbid Lab\Client";
@@ -25,7 +22,7 @@ internal sealed class Settings
 
     public const string PlainNote = "This computer is set to a server address that starts with http://. The client connects only over https://. Connect it again with the server's https:// address.";
 
-    /// <summary>https only: over http the server's scripts, the client's updates and its secret would cross the network in the clear.</summary>
+    /// <summary>https only: over http the scripts, client updates and the secret would be sent in clear.</summary>
     public static bool Https(string server) => server.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The SHA-256 fingerprint of the server's HTTPS certificate: when set, the only certificate the client accepts.</summary>
@@ -37,20 +34,16 @@ internal sealed class Settings
     /// <summary>Whether the server may make and change this computer's Windows accounts. Group Policy can turn it off.</summary>
     public bool AccountChanges { get; private set; } = true;
 
-    /// <summary>Whether the server may run scripts and actions on this computer (Jobs.cs). Group Policy can turn it off.</summary>
+    /// <summary>Whether the server may run scripts and actions on this computer: jobs (Jobs.cs) and the live tools that change something (Orders.Changes). Group Policy can turn it off.</summary>
     public bool Scripts { get; private set; } = true;
 
-    /// <summary>
-    /// Nothing for people at the computer to see: no tray icon, no messages. Only when Group Policy says so (the Rabbid
-    /// Lab template). The installer's QUIET=1, which the deploy GPO gave until 1.1.446, no longer hides anything: the
-    /// icon always shows ("it should ALWAYS show. Period. The end."), on computers installed that way too.
-    /// </summary>
+    /// <summary>Quiet: no tray icon or messages. Group Policy only. The MSI's QUIET=1 no longer hides anything: the icon always shows.</summary>
     public bool Quiet { get; private set; }
 
     public static Settings Read()
     {
         var s = new Settings();
-        string? policyFingerprint = null, installedServer = null, installedFingerprint = null;
+        string? policyFingerprint = null, installedServer = null, installedFingerprint = null, policyServerKey = null;
         int? policyQuiet = null;
         using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         using (var policy = machine.OpenSubKey(PolicyKey))
@@ -69,21 +62,29 @@ internal sealed class Settings
             if (installed is not null)
             {
                 installedServer = Text(installed, "Server")?.TrimEnd('/');
-                installedFingerprint = CleanFingerprint(Text(installed, "CertificateFingerprint"));
+                installedFingerprint = CleanFingerprint(Text(installed, FingerprintValue));
+                policyServerKey = Text(installed, PolicyServerValue);
             }
         }
         s.Quiet = policyQuiet is int q && q != 0;
 #if DEBUG
         // Trying it out without installing, in a debug build only: the same from environment variables.
+        var tryingOut = installedServer is null;
         installedServer ??= Environment.GetEnvironmentVariable("RABBIDLAB_SERVER")?.TrimEnd('/');
         installedFingerprint ??= CleanFingerprint(Environment.GetEnvironmentVariable("RABBIDLAB_FINGERPRINT"));
 #endif
         s.Server = s.PolicyServer ?? installedServer;
         // The installer's fingerprint belongs to the installer's server, not to another one Group Policy picks.
         var sameServer = s.PolicyServer is null || string.Equals(s.PolicyServer, installedServer, StringComparison.OrdinalIgnoreCase);
-        s.Fingerprint = policyFingerprint ?? (sameServer ? installedFingerprint : null);
-        s.ours = policyFingerprint is null && s.Fingerprint is not null;
-        s.policyPinned = policyFingerprint is not null;
+        s.Fingerprint = policyFingerprint ?? (sameServer ? installedFingerprint : Learned(policyServerKey, s.PolicyServer!));
+        // Where this server's key is kept: nowhere when Group Policy sets the fingerprint.
+        s.pinAt = policyFingerprint is not null || s.Server is null ? null : sameServer ? FingerprintValue : PolicyServerValue;
+#if DEBUG
+        if (tryingOut && s.PolicyServer is null)
+        {
+            s.pinAt = null;
+        }
+#endif
         if (s.Server is not null && !Https(s.Server))
         {
             (s.Plain, s.Server) = (s.Server, null);
@@ -91,16 +92,31 @@ internal sealed class Settings
         return s;
     }
 
-    // Group Policy sets the fingerprint: only Group Policy changes it.
-    private bool policyPinned;
+    private const string FingerprintValue = "CertificateFingerprint";
 
-    /// <summary>
-    /// Keeps a new key the server vouched for with its identity (Vouch), in place of the one stored, or of none when
-    /// Windows was trusted to check the certificate. Not over a fingerprint from Group Policy. Whether it was kept.
-    /// </summary>
-    public bool Repin(string key)
+    // The key pinned for a Group Policy server that isn't the installer's: "server key".
+    private const string PolicyServerValue = "PolicyServerKey";
+
+    // The registry value this server's pin goes in; null when only Group Policy may set it.
+    private string? pinAt;
+
+    /// <summary>Stores a new key the server vouched for (Vouch), replacing the stored one. Not when the fingerprint comes from Group Policy. Returns whether it was stored.</summary>
+    public bool Repin(string key) => Store(key);
+
+    /// <summary>Pins the server's key once a check-in got through: in place of the certificate, so the server can reissue its cert, and on a computer joined without a fingerprint, so no other certificate Windows trusts is taken after. The second only when the key is the server's own (serversOwn), not a proxy's in front of it. Returns whether anything changed.</summary>
+    public bool KeepKey(string? key, string? serversOwn)
     {
-        if (policyPinned)
+        if (key is null || string.Equals(key, Fingerprint, StringComparison.OrdinalIgnoreCase)
+            || (Fingerprint is null && !string.Equals(key, serversOwn, StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+        return Store(key);
+    }
+
+    private bool Store(string key)
+    {
+        if (pinAt is null || Server is null)
         {
             return false;
         }
@@ -112,37 +128,7 @@ internal sealed class Settings
             {
                 return false;
             }
-            installed.SetValue("CertificateFingerprint", key);
-            return true;
-        }
-        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
-        {
-            return false; // not the service
-        }
-    }
-
-    // The fingerprint is the installer's or Connect's, so the client may replace it (not Group Policy's).
-    private bool ours;
-
-    /// <summary>
-    /// Keeps the fingerprint of the server's key in place of its certificate's, once the certificate was accepted, so
-    /// the server can make its certificate again. Whether it changed anything.
-    /// </summary>
-    public bool KeepKey(string? key)
-    {
-        if (!ours || key is null || string.Equals(key, Fingerprint, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-        try
-        {
-            using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-            using var installed = machine.OpenSubKey(InstalledKey, writable: true);
-            if (installed?.GetValue("CertificateFingerprint") is not string)
-            {
-                return false; // from an environment variable, trying it out
-            }
-            installed.SetValue("CertificateFingerprint", key);
+            installed.SetValue(pinAt, pinAt == PolicyServerValue ? $"{Server} {key}" : key);
             return true;
         }
         catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
@@ -151,11 +137,14 @@ internal sealed class Settings
         }
     }
 
-    /// <summary>
-    /// What the console's download has in its name after the version: @address@port, and @fingerprint of the server's key
-    /// when it has one, as in RabbidLab-Client-1.1.439@rabbidlab.amw.com@8420@AB12....msi (the server's
-    /// ClientFiles.DownloadName writes it). Always https.
-    /// </summary>
+    // The key kept for Group Policy's server, when it was kept for that same address.
+    private static string? Learned(string? kept, string server)
+    {
+        var parts = kept?.Split(' ');
+        return parts is { Length: 2 } && string.Equals(parts[0], server, StringComparison.OrdinalIgnoreCase) ? CleanFingerprint(parts[1]) : null;
+    }
+
+    /// <summary>What the console's download has in its file name after the version: @address@port and optionally @key fingerprint, e.g. RabbidLab-Client-1.1.439@rabbidlab.amw.com@8420@AB12....msi (written by ClientFiles.DownloadName). Always https.</summary>
     public const string Named = @"@([A-Za-z0-9.-]{1,253})@(\d{1,5})(?:@([0-9A-Fa-f]{64}))?(?=[ .(\[]|$)";
 
     /// <summary>The server and fingerprint in an installer's file name, or null when it names none.</summary>
@@ -171,11 +160,7 @@ internal sealed class Settings
         return ($"https://{host}{(port == 443 ? "" : $":{port}")}", m.Groups[3].Success ? m.Groups[3].Value.ToUpperInvariant() : null);
     }
 
-    /// <summary>
-    /// Run by the service when it starts: on a computer with no server, the one named by the installer it was installed
-    /// from (the installer leaves its own file name in Package) becomes its server. A computer that has a server, from
-    /// the installer, Connect or Group Policy, is never moved by a file name. Whether it took one.
-    /// </summary>
+    /// <summary>At service start: a computer with no server adopts the one named in its installer's file name (the MSI leaves it in Package). A computer that already has a server is never moved by a file name. Returns whether it adopted one.</summary>
     public static bool Adopt()
     {
         try
@@ -220,10 +205,7 @@ internal sealed class NotOursException : IOException
     }
 }
 
-/// <summary>
-/// Where the client keeps its files: %ProgramData%\Rabbid Lab Client, or RABBIDLAB_CLIENT_DATA in a debug build.
-/// Only SYSTEM and administrators can change it; everyone can read it (the tray icon reads status.json).
-/// </summary>
+/// <summary>Client data folder: %ProgramData%\Rabbid Lab Client (RABBIDLAB_CLIENT_DATA in a debug build). Writable by SYSTEM and admins; readable by everyone (the tray reads status.json).</summary>
 internal static class Folder
 {
 #if DEBUG
@@ -253,11 +235,7 @@ internal static class Folder
     /// <summary>A file of the service's own, which only SYSTEM and administrators can open.</summary>
     public static string Kept(string name) => Path.Combine(Service, name);
 
-    /// <summary>
-    /// Makes the folders and sets their permissions: SYSTEM and Administrators full control, Users read, and Updates,
-    /// Jobs and Service without Users. Run by the service (and --check-in), never by the tray icon. False when something
-    /// another account put there is in the way and won't move: nothing may be read from or written to the folder then.
-    /// </summary>
+    /// <summary>Creates the folders and sets ACLs: SYSTEM and Administrators full, Users read; Updates, Jobs and Service without Users. Run by the service and --check-in, never the tray. False if something planted there won't move: then nothing is read or written.</summary>
     public static bool Secure()
     {
         try
@@ -313,13 +291,7 @@ internal static class Folder
         }
     }
 
-    /// <summary>
-    /// Ends with a real folder of SYSTEM's or the administrators' at this path, with the client's permissions on it;
-    /// whether it was that already. Anything else there (a link to somewhere else, a file, a folder another account
-    /// made) is moved aside by renaming it, so nothing it leads to or holds is touched: setting permissions through a
-    /// link would set them on wherever it leads. The folder is held open meanwhile, so it can't be swapped for a link
-    /// between being looked at and being changed.
-    /// </summary>
+    /// <summary>Makes sure the path is a real folder owned by SYSTEM or Administrators with the client's ACL. Anything else (link, file, another account's folder) is renamed aside, never followed. Returns whether it was already right.</summary>
     private static bool Make(string path, bool usersRead)
     {
         var security = new DirectorySecurity();
@@ -367,8 +339,7 @@ internal static class Folder
         throw new NotOursException(path, null);
     }
 
-    // Opens whatever is at the path, a link itself and not where it leads, so that it can't be renamed or deleted while
-    // it's held. Null when it can't be opened: there says whether that's because nothing is there.
+    // Opens whatever is at the path (a link itself, not its target) so it can't be renamed or deleted while held. Null if it can't be opened; there says whether anything exists.
     private static SafeFileHandle? Hold(string path, out FileAttributes attributes, out bool there)
     {
         const uint readAttributes = 0x80, backupSemantics = 0x02000000, openLink = 0x00200000;
@@ -385,8 +356,7 @@ internal static class Folder
         return null;
     }
 
-    // Files everyone signed in could read (until 1.1.435; the client's log until 1.1.453) are the service's own now
-    // (Kept): the errors still to tell and the log go with it, and the rest are written again there.
+    // Move files that used to be world-readable (before 1.1.435; the log before 1.1.453) into the service's own folder (Kept): pending errors and the log move, the rest are rewritten there.
     private static void Gather()
     {
         foreach (var name in new[] { "problems.json", "logbook.json", "update.log", "gp-computer.xml", "gp-user.xml" })

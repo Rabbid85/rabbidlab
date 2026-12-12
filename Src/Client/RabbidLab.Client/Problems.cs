@@ -8,7 +8,7 @@ using System.Runtime.Serialization.Json;
 
 namespace RabbidLab.Client;
 
-/// <summary>An error the client ran into: where (update, windows-update, inventory, connection, orders, tray), what, when last, how often.</summary>
+/// <summary>A client error: where (update, windows-update, inventory, connection, orders, tray), what, last seen, count.</summary>
 [DataContract]
 internal sealed class ProblemReport
 {
@@ -20,11 +20,7 @@ internal sealed class ProblemReport
     [DataMember(Name = "count")] public int Count { get; set; } = 1;
 }
 
-/// <summary>
-/// The errors waiting to go to the server with the next check-in (Agent.cs). Kept on disk, so ones from before a
-/// restart (a client update that didn't install, say) still go. The same error again counts up instead of adding a line.
-/// Once the server has them they're gone from here: the server keeps them.
-/// </summary>
+/// <summary>Errors queued for the next check-in (Agent.cs). Kept on disk so they survive a restart. A repeat bumps the count. Cleared once the server has them.</summary>
 internal static class Problems
 {
     private const int Most = 20;

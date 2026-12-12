@@ -118,6 +118,7 @@ builder.Services.AddSingleton<DeviceActivity>();
 builder.Services.AddSingleton<Workflows>();
 builder.Services.AddHostedService<WorkflowWorker>();
 builder.Services.AddSingleton<JoinLimiter>();
+builder.Services.AddSingleton<VouchLimiter>();
 
 // Notes on computers, Active Directory objects and GPOs (Notes.cs).
 builder.Services.AddSingleton<Notes>();

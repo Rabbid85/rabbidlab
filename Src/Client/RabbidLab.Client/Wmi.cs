@@ -10,10 +10,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// WMI reads for Devices, as SYSTEM: a query in a namespace on this computer, and the namespaces and classes there to
-/// pick from. Only reads: WQL can't change anything, and the namespace has to be this computer's own (WmiAsk).
-/// </summary>
+/// <summary>WMI reads for Devices, as SYSTEM: a WQL query in a local namespace, plus the namespaces and classes to pick from. Read-only, local namespaces only (WmiAsk).</summary>
 internal static class Wmi
 {
     private const int MaxRows = 5000;
@@ -212,7 +209,7 @@ internal static class Wmi
         }
     }
 
-    // A DMTF date (20261114183000.000000-300) as 2026-11-14 18:30:00 in this computer's time; an interval as d.hh:mm:ss.
+    // DMTF date (20261114183000.000000-300) to 2026-11-14 18:30:00 local time; an interval to d.hh:mm:ss.
     private static string When(string dmtf)
     {
         try
@@ -251,7 +248,7 @@ internal static class Wmi
         }
     }
 
-    // Monitor names and serial numbers (WmiMonitorID) come as numbers that are letters: those read as the text they are.
+    // WmiMonitorID names and serials come as char-code arrays: return them as text.
     private static string? Letters(ushort[] values)
     {
         if (values.Length < 8)

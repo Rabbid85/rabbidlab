@@ -26,8 +26,8 @@ public static class ClientsApi
                 limiter.GiveBack(from); // not a join
                 return Results.BadRequest(new { error = "Computer name is required." });
             }
-            // This server's own client (Install the client here) is approved at once: it joins from this computer under its own name.
-            var self = Addresses.OnServer(context.Connection.RemoteIpAddress) && string.Equals(computer, Environment.MachineName, StringComparison.OrdinalIgnoreCase);
+            // This server's own client (Install the client here) is approved at once: it joins from this computer under its own name, with the proof only SYSTEM or an administrator here can give.
+            var self = Addresses.OnServer(context.Connection.RemoteIpAddress) && string.Equals(computer, Environment.MachineName, StringComparison.OrdinalIgnoreCase) && Proven(form.Proof);
             var (client, secret, problem) = clients.Join(computer, form.Os, form.Version, from, self);
             if (client is null)
             {
@@ -40,8 +40,13 @@ public static class ClientsApi
         });
 
         // The server vouches for the HTTPS key it serves now, signed with its identity key, so a client whose pinned fingerprint no longer matches can accept the new one unattended. The client's nonce is in the signature (no replay), and the key in it must be the one the client saw.
-        app.MapPost("/api/clients/vouch", (VouchForm form, IConfiguration config, ServerIdentity identity) =>
+        app.MapPost("/api/clients/vouch", (VouchForm form, HttpContext context, IConfiguration config, ServerIdentity identity, VouchLimiter limiter) =>
         {
+            // Anyone may ask, and each answer is a signature: limited per address so nobody can keep the server busy signing.
+            if (!limiter.Take(ActivityLog.Address(context)))
+            {
+                return Results.Json(new { error = "Too many requests from this address. Wait a few minutes and try again." }, statusCode: StatusCodes.Status429TooManyRequests);
+            }
             var nonce = form.Nonce?.Trim() ?? "";
             if (nonce.Length is < 32 or > 128 || ClientFiles.KeyFingerprint(config) is not { } tls)
             {
@@ -51,7 +56,7 @@ public static class ClientsApi
             return Results.Ok(new { modulus, exponent, tls, sig = identity.Sign(nonce, tls) });
         });
 
-        app.MapPost("/api/clients/checkin", (CheckInForm form, HttpContext context, Clients clients, ActivityLog log, Workflows workflows, ServerIdentity identity, SettingsStore settings, HelpRequests help, Inventories inventories, DeviceActivity activity, Watching watching) =>
+        app.MapPost("/api/clients/checkin", (CheckInForm form, HttpContext context, Clients clients, ActivityLog log, Workflows workflows, ServerIdentity identity, SettingsStore settings, HelpRequests help, Inventories inventories, DeviceActivity activity, Watching watching, IConfiguration config) =>
         {
             // Away until now: its client had stopped, or it hadn't checked in for a while.
             var before = Credentials(context) is (var asking, _) && clients.Find(asking) is { Approved: not null } known
@@ -59,9 +64,16 @@ public static class ClientsApi
             var away = before is { Online: false };
             var used = DateTime.TryParse(form.CodeUsed, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at.ToUniversalTime() : (DateTime?) null;
             if (Credentials(context) is not (var id, var secret)
-                || clients.CheckIn(id, secret, form.Computer, form.Os, form.Version, form.User, ActivityLog.Address(context), form.Code, used, out var usedNow) is not { } c)
+                || clients.CheckIn(id, secret, form.Computer, form.Os, form.Version, form.User, ActivityLog.Address(context), form.Code, used, out var usedNow, out var renamed) is not { } c)
             {
                 return Unknown();
+            }
+            if (renamed is var (from, taken))
+            {
+                var said = taken ? $"{from} now calls itself {c.Computer}, the name of another computer in Devices. Check it is the computer you think before you send it work."
+                    : $"{from} now calls itself {c.Computer}.";
+                log.Record($"The client on {c.Computer}", ActivityLog.Address(context), "clients", "client.renamed", $"Computer renamed from {from} to {c.Computer}", taken ? "warn" : "ok", taken ? said : null);
+                activity.Note(c.Id, DeviceActivity.Task, "Computer renamed", said, c.User, bad: taken);
             }
             if (usedNow)
             {
@@ -103,6 +115,8 @@ public static class ClientsApi
                 code = c.CodeCheck,
                 unlockAfterDays = clients.UnlockAfterDays,
                 identity = new { modulus, exponent },
+                // This server's own key: a client joined without a fingerprint pins it when it is the key it saw, not a proxy's.
+                tls = ClientFiles.KeyFingerprint(config),
                 // The lab's name, accent and icon (Settings > Appearance) for the client window. The icon goes by hash; the client fetches lab-icon when it changes.
                 lab = Lab(settings.Current),
                 // Ask IT for help: on or off, how to reach IT, pictures of the screens (HelpRequests).
@@ -238,7 +252,7 @@ public static class ClientsApi
                 tierBy = c.Tier is null ? null : c.TierBy,
                 tierAt = c.Tier is null ? null : c.TierAt,
                 tierWhy = c.Tier is null ? null : c.TierWhy,
-                thisServer = string.Equals(c.Computer, Environment.MachineName, StringComparison.OrdinalIgnoreCase), // this server, with the client on it too
+                thisServer = NetBlocks.ThisServer(c), // this server, with the client on it too
                 blocked = NetBlocks.View(c), // its network block, when it has one
                 canBlock = NetBlocks.Can(c),
                 dc = c.Dc,
@@ -510,7 +524,7 @@ public static class ClientsApi
             {
                 return Results.BadRequest(new { error = "The client requires Windows. This server is not running Windows." });
             }
-            if (clients.All().Any(c => string.Equals(c.Computer, Environment.MachineName, StringComparison.OrdinalIgnoreCase)))
+            if (clients.All().Any(NetBlocks.ThisServer))
             {
                 return Results.Conflict(new { error = $"The client is already installed on {Environment.MachineName}. It is listed under Devices." });
             }
@@ -593,6 +607,26 @@ public static class ClientsApi
     internal static IResult Unknown() =>
         Results.Json(new { error = $"This computer is not registered with {Product.Title}. The client will reconnect automatically." }, statusCode: StatusCodes.Status401Unauthorized);
 
+    /// <summary>Whether a join carries the proof this server's own client leaves in a registry key only SYSTEM and administrators can open (the client's JoinProof): a standard user here can't, so can't join under the server's name.</summary>
+    private static bool Proven(string? proof)
+    {
+        if (!OperatingSystem.IsWindows() || proof is not { Length: 64 })
+        {
+            return false;
+        }
+        try
+        {
+            using var machine = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64);
+            using var key = machine.OpenSubKey(@"SOFTWARE\Rabbid Lab\Client\Join");
+            return key?.GetValue("Proof") is string kept
+                && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(System.Text.Encoding.ASCII.GetBytes(kept), System.Text.Encoding.ASCII.GetBytes(proof));
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>The few facts about a computer the list shows; the rest is asked for when the computer is opened.</summary>
     private static System.Text.Json.Nodes.JsonNode? WithoutAccounts(DeviceInventory? i)
     {
@@ -649,7 +683,7 @@ public static class ClientsApi
         Version.TryParse(version, out var theirs) && Version.TryParse(Product.Version, out var ours) && theirs < ours;
 }
 
-public sealed record JoinForm(string? Computer, string? Os, string? Version);
+public sealed record JoinForm(string? Computer, string? Os, string? Version, string? Proof = null);
 
 /// <summary>A client asking the server to vouch for its HTTPS key: its nonce, base64 or hex, 32 to 128 chars.</summary>
 public sealed record VouchForm(string? Nonce);
@@ -665,3 +699,6 @@ public sealed record RemovalForm(bool Allow, bool Now);
 
 /// <summary>How many joins one address gets: 30 in ten minutes, so nobody can flood Devices. Kept apart from sign-ins.</summary>
 public sealed class JoinLimiter(TimeProvider clock) : Limiter(30, clock, byAddress: true);
+
+/// <summary>How many times one address may ask the server to vouch for its key: 30 in ten minutes. A client asks only when the key it pinned changed.</summary>
+public sealed class VouchLimiter(TimeProvider clock) : Limiter(30, clock, byAddress: true);

@@ -11,12 +11,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// The Screenshot tool in Devices: a picture of one screen of whoever is signed in. The service is SYSTEM in session 0
-/// and cannot see a screen, so it starts this client in that person's session (AsUser) to take the picture into a folder
-/// of its own in their temp folder, reads it and sends it back; nothing is kept on the computer. Then the person sees a
-/// short note in the corner that their IT team took one.
-/// </summary>
+/// <summary>Screenshot tool: one screen of the signed-in user. The service (SYSTEM, session 0) can't see a screen, so it starts this exe in the user's session (AsUser), reads the picture from their temp folder and sends it. Nothing is kept. The user then sees a note that IT took one.</summary>
 internal static class Screenshot
 {
     public const string Note = "Your IT team took a picture of this screen.";
@@ -25,7 +20,7 @@ internal static class Screenshot
 
     public static bool Is(AccountOrder order) => order.Action == AccountOrder.Screen;
 
-    /// <summary>FullName: whose screen (DOMAIN\name; whoever is signed in when empty). Space: which screen, from 0, left to right.</summary>
+    /// <summary>FullName: whose screen (DOMAIN\name, or whoever is signed in). Space: screen index from 0, left to right.</summary>
     public static AccountAnswer Do(AccountOrder order)
     {
         if (Machine.SessionOf(order.FullName) is not { } session)
@@ -37,20 +32,20 @@ internal static class Screenshot
         {
             return AccountAnswer.Failed(order.Id, problem ?? $"Could not take a screenshot on {Machine.Name}.");
         }
+        // Their temp folder is theirs: everything in it is done as them (As), never as SYSTEM.
         var work = Path.Combine(theirs.Temp, "RabbidLab-" + Guid.NewGuid().ToString("N"));
         try
         {
-            Directory.CreateDirectory(work);
+            AsUser.As(theirs, () => Directory.CreateDirectory(work));
             var index = int.TryParse(order.Space, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
             var ran = AsUser.Run(theirs, $"\"{Application.ExecutablePath}\" --screenshot \"{work}\" {index}", theirs.Profile, Limit);
             var (shot, screens, wrong) = (Path.Combine(work, "shot.jpg"), Path.Combine(work, "screens.txt"), Path.Combine(work, "error.txt"));
-            if (ran.Error is not null || !File.Exists(shot))
+            var (bytes, about, said) = AsUser.As(theirs, () => (AsUser.ReadAtMost(shot, Largest), Text(screens), Text(wrong)));
+            if (ran.Error is not null || bytes is null)
             {
-                var said = File.Exists(wrong) ? File.ReadAllText(wrong).Trim() : null;
-                return AccountAnswer.Failed(order.Id, ran.Error ?? (ran.Late ? "Taking the screenshot did not finish in time." : said is { Length: > 0 } ? $"Windows on {Machine.Name} did not give the picture: {said.TrimEnd('.')}." : "The screen could not be taken. It may be locked."));
+                return AccountAnswer.Failed(order.Id, ran.Error ?? (ran.Late ? "Taking the screenshot did not finish in time." : said.Length > 0 ? $"Windows on {Machine.Name} did not give the picture: {said.TrimEnd('.')}." : "The screen could not be taken. It may be locked."));
             }
-            var picture = Convert.ToBase64String(File.ReadAllBytes(shot));
-            var about = File.Exists(screens) ? File.ReadAllText(screens).Trim() : "";
+            var picture = Convert.ToBase64String(bytes);
             if (order.Description == "note")
             {
                 AsUser.Start(theirs, $"\"{Application.ExecutablePath}\" --it-note", theirs.Profile);
@@ -63,19 +58,29 @@ internal static class Screenshot
         }
         finally
         {
-            try
+            AsUser.As(theirs, () =>
             {
-                Directory.Delete(work, recursive: true);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // Left in their temp folder; Windows clears it in time.
-            }
+                try
+                {
+                    Directory.Delete(work, recursive: true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // Left in their temp folder; Windows clears it in time.
+                }
+                return true;
+            });
         }
     }
 
-    // --- In the person's session (--screenshot folder index) -------------------------------------------------------------
-    /// <summary>Takes screen index (left to right) into folder\shot.jpg, at most 1920 wide, and how many screens there are and their size into screens.txt.</summary>
+    // A 1920-wide JPEG is well under this.
+    private const long Largest = 16 * 1024 * 1024;
+
+    // A short note the helper left, as that person (As); empty when there is none.
+    private static string Text(string file) => AsUser.ReadAtMost(file, 4096) is { } bytes ? System.Text.Encoding.UTF8.GetString(bytes).Trim() : "";
+
+    // --- In the user's session (--screenshot folder index) ---
+    /// <summary>Saves screen index (left to right) to folder\shot.jpg, max 1920 wide, and the screen count and sizes to screens.txt.</summary>
     public static int Take(string folder, string index)
     {
         Sharp();
@@ -119,7 +124,7 @@ internal static class Screenshot
         picture.Save(file, jpeg, settings);
     }
 
-    // --- The note in the corner (--it-note) ------------------------------------------------------------------------------
+    // --- The note in the corner (--it-note) ---
     /// <summary>A small note at the foot of the main screen, over everything, for six seconds. It takes no focus.</summary>
     public static int Tell()
     {

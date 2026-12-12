@@ -35,16 +35,21 @@ public sealed class NetBlocksTests : IDisposable
     private static async Task<JsonElement> Json(HttpResponseMessage r) => await r.Content.ReadFromJsonAsync<JsonElement>();
 
     // A computer that joined and was approved, as its client. version: the client version, which must be new enough to block.
-    private async Task<(HttpClient Client, string Id)> Computer(HttpClient admin, string computer = "PC-SHOP", string version = "1.1.506")
+    private async Task<(HttpClient Client, string Id)> Computer(HttpClient admin, string computer = "PC-SHOP", string version = "1.1.506", bool here = false)
     {
-        var joined = await Json(await app.CreateClient().PostAsJsonAsync("/api/clients/join", new { computer, os = "Windows 11 Pro", version }));
+        var joined = await Json(await Caller(here).PostAsJsonAsync("/api/clients/join", new { computer, os = "Windows 11 Pro", version }));
         var id = joined.GetProperty("id").GetString()!;
         (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
-        var client = app.CreateClient();
+        var client = Caller(here);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{joined.GetProperty("secret").GetString()}");
         (await CheckIn(client, computer, version)).GetProperty("approved").GetBoolean();
         return (client, id);
     }
+
+    // A client from another computer, or with here from this one (the server's own address).
+    private HttpClient Caller(bool here) => here
+        ? new HttpClient(app.Server.CreateHandler(c => c.Connection.RemoteIpAddress = IPAddress.Loopback)) { BaseAddress = app.Server.BaseAddress }
+        : app.CreateClient();
 
     private static async Task<JsonElement> CheckIn(HttpClient client, string computer = "PC-SHOP", string version = "1.1.506", bool blocked = false, string? since = null, string? why = null, string? opened = null, bool dc = false) =>
         await Json(await client.PostAsJsonAsync("/api/clients/checkin", new { computer, os = "Windows 11 Pro", version, user = @"AMW\shop", blocked, blockedSince = since, blockedWhy = why, opened, dc }));
@@ -208,7 +213,8 @@ public sealed class NetBlocksTests : IDisposable
     {
         var admin = await app.SignedIn();
         var (_, old) = await Computer(admin, "PC-OLD", "1.1.505");
-        var (_, server) = await Computer(admin, Environment.MachineName);
+        var (_, server) = await Computer(admin, Environment.MachineName, here: true);
+        var (_, namedLikeIt) = await Computer(admin, Environment.MachineName);
         var (pc, id) = await Computer(admin);
         var role = (await Json(await admin.PostAsJsonAsync("/api/roles", new { name = "Help desk", color = "#5FD4A0" }))).GetProperty("id").GetString();
         (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = "Help desk", color = "#5FD4A0", permissions = new[] { "seats.view", "seats.actions" } })).EnsureSuccessStatusCode();
@@ -234,6 +240,9 @@ public sealed class NetBlocksTests : IDisposable
         Assert.Contains("cannot block the network", await tooOld.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.BadRequest, itself.StatusCode);
         Assert.Contains("cannot be blocked", await itself.Content.ReadAsStringAsync());
+        // Another computer that only says the server's name is not the server: it can be blocked.
+        Assert.True((await Listed(admin, server)).GetProperty("thisServer").GetBoolean());
+        Assert.False((await Listed(admin, namedLikeIt)).GetProperty("thisServer").GetBoolean());
         Assert.Equal(HttpStatusCode.Forbidden, notAllowed.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, notBlocked.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, failed.StatusCode);

@@ -9,11 +9,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// The Drives tool in Devices, as SYSTEM: only a read. Each drive with its label, file system, size and free space, the
-/// disk under it (NVMe, SSD, hard disk or USB, and its health) and whether BitLocker protects it; then the drives each
-/// signed-in person has mapped, read from their own settings (HKEY_USERS\SID\Network), since SYSTEM cannot see them.
-/// </summary>
+/// <summary>Drives tool, as SYSTEM, read-only: each drive's label, file system, size, free space, physical disk (type and health) and BitLocker state, plus each signed-in user's mapped drives from HKEY_USERS\SID\Network.</summary>
 internal static class Drives
 {
     private static readonly CultureInfo Plain = CultureInfo.InvariantCulture;
@@ -49,7 +45,7 @@ internal static class Drives
         };
     }
 
-    // The physical disk under each drive letter: its name, media type (3 hard disk, 4 SSD), bus (7 USB, 17 NVMe) and health.
+    // Physical disk per drive letter: name, media type (3 = HDD, 4 = SSD), bus (7 = USB, 17 = NVMe), health.
     private static Dictionary<char, (string? Name, int Media, int Bus, int Health)> Disks()
     {
         var found = new Dictionary<char, (string? Name, int Media, int Bus, int Health)>();

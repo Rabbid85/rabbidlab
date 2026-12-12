@@ -11,13 +11,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// Files as they arrive on this computer's disks: downloaded, copied in over the network or through an admin share, taken
-/// off a USB stick, unpacked from an archive. Windows writes every change to a disk in the disk's change journal; it is
-/// read from where it stood, every two seconds, and each program or script file that was made, renamed or written and
-/// then closed is held against the watched programs seen as their file arrives. Nothing is asked of the disk while the
-/// list has no such program. Windows' own component store, its update downloads and the recycle bins are left out.
-/// </summary>
+/// <summary>New files on local disks, from the NTFS change journal, read every 2 seconds. Each program or script file created, renamed or written is checked against the watch list. Skips WinSxS, Windows Update downloads and recycle bins.</summary>
 internal static class WatchArrivals
 {
     private static readonly HashSet<string> Kinds = new(StringComparer.OrdinalIgnoreCase)
@@ -121,8 +115,7 @@ internal static class WatchArrivals
         }
     }
 
-    // Everything the journal has since last time. False when the journal can't be read on from here (it was deleted or
-    // made again): the disk is opened afresh.
+    // Reads everything new in the journal. False if the journal was deleted or recreated: reopen the volume.
     private static bool Drain(Volume v, IntPtr buffer, CancellationToken stop)
     {
         while (!stop.IsCancellationRequested)
@@ -147,7 +140,7 @@ internal static class WatchArrivals
                 {
                     break;
                 }
-                // The record's second version, the one NTFS writes: the file's number, what happened, whether it is a folder, its name.
+                // USN_RECORD_V2 (what NTFS writes): file reference, reason, directory flag, name.
                 if (Marshal.ReadInt16(record, 4) == 2)
                 {
                     var (reason, attributes) = ((uint) Marshal.ReadInt32(record, 40), (uint) Marshal.ReadInt32(record, 52));
@@ -187,7 +180,7 @@ internal static class WatchArrivals
         return path.StartsWith(@"\\?\", StringComparison.Ordinal) ? path.Substring(4) : path;
     }
 
-    /// <summary>Holds each queued file against the list, at the lowest priority Windows has, so it never slows what someone is doing.</summary>
+    /// <summary>Checks each queued file against the list at the lowest thread priority.</summary>
     public static void Check(CancellationToken stop)
     {
         SetThreadPriority(GetCurrentThread(), 0x00010000); // background: its disk reads wait behind everyone else's

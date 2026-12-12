@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.528 (2026-12-11)
+
+- Security fixes for the client and the server. Every computer updates its client by itself.
+- Allow scripts and actions, turned off in Group Policy, now also stops the PowerShell prompt, ending processes, services, and changes to files and the registry. Reading them still works.
+- A computer connected without a fingerprint now keeps the server key after its first check-in, as computers connected from the console download do.
+- A computer that reports a new name gets a note in its activity, flagged when another computer in Devices has that name.
+- A computer sends at most 20 new watched program alerts an hour, and alerts in Discord and Slack never ping the whole channel.
+
 ## 1.1.527 (2026-12-11)
 
 - Sign in with Microsoft 365 or Google Workspace. Set it up and try it in Settings, Sign-in, Company accounts. Once it is on, it is the only way in for AD accounts, except on the server itself.

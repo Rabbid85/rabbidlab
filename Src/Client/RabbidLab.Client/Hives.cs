@@ -12,12 +12,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// The Registry tool in Devices, as SYSTEM, always the 64-bit registry: a key's subkeys and values, a value set, a key or
-/// value made, renamed or deleted, and a key exported or imported as .reg text. HKEY_LOCAL_MACHINE\SAM and \SECURITY hold
-/// the accounts' password hashes and are never opened. Every change answers with what was there before, so the console
-/// can put it back.
-/// </summary>
+/// <summary>Registry tool, as SYSTEM, 64-bit view: list keys and values, set a value, create, rename or delete keys and values, export and import .reg. HKLM\SAM and HKLM\SECURITY are never opened. Each change returns the old data so the console can undo it.</summary>
 internal static class Hives
 {
     private const int Most = 2000;
@@ -61,7 +56,8 @@ internal static class Hives
         {
             p = p.Replace(@"\\", @"\");
         }
-        if (p.Length == 0 || p.Length > 1000)
+        // A quote would end reg.exe's argument early (Reg), past the check that keeps SAM and SECURITY out.
+        if (p.Length == 0 || p.Length > 1000 || p.IndexOf('"') >= 0 || p.Any(char.IsControl))
         {
             return null;
         }
@@ -93,7 +89,7 @@ internal static class Hives
         }
     }
 
-    // --- A key's subkeys and values ------------------------------------------------------------------------------------
+    // --- Subkeys and values ---
     private static AccountAnswer Keys(AccountOrder order)
     {
         var rows = new List<List<string>>();
@@ -208,7 +204,7 @@ internal static class Hives
         return new List<List<string>> { new() { KindName(kind), Raw(key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames), kind) } };
     }
 
-    // --- Setting a value -------------------------------------------------------------------------------------------------
+    // --- Set a value ---
     private static AccountAnswer Set(AccountOrder order)
     {
         if (KeyPath(order.Name) is not { } path || Hidden(path) || order.Query is not { Length: <= 255 } name || order.Space is null || !Kinds.ContainsKey(order.Space))
@@ -229,7 +225,7 @@ internal static class Hives
         return new AccountAnswer { Ok = true, Rows = was, Detail = Raw(key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames), Kinds[order.Space]) };
     }
 
-    // --- Keys and values made, renamed or deleted ------------------------------------------------------------------------
+    // --- Create, rename, delete ---
     private static AccountAnswer Change(AccountOrder order)
     {
         if (KeyPath(order.Name) is not { } path || Hidden(path))
@@ -246,9 +242,9 @@ internal static class Hives
         switch (order.Space)
         {
             case "newkey":
-                if (name.Trim().Length is 0 or > 255 || name.IndexOf('\\') >= 0)
+                if (name.Trim().Length is 0 or > 255 || name.IndexOf('\\') >= 0 || name.IndexOf('"') >= 0 || name.Any(char.IsControl))
                 {
-                    return AccountAnswer.Failed(order.Id, "Enter a key name without a backslash.");
+                    return AccountAnswer.Failed(order.Id, "Enter a key name without a backslash or a quote.");
                 }
                 if (key.GetSubKeyNames().Contains(name.Trim(), StringComparer.OrdinalIgnoreCase))
                 {
@@ -269,9 +265,9 @@ internal static class Hives
                 }
                 if (order.Space == "renamekey")
                 {
-                    if (to.Length is 0 or > 255 || to.IndexOf('\\') >= 0)
+                    if (to.Length is 0 or > 255 || to.IndexOf('\\') >= 0 || to.IndexOf('"') >= 0 || to.Any(char.IsControl))
                     {
-                        return AccountAnswer.Failed(order.Id, "Enter a key name without a backslash.");
+                        return AccountAnswer.Failed(order.Id, "Enter a key name without a backslash or a quote.");
                     }
                     var code = RegRenameKey(key.Handle, name, to);
                     return code == 0 ? new AccountAnswer { Ok = true, Detail = $"{path}\\{to}" }
@@ -318,7 +314,7 @@ internal static class Hives
         }
     }
 
-    // --- .reg text ----------------------------------------------------------------------------------------------------
+    // --- .reg export and import ---
     private static AccountAnswer Export(AccountOrder order)
     {
         if (KeyPath(order.Name) is not { } path || Hidden(path) || path.IndexOf('\\') < 0)
@@ -332,6 +328,12 @@ internal static class Hives
     private static string? ExportText(string path, out string? problem)
     {
         problem = null;
+        // reg.exe takes the path in quotes: a quote in it would end the path there and pass the rest on as more arguments.
+        if (path.IndexOf('"') >= 0 || path.Any(char.IsControl))
+        {
+            problem = $"{path} has a quote in its name, so it is not exported here.";
+            return null;
+        }
         var file = System.IO.Path.Combine(Folder.Jobs, $"export-{Guid.NewGuid():N}.reg");
         try
         {

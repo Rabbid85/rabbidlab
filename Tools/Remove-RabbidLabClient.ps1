@@ -86,8 +86,7 @@ $work = {
             throw 'This needs administrator rights. Start PowerShell with Run as administrator.'
         }
 
-        # A network block the client put on (Devices, Block network) stays in Windows when the client goes: it is taken
-        # away first, by the same keys the client uses (its NetBlock.cs). Nothing happens when there is none.
+        # A network block the client applied (Devices > Block network) stays in Windows after the client is gone: remove it first, using the same keys as the client (its NetBlock.cs). No-op if there is none.
         $unblocked = $false
         try {
             if (-not ('RabbidLabNet' -as [type])) {
@@ -170,9 +169,7 @@ public static class RabbidLabNet {
         $unblock = { try { [RabbidLabNet]::Clear() -gt 0 } catch { $false } }
 
         if ($product) {
-            # The client's services first: while the main one runs, it locks the uninstall again every minute, and its
-            # second service starts it again. On a locked computer administrators may not stop either, so each is put
-            # back to Windows' usual permissions before it is stopped.
+            # Stop the client's services first: while the main one runs it re-locks the uninstall every minute, and the guard service restarts it. On a locked computer admins can't stop either, so reset each service's permissions to the Windows default before stopping it.
             foreach ($name in 'RabbidLabClientGuard', 'RabbidLabClient') { try { [void][RabbidLabNet]::Usual($name) } catch { } }
             $guard = Get-Service RabbidLabClientGuard -ErrorAction SilentlyContinue
             if ($guard -and $guard.Status -ne 'Stopped') {

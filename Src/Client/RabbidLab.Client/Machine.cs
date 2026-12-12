@@ -58,7 +58,7 @@ internal static class Machine
         return string.IsNullOrEmpty(domain) ? user : $"{domain}\\{user}";
     }
 
-    /// <summary>The session of someone signed in (DOMAIN\name), or of the first person signed in when no name is given; null for none.</summary>
+    /// <summary>Session id of a signed-in user (DOMAIN\name), or of the first signed-in user if no name. Null for none.</summary>
     public static int? SessionOf(string? user)
     {
         foreach (var session in Sessions())
@@ -78,7 +78,7 @@ internal static class Machine
         return null;
     }
 
-    /// <summary>The sessions someone is signed in to and using now, at the screen or over Remote Desktop; not the services' own.</summary>
+    /// <summary>Active user sessions (console or RDP). Not services.</summary>
     public static List<int> Sessions()
     {
         var sessions = new List<int>();

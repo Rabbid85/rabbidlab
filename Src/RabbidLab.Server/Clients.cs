@@ -302,11 +302,12 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
         }
     }
 
-    /// <summary>A check-in with what the client reports now. Null if the id or secret is wrong or the client was removed. codeHash: hash in the code check the computer holds. codeUsed: when the code was last typed there; usedNow is true when that is new, to log once.</summary>
+    /// <summary>A check-in with what the client reports now. Null if the id or secret is wrong or the client was removed. codeHash: hash in the code check the computer holds. codeUsed: when the code was last typed there; usedNow is true when that is new, to log once. renamed: the name it had, when it reports a new one, and whether another computer here has the new name.</summary>
     public Client? CheckIn(string id, string secret, string? computer, string? os, string? version, string? user, string? address,
-        string? codeHash, DateTime? codeUsed, out bool usedNow)
+        string? codeHash, DateTime? codeUsed, out bool usedNow, out (string From, bool Taken)? renamed)
     {
         usedNow = false;
+        renamed = null;
         lock (file.Gate)
         {
             var f = file.Read();
@@ -328,6 +329,12 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
                 usedNow = true;
             }
             c.Computer = string.IsNullOrWhiteSpace(computer) || computer.Trim().Length > 64 ? c.Computer : computer.Trim();
+            // A computer may be renamed, but never quietly: a hacked one could take the name of another to be sent its work.
+            if (!string.Equals(before.Computer, c.Computer, StringComparison.OrdinalIgnoreCase))
+            {
+                var name = c.Computer;
+                renamed = (before.Computer, f.Clients.Any(o => o.Id != c.Id && string.Equals(o.Computer, name, StringComparison.OrdinalIgnoreCase)));
+            }
             c.Os = Cut(os) ?? c.Os;
             c.Version = Cut(version) ?? c.Version;
             c.User = string.IsNullOrWhiteSpace(user) ? null : Cut(user.Trim());

@@ -13,10 +13,7 @@ using Microsoft.Win32;
 
 namespace RabbidLab.Setup
 {
-    /// <summary>
-    /// The Rabbid Lab client on this same computer (Install the client here puts it there). Removing the server with
-    /// its data would leave it locked to a server that no longer exists, so Setup uninstalls it first (ClientPlan).
-    /// </summary>
+    /// <summary>The client on this same PC. Setup uninstalls it before removing the server, or it stays locked to a dead server (ClientPlan).</summary>
     internal static class ClientHere
     {
         // The client's own names, as in its installer and Settings.cs.
@@ -53,11 +50,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>
-        /// Takes the client off this computer. Its service is stopped first (running, it locks the uninstall again every
-        /// minute), then what ties it to the server is cleared, so it's unlocked even if Windows Installer fails.
-        /// Null when it's gone, otherwise what to tell the person. Never throws: removing the server goes on.
-        /// </summary>
+        /// <summary>Uninstalls the local client: stops its service, clears its server binding, runs the MSI uninstall. Null on success, else a message. Never throws.</summary>
         public static string Uninstall(string product, Action<string> log)
         {
             try
@@ -207,7 +200,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        // What the client's installer leaves for a reinstall (the server's address, its files): they point at a server that's gone.
+        // Clear what the client MSI leaves for a reinstall (server address, files): they point at a server that is gone.
         private static void Forget(Action<string> log)
         {
             try

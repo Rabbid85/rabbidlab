@@ -9,11 +9,7 @@ using System.Threading.Tasks;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// The RabbidLabClient service: a round with the server every minute (every five while it turns joining down), the
-/// server's version of the client installed whenever the server is newer, and the server's account changes (Orders.cs).
-/// A second service, RabbidLabClientGuard, keeps this one running and is kept by it (Keeper.cs).
-/// </summary>
+/// <summary>RabbidLabClient service: checks in every minute (every five while the server refuses the join), installs the server's client version when newer, runs the server's orders (Orders.cs). It and RabbidLabClientGuard keep each other running (Keeper.cs).</summary>
 internal sealed class ClientService : ServiceBase
 {
     public const string Name = "RabbidLabClient";
@@ -71,8 +67,7 @@ internal sealed class ClientService : ServiceBase
         Agent.Bye();
     }
 
-    // Nothing is read from or written to the client's folder until it is the client's own (Folder.Secure): something
-    // another account put there first is moved aside, and while it won't move the client does nothing but try again.
+    // Don't touch the client folder until it is secured (Folder.Secure): anything another account planted is moved aside first. If that fails, just retry.
     private static async Task Start(CancellationToken stop)
     {
         var said = false;
@@ -94,8 +89,7 @@ internal sealed class ClientService : ServiceBase
         // A new version since it last ran: written in what it did (Updated the client, or Installed).
         Logbook.Started(Agent.Version);
         Sessions.Start();
-        // The tray icon asks it things through a pipe: Check in now, Ask IT for help (Pipe.cs).
-        // And it looks for the server's watched programs (Watch.cs), when the server has any for this computer.
+        // Pipe for the tray (Check in now, Ask IT for help; Pipe.cs), plus the watched-programs scan (Watch.cs) when the server has any for this computer.
         await Task.WhenAll(Task.Run(() => Run(stop)), Task.Run(() => Orders.Listen(stop)), Task.Run(() => Pipe.Listen(stop)), Task.Run(() => Watch.Listen(stop)),
             // And it keeps the client's second service, as that one keeps this (Keeper.cs).
             Task.Run(() => Keeper.Watch(GuardService.Name, stop))).ConfigureAwait(false);
@@ -131,8 +125,7 @@ internal sealed class ClientService : ServiceBase
                     await Inventory.Follow(stop).ConfigureAwait(false);
                     await Sessions.Send(stop).ConfigureAwait(false);
                 }
-                // Once, from the second round it reached the server on: the deploy GPO's install tasks, which Windows
-                // Server 2016 leaves in Task Scheduler, are taken away (InstallTasks.cs).
+                // Once, after the second good round: delete the deploy GPO's leftover install tasks (Server 2016 keeps them; InstallTasks.cs).
                 if (!tidied && status.State is Status.Connected or Status.Waiting && ++reached >= 2)
                 {
                     tidied = true;
@@ -152,8 +145,7 @@ internal sealed class ClientService : ServiceBase
                     // Said next round.
                 }
             }
-            // The window's ring counts down to the next round; Check in now (Pipe) starts it at once. A network block that
-            // just came or went is told to the server straight away.
+            // Wait for the next round (the window's ring counts down); Check in now (Pipe) cuts it short. A network-block change is reported within 3 seconds.
             var next = DateTime.UtcNow + (NetBlock.TakeChanged() ? TimeSpan.FromSeconds(3) : Status.Every(status.State));
             try
             {
@@ -188,11 +180,7 @@ internal sealed class ClientService : ServiceBase
     }
 }
 
-/// <summary>
-/// Keeps the client on the server's version: when the server is newer, downloads the client's MSI from it and installs
-/// it quietly. Once a day at most for the same version, so a broken MSI doesn't install over and over. The MSI goes
-/// in the Updates folder and its log in the Service folder, which only SYSTEM and administrators can open.
-/// </summary>
+/// <summary>Keeps the client on the server's version: downloads the MSI and installs it quietly when the server is newer. Once a day at most per version, so a bad MSI doesn't loop. MSI goes in Updates, its log in Service (SYSTEM and admins only).</summary>
 internal static class Updater
 {
     // When the next try may start, after one that didn't get the MSI running.

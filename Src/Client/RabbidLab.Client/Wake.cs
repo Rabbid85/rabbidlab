@@ -7,10 +7,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// The server asking this computer to wake another one on its network (Wake-on-LAN), because the server isn't on that
-/// network and broadcasts don't cross routers. Nothing on this computer changes, so Group Policy's account switch doesn't apply.
-/// </summary>
+/// <summary>Wake-on-LAN relay: the server asks this computer to wake another on its subnet, because broadcasts don't cross routers. Changes nothing here, so the account-changes policy doesn't apply.</summary>
 internal static class Wake
 {
     public static bool Is(AccountOrder order) => order.Action == AccountOrder.Wake;

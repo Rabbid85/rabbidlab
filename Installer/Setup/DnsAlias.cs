@@ -11,17 +11,7 @@ using System.Threading;
 
 namespace RabbidLab.Setup
 {
-    /// <summary>
-    /// The name of their own, in the domain's DNS: an alias (CNAME) of this computer, so it follows the server if its IP
-    /// address changes, and Windows sign-in works by that name without registering anything more (browsers ask for
-    /// the server's own name). Setup adds it on a domain controller's DNS server over WMI, as whoever runs Setup,
-    /// which needs DNS admin rights (Domain Admins have them).
-    ///
-    /// Before changing anything it reads what's there (Read) and decides with DnsPlan: it only ever adds a new alias,
-    /// never changes or removes a record that's already there, and refuses a name a computer in Active Directory
-    /// has. After adding, it checks the record is on the DNS server and that this computer can look the name up.
-    /// Removing everything takes the alias out again, but only if Setup added it, and only while it still points here.
-    /// </summary>
+    /// <summary>The console's own name in AD DNS: a CNAME to this computer, added over WMI on a DC as whoever runs Setup (needs DNS admin). Add-only, never touches existing records (DnsPlan). Removed only if Setup added it and it still points here.</summary>
     public static class DnsAlias
     {
         public enum Found { Nothing, ThisServer, Elsewhere }
@@ -50,10 +40,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>
-        /// Whether Setup can add the name, without changing anything: for the Web address page, as the name is typed.
-        /// NoRights and Unreachable come from here rather than DnsPlan, since they're about reaching DNS at all.
-        /// </summary>
+        /// <summary>Dry run for the Web address page: can Setup add this name? NoRights and Unreachable are decided here, not in DnsPlan.</summary>
         public static (DnsVerdict Verdict, string Message) Check(string name)
         {
             try
@@ -72,11 +59,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>
-        /// Adds the alias on a domain controller's DNS server, after checking it's safe to (see DnsPlan). Created is false
-        /// when the name already led here, so removing Rabbid Lab leaves it alone. Throws, saying why, when it can't.
-        /// Afterwards it checks the record is there, and that this computer can look the name up.
-        /// </summary>
+        /// <summary>Adds the CNAME on a DC's DNS server after the DnsPlan check, then verifies it resolves. created is false if the name already pointed here. Throws with the reason.</summary>
         public static string Add(string name, out string server, out string zone, out bool created)
         {
             var facts = Read(name);
@@ -110,9 +93,7 @@ namespace RabbidLab.Setup
                 throw new DnsProblem($"{server} accepted the record for {facts.Name}, but the record does not appear in the {zone} zone. Verify the zone on {server}");
             }
 
-            // While the name was typed, this computer looked it up and remembered "not found" for a while. Forget that,
-            // then look again: this computer's DNS server may be another domain controller, which gets the new record
-            // when Active Directory copies it across.
+            // Flush the negative DNS cache and retry: the record may still be replicating to this computer's DNS server.
             for (var attempt = 0; attempt < 8; attempt++)
             {
                 Forget(facts.Name);
@@ -126,10 +107,7 @@ namespace RabbidLab.Setup
                 + "The record reaches the other domain controllers through Active Directory replication, typically within a few minutes.";
         }
 
-        /// <summary>
-        /// Takes out the alias Setup added: only a CNAME for that name that still points at that server, on the DNS
-        /// server it was added on, or another domain controller if that one's gone. Says what it did.
-        /// </summary>
+        /// <summary>Removes the CNAME Setup added, only if it still points at this server. Tries the DNS server it was added on, then another DC.</summary>
         public static string Remove(string name, string zone, string server, string target)
         {
             name = DnsPlan.Clean(name);
@@ -199,10 +177,7 @@ namespace RabbidLab.Setup
 
         // --- Reading DNS and Active Directory ---------------------------------------------------------------
 
-        /// <summary>
-        /// What's in DNS around the name, read from the nearest domain controller that runs DNS: its zones, what's at the
-        /// name now, what this computer's own name points at, and whether a computer in Active Directory has the name.
-        /// </summary>
+        /// <summary>Reads DNS facts for the name from the nearest DC running DNS: zones, existing records, this computer's own record, any AD computer with that name.</summary>
         public static DnsFacts Read(string name)
         {
             name = DnsPlan.Clean(name);
@@ -305,7 +280,7 @@ namespace RabbidLab.Setup
             }
         }
 
-        /// <summary>Every record at the name in the zone, as type and data. Names are checked DNS names, so they're safe in the query.</summary>
+        /// <summary>All records at the name in the zone (type and data). Names are validated first, so the query is safe.</summary>
         private static List<DnsRecordInfo> Records(ManagementScope scope, string zone, string name) =>
             RecordObjects(scope, zone, name).Select(r => new DnsRecordInfo
             {
@@ -329,10 +304,7 @@ namespace RabbidLab.Setup
         private static bool PointsAt(ManagementObject record, string target) =>
             (string) record["__CLASS"] == "MicrosoftDNS_CNAMEType" && DnsPlan.Clean((string) record["RecordData"]) == DnsPlan.Clean(target);
 
-        /// <summary>
-        /// Another computer in Active Directory with this name, whose own DNS record would clash with the alias (even if
-        /// it's switched off and its record has gone for now). This computer doesn't count.
-        /// </summary>
+        /// <summary>Another AD computer with this name: its DNS record would clash with the alias. Ignores this computer.</summary>
         private static string ComputerNamed(string name, string target)
         {
             var label = name.Split('.')[0];

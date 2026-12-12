@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# Builds Rabbid Lab Dev and its uninstaller (build.ps1 -Dev) and its Docker download (a zip of the dev branch with
-# docker-compose.dev.yml, which Compose builds on the Docker host beside the release), signs the installer, and makes
-# them the "Rabbid Lab Dev" pre-release on GitHub (tag dev-latest), under fixed file names so each upload replaces the
-# last; the version and commit are in the title and notes. Rabbid Lab Dev installs update to it. Only the newest dev
-# build stays in artifacts\.
+# Builds Rabbid Lab Dev (build.ps1 -Dev) and its Docker zip, signs the installer and publishes them as the dev-latest pre-release on GitHub. Dev installs update from it.
 #   bash Installer/dev.sh              build, then upload
 #   bash Installer/dev.sh --no-build   upload what artifacts\ already has for this version
 set -euo pipefail
@@ -20,10 +16,7 @@ remover="artifacts/RabbidLab-Dev-Uninstall-$version.exe"
 docker="artifacts/RabbidLab-Dev-Docker-$version.zip"
 
 if [ "${1:-}" != "--no-build" ]; then
-  # Every dev build has a version of its own: <Version> is raised with each change, and a version already built isn't
-  # built again (--no-build uploads it again).
-  # By the release.json it serves, which goes up last: a publish GitHub stopped half way (the name changed, the files not)
-  # is tried again, not taken as built.
+  # Each dev build needs a new <Version>; one already published isn't built again. Checked against the release.json on GitHub, which uploads last, so a half-finished publish is retried.
   built=$(curl -sfL "$repo/releases/download/dev-latest/release.json" 2>/dev/null | sed -n 's/.*"version": *"\([0-9.]*\)".*/\1/p' | head -1 || true)
   [ "$built" != "$version" ] || { echo "Rabbid Lab Dev $version is already built: raise <Version> in Src/RabbidLab.Server/RabbidLab.Server.csproj first."; exit 1; }
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File Installer/build.ps1 -Dev -Release
@@ -33,8 +26,7 @@ for f in "$setup" "$remover" "$docker"; do
   [ -f "$f" ] || { echo "$f is missing: build it first (bash Installer/dev.sh)."; exit 1; }
 done
 
-# The release signature, made here with the offline release key, as for a release: Rabbid Lab Dev installs no update
-# without it. Signed as "Rabbid Lab Dev", so a dev build never passes for a release.
+# Sign with the offline release key as "Rabbid Lab Dev": Dev installs no unsigned update, and a dev build can't pass as a release.
 signature=$(sign_release "$setup" "$version" "Rabbid Lab Dev") \
   || { echo "The dev build could not be signed with the release key, so nothing was uploaded."; exit 1; }
 

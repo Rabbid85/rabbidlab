@@ -22,7 +22,7 @@ If you enable or do not configure this policy setting, account changes are allow
       <string id="AllowScripts">Allow scripts and actions</string>
       <string id="AllowScripts_Help">Controls whether Rabbid Lab admins can run scripts and actions on this computer from the Devices page: PowerShell and command scripts, restarting the computer, installing Windows updates, and workflows. Scripts and actions run as SYSTEM.
 
-If you enable or do not configure this policy setting, scripts and actions are allowed when the admin's role permits them. If you disable this policy setting, the client rejects all scripts and actions, and the job in Rabbid Lab reports that scripts and actions are disabled by Group Policy.</string>
+If you enable or do not configure this policy setting, scripts and actions are allowed when the admin's role permits them. If you disable this policy setting, the client rejects all scripts and actions, and Rabbid Lab reports that scripts and actions are disabled by Group Policy. This includes the live tools that run or change something: the PowerShell prompt, ending processes, starting and stopping services, and changing files or the registry. Reading files, the registry, processes, services and events, taking screenshots, and blocking the network still work.</string>
       <string id="Quiet">Hide the client from signed-in users</string>
       <string id="Quiet_Help">Controls whether users signed in to this computer see the Rabbid Lab client: its tray icon and its notifications, such as when the computer is approved. The client service runs in either case.
 

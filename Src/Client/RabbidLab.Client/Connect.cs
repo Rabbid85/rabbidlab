@@ -11,10 +11,7 @@ using Microsoft.Win32;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// Where to connect: typed in the Connect window, or given to --join. There are no links that connect a computer: the
-/// installer from a server's console already knows its server (Settings.Adopt).
-/// </summary>
+/// <summary>Where to connect: typed in the Connect window or passed to --join. An installer downloaded from a console already knows its server (Settings.Adopt).</summary>
 internal sealed class JoinLink
 {
     public string Server { get; set; } = "";
@@ -43,10 +40,7 @@ internal sealed class JoinLink
         return null;
     }
 
-    /// <summary>
-    /// The server this computer is locked to, when that isn't the one given. A locked computer can't be moved to another
-    /// server until uninstalling is allowed: otherwise pointing it somewhere that doesn't answer would be a way round the lock.
-    /// </summary>
+    /// <summary>The server this computer is locked to, if it isn't the one given. A locked computer can't be re-pointed until uninstall is allowed, or that would bypass the lock.</summary>
     public static string? LockedTo(string server)
     {
         var now = Settings.Read();
@@ -57,17 +51,13 @@ internal sealed class JoinLink
     /// <summary>What to say about it: never which server, to whoever sits at the computer.</summary>
     public const string LockedNote = "This computer is locked to its current server. To connect it to a different server, unlock it first: click Uninstall in the Rabbid Lab Client window and enter the uninstall code.";
 
-    /// <summary>No http://: there is no certificate to tell the server by, and everything would cross the network in the clear.</summary>
+    /// <summary>https only: without a cert there is no way to identify the server, and everything would cross the network in clear.</summary>
     public const string HttpsOnly = "The client connects only over https://. Enter the server's https:// address.";
 
     /// <summary>A typed address has no fingerprint with it, so the certificate has to be one Windows trusts.</summary>
     public const string Typed = "Enter the server's https:// address. If Windows doesn't trust the server's certificate, install the client from the server's console instead: that download already knows its server.";
 
-    /// <summary>
-    /// --join, as typed at a prompt or started by the Connect window. From a prompt that is not an administrator's it
-    /// asks Windows for one; it used to end without a word and save nothing. What stops it is said in a message, since
-    /// this program has no console to write to.
-    /// </summary>
+    /// <summary>--join, from a prompt or the Connect window. Elevates if not admin. Errors show in a message box (there is no console).</summary>
     public int Run()
     {
         if ((Problem() ?? (LockedTo(Server) is not null ? LockedNote : null)) is { } why)
@@ -112,10 +102,7 @@ internal sealed class JoinLink
         return code;
     }
 
-    /// <summary>
-    /// Saved where the installer keeps its settings, then the service restarted so it joins straight away. As an
-    /// administrator (Run).
-    /// </summary>
+    /// <summary>Saves to the installer's settings, then restarts the service so it joins now. Needs admin (Run).</summary>
     public int Save()
     {
         if (Problem() is { } problem)
@@ -153,10 +140,7 @@ internal sealed class JoinLink
     }
 }
 
-/// <summary>
-/// Connect this computer: the server's address, typed in, and Connect, which asks Windows for an administrator
-/// because it changes the whole computer. Then how joining goes.
-/// </summary>
+/// <summary>Connect window: server address and Connect (elevates, since it changes the whole computer), then join progress.</summary>
 internal sealed class ConnectWindow : Form
 {
     private readonly TextBox server = new();

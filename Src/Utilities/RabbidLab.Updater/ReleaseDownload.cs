@@ -2,24 +2,16 @@ using System.Security.Cryptography;
 
 namespace RabbidLab.Updater;
 
-/// <summary>
-/// Gets an offered release's installer into the Updates folder, exactly as signed: streamed to a .part file as it
-/// arrives (not held in memory first), saying how much has arrived as it goes, then checked against the offer's size and
-/// SHA-256 before it takes the installer's name. An earlier download that still matches is used as it is. It comes in
-/// pieces over several connections at once when the source can (Pieces), else in one go.
-/// </summary>
+/// <summary>Downloads an offered release's installer into the Updates folder: streamed to a .part file with progress, then checked against the offer's size and SHA-256. A matching earlier download is reused. Uses parallel ranges when supported (Pieces).</summary>
 internal static class ReleaseDownload
 {
-    /// <summary>
-    /// 2 MB pieces, six at a time. GitHub's file servers differ a lot from one connection to the next (the same file came
-    /// at 135 KB/s on one and 14 MB/s on another), so one slow connection holds up a piece, not the whole download.
-    /// </summary>
+    /// <summary>2 MB pieces, six at a time. GitHub's file servers vary a lot per connection (the same file came at 135 KB/s on one and 14 MB/s on another), so a slow connection only holds up one piece.</summary>
     internal const int PieceSize = 2 * 1024 * 1024;
     internal const int Connections = 6;
 
     /// <summary>A piece that fails this many times ends the download.</summary>
     private const int Tries = 4;
-    /// <summary>The installer, held open so nothing can change it, once it's exactly the release; throws, with the reason, when it isn't.</summary>
+    /// <summary>Returns the installer, held open so nothing can change it, once it matches the release exactly. Throws with the reason if it doesn't.</summary>
     public static async Task<FileStream> Get(IUpdateSource source, UpdateOffer offer, string folder, UpdateOptions options, Action<long> progress,
         CancellationToken cancel)
     {
@@ -65,10 +57,7 @@ internal static class ReleaseDownload
         return null;
     }
 
-    /// <summary>
-    /// Writes the installer's bytes as they arrive. Each piece must arrive within StallAfter and the whole within
-    /// DownloadLimit, so a download that stalls ends with its reason instead of holding every later update up.
-    /// </summary>
+    /// <summary>Writes the installer's bytes as they arrive. Each chunk must arrive within StallAfter and the whole within DownloadLimit, so a stalled download fails with a reason instead of blocking later updates.</summary>
     private static async Task Save(Stream body, string part, UpdateOffer offer, UpdateOptions options, Action<long> progress, CancellationToken cancel)
     {
         await using var file = File.Create(part);
@@ -115,13 +104,7 @@ internal static class ReleaseDownload
         public CancellationTokenSource? Stop { get; set; } // ends the tries still going once one has finished
     }
 
-    /// <summary>
-    /// The installer in pieces, several connections at once, each written where it belongs in the .part file. Once no
-    /// piece is left to start, one that has been coming for RaceAfter is asked for again on a free connection, and
-    /// whichever try finishes first counts (both write the same bytes). A piece that fails is tried again, Tries times at
-    /// most. False when the source hands over only the whole file. The whole is still checked against the signed size and
-    /// SHA-256 afterwards.
-    /// </summary>
+    /// <summary>Downloads the installer in pieces over several connections, each written at its offset in the .part file. A slow piece is raced on a free connection after RaceAfter; a failed one is retried up to Tries times. False if the source only serves the whole file.</summary>
     private static async Task<bool> Pieces(IUpdateSource source, UpdateOffer offer, string part, UpdateOptions options, Action<long> progress, CancellationToken cancel)
     {
         if (offer.Size <= 0)
@@ -238,7 +221,7 @@ internal static class ReleaseDownload
                             p.Done = true;
                             p.Stop?.Cancel(); // the other try of it stops
                         }
-                        // A try that failed by itself (not stopped because the other finished, or the download ending): again, a few times.
+                        // A try that failed on its own (not cancelled because the other one finished, or the download ended): retry a few times.
                         else if (why is not null && !p.Done && !whole.IsCancellationRequested && !wholeOnly && ++p.Failed >= Tries)
                         {
                             failure ??= why;

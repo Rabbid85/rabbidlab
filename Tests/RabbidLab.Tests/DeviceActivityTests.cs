@@ -52,6 +52,28 @@ public sealed class DeviceActivityTests : IDisposable
     private static string Title(JsonElement e) => e.GetProperty("title").GetString()!;
 
     [Fact]
+    public async Task A_computer_that_reports_a_new_name_is_written_down_and_a_name_another_has_is_flagged()
+    {
+        var admin = await app.SignedIn();
+        var (other, _) = await Computer("DC01");
+        (await admin.PostAsync($"/api/clients/{other}/approve", null)).EnsureSuccessStatusCode();
+        var (id, client) = await Computer();
+        (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
+        (await CheckIn(client)).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/api/clients/checkin", new { computer = "SHOP-PC2", os = "Windows 11 Pro", version = "1.1.451" })).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/api/clients/checkin", new { computer = "dc01", os = "Windows 11 Pro", version = "1.1.451" })).EnsureSuccessStatusCode();
+
+        var renames = (await Activity(admin, id)).Where(e => Title(e) == "Computer renamed").ToList();
+
+        Assert.Equal(2, renames.Count);
+        Assert.StartsWith("SHOP-PC2 now calls itself dc01, the name of another computer", renames[0].GetProperty("detail").GetString());
+        Assert.Equal("bad", renames[0].GetProperty("tone").GetString());
+        Assert.Equal("ok", renames[1].GetProperty("tone").GetString());
+        Assert.Equal("SHOP-PC now calls itself SHOP-PC2.", renames[1].GetProperty("detail").GetString());
+        Assert.Contains("Computer renamed from SHOP-PC2 to dc01", await admin.GetStringAsync("/api/activity"));
+    }
+
+    [Fact]
     public async Task A_computers_activity_says_who_approved_it_and_when_its_client_updated()
     {
         var admin = await app.SignedIn();

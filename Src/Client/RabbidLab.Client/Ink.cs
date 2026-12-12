@@ -7,10 +7,7 @@ using Microsoft.Win32;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// The look of the client's windows ("Ink"): near black and neutral greys with hairlines, or white with the same greys when
-/// Windows' apps are light; colour for the state, and the lab's own accent for the main button.
-/// </summary>
+/// <summary>Client window theme ("Ink"): near-black with neutral greys, or white when Windows apps are light. Colour shows state; the lab's accent is on the main button.</summary>
 internal sealed class Ink
 {
     public bool Light;
@@ -21,7 +18,7 @@ internal sealed class Ink
     public static Color Mix(Color a, Color b, float t) =>
         Color.FromArgb(255, (int) (a.R + (b.R - a.R) * t), (int) (a.G + (b.G - a.G) * t), (int) (a.B + (b.B - a.B) * t));
 
-    /// <summary>The colours for now: light or dark as Windows' apps are, with the lab's accent (Rabbid Lab's purple when none).</summary>
+    /// <summary>Current colours: light or dark per Windows, with the lab's accent (Rabbid Lab purple by default).</summary>
     public static Ink Now(string? accent)
     {
         var light = WindowsLight();
@@ -99,10 +96,7 @@ internal sealed class Ink
     }
 }
 
-/// <summary>
-/// The little drawings the windows use, as the console's icons are (strokes on a 24-unit square), and the lab's mark: the
-/// console's own R on the dark tile with the dot in the accent, or the lab's own icon.
-/// </summary>
+/// <summary>Icons for the windows (strokes on a 24-unit grid, like the console's) and the lab mark: the R tile with an accent dot, or the lab's own icon.</summary>
 internal static class Glyphs
 {
     public static void Draw(Graphics g, string name, RectangleF box, Color colour, float width = 2f)

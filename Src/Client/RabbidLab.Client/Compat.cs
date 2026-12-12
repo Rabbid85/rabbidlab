@@ -1,6 +1,4 @@
-// .NET Framework 4.6.2, which Windows Server 2016 ships with, has no tuples of its own (they came with 4.7), so the ones
-// the compiler needs are here: two to seven items, compared item by item. Public because WakeOnLan.cs, shared with the
-// server, returns one from a public method.
+// .NET Framework 4.6.2 (Server 2016) has no ValueTuple, so the 2 to 7 item tuples the compiler needs are defined here. Public because WakeOnLan.cs, shared with the server, returns one.
 using System.Collections.Generic;
 
 namespace System

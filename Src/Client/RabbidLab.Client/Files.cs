@@ -7,11 +7,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// The Files tool in Devices, as SYSTEM: the drives, a folder's contents, a file read a piece at a time, a file written a
-/// piece at a time, and New folder, Rename and Delete. Only paths on this computer's own drives. The roots of drives,
-/// Windows' own folders and this client's folders are never renamed or deleted.
-/// </summary>
+/// <summary>Files tool, as SYSTEM: list drives and folders, read and write files in chunks, New folder, Rename, Delete. Local drives only. Drive roots, Windows folders and the client's folders are never renamed or deleted.</summary>
 internal static class Files
 {
     /// <summary>The most of a file sent or taken in one answer: 1 MB, under the server's 2 MB limit once it is base64.</summary>
@@ -58,8 +54,7 @@ internal static class Files
     internal static bool Named(string? name) =>
         !string.IsNullOrWhiteSpace(name) && name!.Length <= 255 && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && name.Trim() is not ("." or "..") && name == name.TrimEnd(' ', '.');
 
-    // What must never be renamed or deleted: a drive's root, Windows' own folders, everyone's profiles folder, and this
-    // client's folders and everything in them.
+    // Never rename or delete: a drive root, Windows folders, the Users folder, the client's own folders.
     internal static bool Kept(string full)
     {
         var p = full.TrimEnd('\\');
@@ -81,7 +76,7 @@ internal static class Files
         return inside.Any(i => i.Length > 3 && (string.Equals(i.TrimEnd('\\'), p, StringComparison.OrdinalIgnoreCase) || p.StartsWith(i.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)));
     }
 
-    // --- The drives, and a folder's contents ---------------------------------------------------------------------------
+    // --- Drives and folder contents ---
     private static AccountAnswer List(AccountOrder order)
     {
         var rows = new List<List<string>>();
@@ -127,7 +122,7 @@ internal static class Files
         return new AccountAnswer { Ok = true, Detail = folder.FullName, More = more, Columns = new List<string> { "name", "kind", "size", "modified", "hidden", "system" }, Rows = rows };
     }
 
-    // --- A file, a piece at a time -------------------------------------------------------------------------------------
+    // --- Reading and writing a file in chunks ---
     private static AccountAnswer Read(AccountOrder order)
     {
         if (Local(order.Name) is not { } path || !long.TryParse(order.Query, NumberStyles.None, Plain, out var at))
@@ -155,7 +150,7 @@ internal static class Files
         return new AccountAnswer { Ok = true, Total = file.Length, Detail = Convert.ToBase64String(buffer, 0, got) };
     }
 
-    // A piece goes into a part file beside the file; the last piece makes it the file. The part never stands in for it.
+    // Chunks go to a .part file beside the target; the last chunk renames it into place.
     private static AccountAnswer Write(AccountOrder order)
     {
         if (Local(order.Name) is not { } path || !Named(Path.GetFileName(path)) || !long.TryParse(order.Query, NumberStyles.None, Plain, out var at) || at > Largest)
@@ -198,7 +193,7 @@ internal static class Files
         return new AccountAnswer { Ok = true, Total = new FileInfo(path).Length, Detail = path };
     }
 
-    // --- New folder, Rename and Delete ---------------------------------------------------------------------------------
+    // --- New folder, Rename, Delete ---
     private static AccountAnswer Change(AccountOrder order)
     {
         if (Local(order.Name) is not { } path)

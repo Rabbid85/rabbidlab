@@ -9,14 +9,7 @@ using System.Threading;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// Keeps the tray icon there: every round, the service starts the icon for anyone signed in to Windows who hasn't got
-/// one, as that person and on their desktop. So it shows straight after an install or an update, and comes back if it
-/// stops, without waiting for the next sign-in. A copy left running from before an update or a reinstall runs a
-/// program file that has since been moved aside. It notices within seconds, starts the new one and takes its own icon
-/// down as it goes, so it's left to do that: ending it here straight away left a dead icon in the tray after every
-/// update. Only one that's still there a round later is ended (there is one icon for each person).
-/// </summary>
+/// <summary>Keeps the tray icon up: every round the service starts one for any signed-in user without it. An old copy from before an update exits by itself, so it is only killed if still there a round later.</summary>
 internal static class TrayStarter
 {
     // When each copy from before an update was first seen, by process id.
@@ -26,11 +19,7 @@ internal static class TrayStarter
     // No icon is started before this: an update is being installed, and the new service starts them.
     private static DateTime holdUntil = DateTime.MinValue;
 
-    /// <summary>
-    /// Before an update: every tray icon is asked to close, so nothing has the program file open when the installer
-    /// replaces it. With an icon open, Windows Installer waited 45 seconds for the file and marked the update as needing
-    /// a restart (seen with 1.1.448). The service that starts after the update starts the icons again (Ensure).
-    /// </summary>
+    /// <summary>Before an update: ask every tray icon to exit so nothing holds the exe. With one open, Windows Installer waited 45 seconds and flagged a restart (seen on 1.1.448). The new service restarts the icons (Ensure).</summary>
     public static void StepAside()
     {
         holdUntil = DateTime.UtcNow.AddMinutes(2);
@@ -145,8 +134,7 @@ internal static class TrayStarter
         }
     }
 
-    // Where a running program's file is at this moment, as Windows has it: one whose file an installer moved aside, to
-    // put a newer one in its place, shows up as somewhere else. Null when Windows won't say.
+    // Current path of a running process's exe. One an installer moved aside shows a different path. Null if Windows won't say.
     private static string? Where(int id)
     {
         const int queryLimited = 0x1000;

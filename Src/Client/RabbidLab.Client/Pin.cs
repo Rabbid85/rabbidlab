@@ -3,11 +3,7 @@ using System.Security.Cryptography;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// How the client knows its server: the SHA-256 fingerprint of the server's HTTPS certificate, or of that certificate's
-/// public key. The key's is the one the server hands out: it stays the same when the server makes its certificate again,
-/// and when it answers another of its addresses with another certificate.
-/// </summary>
+/// <summary>Server pinning: SHA-256 of the server's HTTPS certificate or of its public key. The server hands out the key pin, which survives a reissued cert and other addresses.</summary>
 internal static class Pin
 {
     public static string OfCertificate(byte[] certificate) => Hash(certificate);
@@ -20,10 +16,7 @@ internal static class Pin
         string.Equals(OfCertificate(certificate), fingerprint, StringComparison.OrdinalIgnoreCase)
         || string.Equals(OfKey(certificate), fingerprint, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Whether the server's identity (modulus and exponent, base64) signed this number together with this key: what the
-    /// server's ServerIdentity signs, SHA-256 with PKCS#1 v1.5. A bad or broken signature is false.
-    /// </summary>
+    /// <summary>True if the server identity (modulus, exponent, base64) signed this nonce with this TLS key: SHA-256 with PKCS#1 v1.5, as ServerIdentity signs. Bad signature = false.</summary>
     public static bool Vouched(string modulus, string exponent, string nonce, string tls, string sig)
     {
         try
@@ -44,7 +37,7 @@ internal static class Pin
         return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "");
     }
 
-    // The public key is in the certificate's first part, after the version, serial number, algorithm, issuer, dates and subject.
+    // SubjectPublicKeyInfo sits in tbsCertificate after version, serial, algorithm, issuer, validity and subject.
     private static byte[]? PublicKeyInfo(byte[] der)
     {
         if (!Read(der, 0, out var at, out _) || !Read(der, at, out at, out var partEnd))

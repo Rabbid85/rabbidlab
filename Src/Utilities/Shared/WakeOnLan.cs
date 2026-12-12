@@ -8,11 +8,7 @@ using System.Net.Sockets;
 
 namespace RabbidLab.Shared;
 
-/// <summary>
-/// Wake-on-LAN: the magic packet (six 0xFF bytes, then the network card's MAC sixteen times) as a UDP broadcast to port
-/// 9. Routers don't pass broadcasts on, so it has to go out from a computer on the same network as the one waking:
-/// the server for its own networks, an online client for the rest.
-/// </summary>
+/// <summary>Wake-on-LAN: the magic packet (six 0xFF bytes, then the NIC's MAC sixteen times) as a UDP broadcast to port 9. Routers don't forward broadcasts, so it must be sent from a computer on the same network: the server for its own networks, an online client for the rest.</summary>
 public static class WakeOnLan
 {
     public const int Port = 9;
@@ -54,7 +50,7 @@ public static class WakeOnLan
         return packet;
     }
 
-    /// <summary>The network's broadcast address, such as 192.168.2.255 for 192.168.2.28/24; null when it isn't an IPv4 network.</summary>
+    /// <summary>The network's broadcast address, e.g. 192.168.2.255 for 192.168.2.28/24. Null if it isn't an IPv4 network.</summary>
     public static IPAddress? Broadcast(IPAddress address, int prefix)
     {
         if (address.AddressFamily != AddressFamily.InterNetwork || prefix is < 1 or > 30)
@@ -124,10 +120,7 @@ public static class WakeOnLan
         }
     }
 
-    /// <summary>
-    /// Sends the wake-up for each MAC out of this computer's address on a network: to that network's broadcast address and
-    /// to 255.255.255.255, three times each. How many went out.
-    /// </summary>
+    /// <summary>Sends the magic packet for each MAC from this computer's address on a network: to that network's broadcast address and to 255.255.255.255, three times each. Returns how many were sent.</summary>
     public static int Send(IPAddress from, int prefix, IEnumerable<byte[]> macs)
     {
         var to = new List<IPAddress> { IPAddress.Broadcast };

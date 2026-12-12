@@ -4,16 +4,12 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.Text;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// Runs a program as someone who is signed in to this computer, in their session, with no window, and waits for it.
-/// The service is SYSTEM, so Windows hands it that person's own token (as it does for the tray icon, TrayStarter.cs).
-/// What the program writes is not read through a pipe: it is given a folder of its own in that person's temp folder
-/// to write to, and the caller reads the file after.
-/// </summary>
+/// <summary>Runs a program as a signed-in user in their session, hidden, and waits. The service (SYSTEM) uses the user's token, as for the tray (TrayStarter.cs). Output goes to a file in the user's temp folder, not a pipe, and the service touches that folder only as the user (As).</summary>
 internal static class AsUser
 {
     /// <summary>How it went: whether it started, its exit code, whether it had to be stopped, and why it did not start.</summary>
@@ -77,7 +73,35 @@ internal static class AsUser
         return opened;
     }
 
-    /// <summary>Starts a command line as them and waits for it to end, at most this long; then it is stopped with what it started.</summary>
+    /// <summary>File work in that person's folders, done with their rights instead of SYSTEM's: a link they put there leads only where they could go anyway.</summary>
+    public static T As<T>(Session session, Func<T> work)
+    {
+        using var them = new WindowsIdentity(session.Token);
+        return WindowsIdentity.RunImpersonated(them.AccessToken, work);
+    }
+
+    /// <summary>A file read as that person (As), or null when it is not there or larger than most.</summary>
+    public static byte[]? ReadAtMost(string file, long most)
+    {
+        if (!File.Exists(file))
+        {
+            return null;
+        }
+        using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        if (stream.Length > most)
+        {
+            return null;
+        }
+        var bytes = new byte[stream.Length];
+        var read = 0;
+        while (read < bytes.Length && stream.Read(bytes, read, bytes.Length - read) is var n and > 0)
+        {
+            read += n;
+        }
+        return read == bytes.Length ? bytes : null;
+    }
+
+    /// <summary>Runs a command line as the user and waits up to the limit, then kills it and what it started.</summary>
     public static Ran Run(Session session, string line, string folder, TimeSpan limit)
     {
         const int unicodeEnvironment = 0x400;
@@ -107,7 +131,7 @@ internal static class AsUser
         }
     }
 
-    /// <summary>Starts a program as them and leaves it running (the screenshot's note in the corner): null, or why it did not start.</summary>
+    /// <summary>Starts a program as the user and leaves it running. Returns null, or why it failed.</summary>
     public static string? Start(Session session, string line, string folder)
     {
         const int unicodeEnvironment = 0x400;
@@ -159,7 +183,7 @@ internal static class AsUser
     }
 
 #if DEBUG
-    // A debug build tried out from a folder of one's own, not as the service: its own token stands in. Never in a release.
+    // A debug build run from a dev folder uses its own token. Never in a release.
     private static bool StandIn(out IntPtr token)
     {
         const int duplicate = 0x2, query = 0x8, assignPrimary = 0x1, all = 0xF01FF;

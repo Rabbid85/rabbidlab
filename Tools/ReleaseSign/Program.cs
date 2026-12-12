@@ -1,21 +1,16 @@
-// The Rabbid Lab release key: signs each release so that only the holder of the key can publish a version that installs
-// will accept. GitHub only hosts the files; Rabbid Lab and its Setup refuse any update whose signature doesn't verify
-// against the public key built into them (Release.cs, SetupUpdate.cs), so a hijacked GitHub account still can't push
-// code to anyone. The private key never leaves the publisher's PC: it is kept encrypted with Windows DPAPI for the
-// publisher's own Windows account, so a copy of the file is no use elsewhere.
+// The Rabbid Lab release key. Signs each release so only the key holder can publish a version installs will accept. GitHub only hosts the files; Rabbid Lab and Setup refuse any update whose signature doesn't verify against the built-in public key (Release.cs, SetupUpdate.cs).
+// The private key never leaves the publisher's PC: it is DPAPI-encrypted for the publisher's Windows account, so a copied file is useless elsewhere.
 //
-//   ReleaseSign init                                   create the key (once); prints the public key to build in
-//   ReleaseSign public                                 print the public key
-//   ReleaseSign sign <installer> <version> [product]   print the release signature for an installer (base64)
-//   ReleaseSign verify <installer> <version> <sig> [product]
-//                                                      check a signature against the key built into Rabbid Lab
-//   ReleaseSign export <file>                          write a backup of the key, encrypted with a passphrase
-//   ReleaseSign import <file>                          restore the key from a backup on a new PC or Windows account;
-//                                                      where the key is already present, check the backup instead
-// export and import ask for the passphrase (or take it from the RABBIDLAB_RELEASE_PASSPHRASE environment variable).
-// product is "Rabbid Lab" unless given. Installer/dev.sh gives "Rabbid Lab Dev", so neither edition takes the other's builds.
+//   ReleaseSign init                                       create the key (once); prints the public key to build in
+//   ReleaseSign public                                     print the public key
+//   ReleaseSign sign <installer> <version> [product]       print the release signature for an installer (base64)
+//   ReleaseSign verify <installer> <version> <sig> [product]   check a signature against the key built into Rabbid Lab
+//   ReleaseSign export <file>                              write a backup of the key, encrypted with a passphrase
+//   ReleaseSign import <file>                              restore the key from a backup; if the key is already present, check the backup instead
 //
-// What's signed (and verified, the same way, in Release.cs and SetupUpdate.cs):
+// export and import ask for the passphrase (or read RABBIDLAB_RELEASE_PASSPHRASE).
+// product is "Rabbid Lab" unless given. Installer/dev.sh passes "Rabbid Lab Dev", so neither edition accepts the other's builds.
+// What is signed (and verified the same way in Release.cs and SetupUpdate.cs):
 //   "{product} release\n{version}\n{sha256 of the installer, lowercase hex}\n{size in bytes}"
 using System.Security.Cryptography;
 using System.Text;

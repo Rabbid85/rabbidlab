@@ -4,8 +4,7 @@ using System.DirectoryServices.AccountManagement;
 using System.Linq;
 using System.Runtime.Serialization;
 
-// Compiled into both the server (net10.0) and the client (net462): the same code makes and changes Windows accounts on
-// the server itself and on each computer in Devices. The [DataMember] names are the JSON both sides send.
+// Compiled into both the server (net11.0) and the client (net462): the same code creates and changes Windows accounts on the server and on each Devices computer. The [DataMember] names are the JSON both sides exchange.
 namespace RabbidLab.Shared;
 
 /// <summary>One of a computer's own Windows accounts.</summary>
@@ -74,61 +73,45 @@ public sealed class AccountOrder
     /// <summary>Not a change either: jobs wait for this computer, and its client comes to take them (the client's Jobs.cs).</summary>
     public const string Jobs = "jobs";
 
-    /// <summary>Reads too: a WMI query (Query, in Space), and the namespaces and classes in Space to pick from (the client's Wmi.cs).</summary>
+    /// <summary>Also reads: a WMI query (Query, in Space), and the namespaces and classes in Space to pick from (the client's Wmi.cs).</summary>
     public const string Wmi = "wmi";
     public const string WmiClasses = "wmi-classes";
 
     /// <summary>Sends Wake-on-LAN for the MACs in Macs on this computer's networks, for a computer on one of them (WakeOnLan.cs).</summary>
     public const string Wake = "wake";
 
-    /// <summary>
-    /// The live tools (the client's Tools.cs): this computer's processes and services as they are now, a process to end
-    /// (Name is its PID and Query the name it must still have), and a service to start, stop or restart (Name, and Query
-    /// says which).
-    /// </summary>
+    /// <summary>Live tools (the client's Tools.cs): current processes and services, a process to end (Name = PID, Query = the name it must still have), and a service to start, stop or restart (Name; Query says which).</summary>
     public const string Processes = "processes";
     public const string EndProcess = "process-end";
     public const string Services = "services";
     public const string ServiceDo = "service-do";
 
-    /// <summary>
-    /// One PowerShell command (Query), in the folder the last one ended in (Name): as SYSTEM, or with Space "user" as
-    /// someone who is signed in (FullName, DOMAIN\name). The answer has its output and that folder.
-    /// </summary>
+    /// <summary>One PowerShell command (Query) in the folder the last one ended in (Name): as SYSTEM, or with Space "user" as a signed-in user (FullName, DOMAIN\name). The answer has the output and the final folder.</summary>
     public const string Shell = "shell";
 
-    /// <summary>A read (the client's Events.cs): the newest events of the logs in Space, of the levels in Name, from the last Query hours.</summary>
+    /// <summary>A read (the client's Events.cs): the newest events from the logs in Space, at the levels in Name, from the last Query hours.</summary>
     public const string Events = "events";
 
-    /// <summary>
-    /// Files (the client's Files.cs), as SYSTEM: a folder's contents or the drives (Name the path, '' for the drives); a
-    /// piece of a file (Name, Query the offset); a piece written (Name, Query the offset, Description the bytes in base64,
-    /// Space "last" on the last piece, FullName "replace" to overwrite); and Space mkdir, rename or delete on Name.
-    /// </summary>
+    /// <summary>Files (the client's Files.cs), as SYSTEM. List: Name = path ('' = drives). Read chunk: Name, Query = offset. Write chunk: Name, Query = offset, Description = base64, Space "last" on the final chunk, FullName "replace". Space mkdir, rename or delete on Name.</summary>
     public const string Files = "files";
     public const string FileRead = "file-read";
     public const string FileWrite = "file-write";
     public const string FileDo = "file-do";
 
-    /// <summary>
-    /// The registry (the client's Hives.cs), as SYSTEM, never SAM or SECURITY: a key's subkeys and values (Name the path,
-    /// '' for the hives); a value set (Name, Query the value, Space its type, Description its data); Space newkey,
-    /// renamekey, deletekey, renamevalue or deletevalue on Name and Query (FullName the new name); a key exported as .reg
-    /// text, and .reg text imported (Description).
-    /// </summary>
+    /// <summary>Registry (the client's Hives.cs), as SYSTEM, never SAM or SECURITY. List: Name = path ('' = hives). Set: Name, Query = value name, Space = type, Description = data. Space newkey, renamekey, deletekey, renamevalue, deletevalue (FullName = new name). Export and import .reg (Description).</summary>
     public const string RegKeys = "reg-keys";
     public const string RegSet = "reg-set";
     public const string RegDo = "reg-do";
     public const string RegExport = "reg-export";
     public const string RegImport = "reg-import";
 
-    /// <summary>A read (the client's Drives.cs): the drives, the disk each is on, BitLocker, and the mapped drives of whoever is signed in.</summary>
+    /// <summary>A read (the client's Drives.cs): drives, the disk each is on, BitLocker, and the signed-in users' mapped drives.</summary>
     public const string Drives = "drives";
 
-    /// <summary>A picture of a screen (the client's Screenshot.cs), taken in the session of whoever is signed in (FullName), screen Space.</summary>
+    /// <summary>A screen capture (the client's Screenshot.cs), taken in the signed-in user's session (FullName), screen index in Space.</summary>
     public const string Screen = "screen";
 
-    /// <summary>Cuts the computer off from the network but for its client, and opens it again (the client's NetBlock.cs). Name is the reason.</summary>
+    /// <summary>Cuts the computer off from the network except for its client, and restores it (the client's NetBlock.cs). Name is the reason.</summary>
     public const string NetBlock = "net-block";
     public const string NetUnblock = "net-unblock";
 
@@ -185,7 +168,7 @@ public sealed class AccountAnswer
     /// <summary>Everyone in Administrators, domain members too; null from clients before 1.1.183.</summary>
     [DataMember(Name = "admins", EmitDefaultValue = false)] public List<WindowsMember>? Admins { get; set; }
 
-    /// <summary>For a sensor: a service's state and start type and its names, or a drive's size and free space in bytes and its label.</summary>
+    /// <summary>For a sensor: a service's state, start type and names, or a drive's size and free space in bytes and its label.</summary>
     [DataMember(Name = "state")] public string? State { get; set; }
     [DataMember(Name = "startType")] public string? StartType { get; set; }
     [DataMember(Name = "detail")] public string? Detail { get; set; }
@@ -195,7 +178,7 @@ public sealed class AccountAnswer
     /// <summary>For a command line command: the exit code, when the command set one.</summary>
     [DataMember(Name = "exit", EmitDefaultValue = false)] public int? Exit { get; set; }
 
-    /// <summary>For a WMI query: the columns, each one's kind (text, number, date, yes), the rows as text, and whether it had more than it sent.</summary>
+    /// <summary>For a WMI query: columns, each one's type (text, number, date, yes), rows as text, and whether there were more than returned.</summary>
     [DataMember(Name = "columns")] public List<string>? Columns { get; set; }
     [DataMember(Name = "kinds")] public List<string>? Kinds { get; set; }
     [DataMember(Name = "rows")] public List<List<string>>? Rows { get; set; }
@@ -293,7 +276,7 @@ public static class SeatChecks
 #endif
 public static class WindowsVersion
 {
-    /// <summary>Such as Windows 11 Pro 24H2. Windows 11 still calls itself Windows 10 in the registry, so its build says which.</summary>
+    /// <summary>Windows name such as Windows 11 Pro 24H2. Windows 11 still reports as Windows 10 in the registry, so the build number decides.</summary>
     public static string Name()
     {
         using var machine = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64);
@@ -314,10 +297,7 @@ public static class Words
     public static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s!.Trim();
 }
 
-/// <summary>
-/// This computer's own accounts, through Windows' account API. It needs administrator rights, which the client service
-/// (LocalSystem) and the installed server have.
-/// </summary>
+/// <summary>This computer's local accounts through the Windows account API. Needs admin rights, which the client service (LocalSystem) and the installed server have.</summary>
 #if NET
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 #endif
@@ -485,7 +465,7 @@ public static class WindowsUsers
         }
         catch (Exception e) when (e is PrincipalOperationException or NoMatchingPrincipalException or System.Runtime.InteropServices.COMException)
         {
-            // Contains lists the members, which fails when one can't be resolved (a deleted domain account): change it without listing.
+            // Contains() enumerates the members and fails if one can't be resolved (a deleted domain account): change it without enumerating.
             Direct(group, user, add);
         }
     }
@@ -607,8 +587,8 @@ public static class WindowsUsers
     private static string? Iso(DateTime? at) => at is { } t && t.Year > 1970
         ? (t.Kind == DateTimeKind.Utc ? t : DateTime.SpecifyKind(t, DateTimeKind.Local).ToUniversalTime()).ToString("o") : null;
 
-    // --- Administrators, domain members included ---------------------------------------------------------------------
-    // Read and changed with the NetLocalGroup calls: a deleted account in the group shows as its SID instead of failing the list.
+    // --- Administrators, including domain members ---
+    // Read and changed with the NetLocalGroup APIs: a deleted account in the group shows as its SID instead of failing the list.
 
     private const int MoreData = 234;
     private const int MemberNotIn = 1377; // ERROR_MEMBER_NOT_IN_ALIAS

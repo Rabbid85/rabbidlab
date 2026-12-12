@@ -8,13 +8,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// Cuts this computer off from the network and the internet, and opens it again. The block is a set of this client's own
-/// rules in Windows' filtering platform (no driver): everything in and out is blocked except this client's own
-/// connections (so it still reaches its server, takes orders and can be unblocked), name lookups and getting an address.
-/// Windows keeps the rules through a restart and while the client is stopped. The way back: the server, this computer's
-/// uninstall code typed here, or, after a day without the server, an administrator of this computer.
-/// </summary>
+/// <summary>Network block: cuts the computer off with the client's own WFP rules (no driver), except its own connections, DNS and DHCP. Survives a restart. Unblock: the server, the uninstall code, or a local admin after a day offline.</summary>
 internal static class NetBlock
 {
     /// <summary>How long without the server before an administrator of this computer may unblock it without the code.</summary>
@@ -30,7 +24,7 @@ internal static class NetBlock
 
     private static Guid RuleKey(int n) => new(0xb0b2a6f4, 0x52c1, 0x4d0e, 0x9c, 0x7e, 0x5a, 0x1f, 0x3c, 0x8d, 0x7f, (byte) n);
 
-    // --- Orders from the server ------------------------------------------------------------------------------------------
+    // --- Orders from the server ---
 
     public static bool Is(AccountOrder order) => order.Action is AccountOrder.NetBlock or AccountOrder.NetUnblock;
 
@@ -40,10 +34,7 @@ internal static class NetBlock
         return problem is null ? new AccountAnswer { Id = order.Id, Ok = true } : AccountAnswer.Failed(order.Id, $"{Machine.Name}: {problem}");
     }
 
-    /// <summary>
-    /// A watched program whose entry says so was seen (Watch): this computer blocks its own network at once and tells the
-    /// server with the sighting. Never a domain controller: the computers that sign in through it would be cut off with it.
-    /// </summary>
+    /// <summary>A watched program set to block was seen (Watch): block the network now and tell the server. Never on a DC, or everything that signs in through it is cut off.</summary>
     public static bool BySighting(string program)
     {
         if (Machine.DomainController || Blocked)
@@ -77,17 +68,14 @@ internal static class NetBlock
         Changed();
     }
 
-    // --- The server's wish, at each check-in ------------------------------------------------------------------------------
+    // --- What the server wants, at each check-in ---
 
     private static int changed; // a block came or went: the service checks in again at once, so the server hears
 
     /// <summary>Whether a block came or went since this was last asked.</summary>
     public static bool TakeChanged() => System.Threading.Interlocked.Exchange(ref changed, 0) == 1;
 
-    /// <summary>
-    /// After a check-in the server answered: what it wants (null from a server that knows nothing of blocking), done here.
-    /// The check-in itself told the server of an unblock made at this computer, so that is forgotten.
-    /// </summary>
+    /// <summary>After a check-in: apply what the server wants (null from a server without blocking). A local unblock was just reported, so forget it.</summary>
     public static void Follow(bool? want, string? why)
     {
         try
@@ -138,12 +126,12 @@ internal static class NetBlock
         status.AdminUnblock = status.Blocked && AdminMay;
     }
 
-    // --- The ways back at this computer (asked through the pipe by whoever is signed in) ---------------------------------
+    // --- Unblocking at this computer (asked through the pipe) ---
 
     private static int wrong; // wrong codes in a row
     private static DateTime notBefore = DateTime.MinValue;
 
-    /// <summary>Unblock with a code: this computer's uninstall code, checked here without the server. Five wrong ones, and a minute's wait.</summary>
+    /// <summary>Unblock with the uninstall code, checked locally. Five wrong tries, then a one-minute wait.</summary>
     public static PipeAnswer WithCode(string? typed, string? who)
     {
         lock (Gate)
@@ -198,7 +186,7 @@ internal static class NetBlock
         return new PipeAnswer { Ok = true };
     }
 
-    // --- What is so now ------------------------------------------------------------------------------------------------
+    // --- Current state ---
 
     /// <summary>Whether the block is in place, as Windows has it: the rules themselves, not a note of them.</summary>
     public static bool Blocked
@@ -249,7 +237,7 @@ internal static class NetBlock
     /// <summary>A day without the server, while blocked: an administrator of this computer may unblock it.</summary>
     public static bool AdminMay => Removal.Parse(Text("LastContact")) is not { } last || DateTime.UtcNow - last >= AdminAfter;
 
-    // --- Blocking and unblocking --------------------------------------------------------------------------------------
+    // --- Block and unblock ---
 
     /// <summary>Puts the block in place; why not, or null when it is. Asked again while blocked, the rules are made afresh.</summary>
     public static string? Block(string why, bool passing = false)
@@ -288,7 +276,7 @@ internal static class NetBlock
         }
     }
 
-    /// <summary>Takes the block away; why not, or null when it is gone. how: code or admin when it was done at this computer, for the server to hear.</summary>
+    /// <summary>Removes the block. Returns null, or why it failed. how: "code" or "admin" when done locally, for the server.</summary>
     public static string? Unblock(string? how)
     {
         try
@@ -318,8 +306,7 @@ internal static class NetBlock
         }
     }
 
-    // Opens Windows' filtering engine and does the work in one transaction: all of it, or none. passing: the rules live
-    // only as long as this process (a trial), and are not kept by Windows.
+    // Opens the WFP engine and does the work in one transaction. passing: rules last only while this process runs (a trial) and aren't persisted.
     private static IntPtr passingEngine; // held open for a trial: closing it takes its rules away
 
     private static string? Engine(bool passing, Action<IntPtr> work)
@@ -518,7 +505,7 @@ internal static class NetBlock
 
     private static string Said(uint code) => code == 5 ? "access is denied" : new Win32Exception(unchecked((int) code)).Message.Trim().TrimEnd('.') is { Length: > 0 } text && !text.StartsWith("Unknown", StringComparison.Ordinal) ? text : $"error 0x{code:X8}";
 
-    // --- What is written down, beside the uninstall lock's (Removal) ------------------------------------------------------
+    // --- Saved state, next to the uninstall lock's (Removal) ---
 
     private static string? Text(string name)
     {
@@ -541,7 +528,7 @@ internal static class NetBlock
         change(key);
     }
 
-    // --- Windows' filtering platform (fwpuclnt.dll) ---------------------------------------------------------------------
+    // --- WFP (fwpuclnt.dll) ---
 
     private const uint Winnt = 10; // RPC_C_AUTHN_WINNT
     private const uint Exists = 0x80320009, NoRule = 0x80320003, NoProvider = 0x80320005, NoLayer = 0x80320007, NotFound = 0x80320008;
@@ -559,8 +546,7 @@ internal static class NetBlock
     private static readonly Guid RemotePort = new("c35a604d-d22b-4e1a-91b4-68f674ee674b");
     private static readonly Guid LocalPort = new("0c1ba1af-5765-453f-af22-a8f791ac775b");
 
-    // The layouts are Windows' own (fwpmtypes.h). A value and a block of bytes are structs of their own there, lined up
-    // on a pointer's size, so they are structs here too: side by side as plain fields they would sit four bytes early.
+    // Struct layouts follow fwpmtypes.h. Values and byte blobs are separate pointer-aligned structs there, so they are here too; as plain fields they would sit 4 bytes early.
     [StructLayout(LayoutKind.Sequential)]
     private struct Value
     {

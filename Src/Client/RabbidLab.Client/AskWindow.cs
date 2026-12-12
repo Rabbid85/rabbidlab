@@ -12,10 +12,7 @@ using System.Windows.Forms;
 
 namespace RabbidLab.Client;
 
-/// <summary>
-/// A place for one picture in Ask IT for help: a screen's, named by where it is, or one chosen from this computer in its
-/// place. Waiting while it's taken (no picture yet); Removed when it's left out, which leaves a + there.
-/// </summary>
+/// <summary>A slot for one picture in Ask IT for help: a screen capture, or a file picked instead. Waiting = not taken yet; Removed = left out (shows a +).</summary>
 internal sealed class Shot : IDisposable
 {
     public string Name = "";        // as shown and sent: the screen's name, or the chosen file's
@@ -28,11 +25,7 @@ internal sealed class Shot : IDisposable
 
     public bool Waiting => Thumb is null && !Removed;
 
-    /// <summary>
-    /// A place for each screen, left to right, by where it is ("Just say monitor 1, etc, monitor 2... or simply just
-    /// something else?"): Your screen; the left and right screen; left, middle and right; more than three are numbered.
-    /// Six at most, as many as a request takes.
-    /// </summary>
+    /// <summary>One slot per screen, left to right, named by position: Your screen; left and right; left, middle, right; numbered beyond three. Six at most.</summary>
     public static List<Shot> Screens()
     {
         var screens = Screen.AllScreens.OrderBy(s => s.Bounds.X).ThenBy(s => s.Bounds.Y).Take(6).ToList();
@@ -108,11 +101,7 @@ internal sealed class Shot : IDisposable
     public void Dispose() => Thumb?.Dispose();
 }
 
-/// <summary>
-/// Ask IT for help, in the client's look: a title it can't be sent without, more detail if they want, and a picture of
-/// every screen (taken before this window opened) with a × to leave any out, or a tick when IT asks for that. Sent through
-/// the service, which sends it on with this computer's identity (Pipe).
-/// </summary>
+/// <summary>Ask IT for help window: required title, optional detail, a picture of each screen (removable, or opt-in when IT sets that). Sent through the service with this computer's identity (Pipe).</summary>
 internal sealed class AskWindow : Form
 {
     private const float W = 580;
@@ -172,9 +161,7 @@ internal sealed class AskWindow : Form
 
     private static readonly TimeSpan Fade = TimeSpan.FromMilliseconds(350);
 
-    // The pictures are taken once this window is up ("Should open with 2 skeleton pictures, and they load when they can."),
-    // each place saying so until its picture comes in. This window and the client's are kept out of them (Windows 10 2004 and
-    // later); before that they're hidden for the moment the pictures take, as they were.
+    // Captures start once the window is up; each slot shows a placeholder until its picture arrives. This window and the client window are excluded from captures (Windows 10 2004+), or hidden briefly on older builds.
     private void Take(List<Shot> which)
     {
         if (which.Count == 0)
@@ -296,7 +283,7 @@ internal sealed class AskWindow : Form
 
     private RectangleF R(float x, float y, float w, float h) => new(x * k, y * k, w * k, h * k);
 
-    // At the scale of the screen it's on, never bigger than that screen; where Windows says when it was dragged to another.
+    // Scale for the screen it is on, never bigger than the screen; when dragged to another screen, use the position Windows gives.
     private void Scale(int dpi, Point? at = null)
     {
         var area = Screen.FromRectangle(at is { } p ? new Rectangle(p, Size) : Bounds).WorkingArea;
@@ -373,7 +360,7 @@ internal sealed class AskWindow : Form
         base.OnHandleCreated(e);
         Look.Rounded(Handle);
         SendMessage(title.Handle, 0x1501, (IntPtr) 1, "A few words, like: The printer won't print"); // the hint in the empty box
-        // At the scale of the client window's screen, in the middle of it (a window that isn't a dialog isn't put there).
+        // Scale for the client window's screen and centre on it.
         if (Look.Dpi(Handle) is var dpi and > 0 && dpi != Look.StartDpi)
         {
             Scale(dpi);
@@ -541,8 +528,7 @@ internal sealed class AskWindow : Form
         Say(g, label, fBtn, primary ? Color.White : ink.Head, r, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 
-    // While its picture is taken ("I want this one."): Taking the picture… in the middle, a thin bar in the accent running
-    // along the foot.
+    // While capturing: "Taking the picture…" centred, with an accent progress bar along the bottom.
     private void PaintTaking(Graphics g, RectangleF r)
     {
         using (var b = new SolidBrush(ink.Tile))
@@ -577,7 +563,7 @@ internal sealed class AskWindow : Form
         g.DrawImage(thumb, Rectangle.Round(r), 0, 0, thumb.Width, thumb.Height, GraphicsUnit.Pixel, look);
     }
 
-    // The + left where a picture was left out ("This is cool as fuck."): a dashed box, the accent when the mouse is on it.
+    // The + where a picture was removed: dashed box, accent colour on hover.
     private void PaintAdd(Graphics g, Shot s, RectangleF r, string id)
     {
         var on = hover == id;
@@ -709,7 +695,7 @@ internal sealed class AskWindow : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         moving.Dispose();
-        // Closed while pictures were being taken: the client's window shows in captures again now, not when they're done.
+        // Closed mid-capture: let the client window show in captures again now.
         if (taking > 0 && Owner is { IsDisposed: false } owner)
         {
             SetWindowDisplayAffinity(owner.Handle, 0);
@@ -853,10 +839,7 @@ internal sealed class MenuLook : ToolStripProfessionalRenderer
     }
 }
 
-/// <summary>
-/// The tray icon: the lab's mark with a dot for the state at its foot. A new one is made when either changes; the one it
-/// replaces is let go once the tray and the window use the new one (Release).
-/// </summary>
+/// <summary>Tray icon: the lab's mark with a state dot. Rebuilt when either changes; the old icon is freed once the new one is in use (Release).</summary>
 internal static class TrayMark
 {
     [DllImport("user32.dll")]
