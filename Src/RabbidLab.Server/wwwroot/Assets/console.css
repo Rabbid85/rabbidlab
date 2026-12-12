@@ -1279,3 +1279,7 @@ body:is(.has-alarm, .has-panic) .toasts.at-tl, body:is(.has-alarm, .has-panic) .
 /* The recovery file's Restore window (recovery.js): the file's button and what the file is, on one line. */
 .rc-file { display: flex; align-items: center; gap: 12px; margin: 14px 0 4px; }
 .rc-file span { min-width: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+/* Your picture in place of your initials: the top bar, the account menu, Settings, Account (picture.js). */
+.avatar.has-pic { background: var(--pic) center / cover no-repeat; color: transparent; }
+.acc-pic { display: flex; align-items: center; gap: 12px; }
+.acc-pic select { min-width: 190px; }

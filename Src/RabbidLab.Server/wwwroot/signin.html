@@ -62,6 +62,8 @@
       <!-- A ringed avatar over the heading. -->
       <span class="hello-av" aria-hidden="true"><svg><use href="#i-user"/></svg></span>
       <h2 id="heading">Welcome back</h2>
+      <!-- The last person who signed in on this browser is greeted by name; this forgets them here (signin.js). -->
+      <button type="button" class="not-me" id="not-me" hidden></button>
       <p class="card-lead" id="lead"></p>
       <p class="auth-note" id="idle-note" role="status" hidden><svg aria-hidden="true"><use href="#i-clock"/></svg><span id="idle-text"></span></p>
       <!-- No domain controller answers: why, when the server can tell (signin.js, DomainFinder.WhyNone). -->

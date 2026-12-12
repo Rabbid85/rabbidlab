@@ -67,6 +67,7 @@
 <script src="Assets/filter.js" defer></script>
 <script src="Assets/people.js" defer></script>
 <script src="Assets/myrole.js" defer></script>
+<script src="Assets/picture.js" defer></script>
 <script src="Assets/panic.js" defer></script>
 <script src="Assets/company.js" defer></script>
 <script src="Assets/offboard.js" defer></script>
@@ -451,6 +452,10 @@
       <header class="sub-head"><h2>Account</h2><p>Your account details, roles and active sessions.</p></header>
       <section class="ds-sec" data-sec="info"><h3 class="ds-h">Account info</h3>
         <div class="ds-row"><div class="ds-l"><b>Name</b></div><div class="ds-r"><span class="ds-v" id="acc-name"></span></div></div>
+        <!-- Your picture: from Microsoft 365 while Microsoft cloud is connected, or one you choose, or none (picture.js). -->
+        <div class="ds-row"><div class="ds-l"><b>Picture</b><span>Shown by your name, and on the sign-in page of browsers you have signed in on. <span id="acc-pic-about"></span></span></div>
+          <div class="ds-r acc-pic"><span class="avatar big" id="acc-pic" aria-hidden="true"></span><select id="acc-pic-source" aria-label="Picture"></select><button type="button" class="ds-btn" id="acc-pic-choose" hidden>Choose a picture</button>
+            <input type="file" id="acc-pic-file" accept="image/png,image/jpeg" hidden></div></div>
         <div class="ds-row"><div class="ds-l"><b>Name in the top bar</b><span>Shown next to your avatar, top right. Turn this off when you share your screen. Applies to this browser only.</span></div>
           <div class="ds-r"><span class="sw-label" id="acc-showname-label">On</span><input type="checkbox" class="switch" id="acc-showname" role="switch" aria-label="Show your name in the top bar"></div></div>
         <div class="ds-row"><div class="ds-l"><b>Username</b></div><div class="ds-r"><span class="ds-v" id="acc-user"></span></div></div>

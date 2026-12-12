@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.531', [
+    'The sign-in page greets the last person who signed in on that browser by name, with their picture or their initials, and fills in their user name. Not you? forgets them there, and so does Sign out. Your picture is set in Settings, Account: your Microsoft 365 picture while Microsoft cloud is connected, or one you choose.',
+  ]],
   ['1.1.530', [
     'An icon you upload that is not square keeps its own shape in the top bar, the opening screen, Settings, reports, the browser tab and the client on each computer. Before, it was squashed or cropped.',
   ]],
@@ -1734,6 +1737,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.531': ['2026-12-12', 'feature', 'Welcome back, by name'],
   '1.1.530': ['2026-12-12', 'fix', 'Lab icons keep their shape'],
   '1.1.529': ['2026-12-11', 'update', 'A simpler opening screen', 'opening.jpg'],
   '1.1.528': ['2026-12-11', 'fix', 'Security fixes for the client and the server'],

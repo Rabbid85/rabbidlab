@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.531 (2026-12-12)
+
+- The sign-in page greets the last person who signed in on that browser by name, with their picture or their initials, and fills in their user name. Not you? forgets them there, and so does Sign out. Your picture is set in Settings, Account: your Microsoft 365 picture while Microsoft cloud is connected, or one you choose.
+
 ## 1.1.530 (2026-12-12)
 
 - An icon you upload that is not square keeps its own shape in the top bar, the opening screen, Settings, reports, the browser tab and the client on each computer. Before, it was squashed or cropped.

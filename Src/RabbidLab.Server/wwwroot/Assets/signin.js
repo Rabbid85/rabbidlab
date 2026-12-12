@@ -20,6 +20,38 @@
   };
   const remember = (kind) => { try { localStorage.setItem(KIND, kind); } catch { /* private browsing */ } };
   const remembered = () => { try { return localStorage.getItem(KIND); } catch { return null; } };
+  // The last person who signed in on this browser (picture.js keeps them here): greeted by name, with their picture or their initials and their user name filled in. Nothing is asked of the server. Not you? forgets them.
+  const LAST = 'rabbidlab.lastperson';
+  const plainAv = document.querySelector('.hello-av').innerHTML;
+  const welcome = () => {
+    let p = null;
+    try { p = JSON.parse(localStorage.getItem(LAST) || 'null'); } catch { p = null; }
+    const av = document.querySelector('.hello-av');
+    const words = String(p?.name || p?.user || '').trim().split(/\s+/).filter(Boolean);
+    $('not-me').hidden = !words.length;
+    if (!words.length) return;
+    $('heading').textContent = `Welcome back, ${words[0]}`;
+    $('not-me').textContent = `Not ${words[0]}?`;
+    av.classList.add('known');
+    if (/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(p.picture || '')) {
+      av.classList.add('has-pic');
+      av.style.setProperty('--pic', `url("${p.picture}")`);
+      av.textContent = '';
+    } else av.textContent = words.slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+    const box = $(p.source === 'ad' ? 'ad-user' : 'local-user');
+    if (box && !box.value && typeof p.user === 'string') box.value = p.user;
+  };
+  $('not-me').addEventListener('click', () => {
+    let user = '';
+    try { user = JSON.parse(localStorage.getItem(LAST) || 'null')?.user || ''; localStorage.removeItem(LAST); } catch { /* nothing kept */ }
+    const av = document.querySelector('.hello-av');
+    av.classList.remove('known', 'has-pic');
+    av.style.removeProperty('--pic');
+    av.innerHTML = plainAv;
+    $('heading').textContent = 'Welcome back';
+    $('not-me').hidden = true;
+    for (const id of ['ad-user', 'local-user']) if ($(id).value === user) $(id).value = '';
+  });
   // Each input's border: a fieldset over the input whose legend opens a gap the width of the label, for the label to float into (signin.css). The legend text is kept in sync with the label.
   document.querySelectorAll('.input').forEach((box) => {
     const label = box.querySelector('.fld');
@@ -761,6 +793,7 @@
     document.body.classList.toggle('is-dev', !!s.dev);
     // What changes between setting up and signing in: the words and the confirm box.
     $('heading').textContent = setup ? 'Set up' : 'Welcome back';
+    if (!setup) welcome();
     $('other-kind').hidden = !setup && !s.domain;
     $('confirm-row').hidden = !setup;
     // For AD sign-in the domain and its DC show on one line under the button. Their inputs are in the form only during setup; when signing in they are in the Where you sign in window, opened by Change.

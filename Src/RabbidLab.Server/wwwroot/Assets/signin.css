@@ -385,3 +385,8 @@ body.panic-away #net-note, body.panic-away #declined-note, body.panic-away .auth
 /* A link that goes somewhere ends in a chevron, which nudges on hover. */
 .auth-note .note-link svg { width: 14px; height: 14px; margin-left: 3px; vertical-align: -2px; color: inherit; transition: translate .15s ease; }
 .auth-note .note-link:hover svg, .auth-note .note-link:focus-visible svg { translate: 3px 0; }
+/* Welcome back, by name: the last person who signed in on this browser, with their picture or their initials, and the words that forget them here. */
+.hello-av.known { font-size: 23px; font-weight: 700; letter-spacing: .01em; }
+.hello-av.has-pic { background: var(--pic) center / cover no-repeat; }
+.not-me { align-self: center; margin: -6px 0 12px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.not-me:hover, .not-me:focus-visible { color: var(--title); text-decoration: underline; }

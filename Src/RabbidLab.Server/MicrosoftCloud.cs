@@ -431,6 +431,25 @@ public sealed class MicrosoftCloud(DataFolder folder, IDataProtectionProvider pr
         return all;
     }
 
+    /// <summary>A person's Microsoft 365 picture, the one Teams and Outlook show, 96 pixels square: by their sign-in name, or by their mail nickname when that name is not theirs in Microsoft 365. Null when they have none.</summary>
+    public async Task<byte[]?> Photo(string name, string nickname)
+    {
+        var token = await Token("https://graph.microsoft.com/.default");
+        async Task<byte[]?> Of(string user)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"{Graph}/users/{Uri.EscapeDataString(user)}/photos/96x96/$value");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await http.Client.SendAsync(request);
+            return response.IsSuccessStatusCode ? await response.Content.ReadAsByteArrayAsync() : null;
+        }
+        if (await Of(name) is { } mine)
+        {
+            return mine;
+        }
+        var found = await GraphList($"users?$filter=mailNickname eq '{nickname.Replace("'", "''")}'&$select=id", 1);
+        return found.Count == 1 && Text(found[0], "id") is { } id ? await Of(id) : null;
+    }
+
     /// <summary>An Exchange Online cmdlet through its REST endpoint, as the Exchange module runs it with an app's token.</summary>
     public async Task<List<JsonNode>> Exchange(string cmdlet, JsonObject? parameters = null, int most = 5000)
     {
