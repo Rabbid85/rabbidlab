@@ -11,6 +11,9 @@ public static class Permissions
     public const string SeatsReject = "seats.reject";
     public const string SeatsDecommission = "seats.decommission";
     public const string SeatsRemove = "seats.remove";
+    public const string SeatsFields = "seats.fields";
+    public const string SeatsFieldsSecret = "seats.fields.secret";
+    public const string SeatsFieldsManage = "seats.fields.manage";
     public const string SeatsAdd = "seats.add";
     public const string SeatsSettings = "seats.settings";
     public const string SeatsTiers = "seats.tiers";
@@ -108,7 +111,7 @@ public static class Permissions
         ]),
         new("seats", "Devices", "monitor",
         [
-            new(SeatsView, "View computers", "Every computer with the client, its online status and the signed-in user."),
+            new(SeatsView, "View computers", "Every computer with the client, its online status, the signed-in user, and its fields that are not secret."),
             new(SeatsWmi, "Query computers with WMI", "Read any WMI data on a computer: hardware, settings, services and security status. Read-only. Each query is recorded in the activity log."),
             new(SeatsNew, "View new computers", "See the computers that are pending approval, and the ones that were rejected."),
             new(SeatsApprove, "Approve new computers", "Approve computers that are pending approval.", [SeatsNew]),
@@ -117,6 +120,10 @@ public static class Permissions
             new(SeatsRemove, "Remove computers", "Remove a computer and everything kept about it from Devices. Its client must be approved again."),
             new(SeatsAdd, "Add computers", "Access the client installer, the Connect link and the Group Policy template."),
             new(SeatsSettings, "Change client settings", "Whether new computers require approval."),
+            new(SeatsFields, "Change fields on computers", "Type or change the value of a field on a computer, such as its asset tag or location."),
+            new(SeatsFieldsSecret, "See secret fields", "Show the value of a secret field, such as a BIOS password. Each time is recorded in the activity log."),
+            new(SeatsFieldsManage, "Manage fields", "Make, change and delete the fields themselves, in Settings, Devices."),
+
             new(SeatsTiers, "Change computer tiers", "Put computers in tier 0, 1 or 2. A role works on computers in its own tier and the tiers below it, and someone moves a computer only between the tiers their own roles work on."),
             new(SeatsActions, "Restart, wake and update computers", "Restart computers, wake them with Wake-on-LAN, and install missing Windows updates. Restarts and updates appear under Jobs."),
             new(SeatsPrinters, "Manage print queues", "Pause, resume, restart and cancel print jobs on the print servers, and pause printing or cancel every job on a printer."),

@@ -9,7 +9,7 @@ public static class Tiers
     /// <summary>The permissions that work on a computer. The page is told the tier each reaches for whoever is signed in.</summary>
     public static readonly IReadOnlyList<string> Working =
     [
-        Permissions.SeatsActions, Permissions.SeatsInstalls, Permissions.ScriptsRun, Permissions.ScriptsEdit, Permissions.Workflows, Permissions.SeatsWmi, Permissions.SeatsRemove, Permissions.SeatsDecommission,
+        Permissions.SeatsActions, Permissions.SeatsInstalls, Permissions.ScriptsRun, Permissions.ScriptsEdit, Permissions.Workflows, Permissions.SeatsWmi, Permissions.SeatsRemove, Permissions.SeatsDecommission, Permissions.SeatsFields, Permissions.SeatsFieldsSecret,
         Permissions.SeatsTiers, Permissions.WindowsCreate, Permissions.WindowsChange, Permissions.WindowsDelete, Permissions.Processes, Permissions.Services, Permissions.Shell, Permissions.Events,
         Permissions.Files, Permissions.Registry, Permissions.Drives, Permissions.Screen, Permissions.SeatsBlock,
     ];

@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.538 (2026-12-12)
+
+- Fields on computers: make your own in Settings, Devices, such as an asset tag, a location or when the warranty ends. They show on a computer’s Summary tab, where they are filled in, and each is a column you can turn on in Devices. A field is text, a number, a date, a list, yes or no, a link or a secret.
+- A secret field, such as a BIOS password, shows as dots. Only roles with See secret fields can show it, for 30 seconds, and each time is in the activity log. Changing fields and making them are permissions of their own.
+
 ## 1.1.537 (2026-12-12)
 
 - Devices: a computer that is pending approval can be rejected. It stays in the list as Rejected, so it cannot ask again unseen, and its client stops asking. Allow again puts it back.

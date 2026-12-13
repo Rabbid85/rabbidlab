@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.538', [
+    'Fields on computers: make your own in Settings, Devices, such as an asset tag, a location or when the warranty ends. They show on a computer’s Summary tab, where they are filled in, and each is a column you can turn on in Devices. A field is text, a number, a date, a list, yes or no, a link or a secret.',
+    'A secret field, such as a BIOS password, shows as dots. Only roles with See secret fields can show it, for 30 seconds, and each time is in the activity log. Changing fields and making them are permissions of their own.']],
   ['1.1.537', [
     'Devices: a computer that is pending approval can be rejected. It stays in the list as Rejected, so it cannot ask again unseen, and its client stops asking. Allow again puts it back.',
     'Devices: Decommission, under Actions, is for a computer that is leaving. Its client is uninstalled and the computer moves to a Decommissioned tab with its jobs, notes, activity and inventory. Recommission brings it back, and so does installing the client on it again.',
@@ -1754,6 +1757,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.538': ['2026-12-12', 'feature', 'Fields on computers', 'fields.jpg'],
   '1.1.537': ['2026-12-12', 'feature', 'Devices: reject and decommission', 'decommission.jpg'],
   '1.1.536': ['2026-12-12', 'feature', 'Sensors: Map and Charts views', 'sensorviews.jpg'],
   '1.1.535': ['2026-12-12', 'feature', 'Roles and people: a page of its own', 'peoplepage.jpg'],
@@ -4574,8 +4578,8 @@ const RELEASE_INFO = {
     // A tick on each row, for whoever may do something with several computers at once (devices.js).
     lead: () => dvHooks.lead?.() || null,
     sort: { key: 'computer', dir: 1 },
-    // What fits across the page shows; the rest (address, last seen, hardware) is under Columns.
-    cols: [
+    // What fits across the page shows; the rest (address, last seen, hardware, and a column for each field, fields.js) is under Columns.
+    cols: () => [
       // The name first with its icon, as on Active Directory; one thing per column, so the name alone.
       { key: 'computer', label: 'Computer', w: 165, fixed: true, get: (c) => c.computer,
         cell: (c) => `<div class="who"><span class="pic"${c.server || c.thisServer ? ' data-tip="This server"' : ''}>${svg(c.server || c.thisServer || /server/i.test(c.os || '') ? 'server' : 'laptop')}</span><b class="ell">${esc(c.computer)}</b></div>` },
@@ -4611,7 +4615,9 @@ const RELEASE_INFO = {
       { key: 'serial', label: 'Serial number', w: 140, get: (c) => c.inventory?.serial || '' },
       { key: 'processor', label: 'Processor', w: 220, get: (c) => c.inventory?.processor || '' },
       { key: 'memory', label: 'Memory', w: 80, get: (c) => c.inventory?.memory || 0, text: (c) => (c.inventory?.memory ? gb(c.inventory.memory) : ''), cell: (c) => (c.inventory?.memory ? esc(gb(c.inventory.memory)) : '') },
+      ...(dvHooks.fieldCols?.() || []),
     ],
+
     // Approve and Reject are on a waiting computer's row, and Allow again on a rejected one's; the rest is in the side panel. Only takes space while a computer has one of them.
     tail: () => {
       const [ok, no] = [can.has('seats.approve'), can.has('seats.reject')];

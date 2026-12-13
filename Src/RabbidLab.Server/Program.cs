@@ -122,6 +122,8 @@ builder.Services.AddSingleton<VouchLimiter>();
 
 // Notes on computers, Active Directory objects and GPOs (Notes.cs).
 builder.Services.AddSingleton<Notes>();
+// Fields on computers: what a computer can't tell by itself, such as its asset tag (Fields.cs).
+builder.Services.AddSingleton<Fields>();
 
 // The user tools: Active Directory and Windows accounts (UsersApi.cs).
 builder.Services.AddUserTools();
@@ -313,6 +315,8 @@ app.MapDirectoryExtrasApi();
 app.MapSyncApi();
 app.MapGroupPolicyApi();
 app.MapNotesApi();
+app.MapFieldsApi();
+
 app.MapDirectoryActionsApi();
 app.MapOffboardingApi();
 app.MapPrintQueuesApi();

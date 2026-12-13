@@ -1,0 +1,22 @@
+/* Fields on computers (fields.js). On a computer's Summary: one column of name and value, the value changed where it is. In Settings, Devices: the fields in a list, and the window that makes one. */
+.dw-sec .dw-facts.fld-facts { columns: auto; }
+.fld-facts .dw-fact { grid-template-columns: 210px minmax(0, 1fr); align-items: center; min-height: 36px; padding: 5px 0; }
+.fld-facts .l { display: flex; align-items: center; gap: 7px; }
+.fld-facts .l svg { flex: none; width: 13px; height: 13px; color: var(--muted); }
+.fld-v { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fld-v > span, .fld-v > a { min-width: 0; overflow-wrap: anywhere; }
+.fld-pen.icon { flex: none; width: 26px; height: 26px; color: var(--muted); opacity: 0; }
+.dw-fact:hover .fld-pen, .fld-pen:focus-visible { opacity: 1; }
+.fld-pen svg { width: 14px; height: 14px; }
+.fld-in, .fld-box { width: 260px; max-width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; background-color: #0C0E17; color: var(--title); font: inherit; font-size: 13.5px; }
+.fld-in:focus-visible, .fld-box:focus-visible { border-color: var(--accent-soft); outline: 0; }
+.fld-dots { color: var(--muted); letter-spacing: 2px; }
+.fld-secret { padding: 3px 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: #0C0E17; color: var(--title); font: 13px "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
+.fld-v .small svg { width: 13px; height: 13px; }
+.fld-lead { max-width: 760px; margin: 0 0 14px; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.fld-dialog .form select, .fld-dialog .form textarea { width: 100%; }
+.fld-dialog textarea { min-height: 110px; padding: 9px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: #0C0E17; color: var(--title); font: inherit; font-size: 13.5px; resize: vertical; }
+.fld-options { display: contents; }
+.fld-options[hidden] { display: none; }
+.fld-dialog .dialog-foot { gap: 8px; }
+.fld-dialog .dialog-foot .grow { flex: 1; }

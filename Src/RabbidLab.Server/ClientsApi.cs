@@ -442,7 +442,7 @@ public static class ClientsApi
             return Results.Ok();
         });
 
-        app.MapPost("/api/clients/{id}/remove", (string id, HttpContext context, Clients clients, ClientCommands commands, Inventories inventories, DeviceJobs jobs, ActivityLog log, DeviceActivity activity) =>
+        app.MapPost("/api/clients/{id}/remove", (string id, HttpContext context, Clients clients, ClientCommands commands, Inventories inventories, DeviceJobs jobs, ActivityLog log, DeviceActivity activity, Fields fields) =>
         {
             if (Access.RefuseUnless(context, Permissions.SeatsRemove) is { } refused)
             {
@@ -465,7 +465,9 @@ public static class ClientsApi
             commands.Forget(c.Id);
             inventories.Forget(c.Id);
             jobs.Forget(c.Id);
+            fields.Forget(c.Id);
             log.Record(context, "clients", "client.remove", $"Removed {c.Computer}");
+
             activity.Forget(c.Id);
             return Results.Ok();
         });

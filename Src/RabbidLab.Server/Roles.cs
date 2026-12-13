@@ -88,8 +88,8 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     private const int MostPeople = 2000;
     private const int MostPlaces = 20;
     // Schema history. 2: Change users, groups and computers split into four. 3: Group Policy. 4: Install apps. 5: Network. 6: tiers replace order, scope moves to assignments.
-    // 7: View new, Reject new and Decommission computers.
-    private const int Current = 7;
+    // 7: View new, Reject new and Decommission computers. 8: fields on computers.
+    private const int Current = 8;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     // Watched: --add-admin writes it while the service runs.
     private readonly JsonFile<RolesFile> file = folder.Json<RolesFile>("roles.json", Json, watch: true);
@@ -894,9 +894,15 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
             }
             r.Permissions = [.. r.Permissions.Union(add).Order()];
         }
+        // v8: fields. Roles that change the Devices settings make the fields and fill them in. Nobody sees a secret one until a role is let to.
+        foreach (var r in f.Roles.Where(r => f.Version < 8 && r.Permissions.Contains(Permissions.SeatsSettings)))
+        {
+            r.Permissions = [.. r.Permissions.Union([Permissions.SeatsFields, Permissions.SeatsFieldsManage]).Order()];
+        }
         f.Version = Current;
         return true;
     }
+
 
 
     private void Save(RolesFile f)
