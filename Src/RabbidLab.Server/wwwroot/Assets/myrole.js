@@ -33,6 +33,12 @@
     const each = (r.through.length ? r.through : [{ scope: [] }]).map((m) => (m.scope.length ? m.scope : r.scope));
     return each.some((s) => !s.length) ? 'All of Active Directory' : listed([...new Set(each.flat().map((s) => s.path))]);
   };
+  // The groups of computers a role has a level in, by level: "View and run: Workstations and Laptops. View: Servers."
+  const computers = (r) => {
+    if (!r.computers) return 'Every computer';
+    const by = [4, 3, 2, 1].map((n) => [n, r.computers.filter((c) => c.level === n).map((c) => c.name)]).filter(([, names]) => names.length);
+    return by.map(([n, names]) => `${mine.levels[n]}: ${listed(names)}`).join('. ') || 'None';
+  };
   const until = (r) => {
     if (!r.through.length || r.through.some((m) => !m.ends)) return 'No end date';
     return day(r.through.map((m) => m.ends).sort().pop());
@@ -102,6 +108,7 @@
     }).join('');
     R.panel.body.innerHTML = `<div class="dw-head"><span class="pic dw-pic pp-rpic" data-color="${esc(r.color)}">${svg('shield')}</span><div class="dw-name"><h2 id="dw-title">${esc(r.name)}</h2><p>One of your roles</p></div>${closeX}</div>`
       + strip([['You have it through', esc(from(r))], ['Counts for', esc(where(r))], ['Until', esc(until(r))]])
+      + section('Computers', `<p class="dw-how">${esc(r.computers ? computers(r) === 'None' ? 'It has no level in any group of computers.' : `${computers(r)}.` : 'Every computer, in every group.')}</p>`)
       + `<p class="dw-how pp-lede">${esc(r.id === 'admin' ? 'Administrator can do everything.' : `${r.name} lets you do ${has.size} of the ${total} things.`)}</p>`
       + section(`${svg('check')}Can <small>${has.size}</small>`, list(true) || '<p class="muted dw-empty">Nothing yet.</p>')
       + section(`${svg('x')}Can't <small>${total - has.size}</small>`, list(false) || `<p class="muted dw-empty">Nothing. ${esc(r.name)} has every permission.</p>`);

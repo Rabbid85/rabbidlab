@@ -1,4 +1,4 @@
-// Devices: the Tools tab of a computer's panel: Processes, Services, Command line and Event log. Each has its own permission, is limited by tier (tiers.js), and talks to the client over its open request. Lists are live while shown.
+// Devices: the Tools tab of a computer's panel: Processes, Services, Command line and Event log. Each has its own permission, takes View and run in the computer's group (groups.js), and talks to the client over its open request. Lists are live while shown.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -79,10 +79,10 @@
       return pane0 ? pane0(c, tab) : null;
     }
     const reach = mine().filter((t) => D.reaches(t[3], c));
-    // Above their roles' tier: it says why, and nothing is asked of the computer.
+    // Their roles only view its group: it says why, and nothing is asked of the computer.
     if (!reach.length) {
       stop();
-      return section(`${svg('lock')}Your roles cannot work on ${esc(c.computer)}`, `<p class="dw-how">${esc(`${c.computer} is in tier ${c.tier}${c.tierBy ? `, where ${c.tierBy} put it${c.tierWhy ? ` (${c.tierWhy})` : ''}` : ''}. A role works only on computers in its own tier and the tiers below it.`)}</p>`
+      return section(`${svg('lock')}Your roles cannot work on ${esc(c.computer)}`, `<p class="dw-how">${esc(`${c.computer} is in ${R.groups?.name(c.group) || 'a group'}${c.groupBy ? `, where ${c.groupBy} put it${c.groupWhy ? ` (${c.groupWhy})` : ''}` : ''}. Your roles view the computers there. Tools take View and run.`)}</p>`
         + '<p class="dw-how">You can still read its details, software, updates and activity.</p>');
     }
     // Another computer starts clean. The same one keeps what it had: its lists, its ticks and its command line.
@@ -94,7 +94,7 @@
     // The panel is drawn after this returns. If redrawn with nothing changed, the open tool is left alone.
     queueMicrotask(() => { const pane = panel.body.querySelector('#tools-pane'); if (pane && !pane.firstChild) mount(); });
     return `<div class="tools"><nav class="tools-nav" aria-label="Tools">${mine().map(([id, label, icon, perm]) => `<button type="button" data-tools-tool="${id}"${id === st.tool ? ' class="on"' : ''}`
-      + `${D.reaches(perm, c) ? '' : ' disabled data-tip="Above your tier"'}>${svg(icon)}${label}</button>`).join('')}</nav><div class="tools-pane" id="tools-pane"></div></div>`;
+      + `${D.reaches(perm, c) ? '' : ' disabled data-tip="Past your level"'}>${svg(icon)}${label}</button>`).join('')}</nav><div class="tools-pane" id="tools-pane"></div></div>`;
   };
 
   // --- Processes and Services: a tick and one menu button per row, and Actions in the bar for ticked rows ---

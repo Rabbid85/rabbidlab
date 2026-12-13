@@ -51,7 +51,7 @@ public sealed class FieldsTests : IDisposable
     private async Task<HttpClient> With(HttpClient admin, string name, params string[] permissions)
     {
         var role = (await Json(await admin.PostAsJsonAsync("/api/roles", new { name = $"{name}s", color = "#5FD4A0" }))).GetProperty("id").GetString()!;
-        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = $"{name}s", color = "#5FD4A0", tier = 1, permissions })).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = $"{name}s", color = "#5FD4A0", tier = 1, permissions, levels = TestApp.WorkstationsOnly })).EnsureSuccessStatusCode();
         app.Services.GetRequiredService<Accounts>().Add(name, $"{name} password", Roles.User);
         (await admin.PostAsJsonAsync($"/api/roles/{role}/members", new { kind = "local", name })).EnsureSuccessStatusCode();
         var page = app.Page();
@@ -165,7 +165,7 @@ public sealed class FieldsTests : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, (await Set(viewer, pc, tag, "AMW-1")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsJsonAsync("/api/devices/fields", new { name = "Owner", kind = "text", on = "all" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsync($"/api/devices/fields/{tag}/delete", null)).StatusCode);
-        // A role in tier 1 does not reach a server, which is in tier 0.
+        // A role that only views Servers does not change a field on a server.
         var desk = await With(admin, "desk", "seats.view", "seats.fields");
         (await Set(desk, pc, tag, "AMW-0142")).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Forbidden, (await Set(desk, server, tag, "AMW-0077")).StatusCode);

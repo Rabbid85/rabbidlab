@@ -46,7 +46,10 @@ public sealed class Workflow
     /// <summary>The scheduled time it last ran for, so one time runs once.</summary>
     public string? LastSlot { get; set; }
 
-    /// <summary>Highest tier of computers it runs on: the tier its steps reached for whoever saved it (Tiers.cs). Null (pre-tiers) = every tier.</summary>
+    /// <summary>The groups of computers it runs on: where every one of its steps worked for whoever saved it (DeviceGroups.cs). Null = every group, also the ones made later.</summary>
+    public List<string>? Groups { get; set; }
+
+    /// <summary>From before groups: the highest tier it ran on. Read once, when tiers become groups (Workflows.TiersToGroups).</summary>
     public int? Tier { get; set; }
 }
 
@@ -59,7 +62,7 @@ public sealed class WorkflowsFile
 public sealed record WorkflowForm(string? Id, string? Name, bool On, string? When, List<int>? Days, string? Time, int? Below, string? If, string? IfText, List<WorkflowStep>? Steps);
 
 /// <summary>Workflows (workflows.json). One starts on a trigger (approved, back online, updates missing, restart needed, C: low) or on a schedule. Its steps are queued as one job (DeviceJobs) and stop at the first failure.</summary>
-public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, DeviceJobs jobs, Clients clients, ActivityLog log)
+public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, DeviceJobs jobs, Clients clients, ActivityLog log, DeviceGroups groups)
 {
     public const string Approved = "approved";
     public const string Schedule = "schedule";
@@ -126,7 +129,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
     public IReadOnlyList<Workflow> Installing(string app) => [.. All().Where(w => w.Steps.Any(s => s.Kind == InstallApp && s.App == app))];
 
     /// <summary>Adds a workflow, or changes the one with this id.</summary>
-    public (Workflow? Workflow, string? Problem) Save(WorkflowForm form, string by, int tier = 0)
+    public (Workflow? Workflow, string? Problem) Save(WorkflowForm form, string by, IReadOnlyList<string>? on = null)
     {
         var name = form.Name?.Trim() ?? "";
         if (name.Length is 0 or > 80)
@@ -191,7 +194,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
             (w.Name, w.On, w.When, w.Days, w.Time) = (name, form.On, form.When!, days, form.When == Schedule ? form.Time : null);
             (w.Below, w.If, w.IfText) = (Math.Clamp(form.Below ?? 10, 1, 90), form.If ?? Always, words.Length > 0 ? words : null);
             w.Steps = [.. steps.Select(s => new WorkflowStep { Kind = s.Kind, Script = s.Kind == RunScript ? s.Script : null, App = s.Kind == InstallApp ? s.App : null })];
-            (w.By, w.Changed, w.Tier) = (by, Now, tier);
+            (w.By, w.Changed, w.Groups, w.Tier) = (by, Now, on is null ? null : [.. on], null);
             file.Save(f);
             return (w, null);
         }
@@ -214,8 +217,54 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
         }
     }
 
-    /// <summary>Whether a workflow is for this computer: one in a tier it reaches, that its condition takes in.</summary>
-    public static bool Fits(Workflow w, Client c) => Tiers.Of(c) >= (w.Tier ?? 0) && w.If switch
+    /// <summary>Tiers became groups: a workflow that ran on tier 2 runs on Workstations and Laptops, one that ran on tier 1 also on tier 1's group, and one that ran on every tier on every group.</summary>
+    public void TiersToGroups()
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            var old = f.Workflows.Where(w => w.Tier is not null).ToList();
+            foreach (var w in old)
+            {
+                (w.Groups, w.Tier) = (w.Tier <= 0 ? null : w.Tier == 1 ? [DeviceGroups.WasTierOne, DeviceGroups.Workstations, DeviceGroups.Laptops] : [DeviceGroups.Workstations, DeviceGroups.Laptops], null);
+            }
+            if (old.Count > 0)
+            {
+                file.Save(f);
+            }
+        }
+    }
+
+    /// <summary>A group made inside another joins every workflow that runs on the one it is inside.</summary>
+    public void GroupMade(string id, string parent)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            var inside = f.Workflows.Where(w => w.Groups?.Contains(parent) == true && !w.Groups.Contains(id)).ToList();
+            inside.ForEach(w => w.Groups!.Add(id));
+            if (inside.Count > 0)
+            {
+                file.Save(f);
+            }
+        }
+    }
+
+    /// <summary>A deleted group leaves every workflow.</summary>
+    public void ForgetGroup(string id)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            if (f.Workflows.Count(w => w.Groups?.Remove(id) == true) > 0)
+            {
+                file.Save(f);
+            }
+        }
+    }
+
+    /// <summary>Whether a workflow is for this computer: one in a group it runs on, that its condition takes in.</summary>
+    public bool Fits(Workflow w, Client c) => (w.Groups is null || w.Groups.Contains(groups.Of(c))) && w.If switch
     {
         NameLike => Regex.IsMatch(c.Computer, "^" + Regex.Escape(w.IfText ?? "").Replace(@"\*", ".*").Replace(@"\?", ".") + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)),
         WindowsHas => (c.Os ?? "").Contains(w.IfText ?? "", StringComparison.OrdinalIgnoreCase),
@@ -299,7 +348,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
     }
 
     /// <summary>Runs it now on every approved computer it's for. Null when there are none, or a step's script is gone.</summary>
-    public DeviceJob? RunNow(Workflow w, string by, int tier = 0) => Run(w, [.. clients.All().Where(c => c.Approved is not null && Fits(w, c) && Tiers.Of(c) >= tier)], EventLife, by);
+    public DeviceJob? RunNow(Workflow w, string by, Func<Client, bool>? mine = null) => Run(w, [.. clients.All().Where(c => c.Approved is not null && Fits(w, c) && (mine?.Invoke(c) ?? true))], EventLife, by);
 
     private DeviceJob? Run(Workflow w, IReadOnlyList<Client> on, TimeSpan life, string? by = null)
     {

@@ -164,8 +164,11 @@ internal sealed class CheckInRequest
     /// <summary>The fixed drives as they are now (Inventory.Drives), so disk alerts never wait for the daily inventory.</summary>
     [DataMember(Name = "disks", EmitDefaultValue = false)] public System.Collections.Generic.List<DiskReport>? Disks { get; set; }
 
-    /// <summary>Whether this computer is a domain controller, so blocking its network is warned about.</summary>
+    /// <summary>Whether this computer is a domain controller: it goes in Domain controllers by itself, and blocking its network is warned about.</summary>
     [DataMember(Name = "dc")] public bool Dc { get; set; }
+
+    /// <summary>Whether this computer is a laptop or a tablet: it goes in Laptops by itself.</summary>
+    [DataMember(Name = "laptop")] public bool Laptop { get; set; }
 
     /// <summary>Whether this computer's network is blocked now (NetBlock), since when and why, as it has them.</summary>
     [DataMember(Name = "blocked")] public bool Blocked { get; set; }
@@ -187,7 +190,6 @@ internal sealed class CheckInAnswer
     [DataMember(Name = "version")] public string? Version { get; set; }
 
     /// <summary>Until when the server allows uninstalling, as ISO 8601; null while it's locked.</summary>
-
     [DataMember(Name = "removalUntil")] public string? RemovalUntil { get; set; }
 
     /// <summary>The server ordered the client to uninstall itself.</summary>

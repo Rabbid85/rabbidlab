@@ -423,18 +423,18 @@
   for (const id of TICKED) $(id).addEventListener('click', (e) => { if (R.grid.tick(e, $(id), 'tick', D.picked)) drawPicked(); });
   // Everything that can be done on computers, from one list: the Actions menu for ticked rows and the Actions button in a computer's panel (drawn by actions.js). Related actions share a sub-menu; a group of one is its own row. printers.js and installs.js add theirs through actItems.
   const E = (act, label, hint = '', danger = false) => ({ act, label, hint: hint ? String(hint) : '', danger });
-  // A role works on computers in its own tier and below (server: Tiers.cs). reaches() says whether a permission of this person covers a computer. An action that doesn't reach every target is greyed out, and a computer nothing reaches shows View only.
-  const reaches = (perm, c) => has(perm) && (R.me()?.tiers?.[perm] ?? 0) <= (c.tier ?? 2);
+  // A role has a level in each group of computers (server: DeviceGroups.cs). reaches() says whether a permission of this person works in a computer's group. An action that doesn't reach every target is greyed out, and a computer nothing reaches shows View only.
+  const reaches = (perm, c) => has(perm) && !!R.groups?.works(perm, c.group);
   D.reaches = reaches;
-  const TAKES = { script: ['seats.scripts.run', 'seats.scripts.edit'], wmi: ['seats.wmi'], install: ['seats.installs'], remove: ['seats.remove'], decommission: ['seats.decommission'], tier: ['seats.tiers'], block: ['seats.block'], unblock: ['seats.block'] }; // the rest: seats.actions
+  const TAKES = { script: ['seats.scripts.run', 'seats.scripts.edit'], wmi: ['seats.wmi'], install: ['seats.installs'], remove: ['seats.remove'], decommission: ['seats.decommission'], group: ['seats.groups'], block: ['seats.block'], unblock: ['seats.block'] }; // the rest: seats.actions
   const FREE = ['approve', 'export', 'clear', 'here'];
-  const above = (act, on) => on.some((c) => !c.server && (c.approved || act === 'remove' || act === 'tier') && !(TAKES[act] || ['seats.actions']).some((p) => reaches(p, c)));
-  const gate = (items, on) => items.map((e) => (e === '-' ? e : e.sub ? { ...e, sub: gate(e.sub, on) } : FREE.includes(e.act) || !above(e.act, on) ? e : { ...e, disabled: true, hint: 'Above your tier' }));
+  const above = (act, on) => on.some((c) => !c.server && (c.approved || act === 'remove' || act === 'group') && !(TAKES[act] || ['seats.actions']).some((p) => reaches(p, c)));
+  const gate = (items, on) => items.map((e) => (e === '-' ? e : e.sub ? { ...e, sub: gate(e.sub, on) } : FREE.includes(e.act) || !above(e.act, on) ? e : { ...e, disabled: true, hint: 'Past your level' }));
   const usable = (items) => items.some((e) => e !== '-' && (e.sub ? usable(e.sub) : !e.disabled && !FREE.includes(e.act)));
   // Everything one computer's menu has that is about the computer itself.
   // Decommission is for a computer that is leaving: its history is kept. Remove from Devices deletes it.
   const leaving = (on) => (has('seats.decommission') && on.some((c) => c.approved && !c.server) ? [E('decommission', 'Decommission…')] : []);
-  const forOne = (c) => gate([...doItems([c]), ...(has('seats.tiers') ? [E('tier', 'Change tier…')] : []), ...leaving([c]), ...(has('seats.remove') ? [E('remove', 'Remove from Devices…', '', true)] : [])], [c]);
+  const forOne = (c) => gate([...doItems([c]), ...(has('seats.groups') ? [E('group', 'Change group…')] : []), ...leaving([c]), ...(has('seats.remove') ? [E('remove', 'Remove from Devices…', '', true)] : [])], [c]);
   const group = (label, sub) => (!sub.length ? [] : sub.length === 1 ? sub : [{ label, sub }]);
   const doItems = (on) => {
     if (!on.some((c) => c.approved)) return [];
@@ -457,7 +457,7 @@
     const all = on.length;
     const some = (n) => (n === all ? (all === 1 ? 'It is' : 'They are') : `${n} of ${all} ${n === 1 ? 'is' : 'are'}`);
     const far = on.filter((c) => c.approved && !c.server && !usable(forOne(c))).length;
-    return [far ? `${some(far)} in a tier above your roles. Actions do not reach ${far === 1 ? 'it' : 'them'}.` : '', waiting ? `${some(waiting)} pending approval. Only Approve and Remove apply${waiting === all ? '' : ` to ${waiting === 1 ? 'it' : 'them'}`}.` : '',
+    return [far ? `${some(far)} in a group your roles only view. Actions do not reach ${far === 1 ? 'it' : 'them'}.` : '', waiting ? `${some(waiting)} pending approval. Only Approve and Remove apply${waiting === all ? '' : ` to ${waiting === 1 ? 'it' : 'them'}`}.` : '',
       off ? `${some(off)} offline. Jobs run on ${off === 1 ? 'it' : 'them'} when back online.` : ''].filter(Boolean).join(' ');
   };
   // One of those, on these computers: from the menu, or from one computer's panel.
@@ -488,7 +488,7 @@
     }
     const waiting = on.filter((c) => !c.approved && !c.rejected).length;
     let items = doItems(on);
-    if (has('seats.tiers')) items.push(E('tier', 'Change tier…'));
+    if (has('seats.groups')) items.push(E('group', 'Change group…'));
     if (!inPanel) items.push('-', ...(has('seats.approve') && waiting ? [E('approve', 'Approve', waiting)] : []), E('export', 'Export selected'), E('clear', 'Clear selection'));
     const last = [...leaving(on), ...(has('seats.remove') ? [E('remove', 'Remove from Devices…', '', true)] : [])];
     if (last.length) items.push('-', ...last);
@@ -502,7 +502,7 @@
   });
   // A computer's panel has the one button; what it opens is the same menu.
   D.hooks.seatBar = (c) => ((c.server ? !has('seats.add') : !forOne(c).length) ? ''
-    : !c.server && !usable(forOne(c)) ? `<span class="seat-lock" data-tip="${esc(`Tier ${c.tier ?? 2} is above your roles`)}">${svg('lock')}View only</span>`
+    : !c.server && !usable(forOne(c)) ? `<span class="seat-lock" data-tip="${esc(`Your roles only view ${R.groups?.name(c.group) || 'its group'}`)}">${svg('lock')}View only</span>`
     : `<button type="button" class="small dw-acts" data-dv-menu aria-haspopup="menu">${svg('menu')}Actions${svg('chevron-down', 'chev')}</button>`);
   const each = async (list, path) => {
     let failed = 0;
@@ -524,7 +524,7 @@
       D.picked.clear();
       drawPicked();
     } else if (act === 'export') D.grid().csv(D.grid().sorted(on), 'devices-ticked');
-    else if (act === 'tier') D.hooks.changeTier?.(on.filter((c) => !c.server)); // tiers.js
+    else if (act === 'group') D.hooks.changeGroup?.(on.filter((c) => !c.server)); // groups.js
     else if (act === 'approve') {
       const list = on.filter((c) => !c.approved && !c.rejected);
       const failed = await each(list, 'approve');
@@ -948,12 +948,14 @@
   });
 
   // --- A workflow: in the side panel, and the window that makes one ---------------------------------------------
+  // The groups of computers a workflow runs in: where its steps worked for whoever saved it, or every group for an administrator's.
+  const runsIn = (w) => (!w.groups ? 'Every group' : R.listed(w.groups.map((id) => R.groups?.name(id)).filter(Boolean)) || 'No group');
   const openFlow = (w) => {
     shown = w;
     const row = (k, v, icon) => `<div class="mrow"><span class="pic small">${svg(icon)}</span><div class="two"><small>${esc(k)}</small><b>${esc(v)}</b></div></div>`;
     panel.body.innerHTML = head('org', w.name, pill(w.on ? ['online', 'Enabled'] : ['offline', 'Disabled']))
       + `<div class="dw-bar">${R.editButton('data-fl-edit')}${qa('data-fl-toggle', 'power', w.on ? 'Disable' : 'Enable')}${qa('data-fl-run', 'right', 'Run now')}${qa('data-fl-del', 'trash', 'Delete')}</div>`
-      + section('Steps', `<div class="dw-list seat-list fl-view">${row('Trigger', whenText(w), 'clock')}${ifText(w) ? row('Computers', ifText(w), 'filter') : ''}${w.steps.map((s, i) => row(i ? 'Then' : 'First', stepText(s), 'right')).join('')}</div>`)
+      + section('Steps', `<div class="dw-list seat-list fl-view">${row('Trigger', whenText(w), 'clock')}${row('Runs in', runsIn(w), 'folder')}${ifText(w) ? row('Computers', ifText(w), 'filter') : ''}${w.steps.map((s, i) => row(i ? 'Then' : 'First', stepText(s), 'right')).join('')}</div>`)
       + section('Last run', w.lastRun ? facts([['When', when(w.lastRun)]]) + (w.lastJob ? `<div class="seat-acts"><button type="button" class="small" data-job-open="${esc(w.lastJob)}">${svg('history')}Open job</button></div>` : '') : none('Not run yet.'))
       + section('Modified', facts([['When', when(w.changed)], w.by && ['By', w.by]]));
     panel.open('devices', `flow:${w.id}`);

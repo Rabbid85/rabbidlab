@@ -71,7 +71,7 @@ public sealed class ClientsTests : IDisposable
     private async Task<HttpClient> With(HttpClient admin, string name, params string[] permissions)
     {
         var role = (await Json(await admin.PostAsJsonAsync("/api/roles", new { name = $"{name}s", color = "#5FD4A0" }))).GetProperty("id").GetString()!;
-        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = $"{name}s", color = "#5FD4A0", tier = 1, permissions })).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = $"{name}s", color = "#5FD4A0", tier = 1, permissions, levels = TestApp.Everywhere })).EnsureSuccessStatusCode();
         app.Services.GetRequiredService<Accounts>().Add(name, $"{name} password", Roles.User);
         (await admin.PostAsJsonAsync($"/api/roles/{role}/members", new { kind = "local", name })).EnsureSuccessStatusCode();
         var page = app.Page();
@@ -207,7 +207,6 @@ public sealed class ClientsTests : IDisposable
     [Fact]
     public async Task Uninstalling_the_client_is_locked_until_someone_allows_it_and_only_for_an_hour()
     {
-
         var admin = await app.SignedIn();
         var (id, secret, _) = await Join();
         (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
@@ -240,7 +239,7 @@ public sealed class ClientsTests : IDisposable
         Assert.True(ordered.GetProperty("uninstall").GetBoolean());
         Assert.False(onlyOnce.GetProperty("uninstall").GetBoolean());
         Assert.Equal(JsonValueKind.Null, lockedAgain.GetProperty("removalUntil").ValueKind);
-        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode); // no role of theirs has a level in its group, so it is not there for them
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }
 
@@ -397,7 +396,7 @@ public sealed class ClientsTests : IDisposable
         await CheckInSaying(id, secret, codeUsed: used);
         var log = await (await admin.GetAsync("/api/activity")).Content.ReadAsStringAsync();
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await user.PostAsync($"/api/clients/{id}/code", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await user.PostAsync($"/api/clients/{id}/code", null)).StatusCode); // no level in its group: not there for them
         Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync("/api/clients/nobody/code", null)).StatusCode);
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(log, "Uninstall code used on AMW-LT-022"));
     }
@@ -626,7 +625,7 @@ public sealed class ClientsTests : IDisposable
         Assert.Equal(1, whole.GetProperty("software").GetArrayLength());
         Assert.Equal(Inventories.MaxText, whole.GetProperty("software")[0].GetProperty("name").GetString()!.Length);
         Assert.Equal(JsonValueKind.Null, (await admin.GetFromJsonAsync<JsonElement>("/api/clients"))[0].GetProperty("inventory").GetProperty("missing").ValueKind);
-        Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync($"/api/clients/{id}/inventory")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await user.GetAsync($"/api/clients/{id}/inventory")).StatusCode); // no level in its group: not there for them
         Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/devices/software")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/devices/updates")).StatusCode);
     }

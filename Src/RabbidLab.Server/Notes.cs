@@ -198,6 +198,10 @@ public static class NotesApi
             {
                 return Access.NotAllowed();
             }
+            if (OnComputer(context, on!, DeviceGroups.View) is { } hidden)
+            {
+                return hidden;
+            }
             var me = ActivityLog.Who(context);
             var all = Access.Can(context, tidy);
             return Results.Ok(notes.On(on!).Select(n => new { id = n.Id, text = n.Text, by = n.By, at = n.At, changed = n.Changed, mine = Same(n.By, me), canDelete = all || Same(n.By, me) }));
@@ -210,7 +214,14 @@ public static class NotesApi
             {
                 return Results.BadRequest(new { error = "Specify seat, ad or gpo." });
             }
-            return !Access.Can(context, Notes.PermissionsFor(kind + ":x").See) ? Access.NotAllowed() : Results.Ok(notes.Counts(kind + ":"));
+            if (!Access.Can(context, Notes.PermissionsFor(kind + ":x").See))
+            {
+                return Access.NotAllowed();
+            }
+            var counts = notes.Counts(kind + ":");
+            // Not the computers their roles have no level for.
+            var hidden = kind == "seat" ? DeviceGroups.HiddenIds(context) : [];
+            return Results.Ok(hidden.Count == 0 ? counts : counts.Where(c => !hidden.Contains(c.Key["seat:".Length..])).ToDictionary(c => c.Key, c => c.Value));
         });
 
         app.MapPost("/api/notes", (NoteForm form, HttpContext context, Notes notes, ActivityLog log) =>
@@ -219,7 +230,7 @@ public static class NotesApi
             {
                 return Results.BadRequest(new { error = "Notes are not supported on this item." });
             }
-            if (Access.RefuseUnless(context, Notes.PermissionsFor(form.On!).See) is { } refused)
+            if ((Access.RefuseUnless(context, Notes.PermissionsFor(form.On!).See) ?? OnComputer(context, form.On!, DeviceGroups.Change)) is { } refused)
             {
                 return refused;
             }
@@ -247,6 +258,10 @@ public static class NotesApi
             {
                 return Results.Json(new { error = "Only the author of a note can edit it." }, statusCode: StatusCodes.Status403Forbidden);
             }
+            if (OnComputer(context, was.On, DeviceGroups.Change) is { } beyond)
+            {
+                return beyond;
+            }
             var (note, problem) = notes.Change(id, form.Text ?? "");
             if (note is null)
             {
@@ -272,6 +287,10 @@ public static class NotesApi
             {
                 return Results.Json(new { error = "Only the author, or a user with permission to edit the item, can delete a note." }, statusCode: StatusCodes.Status403Forbidden);
             }
+            if (OnComputer(context, was.On, DeviceGroups.Change) is { } beyond)
+            {
+                return beyond;
+            }
             notes.Delete(id);
             log.Record(context, Notes.Area(was.On), "note.delete", $"Deleted {(Same(was.By, ActivityLog.Who(context)) ? "their" : $"{was.By}'s")} note on {Named(form?.Name, was.On)}");
             return Results.Ok();
@@ -279,6 +298,18 @@ public static class NotesApi
     }
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A note on a computer follows the computer's group (DeviceGroups.cs): read where their roles see the computer, and written where their level is View, run and change. The answer to send when it doesn't reach, or null.</summary>
+    private static IResult? OnComputer(HttpContext context, string on, int level)
+    {
+        var clients = context.RequestServices.GetRequiredService<Clients>();
+        if (!on.StartsWith("seat:", StringComparison.Ordinal) || (clients.Find(on["seat:".Length..]) ?? clients.FindGone(on["seat:".Length..])) is not { } c)
+        {
+            return null;
+        }
+        return !DeviceGroups.Sees(context, c) ? DeviceGroups.Gone() : DeviceGroups.CanAt(context, Permissions.SeatsView, c, level) ? null
+            : Results.Json(new { error = $"Your roles can read the notes on {c.Computer}. Writing one takes View, run and change in its group." }, statusCode: StatusCodes.Status403Forbidden);
+    }
 
     // The name the page gave, for the log, or what it's on when it gave none.
     private static string Named(string? name, string on) =>

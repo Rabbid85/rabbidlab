@@ -47,7 +47,13 @@ public sealed class Client
     /// <summary>Errors its client ran into, newest first; the same one again counts up. Cleared from Devices.</summary>
     public List<ClientProblem>? Problems { get; set; }
 
-    /// <summary>Tier set by hand, with who, when and why. Null while it has its automatic tier (Tiers.cs).</summary>
+    /// <summary>The group someone put it in, with who, when and why. Null while it is in the group it gets by itself (DeviceGroups.cs).</summary>
+    public string? Group { get; set; }
+    public string? GroupBy { get; set; }
+    public DateTime? GroupAt { get; set; }
+    public string? GroupWhy { get; set; }
+
+    /// <summary>From before groups: the tier someone had put it in. Read once, when tiers become groups (Clients.TiersToGroups).</summary>
     public int? Tier { get; set; }
     public string? TierBy { get; set; }
     public DateTime? TierAt { get; set; }
@@ -61,8 +67,11 @@ public sealed class Client
     public DateTime? UnblockAsked { get; set; }
     public DateTime? Unblocked { get; set; }
 
-    /// <summary>A domain controller, as its client says: blocking its network is warned about.</summary>
+    /// <summary>A domain controller, as its client says: it goes in Domain controllers by itself, and blocking its network is warned about.</summary>
     public bool Dc { get; set; }
+
+    /// <summary>A laptop or a tablet, as its client says: it goes in Laptops by itself.</summary>
+    public bool Laptop { get; set; }
 
     /// <summary>Rejected while it waited to be let in: when and by whom. It stays listed, so the same computer can't ask again unseen. Null once it is allowed again.</summary>
     public DateTime? Rejected { get; set; }
@@ -229,7 +238,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
                 return new RecoveryComputer
                 {
                     Id = c.Id, Computer = c.Computer, Os = c.Os, SecretHash = c.SecretHash, Joined = c.Joined, Approved = c.Approved, ApprovedBy = c.ApprovedBy,
-                    Code = code, CodeCheck = code is null ? null : c.CodeCheck, Tier = c.Tier, TierBy = c.TierBy, TierAt = c.TierAt, TierWhy = c.TierWhy,
+                    Code = code, CodeCheck = code is null ? null : c.CodeCheck, Group = c.Group, GroupBy = c.GroupBy, GroupAt = c.GroupAt, GroupWhy = c.GroupWhy,
                 };
             })];
         }
@@ -254,15 +263,56 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
                     Id = r.Id, Computer = r.Computer, Os = r.Os, SecretHash = r.SecretHash, Joined = r.Joined, LastSeen = r.Joined, Approved = r.Approved, ApprovedBy = r.ApprovedBy,
                     Stopped = clock.GetUtcNow().UtcDateTime, // offline here until its client checks in
                     Code = r.Code is null ? null : protector.Protect(r.Code), CodeCheck = r.Code is null ? null : r.CodeCheck, CodeHeld = r.Code is not null && r.CodeCheck is not null,
-                    Tier = r.Tier, TierBy = r.TierBy, TierAt = r.TierAt, TierWhy = r.TierWhy,
+                    Group = r.Group, GroupBy = r.GroupBy, GroupAt = r.GroupAt, GroupWhy = r.GroupWhy,
+                    Tier = r.Tier, TierBy = r.TierBy, TierAt = r.TierAt, TierWhy = r.TierWhy, // a file from before groups: turned into a group below
                 });
                 added++;
             }
             if (added > 0)
             {
                 Save(f);
+                TiersToGroups();
             }
             return (added, here);
+        }
+    }
+
+    /// <summary>Tiers became groups: every computer someone had put in a tier goes, by hand, to the group that tier became, with who and why. Tier 0 is Servers, tier 2 is Workstations and tier 1 a group of its own.
+    /// Returns whether any computer is in tier 1's group, so it is made.</summary>
+    public bool TiersToGroups()
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            var moved = false;
+            foreach (var c in f.Clients.Concat(f.Gone).Where(c => c.Tier is not null))
+            {
+                // The tier it had by itself: 0 for a Windows Server, 2 for everything else.
+                var auto = c.Os?.Contains("Server", StringComparison.OrdinalIgnoreCase) == true ? 0 : 2;
+                var to = c.Tier is < 0 or > 2 || (c.Tier == auto && c.TierWhy is null) ? null : c.Tier == auto ? DeviceGroups.Auto(c) : c.Tier switch { 0 => DeviceGroups.Servers, 1 => DeviceGroups.WasTierOne, _ => DeviceGroups.Workstations };
+                (c.Group, c.GroupBy, c.GroupAt, c.GroupWhy) = (to, to is null ? null : c.TierBy, to is null ? null : c.TierAt, to is null ? null : c.TierWhy);
+                (c.Tier, c.TierBy, c.TierAt, c.TierWhy) = (null, null, null, null);
+                moved = true;
+            }
+            if (moved)
+            {
+                Save(f);
+            }
+            return f.Clients.Concat(f.Gone).Any(c => c.Group == DeviceGroups.WasTierOne);
+        }
+    }
+
+    /// <summary>What a computer says it is at check-in: a domain controller, a laptop. Each decides the group it gets by itself.</summary>
+    public void Is(string id, bool dc, bool laptop)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            if (f.Clients.FirstOrDefault(x => x.Id == id) is { } c && (c.Dc != dc || c.Laptop != laptop))
+            {
+                (c.Dc, c.Laptop) = (dc, laptop);
+                Save(f);
+            }
         }
     }
 
@@ -420,7 +470,6 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
         }
     }
 
-    /// <summary>Puts a computer in a tier by hand, or with null back in the tier it gets by itself.</summary>
     // --- The network block (NetBlocks.cs) ---
 
     public const string NetOpened = "opened";
@@ -499,7 +548,8 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
         }
     }
 
-    public Client? SetTier(string id, int? tier, string by, string? why)
+    /// <summary>Puts a computer in a group by hand, or with null back in the group it gets by itself.</summary>
+    public Client? SetGroup(string id, string? group, string by, string? why)
     {
         lock (file.Gate)
         {
@@ -508,7 +558,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
             {
                 return null;
             }
-            (c.Tier, c.TierBy, c.TierAt, c.TierWhy) = (tier, tier is null ? null : by, tier is null ? null : clock.GetUtcNow().UtcDateTime, tier is null ? null : why);
+            (c.Group, c.GroupBy, c.GroupAt, c.GroupWhy) = (group, group is null ? null : by, group is null ? null : clock.GetUtcNow().UtcDateTime, group is null ? null : why);
             Save(f);
             return c;
         }
@@ -641,7 +691,6 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
     }
 
     /// <summary>Removes a client: its secret stops working, and it has to join again and wait for approval.</summary>
-
     public Client? Remove(string id)
     {
         lock (file.Gate)

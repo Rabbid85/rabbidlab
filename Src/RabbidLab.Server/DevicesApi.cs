@@ -98,7 +98,7 @@ public static class DevicesApi
                 return Access.NotAllowed();
             }
             List<(Client Client, IReadOnlyDictionary<string, DeviceProgram> Has)> on = !Access.Can(context, Permissions.SeatsView) ? []
-                : [.. clients.All().Where(c => c.Approved is not null).Select(c => (c, apps.On(inventories.Get(c.Id))))];
+                : [.. clients.All().Where(c => c.Approved is not null && DeviceGroups.Can(context, Permissions.SeatsView, c)).Select(c => (c, apps.On(inventories.Get(c.Id))))];
             var flows = workflows.All();
             return Results.Ok(apps.All().Select(a => new
             {
@@ -178,7 +178,7 @@ public static class DevicesApi
             {
                 return Results.BadRequest(new { error = "Select at least one approved computer." });
             }
-            if (Tiers.Refuse(context, needs, on) is { } above)
+            if (DeviceGroups.Refuse(context, needs, on) is { } above)
             {
                 return above;
             }
@@ -309,7 +309,7 @@ public static class DevicesApi
             {
                 return Results.BadRequest(new { error = "Select at least one approved computer." });
             }
-            if (Tiers.Refuse(context, Permissions.SeatsActions, on) is { } above)
+            if (DeviceGroups.Refuse(context, Permissions.SeatsActions, on) is { } above)
             {
                 return above;
             }
@@ -324,31 +324,47 @@ public static class DevicesApi
         });
 
         // The jobs, newest first: one line each, or with ?client= the ones for one computer.
+        // A computer in a group where their roles have no level is left out of every job, and a job that ran only on such computers is not listed.
         app.MapGet("/api/devices/jobs", (string? client, HttpContext context, DeviceJobs jobs) =>
-            !Seeing(context, Doing) ? Access.NotAllowed() : Results.Ok(jobs.Read(all => all.Where(j => client is null || j.Targets.Any(t => t.Client == client)).Select(j => new
+        {
+            if (!Seeing(context, Doing))
             {
-                id = j.Id, at = j.At, by = j.By, kind = j.Kind, title = j.Title, workflow = j.Workflow, expires = j.Expires,
-                computers = j.Targets.Count,
-                names = j.Targets.Take(3).Select(t => t.Computer).ToList(),
-                states = j.Targets.GroupBy(t => t.State).ToDictionary(g => g.Key, g => g.Count()),
-                state = client is null ? null : j.Targets.First(t => t.Client == client).State,
-            }).ToList())));
+                return Access.NotAllowed();
+            }
+            var hidden = DeviceGroups.HiddenIds(context);
+            return Results.Ok(jobs.Read(all => all.Select(j => (Job: j, On: j.Targets.Where(t => !hidden.Contains(t.Client)).ToList()))
+                .Where(x => x.On.Count > 0 && (client is null || x.On.Any(t => t.Client == client))).Select(x => new
+                {
+                    id = x.Job.Id, at = x.Job.At, by = x.Job.By, kind = x.Job.Kind, title = x.Job.Title, workflow = x.Job.Workflow, expires = x.Job.Expires,
+                    computers = x.On.Count,
+                    names = x.On.Take(3).Select(t => t.Computer).ToList(),
+                    states = x.On.GroupBy(t => t.State).ToDictionary(g => g.Key, g => g.Count()),
+                    state = client is null ? null : x.On.First(t => t.Client == client).State,
+                }).ToList()));
+        });
 
         // One job: exactly what ran, and how it went on each computer. A computer's output is asked for by itself.
         app.MapGet("/api/devices/jobs/{id}", (string id, HttpContext context, DeviceJobs jobs) =>
-            !Seeing(context, Doing) ? Access.NotAllowed() : jobs.Read(all => all.FirstOrDefault(j => j.Id == id) is not { } j ? null : new
+        {
+            if (!Seeing(context, Doing))
+            {
+                return Access.NotAllowed();
+            }
+            var hidden = DeviceGroups.HiddenIds(context);
+            return jobs.Read(all => all.FirstOrDefault(j => j.Id == id && j.Targets.Any(t => !hidden.Contains(t.Client))) is not { } j ? null : new
             {
                 id = j.Id, at = j.At, by = j.By, kind = j.Kind, title = j.Title, workflow = j.Workflow, expires = j.Expires,
                 steps = j.Steps.Select(s => new { title = s.Title, language = s.Language, text = s.Text, minutes = s.Minutes }).ToList(),
-                targets = j.Targets.Select(t => new
+                targets = j.Targets.Where(t => !hidden.Contains(t.Client)).Select(t => new
                 {
                     client = t.Client, computer = t.Computer, state = t.State, sent = t.Sent, finished = t.Finished, problem = t.Problem,
                     steps = t.Steps.Select(s => new { exit = s.Exit, seconds = s.Seconds, timedOut = s.TimedOut }).ToList(),
                 }).ToList(),
-            }) is { } job ? Results.Ok(job) : Results.NotFound(new { error = "That job is no longer in the job history." }));
+            }) is { } job ? Results.Ok(job) : Results.NotFound(new { error = "That job is no longer in the job history." });
+        });
 
         app.MapGet("/api/devices/jobs/{id}/output/{client}", (string id, string client, HttpContext context, DeviceJobs jobs) =>
-            !Seeing(context, Doing) ? Access.NotAllowed() : Results.Ok(new { output = jobs.Output(id, client) ?? [] }));
+            !Seeing(context, Doing) ? Access.NotAllowed() : Results.Ok(new { output = DeviceGroups.HiddenIds(context).Contains(client) ? [] : jobs.Output(id, client) ?? [] }));
 
         // Takes a job back from the computers that haven't taken it yet.
         app.MapPost("/api/devices/jobs/{id}/cancel", (string id, HttpContext context, DeviceJobs jobs, ActivityLog log) =>
@@ -374,6 +390,7 @@ public static class DevicesApi
             {
                 id = w.Id, name = w.Name, on = w.On, when = w.When, days = w.Days, time = w.Time, below = w.Below, @if = w.If, ifText = w.IfText,
                 steps = w.Steps.Select(s => new { kind = s.Kind, script = s.Script, app = s.App }), by = w.By, changed = w.Changed, lastRun = w.LastRun, lastJob = w.LastJob,
+                groups = w.Groups, // the groups it runs on; none of it means every group
             })));
 
         // A workflow can only do what the person saving it may do by hand.
@@ -383,18 +400,18 @@ public static class DevicesApi
             {
                 return refused;
             }
-            List<string> needs = [.. (form.Steps ?? []).Select(s => s.Kind == Workflows.RunScript ? Permissions.ScriptsRun : s.Kind == Workflows.InstallApp ? Permissions.SeatsInstalls : Permissions.SeatsActions)];
+            var needs = Needs(form.Steps ?? []);
             if (needs.Any(p => !Access.Can(context, p)))
             {
                 return Results.Json(new { error = "You do not have permission to run one of these steps, so you cannot add it to a workflow." }, statusCode: StatusCodes.Status403Forbidden);
             }
-            // It runs on the computers every one of its steps reaches for whoever saves it, and no higher tier.
-            var reach = needs.Append(Permissions.Workflows).Max(p => Tiers.Mine(context, p) ?? Tiers.Lowest);
-            if (!string.IsNullOrEmpty(form.Id) && workflows.Find(form.Id) is { } old && (old.Tier ?? 0) < reach)
+            // It runs in the groups where every one of its steps works for whoever saves it, and nowhere else. One that runs anywhere they can't is not theirs to change.
+            var (on, everywhere) = Reach(context, needs);
+            if (!string.IsNullOrEmpty(form.Id) && workflows.Find(form.Id) is { } old && !Covers(context, old, on, everywhere))
             {
                 return Results.Json(new { error = AboveWorkflow(old) }, statusCode: StatusCodes.Status403Forbidden);
             }
-            var (w, problem) = workflows.Save(form, ActivityLog.Who(context), reach);
+            var (w, problem) = workflows.Save(form, ActivityLog.Who(context), everywhere ? null : on);
             if (w is null)
             {
                 return Results.BadRequest(new { error = problem });
@@ -410,7 +427,7 @@ public static class DevicesApi
             {
                 return refused;
             }
-            if (form.On && workflows.Find(id) is { } off && (off.Tier ?? 0) < (Tiers.Mine(context, Permissions.Workflows) ?? Tiers.Lowest))
+            if (form.On && workflows.Find(id) is { } off && Reach(context, Needs(off.Steps)) is var (mine, all) && !Covers(context, off, mine, all))
             {
                 return Results.Json(new { error = AboveWorkflow(off) }, statusCode: StatusCodes.Status403Forbidden);
             }
@@ -433,7 +450,7 @@ public static class DevicesApi
                 return Results.NotFound(new { error = "That workflow no longer exists." });
             }
             // Run by hand, it also stays on the computers this person's roles reach.
-            return workflows.RunNow(w, ActivityLog.Who(context), Tiers.Mine(context, Permissions.Workflows) ?? Tiers.Lowest) is { } job ? Results.Ok(new { id = job.Id, computers = job.Targets.Count })
+            return workflows.RunNow(w, ActivityLog.Who(context), c => DeviceGroups.Can(context, Permissions.Workflows, c)) is { } job ? Results.Ok(new { id = job.Id, computers = job.Targets.Count })
                 : Results.BadRequest(new { error = "The workflow did not run. No approved computers that your roles work on match it, or one of its scripts was deleted." });
         });
 
@@ -463,7 +480,26 @@ public static class DevicesApi
     private static bool Seeing(HttpContext context, params string[] any) => any.Any(p => Access.Can(context, p));
 
     private static string AboveWorkflow(Workflow w) =>
-        $"The workflow {w.Name} runs on computers in tier {w.Tier ?? 0}, above your roles. Someone whose roles work in tier {w.Tier ?? 0} can change it or turn it on.";
+        $"The workflow {w.Name} runs on computers in groups where your roles cannot run its steps. Someone whose roles can may change it or turn it on.";
+
+    /// <summary>The permission each step of a workflow takes when it is done by hand.</summary>
+    private static List<string> Needs(IEnumerable<WorkflowStep> steps) =>
+        [.. steps.Select(s => s.Kind == Workflows.RunScript ? Permissions.ScriptsRun : s.Kind == Workflows.InstallApp ? Permissions.SeatsInstalls : Permissions.SeatsActions)];
+
+    /// <summary>The groups where someone's roles let them manage workflows and do every one of these steps by hand, and whether that is everywhere, as it is for an administrator.</summary>
+    private static (List<string> On, bool Everywhere) Reach(HttpContext context, IEnumerable<string> needs)
+    {
+        var (groups, roles, who) = (context.RequestServices.GetRequiredService<DeviceGroups>(), context.RequestServices.GetRequiredService<Roles>(), Who.Of(context.User));
+        List<string> all = [.. needs.Append(Permissions.Workflows).Distinct()];
+        return ([.. groups.All().Where(g => all.All(p => roles.Works(who, p, groups.Chain(g.Id), DeviceGroups.Needs(p)))).Select(g => g.Id)], roles.IsAdmin(who));
+    }
+
+    /// <summary>Whether someone's reach takes in every group a workflow runs on.</summary>
+    private static bool Covers(HttpContext context, Workflow w, List<string> on, bool everywhere)
+    {
+        var all = context.RequestServices.GetRequiredService<DeviceGroups>().All().Select(g => g.Id).ToList();
+        return everywhere || (w.Groups ?? all).Where(all.Contains).All(on.Contains);
+    }
 
     /// <summary>Whether the caller may see what was run on computers: the jobs, and the tasks in a computer's activity.</summary>
     public static bool SeesJobs(HttpContext context) => Seeing(context, Doing);
@@ -492,10 +528,10 @@ public static class DevicesApi
             }
             var space = WmiAsk.Space(form.Space);
             var query = form.Query!.Trim();
-            var found = ids.Select(id => (Id: id, Client: clients.Find(id))).ToList();
+            var found = ids.Select(id => (Id: id, Client: clients.Find(id) is { } c && DeviceGroups.Sees(context, c) ? c : null)).ToList();
             log.Record(context, "clients", "devices.wmi", $"Ran a WMI query on {Few(found.Where(f => f.Client is not null).Select(f => f.Client!.Computer).ToList())}", "ok", $"{space}: {query}");
-            // A computer above their roles' tier answers with why, like one that's offline.
-            var answers = await Task.WhenAll(found.Select(f => f.Client is { } c && !Tiers.Can(context, Permissions.SeatsWmi, c) ? Task.FromResult<(AccountAnswer? Answer, string? Error)>((null, Tiers.Why([c])))
+            // A computer their roles' level doesn't reach answers with why, like one that's offline.
+            var answers = await Task.WhenAll(found.Select(f => f.Client is { } c && !DeviceGroups.Can(context, Permissions.SeatsWmi, c) ? Task.FromResult<(AccountAnswer? Answer, string? Error)>((null, DeviceGroups.Why(context, [c])))
                 : AskWmi(f.Client, new AccountOrder { Action = AccountOrder.Wmi, Space = space, Query = query }, commands, context.RequestAborted)));
             return Results.Ok(new
             {
@@ -520,7 +556,7 @@ public static class DevicesApi
             }
             var space = WmiAsk.Space(form.Space);
             var one = clients.Find(form.Clients?.FirstOrDefault() ?? "");
-            if (one is not null && Tiers.Refuse(context, Permissions.SeatsWmi, [one]) is { } above)
+            if (one is not null && DeviceGroups.Refuse(context, Permissions.SeatsWmi, [one]) is { } above)
             {
                 return above;
             }

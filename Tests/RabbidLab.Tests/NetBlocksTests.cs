@@ -217,7 +217,7 @@ public sealed class NetBlocksTests : IDisposable
         var (_, namedLikeIt) = await Computer(admin, Environment.MachineName);
         var (pc, id) = await Computer(admin);
         var role = (await Json(await admin.PostAsJsonAsync("/api/roles", new { name = "Help desk", color = "#5FD4A0" }))).GetProperty("id").GetString();
-        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = "Help desk", color = "#5FD4A0", permissions = new[] { "seats.view", "seats.actions" } })).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = "Help desk", color = "#5FD4A0", permissions = new[] { "seats.view", "seats.actions" }, levels = TestApp.Everywhere })).EnsureSuccessStatusCode();
         (await admin.PostAsJsonAsync("/api/accounts", new { username = "desk1", password = "user password", roles = new[] { role } })).EnsureSuccessStatusCode();
         var desk = await app.SignedIn("desk1", "user password");
 

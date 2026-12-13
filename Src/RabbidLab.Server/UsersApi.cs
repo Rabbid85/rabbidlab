@@ -262,7 +262,7 @@ public static class UsersApi
                 list.Add(new { id = Server, name = Environment.MachineName, server = true, os = WindowsVersion.Name(), online = true, ready = true, why = (string?) null,
                     user = (string?) null, here = here is "127.0.0.1" or "::1", lastSeen = (DateTime?) null, version = (string?) Product.Version });
             }
-            foreach (var c in clients.All().Where(c => c.Approved is not null))
+            foreach (var c in clients.All().Where(c => c.Approved is not null && DeviceGroups.Can(context, Permissions.WindowsView, c)))
             {
                 var why = Why(c, clients, commands);
                 list.Add(new { id = c.Id, name = c.Computer, server = false, os = c.Os, online = clients.IsOnline(c), ready = why is null, why, user = c.User,
@@ -337,7 +337,7 @@ public static class UsersApi
                     admins = (List<WindowsMember>?) mine.Admins, locals = (List<WindowsAccount>?) mine.Locals });
                 all.AddRange(mine.Admins);
             }
-            foreach (var c in clients.All().Where(c => c.Approved is not null))
+            foreach (var c in clients.All().Where(c => c.Approved is not null && DeviceGroups.Can(context, Permissions.WindowsView, c)))
             {
                 var inventory = inventories.Get(c.Id);
                 computers.Add(new { id = c.Id, computer = c.Computer, server = false, online = clients.IsOnline(c), version = c.Version, @checked = inventory?.AdminsChecked,
@@ -478,10 +478,10 @@ public static class UsersApi
         AccountAnswer? answer;
         if (id == Server)
         {
-            // This server holds everything Rabbid Lab knows: changing its accounts is tier 0 work.
-            if (order.Action != AccountOrder.List && Tiers.Mine(context, permission) is not 0)
+            // This server holds everything Rabbid Lab knows: changing its accounts is an administrator's work.
+            if (order.Action != AccountOrder.List && !context.RequestServices.GetRequiredService<Roles>().IsAdmin(Who.Of(context.User)))
             {
-                return Results.Json(new { error = $"Your roles cannot change accounts on {Environment.MachineName}. This server is in tier 0." }, statusCode: StatusCodes.Status403Forbidden);
+                return Results.Json(new { error = $"Your roles cannot change accounts on {Environment.MachineName}. Only an administrator changes the accounts on this server." }, statusCode: StatusCodes.Status403Forbidden);
             }
             computer = Environment.MachineName;
             answer = await windows.Do(order, context.RequestAborted);
@@ -492,7 +492,7 @@ public static class UsersApi
             {
                 return Results.NotFound(new { error = "The computer no longer exists in Devices." });
             }
-            if (order.Action != AccountOrder.List && Tiers.Refuse(context, permission, [c]) is { } above)
+            if (DeviceGroups.Refuse(context, permission, [c]) is { } above)
             {
                 return above;
             }

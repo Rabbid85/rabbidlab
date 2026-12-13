@@ -16,6 +16,12 @@ public sealed class RecoveryComputer
     public string? ApprovedBy { get; set; }
     public string? Code { get; set; }
     public string? CodeCheck { get; set; }
+    public string? Group { get; set; }
+    public string? GroupBy { get; set; }
+    public DateTime? GroupAt { get; set; }
+    public string? GroupWhy { get; set; }
+
+    /// <summary>In a file made before groups: the tier someone had put it in.</summary>
     public int? Tier { get; set; }
     public string? TierBy { get; set; }
     public DateTime? TierAt { get; set; }
@@ -229,6 +235,7 @@ public static class RecoveryApi
                 return refused;
             }
             var (added, here, problem) = recovery.Restore(form.File, form.Passphrase);
+            DeviceGroups.FromTiers(context.RequestServices); // a file from before groups: its computers' tiers become groups
             if (problem is not null)
             {
                 log.Record(context, "clients", "recovery.restore", "Could not restore a recovery file", "failed", problem);

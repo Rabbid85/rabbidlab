@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.539', [
+    'Groups for computers replace the three computer tiers. Every computer is in one group: Servers, Domain controllers, Workstations or Laptops by itself, or a group you make in Settings, Devices and move it to with Change group. A role has a level in each group, set under Device access on the role: No access, View, View and run, View, run and change, or all of it with remove.',
+    'A computer in a group where your roles have no level is not shown to you anywhere. A group of its own starts with nobody in it but Administrator, and a group inside another follows it until a role is given its own level there. Tier 0 became Servers and tier 2 Workstations, and every role keeps what it did.']],
   ['1.1.538', [
     'Fields on computers: make your own in Settings, Devices, such as an asset tag, a location or when the warranty ends. They show on a computer’s Summary tab, where they are filled in, and each is a column you can turn on in Devices. A field is text, a number, a date, a list, yes or no, a link or a secret.',
     'A secret field, such as a BIOS password, shows as dots. Only roles with See secret fields can show it, for 30 seconds, and each time is in the activity log. Changing fields and making them are permissions of their own.']],
@@ -1757,6 +1760,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.539': ['2026-12-12', 'feature', 'Groups for computers, with a level for each role', 'groups.jpg'],
   '1.1.538': ['2026-12-12', 'feature', 'Fields on computers', 'fields.jpg'],
   '1.1.537': ['2026-12-12', 'feature', 'Devices: reject and decommission', 'decommission.jpg'],
   '1.1.536': ['2026-12-12', 'feature', 'Sensors: Map and Charts views', 'sensorviews.jpg'],
@@ -4435,7 +4439,9 @@ const RELEASE_INFO = {
   let seatOn = null; // opens a computer's side panel on one of its tabs
   // What devices.js adds to this page: more lists (Scripts, Jobs, Workflows), ticks on computers and their bulk actions, and its parts of a computer's side panel.
   const dvMore = {}; // key -> { table, grid(), rows(), load(), empty(), count(), can() }
-  const dvHooks = {}; // lead(), drawn(), seatBar(c), seatTabs(c), seatPane(c, tab), seatCards(c), tierCell(c), seatOpened(c), seatInventory(c, got)
+  const dvHooks = {}; // lead(), drawn(), seatBar(c), seatTabs(c), seatPane(c, tab), seatCards(c), groupCell(c), seatOpened(c), seatInventory(c, got)
+  // The name of the group a computer is in (groups.js keeps the groups).
+  const groupName = (c) => window.RabbidLab?.groups?.name(c.group) || '';
   const dvPicked = new Set(); // the ticked computers, by id
   // Every row of Computers: this server too (accounts.js gives it through hooks.extra), then the clients.
   const dvAll = () => [...(dvHooks.extra?.() || []), ...computers];
@@ -4562,10 +4568,10 @@ const RELEASE_INFO = {
     const now = JSON.parse(localStorage.getItem(k) || 'null');
     if (Array.isArray(now) && !now.includes('problems') && !localStorage.getItem(`${k}.errors`)) localStorage.setItem(k, JSON.stringify([...now, 'problems']));
     localStorage.setItem(`${k}.errors`, '1');
-    // Tier shows by default since 1.1.459, put in the same way once.
-    const tiered = JSON.parse(localStorage.getItem(k) || 'null');
-    if (Array.isArray(tiered) && !tiered.includes('tier') && !localStorage.getItem(`${k}.tier`)) localStorage.setItem(k, JSON.stringify([...tiered, 'tier']));
-    localStorage.setItem(`${k}.tier`, '1');
+    // Group took Tier's place in 1.1.539: it shows by default, put in the same way once.
+    const grouped = JSON.parse(localStorage.getItem(k) || 'null');
+    if (Array.isArray(grouped) && !localStorage.getItem(`${k}.group`)) localStorage.setItem(k, JSON.stringify([...new Set([...grouped.filter((x) => x !== 'tier'), 'group'])]));
+    localStorage.setItem(`${k}.group`, '1');
   } catch {
     // Not kept in this browser: the default shows it.
   }
@@ -4590,9 +4596,9 @@ const RELEASE_INFO = {
           : stateCell(c)) },
       { key: 'os', label: 'Operating system', w: 135, on: true, get: (c) => c.os, cell: (c) => `<span class="ell">${esc(c.os || '')}</span>` },
       { key: 'user', label: 'Signed in', w: 110, on: true, get: (c) => c.user, cell: (c) => (c.user ? `<span class="ell">${esc(c.user)}</span>` : '<span class="nobody">None</span>') },
-      // The tier it is in: who may work on it (tiers.js draws it, with a drop-down for whoever may move it).
-      { key: 'tier', label: 'Tier', w: 90, on: true, get: (c) => (c.server ? 9 : c.tier ?? 2), text: (c) => (c.server ? '' : `Tier ${c.tier ?? 2}`),
-        cell: (c) => (c.server ? '<span class="muted">-</span>' : dvHooks.tierCell?.(c) || `Tier ${c.tier ?? 2}`) },
+      // The group it is in: who may work on it (groups.js draws it, with a way to move it for whoever may).
+      { key: 'group', label: 'Group', w: 150, on: true, filter: true, get: (c) => (c.server ? '' : groupName(c)),
+        cell: (c) => (c.server ? '<span class="muted">-</span>' : dvHooks.groupCell?.(c) || `<span class="ell">${esc(groupName(c))}</span>`) },
       // How many errors its client sent that nobody has cleared (the panel lists them).
       { key: 'problems', label: 'Errors', w: 80, on: true, get: (c) => c.problems?.length || 0, text: (c) => c.problems?.length || '',
         cell: (c) => (c.problems?.length ? `<span class="state bad">${c.problems.length} error${c.problems.length === 1 ? '' : 's'}</span>` : '<span class="muted">-</span>') },
@@ -4991,7 +4997,7 @@ const RELEASE_INFO = {
       return said;
     };
     $('seats-table').addEventListener('click', async (e) => {
-      if (e.target.closest('.tk, [data-tier-pick]')) return; // a tick is devices.js's, the tier's drop-down tiers.js's
+      if (e.target.closest('.tk, [data-grp-pick]')) return; // a tick is devices.js's, the group's button groups.js's
       const row = e.target.closest('[data-client]');
       const c = row && dvAll().find((x) => x.id === row.dataset.client);
       if (!c) return;
@@ -5032,7 +5038,7 @@ const RELEASE_INFO = {
       const facts = seat.server ? [['Operating system', seat.os || 'Unknown'], ['Address', 'This server'], [productName, seat.version || '?']]
         : [['Operating system', seat.os || 'Unknown'], ['Signed in', seat.user || 'None'], ['Client', `${seat.version || '?'}${seat.behind ? ' (out of date)' : ''}`],
           ['Client ID', seat.id], // the same ID the client's window shows on its Client tab
-          ['Tier', `Tier ${seat.tier ?? 2}, ${seat.tierBy ? `set by ${seat.tierBy}${seat.tierWhy ? `: ${seat.tierWhy}` : ''}` : 'set by itself'}`],
+          ['Group', `${groupName(seat) || 'Unknown'}, ${seat.groupBy ? `set by ${seat.groupBy}${seat.groupWhy ? `: ${seat.groupWhy}` : ''}` : 'set by itself'}`],
           ['Address', addr(seat.address)], ['Last seen', ago(seat.lastSeen)], ['First connected', when(seat.joined)],
           seat.approved ? ['Approved', `${when(seat.approved)}${seat.approvedBy ? ` by ${seat.approvedBy}` : ''}`] : null,
           seat.rejected ? ['Rejected', `${when(seat.rejected)}${seat.rejectedBy ? ` by ${seat.rejectedBy}` : ''}`] : null].filter(Boolean);
@@ -5107,7 +5113,7 @@ const RELEASE_INFO = {
       const missing = inv?.missingChecked ? inv.missing.filter((u) => !u.definition).length : null;
       const strip = [['State', dvHooks.netState?.(seat) || `<span class="state ${stateLabel(seat) === 'Waking' ? 'waiting' : st}">${seat.server ? 'This server' : stateLabel(seat)}</span>`],
         seat.server ? null : ['Signed in', seat.user ? esc(seat.user) : '<span class="muted">None</span>'], ['Operating system', esc(seat.os || 'Unknown')],
-        seat.server || seat.tier == null ? null : ['Tier', `Tier ${seat.tier}`],
+        seat.server || !groupName(seat) ? null : ['Group', esc(groupName(seat))],
         seat.server || missing === null ? null : ['Updates', missing ? `<span class="state waiting">${missing} missing</span>` : '<span class="state">Up to date</span>'],
         seat.server ? null : ['Last seen', esc(ago(seat.lastSeen))]].filter(Boolean).map(([l, v]) => `<div><span class="l">${l}</span><span class="v">${v}</span></div>`).join('');
       const html = `<div class="dw-head"><span class="pic dw-pic">${svg(seat.server ? 'server' : 'monitor')}</span><div class="dw-name"><h2 id="dw-title">${esc(seat.computer)}</h2>`

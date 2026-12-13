@@ -53,11 +53,11 @@ public sealed class ToolsTests : IDisposable
         return (j.GetProperty("id").GetString()!, client);
     }
 
-    /// <summary>Someone signed in with one role of their own, in this tier, who has just confirmed who they are.</summary>
+    /// <summary>Someone signed in with one role of their own, in this role tier, that does everything on workstations and only views servers, who has just confirmed who they are.</summary>
     private async Task<HttpClient> With(HttpClient admin, string name, int tier, params string[] permissions)
     {
         var role = (await Json(await admin.PostAsJsonAsync("/api/roles", new { name = $"{name}s", color = "#5FD4A0" }))).GetProperty("id").GetString()!;
-        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = $"{name}s", color = "#5FD4A0", tier, permissions })).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = $"{name}s", color = "#5FD4A0", tier, permissions, levels = TestApp.WorkstationsOnly })).EnsureSuccessStatusCode();
         app.Services.GetRequiredService<Accounts>().Add(name, $"{name} password", Roles.User);
         (await admin.PostAsJsonAsync($"/api/roles/{role}/members", new { kind = "local", name })).EnsureSuccessStatusCode();
         var page = app.Page();
@@ -121,7 +121,7 @@ public sealed class ToolsTests : IDisposable
     }
 
     [Fact]
-    public async Task Ending_a_process_takes_the_permission_the_tier_and_confirming_and_is_logged()
+    public async Task Ending_a_process_takes_the_permission_the_level_in_its_group_and_confirming_and_is_logged()
     {
         var admin = await Admin();
         var (pc, client) = await Computer("SHOP-PC");
@@ -131,10 +131,10 @@ public sealed class ToolsTests : IDisposable
 
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync($"/api/clients/{pc}/tools/processes")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsJsonAsync($"/api/clients/{pc}/tools/processes/end", new { pid = 4312, name = "chrome.exe" })).StatusCode);
-        // A server is tier 0: not for a tier 2 role, to look at or to change.
+        // A server is in Servers, where this role only views: its tools are not for it, to look at or to change.
         var above = await desk.GetAsync($"/api/clients/{dc}/tools/processes");
         Assert.Equal(HttpStatusCode.Forbidden, above.StatusCode);
-        Assert.Contains("tier 0", await Error(above));
+        Assert.Contains("Servers", await Error(above));
         Assert.Equal(HttpStatusCode.Forbidden, (await desk.PostAsJsonAsync($"/api/clients/{dc}/tools/processes/end", new { pid = 4312, name = "chrome.exe" })).StatusCode);
 
         // It changes the computer, so who's asking is confirmed first.
@@ -190,7 +190,7 @@ public sealed class ToolsTests : IDisposable
         var desk = await With(admin, "desk", 2, "seats.view", "seats.processes", "seats.services");
         var shell = await With(admin, "shell", 2, "seats.view", "seats.shell");
 
-        // Its own permission, the computer's tier, and a fresh confirmation.
+        // Its own permission, the level in the computer's group, and a fresh confirmation.
         Assert.Equal(HttpStatusCode.Forbidden, (await desk.PostAsJsonAsync($"/api/clients/{pc}/tools/shell", new { command = "whoami" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await shell.PostAsJsonAsync($"/api/clients/{dc}/tools/shell", new { command = "whoami" })).StatusCode);
         var cold = await app.SignedIn(confirmed: false);
@@ -249,7 +249,7 @@ public sealed class ToolsTests : IDisposable
         var desk = await With(admin, "desk", 2, "seats.view", "seats.processes");
         var reader = await With(admin, "reader", 2, "seats.view", "seats.events");
 
-        // Its own permission, the computer's tier, and a client that can.
+        // Its own permission, the level in the computer's group, and a client that can.
         Assert.Equal(HttpStatusCode.Forbidden, (await desk.GetAsync($"/api/clients/{pc}/tools/events")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync($"/api/clients/{dc}/tools/events")).StatusCode);
         var early = await admin.GetAsync($"/api/clients/{before}/tools/events");

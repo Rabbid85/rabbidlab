@@ -37,7 +37,10 @@ public sealed class WatchedProgram
     public string Name { get; set; } = "";
     public List<WatchMatch> Matches { get; set; } = [];
 
-    /// <summary>Only the computers in this tier; null for every computer.</summary>
+    /// <summary>Only the computers in this group and the groups inside it; null for every computer.</summary>
+    public string? Group { get; set; }
+
+    /// <summary>From before groups: only the computers in this tier. Read once, when tiers become groups (Watching.TiersToGroups).</summary>
     public int? Tier { get; set; }
 
     /// <summary>Seen when it starts (or is already running), when it is installed, and when its file arrives.</summary>
@@ -101,7 +104,7 @@ public sealed class WatchFile
     public bool Seeded { get; set; }
 }
 
-public sealed record WatchForm(string? Id, string? Name, List<WatchMatch>? Matches, int? Tier = null, bool? Start = null, bool? Install = null, bool? Arrive = null, bool? End = null, bool? On = null, bool? Block = null);
+public sealed record WatchForm(string? Id, string? Name, List<WatchMatch>? Matches, string? Group = null, bool? Start = null, bool? Install = null, bool? Arrive = null, bool? End = null, bool? On = null, bool? Block = null);
 
 public sealed record WatchOnForm(bool On);
 
@@ -132,11 +135,14 @@ public sealed partial class Watching
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly JsonFile<WatchFile> file;
     private readonly TimeProvider clock;
+    private readonly DeviceGroups groups;
 
-    public Watching(DataFolder folder, TimeProvider clock, EventAlerts alerts)
+    public Watching(DataFolder folder, TimeProvider clock, EventAlerts alerts, DeviceGroups groups)
     {
         file = folder.Json<WatchFile>("watch.json", Json);
         this.clock = clock;
+        this.groups = groups;
+
         alerts.Programs = () => [.. All().Select(p => p.Name)];
     }
 
@@ -263,9 +269,9 @@ public sealed partial class Watching
             {
                 return (null, bad);
             }
-            if (form.Tier is < 0 or > Tiers.Lowest)
+            if (form.Matches is not null && !string.IsNullOrEmpty(form.Group) && groups.Find(form.Group) is null)
             {
-                return (null, "Select all computers or one tier.");
+                return (null, "Select all computers or one group.");
             }
             var (start, install, arrive) = (form.Start ?? p.Start, form.Install ?? p.Install, form.Arrive ?? p.Arrive);
             if (!start && !install && !arrive)
@@ -274,8 +280,8 @@ public sealed partial class Watching
             }
             (p.Name, p.Matches, p.Start, p.Install, p.Arrive, p.End, p.On, p.By, p.Changed) = (name, matches, start, install, arrive, form.End ?? p.End, form.On ?? p.On, by, Now);
             p.Block = form.Block ?? p.Block;
-            // The form always says the computers: no tier is every computer.
-            p.Tier = form.Matches is null ? p.Tier : form.Tier;
+            // The form always says the computers: no group is every computer.
+            p.Group = form.Matches is null ? p.Group : string.IsNullOrEmpty(form.Group) ? null : form.Group;
             if (adding)
             {
                 f.Programs.Add(p);
@@ -316,10 +322,31 @@ public sealed partial class Watching
         }
     }
 
-    /// <summary>What a computer's client looks for: enabled programs that reach its tier, plus a stamp that changes when any of that does, so the client only reconfigures then.</summary>
+    /// <summary>Tiers became groups: a program watched in one tier is watched in the group that tier became. Tier 0 is Servers, tier 2 is Workstations and tier 1 a group of its own.</summary>
+    public void TiersToGroups()
+    {
+        lock (file.Gate)
+        {
+            var f = Read();
+            var old = f.Programs.Where(p => p.Tier is not null).ToList();
+            foreach (var p in old)
+            {
+                (p.Group, p.Tier) = (p.Tier switch { 0 => DeviceGroups.Servers, 1 => DeviceGroups.WasTierOne, _ => DeviceGroups.Workstations }, null);
+            }
+            if (old.Count > 0)
+            {
+                file.Save(f);
+            }
+        }
+    }
+
+    /// <summary>The computers a program is watched on, in words.</summary>
+    public string Where(WatchedProgram p) => p.Group is null ? "all computers" : groups.Find(p.Group) is { } g ? $"computers in {g.Name}" : "computers in a group that was deleted";
+
+    /// <summary>What a computer's client looks for: enabled programs that reach its group, plus a stamp that changes when any of that does, so the client only reconfigures then.</summary>
     public object ForClient(Client c)
     {
-        var mine = All().Where(p => p.On && (p.Tier is null || p.Tier == Tiers.Of(c)))
+        var mine = All().Where(p => p.On && (p.Group is null || groups.Holds(p.Group, c)))
             .Select(p => new
             {
                 id = p.Id, name = p.Name, start = p.Start, install = p.Install, arrive = p.Arrive, end = p.End,
@@ -427,11 +454,10 @@ public sealed partial class Watching
 
 public static class WatchingApi
 {
-    private static string Where(WatchedProgram p) => p.Tier is { } tier ? $"tier {tier} computers" : "all computers";
-
     private static object View(HttpContext context, Watching watching, EventAlerts alerts, Alerts notes)
     {
         var seen = watching.Seen(Watching.Kept);
+        var hidden = DeviceGroups.HiddenIds(context); // sightings on computers their roles have no level for are not theirs to see
         return new
         {
             programs = watching.All().Select(p =>
@@ -440,14 +466,14 @@ public static class WatchingApi
                 var to = alerts.ProgramChannels(p.Name);
                 return new
                 {
-                    p.Id, p.Name, matches = p.Matches.Select(m => new { m.By, m.Value }), p.Tier, p.Start, p.Install, p.Arrive, p.End, p.Block, p.On, builtIn = p.From == "builtin", p.By, p.Changed,
+                    p.Id, p.Name, matches = p.Matches.Select(m => new { m.By, m.Value }), p.Group, p.Start, p.Install, p.Arrive, p.End, p.Block, p.On, builtIn = p.From == "builtin", p.By, p.Changed,
                     seen = mine.Sum(s => s.Times), last = mine.FirstOrDefault()?.Last, lastOn = mine.FirstOrDefault()?.Computer,
                     sendTo = notes.ChannelNames(to), loud = to.Contains(Channels.Console), alert = alerts.ProgramRules(p.Name).FirstOrDefault()?.Id,
                 };
             }),
             // Where a program with no alert of its own is sent, and that alert, for a new program's window.
             sendTo = notes.ChannelNames(alerts.ProgramChannels("")), alert = alerts.ProgramRules("").FirstOrDefault()?.Id,
-            seen = seen.Take(500).Select(s => new { s.Id, s.At, s.Last, s.Times, s.Program, s.ProgramName, s.Client, s.Computer, s.User, s.How, s.Path, s.Command, s.Hash, s.Source, s.By, s.Value, s.Ended, s.EndProblem, s.Blocked }),
+            seen = seen.Where(s => !hidden.Contains(s.Client)).Take(500).Select(s => new { s.Id, s.At, s.Last, s.Times, s.Program, s.ProgramName, s.Client, s.Computer, s.User, s.How, s.Path, s.Command, s.Hash, s.Source, s.By, s.Value, s.Ended, s.EndProblem, s.Blocked }),
             by = WatchBy.Words,
             canAlerts = Access.Can(context, Permissions.SensorsAlerts),
             needs = Watching.Since,
@@ -473,7 +499,7 @@ public static class WatchingApi
                 return Results.BadRequest(new { error = problem });
             }
             log.Record(context, "clients", "watch.save", $"{(string.IsNullOrEmpty(form.Id) ? "Added" : "Changed")} the watched program {made.Name}", "ok",
-                $"On {Where(made)}. {(made.End ? "Ended when it starts. " : "")}{(made.Block ? "The computer's network is blocked when it is seen. " : "")}Matched by {string.Join("; ", made.Matches.Select(m => $"{WatchBy.Words[m.By].ToLowerInvariant()} {m.Value}"))}");
+                $"On {watching.Where(made)}. {(made.End ? "Ended when it starts. " : "")}{(made.Block ? "The computer's network is blocked when it is seen. " : "")}Matched by {string.Join("; ", made.Matches.Select(m => $"{WatchBy.Words[m.By].ToLowerInvariant()} {m.Value}"))}");
             return Results.Ok(new { id = made.Id });
         });
 

@@ -6,9 +6,9 @@
   const { $, esc, svg, has, get, send, toast, sure, say, section, doing, day, muted } = R;
   const KINDS = [['text', 'Text', 'One line of text'], ['number', 'Number', 'Sorts as a number'], ['date', 'Date', 'Picked from a calendar'], ['list', 'List', 'One of the choices you give'],
     ['yesno', 'Yes or no', 'Yes, no or empty'], ['link', 'Link', 'An address that opens'], ['secret', 'Secret', 'Dots until Show']];
-  const ON = [['all', 'Every computer'], ['servers', 'Servers'], ['workstations', 'Workstations']];
   const kindName = (k) => KINDS.find(([x]) => x === k)?.[1] || k;
-  const onName = (o) => ON.find(([x]) => x === o)?.[1] || o;
+  // The computers a field is on: every one, or the ones in a group and the groups inside it (groups.js).
+  const onName = (o) => (o === 'all' ? 'Every computer' : R.groups?.name(o) || 'A deleted group');
 
 
   let data = null; // /api/devices/fields: { fields: [{ id, name, kind, on, options }], values: { clientId: { fieldId: value, or true for a secret that is filled in } } }
@@ -19,9 +19,7 @@
     D.panelAgain();
     drawList();
   };
-  // A server as the server tells it (Tiers.cs): its operating system says Server.
-  const server = (c) => /server/i.test(c.os || '');
-  const fieldsOn = (c) => (c.server || !c.approved ? [] : (data?.fields || []).filter((f) => f.on === 'all' || (f.on === 'servers') === server(c)));
+  const fieldsOn = (c) => (c.server || !c.approved ? [] : (data?.fields || []).filter((f) => f.on === 'all' || R.groups?.holds(f.on, c.group)));
   const valueOf = (c, f) => data?.values?.[c.id]?.[f.id] ?? '';
   // A value as it reads: a date as a day, yes or no as the word.
   const reads = (f, v) => (!v ? '' : f.kind === 'date' ? day(`${v}T12:00:00`) : f.kind === 'yesno' ? (v === 'yes' ? 'Yes' : 'No') : String(v));
@@ -61,7 +59,7 @@
     if (!list.length) return '';
     return section('Fields', `<div class="dw-facts fld-facts">${list.map((f) => `<div class="dw-fact"><span class="l">${f.kind === 'secret' ? svg('lock') : ''}${esc(f.name)}</span><span class="v fld-v">${value(c, f)}</span></div>`).join('')}</div>`);
   };
-  // Under Details, over what tiers.js adds.
+  // Under Details, over what groups.js adds.
   const cards = D.hooks.seatCards;
   D.hooks.seatCards = (c) => card(c) + (cards?.(c) || '');
 
@@ -185,7 +183,7 @@
     dlg.innerHTML = '<h2 id="fld-title"></h2><p class="dialog-lead" id="fld-lead"></p><div class="form">'
       + '<label for="fld-name">Name</label><input id="fld-name" maxlength="40" autocomplete="off" placeholder="Asset tag">'
       + `<label for="fld-kind">Kind</label><select id="fld-kind">${KINDS.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select>`
-      + `<label for="fld-on">On</label><select id="fld-on">${ON.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select>`
+      + '<label for="fld-on">On</label><select id="fld-on"></select>'
       + '<div class="fld-options" id="fld-options-row" hidden><label for="fld-options">Choices</label><textarea id="fld-options" rows="5" spellcheck="false" placeholder="One on each line"></textarea></div></div>'
       + '<p class="hint" id="fld-note" hidden>Only roles with See secret fields can show its value, and each time is recorded in the activity log.</p><p class="hint problem" id="fld-problem" role="alert" hidden></p>'
       + '<div class="dialog-foot"><button type="button" class="danger" id="fld-delete" hidden>Delete field…</button><span class="grow"></span><button type="button" id="fld-cancel">Cancel</button><button type="button" class="primary" id="fld-go"></button></div>';
@@ -229,6 +227,7 @@
     q('name').value = f?.name || '';
     q('kind').value = f?.kind || 'text';
     q('kind').disabled = !!f;
+    q('on').innerHTML = `<option value="all">Every computer</option>${(R.groups?.list() || []).map((g) => `<option value="${esc(g.id)}">${g.parent ? '\u00a0\u00a0\u00a0' : ''}${esc(g.name)}</option>`).join('')}`;
     q('on').value = f?.on || 'all';
     q('options').value = (f?.options || []).join('\n');
     q('go').textContent = f ? 'Save' : 'Create field';

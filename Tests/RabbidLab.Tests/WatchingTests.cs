@@ -115,7 +115,7 @@ public sealed class WatchingTests : IDisposable
         var none = await Save(new { name = "ngrok", matches = Array.Empty<object>() });
         var never = await Save(new { name = "ngrok", matches = new[] { new { by = "name", value = "ngrok*.exe" } }, start = false, install = false, arrive = false });
         var twice = await Save(One("name", "mimi*.exe", "mimikatz"));
-        var made = await Save(new { name = "ngrok", matches = new[] { new { by = "name", value = "ngrok*.exe" }, new { by = "hash", value = new string('a', 64) } }, tier = 2, end = true });
+        var made = await Save(new { name = "ngrok", matches = new[] { new { by = "name", value = "ngrok*.exe" }, new { by = "hash", value = new string('a', 64) } }, group = "workstations", end = true });
         var id = JsonDocument.Parse(made.Body).RootElement.GetProperty("id").GetString();
         var added = Program(await admin.GetFromJsonAsync<JsonElement>("/api/devices/watch"), "ngrok");
         var changed = await Save(new { id, name = "ngrok tunnel", matches = new[] { new { by = "publisher", value = "ngrok, Inc." } }, end = false });
@@ -134,9 +134,9 @@ public sealed class WatchingTests : IDisposable
         Assert.Contains("at least one time", never.Body);
         Assert.Contains("already on the list", twice.Body);
         Assert.Equal(HttpStatusCode.OK, made.Status);
-        Assert.Equal((2, true, true, false), (added.GetProperty("tier").GetInt32(), added.GetProperty("end").GetBoolean(), added.GetProperty("on").GetBoolean(), added.GetProperty("builtIn").GetBoolean()));
+        Assert.Equal(("workstations", true, true, false), (added.GetProperty("group").GetString(), added.GetProperty("end").GetBoolean(), added.GetProperty("on").GetBoolean(), added.GetProperty("builtIn").GetBoolean()));
         Assert.Equal(HttpStatusCode.OK, changed.Status);
-        Assert.Equal(JsonValueKind.Null, after.GetProperty("tier").ValueKind);
+        Assert.Equal(JsonValueKind.Null, after.GetProperty("group").ValueKind);
         Assert.False(after.GetProperty("on").GetBoolean());
         Assert.False(after.GetProperty("end").GetBoolean());
         Assert.Equal("publisher", Assert.Single(after.GetProperty("matches").EnumerateArray()).GetProperty("by").GetString());
@@ -146,12 +146,12 @@ public sealed class WatchingTests : IDisposable
     }
 
     [Fact]
-    public async Task A_client_is_told_the_programs_that_are_on_and_reach_its_tier_with_a_stamp_that_changes_with_them()
+    public async Task A_client_is_told_the_programs_that_are_on_and_reach_its_group_with_a_stamp_that_changes_with_them()
     {
         var admin = await app.SignedIn();
         var (pc, _) = await Computer(admin);
         var (server, _) = await Computer(admin, "DC01", "Windows Server 2022 Standard");
-        (await admin.PostAsJsonAsync("/api/devices/watch", new { name = "AnyDesk", matches = new[] { new { by = "publisher", value = "AnyDesk Software GmbH" } }, tier = 0, start = false })).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync("/api/devices/watch", new { name = "AnyDesk", matches = new[] { new { by = "publisher", value = "AnyDesk Software GmbH" } }, group = "servers", start = false })).EnsureSuccessStatusCode();
         var rubeus = Program(await admin.GetFromJsonAsync<JsonElement>("/api/devices/watch"), "Rubeus").GetProperty("id").GetString();
 
         var onPc = (await CheckIn(pc)).GetProperty("watch");

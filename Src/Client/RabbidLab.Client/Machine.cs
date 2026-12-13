@@ -27,6 +27,36 @@ internal static class Machine
         }
     }
 
+    private static bool? laptop;
+
+    /// <summary>Whether this computer is a laptop or a tablet, by the case its maker says it has. Asked once: a case doesn't change while the service runs.</summary>
+    public static bool Laptop
+    {
+        get
+        {
+            if (laptop is null)
+            {
+                var found = false;
+                try
+                {
+                    using var searcher = new System.Management.ManagementObjectSearcher("SELECT ChassisTypes FROM Win32_SystemEnclosure");
+                    foreach (var o in searcher.Get())
+                    {
+                        // Portable, laptop, notebook, hand held, sub notebook, tablet, convertible and detachable.
+                        found |= o["ChassisTypes"] is ushort[] types && types.Any(t => t is 8 or 9 or 10 or 11 or 14 or 30 or 31 or 32);
+                        o.Dispose();
+                    }
+                }
+                catch (Exception e) when (e is System.Management.ManagementException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+                {
+                    // WMI can't say: it counts as a desktop.
+                }
+                laptop = found;
+            }
+            return laptop.Value;
+        }
+    }
+
     /// <summary>Such as Windows 11 Pro 24H2 (WindowsVersion, which the server uses for itself too).</summary>
     public static string Os => RabbidLab.Shared.WindowsVersion.Name();
 

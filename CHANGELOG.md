@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.539 (2026-12-12)
+
+- Groups for computers replace the three computer tiers. Every computer is in one group: Servers, Domain controllers, Workstations or Laptops by itself, or a group you make in Settings, Devices and move it to with Change group. A role has a level in each group, set under Device access on the role: No access, View, View and run, View, run and change, or all of it with remove.
+- A computer in a group where your roles have no level is not shown to you anywhere. A group of its own starts with nobody in it but Administrator, and a group inside another follows it until a role is given its own level there. Tier 0 became Servers and tier 2 Workstations, and every role keeps what it did.
+
 ## 1.1.538 (2026-12-12)
 
 - Fields on computers: make your own in Settings, Devices, such as an asset tag, a location or when the warranty ends. They show on a computer’s Summary tab, where they are filled in, and each is a column you can turn on in Devices. A field is text, a number, a date, a list, yes or no, a link or a secret.

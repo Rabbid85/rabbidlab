@@ -966,8 +966,6 @@ public static class SignIn
             server = p.FindFirstValue("server"),
             roles = Roles.Brief(roles.Of(who)),
             can = can.Order(),
-            // The highest tier of computers each of their device permissions works on (Tiers.cs).
-            tiers = Tiers.Working.Where(can.Contains).ToDictionary(p => p, p => roles.Tier(who, p) ?? Tiers.Lowest),
             // Their roles show only part of Active Directory, so the pages about the whole domain aren't theirs.
             adScoped = can.Contains(Permissions.AdView) && roles.Reach(who, Permissions.AdView) is not null,
         };
@@ -1164,7 +1162,6 @@ public sealed record UnlockForm(string? Key);
 public sealed record MfaSignInForm(string? Ticket, string? Code, string? Reset = null, bool Skip = false, string? Notice = null);
 
 public sealed record SignInSettingsForm(int? Idle = null, int? LockAfter = null);
-
 
 /// <summary>Ten wrong passwords from one address in ten minutes, then it waits.</summary>
 public sealed class SignInLimiter(TimeProvider clock) : Limiter(10, clock, byAddress: true);

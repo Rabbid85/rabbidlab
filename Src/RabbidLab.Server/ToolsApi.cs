@@ -3,7 +3,7 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>Live tools for a computer in Devices: processes and services. Each tool has its own permission, is limited by tier (Tiers.cs), and goes over the client's open request. A change needs Confirm it's you and is logged.</summary>
+/// <summary>Live tools for a computer in Devices: processes and services. Each tool has its own permission, takes View and run in the computer's group (DeviceGroups.cs), and goes over the client's open request. A change needs Confirm it's you and is logged.</summary>
 public static class ToolsApi
 {
     /// <summary>The first client with the tools.</summary>
@@ -136,7 +136,7 @@ public static class ToolsApi
 
     private static double Part(string text) => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n) ? n : 0;
 
-    /// <summary>Checks up front that this person may use the tool on this computer now: permission, the computer's tier, Confirm it's you for a change, a new enough client (from), and connected.</summary>
+    /// <summary>Checks up front that this person may use the tool on this computer now: permission, the level in the computer's group, Confirm it's you for a change, a new enough client (from), and connected.</summary>
     internal static (Client? Computer, IResult? Refused) Check(HttpContext context, string id, string permission, bool change, Clients clients, ClientCommands commands, Version? from = null)
     {
         if ((change ? Access.RefuseUnless(context, permission) : Access.Can(context, permission) ? null : Access.NotAllowed()) is { } refused)
@@ -147,7 +147,7 @@ public static class ToolsApi
         {
             return (null, Results.NotFound(new { error = "That computer is no longer in Devices." }));
         }
-        if (Tiers.Refuse(context, permission, [c]) is { } above)
+        if (DeviceGroups.Refuse(context, permission, [c]) is { } above)
         {
             return (c, above);
         }

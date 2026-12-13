@@ -13,7 +13,7 @@ public sealed class Field
     /// <summary>text, number, date, list, yesno, link or secret. Set when the field is made.</summary>
     public string Kind { get; set; } = Fields.Text;
 
-    /// <summary>The computers it is on: all, servers or workstations.</summary>
+    /// <summary>The computers it is on: all, or the id of a group (with the groups inside it).</summary>
     public string On { get; set; } = Fields.All;
 
     /// <summary>A list's choices.</summary>
@@ -35,7 +35,7 @@ public sealed record FieldForm(string? Id, string? Name, string? Kind, string? O
 public sealed record FieldValueForm(string? Field, string? Value);
 
 /// <summary>Fields on computers (fields.json): the fields, made in Settings, Devices, and each computer's values, changed on the computer. A secret's value is encrypted here and shown only to roles that may see secret fields.</summary>
-public sealed class Fields(DataFolder folder, TimeProvider clock, IDataProtectionProvider protection)
+public sealed class Fields(DataFolder folder, TimeProvider clock, IDataProtectionProvider protection, DeviceGroups groups)
 {
     public const string Text = "text";
     public const string Secret = "secret";
@@ -46,7 +46,8 @@ public sealed class Fields(DataFolder folder, TimeProvider clock, IDataProtectio
     public const int MostOptions = 50;
     public const int MostOption = 60;
     private static readonly string[] Kinds = [Text, "number", "date", "list", "yesno", "link", Secret];
-    private static readonly string[] Places = [All, "servers", "workstations"];
+    /// <summary>The computers a field is on, in words.</summary>
+    public string Where(Field f) => f.On == All ? "every computer" : groups.Find(f.On) is { } g ? g.Name : "a group that was deleted";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly JsonFile<FieldsFile> file = folder.Json<FieldsFile>("fields.json", Json);
     private readonly IDataProtector protector = protection.CreateProtector("RabbidLab.Fields.Secret");
@@ -59,8 +60,8 @@ public sealed class Fields(DataFolder folder, TimeProvider clock, IDataProtectio
         }
     }
 
-    /// <summary>Whether a field is on this computer: every computer, the ones running Windows Server, or the rest.</summary>
-    public static bool IsOn(Field f, Client c) => f.On == All || (f.On == "servers") == (Tiers.Auto(c) == 0);
+    /// <summary>Whether a field is on this computer: every computer, or the ones in its group and the groups inside it.</summary>
+    public bool IsOn(Field f, Client c) => f.On == All || groups.Holds(f.On, c);
 
     /// <summary>Makes a field, or changes one: its name, the computers it is on and a list's choices. Its kind stays as it was made. Returns the field, or why not.</summary>
     public (Field? Field, string? Problem) Save(FieldForm form, string by)
@@ -75,9 +76,9 @@ public sealed class Fields(DataFolder folder, TimeProvider clock, IDataProtectio
         {
             return (null, $"A list has up to {MostOptions} choices of up to {MostOption} characters each.");
         }
-        if (!Places.Contains(form.On ?? All))
+        if ((form.On ?? All) != All && groups.Find(form.On) is null)
         {
-            return (null, "A field is on every computer, on servers or on workstations.");
+            return (null, "A field is on every computer or on one group.");
         }
         lock (file.Gate)
         {
@@ -249,7 +250,7 @@ public static class FieldsApi
         // The fields and every computer's values. A secret's value is not in it: only whether it is filled in.
         app.MapGet("/api/devices/fields", (HttpContext context, Fields fields) =>
             Access.Can(context, Permissions.SeatsView)
-                ? Results.Ok(new { fields = fields.List().Select(f => new { id = f.Id, name = f.Name, kind = f.Kind, on = f.On, options = f.Options }), values = fields.Shown() })
+                ? Results.Ok(new { fields = fields.List().Select(f => new { id = f.Id, name = f.Name, kind = f.Kind, on = f.On, options = f.Options }), values = Seen(context, fields.Shown()) })
                 : Access.NotAllowed());
 
         app.MapPost("/api/devices/fields", (FieldForm form, HttpContext context, Fields fields, ActivityLog log) =>
@@ -264,7 +265,7 @@ public static class FieldsApi
                 return Results.BadRequest(new { error = problem });
             }
             log.Record(context, "clients", form.Id is { Length: > 0 } ? "field.change" : "field.new", form.Id is { Length: > 0 } ? $"Changed the field {field.Name}" : $"Made the field {field.Name}", "ok",
-                $"{Kind(field)}, on {On(field)}");
+                $"{Kind(field)}, on {fields.Where(field)}");
             return Results.Ok(new { id = field.Id });
         });
 
@@ -293,7 +294,7 @@ public static class FieldsApi
             {
                 return Results.NotFound(new { error = "That computer is no longer in Devices." });
             }
-            if (Tiers.Refuse(context, Permissions.SeatsFields, [c]) is { } above)
+            if (DeviceGroups.Refuse(context, Permissions.SeatsFields, [c]) is { } above)
             {
                 return above;
             }
@@ -309,7 +310,7 @@ public static class FieldsApi
             return Results.Ok();
         });
 
-        // A secret field's value, for roles that may see secret fields on a computer in a tier they work on. Every time is in the activity log and on the computer's own activity.
+        // A secret field's value, for roles that may see secret fields on a computer in a group where their level reaches that far. Every time is in the activity log and on the computer's own activity.
         app.MapPost("/api/clients/{id}/fields/{field}/show", (string id, string field, HttpContext context, Clients clients, Fields fields, ActivityLog log, DeviceActivity activity) =>
         {
             if (Access.RefuseUnless(context, Permissions.SeatsFieldsSecret) is { } refused)
@@ -320,7 +321,7 @@ public static class FieldsApi
             {
                 return Results.NotFound(new { error = "That computer is no longer in Devices." });
             }
-            if (Tiers.Refuse(context, Permissions.SeatsFieldsSecret, [c]) is { } above)
+            if (DeviceGroups.Refuse(context, Permissions.SeatsFieldsSecret, [c]) is { } above)
             {
                 return above;
             }
@@ -336,5 +337,10 @@ public static class FieldsApi
 
     private static string Kind(Field f) => f.Kind switch { "number" => "Number", "date" => "Date", "list" => "List", "yesno" => "Yes or no", "link" => "Link", Fields.Secret => "Secret", _ => "Text" };
 
-    private static string On(Field f) => f.On switch { "servers" => "servers", "workstations" => "workstations", _ => "every computer" };
+    // The values without the computers this person's roles have no level for.
+    private static Dictionary<string, Dictionary<string, object>> Seen(HttpContext context, Dictionary<string, Dictionary<string, object>> values)
+    {
+        var hidden = DeviceGroups.HiddenIds(context);
+        return values.Where(v => !hidden.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value);
+    }
 }

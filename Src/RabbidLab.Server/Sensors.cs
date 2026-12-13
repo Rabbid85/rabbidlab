@@ -2120,7 +2120,7 @@ public static class SensorsApi
         // The computers in Devices a sensor can check through, and whether their client is connected now.
         app.MapGet("/api/sensors/seats", (HttpContext context, Clients clients, ClientCommands commands) =>
             !Access.Can(context, Permissions.SensorsEdit) ? Access.NotAllowed()
-            : Results.Ok(clients.All().Where(c => c.Approved is not null).OrderBy(c => c.Computer, StringComparer.OrdinalIgnoreCase)
+            : Results.Ok(clients.All().Where(c => c.Approved is not null && DeviceGroups.Sees(context, c)).OrderBy(c => c.Computer, StringComparer.OrdinalIgnoreCase)
                 .Select(c => new { c.Id, c.Computer, connected = commands.Listening(c.Id) })));
 
         // The saved credentials, for the dialog: names and usernames, never passwords.
@@ -2163,7 +2163,6 @@ public static class SensorsApi
                 : $"Resumed the sensor {sensor.Name}{others}");
             return Results.Ok(sensors.View());
         });
-
 
         // The sensor's down alert, marked as a test, to the channels it alerts.
         app.MapPost("/api/sensors/{id}/test", async (string id, HttpContext context, Sensors sensors, ActivityLog log) =>
@@ -2319,6 +2318,11 @@ public static class SensorsApi
         if (Access.RefuseUnless(context, Permissions.SensorsEdit) is { } refused)
         {
             return refused;
+        }
+        // A check through a computer in Devices only goes through one this person's roles have a level for (DeviceGroups.cs).
+        if (!string.IsNullOrWhiteSpace(form.Seat) && context.RequestServices.GetRequiredService<Clients>().Find(form.Seat.Trim()) is { } through && !DeviceGroups.Sees(context, through))
+        {
+            return Results.BadRequest(new { error = "Select a computer." });
         }
         // Saved without Check now: the certificate the device has now is the one trusted (none, when Windows trusts it).
         if (Sensors.SignsIn(form.Kind ?? "") && string.IsNullOrWhiteSpace(form.Pin) && !string.IsNullOrWhiteSpace(form.Target))

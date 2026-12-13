@@ -99,6 +99,8 @@ builder.Services.AddSingleton<CompanySignIn>();
 
 // The client on computers and what it is asked to do (ClientsApi.cs): inventory, wake, scripts, installs, jobs, workflows.
 builder.Services.AddSingleton<Clients>();
+// The groups computers are in, and each role's level in them (DeviceGroups.cs).
+builder.Services.AddSingleton<DeviceGroups>();
 builder.Services.AddSingleton<ServerIdentity>();
 builder.Services.AddSingleton<IHereClient, HereClient>();
 
@@ -254,6 +256,16 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseSignIn();
+// A computer in a group where someone's roles have no level is answered as if it weren't there, on every route that names it (DeviceGroups.Hidden).
+app.Use(async (context, next) =>
+{
+    if (DeviceGroups.Hidden(context))
+    {
+        await DeviceGroups.Gone().ExecuteAsync(context);
+        return;
+    }
+    await next(context);
+});
 // Marks Rabbid Lab as in use so an update waits instead of installing by itself (UpdateEngine.InUse). Only a signed-in person counts, not background polling or client check-ins (SignIn.Working).
 app.Use(async (context, next) =>
 {
@@ -301,7 +313,7 @@ app.MapRolesApi();
 app.MapPanicApi();
 app.MapMfaApi();
 app.MapClientsApi();
-app.MapTiersApi();
+app.MapGroupsApi();
 app.MapToolsApi();
 app.MapFilesApi();
 app.MapRegistryApi();
@@ -349,6 +361,9 @@ app.MapUpdateApi();
 var atStart = app.Services.GetRequiredService<Sensors>();
 app.Services.GetRequiredService<Alerts>().Seed(atStart.StartAlerts(), app.Services.GetRequiredService<Channels>().Defaults());
 atStart.Settle(app.Services.GetRequiredService<Links>().All().Where(l => l.Sensor is not null).Select(l => l.Sensor!));
+
+// Tiers became groups (1.1.539): computers, workflows and watched programs that were set to a tier move to the group it became, once.
+DeviceGroups.FromTiers(app.Services);
 
 // The certificates for added console addresses, checked now and once a day (ConsoleNames.RenewDaily).
 app.Services.GetRequiredService<ConsoleNames>().RenewDaily(app.Logger);

@@ -397,7 +397,7 @@ public sealed class DevicesTests : IDisposable
         // A role with workflows and restarts, but not scripts.
         var made = await admin.PostAsJsonAsync("/api/roles", new { name = "Patchers", color = "#5FD4A0" });
         var role = (await Json(made)).GetProperty("id").GetString()!;
-        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = "Patchers", color = "#5FD4A0", permissions = new[] { "seats.view", "seats.actions", "seats.workflows" } })).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = "Patchers", color = "#5FD4A0", permissions = new[] { "seats.view", "seats.actions", "seats.workflows" }, levels = TestApp.Everywhere })).EnsureSuccessStatusCode();
         app.Services.GetRequiredService<Accounts>().Add("pat", "patch password", Roles.User);
         (await admin.PostAsJsonAsync($"/api/roles/{role}/members", new { kind = "local", name = "pat" })).EnsureSuccessStatusCode();
         var pat = app.Page();
@@ -492,7 +492,7 @@ public sealed class DevicesTests : IDisposable
         // Restarting and updating computers doesn't come with installing apps.
         var made = await admin.PostAsJsonAsync("/api/roles", new { name = "Patchers", color = "#5FD4A0" });
         var role = (await Json(made)).GetProperty("id").GetString()!;
-        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = "Patchers", color = "#5FD4A0", permissions = new[] { "seats.view", "seats.actions", "seats.workflows" } })).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = "Patchers", color = "#5FD4A0", permissions = new[] { "seats.view", "seats.actions", "seats.workflows" }, levels = TestApp.Everywhere })).EnsureSuccessStatusCode();
         app.Services.GetRequiredService<Accounts>().Add("pat", "patch password", Roles.User);
         (await admin.PostAsJsonAsync($"/api/roles/{role}/members", new { kind = "local", name = "pat" })).EnsureSuccessStatusCode();
         var pat = app.Page();
@@ -502,7 +502,7 @@ public sealed class DevicesTests : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, (await pat.PostAsJsonAsync("/api/devices/apps", new { name = "OBS Studio", winget = "OBSProject.OBSStudio" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await pat.PostAsJsonAsync("/api/devices/workflows", new { name = "Sneaky", on = true, when = "online", steps = new object[] { new { kind = "install", app = "builtin-vscode" } } })).StatusCode);
 
-        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = "Patchers", color = "#5FD4A0", permissions = new[] { "seats.view", "seats.actions", "seats.workflows", "seats.installs" } })).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = "Patchers", color = "#5FD4A0", permissions = new[] { "seats.view", "seats.actions", "seats.workflows", "seats.installs" }, levels = TestApp.Everywhere })).EnsureSuccessStatusCode();
         await Id(await pat.PostAsJsonAsync("/api/devices/run", run));
     }
 

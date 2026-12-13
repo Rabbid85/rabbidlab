@@ -125,6 +125,8 @@
       { key: 'tier', label: 'Tier', w: 80, on: true, get: (r) => r.tier, text: (r) => tierName(r.tier), cell: (r) => ell(tierName(r.tier)),
         group: { key: (r) => r.tier, head: (rs) => `<span class="pp-th"><span class="pp-tn">${esc(tierName(rs[0].tier))}</span><span class="pp-tdesc">${esc(TIER_SHORT[rs[0].tier] || '')}</span></span>` } },
       { key: 'can', label: 'Can', w: 90, on: true, get: (r) => permsOf(r).size, text: (r) => `${permsOf(r).size} of ${allParts().length}`, cell: (r) => ell(`${permsOf(r).size} of ${allParts().length}`) },
+      // The groups of computers it has a level in (groups.js).
+      { key: 'computers', label: 'Computers', w: 190, on: true, get: (r) => computersOf(r), cell: (r) => ell(computersOf(r)) },
       { key: 'cant', label: 'Can\'t', w: 70, on: true, get: (r) => allParts().length - permsOf(r).size },
       { key: 'assign', label: 'Assignments', w: 110, on: true, get: (r) => assignments().filter((x) => x.r === r).length },
       { key: 'people', label: 'People', w: 90, on: true, get: (r) => peopleIn(r) ?? 1e6, text: (r) => (r.id === 'user' ? 'Everyone' : String(peopleIn(r))), cell: (r) => ell(r.id === 'user' ? 'Everyone' : String(peopleIn(r))) },
@@ -275,7 +277,7 @@
 
   // --- A role in the side panel: its permissions (changed in place, then saved), its assignments, its name and tier ---
 
-  const rp = { id: null, tab: 'can', edit: null, form: null, open: new Set(), find: '' };
+  const rp = { id: null, tab: 'can', edit: null, lv: null, form: null, open: new Set(), find: '' };
   const editWhy = (r) => (r.id === 'admin' ? 'Administrator always has every permission.' : !r.manage ? `Only someone in a higher tier than ${r.name} can change it.` : !mine('access.roles') ? 'Your roles do not include changing roles.' : '');
   const tierWhy = (r, t) => {
     if (r.id === 'admin') return 'Administrator is always tier 0.';
@@ -286,7 +288,67 @@
   };
   const formOf = (r) => ({ name: r.name, about: r.about || '', color: r.color, tier: r.tier });
   const formDirty = (r) => !!rp.form && (rp.form.name !== r.name || rp.form.about !== (r.about || '') || rp.form.color !== r.color || rp.form.tier !== r.tier);
-  const editChanges = (r) => (rp.edit ? allParts().filter((k) => rp.edit.has(k) !== permsOf(r).has(k)).length : 0);
+  const editChanges = (r) => (rp.edit ? allParts().filter((k) => rp.edit.has(k) !== permsOf(r).has(k)).length : 0) + lvChanges(r);
+
+  // --- Device access: a role's level in each group of computers (groups.js keeps the groups, DeviceGroups.cs decides). x is { levels: { group id: level }, newGroups } ---
+  const GROUP_KEY = 'View: sees the computers and their tabs. Run: also restarts, scripts, tools and installs, as far as this role\'s permissions go. Change: also their fields, group and notes. '
+    + 'Remove: also decommissions them and removes them from Devices.';
+  const groups = () => R.groups?.list() || [];
+  const levelName = (n) => R.groups?.level(n) || '';
+  // The level in a group: the role's own there, or the one of the group it is inside, or what it has for new groups.
+  const effIn = (x, g) => x.levels[g.id] ?? (g.parent && R.groups.find(g.parent) ? effIn(x, R.groups.find(g.parent)) : x.newGroups);
+  const lvOf = (r) => ({ levels: r.levels || {}, newGroups: r.newGroups || 0 });
+  const lvNow = (r) => rp.lv || lvOf(r);
+  const lvMoved = (x, was, g) => effIn(x, g) !== effIn(was, g) || (g.id in x.levels) !== (g.id in was.levels);
+  const lvChanges = (r) => (rp.lv ? groups().filter((g) => lvMoved(rp.lv, lvOf(r), g)).length + (rp.lv.newGroups !== lvOf(r).newGroups ? 1 : 0) : 0);
+  // In a few words, for the list: every group, the groups by name, or how many.
+  const computersOf = (r) => {
+    if (r.id === 'admin') return 'All computers';
+    const got = groups().filter((g) => effIn(lvOf(r), g) > 0);
+    return !groups().length ? '' : got.length === groups().length ? 'Every group' : got.length > 2 ? `${got.length} of ${groups().length} groups` : listed(got.map((g) => g.name)) || 'No computers';
+  };
+  // A line for each group with its level in a box, then what groups made later start with. o: { at, x, was (or null for a role being made), why, admin }.
+  const accessView = (o) => {
+    if (o.admin) return `<p class="pp-where">${svg('monitor')}<span>Every computer, in every group.</span></p>`;
+    const chg = (moved) => (moved ? '<i class="pp-chg add">Will change</i>' : '');
+    const box = (id, n, text, top) => {
+      const no = o.why || (n > top ? 'Above your own roles\' level there.' : '');
+      return `<button type="button" class="pp-lv pp-glv lv-${n === 0 ? 'none' : n === 4 ? 'all' : 'some'}" data-${o.at}-glv="${esc(id)}" aria-haspopup="menu" aria-expanded="false"${no ? ` disabled data-tip="${esc(no)}"` : ''}>`
+        + `<span class="ell">${esc(text)}</span>${svg('chevron-down')}</button>`;
+    };
+    const line = (g) => {
+      const n = effIn(o.x, g);
+      const follows = !(g.id in o.x.levels) && g.parent;
+      return `<div class="pp-gl${g.parent ? ' kid' : ''}"><span class="pp-two"><b>${esc(g.name)}${chg(o.was && lvMoved(o.x, o.was, g))}</b><small>${esc(plural(g.computers, 'computer', 'computers'))}</small></span>`
+        + `${box(g.id, n, follows ? `Same as ${R.groups.name(g.parent)}` : levelName(n), g.mine)}</div>`;
+    };
+    return `<div class="pp-access">${groups().map(line).join('')}<div class="pp-gl pp-gnew"><span class="pp-two"><b>New groups${chg(o.was && o.x.newGroups !== o.was.newGroups)}</b><small>What a group of its own made later starts with</small></span>`
+      + `${box('new', o.x.newGroups, levelName(o.x.newGroups), data.me.newGroups)}</div></div><p class="hint pp-gkey">${esc(GROUP_KEY)}</p>`;
+  };
+  // The list a level's box opens: the five levels, none above the person's own in that group, and for a group inside another, the same as that one.
+  const groupMenu = (button, id, x, done) => {
+    const g = id === 'new' ? null : R.groups.find(id);
+    const top = g ? g.mine : data.me.newGroups;
+    const own = g ? g.id in x.levels : true;
+    const now = g ? effIn(x, g) : x.newGroups;
+    const up = g?.parent && R.groups.find(g.parent);
+    R.actions.open(button, { items: [...(up ? [{ act: 'same', label: `Same as ${up.name}`, hint: !own ? 'Now' : levelName(effIn(x, up)), disabled: !own }] : []),
+      ...[0, 1, 2, 3, 4].map((n) => ({ act: String(n), label: levelName(n), hint: own && n === now ? 'Now' : n > top ? 'Above your own' : '', disabled: (own && n === now) || n > top }))],
+    pick: (act) => {
+      const next = { levels: { ...x.levels }, newGroups: x.newGroups };
+      if (!g) next.newGroups = Number(act);
+      else if (act === 'same') delete next.levels[g.id];
+      else next.levels[g.id] = Number(act);
+      done(next);
+    } });
+  };
+  // Run and up on the Windows Servers is asked about once more: the role gets to run code on them as SYSTEM.
+  const runsServers = (x) => groups().some((g) => R.groups.holds('servers', g.id) && effIn(x, g) >= 2);
+  const askServers = (name, was, next, go) => {
+    if (!runsServers(next) || runsServers(was)) { go(); return; }
+    sure(`Let ${name} run things on the servers?`, `People with ${name} will be able to run scripts and tools on the computers in Servers as SYSTEM, as far as its permissions go. `
+      + 'Anyone who can work on a domain controller can take over the domain.', 'Allow', go);
+  };
   // Permissions: a find box over the areas. Each area has a level (No access, View only, Everything, or some of it) and opens on its switches; while something is typed,
   // only the areas with a match show, open on what was found. A change waits in the bar at the foot until it is saved.
   const LEVEL = { none: 'No access', view: 'View only', all: 'Everything', some: 'Some' };
@@ -341,8 +403,8 @@
         + `<span class="pp-two"><b>${esc(p.name)}</b><small>${esc(brief)}</small></span></button>`
         + `<button type="button" class="pp-lv lv-${lv}" data-${o.at}-lv="${esc(p.key)}" aria-haspopup="menu" aria-expanded="false"${o.why ? ` disabled data-tip="${esc(o.why)}"` : ''}><span>${LEVEL[lv]}${lv === 'some' ? `: ${n.length} of ${p.actions.length}` : ''}</span>${svg('chevron-down')}</button></div>`
         + (!open ? '' : `<div class="pp-ain">${p.key === 'ad' && o.tier ? `<p class="pp-where">${svg('tree')}<span>Where these work is set on each assignment.</span></p>` : ''}`
-          // A role works on computers in its own tier and the tiers below it (tiers.js).
-          + (p.key === 'seats' && o.tier ? `<p class="pp-where">${svg('monitor')}<span>${o.tier === 1 ? 'On computers in tier 1 and tier 2.' : `On computers in tier ${o.tier}.`}</span></p>` : '')
+          // Where these work is the role's level in each group of computers (Device access, above).
+          + (p.key === 'seats' && o.tier ? `<p class="pp-where">${svg('monitor')}<span>Which computers these work on is set under Device access.</span></p>` : '')
           + `${p.actions.filter(hit).map((a) => permLine(o, a)).join('')}</div>`)
         + '</div>';
     }).join('')}</div>`;
@@ -368,20 +430,23 @@
   const hasNow = (r) => (k) => (rp.edit ? rp.edit.has(k) : permsOf(r).has(k));
   const shortOf = (r) => (r.id === 'admin' ? 'Administrator can do everything. It cannot be changed.' : sentence(r.name, hasNow(r)));
   const areasOf = (r) => areasView({ at: 'pp', has: hasNow(r), was: (k) => permsOf(r).has(k), open: rp.open, find: rp.find, why: editWhy(r), tier: r.id === 'admin' ? 0 : r.tier });
+  const accessOf = (r) => accessView({ at: 'pp', x: lvNow(r), was: lvOf(r), why: editWhy(r), admin: r.id === 'admin' });
   const saveBar = (r) => {
     const n = editChanges(r);
     return `<div class="pp-savebar${n ? ' on' : ''}" data-pp-savebar>${n ? `<span>${plural(n, 'change', 'changes')}, not saved yet.</span><span class="grow"></span>`
       + `<button type="button" class="link" data-pp-ecancel>Discard</button><button type="button" class="primary small" data-pp-esave>Save changes</button>` : ''}</div>`;
   };
   const canTab = (r) => `<p class="pp-short">${esc(shortOf(r))}</p>`
-    + `<label class="side-find pp-pfind">${svg('search')}<input type="search" data-pp-pfind placeholder="Find a permission" aria-label="Find a permission" autocomplete="off" spellcheck="false" value="${esc(rp.find || '')}"></label>`
-    + `<div data-pp-areas>${areasOf(r)}</div>${saveBar(r)}`;
+    + sec('Device access', `<div data-pp-access>${accessOf(r)}</div>`)
+    + sec('What it can do', `<label class="side-find pp-pfind">${svg('search')}<input type="search" data-pp-pfind placeholder="Find a permission" aria-label="Find a permission" autocomplete="off" spellcheck="false" value="${esc(rp.find || '')}"></label>`
+      + `<div data-pp-areas>${areasOf(r)}</div>`) + saveBar(r);
   // After a change: the areas, the sentence and the bar again, the rest of the panel as it is.
   const permsAgain = (r) => {
     const b = R.panel.body;
     const box = b.querySelector('[data-pp-areas]');
     if (!box) return openRole(r, true);
     box.innerHTML = areasOf(r);
+    b.querySelector('[data-pp-access]').innerHTML = accessOf(r);
     b.querySelector('.pp-short').textContent = shortOf(r);
     b.querySelector('[data-pp-savebar]').outerHTML = saveBar(r);
     R.paint(box);
@@ -412,7 +477,7 @@
   };
   const openRole = (r, again = false, tabName = null) => {
     if (!r) { R.panel.close(); return; }
-    if (rp.id !== r.id) Object.assign(rp, { id: r.id, tab: 'can', edit: null, form: null, open: new Set(), find: '' });
+    if (rp.id !== r.id) Object.assign(rp, { id: r.id, tab: 'can', edit: null, lv: null, form: null, open: new Set(), find: '' });
     if (tabName) rp.tab = tabName;
     panelOn = { role: r.id };
     const total = allParts().length;
@@ -702,10 +767,25 @@
         });
         return;
       }
-      if (on('data-pp-ecancel')) { rp.edit = null; permsAgain(r); return; }
-      if (on('data-pp-esave') && rp.edit) {
+      const glv = on('data-pp-glv');
+      if (glv && !glv.disabled) {
+        groupMenu(glv, glv.dataset.ppGlv, lvNow(r), (next) => askServers(r.name, lvNow(r), next, () => {
+          rp.lv = next;
+          if (!lvChanges(r)) rp.lv = null;
+          permsAgain(r);
+        }));
+        return;
+      }
+      if (on('data-pp-ecancel')) { rp.edit = null; rp.lv = null; permsAgain(r); return; }
+      if (on('data-pp-esave') && (rp.edit || rp.lv)) {
         const n = editChanges(r);
-        if (await saveRole(r, { permissions: [...rp.edit] }, `${r.name}: ${plural(n, 'permission', 'permissions')} changed.`)) { rp.edit = null; await refresh(); }
+        const body = { ...(rp.edit ? { permissions: [...rp.edit] } : {}), ...(rp.lv ? { levels: rp.lv.levels, newGroups: rp.lv.newGroups } : {}) };
+        if (await saveRole(r, body, `${r.name}: ${plural(n, 'change', 'changes')} saved.`)) {
+          rp.edit = null;
+          rp.lv = null;
+          await R.groups?.again();
+          await refresh();
+        }
         return;
       }
       if (on('data-pp-rgive')) { openGive({ role: r.id }); return; }
@@ -1023,15 +1103,16 @@
   // --- New role: a blank role, a template or a copy of a role down the left; the whole role at the right, made in the tier under the maker's own on Create role ---
   // NinjaOne's blank and full roles, and Datto's Tier 1 Helpdesk, Internal IT and Account Manager, in Rabbid Lab's permissions.
   const TEMPLATES = [
+    // acc: its level in the groups of computers, and what groups made later start with. None of it: no computers.
     { id: 'none', name: 'New role', about: 'Blank. Nothing is turned on.', keys: () => [] },
     { id: 'help', name: 'Help desk', about: 'First-line support: resets passwords, looks at a workstation, runs scripts on it. No command line, files or registry.',
-      keys: () => ['overview.view', 'links.view', 'sensors.view', 'alerts.banner', 'seats.view', 'seats.processes', 'seats.screen', 'seats.scripts.run', 'ad.view', 'ad.password'] },
+      keys: () => ['overview.view', 'links.view', 'sensors.view', 'alerts.banner', 'seats.view', 'seats.processes', 'seats.screen', 'seats.scripts.run', 'ad.view', 'ad.password'], acc: { workstations: 2 } },
     { id: 'it', name: 'IT staff', about: 'Day-to-day administration: every tool on a computer, and users and groups. No roles, settings, script editing or new computers.',
       keys: () => ['overview.view', 'links.view', 'sensors.view', 'alerts.banner', 'network.view', 'seats.view', 'seats.wmi', 'seats.actions', 'seats.printers', 'seats.processes', 'seats.services',
         'seats.events', 'seats.shell', 'seats.files', 'seats.registry', 'seats.drives', 'seats.screen', 'seats.scripts.run', 'seats.installs', 'ad.view', 'ad.create', 'ad.password', 'ad.enable',
-        'ad.groups', 'ad.change', 'ad.delete', 'gpo.view', 'gpo.link', 'windows.view'] },
-    { id: 'read', name: 'Read-only', about: 'For an auditor or a manager: sees every page, changes nothing.', keys: () => data.catalog.flatMap(viewOf) },
-    { id: 'all', name: 'Everything', about: 'Every permission your roles let you give. Turn off what it should not do.', keys: () => allParts() },
+        'ad.groups', 'ad.change', 'ad.delete', 'gpo.view', 'gpo.link', 'windows.view'], acc: { servers: 2, dcs: 1, workstations: 3 } },
+    { id: 'read', name: 'Read-only', about: 'For an auditor or a manager: sees every page, changes nothing.', keys: () => data.catalog.flatMap(viewOf), acc: { servers: 1, workstations: 1 }, accNew: 1 },
+    { id: 'all', name: 'Everything', about: 'Every permission your roles let you give. Turn off what it should not do.', keys: () => allParts(), acc: { servers: 4, workstations: 4 }, accNew: 4 },
   ];
   let nr = null; // the role being made, while the window is open
   const nrSource = (id) => (id.startsWith('role:') ? role(id.slice(5)) : TEMPLATES.find((t) => t.id === id));
@@ -1045,6 +1126,9 @@
     const s = nrSource(id);
     nr.from = id;
     nr.perms = nrKeys(id);
+    // Its levels in the groups come along, none above the maker's own in a group.
+    const acc = s.keys ? { levels: s.acc || {}, newGroups: s.accNew || 0 } : lvOf(s);
+    nr.x = { levels: Object.fromEntries(Object.entries(acc.levels).filter(([k]) => R.groups?.find(k)).map(([k, v]) => [k, Math.min(v, R.groups.find(k).mine)])), newGroups: Math.min(acc.newGroups, data.me.newGroups) };
     // The description follows what it starts from until it is typed over.
     if (!nr.about || (was && nr.about === (was.about || ''))) nr.about = id === 'none' ? '' : s.about || '';
   };
@@ -1066,6 +1150,7 @@
   const nrDraw = () => {
     $('nr-list').innerHTML = nrList();
     $('nr-areas').innerHTML = nrAreas();
+    $('nr-access').innerHTML = accessView({ at: 'nr', x: nr.x, was: null, why: '' });
     $('nr-short').textContent = sentence(nr.name.trim() || 'This role', (k) => nr.perms.has(k));
     $('nr-colors').querySelectorAll('[data-nr-color]').forEach((b) => b.setAttribute('aria-checked', String(same(b.dataset.nrColor, nr.color))));
     const s = nr.from && nrSource(nr.from);
@@ -1075,7 +1160,7 @@
     R.paint($('newrole-dialog'));
   };
   const openNew = (start = {}) => {
-    nr = { name: start.name || '', about: '', color: SWATCHES[(data.roles.length * 3) % SWATCHES.length], from: '', perms: new Set(), open: new Set(), ffind: '', find: '' };
+    nr = { name: start.name || '', about: '', color: SWATCHES[(data.roles.length * 3) % SWATCHES.length], from: '', perms: new Set(), x: { levels: {}, newGroups: 0 }, open: new Set(), ffind: '', find: '' };
     nrLoad(start.from || 'none');
     $('nr-name').value = nr.name;
     $('nr-about').value = nr.about;
@@ -1087,6 +1172,12 @@
     $('nr-name').focus();
   };
   $('role-new').addEventListener('click', () => openNew());
+  // The groups of computers arrived or changed (groups.js): the list and an open role name them.
+  document.addEventListener('rabbidlab:groups', () => {
+    if (!here || !data) return;
+    drawTab();
+    if (panelOn?.role && R.panel.is('people') && !rp.edit && !rp.lv) openRole(role(panelOn.role), true);
+  });
   $('nr-cancel').addEventListener('click', () => $('newrole-dialog').close());
   $('newrole-dialog').addEventListener('input', (e) => {
     if (!nr) return;
@@ -1122,6 +1213,11 @@
       $('nr-areas').innerHTML = nrAreas();
       return;
     }
+    const glv = on('data-nr-glv');
+    if (glv && !glv.disabled) {
+      groupMenu(glv, glv.dataset.nrGlv, nr.x, (next) => askServers(nr.name.trim() || 'this role', nr.x, next, () => { nr.x = next; nrDraw(); }));
+      return;
+    }
     const lvb = on('data-nr-lv');
     if (lvb) {
       const p = data.catalog.find((x) => x.key === lvb.dataset.nrLv);
@@ -1138,7 +1234,9 @@
       R.doing($('nr-create'), 'Creating');
       try {
         // A copy brings the role's Active Directory scope along too; its permissions are the ones set here.
-        const made = await R.send('/api/roles', { name: nr.name.trim(), about: nr.about.trim(), color: nr.color, permissions: [...nr.perms], ...(from.startsWith('role:') && nr.perms.size ? { copy: from.slice(5) } : {}) });
+        const made = await R.send('/api/roles', { name: nr.name.trim(), about: nr.about.trim(), color: nr.color, permissions: [...nr.perms], levels: nr.x.levels, newGroups: nr.x.newGroups,
+          ...(from.startsWith('role:') && nr.perms.size ? { copy: from.slice(5) } : {}) });
+        await R.groups?.again();
         $('newrole-dialog').close();
         await refresh();
         if (tab !== 'roles') location.hash = '#settings/people';

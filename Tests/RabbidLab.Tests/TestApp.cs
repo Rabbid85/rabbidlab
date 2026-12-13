@@ -160,6 +160,12 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
         });
     }
 
+    /// <summary>A role's levels in the groups of computers: everything its permissions allow on every computer.</summary>
+    public static Dictionary<string, int> Everywhere => new() { ["servers"] = 4, ["workstations"] = 4 };
+
+    /// <summary>A role's levels as a help desk has them: everything on workstations, and only a look at servers.</summary>
+    public static Dictionary<string, int> WorkstationsOnly => new() { ["servers"] = 1, ["workstations"] = 4 };
+
     /// <summary>A browser on Rabbid Lab's own page: its changes carry the header. Keeps cookies and doesn't follow redirects. MFA is required, so like a person it completes the code step after a correct password (AutoMfa). Tests about that step use RawPage.</summary>
     public HttpClient Page()
     {

@@ -84,6 +84,7 @@ internal sealed class Agent
                     Code = check?.Substring(check.IndexOf(':') + 1), CodeUsed = Removal.CodeUsed, Problems = problems,
                     Disks = Inventory.Drives(),
                     Dc = Machine.DomainController,
+                    Laptop = Machine.Laptop,
                     Blocked = NetBlock.Blocked, BlockedSince = NetBlock.Since?.ToString("o", System.Globalization.CultureInfo.InvariantCulture), BlockedWhy = NetBlock.Why,
                     Opened = NetBlock.Opened?.How, OpenedAt = NetBlock.Opened?.At,
                 },
@@ -199,7 +200,6 @@ internal sealed class Agent
             // The registry stays as it was.
         }
     }
-
 
     // Fetch the lab icon when its hash changes. A PNG is saved as lab-icon.png; SVG or none means the window draws its own mark.
     private static async Task KeepIcon(ServerApi api, Identity me, LabLook? lab, CancellationToken stop)

@@ -4,7 +4,7 @@
   const D = R.devices;
   const { $, esc, svg, has, panel, toast, sure, get, send, section, when, closeX } = R;
 
-  let gone = null; // /api/clients/gone: [{ id, computer, os, version, lastSeen, joined, tier, decommissioned, by, left, inventory }]
+  let gone = null; // /api/clients/gone: [{ id, computer, os, version, lastSeen, joined, group, decommissioned, by, left, inventory }]
   let on = null; // the one open in the side panel
   // Read again, the open panel follows: drawn as it is now, or closed when its computer has come back or been removed.
   const load = async () => {
@@ -72,7 +72,7 @@
       + `<p>${esc([inv.manufacturer, inv.model].filter(Boolean).join(' ') || c.os || 'Computer')}</p></div>${closeX}</div>`
       + (acts ? `<div class="dw-bar">${acts}</div>` : '')
       + `<div class="dw-strip"><div><span class="l">State</span><span class="v"><span class="state offline">Decommissioned</span></span></div><div><span class="l">Operating system</span><span class="v">${esc(c.os || 'Unknown')}</span></div>`
-      + `<div><span class="l">Tier</span><span class="v">Tier ${c.tier ?? 2}</span></div></div>`
+      + `<div><span class="l">Group</span><span class="v">${esc(R.groups?.name(c.group) || 'Unknown')}</span></div></div>`
       + section('Details', `<div class="dw-facts">${fact('Decommissioned', `${when(c.decommissioned)}${c.by ? ` by ${c.by}` : ''}`)}${fact('Its client', client(c))}${fact('Last seen', when(c.lastSeen))}`
         + `${fact('First connected', when(c.joined))}${fact('Client version', c.version)}${fact('Serial number', inv.serial)}${fact('Client ID', c.id)}</div>`)
       + section('Kept', '<p class="dw-how">Its jobs, notes, activity and inventory are kept as they were. They show on the computer again when it comes back, and are deleted when it is removed.</p>')

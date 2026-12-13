@@ -702,7 +702,7 @@ public static class OffboardingApi
                 foreach (var name in names)
                 {
                     var u = await tools.User(name, stop);
-                    var signedIn = clients.All().Where(c => c.Approved is not null && c.User is { } s && string.Equals(s[(s.LastIndexOf('\\') + 1)..], u.Username, StringComparison.OrdinalIgnoreCase))
+                    var signedIn = clients.All().Where(c => c.Approved is not null && DeviceGroups.Sees(context, c) && c.User is { } s && string.Equals(s[(s.LastIndexOf('\\') + 1)..], u.Username, StringComparison.OrdinalIgnoreCase))
                         .Select(c => c.Computer);
                     people.Add(new
                     {

@@ -25,7 +25,7 @@
   const by = (k) => got?.by?.[k] || k;
   const programOf = (id) => list().find((p) => p.id === id);
   const load = async () => { got = await get('/api/devices/watch'); };
-  const where = (p) => (p.tier == null ? 'All computers' : `Tier ${p.tier}`);
+  const where = (p) => (p.group == null ? 'All computers' : R.groups?.name(p.group) || 'A deleted group');
   const does = (p) => [p.end && 'End the program', p.block && 'Block network'].filter(Boolean).join(', ') || 'Nothing';
   const whenSeen = (p) => [p.start && 'it starts', p.install && 'it is installed', p.arrive && 'its file arrives'].filter(Boolean);
   const either = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`);
@@ -49,7 +49,7 @@
       { key: 'by', label: 'Matched by', w: 200, on: true, filter: true, get: (p) => by(p.matches[0].by), text: (p) => p.matches.map((m) => by(m.by)).join(', '),
         cell: (p) => `<span class="ell">${esc(by(p.matches[0].by))}${p.matches.length > 1 ? ` <small class="muted">+${p.matches.length - 1} more</small>` : ''}</span>` },
       { key: 'value', label: 'Value', w: 170, on: true, nofilter: true, get: (p) => p.matches[0].value, text: (p) => p.matches.map((m) => m.value).join(', '), cell: (p) => `<span class="ell">${esc(p.matches[0].value)}</span>` },
-      { key: 'tier', label: 'Computers', w: 120, on: true, filter: true, get: (p) => p.tier ?? -1, text: where, cell: (p) => esc(where(p)) },
+      { key: 'group', label: 'Computers', w: 140, on: true, filter: true, get: where, cell: (p) => `<span class="ell">${esc(where(p))}</span>` },
       { key: 'does', label: 'On the computer', w: 140, on: true, filter: true, get: does, cell: (p) => `<span class="ell${p.end || p.block ? '' : ' muted'}">${does(p)}</span>` },
       { key: 'to', label: 'Send to', w: 210, on: true, nofilter: true, get: (p) => p.sendTo.join(', '), cell: sent },
       { key: 'seen', label: 'Seen', w: 70, on: true, nofilter: true, get: (p) => p.seen, cell: (p) => (p.seen ? `<span class="num wp-hot">${p.seen.toLocaleString()}</span>` : '<span class="muted">0</span>') },
@@ -63,7 +63,7 @@
     redraw: () => D.draw(),
   }));
   const fld = (key, label, type, value) => ({ key, label, type, get: value });
-  const FIELDS = [['Program', [fld('name', 'Name', 'text', (p) => p.name), fld('state', 'State', 'choice', (p) => (p.on ? 'Watching' : 'Off')), fld('tier', 'Computers', 'choice', where),
+  const FIELDS = [['Program', [fld('name', 'Name', 'text', (p) => p.name), fld('state', 'State', 'choice', (p) => (p.on ? 'Watching' : 'Off')), fld('group', 'Computers', 'choice', where),
     fld('does', 'On the computer', 'choice', does), fld('seen', 'Seen (times)', 'number', (p) => p.seen), fld('last', 'Last seen', 'days', (p) => p.last)]]];
   const pickedRows = () => list().filter((p) => picked.has(p.id));
 
@@ -223,7 +223,9 @@
     ways = p ? p.matches.map((m) => ({ by: m.by, value: m.value })) : [{ by: 'inside', value: '' }];
     $('wp-title').textContent = p ? `Edit ${p.name}` : 'New program';
     $('wp-name').value = p?.name || '';
-    $('wp-tier').value = p?.tier == null ? '' : String(p.tier);
+    // Every computer, or the ones in one group and the groups inside it.
+    $('wp-group').innerHTML = `<option value="">All computers</option>${(R.groups?.list() || []).map((g) => `<option value="${esc(g.id)}">${g.parent ? '\u00a0\u00a0\u00a0' : ''}${esc(g.name)}</option>`).join('')}`;
+    $('wp-group').value = p?.group || '';
     for (const [id, value] of [['wp-start', p ? p.start : true], ['wp-install', p ? p.install : true], ['wp-arrive', p ? p.arrive : true], ['wp-end', p ? p.end : false], ['wp-block', p ? p.block : false]]) $(id).checked = value;
     const to = (p ? p.sendTo : got.sendTo) || [];
     $('wp-alert-note').textContent = p ? `Its alert is sent to ${to.join(', ') || 'nobody'}. To change that, open its alert from its panel.`
@@ -265,8 +267,7 @@
   });
   $('wp-cancel').addEventListener('click', () => $('wp-dialog').close());
   $('wp-save').addEventListener('click', async () => {
-    const tier = $('wp-tier').value;
-    const form = { id: editing, name: $('wp-name').value.trim(), matches: ways.map((w) => ({ by: w.by, value: w.value.trim() })), tier: tier === '' ? null : Number(tier),
+    const form = { id: editing, name: $('wp-name').value.trim(), matches: ways.map((w) => ({ by: w.by, value: w.value.trim() })), group: $('wp-group').value || null,
       start: $('wp-start').checked, install: $('wp-install').checked, arrive: $('wp-arrive').checked, end: $('wp-end').checked, block: $('wp-block').checked };
     R.doing($('wp-save'), 'Saving');
     try {
@@ -275,7 +276,7 @@
       await load();
       D.draw();
       const p = programOf(made.id);
-      toast(editing ? 'Program saved.' : `${form.name} is watched.`, `${form.tier == null ? 'Every computer' : `Every computer in tier ${form.tier}`} looks for it from its next check-in, within 5 minutes.`);
+      toast(editing ? 'Program saved.' : `${form.name} is watched.`, `${form.group ? `Every computer in ${R.groups?.name(form.group) || 'that group'}` : 'Every computer'} looks for it from its next check-in, within 5 minutes.`);
       if (p && panel.is('devices') && String(panel.key).startsWith('watch:')) openProgram(p);
     } catch (e) {
       if (!e.cancelled) say('wp-problem', e.message);

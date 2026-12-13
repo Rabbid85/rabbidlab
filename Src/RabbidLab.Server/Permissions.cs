@@ -16,7 +16,7 @@ public static class Permissions
     public const string SeatsFieldsManage = "seats.fields.manage";
     public const string SeatsAdd = "seats.add";
     public const string SeatsSettings = "seats.settings";
-    public const string SeatsTiers = "seats.tiers";
+    public const string SeatsGroups = "seats.groups";
     public const string SeatsActions = "seats.actions";
     public const string SeatsInstalls = "seats.installs";
     public const string SeatsPrinters = "seats.printers";
@@ -119,12 +119,11 @@ public static class Permissions
             new(SeatsDecommission, "Decommission computers", "Take a computer out of use: its client is uninstalled, and it is kept under Decommissioned with its history until it is recommissioned or removed."),
             new(SeatsRemove, "Remove computers", "Remove a computer and everything kept about it from Devices. Its client must be approved again."),
             new(SeatsAdd, "Add computers", "Access the client installer, the Connect link and the Group Policy template."),
-            new(SeatsSettings, "Change client settings", "Whether new computers require approval."),
+            new(SeatsSettings, "Change client settings", "Whether new computers require approval, and the groups computers are in: make, rename and delete them."),
             new(SeatsFields, "Change fields on computers", "Type or change the value of a field on a computer, such as its asset tag or location."),
             new(SeatsFieldsSecret, "See secret fields", "Show the value of a secret field, such as a BIOS password. Each time is recorded in the activity log."),
             new(SeatsFieldsManage, "Manage fields", "Make, change and delete the fields themselves, in Settings, Devices."),
-
-            new(SeatsTiers, "Change computer tiers", "Put computers in tier 0, 1 or 2. A role works on computers in its own tier and the tiers below it, and someone moves a computer only between the tiers their own roles work on."),
+            new(SeatsGroups, "Change computer groups", "Move computers between groups. Someone moves a computer only between groups where their own roles have View, run and change."),
             new(SeatsActions, "Restart, wake and update computers", "Restart computers, wake them with Wake-on-LAN, and install missing Windows updates. Restarts and updates appear under Jobs."),
             new(SeatsPrinters, "Manage print queues", "Pause, resume, restart and cancel print jobs on the print servers, and pause printing or cancel every job on a printer."),
             new(SeatsInstalls, "Install apps", "Install apps from the Installs page on computers for all users, as SYSTEM, and add apps by winget ID. Installs appear under Jobs."),
@@ -232,7 +231,6 @@ public static class Permissions
         var had = permissions.ToList();
         return [.. had.Union(had.SelectMany(p => needs.GetValueOrDefault(p) ?? []))];
     }
-
 
     /// <summary>What the User role allows to begin with: what users could do before roles had permissions.</summary>
     public static readonly IReadOnlyList<string> Basic = [OverviewView, LinksView, UpdatesView, UpdatesCheck];

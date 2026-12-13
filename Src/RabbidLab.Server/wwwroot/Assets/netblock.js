@@ -68,7 +68,7 @@
     if (!list.length) {
       back();
       toast('Nothing to block.', pcs.some((c) => c.thisServer) && pcs.length === 1 ? `${pcs[0].computer} is the ${R.app()} server. It cannot be blocked.`
-        : old.length ? `${pcNames(old)} ${old.length === 1 ? 'has a client' : 'have clients'} older than 1.1.506, which cannot block the network. Clients update themselves.` : 'The selected computers are blocked already, or above your tier.', { tone: 'warn' });
+        : old.length ? `${pcNames(old)} ${old.length === 1 ? 'has a client' : 'have clients'} older than 1.1.506, which cannot block the network. Clients update themselves.` : 'The selected computers are blocked already, or in a group where your roles cannot block.', { tone: 'warn' });
       return;
     }
     const one = list.length === 1;

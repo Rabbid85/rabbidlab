@@ -41,9 +41,9 @@ public static class NetBlocks
             {
                 return Results.NotFound(new { error = "That computer is no longer in Devices, or is not approved yet." });
             }
-            if (Tiers.Refuse(context, Permissions.SeatsBlock, [c]) is { } tier)
+            if (DeviceGroups.Refuse(context, Permissions.SeatsBlock, [c]) is { } above)
             {
-                return tier;
+                return above;
             }
             if (ThisServer(c))
             {
@@ -102,9 +102,9 @@ public static class NetBlocks
             {
                 return Results.NotFound(new { error = "That computer is no longer in Devices." });
             }
-            if (Tiers.Refuse(context, Permissions.SeatsBlock, [c]) is { } tier)
+            if (DeviceGroups.Refuse(context, Permissions.SeatsBlock, [c]) is { } above)
             {
-                return tier;
+                return above;
             }
             if (c.Blocked is null)
             {

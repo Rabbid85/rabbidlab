@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="Assets/wiki.css">
 <link rel="stylesheet" href="Assets/notes.css">
 <link rel="stylesheet" href="Assets/devact.css">
-<link rel="stylesheet" href="Assets/tiers.css">
+<link rel="stylesheet" href="Assets/groups.css">
 <link rel="stylesheet" href="Assets/watch.css">
 <link rel="stylesheet" href="Assets/netblock.css">
 <link rel="stylesheet" href="Assets/tools.css">
@@ -99,7 +99,7 @@
 <script src="Assets/directory.js" defer></script>
 <script src="Assets/sync.js" defer></script>
 <script src="Assets/devices.js" defer></script>
-<script src="Assets/tiers.js" defer></script>
+<script src="Assets/groups.js" defer></script>
 <script src="Assets/devact.js" defer></script>
 <script src="Assets/help.js" defer></script>
 <script src="Assets/accounts.js" defer></script>
@@ -435,6 +435,7 @@
       <a href="#settings/seats" data-sub="seats" data-can="seats.settings seats.add seats.recovery seats.fields.manage"><svg class="all-flask" viewBox="0 0 24 24" aria-hidden="true"><path class="liquid" d="M6.6 15.2h10.8l2 3.2A1.7 1.7 0 0 1 17.9 21H6.1a1.7 1.7 0 0 1-1.5-2.6z"/><path d="M9 3h6M10 3v6.2L4.6 18.4A1.7 1.7 0 0 0 6.1 21h11.8a1.7 1.7 0 0 0 1.5-2.6L14 9.2V3"/></svg><span>Devices</span></a>
       <div class="dkids" data-kids="seats">
         <a href="#settings/seats/new" data-sub="seats" data-sec="new" data-can="seats.settings"><span class="nm">New computers</span></a>
+        <a href="#settings/seats/groups" data-sub="seats" data-sec="groups" data-can="seats.settings"><span class="nm">Groups</span></a>
         <a href="#settings/seats/fields" data-sub="seats" data-sec="fields" data-can="seats.fields.manage"><span class="nm">Fields</span></a>
         <a href="#settings/seats/lock" data-sub="seats" data-sec="lock" data-can="seats.settings"><span class="nm">Uninstall lock</span></a>
         <a href="#settings/seats/recovery" data-sub="seats" data-sec="recovery" data-can="seats.recovery"><span class="nm">Recovery file</span></a>
@@ -909,10 +910,16 @@
 
     <!-- Devices: whether new computers wait, and getting the client onto computers (console.js). -->
     <section class="sub" data-sub="seats" data-title="Devices" hidden>
-      <header class="sub-head"><h2>Devices</h2><p>Approval of new computers and installation of the <span data-app>Rabbid Lab</span> client.</p></header>
+      <header class="sub-head"><h2>Devices</h2><p>Approval of new computers, the groups they are in, and installation of the <span data-app>Rabbid Lab</span> client.</p></header>
       <section class="ds-sec" data-sec="new" data-can="seats.settings"><h3 class="ds-h">New computers</h3>
         <div class="ds-row"><div class="ds-l"><b>Require approval for new computers</b><span>New computers show as Pending approval until an admin approves them. When this is off, they connect immediately.</span></div>
           <div class="ds-r"><span class="sw-label" id="seat-approve-label"></span><input type="checkbox" class="switch" id="seat-approve" role="switch" aria-label="Require approval for new computers" disabled></div></div>
+      </section>
+      <!-- Groups: every computer is in one, and a role has a level in each. Made here, set on the role, and a computer is moved from Devices (groups.js, DeviceGroups.cs). -->
+      <section class="ds-sec" data-sec="groups" data-can="seats.settings"><h3 class="ds-h">Groups</h3>
+        <p class="fld-lead">Every computer is in one group. It gets its group by itself from what it is, and can be moved by hand from Devices. What a role may do in a group is set on the role, in Roles and people. A group of its own starts with nobody in it but Administrator.</p>
+        <div class="gcard"><div class="gbar"><button type="button" class="small" id="grp-new"><svg><use href="#i-plus"/></svg>New group</button><div id="grp-tools"></div><span id="grp-rows"></span></div>
+          <div class="table adt drows" id="grp-table"></div></div>
       </section>
       <!-- Fields: what you want to know about a computer that it cannot tell by itself. Made here, filled in on the computer (fields.js, Fields.cs). -->
       <section class="ds-sec" data-sec="fields" data-can="seats.fields.manage"><h3 class="ds-h">Fields</h3>
@@ -1780,6 +1787,8 @@
         <div><p class="form-label">Colour</p><div class="swatches" id="nr-colors" role="radiogroup" aria-label="Colour"></div></div>
         <div class="nr-wide"><label class="form-label" for="nr-about">Description</label><input id="nr-about" maxlength="160" autocomplete="off" placeholder="What the role is for, in a sentence"></div></div>
       <p class="pp-short" id="nr-short"></p>
+      <p class="nr-h4">Device access</p>
+      <div id="nr-access"></div>
       <p class="nr-h4">Permissions</p>
       <label class="side-find pp-pfind"><svg><use href="#i-search"/></svg><input type="search" id="nr-pfind" placeholder="Find a permission" aria-label="Find a permission" autocomplete="off" spellcheck="false"></label>
       <div id="nr-areas"></div>
@@ -2572,7 +2581,7 @@
   <p class="dialog-lead">Each client checks every program, and reports it when one matches.</p>
   <div class="form two">
     <div><label for="wp-name">Name</label><input id="wp-name" maxlength="60" autocomplete="off" spellcheck="false" placeholder="What to call it in alerts"></div>
-    <div><label for="wp-tier">Computers</label><select id="wp-tier"><option value="">All computers</option><option value="0">Tier 0</option><option value="1">Tier 1</option><option value="2">Tier 2</option></select></div>
+    <div><label for="wp-group">Computers</label><select id="wp-group"></select></div>
   </div>
   <p class="form-label wp-label">Match by</p>
   <div class="wp-ways" id="wp-ways"></div>

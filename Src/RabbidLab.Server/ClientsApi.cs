@@ -91,6 +91,8 @@ public static class ClientsApi
                 log.Record($"The client on {c.Computer}", ActivityLog.Address(context), "clients", "client.renamed", $"Computer renamed from {from} to {c.Computer}", taken ? "warn" : "ok", taken ? said : null);
                 activity.Note(c.Id, DeviceActivity.Task, "Computer renamed", said, c.User, bad: taken);
             }
+            // What it says it is decides the group it gets by itself (DeviceGroups.cs), from its first check-in, before anyone lets it in.
+            clients.Is(c.Id, form.Dc ?? c.Dc, form.Laptop ?? c.Laptop);
             if (usedNow)
             {
                 log.Record($"The client on {c.Computer}", ActivityLog.Address(context), "clients", "client.code.used", $"Uninstall code used on {c.Computer}", "ok");
@@ -245,9 +247,9 @@ public static class ClientsApi
             });
         });
 
-        // Computers that wait to be let in, and the ones turned away, are only for people who may see new computers.
-        app.MapGet("/api/clients", (HttpContext context, Clients clients, Inventories inventories) =>
-            Access.Can(context, Permissions.SeatsView) ? Results.Ok(clients.All().Where(c => c.Approved is not null || Access.Can(context, Permissions.SeatsNew)).Select(c => new
+        // Computers that wait to be let in, and the ones turned away, are only for people who may see new computers. A computer in a group where their roles have no level is not listed at all.
+        app.MapGet("/api/clients", (HttpContext context, Clients clients, Inventories inventories, DeviceGroups groups) =>
+            Access.Can(context, Permissions.SeatsView) ? Results.Ok(clients.All().Where(c => DeviceGroups.Can(context, c.Approved is not null ? Permissions.SeatsView : Permissions.SeatsNew, c)).Select(c => new
             {
                 id = c.Id,
                 computer = c.Computer,
@@ -266,12 +268,13 @@ public static class ClientsApi
                 removalUntil = clients.RemovalUntil(c),
                 uninstalling = c.Uninstall,
                 inventory = Summary(inventories.Get(c.Id)),
-                // Its tier, the one it would have by itself, and who put it there when someone did (Tiers.cs).
-                tier = Tiers.Of(c),
-                tierAuto = Tiers.Auto(c),
-                tierBy = c.Tier is null ? null : c.TierBy,
-                tierAt = c.Tier is null ? null : c.TierAt,
-                tierWhy = c.Tier is null ? null : c.TierWhy,
+                // Its group, the one it would have by itself, and who put it there when someone did (DeviceGroups.cs).
+                group = groups.Of(c),
+                groupAuto = DeviceGroups.Auto(c),
+                groupBy = c.Group is null ? null : c.GroupBy,
+                groupAt = c.Group is null ? null : c.GroupAt,
+                groupWhy = c.Group is null ? null : c.GroupWhy,
+                winServer = c.Os?.Contains("Server", StringComparison.OrdinalIgnoreCase) == true, // it runs Windows Server: a role that gets to run things on it is asked about once more
                 thisServer = NetBlocks.ThisServer(c), // this server, with the client on it too
                 blocked = NetBlocks.View(c), // its network block, when it has one
                 canBlock = NetBlocks.Can(c),
@@ -285,6 +288,10 @@ public static class ClientsApi
             if (Access.RefuseUnless(context, Permissions.SeatsActions) is { } refused)
             {
                 return refused;
+            }
+            if (clients.Find(id) is { } found && DeviceGroups.Refuse(context, Permissions.SeatsActions, [found]) is { } above)
+            {
+                return above;
             }
             if (clients.ClearProblems(id) is not { } c)
             {
@@ -329,7 +336,7 @@ public static class ClientsApi
         // One computer's full inventory for its side panel; null if none yet. Administrators and accounts only for people who can see Windows accounts.
         app.MapGet("/api/clients/{id}/inventory", (string id, HttpContext context, Clients clients, Inventories inventories) =>
             !Access.Can(context, Permissions.SeatsView) ? Access.NotAllowed()
-            : (clients.Find(id) ?? clients.FindGone(id)) is null ? Results.NotFound(new { error = "That computer is no longer in Devices." })
+            : (clients.Find(id) ?? clients.FindGone(id)) is not { } c || !DeviceGroups.Can(context, Permissions.SeatsView, c) ? DeviceGroups.Gone()
             : Results.Ok(new { inventory = Access.Can(context, Permissions.WindowsView) ? (object?) inventories.Get(id) : WithoutAccounts(inventories.Get(id)) }));
 
         // One computer's activity for its Activity tab: newest first, between two times (180 days back at most). What ran on it only for people who can see jobs.
@@ -339,9 +346,9 @@ public static class ClientsApi
             {
                 return Access.NotAllowed();
             }
-            if ((clients.Find(id) ?? clients.FindGone(id)) is null)
+            if ((clients.Find(id) ?? clients.FindGone(id)) is not { } c || !DeviceGroups.Can(context, Permissions.SeatsView, c))
             {
-                return Results.NotFound(new { error = "That computer is no longer in Devices." });
+                return DeviceGroups.Gone();
             }
             static DateTime? Moment(string? text) => DateTime.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at.ToUniversalTime() : null;
             var tasks = DevicesApi.SeesJobs(context);
@@ -351,7 +358,7 @@ public static class ClientsApi
 
         // Software across the approved computers: a row for each program and publisher, with the computers that have it.
         app.MapGet("/api/devices/software", (HttpContext context, Clients clients, Inventories inventories) =>
-            !Access.Can(context, Permissions.SeatsView) ? Access.NotAllowed() : Results.Ok(clients.All().Where(c => c.Approved is not null)
+            !Access.Can(context, Permissions.SeatsView) ? Access.NotAllowed() : Results.Ok(clients.All().Where(c => c.Approved is not null && DeviceGroups.Can(context, Permissions.SeatsView, c))
                 .SelectMany(c => (inventories.Get(c.Id)?.Software ?? []).Select(p => (Client: c, Program: p)))
                 .GroupBy(x => $"{x.Program.Name}\n{x.Program.Publisher}".ToUpperInvariant())
                 .Select(g => new
@@ -371,7 +378,7 @@ public static class ClientsApi
             {
                 return Access.NotAllowed();
             }
-            var all = clients.All().Where(c => c.Approved is not null).Select(c => (Client: c, Inventory: inventories.Get(c.Id))).ToList();
+            var all = clients.All().Where(c => c.Approved is not null && DeviceGroups.Can(context, Permissions.SeatsView, c)).Select(c => (Client: c, Inventory: inventories.Get(c.Id))).ToList();
             return Results.Ok(new
             {
                 printers = all.SelectMany(x => (x.Inventory?.Printers ?? []).Select(p => (x.Client, Printer: p)))
@@ -399,7 +406,7 @@ public static class ClientsApi
             {
                 return Access.NotAllowed();
             }
-            var own = clients.All().Where(c => c.Approved is not null).SelectMany(c => inventories.Get(c.Id)?.Printers ?? []).Select(PrinterDevices.IpOf).OfType<string>();
+            var own = clients.All().Where(c => c.Approved is not null && DeviceGroups.Can(context, Permissions.SeatsView, c)).SelectMany(c => inventories.Get(c.Id)?.Printers ?? []).Select(PrinterDevices.IpOf).OfType<string>();
             var queues = Access.Can(context, Permissions.AdView) ? servers.Addresses().Where(PrinterDevices.Private) : [];
             var (said, asking) = await devices.Read(own.Concat(queues), again == true, context.RequestAborted);
             return Results.Ok(new { devices = said, asking });
@@ -412,7 +419,7 @@ public static class ClientsApi
             {
                 return Access.NotAllowed();
             }
-            var all = clients.All().Where(c => c.Approved is not null).Select(c => (Client: c, Inventory: inventories.Get(c.Id))).Where(x => x.Inventory is not null).ToList();
+            var all = clients.All().Where(c => c.Approved is not null && DeviceGroups.Can(context, Permissions.SeatsView, c)).Select(c => (Client: c, Inventory: inventories.Get(c.Id))).Where(x => x.Inventory is not null).ToList();
             var seen = all.SelectMany(x => x.Inventory!.Missing.Select(u => (x.Client, Update: u, Missing: true)).Concat(x.Inventory.Updates.Select(u => (x.Client, Update: u, Missing: false))));
             return Results.Ok(seen.GroupBy(x => (x.Update.Kb.Length > 0 ? x.Update.Kb : x.Update.Title ?? "").ToUpperInvariant())
                 .Select(g => new
@@ -432,6 +439,10 @@ public static class ClientsApi
             {
                 return refused;
             }
+            if (clients.Find(id) is { } found && DeviceGroups.Refuse(context, Permissions.SeatsApprove, [found]) is { } above)
+            {
+                return above;
+            }
             if (clients.Approve(id, context.User.FindFirst("name")?.Value ?? ActivityLog.Who(context)) is not { } c)
             {
                 return Results.NotFound(new { error = "That computer is no longer in Devices." });
@@ -448,7 +459,7 @@ public static class ClientsApi
             {
                 return refused;
             }
-            if (clients.Find(id) is { } found && Tiers.Refuse(context, Permissions.SeatsRemove, [found]) is { } above)
+            if (clients.Find(id) is { } found && DeviceGroups.Refuse(context, Permissions.SeatsRemove, [found]) is { } above)
             {
                 return above;
             }
@@ -479,6 +490,10 @@ public static class ClientsApi
             {
                 return refused;
             }
+            if (clients.Find(id) is { } found && DeviceGroups.Refuse(context, Permissions.SeatsReject, [found]) is { } above)
+            {
+                return above;
+            }
             if (clients.Reject(id, By(context)) is not { } c)
             {
                 return Results.NotFound(new { error = "That computer is no longer pending approval." });
@@ -493,6 +508,10 @@ public static class ClientsApi
             if (Access.RefuseUnless(context, Permissions.SeatsReject) is { } refused)
             {
                 return refused;
+            }
+            if (clients.Find(id) is { } found && DeviceGroups.Refuse(context, Permissions.SeatsReject, [found]) is { } above)
+            {
+                return above;
             }
             if (clients.Allow(id) is not { } c)
             {
@@ -510,7 +529,7 @@ public static class ClientsApi
             {
                 return refused;
             }
-            if (clients.Find(id) is { } found && Tiers.Refuse(context, Permissions.SeatsDecommission, [found]) is { } above)
+            if (clients.Find(id) is { } found && DeviceGroups.Refuse(context, Permissions.SeatsDecommission, [found]) is { } above)
             {
                 return above;
             }
@@ -537,7 +556,7 @@ public static class ClientsApi
             {
                 return refused;
             }
-            if (clients.FindGone(id) is { } found && Tiers.Refuse(context, Permissions.SeatsDecommission, [found]) is { } above)
+            if (clients.FindGone(id) is { } found && DeviceGroups.Refuse(context, Permissions.SeatsDecommission, [found]) is { } above)
             {
                 return above;
             }
@@ -555,10 +574,10 @@ public static class ClientsApi
         });
 
         // The decommissioned computers: what each was, who decommissioned it and when, and whether its client has been told to uninstall.
-        app.MapGet("/api/clients/gone", (HttpContext context, Clients clients, Inventories inventories) =>
-            Access.Can(context, Permissions.SeatsView) ? Results.Ok(clients.Gone().Select(c => new
+        app.MapGet("/api/clients/gone", (HttpContext context, Clients clients, Inventories inventories, DeviceGroups groups) =>
+            Access.Can(context, Permissions.SeatsView) ? Results.Ok(clients.Gone().Where(c => DeviceGroups.Can(context, Permissions.SeatsView, c)).Select(c => new
             {
-                id = c.Id, computer = c.Computer, os = c.Os, version = c.Version, lastSeen = c.LastSeen, joined = c.Joined, tier = Tiers.Of(c),
+                id = c.Id, computer = c.Computer, os = c.Os, version = c.Version, lastSeen = c.LastSeen, joined = c.Joined, group = groups.Of(c),
                 decommissioned = c.Decommissioned, by = c.DecommissionedBy, left = c.Left, inventory = Summary(inventories.Get(c.Id)),
             })) : Access.NotAllowed());
 
@@ -569,7 +588,7 @@ public static class ClientsApi
             {
                 return refused;
             }
-            if (clients.Find(id) is { } found && Tiers.Refuse(context, Permissions.SeatsRemove, [found]) is { } above)
+            if (clients.Find(id) is { } found && DeviceGroups.Refuse(context, Permissions.SeatsRemove, [found]) is { } above)
             {
                 return above;
             }
@@ -596,7 +615,7 @@ public static class ClientsApi
             {
                 return refused;
             }
-            if (clients.Find(id) is { } found && Tiers.Refuse(context, Permissions.SeatsRemove, [found]) is { } above)
+            if (clients.Find(id) is { } found && DeviceGroups.Refuse(context, Permissions.SeatsRemove, [found]) is { } above)
             {
                 return above;
             }
@@ -807,7 +826,7 @@ public sealed record VouchForm(string? Nonce);
 
 /// <summary>A check-in: computer, OS, version, user, and current drives (every 5 minutes, so disk alerts don't wait for the daily inventory).</summary>
 public sealed record CheckInForm(string? Computer, string? Os, string? Version, string? User, string? Code = null, string? CodeUsed = null, List<ProblemForm>? Problems = null, List<DeviceDisk>? Disks = null,
-    bool? Blocked = null, string? BlockedSince = null, string? BlockedWhy = null, string? Opened = null, string? OpenedAt = null, bool? Dc = null);
+    bool? Blocked = null, string? BlockedSince = null, string? BlockedWhy = null, string? Opened = null, string? OpenedAt = null, bool? Dc = null, bool? Laptop = null);
 
 public sealed record ClientSettingsForm(bool? Approve = null, int? UnlockAfterDays = null);
 

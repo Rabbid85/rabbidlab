@@ -297,3 +297,14 @@ button.link:hover { background: none; color: var(--title); }
 .pp-tn { color: var(--title); font-weight: 700; }
 .pp-tdesc { color: var(--muted); font-weight: 500; }
 .pp-area .pp-where { margin: -2px 0 8px; color: var(--muted); font-size: 12.5px; }
+
+/* Device access: a line for each group of computers with the role's level in a box. A group inside another is set in. */
+.pp-access { border: 1px solid var(--line-strong); border-radius: 10px; }
+.pp-gl { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 52px; padding: 8px 12px 8px 16px; }
+.pp-gl + .pp-gl { border-top: 1px solid var(--line); }
+.pp-gl.kid { padding-left: 40px; }
+.pp-gl .pp-two { min-width: 0; }
+.pp-lv.pp-glv { width: 250px; max-width: 60%; }
+.pp-glv .ell { min-width: 0; }
+.pp-gkey { margin: 10px 0 0; }
+.nr-dialog #nr-access { margin-bottom: 18px; }

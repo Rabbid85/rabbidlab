@@ -49,6 +49,12 @@ public sealed class Role
     /// <summary>Everyone in it signs in with a code from an authenticator app as well as their password (Mfa.cs).</summary>
     public bool Mfa { get; set; }
     public List<Member> Members { get; set; } = [];
+
+    /// <summary>Its level in a group of computers, by the group's id (DeviceGroups.cs): 0 No access to 4 View, run, change and remove. A group with none here follows the group it is inside, or NewGroups.</summary>
+    public Dictionary<string, int> Levels { get; set; } = [];
+
+    /// <summary>Its level in a group of its own that has none here: what a group made later starts with.</summary>
+    public int NewGroups { get; set; }
 }
 
 /// <summary>Someone who has signed in: who they are, and the groups in roles they were in then.</summary>
@@ -88,8 +94,8 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     private const int MostPeople = 2000;
     private const int MostPlaces = 20;
     // Schema history. 2: Change users, groups and computers split into four. 3: Group Policy. 4: Install apps. 5: Network. 6: tiers replace order, scope moves to assignments.
-    // 7: View new, Reject new and Decommission computers. 8: fields on computers.
-    private const int Current = 8;
+    // 7: View new, Reject new and Decommission computers. 8: fields on computers. 9: groups of computers replace computer tiers, with a level for each group in a role.
+    private const int Current = 9;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     // Watched: --add-admin writes it while the service runs.
     private readonly JsonFile<RolesFile> file = folder.Json<RolesFile>("roles.json", Json, watch: true);
@@ -134,7 +140,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     {
         lock (gate)
         {
-            return [.. Mine(Fresh(), who).Select(r => (new Role { Id = r.Id, Name = r.Name, About = r.About, Color = r.Color, Tier = r.Tier, Permissions = [.. r.Permissions], Scope = [.. r.Scope] },
+            return [.. Mine(Fresh(), who).Select(r => (new Role { Id = r.Id, Name = r.Name, About = r.About, Color = r.Color, Tier = r.Tier, Permissions = [.. r.Permissions], Scope = [.. r.Scope], Levels = new(r.Levels), NewGroups = r.NewGroups },
                 (IReadOnlyList<Member>) [.. r.Members.Where(m => Active(m) && Matches(m, who))]))];
         }
     }
@@ -145,7 +151,8 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         lock (gate)
         {
             return Fresh().Roles.FirstOrDefault(x => x.Id == id) is { } r
-                ? new Role { Id = r.Id, Name = r.Name, About = r.About, Color = r.Color, Tier = r.Tier, Permissions = [.. r.Permissions], Scope = [.. r.Scope], Mfa = r.Mfa, Members = [.. r.Members] } : null;
+                ? new Role { Id = r.Id, Name = r.Name, About = r.About, Color = r.Color, Tier = r.Tier, Permissions = [.. r.Permissions], Scope = [.. r.Scope], Mfa = r.Mfa, Members = [.. r.Members], Levels = new(r.Levels), NewGroups = r.NewGroups }
+                : null;
         }
     }
 
@@ -158,14 +165,98 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         }
     }
 
-    /// <summary>The highest tier (lowest number) among someone's roles that allow a permission, or null. A role works on computers in its own tier and below (Tiers.cs).</summary>
-    public int? Tier(Who who, string permission)
+    /// <summary>A role's level in a group, given the group and the groups it is inside, nearest first: its own level for the nearest one that has one, else what it has for new groups. Administrator has all of it everywhere.</summary>
+    public static int LevelIn(Role r, IReadOnlyList<string> chain)
+    {
+        if (r.Id == Admin)
+        {
+            return DeviceGroups.Remove;
+        }
+        foreach (var id in chain)
+        {
+            if (r.Levels.TryGetValue(id, out var level))
+            {
+                return level;
+            }
+        }
+        return r.NewGroups;
+    }
+
+    /// <summary>Whether one role of someone's both allows a permission and has at least this level in the group. One role's permission never joins another role's level.</summary>
+    public bool Works(Who who, string permission, IReadOnlyList<string> chain, int needs)
     {
         lock (gate)
         {
             var mine = Mine(Fresh(), who);
-            return mine.Any(r => r.Id == Admin) ? 0 : mine.Where(r => r.Permissions.Contains(permission)).Select(r => (int?) r.Tier).Min();
+            return mine.Any(r => r.Id == Admin) || mine.Any(r => r.Permissions.Contains(permission) && LevelIn(r, chain) >= needs);
         }
+    }
+
+    /// <summary>The highest level any of someone's roles has in a group. None means its computers are not theirs to know of.</summary>
+    public int Best(Who who, IReadOnlyList<string> chain)
+    {
+        lock (gate)
+        {
+            return Best(Mine(Fresh(), who), chain);
+        }
+    }
+
+    private static int Best(IReadOnlyList<Role> mine, IReadOnlyList<string> chain) => mine.Select(r => LevelIn(r, chain)).DefaultIfEmpty(DeviceGroups.None).Max();
+
+    /// <summary>Whether someone is an administrator.</summary>
+    public bool IsAdmin(Who who)
+    {
+        lock (gate)
+        {
+            return Mine(Fresh(), who).Any(r => r.Id == Admin);
+        }
+    }
+
+    /// <summary>Every role's level in every group, and whether that level is the role's own for the group or one it follows.</summary>
+    public IReadOnlyList<(Role Role, Dictionary<string, (int Level, bool Own)> Levels)> Levels(IReadOnlyList<DeviceGroup> groups, Func<string, IReadOnlyList<string>> chain)
+    {
+        lock (gate)
+        {
+            return [.. Fresh().Roles.Select(r => (new Role { Id = r.Id, Name = r.Name, Color = r.Color, Tier = r.Tier }, groups.ToDictionary(g => g.Id, g => (LevelIn(r, chain(g.Id)), r.Id == Admin || r.Levels.ContainsKey(g.Id)))))];
+        }
+    }
+
+    /// <summary>Whether new levels would give a role more than it has in any group, or for new groups: that needs Confirm it's you.</summary>
+    public bool Raises(string id, IReadOnlyDictionary<string, int>? levels, int? newGroups, IReadOnlyList<DeviceGroup> groups)
+    {
+        lock (gate)
+        {
+            if (Fresh().Roles.FirstOrDefault(r => r.Id == id) is not { } role || (levels is null && newGroups is null))
+            {
+                return false;
+            }
+            var next = new Role { Id = role.Id, Levels = levels is null ? role.Levels : new(levels), NewGroups = newGroups ?? role.NewGroups };
+            return next.NewGroups > role.NewGroups || groups.Any(g => LevelIn(next, Chain(groups, g.Id)) > LevelIn(role, Chain(groups, g.Id)));
+        }
+    }
+
+    /// <summary>A deleted group leaves every role.</summary>
+    public void ForgetGroup(string id)
+    {
+        lock (gate)
+        {
+            var f = Fresh();
+            if (f.Roles.Count(r => r.Levels.Remove(id)) > 0)
+            {
+                Save(f);
+            }
+        }
+    }
+
+    // A group and the groups it is inside, nearest first, from the list of them.
+    private static List<string> Chain(IReadOnlyList<DeviceGroup> groups, string id)
+    {
+        List<string> chain = [];
+        for (var g = groups.FirstOrDefault(x => x.Id == id); g is not null && !chain.Contains(g.Id); g = groups.FirstOrDefault(x => x.Id == g.Parent))
+        {
+            chain.Add(g.Id);
+        }
+        return chain;
     }
 
     /// <summary>Roles whose members someone may not change in AD: every role at or above their tier, their own included. Resetting such a password or joining such a group would hand over the role. User never counts. Only current assignments.</summary>
@@ -319,6 +410,10 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
             if (copy is not null && f.Roles.FirstOrDefault(r => r.Id == copy) is { } from)
             {
                 var can = Allowed(f, by);
+                // Its levels in the groups come along, each no higher than the maker's own there.
+                var makers = Mine(f, by);
+                role.Levels = from.Levels.ToDictionary(l => l.Key, l => Math.Min(l.Value, Best(makers, [l.Key])));
+                role.NewGroups = Math.Min(from.NewGroups, makers.Any(r => r.Id == Admin) ? DeviceGroups.Remove : makers.Select(r => r.NewGroups).DefaultIfEmpty(DeviceGroups.None).Max());
                 // Its scope comes along, and what the maker's own roles don't cover there is left out.
                 role.Scope = from.Id == Admin ? [] : [.. from.Scope];
                 role.Permissions = [.. (from.Id == Admin ? Permissions.All : (IEnumerable<string>) from.Permissions).Where(can.Contains)
@@ -331,8 +426,10 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         }
     }
 
-    /// <summary>Changes a role's name, description, colour, permissions, default AD scope and tier. Administrator can't be changed, nor User's name or tier. A tier can only be set below the changer's own.</summary>
-    public string? Change(string id, string? name, string? about, string? color, IReadOnlyCollection<string>? permissions, Who by, IReadOnlyCollection<string>? scope = null, int? tier = null)
+    /// <summary>Changes a role's name, description, colour, permissions, default AD scope, tier, and its levels in the groups of computers (levels: every level of its own; groups: the groups there are).
+    /// Administrator can't be changed, nor User's name or tier. A tier can only be set below the changer's own, and a level only up to the changer's own in that group.</summary>
+    public string? Change(string id, string? name, string? about, string? color, IReadOnlyCollection<string>? permissions, Who by, IReadOnlyCollection<string>? scope = null, int? tier = null,
+        IReadOnlyDictionary<string, int>? levels = null, int? newGroups = null, IReadOnlyList<DeviceGroup>? groups = null)
     {
         lock (gate)
         {
@@ -410,6 +507,36 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
             if (allows.Where(Permissions.Scoped.Contains).Any(p => (moved || !role.Permissions.Contains(p)) && !Covers(Reach(f, by, p), places)))
             {
                 return "This role's scope cannot go beyond the scope of your own roles in Active Directory.";
+            }
+            // Nor a level in a group above their own there, given or taken away.
+            if (levels is not null || newGroups is not null)
+            {
+                var all = groups ?? [];
+                if (levels?.FirstOrDefault(l => all.All(g => g.Id != l.Key) || l.Value is < DeviceGroups.None or > DeviceGroups.Remove) is { Key: not null } bad)
+                {
+                    return all.Any(g => g.Id == bad.Key) ? "Select a level from No access to View, run, change and remove." : "One of the groups no longer exists. Open the role again.";
+                }
+                if (newGroups is < DeviceGroups.None or > DeviceGroups.Remove)
+                {
+                    return "Select a level from No access to View, run, change and remove.";
+                }
+                var next = new Role { Id = role.Id, Levels = levels is null ? new(role.Levels) : new(levels), NewGroups = newGroups ?? role.NewGroups };
+                var makers = Mine(f, by);
+                var admin = makers.Any(r => r.Id == Admin);
+                foreach (var g in all)
+                {
+                    var chain = Chain(all, g.Id);
+                    var (was, now) = (LevelIn(role, chain), LevelIn(next, chain));
+                    if (was != now && Best(makers, chain) < Math.Max(was, now))
+                    {
+                        return $"You can set a level in {g.Name} only up to your own roles' level there ({DeviceGroups.LevelNames[Best(makers, chain)]}).";
+                    }
+                }
+                if (next.NewGroups != role.NewGroups && !admin && makers.Select(r => r.NewGroups).DefaultIfEmpty(DeviceGroups.None).Max() < Math.Max(next.NewGroups, role.NewGroups))
+                {
+                    return "You can set the level for new groups only up to your own roles' level for new groups.";
+                }
+                (role.Levels, role.NewGroups) = (next.Levels, next.NewGroups);
             }
             role.Permissions = allows;
             role.Scope = places;
@@ -899,11 +1026,23 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         {
             r.Permissions = [.. r.Permissions.Union([Permissions.SeatsFields, Permissions.SeatsFieldsManage]).Order()];
         }
+        // v9: groups replace computer tiers. A role keeps what it did: everything its permissions allow where its tier worked (tier 2 is Workstations; computers someone put in tier 1 are in a group of their own),
+        // and View where it only saw computers (tier 0 is Servers). A group made later starts with nobody in it but Administrator.
+        foreach (var r in f.Roles.Where(_ => f.Version < 9))
+        {
+            if (r.Permissions.Remove("seats.tiers"))
+            {
+                r.Permissions = [.. r.Permissions.Append(Permissions.SeatsGroups).Order()];
+            }
+            if (r.Id != Admin)
+            {
+                r.Levels = new() { [DeviceGroups.Servers] = DeviceGroups.View, [DeviceGroups.WasTierOne] = r.Tier <= 1 ? DeviceGroups.Remove : DeviceGroups.View, [DeviceGroups.Workstations] = DeviceGroups.Remove };
+                r.NewGroups = DeviceGroups.None;
+            }
+        }
         f.Version = Current;
         return true;
     }
-
-
 
     private void Save(RolesFile f)
     {
