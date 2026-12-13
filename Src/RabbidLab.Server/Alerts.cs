@@ -407,12 +407,7 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
         }
         else if (key == "seat.offline")
         {
-            if (form.Limit is not (null or 5 or 15 or 30 or 60))
-            {
-                return "Select one of the listed times.";
-            }
-            r.Limit = form.Limit ?? r.Limit;
-            r.Back = form.Back ?? r.Back;
+            r.Back = form.Back ?? r.Back; // after how long is in each device policy
         }
         else if (key == "signin.failing")
         {
@@ -587,7 +582,7 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
 }
 
 /// <summary>Alerts nothing else raises, checked every 30 seconds: a client that went quiet (and its all-clear), an update that is ready or failed, repeated failed sign-ins for one account.</summary>
-public sealed class AlertWatch(Alerts alerts, Clients clients, RabbidLab.Updater.UpdateEngine updates, ActivityLog activity, TimeProvider clock, ILogger<AlertWatch> log) : BackgroundService
+public sealed class AlertWatch(Alerts alerts, Clients clients, DevicePolicies policies, RabbidLab.Updater.UpdateEngine updates, ActivityLog activity, TimeProvider clock, ILogger<AlertWatch> log) : BackgroundService
 {
     private readonly Dictionary<string, DateTime> quietSeats = []; // computers told about, by id
     private readonly HashSet<string> held = []; // held for quiet hours, written down once
@@ -666,7 +661,9 @@ public sealed class AlertWatch(Alerts alerts, Clients clients, RabbidLab.Updater
         }
         foreach (var c in seats)
         {
-            var quiet = (Now - c.LastSeen).TotalMinutes >= rule.Limit;
+            // After how long is in the computer's device policy, which can also say never.
+            var after = policies.For(c).Offline;
+            var quiet = after > 0 && (Now - c.LastSeen).TotalMinutes >= after;
             if (quiet && !quietSeats.ContainsKey(c.Id))
             {
                 var title = $"{c.Computer} stopped checking in";

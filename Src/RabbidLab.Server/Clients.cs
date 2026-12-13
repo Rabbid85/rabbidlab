@@ -105,16 +105,14 @@ public sealed class ClientsFile
     /// <summary>Whether computers that join wait for an admin before they count as devices.</summary>
     public bool Approve { get; set; } = true;
 
-    /// <summary>Days without this server before a client's uninstall lock releases, so computers aren't stuck if the server is gone for good. 0 = never.</summary>
+    /// <summary>The longest any group's device policy keeps the uninstall lock on a computer that cannot reach this server, in days; 0 = never released. The installer's Remove page reads it here (ClientPlan.cs)
+    /// to say what removing this server means for the clients left behind. Before device policies it was the setting itself, and the starting policies are made from it (DevicePolicies.FromSettings).</summary>
     public int UnlockAfterDays { get; set; } = 30;
 }
 
 /// <summary>Computers with the client, in clients.json. A client joins with just the server address and gets an id and secret to check in with. New ones wait for approval.</summary>
 public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtectionProvider protection)
 {
-    /// <summary>The days without the server after which the uninstall lock lets go, while that's turned on.</summary>
-    public const int OfflineDays = 30;
-
     private readonly IDataProtector protector = protection.CreateProtector("RabbidLab.Clients.UninstallCode");
 
     /// <summary>How long after last seen a client still counts as online. It checks in every 5 minutes, and its open orders request keeps it seen in between (Seen).</summary>
@@ -166,7 +164,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
         }
     }
 
-    /// <summary>After how many days without this server a client's uninstall lock lets go; 0 for never.</summary>
+    /// <summary>The longest the uninstall lock holds without this server, as the device policies in use have it; 0 for never. Kept in this file for the installer (ClientsFile.UnlockAfterDays).</summary>
     public int UnlockAfterDays
     {
         get
@@ -176,15 +174,17 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
                 return file.Read().UnlockAfterDays;
             }
         }
-    }
-
-    public void SetUnlockAfter(int days)
-    {
-        lock (file.Gate)
+        set
         {
-            var f = file.Read();
-            f.UnlockAfterDays = Math.Clamp(days, 0, 3650);
-            Save(f);
+            lock (file.Gate)
+            {
+                var f = file.Read();
+                if (f.UnlockAfterDays != value)
+                {
+                    f.UnlockAfterDays = value;
+                    Save(f);
+                }
+            }
         }
     }
 

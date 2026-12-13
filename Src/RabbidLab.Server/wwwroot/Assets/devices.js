@@ -1084,6 +1084,7 @@
     ['watch', 'shield', 'New program', () => has('seats.watch'), () => D.hooks.addWatch?.()],
     ['scripts', 'code', 'New script', () => has('seats.scripts.edit'), () => openScriptEdit(null)],
     ['workflows', 'org', 'New workflow', () => has('seats.workflows'), () => openFlowEdit(null)],
+    ['policies', 'policy', 'New policy', () => !!R.policies?.canMake(), () => D.hooks.addPolicy?.()],
   ];
   const addHere = () => { const ok = ADDS.filter((a) => a[3]()); return ok.find((a) => a[0] === D.at()) || ok[0]; };
   $('dv-new').addEventListener('click', () => addHere()?.[4]());
@@ -1228,6 +1229,7 @@
     drawPicked();
     const at = D.at();
     R.newLabel($('dv-new'), addHere()?.[1] || 'plus', addHere()?.[2] || 'New');
+    $('dv-new-pair').hidden = !addHere(); // nothing this person can add
     // WMI query: its box over the list, and what any computer that didn't answer said.
     $('dv-wq').hidden = at !== 'wmi';
     if (at === 'wmi') {
@@ -1242,6 +1244,7 @@
   D.confirmed = confirmed;
   R.askConfirm = askConfirm; // send() in console.js asks with it, for changes on any page
   D.mark = mark;
+  D.whenText = whenText; // a workflow's trigger in words, for the device policies that tick it (policies.js)
   D.drawPicked = drawPicked;
   D.openJob = (id) => openJob(id);
   D.run = (kind, on) => openRun(kind, on);

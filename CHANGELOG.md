@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.540 (2026-12-12)
+
+- Device policies: each group of computers uses one, under Devices, Device policies. A policy holds the workflows that run on its computers, what the client does about watched programs, after how long a computer that stops checking in is alerted on, whether the client shows Ask IT for help and sends pictures of the screens, and the uninstall lock. A group inside another uses the same policy until it is given its own.
+- What was one setting for every computer became two policies to start with, Servers and Workstations, set as your lab was. A role has a level for each policy, set under Device policies on the role: No access, View, View and edit, or all of it with delete. Roles that could change the Devices settings view and edit every policy.
+
 ## 1.1.539 (2026-12-12)
 
 - Groups for computers replace the three computer tiers. Every computer is in one group: Servers, Domain controllers, Workstations or Laptops by itself, or a group you make in Settings, Devices and move it to with Change group. A role has a level in each group, set under Device access on the role: No access, View, View and run, View, run and change, or all of it with remove.

@@ -277,7 +277,7 @@
 
   // --- A role in the side panel: its permissions (changed in place, then saved), its assignments, its name and tier ---
 
-  const rp = { id: null, tab: 'can', edit: null, lv: null, form: null, open: new Set(), find: '' };
+  const rp = { id: null, tab: 'can', edit: null, lv: null, pol: null, form: null, open: new Set(), find: '' };
   const editWhy = (r) => (r.id === 'admin' ? 'Administrator always has every permission.' : !r.manage ? `Only someone in a higher tier than ${r.name} can change it.` : !mine('access.roles') ? 'Your roles do not include changing roles.' : '');
   const tierWhy = (r, t) => {
     if (r.id === 'admin') return 'Administrator is always tier 0.';
@@ -288,7 +288,7 @@
   };
   const formOf = (r) => ({ name: r.name, about: r.about || '', color: r.color, tier: r.tier });
   const formDirty = (r) => !!rp.form && (rp.form.name !== r.name || rp.form.about !== (r.about || '') || rp.form.color !== r.color || rp.form.tier !== r.tier);
-  const editChanges = (r) => (rp.edit ? allParts().filter((k) => rp.edit.has(k) !== permsOf(r).has(k)).length : 0) + lvChanges(r);
+  const editChanges = (r) => (rp.edit ? allParts().filter((k) => rp.edit.has(k) !== permsOf(r).has(k)).length : 0) + lvChanges(r) + polChanges(r);
 
   // --- Device access: a role's level in each group of computers (groups.js keeps the groups, DeviceGroups.cs decides). x is { levels: { group id: level }, newGroups } ---
   const GROUP_KEY = 'View: sees the computers and their tabs. Run: also restarts, scripts, tools and installs, as far as this role\'s permissions go. Change: also their fields, group and notes. '
@@ -349,6 +349,46 @@
     sure(`Let ${name} run things on the servers?`, `People with ${name} will be able to run scripts and tools on the computers in Servers as SYSTEM, as far as its permissions go. `
       + 'Anyone who can work on a domain controller can take over the domain.', 'Allow', go);
   };
+  // --- Device policies: a role's level for each policy (policies.js keeps them, DevicePolicies.cs decides). x is { policies: { policy id: level }, newPolicies } ---
+  const POLICY_KEY = 'View: sees the policy and which computers it reaches. Edit: also changes what it sets and which groups use it. Delete: also deletes one that no group uses. '
+    + 'A role that edits new policies also makes them.';
+  const pols = () => R.policies?.list() || [];
+  const polName = (n) => R.policies?.level(n) || '';
+  const polIn = (x, p) => x.policies[p.id] ?? x.newPolicies;
+  const polOf = (r) => ({ policies: r.policies || {}, newPolicies: r.newPolicies || 0 });
+  const polNow = (r) => rp.pol || polOf(r);
+  const polChanges = (r) => (rp.pol ? pols().filter((p) => polIn(rp.pol, p) !== polIn(polOf(r), p)).length + (rp.pol.newPolicies !== polOf(r).newPolicies ? 1 : 0) : 0);
+  // A line for each policy with its level in a box, then what policies made later start with. o: { at, x, was (or null for a role being made), why, admin }.
+  const policyView = (o) => {
+    if (o.admin) return `<p class="pp-where">${svg('policy')}<span>Every device policy, to view, edit and delete.</span></p>`;
+    const chg = (moved) => (moved ? '<i class="pp-chg add">Will change</i>' : '');
+    const box = (id, n, top) => {
+      const no = o.why || (n > top ? 'Above your own roles\' level for it.' : '');
+      return `<button type="button" class="pp-lv pp-glv lv-${n === 0 ? 'none' : n === 3 ? 'all' : 'some'}" data-${o.at}-plv="${esc(id)}" aria-haspopup="menu" aria-expanded="false"${no ? ` disabled data-tip="${esc(no)}"` : ''}>`
+        + `<span class="ell">${esc(polName(n))}</span>${svg('chevron-down')}</button>`;
+    };
+    const line = (p) => `<div class="pp-gl"><span class="pp-two"><b>${esc(p.name)}${chg(o.was && polIn(o.x, p) !== polIn(o.was, p))}</b>`
+      + `<small>${esc(p.mine ? `${plural(p.computers, 'computer', 'computers')}${p.groups.length ? ` in ${listed(p.groups.map((g) => R.groups?.name(g)).filter(Boolean))}` : ', no group uses it'}` : 'Your own roles cannot see it')}</small></span>`
+      + `${box(p.id, polIn(o.x, p), p.mine)}</div>`;
+    return `<div class="pp-access">${pols().map(line).join('')}<div class="pp-gl pp-gnew"><span class="pp-two"><b>New policies${chg(o.was && o.x.newPolicies !== o.was.newPolicies)}</b><small>What a policy made later starts with</small></span>`
+      + `${box('new', o.x.newPolicies, data.me.newPolicies)}</div></div><p class="hint pp-gkey">${esc(POLICY_KEY)}</p>`;
+  };
+  // The list a policy's box opens: the four levels, none above the person's own for that policy. Every policy there is gets its own level as the first one is set,
+  // so the level for new policies only reaches the ones made later.
+  const policyMenu = (button, id, x, done) => {
+    const p = id === 'new' ? null : R.policies.find(id);
+    const top = p ? p.mine : data.me.newPolicies;
+    const now = p ? polIn(x, p) : x.newPolicies;
+    R.actions.open(button, { items: [0, 1, 2, 3].map((n) => ({ act: String(n), label: polName(n), hint: n === now ? 'Now' : n > top ? 'Above your own' : '', disabled: n === now || n > top })),
+      pick: (act) => {
+        const next = { policies: Object.fromEntries(pols().map((y) => [y.id, polIn(x, y)])), newPolicies: x.newPolicies };
+        if (p) next.policies[p.id] = Number(act);
+        else next.newPolicies = Number(act);
+        done(next);
+      } });
+  };
+  // The open role's levels for the policies, as the panel has them now.
+  const policiesOf = (r) => policyView({ at: 'pp', x: polNow(r), was: polOf(r), why: editWhy(r), admin: r.id === 'admin' });
   // Permissions: a find box over the areas. Each area has a level (No access, View only, Everything, or some of it) and opens on its switches; while something is typed,
   // only the areas with a match show, open on what was found. A change waits in the bar at the foot until it is saved.
   const LEVEL = { none: 'No access', view: 'View only', all: 'Everything', some: 'Some' };
@@ -438,6 +478,7 @@
   };
   const canTab = (r) => `<p class="pp-short">${esc(shortOf(r))}</p>`
     + sec('Device access', `<div data-pp-access>${accessOf(r)}</div>`)
+    + (pols().length ? sec('Device policies', `<div data-pp-policies>${policiesOf(r)}</div>`) : '')
     + sec('What it can do', `<label class="side-find pp-pfind">${svg('search')}<input type="search" data-pp-pfind placeholder="Find a permission" aria-label="Find a permission" autocomplete="off" spellcheck="false" value="${esc(rp.find || '')}"></label>`
       + `<div data-pp-areas>${areasOf(r)}</div>`) + saveBar(r);
   // After a change: the areas, the sentence and the bar again, the rest of the panel as it is.
@@ -447,6 +488,7 @@
     if (!box) return openRole(r, true);
     box.innerHTML = areasOf(r);
     b.querySelector('[data-pp-access]').innerHTML = accessOf(r);
+    if (b.querySelector('[data-pp-policies]')) b.querySelector('[data-pp-policies]').innerHTML = policiesOf(r);
     b.querySelector('.pp-short').textContent = shortOf(r);
     b.querySelector('[data-pp-savebar]').outerHTML = saveBar(r);
     R.paint(box);
@@ -477,7 +519,7 @@
   };
   const openRole = (r, again = false, tabName = null) => {
     if (!r) { R.panel.close(); return; }
-    if (rp.id !== r.id) Object.assign(rp, { id: r.id, tab: 'can', edit: null, lv: null, form: null, open: new Set(), find: '' });
+    if (rp.id !== r.id) Object.assign(rp, { id: r.id, tab: 'can', edit: null, lv: null, pol: null, form: null, open: new Set(), find: '' });
     if (tabName) rp.tab = tabName;
     panelOn = { role: r.id };
     const total = allParts().length;
@@ -776,14 +818,25 @@
         }));
         return;
       }
-      if (on('data-pp-ecancel')) { rp.edit = null; rp.lv = null; permsAgain(r); return; }
-      if (on('data-pp-esave') && (rp.edit || rp.lv)) {
+      const plv = on('data-pp-plv');
+      if (plv && !plv.disabled) {
+        policyMenu(plv, plv.dataset.ppPlv, polNow(r), (next) => {
+          rp.pol = next;
+          if (!polChanges(r)) rp.pol = null;
+          permsAgain(r);
+        });
+        return;
+      }
+      if (on('data-pp-ecancel')) { rp.edit = null; rp.lv = null; rp.pol = null; permsAgain(r); return; }
+      if (on('data-pp-esave') && (rp.edit || rp.lv || rp.pol)) {
         const n = editChanges(r);
-        const body = { ...(rp.edit ? { permissions: [...rp.edit] } : {}), ...(rp.lv ? { levels: rp.lv.levels, newGroups: rp.lv.newGroups } : {}) };
+        const body = { ...(rp.edit ? { permissions: [...rp.edit] } : {}), ...(rp.lv ? { levels: rp.lv.levels, newGroups: rp.lv.newGroups } : {}), ...(rp.pol ? { policies: rp.pol.policies, newPolicies: rp.pol.newPolicies } : {}) };
         if (await saveRole(r, body, `${r.name}: ${plural(n, 'change', 'changes')} saved.`)) {
           rp.edit = null;
           rp.lv = null;
+          rp.pol = null;
           await R.groups?.again();
+          await R.policies?.again(); // their own level for a policy may be what they just changed
           await refresh();
         }
         return;
@@ -1104,15 +1157,16 @@
   // NinjaOne's blank and full roles, and Datto's Tier 1 Helpdesk, Internal IT and Account Manager, in Rabbid Lab's permissions.
   const TEMPLATES = [
     // acc: its level in the groups of computers, and what groups made later start with. None of it: no computers.
+    // pol: its level for every device policy there is, and for the ones made later. None of it: no policies.
     { id: 'none', name: 'New role', about: 'Blank. Nothing is turned on.', keys: () => [] },
     { id: 'help', name: 'Help desk', about: 'First-line support: resets passwords, looks at a workstation, runs scripts on it. No command line, files or registry.',
       keys: () => ['overview.view', 'links.view', 'sensors.view', 'alerts.banner', 'seats.view', 'seats.processes', 'seats.screen', 'seats.scripts.run', 'ad.view', 'ad.password'], acc: { workstations: 2 } },
     { id: 'it', name: 'IT staff', about: 'Day-to-day administration: every tool on a computer, and users and groups. No roles, settings, script editing or new computers.',
       keys: () => ['overview.view', 'links.view', 'sensors.view', 'alerts.banner', 'network.view', 'seats.view', 'seats.wmi', 'seats.actions', 'seats.printers', 'seats.processes', 'seats.services',
         'seats.events', 'seats.shell', 'seats.files', 'seats.registry', 'seats.drives', 'seats.screen', 'seats.scripts.run', 'seats.installs', 'ad.view', 'ad.create', 'ad.password', 'ad.enable',
-        'ad.groups', 'ad.change', 'ad.delete', 'gpo.view', 'gpo.link', 'windows.view'], acc: { servers: 2, dcs: 1, workstations: 3 } },
-    { id: 'read', name: 'Read-only', about: 'For an auditor or a manager: sees every page, changes nothing.', keys: () => data.catalog.flatMap(viewOf), acc: { servers: 1, workstations: 1 }, accNew: 1 },
-    { id: 'all', name: 'Everything', about: 'Every permission your roles let you give. Turn off what it should not do.', keys: () => allParts(), acc: { servers: 4, workstations: 4 }, accNew: 4 },
+        'ad.groups', 'ad.change', 'ad.delete', 'gpo.view', 'gpo.link', 'windows.view'], acc: { servers: 2, dcs: 1, workstations: 3 }, pol: 1 },
+    { id: 'read', name: 'Read-only', about: 'For an auditor or a manager: sees every page, changes nothing.', keys: () => data.catalog.flatMap(viewOf), acc: { servers: 1, workstations: 1 }, accNew: 1, pol: 1 },
+    { id: 'all', name: 'Everything', about: 'Every permission your roles let you give. Turn off what it should not do.', keys: () => allParts(), acc: { servers: 4, workstations: 4 }, accNew: 4, pol: 3 },
   ];
   let nr = null; // the role being made, while the window is open
   const nrSource = (id) => (id.startsWith('role:') ? role(id.slice(5)) : TEMPLATES.find((t) => t.id === id));
@@ -1129,6 +1183,9 @@
     // Its levels in the groups come along, none above the maker's own in a group.
     const acc = s.keys ? { levels: s.acc || {}, newGroups: s.accNew || 0 } : lvOf(s);
     nr.x = { levels: Object.fromEntries(Object.entries(acc.levels).filter(([k]) => R.groups?.find(k)).map(([k, v]) => [k, Math.min(v, R.groups.find(k).mine)])), newGroups: Math.min(acc.newGroups, data.me.newGroups) };
+    // And its levels for the device policies, none above the maker's own for one.
+    const from = s.keys ? { policies: {}, newPolicies: s.pol || 0 } : polOf(s);
+    nr.pol = { policies: Object.fromEntries(pols().map((p) => [p.id, Math.min(polIn(from, p), p.mine)])), newPolicies: Math.min(from.newPolicies, data.me.newPolicies) };
     // The description follows what it starts from until it is typed over.
     if (!nr.about || (was && nr.about === (was.about || ''))) nr.about = id === 'none' ? '' : s.about || '';
   };
@@ -1151,6 +1208,7 @@
     $('nr-list').innerHTML = nrList();
     $('nr-areas').innerHTML = nrAreas();
     $('nr-access').innerHTML = accessView({ at: 'nr', x: nr.x, was: null, why: '' });
+    $('nr-policies').innerHTML = policyView({ at: 'nr', x: nr.pol, was: null, why: '' });
     $('nr-short').textContent = sentence(nr.name.trim() || 'This role', (k) => nr.perms.has(k));
     $('nr-colors').querySelectorAll('[data-nr-color]').forEach((b) => b.setAttribute('aria-checked', String(same(b.dataset.nrColor, nr.color))));
     const s = nr.from && nrSource(nr.from);
@@ -1160,7 +1218,7 @@
     R.paint($('newrole-dialog'));
   };
   const openNew = (start = {}) => {
-    nr = { name: start.name || '', about: '', color: SWATCHES[(data.roles.length * 3) % SWATCHES.length], from: '', perms: new Set(), x: { levels: {}, newGroups: 0 }, open: new Set(), ffind: '', find: '' };
+    nr = { name: start.name || '', about: '', color: SWATCHES[(data.roles.length * 3) % SWATCHES.length], from: '', perms: new Set(), x: { levels: {}, newGroups: 0 }, pol: { policies: {}, newPolicies: 0 }, open: new Set(), ffind: '', find: '' };
     nrLoad(start.from || 'none');
     $('nr-name').value = nr.name;
     $('nr-about').value = nr.about;
@@ -1176,7 +1234,12 @@
   document.addEventListener('rabbidlab:groups', () => {
     if (!here || !data) return;
     drawTab();
-    if (panelOn?.role && R.panel.is('people') && !rp.edit && !rp.lv) openRole(role(panelOn.role), true);
+    if (panelOn?.role && R.panel.is('people') && !rp.edit && !rp.lv && !rp.pol) openRole(role(panelOn.role), true);
+  });
+  // The device policies arrived or changed (policies.js): an open role names them.
+  document.addEventListener('rabbidlab:policies', () => {
+    if (!here || !data) return;
+    if (panelOn?.role && R.panel.is('people') && !rp.edit && !rp.lv && !rp.pol) openRole(role(panelOn.role), true);
   });
   $('nr-cancel').addEventListener('click', () => $('newrole-dialog').close());
   $('newrole-dialog').addEventListener('input', (e) => {
@@ -1218,6 +1281,11 @@
       groupMenu(glv, glv.dataset.nrGlv, nr.x, (next) => askServers(nr.name.trim() || 'this role', nr.x, next, () => { nr.x = next; nrDraw(); }));
       return;
     }
+    const plv = on('data-nr-plv');
+    if (plv && !plv.disabled) {
+      policyMenu(plv, plv.dataset.nrPlv, nr.pol, (next) => { nr.pol = next; nrDraw(); });
+      return;
+    }
     const lvb = on('data-nr-lv');
     if (lvb) {
       const p = data.catalog.find((x) => x.key === lvb.dataset.nrLv);
@@ -1235,6 +1303,7 @@
       try {
         // A copy brings the role's Active Directory scope along too; its permissions are the ones set here.
         const made = await R.send('/api/roles', { name: nr.name.trim(), about: nr.about.trim(), color: nr.color, permissions: [...nr.perms], levels: nr.x.levels, newGroups: nr.x.newGroups,
+          policies: nr.pol.policies, newPolicies: nr.pol.newPolicies,
           ...(from.startsWith('role:') && nr.perms.size ? { copy: from.slice(5) } : {}) });
         await R.groups?.again();
         $('newrole-dialog').close();

@@ -402,12 +402,12 @@ public sealed class ClientsTests : IDisposable
     }
 
     [Fact]
-    public async Task The_lock_letting_go_after_30_days_offline_can_be_turned_off_without_changing_approval()
+    public async Task The_lock_letting_go_after_30_days_offline_is_turned_off_in_the_computer_s_policy_without_changing_approval()
     {
         var admin = await app.SignedIn();
         var (id, secret, _) = await Join();
 
-        (await admin.PostAsJsonAsync("/api/clients/settings", new { unlockAfterDays = 0 })).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync("/api/devices/policies/workstations", new { unlock = 0 })).EnsureSuccessStatusCode();
         var off = await CheckInSaying(id, secret);
         var settings = await admin.GetFromJsonAsync<JsonElement>("/api/clients/settings");
         (await admin.PostAsJsonAsync("/api/clients/settings", new { approve = false })).EnsureSuccessStatusCode();
@@ -415,9 +415,8 @@ public sealed class ClientsTests : IDisposable
 
         Assert.Equal(0, off.GetProperty("unlockAfterDays").GetInt32());
         Assert.True(settings.GetProperty("approve").GetBoolean());
-        Assert.Equal(0, settings.GetProperty("unlockAfterDays").GetInt32());
         Assert.False(after.GetProperty("approve").GetBoolean());
-        Assert.Equal(0, after.GetProperty("unlockAfterDays").GetInt32());
+        Assert.Equal(0, (await CheckInSaying(id, secret)).GetProperty("unlockAfterDays").GetInt32());
     }
     [Fact]
     public async Task A_client_that_says_its_service_is_stopping_is_offline_at_once_until_it_checks_in_again()

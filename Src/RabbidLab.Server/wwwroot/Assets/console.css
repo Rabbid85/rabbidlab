@@ -673,6 +673,7 @@ a.button:hover, label.button:hover { background: #222536; text-decoration: none;
 /* New (Active Directory, Devices, Group Policy) and Add a link: the label says what it makes for the open list (New user); the arrow after the divider lists everything the page can make. */
 .cmdbar .cmd-pair { display: inline-flex; flex: none; align-items: center; }
 .cmdbar .cmd-pair[hidden] { display: none; }
+.cmdbar .cmd-pair[hidden] { display: none; }
 .cmd-pair > .cmd-rule { flex: none; width: 1px; height: 16px; background: rgb(255 255 255 / .14); }
 .cmdbar .cmd-pair > .cmd-arrow { width: 28px; padding: 0; }
 .cmdbar .cmd-pair > .cmd-arrow svg { width: 12px; height: 12px; color: #9EA3B8; stroke: currentColor; }

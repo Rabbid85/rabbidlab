@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.540', [
+    'Device policies: each group of computers uses one, under Devices, Device policies. A policy holds the workflows that run on its computers, what the client does about watched programs, after how long a computer that stops checking in is alerted on, whether the client shows Ask IT for help and sends pictures of the screens, and the uninstall lock. A group inside another uses the same policy until it is given its own.',
+    'What was one setting for every computer became two policies to start with, Servers and Workstations, set as your lab was. A role has a level for each policy, set under Device policies on the role: No access, View, View and edit, or all of it with delete. Roles that could change the Devices settings view and edit every policy.']],
   ['1.1.539', [
     'Groups for computers replace the three computer tiers. Every computer is in one group: Servers, Domain controllers, Workstations or Laptops by itself, or a group you make in Settings, Devices and move it to with Change group. A role has a level in each group, set under Device access on the role: No access, View, View and run, View, run and change, or all of it with remove.',
     'A computer in a group where your roles have no level is not shown to you anywhere. A group of its own starts with nobody in it but Administrator, and a group inside another follows it until a role is given its own level there. Tier 0 became Servers and tier 2 Workstations, and every role keeps what it did.']],
@@ -1760,6 +1763,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.540': ['2026-12-12', 'feature', 'Device policies: settings by group of computers', 'policies.jpg'],
   '1.1.539': ['2026-12-12', 'feature', 'Groups for computers, with a level for each role', 'groups.jpg'],
   '1.1.538': ['2026-12-12', 'feature', 'Fields on computers', 'fields.jpg'],
   '1.1.537': ['2026-12-12', 'feature', 'Devices: reject and decommission', 'decommission.jpg'],
@@ -6161,15 +6165,6 @@ const RELEASE_INFO = {
       say('seat-set-problem', err.message);
     }
   });
-  $('seat-unlock').addEventListener('change', async (e) => {
-    $('seat-unlock-label').textContent = e.target.checked ? 'On' : 'Off';
-    try {
-      await send('/api/clients/settings', { unlockAfterDays: e.target.checked ? 30 : 0 });
-      say('seat-set-problem', '');
-    } catch (err) {
-      say('seat-set-problem', err.message);
-    }
-  });
   $('seat-line-copy').addEventListener('click', async () => {
     await copy($('seat-line'), $('seat-line-copy'));
     setTimeout(() => { $('seat-line-copy').textContent = 'Copy'; }, 2000);
@@ -6203,13 +6198,10 @@ const RELEASE_INFO = {
         for (const id of ['seat-line', 'seat-fp']) if ($(id).querySelector('.sk')) $(id).textContent = '';
         return;
       }
-      // The switches wait, off and dimmed, and the lines as placeholders, until this is read.
+      // The switch waits, off and dimmed, and the lines as placeholders, until this is read.
       $('seat-approve').checked = !!joining.approve;
       $('seat-approve-label').textContent = joining.approve ? 'On' : 'Off';
-      $('seat-unlock').checked = joining.unlockAfterDays > 0;
-      $('seat-unlock-label').textContent = joining.unlockAfterDays > 0 ? 'On' : 'Off';
       $('seat-approve').disabled = false;
-      $('seat-unlock').disabled = false;
       const line = [`msiexec /i RabbidLab-Client-${joining.version}.msi /qn SERVER=${location.origin}`];
       if (joining.fingerprint) line.push(`FINGERPRINT=${joining.fingerprint}`);
       $('seat-line').textContent = line.join(' ');

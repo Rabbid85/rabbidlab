@@ -55,6 +55,12 @@ public sealed class Role
 
     /// <summary>Its level in a group of its own that has none here: what a group made later starts with.</summary>
     public int NewGroups { get; set; }
+
+    /// <summary>Its level for a device policy, by the policy's id (DevicePolicies.cs): 0 No access to 3 View, edit and delete. A policy with none here has NewPolicies.</summary>
+    public Dictionary<string, int> Policies { get; set; } = [];
+
+    /// <summary>Its level for a policy that has none here: what a policy made later starts with. At View and edit or more, the role also makes policies.</summary>
+    public int NewPolicies { get; set; }
 }
 
 /// <summary>Someone who has signed in: who they are, and the groups in roles they were in then.</summary>
@@ -95,7 +101,8 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     private const int MostPlaces = 20;
     // Schema history. 2: Change users, groups and computers split into four. 3: Group Policy. 4: Install apps. 5: Network. 6: tiers replace order, scope moves to assignments.
     // 7: View new, Reject new and Decommission computers. 8: fields on computers. 9: groups of computers replace computer tiers, with a level for each group in a role.
-    private const int Current = 9;
+    // 10: device policies, with a level for each policy in a role.
+    private const int Current = 10;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     // Watched: --add-admin writes it while the service runs.
     private readonly JsonFile<RolesFile> file = folder.Json<RolesFile>("roles.json", Json, watch: true);
@@ -140,7 +147,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     {
         lock (gate)
         {
-            return [.. Mine(Fresh(), who).Select(r => (new Role { Id = r.Id, Name = r.Name, About = r.About, Color = r.Color, Tier = r.Tier, Permissions = [.. r.Permissions], Scope = [.. r.Scope], Levels = new(r.Levels), NewGroups = r.NewGroups },
+            return [.. Mine(Fresh(), who).Select(r => (new Role { Id = r.Id, Name = r.Name, About = r.About, Color = r.Color, Tier = r.Tier, Permissions = [.. r.Permissions], Scope = [.. r.Scope], Levels = new(r.Levels), NewGroups = r.NewGroups, Policies = new(r.Policies), NewPolicies = r.NewPolicies },
                 (IReadOnlyList<Member>) [.. r.Members.Where(m => Active(m) && Matches(m, who))]))];
         }
     }
@@ -151,7 +158,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         lock (gate)
         {
             return Fresh().Roles.FirstOrDefault(x => x.Id == id) is { } r
-                ? new Role { Id = r.Id, Name = r.Name, About = r.About, Color = r.Color, Tier = r.Tier, Permissions = [.. r.Permissions], Scope = [.. r.Scope], Mfa = r.Mfa, Members = [.. r.Members], Levels = new(r.Levels), NewGroups = r.NewGroups }
+                ? new Role { Id = r.Id, Name = r.Name, About = r.About, Color = r.Color, Tier = r.Tier, Permissions = [.. r.Permissions], Scope = [.. r.Scope], Mfa = r.Mfa, Members = [.. r.Members], Levels = new(r.Levels), NewGroups = r.NewGroups, Policies = new(r.Policies), NewPolicies = r.NewPolicies }
                 : null;
         }
     }
@@ -242,6 +249,58 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         {
             var f = Fresh();
             if (f.Roles.Count(r => r.Levels.Remove(id)) > 0)
+            {
+                Save(f);
+            }
+        }
+    }
+
+    /// <summary>A role's level for a device policy: its own for it, else what it has for policies made later. Administrator has all of it.</summary>
+    public static int PolicyLevel(Role r, string policy) => r.Id == Admin ? DevicePolicies.Delete : r.Policies.TryGetValue(policy, out var level) ? level : r.NewPolicies;
+
+    /// <summary>The highest level any of someone's roles has for a device policy. None means it is not theirs to know of.</summary>
+    public int PolicyBest(Who who, string policy)
+    {
+        lock (gate)
+        {
+            return PolicyBest(Mine(Fresh(), who), policy);
+        }
+    }
+
+    private static int PolicyBest(IReadOnlyList<Role> mine, string policy) => mine.Select(r => PolicyLevel(r, policy)).DefaultIfEmpty(DevicePolicies.None).Max();
+
+    /// <summary>The highest level any of someone's roles has for policies made later. At View and edit, they make policies.</summary>
+    public int PolicyNew(Who who)
+    {
+        lock (gate)
+        {
+            return PolicyNew(Mine(Fresh(), who));
+        }
+    }
+
+    private static int PolicyNew(IReadOnlyList<Role> mine) => mine.Select(r => r.Id == Admin ? DevicePolicies.Delete : r.NewPolicies).DefaultIfEmpty(DevicePolicies.None).Max();
+
+    /// <summary>Whether new levels would give a role more than it has for any policy, or for new ones: that needs Confirm it's you.</summary>
+    public bool RaisesPolicies(string id, IReadOnlyDictionary<string, int>? policies, int? newPolicies, IReadOnlyList<DevicePolicy> all)
+    {
+        lock (gate)
+        {
+            if (Fresh().Roles.FirstOrDefault(r => r.Id == id) is not { } role || (policies is null && newPolicies is null))
+            {
+                return false;
+            }
+            var next = new Role { Id = role.Id, Policies = policies is null ? role.Policies : new(policies), NewPolicies = newPolicies ?? role.NewPolicies };
+            return next.NewPolicies > role.NewPolicies || all.Any(p => PolicyLevel(next, p.Id) > PolicyLevel(role, p.Id));
+        }
+    }
+
+    /// <summary>A deleted policy leaves every role.</summary>
+    public void ForgetPolicy(string id)
+    {
+        lock (gate)
+        {
+            var f = Fresh();
+            if (f.Roles.Count(r => r.Policies.Remove(id)) > 0)
             {
                 Save(f);
             }
@@ -414,6 +473,9 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
                 var makers = Mine(f, by);
                 role.Levels = from.Levels.ToDictionary(l => l.Key, l => Math.Min(l.Value, Best(makers, [l.Key])));
                 role.NewGroups = Math.Min(from.NewGroups, makers.Any(r => r.Id == Admin) ? DeviceGroups.Remove : makers.Select(r => r.NewGroups).DefaultIfEmpty(DeviceGroups.None).Max());
+                // And its levels for the device policies, the same way.
+                role.Policies = from.Policies.ToDictionary(l => l.Key, l => Math.Min(l.Value, PolicyBest(makers, l.Key)));
+                role.NewPolicies = Math.Min(from.NewPolicies, PolicyNew(makers));
                 // Its scope comes along, and what the maker's own roles don't cover there is left out.
                 role.Scope = from.Id == Admin ? [] : [.. from.Scope];
                 role.Permissions = [.. (from.Id == Admin ? Permissions.All : (IEnumerable<string>) from.Permissions).Where(can.Contains)
@@ -426,10 +488,12 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         }
     }
 
-    /// <summary>Changes a role's name, description, colour, permissions, default AD scope, tier, and its levels in the groups of computers (levels: every level of its own; groups: the groups there are).
-    /// Administrator can't be changed, nor User's name or tier. A tier can only be set below the changer's own, and a level only up to the changer's own in that group.</summary>
+    /// <summary>Changes a role's name, description, colour, permissions, default AD scope, tier, its levels in the groups of computers (levels: every level of its own; groups: the groups there are)
+    /// and its levels for the device policies (policies: every level of its own; allPolicies: the policies there are).
+    /// Administrator can't be changed, nor User's name or tier. A tier can only be set below the changer's own, and a level only up to the changer's own in that group or for that policy.</summary>
     public string? Change(string id, string? name, string? about, string? color, IReadOnlyCollection<string>? permissions, Who by, IReadOnlyCollection<string>? scope = null, int? tier = null,
-        IReadOnlyDictionary<string, int>? levels = null, int? newGroups = null, IReadOnlyList<DeviceGroup>? groups = null)
+        IReadOnlyDictionary<string, int>? levels = null, int? newGroups = null, IReadOnlyList<DeviceGroup>? groups = null,
+        IReadOnlyDictionary<string, int>? policies = null, int? newPolicies = null, IReadOnlyList<DevicePolicy>? allPolicies = null)
     {
         lock (gate)
         {
@@ -537,6 +601,34 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
                     return "You can set the level for new groups only up to your own roles' level for new groups.";
                 }
                 (role.Levels, role.NewGroups) = (next.Levels, next.NewGroups);
+            }
+            // Nor a level for a device policy above their own for it.
+            if (policies is not null || newPolicies is not null)
+            {
+                var all = allPolicies ?? [];
+                if (policies?.FirstOrDefault(l => all.All(p => p.Id != l.Key) || l.Value is < DevicePolicies.None or > DevicePolicies.Delete) is { Key: not null } bad)
+                {
+                    return all.Any(p => p.Id == bad.Key) ? "Select a level from No access to View, edit and delete." : "One of the device policies no longer exists. Open the role again.";
+                }
+                if (newPolicies is < DevicePolicies.None or > DevicePolicies.Delete)
+                {
+                    return "Select a level from No access to View, edit and delete.";
+                }
+                var next = new Role { Id = role.Id, Policies = policies is null ? new(role.Policies) : new(policies), NewPolicies = newPolicies ?? role.NewPolicies };
+                var makers = Mine(f, by);
+                foreach (var p in all)
+                {
+                    var (was, now) = (PolicyLevel(role, p.Id), PolicyLevel(next, p.Id));
+                    if (was != now && PolicyBest(makers, p.Id) < Math.Max(was, now))
+                    {
+                        return $"You can set a level for {p.Name} only up to your own roles' level for it ({DevicePolicies.LevelNames[PolicyBest(makers, p.Id)]}).";
+                    }
+                }
+                if (next.NewPolicies != role.NewPolicies && PolicyNew(makers) < Math.Max(next.NewPolicies, role.NewPolicies))
+                {
+                    return "You can set the level for new policies only up to your own roles' level for new policies.";
+                }
+                (role.Policies, role.NewPolicies) = (next.Policies, next.NewPolicies);
             }
             role.Permissions = allows;
             role.Scope = places;
@@ -1039,6 +1131,11 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
                 r.Levels = new() { [DeviceGroups.Servers] = DeviceGroups.View, [DeviceGroups.WasTierOne] = r.Tier <= 1 ? DeviceGroups.Remove : DeviceGroups.View, [DeviceGroups.Workstations] = DeviceGroups.Remove };
                 r.NewGroups = DeviceGroups.None;
             }
+        }
+        // v10: device policies. What a policy holds was in the Devices settings, so the roles that change those view and edit every policy, and the ones made later. Deleting one is given by hand.
+        foreach (var r in f.Roles.Where(r => f.Version < 10 && r.Id != Admin && r.Permissions.Contains(Permissions.SeatsSettings)))
+        {
+            r.NewPolicies = DevicePolicies.Edit;
         }
         f.Version = Current;
         return true;

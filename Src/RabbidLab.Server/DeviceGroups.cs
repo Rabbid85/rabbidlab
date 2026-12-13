@@ -359,7 +359,7 @@ public static class GroupsApi
             return Results.Ok(new { id = g.Id });
         });
 
-        app.MapPost("/api/devices/groups/{id}/delete", (string id, HttpContext context, DeviceGroups groups, Clients clients, Roles roles, Workflows workflows, ActivityLog log) =>
+        app.MapPost("/api/devices/groups/{id}/delete", (string id, HttpContext context, DeviceGroups groups, Clients clients, Roles roles, Workflows workflows, DevicePolicies policies, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.SeatsSettings) is { } refused)
             {
@@ -371,9 +371,10 @@ public static class GroupsApi
             {
                 return Results.BadRequest(new { error = problem });
             }
-            // No role or workflow keeps pointing at it. A field or a watched program that was only for it stays, for no computer, and says so.
+            // No role, workflow or device policy keeps pointing at it. A field or a watched program that was only for it stays, for no computer, and says so.
             roles.ForgetGroup(id);
             workflows.ForgetGroup(id);
+            policies.ForgetGroup(id);
 
             log.Record(context, "clients", "group.delete", $"Deleted the group {gone.Name}");
             return Results.Ok();

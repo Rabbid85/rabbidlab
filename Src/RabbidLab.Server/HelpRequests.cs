@@ -3,10 +3,10 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>Ask IT for help settings for computers with the client (help-requests.json). Set in Settings &gt; Help requests.</summary>
+/// <summary>Ask IT for help settings for computers with the client (help-requests.json). Set in Settings &gt; Help requests. Whether a computer's client shows it, and its pictures, are in the computer's device policy.</summary>
 public sealed class HelpSettings
 {
-    /// <summary>Whether the client shows Ask IT for help, and the box with how to reach IT, under Details.</summary>
+    /// <summary>From before device policies: whether every client showed Ask IT for help. Read once, when the policies are made (DevicePolicies.FromSettings).</summary>
     public bool On { get; set; } = true;
 
     /// <summary>How to reach IT, shown to everyone above Ask IT for help. Empty: the box says only Need help?</summary>
@@ -21,14 +21,14 @@ public sealed class HelpSettings
     /// <summary>The subject, with {title}, {computer} and {user} filled in.</summary>
     public string Subject { get; set; } = HelpRequests.DefaultSubject;
 
-    /// <summary>Pictures of the screens: all (every screen, the person can leave any out), ask (only if they tick it), never.</summary>
+    /// <summary>From before device policies: pictures of the screens for every computer. Read once, as On is.</summary>
     public string Pictures { get; set; } = "all";
 
     /// <summary>Whether the computer's details (name, user, IP address, make and model, serial number, Windows) go with it.</summary>
     public bool Details { get; set; } = true;
 }
 
-public sealed record HelpSettingsForm(bool? On, string? Text, List<string>? To, bool? Alert, string? Subject, string? Pictures, bool? Details);
+public sealed record HelpSettingsForm(string? Text, List<string>? To, bool? Alert, string? Subject, bool? Details);
 
 /// <summary>A picture of one screen, as the client sends it: a name and the PNG or JPEG as base64.</summary>
 public sealed record HelpPicture(string? Name, string? Data);
@@ -65,12 +65,8 @@ public sealed class HelpRequests(DataFolder folder, Alerts alerts, Channels chan
         }
     }
 
-    /// <summary>What the client needs to show it: on or off, how to reach IT, and whether it may send pictures.</summary>
-    public object ForClient()
-    {
-        var s = Read();
-        return new { on = s.On, text = s.Text, pictures = s.Pictures };
-    }
+    /// <summary>What the client needs to show it: on or off and whether it may send pictures, as the computer's device policy has them, and how to reach IT.</summary>
+    public object ForClient(DevicePolicy policy) => new { on = policy.Help, text = Read().Text, pictures = policy.Pictures };
 
     /// <summary>The settings for the page, with the notifications there are to pick from.</summary>
     public object View()
@@ -79,7 +75,7 @@ public sealed class HelpRequests(DataFolder folder, Alerts alerts, Channels chan
         var all = channels.Picks().Select(c => new { id = c.Id, name = c.Name, kind = c.Kind, where = c.Where }).ToList();
         return new
         {
-            on = s.On, text = s.Text, to = s.To.Where(channels.Known).ToList(), alert = s.Alert, subject = s.Subject, pictures = s.Pictures, details = s.Details,
+            text = s.Text, to = s.To.Where(channels.Known).ToList(), alert = s.Alert, subject = s.Subject, details = s.Details,
             notifications = all, textLength = TextLength, subjectLength = SubjectLength,
         };
     }
@@ -95,10 +91,6 @@ public sealed class HelpRequests(DataFolder folder, Alerts alerts, Channels chan
         {
             return $"The subject needs some words, {SubjectLength} characters at most.";
         }
-        if (form.Pictures is { } pictures && !PictureModes.Contains(pictures, StringComparer.Ordinal))
-        {
-            return "Pictures of the screens is all, ask or never.";
-        }
         if (form.To is { } to && to.FirstOrDefault(id => !channels.Known(id)) is { } unknown)
         {
             return "That notification is gone. Open Help requests again and pick another.";
@@ -106,23 +98,21 @@ public sealed class HelpRequests(DataFolder folder, Alerts alerts, Channels chan
         lock (file.Gate)
         {
             var s = file.Read();
-            s.On = form.On ?? s.On;
             s.Text = form.Text?.Trim() ?? s.Text;
             s.To = form.To is { } list ? [.. list.Distinct()] : s.To;
             s.Alert = form.Alert ?? s.Alert;
             s.Subject = form.Subject?.Trim() ?? s.Subject;
-            s.Pictures = form.Pictures ?? s.Pictures;
             s.Details = form.Details ?? s.Details;
             file.Save(s);
         }
         return null;
     }
 
-    /// <summary>Forwards a request from a computer. Returns null if sent, otherwise the reason in words for the person who asked. The computer's name comes from Devices, not from the request.</summary>
-    public async Task<string?> Send(Client from, HelpForm form, CancellationToken stop)
+    /// <summary>Forwards a request from a computer, as its device policy lets it. Returns null if sent, otherwise the reason in words for the person who asked. The computer's name comes from Devices, not from the request.</summary>
+    public async Task<string?> Send(Client from, HelpForm form, DevicePolicy policy, CancellationToken stop)
     {
         var s = Read();
-        if (!s.On)
+        if (!policy.Help)
         {
             return "Ask IT for help is turned off. Contact your IT team another way.";
         }
@@ -157,7 +147,7 @@ public sealed class HelpRequests(DataFolder folder, Alerts alerts, Channels chan
                 }
             }
         }
-        var files = s.Pictures == "never" ? [] : Pictures(form.Pictures);
+        var files = policy.Pictures == "never" ? [] : Pictures(form.Pictures);
         if (files.Count > 0)
         {
             facts.Add(("Pictures", files.Count == 1 ? "One screen, attached" : $"{files.Count} screens, attached"));

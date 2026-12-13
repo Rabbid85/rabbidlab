@@ -512,7 +512,7 @@
       case 'cert': return `${r.limit} days before expiry${r.again ? `, then ${r.again === 10080 ? 'once a week' : 'once a day'}` : ''}`;
       case 'space': return `Below ${r.limit}% free${r.again ? `, repeated ${EVERY[r.again]} while low` : ''}`;
       case 'hw': return `Immediately${r.again ? `, repeated ${EVERY[r.again]} while the fault persists` : ''}`;
-      case 'seat': return `No client check-in for ${r.limit} minutes${r.back ? ', with a recovery alert when it checks in again' : ''}`;
+      case 'seat': return `No client check-in for as long as the computer's device policy sets${r.back ? ', with a recovery alert when it checks in again' : ''}`;
       case 'signin': return `${r.limit} failed sign-ins for one account within 10 minutes`;
       default: return x.when;
     }
@@ -881,7 +881,7 @@
       space: () => row('Warn below', 'Default for new drive sensors. Each sensor can override it.', select('limit', [[5, '5% free'], [10, '10% free'], [20, '20% free']], v.limit))
         + row('Reminders', 'Repeat until free space recovers.', select('again', AGAIN, v.again)),
       hw: () => row('Reminders', 'Repeat until the fault is cleared.', select('again', AGAIN, v.again)),
-      seat: () => row('Alert after no check-in for', 'The client is in touch about once a minute.', select('limit', [[5, '5 minutes'], [15, '15 minutes'], [30, '30 minutes'], [60, '1 hour']], v.limit))
+      seat: () => row('Alert after no check-in for', 'Set in each device policy, so servers can alert sooner than workstations and laptops not at all.', '<a class="ds-btn" href="#seats/policies" data-rl-close>Open Device policies</a>')
         + switchRow('back', 'Recovery alert', 'Sent when the computer checks in again, only after an alert was sent.', v.back),
       signin: () => row('Alert after', 'Failed sign-ins for one account within 10 minutes.', select('limit', [[3, '3 failed'], [5, '5 failed'], [10, '10 failed']], v.limit)),
       plain: () => '',
@@ -902,6 +902,8 @@
     if (!k) return;
     editingRule.vals[k] = k === 'back' ? e.target.checked : Number(e.target.value);
   });
+  // A link out of the window (to Device policies, for when a quiet computer is alerted on) closes it on the way.
+  $('rl-rows').addEventListener('click', (e) => { if (e.target.closest('[data-rl-close]')) $('rule-dialog').close(); });
   $('rl-cancel').addEventListener('click', () => $('rule-dialog').close());
   $('rl-save').addEventListener('click', async () => {
     const { key, vals: v } = editingRule;

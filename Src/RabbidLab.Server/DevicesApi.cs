@@ -454,7 +454,7 @@ public static class DevicesApi
                 : Results.BadRequest(new { error = "The workflow did not run. No approved computers that your roles work on match it, or one of its scripts was deleted." });
         });
 
-        app.MapPost("/api/devices/workflows/{id}/delete", (string id, HttpContext context, Workflows workflows, ActivityLog log) =>
+        app.MapPost("/api/devices/workflows/{id}/delete", (string id, HttpContext context, Workflows workflows, DevicePolicies policies, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.Workflows) is { } refused)
             {
@@ -464,6 +464,7 @@ public static class DevicesApi
             {
                 return Results.NotFound(new { error = "That workflow no longer exists." });
             }
+            policies.ForgetWorkflow(id);
             log.Record(context, "clients", "workflow.delete", $"Deleted the workflow {gone.Name}");
             return Results.Ok();
         });
@@ -493,6 +494,9 @@ public static class DevicesApi
         List<string> all = [.. needs.Append(Permissions.Workflows).Distinct()];
         return ([.. groups.All().Where(g => all.All(p => roles.Works(who, p, groups.Chain(g.Id), DeviceGroups.Needs(p)))).Select(g => g.Id)], roles.IsAdmin(who));
     }
+
+    /// <summary>Whether someone's roles let them manage workflows and do every step of this one by hand in each of these groups: what it takes to make it run there (DevicePolicies.cs).</summary>
+    public static bool Reaches(HttpContext context, Workflow w, IEnumerable<string> groups) => Reach(context, Needs(w.Steps)) is var (on, everywhere) && (everywhere || groups.All(on.Contains));
 
     /// <summary>Whether someone's reach takes in every group a workflow runs on.</summary>
     private static bool Covers(HttpContext context, Workflow w, List<string> on, bool everywhere)

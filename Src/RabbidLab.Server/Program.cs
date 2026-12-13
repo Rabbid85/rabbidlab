@@ -101,6 +101,8 @@ builder.Services.AddSingleton<CompanySignIn>();
 builder.Services.AddSingleton<Clients>();
 // The groups computers are in, and each role's level in them (DeviceGroups.cs).
 builder.Services.AddSingleton<DeviceGroups>();
+// The device policy each group uses, and each role's level for it (DevicePolicies.cs).
+builder.Services.AddSingleton<DevicePolicies>();
 builder.Services.AddSingleton<ServerIdentity>();
 builder.Services.AddSingleton<IHereClient, HereClient>();
 
@@ -314,6 +316,7 @@ app.MapPanicApi();
 app.MapMfaApi();
 app.MapClientsApi();
 app.MapGroupsApi();
+app.MapPoliciesApi();
 app.MapToolsApi();
 app.MapFilesApi();
 app.MapRegistryApi();
@@ -364,6 +367,9 @@ atStart.Settle(app.Services.GetRequiredService<Links>().All().Where(l => l.Senso
 
 // Tiers became groups (1.1.539): computers, workflows and watched programs that were set to a tier move to the group it became, once.
 DeviceGroups.FromTiers(app.Services);
+
+// Device policies (1.1.540): the first time, the two starting policies are made as the lab-wide settings were (the uninstall lock, Ask IT for help and its pictures, the time before a quiet computer is alerted on).
+DevicePolicies.FromSettings(app.Services);
 
 // The certificates for added console addresses, checked now and once a day (ConsoleNames.RenewDaily).
 app.Services.GetRequiredService<ConsoleNames>().RenewDaily(app.Logger);

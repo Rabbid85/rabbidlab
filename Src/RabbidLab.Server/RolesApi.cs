@@ -32,6 +32,9 @@ public static class RolesApi
                     // Its own level in each group of computers that has one, and what a group made later starts with (DeviceGroups.cs). Administrator has all of it everywhere.
                     levels = r.Levels,
                     newGroups = r.Id == Roles.Admin ? DeviceGroups.Remove : r.NewGroups,
+                    // Its own level for each device policy that has one, and what a policy made later starts with (DevicePolicies.cs).
+                    policies = r.Policies,
+                    newPolicies = r.Id == Roles.Admin ? DevicePolicies.Delete : r.NewPolicies,
                     permissions = r.Id == Roles.Admin ? [.. Permissions.All] : r.Permissions,
                     scope = r.Scope.Select(d => new { dn = d, path = Place(d) }),
                     mfa = r.Mfa,
@@ -65,14 +68,16 @@ public static class RolesApi
                     username = me.Username, source = me.Source, roles = mine.Select(r => r.Id), tier = mine.Select(r => r.Tier).DefaultIfEmpty(2).Min(), can = roles.Allowed(me).Order(),
                     // The highest level they may set for new groups: their own.
                     newGroups = mine.Any(r => r.Id == Roles.Admin) ? DeviceGroups.Remove : mine.Select(r => r.NewGroups).DefaultIfEmpty(DeviceGroups.None).Max(),
+                    newPolicies = roles.PolicyNew(me),
                 },
             });
         });
 
         // Your own roles: how each reached you, where it counts, until when, and what it allows. Anyone signed in reads their own, and only their own.
-        app.MapGet("/api/me/roles", (HttpContext context, Roles roles, DeviceGroups groups) => Results.Ok(new
+        app.MapGet("/api/me/roles", (HttpContext context, Roles roles, DeviceGroups groups, DevicePolicies policies) => Results.Ok(new
         {
             levels = DeviceGroups.LevelNames,
+            policyLevels = DevicePolicies.LevelNames,
             catalog = Permissions.Shown(),
             scoped = Permissions.Scoped,
             roles = roles.Held(Who.Of(context.User)).Select(h => new
@@ -86,21 +91,24 @@ public static class RolesApi
                 // The groups of computers it has a level in, and the level. None of it for Administrator: every computer.
                 computers = h.Role.Id == Roles.Admin ? null
                     : groups.All().Select(g => new { name = g.Name, inside = g.Parent is not null, level = Roles.LevelIn(h.Role, groups.Chain(g.Id)) }).Where(x => x.level > DeviceGroups.None),
+                // The device policies it has a level for, and the level. None of it for Administrator: every policy.
+                policies = h.Role.Id == Roles.Admin ? null : policies.All().Select(p => new { name = p.Name, level = Roles.PolicyLevel(h.Role, p.Id) }).Where(x => x.level > DevicePolicies.None),
                 scope = h.Role.Scope.Select(d => new { dn = d, path = Place(d) }),
                 through =
  h.Through.Select(m => new { kind = m.Kind, name = m.Name, scope = m.Scope.Select(d => new { dn = d, path = Place(d) }), ends = m.Ends }),
             }),
         }));
 
-        app.MapPost("/api/roles", (RoleForm form, HttpContext context, Roles roles, DeviceGroups groups, Confirmations confirm, ActivityLog log) =>
+        app.MapPost("/api/roles", (RoleForm form, HttpContext context, Roles roles, DeviceGroups groups, DevicePolicies policies, Confirmations confirm, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.AccessRoles) is { } refused)
             {
                 return refused;
             }
-            // A role made with permissions or a level in a group (New role's window) is a grant, so it needs Confirm it's you, as a change that adds them does.
+            // A role made with permissions, a level in a group or a level for a policy (New role's window) is a grant, so it needs Confirm it's you, as a change that adds them does.
             var given = form.Permissions ?? [];
-            var levelled = form.Levels?.Values.Any(l => l > DeviceGroups.None) == true || form.NewGroups > DeviceGroups.None;
+            var levelled = form.Levels?.Values.Any(l => l > DeviceGroups.None) == true || form.NewGroups > DeviceGroups.None
+                || form.Policies?.Values.Any(l => l > DevicePolicies.None) == true || form.NewPolicies > DevicePolicies.None;
             if ((given.Count > 0 || levelled) && confirm.Refuse(context) is { } unconfirmed)
             {
                 return unconfirmed;
@@ -111,8 +119,9 @@ public static class RolesApi
             {
                 return Results.BadRequest(new { error = problem });
             }
-            if ((given.Count > 0 || form.Levels is not null || form.NewGroups is not null)
-                && roles.Change(role.Id, role.Name, role.About, role.Color, given.Count > 0 ? given : null, by, levels: form.Levels, newGroups: form.NewGroups, groups: groups.All()) is { } refusedPermissions)
+            if ((given.Count > 0 || form.Levels is not null || form.NewGroups is not null || form.Policies is not null || form.NewPolicies is not null)
+                && roles.Change(role.Id, role.Name, role.About, role.Color, given.Count > 0 ? given : null, by, levels: form.Levels, newGroups: form.NewGroups, groups: groups.All(),
+                    policies: form.Policies, newPolicies: form.NewPolicies, allPolicies: policies.All()) is { } refusedPermissions)
             {
                 roles.Delete(role.Id, by);
                 return Results.BadRequest(new { error = refusedPermissions });
@@ -121,25 +130,27 @@ public static class RolesApi
             return Results.Ok(new { id = role.Id });
         });
 
-        app.MapPost("/api/roles/{id}", (string id, RoleForm form, HttpContext context, Roles roles, DeviceGroups groups, Confirmations confirm, ActivityLog log) =>
+        app.MapPost("/api/roles/{id}", (string id, RoleForm form, HttpContext context, Roles roles, DeviceGroups groups, DevicePolicies policies, Confirmations confirm, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.AccessRoles) is { } refused)
             {
                 return refused;
             }
             var before = roles.Find(id);
-            // Granting more (permissions, a higher tier, or a higher level in a group of computers) needs Confirm it's you. A rename, a colour or removing something doesn't.
+            // Granting more (permissions, a higher tier, or a higher level in a group of computers or for a device policy) needs Confirm it's you. A rename, a colour or removing something doesn't.
             var all = groups.All();
-            if (before is not null && ((form.Permissions ?? []).Except(before.Permissions).Any() || form.Tier < before.Tier || roles.Raises(id, form.Levels, form.NewGroups, all)) && confirm.Refuse(context) is { } unconfirmed)
+            var every = policies.All();
+            if (before is not null && ((form.Permissions ?? []).Except(before.Permissions).Any() || form.Tier < before.Tier || roles.Raises(id, form.Levels, form.NewGroups, all)
+                || roles.RaisesPolicies(id, form.Policies, form.NewPolicies, every)) && confirm.Refuse(context) is { } unconfirmed)
             {
                 return unconfirmed;
             }
-            if (roles.Change(id, form.Name, form.About, form.Color, form.Permissions, Who.Of(context.User), form.Scope, form.Tier, form.Levels, form.NewGroups, all) is { } problem)
+            if (roles.Change(id, form.Name, form.About, form.Color, form.Permissions, Who.Of(context.User), form.Scope, form.Tier, form.Levels, form.NewGroups, all, form.Policies, form.NewPolicies, every) is { } problem)
             {
                 return Results.BadRequest(new { error = problem });
             }
             var after = roles.Find(id) ?? before!;
-            log.Record(context, "access", "role.change", $"Changed the role {after.Name}", detail: Changes(before!, after, all));
+            log.Record(context, "access", "role.change", $"Changed the role {after.Name}", detail: Changes(before!, after, all, every));
             return Results.Ok();
         });
 
@@ -368,9 +379,20 @@ public static class RolesApi
     }
 
     /// <summary>What changed about a role, in words, for the activity log.</summary>
-    private static string? Changes(Role before, Role after, IReadOnlyList<DeviceGroup> groups)
+    private static string? Changes(Role before, Role after, IReadOnlyList<DeviceGroup> groups, IReadOnlyList<DevicePolicy> policies)
     {
         List<string> said = [];
+        // Its level for each device policy where that is different now.
+        var levelled = policies.Select(p => (p.Name, Was: Roles.PolicyLevel(before, p.Id), Now: Roles.PolicyLevel(after, p.Id))).Where(x => x.Was != x.Now)
+            .Select(x => $"{x.Name} from {DevicePolicies.LevelNames[x.Was]} to {DevicePolicies.LevelNames[x.Now]}").ToList();
+        if (before.NewPolicies != after.NewPolicies)
+        {
+            levelled.Add($"new policies from {DevicePolicies.LevelNames[before.NewPolicies]} to {DevicePolicies.LevelNames[after.NewPolicies]}");
+        }
+        if (levelled.Count > 0)
+        {
+            said.Add($"Device policies: {string.Join("; ", levelled)}.");
+        }
         // Its level in each group of computers where that is different now, a group that follows another one included.
         List<string> Chain(string id) => [.. groups.Where(g => g.Id == id).SelectMany(g => g.Parent is null ? [g.Id] : new[] { g.Id, g.Parent })];
         var moved = groups.Select(g => (g.Name, Was: Roles.LevelIn(before, Chain(g.Id)), Now: Roles.LevelIn(after, Chain(g.Id)))).Where(x => x.Was != x.Now)
@@ -415,7 +437,7 @@ public static class RolesApi
 }
 
 public sealed record RoleForm(string? Name, string? About, string? Color, string? Copy = null, List<string>? Permissions = null, List<string>? Scope = null, int? Tier = null,
-    Dictionary<string, int>? Levels = null, int? NewGroups = null);
+    Dictionary<string, int>? Levels = null, int? NewGroups = null, Dictionary<string, int>? Policies = null, int? NewPolicies = null);
 
 /// <summary>An assignment: who, and for giving or changing it, where (OUs, none for everywhere), until when, and why.</summary>
 public sealed record MemberForm(string? Kind, string? Name, string? Display = null, List<string>? Scope = null, DateTime? Ends = null, string? Reason = null);

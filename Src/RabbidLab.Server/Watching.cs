@@ -343,15 +343,17 @@ public sealed partial class Watching
     /// <summary>The computers a program is watched on, in words.</summary>
     public string Where(WatchedProgram p) => p.Group is null ? "all computers" : groups.Find(p.Group) is { } g ? $"computers in {g.Name}" : "computers in a group that was deleted";
 
-    /// <summary>What a computer's client looks for: enabled programs that reach its group, plus a stamp that changes when any of that does, so the client only reconfigures then.</summary>
-    public object ForClient(Client c)
+    /// <summary>What a computer's client looks for: enabled programs that reach its group, plus a stamp that changes when any of that does, so the client only reconfigures then.
+    /// mode is what its device policy says of watched programs: end them as each is set to, only report them (nothing is ended and no network is blocked), or do not look.</summary>
+    public object ForClient(Client c, string mode)
     {
-        var mine = All().Where(p => p.On && (p.Group is null || groups.Holds(p.Group, c)))
+        var acts = mode == DevicePolicies.WatchEnd;
+        var mine = All().Where(p => mode != DevicePolicies.WatchOff && p.On && (p.Group is null || groups.Holds(p.Group, c)))
             .Select(p => new
             {
-                id = p.Id, name = p.Name, start = p.Start, install = p.Install, arrive = p.Arrive, end = p.End,
+                id = p.Id, name = p.Name, start = p.Start, install = p.Install, arrive = p.Arrive, end = acts && p.End,
                 // Never block this server's own computer: nothing could reach Rabbid Lab to unblock it. (A DC's client skips itself.)
-                block = p.Block && !NetBlocks.ThisServer(c) && NetBlocks.Can(c),
+                block = acts && p.Block && !NetBlocks.ThisServer(c) && NetBlocks.Can(c),
                 matches = p.Matches.Select(m => new { by = m.By, value = m.Value }).ToList(),
             }).ToList();
         var stamp = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(mine))))[..16];

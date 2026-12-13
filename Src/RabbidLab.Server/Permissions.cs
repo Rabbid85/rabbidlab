@@ -119,7 +119,7 @@ public static class Permissions
             new(SeatsDecommission, "Decommission computers", "Take a computer out of use: its client is uninstalled, and it is kept under Decommissioned with its history until it is recommissioned or removed."),
             new(SeatsRemove, "Remove computers", "Remove a computer and everything kept about it from Devices. Its client must be approved again."),
             new(SeatsAdd, "Add computers", "Access the client installer, the Connect link and the Group Policy template."),
-            new(SeatsSettings, "Change client settings", "Whether new computers require approval, and the groups computers are in: make, rename and delete them."),
+            new(SeatsSettings, "Change client settings", "Whether new computers require approval, and the groups computers are in: make, rename and delete them. What reaches the computers of a group is in its device policy, which a role has a level for."),
             new(SeatsFields, "Change fields on computers", "Type or change the value of a field on a computer, such as its asset tag or location."),
             new(SeatsFieldsSecret, "See secret fields", "Show the value of a secret field, such as a BIOS password. Each time is recorded in the activity log."),
             new(SeatsFieldsManage, "Manage fields", "Make, change and delete the fields themselves, in Settings, Devices."),

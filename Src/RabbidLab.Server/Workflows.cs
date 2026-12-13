@@ -62,7 +62,7 @@ public sealed class WorkflowsFile
 public sealed record WorkflowForm(string? Id, string? Name, bool On, string? When, List<int>? Days, string? Time, int? Below, string? If, string? IfText, List<WorkflowStep>? Steps);
 
 /// <summary>Workflows (workflows.json). One starts on a trigger (approved, back online, updates missing, restart needed, C: low) or on a schedule. Its steps are queued as one job (DeviceJobs) and stop at the first failure.</summary>
-public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, DeviceJobs jobs, Clients clients, ActivityLog log, DeviceGroups groups)
+public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, DeviceJobs jobs, Clients clients, ActivityLog log, DeviceGroups groups, DevicePolicies policies)
 {
     public const string Approved = "approved";
     public const string Schedule = "schedule";
@@ -263,8 +263,18 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
         }
     }
 
-    /// <summary>Whether a workflow is for this computer: one in a group it runs on, that its condition takes in.</summary>
-    public bool Fits(Workflow w, Client c) => (w.Groups is null || w.Groups.Contains(groups.Of(c))) && w.If switch
+    /// <summary>A workflow's steps in words, for a list that only names it.</summary>
+    public IReadOnlyList<string> StepWords(Workflow w) => [.. w.Steps.Select(s => s.Kind switch
+    {
+        RunScript => $"Run script: {scripts.Find(s.Script)?.Name ?? "(deleted script)"}",
+        InstallApp => $"Install {apps.Find(s.App)?.Name ?? "(deleted app)"}",
+        InstallUpdates => "Install missing Windows updates",
+        Restart => "Restart",
+        _ => "Restart if a restart is pending",
+    })];
+
+    /// <summary>Whether a workflow is for this computer: one in a group it runs on, whose device policy has it ticked, that its condition takes in.</summary>
+    public bool Fits(Workflow w, Client c) => (w.Groups is null || w.Groups.Contains(groups.Of(c))) && !policies.For(c).NoWorkflows.Contains(w.Id) && w.If switch
     {
         NameLike => Regex.IsMatch(c.Computer, "^" + Regex.Escape(w.IfText ?? "").Replace(@"\*", ".*").Replace(@"\?", ".") + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)),
         WindowsHas => (c.Os ?? "").Contains(w.IfText ?? "", StringComparison.OrdinalIgnoreCase),

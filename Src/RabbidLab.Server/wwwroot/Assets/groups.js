@@ -144,7 +144,7 @@
     if (!g) return '';
     const said = `${c.computer} is in ${g.name}${g.parent ? `, inside ${name(g.parent)}` : ''}. `
       + (hand(c) ? `${c.groupBy} put it there${c.groupWhy ? `: ${c.groupWhy}` : ''}. By itself it would be in ${name(c.groupAuto)}.` : `It got there by itself${g.rule ? `: ${g.rule.charAt(0).toLowerCase()}${g.rule.slice(1)}` : ''}.`);
-    return section('Group', `<p class="dw-how">${esc(said)}</p>${rolesList(g)}`
+    return section('Group', `<p class="dw-how">${esc(said)}</p>${D.hooks.groupNote?.(c) || ''}${rolesList(g)}`
       + (moves(c) ? `<div class="grp-acts"><button type="button" class="small" data-grp-change>${svg('folder')}Change group…</button></div>`
         : has('seats.groups') ? '<p class="dw-how">Your roles\' level in this group does not reach moving it.</p>' : ''),
     `<span class="seat-lock"${hand(c) ? ` data-tip="${esc(whoWhy(c))}"` : ''}>${hand(c) ? `Set by ${esc(c.groupBy)}` : 'Set by itself'}</span>`);
@@ -184,7 +184,9 @@
     const inside = all().filter((x) => x.parent === g.id);
     R.panel.body.innerHTML = head('folder', g.name, g.parent ? `Inside ${name(g.parent)}` : 'Group')
       + (data?.canManage ? `<div class="dw-bar">${g.parent ? '' : qa('data-grp-inside', 'plus', 'New group inside it')}${qa('data-grp-rename', 'edit', 'Rename')}${empty(g) ? qa('data-grp-delete', 'trash', 'Delete') : ''}</div>` : '')
-      + strip([['Computers', String(g.computers)], ['Inside', esc(g.parent ? name(g.parent) : 'Nothing')], ['By itself', g.rule ? 'Yes' : 'No'], ...(inside.length ? [['Groups inside', String(inside.length)]] : [])])
+      + strip([['Computers', String(g.computers)], ['Inside', esc(g.parent ? name(g.parent) : 'Nothing')], ['By itself', g.rule ? 'Yes' : 'No'], ...(inside.length ? [['Groups inside', String(inside.length)]] : []),
+        // The device policy its computers get (policies.js).
+        ...(R.policies?.of(g.id) ? [['Device policy', esc(R.policies.of(g.id))]] : [])])
       + section('A computer goes in by itself when', `<p class="dw-how">${esc(g.rule ? `${g.rule}. Anyone with Change computer groups can still move it by hand.` : 'Never. Someone puts it here from Devices, with Change group.')}</p>`)
       + section('Roles', `${rolesList(g)}<p class="dw-how">${esc(g.parent ? `A role has the level it has in ${name(g.parent)} here, until it is given its own in Roles and people.` : 'A level is set on the role, in Roles and people, under Device access.')}</p>`)
       + (g.by ? section('Made', `<p class="dw-how">${esc(`By ${g.by}${g.made ? `, ${R.day(g.made)}` : ''}.`)}</p>`) : '');

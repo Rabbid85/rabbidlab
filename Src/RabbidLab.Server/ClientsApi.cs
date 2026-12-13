@@ -60,7 +60,7 @@ public static class ClientsApi
             return Results.Ok(new { modulus, exponent, tls, sig = identity.Sign(nonce, tls) });
         });
 
-        app.MapPost("/api/clients/checkin", (CheckInForm form, HttpContext context, Clients clients, ActivityLog log, Workflows workflows, ServerIdentity identity, SettingsStore settings, HelpRequests help, Inventories inventories, DeviceActivity activity, Watching watching, IConfiguration config) =>
+        app.MapPost("/api/clients/checkin", (CheckInForm form, HttpContext context, Clients clients, ActivityLog log, Workflows workflows, ServerIdentity identity, SettingsStore settings, HelpRequests help, Inventories inventories, DeviceActivity activity, Watching watching, DevicePolicies policies, IConfiguration config) =>
         {
             // Away until now: its client had stopped, or it hadn't checked in for a while.
             var before = Credentials(context) is (var asking, _) && clients.Find(asking) is { Approved: not null } known
@@ -76,8 +76,9 @@ public static class ClientsApi
                     activity.Note(leaving.Id, DeviceActivity.Link, "Client told to uninstall", "The computer was decommissioned.");
                 }
                 var (m, e) = identity.Public();
-                return Results.Ok(new { approved = false, version = Product.Version, uninstall = true, code = leaving.CodeCheck, unlockAfterDays = clients.UnlockAfterDays, identity = new { modulus = m, exponent = e },
-                    tls = ClientFiles.KeyFingerprint(config), lab = Lab(settings.Current), help = help.ForClient() });
+                var last = policies.For(leaving);
+                return Results.Ok(new { approved = false, version = Product.Version, uninstall = true, code = leaving.CodeCheck, unlockAfterDays = last.Unlock, identity = new { modulus = m, exponent = e },
+                    tls = ClientFiles.KeyFingerprint(config), lab = Lab(settings.Current), help = help.ForClient(last) });
             }
             if (Credentials(context) is not (var id, var secret)
                 || clients.CheckIn(id, secret, form.Computer, form.Os, form.Version, form.User, ActivityLog.Address(context), form.Code, used, out var usedNow, out var renamed) is not { } c)
@@ -122,6 +123,8 @@ public static class ClientsApi
                 NetBlocks.CheckedIn(c, form, clients, log, activity, ActivityLog.Address(context));
             }
             var (block, blockWhy) = NetBlocks.Wanted(clients.Find(c.Id));
+            // What its group's device policy sets for it (DevicePolicies.cs): the uninstall lock, Ask IT for help, and what its client does about watched programs.
+            var policy = policies.For(clients.Find(c.Id) ?? c);
             // The identity's public half, which the client keeps while it trusts this server (ServerIdentity).
             var (modulus, exponent) = identity.Public();
             return Results.Ok(new
@@ -132,16 +135,16 @@ public static class ClientsApi
                 removalUntil = clients.RemovalUntil(c)?.ToString("o"),
                 uninstall = clients.TakeUninstall(c.Id),
                 code = c.CodeCheck,
-                unlockAfterDays = clients.UnlockAfterDays,
+                unlockAfterDays = policy.Unlock,
                 identity = new { modulus, exponent },
                 // This server's own key: a client joined without a fingerprint pins it when it is the key it saw, not a proxy's.
                 tls = ClientFiles.KeyFingerprint(config),
                 // The lab's name, accent and icon (Settings > Appearance) for the client window. The icon goes by hash; the client fetches lab-icon when it changes.
                 lab = Lab(settings.Current),
                 // Ask IT for help: on or off, how to reach IT, pictures of the screens (HelpRequests).
-                help = help.ForClient(),
+                help = help.ForClient(policy),
                 // The watch list for this client, with a stamp that changes when the list does (Watching).
-                watch = c.Approved is null ? null : watching.ForClient(c),
+                watch = c.Approved is null ? null : watching.ForClient(c, policy.Watch),
                 block, blockWhy,
             });
         });
@@ -151,13 +154,13 @@ public static class ClientsApi
             Caller(context, clients) is null ? Unknown() : Results.Ok(new { icon = settings.Current.LabIcon }));
 
         // Ask IT for help from an approved computer (HelpRequests): forwarded to the chosen notifications.
-        app.MapPost("/api/clients/help", async (HelpForm form, HttpContext context, Clients clients, HelpRequests help, ActivityLog log, DeviceActivity activity, CancellationToken stop) =>
+        app.MapPost("/api/clients/help", async (HelpForm form, HttpContext context, Clients clients, HelpRequests help, DevicePolicies policies, ActivityLog log, DeviceActivity activity, CancellationToken stop) =>
         {
             if (Caller(context, clients) is not { Approved: not null } c)
             {
                 return Unknown();
             }
-            var problem = await help.Send(c, form, stop);
+            var problem = await help.Send(c, form, policies.For(c), stop);
             var title = (form.Title ?? "").Trim();
             log.Record($"The client on {c.Computer}", ActivityLog.Address(context), "clients", "client.help",
                 $"Help request from {c.Computer}: {(title.Length > 60 ? title[..60] + "…" : title)}", problem is null ? "ok" : "failed", problem);
@@ -248,7 +251,7 @@ public static class ClientsApi
         });
 
         // Computers that wait to be let in, and the ones turned away, are only for people who may see new computers. A computer in a group where their roles have no level is not listed at all.
-        app.MapGet("/api/clients", (HttpContext context, Clients clients, Inventories inventories, DeviceGroups groups) =>
+        app.MapGet("/api/clients", (HttpContext context, Clients clients, Inventories inventories, DeviceGroups groups, DevicePolicies policies) =>
             Access.Can(context, Permissions.SeatsView) ? Results.Ok(clients.All().Where(c => DeviceGroups.Can(context, c.Approved is not null ? Permissions.SeatsView : Permissions.SeatsNew, c)).Select(c => new
             {
                 id = c.Id,
@@ -271,6 +274,8 @@ public static class ClientsApi
                 // Its group, the one it would have by itself, and who put it there when someone did (DeviceGroups.cs).
                 group = groups.Of(c),
                 groupAuto = DeviceGroups.Auto(c),
+                // The device policy it gets from its group (DevicePolicies.cs). Its name is shown to whoever may see that policy.
+                policy = policies.For(c).Id,
                 groupBy = c.Group is null ? null : c.GroupBy,
                 groupAt = c.Group is null ? null : c.GroupAt,
                 groupWhy = c.Group is null ? null : c.GroupWhy,
@@ -637,7 +642,6 @@ public static class ClientsApi
             return Results.Ok(new
             {
                 approve = clients.Waits,
-                unlockAfterDays = clients.UnlockAfterDays,
                 fingerprint = ClientFiles.KeyFingerprint(config),
                 msi = File.Exists(ClientFiles.Msi),
                 policy = File.Exists(ClientFiles.Policy),
@@ -701,16 +705,10 @@ public static class ClientsApi
             {
                 return refused;
             }
-            // Each switch sends its own setting, so the other stays as it is.
             if (form.Approve is { } approve)
             {
                 clients.SetApprove(approve);
                 log.Record(context, "clients", "client.settings", approve ? "Enabled approval for new computers" : "Disabled approval for new computers");
-            }
-            if (form.UnlockAfterDays is { } days)
-            {
-                clients.SetUnlockAfter(days);
-                log.Record(context, "clients", "client.settings", days > 0 ? $"Set the uninstall lock to release after {days} days offline" : "Set the uninstall lock to never release for offline computers");
             }
             return Results.Ok();
         });
@@ -828,7 +826,7 @@ public sealed record VouchForm(string? Nonce);
 public sealed record CheckInForm(string? Computer, string? Os, string? Version, string? User, string? Code = null, string? CodeUsed = null, List<ProblemForm>? Problems = null, List<DeviceDisk>? Disks = null,
     bool? Blocked = null, string? BlockedSince = null, string? BlockedWhy = null, string? Opened = null, string? OpenedAt = null, bool? Dc = null, bool? Laptop = null);
 
-public sealed record ClientSettingsForm(bool? Approve = null, int? UnlockAfterDays = null);
+public sealed record ClientSettingsForm(bool? Approve = null);
 
 /// <summary>Allow uninstalling the client for an hour (Allow), lock it again, or have the client uninstall itself (Now).</summary>
 public sealed record RemovalForm(bool Allow, bool Now);

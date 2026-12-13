@@ -1,4 +1,5 @@
-// Settings > Help requests (HelpRequests.cs): Ask IT for help in the client. Whether it shows, how to reach IT, where a request goes (chips, plus Add), Alert history, the subject, what is sent, a preview of the email, and a test. Each change saves at once.
+// Settings > Help requests (HelpRequests.cs): Ask IT for help in the client. How to reach IT, where a request goes (chips, plus Add), Alert history, the subject, what is sent, a preview of the email, and a test. Each change saves at once.
+// Whether a computer's client shows it, and its pictures of the screens, are in the computer's device policy (policies.js).
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has: can } = R;
@@ -14,12 +15,10 @@
       || '<span class="hr-none">Nowhere yet: add where requests go.</span>';
   };
   const draw = () => {
-    $('hr-on').checked = s.on; $('hr-on-label').textContent = s.on ? 'On' : 'Off';
     $('hr-alert').checked = s.alert; $('hr-alert-label').textContent = s.alert ? 'On' : 'Off';
     $('hr-details').checked = s.details; $('hr-details-label').textContent = s.details ? 'On' : 'Off';
     if (document.activeElement !== $('hr-text')) $('hr-text').value = s.text || '';
     if (document.activeElement !== $('hr-subject')) $('hr-subject').value = s.subject || '';
-    $('hr-pictures').value = s.pictures;
     drawChips();
   };
   const load = async () => {
@@ -46,8 +45,7 @@
 
   const ready = () => {
     if (!$('hr-page')) return;
-    [['hr-on', 'on'], ['hr-alert', 'alert'], ['hr-details', 'details']].forEach(([id, key]) => $(id).addEventListener('change', () => save({ [key]: $(id).checked })));
-    $('hr-pictures').addEventListener('change', () => save({ pictures: $('hr-pictures').value }));
+    [['hr-alert', 'alert'], ['hr-details', 'details']].forEach(([id, key]) => $(id).addEventListener('change', () => save({ [key]: $(id).checked })));
     $('hr-text').addEventListener('change', () => save({ text: $('hr-text').value }, 'How to reach IT saved.'));
     $('hr-subject').addEventListener('change', () => save({ subject: $('hr-subject').value }, 'Subject saved.'));
     // Add: the notifications not picked yet, and New notification, which opens Notifications.
@@ -85,17 +83,17 @@
         R.doing(b);
       }
     });
-    // Email preview: from the lab, subject filled in, who and which computer, their text, the details, two screens.
+    // Email preview: from the lab, subject filled in, who and which computer, their text, the details, and two screens as a computer whose device policy sends pictures attaches them.
     $('hr-preview').addEventListener('click', () => {
       const app = R.app();
       const to = s.to.map((id) => note(id)).filter((n) => n?.kind === 'email').map((n) => n.where).join(', ') || 'Your help desk';
       const subject = (s.subject || 'Help request: {title} on {computer}').replace('{title}', "The printer won't print").replace('{computer}', 'DESKTOP-4F7K2Q').replace('{user}', 'CONTOSO\\jsmith');
       const facts = [['Title', "The printer won't print"], ['Asked by', 'CONTOSO\\jsmith'], ['Computer', 'DESKTOP-4F7K2Q'], ['What they wrote', "It says it's printing but nothing comes out."]]
         .concat(s.details ? [['Signed-in user', 'CONTOSO\\jsmith'], ['IP address', '192.168.1.42'], ['Make and model', 'Dell Latitude 7440'], ['Serial number', '7HX2QK3'], ['Windows', 'Windows 11 Pro 24H2, build 26300'], ['Client version', '1.1.405']] : [])
-        .concat(s.pictures !== 'never' ? [['Pictures', '2 screens, attached']] : []);
+        .concat([['Pictures', '2 screens, attached']]);
       $('hr-mail').innerHTML = `<dl class="hr-mhead"><dt>From</dt><dd>${esc(app)}</dd><dt>To</dt><dd>${esc(to)}</dd><dt>Subject</dt><dd><b>${esc(subject)}</b></dd></dl>`
         + `<dl class="hr-facts">${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`
-        + (s.pictures !== 'never' ? `<div class="hr-atts">${['Screen 1.png', 'Screen 2.png'].map((n, i) => `<span class="hr-att"><i class="hr-thumb s${i + 1}"><b></b></i><span><b>${n}</b><small>Attached</small></span></span>`).join('')}</div>` : '');
+        + `<div class="hr-atts">${['Screen 1.png', 'Screen 2.png'].map((n, i) => `<span class="hr-att"><i class="hr-thumb s${i + 1}"><b></b></i><span><b>${n}</b><small>Attached</small></span></span>`).join('')}</div>`;
       $('hr-dialog').showModal();
     });
     $('hr-dialog-close').addEventListener('click', () => $('hr-dialog').close());
