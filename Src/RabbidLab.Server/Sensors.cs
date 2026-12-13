@@ -167,6 +167,9 @@ public sealed class SensorsFile
 /// <summary>One check: when, and the reply time in milliseconds, or -1 for none.</summary>
 public sealed record Sample(DateTime At, int Ms);
 
+/// <summary>A number one of a sensor's parts reported at a check, such as 41 for its temperature.</summary>
+public sealed record Reading(DateTime At, double Value);
+
 /// <summary>An hour's checks counted, for the uptime figures.</summary>
 public sealed class HourCount
 {
@@ -205,6 +208,9 @@ public sealed class SensorState
     /// <summary>When it last came back from down: what depends on it waits until its own next check.</summary>
     public DateTime? Back { get; set; }
     public List<Sample> Recent { get; set; } = [];
+
+    /// <summary>The numbers its parts reported over the last hour, by part, for the Charts view (Sensors.Number).</summary>
+    public Dictionary<string, List<Reading>> Series { get; set; } = [];
     public List<HourCount> Hours { get; set; } = [];
     public List<SensorEvent> Events { get; set; } = [];
 }
@@ -794,8 +800,20 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
         parts = st.Parts,
         @checked = st.Checked,
         recent = st.Recent.Select(x => x.Ms).ToList(),
+        series = st.Series.ToDictionary(x => x.Key, x => x.Value.Select(r => r.Value).ToList()),
         up7 = Uptime(st, 168),
     };
+
+    /// <summary>The number in what a part says, for the ones worth a chart: the highest temperature, the least free space, the battery's charge. Null for a part that only says words.</summary>
+    public static double? Number(string key, string? now)
+    {
+        var found = (key switch { "temps" => Degrees, "space" => Free, "battery" => Percent, _ => null })?.Matches(now ?? "").Select(m => double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        return found is not { Count: > 0 } ? null : key == "space" ? found.Min() : found.Max();
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex Degrees = new(@"(-?\d+(?:\.\d+)?) °C", System.Text.RegularExpressions.RegexOptions.Compiled);
+    private static readonly System.Text.RegularExpressions.Regex Free = new(@"(\d+(?:\.\d+)?) % free", System.Text.RegularExpressions.RegexOptions.Compiled);
+    private static readonly System.Text.RegularExpressions.Regex Percent = new(@"(\d+(?:\.\d+)?) %", System.Text.RegularExpressions.RegexOptions.Compiled);
 
     /// <summary>The sensors as they are saved.</summary>
     public IReadOnlyList<Sensor> All()
@@ -1648,6 +1666,30 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
             {
                 st.Recent.RemoveRange(0, st.Recent.Count - 120);
             }
+            // The numbers its parts brought, kept as long as the reply times. A drive on a computer says its free space in the note.
+            if (result.Ok)
+            {
+                foreach (var (key, value) in (result.Parts ?? []).Where(p => s.Watch is null || s.Watch.Contains(p.Key)).Select(p => (p.Key, Number(p.Key, p.Now))).Append(("space", s.Kind == "disk" ? Number("space", result.Note) : null)))
+                {
+                    if (value is { } number)
+                    {
+                        (st.Series.TryGetValue(key, out var kept) ? kept : st.Series[key] = []).Add(new Reading(now, number));
+                    }
+                }
+            }
+            foreach (var (key, kept) in st.Series.ToList())
+            {
+                kept.RemoveAll(x => (now - x.At).TotalMinutes > 60);
+                if (kept.Count > 120)
+                {
+                    kept.RemoveRange(0, kept.Count - 120);
+                }
+                if (kept.Count == 0)
+                {
+                    st.Series.Remove(key);
+                }
+            }
+
             var hour = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0, DateTimeKind.Utc);
             if (st.Hours.Count == 0 || st.Hours[^1].At != hour)
             {

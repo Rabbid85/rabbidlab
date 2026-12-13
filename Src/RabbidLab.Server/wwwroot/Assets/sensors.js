@@ -19,7 +19,11 @@
   let timer = null;
 
   const store = (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing: it lasts until the page closes */ } };
-  let view = stored('rabbidlab.sensors.view') === 'grid' ? 'grid' : 'cards';
+  // The views in the View drop-down (viewmenu.js): key, name, icon, and a line about it.
+  const VIEWS = [['cards', 'Tiles', 'view-tiles', 'A card each, with its readings.'], ['grid', 'Rows', 'view-rows', 'A list with columns to sort.'],
+    ['map', 'Map', 'view-icons', 'A hexagon each, coloured by what you pick.'], ['charts', 'Charts', 'activity', 'Each one over the last hour.']];
+  let view = VIEWS.some(([k]) => k === stored('rabbidlab.sensors.view')) ? stored('rabbidlab.sensors.view') : 'cards';
+  let colour = stored('rabbidlab.sensors.colour') || 'state'; // what the map is coloured by
 
   // --- Wording ---
 
@@ -50,6 +54,7 @@
     R.paint(root);
     root.querySelectorAll('[data-top]').forEach((el) => { el.style.top = `${el.dataset.top}%`; });
     root.querySelectorAll('[data-pct]').forEach((el) => { el.style.width = `${el.dataset.pct}%`; });
+    root.querySelectorAll('[data-heat]').forEach((el) => el.style.setProperty('--heat', el.dataset.heat));
   };
 
   // The icon of the link a sensor watches, by sensor id. Read from Links when the sensors change and every few minutes.
@@ -253,6 +258,81 @@
     + `<span class="sn-main"><span class="sn-title"><b>${esc(s.name)}</b>${TAG[s.status] ? `<em>${TAG[s.status]}</em>` : ''}</span>`
     + `<small>${esc(said(s))}</small><span class="sn-foot">${foot(s)}</span></span></button></div>`;
 
+  // --- Map: a hexagon each, in its group, coloured by its state or by one of the numbers sensors report ---
+
+  const latest = (s, key) => s.series?.[key]?.at(-1) ?? null;
+  // What the map can be coloured by besides state: key, name, a sensor's number for it (null when it does not report one), how hot that is from 0 to 100, how it reads, and the two ends of its scale.
+  const COLOURS = [
+    ['ms', 'Response time', (s) => (TIMED.includes(s.kind) && s.ms != null ? s.ms : null), (n) => Math.min(100, (Math.log10(n + 1) / 3) * 100), (n) => ms(n), 'Fast', 'Slow'],
+    ['temps', 'Temperature', (s) => latest(s, 'temps'), (n) => Math.max(0, Math.min(100, ((n - 20) / 60) * 100)), (n) => `${Math.round(n)} °C`, 'Cool', 'Hot'],
+    ['space', 'Free space', (s) => latest(s, 'space'), (n) => 100 - n, (n) => `${Math.round(n)}% free`, 'Most free', 'Least free'],
+    ['battery', 'Battery', (s) => latest(s, 'battery'), (n) => 100 - n, (n) => `${Math.round(n)}%`, 'Full', 'Empty'],
+  ];
+  const heat = (n) => `hsl(${Math.round(140 - n * 1.35)} 62% ${Math.round(34 + n * 0.08)}%)`;
+  const hex = (s, by) => {
+    const c = COLOURS.find(([k]) => k === by);
+    const n = c && ['up', 'warn'].includes(s.status) ? c[2](s) : null;
+    const says = !c ? WORD[s.status] : n != null ? c[4](n) : ['up', 'warn'].includes(s.status) ? 'Not reported' : 'No reading';
+    return `<button type="button" class="sn-hex ${!c ? `s-${s.status}` : n == null ? 'none' : 'heat'}" data-open="${esc(s.id)}"${n == null ? '' : ` data-heat="${heat(c[3](n))}"`} data-tip="${esc(s.name)}">`
+      + `<span><b>${esc(s.name)}</b><small>${esc(says)}</small></span></button>`;
+  };
+  // Colour by, over the map: State, then each number at least one sensor reports. Drawn again only when it changes, so the open list is not shut by a refresh.
+  let mapBar = '';
+  const drawMapBar = () => {
+    const el = $('sn-mapbar');
+    el.hidden = view !== 'map' || !sensors.length;
+    if (el.hidden) return;
+    const has = COLOURS.filter(([, , of]) => sensors.some((s) => of(s) != null));
+    const c = has.find(([k]) => k === colour);
+    if (!c) colour = 'state';
+    const html = `<label for="sn-colour">Colour by</label><select id="sn-colour"><option value="state">State</option>${has.map(([k, name]) => `<option value="${k}"${k === colour ? ' selected' : ''}>${name}</option>`).join('')}</select>`
+      + `<span class="sn-legend">${c ? `${c[5]}<i class="ramp"></i>${c[6]}<i class="none"></i>Not reported` : '<i class="s-up"></i>Up<i class="s-warn"></i>Warning<i class="s-down"></i>Down<i class="none"></i>Paused or pending'}</span>`;
+    if (html !== mapBar) el.innerHTML = mapBar = html;
+  };
+
+  // --- Charts: each sensor a row of small charts over the last hour: its reply time, and each number its parts report ---
+
+  const CHARTED = [['temps', 'Temperature', (n) => `${Math.round(n)} °C`], ['space', 'Free space', (n) => `${Math.round(n)}%`], ['battery', 'Battery', (n) => `${Math.round(n)}%`]];
+  // One chart: what it is, what it is now, and its line over a filled area. A check with no reading leaves a gap.
+  const area = (label, now, points, level) => {
+    // Drawn between a little under its lowest and a little over its highest, so a reading that barely moves still shows which way.
+    const got = points.filter((n) => n != null);
+    const [low, high] = [Math.min(...got), Math.max(...got)];
+    const pad = (high - low) * 0.6 || high * 0.1 || 1;
+    const [bottom, top] = [Math.max(0, low - pad), high + pad];
+    const step = 160 / Math.max(points.length - 1, 1);
+    const runs = [[]];
+    points.forEach((n, i) => (n == null ? runs.push([]) : runs.at(-1).push(`${(i * step).toFixed(1)},${(38 - ((n - bottom) / (top - bottom)) * 34).toFixed(1)}`)));
+
+    return `<div class="sn-area${level ? ` ${level}` : ''}"><span>${esc(label)} <b>${esc(now)}</b></span><svg viewBox="0 0 160 40" preserveAspectRatio="none" aria-hidden="true">`
+      + `${runs.filter((r) => r.length > 1).map((r) => `<path class="a" d="M${r[0].split(',')[0]},40 L${r.join(' L')} L${r.at(-1).split(',')[0]},40 Z"/><path class="l" d="M${r.join(' L')}"/>`).join('')}</svg></div>`;
+  };
+  const areas = (s) => {
+    const out = [];
+    if (TIMED.includes(s.kind) && s.recent.filter((n) => n >= 0).length > 1) {
+      out.push(area('Response', s.status === 'down' || s.ms == null ? 'No reply' : ms(s.ms), s.recent.map((n) => (n < 0 ? null : n)), s.status === 'down' ? 'bad' : s.status === 'warn' ? 'warn' : ''));
+    }
+    CHARTED.forEach(([k, name, reads]) => {
+      const v = s.series?.[k] || [];
+      const state = (s.parts || []).find((p) => p.key === k)?.state;
+      if (v.length > 1) out.push(area(name, reads(v.at(-1)), v, state === 'bad' ? 'bad' : state === 'warn' ? 'warn' : ''));
+    });
+    return out.join('') || quiet(s.parts?.length ? `Reports words only: ${onCard(s).map((p) => `${LABEL[p.key] || p.name} ${brief(s, p)}`).join(', ')}` : said(s));
+  };
+  const crow = (s) => `<div class="sn-crow s-${s.status}" data-open="${esc(s.id)}"><button type="button" class="sn-cname" aria-label="${esc(s.name)}">`
+    + `<span class="sn-face${faces[s.id] ? '' : ' glyph'}">${faces[s.id] ? `<img src="${esc(faces[s.id])}" alt="">` : svg(glyph(s))}<i class="sn-badge">${svg(BADGE[s.status] || 'check')}</i></span>`
+    + `<span class="sn-main"><span class="sn-title"><b>${esc(s.name)}</b>${TAG[s.status] ? `<em>${TAG[s.status]}</em>` : ''}</span><small>${esc(`${check(s)} · ${where(s)}`)}</small></span></button>`
+    + `<span class="sn-areas">${areas(s)}</span></div>`;
+
+  // A group's sensors in a view: tiles, the grid's rows, hexagons or charts.
+  const inView = (k, list) => (k === 'grid' ? snGrid.table(list) : k === 'map' ? `<div class="sn-hexes">${list.map((s) => hex(s, colour)).join('')}</div>`
+    : k === 'charts' ? `<div class="sn-crows">${list.map(crow).join('')}</div>` : `<div class="ltiles sn-tiles">${list.map(card).join('')}</div>`);
+  // For a view's picture in the View drop-down: the group with the most sensors drawn that way, then made small. Rows are sketched, so the real grid is left alone.
+  const mini = (k) => {
+    const list = [...groups, ''].map((g) => sensors.filter((s) => (s.group || '') === g)).reduce((a, b) => (b.length > a.length ? b : a), []).slice(0, k === 'charts' ? 4 : 8);
+    return `<div class="sn-scale">${k !== 'grid' ? inView(k, list) : `<div class="sn-minirows">${list.map((s) => `<div class="s-${s.status}"><i></i><b>${esc(s.name)}</b><span>${esc(check(s))}</span><span>${esc(WORD[s.status])}</span></div>`).join('')}</div>`}</div>`;
+  };
+
   // Down the left as Devices has it: Sensors with its views set in under it (every one, each state, each kind it has), then the gear's tools. A view is the filter bar's State or Sensor type chip.
   const SIDE_STATES = [['Up', ''], ['Warning', 'amber'], ['Down', 'red'], ['Paused', '']];
   const drawNav = () => {
@@ -286,7 +366,8 @@
     drawNav();
     $('sn-tools').classList.toggle('bare', !sensors.length && !groups.length); // only the gear: the empty card has Add
     $('sn-fbar').hidden = !sensors.length;
-    $('sn-view').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === view));
+    viewPick.draw();
+    drawMapBar();
     const find = bar().any(); // the filter bar narrows the page
     const shown = sensors.filter(bar().test());
     bar().draw();
@@ -295,7 +376,7 @@
       .filter(([g, list]) => list.length || (g && !find));
     $('sn-list').innerHTML = by.map(([g, list]) => `<section class="lgroup" data-name="${esc(g)}">${groups.length ? tools.heading(g, list.length) : ''}`
       + (!list.length ? `<p class="hint lnone">No sensors in this group yet.${can('sensors.edit') ? ` <button type="button" class="link" data-addto="${esc(g)}">Add a sensor</button>` : ''}</p>`
-        : view === 'grid' ? snGrid.table(list) : `<div class="ltiles sn-tiles">${list.map(card).join('')}</div>`)
+        : inView(view, list))
       + '</section>').join('')
       || (sensors.length ? '<p class="hint">No sensors match the filter.</p>' : '');
     if (!find) $('sn-list').insertAdjacentHTML('beforeend', tools.out(by.some(([g]) => !g)));
@@ -369,13 +450,16 @@
     },
   });
   $('sn-newgroup').addEventListener('click', tools.create);
-  $('sn-view').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-view]');
-    if (!b) return;
-    view = b.dataset.view;
-    store('rabbidlab.sensors.view', view);
+  // The View drop-down (viewmenu.js), and Colour by over the map. Both are kept in this browser.
+  const viewPick = R.viewMenu({ button: $('sn-view'), menu: $('sn-view-menu'), views: () => VIEWS, now: () => view, mini, painted: paint,
+    pick: (k) => { view = k; store('rabbidlab.sensors.view', k); draw(); } });
+  $('sn-mapbar').addEventListener('change', (e) => {
+    if (e.target.id !== 'sn-colour') return;
+    colour = e.target.value;
+    store('rabbidlab.sensors.colour', colour);
     draw();
   });
+
 
   // --- One sensor, in a window: its name and state along the top with one Actions and the ×, its parts down the left (what it reports, how it is doing, about it, its card), the one open at the right ---
 

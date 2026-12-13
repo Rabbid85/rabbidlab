@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="Assets/grid.css">
 <link rel="stylesheet" href="Assets/people.css">
 <link rel="stylesheet" href="Assets/users.css">
+<link rel="stylesheet" href="Assets/viewmenu.css">
 <link rel="stylesheet" href="Assets/links.css">
 <link rel="stylesheet" href="Assets/sensors.css">
 <link rel="stylesheet" href="Assets/alerts.css">
@@ -85,7 +86,9 @@
 <script src="Assets/alarm.js" defer></script>
 <script src="Assets/needs.js" defer></script>
 <script src="Assets/report.js" defer></script>
+<script src="Assets/viewmenu.js" defer></script>
 <script src="Assets/links.js" defer></script>
+
 <script src="Assets/portal-catalog.js" defer></script>
 <script src="Assets/portals.js" defer></script>
 <script src="Assets/cloud.js" defer></script>
@@ -1201,8 +1204,8 @@
         <!-- The links someone hid from their own page: pressed, they show faint, each with its eye to bring it back. -->
         <button type="button" class="cmd tl-quiet" id="ln-hidden" aria-pressed="false" data-tip="Show the links you hid" aria-label="Show the links you hid" hidden><svg><use href="#i-eye-off"/></svg><span>Hidden</span><small id="ln-hidden-n"></small></button>
         <!-- The view: one button, the view you're on; it opens the six, each with a small picture of your own links that way (links.js). -->
-        <button type="button" class="cmd lv-pick" id="ln-view" popovertarget="ln-view-menu" aria-haspopup="listbox" aria-expanded="false" aria-label="View: Panels"><svg><use href="#i-view-tiles"/></svg><span>Panels</span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
-        <div class="gear-menu lv-menu" id="ln-view-menu" popover></div>
+        <button type="button" class="cmd vm-pick" id="ln-view" popovertarget="ln-view-menu" aria-haspopup="listbox" aria-expanded="false" aria-label="View: Panels"><svg><use href="#i-view-tiles"/></svg><span>Panels</span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+        <div class="gear-menu vm-menu" id="ln-view-menu" popover></div>
         <button type="button" class="cmd-gear" id="ln-checks" data-can="links.edit" data-tip="Settings and more" aria-label="Links settings, icons, export and import" popovertarget="ln-gear-menu"><svg><use href="#i-gear"/></svg></button>
         <div class="gear-menu" id="ln-gear-menu" popover>
           <div class="am-links"><a class="am-link" href="#settings/links"><svg><use href="#i-gear"/></svg>Links settings</a></div>
@@ -1279,9 +1282,10 @@
         <div class="cmd-grp">
           <button type="button" class="cmd" id="sn-newgroup" data-can="sensors.edit" data-tip="New group" aria-label="New group"><svg><use href="#i-folder"/></svg><span>New group</span></button>
         </div>
-        <div class="cmd-grp">
-          <div class="vswitch" id="sn-view" role="group" aria-label="View"><button type="button" data-view="grid" data-tip="Rows" aria-label="Rows"><svg><use href="#i-view-rows"/></svg></button><button type="button" data-view="cards" data-tip="Tiles" aria-label="Tiles"><svg><use href="#i-view-tiles"/></svg></button></div>
-        </div>
+        <!-- The view: one button, the view you're on; it opens the four, each with a small picture of your own sensors that way (sensors.js, viewmenu.js). -->
+        <button type="button" class="cmd vm-pick" id="sn-view" popovertarget="sn-view-menu" aria-haspopup="listbox" aria-expanded="false" aria-label="View: Tiles"><svg><use href="#i-view-tiles"/></svg><span>Tiles</span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+        <div class="gear-menu vm-menu" id="sn-view-menu" popover></div>
+
         <div class="cmd-grp">
           <button type="button" class="cmd-gear" id="sn-gear" data-can="sensors.alerts sensors.edit" data-tip="Alerts and settings" aria-label="Alert rules, notifications and sensor settings" popovertarget="sn-gear-menu"><svg><use href="#i-gear"/></svg></button>
           <div class="gear-menu" id="sn-gear-menu" popover>
@@ -1299,7 +1303,10 @@
       <div class="lp-dir sn-dir">
       <nav class="dnav lists lp-nav sn-nav" id="sn-nav" aria-label="Sensors" hidden></nav>
       <div class="lp-main">
+      <!-- The Map view's Colour by, with what the colours mean (sensors.js). -->
+      <div class="sn-mapbar" id="sn-mapbar" hidden></div>
       <div id="sn-list" data-skel="tiles:6"></div>
+
       <div class="ln-empty" id="sn-empty" hidden><span class="big-ic ember"><svg><use href="#i-activity"/></svg></span>
         <div><b>No sensors yet</b><span>A sensor runs a check on a schedule: ping, an open port, a web page, a DNS name or a certificate. <span data-app>Rabbid Lab</span> sends an alert when a sensor stays down.</span></div>
         <button type="button" class="primary" id="sn-add-first" data-can="sensors.edit"><svg><use href="#i-plus"/></svg>Add a sensor</button></div>

@@ -1,0 +1,16 @@
+/* The View drop-down (viewmenu.js): the button with the view in use, and its list: each view with a small picture of what is on the page drawn that way, a line about it, and a tick on yours. */
+.vm-pick, .vm-menu { --vm-soft: color-mix(in srgb, var(--accent) 55%, var(--title)); --vm-hover: color-mix(in srgb, var(--text) 6%, transparent); --vm-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
+.cmdbar .vm-pick { gap: 7px; height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: none; color: var(--title); font-family: var(--vm-sans); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.cmdbar .vm-pick svg { width: 15px; height: 15px; color: var(--vm-soft); }
+.cmdbar .vm-pick svg.chev { width: 12px; height: 12px; color: var(--muted); stroke: currentColor; }
+.cmdbar .vm-pick:hover:not(:disabled), .cmdbar .vm-pick[aria-expanded="true"] { border-color: var(--accent-line); background: var(--vm-hover); }
+.gear-menu.vm-menu { width: auto; padding: 6px; overflow: visible; }
+.vm-list { display: grid; gap: 2px; width: 400px; }
+.vm-opt { display: grid; grid-template-columns: 116px minmax(0, 1fr) 16px; gap: 12px; align-items: center; padding: 6px 8px; border-radius: 6px; color: var(--title); cursor: pointer; }
+.vm-opt:hover, .vm-opt:focus-visible { background: var(--vm-hover); outline: none; }
+.vm-words { display: grid; gap: 2px; min-width: 0; }
+.vm-words b { font: 600 13.5px/18px var(--vm-sans); }
+.vm-words small { color: var(--muted); font: 400 12px/16px var(--vm-sans); }
+.vm-opt > svg { width: 15px; height: 15px; color: var(--vm-soft); }
+.vm-prev { position: relative; width: 116px; height: 70px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--night); }
+.vm-opt.on .vm-prev { border-color: var(--accent); }

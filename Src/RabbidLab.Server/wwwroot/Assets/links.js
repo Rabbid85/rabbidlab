@@ -529,13 +529,6 @@
 
   // --- The view: one button on the tab line, opening the six, each with a small picture of your own links that way ---
 
-  const drawPick = () => {
-    const [, name, icon] = viewOf(view);
-    const b = $('ln-view');
-    b.querySelector('use').setAttribute('href', `#i-${icon}`);
-    b.querySelector('span').textContent = name;
-    b.setAttribute('aria-label', `View: ${name}`);
-  };
   // One of your groups drawn in a view, then made small: the one with the most links, or for Folders the first four.
   const mini = (k) => {
     const mine = shownNow();
@@ -543,44 +536,11 @@
     const [g, ls] = by.reduce((a, b) => (b[1].length > a[1].length ? b : a), ['', []]);
     const inner = k === 'folders' ? folders(by.slice(0, 4))
       : `<section class="lgroup"><div class="lhead"><h2>${svg(gicon(g))}${esc(g || NO_GROUP)}<small>${ls.length}</small></h2></div><div class="lv-cards">${ls.slice(0, 8).map(CARDS[k]).join('')}</div></section>`;
-    return `<div class="lv-prev" inert aria-hidden="true"><div class="lv-scale lv-${k}">${inner}</div></div>`;
+    return `<div class="lv-scale lv-${k}">${inner}</div>`;
   };
-  const viewMenu = $('ln-view-menu');
-  viewMenu.addEventListener('beforetoggle', (e) => {
-    $('ln-view').setAttribute('aria-expanded', String(e.newState === 'open'));
-    if (e.newState !== 'open') return;
-    viewMenu.innerHTML = `<div class="lv-list" role="listbox" aria-label="View">${VIEWS.map(([k, name, , line]) => `<div class="lv-opt${view === k ? ' on' : ''}" role="option" tabindex="0" aria-selected="${view === k}" data-lv="${k}">`
-      + `${mini(k)}<span class="lv-words"><b>${name}</b><small>${line}</small></span>${view === k ? svg('check') : '<i></i>'}</div>`).join('')}</div>`;
-    R.paint(viewMenu);
-    tint(viewMenu);
-  });
-  viewMenu.addEventListener('toggle', (e) => {
-    if (e.newState !== 'open') return viewMenu.replaceChildren(); // its pictures go, so nothing else finds their links
-    // Opened from the dock, with the tab line scrolled away: under the dock's button instead.
-    const from = document.querySelector('.dock:not([hidden]) [data-for="ln-view"]');
-    const r = from?.getBoundingClientRect();
-    if (r && $('ln-view').getBoundingClientRect().bottom < r.bottom) {
-      Object.assign(viewMenu.style, { position: 'fixed', inset: 'auto', margin: '0', top: `${r.bottom + 8}px`, left: `${Math.max(8, Math.min(r.left, innerWidth - viewMenu.offsetWidth - 8))}px` });
-    } else viewMenu.removeAttribute('style');
-    viewMenu.querySelector('.lv-opt.on')?.focus();
-  });
-  viewMenu.addEventListener('click', (e) => {
-    const o = e.target.closest('[data-lv]');
-    if (!o) return;
-    viewMenu.hidePopover();
-    setView(o.dataset.lv);
-  });
-  viewMenu.addEventListener('keydown', (e) => {
-    const opts = [...viewMenu.querySelectorAll('[data-lv]')];
-    const i = opts.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      opts[(i + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length].focus();
-    } else if ((e.key === 'Enter' || e.key === ' ') && i >= 0) {
-      e.preventDefault();
-      opts[i].click();
-    }
-  });
+  // The button and its list are the shared View drop-down (viewmenu.js).
+  const { draw: drawPick } = R.viewMenu({ button: $('ln-view'), menu: $('ln-view-menu'), views: () => VIEWS, now: () => view, mini, pick: (k) => setView(k), painted: (menu) => { R.paint(menu); tint(menu); } });
+
   // The view and the board's sizes go to the server, so they follow this person to any browser. The page has them already.
   const keepLook = async (change) => {
     looking++;

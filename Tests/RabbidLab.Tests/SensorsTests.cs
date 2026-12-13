@@ -62,7 +62,46 @@ public sealed class SensorsTests : IDisposable
     }
 
     [Fact]
+    public async Task The_numbers_a_servers_parts_report_are_kept_for_an_hour_for_its_charts()
+    {
+        var admin = await app.SignedIn();
+        var typed = new { name = "iDRAC read-only", username = "monitor", password = "hunter2" };
+        (await admin.PostAsJsonAsync("/api/sensors", new { kind = "hw", target = "192.168.2.12", name = "idrac-esxi02", newLogin = typed, watch = new[] { "temps", "fans" } })).EnsureSuccessStatusCode();
+        var sensors = app.Services.GetRequiredService<Sensors>();
+        var target = sensors.All().Single().Target;
+        foreach (var said in new[] { "Inlet 22 °C · exhaust 38 °C", "Highest 61 °C (CPU1 Temp)" })
+        {
+            app.Probe.Finds[target] = new Probe(true, 900, Parts: [new("fans", "Fans", "6 of 6 OK", "ok"), new("temps", "Temperature", said, "ok"), new("space", "Free space", "tank has 41 % free", "ok")]);
+            app.Clock.Advance(TimeSpan.FromMinutes(5));
+            await sensors.Tick(CancellationToken.None);
+
+        }
+        admin = await app.SignedIn();
+        var series = Named(await Json(await admin.GetAsync("/api/sensors")), "idrac-esxi02").GetProperty("series");
+
+        // The hottest of what it said each time. A part that only says words has none, and neither has one it does not watch.
+        Assert.Equal(new[] { 38.0, 61.0 }, series.GetProperty("temps").EnumerateArray().Select(n => n.GetDouble()));
+        Assert.Equal(new[] { "temps" }, series.EnumerateObject().Select(p => p.Name));
+        // Past an hour they are gone.
+        app.Probe.Finds[target] = new Probe(false, Note: "No reply");
+        app.Clock.Advance(TimeSpan.FromMinutes(61));
+        await sensors.Tick(CancellationToken.None);
+        admin = await app.SignedIn();
+        Assert.Empty(Named(await Json(await admin.GetAsync("/api/sensors")), "idrac-esxi02").GetProperty("series").EnumerateObject());
+    }
+
+    [Theory]
+    [InlineData("temps", "Inlet 24 °C · exhaust 41 °C", 41.0)]
+    [InlineData("temps", "Highest 71 °C (CPU2 Temp)", 71.0)]
+    [InlineData("space", "Warn below 10 % · tank has 41 % free", 41.0)]
+    [InlineData("battery", "97 %", 97.0)]
+    [InlineData("fans", "6 of 6 OK", null)]
+    [InlineData("temps", "Not reported", null)]
+    public void A_parts_number_is_read_from_what_it_says(string key, string says, double? number) => Assert.Equal(number, Sensors.Number(key, says));
+
+    [Fact]
     public async Task A_card_shows_up_to_four_parts_in_the_order_picked_and_an_edit_keeps_them()
+
     {
         var admin = await app.SignedIn();
         var typed = new { name = "iDRAC read-only", username = "monitor", password = "hunter2" };

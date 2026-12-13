@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.536 (2026-12-12)
+
+- Sensors has a View drop-down like the one on Links, with a small picture of your own sensors in each view: Tiles, Rows and two new ones. Map draws every sensor as a hexagon in its group, coloured by state or by response time, temperature, free space or battery. Charts gives each sensor a row of small charts over the last hour.
+
 ## 1.1.535 (2026-12-12)
 
 - Roles and people has the page to itself, laid out like Active Directory. Roles, Assignments, People and Local accounts are listed down the left, each with views that count what is in them, such as No MFA or With an end date. The open list has the same filter bar as Devices in place of the search box, and Settings is one click back.

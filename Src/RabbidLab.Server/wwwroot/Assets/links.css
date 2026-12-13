@@ -510,7 +510,8 @@ button.le-chip:disabled:hover { background: var(--le-fill); }
 .lv-card > .busy-cover .flask { width: 34px; height: 34px; }
 .lv-card > .busy-cover small { display: none; }
 .lv-card.lfresh { animation: lfresh 1.8s ease-out; }
-:is(.lv-go, .lv-bgo, .lv-folder, .lv-opt):focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+:is(.lv-go, .lv-bgo, .lv-folder):focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+
 
 /* Panels, like Dashy: each group a panel with its icon and name; its links are tiles in it, the logo over the name and the address. */
 .lv-panels .lgroup { padding: 12px 14px 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); }
@@ -645,25 +646,11 @@ button.le-chip:disabled:hover { background: var(--le-fill); }
 .lv-fhead .lopen:hover { color: var(--title); }
 .lv-fwin .lv-app .lv-dot, .lv-fwin .lv-app .lv-lamp { border-color: #11131D; }
 
-/* The view button on the tab line, and its list: each view with a small picture of your own links that way, its line, and a tick on yours. */
-.tl-cmds .lv-pick { gap: 7px; height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: none; color: var(--title); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
-.tl-cmds .lv-pick svg { width: 15px; height: 15px; color: var(--lv-soft); }
-.tl-cmds .lv-pick svg.chev { width: 12px; height: 12px; color: var(--muted); stroke: currentColor; }
-.tl-cmds .lv-pick:hover:not(:disabled), .tl-cmds .lv-pick[aria-expanded="true"] { border-color: var(--accent-line); background: var(--lv-hover); }
-.gear-menu.lv-menu { width: auto; padding: 6px; overflow: visible; }
+/* The view button on the tab line is the shared View drop-down (viewmenu.css). Its list opens under the button, and each picture is a group of your own links drawn that way and made small. */
 @supports (anchor-name: --a) {
   #ln-view { anchor-name: --ln-view; }
   #ln-view-menu { position-anchor: --ln-view; left: auto; right: anchor(right); }
 }
-.lv-list { display: grid; gap: 2px; width: 400px; }
-.lv-opt { display: grid; grid-template-columns: 116px minmax(0, 1fr) 16px; gap: 12px; align-items: center; padding: 6px 8px; border-radius: 6px; color: var(--title); cursor: pointer; }
-.lv-opt:hover, .lv-opt:focus-visible { background: var(--lv-hover); outline: none; }
-.lv-words { display: grid; gap: 2px; min-width: 0; }
-.lv-words b { font: 600 13.5px/18px var(--lv-sans); }
-.lv-words small { color: var(--muted); font: 400 12px/16px var(--lv-sans); }
-.lv-opt > svg { width: 15px; height: 15px; color: var(--lv-soft); }
-.lv-prev { position: relative; width: 116px; height: 70px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--night); }
-.lv-opt.on .lv-prev { border-color: var(--accent); }
 .lv-scale { position: absolute; top: 3px; left: 3px; width: 600px; transform: scale(.185); transform-origin: 0 0; pointer-events: none; }
 .lv-scale .lgroup { margin: 0; }
 .lv-scale .lv-flist { padding: 0; }
