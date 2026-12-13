@@ -51,6 +51,7 @@ public sealed class CompanyFile
     public CompanyTry? Tried { get; set; }
     public Dictionary<string, CompanyLink> Links { get; set; } = []; // Google's ID for an account
     public Dictionary<string, DateTime> Used { get; set; } = []; // who has signed in with it, and when last
+    public HashSet<string> People { get; set; } = []; // the accounts set to sign in with it, in lower case
 }
 
 public sealed class CompanyHttp(HttpMessageHandler? handler = null)
@@ -167,13 +168,18 @@ public sealed partial class CompanySignIn(DataFolder folder, IDataProtectionProv
         return null;
     }
 
-    /// <summary>Turns the draft on: from the next sign-in it is the only way in for AD accounts, away from the server itself.</summary>
+    /// <summary>Turns the draft on. It switches nobody: each account is set to it afterwards (Set). A new secret for the company that was on keeps who was set to it.</summary>
     public CompanySetup TurnOn()
     {
         lock (file.Gate)
         {
             var f = file.Read();
-            f.Live = f.Draft ?? throw new InvalidOperationException("Nothing is set up.");
+            var draft = f.Draft ?? throw new InvalidOperationException("Nothing is set up.");
+            if (f.Live?.Kind != draft.Kind)
+            {
+                f.People = [];
+            }
+            f.Live = draft;
             f.Draft = null;
             f.Tried = null;
             file.Save(f);
@@ -181,7 +187,7 @@ public sealed partial class CompanySignIn(DataFolder folder, IDataProtectionProv
         }
     }
 
-    /// <summary>Turns it off and forgets the setup. Links to Google accounts stay, so turning it on again keeps who is who.</summary>
+    /// <summary>Turns it off and forgets the setup, and every account is back on its password. Links to Google accounts stay, so turning it on again keeps who is who.</summary>
     public CompanySetup? TurnOff()
     {
         lock (file.Gate)
@@ -191,8 +197,50 @@ public sealed partial class CompanySignIn(DataFolder folder, IDataProtectionProv
             f.Live = null;
             f.Draft = null;
             f.Tried = null;
+            f.People = [];
             file.Save(f);
             return was;
+        }
+    }
+
+    /// <summary>Whether this AD account signs in with the company and not with its password: only while it is on, and only when the account is set to it.</summary>
+    public bool Uses(string username)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            return f.Live is not null && f.People.Contains(username.ToLowerInvariant());
+        }
+    }
+
+    /// <summary>The accounts set to it, in lower case. Nobody while it is off.</summary>
+    public IReadOnlySet<string> People()
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            return f.Live is null ? new HashSet<string>() : [.. f.People];
+        }
+    }
+
+    /// <summary>Sets accounts to the company's sign-in, or back to their password. Answers the ones it changed.</summary>
+    public IReadOnlyList<string> Set(IEnumerable<string> usernames, bool company)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            var changed = usernames.Where(u => company ? f.People.Add(u.ToLowerInvariant()) : f.People.Remove(u.ToLowerInvariant())).ToList();
+            file.Save(f);
+            return changed;
+        }
+    }
+
+    /// <summary>When this account last signed in with it, or null if it never has.</summary>
+    public DateTime? LastUsed(string username)
+    {
+        lock (file.Gate)
+        {
+            return file.Read().Used.TryGetValue(username.ToLowerInvariant(), out var at) ? at : null;
         }
     }
 

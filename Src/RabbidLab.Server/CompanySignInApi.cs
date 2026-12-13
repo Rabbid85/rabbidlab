@@ -87,6 +87,11 @@ public static class CompanySignInApi
             }
             var email = claims is null ? null : CompanySignIn.Email(claims);
             var step = claims is null ? null : CompanySignIn.Step(claims);
+            // Each account is set to its password or to the company. One left on its password is not let in this way, and no Google account is linked to it. Try it signs nobody in, so it is not held to that.
+            if (problem is null && flow.Trying is null && !company.Uses(found!.User!.Username))
+            {
+                problem = NotSet(found.User.Username, word);
+            }
             if (problem is null && found is { Link: { } sub })
             {
                 company.Link(sub, found.User!.Username, email);
@@ -141,6 +146,11 @@ public static class CompanySignInApi
                 return Results.Json(new { error = $"Your account is not assigned to a role in {Product.Title}. Ask an administrator to add you to a role." }, statusCode: StatusCodes.Status403Forbidden);
             }
             var word = CompanySignIn.Word(outcome.Kind);
+            // Set back to its password since the company answered.
+            if (!company.Uses(username))
+            {
+                return Results.Json(new { error = NotSet(username, word) }, statusCode: StatusCodes.Status403Forbidden);
+            }
             if (outcome.Done)
             {
                 ((ClaimsIdentity) principal.Identity).AddClaim(new Claim("mfa", "company"));
@@ -175,6 +185,7 @@ public static class CompanySignInApi
                 tried = tried is null ? null : new { ok = tried.Ok, at = tried.At, by = tried.By, email = tried.Email, account = tried.Account, step = tried.Step, problem = tried.Problem },
                 people = f.Used.Count,
                 last = f.Used.Count == 0 ? (DateTime?) null : f.Used.Values.Max(),
+                set = company.People().Count, // how many accounts are set to it
                 back = CompanySignIn.BackFor(context.Request),
                 domain = accounts.Directory?.Domain,
                 admin = Admin(context, roles),
@@ -208,7 +219,7 @@ public static class CompanySignInApi
             return Results.Ok(new { draft = Shape(draft) });
         });
 
-        // On: from each AD account's next sign-in, the company is the only way in, except on the server itself.
+        // On: the button shows on the sign-in page. It switches nobody: each account is set to it afterwards, in Roles and people.
         app.MapPost("/api/settings/signin/company/on", (HttpContext context, CompanySignIn company, Roles roles, Confirmations confirm, ActivityLog log) =>
         {
             if ((Access.Refuse(context) ?? (Admin(context, roles) ? null : Access.NotAllowed()) ?? confirm.Refuse(context)) is { } refused)
@@ -221,11 +232,11 @@ public static class CompanySignInApi
             }
             var on = company.TurnOn();
             log.Record(context, "access", "company.on", $"Turned on {CompanySignIn.Name(on.Kind)} sign-in", "ok",
-                $"AD accounts sign in with {CompanySignIn.Word(on.Kind)} from their next sign-in, except on the server itself");
+                $"The accounts set to it in Roles and people sign in with {CompanySignIn.Word(on.Kind)}. The others keep their password and code");
             return Results.Ok(new { live = Shape(on) });
         });
 
-        // Off: AD accounts sign in with their password and code again from their next sign-in.
+        // Off: every AD account signs in with its password and code again from its next sign-in, and none stays set to the company.
         app.MapPost("/api/settings/signin/company/off", (HttpContext context, CompanySignIn company, Roles roles, Confirmations confirm, ActivityLog log) =>
         {
             if ((Access.Refuse(context) ?? (Admin(context, roles) ? null : Access.NotAllowed()) ?? confirm.Refuse(context)) is { } refused)
@@ -238,7 +249,45 @@ public static class CompanySignInApi
             }
             return Results.Ok(new { live = (object?) null });
         });
+
+        // How an account signs in: with the company, or with its password and code. Set on the account or for many at once, from Roles and people. From each one's next sign-in the other way is refused.
+        app.MapPost("/api/settings/signin/company/people", (CompanyPeopleForm form, HttpContext context, CompanySignIn company, Roles roles, Confirmations confirm, ActivityLog log) =>
+        {
+            if ((Access.Refuse(context) ?? (Admin(context, roles) ? null : Access.NotAllowed()) ?? confirm.Refuse(context)) is { } refused)
+            {
+                return refused;
+            }
+            if (company.Live is not { } live)
+            {
+                return Results.BadRequest(new { error = "Company sign-in is not on. Turn it on in Settings, Sign-in first." });
+            }
+            if (form.With is not ("company" or "password") || form.Usernames is not { Length: > 0 and <= MostPeople })
+            {
+                return Results.BadRequest(new { error = "Select the accounts, and what they sign in with." });
+            }
+            // Only AD accounts of the domain that is set up, as they are known here: the company's answer is matched to nothing else.
+            var known = roles.Snapshot().People.Where(p => p.Source == SignIn.Directory && !p.Username.Contains('@')).ToDictionary(p => p.Username, StringComparer.OrdinalIgnoreCase);
+            if (form.Usernames.FirstOrDefault(u => u is null || !known.ContainsKey(u)) is { } unknown)
+            {
+                return Results.BadRequest(new { error = $"{unknown} is not an Active Directory account that has signed in here." });
+            }
+            var with = form.With == "company";
+            var changed = company.Set(form.Usernames!, with);
+            foreach (var username in changed)
+            {
+                log.Record(context, "access", "company.person", $"Set {known[username].Username} to sign in with {(with ? CompanySignIn.Name(live.Kind) : "a password and a code")}", "ok",
+                    with ? "Its password is not used here from the next sign-in, except on the server itself" : $"{CompanySignIn.Word(live.Kind)} is refused for it from the next sign-in");
+            }
+            return Results.Ok(new { changed = changed.Select(u => known[u].Username), with = form.With });
+        });
     }
+
+    /// <summary>The most accounts one change takes.</summary>
+    private const int MostPeople = 500;
+
+    /// <summary>Said to someone the company signed in whose account is left on its password.</summary>
+    private static string NotSet(string username, string word) =>
+        $"{username} signs in with its password and code here, not with {word}. An administrator can change that in Roles and people.";
 
     /// <summary>What a setup is, without its secret.</summary>
     private static object? Shape(CompanySetup? s) => s is null ? null
@@ -313,5 +362,7 @@ public static class CompanySignInApi
 }
 
 public sealed record CompanyForm(string? Notice = null);
+
+public sealed record CompanyPeopleForm(string[]? Usernames, string? With);
 
 public sealed record CompanySetupForm(string? Kind, string? Tenant, string? Domain, string? ClientId, string? Secret);

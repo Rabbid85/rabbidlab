@@ -19,6 +19,7 @@
   let expand = (() => { try { return localStorage.getItem(EXPAND) === '1'; } catch { return false; } })();
   const picked = new Set(); // ticked assignments
   const pickedRoles = new Set(); // ticked roles
+  const pickedPeople = new Set(); // ticked people
   const came = new Map(); // assignment id -> when it was given here, for the row's arrival
   const done = new WeakSet();
 
@@ -156,18 +157,22 @@
   // MFA as a person has it: set up, reset and waiting for its one-time code, a reset that ran out, or not yet.
   const mfaCell = (x) => (x.p?.mfa ? badge('Set up', 'green') : x.p?.mfaReset === 'expired' ? badge('Reset expired', 'red')
     : x.p?.mfaReset ? badge('Reset', 'amber') : badge('Not set up', 'amber'));
+  // While company sign-in is on, what each account is set to (signwith.js). A Windows administrator of the server always uses its password.
+  const withCol = { key: 'with', label: 'Signs in with', w: 150, on: true, get: (x) => R.signWith.name(data.company, x.p?.signIn || 'password') };
   const peopleGrid = R.grid({
     el: $('pp-people-table'), key: 'people', sort: { key: 'seen', dir: -1 },
-    cols: [
+    lead: ticks('pe', pickedPeople, () => true),
+    cols: () => [
       { key: 'name', label: 'Name', w: 220, fixed: true, get: (x) => x.display || x.name, cell: (x) => `<div class="who">${pic({ kind: 'user', name: x.name, display: x.display })}<b class="ell">${esc(x.display || x.name)}</b></div>` },
       { key: 'logon', label: 'Logon name', w: 150, on: true, get: (x) => x.name, cell: (x) => `<span class="mono ell">${esc(x.name)}</span>` },
       { key: 'roles', label: 'Roles', w: 240, on: true, get: (x) => [...new Set(x.got.map((g) => g.r.name))].join(', ') },
+      ...(data?.company ? [withCol] : []),
       { key: 'tier', label: 'Highest tier', w: 100, on: true, get: (x) => x.top, text: (x) => tierName(x.top), cell: (x) => ell(tierName(x.top)) },
       { key: 'can', label: 'Can', w: 90, on: true, get: (x) => x.can.size, text: (x) => `${x.can.size} of ${allParts().length}`, cell: (x) => ell(`${x.can.size} of ${allParts().length}`) },
       { key: 'mfa', label: 'MFA', w: 110, on: true, get: (x) => (x.p?.mfa ? 0 : 1), text: (x) => (x.p?.mfa ? 'Set up' : 'Not set up'), cell: mfaCell },
       { key: 'seen', label: 'Last sign-in', w: 130, on: true, get: (x) => (x.p?.lastSignIn ? +new Date(x.p.lastSignIn) : ''), text: (x) => since(x.p?.lastSignIn), cell: (x) => ell(since(x.p?.lastSignIn)) },
     ],
-    row: (x) => ` data-pp-person="${esc(`user:${x.name}`)}" tabindex="0"`, rowClass: (x) => (R.panel.shows('people', `p:user:${x.name}`) ? 'dw-on' : ''),
+    row: (x) => ` data-pp-person="${esc(`user:${x.name}`)}" tabindex="0"`, rowClass: (x) => `${pickedPeople.has(x.id) ? 'picked' : ''}${R.panel.shows('people', `p:user:${x.name}`) ? ' dw-on' : ''}`,
     empty: () => (findText() ? 'Nobody matches.' : 'Nobody has signed in with Active Directory yet.'), loading: () => !data, redraw: () => drawTab(),
   });
   const localGrid = R.grid({
@@ -195,8 +200,10 @@
   const drawTicks = () => {
     $('ppl-table').querySelectorAll('[data-pp-tick]').forEach((b) => { b.checked = picked.has(b.dataset.ppTick); b.closest('.tr')?.classList.toggle('picked', b.checked); });
     $('pp-roles-table').querySelectorAll('[data-pr-tick]').forEach((b) => { b.checked = pickedRoles.has(b.dataset.prTick); b.closest('.tr')?.classList.toggle('picked', b.checked); });
+    $('pp-people-table').querySelectorAll('[data-pe-tick]').forEach((b) => { b.checked = pickedPeople.has(b.dataset.peTick); b.closest('.tr')?.classList.toggle('picked', b.checked); });
     actButton('ppl-act', picked.size, 'assignments');
     actButton('pp-roles-act', pickedRoles.size, 'roles');
+    actButton('pp-people-act', pickedPeople.size, 'people');
   };
   const markRows = () => document.querySelectorAll('#set-people [data-pp-row], #set-people [data-pp-rrow], #set-people [data-pp-person]').forEach((el) => {
     const key = el.dataset.ppRrow ? `r:${el.dataset.ppRrow}` : el.dataset.ppPerson ? `p:${el.dataset.ppPerson}` : keyOf(drawnRows.get(el.dataset.ppRow) || {});
@@ -233,7 +240,9 @@
         if (row && !done.has(row)) { done.add(row); R.arrive(row, t); }
       });
     } else if (tab === 'people') {
-      peopleGrid.draw(peopleRows());
+      const list = peopleRows();
+      [...pickedPeople].forEach((id) => { if (!list.some((x) => x.id === id)) pickedPeople.delete(id); });
+      peopleGrid.draw(list);
       peopleGrid.tools($('pp-people-tools'), $('pp-people-rows'));
     } else {
       localGrid.draw(localRows());
@@ -460,11 +469,12 @@
       + (giveable ? qa('data-pp-give-to', 'user-plus', 'Give a role') : '')
       + (local && mine('access.local') ? qa('data-password', 'key', 'New password') + qa('data-remove-account', 'trash', 'Delete account') : '')
       + ((x.p?.mfa || x.p?.mfaReset) && mine('access.mfa') ? qa('data-reset-mfa', 'refresh', 'Reset MFA') : '') + '</div>'
-      + strip([['Signed in with', local ? 'Local account' : x.source === 'windows' ? 'Windows' : 'Active Directory'], ['Highest tier', esc(tierName(x.top))], ['Roles', String(x.got.length)],
+      + strip([['Account type', local ? 'Local account' : x.source === 'windows' ? 'Windows' : 'Active Directory'], ['Highest tier', esc(tierName(x.top))], ['Roles', String(x.got.length)],
         ['Can', `${x.can.size} of ${allParts().length}`], ['MFA', mfaCell(x)], ['Last sign-in', esc(since(x.p?.lastSignIn))]])
       + sec(`Roles <small>${x.got.length}</small>`, `<div class="dw-list">${x.got.map((g) => `<div class="mrow pp-mrow"${g.m ? ` data-pp-assign="${esc(aid(g.r, g.m))}" tabindex="0"` : ''}>`
         + `<span class="pp-two">${dot(g.r)}<small>${esc(`${tierName(g.r.tier)} · ${g.how}`)}</small></span>`
         + `<span class="pp-two pp-end">${scoped(g.r) ? ell(whereText({ r: g.r, m: g.m })) : ''}<small>${g.m?.ends ? `Until ${esc(day(g.m.ends))}` : 'No end date'}</small></span></div>`).join('')}</div>`)
+      + (data.company && x.p?.signIn ? sec('Sign-in', R.signWith.section(data.company, x)) : '')
       + sec('MFA', `<p class="dw-how">${esc(x.p?.mfa ? `Set up since ${R.when(x.p.mfa)}.` : 'Not set up. Setup is required at the next sign-in.')}</p>`)
       + sec('Effective permissions', `<ul class="does">${does}</ul>`);
     R.paint(R.panel.body);
@@ -564,11 +574,25 @@
       },
     });
   });
+  // People: how the ticked accounts sign in while company sign-in is on (signwith.js), or a role for one of them.
+  $('pp-people-act').addEventListener('click', () => {
+    const xs = peopleRows().filter((x) => pickedPeople.has(x.id));
+    const can = xs.filter((x) => x.p?.signIn);
+    R.actions.open($('pp-people-act'), {
+      items: [...(data.company?.change ? [{ act: 'with', label: 'Change sign-in…', disabled: !can.length }] : []),
+        { act: 'give', label: 'Give a role…', disabled: xs.length !== 1 || xs[0].source !== 'ad' || !mine('access.members') }, { act: 'clear', label: 'Clear selection' }],
+      pick: (act) => {
+        if (act === 'with' && can.length) R.signWith.change(data.company, can, () => { pickedPeople.clear(); refresh(); });
+        else if (act === 'give' && xs.length === 1) openGive({ who: { kind: 'user', name: xs[0].name, display: xs[0].display } });
+        else if (act === 'clear') { pickedPeople.clear(); drawTab(); }
+      },
+    });
+  });
   // Ticks and rows in each list.
   document.getElementById('set-people').addEventListener('change', (e) => {
-    const t = e.target.closest('[data-pp-tick], [data-pr-tick]');
+    const t = e.target.closest('[data-pp-tick], [data-pr-tick], [data-pe-tick]');
     if (t) {
-      const [set, id] = t.dataset.ppTick != null ? [picked, t.dataset.ppTick] : [pickedRoles, t.dataset.prTick];
+      const [set, id] = t.dataset.ppTick != null ? [picked, t.dataset.ppTick] : t.dataset.peTick != null ? [pickedPeople, t.dataset.peTick] : [pickedRoles, t.dataset.prTick];
       if (t.checked) set.add(id);
       else set.delete(id);
       drawTicks();
@@ -579,6 +603,9 @@
       drawTicks();
     } else if (e.target.closest('[data-pr-all]')) {
       data.roles.filter((r) => !r.builtIn && r.manage && mine('access.roles') && hit(r.name, r.about)).forEach((r) => (e.target.checked ? pickedRoles.add(r.id) : pickedRoles.delete(r.id)));
+      drawTicks();
+    } else if (e.target.closest('[data-pe-all]')) {
+      peopleRows().forEach((x) => (e.target.checked ? pickedPeople.add(x.id) : pickedPeople.delete(x.id)));
       drawTicks();
     }
   });
@@ -737,6 +764,21 @@
     const dirty = formDirty(r);
     R.panel.body.querySelector('[data-pp-fsave]')?.toggleAttribute('disabled', !dirty);
     R.panel.body.querySelector('[data-pp-freset]')?.toggleAttribute('hidden', !dirty);
+  });
+  // The box in a person's Sign-in part: changed there and then. A change that was not made puts the box back.
+  R.panel.el.addEventListener('change', async (e) => {
+    const box = e.target.closest('[data-sw-way]');
+    if (!box || !R.panel.is('people') || !panelOn?.p) return;
+    const [kind, ...n] = panelOn.p.split(':');
+    const x = personOf(kind, n.join(':'));
+    try {
+      await R.signWith.set(data.company, [x], box.value);
+    } catch (err) {
+      box.value = x.p.signIn;
+      if (!err.cancelled) R.toast('Could not change the sign-in.', err.message, { tone: 'warn' });
+    }
+    box.blur();
+    refresh();
   });
   R.panel.el.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || !R.panel.is('people')) return;
@@ -1138,7 +1180,8 @@
   const editing = () => !!rp.edit || (!!rp.form && !!role(rp.id) && formDirty(role(rp.id)));
   R.live({
     page: () => here,
-    hold: () => editing() || $('give-dialog').open || $('local-dialog').open,
+    hold: () => editing() || $('give-dialog').open || $('local-dialog').open || R.signWith.busy(),
+
     every: 10000,
     read: () => R.get('/api/roles'),
     now: () => (failed ? null : data),

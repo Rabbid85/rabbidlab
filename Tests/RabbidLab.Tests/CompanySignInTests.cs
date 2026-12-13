@@ -54,15 +54,26 @@ public sealed class CompanySignInTests : IDisposable
 
     private static object GSetup() => new { kind = "google", domain = "amw.com", clientId = GClient, secret = "GOCSPX-4hT9wLq2" };
 
-    /// <summary>Set up, tried with awiles's own account, and turned on.</summary>
-    private async Task<HttpClient> On(object setup)
+    /// <summary>Set up, tried with awiles's own account, and turned on. Turning it on switches nobody, so awiles is then set to it, and whoever else the test names.</summary>
+    private async Task<HttpClient> On(object setup, params string[] also)
     {
         var admin = await Admin();
         (await admin.PostAsJsonAsync("/api/settings/signin/company/setup", setup)).EnsureSuccessStatusCode();
         var tried = await Round(admin, "/api/signin/company/start?try=1", "awiles");
         Assert.Equal("/signin.html?tried=1", tried.Headers.Location!.OriginalString);
         (await admin.PostAsJsonAsync("/api/settings/signin/company/on", new { })).EnsureSuccessStatusCode();
+        await Set(admin, "company", ["awiles", .. also]);
         return admin;
+    }
+
+    /// <summary>Sets accounts to the company's sign-in, or back to their password. Only an account that has signed in here can be set, so jreyes does that first, with his password.</summary>
+    private async Task Set(HttpClient admin, string with, params string[] who)
+    {
+        if (who.Contains("jreyes") && !(await admin.GetFromJsonAsync<JsonElement>("/api/roles")).GetProperty("people").EnumerateArray().Any(p => p.GetProperty("username").GetString() == "jreyes"))
+        {
+            (await app.Page().PostAsJsonAsync("/api/signin", new { username = "jreyes", password = "user pass" })).EnsureSuccessStatusCode();
+        }
+        (await admin.PostAsJsonAsync("/api/settings/signin/company/people", new { usernames = who, with })).EnsureSuccessStatusCode();
     }
 
     /// <summary>Claims as the company sends them for one of the fake domain's people. Change them per test.</summary>
@@ -129,12 +140,16 @@ public sealed class CompanySignInTests : IDisposable
         Assert.Equal("done", s.GetProperty("tried").GetProperty("step").GetString());
         Assert.DoesNotContain("s3cret", s.GetRawText());
         (await admin.PostAsJsonAsync("/api/settings/signin/company/on", new { })).EnsureSuccessStatusCode();
+        // Turning it on switched nobody.
+        Assert.Equal(0, (await admin.GetFromJsonAsync<JsonElement>("/api/settings/signin/company")).GetProperty("set").GetInt32());
+        await Set(admin, "company", "awiles");
+        Assert.Equal(1, (await admin.GetFromJsonAsync<JsonElement>("/api/settings/signin/company")).GetProperty("set").GetInt32());
 
-        // Someone signing in: the button, then Microsoft, then in.
+        // Someone signing in: the button, then Microsoft, then in. The page is not told who is set to it.
         var page = app.RawPage();
         var signin = await page.GetFromJsonAsync<JsonElement>("/api/signin");
         Assert.Equal("microsoft", signin.GetProperty("company").GetProperty("kind").GetString());
-        Assert.True(signin.GetProperty("company").GetProperty("only").GetBoolean());
+        Assert.False(signin.GetProperty("company").TryGetProperty("only", out _));
         var cookies = new CookieContainer();
         var browser = Browser(cookies);
         Assert.Equal("/signin.html?company=1", (await Round(browser, "/api/signin/company/start", "awiles")).Headers.Location!.OriginalString);
@@ -174,22 +189,95 @@ public sealed class CompanySignInTests : IDisposable
     }
 
     [Fact]
-    public async Task Once_it_is_on_ad_passwords_are_refused_away_from_the_server_and_local_accounts_still_work()
+    public async Task An_account_set_to_it_cannot_use_its_password_away_from_the_server_and_one_left_on_its_password_cannot_use_the_company()
     {
         var admin = await On(MsSetup());
         (await admin.PostAsJsonAsync("/api/accounts", new { username = "helpdesk", password = "local pass 1" })).EnsureSuccessStatusCode();
-        var page = app.RawPage();
+        // jreyes was left on his password: it works, and Microsoft is refused for him.
+        Assert.Equal(HttpStatusCode.OK, (await app.RawPage().PostAsJsonAsync("/api/signin", new { username = "jreyes", password = "user pass" })).StatusCode);
+        var browser = Browser(new CookieContainer());
+        await Round(browser, "/api/signin/company/start", "jreyes");
+        var no = await browser.PostAsJsonAsync("/api/signin/company", Accepted);
+        Assert.Equal(HttpStatusCode.Forbidden, no.StatusCode);
+        Assert.Contains("signs in with its password and code", (await Json(no)).GetProperty("error").GetString());
+        Assert.Equal(JsonValueKind.Null, (await browser.GetFromJsonAsync<JsonElement>("/api/signin")).GetProperty("user").ValueKind);
+        // awiles is set to it: his password is refused before it goes to the domain.
         var sent = app.Directory.SignIns;
-        var refused = await page.PostAsJsonAsync("/api/signin", new { username = "jreyes", password = "user pass" });
+        var refused = await app.RawPage().PostAsJsonAsync("/api/signin", new { username = "AWiles", password = "domain pass" });
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
         Assert.True((await Json(refused)).GetProperty("company").GetBoolean());
-        Assert.Equal(sent, app.Directory.SignIns); // the password never went to the domain
-        var local = await page.PostAsJsonAsync("/api/signin", new { username = "helpdesk", password = "local pass 1", local = true });
+        Assert.Equal(sent, app.Directory.SignIns);
+        // Under another spelling (the first part of a UPN that is not the logon name) the right password is answered like a wrong one, so it can't be tested that way.
+        app.Directory.Upns["first.admin"] = "awiles";
+        var spelled = await app.RawPage().PostAsJsonAsync("/api/signin", new { username = "first.admin", password = "domain pass" });
+        Assert.Equal(HttpStatusCode.Unauthorized, spelled.StatusCode);
+        Assert.Equal((await Json(await app.RawPage().PostAsJsonAsync("/api/signin", new { username = "nobody.here", password = "x" }))).GetProperty("error").GetString(), (await Json(spelled)).GetProperty("error").GetString());
+        var local = await app.RawPage().PostAsJsonAsync("/api/signin", new { username = "helpdesk", password = "local pass 1", local = true });
         Assert.Equal(HttpStatusCode.OK, local.StatusCode);
     }
 
     [Fact]
-    public async Task On_the_server_itself_an_ad_password_still_gets_past_it()
+    public async Task Set_back_to_its_password_an_account_uses_it_again_and_the_company_is_refused()
+    {
+        var admin = await On(MsSetup(), "jreyes");
+        var roles = await admin.GetFromJsonAsync<JsonElement>("/api/roles");
+        Assert.Equal("Microsoft 365", roles.GetProperty("company").GetProperty("name").GetString());
+        Assert.True(roles.GetProperty("company").GetProperty("change").GetBoolean());
+        Assert.All(roles.GetProperty("people").EnumerateArray(), p => Assert.Equal("company", p.GetProperty("signIn").GetString()));
+        Assert.Equal(HttpStatusCode.Forbidden, (await app.RawPage().PostAsJsonAsync("/api/signin", new { username = "jreyes", password = "user pass" })).StatusCode);
+        var back = await admin.PostAsJsonAsync("/api/settings/signin/company/people", new { usernames = new[] { "JReyes", "awiles", "jreyes" }, with = "password" });
+        Assert.Equal(new[] { "jreyes", "awiles" }, (await Json(back)).GetProperty("changed").EnumerateArray().Select(u => u.GetString()));
+        Assert.Equal(HttpStatusCode.OK, (await app.RawPage().PostAsJsonAsync("/api/signin", new { username = "jreyes", password = "user pass" })).StatusCode);
+        var browser = Browser(new CookieContainer());
+        await Round(browser, "/api/signin/company/start", "jreyes");
+        Assert.Equal(HttpStatusCode.Forbidden, (await browser.PostAsJsonAsync("/api/signin/company", Accepted)).StatusCode);
+        Assert.Equal("password", (await admin.GetFromJsonAsync<JsonElement>("/api/roles")).GetProperty("people").EnumerateArray().First(p => p.GetProperty("username").GetString() == "jreyes").GetProperty("signIn").GetString());
+        // Each change is in the activity log, by account.
+        var log = await (await admin.GetAsync("/api/activity")).Content.ReadAsStringAsync();
+        Assert.Contains("Set jreyes to sign in with Microsoft 365", log);
+        Assert.Contains("Set jreyes to sign in with a password and a code", log);
+    }
+
+    [Fact]
+    public async Task How_an_account_signs_in_is_changed_only_by_an_administrator_who_confirmed_and_only_for_ad_accounts_that_signed_in_here()
+    {
+        var admin = await On(MsSetup(), "jreyes");
+        // jreyes (User only) signs in with Microsoft and may not change anyone's, his own included.
+        var browser = Browser(new CookieContainer());
+        await Round(browser, "/api/signin/company/start", "jreyes");
+        (await browser.PostAsJsonAsync("/api/signin/company", Accepted)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, (await browser.PostAsJsonAsync("/api/settings/signin/company/people", new { usernames = new[] { "jreyes" }, with = "password" })).StatusCode);
+        // An administrator who has not confirmed who they are is asked to first.
+        var unconfirmed = Browser(new CookieContainer());
+
+        await Round(unconfirmed, "/api/signin/company/start", "awiles");
+        (await unconfirmed.PostAsJsonAsync("/api/signin/company", Accepted)).EnsureSuccessStatusCode();
+        var ask = await unconfirmed.PostAsJsonAsync("/api/settings/signin/company/people", new { usernames = new[] { "jreyes" }, with = "password" });
+        Assert.Equal(HttpStatusCode.Forbidden, ask.StatusCode);
+        Assert.True((await Json(ask)).TryGetProperty("confirm", out _));
+        // Someone who never signed in here, a local account, and nonsense are all refused, and nothing changes.
+        (await admin.PostAsJsonAsync("/api/accounts", new { username = "helpdesk", password = "local pass 1" })).EnsureSuccessStatusCode();
+        foreach (var body in new object[] { new { usernames = new[] { "awiles", "nobody" }, with = "password" }, new { usernames = new[] { "helpdesk" }, with = "company" },
+            new { usernames = new[] { "awiles" }, with = "either" }, new { usernames = Array.Empty<string>(), with = "company" }, new { with = "company" } })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/settings/signin/company/people", body)).StatusCode);
+        }
+        Assert.Equal(2, (await admin.GetFromJsonAsync<JsonElement>("/api/settings/signin/company")).GetProperty("set").GetInt32());
+        // Off: nothing to set, and nobody stays set for when it is turned on again.
+        (await admin.PostAsJsonAsync("/api/settings/signin/company/off", new { })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/settings/signin/company/people", new { usernames = new[] { "awiles" }, with = "company" })).StatusCode);
+        var off = await admin.GetFromJsonAsync<JsonElement>("/api/roles");
+        Assert.Equal(JsonValueKind.Null, off.GetProperty("company").ValueKind);
+        Assert.All(off.GetProperty("people").EnumerateArray(), p => Assert.Equal(JsonValueKind.Null, p.GetProperty("signIn").ValueKind));
+        (await admin.PostAsJsonAsync("/api/settings/signin/company/setup", MsSetup())).EnsureSuccessStatusCode();
+        await Round(admin, "/api/signin/company/start?try=1", "awiles");
+        (await admin.PostAsJsonAsync("/api/settings/signin/company/on", new { })).EnsureSuccessStatusCode();
+        Assert.Equal(0, (await admin.GetFromJsonAsync<JsonElement>("/api/settings/signin/company")).GetProperty("set").GetInt32());
+        Assert.Equal(HttpStatusCode.OK, (await app.RawPage().PostAsJsonAsync("/api/signin", new { username = "awiles", password = "domain pass" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task On_the_server_itself_an_account_set_to_it_still_gets_in_with_its_password()
     {
         await On(MsSetup());
         var r = await app.Server.SendAsync(c =>
@@ -200,7 +288,7 @@ public sealed class CompanySignInTests : IDisposable
             c.Request.Host = new Microsoft.AspNetCore.Http.HostString("localhost");
             c.Connection.RemoteIpAddress = IPAddress.Loopback;
             c.Request.Headers["X-Rabbid-Lab"] = "1";
-            var bytes = JsonSerializer.SerializeToUtf8Bytes(new { username = "jreyes", password = "user pass" }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(new { username = "awiles", password = "domain pass" }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
             c.Request.ContentType = "application/json";
             c.Request.ContentLength = bytes.Length;
             c.Request.Body = new MemoryStream(bytes);
@@ -208,7 +296,6 @@ public sealed class CompanySignInTests : IDisposable
         });
         // The password was right: on to the code, as before it was on.
         Assert.Equal(200, r.Response.StatusCode);
-        Assert.Equal(JsonValueKind.True, (await app.RawPage().GetFromJsonAsync<JsonElement>("/api/signin")).GetProperty("company").GetProperty("only").ValueKind);
     }
 
     [Fact]
@@ -217,13 +304,14 @@ public sealed class CompanySignInTests : IDisposable
         var admin = await On(MsSetup());
         (await admin.PostAsJsonAsync("/api/settings/signin/company/off", new { })).EnsureSuccessStatusCode();
         Assert.Equal(JsonValueKind.Null, (await app.RawPage().GetFromJsonAsync<JsonElement>("/api/signin")).GetProperty("company").ValueKind);
-        Assert.Equal(HttpStatusCode.OK, (await app.RawPage().PostAsJsonAsync("/api/signin", new { username = "jreyes", password = "user pass" })).StatusCode);
+        // awiles was set to it: with it off, his password works again.
+        Assert.Equal(HttpStatusCode.OK, (await app.RawPage().PostAsJsonAsync("/api/signin", new { username = "awiles", password = "domain pass" })).StatusCode);
     }
 
     [Fact]
     public async Task A_cloud_only_account_or_one_not_in_ad_is_refused()
     {
-        await On(MsSetup());
+        await On(MsSetup(), "jreyes");
         var browser = Browser(new CookieContainer());
         await Round(browser, "/api/signin/company/start", "jreyes", c => c.Remove("onprem_sid"));
         var r = await browser.PostAsJsonAsync("/api/signin/company", Accepted);
@@ -311,7 +399,7 @@ public sealed class CompanySignInTests : IDisposable
     [Fact]
     public async Task Google_matches_by_email_the_first_time_then_by_its_own_id()
     {
-        await On(GSetup());
+        await On(GSetup(), "jreyes");
         var browser = Browser(new CookieContainer());
         await Round(browser, "/api/signin/company/start", "jreyes");
         Assert.Equal(HttpStatusCode.OK, (await browser.PostAsJsonAsync("/api/signin/company", Accepted)).StatusCode);
@@ -330,7 +418,7 @@ public sealed class CompanySignInTests : IDisposable
     [InlineData("email_verified")]
     public async Task Google_only_takes_verified_accounts_in_the_workspace_domain(string wrong)
     {
-        await On(GSetup());
+        await On(GSetup(), "jreyes");
         var browser = Browser(new CookieContainer());
         await Round(browser, "/api/signin/company/start", "jreyes", c => { if (wrong == "hd") c["hd"] = "gmail.com"; else c["email_verified"] = false; });
         Assert.Equal(HttpStatusCode.Forbidden, (await browser.PostAsJsonAsync("/api/signin/company", Accepted)).StatusCode);
@@ -339,7 +427,7 @@ public sealed class CompanySignInTests : IDisposable
     [Fact]
     public async Task A_locked_account_stays_locked()
     {
-        await On(MsSetup());
+        await On(MsSetup(), "jreyes");
         var locks = app.Services.GetRequiredService<SignInLocks>();
         var key = SignInLocks.Key(SignIn.Directory, "jreyes");
         for (var i = 0; i < 10; i++)
@@ -356,7 +444,8 @@ public sealed class CompanySignInTests : IDisposable
     [Fact]
     public async Task Only_an_administrator_sets_it_up_or_turns_it_on()
     {
-        await On(MsSetup());
+        await On(MsSetup(), "jreyes");
+
         // jreyes signs in (User only) and may not change it.
         var browser = Browser(new CookieContainer());
         await Round(browser, "/api/signin/company/start", "jreyes");

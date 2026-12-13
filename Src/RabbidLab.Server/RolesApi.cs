@@ -5,7 +5,7 @@ public static class RolesApi
 {
     public static void MapRolesApi(this WebApplication app)
     {
-        app.MapGet("/api/roles", (HttpContext context, Roles roles, Accounts accounts, Mfa mfa) =>
+        app.MapGet("/api/roles", (HttpContext context, Roles roles, Accounts accounts, Mfa mfa, CompanySignIn company) =>
         {
             if (!Access.Can(context, Permissions.AccessView))
             {
@@ -15,6 +15,9 @@ public static class RolesApi
             var f = roles.Snapshot();
             var mine = roles.Of(me);
             var managed = roles.Managed(me);
+            // Company sign-in, while it is on: which accounts are set to it (CompanySignIn.cs). Only AD accounts of the domain that is set up can be.
+            var live = accounts.Directory is null ? null : company.Live;
+            var set = company.People();
             return Results.Ok(new
             {
                 catalog = Permissions.Shown(),
@@ -45,7 +48,11 @@ public static class RolesApi
                     mfa = mfa.Since(p.Source, p.Username),
                     // Reset and not set up again since: waiting for its one-time code, or expired (reset it again).
                     mfaReset = mfa.ResetExpired(p.Source, p.Username) ? "expired" : mfa.ResetWaiting(p.Source, p.Username) ? "waiting" : null,
+                    // company: signs in with the company. password: with its password and code. null: nothing to set (company sign-in is off, or the account is not one it can sign in).
+                    signIn = live is null || p.Source != SignIn.Directory || p.Username.Contains('@') ? null : set.Contains(p.Username.ToLowerInvariant()) ? "company" : "password",
+                    companyLast = live is null || p.Source != SignIn.Directory ? null : company.LastUsed(p.Username),
                 }),
+                company = live is null ? null : new { kind = live.Kind, name = CompanySignIn.Name(live.Kind), word = CompanySignIn.Word(live.Kind), change = mine.Any(r => r.Id == Roles.Admin) },
                 local = accounts.List().Select(a => new { username = a.Username, created = a.Created }),
                 domain = accounts.Directory?.Domain,
                 machine = Environment.MachineName,

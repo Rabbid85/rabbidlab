@@ -44,6 +44,8 @@
 <link rel="stylesheet" href="Assets/myrole.css">
 <link rel="stylesheet" href="Assets/panic.css">
 <link rel="stylesheet" href="Assets/company.css">
+<link rel="stylesheet" href="Assets/signwith.css">
+
 <link rel="stylesheet" href="Assets/needs.css">
 <link rel="stylesheet" href="Assets/edition.css">
 <link rel="stylesheet" href="Assets/themes.css">
@@ -65,6 +67,7 @@
 <script src="Assets/reveal.js" defer></script>
 <script src="Assets/grid.js" defer></script>
 <script src="Assets/filter.js" defer></script>
+<script src="Assets/signwith.js" defer></script>
 <script src="Assets/people.js" defer></script>
 <script src="Assets/myrole.js" defer></script>
 <script src="Assets/picture.js" defer></script>
@@ -671,9 +674,10 @@
         <div class="table adt drows" id="ppl-table" data-skel="rows:8"></div>
       </div>
 
-      <!-- People: everyone who has signed in with Active Directory or as a Windows administrator. -->
+      <!-- People: everyone who has signed in with Active Directory or as a Windows administrator. With company sign-in on, what each account signs in with (signwith.js). -->
       <div class="gcard" id="pp-people-card" data-pppane="people" hidden>
-        <div class="gbar"><div id="pp-people-tools"></div><span id="pp-people-rows"></span></div>
+        <div class="gbar"><button type="button" class="small" id="pp-people-act" aria-haspopup="menu" disabled data-tip="Select people first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+          <div id="pp-people-tools"></div><span id="pp-people-rows"></span></div>
         <div class="table adt drows" id="pp-people-table" data-skel="rows:6"></div>
       </div>
 

@@ -1,4 +1,4 @@
-// Company accounts (CompanySignIn.cs): Settings, Sign-in. Pick Microsoft 365 or Google Workspace, set it up, try it with your own account, then turn it on.
+// Company accounts (CompanySignIn.cs): Settings, Sign-in. Pick Microsoft 365 or Google Workspace, set it up, try it with your own account, then turn it on. Who signs in with it is set on each account (signwith.js).
 (() => {
   const R = window.RabbidLab;
   const { $, esc, get, send, say, sure, toast, when, doing } = R;
@@ -24,7 +24,7 @@
   };
   const RULES = (k) => `${k === 'microsoft' ? 'An AD account synced to Microsoft 365 signs in as itself, matched by its SID. A cloud-only account cannot use it.'
     : 'A Google account signs in as the AD account with the same email the first time, and from then on by Google\'s own ID for it, so a changed email cannot move it to someone else.'}`
-    + ` Once it is on, it is the only way in for AD accounts, except on the server itself. ${WORD[k]} only says who someone is; their role, lockout and panic mode stay ${R.app()}'s.`;
+    + ` Turning it on switches nobody: each account is set to it in Roles and people, and from then on does not use its password here, except on the server itself. ${WORD[k]} only says who someone is; their role, lockout and panic mode stay ${R.app()}'s.`;
   const STEP = (k, step) => (step === 'done' ? `${WORD[k]} said a second step was done.`
     : step === 'skipped' ? `${WORD[k]} said no second step was done, so ${R.app()} asks for its code.`
       : `${WORD[k]} did not say whether a second step was done, so ${R.app()} asks for its code every time. ${k === 'microsoft' ? 'Add the amr claim' : 'Turn on Authentication strength claims'} to change that.`);
@@ -37,13 +37,14 @@
     $('co-kind').value = live?.kind || '';
     $('co-kind').disabled = !now?.admin || !now?.domain;
     $('co-says').textContent = !now?.domain ? 'For Active Directory accounts. Set up Active Directory first.'
-      : live ? `Everyone with an AD account signs in with ${WORD[live.kind]} to get in at all, except on the server itself. Local accounts keep their password and code.`
+      : live ? `Each AD account is set to ${WORD[live.kind]} or to its password and code, in Roles and people. Local accounts keep their password and code.`
         : 'Nobody: everyone signs in with a password and the code from the authenticator app.';
     $('co-live').hidden = !live;
     if (!live) return;
     $('co-live-head').textContent = `${live.name} sign-in is on`;
     const used = now.people ? `${now.people} ${now.people === 1 ? 'person has' : 'people have'} signed in with it, the last on ${when(now.last)}.` : 'Nobody has signed in with it yet.';
-    $('co-live-text').textContent = `For ${live.kind === 'microsoft' ? 'your tenant' : live.domain} since ${when(live.at)}, turned on by ${live.by}. ${used} When ${WORD[live.kind]} skips its own second step, ${R.app()} asks for its code.`;
+    $('co-live-text').textContent = `For ${live.kind === 'microsoft' ? 'your tenant' : live.domain} since ${when(live.at)}, turned on by ${live.by}. ${now.set === 1 ? '1 account is' : `${now.set} accounts are`} set to it. ${used} `
+      + `When ${WORD[live.kind]} skips its own second step, ${R.app()} asks for its code.`;
     $('co-change').hidden = !now.admin;
   };
   const read = async () => {
@@ -130,7 +131,7 @@
       await R.devices.confirmed(() => send('/api/settings/signin/company/on', {}));
       $('co-dialog').close();
       toast(replacing ? `${NAME[kind]} sign-in is saved.` : `${NAME[kind]} sign-in is on.`,
-        `${WORD[kind]} is the only way in for AD accounts from their next sign-in, except on the server itself.`);
+        replacing ? 'The accounts set to it stay set to it.' : 'Nobody is switched yet. Set who uses it in Roles and people, under People.');
     } catch (e) {
       if (!e.cancelled) say('co-dlg-problem', e.message);
     }
@@ -148,10 +149,11 @@
     }
     if (!now?.live) return;
     const was = now.live;
-    sure(`Turn off ${was.name} sign-in?`, `AD accounts sign in with their password and the code from the authenticator app again, from their next sign-in. Nobody is signed out now.`, 'Turn off', async () => {
+    sure(`Turn off ${was.name} sign-in?`, 'Every account set to it signs in with its password and the code from the authenticator app again, from its next sign-in. Nobody is signed out now, and nobody stays set to it.', 'Turn off', async () => {
       try {
         await R.devices.confirmed(() => send('/api/settings/signin/company/off', {}));
-        toast(`${was.name} sign-in is off.`, 'AD accounts sign in with their password and code from their next sign-in.');
+        toast(`${was.name} sign-in is off.`, 'Every AD account signs in with its password and code from its next sign-in.');
+
       } catch (e) {
         if (!e.cancelled) toast('Could not turn it off.', e.message, { tone: 'warn' });
       }

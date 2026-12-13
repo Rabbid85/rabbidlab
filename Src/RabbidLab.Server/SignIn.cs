@@ -314,9 +314,9 @@ public static class SignIn
             idle = settings.Current.IdleMinutes, // Sign out when idle, so the page can warn before it happens
             plain = PlainHttp.Said(context), // plain HTTP from another computer: refused, or allowed by AllowPlainHttp
             notice = RiskNotice.Shape(), // the Use at your own risk notice, shown as the page opens until this browser accepts it
-            // The company's sign-in once it is on: its button, and whether it is the only way in for AD accounts here (everywhere but the server itself).
+            // The company's sign-in once it is on: its button, under the form. Which accounts are set to it is not said here.
             company = context.RequestServices.GetRequiredService<CompanySignIn>().Live is { } co && accounts.Directory is not null
-                ? new { kind = co.Kind, word = CompanySignIn.Word(co.Kind), only = !OnServer(context) } : null,
+                ? new { kind = co.Kind, word = CompanySignIn.Word(co.Kind) } : null,
         }));
 
         // For the sign-in page's Change: the domains accounts can sign in from, and a domain's DCs with which answer now. NetBIOS names too, so LAB\name maps to lab.amw.com.
@@ -454,10 +454,11 @@ public static class SignIn
             name = dotted ? name[2..] : name;
             var settings = accounts.Directory;
             var own = form.Local || dotted || settings is null; // Rabbid Lab's own accounts and this computer's, not the domain's
-            // The company's sign-in is on: it is the only way in for AD accounts, except on the server itself. No password goes to the domain.
-            if (!own && context.RequestServices.GetRequiredService<CompanySignIn>().Live is { } company && !OnServer(context))
+            // An account set to the company's sign-in doesn't use its password here, except on the server itself. Answered before any password is checked, so it never goes to the domain.
+            var company = context.RequestServices.GetRequiredService<CompanySignIn>();
+            if (!own && !OnServer(context) && company.Live is { } live && (string.IsNullOrWhiteSpace(form.Domain) || Clean(form.Domain) == settings!.Domain) && company.Uses(Ldap.Account(name)))
             {
-                return Results.Json(new { error = $"Sign in with {CompanySignIn.Word(company.Kind)}. Domain passwords are not used here while {CompanySignIn.Name(company.Kind)} sign-in is on.", company = true },
+                return Results.Json(new { error = $"Sign in with {CompanySignIn.Word(live.Kind)}. This account is set to {CompanySignIn.Name(live.Kind)} sign-in, so its password is not used here.", company = true },
                     statusCode: StatusCodes.Status403Forbidden);
             }
             var key = name.Length == 0 ? null : SignInLocks.Key(own ? Local : Directory, name);
@@ -617,6 +618,11 @@ public static class SignIn
             }
             // Accounts from another domain keep it in their name, so awiles@lab.amw.com isn't taken for amw.com's awiles.
             var username = domain == settings.Domain ? user.Username : $"{user.Username}@{domain}";
+            // Typed under another spelling of an account set to the company's sign-in: answered like a wrong password, so the spelling can't be used to test its password.
+            if (!OnServer(context) && company.Live is { } set && company.Uses(username))
+            {
+                return Failed(username, true, $"Correct password, but the account is set to sign in with {CompanySignIn.Name(set.Kind)}");
+            }
             // In at least one role, or no way in.
             var who = new Who(Directory, username, domain, user.Groups);
             if (!roles.CanSignIn(who))

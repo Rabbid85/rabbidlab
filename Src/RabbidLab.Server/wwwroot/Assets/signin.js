@@ -944,13 +944,12 @@
       if (domain()) domainChanged();
     };
 
-    // One way shows at a time; the link under the button switches to the other. With the company's sign-in on, AD accounts use its button ('co'), except on the server itself, where it sits under the AD form.
+    // One way shows at a time; the link under the button switches to the other. With the company's sign-in on, its button sits under the AD form: each account is set to one or the other (CompanySignIn.cs).
     const co = !setup && s.panic !== 'away' ? s.company : null;
-    const domainWay = co?.only ? 'co' : 'ad';
     if (co) {
       $('co-mark').className = `co-mark ${co.kind === 'google' ? 'g' : 'ms'}`;
       $('co-word').textContent = `Sign in with ${co.word}`;
-      $('co-go').addEventListener('click', () => { remember(domainWay); $('co-go').classList.add('going'); });
+      $('co-go').addEventListener('click', () => { remember('ad'); $('co-go').classList.add('going'); });
     }
     let showing = 'local';
     const choose = (kind, focus = true) => {
@@ -959,24 +958,22 @@
       $('ad-form').hidden = kind !== 'ad';
       $('co-ways').hidden = !co || kind === 'local';
       // Sign-in with a domain configured has no lead text: the line under the button says which account it is, so switching kinds moves nothing.
-      const lead = setup ? (kind === 'ad' ? 'Connect to your Active Directory domain.' : 'Create the administrator account.')
-        : kind === 'co' ? 'Sign in with your work account.' : s.domain ? '' : 'Sign in with your local account.';
+      const lead = setup ? (kind === 'ad' ? 'Connect to your Active Directory domain.' : 'Create the administrator account.') : s.domain ? '' : 'Sign in with your local account.';
       $('lead').textContent = lead;
       $('lead').hidden = !lead;
-      $('other-kind').textContent = kind !== 'local' ? 'Use a local account instead' : domainWay === 'co' ? `Sign in with ${co.word} instead` : 'Use Active Directory instead';
+      $('other-kind').textContent = kind !== 'local' ? 'Use a local account instead' : 'Use Active Directory instead';
       $('other-kind').classList.toggle('to-ad', kind === 'local'); // its icon: what it switches to
-      $('admin-unlock').hidden = kind === 'co' || !$(`${kind}-go`).classList.contains('locked');
+      $('admin-unlock').hidden = !$(`${kind}-go`).classList.contains('locked');
       showError('');
       showNet();
       if (kind === 'ad') startDirectory();
       if (!focus) return;
-      if (kind === 'co') $('co-go').focus();
-      else if (kind === 'ad') ($('ad-domain').value || s.thisDomain || s.domain ? $('ad-user') : $('ad-domain')).focus();
+      if (kind === 'ad') ($('ad-domain').value || s.thisDomain || s.domain ? $('ad-user') : $('ad-domain')).focus();
       else (setup ? $('local-password') : $('local-user')).focus();
     };
     $('other-kind').addEventListener('click', () => {
       home = null;
-      choose(showing === 'local' ? domainWay : 'local');
+      choose(showing === 'local' ? 'ad' : 'local');
     });
     // The domains accounts can sign in from, with NetBIOS names (AMW for amw.com). Fetched once: when Change opens, or when a name with a domain in it is typed.
     let named = setup || !s.domain ? [] : [{ name: s.domain, short: '' }];
@@ -1071,7 +1068,7 @@
         go(back, box);
       }
     };
-    if (!setup && s.domain && domainWay === 'ad') ['local', 'ad'].forEach((kind) => $(`${kind}-user`).addEventListener('input', follow));
+    if (!setup && s.domain) ['local', 'ad'].forEach((kind) => $(`${kind}-user`).addEventListener('input', follow));
 
     $('local-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1098,7 +1095,8 @@
 
     // Setting up from another computer: the setup code first. Until the server takes it, only its box shows.
     const needsCode = setup && s.setupCode && s.plain !== 'refused';
-    choose(setup ? (!needsCode && location.hash === '#ad' ? 'ad' : 'local') : s.domain && remembered() !== 'local' ? domainWay : 'local');
+    choose(setup ? (!needsCode && location.hash === '#ad' ? 'ad' : 'local') : s.domain && remembered() !== 'local' ? 'ad' : 'local');
+
     $('setup-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       setupCode = $('setup-code').value.trim();

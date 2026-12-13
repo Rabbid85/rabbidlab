@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.534 (2026-12-12)
+
+- Company sign-in is set on each account now. In Roles and people, People has a Signs in with column: tick people and choose Change sign-in from Actions, or open one person and change the box in their panel. An account set to Microsoft 365 or Google Workspace can’t use its password from another computer, and one left on its password can’t use the company’s button.
+- Turning company sign-in on no longer switches anyone. If it was already on, every account is back on its password and code until you set it.
+
 ## 1.1.533 (2026-12-12)
 
 - Connecting Microsoft cloud: Connect opens Microsoft’s own sign-in in a window, with no code to type, and takes a Privileged Role Administrator as well as a Global Administrator. It works in a browser on the server itself. From any other computer, Set up manually gives you a script to run and takes the two IDs it prints, so no administrator signs in to Rabbid Lab at all.
