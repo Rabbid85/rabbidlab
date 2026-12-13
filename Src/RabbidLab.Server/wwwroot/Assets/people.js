@@ -1,4 +1,4 @@
-// Roles and people, in Settings (#settings/people): tabs for Roles, /assignments, /people and /local. A role, assignment or person opens in the side panel. Only a higher tier can change or assign a role (Roles.cs).
+// Roles and people (#settings/people): reached from Settings, with the page to itself. Its lists (Roles, /assignments, /people, /local) are down the left with their views, and the open one has the filter bar over it. A role, assignment or person opens in the side panel. Only a higher tier can change or assign a role (Roles.cs).
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, say, initials, sure, sameText: same, count: plural, section: sec, qa, strip, badge, muted, closeX } = R;
@@ -42,8 +42,6 @@
   const current = (el, on) => (on ? el.setAttribute('aria-current', 'page') : el.removeAttribute('aria-current'));
   const ell = (text) => `<span class="ell">${esc(text)}</span>`;
   const dot = (r) => `<span class="pp-role" data-color="${esc(r.color)}"><i class="dot"></i><span class="ell">${esc(r.name)}</span></span>`;
-  const findText = () => $('ppl-find').value.trim().toLowerCase();
-  const hit = (...t) => !findText() || t.some((x) => String(x || '').toLowerCase().includes(findText()));
 
   // --- Every assignment ---
 
@@ -152,7 +150,7 @@
       { key: 'seen', label: 'Last sign-in', w: 130, get: (x) => (x.p?.lastSignIn ? +new Date(x.p.lastSignIn) : ''), text: (x) => (x.p ? since(x.p.lastSignIn) : ''), cell: (x) => (x.p ? ell(since(x.p.lastSignIn)) : muted('-')) },
     ],
     row: (x) => ` data-pp-row="${esc(x.id)}" tabindex="0"`, rowClass: (x) => `${x.via ? 'pp-via' : ''}${ended(x.m) ? ' off' : ''}${picked.has(x.id) ? ' picked' : ''}`,
-    empty: () => (findText() ? 'No assignments match.' : 'No assignments.'), loading: () => !data, redraw: () => drawTab(),
+    empty: () => (data && assignments().length ? 'No assignments match.' : 'No assignments.'), loading: () => !data, redraw: () => drawTab(),
   });
   // MFA as a person has it: set up, reset and waiting for its one-time code, a reset that ran out, or not yet.
   const mfaCell = (x) => (x.p?.mfa ? badge('Set up', 'green') : x.p?.mfaReset === 'expired' ? badge('Reset expired', 'red')
@@ -173,7 +171,7 @@
       { key: 'seen', label: 'Last sign-in', w: 130, on: true, get: (x) => (x.p?.lastSignIn ? +new Date(x.p.lastSignIn) : ''), text: (x) => since(x.p?.lastSignIn), cell: (x) => ell(since(x.p?.lastSignIn)) },
     ],
     row: (x) => ` data-pp-person="${esc(`user:${x.name}`)}" tabindex="0"`, rowClass: (x) => `${pickedPeople.has(x.id) ? 'picked' : ''}${R.panel.shows('people', `p:user:${x.name}`) ? ' dw-on' : ''}`,
-    empty: () => (findText() ? 'Nobody matches.' : 'Nobody has signed in with Active Directory yet.'), loading: () => !data, redraw: () => drawTab(),
+    empty: () => (data && peopleRows().length ? 'Nobody matches.' : 'Nobody has signed in with Active Directory yet.'), loading: () => !data, redraw: () => drawTab(),
   });
   const localGrid = R.grid({
     el: $('pp-local-table'), key: 'locals', sort: { key: 'name', dir: 1 },
@@ -185,7 +183,7 @@
       { key: 'seen', label: 'Last sign-in', w: 130, on: true, get: (x) => (x.p?.lastSignIn ? +new Date(x.p.lastSignIn) : ''), text: (x) => since(x.p?.lastSignIn), cell: (x) => ell(since(x.p?.lastSignIn)) },
     ],
     row: (x) => ` data-pp-person="${esc(`local:${x.name}`)}" tabindex="0"`, rowClass: (x) => (R.panel.shows('people', `p:local:${x.name}`) ? 'dw-on' : ''),
-    empty: () => (findText() ? 'Nothing matches.' : 'No local accounts.'), loading: () => !data, redraw: () => drawTab(),
+    empty: () => (data?.local.length ? 'Nothing matches.' : 'No local accounts.'), loading: () => !data, redraw: () => drawTab(),
   });
 
   let drawnRows = new Map(); // assignment row id -> the row, as last drawn
@@ -210,25 +208,49 @@
     el.classList.toggle('dw-on', R.panel.is('people') && R.panel.key === key);
   });
   R.panel.el.addEventListener('close', markRows);
-  const peopleRows = () => data.people.filter((p) => p.source !== 'local').map((p) => ({ id: `user:${p.username}`, ...personOf('user', p.username) }))
-    .filter((x) => hit(x.name, x.display, ...x.got.map((g) => g.r.name)));
-  const localRows = () => data.local.map((a) => ({ id: `local:${a.username}`, created: a.created, ...personOf('local', a.username) })).filter((x) => hit(x.name, ...x.got.map((g) => g.r.name)));
+  const peopleRows = () => data.people.filter((p) => p.source !== 'local').map((p) => ({ id: `user:${p.username}`, ...personOf('user', p.username) }));
+  const localRows = () => data.local.map((a) => ({ id: `local:${a.username}`, created: a.created, ...personOf('local', a.username) }));
+
+  // --- The lists down the left with their views, and the filter bar over the open one ---
+
+  const NOUN = { roles: 'roles', assignments: 'assignments', people: 'people', local: 'local accounts' };
+  const GRIDS = { roles: rolesGrid, assignments: ledger, people: peopleGrid, local: localGrid };
+  const ROWS = { roles: () => data.roles, assignments: () => withPeople(assignments()), people: peopleRows, local: localRows };
+  // A list's views: its key, its name, the rows it keeps, and the tone of its count. The first is everything.
+  const VIEWS = {
+    roles: () => [['all', 'All roles', () => true], ...[...new Set(data.roles.map((r) => r.tier))].sort().map((t) => [`t${t}`, tierName(t), (r) => r.tier === t])],
+    assignments: () => [['all', 'All assignments', () => true], ['dated', 'With an end date', (x) => !!x.m?.ends && !ended(x.m), 'amber'], ['ended', 'Ended', (x) => ended(x.m)], ['groups', 'To groups', (x) => x.kind === 'group']],
+    people: () => [['all', 'Everyone', () => true], ['admins', 'Administrators', (x) => x.got.some((g) => g.r.id === 'admin')],
+      ...(data.company ? [['password', R.signWith.name(data.company, 'password'), (x) => x.p?.signIn !== 'company'], ['company', data.company.name, (x) => x.p?.signIn === 'company']] : []),
+      ['nomfa', 'No MFA', (x) => !x.p?.mfa, 'amber']],
+    local: () => [['all', 'All local accounts', () => true]],
+  };
+  const view = { roles: 'all', assignments: 'all', people: 'all', local: 'all' }; // the view each list is on
+  const viewed = (t) => VIEWS[t]().find((v) => v[0] === view[t]) || VIEWS[t]()[0];
+  // The filter bar (filter.js): the find box, a chip for each column, saved filters. It narrows the open list's view.
+  const bar = R.filter.bar({ el: $('pp-fbar'), store: 'rabbidlab.people', key: () => tab, grid: () => GRIDS[tab], noun: () => NOUN[tab], rows: () => (data ? ROWS[tab]().filter(viewed(tab)[2]) : []), redraw: () => drawTab() });
+  const shownRows = () => ROWS[tab]().filter(viewed(tab)[2]).filter(bar.test());
+  const drawNav = () => TABS.forEach((t) => {
+    const rows = ROWS[t]();
+    $(`pp-n-${t}`).textContent = t === 'assignments' ? assignments().length : rows.length;
+    const views = t === tab ? VIEWS[t]() : [];
+    $('pp-nav').querySelector(`[data-ppkids="${t}"]`).innerHTML = views.length < 2 ? '' : views.map((v) => {
+      const n = rows.filter(v[2]).length;
+      return `<a href="#" data-ppview="${v[0]}"${v[0] === viewed(t)[0] ? ' aria-current="page"' : ''}><span class="nm">${esc(v[1])}</span><small class="${n && v[3] ? `tone ${v[3]}` : ''}">${n}</small></a>`;
+    }).join('');
+  });
   const drawTab = () => {
     if (!data) return;
     counted = new Map();
-    const all = assignments();
-    $('pp-n-roles').textContent = data.roles.length;
-    $('pp-n-assignments').textContent = all.length;
-    $('pp-n-people').textContent = data.people.filter((p) => p.source !== 'local').length;
-    $('pp-n-local').textContent = data.local.length;
+    drawNav();
+    bar.draw();
+    const list = shownRows();
     if (tab === 'roles') {
-      const list = data.roles.filter((r) => hit(r.name, r.about));
       [...pickedRoles].forEach((id) => { if (!list.some((r) => r.id === id)) pickedRoles.delete(id); });
       rolesGrid.draw(list);
       rolesGrid.tools($('pp-roles-tools'), $('pp-roles-rows'));
       R.paint($('pp-roles-table'));
     } else if (tab === 'assignments') {
-      const list = withPeople(all).filter((x) => hit(whoOf(x), x.name, x.r.name, whereText(x), x.m?.addedBy, x.m?.reason, x.via ? whoOf(x.via) : ''));
       [...picked].forEach((id) => { if (!list.some((x) => x.id === id && !whyNot(x))) picked.delete(id); });
       const rows = ledger.draw(list);
       drawnRows = new Map(rows.map((x) => [x.id, x]));
@@ -240,12 +262,11 @@
         if (row && !done.has(row)) { done.add(row); R.arrive(row, t); }
       });
     } else if (tab === 'people') {
-      const list = peopleRows();
       [...pickedPeople].forEach((id) => { if (!list.some((x) => x.id === id)) pickedPeople.delete(id); });
       peopleGrid.draw(list);
       peopleGrid.tools($('pp-people-tools'), $('pp-people-rows'));
     } else {
-      localGrid.draw(localRows());
+      localGrid.draw(list);
       localGrid.tools($('pp-local-tools'), $('pp-local-rows'));
     }
     drawTicks();
@@ -602,10 +623,10 @@
       [...drawnRows.values()].filter((x) => !whyNot(x)).forEach((x) => (e.target.checked ? picked.add(x.id) : picked.delete(x.id)));
       drawTicks();
     } else if (e.target.closest('[data-pr-all]')) {
-      data.roles.filter((r) => !r.builtIn && r.manage && mine('access.roles') && hit(r.name, r.about)).forEach((r) => (e.target.checked ? pickedRoles.add(r.id) : pickedRoles.delete(r.id)));
+      shownRows().filter((r) => !r.builtIn && r.manage && mine('access.roles')).forEach((r) => (e.target.checked ? pickedRoles.add(r.id) : pickedRoles.delete(r.id)));
       drawTicks();
     } else if (e.target.closest('[data-pe-all]')) {
-      peopleRows().forEach((x) => (e.target.checked ? pickedPeople.add(x.id) : pickedPeople.delete(x.id)));
+      shownRows().forEach((x) => (e.target.checked ? pickedPeople.add(x.id) : pickedPeople.delete(x.id)));
       drawTicks();
     }
   });
@@ -636,7 +657,14 @@
     try { localStorage.setItem(EXPAND, expand ? '1' : '0'); } catch { /* not kept, then */ }
     drawTab();
   });
-  $('ppl-find').addEventListener('input', () => drawTab());
+  // A view under the open list.
+  $('pp-nav').addEventListener('click', (e) => {
+    const v = e.target.closest('[data-ppview]');
+    if (!v) return;
+    e.preventDefault();
+    view[tab] = v.dataset.ppview;
+    drawTab();
+  });
 
   // Clicks in the side panel.
   R.panel.el.addEventListener('click', async (e) => {
@@ -1137,7 +1165,7 @@
     if (lastTab && lastTab !== tab && R.panel.is('people')) R.panel.close();
     lastTab = tab;
     document.querySelectorAll('#set-people [data-pppane]').forEach((p) => { p.hidden = p.dataset.pppane !== tab; });
-    $('pp-tabs').querySelectorAll('[data-pptab]').forEach((a) => current(a, a.dataset.pptab === tab));
+    $('pp-nav').querySelectorAll('[data-pptab]').forEach((a) => current(a, a.dataset.pptab === tab));
     $('pp-rule').textContent = `You are in tier ${data.me.tier}. A role can be changed only by someone in a higher tier. The same goes for giving the role to someone, and for resetting the passwords and MFA of the people who have it.`;
     $('rail-roles').textContent = data.roles.length;
     drawTab();
@@ -1165,10 +1193,18 @@
   };
   // Opening the page reads the roles again; moving around inside it draws from what's loaded.
   let here = false;
+  // It has the Settings page to itself while it shows: its lists in place of the Settings list, and its name as the page's.
+  const own = (on) => {
+    $('page-settings').classList.toggle('pp-own', on);
+    $('pp-nav').hidden = !on;
+    $('page-settings').querySelector('.page-head h1').textContent = on ? 'Roles and people' : 'Settings';
+  };
   document.addEventListener('rabbidlab:show', (e) => {
     const was = here;
     here = e.detail[0] === 'settings' && e.detail[1] === 'people' && R.has('access.view');
+    own(here);
     if (!here) return;
+
     if (was && data) route();
     else refresh();
   });

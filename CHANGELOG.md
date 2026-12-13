@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.535 (2026-12-12)
+
+- Roles and people has the page to itself, laid out like Active Directory. Roles, Assignments, People and Local accounts are listed down the left, each with views that count what is in them, such as No MFA or With an end date. The open list has the same filter bar as Devices in place of the search box, and Settings is one click back.
+
 ## 1.1.534 (2026-12-12)
 
 - Company sign-in is set on each account now. In Roles and people, People has a Signs in with column: tick people and choose Change sign-in from Actions, or open one person and change the box in their panel. An account set to Microsoft 365 or Google Workspace can’t use its password from another computer, and one left on its password can’t use the company’s button.

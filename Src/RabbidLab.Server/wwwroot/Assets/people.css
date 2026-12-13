@@ -203,11 +203,13 @@ button.link:hover { background: none; color: var(--title); }
 .pp-cmds button { display: inline-flex; align-items: center; gap: 7px; }
 .pp-cmds button svg { width: 15px; height: 15px; }
 .pp-cmds button .chev { width: 12px; height: 12px; }
-.pp-tabs { align-items: flex-end; margin-bottom: 14px; }
-.pp-tabs a { display: inline-flex; align-items: center; gap: 8px; }
-.pp-tabs a svg { width: 15px; height: 15px; }
-.pp-tabs .grow { flex: 1; }
-.pp-find { width: 260px; height: 32px; margin: 0 0 6px; }
+/* Roles and people has the Settings page to itself: its lists and their views where the Settings list was, with a way back to it first. */
+.set-area.pp-own > .srail { display: none; }
+.pp-nav .pp-back { color: var(--muted); }
+.pp-nav .pp-back:hover { color: var(--title); }
+.pp-nav .pp-back + .rail-label { margin-top: 18px; }
+#pp-fbar:not(:empty) { margin-bottom: 12px; }
+
 .set-area .sub.people-sub .gcard + .gcard { margin-top: 0; }
 .pic.pp-rpic { background: color-mix(in srgb, var(--c, #8A8FA8) 16%, transparent); color: var(--c, #8A8FA8); }
 .pp-lock { display: inline-grid; flex: none; place-items: center; color: #5E6380; }

@@ -448,6 +448,19 @@
       <a href="#settings/developer" data-sub="developer" class="dev-only" data-can="updates.auto"><svg><use href="#i-code"/></svg><span>Developer</span></a>
       <p class="hint set-none" id="set-none" hidden>No matching settings.</p>
     </nav>
+    <!-- Roles and people has the page to itself (people.js): its four lists and their views down the left, in place of the Settings list. -->
+    <nav class="dnav lists pp-nav" id="pp-nav" aria-label="Roles and people" hidden>
+      <a href="#settings/account" class="pp-back"><svg><use href="#i-back"/></svg><span>Settings</span></a>
+      <p class="rail-label">Browse</p>
+      <a href="#settings/people" data-pptab="roles"><svg><use href="#i-shield"/></svg><span>Roles</span><small id="pp-n-roles"></small></a>
+      <div class="dkids" data-ppkids="roles"></div>
+      <a href="#settings/people/assignments" data-pptab="assignments"><svg><use href="#i-user-check"/></svg><span>Assignments</span><small id="pp-n-assignments"></small></a>
+      <div class="dkids" data-ppkids="assignments"></div>
+      <a href="#settings/people/people" data-pptab="people"><svg><use href="#i-users"/></svg><span>People</span><small id="pp-n-people"></small></a>
+      <div class="dkids" data-ppkids="people"></div>
+      <a href="#settings/people/local" data-pptab="local"><svg><use href="#i-key"/></svg><span>Local accounts</span><small id="pp-n-local"></small></a>
+      <div class="dkids" data-ppkids="local"></div>
+    </nav>
     <div class="dmain">
 
     <!-- Account: who's signed in, their roles, and signing out. -->
@@ -637,28 +650,20 @@
     </section>
 
     <!-- Sign-in: how long people stay signed in (console.js, SignIn.cs). -->
-    <!-- Roles and people: roles in a grid by tier, every assignment, people who have signed in, and local accounts, each in a tab. A role, assignment or person opens in the side panel (people.js). -->
+    <!-- Roles and people: roles in a grid by tier, every assignment, people who have signed in, and local accounts. The lists and their views are down the left (#pp-nav); the open one has the filter bar over it. A role, assignment or person opens in the side panel (people.js). -->
     <section class="sub people-sub" data-sub="people" data-title="Roles and people" id="set-people" hidden>
-      <header class="sub-head"><h2>Roles and people</h2>
-        <p>Roles set what people can do. Give a role to a user, an AD group or a local account, for all of Active Directory or chosen OUs, until a date if you like.</p></header>
       <div class="pp-cmds">
         <button type="button" class="primary" id="ppl-give" data-can="access.members"><svg><use href="#i-user-plus"/></svg>Give a role</button>
         <button type="button" id="role-new" data-can="access.roles"><svg><use href="#i-plus"/></svg>New role</button>
         <button type="button" id="ppl-local" data-can="access.local"><svg><use href="#i-key"/></svg>New local account</button>
         <button type="button" id="ppl-preview" aria-haspopup="menu"><svg><use href="#i-eye"/></svg>Preview as<svg class="chev"><use href="#i-chevron-down"/></svg></button>
       </div>
-      <nav class="tabs2 pp-tabs" id="pp-tabs" aria-label="Roles and people">
-        <a href="#settings/people" data-pptab="roles"><svg><use href="#i-shield"/></svg>Roles <small id="pp-n-roles"></small></a>
-        <a href="#settings/people/assignments" data-pptab="assignments"><svg><use href="#i-user-check"/></svg>Assignments <small id="pp-n-assignments"></small></a>
-        <a href="#settings/people/people" data-pptab="people"><svg><use href="#i-users"/></svg>People <small id="pp-n-people"></small></a>
-        <a href="#settings/people/local" data-pptab="local"><svg><use href="#i-key"/></svg>Local accounts <small id="pp-n-local"></small></a>
-        <span class="grow"></span>
-        <label class="side-find pp-find"><svg><use href="#i-search"/></svg><input type="search" id="ppl-find" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false"></label>
-      </nav>
       <p class="pp-rule"><svg><use href="#i-shield"/></svg><span id="pp-rule">A role can be changed only by someone in a higher tier. The same goes for giving the role to someone, and for resetting the passwords and MFA of the people who have it.</span></p>
 
+      <div id="pp-fbar"></div>
       <!-- Roles: grouped by tier, with what each can and can't do. -->
       <div class="gcard" id="pp-roles-card" data-pppane="roles">
+
         <div class="gbar"><button type="button" class="small" id="pp-roles-act" aria-haspopup="menu" disabled data-tip="Select roles first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
           <div id="pp-roles-tools"></div><span id="pp-roles-rows"></span></div>
         <div class="table adt drows" id="pp-roles-table" data-skel="rows:6"></div>
