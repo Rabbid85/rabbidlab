@@ -28,13 +28,17 @@ public static class ClientsApi
             }
             // This server's own client (Install the client here) is approved at once: it joins from this computer under its own name, with the proof only SYSTEM or an administrator here can give.
             var self = Addresses.OnServer(context.Connection.RemoteIpAddress) && string.Equals(computer, Environment.MachineName, StringComparison.OrdinalIgnoreCase) && Proven(form.Proof);
+            var gone = clients.Gone().Any(c => string.Equals(c.Computer, computer, StringComparison.OrdinalIgnoreCase)); // decommissioned: it comes back as itself
             var (client, secret, problem) = clients.Join(computer, form.Os, form.Version, from, self);
             if (client is null)
             {
-                return Results.Json(new { error = problem }, statusCode: StatusCodes.Status429TooManyRequests);
+                // A rejected computer is told so, and its client stops asking. Anything else is the list being full.
+                return problem == Clients.RejectedText ? Results.Json(new { error = problem, rejected = true }, statusCode: StatusCodes.Status403Forbidden)
+                    : Results.Json(new { error = problem }, statusCode: StatusCodes.Status429TooManyRequests);
             }
-            log.Record($"The client on {computer}", from, "clients", "client.join", client.Approved is null ? $"{computer} connected and is pending approval" : $"{computer} connected", "ok");
-            activity.Note(client.Id, DeviceActivity.Link, "Client connected", client.Approved is null ? "Pending approval." : "Approved automatically.");
+            var again = gone ? " again after it was decommissioned" : "";
+            log.Record($"The client on {computer}", from, "clients", "client.join", client.Approved is null ? $"{computer} connected{again} and is pending approval" : $"{computer} connected{again}", "ok");
+            activity.Note(client.Id, DeviceActivity.Link, gone ? "Client installed again" : "Client connected", client.Approved is null ? "Pending approval." : "Approved automatically.");
             workflows.Happened(Workflows.Approved, client); // only when computers join without approval
             return Results.Ok(new { id = client.Id, secret, approved = client.Approved is not null, version = Product.Version });
         });
@@ -63,6 +67,18 @@ public static class ClientsApi
                 ? (Online: clients.IsOnline(known), known.Version, Seen: known.Stopped ?? known.LastSeen, Stopped: known.Stopped is not null) : ((bool Online, string? Version, DateTime Seen, bool Stopped)?) null;
             var away = before is { Online: false };
             var used = DateTime.TryParse(form.CodeUsed, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at.ToUniversalTime() : (DateTime?) null;
+            // A decommissioned computer: its client is told to uninstall, every time it asks, and nothing else is taken from it.
+            if (Credentials(context) is (var goneId, var goneSecret) && clients.Leaving(goneId, goneSecret, out var first) is { } leaving)
+            {
+                if (first)
+                {
+                    log.Record($"The client on {leaving.Computer}", ActivityLog.Address(context), "clients", "client.left", $"The client on {leaving.Computer} was told to uninstall", "ok", "It was decommissioned");
+                    activity.Note(leaving.Id, DeviceActivity.Link, "Client told to uninstall", "The computer was decommissioned.");
+                }
+                var (m, e) = identity.Public();
+                return Results.Ok(new { approved = false, version = Product.Version, uninstall = true, code = leaving.CodeCheck, unlockAfterDays = clients.UnlockAfterDays, identity = new { modulus = m, exponent = e },
+                    tls = ClientFiles.KeyFingerprint(config), lab = Lab(settings.Current), help = help.ForClient() });
+            }
             if (Credentials(context) is not (var id, var secret)
                 || clients.CheckIn(id, secret, form.Computer, form.Os, form.Version, form.User, ActivityLog.Address(context), form.Code, used, out var usedNow, out var renamed) is not { } c)
             {
@@ -109,6 +125,7 @@ public static class ClientsApi
             return Results.Ok(new
             {
                 approved = c.Approved is not null,
+                rejected = c.Rejected is not null, // it was turned away: its client stops asking, and looks again once a day in case it is allowed after all
                 version = Product.Version,
                 removalUntil = clients.RemovalUntil(c)?.ToString("o"),
                 uninstall = clients.TakeUninstall(c.Id),
@@ -228,11 +245,14 @@ public static class ClientsApi
             });
         });
 
+        // Computers that wait to be let in, and the ones turned away, are only for people who may see new computers.
         app.MapGet("/api/clients", (HttpContext context, Clients clients, Inventories inventories) =>
-            Access.Can(context, Permissions.SeatsView) ? Results.Ok(clients.All().Select(c => new
+            Access.Can(context, Permissions.SeatsView) ? Results.Ok(clients.All().Where(c => c.Approved is not null || Access.Can(context, Permissions.SeatsNew)).Select(c => new
             {
                 id = c.Id,
                 computer = c.Computer,
+                rejected = c.Rejected,
+                rejectedBy = c.Rejected is null ? null : c.RejectedBy,
                 os = c.Os,
                 version = c.Version,
                 user = c.User,
@@ -309,7 +329,7 @@ public static class ClientsApi
         // One computer's full inventory for its side panel; null if none yet. Administrators and accounts only for people who can see Windows accounts.
         app.MapGet("/api/clients/{id}/inventory", (string id, HttpContext context, Clients clients, Inventories inventories) =>
             !Access.Can(context, Permissions.SeatsView) ? Access.NotAllowed()
-            : clients.Find(id) is null ? Results.NotFound(new { error = "That computer is no longer in Devices." })
+            : (clients.Find(id) ?? clients.FindGone(id)) is null ? Results.NotFound(new { error = "That computer is no longer in Devices." })
             : Results.Ok(new { inventory = Access.Can(context, Permissions.WindowsView) ? (object?) inventories.Get(id) : WithoutAccounts(inventories.Get(id)) }));
 
         // One computer's activity for its Activity tab: newest first, between two times (180 days back at most). What ran on it only for people who can see jobs.
@@ -319,7 +339,7 @@ public static class ClientsApi
             {
                 return Access.NotAllowed();
             }
-            if (clients.Find(id) is null)
+            if ((clients.Find(id) ?? clients.FindGone(id)) is null)
             {
                 return Results.NotFound(new { error = "That computer is no longer in Devices." });
             }
@@ -437,7 +457,8 @@ public static class ClientsApi
             {
                 return Results.BadRequest(new { error = $"{cut.Computer}'s network is blocked. Unblock it first, then remove it." });
             }
-            if (clients.Remove(id) is not { } c)
+            // A decommissioned computer is removed the same way: what was kept about it goes with it.
+            if ((clients.Remove(id) ?? clients.RemoveGone(id)) is not { } c)
             {
                 return Results.NotFound(new { error = "That computer is no longer in Devices." });
             }
@@ -448,6 +469,96 @@ public static class ClientsApi
             activity.Forget(c.Id);
             return Results.Ok();
         });
+
+        // A computer that should not be here: rejected, it stays listed, so it can't ask again unseen, and its client is told no at its next try. Allow puts it back among the ones waiting.
+        app.MapPost("/api/clients/{id}/reject", (string id, HttpContext context, Clients clients, ActivityLog log, DeviceActivity activity) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.SeatsReject) is { } refused)
+            {
+                return refused;
+            }
+            if (clients.Reject(id, By(context)) is not { } c)
+            {
+                return Results.NotFound(new { error = "That computer is no longer pending approval." });
+            }
+            log.Record(context, "clients", "client.reject", $"Rejected {c.Computer}", "ok", "Its client is told at its next try. It stays in Devices as rejected");
+            activity.Note(c.Id, DeviceActivity.Link, "Rejected", "Not let in to the lab.", c.RejectedBy);
+            return Results.Ok();
+        });
+
+        app.MapPost("/api/clients/{id}/allow", (string id, HttpContext context, Clients clients, ActivityLog log, DeviceActivity activity) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.SeatsReject) is { } refused)
+            {
+                return refused;
+            }
+            if (clients.Allow(id) is not { } c)
+            {
+                return Results.NotFound(new { error = "That computer is no longer rejected." });
+            }
+            log.Record(context, "clients", "client.allow", $"Allowed {c.Computer} again", "ok", "It is pending approval");
+            activity.Note(c.Id, DeviceActivity.Link, "Allowed again", "Pending approval.", By(context));
+            return Results.Ok();
+        });
+
+        // A computer that is leaving: its client is told to uninstall when it next checks in, and the computer is kept under Decommissioned with its jobs, notes, activity and inventory.
+        app.MapPost("/api/clients/{id}/decommission", (string id, HttpContext context, Clients clients, ClientCommands commands, ActivityLog log, DeviceActivity activity) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.SeatsDecommission) is { } refused)
+            {
+                return refused;
+            }
+            if (clients.Find(id) is { } found && Tiers.Refuse(context, Permissions.SeatsDecommission, [found]) is { } above)
+            {
+                return above;
+            }
+            // Decommissioned while blocked, it would stay cut off with nothing here left to unblock it.
+            if (clients.Find(id) is { Blocked: not null } cut)
+            {
+                return Results.BadRequest(new { error = $"{cut.Computer}'s network is blocked. Unblock it first, then decommission it." });
+            }
+            var online = clients.Find(id) is { } was && clients.IsOnline(was);
+            if (clients.Decommission(id, By(context)) is not { } c)
+            {
+                return Results.NotFound(new { error = "That computer is not an approved computer in Devices." });
+            }
+            commands.Forget(c.Id); // nothing more is sent to it
+            log.Record(context, "clients", "client.decommission", $"Decommissioned {c.Computer}", "ok", online ? "Its client uninstalls at its next check-in" : "Its client uninstalls when the computer is next on");
+            activity.Note(c.Id, DeviceActivity.Link, "Decommissioned", "Its client is told to uninstall. What is kept about it stays.", c.DecommissionedBy);
+            return Results.Ok(new { online });
+        });
+
+        // Back as it was, while its client has not been told to uninstall. After that it comes back by installing the client again.
+        app.MapPost("/api/clients/{id}/recommission", (string id, HttpContext context, Clients clients, ActivityLog log, DeviceActivity activity) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.SeatsDecommission) is { } refused)
+            {
+                return refused;
+            }
+            if (clients.FindGone(id) is { } found && Tiers.Refuse(context, Permissions.SeatsDecommission, [found]) is { } above)
+            {
+                return above;
+            }
+            if (clients.Recommission(id, out var told) is not { } c)
+            {
+                return Results.NotFound(new { error = "That computer is no longer decommissioned." });
+            }
+            if (told)
+            {
+                return Results.Conflict(new { error = $"The client on {c.Computer} has been told to uninstall. Install the client on it again to bring it back; it then waits for approval with its history." });
+            }
+            log.Record(context, "clients", "client.recommission", $"Recommissioned {c.Computer}", "ok", "Its client stays installed");
+            activity.Note(c.Id, DeviceActivity.Link, "Recommissioned", "Back in Devices. Its client was not uninstalled.", By(context));
+            return Results.Ok();
+        });
+
+        // The decommissioned computers: what each was, who decommissioned it and when, and whether its client has been told to uninstall.
+        app.MapGet("/api/clients/gone", (HttpContext context, Clients clients, Inventories inventories) =>
+            Access.Can(context, Permissions.SeatsView) ? Results.Ok(clients.Gone().Select(c => new
+            {
+                id = c.Id, computer = c.Computer, os = c.Os, version = c.Version, lastSeen = c.LastSeen, joined = c.Joined, tier = Tiers.Of(c),
+                decommissioned = c.Decommissioned, by = c.DecommissionedBy, left = c.Left, inventory = Summary(inventories.Get(c.Id)),
+            })) : Access.NotAllowed());
 
         // Allow or lock uninstall for a client (one hour). With now, the client removes itself at its next check-in, within a minute.
         app.MapPost("/api/clients/{id}/removal", (string id, RemovalForm form, HttpContext context, Clients clients, ActivityLog log, DeviceActivity activity) =>
@@ -604,7 +715,11 @@ public static class ClientsApi
     internal static Client? Caller(HttpContext context, Clients clients) =>
         Credentials(context) is (var id, var secret) ? clients.Verify(id, secret) : null;
 
+    /// <summary>Who is asking, as the lists say it: their name, or their username.</summary>
+    private static string By(HttpContext context) => context.User.FindFirst("name")?.Value ?? ActivityLog.Who(context);
+
     internal static IResult Unknown() =>
+
         Results.Json(new { error = $"This computer is not registered with {Product.Title}. The client will reconnect automatically." }, statusCode: StatusCodes.Status401Unauthorized);
 
     /// <summary>Whether a join carries the proof this server's own client leaves in a registry key only SYSTEM and administrators can open (the client's JoinProof): a standard user here can't, so can't join under the server's name.</summary>

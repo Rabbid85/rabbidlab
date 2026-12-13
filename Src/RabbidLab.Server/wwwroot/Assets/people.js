@@ -293,7 +293,13 @@
   const DANGER = { 'seats.scripts.run': 'Runs code as SYSTEM', 'seats.scripts.edit': 'Runs any code as SYSTEM', 'seats.shell': 'Runs code as SYSTEM', 'seats.installs': 'Runs code as SYSTEM',
     'seats.workflows': 'Runs code as SYSTEM', 'seats.registry': 'Changes the computer', 'seats.files': 'Changes the computer', 'access.roles': 'Changes who can do what',
     'access.members': 'Changes who can do what', 'ad.connect': 'Holds the service account', 'gpo.change': 'Reaches every computer in the domain' };
-  const viewOf = (p) => p.actions.filter((a) => a.key.endsWith('.view') || a.key === 'alerts.banner').map((a) => a.key);
+  const viewOf = (p) => p.actions.filter((a) => a.key.endsWith('.view') || a.key === 'alerts.banner' || a.key === 'seats.new').map((a) => a.key);
+  // What a permission needs is turned on with it, and turning that off turns it off too: Approve new computers and Reject new computers need View new computers.
+  const needy = () => data.catalog.flatMap((p) => p.actions).filter((a) => a.needs?.length);
+  const withNeeds = (set, key, on) => {
+    if (on) needy().filter((a) => a.key === key).forEach((a) => a.needs.forEach((k) => set.add(k)));
+    else needy().filter((a) => a.needs.includes(key)).forEach((a) => set.delete(a.key));
+  };
   const levelOf = (has, p) => {
     const on = p.actions.filter((a) => has(a.key)).map((a) => a.key);
     const v = viewOf(p);
@@ -357,6 +363,7 @@
       if (want && mine(a.key)) set.add(a.key);
       if (!want) set.delete(a.key);
     });
+    p.actions.forEach((a) => withNeeds(set, a.key, set.has(a.key)));
   };
   const hasNow = (r) => (k) => (rp.edit ? rp.edit.has(k) : permsOf(r).has(k));
   const shortOf = (r) => (r.id === 'admin' ? 'Administrator can do everything. It cannot be changed.' : sentence(r.name, hasNow(r)));
@@ -773,6 +780,7 @@
     stagePerms(r);
     if (s.checked) rp.edit.add(s.dataset.ppPerm);
     else rp.edit.delete(s.dataset.ppPerm);
+    withNeeds(rp.edit, s.dataset.ppPerm, s.checked);
     settlePerms(r);
     permsAgain(r);
   });
@@ -1094,6 +1102,8 @@
     if (!s || !nr) return;
     if (s.checked) nr.perms.add(s.dataset.nrPerm);
     else nr.perms.delete(s.dataset.nrPerm);
+    withNeeds(nr.perms, s.dataset.nrPerm, s.checked);
+
     nrDraw();
   });
   $('newrole-dialog').addEventListener('click', async (e) => {

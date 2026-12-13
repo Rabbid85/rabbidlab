@@ -1,5 +1,9 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.537', [
+    'Devices: a computer that is pending approval can be rejected. It stays in the list as Rejected, so it cannot ask again unseen, and its client stops asking. Allow again puts it back.',
+    'Devices: Decommission, under Actions, is for a computer that is leaving. Its client is uninstalled and the computer moves to a Decommissioned tab with its jobs, notes, activity and inventory. Recommission brings it back, and so does installing the client on it again.',
+    'Roles have three new permissions: View new computers, Reject new computers and Decommission computers. Roles that saw computers still see the ones that wait, and roles that could remove computers can reject and decommission them.']],
   ['1.1.536', [
     'Sensors has a View drop-down like the one on Links, with a small picture of your own sensors in each view: Tiles, Rows and two new ones. Map draws every sensor as a hexagon in its group, coloured by state or by response time, temperature, free space or battery. Charts gives each sensor a row of small charts over the last hour.']],
   ['1.1.535', [
@@ -1750,6 +1754,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.537': ['2026-12-12', 'feature', 'Devices: reject and decommission', 'decommission.jpg'],
   '1.1.536': ['2026-12-12', 'feature', 'Sensors: Map and Charts views', 'sensorviews.jpg'],
   '1.1.535': ['2026-12-12', 'feature', 'Roles and people: a page of its own', 'peoplepage.jpg'],
   '1.1.534': ['2026-12-12', 'feature', 'Company sign-in, account by account', 'signwith.jpg'],
@@ -4413,8 +4418,9 @@ const RELEASE_INFO = {
   };
   // An address as people read it: plain IPv4, and this computer's own by name instead of ::1.
   const addr = (a) => (a === '::1' || a === '127.0.0.1' ? 'This server' : (a || '').replace(/^::ffff:/i, ''));
-  const stateOf = (c) => (!c.approved ? 'waiting' : c.online ? 'online' : 'offline');
-  const STATE = { online: 'Online', offline: 'Offline', waiting: 'Pending' };
+  // Rejected: turned away while it waited to be let in. It stays listed, so it can't ask again unseen.
+  const stateOf = (c) => (c.rejected ? 'rejected' : !c.approved ? 'waiting' : c.online ? 'online' : 'offline');
+  const STATE = { online: 'Online', offline: 'Offline', waiting: 'Pending', rejected: 'Rejected' };
   // Where a client's error happened (its Problems.cs), as the panel names it.
   const ERR_AREA = { update: 'Client update', 'windows-update': 'Windows Update', inventory: 'Inventory', connection: 'Server connection', orders: 'Jobs and commands', client: 'Client', 'group policy': 'Group Policy', watch: 'Watched programs' };
   // State's pill; Waking for a few minutes after Wake (devices.js), until it comes online.
@@ -4431,7 +4437,7 @@ const RELEASE_INFO = {
   const dvAll = () => [...(dvHooks.extra?.() || []), ...computers];
   // The Devices page, laid out like Active Directory: lists down the left (Computers has its own views), the banner with four numbers, and the open list. Inventory is what each client sent (Inventory.cs).
   const DV_VIEWS = [['all', 'All computers', () => true], ['online', 'Online', (c) => stateOf(c) === 'online'], ['offline', 'Offline', (c) => stateOf(c) === 'offline'],
-    ['waiting', 'Pending approval', (c) => stateOf(c) === 'waiting', 'amber'], null,
+    ['waiting', 'Pending approval', (c) => stateOf(c) === 'waiting', 'amber'], ['rejected', 'Rejected', (c) => stateOf(c) === 'rejected'], null,
     ['updates', 'Needs updates', (c) => c.inventory?.missing > 0, 'amber'], ['restart', 'Needs restart', (c) => !!c.inventory?.restartNeeded, 'amber'],
     ['disk', 'Low disk space', (c) => c.inventory?.disk != null && c.inventory.disk < 15, 'red'], ['errors', 'Has errors', (c) => c.problems?.length > 0, 'red'], ['behind', 'Client out of date', (c) => c.behind]];
   // A computer's software and Windows updates are in its side panel (Software and Updates tabs), not separate lists.
@@ -4564,7 +4570,7 @@ const RELEASE_INFO = {
     key: 'computers', // was devices: renamed in 1.1.172 so everyone gets the new default columns once
     picked: () => dvShown.filter((c) => dvPicked.has(c.id)).length, // the count says how many of those showing are ticked
     // An offline computer's row is greyed out, so the ones that are on stand out.
-    rowClass: (c) => (c.approved && !c.online ? 'off' : ''),
+    rowClass: (c) => (c.rejected || (c.approved && !c.online) ? 'off' : ''),
     // A tick on each row, for whoever may do something with several computers at once (devices.js).
     lead: () => dvHooks.lead?.() || null,
     sort: { key: 'computer', dir: 1 },
@@ -4606,9 +4612,14 @@ const RELEASE_INFO = {
       { key: 'processor', label: 'Processor', w: 220, get: (c) => c.inventory?.processor || '' },
       { key: 'memory', label: 'Memory', w: 80, get: (c) => c.inventory?.memory || 0, text: (c) => (c.inventory?.memory ? gb(c.inventory.memory) : ''), cell: (c) => (c.inventory?.memory ? esc(gb(c.inventory.memory)) : '') },
     ],
-    // Approve is on the row; remove and uninstall are in the side panel. Only takes space while a computer is waiting for approval.
-    tail: () => (can.has('seats.approve') && computers.some((c) => stateOf(c) === 'waiting')
-      ? { w: 84, cell: (c) => `<span class="acts">${stateOf(c) === 'waiting' ? '<button type="button" class="small primary" data-approve>Approve</button>' : ''}</span>` } : null),
+    // Approve and Reject are on a waiting computer's row, and Allow again on a rejected one's; the rest is in the side panel. Only takes space while a computer has one of them.
+    tail: () => {
+      const [ok, no] = [can.has('seats.approve'), can.has('seats.reject')];
+      const acts = (c) => (stateOf(c) === 'waiting' ? `${ok ? '<button type="button" class="small primary" data-approve>Approve</button>' : ''}${no ? '<button type="button" class="small" data-reject>Reject</button>' : ''}`
+        : stateOf(c) === 'rejected' && no ? '<button type="button" class="small" data-unreject>Allow again</button>' : '');
+      const two = ok && no && computers.some((c) => stateOf(c) === 'waiting');
+      return computers.some(acts) ? { w: two ? 158 : computers.some((c) => stateOf(c) === 'rejected' && no) ? 104 : 84, cell: (c) => `<span class="acts">${acts(c)}</span>` } : null;
+    },
     row: (c) => ` data-client="${esc(c.id)}"`,
     empty: () => seatsEmpty, loading: () => !computersRead && !dvFailed,
     redraw: () => drawSeats(),
@@ -4981,9 +4992,25 @@ const RELEASE_INFO = {
       if (e.target.matches('[data-approve]')) {
         await seatAct(c, 'approve');
         seats();
-      } else if (panel.shows('seats', c.id)) panel.close();
+      } else if (e.target.matches('[data-reject]')) rejectSeat(c);
+      else if (e.target.matches('[data-unreject]')) allowSeat(c);
+      else if (panel.shows('seats', c.id)) panel.close();
       else openSeat(c);
     });
+
+    // A waiting computer that should not be here is rejected: it stays listed as Rejected, and its client is told no. Allow again puts it back among the ones waiting.
+    const seatDo = async (c, what, bold, text) => {
+      try {
+        await send(`/api/clients/${encodeURIComponent(c.id)}/${what}`);
+        toast(bold, text);
+      } catch (err) {
+        toast(`Could not complete the action on ${c.computer}.`, err.message, { tone: 'warn' });
+      }
+      seats();
+    };
+    const rejectSeat = (c) => sure(`Reject ${c.computer}?`, 'For a computer that should not be here. Its client is told no at its next try, within a minute, and then asks only once a day. The computer stays in the list as Rejected, so it cannot ask again unseen. Allow again undoes it.',
+      'Reject', () => seatDo(c, 'reject', `${c.computer} was rejected.`, 'Allow again puts it back to pending approval.'));
+    const allowSeat = (c) => seatDo(c, 'allow', `${c.computer} is pending approval again.`, 'Its client asks again within a day, or at once when Ask again now is selected on the computer.');
 
     // A computer in the side panel: what it is, approve or remove, and uninstalling its client. The client is locked on the computer until allowed here (for an hour) or its uninstall code is entered there.
     let seat = null;
@@ -5001,12 +5028,15 @@ const RELEASE_INFO = {
           ['Client ID', seat.id], // the same ID the client's window shows on its Client tab
           ['Tier', `Tier ${seat.tier ?? 2}, ${seat.tierBy ? `set by ${seat.tierBy}${seat.tierWhy ? `: ${seat.tierWhy}` : ''}` : 'set by itself'}`],
           ['Address', addr(seat.address)], ['Last seen', ago(seat.lastSeen)], ['First connected', when(seat.joined)],
-          seat.approved ? ['Approved', `${when(seat.approved)}${seat.approvedBy ? ` by ${seat.approvedBy}` : ''}`] : null].filter(Boolean);
-      // Approve, then the Actions menu (devices.js), which has Remove from Devices too.
+          seat.approved ? ['Approved', `${when(seat.approved)}${seat.approvedBy ? ` by ${seat.approvedBy}` : ''}`] : null,
+          seat.rejected ? ['Rejected', `${when(seat.rejected)}${seat.rejectedBy ? ` by ${seat.rejectedBy}` : ''}`] : null].filter(Boolean);
+      // Approve and Reject, or Allow again, then the Actions menu (devices.js), which has Decommission and Remove from Devices too.
       const acts = (st === 'waiting' && can.has('seats.approve') ? `<button type="button" class="small primary" data-seat-approve>${svg('check')}Approve</button>` : '')
+        + (st === 'waiting' && can.has('seats.reject') ? `<button type="button" class="small" data-seat-reject>${svg('x')}Reject…</button>` : '')
+        + (st === 'rejected' && can.has('seats.reject') ? `<button type="button" class="small" data-seat-unreject>${svg('refresh')}Allow again</button>` : '')
         + (dvHooks.seatBar?.(seat) || '');
       const open = !!seat.removalUntil;
-      const lock = st === 'waiting' || seat.server || !can.has('seats.remove') ? ''
+      const lock = st === 'waiting' || st === 'rejected' || seat.server || !can.has('seats.remove') ? ''
         : `<section class="dw-sec"><div class="dw-sec-head"><h3>Uninstall the client</h3><span class="seat-lock${open ? ' open' : ''}">${svg(open ? 'check' : 'lock')}${open ? `Allowed until ${esc(clock(seat.removalUntil))}` : 'Locked'}</span></div>`
           + `<p class="dw-how">${open ? 'The client can now be uninstalled on the computer from Rabbid Lab Client or from Installed apps in Windows.' : 'The client cannot be uninstalled on the computer until you allow it here or someone enters the uninstall code on the computer.'}</p>`
           + `<div class="seat-acts"><button type="button" data-seat-allow>${open ? 'Lock again' : 'Allow for an hour'}</button>`
@@ -5211,7 +5241,10 @@ const RELEASE_INFO = {
       if (on('approve')) {
         await seatAct(seat, 'approve');
         seats();
-      } else if (on('clear')) {
+      } else if (on('reject')) rejectSeat(seat);
+      else if (on('unreject')) allowSeat(seat);
+      else if (on('clear')) {
+
         // The errors were looked at: gone from the panel and the Errors column.
         await seatAct(seat, 'problems/clear');
         seat.problems = [];

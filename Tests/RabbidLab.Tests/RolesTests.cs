@@ -356,10 +356,11 @@ public sealed class RolesTests : IDisposable
         var viewer = await Make(admin, "Viewer", "ad.view");
         var setup = await Make(admin, "AD setup", "ad.view", "ad.connect");
         var scripts = await Make(admin, "Scripts", "seats.view", "seats.scripts.run");
+        var remover = await Make(admin, "Remover", "seats.remove");
         app.Dispose();
         // As a version before the split wrote it: no version, and Change alone.
         var path = Path.Combine(data, "roles.json");
-        File.WriteAllText(path, File.ReadAllText(path).Replace("\"version\": 6,", "").Replace(",\n      \"seats.installs\"", "").Replace(",\r\n      \"seats.installs\"", ""));
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"version\": 7,", "").Replace(",\n      \"seats.installs\"", "").Replace(",\r\n      \"seats.installs\"", ""));
         File.Delete(path + ".bak");
 
         using var again = new TestApp(data);
@@ -372,13 +373,16 @@ public sealed class RolesTests : IDisposable
         Assert.Equal(["ad.change", "ad.enable", "ad.groups", "ad.password", "ad.view", "gpo.view"], roles[old]);
         Assert.Equal(["ad.view", "gpo.view"], roles[viewer]);
         Assert.Equal(["ad.connect", "ad.view", "gpo.change", "gpo.delete", "gpo.link", "gpo.view"], roles[setup]);
-        // v4 upgrade: Install apps for roles that run scripts. v5: Network view for roles that see computers.
-        Assert.Equal(["network.view", "seats.installs", "seats.scripts.run", "seats.view"], roles[scripts]);
+        // v4 upgrade: Install apps for roles that run scripts. v5: Network view for roles that see computers. v7: they saw the computers that wait too, and still do.
+        Assert.Equal(["network.view", "seats.installs", "seats.new", "seats.scripts.run", "seats.view"], roles[scripts]);
+        // v7: a role that removed computers can reject and decommission them, which each do less.
+        Assert.Equal(["seats.decommission", "seats.new", "seats.reject", "seats.remove"], roles[remover]);
         Assert.DoesNotContain("seats.installs", roles[viewer]);
         Assert.DoesNotContain("network.view", roles[viewer]);
         // Once upgraded it stays as it's set: taking one away isn't undone at the next start.
         (await page.PostAsJsonAsync($"/api/roles/{old}", new { name = "Old desk", color = "#5FD4A0", permissions = new[] { "ad.view", "ad.change" } })).EnsureSuccessStatusCode();
-        Assert.Contains("\"version\": 6", File.ReadAllText(path));
+        Assert.Contains("\"version\": 7", File.ReadAllText(path));
+
     }
 
     [Fact]

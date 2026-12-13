@@ -67,9 +67,147 @@ public sealed class ClientsTests : IDisposable
         Assert.True(listed.GetProperty("online").GetBoolean());
     }
 
+    /// <summary>Someone signed in with one role of their own, with these permissions, who has just confirmed who they are.</summary>
+    private async Task<HttpClient> With(HttpClient admin, string name, params string[] permissions)
+    {
+        var role = (await Json(await admin.PostAsJsonAsync("/api/roles", new { name = $"{name}s", color = "#5FD4A0" }))).GetProperty("id").GetString()!;
+        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = $"{name}s", color = "#5FD4A0", tier = 1, permissions })).EnsureSuccessStatusCode();
+        app.Services.GetRequiredService<Accounts>().Add(name, $"{name} password", Roles.User);
+        (await admin.PostAsJsonAsync($"/api/roles/{role}/members", new { kind = "local", name })).EnsureSuccessStatusCode();
+        var page = app.Page();
+        (await page.PostAsJsonAsync("/api/signin", new { username = name, password = $"{name} password" })).EnsureSuccessStatusCode();
+        await TestApp.Confirm(page, $"{name} password");
+        return page;
+    }
+
+    [Fact]
+    public async Task A_rejected_computer_stays_listed_is_told_so_and_cannot_join_again_until_it_is_allowed()
+    {
+        var admin = await app.SignedIn();
+        var (id, secret, _) = await Join();
+
+        (await admin.PostAsync($"/api/clients/{id}/reject", null)).EnsureSuccessStatusCode();
+        var told = await Json(await CheckIn(id, secret));
+        var listed = Assert.Single((await Json(await admin.GetAsync("/api/clients"))).EnumerateArray());
+        // The same computer asking to join again is turned away, and no second row appears.
+        var again = await app.CreateClient().PostAsJsonAsync("/api/clients/join", new { computer = "amw-lt-022", os = "Windows 11 Pro", version = "0.2.0" });
+
+        Assert.False(told.GetProperty("approved").GetBoolean());
+        Assert.True(told.GetProperty("rejected").GetBoolean());
+        Assert.NotEqual(JsonValueKind.Null, listed.GetProperty("rejected").ValueKind);
+        Assert.Equal(HttpStatusCode.Forbidden, again.StatusCode);
+        Assert.True((await Json(again)).GetProperty("rejected").GetBoolean());
+        Assert.Single((await Json(await admin.GetAsync("/api/clients"))).EnumerateArray());
+        // Rejecting is for a computer that waits: not twice.
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync($"/api/clients/{id}/reject", null)).StatusCode);
+
+        (await admin.PostAsync($"/api/clients/{id}/allow", null)).EnsureSuccessStatusCode();
+        Assert.False((await Json(await CheckIn(id, secret))).GetProperty("rejected").GetBoolean());
+        (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
+        // Nor for one that has been let in.
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync($"/api/clients/{id}/reject", null)).StatusCode);
+        Assert.True((await Json(await CheckIn(id, secret))).GetProperty("approved").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_decommissioned_computer_leaves_the_list_its_client_is_told_to_uninstall_and_its_history_is_kept()
+    {
+        var admin = await app.SignedIn();
+        var (id, secret, _) = await Join();
+        (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
+        (await CheckIn(id, secret)).EnsureSuccessStatusCode();
+
+        (await admin.PostAsync($"/api/clients/{id}/decommission", null)).EnsureSuccessStatusCode();
+        Assert.Empty((await Json(await admin.GetAsync("/api/clients"))).EnumerateArray());
+        var gone = Assert.Single((await Json(await admin.GetAsync("/api/clients/gone"))).EnumerateArray());
+        Assert.Equal("AMW-LT-022", gone.GetProperty("computer").GetString());
+        Assert.Equal(JsonValueKind.Null, gone.GetProperty("left").ValueKind);
+        // What was kept about it can still be read, and nothing can be done to it as a computer in Devices.
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/clients/{id}/activity")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsJsonAsync($"/api/clients/{id}/removal", new { allow = true })).StatusCode);
+
+        // Recommissioned before its client was told: back as it was, with the secret it had.
+        (await admin.PostAsync($"/api/clients/{id}/recommission", null)).EnsureSuccessStatusCode();
+        var back = await Json(await CheckIn(id, secret));
+        Assert.True(back.GetProperty("approved").GetBoolean());
+        Assert.False(back.GetProperty("uninstall").GetBoolean());
+        Assert.Empty((await Json(await admin.GetAsync("/api/clients/gone"))).EnumerateArray());
+
+        // Decommissioned again: its client is told to uninstall each time it checks in, and from then on it only comes back by being installed again.
+        (await admin.PostAsync($"/api/clients/{id}/decommission", null)).EnsureSuccessStatusCode();
+        var order = await Json(await CheckIn(id, secret));
+        Assert.True(order.GetProperty("uninstall").GetBoolean());
+        Assert.False(order.GetProperty("approved").GetBoolean());
+        Assert.True((await Json(await CheckIn(id, secret))).GetProperty("uninstall").GetBoolean());
+        Assert.NotEqual(JsonValueKind.Null, Assert.Single((await Json(await admin.GetAsync("/api/clients/gone"))).EnumerateArray()).GetProperty("left").ValueKind);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync($"/api/clients/{id}/recommission", null)).StatusCode);
+
+        // The client installed again: the same computer, pending approval, with a new secret. The old one no longer works.
+        var (id2, secret2, approved) = await Join();
+        Assert.Equal(id, id2);
+        Assert.False(approved);
+        Assert.NotEqual(secret, secret2);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await CheckIn(id, secret)).StatusCode);
+        Assert.Empty((await Json(await admin.GetAsync("/api/clients/gone"))).EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, Assert.Single((await Json(await admin.GetAsync("/api/clients"))).EnumerateArray()).GetProperty("approved").ValueKind);
+        var log = await (await admin.GetAsync("/api/activity")).Content.ReadAsStringAsync();
+        Assert.Contains("Decommissioned AMW-LT-022", log);
+        Assert.Contains("was told to uninstall", log);
+        Assert.Contains("connected again after it was decommissioned", log);
+    }
+
+    [Fact]
+    public async Task A_decommissioned_computer_that_is_removed_is_gone_for_good()
+    {
+        var admin = await app.SignedIn();
+        var (id, _, _) = await Join();
+        (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
+        // A computer that waits is not decommissioned: it is rejected or removed.
+        var (waiting, _, _) = await Join("AMW-LT-023");
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync($"/api/clients/{waiting}/decommission", null)).StatusCode);
+
+        (await admin.PostAsync($"/api/clients/{id}/decommission", null)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/clients/{id}/remove", null)).EnsureSuccessStatusCode();
+        Assert.Empty((await Json(await admin.GetAsync("/api/clients/gone"))).EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/clients/{id}/activity")).StatusCode);
+        var (fresh, _, _) = await Join();
+        Assert.NotEqual(id, fresh);
+    }
+
+    [Fact]
+    public async Task New_computers_are_seen_rejected_and_decommissioned_only_by_roles_that_may()
+    {
+        var admin = await app.SignedIn();
+        var (waiting, _, _) = await Join("AMW-LT-030");
+        var (inside, _, _) = await Join("AMW-LT-031");
+        (await admin.PostAsync($"/api/clients/{inside}/approve", null)).EnsureSuccessStatusCode();
+
+        // View computers alone: the one that waits is not shown.
+        var viewer = await With(admin, "viewer", "seats.view");
+        Assert.Equal(new[] { "AMW-LT-031" }, (await Json(await viewer.GetAsync("/api/clients"))).EnumerateArray().Select(c => c.GetProperty("computer").GetString()));
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsync($"/api/clients/{waiting}/reject", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsync($"/api/clients/{inside}/decommission", null)).StatusCode);
+
+        // Approve new computers brings View new computers with it, and neither rejects nor decommissions.
+        var desk = await With(admin, "desk", "seats.view", "seats.approve");
+        Assert.Contains("seats.new", (await Json(await admin.GetAsync("/api/roles"))).GetProperty("roles").EnumerateArray().First(r => r.GetProperty("name").GetString() == "desks").GetProperty("permissions").EnumerateArray().Select(p => p.GetString()));
+        Assert.Equal(2, (await Json(await desk.GetAsync("/api/clients"))).GetArrayLength());
+        Assert.Equal(HttpStatusCode.Forbidden, (await desk.PostAsync($"/api/clients/{waiting}/reject", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await desk.PostAsync($"/api/clients/{inside}/decommission", null)).StatusCode);
+
+        // Each of the two with its own permission.
+        var keeper = await With(admin, "keeper", "seats.view", "seats.reject", "seats.decommission");
+        (await keeper.PostAsync($"/api/clients/{waiting}/reject", null)).EnsureSuccessStatusCode();
+        (await keeper.PostAsync($"/api/clients/{inside}/decommission", null)).EnsureSuccessStatusCode();
+        (await keeper.PostAsync($"/api/clients/{inside}/recommission", null)).EnsureSuccessStatusCode();
+        // Removing stays its own.
+        Assert.Equal(HttpStatusCode.Forbidden, (await keeper.PostAsync($"/api/clients/{inside}/remove", null)).StatusCode);
+    }
+
     [Fact]
     public async Task Uninstalling_the_client_is_locked_until_someone_allows_it_and_only_for_an_hour()
     {
+
         var admin = await app.SignedIn();
         var (id, secret, _) = await Join();
         (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();

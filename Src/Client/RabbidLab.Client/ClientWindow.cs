@@ -192,7 +192,7 @@ internal sealed class ClientWindow : Form
     {
         Status.Connected => "ok",
         Status.Waiting or Status.Starting or Status.Refused => "warn",
-        Status.Unreachable or Status.IdentityUnreadable => "bad",
+        Status.Unreachable or Status.IdentityUnreadable or Status.Rejected => "bad",
         _ => "off",
     };
 
@@ -207,6 +207,7 @@ internal sealed class ClientWindow : Form
         Status.NoServer => "Not connected",
         Status.Refused => "The server is busy",
         Status.Removed => "Removed",
+        Status.Rejected => "Rejected",
         Status.IdentityUnreadable => "Cannot read its credentials",
         _ => "Starting",
     };
@@ -242,6 +243,7 @@ internal sealed class ClientWindow : Form
             Status.NoServer => new[] { "Connect to a server here. Or uninstall this client and install the one from the server's console, which already knows its server." },
             Status.Refused => new[] { "It tries again in a few minutes." },
             Status.Removed => new[] { "It was taken out of Devices. It reconnects by itself." },
+            Status.Rejected => new[] { $"{Lab} did not let this computer in.", "An admin can allow it again in Devices. It asks once a day." },
             Status.IdentityUnreadable => new[] { "Reinstall the client, or contact your IT team." },
             _ => new[] { "Waiting for the Rabbid Lab Client service to start." },
         };
@@ -431,6 +433,10 @@ internal sealed class ClientWindow : Form
             case Status.NoServer or Status.Removed:
                 list.Add(("Connect to a server", "connect", Connect, true));
                 break;
+            case Status.Rejected:
+                list.Add(("Ask again now", "retry", CheckIn, true));
+                list.Add(("Connect to another server", "connect", Connect, false));
+                break;
         }
         return list;
     }
@@ -513,7 +519,8 @@ internal sealed class ClientWindow : Form
         }
         else
         {
-            var glyph = s.State switch { Status.NoServer or Status.Removed => "plug", Status.IdentityUnreadable => "x", _ => "clock" };
+            var glyph = s.State switch { Status.NoServer or Status.Removed => "plug", Status.IdentityUnreadable or Status.Rejected => "x", _ => "clock" };
+
             Glyphs.Draw(g, glyph, new RectangleF(box.X + 39 * u, box.Y + 39 * u, 42 * u, 42 * u), ink.Tone(Tone(s.State)), 1.7f);
         }
     }

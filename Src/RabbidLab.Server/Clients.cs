@@ -63,6 +63,15 @@ public sealed class Client
 
     /// <summary>A domain controller, as its client says: blocking its network is warned about.</summary>
     public bool Dc { get; set; }
+
+    /// <summary>Rejected while it waited to be let in: when and by whom. It stays listed, so the same computer can't ask again unseen. Null once it is allowed again.</summary>
+    public DateTime? Rejected { get; set; }
+    public string? RejectedBy { get; set; }
+
+    /// <summary>Decommissioned: when and by whom, and when its client was told to uninstall (null while it has not checked in since). Kept in ClientsFile.Gone with everything known about it.</summary>
+    public DateTime? Decommissioned { get; set; }
+    public string? DecommissionedBy { get; set; }
+    public DateTime? Left { get; set; }
 }
 
 /// <summary>A client error: where (update, windows-update, inventory, connection, orders, client), what, first and last seen, count.</summary>
@@ -80,6 +89,9 @@ public sealed record ProblemForm(string? Area, string? Message, string? At, int 
 public sealed class ClientsFile
 {
     public List<Client> Clients { get; set; } = [];
+
+    /// <summary>Decommissioned computers: out of every list but Decommissioned, with their history kept. One comes back by Recommission, or by its client being installed again.</summary>
+    public List<Client> Gone { get; set; } = [];
 
     /// <summary>Whether computers that join wait for an admin before they count as devices.</summary>
     public bool Approve { get; set; } = true;
@@ -270,9 +282,14 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
         lock (file.Gate)
         {
             var f = file.Read();
+            // A rejected computer stays rejected under its name: a new join does not put it back among the ones waiting.
+            if (!self && f.Clients.Any(c => c.Rejected is not null && string.Equals(c.Computer, computer, StringComparison.OrdinalIgnoreCase)))
+            {
+                return (null, null, RejectedText);
+            }
             // The same computer joining again while it waits (it lost its secret, say) replaces its old entry.
             f.Clients.RemoveAll(c => c.Approved is null && string.Equals(c.Computer, computer, StringComparison.OrdinalIgnoreCase) && c.Address == address);
-            if (f.Approve && f.Clients.Count(c => c.Approved is null) >= MaxWaiting)
+            if (f.Approve && f.Clients.Count(c => c.Approved is null && c.Rejected is null) >= MaxWaiting)
             {
                 return (null, null, $"{MaxWaiting} computers are already pending approval. Approve or remove some first.");
             }
@@ -282,19 +299,21 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
             }
             var secret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
             var now = clock.GetUtcNow().UtcDateTime;
-            var client = new Client
+            // A decommissioned computer whose client is installed again comes back as itself, with what was kept about it, and waits to be let in like any other.
+            var back = f.Gone.FirstOrDefault(c => string.Equals(c.Computer, computer, StringComparison.OrdinalIgnoreCase));
+            var client = back ?? new Client { Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant(), Computer = computer, Joined = now };
+            if (back is not null)
             {
-                Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant(),
-                Computer = computer,
-                Os = Cut(os),
-                Version = Cut(version),
-                Address = address,
-                Joined = now,
-                LastSeen = now,
-                Approved = f.Approve && !self ? null : now,
-                ApprovedBy = self ? "this server" : f.Approve ? null : "automatic approval",
-                SecretHash = Hash(secret),
-            };
+                f.Gone.Remove(back);
+                (back.Decommissioned, back.DecommissionedBy, back.Left, back.Uninstall, back.RemovalUntil, back.Stopped, back.User) = (null, null, null, false, null, null, null);
+            }
+            client.Os = Cut(os);
+            client.Version = Cut(version);
+            client.Address = address;
+            client.LastSeen = now;
+            client.Approved = f.Approve && !self ? null : now;
+            client.ApprovedBy = self ? "this server" : f.Approve ? null : "automatic approval";
+            client.SecretHash = Hash(secret);
             NewCode(client);
             f.Clients.Add(client);
             Save(f);
@@ -394,6 +413,8 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
             }
             c.Approved ??= clock.GetUtcNow().UtcDateTime;
             c.ApprovedBy ??= by;
+            (c.Rejected, c.RejectedBy) = (null, null); // approving one that was rejected lets it in
+
             Save(f);
             return c;
         }
@@ -493,7 +514,134 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
         }
     }
 
+    /// <summary>What a rejected computer's client is told when it asks to join again.</summary>
+    public const string RejectedText = "This computer was rejected. An administrator can allow it again in Devices.";
+
+    /// <summary>Rejects a computer that is waiting to be let in. It stays listed as rejected, and its client is told so at its next check-in. Null if it isn't waiting.</summary>
+    public Client? Reject(string id, string by)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            if (f.Clients.FirstOrDefault(x => x.Id == id) is not { Approved: null, Rejected: null } c)
+            {
+                return null;
+            }
+            (c.Rejected, c.RejectedBy) = (Now, by);
+            Save(f);
+            return c;
+        }
+    }
+
+    /// <summary>A rejected computer waits to be let in again. Null if it wasn't rejected.</summary>
+    public Client? Allow(string id)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            if (f.Clients.FirstOrDefault(x => x.Id == id) is not { Rejected: not null } c)
+            {
+                return null;
+            }
+            (c.Rejected, c.RejectedBy) = (null, null);
+            Save(f);
+            return c;
+        }
+    }
+
+    /// <summary>The decommissioned computers, by name.</summary>
+    public IReadOnlyList<Client> Gone()
+    {
+        lock (file.Gate)
+        {
+            return [.. file.Read().Gone.OrderBy(c => c.Computer, StringComparer.OrdinalIgnoreCase)];
+        }
+    }
+
+    /// <summary>A decommissioned computer by its id.</summary>
+    public Client? FindGone(string id)
+    {
+        lock (file.Gate)
+        {
+            return file.Read().Gone.FirstOrDefault(x => x.Id == id);
+        }
+    }
+
+    /// <summary>Decommissions an approved computer: it leaves every list but Decommissioned with what is kept about it, and its client is told to uninstall when it next checks in. Null if it isn't an approved computer.</summary>
+    public Client? Decommission(string id, string by)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            if (f.Clients.FirstOrDefault(x => x.Id == id) is not { Approved: not null } c)
+            {
+                return null;
+            }
+            f.Clients.Remove(c);
+            (c.Decommissioned, c.DecommissionedBy, c.Left, c.Uninstall, c.RemovalUntil) = (Now, by, null, true, null);
+            f.Gone.Add(c);
+            Save(f);
+            return c;
+        }
+    }
+
+    /// <summary>Puts a decommissioned computer back as it was, while its client has not been told to uninstall yet. Null if it isn't decommissioned; told is true when its client was told already, and nothing changed.</summary>
+    public Client? Recommission(string id, out bool told)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            var c = f.Gone.FirstOrDefault(x => x.Id == id);
+            told = c?.Left is not null;
+            if (c is null || told)
+            {
+                return c;
+            }
+            f.Gone.Remove(c);
+            (c.Decommissioned, c.DecommissionedBy, c.Uninstall) = (null, null, false);
+            f.Clients.Add(c);
+            Save(f);
+            return c;
+        }
+    }
+
+    /// <summary>A decommissioned computer's client checking in, by its id and secret: it is to uninstall. first is true the first time it is told. Null for anything else.</summary>
+    public Client? Leaving(string id, string secret, out bool first)
+    {
+        first = false;
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            var c = f.Gone.FirstOrDefault(x => x.Id == id);
+            if (c is null || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(c.SecretHash), Encoding.UTF8.GetBytes(Hash(secret))))
+            {
+                return null;
+            }
+            first = c.Left is null;
+            (c.Left, c.LastSeen) = (c.Left ?? Now, Now);
+            Save(f);
+            return c;
+        }
+    }
+
+    /// <summary>Removes a decommissioned computer for good. What was kept about it is the caller's to delete.</summary>
+    public Client? RemoveGone(string id)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            var c = f.Gone.FirstOrDefault(x => x.Id == id);
+            if (c is not null)
+            {
+                f.Gone.Remove(c);
+                Save(f);
+            }
+            return c;
+        }
+    }
+
     /// <summary>Removes a client: its secret stops working, and it has to join again and wait for approval.</summary>
+
     public Client? Remove(string id)
     {
         lock (file.Gate)

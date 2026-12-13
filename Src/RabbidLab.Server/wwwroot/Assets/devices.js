@@ -426,13 +426,15 @@
   // A role works on computers in its own tier and below (server: Tiers.cs). reaches() says whether a permission of this person covers a computer. An action that doesn't reach every target is greyed out, and a computer nothing reaches shows View only.
   const reaches = (perm, c) => has(perm) && (R.me()?.tiers?.[perm] ?? 0) <= (c.tier ?? 2);
   D.reaches = reaches;
-  const TAKES = { script: ['seats.scripts.run', 'seats.scripts.edit'], wmi: ['seats.wmi'], install: ['seats.installs'], remove: ['seats.remove'], tier: ['seats.tiers'], block: ['seats.block'], unblock: ['seats.block'] }; // the rest: seats.actions
+  const TAKES = { script: ['seats.scripts.run', 'seats.scripts.edit'], wmi: ['seats.wmi'], install: ['seats.installs'], remove: ['seats.remove'], decommission: ['seats.decommission'], tier: ['seats.tiers'], block: ['seats.block'], unblock: ['seats.block'] }; // the rest: seats.actions
   const FREE = ['approve', 'export', 'clear', 'here'];
   const above = (act, on) => on.some((c) => !c.server && (c.approved || act === 'remove' || act === 'tier') && !(TAKES[act] || ['seats.actions']).some((p) => reaches(p, c)));
   const gate = (items, on) => items.map((e) => (e === '-' ? e : e.sub ? { ...e, sub: gate(e.sub, on) } : FREE.includes(e.act) || !above(e.act, on) ? e : { ...e, disabled: true, hint: 'Above your tier' }));
   const usable = (items) => items.some((e) => e !== '-' && (e.sub ? usable(e.sub) : !e.disabled && !FREE.includes(e.act)));
   // Everything one computer's menu has that is about the computer itself.
-  const forOne = (c) => gate([...doItems([c]), ...(has('seats.tiers') ? [E('tier', 'Change tier…')] : []), ...(has('seats.remove') ? [E('remove', 'Remove from Devices…', '', true)] : [])], [c]);
+  // Decommission is for a computer that is leaving: its history is kept. Remove from Devices deletes it.
+  const leaving = (on) => (has('seats.decommission') && on.some((c) => c.approved && !c.server) ? [E('decommission', 'Decommission…')] : []);
+  const forOne = (c) => gate([...doItems([c]), ...(has('seats.tiers') ? [E('tier', 'Change tier…')] : []), ...leaving([c]), ...(has('seats.remove') ? [E('remove', 'Remove from Devices…', '', true)] : [])], [c]);
   const group = (label, sub) => (!sub.length ? [] : sub.length === 1 ? sub : [{ label, sub }]);
   const doItems = (on) => {
     if (!on.some((c) => c.approved)) return [];
@@ -450,7 +452,7 @@
   };
   // Said over the menu when not every computer ticked takes everything in it.
   const noteFor = (on) => {
-    const waiting = on.filter((c) => !c.approved).length;
+    const waiting = on.filter((c) => !c.approved && !c.rejected).length;
     const off = on.filter((c) => c.approved && !c.online && !c.server).length;
     const all = on.length;
     const some = (n) => (n === all ? (all === 1 ? 'It is' : 'They are') : `${n} of ${all} ${n === 1 ? 'is' : 'are'}`);
@@ -484,11 +486,12 @@
       R.actions.open(button, { items: [{ act: 'here', label: started ? 'Installing client…' : 'Install client on this server', disabled: !!started }], pick: picked });
       return;
     }
-    const waiting = on.filter((c) => !c.approved).length;
+    const waiting = on.filter((c) => !c.approved && !c.rejected).length;
     let items = doItems(on);
     if (has('seats.tiers')) items.push(E('tier', 'Change tier…'));
     if (!inPanel) items.push('-', ...(has('seats.approve') && waiting ? [E('approve', 'Approve', waiting)] : []), E('export', 'Export selected'), E('clear', 'Clear selection'));
-    if (has('seats.remove')) items.push('-', E('remove', 'Remove from Devices…', '', true));
+    const last = [...leaving(on), ...(has('seats.remove') ? [E('remove', 'Remove from Devices…', '', true)] : [])];
+    if (last.length) items.push('-', ...last);
     items = gate(items, on);
     R.actions.open(button, { items, pick: picked, note: noteFor(on) });
   };
@@ -523,12 +526,34 @@
     } else if (act === 'export') D.grid().csv(D.grid().sorted(on), 'devices-ticked');
     else if (act === 'tier') D.hooks.changeTier?.(on.filter((c) => !c.server)); // tiers.js
     else if (act === 'approve') {
-      const list = on.filter((c) => !c.approved);
+      const list = on.filter((c) => !c.approved && !c.rejected);
       const failed = await each(list, 'approve');
       toast(failed ? `Could not approve ${failed} of ${list.length} computers.` : `${many(list.length)} approved.`, '', failed ? { tone: 'warn' } : {});
+    } else if (act === 'decommission') {
+      // The approved ones: a computer that is waiting is rejected or removed instead.
+      const list = on.filter((c) => c.approved && !c.server);
+      const one = list.length === 1;
+      const online = list.filter((c) => c.online).length;
+      const when = online === list.length ? 'at its next check-in, within 5 minutes' : online ? 'at its next check-in, or when it is next on' : 'when it is next on';
+      sure(one ? `Decommission ${list[0].computer}?` : `Decommission ${many(list.length)}?`, `${one ? '' : `${names(list)}. `}For a computer that is leaving. Its client is uninstalled ${when}, and the computer is kept under Decommissioned with its jobs, notes, activity and inventory. `
+        + 'Until its client is told, Recommission brings it back as it was.', 'Decommission', async () => {
+        const failed = await each(list, 'decommission');
+        if (menuPanel) panel.close();
+        else D.picked.clear();
+        D.hooks.goneChanged?.();
+        // Undo while the toast shows: back as they were, their clients not uninstalled.
+        toast(failed ? `Could not decommission ${failed} of ${list.length} computers.` : `${one ? list[0].computer : many(list.length)} decommissioned.`, failed ? '' : `${one ? 'It is' : 'They are'} under Decommissioned, with ${one ? 'its' : 'their'} history.`,
+          failed ? { tone: 'warn' } : { action: { label: 'Undo', run: async () => {
+            const late = await each(list, 'recommission');
+            D.hooks.goneChanged?.();
+            if (late) toast(`Could not undo it for ${late === list.length && one ? list[0].computer : many(late)}.`, 'Its client has been told to uninstall. Install the client on it again to bring it back.', { tone: 'warn' });
+          } } });
+
+      });
     } else if (act === 'remove') {
       const one = on.length === 1;
-      sure(one ? `Remove ${on[0].computer}?` : `Remove ${many(on.length)}?`, one ? 'The client reconnects and needs approval again.' : `${names(on)}. Each client reconnects and needs approval again.`, 'Remove', async () => {
+      sure(one ? `Remove ${on[0].computer}?` : `Remove ${many(on.length)}?`, `${one ? '' : `${names(on)}. `}Everything kept about ${one ? 'it' : 'them'} is deleted: jobs, notes, activity and inventory. ${one ? 'Its client' : 'Each client'} reconnects and needs approval again. To keep the history, decommission ${one ? 'it' : 'them'} instead.`, 'Remove', async () => {
+
         const failed = await each(on, 'remove');
         if (menuPanel) panel.close();
         else D.picked.clear();

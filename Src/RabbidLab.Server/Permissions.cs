@@ -6,7 +6,10 @@ public static class Permissions
     public const string OverviewView = "overview.view";
     public const string SeatsView = "seats.view";
     public const string SeatsWmi = "seats.wmi";
+    public const string SeatsNew = "seats.new";
     public const string SeatsApprove = "seats.approve";
+    public const string SeatsReject = "seats.reject";
+    public const string SeatsDecommission = "seats.decommission";
     public const string SeatsRemove = "seats.remove";
     public const string SeatsAdd = "seats.add";
     public const string SeatsSettings = "seats.settings";
@@ -78,7 +81,8 @@ public static class Permissions
     public const string AppsView = "apps.view";
     public const string AppsManage = "apps.manage";
 
-    public sealed record Action(string Key, string Name, string About);
+    /// <summary>Needs: the permissions it turns on with it, and that turn it off when they are turned off.</summary>
+    public sealed record Action(string Key, string Name, string About, IReadOnlyList<string>? Needs = null);
 
     public sealed record Part(string Key, string Name, string Icon, IReadOnlyList<Action> Actions);
 
@@ -106,8 +110,11 @@ public static class Permissions
         [
             new(SeatsView, "View computers", "Every computer with the client, its online status and the signed-in user."),
             new(SeatsWmi, "Query computers with WMI", "Read any WMI data on a computer: hardware, settings, services and security status. Read-only. Each query is recorded in the activity log."),
-            new(SeatsApprove, "Approve new computers", "Approve computers that are pending approval."),
-            new(SeatsRemove, "Remove computers", "Remove a computer from Devices. Its client must be approved again."),
+            new(SeatsNew, "View new computers", "See the computers that are pending approval, and the ones that were rejected."),
+            new(SeatsApprove, "Approve new computers", "Approve computers that are pending approval.", [SeatsNew]),
+            new(SeatsReject, "Reject new computers", "Reject a computer that is pending approval, and allow it again. It stays listed as rejected and its client stops asking.", [SeatsNew]),
+            new(SeatsDecommission, "Decommission computers", "Take a computer out of use: its client is uninstalled, and it is kept under Decommissioned with its history until it is recommissioned or removed."),
+            new(SeatsRemove, "Remove computers", "Remove a computer and everything kept about it from Devices. Its client must be approved again."),
             new(SeatsAdd, "Add computers", "Access the client installer, the Connect link and the Group Policy template."),
             new(SeatsSettings, "Change client settings", "Whether new computers require approval."),
             new(SeatsTiers, "Change computer tiers", "Put computers in tier 0, 1 or 2. A role works on computers in its own tier and the tiers below it, and someone moves a computer only between the tiers their own roles work on."),
@@ -210,6 +217,15 @@ public static class Permissions
     public static readonly IReadOnlyList<string> Gpo = [GpoView, GpoLink, GpoChange, GpoDelete];
 
     public static readonly IReadOnlySet<string> All = Parts.SelectMany(p => p.Actions).Select(a => a.Key).ToHashSet();
+
+    /// <summary>The permissions with what they need added: Approve new computers brings View new computers with it.</summary>
+    public static IReadOnlyList<string> Complete(IEnumerable<string> permissions)
+    {
+        var needs = Parts.SelectMany(p => p.Actions).Where(a => a.Needs is not null).ToDictionary(a => a.Key, a => a.Needs!);
+        var had = permissions.ToList();
+        return [.. had.Union(had.SelectMany(p => needs.GetValueOrDefault(p) ?? []))];
+    }
+
 
     /// <summary>What the User role allows to begin with: what users could do before roles had permissions.</summary>
     public static readonly IReadOnlyList<string> Basic = [OverviewView, LinksView, UpdatesView, UpdatesCheck];

@@ -88,7 +88,8 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     private const int MostPeople = 2000;
     private const int MostPlaces = 20;
     // Schema history. 2: Change users, groups and computers split into four. 3: Group Policy. 4: Install apps. 5: Network. 6: tiers replace order, scope moves to assignments.
-    private const int Current = 6;
+    // 7: View new, Reject new and Decommission computers.
+    private const int Current = 7;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     // Watched: --add-admin writes it while the service runs.
     private readonly JsonFile<RolesFile> file = folder.Json<RolesFile>("roles.json", Json, watch: true);
@@ -377,6 +378,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
             var allows = role.Permissions;
             if (permissions is not null)
             {
+                permissions = Permissions.Complete(permissions); // Approve new computers brings View new computers with it
                 if (permissions.FirstOrDefault(p => !Permissions.All.Contains(p)) is { } unknown)
                 {
                     return $"The permission {unknown} does not exist.";
@@ -878,9 +880,24 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
             }
             r.Scope = [];
         }
+        // v7: new computers. Roles that saw computers saw the pending ones too, and still do. Roles that could remove a computer can reject and decommission one, which each do less.
+        foreach (var r in f.Roles.Where(_ => f.Version < 7))
+        {
+            var add = new List<string>();
+            if (r.Permissions.Contains(Permissions.SeatsView) || r.Permissions.Contains(Permissions.SeatsApprove))
+            {
+                add.Add(Permissions.SeatsNew);
+            }
+            if (r.Permissions.Contains(Permissions.SeatsRemove))
+            {
+                add.AddRange([Permissions.SeatsNew, Permissions.SeatsReject, Permissions.SeatsDecommission]);
+            }
+            r.Permissions = [.. r.Permissions.Union(add).Order()];
+        }
         f.Version = Current;
         return true;
     }
+
 
     private void Save(RolesFile f)
     {

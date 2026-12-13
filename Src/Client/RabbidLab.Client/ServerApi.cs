@@ -181,9 +181,13 @@ internal sealed class CheckInRequest
 internal sealed class CheckInAnswer
 {
     [DataMember(Name = "approved")] public bool Approved { get; set; }
+
+    /// <summary>The server rejected this computer while it waited to be let in; absent from servers before 1.1.537.</summary>
+    [DataMember(Name = "rejected")] public bool Rejected { get; set; }
     [DataMember(Name = "version")] public string? Version { get; set; }
 
     /// <summary>Until when the server allows uninstalling, as ISO 8601; null while it's locked.</summary>
+
     [DataMember(Name = "removalUntil")] public string? RemovalUntil { get; set; }
 
     /// <summary>The server ordered the client to uninstall itself.</summary>

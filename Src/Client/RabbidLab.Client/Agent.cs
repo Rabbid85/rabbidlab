@@ -53,6 +53,14 @@ internal sealed class Agent
                 {
                     JoinProof.Forget();
                 }
+                // Rejected in Devices, and asking to join again: told no. It asks once a day from here, in case it is allowed after all, and is not locked to the server.
+                if (code == HttpStatusCode.Forbidden)
+                {
+                    status.State = Status.Rejected;
+                    Watch.Follow(null);
+                    Lock(status, joined: false, null);
+                    return status.Save();
+                }
                 if (code == (HttpStatusCode) 429)
                 {
                     status.State = Status.Refused;
@@ -100,7 +108,7 @@ internal sealed class Agent
             }
             settings.KeepKey(api.Key, answer.Tls);
             Vouch.Keep(answer.Identity); // trusted now, so its identity is too: it vouches for a changed key later
-            status.State = answer.Approved ? Status.Connected : Status.Waiting;
+            status.State = answer.Approved ? Status.Connected : answer.Rejected ? Status.Rejected : Status.Waiting;
             status.ServerVersion = answer.Version;
             status.CheckedIn = DateTime.UtcNow;
             Reached(answer);
@@ -110,8 +118,10 @@ internal sealed class Agent
             Watch.Follow(answer.Approved ? answer.Watch : null);
             NetBlock.Follow(answer.Approved ? answer.Block : null, answer.BlockWhy);
             await KeepIcon(api, me, answer.Lab, stop).ConfigureAwait(false);
-            Lock(status, joined, Removal.Parse(answer.RemovalUntil));
+            // A rejected computer is not this server's: nothing keeps its client from being uninstalled.
+            Lock(status, joined && !answer.Rejected, Removal.Parse(answer.RemovalUntil));
             if (answer.Uninstall)
+
             {
                 // Ordered from Devices: allowed for the few minutes it takes, then Windows Installer takes the client off.
                 Lock(status, joined, DateTime.UtcNow.AddMinutes(10));

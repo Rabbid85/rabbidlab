@@ -18,10 +18,12 @@ internal sealed class Status
     public const string Connected = "connected";
     public const string Unreachable = "unreachable";
     public const string Removed = "removed";
+    public const string Rejected = "rejected";
     public const string IdentityUnreadable = "identity-unreadable";
 
-    /// <summary>Check-in interval by state: 5 minutes once approved (the open orders request keeps it online in between, Orders.cs), 1 minute while waiting for approval or unreachable. The window's ring counts the same.</summary>
-    public static TimeSpan Every(string state) => state is Connected or Refused ? TimeSpan.FromMinutes(5) : TimeSpan.FromMinutes(1);
+    /// <summary>Check-in interval by state: 5 minutes once approved (the open orders request keeps it online in between, Orders.cs), 1 minute while waiting for approval or unreachable, and once a day when the server rejected this computer, in case it is allowed after all. The window's ring counts the same.</summary>
+    public static TimeSpan Every(string state) => state is Connected or Refused ? TimeSpan.FromMinutes(5) : state == Rejected ? TimeSpan.FromDays(1) : TimeSpan.FromMinutes(1);
+
 
     /// <summary>Why uninstall is allowed when the server didn't allow it: the uninstall code, or the offline limit.</summary>
     public const string ByCode = "code";

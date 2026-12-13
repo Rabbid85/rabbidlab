@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.537 (2026-12-12)
+
+- Devices: a computer that is pending approval can be rejected. It stays in the list as Rejected, so it cannot ask again unseen, and its client stops asking. Allow again puts it back.
+- Devices: Decommission, under Actions, is for a computer that is leaving. Its client is uninstalled and the computer moves to a Decommissioned tab with its jobs, notes, activity and inventory. Recommission brings it back, and so does installing the client on it again.
+- Roles have three new permissions: View new computers, Reject new computers and Decommission computers. Roles that saw computers still see the ones that wait, and roles that could remove computers can reject and decommission them.
+
 ## 1.1.536 (2026-12-12)
 
 - Sensors has a View drop-down like the one on Links, with a small picture of your own sensors in each view: Tiles, Rows and two new ones. Map draws every sensor as a hexagon in its group, coloured by state or by response time, temperature, free space or battery. Charts gives each sensor a row of small charts over the last hour.

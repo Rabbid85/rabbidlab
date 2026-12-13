@@ -594,6 +594,9 @@ input.pick:focus { outline: none; border-color: var(--accent); }
 .state.offline::before { content: "–"; }
 .state.waiting { --mark: var(--amber); }
 .state.waiting::before { content: "!"; }
+.state.rejected { --mark: var(--red); }
+.state.rejected::before { content: "×"; }
+
 .empty { padding: 26px 18px; color: var(--muted); font-size: 13.5px; text-align: center; }
 
 /* A dialog over the page, such as Add computers. */
