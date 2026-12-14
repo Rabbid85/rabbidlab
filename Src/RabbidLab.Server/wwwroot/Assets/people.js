@@ -1,7 +1,7 @@
 // Roles and people (#settings/people): reached from Settings, with the page to itself. Its lists (Roles, /assignments, /people, /local) are down the left with their views, and the open one has the filter bar over it. A role, assignment or person opens in the side panel. Only a higher tier can change or assign a role (Roles.cs).
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, say, initials, sure, sameText: same, count: plural, section: sec, qa, strip, badge, muted, closeX } = R;
+  const { $, esc, svg, say, initials, sure, sameText: same, count: plural, section: sec, qa, strip, badge, muted, closeX, untilWords, spanWords, leftWords } = R;
   const SWATCHES = R.palette;
   const KIND = { group: 'Group', user: 'User', local: 'Local account', everyone: 'Everyone', windows: 'Built-in', all: 'Built-in' };
   const ICON = { group: 'users', user: 'user', local: 'key', everyone: 'users', windows: 'monitor', all: 'users' };
@@ -33,6 +33,12 @@
   const day = (iso) => new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
   const daysLeft = (iso) => (new Date(iso) - Date.now()) / DAY;
   const ended = (m) => !!m?.ends && new Date(m.ends) <= Date.now();
+  // Access for a set time: an assignment that ends within a day counts down wherever it is listed, amber in its last hour.
+  const near = (m) => !!m?.ends && !ended(m) && new Date(m.ends) - Date.now() < DAY;
+  const count = (m, before = 'Ends in ', after = '') => `<span class="pp-count${new Date(m.ends) - Date.now() < 3600000 ? ' soon' : ''}">${svg('clock')}<span>${before}<span data-pp-until="${esc(m.ends)}">${esc(leftWords(m.ends))}</span>${after}</span></span>`;
+  const untilOf = (m) => (ended(m) ? `Ended ${esc(day(m.ends))}` : near(m) ? count(m) : `Until ${esc(day(m.ends))}`);
+  // Who gave it and for how long, when it was given for a length of time.
+  const givenFor = (m) => (m?.minutes ? `Given by ${m.addedBy || 'an administrator'} for ${spanWords(m.minutes)}` : '');
   const since = (iso) => {
     if (!iso) return 'Never';
     const m = Math.floor((Date.now() - new Date(iso)) / 60000);
@@ -75,7 +81,7 @@
     const s = x.m?.scope?.length ? x.m.scope : x.r.scope;
     return s?.length ? s.map((o) => o.path).join(', ') : 'Entire domain';
   };
-  const endsCell = (m) => (!m?.ends ? muted('Never') : ended(m) ? badge(`Ended ${day(m.ends)}`, 'grey') : daysLeft(m.ends) <= 14 ? badge(day(m.ends), 'amber') : ell(day(m.ends)));
+  const endsCell = (m) => (!m?.ends ? muted('Never') : ended(m) ? badge(`Ended ${day(m.ends)}`, 'grey') : near(m) ? count(m, '', ' left') : daysLeft(m.ends) <= 14 ? badge(day(m.ends), 'amber') : ell(day(m.ends)));
   // Why an assignment can't be changed or removed here, or ''.
   const whyNot = (x) => {
     if (x.via) return `Comes from ${whoOf(x.via)}. Remove the group's assignment instead.`;
@@ -85,6 +91,9 @@
     return '';
   };
   const lastAdmin = (x) => x.r.id === 'admin' && x.r.members.filter((m) => !ended(m)).length <= 1 && !ended(x.m);
+  // One that ends and hasn't yet. When it is this person's to change, it can be given more time, or ended now.
+  const ending = (x) => !!x.m?.ends && !ended(x.m);
+  const timed = (x) => ending(x) && !whyNot(x);
 
   // A person or local account: every role they get, how (direct, from a group, or everyone), and the assignment behind it.
   const personOf = (kind, name) => {
@@ -144,7 +153,7 @@
       { key: 'role', label: 'Role', w: 170, on: true, get: (x) => data.roles.indexOf(x.r), text: (x) => x.r.name, cell: (x) => dot(x.r) },
       { key: 'tier', label: 'Tier', w: 70, on: true, get: (x) => x.r.tier, text: (x) => tierName(x.r.tier), cell: (x) => ell(tierName(x.r.tier)) },
       { key: 'where', label: 'Where', w: 210, on: true, get: whereText, cell: (x) => (whereText(x) ? ell(whereText(x)) : muted('-')) },
-      { key: 'ends', label: 'Ends', w: 130, on: true, get: (x) => (x.m?.ends ? +new Date(x.m.ends) : 9e15), text: (x) => (x.m?.ends ? day(x.m.ends) : 'Never'), cell: (x) => endsCell(x.m) },
+      { key: 'ends', label: 'Ends', w: 160, on: true, get: (x) => (x.m?.ends ? +new Date(x.m.ends) : 9e15), text: (x) => (x.m?.ends ? day(x.m.ends) : 'Never'), cell: (x) => endsCell(x.m) },
       { key: 'from', label: 'From group', w: 170, on: true, get: (x) => (x.via ? whoOf(x.via) : ''), cell: (x) => (x.via ? ell(whoOf(x.via)) : muted('-')) },
       { key: 'by', label: 'Added by', w: 140, on: true, get: (x) => (x.via ? '' : x.m?.addedBy || ''), cell: (x) => (x.via || !x.m?.addedBy ? muted('-') : ell(x.m.addedBy)) },
       { key: 'added', label: 'Added', w: 120, get: (x) => (x.m?.added && !x.via ? +new Date(x.m.added) : ''), text: (x) => (x.m?.added && !x.via ? day(x.m.added) : ''), cell: (x) => (x.m?.added && !x.via ? ell(day(x.m.added)) : muted('-')) },
@@ -498,8 +507,9 @@
   const whoTab = (r, as) => {
     const give = r.manage && mine('access.members');
     return `<div class="pp-ptools"><span class="grow"></span>${give ? `<button type="button" class="small primary" data-pp-rgive>${svg('user-plus')}Give this role</button>` : ''}</div>`
-      + (as.length ? `<div class="dw-list">${as.map((x) => `<div class="mrow pp-mrow" data-pp-assign="${esc(x.id)}" tabindex="0">${pic(x)}<span class="pp-two"><b>${esc(whoOf(x))}</b><small>${esc(typeOf(x))}${x.m?.reason ? ` · ${esc(x.m.reason)}` : ''}</small></span>`
-        + `<span class="pp-two pp-end">${scoped(r) ? ell(whereText(x)) : ''}<small>${x.m?.ends ? (ended(x.m) ? `Ended ${esc(day(x.m.ends))}` : `Until ${esc(day(x.m.ends))}`) : 'No end date'}</small></span></div>`).join('')}</div>`
+      + (as.length ? `<div class="dw-list">${as.map((x) => `<div class="mrow pp-mrow${ending(x) ? ' timed' : ''}" data-pp-assign="${esc(x.id)}" tabindex="0">${pic(x)}<span class="pp-two"><b>${esc(whoOf(x))}</b><small>${esc([typeOf(x), givenFor(x.m), x.m?.reason].filter(Boolean).join(' · '))}</small></span>`
+        + `<span class="pp-two pp-end">${scoped(r) ? ell(whereText(x)) : ''}<small>${x.m?.ends ? untilOf(x.m) : 'No end date'}</small></span>`
+        + `${timed(x) ? `<span class="pp-acts"><button type="button" class="small" data-pp-more="${esc(x.id)}" aria-haspopup="menu">Add time</button><button type="button" class="small" data-pp-endnow="${esc(x.id)}">End now</button></span>` : ''}</div>`).join('')}</div>`
         : '<p class="muted dw-empty">Nobody has this role.</p>');
   };
   const nameTab = (r) => {
@@ -524,7 +534,7 @@
     panelOn = { role: r.id };
     const total = allParts().length;
     const can = permsOf(r).size;
-    const as = assignments().filter((x) => x.r === r);
+    const as = assignments().filter((x) => x.r === r && !ended(x.m)); // one that ended is under Assignments, Ended
     const y = R.panel.body.scrollTop;
     R.panel.body.innerHTML = `<div class="dw-head"><span class="pic dw-pic pp-rpic" data-color="${esc(r.color)}">${svg('shield')}</span><div class="dw-name"><h2 id="dw-title">${esc(r.name)}</h2>`
       + `<p>${esc(r.about || `${tierName(r.tier)}. ${TIER_SHORT[r.tier]}`)}</p></div>${closeX}</div>`
@@ -572,12 +582,14 @@
     R.panel.body.innerHTML = head(pic(x, ' dw-pic'), whoOf(x), `${r.name} · ${tierName(r.tier)}`)
       + `<div class="dw-bar">${R.editButton('data-pp-edit', why)}${qa('data-pp-open-role', 'shield', `Open ${r.name}`)}`
       + (person ? qa('data-pp-open-person', 'user', `Open ${whoOf(x)}`) : '')
+      + (timed(x) ? qa('data-pp-more', 'clock', 'Add time') + qa('data-pp-endnow', 'power', 'End now') : '')
       + (why || lastAdmin(x) ? '' : qa('data-pp-remove', 'user-minus', 'Remove assignment')) + '</div>'
-      + strip([['Type', esc(typeOf(x))], ['Role', esc(r.name)], ['Tier', esc(tierName(r.tier))], ['Where', esc(whereText(x) || 'Not used')], ['Ends', m?.ends ? (ended(m) ? badge(`Ended ${day(m.ends)}`, 'grey') : esc(day(m.ends))) : 'Never'],
+      + strip([['Type', esc(typeOf(x))], ['Role', esc(r.name)], ['Tier', esc(tierName(r.tier))], ['Where', esc(whereText(x) || 'Not used')], ['Ends', m?.ends ? (ended(m) ? badge(`Ended ${day(m.ends)}`, 'grey') : near(m) ? count(m, '', ' left') : esc(day(m.ends))) : 'Never'],
+        ...(near(m) ? [['Until', esc(untilWords(m.ends))]] : []), ...(m?.minutes ? [['Given for', esc(spanWords(m.minutes))]] : []),
         ['Added by', esc(m?.addedBy || 'Built-in')], ...(m?.added ? [['Added', esc(day(m.added))]] : [])])
       + (m?.reason ? sec('Reason', `<p class="dw-how">${esc(m.reason)}</p>`) : '')
       + (x.built ? sec('Built-in', `<p class="dw-how">${esc(x.built)}. It cannot be removed.</p>`) : '')
-      + (ended(m) ? sec('Ended', `<p class="dw-how">This assignment ended on ${esc(day(m.ends))} and no longer gives ${esc(r.name)}. Edit it to set a new end date, or remove it.</p>`) : '')
+      + (ended(m) ? sec('Ended', `<p class="dw-how">This assignment ended ${m.minutes ? `at ${esc(untilWords(m.ends))}` : `on ${esc(day(m.ends))}`} and no longer gives ${esc(r.name)}. Give the role again, edit it to set a new end, or remove it.</p>`) : '')
       + (scoped(r) ? sec('Where', `<p class="dw-how">${esc(m?.scope?.length ? `Its Active Directory tasks work only on what is in ${m.scope.map((o) => o.path).join(', ')}, child OUs included.` : 'Its Active Directory tasks work on every user, group and computer the service account can reach.')}</p>`) : '')
       + sec(`What it gives <small>${r.id === 'admin' ? 'All' : r.permissions.length}</small>`, gives(r, whereText(x)))
       + (reach ? sec(`Who it reaches <small>${reach.length}</small>`, reach.length ? `<div class="dw-list">${reach.map((p) => `<div class="mrow pp-mrow" data-pp-person="user:${esc(p.username)}" tabindex="0">${pic({ kind: 'user', name: p.username, display: p.name })}`
@@ -608,7 +620,7 @@
         ['Can', `${x.can.size} of ${allParts().length}`], ['MFA', mfaCell(x)], ['Last sign-in', esc(since(x.p?.lastSignIn))]])
       + sec(`Roles <small>${x.got.length}</small>`, `<div class="dw-list">${x.got.map((g) => `<div class="mrow pp-mrow"${g.m ? ` data-pp-assign="${esc(aid(g.r, g.m))}" tabindex="0"` : ''}>`
         + `<span class="pp-two">${dot(g.r)}<small>${esc(`${tierName(g.r.tier)} · ${g.how}`)}</small></span>`
-        + `<span class="pp-two pp-end">${scoped(g.r) ? ell(whereText({ r: g.r, m: g.m })) : ''}<small>${g.m?.ends ? `Until ${esc(day(g.m.ends))}` : 'No end date'}</small></span></div>`).join('')}</div>`)
+        + `<span class="pp-two pp-end">${scoped(g.r) ? ell(whereText({ r: g.r, m: g.m })) : ''}<small>${g.m?.ends ? untilOf(g.m) : 'No end date'}</small></span></div>`).join('')}</div>`)
       + (data.company && x.p?.signIn ? sec('Sign-in', R.signWith.section(data.company, x)) : '')
       + sec('MFA', `<p class="dw-how">${esc(x.p?.mfa ? `Set up since ${R.when(x.p.mfa)}.` : 'Not set up. Setup is required at the next sign-in.')}</p>`)
       + sec('Effective permissions', `<ul class="does">${does}</ul>`);
@@ -639,6 +651,89 @@
       openPerson(kind, rest.join(':'), true);
     }
   };
+
+  // --- Access for a set time: more time, ending now, and a length of your own ---
+
+  // A custom length: a number and minutes, hours or days, from five minutes to five years. from: the moment it is counted from, when time is added to an end.
+  let spanThen = null;
+  let spanFrom = null;
+  const spanOf = () => Math.max(0, Math.min(999, Math.round(Number($('span-n').value) || 0))) * Number($('span-unit').value);
+  const spanSay = () => {
+    const n = spanOf();
+    const ok = n >= 5 && n <= 5 * 365 * 1440;
+    $('span-says').textContent = ok ? `${spanWords(n)}, until ${untilWords(new Date((spanFrom ? +new Date(spanFrom) : Date.now()) + n * 60000).toISOString())}.` : 'From 5 minutes to five years.';
+    $('span-go').disabled = !ok;
+  };
+  const askSpan = (then, { title = 'Custom time', lead = 'How long it lasts. It ends by itself.', from = null } = {}) => {
+    [spanThen, spanFrom] = [then, from];
+    $('span-title').textContent = title;
+    $('span-lead').textContent = lead;
+    $('span-n').value = 45;
+    $('span-unit').value = '1';
+    spanSay();
+    $('span-dialog').showModal();
+    $('span-n').select();
+  };
+  $('span-dialog').addEventListener('input', spanSay);
+  $('span-dialog').addEventListener('change', spanSay);
+  $('span-cancel').addEventListener('click', () => $('span-dialog').close());
+  $('span-go').addEventListener('click', () => {
+    const n = spanOf();
+    $('span-dialog').close();
+    spanThen?.(n);
+  });
+  $('span-n').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('span-go').disabled) $('span-go').click(); });
+  // Closed without a length, Give a role's Ends goes back to what it was.
+  $('span-dialog').addEventListener('close', () => { if ($('give-dialog').open) drawGive(); });
+
+  const addTime = async (x, minutes) => {
+    try {
+      const got = await R.send(`/api/roles/${encodeURIComponent(x.r.id)}/members/time`, { kind: x.kind, name: x.name, minutes });
+      R.toast('Time added.', `${whoOf(x)} has ${x.r.name} for ${spanWords(minutes)} more, until ${untilWords(got.ends)}.`);
+    } catch (err) {
+      R.toast('Could not add time.', err.message, { tone: 'warn' });
+    }
+    refresh();
+  };
+  const askMore = (x) => askSpan((n) => addTime(x, n), { title: 'Add time', lead: `How much longer ${whoOf(x)} has ${x.r.name}.`, from: x.m.ends });
+  const moreTime = (button, x) => R.actions.open(button, {
+    items: [...[10, 30, 60, 240].map((n) => ({ act: String(n), label: `${spanWords(n)} more`, hint: `Until ${untilWords(new Date(+new Date(x.m.ends) + n * 60000).toISOString())}` })), '-', { act: 'custom', label: 'Custom…' }],
+    pick: (act) => (act === 'custom' ? askMore(x) : addTime(x, Number(act))),
+  });
+  const endNow = async (xs) => {
+    let n = 0;
+    try {
+      for (const x of xs) {
+        await R.send(`/api/roles/${encodeURIComponent(x.r.id)}/members/end`, { kind: x.kind, name: x.name });
+        n += 1;
+      }
+      R.toast('Ended.', xs.length === 1 ? `${whoOf(xs[0])} no longer has ${xs[0].r.name}. Their open pages lose it at once.` : `${n} assignments ended. Open pages lose them at once.`);
+    } catch (err) {
+      R.toast(n ? `Ended ${n} of ${xs.length}.` : 'Could not end it.', err.message, { tone: 'warn' });
+    }
+    refresh();
+  };
+  // While the page shows, what is left counts down each second. When one runs out the lists are read again, once for each end: the page's own reads follow after that.
+  let ticking = null;
+  const ran = new Set();
+  const tick = () => {
+    if (!here) {
+      clearInterval(ticking);
+      ticking = null;
+      return;
+    }
+    let over = false;
+    document.querySelectorAll('[data-pp-until]').forEach((el) => {
+      const at = el.dataset.ppUntil;
+      el.textContent = leftWords(at);
+      if (new Date(at) <= Date.now() && !ran.has(at)) {
+        ran.add(at);
+        over = true;
+      }
+    });
+    if (over) setTimeout(refresh, 600);
+  };
+  const tickOn = () => { ticking ||= setInterval(tick, 1000); };
 
   // --- Removing assignments and roles ---
 
@@ -689,10 +784,14 @@
   $('ppl-act').addEventListener('click', () => {
     const xs = [...picked].map(assignOf).filter(Boolean);
     R.actions.open($('ppl-act'), {
-      items: [{ act: 'edit', label: 'Change where and when it ends…', disabled: xs.length !== 1 }, { act: 'clear', label: 'Clear selection' }, '-',
+      items: [{ act: 'edit', label: 'Change where and when it ends…', disabled: xs.length !== 1 },
+        { act: 'more', label: 'Add time…', disabled: xs.length !== 1 || !timed(xs[0]) }, { act: 'end', label: 'End now', hint: String(xs.filter(timed).length), disabled: !xs.some(timed) },
+        { act: 'clear', label: 'Clear selection' }, '-',
         { act: 'remove', label: 'Remove assignments…', hint: String(xs.length), danger: true }],
       pick: (act) => {
         if (act === 'edit' && xs.length === 1) openGive({ edit: xs[0] });
+        else if (act === 'more') askMore(xs[0]);
+        else if (act === 'end') endNow(xs.filter(timed));
         else if (act === 'clear') { picked.clear(); drawTab(); }
         else if (act === 'remove') remove(xs);
       },
@@ -862,6 +961,15 @@
     const x = panelOn.a ? assignOf(panelOn.a) : null;
     const [pk, ...pn] = panelOn.p ? panelOn.p.split(':') : [];
     const pname = pn.join(':');
+    // Add time and End now: on a role's list of who has it, or on the assignment itself.
+    const tm = on('data-pp-more') || on('data-pp-endnow');
+    if (tm) {
+      const a = assignOf(tm.dataset.ppMore || tm.dataset.ppEndnow || '') || x;
+      // From the panel's own Actions menu, the lengths open under Actions: the line picked goes away with its menu.
+      const from = tm.closest('#dw-rest') ? R.panel.el.querySelector('[popovertarget="dw-rest"]') : tm;
+      if (a && timed(a)) (tm.hasAttribute('data-pp-more') ? moreTime(from, a) : endNow([a]));
+      return;
+    }
     if (on('data-pp-edit') && x && !whyNot(x)) openGive({ edit: x });
     else if (on('data-pp-remove') && x) remove([x]);
     else if (on('data-pp-open-role') && x) openRole(x.r, false, 'can');
@@ -985,14 +1093,23 @@
   const tidy = (dns) => dns.filter((dn, i) => !dns.some((o, k) => k !== i && under(dn, o) && !same(dn, o)) && dns.findIndex((o) => same(o, dn)) === i);
   const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-  let gv = null; // { edit, who, role, w, ous, e, date }
+  // When an assignment ends, as Give a role offers it: never, after a length of time (the server's clock counts it), or at the end of a day.
+  const LENGTHS = [10, 30, 60, 240, 480, 1440, 10080];
+  const endOfDay = (plus) => {
+    const d = new Date();
+    d.setDate(d.getDate() + plus);
+    d.setHours(23, 59, 59, 0);
+    return d;
+  };
+  const friday = () => endOfDay((5 - new Date().getDay() + 7) % 7);
+  let gv = null; // { edit, who, role, w, ous, e, date, keep, owns }. e: never, m<minutes>, today, fri, d30, date, or keep for the end it has. owns: the lengths typed in Custom, which stay in the list
   const openGive = ({ who = null, role: rid = '', edit = null } = {}) => {
     if (!mine('access.members')) return;
     const m = edit?.m;
     gv = edit
       ? { edit, who: { kind: edit.kind, name: edit.name, display: edit.display }, role: edit.r.id, w: m.scope?.length ? 'ous' : 'all', ous: (m.scope || []).map((s) => s.dn),
-        e: m.ends ? 'date' : 'never', date: isoDay(m.ends && !ended(m) ? new Date(m.ends) : new Date(Date.now() + 30 * DAY)) }
-      : { edit: null, who, role: rid, w: 'all', ous: [], e: 'never', date: isoDay(new Date(Date.now() + 30 * DAY)) };
+        keep: !!m.ends && !ended(m), e: !m.ends ? 'never' : ended(m) ? 'date' : 'keep', date: isoDay(m.ends && !ended(m) ? new Date(m.ends) : new Date(Date.now() + 30 * DAY)), owns: new Set() }
+      : { edit: null, who, role: rid, w: 'all', ous: [], e: 'never', date: isoDay(new Date(Date.now() + 30 * DAY)), owns: new Set() };
     $('give-title').textContent = edit ? 'Change the assignment' : 'Give a role';
     $('give-lead').textContent = edit ? `${whoOf(edit)} has ${edit.r.name}. Change where it works, when it ends and why.`
       : 'Choose who gets the role, which role, where in Active Directory it works, and when it ends.';
@@ -1008,7 +1125,7 @@
     if (!edit && !who) $('gv-find').focus();
     if (mine('ad.view')) askOus();
   };
-  const hasDirect = (r, who) => r.members.some((m) => m.kind === who.kind && same(m.name, who.name));
+  const hasDirect = (r, who) => r.members.some((m) => m.kind === who.kind && same(m.name, who.name) && !ended(m)); // one that ended can be given again
   const whyRole = (r) => {
     const who = gv.who;
     if (!r.manage) return `Only someone in a higher tier than ${r.name} can give it.`;
@@ -1042,23 +1159,37 @@
                 || '<span class="pp-fh">Add at least one OU. Child OUs are included.</span>'}</div>` : '')
             + (ous?.problem ? `<p class="pp-fh">Could not list OUs: ${esc(ous.problem)}</p>` : '')
             + `<p class="pp-fh">${gv.w === 'all' ? 'Its Active Directory tasks work on every user, group and computer the service account can reach.' : 'Its Active Directory tasks work only on what is in these OUs.'}</p>`;
-    $('gv-ends').innerHTML = `<div class="seg pp-seg"><button type="button" data-gv-e="never" aria-pressed="${gv.e === 'never'}">Never</button><button type="button" data-gv-e="date" aria-pressed="${gv.e === 'date'}">On a date</button></div>`
+    const owns = [...gv.owns].filter((n) => !LENGTHS.includes(n)).sort((a, b) => a - b);
+    const opt = (v, t) => `<option value="${v}"${gv.e === v ? ' selected' : ''}>${esc(t)}</option>`;
+    const end = endOf();
+    $('gv-ends').innerHTML = `<select id="gv-end" class="pp-input pp-endsel" aria-label="Ends">${gv.keep ? opt('keep', `As it is, ${near(gv.edit.m) ? untilWords(gv.edit.m.ends) : day(gv.edit.m.ends)}`) : ''}${opt('never', 'Never')}`
+      + `<optgroup label="After a time">${LENGTHS.map((n) => opt(`m${n}`, spanWords(n))).join('')}${owns.map((n) => opt(`m${n}`, spanWords(n))).join('')}${opt('custom', 'Custom…')}</optgroup>`
+      + `<optgroup label="On a day">${opt('today', 'The end of today')}${opt('fri', 'The end of Friday')}${opt('d30', 'In 30 days')}${opt('date', 'On a date…')}</optgroup></select>`
       + (gv.e === 'date' ? `<input type="date" class="pp-input pp-date" id="gv-date" value="${gv.date}" min="${isoDay(new Date())}" max="${isoDay(new Date(Date.now() + 5 * 365 * DAY))}" aria-label="Ends on">` : '')
-      + `<p class="pp-fh">${gv.e === 'date' ? 'The assignment stops working at the end of that day. The activity log records it.' : 'The assignment stays until someone removes it.'}</p>`;
+      + `<p class="pp-fh">${esc(gv.e === 'never' ? 'The assignment stays until someone removes it.' : gv.e === 'keep' ? 'Its end stays as it is.'
+        : end.minutes ? `Until ${untilWords(end.at.toISOString())}. It ends by itself, on every open page at once, and the activity log records it.`
+          : end.at ? `The assignment stops working at the end of ${day(end.at)}. The activity log records it.` : 'Select the day it ends.')}</p>`;
     R.paint($('give-dialog'));
     sumGive();
   };
   const placesOf = (r) => (r && scoped(r) && gv.w === 'ous' ? [...gv.ous] : []);
-  const endsOf = () => (gv.e === 'date' && gv.date ? new Date(`${gv.date}T23:59:59`).toISOString() : null);
+  // The end chosen: a length in minutes, a moment, or neither for never. at: when that is, by this computer's clock, for the words.
+  const endOf = () => {
+    if (gv.e === 'keep') return { ends: gv.edit.m.ends, at: new Date(gv.edit.m.ends), kept: true };
+    if (/^m\d+$/.test(gv.e)) return { minutes: Number(gv.e.slice(1)), at: new Date(Date.now() + Number(gv.e.slice(1)) * 60000) };
+    const at = gv.e === 'today' ? endOfDay(0) : gv.e === 'fri' ? friday() : gv.e === 'd30' ? endOfDay(30) : gv.e === 'date' && gv.date ? new Date(`${gv.date}T23:59:59`) : null;
+    return at ? { ends: at.toISOString(), at } : {};
+  };
+  const untilGive = (end) => (end.minutes ? ` for ${spanWords(end.minutes)}, until ${untilWords(end.at.toISOString())}` : end.kept && near(gv.edit.m) ? ` until ${untilWords(end.ends)}` : end.at ? ` until ${day(end.at)}` : '');
   const sumGive = () => {
     const r = gv.role ? role(gv.role) : null;
     const okWhere = !r || !scoped(r) || gv.w === 'all' || gv.ous.length;
-    $('gv-go').disabled = !(gv.who && r && okWhere && (gv.e === 'never' || gv.date));
+    $('gv-go').disabled = !(gv.who && r && okWhere && (gv.e !== 'date' || gv.date));
     const box = $('gv-sum');
     box.hidden = !(gv.who && r);
     if (box.hidden) return;
     const where = scoped(r) ? ` in ${gv.w === 'all' ? 'the entire domain' : gv.ous.length ? gv.ous.map(pathOf).join(', ') : '…'}` : '';
-    box.innerHTML = `${svg('info')}<span><b>${esc(whoOf(gv.who))}</b> ${gv.edit ? 'keeps' : 'gets'} <b>${esc(r.name)}</b>${esc(where)}${gv.e === 'date' && gv.date ? ` until ${esc(day(`${gv.date}T12:00`))}` : ''}.`
+    box.innerHTML = `${svg('info')}<span><b>${esc(whoOf(gv.who))}</b> ${gv.edit ? 'keeps' : 'gets'} <b>${esc(r.name)}</b>${esc(where)}${esc(untilGive(endOf()))}.`
       + `${gv.who.kind === 'group' ? ` Everyone in ${esc(whoOf(gv.who))}, including nested groups, gets it when they sign in.` : ''}</span>`;
   };
   R.dropdown($('gv-adder'), {
@@ -1076,11 +1207,16 @@
     const on = (attr) => e.target.closest(`[${attr}]`);
     if (on('data-gv-clear')) { gv.who = null; drawGive(); $('gv-find').focus(); return; }
     if (on('data-gv-w')) { gv.w = on('data-gv-w').dataset.gvW; drawGive(); return; }
-    if (on('data-gv-e')) { gv.e = on('data-gv-e').dataset.gvE; drawGive(); return; }
     if (on('data-gv-oux')) { gv.ous = gv.ous.filter((dn) => !same(dn, on('data-gv-oux').dataset.gvOux)); drawGive(); }
   });
   $('give-dialog').addEventListener('change', (e) => {
     if (e.target.name === 'gv-role') { gv.role = e.target.value; drawGive(); return; }
+    if (e.target.id === 'gv-end') {
+      // Custom asks how long in its own window; closed without an answer, the list goes back (span-dialog's close).
+      if (e.target.value === 'custom') askSpan((n) => { gv.owns.add(n); gv.e = `m${n}`; drawGive(); });
+      else if (e.target.value) { gv.e = e.target.value; drawGive(); }
+      return;
+    }
     if (e.target.id === 'gv-ou' && e.target.value) {
       const o = e.target.selectedOptions[0];
       if (!o?.dataset.fixed) gv.ous = tidy([...gv.ous, e.target.value]);
@@ -1096,14 +1232,15 @@
   $('gv-go').addEventListener('click', async () => {
     const r = role(gv.role);
     if (!r || !gv.who) return;
-    const body = { kind: gv.who.kind, name: gv.who.name, display: gv.who.display, scope: placesOf(r), ends: endsOf(), reason: $('gv-reason').value.trim() || null };
+    const end = endOf();
+    const body = { kind: gv.who.kind, name: gv.who.name, display: gv.who.display, scope: placesOf(r), ends: end.ends ?? null, minutes: end.minutes ?? null, reason: $('gv-reason').value.trim() || null };
     R.doing($('gv-go'), 'Saving');
     try {
       await R.send(`/api/roles/${encodeURIComponent(r.id)}/members${gv.edit ? '/edit' : ''}`, body);
       R.doing($('gv-go'));
       $('give-dialog').close();
       const where = scoped(r) && body.scope.length ? ` in ${body.scope.map(pathOf).join(', ')}` : '';
-      const until = body.ends ? ` until ${day(body.ends)}` : '';
+      const until = untilGive(end);
       R.toast(gv.edit ? 'Assignment saved.' : 'Role given.', `${whoOf(gv.who)} has ${r.name}${where}${until}.`);
       const id = aid(r, { kind: gv.who.kind, name: gv.who.kind === 'everyone' ? 'ad' : gv.who.name });
       if (!gv.edit) came.set(id, Date.now());
@@ -1381,6 +1518,7 @@
     here = e.detail[0] === 'settings' && e.detail[1] === 'people' && R.has('access.view');
     own(here);
     if (!here) return;
+    tickOn();
 
     if (was && data) route();
     else refresh();

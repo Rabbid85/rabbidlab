@@ -278,7 +278,7 @@ public static class DevicesApi
             {
                 steps.Add(step);
             }
-            var job = jobs.Add(ActivityLog.Who(context), form.Kind!, title, steps, on, now ? Soon : Life, typed ? null : form.Script);
+            var job = jobs.Add(ActivityLog.Who(context), form.Kind!, title, steps, on, now ? Soon : Life, typed ? null : form.Script, asker: Who.Of(context.User), needs: needs);
             var computers = Workflows.Computers(on);
             log.Record(context, "clients", "job.run", form.Kind switch
             {
@@ -450,7 +450,7 @@ public static class DevicesApi
                 return Results.NotFound(new { error = "That workflow no longer exists." });
             }
             // Run by hand, it also stays on the computers this person's roles reach.
-            return workflows.RunNow(w, ActivityLog.Who(context), c => DeviceGroups.Can(context, Permissions.Workflows, c)) is { } job ? Results.Ok(new { id = job.Id, computers = job.Targets.Count })
+            return workflows.RunNow(w, ActivityLog.Who(context), c => DeviceGroups.Can(context, Permissions.Workflows, c), Who.Of(context.User)) is { } job ? Results.Ok(new { id = job.Id, computers = job.Targets.Count })
                 : Results.BadRequest(new { error = "The workflow did not run. No approved computers that your roles work on match it, or one of its scripts was deleted." });
         });
 

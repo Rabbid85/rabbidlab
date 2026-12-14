@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.541', [
+    'Access for a set time: in Give a role, Ends is a list with 10 minutes to a week, a length of your own, or a day. It ends to the second by the clock on the server. On a role, Assignments count down what is left, with Add time and End now, and the activity log records who gave it, for how long, why, and when it ended.',
+    'The person is told on their page 5 minutes before it ends, and their open pages gain or lose the role without a refresh. A job still waiting for a computer that is off is not run once whoever started it no longer has access to do it there. While your own access is for a set time, you cannot give yourself a role or more time.']],
   ['1.1.540', [
     'Device policies: each group of computers uses one, under Devices, Device policies. A policy holds the workflows that run on its computers, what the client does about watched programs, after how long a computer that stops checking in is alerted on, whether the client shows Ask IT for help and sends pictures of the screens, and the uninstall lock. A group inside another uses the same policy until it is given its own.',
     'What was one setting for every computer became two policies to start with, Servers and Workstations, set as your lab was. A role has a level for each policy, set under Device policies on the role: No access, View, View and edit, or all of it with delete. Roles that could change the Devices settings view and edit every policy.']],
@@ -1763,6 +1766,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.541': ['2026-12-13', 'feature', 'Access for a set time', 'timed.jpg'],
   '1.1.540': ['2026-12-12', 'feature', 'Device policies: settings by group of computers', 'policies.jpg'],
   '1.1.539': ['2026-12-12', 'feature', 'Groups for computers, with a level for each role', 'groups.jpg'],
   '1.1.538': ['2026-12-12', 'feature', 'Fields on computers', 'fields.jpg'],
@@ -2323,6 +2327,20 @@ const RELEASE_INFO = {
   const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
   const stamp = (iso) => (iso ? new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
   const when = (iso) => stamp(iso) || 'never';
+  // A moment still to come: the time alone when it is today, else the day and the time.
+  const untilWords = (iso) => (!iso ? '' : new Date(iso).toDateString() === new Date().toDateString() ? clock(iso)
+    : `${new Date(iso).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${clock(iso)}`);
+  // A length of time in words: 10 minutes, 1 hour 30 minutes, 1 day, 1 week.
+  const spanWords = (minutes) => {
+    if (minutes === 10080) return '1 week';
+    const of = (n, one) => (n ? `${n} ${one}${n === 1 ? '' : 's'}` : '');
+    return [of(Math.floor(minutes / 1440), 'day'), of(Math.floor((minutes % 1440) / 60), 'hour'), of(minutes % 60, 'minute')].filter(Boolean).join(' ') || '0 minutes';
+  };
+  // What is left until a moment: 9:55 under an hour, 3 h 12 min under a day, then the day it comes.
+  const leftWords = (iso) => {
+    const s = Math.max(0, Math.ceil((new Date(iso) - Date.now()) / 1000));
+    return s < 3600 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s < 86400 ? `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min` : day(iso);
+  };
   const since = (iso) => {
     if (!iso) return '';
     const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
@@ -2353,6 +2371,16 @@ const RELEASE_INFO = {
   let pending = 0; // requests still out, so starting can wait for the page's first reads
   // { held: true } marks a long-poll (the update watch). It isn't a read the page waits for, so startup doesn't wait on it.
   let lostFail = () => {}; // a read that couldn't reach the server: Connection lost checks and takes over (set further down)
+  // Every answer carries a number that moves when a role or an assignment changes (X-Access, Program.cs). A new one, and the page reads what it may do again (accessLook, set once someone is signed in).
+  let accessStamp = null;
+  let accessLook = () => {};
+  const accessSaw = (r) => {
+    const s = r.headers.get('X-Access');
+    if (!s || s === accessStamp) return;
+    const first = accessStamp === null;
+    accessStamp = s;
+    if (!first) accessLook();
+  };
   const fetch = async (...args) => {
     const held = !!args[1]?.held;
     if (!held) pending++;
@@ -2371,6 +2399,7 @@ const RELEASE_INFO = {
       toSignIn(idleMin > 0 && idleLeft() <= 0);
       throw new Error('Signed out');
     }
+    accessSaw(r);
     // While starting, the opening screen hears each of the first reads come back.
     if (r.ok && document.body.classList.contains('booting')) {
       const path = String(args[0]).split('?')[0];
@@ -4886,7 +4915,74 @@ const RELEASE_INFO = {
       } catch (err) {
         console.error('Rabbid Lab: starting the page went wrong', err);
       }
+      accessPlan(u);
       startWhenQuiet();
+    };
+    // Access for a set time. A role of yours that ends is said five minutes before, here on the page. When a role is given to you, taken away or runs out, what the page shows follows at once, with no refresh.
+    // The server decides on every request whatever the page shows (Roles.cs).
+    let accessTimers = [];
+    const accessTold = new Set(); // the ends already said, so each is said once
+    const accessPlan = (u) => {
+      accessTimers.forEach(clearTimeout);
+      accessTimers = [];
+      (u.ends || []).forEach((e) => {
+        const left = new Date(e.ends) - Date.now();
+        if (left > 2e9) return; // further off than a timer waits: the page is opened again long before
+        const key = `${e.id}|${e.ends}`;
+        const tell = () => {
+          if (accessTold.has(key)) return;
+          accessTold.add(key);
+          const m = Math.max(1, Math.round((new Date(e.ends) - Date.now()) / 60000));
+          toast(`${e.name} ends in ${m} ${m === 1 ? 'minute' : 'minutes'}.`, `You have it until ${untilWords(e.ends)}.`);
+        };
+        // Five minutes before. A page opened later than that says so once it has drawn.
+        if (left > 15000) accessTimers.push(setTimeout(tell, left > 5 * 60000 ? left - 5 * 60000 : 3000));
+        accessTimers.push(setTimeout(accessAgain, Math.max(0, left) + 400));
+      });
+    };
+    const accessAgain = async () => {
+      let s;
+      try {
+        const r = await fetch('/api/signin', { headers: { Accept: 'application/json' } });
+        if (!r.ok) return;
+        s = await r.json();
+      } catch {
+        return;
+      }
+      const u = s.user;
+      const was = meInfo;
+      if (!u || !was) return;
+      const shape = (x) => JSON.stringify([x.roles || [], x.ends || [], !!x.adScoped, x.can || []]);
+      if (shape(u) === shape(was)) return;
+      const names = (x) => new Map((x.roles || []).map((r) => [r.id, r.name]));
+      const endOf = (x, id) => (x.ends || []).find((e) => e.id === id)?.ends;
+      const [had, has] = [names(was), names(u)];
+      has.forEach((n, id) => {
+        const e = endOf(u, id);
+        if (!had.has(id)) {
+          toast(`You have ${n}.`, e ? `Until ${untilWords(e)}. It ends by itself.` : '');
+          // Just told when it ends: one given for the last five minutes is not said twice.
+          if (e && new Date(e) - Date.now() <= 5 * 60000) accessTold.add(`${id}|${e}`);
+        }
+        else if (e && endOf(was, id) && e !== endOf(was, id)) toast(`${n} now ends at ${untilWords(e)}.`);
+      });
+      had.forEach((n, id) => {
+        const e = endOf(was, id);
+        if (!has.has(id)) toast(`You no longer have ${n}.`, e && new Date(e) <= Date.now() + 2000 ? 'Its time is up.' : '');
+      });
+      can = new Set(u.can || []);
+      if ($('viewas').hidden) shown = can; // a role being previewed stays on screen
+      document.body.classList.toggle('ad-scoped', !!u.adScoped);
+      meInfo = u;
+      const name = u.name || u.username;
+      const domain = u.domain || s.domain;
+      account(s, u, name, initials(name), domain, u.server && u.server !== domain ? u.server : null);
+      accessPlan(u);
+    };
+    let accessSoon = null;
+    accessLook = () => {
+      clearTimeout(accessSoon);
+      accessSoon = setTimeout(accessAgain, 250);
     };
     const account = (s, u, name, letters, domain, dc) => {
       const top = (u.roles || []).filter((r) => r.id !== 'user');
@@ -6456,7 +6552,7 @@ const RELEASE_INFO = {
     : `<button type="button" class="primary dw-edit" ${attrs}>${svg('edit')}<span>Edit</span></button>`);
 
   // What the other scripts use. Hints are tips.js and data grids are grid.js.
-  window.RabbidLab = { app: () => product, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, ymd, fld, send, get, keep, forget, has, paint, where, viewAs, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
+  window.RabbidLab = { app: () => product, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, untilWords, spanWords, leftWords, ymd, fld, send, get, keep, forget, has, paint, where, viewAs, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
     palette: window.RabbidLabColours.roles, me: () => meInfo,
     // For what needs you (needs.js): the version this person may install now, or null, and installing it.
     updateReady: () => (last?.status === 'available' && mayInstall(last) ? last.available : null), installUpdate: () => post('/api/update/install'),

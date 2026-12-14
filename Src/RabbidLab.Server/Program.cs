@@ -121,6 +121,9 @@ builder.Services.AddSingleton<DeviceJobs>();
 builder.Services.AddSingleton<DeviceActivity>();
 builder.Services.AddSingleton<Workflows>();
 builder.Services.AddHostedService<WorkflowWorker>();
+// Access for a set time (RoleClock.cs): the end of an assignment goes in the activity log, and a waiting job nobody may start any more is taken back.
+builder.Services.AddSingleton<RoleClock>();
+builder.Services.AddHostedService(s => s.GetRequiredService<RoleClock>());
 builder.Services.AddSingleton<JoinLimiter>();
 builder.Services.AddSingleton<VouchLimiter>();
 
@@ -250,6 +253,16 @@ app.Use(async (context, next) =>
     if (path.StartsWithSegments("/api"))
     {
         headers.CacheControl = "no-store";
+        // Moves when a role or an assignment changes: a page that sees a new number reads what it may do again (console.js), so access given or ended shows without a refresh.
+        // Only someone signed in is told.
+        context.Response.OnStarting(() =>
+        {
+            if (context.User.Identity?.IsAuthenticated == true)
+            {
+                headers["X-Access"] = context.RequestServices.GetRequiredService<Roles>().Stamp.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+            return Task.CompletedTask;
+        });
     }
     else if (path == "/" || path.Value?.EndsWith(".html", StringComparison.OrdinalIgnoreCase) == true)
     {

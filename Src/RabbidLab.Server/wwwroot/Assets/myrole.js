@@ -44,7 +44,9 @@
     .map(([n, names]) => `${mine.policyLevels[n]}: ${listed(names)}`).join('. ');
   const until = (r) => {
     if (!r.through.length || r.through.some((m) => !m.ends)) return 'No end date';
-    return day(r.through.map((m) => m.ends).sort().pop());
+    const last = r.through.map((m) => m.ends).sort().pop();
+    // One that ends within a day says the time.
+    return new Date(last) - Date.now() < 86400000 ? R.untilWords(last) : day(last);
   };
 
   // One area: its name and how much of it you have, opening on each permission, Yes or No.

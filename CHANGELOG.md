@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.541 (2026-12-13)
+
+- Access for a set time: in Give a role, Ends is a list with 10 minutes to a week, a length of your own, or a day. It ends to the second by the clock on the server. On a role, Assignments count down what is left, with Add time and End now, and the activity log records who gave it, for how long, why, and when it ended.
+- The person is told on their page 5 minutes before it ends, and their open pages gain or lose the role without a refresh. A job still waiting for a computer that is off is not run once whoever started it no longer has access to do it there. While your own access is for a set time, you cannot give yourself a role or more time.
+
 ## 1.1.540 (2026-12-12)
 
 - Device policies: each group of computers uses one, under Devices, Device policies. A policy holds the workflows that run on its computers, what the client does about watched programs, after how long a computer that stops checking in is alerted on, whether the client shows Ask IT for help and sends pictures of the screens, and the uninstall lock. A group inside another uses the same policy until it is given its own.

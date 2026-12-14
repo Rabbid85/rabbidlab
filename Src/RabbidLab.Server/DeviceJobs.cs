@@ -200,8 +200,20 @@ public sealed class DeviceJob
     /// <summary>A computer that hasn't taken it by then doesn't get it.</summary>
     public DateTime Expires { get; set; }
 
+    /// <summary>Who started it by hand, and the permission that took: a computer that takes it later gets it only if they could still start it there (RoleClock.cs). Null for what the lab runs by itself.</summary>
+    public JobAsker? Asker { get; set; }
+    public string? Needs { get; set; }
+
     public List<JobStep> Steps { get; set; } = [];
     public List<JobTarget> Targets { get; set; } = [];
+}
+
+/// <summary>Who started a job, as roles saw them at that moment.</summary>
+public sealed record JobAsker(string Source, string Username, string? Domain, List<string> Groups)
+{
+    public static JobAsker Of(Who who) => new(who.Source, who.Username, who.Domain, [.. who.Groups]);
+
+    public Who Who() => new(Source, Username, Domain, Groups);
 }
 
 /// <summary>What a client is handed: the job's id and its steps.</summary>
@@ -255,6 +267,28 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
     /// <summary>A job ended on one computer, however it went: that computer's activity keeps it (DeviceActivity).</summary>
     public event Action<DeviceJob, JobTarget>? Ended;
 
+    /// <summary>Whether whoever started a job could still start it on this computer (RoleClock.cs sets it). Asked before a waiting job is handed over, and when roles change.</summary>
+    public Func<DeviceJob, JobTarget, bool>? Still { get; set; }
+
+    private static string NoLonger(DeviceJob job, JobTarget on) => $"Not run: {job.By} no longer has access to do this on {on.Computer}.";
+
+    private static string Key(DeviceJob job, JobTarget on) => $"{job.Id}|{on.Client}";
+
+    // The waiting jobs, for one computer or all, that whoever started them could no longer start. Asked outside the gate: Still reads roles, groups and computers, which have locks of their own.
+    private HashSet<string> Barred(string? client)
+    {
+        if (Still is not { } still)
+        {
+            return [];
+        }
+        List<(DeviceJob Job, JobTarget On)> ask;
+        lock (gate)
+        {
+            ask = [.. Loaded().Where(j => j.Asker is not null && j.Expires > Now).SelectMany(j => j.Targets.Where(t => t.State == Waiting && (client is null || t.Client == client)).Select(t => (j, t)))];
+        }
+        return [.. ask.Where(x => !still(x.Job, x.On)).Select(x => Key(x.Job, x.On))];
+    }
+
     // Said once the jobs are let go of, so whoever listens can read them.
     private void Say(List<(DeviceJob Job, JobTarget On)> ended)
     {
@@ -274,12 +308,13 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
     }
 
     /// <summary>Queues a job for these computers and rings the ones listening.</summary>
-    public DeviceJob Add(string by, string kind, string title, IReadOnlyList<JobStep> steps, IEnumerable<Client> on, TimeSpan life, string? script = null, string? workflow = null)
+    public DeviceJob Add(string by, string kind, string title, IReadOnlyList<JobStep> steps, IEnumerable<Client> on, TimeSpan life, string? script = null, string? workflow = null, Who? asker = null, string? needs = null)
     {
         var job = new DeviceJob
         {
             Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(),
             At = Now, By = by, Kind = kind, Title = title, Script = script, Workflow = workflow, Expires = Now + life, Steps = [.. steps],
+            Asker = asker is null || needs is null ? null : JobAsker.Of(asker), Needs = asker is null ? null : needs,
             Targets = [.. on.DistinctBy(c => c.Id).Select(c => new JobTarget { Client = c.Id, Computer = c.Computer })],
         };
         lock (gate)
@@ -319,6 +354,7 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
         {
             return [];
         }
+        var barred = Barred(client);
         List<(DeviceJob, JobTarget)> ended = [];
         List<TakenJob> taken = [];
         lock (gate)
@@ -332,6 +368,11 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
                 if (job.Expires <= Now)
                 {
                     (target.State, target.Finished) = (Expired, Now);
+                    ended.Add((job, target));
+                }
+                else if (barred.Contains(Key(job, target)))
+                {
+                    (target.State, target.Finished, target.Problem) = (Cancelled, Now, NoLonger(job, target));
                     ended.Add((job, target));
                 }
                 else
@@ -399,6 +440,36 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
 
     /// <summary>Takes every job back from the computers that haven't taken it yet (panic mode): how many.</summary>
     public int CancelWaiting(string why) => Close(t => true, j => true, Cancelled, why);
+
+    /// <summary>Roles changed, or an assignment ended: a job still waiting for a computer is taken back when whoever started it could no longer start it there. What is running finishes. How many.</summary>
+    public int Recheck()
+    {
+        var barred = Barred(null);
+        if (barred.Count == 0)
+        {
+            return 0;
+        }
+        List<(DeviceJob, JobTarget)> ended = [];
+        lock (gate)
+        {
+            foreach (var job in Loaded().Where(j => j.Asker is not null))
+            {
+                var gone = job.Targets.Where(t => t.State == Waiting && barred.Contains(Key(job, t))).ToList();
+                foreach (var t in gone)
+                {
+                    (t.State, t.Finished, t.Problem) = (Cancelled, Now, NoLonger(job, t));
+                    ended.Add((job, t));
+                }
+                if (gone.Count > 0)
+                {
+                    Save(job);
+                }
+            }
+            Recount();
+        }
+        Say(ended);
+        return ended.Count;
+    }
 
     /// <summary>A computer was removed from Devices: nothing waits for it any more.</summary>
     public void Forget(string client) => Close(t => t.Client == client, j => true, Cancelled, "The computer was removed from Devices.", say: false);
