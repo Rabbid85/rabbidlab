@@ -965,8 +965,6 @@ public static class SignIn
             domain = p.FindFirstValue("domain"),
             server = p.FindFirstValue("server"),
             roles = Roles.Brief(roles.Of(who)),
-            // The roles of theirs that end, and when: their page tells them five minutes before, and follows when it comes.
-            ends = roles.Ending(who).Select(x => new { id = x.Role.Id, name = x.Role.Name, ends = x.Ends }),
             can = can.Order(),
             // Their roles show only part of Active Directory, so the pages about the whole domain aren't theirs.
             adScoped = can.Contains(Permissions.AdView) && roles.Reach(who, Permissions.AdView) is not null,

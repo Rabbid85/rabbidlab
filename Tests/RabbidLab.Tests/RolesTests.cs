@@ -166,6 +166,38 @@ public sealed class RolesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_roles_file_from_1_1_541_keeps_each_end_and_the_log_says_it_to_the_minute()
+    {
+        var admin = await app.SignedIn();
+        var desk = await Make(admin, "Desk", "ad.view");
+        (await admin.PostAsJsonAsync("/api/accounts", new { username = "temp", password = "temp password" })).EnsureSuccessStatusCode();
+        var ends = app.Clock.GetUtcNow().UtcDateTime.AddHours(1);
+        (await admin.PostAsJsonAsync($"/api/roles/{desk}/members", new { kind = "local", name = "temp", ends })).EnsureSuccessStatusCode();
+        var logged = await admin.GetStringAsync("/api/activity");
+        app.Dispose();
+        // As 1.1.541 wrote an assignment given for an hour.
+        var path = Path.Combine(data, "roles.json");
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"ends\":", "\"minutes\": 60,\n          \"closed\": null,\n          \"ends\":"));
+        File.Delete(path + ".bak");
+
+        using var again = new TestApp(data);
+        var roles = again.Services.GetRequiredService<Roles>();
+        var who = new Who(RabbidLab.Server.SignIn.Local, "temp", null, []);
+        var during = roles.Allowed(who).Contains("ad.view");
+        var page = await again.SignedIn();
+        (await page.PostAsJsonAsync($"/api/roles/{desk}", new { name = "Desk", color = "#5FD4A0", permissions = new[] { "ad.view" } })).EnsureSuccessStatusCode();
+        var saved = File.ReadAllText(path);
+        again.Clock.Advance(TimeSpan.FromHours(2));
+
+        Assert.Contains($"Ends: {ends:yyyy-MM-dd HH:mm} UTC.", logged);
+        Assert.True(during);
+        Assert.DoesNotContain("\"minutes\"", saved);
+        Assert.DoesNotContain("\"closed\"", saved);
+        Assert.Contains("\"version\": 11", saved);
+        Assert.DoesNotContain("ad.view", roles.Allowed(who)); // its end came, as it was given
+    }
+
+    [Fact]
     public async Task A_person_reads_their_own_roles_and_how_each_reached_them()
     {
         const string lab = "OU=Lab,DC=amw,DC=com";

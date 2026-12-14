@@ -358,9 +358,9 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
     }
 
     /// <summary>Runs it now on every approved computer it's for. Null when there are none, or a step's script is gone.</summary>
-    public DeviceJob? RunNow(Workflow w, string by, Func<Client, bool>? mine = null, Who? asker = null) => Run(w, [.. clients.All().Where(c => c.Approved is not null && Fits(w, c) && (mine?.Invoke(c) ?? true))], EventLife, by, asker);
+    public DeviceJob? RunNow(Workflow w, string by, Func<Client, bool>? mine = null) => Run(w, [.. clients.All().Where(c => c.Approved is not null && Fits(w, c) && (mine?.Invoke(c) ?? true))], EventLife, by);
 
-    private DeviceJob? Run(Workflow w, IReadOnlyList<Client> on, TimeSpan life, string? by = null, Who? asker = null)
+    private DeviceJob? Run(Workflow w, IReadOnlyList<Client> on, TimeSpan life, string? by = null)
     {
         if (on.Count == 0)
         {
@@ -385,7 +385,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
                 _ => Step(script!),
             });
         }
-        var job = jobs.Add(by ?? "Workflow", DeviceJobs.Workflow, w.Name, steps, on, life, workflow: w.Id, asker: asker, needs: asker is null ? null : Permissions.Workflows);
+        var job = jobs.Add(by ?? "Workflow", DeviceJobs.Workflow, w.Name, steps, on, life, workflow: w.Id);
         Change(w.Id, x => (x.LastRun, x.LastJob) = (Now, job.Id));
         log.Record(by ?? "Workflow", null, "clients", "workflow.run", $"The workflow {w.Name} started on {Computers(on)}", "ok", $"Job {job.Id}, SHA-256 {DeviceActions.Fingerprint(steps)}");
         return job;

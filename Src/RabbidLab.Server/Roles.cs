@@ -31,12 +31,6 @@ public sealed class Member
 
     /// <summary>Why it was given, as the giver wrote it.</summary>
     public string? Reason { get; set; }
-
-    /// <summary>How many minutes it was given for, when it was given for a length of time; time added since counts in. Null when it ends on a date, or never.</summary>
-    public int? Minutes { get; set; }
-
-    /// <summary>When its end was written in the activity log, so that happens once.</summary>
-    public DateTime? Closed { get; set; }
 }
 
 /// <summary>A role: name, colour, permissions and tier. Tier 0 is Administrator alone, tier 1 manages the roles below it and their members, tier 2 uses the lab. Only a higher tier can change or assign a role.</summary>
@@ -107,25 +101,14 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     private const int MostPlaces = 20;
     // Schema history. 2: Change users, groups and computers split into four. 3: Group Policy. 4: Install apps. 5: Network. 6: tiers replace order, scope moves to assignments.
     // 7: View new, Reject new and Decommission computers. 8: fields on computers. 9: groups of computers replace computer tiers, with a level for each group in a role.
-    // 10: device policies, with a level for each policy in a role. 11: assignments that had ended already are marked as noted, so the activity log isn't told of them again.
+    // 10: device policies, with a level for each policy in a role. 11: nothing to do. 1.1.541 wrote files with this number.
     private const int Current = 11;
-
-    /// <summary>The shortest time a role is given for, as Microsoft Entra has it.</summary>
-    public const int ShortestMinutes = 5;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     // Watched: --add-admin writes it while the service runs.
     private readonly JsonFile<RolesFile> file = folder.Json<RolesFile>("roles.json", Json, watch: true);
     private RolesFile? seen; // the file as last read, already put in order
-    private string? shape; // the roles as last read or saved, people left out: the stamp moves when they differ
-    private long stamp = Environment.TickCount64;
 
     private Lock gate => file.Gate;
-
-    /// <summary>A number that moves whenever a role or an assignment changes. Every answer to a page carries it (Program.cs), and a page that sees a new one reads what it may do again.</summary>
-    public long Stamp => Interlocked.Read(ref stamp);
-
-    /// <summary>A role or an assignment changed: the role clock looks again at when the next one ends.</summary>
-    public event Action? Changed;
 
     [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]
     private static partial Regex Colour();
@@ -166,39 +149,6 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         {
             return [.. Mine(Fresh(), who).Select(r => (new Role { Id = r.Id, Name = r.Name, About = r.About, Color = r.Color, Tier = r.Tier, Permissions = [.. r.Permissions], Scope = [.. r.Scope], Levels = new(r.Levels), NewGroups = r.NewGroups, Policies = new(r.Policies), NewPolicies = r.NewPolicies },
                 (IReadOnlyList<Member>) [.. r.Members.Where(m => Active(m) && Matches(m, who))]))];
-        }
-    }
-
-    /// <summary>Someone's roles that end: each role every one of whose assignments to them has an end, with the last of those ends. Their page tells them five minutes before, and follows when it comes.</summary>
-    public IReadOnlyList<(Role Role, DateTime Ends)> Ending(Who who) =>
-        [.. Held(who).Where(h => h.Through.Count > 0 && h.Through.All(m => m.Ends is not null)).Select(h => (h.Role, h.Through.Max(m => m.Ends!.Value)))];
-
-    /// <summary>When the next assignment ends whose end the activity log hasn't been told of, or null.</summary>
-    public DateTime? NextEnd()
-    {
-        lock (gate)
-        {
-            return Fresh().Roles.SelectMany(r => r.Members).Where(m => m.Closed is null && m.Ends is not null).Min(m => m.Ends);
-        }
-    }
-
-    /// <summary>The assignments whose end has come since the last look. Each is returned once.</summary>
-    public IReadOnlyList<EndedAssignment> CloseEnded()
-    {
-        lock (gate)
-        {
-            var f = Fresh();
-            var done = f.Roles.SelectMany(r => r.Members.Where(m => m.Closed is null && m.Ends is { } e && e <= Now).Select(m => (Role: r, Member: m))).ToList();
-            if (done.Count == 0)
-            {
-                return [];
-            }
-            foreach (var (_, m) in done)
-            {
-                m.Closed = Now;
-            }
-            Save(f);
-            return [.. done.Select(x => new EndedAssignment(x.Role.Name, x.Member.Kind, x.Member.Name, x.Member.Display, x.Member.Minutes, x.Member.Ends!.Value))];
         }
     }
 
@@ -717,7 +667,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     }
 
     /// <summary>Assigns a role to an AD group or user, a local account, or everyone in AD, with where its AD tasks apply (OUs, or none for everywhere), until when (null = never) and why. Scope can't exceed the assigner's own.</summary>
-    public string? AddMember(string id, string? kind, string? name, string? display, Who by, IReadOnlyCollection<string>? scope = null, DateTime? ends = null, string? reason = null, int? minutes = null)
+    public string? AddMember(string id, string? kind, string? name, string? display, Who by, IReadOnlyCollection<string>? scope = null, DateTime? ends = null, string? reason = null)
     {
         lock (gate)
         {
@@ -741,111 +691,24 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
             {
                 return $"The local account {n} does not exist.";
             }
-            if (role.Members.Any(m => m.Kind == kind && Same(m.Name, n) && Active(m)))
+            if (role.Members.Any(m => m.Kind == kind && Same(m.Name, n)))
             {
                 var words = Words(kind, n);
                 return $"{(kind == Member.Person ? words : char.ToUpperInvariant(words[0]) + words[1..])} is already a member of {role.Name}.";
             }
             var m = new Member { Kind = kind, Name = n, Display = display?.Trim() is { Length: > 0 } d ? d : null, Added = Now, AddedBy = by.Username };
-            if ((Assign(f, role, m, by, scope ?? [], ends, reason, minutes) ?? Own(f, by, index, m)) is { } problem)
+            if (Assign(f, role, m, by, scope ?? [], ends, reason) is { } problem)
             {
                 return problem;
             }
-            // One that ended is given again in its place.
-            role.Members.RemoveAll(x => x.Kind == kind && Same(x.Name, n));
             role.Members.Add(m);
             Save(f);
             return null;
         }
     }
 
-    /// <summary>Adds time to an assignment that ends and hasn't yet: the same checks as giving it. Says why not, or when it ends now.</summary>
-    public (string? Problem, DateTime? Ends) AddTime(string id, string? kind, string? name, Who by, int minutes)
-    {
-        lock (gate)
-        {
-            var f = Fresh();
-            var index = f.Roles.FindIndex(r => r.Id == id);
-            if (index < 0)
-            {
-                return ("The role no longer exists.", null);
-            }
-            var role = f.Roles[index];
-            if (!Manages(f, by, index))
-            {
-                return ($"Only someone in a higher tier than {role.Name} can change who has this role.", null);
-            }
-            if (role.Members.FirstOrDefault(x => x.Kind == kind && Same(x.Name, name)) is not { } m)
-            {
-                return ("This assignment no longer exists.", null);
-            }
-            if (m.Ends is not { } ends)
-            {
-                return ("This assignment has no end, so there is no time to add.", null);
-            }
-            if (!Active(m))
-            {
-                return ("This assignment has ended. Give the role again.", null);
-            }
-            if (minutes < ShortestMinutes || ends.AddMinutes(minutes) > Now.AddYears(5))
-            {
-                return ($"Add from {ShortestMinutes} minutes up to five years from now.", null);
-            }
-            if (Own(f, by, index, m) is { } own)
-            {
-                return (own, null);
-            }
-            m.Ends = ends.AddMinutes(minutes);
-            if (m.Minutes is { } was)
-            {
-                m.Minutes = was + minutes;
-            }
-            Save(f);
-            return (null, m.Ends);
-        }
-    }
-
-    /// <summary>Ends an assignment now. It stays listed as ended, and its role can be given again.</summary>
-    public string? EndMember(string id, string? kind, string? name, Who by)
-    {
-        lock (gate)
-        {
-            var f = Fresh();
-            var index = f.Roles.FindIndex(r => r.Id == id);
-            if (index < 0)
-            {
-                return "The role no longer exists.";
-            }
-            var role = f.Roles[index];
-            if (!Manages(f, by, index))
-            {
-                return $"Only someone in a higher tier than {role.Name} can take this role away.";
-            }
-            if (role.Members.FirstOrDefault(x => x.Kind == kind && Same(x.Name, name)) is not { } m)
-            {
-                return "This assignment no longer exists.";
-            }
-            if (!Active(m))
-            {
-                return "This assignment has already ended.";
-            }
-            if (role.Id == Admin && role.Members.Count(x => x != m && Active(x) && x.Ends is null) == 0)
-            {
-                return "The Administrator role must keep someone without an end date.";
-            }
-            (m.Ends, m.Closed) = (Now, Now);
-            Save(f);
-            return null;
-        }
-    }
-
-    // Someone who manages a role only through an assignment that ends can't use that time to give themselves the role, or more time.
-    private string? Own(RolesFile f, Who by, int index, Member m) => Matches(m, by) && !Manages(f, by, index, forGood: true)
-        ? "Your own access is for a set time, so you can't give yourself a role or more time. Someone else who manages roles has to."
-        : null;
-
     /// <summary>Changes where an assignment works, when it ends and why; the same checks as giving it.</summary>
-    public string? EditMember(string id, string? kind, string? name, Who by, IReadOnlyCollection<string>? scope, DateTime? ends, string? reason, int? minutes = null)
+    public string? EditMember(string id, string? kind, string? name, Who by, IReadOnlyCollection<string>? scope, DateTime? ends, string? reason)
     {
         lock (gate)
         {
@@ -865,35 +728,22 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
                 return "This assignment no longer exists.";
             }
             var copy = new Member { Kind = m.Kind, Name = m.Name };
-            // The end it has, sent back untouched: only where it works or why is changing, and an end that is near is no mistake.
-            var kept = minutes is null && ends is { } same && m.Ends is { } has && Active(m) && Math.Abs((DateTime.SpecifyKind(same, DateTimeKind.Utc) - has).TotalSeconds) < 1;
-            if (Assign(f, role, copy, by, scope ?? [], kept ? null : ends, reason, minutes) is { } problem)
+            if (Assign(f, role, copy, by, scope ?? [], ends, reason) is { } problem)
             {
                 return problem;
-            }
-            if (kept)
-            {
-                (copy.Ends, copy.Minutes) = (m.Ends, m.Minutes);
             }
             if (role.Id == Admin && copy.Ends is not null && role.Members.Count(x => x != m && Active(x) && x.Ends is null) == 0)
             {
                 return "The Administrator role must keep someone without an end date.";
             }
-            // Lasting longer than it did is more time.
-            var longer = m.Ends is { } was && (copy.Ends is not { } now || now > was);
-            if (longer && Own(f, by, index, m) is { } own)
-            {
-                return own;
-            }
-            (m.Scope, m.Ends, m.Reason, m.Minutes, m.Closed) = (copy.Scope, copy.Ends, copy.Reason, copy.Minutes, kept ? m.Closed : null);
+            (m.Scope, m.Ends, m.Reason) = (copy.Scope, copy.Ends, copy.Reason);
             Save(f);
             return null;
         }
     }
 
-    // Validates and sets an assignment's scope, end and reason: OUs only, within the assigner's own reach (a scoped assigner must name OUs), end within 5 years.
-    // A length in minutes ends that long from now by the server's own clock, whatever the page's says. Returns why not, or null.
-    private string? Assign(RolesFile f, Role role, Member m, Who by, IReadOnlyCollection<string> scope, DateTime? ends, string? reason, int? minutes = null)
+    // Validates and sets an assignment's scope, end and reason: OUs only, within the assigner's own reach (a scoped assigner must name OUs), end within 5 years. Returns why not, or null.
+    private string? Assign(RolesFile f, Role role, Member m, Who by, IReadOnlyCollection<string> scope, DateTime? ends, string? reason)
     {
         var places = Tidy(scope);
         if (places.FirstOrDefault(d => !IsDn(d)) is { } not)
@@ -909,15 +759,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         {
             return "This assignment can't reach further in Active Directory than your own roles do. Select OUs inside your own.";
         }
-        if (minutes is { } length)
-        {
-            if (length < ShortestMinutes || Now.AddMinutes(length) > Now.AddYears(5))
-            {
-                return $"Select a length of time from {ShortestMinutes} minutes to five years.";
-            }
-            ends = Now.AddMinutes(length);
-        }
-        else if (ends is { } e)
+        if (ends is { } e)
         {
             var when = DateTime.SpecifyKind(e, DateTimeKind.Utc);
             if (when <= Now || when > Now.AddYears(5))
@@ -931,7 +773,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         {
             return "The reason can be up to 300 characters.";
         }
-        (m.Scope, m.Ends, m.Reason, m.Minutes) = (places, ends, why.Length > 0 ? why : null, minutes);
+        (m.Scope, m.Ends, m.Reason) = (places, ends, why.Length > 0 ? why : null);
         return null;
     }
 
@@ -994,18 +836,6 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         }
     }
 
-    /// <summary>A length of time in words: 10 minutes, 1 hour 30 minutes, 1 day, 1 week.</summary>
-    public static string Span(int minutes)
-    {
-        if (minutes == 7 * 1440)
-        {
-            return "1 week";
-        }
-        static string Of(int n, string one) => n == 0 ? "" : $"{n} {one}{(n == 1 ? "" : "s")}";
-        var words = string.Join(" ", new[] { Of(minutes / 1440, "day"), Of(minutes % 1440 / 60, "hour"), Of(minutes % 60, "minute") }.Where(x => x.Length > 0));
-        return words.Length > 0 ? words : "0 minutes";
-    }
-
     /// <summary>The words for a member, such as "the group Help Desk"; a person by name.</summary>
     public static string Words(string? kind, string? name, string? display = null) => kind switch
     {
@@ -1030,14 +860,13 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     /// <summary>The highest tier among roles (the lowest number); 2 with none but User.</summary>
     private static int TierOf(IEnumerable<Role> roles) => roles.Select(r => r.Tier).DefaultIfEmpty(2).Min();
 
-    // forGood: only through assignments with no end.
-    private List<Role> Mine(RolesFile f, Who who, bool forGood = false)
+    private List<Role> Mine(RolesFile f, Who who)
     {
         if (who.Source.Length == 0)
         {
             return [];
         }
-        return [.. f.Roles.Where(r => r.Id == User || (r.Id == Admin && who.Source == SignIn.Windows) || r.Members.Any(m => Active(m) && (!forGood || m.Ends is null) && Matches(m, who)))];
+        return [.. f.Roles.Where(r => r.Id == User || (r.Id == Admin && who.Source == SignIn.Windows) || r.Members.Any(m => Active(m) && Matches(m, who)))];
     }
 
     private IReadOnlySet<string> Allowed(RolesFile f, Who who)
@@ -1074,9 +903,9 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         dn.Length <= 1024 && Ldap.Split(dn) is { Count: > 0 } parts && parts.All(p => p.IndexOf('=') > 0) && parts[^1].StartsWith("DC=", StringComparison.OrdinalIgnoreCase);
 
     // An administrator manages every role; anyone else only roles in a lower tier than their own highest.
-    private bool Manages(RolesFile f, Who by, int index, bool forGood = false)
+    private bool Manages(RolesFile f, Who by, int index)
     {
-        var mine = Mine(f, by, forGood);
+        var mine = Mine(f, by);
         return mine.Any(r => r.Id == Admin) || TierOf(mine) < f.Roles[index].Tier;
     }
 
@@ -1204,27 +1033,9 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
             {
                 accounts.NoteRoles();
             }
-            Note(f);
         }
         seen = f;
         return f;
-    }
-
-    // The stamp moves when the roles or who has them differ from what was last read or saved. Who signed in when is not part of it.
-    private void Note(RolesFile f)
-    {
-        var now = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(f.Roles, Json)));
-        if (now == shape)
-        {
-            return;
-        }
-        var first = shape is null;
-        shape = now;
-        if (!first)
-        {
-            Interlocked.Increment(ref stamp);
-            Changed?.Invoke();
-        }
     }
 
     /// <summary>Enforces Administrator first in tier 0, User last in tier 2, and every other role in tier 1 or 2, whatever the file says.</summary>
@@ -1326,11 +1137,6 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         {
             r.NewPolicies = DevicePolicies.Edit;
         }
-        // v11: an assignment's end is written in the activity log as it comes. The ones that ended before this are old news.
-        foreach (var m in f.Roles.Where(_ => f.Version < 11).SelectMany(r => r.Members).Where(m => m.Closed is null && m.Ends is { } e && e <= DateTime.UtcNow))
-        {
-            m.Closed = m.Ends;
-        }
         f.Version = Current;
         return true;
     }
@@ -1340,9 +1146,5 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         file.Save(f);
         seen = f;
         accounts.NoteRoles();
-        Note(f);
     }
 }
-
-/// <summary>An assignment whose end came: the role, who had it, how long it was given for when it was given for a length, and when it ended.</summary>
-public sealed record EndedAssignment(string Role, string Kind, string Name, string? Display, int? Minutes, DateTime Ends);

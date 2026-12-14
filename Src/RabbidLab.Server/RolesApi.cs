@@ -39,7 +39,7 @@ public static class RolesApi
                     scope = r.Scope.Select(d => new { dn = d, path = Place(d) }),
                     mfa = r.Mfa,
                     members = r.Members.Select(m => new { kind = m.Kind, name = m.Name, display = m.Display, added = m.Added, addedBy = m.AddedBy,
-                        scope = m.Scope.Select(d => new { dn = d, path = Place(d) }), ends = m.Ends, reason = m.Reason, minutes = m.Minutes }),
+                        scope = m.Scope.Select(d => new { dn = d, path = Place(d) }), ends = m.Ends, reason = m.Reason }),
                     builtIn = r.Id is Roles.Admin or Roles.User,
                     manage = managed.Contains(r.Id),
                 }),
@@ -207,11 +207,11 @@ public static class RolesApi
             {
                 return Results.BadRequest(new { error = "Active Directory is not configured." });
             }
-            if (roles.AddMember(id, form.Kind, name, form.Display, Who.Of(context.User), form.Scope, form.Ends, form.Reason, form.Minutes) is { } problem)
+            if (roles.AddMember(id, form.Kind, name, form.Display, Who.Of(context.User), form.Scope, form.Ends, form.Reason) is { } problem)
             {
                 return Results.BadRequest(new { error = problem });
             }
-            log.Record(context, "access", "role.member.add", $"Gave {RoleName(roles, id)} to {Said(form)}{(form.Minutes is { } n ? $" for {Roles.Span(n)}" : "")}", detail: Terms(form, Saved(roles, id, form)));
+            log.Record(context, "access", "role.member.add", $"Gave {RoleName(roles, id)} to {Said(form)}", detail: Terms(form));
             return Results.Ok();
         });
 
@@ -222,43 +222,11 @@ public static class RolesApi
             {
                 return refused;
             }
-            if (roles.EditMember(id, form.Kind, form.Name, Who.Of(context.User), form.Scope, form.Ends, form.Reason, form.Minutes) is { } problem)
+            if (roles.EditMember(id, form.Kind, form.Name, Who.Of(context.User), form.Scope, form.Ends, form.Reason) is { } problem)
             {
                 return Results.BadRequest(new { error = problem });
             }
-            log.Record(context, "access", "role.member.change", $"Changed {Said(form)}'s {RoleName(roles, id)} assignment", detail: Terms(form, Saved(roles, id, form)));
-            return Results.Ok();
-        });
-
-        // More time on an assignment that ends. It gives access for longer, so it takes Confirm it's you, as giving it did.
-        app.MapPost("/api/roles/{id}/members/time", (string id, MemberForm form, HttpContext context, Roles roles, Confirmations confirm, ActivityLog log) =>
-        {
-            if ((Access.RefuseUnless(context, Permissions.AccessMembers) ?? (id == Roles.User ? null : confirm.Refuse(context))) is { } refused)
-            {
-                return refused;
-            }
-            var (problem, ends) = roles.AddTime(id, form.Kind, form.Name, Who.Of(context.User), form.Minutes ?? 0);
-            if (problem is not null)
-            {
-                return Results.BadRequest(new { error = problem });
-            }
-            log.Record(context, "access", "role.member.time", $"Added {Roles.Span(form.Minutes ?? 0)} to {Said(form)}'s {RoleName(roles, id)} assignment", detail: $"Ends: {ends:yyyy-MM-dd HH:mm} UTC.");
-            return Results.Ok(new { ends });
-        });
-
-        // Ends an assignment now. It takes access away, so nothing is asked first.
-        app.MapPost("/api/roles/{id}/members/end", (string id, MemberForm form, HttpContext context, Roles roles, ActivityLog log) =>
-        {
-            if (Access.RefuseUnless(context, Permissions.AccessMembers) is { } refused)
-            {
-                return refused;
-            }
-            var was = Saved(roles, id, form)?.Ends;
-            if (roles.EndMember(id, form.Kind, form.Name, Who.Of(context.User)) is { } problem)
-            {
-                return Results.BadRequest(new { error = problem });
-            }
-            log.Record(context, "access", "role.member.end", $"Ended {Said(form)}'s {RoleName(roles, id)} assignment", detail: was is { } e ? $"It was to end {e:yyyy-MM-dd HH:mm} UTC." : "It had no end.");
+            log.Record(context, "access", "role.member.change", $"Changed {Said(form)}'s {RoleName(roles, id)} assignment", detail: Terms(form));
             return Results.Ok();
         });
 
@@ -388,15 +356,11 @@ public static class RolesApi
 
     private static string Said(MemberForm form) => Roles.Words(form.Kind, form.Name?.Trim(), form.Display?.Trim());
 
-    /// <summary>The assignment a form names, as it is kept now.</summary>
-    private static Member? Saved(Roles roles, string id, MemberForm form) => roles.Find(id)?.Members
-        .FirstOrDefault(m => m.Kind == form.Kind && string.Equals(m.Name, form.Kind == Member.Everyone ? "ad" : form.Name?.Trim(), StringComparison.OrdinalIgnoreCase));
-
-    /// <summary>An assignment's terms in words, for the activity log: where, until when, and why. One given for a length of time says the minute it ends, by the server's clock.</summary>
-    private static string Terms(MemberForm form, Member? saved) => string.Join(" ", new[]
+    /// <summary>An assignment's terms in words, for the activity log: where, until when, and why.</summary>
+    private static string Terms(MemberForm form) => string.Join(" ", new[]
     {
         form.Scope is { Count: > 0 } s ? $"Where: {string.Join(", ", s.Select(Place))}." : "Where: everywhere its role reaches.",
-        saved?.Ends is not { } e ? "Ends: never." : $"Ends: {e:yyyy-MM-dd HH:mm} UTC{(saved.Minutes is { } n ? $", {Roles.Span(n)} after it was given" : "")}.",
+        form.Ends is { } e ? $"Ends: {DateTime.SpecifyKind(e, DateTimeKind.Utc):yyyy-MM-dd HH:mm} UTC." : "Ends: never.",
         form.Reason is { Length: > 0 } r ? $"Reason: {r.Trim()}" : "",
     }.Where(x => x.Length > 0));
 
@@ -476,7 +440,7 @@ public sealed record RoleForm(string? Name, string? About, string? Color, string
     Dictionary<string, int>? Levels = null, int? NewGroups = null, Dictionary<string, int>? Policies = null, int? NewPolicies = null);
 
 /// <summary>An assignment: who, and for giving or changing it, where (OUs, none for everywhere), until when, and why.</summary>
-public sealed record MemberForm(string? Kind, string? Name, string? Display = null, List<string>? Scope = null, DateTime? Ends = null, string? Reason = null, int? Minutes = null);
+public sealed record MemberForm(string? Kind, string? Name, string? Display = null, List<string>? Scope = null, DateTime? Ends = null, string? Reason = null);
 
 public sealed record AccountForm(string? Username, string? Password, List<string>? Roles);
 

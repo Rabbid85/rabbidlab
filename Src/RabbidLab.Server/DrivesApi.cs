@@ -71,7 +71,7 @@ public static partial class DrivesApi
                 "check" => ($"Check {drive} for errors", Check(drive)),
                 _ => ($"Eject {drive}", Eject(drive)),
             };
-            var job = jobs.Add(ActivityLog.Who(context), DeviceJobs.Script, title, [step], [c!], TimeSpan.FromHours(4), asker: Who.Of(context.User), needs: Permissions.Drives);
+            var job = jobs.Add(ActivityLog.Who(context), DeviceJobs.Script, title, [step], [c!], TimeSpan.FromHours(4));
             log.Record(context, "clients", $"tools.drive.{form.What}", $"{title} on {c!.Computer}", "ok", form.What == "clean" ? string.Join(", ", parts.Select(p => Parts.First(x => x.Key == p).Label)) : drive);
             activity.Note(c.Id, DeviceActivity.Task, title, "Runs as a job.", ToolsApi.By(context));
             return Results.Ok(new { job = job.Id });

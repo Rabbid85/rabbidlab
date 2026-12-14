@@ -2,10 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
-## 1.1.541 (2026-12-13)
+## 1.1.542 (2026-12-13)
 
-- Access for a set time: in Give a role, Ends is a list with 10 minutes to a week, a length of your own, or a day. It ends to the second by the clock on the server. On a role, Assignments count down what is left, with Add time and End now, and the activity log records who gave it, for how long, why, and when it ended.
-- The person is told on their page 5 minutes before it ends, and their open pages gain or lose the role without a refresh. A job still waiting for a computer that is off is not run once whoever started it no longer has access to do it there. While your own access is for a set time, you cannot give yourself a role or more time.
+- Access for a set time, which 1.1.541 added, is removed. A role is given with no end or until a date, as it was before.
+- The activity log says when an assignment ends as a date and time in UTC. The date alone could read a day late.
 
 ## 1.1.540 (2026-12-12)
 

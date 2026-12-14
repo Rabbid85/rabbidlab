@@ -624,12 +624,10 @@
     <li>Search for an Active Directory group, a user or a local account, and select it.</li>
     <li>Select the role. Roles in your own tier or higher cannot be selected.</li>
     <li>Under <b>Where</b>, select <b>Entire domain</b>, or <b>Only these OUs</b> and add the OUs its Active Directory tasks work in. Child OUs are included.</li>
-    <li>Under <b>Ends</b>, select <b>Never</b>, a length of time from 10 minutes to a week, <b>Custom</b> for a length of your own, or a day. The server's clock counts a length of time, and the assignment ends to the second.</li>
+    <li>Under <b>Ends</b>, select <b>Never</b>, or <b>On a date</b> for an assignment that stops working at the end of that day.</li>
     <li>Enter a reason if you want one, then select <b>Give role</b>.</li>
   </ol>
   <p>The <b>Assignments</b> tab lists every assignment, with where it works, when it ends and who added it. Sort by <b>Ends</b> to see the ones about to end. Select a row to open it, then <b>Edit</b> to change where it works, when it ends or why, or <b>Remove assignment</b>. <b>People</b> and <b>Local accounts</b> list everyone who can sign in, with their roles and MFA.</p>
-  <p>An assignment that ends counts down what is left, on its role's <b>Assignments</b> and in the list. <b>Add time</b> gives it longer and asks you to confirm it's you. <b>End now</b> ends it at once. The person is told on their page 5 minutes before it ends, and their open pages gain or lose the role without a refresh. The activity log records who gave it, for how long, why, and when it ended. One that ended stays under <b>Ended</b>, and its role can be given again.</p>
-  <p>A script, restart or other job still waiting for a computer that is off is not run once whoever started it no longer has access to do it there. A job that is already running finishes. While your own access is for a set time, you cannot give yourself a role or more time: someone else who manages roles has to.</p>
   <p>A group with a role gives it to all its members, including members of nested groups, at their next sign-in. Turn on <b>People from groups</b> to list each person a group reaches under it. Select a person to see every role they have, how they got it, and what they can do.</p>
   <p class="tip">An Active Directory account with no role cannot sign in. All AD users have the User role by default.</p>
 </article>

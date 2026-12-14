@@ -308,23 +308,3 @@ button.link:hover { background: none; color: var(--title); }
 .pp-glv .ell { min-width: 0; }
 .pp-gkey { margin: 10px 0 0; }
 .nr-dialog #nr-access { margin-bottom: 18px; }
-
-/* Access for a set time. What is left of an assignment counts down where it is listed, amber in its last hour, and on a role's list Add time and End now sit beside it. */
-.pp-count { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pp-count svg { flex: none; width: 13px; height: 13px; }
-.pp-count.soon { color: var(--amber); }
-.pp-acts { display: flex; flex: none; gap: 6px; }
-/* Its row has the name, what is left and the two buttons on one line, and who gave it, for how long and why across the row under them. */
-.pp-mrow.timed { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 3px 12px; }
-.pp-mrow.timed > .pic { grid-row: 1 / span 2; }
-.pp-mrow.timed > .pp-two:not(.pp-end) { display: contents; }
-.pp-mrow.timed > .pp-two:not(.pp-end) > small { grid-column: 2 / -1; grid-row: 2; overflow: visible; white-space: normal; line-height: 1.4; }
-.pp-mrow.timed > .pp-two.pp-end { grid-column: 3; grid-row: 1; max-width: 240px; }
-.pp-mrow.timed > .pp-acts { grid-column: 4; grid-row: 1; }
-/* Give a role's Ends is a list, and a length of your own is a number beside its unit. */
-.pp-endsel { width: min(100%, 320px); }
-.pp-span { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-#span-dialog { width: min(380px, calc(100vw - 32px)); }
-.pp-span input.pp-input { flex: none; width: 96px; }
-.pp-span select.pp-input { flex: 1; min-width: 0; }
-.pp-span + .pp-fh { margin-top: 10px; }
