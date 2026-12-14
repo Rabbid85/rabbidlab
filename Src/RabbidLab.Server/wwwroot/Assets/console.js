@@ -1,5 +1,7 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.543', [
+    'The sign-in background no longer stops moving for good. It could freeze after the page was hidden and shown again, or stay still after Windows animation effects were turned back on.']],
   ['1.1.542', [
     'Access for a set time, which 1.1.541 added, is removed. A role is given with no end or until a date, as it was before.',
     'The activity log says when an assignment ends as a date and time in UTC. The date alone could read a day late.']],
@@ -1766,6 +1768,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.543': ['2026-12-14', 'fix', 'The sign-in background keeps moving'],
   '1.1.542': ['2026-12-13', 'update', 'Access for a set time is removed'],
   '1.1.540': ['2026-12-12', 'feature', 'Device policies: settings by group of computers', 'policies.jpg'],
   '1.1.539': ['2026-12-12', 'feature', 'Groups for computers, with a level for each role', 'groups.jpg'],

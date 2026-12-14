@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.543 (2026-12-14)
+
+- The sign-in background no longer stops moving for good. It could freeze after the page was hidden and shown again, or stay still after Windows animation effects were turned back on.
+
 ## 1.1.542 (2026-12-13)
 
 - Access for a set time, which 1.1.541 added, is removed. A role is given with no end or until a date, as it was before.

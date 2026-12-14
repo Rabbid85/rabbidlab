@@ -2,7 +2,10 @@
 (() => {
   const KINDS = [['none', 'None'], ['squares', 'Squares'], ['bubbles', 'Bubbles'], ['glass', 'Glass'], ['net', 'Network'], ['fireflies', 'Fireflies'],
     ['fizz', 'Fizz'], ['lava', 'Lava lamp'], ['stars', 'Starfield'], ['embers', 'Embers']];
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Reduce motion (Windows animation effects off) is followed while the page is open, not just read at load.
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let still = motion.matches;
+  motion.addEventListener('change', () => { still = motion.matches; });
   const BLUE = [61, 127, 230];
   const VIOLET = [142, 82, 214];
   const PALE = [242, 243, 250];
@@ -423,7 +426,7 @@
     let wait = 0;
     const loop = (now) => {
       raf = 0;
-      if (!alive || !seen) return;
+      if (!alive || !seen || still) return;
       const ms = now - last;
       last = now;
       draw(now / 1000, Math.min(.05, ms / 1000), ms);
@@ -447,14 +450,22 @@
       draw(8, 0, 16);
     });
     resized.observe(canvas);
-    const watch = new IntersectionObserver(([e]) => {
-      seen = e.isIntersecting;
+    // One batch can hold several reports for the canvas: the last one is where it is now.
+    const watch = new IntersectionObserver((entries) => {
+      seen = entries[entries.length - 1].isIntersecting;
       if (seen) go();
     });
     watch.observe(canvas);
+    // Reduce motion turned on: hold the picture. Turned off: move again.
+    const motionChanged = () => {
+      if (still) draw(performance.now() / 1000, 0, 16);
+      else if (seen) go();
+    };
+    motion.addEventListener('change', motionChanged);
     go();
     return () => {
       alive = false;
+      motion.removeEventListener('change', motionChanged);
       cancelAnimationFrame(raf);
       clearTimeout(wait);
       resized.disconnect();
