@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.545 (2026-12-16)
+
+- A drop-down list now opens joined to its box, as one piece: no gap, no shadow, the chosen line filled with its check at the right end.
+- When there is little room under a box, its list stays below and gets shorter with a scroll bar, and opens above only when even that does not fit.
+
 ## 1.1.544 (2026-12-16)
 
 - A Jobs page under Automation: steps that run in order on a group of computers or on this server, once or on a schedule, like scheduled tasks. A job can run a script or a device workflow, install Windows updates or an app, restart, shut down, refresh Group Policy, send a message, scan the network or wake computers up.

@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.545', [
+    'A drop-down list now opens joined to its box, as one piece: no gap, no shadow, the chosen line filled with its check at the right end.',
+    'When there is little room under a box, its list stays below and gets shorter with a scroll bar, and opens above only when even that does not fit.']],
   ['1.1.544', [
     'A Jobs page under Automation: steps that run in order on a group of computers or on this server, once or on a schedule, like scheduled tasks. A job can run a script or a device workflow, install Windows updates or an app, restart, shut down, refresh Group Policy, send a message, scan the network or wake computers up.',
     'A job can repeat every 5 or 15 minutes, every hour, day, weekday, week or month, and stop on a date or after a number of runs. A failed run can be tried again on the computers it failed on, and can send the new alert A job fails.',
@@ -1773,6 +1776,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.545': ['2026-12-16', 'update', 'Drop-down lists open joined to their box'],
   '1.1.544': ['2026-12-16', 'feature', 'Jobs: steps on a schedule, like scheduled tasks', 'jobs.jpg'],
   '1.1.543': ['2026-12-14', 'fix', 'The sign-in background keeps moving'],
   '1.1.542': ['2026-12-13', 'update', 'Access for a set time is removed'],

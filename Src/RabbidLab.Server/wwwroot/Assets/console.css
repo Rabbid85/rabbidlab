@@ -957,18 +957,26 @@ select:not([multiple]):not([size]) { appearance: none; -webkit-appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A8FA8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 12px center; background-size: 16px 16px; }
 select:not([multiple]):not([size]):hover { border-color: #3A3E55; }
-/* Where supported (Edge, Chrome: appearance: base-select) the open list is styled too: dark, rounded, accent on the selected item. */
+/* Where supported (Edge, Chrome: appearance: base-select) the open list is the console's own, joined to its box: no gap, the box's lower corners square while it is open,
+   one edge and one dark fill round both. No shadow. The chosen line is filled, with its check at the right end. */
 @supports (appearance: base-select) {
   select:not([multiple]):not([size]), select:not([multiple]):not([size])::picker(select) { appearance: base-select; }
   select:not([multiple]):not([size])::picker-icon { display: none; } /* the arrow is the background image above */
   select:not([multiple]):not([size]) { align-items: center; padding-top: 0; padding-bottom: 0; }
-  /* Opens below; goes above only when it doesn't fit (the browser's default picks whichever side has more room). */
-  select:not([multiple]):not([size])::picker(select) { position-try-order: normal; position-try-fallbacks: flip-block; margin: 4px 0; padding: 4px; border: 1px solid var(--line-strong); border-radius: 10px; background: #141725; color: #D7DAE8; box-shadow: 0 18px 44px rgba(0, 0, 0, .55); max-height: 340px;
-    scrollbar-width: thin; scrollbar-color: #2B2F44 transparent; } /* the page's scroll bar; * doesn't reach the list */
-  select:not([multiple]):not([size]) option { min-height: 34px; padding: 7px 12px; border-radius: 7px; background: none; color: #D7DAE8; font-size: 13.5px; }
-  select:not([multiple]):not([size]) option:hover, select:not([multiple]):not([size]) option:focus-visible { background: #1E2132; color: #fff; outline: none; }
-  select:not([multiple]):not([size]) option:checked { background: color-mix(in srgb, var(--accent) 16%, transparent); color: #fff; font-weight: 600; }
-  select:not([multiple]):not([size]) option::checkmark { color: var(--accent-soft); }
+  select:not([multiple]):not([size]):open { border-color: var(--line-strong); border-end-start-radius: 0; border-end-end-radius: 0; background-color: #0C0E17; }
+  /* Opens below; when the window is short there, below again but shorter (five lines and a scroll bar), and above only when even that doesn't fit. The browser's default picks whichever side
+     has more room. At least as wide as its box, wider when a name needs it. */
+  @position-try --picker-short { max-height: 166px; }
+  select:not([multiple]):not([size])::picker(select) { position-try-order: normal; position-try-fallbacks: --picker-short, flip-block; min-width: anchor-size(width); max-height: 340px; margin: -1px 0 0; padding: 4px;
+    border: 1px solid var(--line-strong); border-top-color: var(--line); border-radius: 0 0 6px 6px; background: #0C0E17; color: #C9CCDA; box-shadow: none;
+    scrollbar-width: thin; scrollbar-color: #2A2D3E transparent; } /* the page's scroll bar; * doesn't reach the list */
+  select:not([multiple]):not([size]) option { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 30px; padding: 0 8px 0 10px; border-radius: 4px;
+    background: none; color: #C9CCDA; font-size: 13px; font-weight: 400; line-height: 18px; }
+  select:not([multiple]):not([size]) option:hover, select:not([multiple]):not([size]) option:focus-visible { background: #1A1D2B; color: #fff; outline: none; }
+  select:not([multiple]):not([size]) option:checked { background: #1F2233; color: #fff; font-weight: 500; }
+  select:not([multiple]):not([size]) option::checkmark { order: 2; flex: none; width: 13px; height: 13px; margin-left: auto; content: ""; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; }
   select:not([multiple]):not([size]) option:disabled { color: #5E6380; }
 }
 /* Rows or tiles: two icons in one box, the one in use lit (Links, Sensors, Active Directory). */
