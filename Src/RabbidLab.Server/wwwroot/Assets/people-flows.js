@@ -1,4 +1,4 @@
-// Workflows (PeopleWorkflows.cs), their own page under Automation: the list, a workflow's side panel with recent runs and Undo run, the Edit workflow dialog (fields asked per run, then the steps), and Run. A user's Actions > Run workflow opens Run for that user (users.js).
+// Workflows for people (PeopleWorkflows.cs), the For people tab of Automation › Workflows: the list, a workflow's side panel with recent runs and Undo run, the Edit workflow dialog (fields asked per run, then the steps), and Run. A user's Actions > Run workflow opens Run for that user (users.js).
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, panel, toast, sure, get, send, count, section, none, oops, closeX } = R;
@@ -49,19 +49,9 @@
     ],
     row: (f) => ` data-pf-row="${esc(f.id)}"`, empty: () => 'No workflows yet. Select New workflow to make one.', loading: () => !data, redraw: () => draw(),
   }));
-  // The banner: how many workflows, how many are on, and how many runs this week.
-  const drawHero = () => {
-    if (!data) return;
-    const flows = data.flows;
-    const week = flows.reduce((n, f) => n + f.runs.filter((r) => Date.now() - new Date(r.at) < 7 * 86400000).length, 0);
-    $('pf-state').textContent = flows.length ? `${count(flows.filter((f) => f.on).length, 'workflow is', 'workflows are')} enabled.` : 'No workflows yet.';
-    $('pf-n-all').textContent = flows.length;
-    $('pf-n-on').textContent = flows.filter((f) => f.on).length;
-    $('pf-n-week').textContent = week;
-    $('rail-workflows').textContent = flows.length || '';
-  };
+  // The Workflows page's banner and the count in the sidebar count both kinds (automation.js): it is told when this list changed.
   const draw = () => {
-    drawHero();
+    document.dispatchEvent(new CustomEvent('rabbidlab:devlist', { detail: 'people' }));
     if (R.where()[0] !== 'workflows') return;
     $('pf-new').hidden = !may();
     $('pf-acts').hidden = !may();
@@ -459,5 +449,5 @@
   };
 
   // users.js: a user's Actions › Run workflow…; lifecycle.js: New user.
-  R.flows = { run: (user) => openRun(null, user), create: openCreate, any: () => has('ad.view') };
+  R.flows = { run: (user) => openRun(null, user), create: openCreate, any: () => has('ad.view'), all: () => data?.flows || null };
 })();

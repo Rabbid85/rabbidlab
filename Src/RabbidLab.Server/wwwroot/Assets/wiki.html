@@ -114,9 +114,9 @@
   <ul>
     <li><b>Several computers:</b> tick them, then select <b>Actions</b>. Shift-click selects a range.</li>
     <li><b>One computer:</b> select it. <b>Actions</b> at the top of its panel has the same menu, and its <b>Run history</b> tab lists what ran on it.</li>
-    <li><b>Scripts</b> is the script library. While Scripts is open, <b>New</b> creates a script (it is also in the <b>New</b> menu), and <b>Start from</b> fills in a common script for you to edit. Each script has a time limit and is stopped when the limit is reached.</li>
+    <li><a href="#scripts">Scripts</a>, under Automation, is the script library. <b>New script</b> creates one, and <b>Start from</b> fills in a common script for you to edit. Each script has a time limit and is stopped when the limit is reached.</li>
     <li>The built-in domain scripts are read-only: <b>Domain trust (secure channel)</b>, <b>Domain controller in use</b>, <b>List domain controllers</b>, <b>Domain trusts</b>, <b>Script run-as account</b>, and <b>Domain report</b>, which runs all of them. Domain trust fails the job when the computer's secure channel with the domain is broken.</li>
-    <li><b>Run history</b> lists every run, by hand, by a workflow or by a job. Select a job to view each computer, its exit code, the script output and the exact script that ran.</li>
+    <li><a href="#jobs/history">Run history</a>, a tab of Jobs under Automation, lists every run, by hand, by a workflow or by a job. Select a run to view each computer, its exit code, the script output and the exact script that ran.</li>
     <li><b>Lock</b> returns signed-in users to the sign-in screen with their apps still open. <b>Sign out all users</b> signs them out immediately. <b>Send a message</b> shows a message to signed-in users. These actions and <b>Shut down</b> run immediately: a computer that is offline for more than 15 minutes does not receive them later.</li>
     <li><b>Restart</b> gives signed-in users a five-minute warning. <b>Windows updates</b> installs missing updates but does not restart: computers that need a restart are listed under Needs restart.</li>
     <li>An offline computer receives a job when it is back online, for up to one day. After that, the job status is Expired.</li>
@@ -131,14 +131,14 @@
 </article>
 
 <article data-key="workflows" data-group="Computers" data-title="Workflows">
-  <p>A workflow runs steps on computers automatically. Open <a href="#seats/workflows">Workflows</a> under Devices and select <b>New</b>, or select <b>New workflow</b> from the <b>New</b> menu.</p>
+  <p>A workflow runs steps on computers automatically. Open <a href="#workflows/computers">Workflows</a> under Automation, and on <b>For computers</b> select <b>New workflow</b>. Workflows for people are on the <b>For people</b> tab.</p>
   <ul>
     <li><b>When:</b> a new computer is approved; on a schedule (days and a time, in this server's time zone); or a computer comes online, has missing Windows updates, needs a restart, or is low on space on C:.</li>
     <li><b>Computers:</b> all computers, names that match a pattern such as <code>SHOP-*</code>, computers whose Windows version contains (or does not contain) a word such as Server, or only computers with no signed-in user.</li>
     <li><b>Steps:</b> run a script from the library, install missing Windows updates, restart, or restart if a restart is pending. Steps run in order on each computer, and the workflow stops at the first step that fails.</li>
     <li><b>Run now</b> starts the workflow on every approved computer it applies to. <b>Disable</b> keeps the workflow without running it.</li>
   </ul>
-  <p>Each run is listed under Run history as a workflow. A scheduled run reaches a computer that was offline if the computer comes back online within four hours. A workflow can contain only steps that its creator has permission to run.</p>
+  <p>Each run is listed under Jobs, Run history as a workflow. A scheduled run reaches a computer that was offline if the computer comes back online within four hours. A workflow can contain only steps that its creator has permission to run.</p>
   <p>A workflow runs on a computer only while its group's <a href="#seats/policies">device policy</a> has it ticked. A new workflow is ticked in every policy until someone unticks it.</p>
 </article>
 

@@ -1,4 +1,5 @@
-// Devices: doing things on computers. Ticks and the Actions menu, the lists under Tools (Scripts, Jobs, Workflows), the script and workflow dialogs, and Confirm it's you. Plugs into console.js through RabbidLab.devices.
+// Devices: doing things on computers. Ticks and the Actions menu, WMI query, the script and workflow dialogs, and Confirm it's you. Plugs into console.js through RabbidLab.devices.
+// The script library, Run history and workflows for computers are drawn on their pages under Automation (automation.js, jobs.js) from D.home, and those pages redraw on rabbidlab:devlist.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -126,8 +127,8 @@
       { key: 'workflows', label: 'Workflows', w: 180, get: (s) => s.workflows.join(', ') },
     ],
     row: (s) => ` data-row="script:${esc(s.id)}"`,
-    empty: () => D.more.scripts.empty(), loading: () => !scripts && !D.failed(),
-    redraw: () => D.draw(),
+    empty: () => D.home.scripts.empty(), loading: () => !scripts,
+    redraw: () => changed('scripts'),
   }));
   let jobsG = null;
   const jobsGrid = () => (jobsG ||= R.grid({
@@ -140,8 +141,8 @@
       { key: 'result', label: 'Result', w: 140, on: true, get: (j) => result(j)[1], cell: (j) => pill(result(j)) },
     ],
     row: (j) => ` data-row="job:${esc(j.id)}"`,
-    empty: () => D.more.jobs.empty(), loading: () => !jobs && !D.failed(),
-    redraw: () => D.draw(),
+    empty: () => D.home.history.empty(), loading: () => !jobs,
+    redraw: () => changed('history'),
   }));
   let flowsG = null;
   const flowsGrid = () => (flowsG ||= R.grid({
@@ -155,22 +156,26 @@
       { key: 'if', label: 'Computers', w: 200, get: (w) => ifText(w) || 'All computers' },
     ],
     row: (w) => ` data-row="flow:${esc(w.id)}"`,
-    empty: () => D.more.workflows.empty(), loading: () => !flows && !D.failed(),
-    redraw: () => D.draw(),
+    empty: () => D.home.flows.empty(), loading: () => !flows,
+    redraw: () => changed('flows'),
   }));
-  D.lists.scripts = ['Scripts', 'code', 'PowerShell and command scripts that run on computers as SYSTEM.'];
-  D.lists.jobs = ['Run history', 'history', 'Everything run on computers, by hand, by a workflow or by a job in Automation, Jobs: who started it and the result.'];
-  D.lists.workflows = ['Workflows', 'org', 'Automated steps that run on a trigger or a schedule.'];
-  D.more.scripts = { table: 'dv-scripts', grid: scriptsGrid, rows: () => scripts || [], count: () => scripts?.length, can: () => canScripts() || has('seats.workflows'),
-    load: async () => { scripts = await get('/api/devices/scripts'); },
-    empty: () => (!scripts ? 'Could not load the list.' : has('seats.scripts.edit') ? 'No scripts yet. Click New script to add one.' : 'No scripts yet.') };
-  D.more.jobs = { table: 'dv-jobs', grid: jobsGrid, rows: () => jobs || [], count: () => (jobs || []).filter(open).length, can: canJobs,
-    load: async () => { jobs = await get('/api/devices/jobs'); },
-    empty: () => (jobs ? 'No jobs yet.' : 'Could not load the list.') };
-  D.more.workflows = { table: 'dv-workflows', grid: flowsGrid, rows: () => flows || [], count: () => flows?.length, can: () => has('seats.workflows'),
-    // A workflow's steps are shown by their script's name, or their app's.
-    load: async () => { [flows, scripts] = await Promise.all([get('/api/devices/workflows'), get('/api/devices/scripts'), D.loadApps?.()?.catch(() => {})]); },
-    empty: () => (flows ? 'No workflows yet. Click New workflow to add one.' : 'Could not load the list.') };
+  // The lists that live under Automation: Scripts, Jobs â€º Run history and Workflows â€º For computers. Their pages read them here and redraw when one changes.
+  const changed = (key) => document.dispatchEvent(new CustomEvent('rabbidlab:devlist', { detail: key }));
+  D.home = {
+    scripts: { grid: scriptsGrid, rows: () => scripts || [], can: () => canScripts() || has('seats.workflows'), noun: 'scripts',
+      load: async () => { scripts = await get('/api/devices/scripts'); },
+      empty: () => (!scripts ? 'Could not load the list.' : has('seats.scripts.edit') ? 'No scripts yet. Select New script to add one.' : 'No scripts yet.'),
+      add: () => openScriptEdit(null) },
+    history: { grid: jobsGrid, rows: () => jobs || [], can: canJobs, noun: 'runs', running: () => (jobs || []).filter(open).length,
+      load: async () => { jobs = await get('/api/devices/jobs'); },
+      empty: () => (jobs ? 'Nothing has run on a computer yet.' : 'Could not load the list.') },
+    flows: { grid: flowsGrid, rows: () => flows || [], can: () => has('seats.workflows'), noun: 'workflows',
+      // A workflow's steps are shown by their script's name, or their app's.
+      load: async () => { [flows, scripts] = await Promise.all([get('/api/devices/workflows'), get('/api/devices/scripts'), D.loadApps?.()?.catch(() => {})]); },
+      empty: () => (flows ? 'No workflows for computers yet. Select New workflow to make one.' : 'Could not load the list.'),
+      add: () => openFlowEdit(null) },
+  };
+  const historyShown = () => R.where()[0] === 'jobs' && R.where()[2]?.[0] === 'history';
 
   // --- WMI query ---
   // Anything in WMI, read on each selected computer as SYSTEM by its client (the client's Wmi.cs). The result is a list like the others: Columns, Export and Filter work on it, and a row opens in the panel.
@@ -696,7 +701,7 @@
       say('run-problem', '');
       drawRun();
       toast('Script saved.', `${name} was added to Scripts.`);
-      if (D.at() === 'scripts') D.reload();
+      changed('scripts');
     } catch (e) {
       if (!e.cancelled) say('run-problem', e.message);
     }
@@ -764,7 +769,7 @@
       $('run-dialog').close();
       toast(kindOf(run.kind).sent, `On ${names(run.on)}. View progress under Run history.`);
       await openJob(made.id);
-      if (D.at() === 'jobs') D.reload();
+      if (historyShown()) { await D.home.history.load(); changed('history'); }
     } catch (e) {
       if (!e.cancelled) say('run-problem', e.message);
     }
@@ -819,7 +824,7 @@
   // While something is waiting or running, the open job (and the Jobs list if shown) is re-read every 3 seconds. Stops when nothing is pending, when the page is hidden, and after 10 minutes.
   let watching = null;
   let watched = 0;
-  const busyNow = () => (jobOpen() && job.targets.some((t) => t.state === 'waiting' || t.state === 'running')) || (D.at() === 'jobs' && R.where()[0] === 'seats' && (jobs || []).some(open));
+  const busyNow = () => (jobOpen() && job.targets.some((t) => t.state === 'waiting' || t.state === 'running')) || (historyShown() && (jobs || []).some(open));
   const watch = () => {
     if (watching || !busyNow()) return;
     watched = 0;
@@ -835,9 +840,9 @@
           drawJob();
           loadOutputs();
         }
-        if (D.at() === 'jobs' && R.where()[0] === 'seats') {
+        if (historyShown()) {
           jobs = await get('/api/devices/jobs');
-          D.draw();
+          changed('history');
         }
       } catch {
         // Read again in three seconds.
@@ -938,7 +943,7 @@
       const made = await confirmed(() => send('/api/devices/scripts', form));
       $('script-dialog').close();
       scripts = await get('/api/devices/scripts');
-      D.draw();
+      changed('scripts');
       toast(editing.id ? 'Script saved.' : 'Script created.', form.name.trim());
       if (panel.is('devices') && scriptOf(made.id)) openScript(scriptOf(made.id));
     } catch (e) {
@@ -1038,8 +1043,8 @@
   });
   $('fl-cancel').addEventListener('click', () => $('flow-dialog').close());
   const readFlows = async () => {
-    await D.more.workflows.load();
-    D.draw();
+    await D.home.flows.load();
+    changed('flows');
   };
   $('fl-save').addEventListener('click', async () => {
     const form = { ...flow, name: $('fl-name').value, time: `${$('fl-hour').value}:${$('fl-minute').value}`, below: Number($('fl-below').value) || 10, ifText: $('fl-if-text').value, on: $('fl-on').checked };
@@ -1058,7 +1063,7 @@
   });
 
   // --- Clicks: the three lists, New, and the side panel -------------------------------------------------------
-  const mark = () => document.querySelectorAll('#page-seats [data-row]').forEach((el) => el.classList.toggle('dw-on', panel.shows('devices', el.dataset.row)));
+  const mark = () => document.querySelectorAll('#page-seats [data-row], #dv-scripts [data-row], #dv-jobs [data-row], #dv-workflows [data-row]').forEach((el) => el.classList.toggle('dw-on', panel.shows('devices', el.dataset.row)));
   panel.el.addEventListener('close', mark);
   const openRow = (key) => {
     if (panel.shows('devices', key)) {
@@ -1082,8 +1087,6 @@
     ['computers', 'monitor', 'Add computers', () => has('seats.add'), () => D.hooks.addComputers?.()],
     ['installs', 'box', 'Add app', () => has('seats.installs'), () => D.hooks.addApp?.()],
     ['watch', 'shield', 'New program', () => has('seats.watch'), () => D.hooks.addWatch?.()],
-    ['scripts', 'code', 'New script', () => has('seats.scripts.edit'), () => openScriptEdit(null)],
-    ['workflows', 'org', 'New workflow', () => has('seats.workflows'), () => openFlowEdit(null)],
     ['policies', 'policy', 'New policy', () => !!R.policies?.canMake(), () => D.hooks.addPolicy?.()],
   ];
   const addHere = () => { const ok = ADDS.filter((a) => a[3]()); return ok.find((a) => a[0] === D.at()) || ok[0]; };
@@ -1112,7 +1115,7 @@
       } else if (on('data-job-cancel') && job) {
         await send(`/api/devices/jobs/${job.id}/cancel`);
         await openJob(job.id);
-        if (D.at() === 'jobs') D.reload();
+        if (historyShown()) { await D.home.history.load(); changed('history'); }
       } else if (on('data-sc-run')) openRun('script', ticked().length ? ticked() : D.computers().filter((c) => c.approved), shown.id);
       else if (on('data-sc-edit')) openScriptEdit(shown);
       else if (on('data-sc-copy')) openScriptEdit(shown, true);
@@ -1123,7 +1126,7 @@
             await confirmed(() => send(`/api/devices/scripts/${s.id}/delete`));
             panel.close();
             scripts = await get('/api/devices/scripts');
-            D.draw();
+            changed('scripts');
             toast('Script deleted.', s.name);
           } catch (err) {
             oops(err);

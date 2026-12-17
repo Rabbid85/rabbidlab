@@ -1,0 +1,5 @@
+/* Automation's Scripts page and the Workflows page's two tabs (automation.js). */
+.wf-pane { display: grid; gap: 10px; }
+.wf-pane[hidden] { display: none; }
+.wf-card, .sp-card { margin-top: 0; }
+.wf-card .gbar, .sp-card .gbar, #jb-history .gbar { gap: 10px; }

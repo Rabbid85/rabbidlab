@@ -1,4 +1,5 @@
-// Jobs (Jobs.cs, JobSchedule.cs, JobRuns.cs), under Automation. #jobs is every job in the app's own list, grouped by what each does first; a row opens the side panel
+// Jobs (Jobs.cs, JobSchedule.cs, JobRuns.cs), under Automation, in two tabs: Scheduled (#jobs) and Run history (#jobs/history), everything run on computers, which devices.js
+// keeps and draws (D.home.history). Scheduled is every job in the app's own list, grouped by what each does first; a row opens the side panel
 // with Edit, Run now, Turn on or off, its steps, its runs and what happens when something goes wrong. #jobs/new and #jobs/<id> are a job's own page: five numbered parts,
 // and at the side the computers it runs on and a run step by step.
 (() => {
@@ -152,8 +153,13 @@
     empty: () => (!data ? 'Could not load the list.' : data.jobs.length ? 'No jobs match.' : may() ? 'No jobs yet. Select New job to make one.' : 'No jobs yet.'),
     loading: () => !data, redraw: () => draw(),
   });
-  const filter = R.filter.bar({ el: $('jb-fbar'), store: 'rabbidlab.jobs', key: 'jobs', grid: () => grid, noun: 'jobs', rows: () => data?.jobs || [],
-    find: (j) => [j.name, stepsWords(j), whereWords(j), whenWords(j)], redraw: () => draw() });
+  // Which tab shows: Run history when asked for (#jobs/history), or for someone who may see what ran but not the jobs themselves.
+  const seesJobs = () => has('jobs.view') || has('jobs.manage');
+  const history = () => R.devices.home.history;
+  const tabNow = () => (R.where()[2]?.[0] === 'history' || !seesJobs() ? 'history' : 'scheduled');
+  const shownGrid = () => (tabNow() === 'history' ? history().grid() : grid);
+  const filter = R.filter.bar({ el: $('jb-fbar'), store: 'rabbidlab.jobs', key: () => tabNow(), grid: shownGrid, noun: () => (tabNow() === 'history' ? 'runs' : 'jobs'),
+    rows: () => (tabNow() === 'history' ? history().rows() : data?.jobs || []), redraw: () => draw() });
 
   const drawHero = () => {
     if (!data) return;
@@ -179,13 +185,31 @@
     $('jb-act').querySelector('.cnt').textContent = picked.size;
     grid.recount();
   };
+  const drawTabs = () => {
+    const tab = tabNow();
+    $('jb-tabs').querySelectorAll('[data-jb-tab]').forEach((a) => (a.dataset.jbTab === tab ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+    $('jb-t-scheduled').textContent = data ? data.jobs.length : '';
+    $('jb-t-history').textContent = history()?.rows().length || '';
+    $('jb-scheduled').hidden = tab !== 'scheduled';
+    $('jb-history').hidden = tab !== 'history';
+    // Someone who sees only what ran has no jobs to count in the banner.
+    $('jb-hero').querySelector('.hero-row').hidden = !seesJobs();
+    if (!seesJobs()) $('jb-state').textContent = 'What ran on computers, by hand, by a workflow or by a job.';
+  };
   const draw = () => {
     drawHero();
     if (!onPage() || editing) return;
+    drawTabs();
+    filter.draw();
+    if (tabNow() === 'history') {
+      history().grid().tools($('jb-htools'), $('jb-hrows'));
+      history().grid().draw(history().rows().filter(filter.test()));
+      R.devices.mark?.();
+      return;
+    }
     [...picked].forEach((id) => { if (!jobOf(id)) picked.delete(id); });
     $('jb-new').hidden = !may();
     $('jb-act').hidden = !may();
-    filter.draw();
     grid.tools($('jb-tools'), $('jb-rows'));
     grid.draw((data?.jobs || []).filter(filter.test()));
     drawTicks();
@@ -198,15 +222,19 @@
 
   // --- Reading ---
 
+  // The jobs (when this person may see them), the open job's runs, and Run history when it shows. Run history is kept in devices.js, so what it was is kept here to see a change.
+  let historySeen = '';
   const read = async () => {
-    const d = await get('/api/jobs');
+    const d = seesJobs() ? await get('/api/jobs') : { jobs: [], canManage: false, seesDevices: true };
     const open = panel.is('job') ? panel.key : '';
     const runs = open && d.jobs.some((j) => j.id === open) ? await get(`/api/jobs/${open}/runs`) : null;
-    return { d, runs: { job: open, runs } };
+    if (tabNow() === 'history' && history().can()) await history().load();
+    return { d, runs: { job: open, runs }, history: tabNow() === 'history' ? JSON.stringify(history().rows()) : historySeen };
   };
   const take = (got) => {
     data = got.d;
     runsOf = got.runs;
+    historySeen = got.history;
     R.say('jb-problem', '');
     draw();
     const saved = openNext && jobOf(openNext);
@@ -223,9 +251,16 @@
       if (!data) { data = { jobs: [], canManage: false, seesDevices: false }; draw(); }
     }
   };
-  // While the list is open: often while a job runs, so its progress shows; less often when nothing does.
-  R.live({ page: () => onPage() && !editing, every: () => (data?.jobs.some((j) => j.going) ? 4000 : 15000), read, now: () => ({ d: data, runs: runsOf }), draw: take,
-    areas: () => [$('jb-table')] });
+  // While the list is open: often while something runs, so its progress shows; less often when nothing does.
+  const busy = () => (tabNow() === 'history' ? history().running() > 0 : !!data?.jobs.some((j) => j.going));
+  R.live({ page: () => onPage() && !editing, every: () => (busy() ? 4000 : 15000), read, now: () => ({ d: data, runs: runsOf, history: historySeen }), draw: take,
+    areas: () => [$('jb-table'), $('dv-jobs')] });
+  // devices.js read Run history again (a run started, a job was cancelled).
+  document.addEventListener('rabbidlab:devlist', (e) => { if (e.detail === 'history' && onPage() && !editing) draw(); });
+  $('jb-tabs').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-jb-tab]');
+    if (a) location.hash = a.dataset.jbTab === 'history' ? '#jobs/history' : '#jobs';
+  });
 
   // --- The side panel ---
 
@@ -720,7 +755,7 @@
   document.addEventListener('rabbidlab:show', (e) => {
     if (e.detail[0] !== 'jobs') return;
     const sub = e.detail[2]?.[0];
-    if (sub) openEditor(sub);
+    if (sub && sub !== 'history') openEditor(sub);
     else showList();
   });
   // The count beside Jobs in the rail, once someone who can see jobs is signed in.

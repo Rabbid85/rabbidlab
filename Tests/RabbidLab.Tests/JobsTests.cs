@@ -279,7 +279,8 @@ public sealed class JobsTests : IDisposable
     {
         app.Net.Local = [("10.9.8.0/30", "Lab")];
         var admin = await Admin();
-        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Scan the lab", steps = new object[] { new { kind = "scan" } }, when = "hour" }));
+        // Turned off, so the clock passing the hour while the test runs doesn't start a second run of its own.
+        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Scan the lab", steps = new object[] { new { kind = "scan" } }, when = "hour", on = false }));
 
         var run = await Json(await admin.PostAsync($"/api/jobs/{id}/run", null));
         Assert.Equal("running", run.GetProperty("state").GetString());

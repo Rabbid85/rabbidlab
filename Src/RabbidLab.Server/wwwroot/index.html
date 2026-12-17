@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="Assets/people-flows.css">
 <link rel="stylesheet" href="Assets/lifecycle.css">
 <link rel="stylesheet" href="Assets/jobs.css">
+<link rel="stylesheet" href="Assets/automation.css">
 <link rel="stylesheet" href="Assets/apps.css">
 <link rel="stylesheet" href="Assets/alerts-page.css">
 <link rel="stylesheet" href="Assets/network.css">
@@ -85,6 +86,7 @@
 <script src="Assets/people-flows.js" defer></script>
 <script src="Assets/lifecycle.js" defer></script>
 <script src="Assets/jobs.js" defer></script>
+<script src="Assets/automation.js" defer></script>
 <script src="Assets/apps.js" defer></script>
 <script src="Assets/alerts-page.js" defer></script>
 <script src="Assets/alerts.js" defer></script>
@@ -333,10 +335,11 @@
   <a href="#apps" data-page="apps" title="Connected apps" data-can="apps.view"><svg><use href="#i-plug"/></svg><span>Connected apps</span><small id="rail-apps"></small></a>
   <p class="rail-label" data-can="sensors.alerts">Alerts</p>
   <a href="#alerts" data-page="alerts" id="rail-alerts" title="Alerts" data-can="sensors.alerts"><svg><use href="#i-bell"/></svg><span>Alerts</span><small id="rail-alerts-n"></small></a>
-  <p class="rail-label" data-can="ad.view jobs.view jobs.manage">Automation</p>
-  <a href="#workflows" data-page="workflows" title="Workflows" data-can="ad.view"><svg><use href="#i-org"/></svg><span>Workflows</span><small id="rail-workflows"></small></a>
-<a href="#lifecycle" data-page="lifecycle" title="Lifecycle" data-can="ad.view"><svg><use href="#i-calendar"/></svg><span>Lifecycle</span><small id="rail-lifecycle"></small></a>
-  <a href="#jobs" data-page="jobs" title="Jobs" data-can="jobs.view jobs.manage"><svg><use href="#i-history"/></svg><span>Jobs</span><small id="rail-jobs"></small></a>
+  <p class="rail-label" data-can="ad.view jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows">Automation</p>
+  <a href="#jobs" data-page="jobs" title="Jobs" data-can="jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows"><svg><use href="#i-history"/></svg><span>Jobs</span><small id="rail-jobs"></small></a>
+  <a href="#workflows" data-page="workflows" title="Workflows" data-can="ad.view seats.workflows"><svg><use href="#i-org"/></svg><span>Workflows</span><small id="rail-workflows"></small></a>
+  <a href="#scripts" data-page="scripts" title="Scripts" data-can="seats.scripts.run seats.scripts.edit seats.workflows"><svg><use href="#i-code"/></svg><span>Scripts</span><small id="rail-scripts"></small></a>
+  <a href="#lifecycle" data-page="lifecycle" title="Lifecycle" data-can="ad.view"><svg><use href="#i-calendar"/></svg><span>Lifecycle</span><small id="rail-lifecycle"></small></a>
   <p class="rail-label">Help</p>
   <a href="#wiki" data-page="wiki" title="Wiki"><svg><use href="#i-book"/></svg><span>Wiki</span></a>
   <a href="#settings" data-page="settings" class="rail-settings" id="rail-settings" title="Settings"><svg><use href="#i-gear"/></svg><span>Settings</span><i class="rail-dot" id="rail-dot" data-can="updates.install" hidden></i></a>
@@ -1096,12 +1099,10 @@
         <a href="#seats/policies" data-dv="policies" data-can="seats.view"><svg><use href="#i-policy"/></svg><span>Device policies</span><small id="dv-n-policies"></small></a>
         <a href="#seats/gplocal" data-dv="gplocal" data-can="seats.view"><svg><use href="#i-policy"/></svg><span>Group Policy</span><small id="dv-n-gplocal"></small></a>
         <a href="#seats/printers" data-dv="printers" data-can="seats.view"><svg><use href="#i-printer"/></svg><span>Printers</span><small id="dv-n-printers"></small></a>
-        <p class="rail-label" data-can="seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows seats.wmi seats.add">Tools</p>
+        <p class="rail-label" data-can="seats.installs seats.wmi seats.add">Tools</p>
         <a href="#seats/wmi" data-dv="wmi" data-can="seats.wmi"><svg><use href="#i-list"/></svg><span>WMI query</span><small id="dv-n-wmi"></small></a>
         <a href="#seats/installs" data-dv="installs" data-can="seats.installs"><svg><use href="#i-box"/></svg><span>Installs</span><small id="dv-n-installs"></small></a>
-        <a href="#seats/scripts" data-dv="scripts" data-can="seats.scripts.run seats.scripts.edit seats.workflows"><svg><use href="#i-code"/></svg><span>Scripts</span><small id="dv-n-scripts"></small></a>
-        <a href="#seats/jobs" data-dv="jobs" data-can="seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows"><svg><use href="#i-history"/></svg><span>Run history</span><small id="dv-n-jobs"></small></a>
-        <a href="#seats/workflows" data-dv="workflows" data-can="seats.workflows"><svg><use href="#i-org"/></svg><span>Workflows</span><small id="dv-n-workflows"></small></a>
+
         <a href="#seats/deploy" data-dv="deploy" data-can="seats.add"><svg><use href="#i-download"/></svg><span>Deploy the client</span><small id="dv-n-deploy"></small></a>
         <p class="rail-label" data-can="sessions.view">Console</p>
         <a href="#seats/sessions" data-dv="sessions" data-can="sessions.view"><svg><use href="#i-users"/></svg><span>Sessions</span><small id="dv-n-sessions"></small></a>
@@ -1148,9 +1149,7 @@
           <div class="table adt drows" id="dv-installs" hidden></div>
           <div class="table adt drows" id="dv-watch" hidden></div>
           <div class="table adt drows" id="dv-blocked" hidden></div>
-          <div class="table adt drows" id="dv-scripts" hidden></div>
-          <div class="table adt drows" id="dv-jobs" hidden></div>
-          <div class="table adt drows" id="dv-workflows" hidden></div>
+
           <div class="table adt drows" id="dv-policies" hidden></div>
         </div>
         <p class="hint problem" id="seats-problem" hidden></p>
@@ -1493,24 +1492,37 @@
   </div>
   </section>
 
-  <!-- Workflows: steps run in order, with fields asked per run, on its own page under Automation (people-flows.js). -->
+  <!-- Workflows under Automation: for computers, steps that start when something happens to a computer (devices.js), and for people, steps run for a user with fields asked
+       each time (people-flows.js). #workflows/computers and #workflows/people; automation.js keeps the tabs and the banner. -->
   <section class="page home flows-page" id="page-workflows" data-page="workflows" data-title="Workflows" hidden>
     <header class="hero" id="pf-hero">
       <h1 class="hero-title">Workflows</h1>
-      <p class="hero-lead"><b id="pf-state"></b> <span>Steps that run in order, with fields asked for each time, such as setting up a new user.</span></p>
+      <p class="hero-lead"><b id="wf-state"></b> <span>Steps that start by themselves when something happens to a computer, and steps run for a person, such as setting up a new user.</span></p>
       <div class="hero-row">
       <div class="hero-stats">
-        <div><b id="pf-n-all"><i class="sk sk-num"></i></b><span>Workflows</span></div>
-        <div><b id="pf-n-on"><i class="sk sk-num"></i></b><span>Enabled</span></div>
-        <div><b id="pf-n-week"><i class="sk sk-num"></i></b><span>Runs (7 days)</span></div>
+        <div><b id="wf-n-computers"><i class="sk sk-num"></i></b><span>For computers</span></div>
+        <div><b id="wf-n-people"><i class="sk sk-num"></i></b><span>For people</span></div>
+        <div><b id="wf-n-on"><i class="sk sk-num"></i></b><span>Enabled</span></div>
       </div>
       </div>
     </header>
     <div class="pf-page-body">
+      <div class="dbar"><div class="tabs2" id="wf-tabs" role="tablist"><a role="tab" data-wf-tab="computers" data-can="seats.workflows"><svg><use href="#i-monitor"/></svg>For computers <small id="wf-t-computers"></small></a><a role="tab" data-wf-tab="people" data-can="ad.view"><svg><use href="#i-users"/></svg>For people <small id="wf-t-people"></small></a></div></div>
+      <div class="wf-pane" id="wf-computers" hidden>
+        <div id="wf-fbar"></div>
+        <div class="gcard wf-card">
+          <div class="gbar"><div id="wf-tools"></div><span id="wf-rows"></span><span class="grow"></span>
+            <button type="button" class="small primary" id="wf-new" data-can="seats.workflows"><svg><use href="#i-plus"/></svg>New workflow</button></div>
+          <div class="table adt drows" id="dv-workflows" data-skel="rows:4"></div>
+        </div>
+        <p class="hint problem" id="wf-problem" hidden></p>
+      </div>
+      <div class="wf-pane" id="wf-people" hidden>
       <div class="dbar"><button type="button" class="small primary" id="pf-new"><svg><use href="#i-plus"/></svg>New workflow</button>
         <button type="button" class="small" id="pf-acts" disabled>Actions<span class="cnt" hidden></span><svg><use href="#i-chevron-down"/></svg></button><span class="grow"></span><span class="bar-note" id="pf-count"></span></div>
       <div class="table adt drows" id="pf-list"></div>
       <p class="hint problem" id="pf-problem" hidden></p>
+      </div>
     </div>
   </section>
 
@@ -1552,8 +1564,9 @@
         </div>
       </header>
       <div class="jb-body">
+        <div class="dbar"><div class="tabs2" id="jb-tabs" role="tablist"><a role="tab" data-jb-tab="scheduled" data-can="jobs.view jobs.manage"><svg><use href="#i-calendar"/></svg>Scheduled <small id="jb-t-scheduled"></small></a><a role="tab" data-jb-tab="history" data-can="seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows"><svg><use href="#i-history"/></svg>Run history <small id="jb-t-history"></small></a></div></div>
         <div id="jb-fbar"></div>
-        <div class="gcard jb-card">
+        <div class="gcard jb-card" id="jb-scheduled">
           <div class="gbar">
             <button type="button" class="small" id="jb-act" aria-haspopup="menu" disabled data-tip="Select jobs first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
             <div id="jb-tools"></div><span id="jb-rows"></span><span class="grow"></span>
@@ -1561,10 +1574,40 @@
           </div>
           <div class="table adt drows" id="jb-table" data-skel="rows:6"></div>
         </div>
+        <!-- Run history: everything run on computers, by hand, by a workflow or by a job (devices.js draws it). -->
+        <div class="gcard jb-card" id="jb-history" hidden>
+          <div class="gbar"><div id="jb-htools"></div><span id="jb-hrows"></span></div>
+          <div class="table adt drows" id="dv-jobs" data-skel="rows:6"></div>
+        </div>
         <p class="hint problem" id="jb-problem" hidden></p>
       </div>
     </div>
     <div class="jb-edit" id="jb-edit" hidden></div>
+  </section>
+
+  <!-- Scripts under Automation: the library that jobs, workflows and people run on computers (devices.js draws it, automation.js keeps the page). -->
+  <section class="page home scripts-page" id="page-scripts" data-page="scripts" data-title="Scripts" hidden>
+    <header class="hero" id="sp-hero">
+      <h1 class="hero-title">Scripts</h1>
+      <p class="hero-lead"><b id="sp-state"></b> <span>PowerShell and command scripts that jobs, workflows and people run on computers as SYSTEM.</span></p>
+      <div class="hero-row">
+      <div class="hero-stats">
+        <div><b id="sp-n-all"><i class="sk sk-num"></i></b><span>Scripts</span></div>
+        <div><b id="sp-n-mine"><i class="sk sk-num"></i></b><span>Added here</span></div>
+        <div><b id="sp-n-built"><i class="sk sk-num"></i></b><span>Built in</span></div>
+        <div><b id="sp-n-used"><i class="sk sk-num"></i></b><span>In a workflow</span></div>
+      </div>
+      </div>
+    </header>
+    <div class="pf-page-body">
+      <div id="sp-fbar"></div>
+      <div class="gcard sp-card">
+        <div class="gbar"><div id="sp-tools"></div><span id="sp-rows"></span><span class="grow"></span>
+          <button type="button" class="small primary" id="sp-new" data-can="seats.scripts.edit"><svg><use href="#i-plus"/></svg>New script</button></div>
+        <div class="table adt drows" id="dv-scripts" data-skel="rows:6"></div>
+      </div>
+      <p class="hint problem" id="sp-problem" hidden></p>
+    </div>
   </section>
 
   <!-- Connected apps: the apps, and the access rules that give AD group members groups and roles in them (apps.js). -->

@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.546 (2026-12-16)
+
+- Automation now holds everything that runs by itself or on many computers: Jobs, Workflows, Scripts and Lifecycle.
+- Jobs has two tabs, Scheduled and Run history. Run history lists everything run on computers, by hand, by a workflow or by a job.
+- There is one Workflows page, with a tab for computers and a tab for people. The script library has a page of its own.
+- Devices, Tools keeps WMI query, Installs and Deploy the client. Old links to Scripts, Run history and Workflows under Devices open their new places.
+
 ## 1.1.545 (2026-12-16)
 
 - A drop-down list now opens joined to its box, as one piece: no gap, no shadow, the chosen line filled with its check at the right end.

@@ -1,5 +1,10 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.546', [
+    'Automation now holds everything that runs by itself or on many computers: Jobs, Workflows, Scripts and Lifecycle.',
+    'Jobs has two tabs, Scheduled and Run history. Run history lists everything run on computers, by hand, by a workflow or by a job.',
+    'There is one Workflows page, with a tab for computers and a tab for people. The script library has a page of its own.',
+    'Devices, Tools keeps WMI query, Installs and Deploy the client. Old links to Scripts, Run history and Workflows under Devices open their new places.']],
   ['1.1.545', [
     'A drop-down list now opens joined to its box, as one piece: no gap, no shadow, the chosen line filled with its check at the right end.',
     'When there is little room under a box, its list stays below and gets shorter with a scroll bar, and opens above only when even that does not fit.']],
@@ -1776,6 +1781,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.546': ['2026-12-16', 'update', 'Automation holds Jobs, Workflows and Scripts'],
   '1.1.545': ['2026-12-16', 'update', 'Drop-down lists open joined to their box'],
   '1.1.544': ['2026-12-16', 'feature', 'Jobs: steps on a schedule, like scheduled tasks', 'jobs.jpg'],
   '1.1.543': ['2026-12-14', 'fix', 'The sign-in background keeps moving'],
@@ -2488,7 +2494,8 @@ const RELEASE_INFO = {
   const allows = (list) => !!shown && list.split(/\s+/).some((p) => shown.has(p));
   const has = (p) => can.has(p);
   const PAGES = { overview: 'overview.view', links: 'links.view', sensors: 'sensors.view', seats: 'seats.view sessions.view', ad: 'ad.view ad.connect',
-    org: 'ad.view', attrs: 'ad.view', sync: 'ad.view', report: 'activity.view', alerts: 'sensors.alerts', network: 'network.view', workflows: 'ad.view', lifecycle: 'ad.view', jobs: 'jobs.view jobs.manage', apps: 'apps.view',
+    org: 'ad.view', attrs: 'ad.view', sync: 'ad.view', report: 'activity.view', alerts: 'sensors.alerts', network: 'network.view', workflows: 'ad.view seats.workflows', lifecycle: 'ad.view', jobs: 'jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows',
+    scripts: 'seats.scripts.run seats.scripts.edit seats.workflows', apps: 'apps.view',
     entra: 'cloud.view cloud.connect', exchange: 'cloud.view cloud.connect', m365: 'cloud.view cloud.connect', azure: 'cloud.view cloud.connect' };
   // Settings' pages and what each needs; About is for everyone, Developer for Rabbid Lab Dev only.
   const SUBS = { account: '', appearance: '', banner: '', keys: '', viewas: 'access.view', address: '', updates: 'updates.install', people: 'access.view', signin: 'access.roles access.unlock', activity: 'activity.view', reports: 'activity.view', alerts: 'sensors.alerts', notifications: 'sensors.alerts', history: 'sensors.alerts',
@@ -2506,6 +2513,10 @@ const RELEASE_INFO = {
     if (h === 'people') return ['settings', 'people', rest];
     if (h === 'role') return ['settings', 'people', ['role', ...rest]];
     if (h === 'local') return ['seats', 'seats', ['admins']]; // Local accounts moved to Devices in 1.1.183
+    // Scripts, Run history and workflows for computers moved from Devices to Automation in 1.1.546.
+    if (h === 'seats' && rest[0] === 'scripts') return ['scripts', 'scripts', []];
+    if (h === 'seats' && rest[0] === 'jobs') return ['jobs', 'jobs', ['history']];
+    if (h === 'seats' && rest[0] === 'workflows') return ['workflows', 'workflows', ['computers']];
     return [h || home(), h, rest];
   };
   const page = () => {
