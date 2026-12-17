@@ -484,14 +484,17 @@ public static class DevicesApi
         $"The workflow {w.Name} runs on computers in groups where your roles cannot run its steps. Someone whose roles can may change it or turn it on.";
 
     /// <summary>The permission each step of a workflow takes when it is done by hand.</summary>
-    private static List<string> Needs(IEnumerable<WorkflowStep> steps) =>
+    public static List<string> Needs(IEnumerable<WorkflowStep> steps) =>
         [.. steps.Select(s => s.Kind == Workflows.RunScript ? Permissions.ScriptsRun : s.Kind == Workflows.InstallApp ? Permissions.SeatsInstalls : Permissions.SeatsActions)];
 
     /// <summary>The groups where someone's roles let them manage workflows and do every one of these steps by hand, and whether that is everywhere, as it is for an administrator.</summary>
-    private static (List<string> On, bool Everywhere) Reach(HttpContext context, IEnumerable<string> needs)
+    private static (List<string> On, bool Everywhere) Reach(HttpContext context, IEnumerable<string> needs) => Works(context, needs.Append(Permissions.Workflows));
+
+    /// <summary>The groups where one of someone's roles allows each of these permissions at the level it needs, and whether that is everywhere, as it is for an administrator.</summary>
+    public static (List<string> On, bool Everywhere) Works(HttpContext context, IEnumerable<string> needs)
     {
         var (groups, roles, who) = (context.RequestServices.GetRequiredService<DeviceGroups>(), context.RequestServices.GetRequiredService<Roles>(), Who.Of(context.User));
-        List<string> all = [.. needs.Append(Permissions.Workflows).Distinct()];
+        List<string> all = [.. needs.Distinct()];
         return ([.. groups.All().Where(g => all.All(p => roles.Works(who, p, groups.Chain(g.Id), DeviceGroups.Needs(p)))).Select(g => g.Id)], roles.IsAdmin(who));
     }
 

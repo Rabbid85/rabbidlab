@@ -79,8 +79,8 @@
   let jobs = null; // /api/devices/jobs
   let flows = null; // /api/devices/workflows
   const scriptOf = (id) => (scripts || []).find((s) => s.id === id);
-  const jobTitle = (j) => (j.kind === 'workflow' ? `Workflow: ${j.title}` : j.kind === 'script' ? (j.title === 'A script typed in' ? 'Run an ad hoc script' : `Run script: ${j.title}`) : j.title);
-  const JOB_ICON = { script: 'code', restart: 'restart', updates: 'updates', workflow: 'org', printer: 'printer', check: 'refresh', lock: 'lock', signout: 'logout', shutdown: 'power', message: 'message', client: 'download', gpupdate: 'policy', install: 'box' };
+  const jobTitle = (j) => (j.kind === 'job' ? `Job: ${j.title}` : j.kind === 'workflow' ? `Workflow: ${j.title}` : j.kind === 'script' ? (j.title === 'A script typed in' ? 'Run an ad hoc script' : `Run script: ${j.title}`) : j.title);
+  const JOB_ICON = { job: 'history', script: 'code', restart: 'restart', updates: 'updates', workflow: 'org', printer: 'printer', check: 'refresh', lock: 'lock', signout: 'logout', shutdown: 'power', message: 'message', client: 'download', gpupdate: 'policy', install: 'box' };
   const STATE = { waiting: ['waiting', 'Pending'], running: ['run', 'Running'], done: ['online', 'Completed'], failed: ['bad', 'Failed'], refused: ['bad', 'Rejected'],
     noanswer: ['bad', 'No response'], cancelled: ['offline', 'Cancelled'], expired: ['offline', 'Expired'] };
   // How a job went across its computers, in a word or two.
@@ -159,7 +159,7 @@
     redraw: () => D.draw(),
   }));
   D.lists.scripts = ['Scripts', 'code', 'PowerShell and command scripts that run on computers as SYSTEM.'];
-  D.lists.jobs = ['Jobs', 'history', 'Every job run on computers, who started it and the result.'];
+  D.lists.jobs = ['Run history', 'history', 'Everything run on computers, by hand, by a workflow or by a job in Automation, Jobs: who started it and the result.'];
   D.lists.workflows = ['Workflows', 'org', 'Automated steps that run on a trigger or a schedule.'];
   D.more.scripts = { table: 'dv-scripts', grid: scriptsGrid, rows: () => scripts || [], count: () => scripts?.length, can: () => canScripts() || has('seats.workflows'),
     load: async () => { scripts = await get('/api/devices/scripts'); },
@@ -566,7 +566,7 @@
   let run = null; // { kind, on, lang } while the window is open
   // Text per kind in the run dialog: title, button, description, the toast once sent, and whether it is for now only (an offline computer gets it within 15 minutes, not a day).
   const KINDS = {
-    script: { title: () => 'Run script', go: 'Run', sent: 'Script sent.', note: 'Runs as SYSTEM. The script, its output and who ran it are recorded under Jobs.' },
+    script: { title: () => 'Run script', go: 'Run', sent: 'Script sent.', note: 'Runs as SYSTEM. The script, its output and who ran it are recorded under Run history.' },
     updates: { title: () => 'Install Windows updates', go: 'Install', sent: 'Update installation started.', note: 'All missing updates are downloaded and installed. Computers are not restarted. Computers that need a restart are listed under Needs restart.' },
     check: { title: () => 'Check for updates', go: 'Check', sent: 'Update check started.', note: 'Each computer scans Windows Update for missing updates. Results appear under Windows updates within a few minutes.' },
     restart: { title: (n) => `Restart ${many(n)}?`, go: 'Restart', sent: 'Restart requested.', note: 'Signed-in users get a five-minute warning first.' },
@@ -762,7 +762,7 @@
     try {
       const made = await confirmed(() => send('/api/devices/run', body));
       $('run-dialog').close();
-      toast(kindOf(run.kind).sent, `On ${names(run.on)}. View progress under Jobs.`);
+      toast(kindOf(run.kind).sent, `On ${names(run.on)}. View progress under Run history.`);
       await openJob(made.id);
       if (D.at() === 'jobs') D.reload();
     } catch (e) {
@@ -1142,7 +1142,7 @@
         sure(`Run ${w.name} now?`, 'Runs on all approved computers in scope. Offline computers run it when back online, within a day.', 'Run now', async () => {
           try {
             const made = await confirmed(() => send(`/api/devices/workflows/${w.id}/run`));
-            toast('Workflow started.', `On ${many(made.computers)}. View progress under Jobs.`);
+            toast('Workflow started.', `On ${many(made.computers)}. View progress under Run history.`);
             await readFlows();
             openJob(made.id);
           } catch (err) {
@@ -1151,7 +1151,7 @@
         });
       } else if (on('data-fl-del')) {
         const w = shown;
-        sure(`Delete ${w.name}?`, 'The workflow no longer runs. Jobs it started stay under Jobs.', 'Delete', async () => {
+        sure(`Delete ${w.name}?`, 'The workflow no longer runs. What it ran stays under Run history.', 'Delete', async () => {
           try {
             await send(`/api/devices/workflows/${w.id}/delete`);
             panel.close();
@@ -1203,7 +1203,7 @@
   // --- A computer's side panel: what can be run on it, and its jobs ---------------------------------------------
   const seatJobs = {}; // computer id -> its jobs, once asked for
   const seatJobsWrong = {}; // computer id -> why its jobs couldn't be read
-  D.hooks.seatTabs = (c) => (canJobs() && !c.server ? [['jobs', 'Jobs', seatJobs[c.id] ? seatJobs[c.id].length : seatJobsWrong[c.id] ? '–' : null]] : []);
+  D.hooks.seatTabs = (c) => (canJobs() && !c.server ? [['jobs', 'Run history', seatJobs[c.id] ? seatJobs[c.id].length : seatJobsWrong[c.id] ? '–' : null]] : []);
   D.hooks.seatPane = (c, tab) => {
     if (tab !== 'jobs') return null;
     const list = seatJobs[c.id];

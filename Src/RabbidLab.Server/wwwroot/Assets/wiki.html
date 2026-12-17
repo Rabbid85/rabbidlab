@@ -113,10 +113,10 @@
   <p>On <a href="#seats">Devices</a>, you can run scripts on computers, install missing Windows updates, or restart computers. Scripts are written in PowerShell or Command and run as SYSTEM.</p>
   <ul>
     <li><b>Several computers:</b> tick them, then select <b>Actions</b>. Shift-click selects a range.</li>
-    <li><b>One computer:</b> select it. <b>Actions</b> at the top of its panel has the same menu, and its <b>Jobs</b> tab lists the jobs that ran on it.</li>
+    <li><b>One computer:</b> select it. <b>Actions</b> at the top of its panel has the same menu, and its <b>Run history</b> tab lists what ran on it.</li>
     <li><b>Scripts</b> is the script library. While Scripts is open, <b>New</b> creates a script (it is also in the <b>New</b> menu), and <b>Start from</b> fills in a common script for you to edit. Each script has a time limit and is stopped when the limit is reached.</li>
     <li>The built-in domain scripts are read-only: <b>Domain trust (secure channel)</b>, <b>Domain controller in use</b>, <b>List domain controllers</b>, <b>Domain trusts</b>, <b>Script run-as account</b>, and <b>Domain report</b>, which runs all of them. Domain trust fails the job when the computer's secure channel with the domain is broken.</li>
-    <li><b>Jobs</b> lists every run. Select a job to view each computer, its exit code, the script output and the exact script that ran.</li>
+    <li><b>Run history</b> lists every run, by hand, by a workflow or by a job. Select a job to view each computer, its exit code, the script output and the exact script that ran.</li>
     <li><b>Lock</b> returns signed-in users to the sign-in screen with their apps still open. <b>Sign out all users</b> signs them out immediately. <b>Send a message</b> shows a message to signed-in users. These actions and <b>Shut down</b> run immediately: a computer that is offline for more than 15 minutes does not receive them later.</li>
     <li><b>Restart</b> gives signed-in users a five-minute warning. <b>Windows updates</b> installs missing updates but does not restart: computers that need a restart are listed under Needs restart.</li>
     <li>An offline computer receives a job when it is back online, for up to one day. After that, the job status is Expired.</li>
@@ -138,10 +138,21 @@
     <li><b>Steps:</b> run a script from the library, install missing Windows updates, restart, or restart if a restart is pending. Steps run in order on each computer, and the workflow stops at the first step that fails.</li>
     <li><b>Run now</b> starts the workflow on every approved computer it applies to. <b>Disable</b> keeps the workflow without running it.</li>
   </ul>
-  <p>Each run is a job under Jobs, listed as a workflow. A scheduled run reaches a computer that was offline if the computer comes back online within four hours. A workflow can contain only steps that its creator has permission to run.</p>
+  <p>Each run is listed under Run history as a workflow. A scheduled run reaches a computer that was offline if the computer comes back online within four hours. A workflow can contain only steps that its creator has permission to run.</p>
   <p>A workflow runs on a computer only while its group's <a href="#seats/policies">device policy</a> has it ticked. A new workflow is ticked in every policy until someone unticks it.</p>
 </article>
 
+<article data-key="jobs" data-group="Computers" data-title="Jobs">
+  <p>A job runs steps in order, once or on a schedule, like a scheduled task. Open <a href="#jobs">Jobs</a> under Automation and select <b>New job</b>.</p>
+  <ul>
+    <li><b>What it does:</b> run a script from the library, run a device workflow's steps, install Windows updates, restart (only if a restart is pending, or always), shut down, install an app, refresh Group Policy, or send a message. These run on each computer as Local System. Scan the network and Wake computers up run on this server.</li>
+    <li><b>Where it runs:</b> all computers, or a group and the groups inside it. A computer added to the group later is included.</li>
+    <li><b>When it runs:</b> once now, once at a set time, every 5 or 15 minutes, every hour, every day, every weekday, every week, or every month on a day you choose (the second Tuesday too). A repeating job can stop on a date or after a number of runs. Times are this server's.</li>
+    <li><b>If something goes wrong:</b> what happens when the run before is still going, whether a failed run is tried again on the computers it failed on, whether a computer that is off runs it when it comes back online, and whether a failure sends the alert <b>A job fails</b>.</li>
+  </ul>
+  <p>If a step fails on a computer, that computer gets no more of the job's steps. Each job keeps its newest 100 runs for up to 90 days; select a job to see them, and <b>Each computer</b> to see a step's output on each one under Run history.</p>
+  <p>A job can contain only steps the person saving it may run by hand, on computers their roles reach. Saving or running one asks you to verify your identity. Two permissions under Jobs in <a href="#settings/people">Roles and people</a> control this: View jobs and Manage jobs.</p>
+</article>
 <article data-key="client" data-group="Computers" data-title="The Rabbid Lab client">
   <p>The client is a Windows service with a tray icon. It checks in every 5 minutes, and keeps a connection open in between so it shows online and jobs start at once. It reports the signed-in user, updates itself to the server's version, and makes the local account changes you request on a computer's Accounts tab in <a href="#seats">Devices</a>.</p>
   <ul>

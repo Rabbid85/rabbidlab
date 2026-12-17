@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.544 (2026-12-16)
+
+- A Jobs page under Automation: steps that run in order on a group of computers or on this server, once or on a schedule, like scheduled tasks. A job can run a script or a device workflow, install Windows updates or an app, restart, shut down, refresh Group Policy, send a message, scan the network or wake computers up.
+- A job can repeat every 5 or 15 minutes, every hour, day, weekday, week or month, and stop on a date or after a number of runs. A failed run can be tried again on the computers it failed on, and can send the new alert A job fails.
+- Devices, Jobs is now Run history. It lists everything run on computers, by hand, by a workflow or by a job.
+- New permissions View jobs and Manage jobs. Roles that manage device workflows get both.
+
 ## 1.1.543 (2026-12-14)
 
 - The sign-in background no longer stops moving for good. It could freeze after the page was hidden and shown again, or stay still after Windows animation effects were turned back on.

@@ -83,6 +83,8 @@ public static class Permissions
     public const string CloudConnect = "cloud.connect";
     public const string AppsView = "apps.view";
     public const string AppsManage = "apps.manage";
+    public const string JobsView = "jobs.view";
+    public const string JobsManage = "jobs.manage";
 
     /// <summary>Needs: the permissions it turns on with it, and that turn it off when they are turned off.</summary>
     public sealed record Action(string Key, string Name, string About, IReadOnlyList<string>? Needs = null);
@@ -124,13 +126,13 @@ public static class Permissions
             new(SeatsFieldsSecret, "See secret fields", "Show the value of a secret field, such as a BIOS password. Each time is recorded in the activity log."),
             new(SeatsFieldsManage, "Manage fields", "Make, change and delete the fields themselves, in Settings, Devices."),
             new(SeatsGroups, "Change computer groups", "Move computers between groups. Someone moves a computer only between groups where their own roles have View, run and change."),
-            new(SeatsActions, "Restart, wake and update computers", "Restart computers, wake them with Wake-on-LAN, and install missing Windows updates. Restarts and updates appear under Jobs."),
+            new(SeatsActions, "Restart, wake and update computers", "Restart computers, wake them with Wake-on-LAN, and install missing Windows updates. Restarts and updates appear under Run history."),
             new(SeatsPrinters, "Manage print queues", "Pause, resume, restart and cancel print jobs on the print servers, and pause printing or cancel every job on a printer."),
-            new(SeatsInstalls, "Install apps", "Install apps from the Installs page on computers for all users, as SYSTEM, and add apps by winget ID. Installs appear under Jobs."),
+            new(SeatsInstalls, "Install apps", "Install apps from the Installs page on computers for all users, as SYSTEM, and add apps by winget ID. Installs appear under Run history."),
             new(SeatsBlock, "Block network", "Cut a computer off from the network and the internet, and unblock it. A blocked computer stays connected to Rabbid Lab. Each block and unblock is recorded in the activity log."),
             new(SeatsRecovery, "Make and restore the recovery file", "Download a file that holds this server's identity and every computer's uninstall code, encrypted with a passphrase, and restore one into this server. Whoever has the file and its passphrase can stand in for this server to its computers."),
             new(SeatsWatch, "Change watched programs", "Add, change and delete the programs every client looks for, and choose whether a program is ended as it starts. The list is under Devices, Watched programs."),
-            new(ScriptsRun, "Run scripts", "Run library scripts on computers as SYSTEM and view the output under Jobs."),
+            new(ScriptsRun, "Run scripts", "Run library scripts on computers as SYSTEM and view the output under Run history."),
             new(ScriptsEdit, "Manage scripts", "Add, edit and delete scripts, and run custom scripts. This permission can run any code on every computer."),
             new(Workflows, "Manage workflows", "Automated steps that run on computers when an event occurs or on a schedule."),
             new(Processes, "View and end processes", "The Tools tab of a computer: what is running on it now, and End on a process. Each process ended is recorded in the activity log."),
@@ -203,6 +205,11 @@ public static class Permissions
         [
             new(AppsView, "View connected apps", "The apps Rabbid Lab is connected to, their accounts, groups and roles, and the access rules."),
             new(AppsManage, "Manage connected apps", "Connect and remove apps, match accounts, change access rules and apply their changes. This permission can give anyone a group or role in a connected app."),
+        ]),
+        new("jobs", "Jobs", "history",
+        [
+            new(JobsView, "View jobs", "Automation, Jobs: every job, what it does, where and when it runs, and how its runs went."),
+            new(JobsManage, "Manage jobs", "Make, change, run, turn on and off, and delete jobs. A job can only do what the person saving it may do by hand, on the computers their roles reach.", [JobsView]),
         ]),
         new("windows", "Windows accounts", "key",
         [

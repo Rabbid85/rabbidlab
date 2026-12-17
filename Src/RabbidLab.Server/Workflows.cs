@@ -366,6 +366,20 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
         {
             return null;
         }
+        if (Steps(w) is not { } steps)
+        {
+            log.Record("Workflow", null, "clients", "workflow.failed", $"The workflow {w.Name} did not run because one of its scripts or apps was deleted", "failed");
+            return null;
+        }
+        var job = jobs.Add(by ?? "Workflow", DeviceJobs.Workflow, w.Name, steps, on, life, workflow: w.Id);
+        Change(w.Id, x => (x.LastRun, x.LastJob) = (Now, job.Id));
+        log.Record(by ?? "Workflow", null, "clients", "workflow.run", $"The workflow {w.Name} started on {Computers(on)}", "ok", $"Job {job.Id}, SHA-256 {DeviceActions.Fingerprint(steps)}");
+        return job;
+    }
+
+    /// <summary>What a computer runs for a workflow, in order; null when one of its scripts or apps was deleted.</summary>
+    public List<JobStep>? Steps(Workflow w)
+    {
         List<JobStep> steps = [];
         foreach (var step in w.Steps)
         {
@@ -373,7 +387,6 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
             var app = step.Kind == InstallApp ? apps.Find(step.App) : null;
             if ((step.Kind == RunScript && script is null) || (step.Kind == InstallApp && app is null))
             {
-                log.Record("Workflow", null, "clients", "workflow.failed", $"The workflow {w.Name} did not run because one of its {(step.Kind == InstallApp ? "apps" : "scripts")} was deleted", "failed");
                 return null;
             }
             steps.Add(step.Kind switch
@@ -385,10 +398,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
                 _ => Step(script!),
             });
         }
-        var job = jobs.Add(by ?? "Workflow", DeviceJobs.Workflow, w.Name, steps, on, life, workflow: w.Id);
-        Change(w.Id, x => (x.LastRun, x.LastJob) = (Now, job.Id));
-        log.Record(by ?? "Workflow", null, "clients", "workflow.run", $"The workflow {w.Name} started on {Computers(on)}", "ok", $"Job {job.Id}, SHA-256 {DeviceActions.Fingerprint(steps)}");
-        return job;
+        return steps;
     }
 
     /// <summary>A library script as a job's step.</summary>

@@ -1,0 +1,407 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace RabbidLab.Server;
+
+/// <summary>One step of a job. Pick is what the step works with: a script's, workflow's or app's id, a message's text, a network range's id, or for a restart "pending" or "always".</summary>
+public sealed class JobPart
+{
+    public string Kind { get; set; } = Jobs.RunScript;
+    public string? Pick { get; set; }
+}
+
+/// <summary>A job (Automation, Jobs): steps that run in order on a group of computers or on this server, once or on a schedule.</summary>
+public sealed class Job
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? About { get; set; }
+    public bool On { get; set; } = true;
+    public List<JobPart> Steps { get; set; } = [];
+
+    /// <summary>The group of computers it runs on, and the groups inside it. Null means every computer.</summary>
+    public string? Group { get; set; }
+
+    // When it runs (JobSchedule). At is HH:mm. Date is the day of a job that runs once, Day the day of a weekly one (0 is Sunday), MonthDay the day of a monthly one.
+    public string When { get; set; } = JobSchedule.Daily;
+    public string At { get; set; } = "02:00";
+    public string? Date { get; set; }
+    public int Day { get; set; }
+    public string MonthDay { get; set; } = "1";
+
+    // When a repeating job stops: never, after the day Until, or after Times runs.
+    public string Ends { get; set; } = JobSchedule.Never;
+    public string? Until { get; set; }
+    public int Times { get; set; } = 10;
+
+    /// <summary>If the run before is still going when this one is due: skip this one, or queue it after.</summary>
+    public string Busy { get; set; } = Jobs.Skip;
+
+    /// <summary>How many times a failed run is tried again, 5 minutes apart.</summary>
+    public int Retry { get; set; }
+
+    /// <summary>A computer that is off: it runs the steps when it comes back online, or skips them this time.</summary>
+    public string Offline { get; set; } = Jobs.Wait;
+
+    /// <summary>Whether a failed run sends the alert A job fails.</summary>
+    public bool Alert { get; set; } = true;
+
+    public string? By { get; set; }
+    public DateTime Made { get; set; }
+    public DateTime Changed { get; set; }
+
+    /// <summary>How many times the schedule has started it, for a job that ends after a number of runs.</summary>
+    public int Runs { get; set; }
+
+    /// <summary>The due time it last ran for, so the same time never runs twice.</summary>
+    public string? LastSlot { get; set; }
+}
+
+public sealed class JobsFile
+{
+    public List<Job> Jobs { get; set; } = [];
+}
+
+/// <summary>What the page sends to add or change a job. Run asks for a run as soon as it is saved.</summary>
+public sealed record JobForm(string? Id, string? Name, string? About, bool? On, List<JobPart>? Steps, string? Group, string? When, string? At, string? Date, int? Day, string? MonthDay,
+    string? Ends, string? Until, int? Times, string? Busy, int? Retry, string? Offline, bool? Alert, bool Run = false);
+
+/// <summary>The jobs, kept in jobs.json: adding, changing and deleting them, and what they do in words. Running them is JobRunner's.</summary>
+public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, Workflows workflows, NetworkScan network, Clients clients, DeviceGroups groups)
+{
+    // What a step can do. Scan and Wake run on this server; the rest run on each computer.
+    public const string RunScript = "script";
+    public const string RunWorkflow = "workflow";
+    public const string Updates = "updates";
+    public const string Restart = "restart";
+    public const string Shutdown = "shutdown";
+    public const string Install = "install";
+    public const string GpUpdate = "gpupdate";
+    public const string Message = "message";
+    public const string Scan = "scan";
+    public const string Wake = "wake";
+
+    // A restart step restarts only when Windows is waiting for one, or always.
+    public const string IfPending = "pending";
+    public const string Always = "always";
+
+    // What happens when something goes wrong (Job.Busy, Job.Offline, Job.Retry).
+    public const string Skip = "skip";
+    public const string Queue = "queue";
+    public const string Wait = "wait";
+    public static readonly IReadOnlyList<int> Retries = [0, 1, 3];
+
+    public const int MaxJobs = 200;
+    public const int MaxSteps = 20;
+    public const int MaxName = 80;
+    public const int MaxAbout = 200;
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    private readonly JsonFile<JobsFile> file = folder.Json<JobsFile>("jobs.json", Json);
+
+    /// <summary>Whether a step runs on each computer, rather than on this server.</summary>
+    public static bool RunsOnComputers(string kind) => kind is not (Scan or Wake);
+
+    /// <summary>Whether a job works on computers at all. One that only scans the network doesn't.</summary>
+    public static bool UsesComputers(Job job) => job.Steps.Any(s => s.Kind != Scan);
+
+    public IReadOnlyList<Job> All()
+    {
+        lock (file.Gate)
+        {
+            return [.. file.Read().Jobs.OrderBy(j => j.Name, StringComparer.OrdinalIgnoreCase)];
+        }
+    }
+
+    public Job? Find(string? id)
+    {
+        lock (file.Gate)
+        {
+            return file.Read().Jobs.FirstOrDefault(j => j.Id == id);
+        }
+    }
+
+    /// <summary>Adds a job, or changes the one with this id. Returns the job, or why it can't be saved.</summary>
+    public (Job? Job, string? Problem) Save(JobForm form, string by)
+    {
+        if (Problem(form) is { } problem)
+        {
+            return (null, problem);
+        }
+        var name = form.Name!.Trim();
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            if (f.Jobs.Any(j => j.Id != form.Id && string.Equals(j.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                return (null, $"A job named {name} already exists.");
+            }
+            var job = f.Jobs.FirstOrDefault(j => j.Id == form.Id);
+            if (job is null && !string.IsNullOrEmpty(form.Id))
+            {
+                return (null, "That job no longer exists.");
+            }
+            if (job is null && f.Jobs.Count >= MaxJobs)
+            {
+                return (null, $"You can have up to {MaxJobs} jobs.");
+            }
+            if (job is null)
+            {
+                job = new Job { Id = NewId(), Made = clock.GetUtcNow().UtcDateTime };
+                f.Jobs.Add(job);
+            }
+            Fill(job, form);
+            job.By = by;
+            job.Changed = clock.GetUtcNow().UtcDateTime;
+            file.Save(f);
+            return (job, null);
+        }
+    }
+
+    // Why a job can't be saved as the page sent it, or null when it can.
+    private string? Problem(JobForm form)
+    {
+        var name = form.Name?.Trim() ?? "";
+        if (name.Length == 0)
+        {
+            return "Name is required.";
+        }
+        if (name.Length > MaxName)
+        {
+            return $"Names can be up to {MaxName} characters.";
+        }
+        if ((form.About?.Trim().Length ?? 0) > MaxAbout)
+        {
+            return $"The description can be up to {MaxAbout} characters.";
+        }
+        var steps = form.Steps ?? [];
+        if (steps.Count == 0)
+        {
+            return "Add at least one step.";
+        }
+        if (steps.Count > MaxSteps)
+        {
+            return $"Jobs can have up to {MaxSteps} steps.";
+        }
+        foreach (var step in steps)
+        {
+            if (StepProblem(step) is { } problem)
+            {
+                return problem;
+            }
+        }
+        if (!string.IsNullOrEmpty(form.Group) && groups.Find(form.Group) is null)
+        {
+            return "That group of computers no longer exists.";
+        }
+        return WhenProblem(form) ?? WrongProblem(form);
+    }
+
+    private string? StepProblem(JobPart step)
+    {
+        var pick = step.Pick?.Trim();
+        switch (step.Kind)
+        {
+            case RunScript when scripts.Find(pick) is null:
+                return "Select a script for each Run a script step.";
+            case RunWorkflow when workflows.Find(pick) is null:
+                return "Select a workflow for each Run a workflow step.";
+            case Install when apps.Find(pick) is null:
+                return "Select an app for each Install an app step.";
+            case Message:
+                return DeviceActions.MessageProblem(pick);
+            case Scan when !string.IsNullOrEmpty(pick) && network.Ranges().All(r => r.Id != pick):
+                return "That network range no longer exists.";
+            case RunScript or RunWorkflow or Install or Scan or Restart or Updates or Shutdown or GpUpdate or Wake:
+                return null;
+            default:
+                return "One of the steps is not something a job can do.";
+        }
+    }
+
+    private string? WhenProblem(JobForm form)
+    {
+        var when = form.When ?? "";
+        if (!JobSchedule.Whens.Contains(when))
+        {
+            return "Select when the job runs.";
+        }
+        var time = JobSchedule.Time(form.At);
+        if (JobSchedule.HasTime(when) && time is null)
+        {
+            return "Enter the time as HH:mm, for example 02:00.";
+        }
+        var now = clock.GetLocalNow().DateTime;
+        if (when == JobSchedule.Once)
+        {
+            if (JobSchedule.Day(form.Date) is not { } day)
+            {
+                return "Select the day it runs.";
+            }
+            if (day + time!.Value <= now)
+            {
+                return "Select a day and time that haven't passed.";
+            }
+        }
+        if (when == JobSchedule.Monthly && !JobSchedule.IsMonthDay(form.MonthDay ?? ""))
+        {
+            return "Select the day of the month it runs.";
+        }
+        if (!JobSchedule.Repeats(when))
+        {
+            return null;
+        }
+        var ends = form.Ends ?? JobSchedule.Never;
+        if (ends is not (JobSchedule.Never or JobSchedule.OnDate or JobSchedule.AfterRuns))
+        {
+            return "Select when the job stops.";
+        }
+        if (ends == JobSchedule.OnDate && (JobSchedule.Day(form.Until) is not { } until || until < now.Date))
+        {
+            return "Select the last day it runs, today or later.";
+        }
+        if (ends == JobSchedule.AfterRuns && form.Times is not (>= 1 and <= 9999))
+        {
+            return "Enter how many times it runs, from 1 to 9,999.";
+        }
+        return null;
+    }
+
+    private static string? WrongProblem(JobForm form)
+    {
+        var busy = form.Busy ?? Skip;
+        var offline = form.Offline ?? Wait;
+        var retry = form.Retry ?? 0;
+        if (busy is not (Skip or Queue) || offline is not (Wait or Skip) || !Retries.Contains(retry))
+        {
+            return "Select what happens when something goes wrong.";
+        }
+        return null;
+    }
+
+    // Puts what the page sent into the job. A changed schedule starts its count of runs again.
+    private static void Fill(Job job, JobForm form)
+    {
+        var when = form.When!;
+        var timed = JobSchedule.HasTime(when);
+        var repeats = JobSchedule.Repeats(when);
+        var at = timed ? form.At! : "00:00";
+        var date = when == JobSchedule.Once ? form.Date : null;
+        var day = Math.Clamp(form.Day ?? 0, 0, 6);
+        var monthDay = when == JobSchedule.Monthly ? form.MonthDay! : "1";
+        var ends = repeats ? form.Ends ?? JobSchedule.Never : JobSchedule.Never;
+        var scheduleChanged = job.When != when || job.At != at || job.Date != date || job.Day != day || job.MonthDay != monthDay || job.Ends != ends;
+        if (scheduleChanged)
+        {
+            job.Runs = 0;
+            job.LastSlot = null;
+        }
+
+        job.Name = form.Name!.Trim();
+        var about = form.About?.Trim();
+        job.About = string.IsNullOrEmpty(about) ? null : about;
+        job.On = form.On ?? true;
+        job.Steps = [.. form.Steps!.Select(Kept)];
+        job.Group = string.IsNullOrEmpty(form.Group) ? null : form.Group;
+
+        job.When = when;
+        job.At = at;
+        job.Date = date;
+        job.Day = day;
+        job.MonthDay = monthDay;
+        job.Ends = ends;
+        job.Until = ends == JobSchedule.OnDate ? form.Until : null;
+        job.Times = ends == JobSchedule.AfterRuns ? form.Times!.Value : 10;
+
+        job.Busy = form.Busy ?? Skip;
+        job.Retry = form.Retry ?? 0;
+        job.Offline = form.Offline ?? Wait;
+        job.Alert = form.Alert ?? true;
+    }
+
+    // A step as it is kept: only what its kind uses. A restart is "pending" unless it was asked to always restart.
+    private static JobPart Kept(JobPart step)
+    {
+        var pick = step.Pick?.Trim();
+        if (step.Kind == Restart)
+        {
+            pick = pick == Always ? Always : IfPending;
+        }
+        else if (step.Kind is Updates or Shutdown or GpUpdate or Wake || string.IsNullOrEmpty(pick))
+        {
+            pick = null;
+        }
+        return new JobPart { Kind = step.Kind, Pick = pick };
+    }
+
+    public Job? TurnOn(string id, bool on) => Change(id, job => job.On = on);
+
+    /// <summary>The schedule started the job for this due time.</summary>
+    public void Started(string id, string slot) => Change(id, job =>
+    {
+        job.LastSlot = slot;
+        job.Runs++;
+    });
+
+    /// <summary>The schedule passed over this due time, because the run before was still going.</summary>
+    public void Passed(string id, string slot) => Change(id, job => job.LastSlot = slot);
+
+    public Job? Delete(string id)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            var job = f.Jobs.FirstOrDefault(j => j.Id == id);
+            if (job is null)
+            {
+                return null;
+            }
+            f.Jobs.Remove(job);
+            file.Save(f);
+            return job;
+        }
+    }
+
+    /// <summary>A step in words, as the lists and the side panel show it.</summary>
+    public string Title(JobPart step) => step.Kind switch
+    {
+        RunScript => scripts.Find(step.Pick)?.Name ?? "(deleted script)",
+        RunWorkflow => $"Workflow: {workflows.Find(step.Pick)?.Name ?? "(deleted workflow)"}",
+        Install => $"Install {apps.Find(step.Pick)?.Name ?? "(deleted app)"}",
+        Message => "Send a message",
+        Restart when step.Pick == Always => "Restart",
+        Restart => "Restart if a restart is pending",
+        Updates => "Install Windows updates",
+        Shutdown => "Shut down",
+        GpUpdate => "Refresh Group Policy",
+        Scan when step.Pick is null => "Scan the network",
+        Scan => $"Scan {network.Ranges().FirstOrDefault(r => r.Id == step.Pick)?.Name ?? "(deleted range)"}",
+        _ => "Wake computers up",
+    };
+
+    /// <summary>The computers a job runs on now: the approved ones in its group, or in a group inside it.</summary>
+    public IReadOnlyList<Client> Targets(Job job) =>
+        [.. clients.All().Where(c => c.Approved is not null && (job.Group is null || groups.Holds(job.Group, c)))];
+
+    /// <summary>The groups a job reaches: its own group and every group inside it, or all of them.</summary>
+    public IReadOnlyList<string> Reaches(Job job) =>
+        [.. groups.All().Where(g => job.Group is null || groups.Chain(g.Id).Contains(job.Group)).Select(g => g.Id)];
+
+    private Job? Change(string id, Action<Job> change)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            var job = f.Jobs.FirstOrDefault(j => j.Id == id);
+            if (job is null)
+            {
+                return null;
+            }
+            change(job);
+            file.Save(f);
+            return job;
+        }
+    }
+
+    private static string NewId() => Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
+}

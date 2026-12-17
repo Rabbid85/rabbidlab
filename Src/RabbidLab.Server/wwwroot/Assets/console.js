@@ -1,5 +1,10 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.544', [
+    'A Jobs page under Automation: steps that run in order on a group of computers or on this server, once or on a schedule, like scheduled tasks. A job can run a script or a device workflow, install Windows updates or an app, restart, shut down, refresh Group Policy, send a message, scan the network or wake computers up.',
+    'A job can repeat every 5 or 15 minutes, every hour, day, weekday, week or month, and stop on a date or after a number of runs. A failed run can be tried again on the computers it failed on, and can send the new alert A job fails.',
+    'Devices, Jobs is now Run history. It lists everything run on computers, by hand, by a workflow or by a job.',
+    'New permissions View jobs and Manage jobs. Roles that manage device workflows get both.']],
   ['1.1.543', [
     'The sign-in background no longer stops moving for good. It could freeze after the page was hidden and shown again, or stay still after Windows animation effects were turned back on.']],
   ['1.1.542', [
@@ -1768,6 +1773,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.544': ['2026-12-16', 'feature', 'Jobs: steps on a schedule, like scheduled tasks', 'jobs.jpg'],
   '1.1.543': ['2026-12-14', 'fix', 'The sign-in background keeps moving'],
   '1.1.542': ['2026-12-13', 'update', 'Access for a set time is removed'],
   '1.1.540': ['2026-12-12', 'feature', 'Device policies: settings by group of computers', 'policies.jpg'],
@@ -2478,7 +2484,7 @@ const RELEASE_INFO = {
   const allows = (list) => !!shown && list.split(/\s+/).some((p) => shown.has(p));
   const has = (p) => can.has(p);
   const PAGES = { overview: 'overview.view', links: 'links.view', sensors: 'sensors.view', seats: 'seats.view sessions.view', ad: 'ad.view ad.connect',
-    org: 'ad.view', attrs: 'ad.view', sync: 'ad.view', report: 'activity.view', alerts: 'sensors.alerts', network: 'network.view', workflows: 'ad.view', lifecycle: 'ad.view', apps: 'apps.view',
+    org: 'ad.view', attrs: 'ad.view', sync: 'ad.view', report: 'activity.view', alerts: 'sensors.alerts', network: 'network.view', workflows: 'ad.view', lifecycle: 'ad.view', jobs: 'jobs.view jobs.manage', apps: 'apps.view',
     entra: 'cloud.view cloud.connect', exchange: 'cloud.view cloud.connect', m365: 'cloud.view cloud.connect', azure: 'cloud.view cloud.connect' };
   // Settings' pages and what each needs; About is for everyone, Developer for Rabbid Lab Dev only.
   const SUBS = { account: '', appearance: '', banner: '', keys: '', viewas: 'access.view', address: '', updates: 'updates.install', people: 'access.view', signin: 'access.roles access.unlock', activity: 'activity.view', reports: 'activity.view', alerts: 'sensors.alerts', notifications: 'sensors.alerts', history: 'sensors.alerts',

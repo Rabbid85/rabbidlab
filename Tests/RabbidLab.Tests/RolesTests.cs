@@ -193,7 +193,7 @@ public sealed class RolesTests : IDisposable
         Assert.True(during);
         Assert.DoesNotContain("\"minutes\"", saved);
         Assert.DoesNotContain("\"closed\"", saved);
-        Assert.Contains("\"version\": 11", saved);
+        Assert.Contains("\"version\": 12", saved);
         Assert.DoesNotContain("ad.view", roles.Allowed(who)); // its end came, as it was given
     }
 
@@ -392,7 +392,7 @@ public sealed class RolesTests : IDisposable
         app.Dispose();
         // As a version before the split wrote it: no version, and Change alone.
         var path = Path.Combine(data, "roles.json");
-        File.WriteAllText(path, File.ReadAllText(path).Replace("\"version\": 11,", "").Replace(",\n      \"seats.installs\"", "").Replace(",\r\n      \"seats.installs\"", ""));
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"version\": 12,", "").Replace(",\n      \"seats.installs\"", "").Replace(",\r\n      \"seats.installs\"", ""));
         File.Delete(path + ".bak");
 
         using var again = new TestApp(data);
@@ -413,7 +413,7 @@ public sealed class RolesTests : IDisposable
         Assert.DoesNotContain("network.view", roles[viewer]);
         // Once upgraded it stays as it's set: taking one away isn't undone at the next start.
         (await page.PostAsJsonAsync($"/api/roles/{old}", new { name = "Old desk", color = "#5FD4A0", permissions = new[] { "ad.view", "ad.change" } })).EnsureSuccessStatusCode();
-        Assert.Contains("\"version\": 11", File.ReadAllText(path));
+        Assert.Contains("\"version\": 12", File.ReadAllText(path));
 
     }
 

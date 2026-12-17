@@ -121,6 +121,11 @@ builder.Services.AddSingleton<DeviceJobs>();
 builder.Services.AddSingleton<DeviceActivity>();
 builder.Services.AddSingleton<Workflows>();
 builder.Services.AddHostedService<WorkflowWorker>();
+// Jobs: steps on computers or this server, once or on a schedule (Jobs.cs, JobSchedule.cs, JobRuns.cs).
+builder.Services.AddSingleton<Jobs>();
+builder.Services.AddSingleton<JobHistory>();
+builder.Services.AddSingleton<JobRunner>();
+builder.Services.AddHostedService<JobsWorker>();
 builder.Services.AddSingleton<JoinLimiter>();
 builder.Services.AddSingleton<VouchLimiter>();
 
@@ -323,6 +328,7 @@ app.MapRegistryApi();
 app.MapDrivesApi();
 app.MapScreenApi();
 app.MapDevicesApi();
+app.MapJobsApi();
 app.MapUsersApi();
 app.MapServiceAccountApi();
 app.MapGivenApi();

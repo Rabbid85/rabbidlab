@@ -1,4 +1,4 @@
-// Installs on Devices: apps that can be installed machine-wide with winget. The list with the computers that have each app, an app's side panel, Install (a normal job, DeviceApps.cs), and adding an app by winget ID. Installing needs Confirm it's you and shows under Jobs.
+// Installs on Devices: apps that can be installed machine-wide with winget. The list with the computers that have each app, an app's side panel, Install (a normal job, DeviceApps.cs), and adding an app by winget ID. Installing needs Confirm it's you and shows under Run history.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -178,7 +178,7 @@
     const extras = list.filter((a) => a.extensions.length).map((a) => ` ${a.name} also adds ${a.extensions.map((x) => x.name).join(', ')} to VS Code for each user.`).join('');
     $('ins-note').textContent = `winget installs ${list.length > 1 ? 'the apps' : 'the app'} for all users as SYSTEM. Apps that are already installed are updated.${extras}`
       + (!off ? '' : off < n ? ` ${off} ${off === 1 ? 'is offline and receives' : 'are offline and receive'} the job when back online, within a day.` : n === 1 ? ' The computer is offline. The job runs when it is back online, within a day.' : ' The computers are offline. The job runs when they are back online, within a day.')
-      + ' The winget output and who ran it are recorded under Jobs.';
+      + ' The winget output and who ran it are recorded under Run history.';
   };
   const openInstall = async ({ apps: given = null, on = null }) => {
     if (!apps) {
@@ -232,7 +232,7 @@
       $('ins-dialog').close();
       picked.clear();
       drawTicks();
-      toast('Installation requested.', `${appNames(list)} on ${names(on)}. View progress under Jobs.`);
+      toast('Installation requested.', `${appNames(list)} on ${names(on)}. View progress under Run history.`);
       D.openJob(made.id);
       if (D.at() === 'jobs') D.reload();
     } catch (e) {

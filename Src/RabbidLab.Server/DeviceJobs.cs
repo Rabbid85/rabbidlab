@@ -212,7 +212,7 @@ public sealed record JobReport(string? Id, bool Refused = false, string? Problem
 
 public sealed record StepReport(int? Exit = null, string? Output = null, double Seconds = 0, bool TimedOut = false);
 
-/// <summary>Jobs: scripts and actions queued for computers, and their results. A job waits until the client asks, is handed over once, and the client reports back. Stored in the Jobs folder, newest 200 kept.</summary>
+/// <summary>Jobs: scripts and actions queued for computers, and their results. A job waits until the client asks, is handed over once, and the client reports back. Stored in the Jobs folder: the newest 200, and the newest 200 from Automation, Jobs.</summary>
 public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientCommands commands, Panic? panic = null)
 {
     public const string Script = "script";
@@ -228,6 +228,9 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
     public const string Client = "client";
     public const string GpUpdate = "gpupdate";
     public const string Install = "install";
+
+    /// <summary>A job from Automation, Jobs. Its runs are kept apart from the rest, so a job every few minutes doesn't push out what people ran by hand.</summary>
+    public const string ByJob = "job";
 
     public const string Waiting = "waiting";
     public const string Running = "running";
@@ -287,7 +290,7 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
             var all = Loaded();
             all.Insert(0, job);
             Save(job);
-            foreach (var old in all.Skip(Keep).ToList())
+            foreach (var old in all.Where(j => (j.Kind == ByJob) == (kind == ByJob)).Skip(Keep).ToList())
             {
                 all.Remove(old);
                 Erase(old);

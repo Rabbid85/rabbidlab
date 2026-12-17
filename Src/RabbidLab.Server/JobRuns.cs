@@ -1,0 +1,768 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace RabbidLab.Server;
+
+/// <summary>How one step of a run went. Device is the Devices job its computers ran it in.</summary>
+public sealed class RunStep
+{
+    public string Title { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public string State { get; set; } = JobRunner.Waiting;
+    public string? Note { get; set; }
+    public string? Device { get; set; }
+    public DateTime? Started { get; set; }
+    public DateTime? Finished { get; set; }
+}
+
+/// <summary>One run of a job: its steps as they were when it started, the step it is on, and how it went on its computers.</summary>
+public sealed class JobRun
+{
+    public string Id { get; set; } = "";
+    public string Job { get; set; } = "";
+    public string By { get; set; } = "";
+    public DateTime Started { get; set; }
+    public DateTime? Finished { get; set; }
+    public string State { get; set; } = JobRunner.Running;
+
+    /// <summary>0 for a run, 1 and up when a failed run is tried again.</summary>
+    public int Try { get; set; }
+
+    /// <summary>The step it is on.</summary>
+    public int At { get; set; }
+    public List<JobPart> Parts { get; set; } = [];
+    public List<RunStep> Steps { get; set; } = [];
+
+    /// <summary>The computers the next step goes to: all of them at first, then the ones every step so far completed on.</summary>
+    public List<string> Clients { get; set; } = [];
+    public List<string> FailedOn { get; set; } = [];
+    public List<string> OffOn { get; set; } = [];
+
+    /// <summary>How many computers it started with.</summary>
+    public int Of { get; set; }
+    public string? Problem { get; set; }
+
+    /// <summary>When a failed run with a try left is tried again.</summary>
+    public DateTime? Again { get; set; }
+}
+
+/// <summary>Each job's runs, newest first, kept in JobRuns\(job id).json: the newest 100, for up to 90 days.</summary>
+public sealed class JobHistory(DataFolder folder, TimeProvider clock)
+{
+    public const int Keep = 100;
+    public static readonly TimeSpan KeepFor = TimeSpan.FromDays(90);
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private readonly string dir = Path.Combine(folder.Path, "JobRuns");
+    private readonly Lock gate = new();
+    private Dictionary<string, List<JobRun>>? byJob;
+
+    public IReadOnlyList<JobRun> Of(string job)
+    {
+        lock (gate)
+        {
+            return [.. Loaded().GetValueOrDefault(job) ?? []];
+        }
+    }
+
+    public JobRun? Find(string run)
+    {
+        lock (gate)
+        {
+            return Loaded().Values.SelectMany(runs => runs).FirstOrDefault(r => r.Id == run);
+        }
+    }
+
+    /// <summary>Every run that hasn't finished, and every failed one waiting to be tried again.</summary>
+    public IReadOnlyList<JobRun> Open()
+    {
+        lock (gate)
+        {
+            return [.. Loaded().Values.SelectMany(runs => runs).Where(r => r.State == JobRunner.Running || r.Again is not null)];
+        }
+    }
+
+    /// <summary>A job's newest finished run, and the one under way when there is one.</summary>
+    public (JobRun? Last, JobRun? Going) Latest(string job)
+    {
+        lock (gate)
+        {
+            var runs = Loaded().GetValueOrDefault(job) ?? [];
+            var last = runs.FirstOrDefault(r => r.State is JobRunner.Done or JobRunner.Failed);
+            var going = runs.FirstOrDefault(r => r.State == JobRunner.Running);
+            return (last, going);
+        }
+    }
+
+    /// <summary>Keeps a new run, first in its job's list. The oldest finished runs past what's kept go.</summary>
+    public void Add(JobRun run)
+    {
+        lock (gate)
+        {
+            var all = Loaded();
+            if (!all.TryGetValue(run.Job, out var runs))
+            {
+                runs = [];
+                all[run.Job] = runs;
+            }
+            runs.Insert(0, run);
+            var tooOld = clock.GetUtcNow().UtcDateTime - KeepFor;
+            var finished = runs.Where(r => r.State != JobRunner.Running).ToList();
+            foreach (var old in finished.Where((r, i) => r.Started < tooOld || i >= Keep))
+            {
+                runs.Remove(old);
+            }
+            Write(run.Job, runs);
+        }
+    }
+
+    /// <summary>Writes a run's job's list again, after the run changed.</summary>
+    public void Save(JobRun run)
+    {
+        lock (gate)
+        {
+            if (Loaded().TryGetValue(run.Job, out var runs))
+            {
+                Write(run.Job, runs);
+            }
+        }
+    }
+
+    /// <summary>A deleted job's runs go with it. They stay in the activity log and in Devices, Run history.</summary>
+    public void Forget(string job)
+    {
+        lock (gate)
+        {
+            Loaded().Remove(job);
+            try
+            {
+                File.Delete(FileOf(job));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Left behind; nothing reads it.
+            }
+        }
+    }
+
+    private Dictionary<string, List<JobRun>> Loaded()
+    {
+        if (byJob is not null)
+        {
+            return byJob;
+        }
+        byJob = [];
+        if (!Directory.Exists(dir))
+        {
+            return byJob;
+        }
+        foreach (var path in Directory.GetFiles(dir, "*.json"))
+        {
+            try
+            {
+                if (JsonSerializer.Deserialize<List<JobRun>>(File.ReadAllBytes(path), Json) is { } runs)
+                {
+                    byJob[Path.GetFileNameWithoutExtension(path)] = [.. runs.OrderByDescending(r => r.Started)];
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+            {
+                // A file that can't be read isn't listed.
+            }
+        }
+        return byJob;
+    }
+
+    private void Write(string job, List<JobRun> runs)
+    {
+        Directory.CreateDirectory(dir);
+        var path = FileOf(job);
+        File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(runs, Json));
+        File.Move(path + ".tmp", path, overwrite: true);
+    }
+
+    private string FileOf(string job) => Path.Combine(dir, job + ".json");
+}
+
+/// <summary>Runs jobs. A run goes through its steps in order. Steps that run on computers go out together as one Devices job (DeviceJobs), and the run waits until every
+/// computer has run them, failed, or was off for as long as it had to take them. A scan or a wake-up runs on this server. A step that fails stops the run, and a computer
+/// a step failed on gets no more steps.</summary>
+public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scripts, DeviceApps apps, Workflows workflows, DeviceJobs devices, Clients clients, ClientCommands commands,
+    DeviceGroups groups, NetworkScan network, Waker waker, ActivityLog log, TimeProvider clock, ILogger<JobRunner> logger, Panic? panic = null)
+{
+    // A run's state, and each step's.
+    public const string Waiting = "waiting";
+    public const string Running = "running";
+    public const string Done = "done";
+    public const string Failed = "failed";
+    public const string Skipped = "skipped";
+
+    // Who started a run, when no person did. A person's run carries their name.
+    public const string BySchedule = "Schedule";
+    public const string ByRetry = "Try again";
+
+    /// <summary>A failed run is tried again this long after it ended.</summary>
+    public static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(5);
+
+    /// <summary>What the activity log and Devices show as having started a run the schedule began.</summary>
+    private const string Scheduler = "Jobs";
+
+    private readonly Lock moving = new(); // one run is moved on at a time
+    private readonly HashSet<string> onServer = []; // runs with a scan or wake-up under way in this process
+    private readonly ConcurrentDictionary<string, TimeSpan> lives = new(); // how long the computers of a run have to take its steps
+    private readonly SemaphoreSlim poke = new(0);
+
+    private DateTime Utc => clock.GetUtcNow().UtcDateTime;
+
+    private static bool ByPerson(string by) => by is not (BySchedule or ByRetry);
+
+    /// <summary>Runs a job now, for a person. Returns the run, or why it didn't start.</summary>
+    public (JobRun? Run, string? Problem) RunNow(Job job, string by) => Start(job, by, null, 0, null);
+
+    /// <summary>Every half minute: runs under way go on, jobs whose time has come start, and failed runs due to be tried again are.</summary>
+    public void Tick()
+    {
+        MoveOnAll();
+        if (panic?.On == true)
+        {
+            return;
+        }
+        StartDueJobs();
+        RetryFailedRuns();
+    }
+
+    /// <summary>Wakes the worker early, because a computer reported back.</summary>
+    public void Poke()
+    {
+        if (poke.CurrentCount == 0)
+        {
+            poke.Release();
+        }
+    }
+
+    /// <summary>Waits until poked, or this long.</summary>
+    public Task<bool> Rest(TimeSpan most, CancellationToken stop) => poke.WaitAsync(most, stop);
+
+    /// <summary>How many computers of a run are taking its current steps now, and how many it waits for that are off.</summary>
+    public (int Doing, int Off) Progress(JobRun run)
+    {
+        if (run.At >= run.Steps.Count || run.Steps[run.At].Device is not { } device)
+        {
+            return (0, 0);
+        }
+        return devices.Read(all =>
+        {
+            var sent = all.FirstOrDefault(d => d.Id == device);
+            if (sent is null)
+            {
+                return (0, 0);
+            }
+            var doing = sent.Targets.Count(t => t.State == DeviceJobs.Running || (t.State == DeviceJobs.Waiting && commands.Listening(t.Client)));
+            var off = sent.Targets.Count(t => t.State == DeviceJobs.Waiting && !commands.Listening(t.Client));
+            return (doing, off);
+        });
+    }
+
+    private void StartDueJobs()
+    {
+        var now = clock.GetLocalNow().DateTime;
+        foreach (var job in jobs.All().Where(j => j.On && j.When != JobSchedule.Now))
+        {
+            if (JobSchedule.Due(job, now) is not { } due || job.LastSlot == JobSchedule.Slot(due))
+            {
+                continue;
+            }
+            if (job.Busy == Jobs.Skip && IsGoing(job))
+            {
+                jobs.Passed(job.Id, JobSchedule.Slot(due));
+                RecordSkipped(job);
+                continue;
+            }
+            jobs.Started(job.Id, JobSchedule.Slot(due));
+            Start(job, BySchedule, due, 0, null);
+        }
+    }
+
+    private void RetryFailedRuns()
+    {
+        foreach (var failed in history.Open().Where(r => r.Again <= Utc))
+        {
+            failed.Again = null;
+            history.Save(failed);
+            if (jobs.Find(failed.Job) is { On: true } job)
+            {
+                var only = failed.FailedOn.Count > 0 ? failed.FailedOn : null;
+                Start(job, ByRetry, null, failed.Try + 1, only);
+            }
+        }
+    }
+
+    // Starts a run: on the job's computers (only some of them when a failed run is tried again), from its first step.
+    private (JobRun? Run, string? Problem) Start(Job job, string by, DateTime? due, int attempt, IReadOnlyCollection<string>? only)
+    {
+        if (panic?.On == true)
+        {
+            return (null, "Panic mode is on, so nothing runs on computers.");
+        }
+        var computers = Jobs.UsesComputers(job) ? jobs.Targets(job).Where(c => only is null || only.Contains(c.Id)).ToList() : [];
+        var run = new JobRun
+        {
+            Id = NewId(),
+            Job = job.Id,
+            By = by,
+            Started = Utc,
+            Try = attempt,
+            Parts = [.. job.Steps.Select(s => new JobPart { Kind = s.Kind, Pick = s.Pick })],
+            Steps = [.. job.Steps.Select(s => new RunStep { Title = jobs.Title(s), Kind = s.Kind })],
+            Clients = [.. computers.Select(c => c.Id)],
+            Of = computers.Count,
+        };
+        if (Jobs.UsesComputers(job) && computers.Count == 0)
+        {
+            run.State = Failed;
+            run.Finished = Utc;
+            run.Problem = job.Group is null ? "No approved computers are in Devices." : $"No approved computers are in {groups.Find(job.Group)?.Name ?? "its group"}.";
+        }
+        history.Add(run);
+        if (ByPerson(by))
+        {
+            var where = Jobs.UsesComputers(job) ? $"on {Workflows.Computers(computers)}" : "on this server";
+            log.Record(by, null, "clients", "job.run", $"Ran the job {job.Name} {where}", run.State == Failed ? "failed" : "ok", run.Problem ?? $"Run {run.Id}");
+        }
+        if (run.State == Failed)
+        {
+            AfterEnd(job, run);
+            return (run, null);
+        }
+        lives[run.Id] = TimeToTake(job, due ?? clock.GetLocalNow().DateTime);
+        MoveOn(run.Id);
+        return (run, null);
+    }
+
+    // How long a computer that is off has to take a run's steps: up to a minute before the next run is due, and never more than a day. A few minutes when off computers skip it.
+    private static TimeSpan TimeToTake(Job job, DateTime due)
+    {
+        if (job.Offline == Jobs.Skip)
+        {
+            return DevicesApi.Soon;
+        }
+        if (!JobSchedule.Repeats(job.When) || JobSchedule.Next(job, due) is not { } next)
+        {
+            return DevicesApi.Life;
+        }
+        var untilNext = next - due - TimeSpan.FromMinutes(1);
+        if (untilNext > DevicesApi.Life)
+        {
+            return DevicesApi.Life;
+        }
+        return untilNext < TimeSpan.FromMinutes(4) ? TimeSpan.FromMinutes(4) : untilNext;
+    }
+
+    private void MoveOnAll()
+    {
+        foreach (var run in history.Open().Where(r => r.State == Running))
+        {
+            try
+            {
+                MoveOn(run.Id);
+            }
+            catch (Exception e)
+            {
+                logger.LogWarning(e, "A job run could not go on");
+            }
+        }
+    }
+
+    // Takes a run as far as it can go now: through every step that is finished, to one that has to wait.
+    private void MoveOn(string runId)
+    {
+        lock (moving)
+        {
+            while (history.Find(runId) is { State: Running } run)
+            {
+                if (run.At >= run.Steps.Count)
+                {
+                    Finish(run);
+                    return;
+                }
+                var wentOn = Jobs.RunsOnComputers(run.Parts[run.At].Kind) ? StepOnComputers(run) : StepOnServer(run);
+                if (!wentOn)
+                {
+                    return;
+                }
+            }
+        }
+    }
+
+    // --- Steps on computers ---
+
+    // The step a run is on, and the computer steps right after it, go out together. True when the run can go on to its next step.
+    private bool StepOnComputers(JobRun run)
+    {
+        var first = run.At;
+        var end = first;
+        while (end < run.Parts.Count && Jobs.RunsOnComputers(run.Parts[end].Kind))
+        {
+            end++;
+        }
+        if (run.Steps[first].Device is null)
+        {
+            return SendToComputers(run, first, end);
+        }
+        return HeardFromComputers(run, first, end);
+    }
+
+    // Queues the steps from first to end for the run's computers. True when there was nothing to send, so the run goes on.
+    private bool SendToComputers(JobRun run, int first, int end)
+    {
+        if (run.Clients.Count == 0)
+        {
+            for (var i = first; i < end; i++)
+            {
+                run.Steps[i].State = Skipped;
+                run.Steps[i].Note = "No computers were left to run it on.";
+            }
+            run.At = end;
+            history.Save(run);
+            return true;
+        }
+        List<JobStep> steps = [];
+        for (var i = first; i < end; i++)
+        {
+            var made = WhatComputersRun(run.Parts[i]);
+            if (made is null)
+            {
+                run.Steps[i].State = Failed;
+                run.Steps[i].Note = $"{run.Steps[i].Title} was deleted, so the job did not run it.";
+                StopAfterFailure(run);
+                return true;
+            }
+            steps.AddRange(made);
+        }
+        var computers = run.Clients.Select(clients.Find).OfType<Client>().Where(c => c.Approved is not null).ToList();
+        var name = jobs.Find(run.Job)?.Name ?? "Job";
+        var by = ByPerson(run.By) ? run.By : Scheduler;
+        var timeToTake = lives.TryGetValue(run.Id, out var life) ? life : DevicesApi.Life;
+        var sent = devices.Add(by, DeviceJobs.ByJob, name, steps, computers, timeToTake);
+        for (var i = first; i < end; i++)
+        {
+            run.Steps[i].State = Running;
+            run.Steps[i].Device = sent.Id;
+            run.Steps[i].Started = Utc;
+        }
+        history.Save(run);
+        var what = end - first == 1 ? run.Steps[first].Title : $"{end - first} steps";
+        log.Record(Scheduler, null, "clients", "jobs.steps", $"The job {name} sent {what} to {Workflows.Computers(computers)}", "ok",
+            $"Run {run.Id}, Devices job {sent.Id}, SHA-256 {DeviceActions.Fingerprint(steps)}");
+        return false;
+    }
+
+    // What a computer runs for a step; null when its script, workflow or app was deleted.
+    private List<JobStep>? WhatComputersRun(JobPart step)
+    {
+        switch (step.Kind)
+        {
+            case Jobs.RunScript:
+                return scripts.Find(step.Pick) is { } script ? [Workflows.Step(script)] : null;
+            case Jobs.RunWorkflow:
+                return workflows.Find(step.Pick) is { } workflow ? workflows.Steps(workflow) : null;
+            case Jobs.Install:
+                return apps.Find(step.Pick) is { } app ? [DeviceApps.Step(app)] : null;
+            case Jobs.Message:
+                return [DeviceActions.Message(step.Pick ?? "")];
+            case Jobs.Restart:
+                return [step.Pick == Jobs.Always ? DeviceActions.Restart() : DeviceActions.RestartIfNeeded()];
+            case Jobs.Updates:
+                return [DeviceActions.InstallUpdates()];
+            case Jobs.Shutdown:
+                return [DeviceActions.Shutdown()];
+            case Jobs.GpUpdate:
+                return [DeviceActions.GpUpdate()];
+            default:
+                return null;
+        }
+    }
+
+    // Reads how the steps went on each computer. False while a computer is still to run them, true once the run can go on.
+    private bool HeardFromComputers(JobRun run, int first, int end)
+    {
+        var device = run.Steps[first].Device;
+        var outcome = devices.Read(all => all.FirstOrDefault(d => d.Id == device) is { } sent ? sent.Targets.Select(t => (t.Client, t.Computer, t.State, t.Problem)).ToList() : null);
+        // A Devices job dropped from the history has nothing more to say.
+        outcome ??= [];
+        if (outcome.Any(t => t.State is DeviceJobs.Waiting or DeviceJobs.Running))
+        {
+            return false;
+        }
+
+        var done = outcome.Where(t => t.State == DeviceJobs.Done).ToList();
+        var failed = outcome.Where(t => t.State is DeviceJobs.Failed or DeviceJobs.Refused or DeviceJobs.NoAnswer).ToList();
+        var off = outcome.Where(t => t.State is DeviceJobs.Expired or DeviceJobs.Cancelled).ToList();
+        run.Clients = [.. done.Select(t => t.Client)];
+        run.FailedOn = [.. run.FailedOn.Union(failed.Select(t => t.Client))];
+        run.OffOn = [.. run.OffOn.Union(off.Select(t => t.Client))];
+
+        var note = $"Completed on {done.Count} of {outcome.Count}.";
+        if (failed.Count > 0)
+        {
+            var more = failed.Count > 1 ? $" (and {failed.Count - 1} more)" : "";
+            note += $" {failed[0].Computer}: {failed[0].Problem ?? "it failed"}{more}";
+            run.Problem ??= $"{failed[0].Computer}: {failed[0].Problem ?? "it failed"}";
+        }
+        if (off.Count > 0)
+        {
+            note += off.Count == 1 ? $" {off[0].Computer} was off." : $" {off.Count} were off.";
+        }
+        var state = failed.Count > 0 ? Failed : done.Count > 0 || outcome.Count == 0 ? Done : Skipped;
+        for (var i = first; i < end; i++)
+        {
+            run.Steps[i].State = state;
+            run.Steps[i].Note = i == first ? note : null;
+            run.Steps[i].Finished = Utc;
+        }
+        run.At = end;
+        // Nothing completed anywhere: the steps after these have no computers left.
+        if (done.Count == 0 && outcome.Count > 0)
+        {
+            StopAfterFailure(run);
+            return true;
+        }
+        history.Save(run);
+        return true;
+    }
+
+    // --- Steps on this server ---
+
+    // A scan or a wake-up. True when the run can go on to its next step.
+    private bool StepOnServer(JobRun run)
+    {
+        var step = run.Steps[run.At];
+        if (step.State == Waiting)
+        {
+            step.State = Running;
+            step.Started = Utc;
+            if (run.Parts[run.At].Kind == Jobs.Scan)
+            {
+                StartScan(run, step);
+            }
+            else
+            {
+                StartWake(run);
+            }
+            if (step.State == Failed)
+            {
+                StopAfterFailure(run);
+                return true;
+            }
+            history.Save(run);
+            return false;
+        }
+
+        bool mine;
+        lock (onServer)
+        {
+            mine = onServer.Contains(run.Id);
+        }
+        var scanGoing = run.Parts[run.At].Kind == Jobs.Scan && network.Busy;
+        if (mine && step.State == Running && (scanGoing || run.Parts[run.At].Kind == Jobs.Wake))
+        {
+            return false;
+        }
+        if (!mine && step.State == Running)
+        {
+            step.State = Failed;
+            step.Note = $"{Product.Title} restarted while this step ran.";
+        }
+        else if (step.State == Running && run.Parts[run.At].Kind == Jobs.Scan)
+        {
+            step.State = Done;
+            step.Note = "The scan finished. What it found is on the Network page.";
+        }
+        lock (onServer)
+        {
+            onServer.Remove(run.Id);
+        }
+        step.Finished ??= Utc;
+        if (step.State == Failed)
+        {
+            StopAfterFailure(run);
+            return true;
+        }
+        run.At++;
+        history.Save(run);
+        return true;
+    }
+
+    private void StartScan(JobRun run, RunStep step)
+    {
+        var range = run.Parts[run.At].Pick;
+        if (range is not null && network.Ranges().All(r => r.Id != range))
+        {
+            step.State = Failed;
+            step.Note = "The network range was deleted.";
+            return;
+        }
+        if (!network.Start(ByPerson(run.By) ? run.By : Scheduler, range))
+        {
+            step.State = Failed;
+            step.Note = network.Busy ? "A scan was already running." : "No network range is turned on in Network.";
+            return;
+        }
+        lock (onServer)
+        {
+            onServer.Add(run.Id);
+        }
+    }
+
+    private void StartWake(JobRun run)
+    {
+        var computers = run.Clients.Select(clients.Find).OfType<Client>().ToList();
+        lock (onServer)
+        {
+            onServer.Add(run.Id);
+        }
+        _ = Task.Run(() => Wake(run.Id, computers));
+    }
+
+    // Sends the wake-up, at most Waker.Most computers at a time, and puts how it went on the step. It never stops the run:
+    // computers that are on already take the next steps, and the ones that are off take them if they come back in time.
+    private async Task Wake(string runId, List<Client> computers)
+    {
+        string note;
+        try
+        {
+            List<WakeResult> results = [];
+            foreach (var some in computers.Chunk(Waker.Most))
+            {
+                results.AddRange(await waker.Wake(some, CancellationToken.None));
+            }
+            var sent = results.Count(r => r.Problem is null);
+            note = computers.Count == 0 ? "No computers to wake." : $"A wake-up was sent to {sent} of {computers.Count}.";
+            if (results.FirstOrDefault(r => r.Problem is not null) is { } notSent)
+            {
+                note += $" {notSent.Computer}: {notSent.Problem}";
+            }
+        }
+        catch (Exception e)
+        {
+            note = $"The wake-up could not be sent: {e.Message}";
+        }
+        lock (moving)
+        {
+            if (history.Find(runId) is { } run && run.At < run.Steps.Count)
+            {
+                run.Steps[run.At].State = Done;
+                run.Steps[run.At].Note = note;
+                run.Steps[run.At].Finished = Utc;
+            }
+        }
+        Poke();
+    }
+
+    // --- The end of a run ---
+
+    // A step failed: the steps after it don't run.
+    private void StopAfterFailure(JobRun run)
+    {
+        foreach (var step in run.Steps.Where(s => s.State == Waiting))
+        {
+            step.State = Skipped;
+            step.Note = "Not run: a step before it failed.";
+        }
+        run.At = run.Steps.Count;
+        history.Save(run);
+    }
+
+    private void Finish(JobRun run)
+    {
+        var failed = run.Steps.Any(s => s.State == Failed) || run.FailedOn.Count > 0;
+        run.State = failed ? Failed : Done;
+        run.Finished = Utc;
+        run.Problem ??= run.Steps.FirstOrDefault(s => s.State == Failed)?.Note;
+        lives.TryRemove(run.Id, out _);
+        history.Save(run);
+        if (jobs.Find(run.Job) is { } job)
+        {
+            AfterEnd(job, run);
+        }
+    }
+
+    // A failed run is tried again when it has a try left. When it hasn't, the failure goes in the activity log, which sends the alert A job fails if the job says to.
+    private void AfterEnd(Job job, JobRun run)
+    {
+        if (run.State != Failed)
+        {
+            return;
+        }
+        if (run.Try < job.Retry)
+        {
+            run.Again = Utc + RetryAfter;
+            history.Save(run);
+            log.Record(Scheduler, null, "clients", "job.retry", $"The job {job.Name} failed and tries again in {RetryAfter.TotalMinutes:0} minutes", "warning", run.Problem);
+            return;
+        }
+        log.Record(Scheduler, null, "clients", job.Alert ? "job.failed" : "job.problem", $"The job {job.Name} failed", "failed", run.Problem);
+    }
+
+    // The schedule passed over a due time because the run before was still going: kept as a skipped run, so the job's runs show it.
+    private void RecordSkipped(Job job)
+    {
+        history.Add(new JobRun
+        {
+            Id = NewId(),
+            Job = job.Id,
+            By = BySchedule,
+            Started = Utc,
+            Finished = Utc,
+            State = Skipped,
+            Problem = "Not run: the run before it was still going.",
+            Parts = [.. job.Steps],
+            Steps = [.. job.Steps.Select(s => new RunStep { Title = jobs.Title(s), Kind = s.Kind, State = Skipped })],
+        });
+    }
+
+    // Whether a job has a run doing something now: a step on this server, or computers that are online taking its steps. A run that only waits for computers that are off isn't.
+    private bool IsGoing(Job job)
+    {
+        foreach (var run in history.Of(job.Id).Where(r => r.State == Running && r.At < r.Steps.Count))
+        {
+            var onComputers = Jobs.RunsOnComputers(run.Parts[run.At].Kind);
+            if (!onComputers || run.Steps[run.At].Device is null || Progress(run).Doing > 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static string NewId() => Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
+}
+
+/// <summary>Moves jobs on every half minute, and as soon as a computer reports back.</summary>
+public sealed class JobsWorker(JobRunner runner, DeviceJobs devices, ILogger<JobsWorker> log) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stop)
+    {
+        devices.Ended += (_, _) => runner.Poke();
+        while (!stop.IsCancellationRequested)
+        {
+            try
+            {
+                runner.Tick();
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                log.LogWarning(e, "Running jobs failed");
+            }
+            try
+            {
+                await runner.Rest(TimeSpan.FromSeconds(30), stop);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+    }
+}

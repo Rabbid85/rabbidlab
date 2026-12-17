@@ -425,7 +425,7 @@ public sealed class Offboarding(DataFolder folder, TimeProvider clock, Roles rol
                 }
                 jobs.Add(by, DeviceJobs.SignOut, $"Sign out {u}", [DeviceActions.SignOutUser(u)], on, TimeSpan.FromHours(1));
                 log.Record(by, null, "clients", "jobs.signout", $"Signed {u} out of {string.Join(", ", on.Select(c => c.Computer))}", "ok", detail);
-                return Ok(step, $"Signing out of {string.Join(", ", on.Select(c => c.Computer))}. The job is under Devices › Jobs.");
+                return Ok(step, $"Signing out of {string.Join(", ", on.Select(c => c.Computer))}. The job is under Devices › Run history.");
             }
             case "hide":
             {

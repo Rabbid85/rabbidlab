@@ -1,0 +1,297 @@
+namespace RabbidLab.Server;
+
+/// <summary>Automation, Jobs: the jobs and their runs. A job can only do what the person saving it may do by hand, on the computers their roles reach, and saving or running
+/// one takes Confirm it's you, as running anything on computers does.</summary>
+public static class JobsApi
+{
+    public static void MapJobsApi(this WebApplication app)
+    {
+        // Every job, with when it runs next and how its last run went.
+        app.MapGet("/api/jobs", (HttpContext context, Jobs jobs, JobHistory history, JobRunner runner, DeviceGroups groups, TimeProvider clock) =>
+        {
+            if (!Sees(context))
+            {
+                return Access.NotAllowed();
+            }
+            var list = jobs.All().Select(job =>
+            {
+                var (last, going) = history.Latest(job.Id);
+                return new
+                {
+                    id = job.Id,
+                    name = job.Name,
+                    about = job.About,
+                    on = job.On,
+                    steps = job.Steps.Select(s => new { kind = s.Kind, pick = s.Pick, title = jobs.Title(s) }),
+                    group = job.Group,
+                    groupName = job.Group is null ? "All computers" : groups.Find(job.Group)?.Name ?? "(deleted group)",
+                    computers = Jobs.UsesComputers(job) ? jobs.Targets(job).Count : (int?) null,
+                    when = job.When,
+                    at = job.At,
+                    date = job.Date,
+                    day = job.Day,
+                    monthDay = job.MonthDay,
+                    ends = job.Ends,
+                    until = job.Until,
+                    times = job.Times,
+                    runs = job.Runs,
+                    busy = job.Busy,
+                    retry = job.Retry,
+                    offline = job.Offline,
+                    alert = job.Alert,
+                    by = job.By,
+                    made = job.Made,
+                    changed = job.Changed,
+                    next = JobSchedule.NextUtc(job, clock),
+                    last = last is null ? null : Brief(runner, last),
+                    going = going is null ? null : Brief(runner, going),
+                    canChange = MayChange(context, jobs, job),
+                };
+            });
+            return Results.Ok(new { canManage = Access.Can(context, Permissions.JobsManage), seesDevices = DevicesApi.SeesJobs(context), jobs = list });
+        });
+
+        // A job's runs, newest first, each step with how it went.
+        app.MapGet("/api/jobs/{id}/runs", (string id, HttpContext context, Jobs jobs, JobHistory history, JobRunner runner) =>
+        {
+            if (!Sees(context))
+            {
+                return Access.NotAllowed();
+            }
+            if (jobs.Find(id) is null)
+            {
+                return Results.NotFound(new { error = "That job no longer exists." });
+            }
+            return Results.Ok(history.Of(id).Select(run => new
+            {
+                brief = Brief(runner, run),
+                steps = run.Steps.Select(s => new { title = s.Title, kind = s.Kind, state = s.State, note = s.Note, device = s.Device, started = s.Started, finished = s.Finished }),
+            }));
+        });
+
+        // What the New job page offers this person: the steps their roles allow, how long each may take, the groups, and the computers in them.
+        app.MapGet("/api/jobs/catalog", (HttpContext context, DeviceScripts scripts, Workflows workflows, DeviceApps apps, NetworkScan network, DeviceGroups groups, Clients clients) =>
+        {
+            if (!Access.Can(context, Permissions.JobsManage))
+            {
+                return Access.NotAllowed();
+            }
+            var computers = clients.All().Where(c => c.Approved is not null && DeviceGroups.Sees(context, c));
+            return Results.Ok(new
+            {
+                scripts = Access.Can(context, Permissions.ScriptsRun) ? scripts.All().Select(s => new { id = s.Id, name = s.Name, about = s.About, minutes = s.Minutes }) : [],
+                workflows = Access.Can(context, Permissions.Workflows)
+                    ? workflows.All().Select(w => new { id = w.Id, name = w.Name, steps = workflows.StepWords(w), minutes = workflows.Steps(w)?.Sum(s => s.Minutes) ?? 0 }) : [],
+                apps = Access.Can(context, Permissions.SeatsInstalls) ? apps.All().Select(a => new { id = a.Id, name = a.Name, minutes = DeviceApps.Step(a).Minutes }) : [],
+                ranges = Access.Can(context, Permissions.NetworkScan) ? network.Ranges().Select(r => new { id = r.Id, name = r.Name, cidr = r.Cidr, on = r.On }) : [],
+                actions = Access.Can(context, Permissions.SeatsActions),
+                scan = Access.Can(context, Permissions.NetworkScan),
+                // How long each action may run on a computer before it is stopped, in minutes.
+                limits = new
+                {
+                    updates = DeviceActions.InstallUpdates().Minutes,
+                    restart = DeviceActions.Restart().Minutes,
+                    shutdown = DeviceActions.Shutdown().Minutes,
+                    gpupdate = DeviceActions.GpUpdate().Minutes,
+                    message = DeviceActions.Message("-").Minutes,
+                },
+                groups = groups.All().Select(g => new { id = g.Id, name = g.Name, parent = g.Parent }),
+                computers = computers.Select(c => new { id = c.Id, computer = c.Computer, chain = groups.Chain(c), online = clients.IsOnline(c), user = c.User }),
+                server = Environment.MachineName,
+            });
+        });
+
+        // Adds or changes a job. A job that runs once, now, runs as it is saved; Save and run runs any job.
+        app.MapPost("/api/jobs", (JobForm form, HttpContext context, Jobs jobs, JobRunner runner, Confirmations confirm, ActivityLog log) =>
+        {
+            if ((Access.RefuseUnless(context, Permissions.JobsManage) ?? confirm.Refuse(context)) is { } refused)
+            {
+                return refused;
+            }
+            if (!string.IsNullOrEmpty(form.Id) && jobs.Find(form.Id) is { } old && !MayChange(context, jobs, old))
+            {
+                return Forbidden(Above(old));
+            }
+            var asked = new Job { Steps = form.Steps ?? [], Group = string.IsNullOrEmpty(form.Group) ? null : form.Group };
+            if (WhyNot(context, jobs, asked) is { } why)
+            {
+                return Forbidden(why);
+            }
+            var (job, problem) = jobs.Save(form, ActivityLog.Who(context));
+            if (job is null)
+            {
+                return Results.BadRequest(new { error = problem });
+            }
+            var added = string.IsNullOrEmpty(form.Id) ? "Added" : "Changed";
+            var steps = string.Join(", then ", job.Steps.Select(jobs.Title));
+            log.Record(context, "clients", "job.save", $"{added} the job {job.Name}", "ok", $"{steps}. {(job.On ? "Turned on" : "Turned off")}.");
+            if (job.On && (job.When == JobSchedule.Now || form.Run))
+            {
+                var (run, notRun) = runner.RunNow(job, ActivityLog.Who(context));
+                return Results.Ok(new { id = job.Id, run = run?.Id, problem = notRun });
+            }
+            return Results.Ok(new { id = job.Id });
+        });
+
+        app.MapPost("/api/jobs/{id}/run", (string id, HttpContext context, Jobs jobs, JobRunner runner, Confirmations confirm) =>
+        {
+            if ((Access.RefuseUnless(context, Permissions.JobsManage) ?? confirm.Refuse(context)) is { } refused)
+            {
+                return refused;
+            }
+            if (jobs.Find(id) is not { } job)
+            {
+                return Results.NotFound(new { error = "That job no longer exists." });
+            }
+            if (!MayChange(context, jobs, job))
+            {
+                return Forbidden(Above(job));
+            }
+            var (run, problem) = runner.RunNow(job, ActivityLog.Who(context));
+            if (run is null)
+            {
+                return Results.BadRequest(new { error = problem });
+            }
+            return Results.Ok(new { run = run.Id, state = run.State, problem = run.Problem });
+        });
+
+        // Turning a job on takes what running it takes. Turning one off is never held up.
+        app.MapPost("/api/jobs/{id}/on", (string id, JobOnForm form, HttpContext context, Jobs jobs, Confirmations confirm, ActivityLog log) =>
+        {
+            var refused = Access.RefuseUnless(context, Permissions.JobsManage);
+            if (refused is null && form.On)
+            {
+                refused = confirm.Refuse(context);
+            }
+            if (refused is not null)
+            {
+                return refused;
+            }
+            if (form.On && jobs.Find(id) is { } off && !MayChange(context, jobs, off))
+            {
+                return Forbidden(Above(off));
+            }
+            if (jobs.TurnOn(id, form.On) is not { } job)
+            {
+                return Results.NotFound(new { error = "That job no longer exists." });
+            }
+            log.Record(context, "clients", "job.on", $"Turned {(form.On ? "on" : "off")} the job {job.Name}");
+            return Results.Ok();
+        });
+
+        app.MapPost("/api/jobs/delete", (JobIdsForm form, HttpContext context, Jobs jobs, JobHistory history, ActivityLog log) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.JobsManage) is { } refused)
+            {
+                return refused;
+            }
+            var deleted = 0;
+            foreach (var id in (form.Ids ?? []).Distinct())
+            {
+                if (jobs.Delete(id) is { } job)
+                {
+                    history.Forget(id);
+                    log.Record(context, "clients", "job.delete", $"Deleted the job {job.Name}");
+                    deleted++;
+                }
+            }
+            return Results.Ok(new { deleted });
+        });
+    }
+
+    private static bool Sees(HttpContext context) => Access.Can(context, Permissions.JobsView) || Access.Can(context, Permissions.JobsManage);
+
+    private static IResult Forbidden(string error) => Results.Json(new { error }, statusCode: StatusCodes.Status403Forbidden);
+
+    // A run in brief: when, who started it, the step it is on, and how it went on its computers.
+    private static object Brief(JobRunner runner, JobRun run)
+    {
+        var (doing, off) = run.State == JobRunner.Running ? runner.Progress(run) : (0, 0);
+        return new
+        {
+            id = run.Id,
+            by = run.By,
+            started = run.Started,
+            finished = run.Finished,
+            state = run.State,
+            @try = run.Try,
+            of = run.Of,
+            done = DoneOn(run),
+            failed = run.FailedOn.Count,
+            off = run.OffOn.Count,
+            problem = run.Problem,
+            again = run.Again,
+            step = run.At < run.Steps.Count ? run.Steps[run.At].Title : null,
+            at = run.At,
+            steps = run.Steps.Count,
+            doing,
+            waiting = off,
+        };
+    }
+
+    // How many computers a finished run completed on: the ones every step reached. None when it ended before any step went to a computer.
+    private static int DoneOn(JobRun run)
+    {
+        var reachedComputers = run.Steps.Any(s => s.Device is not null);
+        if (run.State == JobRunner.Running || !reachedComputers)
+        {
+            return 0;
+        }
+        return run.Clients.Count;
+    }
+
+    // The permissions a step takes when it is done by hand.
+    private static List<string> Needs(JobPart step, Workflows workflows)
+    {
+        switch (step.Kind)
+        {
+            case Jobs.RunScript:
+                return [Permissions.ScriptsRun];
+            case Jobs.RunWorkflow:
+                var workflow = workflows.Find(step.Pick);
+                return [Permissions.Workflows, .. workflow is null ? [] : DevicesApi.Needs(workflow.Steps)];
+            case Jobs.Install:
+                return [Permissions.SeatsInstalls];
+            case Jobs.Scan:
+                return [Permissions.NetworkScan];
+            default:
+                return [Permissions.SeatsActions];
+        }
+    }
+
+    // Why someone can't make this job, or null when they can: a step their roles don't allow, or computers it runs on where their roles can't do its steps.
+    private static string? WhyNot(HttpContext context, Jobs jobs, Job job)
+    {
+        var workflows = context.RequestServices.GetRequiredService<Workflows>();
+        var needs = job.Steps.SelectMany(s => Needs(s, workflows)).Distinct().ToList();
+        if (needs.Any(p => !Access.Can(context, p)))
+        {
+            return "You do not have permission to run one of these steps, so you cannot add it to a job.";
+        }
+        if (!Jobs.UsesComputers(job))
+        {
+            return null;
+        }
+        // Scanning the network isn't done on a computer, so a group's level doesn't decide it.
+        var (reached, everywhere) = DevicesApi.Works(context, needs.Where(p => p != Permissions.NetworkScan));
+        if (everywhere || jobs.Reaches(job).All(reached.Contains))
+        {
+            return null;
+        }
+        if (job.Group is null)
+        {
+            return "Your roles cannot run these steps on every group of computers. Select a group where they can.";
+        }
+        return "Your roles cannot run these steps on every computer in this group, or a group inside it.";
+    }
+
+    /// <summary>Whether someone may change, run or turn on a job: they could have made it as it is.</summary>
+    private static bool MayChange(HttpContext context, Jobs jobs, Job job) => Access.Can(context, Permissions.JobsManage) && WhyNot(context, jobs, job) is null;
+
+    private static string Above(Job job) =>
+        $"The job {job.Name} does something your roles cannot do, or runs on computers where they cannot. Someone whose roles can may change it, run it or turn it on.";
+}
+
+public sealed record JobOnForm(bool On);
+
+public sealed record JobIdsForm(List<string>? Ids);

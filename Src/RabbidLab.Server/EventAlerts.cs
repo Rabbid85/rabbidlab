@@ -68,6 +68,7 @@ public static class AlertEvents
         new("rl.update", "Rabbid Lab", "An update fails to install", [], [], "warning", Per: "all"),
         new("rl.svc", "Rabbid Lab", "The service account stops working", [], [], "critical", Note: "The server tests the Active Directory service account every 15 minutes.", Per: "all"),
         new("rl.flow", "Rabbid Lab", "A workflow or offboarding stage fails", [], ["object", "hour", "day"], "warning", "Has a workflow or offboarding stage fail", Per: "all"),
+        new("rl.job", "Rabbid Lab", "A job fails", [], ["hour", "day"], "warning", Note: "A job in Automation, Jobs fails, after any tries again. Each job says whether its failures send this.", Per: "all"),
     ];
 
     public static AlertEvent? Get(string? id) => All.FirstOrDefault(e => e.Id == id);
@@ -863,6 +864,7 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
             "panic.on" or "panic.off" => Fact("rl.panic", e.Title, by),
             "settings.idle" or "settings.lock" or "update.settings" or "ad.settings" or "client.settings" or "ad.domain.set" or "account.add-admin" or "ad.readonly.off" => Fact("rl.settings", e.Title, by),
             "workflow.failed" => Fact("rl.flow", e.Title, e.Detail ?? ""),
+            "job.failed" => Fact("rl.job", e.Title, e.Detail ?? ""),
             "ad.service.failed" => Fact("rl.svc", e.Title, e.Detail ?? ""),
             "apps.hand" => Fact("apps.hand", e.Title, e.Detail ?? ""),
             "apps.sync.failed" => Fact("apps.sync", e.Title, e.Detail ?? ""),

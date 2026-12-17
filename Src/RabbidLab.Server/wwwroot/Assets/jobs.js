@@ -1,0 +1,728 @@
+// Jobs (Jobs.cs, JobSchedule.cs, JobRuns.cs), under Automation. #jobs is every job in the app's own list, grouped by what each does first; a row opens the side panel
+// with Edit, Run now, Turn on or off, its steps, its runs and what happens when something goes wrong. #jobs/new and #jobs/<id> are a job's own page: five numbered parts,
+// and at the side the computers it runs on and a run step by step.
+(() => {
+  const R = window.RabbidLab;
+  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge } = R;
+
+  // --- Words ---
+
+  // What a step can do: its group in Add a step, its picture, its name, and what it does.
+  const KINDS = {
+    script: { group: 'Scripts', icon: 'code', name: 'Run a script' },
+    workflow: { group: 'Workflows', icon: 'org', name: 'Run a workflow' },
+    scan: { group: 'Network', icon: 'radar', name: 'Scan the network', about: 'Every range turned on in Network, or one of them. It runs on this server.' },
+    updates: { group: 'Devices', icon: 'updates', name: 'Install Windows updates', about: 'Every missing update, antivirus definitions too. Feature updates and optional drivers stay out. It does not restart.' },
+    restart: { group: 'Devices', icon: 'restart', name: 'Restart', about: 'Whoever is signed in gets 5 minutes’ warning.' },
+    shutdown: { group: 'Devices', icon: 'power', name: 'Shut down', about: 'Whoever is signed in gets 5 minutes’ warning.' },
+    install: { group: 'Devices', icon: 'box', name: 'Install an app', about: 'An app from Installs, for every user of the computer.' },
+    gpupdate: { group: 'Devices', icon: 'policy', name: 'Refresh Group Policy', about: 'gpupdate /force for the computer and everyone signed in.' },
+    message: { group: 'Devices', icon: 'message', name: 'Send a message', about: 'A message on the screen of everyone signed in, for up to an hour.' },
+    wake: { group: 'Devices', icon: 'wake', name: 'Wake computers up', about: 'Wake-on-LAN, from this server or a computer on the same network. Put it before the steps the computers run.' },
+  };
+  const GROUPS = ['Scripts', 'Workflows', 'Network', 'Devices'];
+  const ON_SERVER = ['scan', 'wake'];
+  const onComputers = (kind) => !ON_SERVER.includes(kind);
+  // A job works on computers unless it only scans the network. One with no steps yet shows its computers too.
+  const usesComputers = (job) => !job.steps.length || job.steps.some((s) => s.kind !== 'scan');
+
+  const WHEN = [['now', 'Once, now'], ['once', 'Once, at a set time'], ['m5', 'Every 5 minutes'], ['m15', 'Every 15 minutes'], ['hour', 'Every hour'], ['day', 'Every day'],
+    ['weekdays', 'Every weekday'], ['week', 'Every week'], ['month', 'Every month']];
+  const TIMED = ['once', 'day', 'weekdays', 'week', 'month'];
+  const repeats = (when) => !['now', 'once'].includes(when);
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']; // 0 is Sunday, as the server keeps it
+  const ordinal = (n) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+  const MONTH_DAYS = [...Array.from({ length: 28 }, (_, i) => [String(i + 1), `The ${ordinal(i + 1)}`]), ['last', 'The last day'], ['2tue', 'The second Tuesday']];
+  const ENDS = [['never', 'Never'], ['date', 'On a date'], ['count', 'After a number of runs']];
+  const BUSY = [['skip', 'Skip this run'], ['queue', 'Queue this run after it']];
+  const RETRY = [['0', 'Do not try again'], ['1', 'Try again once, 5 minutes later'], ['3', 'Try again 3 times, 5 minutes apart']];
+  const OFFLINE = [['wait', 'Run it when it comes back online'], ['skip', 'Skip it this time']];
+  const ALERT = [['yes', 'Send the alert “A job fails”'], ['no', 'Send no alert']];
+  const wordOf = (list, key) => list.find(([k]) => k === String(key))?.[1] || '';
+
+  const timeOf = (hhmm) => {
+    const [h, m] = (hhmm || '00:00').split(':').map(Number);
+    return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  };
+  const dateOf = (ymd) => (ymd ? new Date(`${ymd}T12:00`).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '');
+
+  // When a job runs, in words: Every Sunday at 3:00 AM, until Jan 31.
+  const whenWords = (j) => {
+    const at = timeOf(j.at);
+    const words = {
+      now: 'Once, as it was saved', once: `Once, ${dateOf(j.date)} at ${at}`, m5: 'Every 5 minutes', m15: 'Every 15 minutes', hour: 'Every hour',
+      day: `Every day at ${at}`, weekdays: `Every weekday at ${at}`, week: `Every ${DAYS[j.day]} at ${at}`,
+      month: `Every month, on ${wordOf(MONTH_DAYS, j.monthDay).toLowerCase()}, at ${at}`,
+    }[j.when] || '';
+    if (!repeats(j.when) || j.ends === 'never') return words;
+    return j.ends === 'date' ? `${words}, until ${dateOf(j.until)}` : `${words}, ${count(j.times, 'time')}`;
+  };
+  const stepsWords = (j) => j.steps.map((s) => s.title).join(' → ');
+
+  // A time to come, from now: In 22 minutes, Today, 2:00 PM, Tomorrow, Sunday, or the date.
+  const nextWords = (iso) => {
+    const at = new Date(iso);
+    const minutes = Math.round((at - Date.now()) / 60000);
+    if (minutes < 1) return 'Now';
+    if (minutes < 60) return `In ${count(minutes, 'minute')}`;
+    const days = Math.round((new Date(at).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
+    const time = R.clock(iso);
+    if (days === 0) return `Today, ${time}`;
+    if (days === 1) return `Tomorrow, ${time}`;
+    if (days < 7) return `${DAYS[at.getDay()]}, ${time}`;
+    return `${at.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`;
+  };
+  // A time gone: Today, 2:00 AM, Yesterday, or the date.
+  const pastWords = (iso) => {
+    const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86400000);
+    const time = R.clock(iso);
+    if (days === 0) return `Today, ${time}`;
+    if (days === 1) return `Yesterday, ${time}`;
+    return `${new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`;
+  };
+
+  // --- What the page has read ---
+
+  let data = null; // /api/jobs
+  let catalog = null; // /api/jobs/catalog, for a job's own page
+  let runsOf = { job: '', runs: null }; // /api/jobs/<id>/runs, for the job open in the side panel
+  let editing = null; // the job on its own page: { job, named (a name was typed), adding (Add a step's list is open), was (its name before) }
+  let openNext = ''; // a job just saved: its side panel opens once the list has it
+  const picked = new Set();
+  const runShown = new Map(); // a run in the side panel opened or closed by hand, so a redraw keeps it that way. The newest is open until it is closed.
+  const onPage = () => R.where()[0] === 'jobs';
+  const jobOf = (id) => data?.jobs.find((j) => j.id === id);
+  const may = () => !!data?.canManage;
+
+  // How a job is doing now: [word, badge tone].
+  const statusOf = (j) => {
+    if (!j.on) return ['Off', 'grey'];
+    if (j.going) return j.going.doing || !j.going.waiting ? ['Running', 'amber jb-running'] : ['Waiting', 'amber'];
+    if (!j.next) return ['Finished', 'grey'];
+    return ['On', 'green'];
+  };
+  const resultOf = (j) => (j.going ? 'Running' : !j.last ? 'Never run' : j.last.state === 'failed' ? 'Failed' : 'Done');
+  const REPEATS = { now: 'Once', once: 'Once', m5: 'Every few minutes', m15: 'Every few minutes', hour: 'Every hour', day: 'Every day', weekdays: 'Every day', week: 'Every week', month: 'Every month' };
+  const whereWords = (j) => (j.computers === null ? `${catalog?.server || 'This server'}, this server` : `${j.groupName} (${j.computers})`);
+
+  // A run as a small bar and a few words. A run on computers counts them; one on this server only says how it went.
+  const bar = (value, max, cls = '') => `<meter class="jb-bar${cls}" min="0" max="${max}" value="${value}"></meter>`;
+  const runCell = (j) => {
+    if (j.going) {
+      const g = j.going;
+      const words = g.waiting && !g.doing ? `Waiting for ${count(g.waiting, 'computer')} to connect` : `Running: ${g.step || 'starting'}`;
+      return `<span class="jb-res">${bar(g.at, g.steps, ' run')}<span class="ell">${esc(words)}</span></span>`;
+    }
+    const last = j.last;
+    if (!last) return '<span class="muted">Never run</span>';
+    const failed = last.state === 'failed';
+    let tally = 'Done';
+    if (last.failed) tally = `${last.failed} failed`;
+    else if (failed) tally = 'Failed';
+    else if (last.of) tally = `${last.done} of ${last.of}`;
+    const value = last.of ? last.done : failed ? 0 : 1;
+    return `<span class="jb-res${failed ? ' bad' : ''}"${last.problem ? ` data-tip="${esc(last.problem)}"` : ''}>${bar(value, last.of || 1, failed ? ' bad' : '')}`
+      + `<span class="ell">${esc(`${pastWords(last.finished || last.started)} · ${tally}`)}</span></span>`;
+  };
+
+  // --- The list ---
+
+  const tick = (j) => `<label class="tk"><input type="checkbox" data-jb-tick="${esc(j.id)}" aria-label="Select ${esc(j.name)}"${picked.has(j.id) ? ' checked' : ''}></label>`;
+  const grid = R.grid({
+    el: $('jb-table'), key: 'jobs', sort: { key: 'next', dir: 1 }, group: { on: true, keys: ['kind'] },
+    lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-jb-tick-all aria-label="Select all"></label>', cell: tick },
+    cols: [
+      { key: 'name', label: 'Name', w: 220, fixed: true, get: (j) => j.name,
+        cell: (j) => `<div class="who"><span class="pic">${svg(KINDS[j.steps[0]?.kind]?.icon || 'history')}</span><b class="ell">${esc(j.name)}</b></div>` },
+      { key: 'kind', label: 'What it does first', w: 150, get: (j) => KINDS[j.steps[0]?.kind]?.group || '' },
+      { key: 'steps', label: 'What it does', w: 220, on: true, get: (j) => stepsWords(j), cell: (j) => `<span class="ell">${esc(stepsWords(j))}</span>` },
+      { key: 'where', label: 'Runs on', w: 160, on: true, get: (j) => whereWords(j) },
+      { key: 'when', label: 'When', w: 190, on: true, get: (j) => whenWords(j), cell: (j) => `<span class="ell">${esc(whenWords(j))}</span>` },
+      { key: 'repeats', label: 'Repeats', w: 140, get: (j) => REPEATS[j.when] || '' },
+      { key: 'next', label: 'Next run', w: 150, on: true, get: (j) => (j.on && j.next ? new Date(j.next).getTime() : Number.MAX_SAFE_INTEGER),
+        text: (j) => (!j.on ? 'Turned off' : j.next ? nextWords(j.next) : 'None'), cell: (j) => (!j.on ? '<span class="muted">Turned off</span>' : j.next ? `<span class="ell">${esc(nextWords(j.next))}</span>` : '<span class="muted">None</span>') },
+      { key: 'last', label: 'Last run', w: 220, on: true, get: (j) => (j.last ? new Date(j.last.started).getTime() : 0), text: (j) => (j.last ? pastWords(j.last.started) : 'Never run'), cell: runCell },
+      { key: 'result', label: 'Result', w: 110, get: resultOf },
+      { key: 'status', label: 'Status', w: 110, on: true, get: (j) => statusOf(j)[0], cell: (j) => badge(...statusOf(j)) },
+      { key: 'alert', label: 'When it fails', w: 170, get: (j) => (j.alert ? 'Sends an alert' : 'No alert') },
+      { key: 'by', label: 'Changed by', w: 130, get: (j) => j.by || '' },
+    ],
+    row: (j) => ` data-jb-row="${esc(j.id)}" tabindex="0"`,
+    rowClass: (j) => `${picked.has(j.id) ? 'picked' : ''}${panel.shows('job', j.id) ? ' dw-on' : ''}${j.on ? '' : ' off'}`,
+    empty: () => (!data ? 'Could not load the list.' : data.jobs.length ? 'No jobs match.' : may() ? 'No jobs yet. Select New job to make one.' : 'No jobs yet.'),
+    loading: () => !data, redraw: () => draw(),
+  });
+  const filter = R.filter.bar({ el: $('jb-fbar'), store: 'rabbidlab.jobs', key: 'jobs', grid: () => grid, noun: 'jobs', rows: () => data?.jobs || [],
+    find: (j) => [j.name, stepsWords(j), whereWords(j), whenWords(j)], redraw: () => draw() });
+
+  const drawHero = () => {
+    if (!data) return;
+    const jobs = data.jobs;
+    const failed = jobs.filter((j) => j.on && j.last?.state === 'failed').length;
+    const soonest = jobs.filter((j) => j.on && j.next).sort((a, b) => new Date(a.next) - new Date(b.next))[0];
+    let state = 'No jobs yet.';
+    if (failed) state = `${count(failed, 'job')} failed ${failed === 1 ? 'its' : 'their'} last run.`;
+    else if (soonest) state = `Next: ${soonest.name}, ${nextWords(soonest.next).toLowerCase()}.`;
+    else if (jobs.length) state = 'Nothing is due.';
+    $('jb-state').textContent = state;
+    $('jb-n-all').textContent = jobs.length;
+    $('jb-n-running').textContent = jobs.filter((j) => j.going && statusOf(j)[0] === 'Running').length;
+    $('jb-n-failed').textContent = failed;
+    $('jb-n-off').textContent = jobs.filter((j) => !j.on).length;
+    $('rail-jobs').textContent = jobs.length || '';
+  };
+  const drawTicks = () => {
+    R.grid.ticks($('jb-table'), 'jbTick', picked);
+    $('jb-act').disabled = !picked.size;
+    $('jb-act').dataset.tip = picked.size ? '' : 'Select jobs first';
+    $('jb-act').querySelector('.cnt').hidden = !picked.size;
+    $('jb-act').querySelector('.cnt').textContent = picked.size;
+    grid.recount();
+  };
+  const draw = () => {
+    drawHero();
+    if (!onPage() || editing) return;
+    [...picked].forEach((id) => { if (!jobOf(id)) picked.delete(id); });
+    $('jb-new').hidden = !may();
+    $('jb-act').hidden = !may();
+    filter.draw();
+    grid.tools($('jb-tools'), $('jb-rows'));
+    grid.draw((data?.jobs || []).filter(filter.test()));
+    drawTicks();
+    if (panel.is('job')) {
+      const j = jobOf(panel.key);
+      if (j) openJob(j, true);
+      else panel.close();
+    }
+  };
+
+  // --- Reading ---
+
+  const read = async () => {
+    const d = await get('/api/jobs');
+    const open = panel.is('job') ? panel.key : '';
+    const runs = open && d.jobs.some((j) => j.id === open) ? await get(`/api/jobs/${open}/runs`) : null;
+    return { d, runs: { job: open, runs } };
+  };
+  const take = (got) => {
+    data = got.d;
+    runsOf = got.runs;
+    R.say('jb-problem', '');
+    draw();
+    const saved = openNext && jobOf(openNext);
+    if (saved && onPage() && !editing) {
+      openNext = '';
+      showJob(saved);
+    }
+  };
+  const load = async () => {
+    try {
+      take(await read());
+    } catch (e) {
+      R.say('jb-problem', e.message);
+      if (!data) { data = { jobs: [], canManage: false, seesDevices: false }; draw(); }
+    }
+  };
+  // While the list is open: often while a job runs, so its progress shows; less often when nothing does.
+  R.live({ page: () => onPage() && !editing, every: () => (data?.jobs.some((j) => j.going) ? 4000 : 15000), read, now: () => ({ d: data, runs: runsOf }), draw: take,
+    areas: () => [$('jb-table')] });
+
+  // --- The side panel ---
+
+  const stepLine = (s) => `<li>${svg(KINDS[s.kind]?.icon || 'history')}<span>${esc(s.title)}</span></li>`;
+  const STEP_STATE = { done: ['online', 'Done'], failed: ['bad', 'Failed'], running: ['run', 'Running'], waiting: ['offline', 'Not started'], skipped: ['offline', 'Not run'] };
+  const runOf = (r, i) => {
+    const b = r.brief;
+    const who = b.by === 'Schedule' ? 'by the schedule' : b.by === 'Try again' ? `tried again (try ${b.try + 1})` : `by ${b.by}`;
+    const tally = b.state === 'running' ? 'Running' : b.state === 'skipped' ? 'Skipped' : b.of ? `${b.done} of ${b.of}${b.failed ? `, ${b.failed} failed` : ''}${b.off ? `, ${b.off} off` : ''}` : b.state === 'failed' ? 'Failed' : 'Done';
+    const tone = b.state === 'failed' ? ' bad' : b.state === 'running' ? ' run' : '';
+    const steps = r.steps.map((s) => {
+      const [cls, word] = STEP_STATE[s.state] || STEP_STATE.waiting;
+      return `<li><span class="state ${cls}">${esc(word)}</span><span class="two"><b>${esc(s.title)}</b>${s.note ? `<small>${esc(s.note)}</small>` : ''}</span>`
+        + `${s.device && data.seesDevices ? `<button type="button" class="small" data-jb-device="${esc(s.device)}">Each computer</button>` : ''}</li>`;
+    }).join('');
+    return `<details class="jb-run" data-jb-runid="${esc(b.id)}"${runShown.get(b.id) ?? i === 0 ? ' open' : ''}><summary><b>${esc(pastWords(b.started))}</b>`
+      + `${bar(b.of ? b.done : b.state === 'done' ? 1 : 0, b.of || 1, tone)}<span>${esc(tally)}</span><small>${esc(who)}</small></summary>`
+      + `${b.problem && b.state !== 'skipped' ? `<p class="jb-why">${svg('alert')}${esc(b.problem)}</p>` : b.state === 'skipped' ? `<p class="dw-how">${esc(b.problem || '')}</p>` : ''}`
+      + `${b.again ? `<p class="dw-how">It is tried again ${esc(nextWords(b.again).toLowerCase())}.</p>` : ''}<ol class="jb-rsteps">${steps}</ol></details>`;
+  };
+  const openJob = (j, again = false) => {
+    const scroll = panel.body.scrollTop;
+    const [status, tone] = statusOf(j);
+    const runs = runsOf.job === j.id ? runsOf.runs : null;
+    const acts = !may() ? ''
+      : `<div class="dw-bar">${R.editButton('data-jb-edit', j.canChange ? '' : 'Your roles cannot do every step of this job on every computer it runs on.')}`
+        + (j.canChange ? qa('data-jb-runnow', 'play', 'Run now') + qa('data-jb-on', 'power', j.on ? 'Turn off' : 'Turn on') : '') + '</div>';
+    const wrong = [
+      repeats(j.when) && ['If it is still running when it is due again', wordOf(BUSY, j.busy)],
+      ['If a run fails', wordOf(RETRY, j.retry)],
+      j.computers !== null && ['If a computer is off', wordOf(OFFLINE, j.offline)],
+      ['When a run fails', wordOf(ALERT, j.alert ? 'yes' : 'no')],
+    ].filter(Boolean);
+    panel.body.innerHTML = head(KINDS[j.steps[0]?.kind]?.icon || 'history', j.name, whenWords(j)) + acts
+      + (j.about ? `<p class="dw-how">${esc(j.about)}</p>` : '')
+      + strip([['Runs on', esc(whereWords(j))], ['When', esc(whenWords(j))], ['Next run', esc(!j.on ? 'Turned off' : j.next ? nextWords(j.next) : 'None')], ['Status', badge(status, tone)]])
+      + section('What it does', `<ol class="jb-plist">${j.steps.map(stepLine).join('')}</ol>`)
+      + section(`Runs <small>${runs ? runs.length : ''}</small>`, runs === null ? '<div data-jb-skel></div>'
+        : runs.length ? `<div class="jb-runs">${runs.map(runOf).join('')}</div><p class="dw-how">The newest 100 runs are kept, for up to 90 days.</p>` : none('Not run yet.'))
+      + section('If something goes wrong', `<dl class="jb-dl">${wrong.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`)
+      + `<p class="dw-how">${esc(`Saved by ${j.by || 'someone'} ${R.when(j.changed)}. It runs with what their roles allowed then.`)}</p>`;
+    if (runs === null) R.skeleton(panel.body.querySelector('[data-jb-skel]'), 'rows', 3);
+    if (again) panel.body.scrollTop = scroll;
+    else panel.open('job', j.id);
+    document.querySelectorAll('#jb-table [data-jb-row]').forEach((el) => el.classList.toggle('dw-on', panel.shows('job', el.dataset.jbRow)));
+  };
+  const showJob = async (j) => {
+    if (runsOf.job !== j.id) runsOf = { job: j.id, runs: null };
+    openJob(j);
+    try {
+      runsOf = { job: j.id, runs: await get(`/api/jobs/${j.id}/runs`) };
+      if (panel.shows('job', j.id)) openJob(j, true);
+    } catch (e) {
+      oops(e);
+    }
+  };
+  panel.body.addEventListener('toggle', (e) => {
+    const run = e.target.closest?.('[data-jb-runid]');
+    if (!run) return;
+    runShown.set(run.dataset.jbRunid, run.open);
+  }, true);
+  panel.body.addEventListener('click', (e) => {
+    if (!panel.is('job')) return;
+    const j = jobOf(panel.key);
+    if (!j) return;
+    if (e.target.closest('[data-jb-edit]')) location.hash = `#jobs/${j.id}`;
+    else if (e.target.closest('[data-jb-runnow]')) runNow([j]);
+    else if (e.target.closest('[data-jb-on]')) turnOn([j], !j.on);
+    else if (e.target.closest('[data-jb-device]')) R.devices.openJob(e.target.closest('[data-jb-device]').dataset.jbDevice);
+  });
+
+  // --- Doing things to jobs ---
+
+  const runNow = async (jobs) => {
+    for (const j of jobs) {
+      try {
+        const r = await send(`/api/jobs/${j.id}/run`, {});
+        if (r.state === 'failed') toast(`${j.name} did not run.`, r.problem || '', { tone: 'warn' });
+        else toast(`${j.name} started.`, `${stepsWords(j)}, on ${whereWords(j)}.`);
+      } catch (e) {
+        oops(e);
+      }
+    }
+    await load();
+  };
+  const turnOn = async (jobs, on) => {
+    try {
+      for (const j of jobs) await send(`/api/jobs/${j.id}/on`, { on });
+      const who = jobs.length === 1 ? jobs[0].name : count(jobs.length, 'job');
+      toast(`${who} turned ${on ? 'on' : 'off'}.`, on ? 'It runs on its schedule again.' : 'It keeps its settings and does not run.');
+    } catch (e) {
+      oops(e);
+    }
+    await load();
+  };
+  // A copy starts turned off, so it runs only once someone turns it on.
+  const copy = async (jobs) => {
+    try {
+      for (const j of jobs) {
+        let name = `${j.name} (copy)`;
+        for (let n = 2; data.jobs.some((x) => x.name.toLowerCase() === name.toLowerCase()); n++) name = `${j.name} (copy ${n})`;
+        await send('/api/jobs', { ...formOf(j), id: null, name: name.slice(0, 80), on: false });
+      }
+      toast(jobs.length === 1 ? `${jobs[0].name} copied.` : `${count(jobs.length, 'job')} copied.`, 'The copy is turned off until you turn it on.');
+    } catch (e) {
+      oops(e);
+    }
+    picked.clear();
+    await load();
+  };
+  const remove = (jobs) => {
+    const who = jobs.length === 1 ? jobs[0].name : count(jobs.length, 'job');
+    sure(`Delete ${who}?`, 'A run under way finishes. Their runs stay in the activity log and in Devices, Run history.', 'Delete', async () => {
+      try {
+        await send('/api/jobs/delete', { ids: jobs.map((j) => j.id) });
+        if (jobs.some((j) => panel.shows('job', j.id))) panel.close();
+        toast(`${who} deleted.`, 'Their runs stay in the activity log.');
+      } catch (e) {
+        oops(e);
+      }
+      picked.clear();
+      await load();
+    });
+  };
+
+  $('jb-table').addEventListener('click', (e) => {
+    const ticked = R.grid.tick(e, $('jb-table'), 'jbTick', picked);
+    if (ticked !== null) {
+      if (ticked) drawTicks();
+      return;
+    }
+    if (e.target.closest('input, button, a')) return;
+    const row = e.target.closest('[data-jb-row]');
+    if (!row) return;
+    if (panel.shows('job', row.dataset.jbRow)) panel.close();
+    else if (jobOf(row.dataset.jbRow)) showJob(jobOf(row.dataset.jbRow));
+  });
+  $('jb-table').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-jb-row]')) e.target.click(); });
+  $('jb-act').addEventListener('click', () => {
+    const jobs = () => (data?.jobs || []).filter((j) => picked.has(j.id));
+    const mine = jobs().filter((j) => j.canChange);
+    R.actions.open($('jb-act'), {
+      items: [{ act: 'run', label: 'Run now', hint: String(mine.length), disabled: !mine.length }, { act: 'edit', label: 'Edit', disabled: jobs().length !== 1 || !mine.length },
+        { act: 'copy', label: 'Copy' }, { act: 'on', label: 'Turn on', disabled: !mine.some((j) => !j.on) }, { act: 'off', label: 'Turn off', disabled: !jobs().some((j) => j.on) },
+        '-', { act: 'delete', label: 'Delete…', hint: String(jobs().length), danger: true }],
+      pick: (act) => {
+        if (act === 'run') runNow(mine);
+        else if (act === 'edit') location.hash = `#jobs/${jobs()[0].id}`;
+        else if (act === 'copy') copy(jobs());
+        else if (act === 'on') turnOn(mine.filter((j) => !j.on), true);
+        else if (act === 'off') turnOn(jobs().filter((j) => j.on), false);
+        else remove(jobs());
+      },
+    });
+  });
+  $('jb-new').addEventListener('click', () => { location.hash = '#jobs/new'; });
+
+  // --- A job's own page ---
+
+  const today = () => new Date();
+  const inDays = (n) => R.ymd(new Date(Date.now() + n * 86400000));
+  // A job as the page sends it.
+  const formOf = (j) => ({
+    id: j.id || null, name: j.name, about: j.about || '', on: j.on, steps: j.steps.map((s) => ({ kind: s.kind, pick: s.pick ?? null })), group: j.group,
+    when: j.when, at: j.at, date: j.date, day: j.day, monthDay: j.monthDay, ends: j.ends, until: j.until, times: j.times, busy: j.busy, retry: j.retry, offline: j.offline, alert: j.alert,
+  });
+  const blank = () => {
+    const ws = catalog.groups.find((g) => g.id === 'workstations');
+    return { id: null, name: '', about: '', on: true, steps: [], group: ws ? ws.id : null, when: 'day', at: '02:00', date: inDays(1), day: 0, monthDay: '1',
+      ends: 'never', until: inDays(30), times: 10, busy: 'skip', retry: 0, offline: 'wait', alert: true };
+  };
+
+  // What the steps are called, from what the catalogue says.
+  const pickName = (s) => {
+    if (s.kind === 'script') return catalog.scripts.find((x) => x.id === s.pick)?.name || '(deleted script)';
+    if (s.kind === 'workflow') return `Workflow: ${catalog.workflows.find((x) => x.id === s.pick)?.name || '(deleted workflow)'}`;
+    if (s.kind === 'install') return `Install ${catalog.apps.find((x) => x.id === s.pick)?.name || '(deleted app)'}`;
+    if (s.kind === 'restart') return s.pick === 'always' ? 'Restart' : 'Restart if a restart is pending';
+    if (s.kind === 'scan') return s.pick ? `Scan ${catalog.ranges.find((r) => r.id === s.pick)?.name || '(deleted range)'}` : 'Scan the network';
+    return KINDS[s.kind].name;
+  };
+  const autoName = (job) => job.steps.map((s, i) => (i ? pickName(s).charAt(0).toLowerCase() + pickName(s).slice(1) : pickName(s))).join(', then ');
+
+  // Everything Add a step offers this person, one line each: each script, workflow and range its own line.
+  const offers = () => {
+    const c = catalog;
+    const lines = [];
+    c.scripts.forEach((s) => lines.push({ group: 'Scripts', icon: 'code', name: s.name, about: s.about || 'A script from the library, on each computer.', step: { kind: 'script', pick: s.id } }));
+    c.workflows.forEach((w) => lines.push({ group: 'Workflows', icon: 'org', name: w.name, about: w.steps.join(', then '), step: { kind: 'workflow', pick: w.id } }));
+    if (c.scan) {
+      lines.push({ group: 'Network', icon: 'radar', name: 'Scan the network', about: 'Every range turned on in Network. It runs on this server.', step: { kind: 'scan', pick: null } });
+      c.ranges.forEach((r) => lines.push({ group: 'Network', icon: 'radar', name: `Scan ${r.name}`, about: `${r.cidr}${r.on ? '' : ', turned off in Network'}.`, step: { kind: 'scan', pick: r.id } }));
+    }
+    if (c.actions) ['updates', 'restart', 'shutdown', 'gpupdate', 'message', 'wake'].forEach((k) => lines.push({ group: 'Devices', icon: KINDS[k].icon, name: KINDS[k].name, about: KINDS[k].about, step: { kind: k, pick: null } }));
+    if (c.apps.length) lines.push({ group: 'Devices', icon: 'box', name: KINDS.install.name, about: KINDS.install.about, step: { kind: 'install', pick: null } });
+    return lines;
+  };
+  const sameStep = (a, b) => a.kind === b.kind && (['script', 'workflow', 'scan'].includes(a.kind) ? (a.pick ?? null) === (b.pick ?? null) : true);
+  const offerList = (text) => {
+    const t = text.trim().toLowerCase();
+    const all = offers().filter((o) => `${o.name} ${o.about} ${o.group}`.toLowerCase().includes(t));
+    const html = GROUPS.map((g) => {
+      const mine = all.filter((o) => o.group === g);
+      if (!mine.length) return '';
+      return `<p class="jb-cg">${g}<small>${mine.length}</small></p>` + mine.map((o) => {
+        const inJob = editing.job.steps.some((s) => sameStep(s, o.step));
+        return `<button type="button" class="jb-ci${inJob ? ' in' : ''}" data-jb-add="${esc(JSON.stringify(o.step))}">${svg(o.icon)}<span><b>${esc(o.name)}</b><small>${esc(o.about)}</small></span>`
+          + `${inJob ? svg('check', 'jb-cck') : '<i></i>'}</button>`;
+      }).join('');
+    }).join('');
+    return html || `<p class="jb-cnone">${esc(offers().length ? 'Nothing matches. Try a script’s name, “restart” or “scan”.' : 'Your roles do not allow any step a job can do.')}</p>`;
+  };
+
+  const options = (list, now) => list.map(([k, label]) => `<option value="${esc(k)}"${String(k) === String(now) ? ' selected' : ''}>${esc(label)}</option>`).join('');
+  const choice = (field, list, now, label) => `<select data-jb-f="${field}" aria-label="${esc(label)}">${options(list, now)}</select>`;
+
+  // A step's row: its number, picture and name, what it works with, and Move up, Move down and Remove.
+  const stepRow = (s, i, all) => {
+    const c = catalog;
+    let what = `<span class="muted ell">${esc(KINDS[s.kind].about || '')}</span>`;
+    if (s.kind === 'script') what = choice(`pick.${i}`, c.scripts.map((x) => [x.id, x.name]), s.pick, 'Script');
+    if (s.kind === 'workflow') what = choice(`pick.${i}`, c.workflows.map((x) => [x.id, x.name]), s.pick, 'Workflow');
+    if (s.kind === 'install') what = choice(`pick.${i}`, c.apps.map((x) => [x.id, x.name]), s.pick, 'App');
+    if (s.kind === 'restart') what = choice(`pick.${i}`, [['pending', 'Only if a restart is pending'], ['always', 'Always']], s.pick || 'pending', 'Restart');
+    if (s.kind === 'scan') what = choice(`pick.${i}`, [['', 'Every range turned on'], ...c.ranges.map((r) => [r.id, `${r.name} (${r.cidr})`])], s.pick || '', 'Range');
+    if (s.kind === 'message') what = `<input data-jb-f="pick.${i}" value="${esc(s.pick || '')}" maxlength="250" placeholder="What everyone signed in sees" aria-label="Message">`;
+    return `<li class="jb-step"><span class="jb-n">${i + 1}</span><span class="jb-sic">${svg(KINDS[s.kind].icon)}</span><div class="jb-sb"><b>${esc(KINDS[s.kind].name)}</b>${what}</div>`
+      + `<span class="jb-mv"><button type="button" data-jb-up="${i}" aria-label="Move up" data-tip="Move up"${i ? '' : ' disabled'}>${svg('arrow-up')}</button>`
+      + `<button type="button" data-jb-down="${i}" aria-label="Move down" data-tip="Move down"${i < all.length - 1 ? '' : ' disabled'}>${svg('arrow-down')}</button></span>`
+      + `<button type="button" class="icon" data-jb-remove="${i}" aria-label="Remove step ${i + 1}" data-tip="Remove">${svg('x')}</button></li>`;
+  };
+
+  // The computers in a group and the groups inside it, or every computer.
+  const computersOf = (group) => catalog.computers.filter((c) => !group || c.chain.includes(group));
+  const groupOptions = () => {
+    const depth = (g) => { let n = 0; for (let p = g.parent; p; p = catalog.groups.find((x) => x.id === p)?.parent) n++; return n; };
+    return [['', `All computers (${computersOf(null).length})`], ...catalog.groups.map((g) => [g.id, `${'   '.repeat(depth(g))}${g.name} (${computersOf(g.id).length})`])];
+  };
+
+  // The next times, worked out here the way the server does (JobSchedule.Next), from this browser's clock.
+  const nextTimes = (job, n = 3) => {
+    const [h, m] = (job.at || '00:00').split(':').map(Number);
+    const out = [];
+    const now = today();
+    if (['m5', 'm15', 'hour'].includes(job.when)) {
+      const every = { m5: 5, m15: 15, hour: 60 }[job.when];
+      const start = new Date(now);
+      start.setSeconds(0, 0);
+      start.setMinutes(Math.floor((start.getHours() * 60 + start.getMinutes()) / every + 1) * every - start.getHours() * 60);
+      for (let i = 0; i < n; i++) out.push(new Date(start.getTime() + i * every * 60000));
+    } else if (job.when === 'once') {
+      const at = new Date(`${job.date}T${job.at}`);
+      if (at > now) out.push(at);
+    } else if (TIMED.includes(job.when)) {
+      for (let i = 0; out.length < n && i < 400; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, h, m);
+        const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+        const fits = job.when === 'day' || (job.when === 'weekdays' && d.getDay() > 0 && d.getDay() < 6) || (job.when === 'week' && d.getDay() === Number(job.day))
+          || (job.when === 'month' && (job.monthDay === 'last' ? d.getDate() === last : job.monthDay === '2tue' ? d.getDay() === 2 && d.getDate() >= 8 && d.getDate() <= 14 : d.getDate() === Number(job.monthDay)));
+        if (fits && d > now) out.push(d);
+      }
+    }
+    if (job.ends === 'date' && repeats(job.when)) return out.filter((d) => R.ymd(d) <= job.until);
+    if (job.ends === 'count' && repeats(job.when)) return out.slice(0, Math.max(0, Number(job.times) || 0));
+    return out;
+  };
+  const shortTime = (d) => d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+  // When it runs, as boxes inside a sentence: [Every week] on [Sunday] at [3:00 AM], and it ends [Never].
+  const whenPart = (job) => {
+    const time = `<input type="time" data-jb-f="at" value="${esc(job.at)}" aria-label="Time">`;
+    const parts = [choice('when', WHEN, job.when, 'When it runs')];
+    if (job.when === 'once') parts.push('on', `<input type="date" data-jb-f="date" value="${esc(job.date)}" min="${R.ymd(today())}" aria-label="Day">`, 'at', time);
+    if (['day', 'weekdays'].includes(job.when)) parts.push('at', time);
+    if (job.when === 'week') parts.push('on', choice('day', DAYS.map((d, i) => [String(i), d]), job.day, 'Day of the week'), 'at', time);
+    if (job.when === 'month') parts.push('on', choice('monthDay', MONTH_DAYS, job.monthDay, 'Day of the month'), 'at', time);
+    if (repeats(job.when)) {
+      parts.push('and it ends', choice('ends', ENDS, job.ends, 'When it stops'));
+      if (job.ends === 'date') parts.push(`<input type="date" data-jb-f="until" value="${esc(job.until)}" min="${R.ymd(today())}" aria-label="Last day">`);
+      if (job.ends === 'count') parts.push(`<input type="number" data-jb-f="times" value="${esc(job.times)}" min="1" max="9999" class="jb-times" aria-label="Runs">`, 'runs');
+    }
+    const next = nextTimes(job);
+    const runs = job.when === 'now' ? '<span>Runs</span><b>As soon as it is saved</b>'
+      : next.length ? `<span>Next runs</span>${next.map((d) => `<b>${esc(shortTime(d))}</b>`).join('')}` : '<span>Runs</span><b>Not again: pick a time to come</b>';
+    return `<div class="jb-sentence">${parts.map((p) => (p.startsWith('<') ? p : `<span>${p}</span>`)).join('')}</div><div class="jb-next">${runs}</div>`;
+  };
+  const wherePart = (job) => (usesComputers(job) ? choice('group', groupOptions(), job.group || '', 'Runs on')
+    : `<p class="jb-fixed">${svg('server')}${esc(`${catalog.server}, this server`)}</p>`);
+  const wrongPart = (job) => {
+    const row = (label, control) => `<div class="jb-wr"><span>${label}</span>${control}</div>`;
+    return (repeats(job.when) ? row('If it is still running when it is due again', choice('busy', BUSY, job.busy, 'Still running')) : '')
+      + row('If a run fails', choice('retry', RETRY, job.retry, 'A run fails'))
+      + (usesComputers(job) ? row('If a computer is off', choice('offline', OFFLINE, job.offline, 'A computer is off')) : '')
+      + row('When a run fails', choice('alert', ALERT, job.alert ? 'yes' : 'no', 'Alert'));
+  };
+
+  // At the side: the computers it runs on, who is signed in, and a run step by step with how long each step may take.
+  const whoCard = (job) => {
+    if (!usesComputers(job)) return `<p class="jb-wsum"><b>${esc(`${catalog.server}, this server`)}</b><span>Online</span></p>`;
+    const list = computersOf(job.group);
+    const off = list.filter((c) => !c.online);
+    const signedIn = list.filter((c) => c.online && c.user);
+    const stops = job.steps.some((s) => s.kind === 'restart' || s.kind === 'shutdown');
+    const rows = list.slice(0, 7).map((c) => `<div class="jb-pc"><i class="${c.online ? 'on' : 'off'}"></i><b class="ell">${esc(c.computer)}</b>`
+      + `<span class="ell">${esc(!c.online ? 'Off' : c.user ? `${c.user} is signed in` : 'Online')}</span></div>`).join('');
+    return `<p class="jb-wsum"><b>${esc(count(list.length, 'computer'))}</b><span>${list.length - off.length} online · ${off.length} off</span></p>`
+      + (list.length ? `<div class="jb-pcs">${rows}</div>` : `<p class="jb-note warn">${svg('alert')}<span>No approved computers are in this group yet.</span></p>`)
+      + (list.length > 7 ? `<p class="jb-more">and ${list.length - 7} more</p>` : '')
+      + (off.length ? `<p class="jb-note">${svg('info')}<span>${esc(`The ${off.length} that ${off.length === 1 ? 'is' : 'are'} off: ${wordOf(OFFLINE, job.offline).toLowerCase()}.`)}</span></p>` : '')
+      + (stops && signedIn.length ? `<p class="jb-note warn">${svg('alert')}<span>${esc(`${count(signedIn.length, 'person is', 'people are')} signed in now. Each gets 5 minutes’ warning before a restart or shut down.`)}</span></p>` : '');
+  };
+  // How long a step may run before it is stopped, in minutes; null when it runs until it is done (a scan), 0 when it is at once (a wake-up).
+  const limitOf = (s) => {
+    const c = catalog;
+    if (s.kind === 'script') return c.scripts.find((x) => x.id === s.pick)?.minutes ?? null;
+    if (s.kind === 'workflow') return c.workflows.find((x) => x.id === s.pick)?.minutes ?? null;
+    if (s.kind === 'install') return c.apps.find((x) => x.id === s.pick)?.minutes ?? null;
+    if (s.kind === 'scan') return null;
+    if (s.kind === 'wake') return 0;
+    return c.limits[s.kind] ?? null;
+  };
+  const howLong = (m) => (m === null ? 'until it finishes' : m === 0 ? 'at once' : m < 60 ? `up to ${count(m, 'minute')}` : `up to ${count(Math.round(m / 6) / 10, 'hour')}`);
+  const timelineCard = (job) => {
+    if (!job.steps.length) return '<p class="jb-more">Add a step to see a run.</p>';
+    const timed = TIMED.includes(job.when);
+    const start = timed ? timeOf(job.at) : 'Start';
+    const limits = job.steps.map(limitOf);
+    const known = limits.every((m) => m !== null);
+    const total = limits.reduce((sum, m) => sum + (m || 0), 0);
+    const [h, m] = (job.at || '00:00').split(':').map(Number);
+    const end = !known ? 'When its last step finishes' : timed ? `Done by ${new Date(2000, 0, 1, h, m + total).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} at the latest` : `Done within ${howLong(total).replace('up to ', '')}`;
+    return `<ol class="jb-tl">${job.steps.map((s, i) => `<li><span class="jb-tt">${i ? 'then' : esc(start)}</span><b>${esc(pickName(s))}</b><small>${esc(howLong(limits[i]))}${onComputers(s.kind) ? '' : ', on this server'}</small>${svg(KINDS[s.kind].icon)}</li>`).join('')}`
+      + `<li class="end"><span class="jb-tt"></span><b>${esc(end)}</b></li></ol>`;
+  };
+
+  const part = (n, title, body, about = '', right = '') => `<section class="jb-part"><div class="jb-ph"><h3><i>${n}</i>${title}</h3>${right}</div>${about ? `<p class="jb-about">${about}</p>` : ''}${body}</section>`;
+  const drawEditor = () => {
+    const job = editing.job;
+    $('jb-edit').innerHTML = `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-jb-leave>${svg('back')}Jobs</button><h1>${esc(job.id ? `Edit ${editing.was}` : 'New job')}</h1></div>`
+      + `<div class="jb-ebtns"><label class="jb-on"><input type="checkbox" class="switch" data-jb-f="on"${job.on ? ' checked' : ''} aria-label="Turned on">Turned on</label>`
+      + '<button type="button" data-jb-leave>Cancel</button><button type="button" data-jb-save>Save</button><button type="button" class="primary" data-jb-save="run">Save and run</button></div></header>'
+      + '<div class="jb-epage"><div class="jb-emain">'
+      + part(1, 'Name it', `<div class="jb-name"><input data-jb-f="name" value="${esc(job.name)}" maxlength="80" placeholder="Named after its steps until you type one" autocomplete="off" spellcheck="false" aria-label="Name">`
+        + `<textarea data-jb-f="about" rows="2" maxlength="200" placeholder="What it is for (optional)" aria-label="Description">${esc(job.about || '')}</textarea></div>`)
+      + part(2, 'What it does', '<ol class="jb-steps" data-jb-slot="steps"></ol>', 'The steps run in order, top to bottom. If one fails, the ones after it do not run.', '<div class="jb-addw" data-jb-slot="add"></div>')
+      + part(3, 'Where it runs', '<div data-jb-slot="where"></div>', 'Steps that run on computers run as Local System on each one. A computer added to the group later is included.')
+      + part(4, 'When it runs', '<div data-jb-slot="when"></div>', 'Times are by the server’s clock.')
+      + part(5, 'If something goes wrong', '<div class="jb-wrongs" data-jb-slot="wrong"></div>')
+      + '</div><aside class="jb-eside"><div class="jb-card"><p class="jb-ch">It runs on</p><div data-jb-slot="who"></div></div>'
+      + '<div class="jb-card"><p class="jb-ch">A run, step by step</p><div data-jb-slot="timeline"></div></div></aside></div>';
+    fill();
+  };
+  // Draws the parts that follow from what is picked: all of them, only When ('when'), or only the side and the buttons ('side'). Typing in the name or a message keeps its box.
+  const fill = (only = '') => {
+    const job = editing.job;
+    const put = (slot, html) => { const el = $('jb-edit').querySelector(`[data-jb-slot="${slot}"]`); if (el) el.innerHTML = html; };
+    if (!only) {
+      put('steps', job.steps.length ? job.steps.map(stepRow).join('')
+        : '<li class="jb-none">No steps yet. Add a step, at the top right: a script, a workflow, a scan, updates or a restart.</li>');
+      put('add', `<button type="button" class="jb-add" data-jb-adding aria-expanded="${editing.adding}">${svg('plus')}Add a step</button>`
+        + (editing.adding ? `<div class="jb-menu"><label class="jb-find">${svg('search')}<input data-jb-find placeholder="Find a step" autocomplete="off" spellcheck="false" aria-label="Find a step"></label><div class="jb-clist" data-jb-slot="offers">${offerList('')}</div></div>` : ''));
+      put('where', wherePart(job));
+      put('wrong', wrongPart(job));
+      if (editing.adding) $('jb-edit').querySelector('[data-jb-find]')?.focus();
+    }
+    if (!only || only === 'when') put('when', whenPart(job));
+    put('who', whoCard(job));
+    put('timeline', timelineCard(job));
+    const ready = job.steps.length > 0 && job.name.trim().length > 0;
+    $('jb-edit').querySelectorAll('[data-jb-save]').forEach((b) => { b.disabled = !ready; });
+  };
+  const named = () => {
+    if (editing.named) return;
+    editing.job.name = autoName(editing.job).slice(0, 80);
+    const box = $('jb-edit').querySelector('[data-jb-f="name"]');
+    if (box) box.value = editing.job.name;
+  };
+  // A new step with what it works with picked: the first script, workflow or app in its list when it came without one.
+  const added = (step) => {
+    const first = { workflow: catalog.workflows[0]?.id, install: catalog.apps[0]?.id, restart: 'pending', message: '' }[step.kind];
+    return { kind: step.kind, pick: step.pick ?? first ?? null };
+  };
+
+  $('jb-edit').addEventListener('click', (e) => {
+    if (!editing) return;
+    const job = editing.job;
+    const t = e.target;
+    if (t.closest('[data-jb-leave]')) { leave(); return; }
+    const save = t.closest('[data-jb-save]:not(:disabled)');
+    if (save) { saveJob(save.dataset.jbSave === 'run'); return; }
+    if (t.closest('[data-jb-adding]')) { editing.adding = !editing.adding; fill(); return; }
+    const add = t.closest('[data-jb-add]');
+    if (add) {
+      const step = JSON.parse(add.dataset.jbAdd);
+      const at = job.steps.findIndex((s) => sameStep(s, step) && ['script', 'workflow', 'scan'].includes(s.kind));
+      if (at >= 0) job.steps.splice(at, 1); else job.steps.push(added(step));
+      editing.adding = false;
+      named();
+      fill();
+      return;
+    }
+    if (editing.adding && !t.closest('.jb-addw')) { editing.adding = false; fill(); }
+    const move = (from, to) => { [job.steps[from], job.steps[to]] = [job.steps[to], job.steps[from]]; named(); fill(); };
+    const up = t.closest('[data-jb-up]:not(:disabled)');
+    const down = t.closest('[data-jb-down]:not(:disabled)');
+    const out = t.closest('[data-jb-remove]');
+    if (up) move(Number(up.dataset.jbUp), Number(up.dataset.jbUp) - 1);
+    else if (down) move(Number(down.dataset.jbDown), Number(down.dataset.jbDown) + 1);
+    else if (out) { job.steps.splice(Number(out.dataset.jbRemove), 1); named(); fill(); }
+  });
+  $('jb-edit').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && editing?.adding && !document.querySelector('select:open')) { editing.adding = false; fill(); }
+  });
+  $('jb-edit').addEventListener('input', (e) => {
+    if (!editing) return;
+    const job = editing.job;
+    const t = e.target;
+    if (t.matches('[data-jb-find]')) { $('jb-edit').querySelector('[data-jb-slot="offers"]').innerHTML = offerList(t.value); return; }
+    const field = t.dataset.jbF;
+    if (field === 'name') { job.name = t.value; editing.named = !!t.value.trim(); fill('side'); }
+    if (field === 'about') job.about = t.value;
+    if (field?.startsWith('pick.') && t.tagName === 'INPUT') job.steps[Number(field.slice(5))].pick = t.value;
+    if (field === 'times') { job.times = Math.max(1, Number(t.value) || 1); fill('when'); }
+  });
+  $('jb-edit').addEventListener('change', (e) => {
+    if (!editing) return;
+    const job = editing.job;
+    const t = e.target;
+    const field = t.dataset.jbF;
+    if (!field || field === 'name' || field === 'about' || field === 'times') return;
+    if (field === 'on') { job.on = t.checked; return; }
+    if (field.startsWith('pick.')) { job.steps[Number(field.slice(5))].pick = t.value || null; named(); fill('side'); return; }
+    if (field === 'retry') job.retry = Number(t.value);
+    else if (field === 'alert') job.alert = t.value === 'yes';
+    else if (field === 'group') job.group = t.value || null;
+    else if (field === 'day') job.day = Number(t.value);
+    else job[field] = t.value;
+    fill(['at', 'date', 'day', 'monthDay', 'until', 'ends'].includes(field) ? 'when' : '');
+  });
+
+  const saveJob = async (run) => {
+    const job = editing.job;
+    const buttons = $('jb-edit').querySelectorAll('[data-jb-save]');
+    buttons.forEach((b) => { b.disabled = true; });
+    try {
+      const r = await send('/api/jobs', { ...formOf(job), name: job.name.trim(), run });
+      const saved = job.id ? `${job.name.trim()} changed.` : `${job.name.trim()} saved.`;
+      if (r.run) toast(saved, `It started: ${autoName(job)}.`);
+      else if (r.problem) toast(saved, `It did not run: ${r.problem}`, { tone: 'warn' });
+      else toast(saved, `${whenWords(job)}.${job.on ? '' : ' It is turned off.'}`);
+      openNext = r.id;
+      leave();
+    } catch (e) {
+      oops(e);
+      buttons.forEach((b) => { b.disabled = false; });
+    }
+  };
+  const leave = () => { editing = null; location.hash = '#jobs'; };
+
+  // Opens a job's own page: a new one, or one from the list. The console says the page is shown again when roles are read again; the page being edited stays as it is.
+  const openEditor = async (id) => {
+    $('jb-list-view').hidden = true;
+    $('jb-edit').hidden = false;
+    if (editing && (editing.job.id || 'new') === id) return;
+    $('jb-edit').innerHTML = '<div class="jb-eskel"></div>';
+    try {
+      [catalog] = await Promise.all([get('/api/jobs/catalog'), data ? null : load()]);
+    } catch (e) {
+      $('jb-edit').innerHTML = `<p class="hint problem">${esc(e.message)}</p>`;
+      return;
+    }
+    if (id !== 'new' && !jobOf(id)) {
+      toast('That job no longer exists.', '', { tone: 'warn' });
+      leave();
+      return;
+    }
+    const was = id === 'new' ? null : jobOf(id);
+    editing = { job: was ? { ...formOf(was), steps: was.steps.map((s) => ({ kind: s.kind, pick: s.pick })) } : blank(), named: !!was, adding: false, was: was?.name || '' };
+    if (panel.is('job')) panel.close();
+    drawEditor();
+  };
+  const showList = () => {
+    editing = null;
+    $('jb-edit').hidden = true;
+    $('jb-edit').innerHTML = '';
+    $('jb-list-view').hidden = false;
+    if (!data) R.skeleton($('jb-table'), 'rows', 6);
+    else draw();
+    load();
+  };
+
+  document.addEventListener('rabbidlab:show', (e) => {
+    if (e.detail[0] !== 'jobs') return;
+    const sub = e.detail[2]?.[0];
+    if (sub) openEditor(sub);
+    else showList();
+  });
+  // The count beside Jobs in the rail, once someone who can see jobs is signed in.
+  document.addEventListener('rabbidlab:me', () => { if ((has('jobs.view') || has('jobs.manage')) && !data) load(); });
+})();

@@ -126,6 +126,9 @@ public sealed class NetworkScan(DataFolder folder, INetProbe probe, Clients clie
 
     public bool Busy => now is not null;
 
+    /// <summary>The ranges, for a job that scans one of them.</summary>
+    public IReadOnlyList<NetRange> Ranges() => [.. Seeded().Ranges];
+
     // --- Ranges ---
 
     /// <summary>Host addresses in a CIDR (no network or broadcast address). Null if it isn't IPv4 CIDR or is too big.</summary>
