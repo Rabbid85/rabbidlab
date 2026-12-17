@@ -1,0 +1,64 @@
+/* A scan job's own window (netjob.js): the ranges in the app's grid at the left with Targets under them, the job at the right, Turned on and the buttons along the foot. */
+.dialog.nj-win { width: min(1120px, calc(100vw - 32px)); padding: 0; }
+.nj-top { display: flex; align-items: center; gap: 12px; padding: 16px 18px 14px 24px; border-bottom: 1px solid var(--line); }
+.nj-top h2 { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; font-size: 19px; }
+.nj-top h2 svg { flex: none; width: 18px; height: 18px; color: var(--accent-soft); }
+.nj-top h2 span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nj-split { display: grid; grid-template-columns: minmax(0, 1fr) 390px; height: min(560px, calc(100vh - 210px)); }
+
+/* At the left: find and the count, the grid of ranges, then Targets. */
+.nj-left { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; padding: 14px 16px 14px 24px; }
+.nj-bar { display: flex; flex: none; align-items: center; gap: 10px; }
+.nj-find { display: flex; align-items: center; gap: 8px; width: min(300px, 100%); height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: rgb(0 0 0 / .28); }
+.nj-find:focus-within { border-color: var(--accent-line, var(--accent)); }
+.nj-find svg { flex: none; width: 14px; height: 14px; color: var(--muted); }
+.nj-find input { flex: 1; min-width: 0; height: 30px; padding: 0; border: 0; background: none; color: var(--text); font-size: 13px; outline: 0; }
+.nj-count { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.nj-grid { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.nj-grid .grp-cell input[type="checkbox"] { flex: none; margin: 0 2px 0 0; accent-color: var(--accent); }
+.nj-grid .grp-cell b { flex: none; color: var(--title); font-weight: 650; }
+.nj-about { min-width: 0; color: var(--muted); font-size: 12.5px; }
+.nj-gsum { margin-left: auto; padding-right: 12px; color: var(--accent-soft); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.nj-rn { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.nj-vpn { flex: none; padding: 1px 6px; border: 1px solid rgb(242 190 107 / .45); border-radius: 4px; color: var(--amber); font-size: 11px; font-weight: 700; }
+.nj-fld { display: grid; gap: 4px; }
+.nj-fld b { color: var(--title); font-size: 13.5px; font-weight: 600; }
+.nj-fld span { color: var(--muted); font-size: 12px; line-height: 16px; }
+.nj-tfld { flex: none; }
+.nj-targets { flex: none; width: 100%; min-height: 54px; padding: 7px 10px; resize: vertical; font-size: 12.5px; line-height: 18px; }
+.nj-left > .hint.problem { flex: none; margin: 0; }
+
+/* At the right: the job. Its rows sit between thin lines, as Settings' rows do. */
+.nj-side { display: flex; flex-direction: column; min-height: 0; padding: 14px 20px; border-left: 1px solid var(--line); overflow: auto; }
+.nj-namef { display: grid; flex: none; gap: 6px; margin-bottom: 14px; }
+.nj-namef .ds-input { width: 100%; height: 32px; }
+.nj-cap { margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.nj-says { margin: 0 0 12px; color: var(--title); font-size: 13.5px; line-height: 20px; }
+.nj-warn { display: flex; gap: 8px; margin-top: 10px; color: var(--amber); font-size: 12.5px; line-height: 18px; }
+.nj-warn svg { flex: none; width: 15px; height: 15px; margin-top: 1px; }
+.nj-rows { display: grid; }
+.nj-row { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.nj-row.sw { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+.nj-l b { display: block; color: var(--title); font-size: 13.5px; font-weight: 600; line-height: 18px; }
+.nj-l span { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 16px; }
+.nj-row select { width: 100%; }
+.nj-adv summary { display: flex; align-items: center; gap: 8px; color: var(--title); font-size: 13.5px; font-weight: 600; cursor: pointer; list-style: none; }
+.nj-adv summary::-webkit-details-marker { display: none; }
+.nj-adv summary svg { width: 14px; height: 14px; color: var(--muted); transform: rotate(-90deg); transition: transform .12s; }
+.nj-adv[open] summary svg { transform: none; }
+.nj-advrows { display: grid; gap: 8px; padding-top: 10px; }
+.nj-advrows label { display: grid; grid-template-columns: minmax(0, 1fr) 96px; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; }
+.nj-advrows .ds-input { width: 96px; height: 30px; }
+.nj-hint { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+
+/* Along the foot: Turned on at the left, the buttons at the right. */
+.nj-win > .hint.problem { margin: 0 24px; }
+.nj-foot { align-items: center; gap: 8px; margin: 0; padding: 12px 18px 14px 24px; border-top: 1px solid var(--line); }
+.nj-on { display: inline-flex; align-items: center; gap: 10px; color: var(--title); font-size: 13.5px; font-weight: 500; cursor: pointer; }
+.nj-foot .grow { flex: 1; }
+
+@media (max-width: 900px) {
+  .nj-split { grid-template-columns: minmax(0, 1fr); height: auto; max-height: calc(100vh - 200px); overflow: auto; }
+  .nj-side { border-top: 1px solid var(--line); border-left: 0; }
+}
+.nj-note { flex: none; margin: 0; color: var(--muted); font-size: 12px; line-height: 16px; }

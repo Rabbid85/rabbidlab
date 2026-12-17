@@ -147,7 +147,7 @@
   <ul>
     <li><b>What it does:</b> run a script from the library, run a device workflow's steps, install Windows updates, restart (only if a restart is pending, or always), shut down, install an app, refresh Group Policy, or send a message. These run on each computer as Local System. Scan the network and Wake computers up run on this server.</li>
     <li><b>Where it runs:</b> all computers, or a group and the groups inside it. A computer added to the group later is included.</li>
-    <li><b>When it runs:</b> once now, once at a set time, every 5 or 15 minutes, every hour, every day, every weekday, every week, or every month on a day you choose (the second Tuesday too). A repeating job can stop on a date or after a number of runs. Times are this server's.</li>
+    <li><b>When it runs:</b> only when someone selects Run now, once now, once at a set time, every 5 or 15 minutes, every hour, every day, every weekday, every week, or every month on a day you choose (the second Tuesday too). A repeating job can stop on a date or after a number of runs. Times are this server's.</li>
     <li><b>If something goes wrong:</b> what happens when the run before is still going, whether a failed run is tried again on the computers it failed on, whether a computer that is off runs it when it comes back online, and whether a failure sends the alert <b>A job fails</b>.</li>
   </ul>
   <p>If a step fails on a computer, that computer gets no more of the job's steps. Each job keeps its newest 100 runs for up to 90 days; select a job to see them, and <b>Each computer</b> to see a step's output on each one under Run history.</p>
@@ -769,19 +769,28 @@
 </article>
 
 <article data-key="network" data-group="Network" data-title="How a network scan works">
-  <p><b>Network</b> lists every device that answers on the ranges in <b>Settings</b>, <b>Network</b>. A scan only reads the network: nothing on a device is changed.</p>
+  <p><b>Network</b> lists every device that answers on the ranges its scan jobs scan. Nothing is pinged or probed until someone makes a scan job: until then, Network is covered by a box with <b>Set up network scanning</b>. A scan only reads the network: nothing on a device is changed.</p>
   <ol>
     <li><b>Ping.</b> Each address in a range gets its turn, one after another at a steady pace. A device that answers is found at once.</li>
     <li><b>Common ports.</b> An address that does not answer ping is tried on ports 445, 3389, 135, 22, 80 and 443, so a device that blocks ping is still found.</li>
     <li><b>The ARP table.</b> A device on this server's own network that blocks ping and every port still shows in the server's ARP table, and is added from there.</li>
-    <li><b>Identification.</b> Each device that answered is asked what it is: its open ports from a list of common ones, its DNS and NetBIOS names, the vendor of its MAC address, and SNMP with the community in Settings. The answers decide its type, such as Router, Switch, Server, PC, Printer or Camera. Select a device and use <b>Edit</b> to set its name or type yourself.</li>
+    <li><b>Identification.</b> Each device that answered is asked what it is: its open ports from a list of common ones, its DNS and NetBIOS names, the vendor of its MAC address, and SNMP with the community in Settings, Network. The answers decide its type, such as Router, Switch, Server, PC, Printer or Camera. Select a device and use <b>Edit</b> to set its name or type yourself.</li>
   </ol>
+  <h3>Scan jobs</h3>
+  <ul>
+    <li>A scan job is a job like any other, listed in <a href="#jobs">Jobs</a> under Automation with its runs in Run history. Network lists the ones that scan it under <b>Scanned by</b>, with <b>New scan job</b>.</li>
+    <li>Its window lists every range Rabbid Lab knows, grouped by site: this server's own networks, each site's subnets from Active Directory Sites and Services, and ranges typed into scan jobs before. Tick ranges or a whole site, or type ranges into <b>Targets</b>, separated by commas. Ranges are IPv4 from /20 (4,094 addresses) to /30; a job takes up to 128 of them and 65,536 addresses.</li>
+    <li>A VPN connection on this server is listed but never chosen by a site's tick or Choose every range: other people's computers are on the network behind it, so tick it only if you are allowed to scan them.</li>
+    <li><b>Scan on its own:</b> only when someone selects Run now (or Scan now on Network), or every hour, day, week or month at 6:00 AM. Several scan jobs due at once run one after another.</li>
+    <li><b>Watch found devices:</b> every 15 minutes between runs, each device the job found is checked to see that it still answers, and printers are asked about their toner.</li>
+    <li><b>Read web pages, certificates and SSH banners:</b> each device is also asked for its web page's title, its certificate and its SSH greeting, which tell similar devices apart. It is off until turned on, as it asks more of each device.</li>
+    <li><b>Ping settings:</b> how long each ping waits, how many pings an address gets, and the delay between them. Raise the timeout for a site behind a VPN or a slow link.</li>
+  </ul>
   <ul>
     <li>The strip on Network shows the scan as it runs: the beam is at the address being pinged, a device lights in its colour as it answers, and it joins the list as soon as it is identified.</li>
     <li>After the first scan, a device that answers for the first time is marked <b>New</b>. The alert <b>A new device joins the network</b> can tell you; set it up in Alerts, under Network. The first scan marks nothing as new.</li>
     <li>A device that stops answering stays in the list as Offline until you remove it.</li>
-    <li>In Settings, Network, each range is a row: select it to change its name or range, turn its scanning off or remove it. <b>Add range</b> takes IPv4 in CIDR form from /20 (4,094 addresses) to /30, up to 16 ranges.</li>
-    <li><b>Reset Network</b>, in the Danger zone there, removes every discovered device so the next scan starts from nothing. The ranges and the schedule stay.</li>
+    <li><b>Reset Network</b>, in the Danger zone of Settings, Network, removes every discovered device so the next scan starts from nothing. The scan jobs stay.</li>
   </ul>
 </article>
 

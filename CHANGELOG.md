@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.547 (2026-12-17)
+
+- Network scanning is off until someone sets it up. Nothing is pinged or probed until there is a scan job, and Network says so in a box with Set up network scanning.
+- A scan job is a job like any other, in Automation, Jobs. Its window lists every range: the networks of this server, the subnets of each Active Directory site, and ranges typed in before. Tick ranges or a whole site, or type them into Targets.
+- A scan job also sets when it scans on its own, its ping settings, whether found devices are watched every 15 minutes (printers with their toner), and whether devices are asked for their web page, certificate and SSH banner.
+- Network lists its scan jobs under Scanned by, and Scan now runs them one after another. A VPN connection on the server is listed but never chosen by itself.
+- A job can now run only when someone selects Run now. The ranges and schedule in Settings, Network are gone, so the old daily scan stops until a scan job is made.
+
 ## 1.1.546 (2026-12-16)
 
 - Automation now holds everything that runs by itself or on many computers: Jobs, Workflows, Scripts and Lifecycle.

@@ -148,7 +148,7 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
             services.AddSingleton(new CloudHttp(Microsoft));
             services.RemoveAll<CompanyHttp>();
             services.AddSingleton(new CompanyHttp(Company));
-            foreach (var worker in services.Where(d => d.ImplementationType == typeof(NetworkWorker)).ToList())
+            foreach (var worker in services.Where(d => d.ImplementationType == typeof(NetworkWatch)).ToList())
             {
                 services.Remove(worker);
             }

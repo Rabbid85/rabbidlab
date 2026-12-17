@@ -146,9 +146,9 @@ public static class Permissions
         ]),
         new("network", "Network", "globe",
         [
-            new(NetworkView, "View the network", "The Network page: every device that answers on the network ranges, what it is and whether Rabbid Lab manages it."),
-            new(NetworkScan, "Scan the network and edit devices", "Scan now, scan devices again, mark them as known, rename them, change their type and remove them from the list."),
-            new(NetworkSettings, "Change network scan settings", "The ranges to scan, how often, and the SNMP community."),
+            new(NetworkView, "View the network", "The Network page: every device that answers on the ranges scan jobs scan, what it is and whether Rabbid Lab manages it."),
+            new(NetworkScan, "Scan the network and edit devices", "Scan now, scan devices again, mark them as known, rename them, change their type and remove them from the list. With Manage jobs, make and change scan jobs."),
+            new(NetworkSettings, "Change network scan settings", "The SNMP community devices are asked with, and Reset Network."),
         ]),
         new("sessions", "Sessions", "logout",
         [

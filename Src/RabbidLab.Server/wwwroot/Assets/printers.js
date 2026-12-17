@@ -185,6 +185,10 @@
   const LOW = 10; // a supply at this many percent or less is nearly out
   // Which ink a supply is, from its name, for its bar's colour: k, c, m, y, or nothing for a drum or a waste box.
   const ink = (name) => (/black|\bbk\b|\bk\b/i.test(name) ? 'k' : /cyan/i.test(name) ? 'c' : /magenta/i.test(name) ? 'm' : /yellow/i.test(name) ? 'y' : '');
+  // A printer's supplies as bars in their own colours. Network draws a watched printer's this way too.
+  const supplyBars = (list) => (list.length ? `<div class="pr-sups">${list.map((s) => `<div class="pr-sup ${ink(s.name)}${s.percent != null && s.percent <= LOW ? ' low' : ''}"><span>${esc(s.name)}</span>`
+    + `${s.percent != null ? `<progress max="100" value="${s.percent}"></progress><b>${s.percent}%</b>` : `<i></i><b>${s.some ? 'OK' : ''}</b>`}</div>`).join('')}</div>` : '');
+  R.supplyBars = supplyBars;
   // The supply with the least left, among the ones the printer gives a level for.
   const lowest = (p) => (p.device?.supplies || []).filter((s) => s.percent != null).sort((a, b) => a.percent - b.percent)[0];
   // Toner in a word: the lowest supply, OK if the printer answers without levels, empty if it didn't answer.
@@ -394,8 +398,7 @@
       + (p.problems?.length ? section(`Problems <small>${p.problems.length}</small>`, `<ul class="pr-probs">${p.problems.map((t) => `<li>${svg('alert')}<span>${esc(t)}</span></li>`).join('')}</ul>`) : '')
       // What the printer itself said over SNMP: its supplies as bars in their own colours, then who it is.
       + (!p.device ? '' : !p.device.answered ? section('Printer status (SNMP)', none(`No SNMP response from ${p.ip}. The printer may be off, on a network this server cannot reach, or have SNMP disabled.`))
-        : section('Printer status (SNMP)', (p.device.supplies.length ? `<div class="pr-sups">${p.device.supplies.map((s) => `<div class="pr-sup ${ink(s.name)}${s.percent != null && s.percent <= LOW ? ' low' : ''}"><span>${esc(s.name)}</span>`
-          + `${s.percent != null ? `<progress max="100" value="${s.percent}"></progress><b>${s.percent}%</b>` : `<i></i><b>${s.some ? 'OK' : ''}</b>`}</div>`).join('')}</div>` : '')
+        : section('Printer status (SNMP)', supplyBars(p.device.supplies)
           + `<ul class="does wide">${line('Model', p.device.model)}${line('Serial number', p.device.serial, true)}${line('Pages printed', p.device.pages?.toLocaleString())}${line('Last checked', R.when(p.device.at))}</ul>`))
       + (p.listed ? section('Print server', `<ul class="does wide">${line('Print server', p.server)}${line('Share', p.share, true)}${line('Address', p.ip, true)}${line('Port', p.port, true)}`
         + `${line('Location', p.location || 'Not set')}${line('Comment', p.description)}${line('Status', p.found ? p.status || 'Ready' : '')}${line('Jobs in queue', p.found ? p.jobs ?? '' : '')}`

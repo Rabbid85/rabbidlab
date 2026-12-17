@@ -6,6 +6,7 @@ namespace RabbidLab.Server;
 public static class JobSchedule
 {
     public const string Now = "now";
+    public const string Manual = "hand"; // only when someone selects Run now
     public const string Once = "once";
     public const string Every5 = "m5";
     public const string Every15 = "m15";
@@ -14,7 +15,7 @@ public static class JobSchedule
     public const string Weekdays = "weekdays";
     public const string Weekly = "week";
     public const string Monthly = "month";
-    public static readonly IReadOnlyList<string> Whens = [Now, Once, Every5, Every15, Hourly, Daily, Weekdays, Weekly, Monthly];
+    public static readonly IReadOnlyList<string> Whens = [Manual, Now, Once, Every5, Every15, Hourly, Daily, Weekdays, Weekly, Monthly];
 
     // How a repeating job ends.
     public const string Never = "never";
@@ -28,8 +29,8 @@ public static class JobSchedule
     /// <summary>A time the server slept through by more than this isn't made up for later.</summary>
     public static readonly TimeSpan Late = TimeSpan.FromMinutes(5);
 
-    /// <summary>Whether a job runs over and over, rather than once.</summary>
-    public static bool Repeats(string when) => when is not (Now or Once);
+    /// <summary>Whether a job runs over and over by itself, rather than once or only by hand.</summary>
+    public static bool Repeats(string when) => when is not (Manual or Now or Once);
 
     /// <summary>Whether a job runs at a time of day it was given.</summary>
     public static bool HasTime(string when) => when is Once or Daily or Weekdays or Weekly or Monthly;
@@ -64,7 +65,7 @@ public static class JobSchedule
         return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var day) && day is >= 1 and <= 28;
     }
 
-    /// <summary>The first time after this one that the job runs, or null when it runs no more. A job that runs now has no time of its own.</summary>
+    /// <summary>The first time after this one that the job runs, or null when it runs no more. A job that runs now or only by hand has no time of its own.</summary>
     public static DateTime? Next(Job job, DateTime after)
     {
         DateTime? next = job.When switch

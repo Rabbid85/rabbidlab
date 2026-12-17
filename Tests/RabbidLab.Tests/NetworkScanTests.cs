@@ -6,10 +6,11 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Network: ranges, device classification from its answers, vendor from MAC, and scans that keep what they find.</summary>
+/// <summary>Network: ranges, device classification from its answers, vendor from MAC, scans that keep what they find, and what a scan job asks of a scan.</summary>
 public sealed class NetworkScanTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-net-" + Guid.NewGuid().ToString("N"));
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     public NetworkScanTests() => Directory.CreateDirectory(data);
 
@@ -25,6 +26,11 @@ public sealed class NetworkScanTests : IDisposable
         }
     }
 
+    // One range to scan, as a scan job hands it over.
+    private static List<NetRange> On(string cidr) => [new() { Id = cidr, Name = "Lab", Cidr = cidr }];
+
+    private static JsonElement View(NetworkScan scan, string cidr) => JsonSerializer.SerializeToElement(scan.View(true, On(cidr)), Web);
+
     [Fact]
     public void Ranges_are_ipv4_cidr_of_a_sensible_size()
     {
@@ -35,6 +41,11 @@ public sealed class NetworkScanTests : IDisposable
         Assert.Null(NetworkScan.Normal("10.0.0.0/8")); // too big
         Assert.Null(NetworkScan.Normal("fe80::/64"));
         Assert.Null(NetworkScan.Normal("printer"));
+        Assert.Equal(254, NetworkScan.Size("10.10.1.0/24"));
+        Assert.Equal(4094, NetworkScan.Size("10.10.0.0/20"));
+        Assert.Equal(0, NetworkScan.Size("10.0.0.0/8"));
+        Assert.True(NetworkScan.InRange("10.10.1.200", "10.10.1.0/24"));
+        Assert.False(NetworkScan.InRange("10.10.2.1", "10.10.1.0/24"));
     }
 
     [Fact]
@@ -101,23 +112,23 @@ public sealed class NetworkScanTests : IDisposable
     {
         using var app = new TestApp(data);
         var net = app.Net;
-        net.Local = [("10.10.1.0/24", "This network")];
         net.Gateway = "10.10.1.1";
         net.Hosts["10.10.1.1"] = new(true, 1, 64, [22, 53, 443], "74:AC:B9:1E:22:01", null, null, null);
         net.Hosts["10.10.1.10"] = new(true, 1, 128, [53, 88, 135, 389, 445], "00:50:56:B0:64:14", "dc01.amw.com", "DC01", null);
         net.Hosts["10.10.1.50"] = new(false, null, null, [445, 135], "A4:BB:6D:21:9C:40", null, "GREG-LT", null); // blocks ping
         var scan = app.Services.GetRequiredService<NetworkScan>();
 
-        await scan.Run("admin");
+        await scan.Run("admin", On("10.10.1.0/24"));
         net.Hosts["10.10.1.60"] = new(true, 3, 64, [9100, 631], "3C:52:82:6A:10:F4", null, null, "HP LaserJet Pro M404");
         net.Hosts.Remove("10.10.1.50");
-        await scan.Run("admin");
-        var view = JsonSerializer.SerializeToElement(scan.View(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        await scan.Run("admin", On("10.10.1.0/24"));
+        var view = View(scan, "10.10.1.0/24");
 
         var devices = view.GetProperty("devices").EnumerateArray().ToDictionary(d => d.GetProperty("ip").GetString()!);
         Assert.Equal(["10.10.1.1", "10.10.1.10", "10.10.1.50", "10.10.1.60"], devices.Keys);
         Assert.Equal("router", devices["10.10.1.1"].GetProperty("kind").GetString());
         Assert.Equal("Ubiquiti", devices["10.10.1.1"].GetProperty("vendor").GetString());
+        Assert.Equal("10.10.1.0/24", devices["10.10.1.1"].GetProperty("range").GetString()); // filed under its range's CIDR
         Assert.Equal("server", devices["10.10.1.10"].GetProperty("kind").GetString());
         Assert.Equal("dc01", devices["10.10.1.10"].GetProperty("name").GetString());
         Assert.Equal("pc", devices["10.10.1.50"].GetProperty("kind").GetString()); // found though it blocks ping
@@ -125,6 +136,7 @@ public sealed class NetworkScanTests : IDisposable
         Assert.False(devices["10.10.1.10"].GetProperty("isNew").GetBoolean()); // the first scan learns, it doesn't flag
         Assert.True(devices["10.10.1.60"].GetProperty("isNew").GetBoolean());
         Assert.Equal("printer", devices["10.10.1.60"].GetProperty("kind").GetString());
+        Assert.Equal(JsonValueKind.Null, devices["10.10.1.1"].GetProperty("page").ValueKind); // not asked what it says about itself
         Assert.Contains(app.Services.GetRequiredService<ActivityLog>().Recent(), e => e.Action == "network.new" && e.Title.Contains("10.10.1.60"));
         Assert.Equal("net.new", EventAlerts.FromActivity(app.Services.GetRequiredService<ActivityLog>().Recent().First(e => e.Action == "network.new"))?.Event);
     }
@@ -134,17 +146,15 @@ public sealed class NetworkScanTests : IDisposable
     {
         using var app = new TestApp(data);
         var net = app.Net;
-        net.Local = [("10.10.1.0/24", "This network")];
         net.Hosts["10.10.1.20"] = new(true, 2, 128, [135, 445], "A4:BB:6D:21:9C:41", "pc20.amw.com", null, null);
         var scan = app.Services.GetRequiredService<NetworkScan>();
-        await scan.Run("admin");
+        await scan.Run("admin", On("10.10.1.0/24"));
 
         net.Stuck.Add("10.10.1.20");
         var timer = System.Diagnostics.Stopwatch.StartNew();
-        await scan.Run("admin");
+        await scan.Run("admin", On("10.10.1.0/24"));
         timer.Stop();
-        var view = JsonSerializer.SerializeToElement(scan.View(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
-        var d = view.GetProperty("devices").EnumerateArray().Single();
+        var d = View(scan, "10.10.1.0/24").GetProperty("devices").EnumerateArray().Single();
 
         Assert.True(timer.Elapsed < TimeSpan.FromSeconds(15), $"the scan took {timer.Elapsed}");
         Assert.True(d.GetProperty("online").GetBoolean()); // it answered, so it's online
@@ -157,11 +167,10 @@ public sealed class NetworkScanTests : IDisposable
     {
         using var app = new TestApp(data);
         var net = app.Net;
-        net.Local = [("10.10.1.0/29", "This network")];
         net.Pace = TimeSpan.FromMilliseconds(20);
         var scan = app.Services.GetRequiredService<NetworkScan>();
 
-        await scan.Run("admin");
+        await scan.Run("admin", On("10.10.1.0/29"));
 
         Assert.Equal(["10.10.1.1", "10.10.1.2", "10.10.1.3", "10.10.1.4", "10.10.1.5", "10.10.1.6"], net.Pinged.Select(p => p.Ip));
         // Six turns are five paces apart (100 ms). A turn may start up to 4 ms early (the scan doesn't wait for less) and the first is timed just after the scan began, so allow a fifth of that. Unpaced it would be about 0.
@@ -169,26 +178,63 @@ public sealed class NetworkScanTests : IDisposable
     }
 
     [Fact]
+    public async Task Each_address_gets_the_pings_and_timeout_the_job_asks_for()
+    {
+        using var app = new TestApp(data);
+        var net = app.Net;
+        net.Hosts["10.10.1.1"] = new(true, 1, 64, [22], "74:AC:B9:1E:22:01", null, null, null);
+        var scan = app.Services.GetRequiredService<NetworkScan>();
+
+        await scan.Run("admin", On("10.10.1.0/30"), new ScanOptions(Timeout: 2500, Pings: 3));
+
+        Assert.Single(net.Pinged, p => p.Ip == "10.10.1.1"); // it answered the first
+        Assert.Equal(3, net.Pinged.Count(p => p.Ip == "10.10.1.2")); // nothing there: three tries
+        Assert.All(net.Waits, w => Assert.Equal(TimeSpan.FromMilliseconds(2500), w));
+    }
+
+    [Fact]
+    public async Task A_scan_asks_devices_what_they_say_about_themselves_only_when_the_job_says_to()
+    {
+        using var app = new TestApp(data);
+        var net = app.Net;
+        net.Hosts["10.10.1.5"] = new(true, 1, 64, [22, 443, 5001], "00:11:32:AB:CD:01", null, null, null);
+        net.Pages["10.10.1.5:443"] = "<html><head><title>  Synology\n DiskStation &amp; more</title></head><body>Synology</body></html>";
+        net.Certificates["10.10.1.5"] = "For nas01.amw.com, self-signed, until Jan 1, 2030";
+        net.Banners["10.10.1.5"] = "SSH-2.0-OpenSSH_8.2p1";
+        var scan = app.Services.GetRequiredService<NetworkScan>();
+
+        await scan.Run("admin", On("10.10.1.0/29"));
+        var plain = View(scan, "10.10.1.0/29").GetProperty("devices")[0];
+        await scan.Run("admin", On("10.10.1.0/29"), new ScanOptions(Deep: true));
+        var deep = View(scan, "10.10.1.0/29").GetProperty("devices")[0];
+
+        Assert.Equal(JsonValueKind.Null, plain.GetProperty("page").ValueKind);
+        Assert.Equal("Synology DiskStation & more", deep.GetProperty("page").GetString());
+        Assert.Equal("For nas01.amw.com, self-signed, until Jan 1, 2030", deep.GetProperty("certificate").GetString());
+        Assert.Equal("SSH-2.0-OpenSSH_8.2p1", deep.GetProperty("ssh").GetString());
+        Assert.Equal("Synology NAS", deep.GetProperty("product").GetString());
+    }
+
+    [Fact]
     public async Task A_scan_says_where_the_ping_has_got_to_and_what_has_answered()
     {
         using var app = new TestApp(data);
         var net = app.Net;
-        net.Local = [("10.10.1.0/24", "This network")];
         net.Hosts["10.10.1.1"] = new(true, 1, 64, [22, 53, 443], "74:AC:B9:1E:22:01", null, null, null);
         net.Hold = new TaskCompletionSource();
         var scan = app.Services.GetRequiredService<NetworkScan>();
-        JsonElement View() => JsonSerializer.SerializeToElement(scan.View(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
-        Assert.True(scan.Start("admin"));
+        Assert.True(scan.Start("admin", On("10.10.1.0/24")));
         // The one device answers at its turn; the 96 after it, with nothing there, fill what may be under way at once.
-        for (var i = 0; i < 300 && View().GetProperty("ranges")[0].GetProperty("at").GetInt32() < 97; i++)
+        for (var i = 0; i < 300 && View(scan, "10.10.1.0/24").GetProperty("ranges")[0].GetProperty("at").GetInt32() < 97; i++)
         {
             await Task.Delay(10);
         }
-        var held = View();
+        var held = View(scan, "10.10.1.0/24");
         Assert.Equal(97, held.GetProperty("ranges")[0].GetProperty("at").GetInt32());
         Assert.Equal(1, held.GetProperty("ranges")[0].GetProperty("done").GetInt32());
         Assert.Equal(["10.10.1.1"], held.GetProperty("scan").GetProperty("up").EnumerateArray().Select(a => a.GetString()));
+        Assert.False(scan.Start("admin", On("10.10.2.0/24"))); // one scan at a time
 
         net.Hold.SetResult();
         for (var i = 0; i < 300 && scan.Busy; i++)
@@ -196,6 +242,43 @@ public sealed class NetworkScanTests : IDisposable
             await Task.Delay(10);
         }
         Assert.False(scan.Busy);
+        Assert.Equal(1, scan.LastFound);
+    }
+
+    [Fact]
+    public async Task Watching_checks_found_devices_between_scans()
+    {
+        using var app = new TestApp(data);
+        var net = app.Net;
+        net.Hosts["10.10.1.1"] = new(true, 1, 64, [22], "74:AC:B9:1E:22:01", null, null, null);
+        net.Hosts["10.10.1.60"] = new(true, 3, 64, [9100, 631], "3C:52:82:6A:10:F4", null, null, "HP LaserJet Pro M404");
+        var scan = app.Services.GetRequiredService<NetworkScan>();
+        await scan.Run("admin", On("10.10.1.0/24"));
+
+        net.Hosts.Remove("10.10.1.1");
+        var printers = await scan.Check(["10.10.1.0/24"], CancellationToken.None);
+        var devices = View(scan, "10.10.1.0/24").GetProperty("devices").EnumerateArray().ToDictionary(d => d.GetProperty("ip").GetString()!);
+
+        Assert.False(devices["10.10.1.1"].GetProperty("online").GetBoolean());
+        Assert.True(devices["10.10.1.60"].GetProperty("online").GetBoolean());
+        Assert.Equal("10.10.1.60", Assert.Single(printers).Ip); // so its supplies can be read
+        Assert.Empty(await scan.Check(["10.10.9.0/24"], CancellationToken.None)); // a range nobody watches is left alone
+    }
+
+    [Fact]
+    public void Devices_found_before_scan_jobs_move_onto_their_ranges_cidr()
+    {
+        File.WriteAllText(Path.Combine(data, "network.json"), """
+            { "ranges": [ { "id": "r1", "name": "This network", "cidr": "10.10.1.0/24" } ], "schedule": "day", "seeded": true,
+              "devices": [ { "id": "d1", "ip": "10.10.1.7", "range": "r1", "kind": "pc", "online": true } ] }
+            """);
+        using var app = new TestApp(data);
+        var scan = app.Services.GetRequiredService<NetworkScan>();
+
+        var d = View(scan, "10.10.1.0/24").GetProperty("devices")[0];
+
+        Assert.Equal("10.10.1.0/24", d.GetProperty("range").GetString());
+        Assert.DoesNotContain("\"ranges\": [", File.ReadAllText(Path.Combine(data, "network.json")));
     }
 
     [Fact]
@@ -203,32 +286,46 @@ public sealed class NetworkScanTests : IDisposable
     {
         using var app = new TestApp(data);
         var net = app.Net;
-        net.Local = [("10.10.1.0/24", "This network")];
         net.Hosts["10.10.1.1"] = new(true, 1, 64, [22, 53, 443], "74:AC:B9:1E:22:01", null, null, null);
         var scan = app.Services.GetRequiredService<NetworkScan>();
-        JsonElement View() => JsonSerializer.SerializeToElement(scan.View(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
-        await scan.Run("admin");
+        await scan.Run("admin", On("10.10.1.0/24"));
         net.Hosts["10.10.1.60"] = new(true, 3, 64, [9100, 631], "3C:52:82:6A:10:F4", null, null, "HP LaserJet Pro M404");
-        await scan.Run("admin");
-        Assert.Contains(View().GetProperty("devices").EnumerateArray(), d => d.GetProperty("isNew").GetBoolean());
-        Assert.Equal(JsonValueKind.String, View().GetProperty("ranges")[0].GetProperty("last").ValueKind); // each range says when it was last scanned
+        await scan.Run("admin", On("10.10.1.0/24"));
+        Assert.Contains(View(scan, "10.10.1.0/24").GetProperty("devices").EnumerateArray(), d => d.GetProperty("isNew").GetBoolean());
+        Assert.Equal(JsonValueKind.String, View(scan, "10.10.1.0/24").GetProperty("ranges")[0].GetProperty("last").ValueKind); // each range says when it was last scanned
 
         Assert.Equal(2, scan.Reset());
 
-        Assert.Empty(View().GetProperty("devices").EnumerateArray());
-        Assert.Equal(JsonValueKind.Null, View().GetProperty("lastScan").ValueKind);
-        Assert.Equal(1, View().GetProperty("ranges").GetArrayLength()); // the ranges stay
-        Assert.Equal(JsonValueKind.Null, View().GetProperty("ranges")[0].GetProperty("last").ValueKind);
-        await scan.Run("admin");
-        Assert.Equal(2, View().GetProperty("devices").GetArrayLength());
-        Assert.DoesNotContain(View().GetProperty("devices").EnumerateArray(), d => d.GetProperty("isNew").GetBoolean());
+        Assert.Empty(View(scan, "10.10.1.0/24").GetProperty("devices").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, View(scan, "10.10.1.0/24").GetProperty("lastScan").ValueKind);
+        Assert.Equal(JsonValueKind.Null, View(scan, "10.10.1.0/24").GetProperty("ranges")[0].GetProperty("last").ValueKind);
+        await scan.Run("admin", On("10.10.1.0/24"));
+        Assert.Equal(2, View(scan, "10.10.1.0/24").GetProperty("devices").GetArrayLength());
+        Assert.DoesNotContain(View(scan, "10.10.1.0/24").GetProperty("devices").EnumerateArray(), d => d.GetProperty("isNew").GetBoolean());
+    }
+
+    [Fact]
+    public void A_scan_step_says_what_it_scans_and_what_is_wrong_with_it()
+    {
+        ScanTarget T(string cidr, string? site) => new() { Cidr = cidr, Name = cidr, Site = site };
+        Assert.Equal("10.99.0.0/24", ScanSteps.Label([T("10.99.0.0/24", null)]));
+        Assert.Equal("This server", ScanSteps.Label([T("192.168.2.0/24", "This server")]));
+        Assert.Equal("This server, HQ-ATL and added ranges", ScanSteps.Label([T("192.168.2.0/24", "This server"), T("10.10.1.0/24", "HQ-ATL"), T("10.99.0.0/24", null)]));
+        Assert.Equal("HQ-ATL, BR-CHI and 2 more sites", ScanSteps.Label([T("1.0.0.0/24", "HQ-ATL"), T("2.0.0.0/24", "BR-CHI"), T("3.0.0.0/24", "BR-BOS"), T("4.0.0.0/24", "DC-ASH")]));
+
+        Assert.Equal("Choose the ranges each Scan the network step scans.", ScanSteps.Problem(new ScanStep()));
+        Assert.StartsWith("10.0.0.0/8 is not a range", ScanSteps.Problem(new ScanStep { Targets = [T("10.0.0.0/8", null)] }));
+        Assert.StartsWith("A scan can ping up to 65,536 addresses", ScanSteps.Problem(new ScanStep { Targets = [.. Enumerable.Range(0, 17).Select(i => T($"10.{i}.0.0/20", null))] }));
+        Assert.StartsWith("Ping settings", ScanSteps.Problem(new ScanStep { Targets = [T("10.10.1.0/24", null)], Pings = 9 }));
+        Assert.Null(ScanSteps.Problem(new ScanStep { Targets = [T("10.10.1.9/24", "HQ-ATL")] }));
+        Assert.Equal("10.10.1.0/24", ScanSteps.Kept(new ScanStep { Targets = [T("10.10.1.9/24", "HQ-ATL"), T("10.10.1.0/24", "HQ-ATL")] }).Targets.Single().Cidr);
     }
 
     [Fact]
     public async Task Scanning_and_settings_take_their_own_permissions()
     {
         using var app = new TestApp(data);
-        app.Net.Local = [("10.10.1.0/24", "This network")];
+        app.Net.Local = [new("10.10.1.0/24", "This network", "Ethernet on LAB01, address 10.10.1.5", false), new("10.8.0.0/24", "Work VPN", "VPN connection on LAB01, address 10.8.0.6", true)];
         var admin = await app.SignedIn();
         var role = (await (await admin.PostAsJsonAsync("/api/roles", new { name = "Viewer", color = "#5FD4A0" })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
         (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = "Viewer", color = "#5FD4A0", permissions = new[] { "network.view" } })).EnsureSuccessStatusCode();
@@ -237,19 +334,25 @@ public sealed class NetworkScanTests : IDisposable
 
         var seen = await viewer.GetAsync("/api/network");
         var refused = await viewer.PostAsJsonAsync("/api/network/scan", new { });
+        var noOffer = await viewer.GetAsync("/api/network/offer");
         var noReset = await viewer.PostAsJsonAsync("/api/network/reset", new { });
         var reset = await admin.PostAsJsonAsync("/api/network/reset", new { });
-        var bad = await admin.PostAsJsonAsync("/api/network/settings", new { ranges = new[] { new { name = "Everything", cidr = "10.0.0.0/8", on = true } }, schedule = "1h" });
-        var good = await admin.PostAsJsonAsync("/api/network/settings", new { ranges = new[] { new { name = "Office", cidr = "10.10.1.9/24", on = true } }, schedule = "1h" });
+        var nothing = await admin.PostAsJsonAsync("/api/network/scan", new { });
+        var community = await admin.PostAsJsonAsync("/api/network/settings", new { community = "lab-read" });
+        var offer = await admin.GetFromJsonAsync<JsonElement>("/api/network/offer");
 
         Assert.Equal(HttpStatusCode.OK, seen.StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await seen.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("jobs").GetProperty("list").ValueKind); // no jobs permission, no jobs
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, noOffer.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, noReset.StatusCode);
         Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
-        var view = await good.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("10.10.1.0/24", view.GetProperty("ranges")[0].GetProperty("cidr").GetString());
-        Assert.Equal("Every hour", view.GetProperty("scheduleText").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, nothing.StatusCode); // nothing scans until there is a scan job
+        Assert.Equal("No job scans the network yet. Select New scan job to make one.", (await nothing.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+        Assert.Equal("lab-read", (await community.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("community").GetString());
+        var server = offer.GetProperty("groups")[0];
+        Assert.Equal("This server", server.GetProperty("key").GetString());
+        Assert.Equal([false, true], server.GetProperty("ranges").EnumerateArray().Select(r => r.GetProperty("vpn").GetBoolean()));
     }
 }
 
@@ -260,7 +363,7 @@ public sealed class FakeNetProbe : INetProbe
 
     public Dictionary<string, Host> Hosts { get; } = [];
 
-    public IReadOnlyList<(string Cidr, string Name)> Local { get; set; } = [];
+    public IReadOnlyList<LocalNet> Local { get; set; } = [];
 
     public string? Gateway { get; set; }
 
@@ -268,16 +371,19 @@ public sealed class FakeNetProbe : INetProbe
 
     public TimeSpan Pace { get; set; } = TimeSpan.Zero;
 
-    // Each address pinged, in order, with its start time. Hold keeps a dead address from finishing until released, like its timeouts would.
+    // Each address pinged, in order, with its start time, and how long each ping was told to wait. Hold keeps a dead address from finishing until released, like its timeouts would.
     public List<(string Ip, long At)> Pinged { get; } = [];
+
+    public List<TimeSpan> Waits { get; } = [];
 
     public TaskCompletionSource? Hold { get; set; }
 
-    public async Task<(bool Alive, int? Ms, int? Ttl)> Ping(IPAddress ip, CancellationToken stop)
+    public async Task<(bool Alive, int? Ms, int? Ttl)> Ping(IPAddress ip, TimeSpan wait, CancellationToken stop)
     {
         lock (Pinged)
         {
             Pinged.Add((ip.ToString(), System.Diagnostics.Stopwatch.GetTimestamp()));
+            Waits.Add(wait);
         }
         if (Hold is { } hold && Of(ip) is null)
         {
@@ -299,7 +405,20 @@ public sealed class FakeNetProbe : INetProbe
 
     public Task<(string? Descr, string? Name)> Snmp(IPAddress ip, string community, CancellationToken stop) => Task.FromResult((Of(ip)?.Snmp, (string?) null));
 
+    // What a device says about itself: its web page by address and port, its certificate and its SSH banner by address.
+    public Dictionary<string, string> Pages { get; } = [];
+
+    public Dictionary<string, string> Certificates { get; } = [];
+
+    public Dictionary<string, string> Banners { get; } = [];
+
+    public Task<string?> Page(IPAddress ip, int port, bool tls, CancellationToken stop) => Task.FromResult(Pages.GetValueOrDefault($"{ip}:{port}"));
+
+    public Task<string?> Certificate(IPAddress ip, int port, CancellationToken stop) => Task.FromResult(Certificates.GetValueOrDefault(ip.ToString()));
+
+    public Task<string?> Banner(IPAddress ip, int port, CancellationToken stop) => Task.FromResult(Banners.GetValueOrDefault(ip.ToString()));
+
     public IReadOnlyList<string> Gateways() => Gateway is null ? [] : [Gateway];
 
-    public IReadOnlyList<(string Cidr, string Name)> LocalNetworks() => Local;
+    public IReadOnlyList<LocalNet> LocalNetworks() => Local;
 }

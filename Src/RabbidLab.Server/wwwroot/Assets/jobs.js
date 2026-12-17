@@ -12,7 +12,7 @@
   const KINDS = {
     script: { group: 'Scripts', icon: 'code', name: 'Run a script' },
     workflow: { group: 'Workflows', icon: 'org', name: 'Run a workflow' },
-    scan: { group: 'Network', icon: 'radar', name: 'Scan the network', about: 'Every range turned on in Network, or one of them. It runs on this server.' },
+    scan: { group: 'Network', icon: 'radar', name: 'Scan the network', about: 'Ranges you choose from this server’s networks and Active Directory sites, or type in. It runs on this server.' },
     updates: { group: 'Devices', icon: 'updates', name: 'Install Windows updates', about: 'Every missing update, antivirus definitions too. Feature updates and optional drivers stay out. It does not restart.' },
     restart: { group: 'Devices', icon: 'restart', name: 'Restart', about: 'Whoever is signed in gets 5 minutes’ warning.' },
     shutdown: { group: 'Devices', icon: 'power', name: 'Shut down', about: 'Whoever is signed in gets 5 minutes’ warning.' },
@@ -27,10 +27,10 @@
   // A job works on computers unless it only scans the network. One with no steps yet shows its computers too.
   const usesComputers = (job) => !job.steps.length || job.steps.some((s) => s.kind !== 'scan');
 
-  const WHEN = [['now', 'Once, now'], ['once', 'Once, at a set time'], ['m5', 'Every 5 minutes'], ['m15', 'Every 15 minutes'], ['hour', 'Every hour'], ['day', 'Every day'],
+  const WHEN = [['hand', 'Only when someone selects Run now'], ['now', 'Once, now'], ['once', 'Once, at a set time'], ['m5', 'Every 5 minutes'], ['m15', 'Every 15 minutes'], ['hour', 'Every hour'], ['day', 'Every day'],
     ['weekdays', 'Every weekday'], ['week', 'Every week'], ['month', 'Every month']];
   const TIMED = ['once', 'day', 'weekdays', 'week', 'month'];
-  const repeats = (when) => !['now', 'once'].includes(when);
+  const repeats = (when) => !['hand', 'now', 'once'].includes(when);
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']; // 0 is Sunday, as the server keeps it
   const ordinal = (n) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
   const MONTH_DAYS = [...Array.from({ length: 28 }, (_, i) => [String(i + 1), `The ${ordinal(i + 1)}`]), ['last', 'The last day'], ['2tue', 'The second Tuesday']];
@@ -51,7 +51,7 @@
   const whenWords = (j) => {
     const at = timeOf(j.at);
     const words = {
-      now: 'Once, as it was saved', once: `Once, ${dateOf(j.date)} at ${at}`, m5: 'Every 5 minutes', m15: 'Every 15 minutes', hour: 'Every hour',
+      hand: 'Only when someone selects Run now', now: 'Once, as it was saved', once: `Once, ${dateOf(j.date)} at ${at}`, m5: 'Every 5 minutes', m15: 'Every 15 minutes', hour: 'Every hour',
       day: `Every day at ${at}`, weekdays: `Every weekday at ${at}`, week: `Every ${DAYS[j.day]} at ${at}`,
       month: `Every month, on ${wordOf(MONTH_DAYS, j.monthDay).toLowerCase()}, at ${at}`,
     }[j.when] || '';
@@ -99,12 +99,16 @@
   const statusOf = (j) => {
     if (!j.on) return ['Off', 'grey'];
     if (j.going) return j.going.doing || !j.going.waiting ? ['Running', 'amber jb-running'] : ['Waiting', 'amber'];
-    if (!j.next) return ['Finished', 'grey'];
+    if (!j.next && j.when !== 'hand') return ['Finished', 'grey'];
     return ['On', 'green'];
   };
   const resultOf = (j) => (j.going ? 'Running' : !j.last ? 'Never run' : j.last.state === 'failed' ? 'Failed' : 'Done');
-  const REPEATS = { now: 'Once', once: 'Once', m5: 'Every few minutes', m15: 'Every few minutes', hour: 'Every hour', day: 'Every day', weekdays: 'Every day', week: 'Every week', month: 'Every month' };
-  const whereWords = (j) => (j.computers === null ? `${catalog?.server || 'This server'}, this server` : `${j.groupName} (${j.computers})`);
+  // When it runs next, in words; a job that only runs by hand is not scheduled.
+  const nextText = (j) => (!j.on ? 'Turned off' : j.next ? nextWords(j.next) : j.when === 'hand' ? 'Not scheduled' : 'None');
+  // A job that does nothing but scan the network has a window of its own (netjob.js) instead of the job page.
+  const onlyScans = (j) => j.steps.length > 0 && j.steps.every((s) => s.kind === 'scan');
+  const REPEATS = { hand: 'By hand', now: 'Once', once: 'Once', m5: 'Every few minutes', m15: 'Every few minutes', hour: 'Every hour', day: 'Every day', weekdays: 'Every day', week: 'Every week', month: 'Every month' };
+  const whereWords = (j) => (j.computers === null ? (catalog ? `${catalog.server}, this server` : 'This server') : `${j.groupName} (${j.computers})`);
 
   // A run as a small bar and a few words. A run on computers counts them; one on this server only says how it went.
   const bar = (value, max, cls = '') => `<meter class="jb-bar${cls}" min="0" max="${max}" value="${value}"></meter>`;
@@ -140,8 +144,8 @@
       { key: 'where', label: 'Runs on', w: 160, on: true, get: (j) => whereWords(j) },
       { key: 'when', label: 'When', w: 190, on: true, get: (j) => whenWords(j), cell: (j) => `<span class="ell">${esc(whenWords(j))}</span>` },
       { key: 'repeats', label: 'Repeats', w: 140, get: (j) => REPEATS[j.when] || '' },
-      { key: 'next', label: 'Next run', w: 150, on: true, get: (j) => (j.on && j.next ? new Date(j.next).getTime() : Number.MAX_SAFE_INTEGER),
-        text: (j) => (!j.on ? 'Turned off' : j.next ? nextWords(j.next) : 'None'), cell: (j) => (!j.on ? '<span class="muted">Turned off</span>' : j.next ? `<span class="ell">${esc(nextWords(j.next))}</span>` : '<span class="muted">None</span>') },
+      { key: 'next', label: 'Next run', w: 150, on: true, get: (j) => (j.on && j.next ? new Date(j.next).getTime() : Number.MAX_SAFE_INTEGER), text: nextText,
+        cell: (j) => (j.on && j.next ? `<span class="ell">${esc(nextWords(j.next))}</span>` : `<span class="muted">${esc(nextText(j))}</span>`) },
       { key: 'last', label: 'Last run', w: 220, on: true, get: (j) => (j.last ? new Date(j.last.started).getTime() : 0), text: (j) => (j.last ? pastWords(j.last.started) : 'Never run'), cell: runCell },
       { key: 'result', label: 'Result', w: 110, get: resultOf },
       { key: 'status', label: 'Status', w: 110, on: true, get: (j) => statusOf(j)[0], cell: (j) => badge(...statusOf(j)) },
@@ -237,6 +241,7 @@
     historySeen = got.history;
     R.say('jb-problem', '');
     draw();
+    document.dispatchEvent(new CustomEvent('rabbidlab:jobs')); // Network lists the scan jobs: it reads them again
     const saved = openNext && jobOf(openNext);
     if (saved && onPage() && !editing) {
       openNext = '';
@@ -296,7 +301,7 @@
     ].filter(Boolean);
     panel.body.innerHTML = head(KINDS[j.steps[0]?.kind]?.icon || 'history', j.name, whenWords(j)) + acts
       + (j.about ? `<p class="dw-how">${esc(j.about)}</p>` : '')
-      + strip([['Runs on', esc(whereWords(j))], ['When', esc(whenWords(j))], ['Next run', esc(!j.on ? 'Turned off' : j.next ? nextWords(j.next) : 'None')], ['Status', badge(status, tone)]])
+      + strip([['Runs on', esc(whereWords(j))], ['When', esc(whenWords(j))], ['Next run', esc(nextText(j))], ['Status', badge(status, tone)]])
       + section('What it does', `<ol class="jb-plist">${j.steps.map(stepLine).join('')}</ol>`)
       + section(`Runs <small>${runs ? runs.length : ''}</small>`, runs === null ? '<div data-jb-skel></div>'
         : runs.length ? `<div class="jb-runs">${runs.map(runOf).join('')}</div><p class="dw-how">The newest 100 runs are kept, for up to 90 days.</p>` : none('Not run yet.'))
@@ -326,7 +331,7 @@
     if (!panel.is('job')) return;
     const j = jobOf(panel.key);
     if (!j) return;
-    if (e.target.closest('[data-jb-edit]')) location.hash = `#jobs/${j.id}`;
+    if (e.target.closest('[data-jb-edit]')) edit(j);
     else if (e.target.closest('[data-jb-runnow]')) runNow([j]);
     else if (e.target.closest('[data-jb-on]')) turnOn([j], !j.on);
     else if (e.target.closest('[data-jb-device]')) R.devices.openJob(e.target.closest('[data-jb-device]').dataset.jbDevice);
@@ -386,6 +391,19 @@
     });
   };
 
+  // Edit: a job that only scans the network opens its own window, wherever it was asked for; any other opens the job's page.
+  const edit = (j) => {
+    if (onlyScans(j)) R.netjob.open({ job: j, after: load });
+    else location.hash = `#jobs/${j.id}`;
+  };
+  // A job's side panel from another page (Network's scan jobs): the list is read first if this page hasn't been.
+  const show = async (id) => {
+    if (!jobOf(id)) await load(); // made a moment ago, or this page hasn't read the list yet
+    if (jobOf(id)) showJob(jobOf(id));
+  };
+  // For Network, which lists the jobs that scan it with these words and these actions.
+  R.jobs = { whenWords, nextText, pastWords, statusOf, runCell, onlyScans, show, edit, runNow, turnOn, remove };
+
   $('jb-table').addEventListener('click', (e) => {
     const ticked = R.grid.tick(e, $('jb-table'), 'jbTick', picked);
     if (ticked !== null) {
@@ -408,7 +426,7 @@
         '-', { act: 'delete', label: 'Delete…', hint: String(jobs().length), danger: true }],
       pick: (act) => {
         if (act === 'run') runNow(mine);
-        else if (act === 'edit') location.hash = `#jobs/${jobs()[0].id}`;
+        else if (act === 'edit') edit(jobs()[0]);
         else if (act === 'copy') copy(jobs());
         else if (act === 'on') turnOn(mine.filter((j) => !j.on), true);
         else if (act === 'off') turnOn(jobs().filter((j) => j.on), false);
@@ -424,7 +442,7 @@
   const inDays = (n) => R.ymd(new Date(Date.now() + n * 86400000));
   // A job as the page sends it.
   const formOf = (j) => ({
-    id: j.id || null, name: j.name, about: j.about || '', on: j.on, steps: j.steps.map((s) => ({ kind: s.kind, pick: s.pick ?? null })), group: j.group,
+    id: j.id || null, name: j.name, about: j.about || '', on: j.on, steps: j.steps.map((s) => ({ kind: s.kind, pick: s.pick ?? null, scan: s.scan ?? null })), group: j.group,
     when: j.when, at: j.at, date: j.date, day: j.day, monthDay: j.monthDay, ends: j.ends, until: j.until, times: j.times, busy: j.busy, retry: j.retry, offline: j.offline, alert: j.alert,
   });
   const blank = () => {
@@ -439,21 +457,18 @@
     if (s.kind === 'workflow') return `Workflow: ${catalog.workflows.find((x) => x.id === s.pick)?.name || '(deleted workflow)'}`;
     if (s.kind === 'install') return `Install ${catalog.apps.find((x) => x.id === s.pick)?.name || '(deleted app)'}`;
     if (s.kind === 'restart') return s.pick === 'always' ? 'Restart' : 'Restart if a restart is pending';
-    if (s.kind === 'scan') return s.pick ? `Scan ${catalog.ranges.find((r) => r.id === s.pick)?.name || '(deleted range)'}` : 'Scan the network';
+    if (s.kind === 'scan') return `Scan ${R.netjob.label(s.scan?.targets || [])}`;
     return KINDS[s.kind].name;
   };
   const autoName = (job) => job.steps.map((s, i) => (i ? pickName(s).charAt(0).toLowerCase() + pickName(s).slice(1) : pickName(s))).join(', then ');
 
-  // Everything Add a step offers this person, one line each: each script, workflow and range its own line.
+  // Everything Add a step offers this person, one line each: each script and workflow its own line. A scan's ranges are chosen in its own window once it is added.
   const offers = () => {
     const c = catalog;
     const lines = [];
     c.scripts.forEach((s) => lines.push({ group: 'Scripts', icon: 'code', name: s.name, about: s.about || 'A script from the library, on each computer.', step: { kind: 'script', pick: s.id } }));
     c.workflows.forEach((w) => lines.push({ group: 'Workflows', icon: 'org', name: w.name, about: w.steps.join(', then '), step: { kind: 'workflow', pick: w.id } }));
-    if (c.scan) {
-      lines.push({ group: 'Network', icon: 'radar', name: 'Scan the network', about: 'Every range turned on in Network. It runs on this server.', step: { kind: 'scan', pick: null } });
-      c.ranges.forEach((r) => lines.push({ group: 'Network', icon: 'radar', name: `Scan ${r.name}`, about: `${r.cidr}${r.on ? '' : ', turned off in Network'}.`, step: { kind: 'scan', pick: r.id } }));
-    }
+    if (c.scan) lines.push({ group: 'Network', icon: 'radar', name: KINDS.scan.name, about: KINDS.scan.about, step: { kind: 'scan', pick: null } });
     if (c.actions) ['updates', 'restart', 'shutdown', 'gpupdate', 'message', 'wake'].forEach((k) => lines.push({ group: 'Devices', icon: KINDS[k].icon, name: KINDS[k].name, about: KINDS[k].about, step: { kind: k, pick: null } }));
     if (c.apps.length) lines.push({ group: 'Devices', icon: 'box', name: KINDS.install.name, about: KINDS.install.about, step: { kind: 'install', pick: null } });
     return lines;
@@ -485,7 +500,10 @@
     if (s.kind === 'workflow') what = choice(`pick.${i}`, c.workflows.map((x) => [x.id, x.name]), s.pick, 'Workflow');
     if (s.kind === 'install') what = choice(`pick.${i}`, c.apps.map((x) => [x.id, x.name]), s.pick, 'App');
     if (s.kind === 'restart') what = choice(`pick.${i}`, [['pending', 'Only if a restart is pending'], ['always', 'Always']], s.pick || 'pending', 'Restart');
-    if (s.kind === 'scan') what = choice(`pick.${i}`, [['', 'Every range turned on'], ...c.ranges.map((r) => [r.id, `${r.name} (${r.cidr})`])], s.pick || '', 'Range');
+    if (s.kind === 'scan') {
+      const n = s.scan?.targets?.length || 0;
+      what = `<button type="button" class="jb-scanpick" data-jb-scan="${i}"><span class="ell">${esc(n ? `${R.netjob.label(s.scan.targets)} · ${count(n, 'range')}` : 'No ranges yet')}</span><b>Choose ranges</b></button>`;
+    }
     if (s.kind === 'message') what = `<input data-jb-f="pick.${i}" value="${esc(s.pick || '')}" maxlength="250" placeholder="What everyone signed in sees" aria-label="Message">`;
     return `<li class="jb-step"><span class="jb-n">${i + 1}</span><span class="jb-sic">${svg(KINDS[s.kind].icon)}</span><div class="jb-sb"><b>${esc(KINDS[s.kind].name)}</b>${what}</div>`
       + `<span class="jb-mv"><button type="button" data-jb-up="${i}" aria-label="Move up" data-tip="Move up"${i ? '' : ' disabled'}>${svg('arrow-up')}</button>`
@@ -543,7 +561,7 @@
       if (job.ends === 'count') parts.push(`<input type="number" data-jb-f="times" value="${esc(job.times)}" min="1" max="9999" class="jb-times" aria-label="Runs">`, 'runs');
     }
     const next = nextTimes(job);
-    const runs = job.when === 'now' ? '<span>Runs</span><b>As soon as it is saved</b>'
+    const runs = job.when === 'now' ? '<span>Runs</span><b>As soon as it is saved</b>' : job.when === 'hand' ? '<span>Runs</span><b>When someone selects Run now</b>'
       : next.length ? `<span>Next runs</span>${next.map((d) => `<b>${esc(shortTime(d))}</b>`).join('')}` : '<span>Runs</span><b>Not again: pick a time to come</b>';
     return `<div class="jb-sentence">${parts.map((p) => (p.startsWith('<') ? p : `<span>${p}</span>`)).join('')}</div><div class="jb-next">${runs}</div>`;
   };
@@ -629,7 +647,7 @@
     if (!only || only === 'when') put('when', whenPart(job));
     put('who', whoCard(job));
     put('timeline', timelineCard(job));
-    const ready = job.steps.length > 0 && job.name.trim().length > 0;
+    const ready = job.steps.length > 0 && job.name.trim().length > 0 && job.steps.every((s) => s.kind !== 'scan' || s.scan?.targets?.length);
     $('jb-edit').querySelectorAll('[data-jb-save]').forEach((b) => { b.disabled = !ready; });
   };
   const named = () => {
@@ -638,11 +656,13 @@
     const box = $('jb-edit').querySelector('[data-jb-f="name"]');
     if (box) box.value = editing.job.name;
   };
-  // A new step with what it works with picked: the first script, workflow or app in its list when it came without one.
+  // A new step with what it works with picked: the first script, workflow or app in its list when it came without one. A scan starts with no ranges.
   const added = (step) => {
     const first = { workflow: catalog.workflows[0]?.id, install: catalog.apps[0]?.id, restart: 'pending', message: '' }[step.kind];
-    return { kind: step.kind, pick: step.pick ?? first ?? null };
+    return { kind: step.kind, pick: step.pick ?? first ?? null, scan: step.kind === 'scan' ? R.netjob.blank() : null };
   };
+  // A scan step's ranges and settings, chosen in the scan window; Done puts them in the step.
+  const chooseRanges = (i) => R.netjob.step({ scan: editing.job.steps[i].scan, done: (scan) => { editing.job.steps[i].scan = scan; named(); fill(); } });
 
   $('jb-edit').addEventListener('click', (e) => {
     if (!editing) return;
@@ -660,8 +680,11 @@
       editing.adding = false;
       named();
       fill();
+      if (at < 0 && step.kind === 'scan') chooseRanges(job.steps.length - 1);
       return;
     }
+    const scanPick = t.closest('[data-jb-scan]');
+    if (scanPick) { chooseRanges(Number(scanPick.dataset.jbScan)); return; }
     if (editing.adding && !t.closest('.jb-addw')) { editing.adding = false; fill(); }
     const move = (from, to) => { [job.steps[from], job.steps[to]] = [job.steps[to], job.steps[from]]; named(); fill(); };
     const up = t.closest('[data-jb-up]:not(:disabled)');
@@ -738,7 +761,13 @@
       return;
     }
     const was = id === 'new' ? null : jobOf(id);
-    editing = { job: was ? { ...formOf(was), steps: was.steps.map((s) => ({ kind: s.kind, pick: s.pick })) } : blank(), named: !!was, adding: false, was: was?.name || '' };
+    // A job that only scans is changed in its own window, over the list.
+    if (was && onlyScans(was)) {
+      leave();
+      edit(was);
+      return;
+    }
+    editing = { job: was ? formOf(was) : blank(), named: !!was, adding: false, was: was?.name || '' };
     if (panel.is('job')) panel.close();
     drawEditor();
   };

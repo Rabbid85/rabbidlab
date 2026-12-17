@@ -7,47 +7,13 @@ public static class JobsApi
     public static void MapJobsApi(this WebApplication app)
     {
         // Every job, with when it runs next and how its last run went.
-        app.MapGet("/api/jobs", (HttpContext context, Jobs jobs, JobHistory history, JobRunner runner, DeviceGroups groups, TimeProvider clock) =>
+        app.MapGet("/api/jobs", (HttpContext context, Jobs jobs) =>
         {
             if (!Sees(context))
             {
                 return Access.NotAllowed();
             }
-            var list = jobs.All().Select(job =>
-            {
-                var (last, going) = history.Latest(job.Id);
-                return new
-                {
-                    id = job.Id,
-                    name = job.Name,
-                    about = job.About,
-                    on = job.On,
-                    steps = job.Steps.Select(s => new { kind = s.Kind, pick = s.Pick, title = jobs.Title(s) }),
-                    group = job.Group,
-                    groupName = job.Group is null ? "All computers" : groups.Find(job.Group)?.Name ?? "(deleted group)",
-                    computers = Jobs.UsesComputers(job) ? jobs.Targets(job).Count : (int?) null,
-                    when = job.When,
-                    at = job.At,
-                    date = job.Date,
-                    day = job.Day,
-                    monthDay = job.MonthDay,
-                    ends = job.Ends,
-                    until = job.Until,
-                    times = job.Times,
-                    runs = job.Runs,
-                    busy = job.Busy,
-                    retry = job.Retry,
-                    offline = job.Offline,
-                    alert = job.Alert,
-                    by = job.By,
-                    made = job.Made,
-                    changed = job.Changed,
-                    next = JobSchedule.NextUtc(job, clock),
-                    last = last is null ? null : Brief(runner, last),
-                    going = going is null ? null : Brief(runner, going),
-                    canChange = MayChange(context, jobs, job),
-                };
-            });
+            var list = jobs.All().Select(job => Row(context, job));
             return Results.Ok(new { canManage = Access.Can(context, Permissions.JobsManage), seesDevices = DevicesApi.SeesJobs(context), jobs = list });
         });
 
@@ -70,7 +36,7 @@ public static class JobsApi
         });
 
         // What the New job page offers this person: the steps their roles allow, how long each may take, the groups, and the computers in them.
-        app.MapGet("/api/jobs/catalog", (HttpContext context, DeviceScripts scripts, Workflows workflows, DeviceApps apps, NetworkScan network, DeviceGroups groups, Clients clients) =>
+        app.MapGet("/api/jobs/catalog", (HttpContext context, DeviceScripts scripts, Workflows workflows, DeviceApps apps, DeviceGroups groups, Clients clients) =>
         {
             if (!Access.Can(context, Permissions.JobsManage))
             {
@@ -83,7 +49,6 @@ public static class JobsApi
                 workflows = Access.Can(context, Permissions.Workflows)
                     ? workflows.All().Select(w => new { id = w.Id, name = w.Name, steps = workflows.StepWords(w), minutes = workflows.Steps(w)?.Sum(s => s.Minutes) ?? 0 }) : [],
                 apps = Access.Can(context, Permissions.SeatsInstalls) ? apps.All().Select(a => new { id = a.Id, name = a.Name, minutes = DeviceApps.Step(a).Minutes }) : [],
-                ranges = Access.Can(context, Permissions.NetworkScan) ? network.Ranges().Select(r => new { id = r.Id, name = r.Name, cidr = r.Cidr, on = r.On }) : [],
                 actions = Access.Can(context, Permissions.SeatsActions),
                 scan = Access.Can(context, Permissions.NetworkScan),
                 // How long each action may run on a computer before it is stopped, in minutes.
@@ -200,6 +165,47 @@ public static class JobsApi
     }
 
     private static bool Sees(HttpContext context) => Access.Can(context, Permissions.JobsView) || Access.Can(context, Permissions.JobsManage);
+
+    /// <summary>A job as the lists show it: its steps, where and when it runs, how its last run went and the one under way, and whether this person may change it. Network lists its scan jobs this way too.</summary>
+    public static object Row(HttpContext context, Job job)
+    {
+        var services = context.RequestServices;
+        var jobs = services.GetRequiredService<Jobs>();
+        var runner = services.GetRequiredService<JobRunner>();
+        var groups = services.GetRequiredService<DeviceGroups>();
+        var (last, going) = services.GetRequiredService<JobHistory>().Latest(job.Id);
+        return new
+        {
+            id = job.Id,
+            name = job.Name,
+            about = job.About,
+            on = job.On,
+            steps = job.Steps.Select(s => new { kind = s.Kind, pick = s.Pick, scan = s.Scan, title = jobs.Title(s) }),
+            group = job.Group,
+            groupName = job.Group is null ? "All computers" : groups.Find(job.Group)?.Name ?? "(deleted group)",
+            computers = Jobs.UsesComputers(job) ? jobs.Targets(job).Count : (int?) null,
+            when = job.When,
+            at = job.At,
+            date = job.Date,
+            day = job.Day,
+            monthDay = job.MonthDay,
+            ends = job.Ends,
+            until = job.Until,
+            times = job.Times,
+            runs = job.Runs,
+            busy = job.Busy,
+            retry = job.Retry,
+            offline = job.Offline,
+            alert = job.Alert,
+            by = job.By,
+            made = job.Made,
+            changed = job.Changed,
+            next = JobSchedule.NextUtc(job, services.GetRequiredService<TimeProvider>()),
+            last = last is null ? null : Brief(runner, last),
+            going = going is null ? null : Brief(runner, going),
+            canChange = MayChange(context, jobs, job),
+        };
+    }
 
     private static IResult Forbidden(string error) => Results.Json(new { error }, statusCode: StatusCodes.Status403Forbidden);
 

@@ -260,27 +260,31 @@ public sealed class JobsTests : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, (await pat.PostAsync($"/api/jobs/{all}/run", null)).StatusCode);
     }
 
+    // A Scan the network step with these ranges, listed under a site.
+    private static object ScanOf(string site, params string[] cidrs) => new { kind = "scan", scan = new { targets = cidrs.Select(c => new { cidr = c, name = c, site }).ToArray() } };
+
     [Fact]
-    public async Task A_job_that_only_scans_runs_on_this_server_and_says_why_when_it_cannot()
+    public async Task A_scan_step_needs_its_ranges_and_runs_on_this_server()
     {
         var admin = await Admin();
-        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Scan", steps = new object[] { new { kind = "scan" } }, when = "hour" }));
-        Assert.Equal(JsonValueKind.Null, (await Listed(admin, id)).GetProperty("computers").ValueKind);
+        var none = await admin.PostAsJsonAsync("/api/jobs", new { name = "Scan", steps = new object[] { new { kind = "scan" } }, when = "hour" });
+        Assert.Equal("Choose the ranges each Scan the network step scans.", (await Json(none)).GetProperty("error").GetString());
 
-        (await admin.PostAsync($"/api/jobs/{id}/run", null)).EnsureSuccessStatusCode();
+        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Scan HQ", steps = new[] { ScanOf("HQ-ATL", "10.10.1.9/24") }, when = "hour", on = false }));
+        var job = await Listed(admin, id);
 
-        var last = (await Listed(admin, id)).GetProperty("last");
-        Assert.Equal("failed", last.GetProperty("state").GetString());
-        Assert.Equal("No network range is turned on in Network.", last.GetProperty("problem").GetString());
+        Assert.Equal(JsonValueKind.Null, job.GetProperty("computers").ValueKind);
+        var step = job.GetProperty("steps")[0];
+        Assert.Equal("Scan HQ-ATL", step.GetProperty("title").GetString());
+        Assert.Equal("10.10.1.0/24", step.GetProperty("scan").GetProperty("targets")[0].GetProperty("cidr").GetString()); // kept the usual way
     }
 
     [Fact]
     public async Task A_scan_step_waits_for_the_scan_to_finish()
     {
-        app.Net.Local = [("10.9.8.0/30", "Lab")];
         var admin = await Admin();
         // Turned off, so the clock passing the hour while the test runs doesn't start a second run of its own.
-        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Scan the lab", steps = new object[] { new { kind = "scan" } }, when = "hour", on = false }));
+        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Scan the lab", steps = new[] { ScanOf("This server", "10.9.8.0/30") }, when = "hour", on = false }));
 
         var run = await Json(await admin.PostAsync($"/api/jobs/{id}/run", null));
         Assert.Equal("running", run.GetProperty("state").GetString());
@@ -292,7 +296,63 @@ public sealed class JobsTests : IDisposable
 
         var step = Assert.Single(Assert.Single(await Runs(admin, id)).GetProperty("steps").EnumerateArray());
         Assert.Equal("done", step.GetProperty("state").GetString());
-        Assert.Equal("Scan the network", step.GetProperty("title").GetString());
+        Assert.Equal("Scan This server", step.GetProperty("title").GetString());
+        Assert.StartsWith("The scan finished: 0 devices answered.", step.GetProperty("note").GetString());
+    }
+
+    [Fact]
+    public async Task A_scan_waits_its_turn_while_another_runs()
+    {
+        var admin = await Admin();
+        app.Net.Hold = new TaskCompletionSource(); // the first scan's empty addresses don't finish until released
+        var first = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Scan one", steps = new[] { ScanOf("This server", "10.9.8.0/30") }, when = "hand" }));
+        var second = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Scan two", steps = new[] { ScanOf("HQ-ATL", "10.9.9.0/30") }, when = "hand" }));
+
+        (await admin.PostAsync($"/api/jobs/{first}/run", null)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/jobs/{second}/run", null)).EnsureSuccessStatusCode();
+        var waiting = Assert.Single(Assert.Single(await Runs(admin, second)).GetProperty("steps").EnumerateArray());
+
+        Assert.Equal("waiting", waiting.GetProperty("state").GetString());
+        Assert.Equal("Waiting for the scan running now to finish.", waiting.GetProperty("note").GetString());
+        app.Net.Hold.SetResult();
+        for (var i = 0; i < 200 && (await Listed(admin, second)).GetProperty("last").ValueKind == JsonValueKind.Null; i++)
+        {
+            await Task.Delay(50);
+            Engine.Tick();
+        }
+        Assert.Equal("done", (await Listed(admin, first)).GetProperty("last").GetProperty("state").GetString());
+        Assert.Equal("done", (await Listed(admin, second)).GetProperty("last").GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public async Task A_job_can_run_only_when_someone_selects_run_now()
+    {
+        Assert.Null(JobSchedule.Next(Plan(JobSchedule.Manual), new DateTime(2026, 12, 16, 10, 7, 0)));
+        Assert.False(JobSchedule.Repeats(JobSchedule.Manual));
+        var admin = await Admin();
+        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "By hand", steps = new object[] { new { kind = "gpupdate" } }, when = "hand" }));
+
+        var job = await Listed(admin, id);
+
+        Assert.Equal("hand", job.GetProperty("when").GetString());
+        Assert.Equal(JsonValueKind.Null, job.GetProperty("next").ValueKind);
+    }
+
+    [Fact]
+    public async Task Network_lists_its_scan_jobs_and_scan_now_runs_them()
+    {
+        var admin = await Admin();
+        var scanJob = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Scan HQ", steps = new[] { ScanOf("HQ-ATL", "10.9.8.0/30") }, when = "hand" }));
+        await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Not a scan", steps = new object[] { new { kind = "gpupdate" } }, when = "hand" }));
+
+        var page = await admin.GetFromJsonAsync<JsonElement>("/api/network");
+        var scanNow = await admin.PostAsJsonAsync("/api/network/scan", new { });
+
+        Assert.Equal(["Scan HQ"], page.GetProperty("jobs").GetProperty("list").EnumerateArray().Select(j => j.GetProperty("name").GetString()));
+        Assert.True(page.GetProperty("jobs").GetProperty("canMake").GetBoolean());
+        Assert.Equal("10.9.8.0/30", page.GetProperty("ranges")[0].GetProperty("cidr").GetString()); // the ranges its scan jobs cover
+        Assert.Equal(HttpStatusCode.OK, scanNow.StatusCode);
+        Assert.Single(await Runs(admin, scanJob));
     }
 
     [Fact]

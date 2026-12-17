@@ -58,6 +58,8 @@
     const groupSet = () => { const s = read(name('group')) ?? of(o.group); return { on: !!s?.on, keys: Array.isArray(s?.keys) ? s.keys : [] }; };
     const groupCols = () => { const s = groupSet(); return s.on ? s.keys.map((k) => cols().find((c) => c.key === k && !c.nogroup)).filter(Boolean) : []; };
     const folded = new Set(); // the groups that are closed, until the page is opened again
+    // Opens or closes a group by its id (the grid's key, then /value for each grouped column), as a click on its heading would.
+    g.fold = (id, shut) => (shut ? folded.add(id) : folded.delete(id));
     // Pinned columns: { key: 'left' | 'right' }. Shown first or last and sticky during horizontal scroll.
     const pins = () => { const p = read(name('pins')); return p && typeof p === 'object' && !Array.isArray(p) ? p : {}; };
     g.shown = () => {

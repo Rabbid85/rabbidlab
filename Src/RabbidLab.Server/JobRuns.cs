@@ -313,7 +313,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
             By = by,
             Started = Utc,
             Try = attempt,
-            Parts = [.. job.Steps.Select(s => new JobPart { Kind = s.Kind, Pick = s.Pick })],
+            Parts = [.. job.Steps.Select(s => new JobPart { Kind = s.Kind, Pick = s.Pick, Scan = s.Scan })],
             Steps = [.. job.Steps.Select(s => new RunStep { Title = jobs.Title(s), Kind = s.Kind })],
             Clients = [.. computers.Select(c => c.Id)],
             Of = computers.Count,
@@ -534,10 +534,21 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
 
     // --- Steps on this server ---
 
-    // A scan or a wake-up. True when the run can go on to its next step.
+    private const string WaitingForScan = "Waiting for the scan running now to finish.";
+
+    // A scan or a wake-up. True when the run can go on to its next step. A scan waits its turn while another one runs.
     private bool StepOnServer(JobRun run)
     {
         var step = run.Steps[run.At];
+        if (step.State == Waiting && run.Parts[run.At].Kind == Jobs.Scan && network.Busy)
+        {
+            if (step.Note != WaitingForScan)
+            {
+                step.Note = WaitingForScan;
+                history.Save(run);
+            }
+            return false;
+        }
         if (step.State == Waiting)
         {
             step.State = Running;
@@ -577,7 +588,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         else if (step.State == Running && run.Parts[run.At].Kind == Jobs.Scan)
         {
             step.State = Done;
-            step.Note = "The scan finished. What it found is on the Network page.";
+            step.Note = $"The scan finished: {(network.LastFound == 1 ? "1 device" : $"{network.LastFound} devices")} answered. What it found is on the Network page.";
         }
         lock (onServer)
         {
@@ -596,17 +607,20 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
 
     private void StartScan(JobRun run, RunStep step)
     {
-        var range = run.Parts[run.At].Pick;
-        if (range is not null && network.Ranges().All(r => r.Id != range))
+        var scan = run.Parts[run.At].Scan;
+        if (ScanSteps.Problem(scan) is { } problem)
         {
             step.State = Failed;
-            step.Note = "The network range was deleted.";
+            step.Note = problem;
             return;
         }
-        if (!network.Start(ByPerson(run.By) ? run.By : Scheduler, range))
+        step.Note = null;
+        if (!network.Start(ByPerson(run.By) ? run.By : Scheduler, ScanSteps.Ranges(scan!), ScanSteps.Options(scan!)))
         {
-            step.State = Failed;
-            step.Note = network.Busy ? "A scan was already running." : "No network range is turned on in Network.";
+            // Another scan started a moment ago: this one waits for it.
+            step.State = Waiting;
+            step.Started = null;
+            step.Note = WaitingForScan;
             return;
         }
         lock (onServer)
@@ -740,11 +754,12 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
 }
 
 /// <summary>Moves jobs on every half minute, and as soon as a computer reports back.</summary>
-public sealed class JobsWorker(JobRunner runner, DeviceJobs devices, ILogger<JobsWorker> log) : BackgroundService
+public sealed class JobsWorker(JobRunner runner, DeviceJobs devices, NetworkScan network, ILogger<JobsWorker> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         devices.Ended += (_, _) => runner.Poke();
+        network.Ended += runner.Poke;
         while (!stop.IsCancellationRequested)
         {
             try

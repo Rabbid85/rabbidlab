@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.547', [
+    'Network scanning is off until someone sets it up. Nothing is pinged or probed until there is a scan job, and Network says so in a box with Set up network scanning.',
+    'A scan job is a job like any other, in Automation, Jobs. Its window lists every range: the networks of this server, the subnets of each Active Directory site, and ranges typed in before. Tick ranges or a whole site, or type them into Targets.',
+    'A scan job also sets when it scans on its own, its ping settings, whether found devices are watched every 15 minutes (printers with their toner), and whether devices are asked for their web page, certificate and SSH banner.',
+    'Network lists its scan jobs under Scanned by, and Scan now runs them one after another. A VPN connection on the server is listed but never chosen by itself.',
+    'A job can now run only when someone selects Run now. The ranges and schedule in Settings, Network are gone, so the old daily scan stops until a scan job is made.']],
   ['1.1.546', [
     'Automation now holds everything that runs by itself or on many computers: Jobs, Workflows, Scripts and Lifecycle.',
     'Jobs has two tabs, Scheduled and Run history. Run history lists everything run on computers, by hand, by a workflow or by a job.',
@@ -1781,6 +1787,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.547': ['2026-12-17', 'feature', 'Network scanning runs as scan jobs', 'netjobs.jpg'],
   '1.1.546': ['2026-12-16', 'update', 'Automation holds Jobs, Workflows and Scripts'],
   '1.1.545': ['2026-12-16', 'update', 'Drop-down lists open joined to their box'],
   '1.1.544': ['2026-12-16', 'feature', 'Jobs: steps on a schedule, like scheduled tasks', 'jobs.jpg'],

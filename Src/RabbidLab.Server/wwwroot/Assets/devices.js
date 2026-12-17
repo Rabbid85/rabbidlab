@@ -159,7 +159,7 @@
     empty: () => D.home.flows.empty(), loading: () => !flows,
     redraw: () => changed('flows'),
   }));
-  // The lists that live under Automation: Scripts, Jobs â€º Run history and Workflows â€º For computers. Their pages read them here and redraw when one changes.
+  // The lists that live under Automation: Scripts, Jobs › Run history and Workflows › For computers. Their pages read them here and redraw when one changes.
   const changed = (key) => document.dispatchEvent(new CustomEvent('rabbidlab:devlist', { detail: key }));
   D.home = {
     scripts: { grid: scriptsGrid, rows: () => scripts || [], can: () => canScripts() || has('seats.workflows'), noun: 'scripts',

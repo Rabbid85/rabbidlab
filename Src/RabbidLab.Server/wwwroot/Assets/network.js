@@ -1,7 +1,8 @@
-// Network (NetworkScan.cs): everything that answers on the network ranges. A card above the list has Scan now and each range as a strip of its addresses. Below it the list or Map. Settings > Lab > Network has the ranges and schedule.
+// Network (NetworkScan.cs): everything that answers on the ranges the scan jobs scan. Scanned by lists those jobs (or a box covers the page while there are none); a card has
+// Scan now and each range as a strip of its addresses; below it the list or Map. Settings > Lab > Network has the SNMP community and Reset.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, stored: read, count, oops, section, qa, facts, strip, closeX } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, stored: read, count, oops, section, qa, facts, strip, closeX, badge } = R;
 
   const KIND = { router: ['Router', 'router'], switch: ['Switch', 'switch'], ap: ['Access point', 'wifi'], server: ['Server', 'server'], pc: ['PC', 'laptop'],
     printer: ['Printer', 'printer'], camera: ['Camera', 'camera'], phone: ['Phone or tablet', 'phone'], nas: ['NAS', 'disk'], iot: ['Smart device', 'chip'], unknown: ['Unknown', 'unknown'] };
@@ -98,8 +99,9 @@
       cell: (d) => `<label class="tk"><input type="checkbox" data-net-tick="${esc(d.id)}" aria-label="Select ${esc(nameOf(d))}"${picked.has(d.id) ? ' checked' : ''}></label>` },
     tail: { w: 30, cell: (d) => `<button type="button" class="at-more" data-net-more="${esc(d.id)}" data-tip="Actions" aria-label="${esc(`Actions for ${nameOf(d)}`)}">${svg('dots')}</button>` },
     row: (d) => ` data-net-row="${esc(d.id)}"`, rowClass: (d) => `${d.online ? '' : 'off'}${picked.has(d.id) ? ' picked' : ''}`,
-    empty: () => (problem ? 'Could not read the network list.' : !data?.ranges.some((r) => r.on) ? 'No range is on. Add or turn on a range in Settings, Network.'
-      : !data.lastScan && !data.scan ? 'Nothing found yet. Select Scan now.' : data.devices.length ? 'No devices match this filter.' : 'Nothing answered on the ranges.'),
+    empty: () => (problem ? 'Could not read the network list.' : !data ? '' : !data.jobs.any ? 'No job scans the network yet. Select New scan job to make one.'
+      : !data.ranges.length ? 'Every scan job is turned off.' : !data.lastScan && !data.scan ? 'Nothing found yet. Select Scan now.'
+        : data.devices.length ? 'No devices match this filter.' : 'Nothing answered on the ranges.'),
     loading: () => !data && !problem, redraw: () => draw(), picked: () => picked.size,
   });
   // The filter bar (filter.js): search, chips for Range, Type, Vendor, Status and Management, and saved filters.
@@ -113,7 +115,8 @@
   };
   const drawHero = () => {
     const n = nums();
-    $('net-state').textContent = !data ? '' : data.scan ? 'Scanning the network.' : n.all ? `${count(n.all, 'device')} discovered.` : 'Nothing discovered yet.';
+    $('net-state').textContent = !data ? '' : data.scan ? 'Scanning the network.' : n.all ? `${count(n.all, 'device')} discovered.`
+      : data.jobs.any ? 'Nothing discovered yet.' : 'Network scanning is off.';
     for (const [k, id] of [['all', 'net-n-all'], ['new', 'net-n-new'], ['unmanaged', 'net-n-unmanaged'], ['noclient', 'net-n-noclient']]) {
       const el = $(id);
       const now = data ? String(n[k]) : problem ? '—' : null;
@@ -139,16 +142,22 @@
       return sc.identifying ? `${stillAsking()} · ${sc.asked} of ${count(sc.found, 'device')} identified`
         : `Scanning: ${done.toLocaleString()} of ${total.toLocaleString()} addresses${sc.found ? ` · ${sc.asked} of ${count(sc.found, 'device')} identified` : ''}`;
     }
-    const t = data.scheduleText || '';
-    return `${data.lastScan ? `Last scan: ${ago(data.lastScan).replace(/^J/, 'j')}.` : 'Not scanned yet.'} Scans ${t.charAt(0).toLowerCase()}${t.slice(1)}.`;
+    if (!data.jobs.any) return 'No job scans the network yet.';
+    if (!data.ranges.length) return 'Every scan job is turned off.';
+    return data.lastScan ? `Last scan: ${ago(data.lastScan).replace(/^J/, 'j')}.` : 'Not scanned yet.';
   };
+  // Why there are no ranges to show: no scan job yet, or every one turned off.
+  const noRanges = () => (data.jobs.any ? 'Every scan job is turned off, so no range is scanned.' : 'No job scans the network yet. Select New scan job to make one.');
+  // Scan now runs the scan jobs that are turned on and do nothing but scan.
+  const scanJobs = () => data?.jobs.list || [];
+  const canScanNow = () => (data?.jobs.list ? scanJobs().some((j) => j.on && R.jobs.onlyScans(j)) : !!data?.ranges.length);
   const drawBar = () => {
     const b = $('net-scan');
     const going = !!data?.scan;
-    b.disabled = !data || going || acting > 0;
+    b.disabled = !data || going || acting > 0 || !canScanNow();
     b.classList.toggle('turning', going);
     b.querySelector('span').textContent = going ? 'Scanning' : 'Scan now';
-    b.dataset.tip = !data?.ranges.some((r) => r.on) ? 'Add or turn on a range in Settings, Network.' : '';
+    b.dataset.tip = !data || going || canScanNow() ? '' : data.jobs.any ? 'Every scan job is turned off.' : 'New scan job makes the first.';
     $('net-when').textContent = data ? scanText() : '';
     document.querySelectorAll('[data-net-view]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.netView === view)));
   };
@@ -176,7 +185,7 @@
   let stripsOpen = read('rabbidlab.network.strips') === 'open';
   let stripRows = []; // the list's rows at the last draw, for a draw the beam asks for
   let stripNow = ''; // the range shown by itself
-  const scanned = () => (data?.scan ? data.ranges.filter((r) => r.on && data.scan.ranges.includes(r.id)) : []);
+  const scanned = () => (data?.scan ? data.ranges.filter((r) => data.scan.ranges.includes(r.id)) : []);
   const nowRange = () => { const rs = scanned(); return rs.find((r) => reachOf(r, spanOf(r)) < spanOf(r).n) || rs[rs.length - 1] || null; };
   let ticksDrawn = new Map(); // range id -> each tick as drawn
   let keyDrawn = '';
@@ -205,7 +214,7 @@
     if (key !== keyDrawn) $('net-key').innerHTML = keyDrawn = key;
     const inList = new Set((bar.any() ? rows : data.devices).map((d) => d.id));
     const byIp = new Map(data.devices.map((d) => [ipNum(d.ip), d]));
-    const all = data.ranges.filter((r) => r.on);
+    const all = data.ranges;
     const one = stripsOpen ? null : nowRange();
     const ranges = stripsOpen ? all : one ? [one] : [];
     const order = scanned();
@@ -216,7 +225,7 @@
     fold.setAttribute('aria-expanded', String(stripsOpen));
     fold.querySelector('span').textContent = stripsOpen ? 'Hide ranges' : `Show ${count(all.length, 'range')}`;
     const want = new Map();
-    const shell = !all.length ? '<p class="net-none">No range is on. Add or turn on a range in Settings, Network.</p>' : ranges.map((r) => {
+    const shell = !all.length ? `<p class="net-none">${esc(noRanges())}</p>` : ranges.map((r) => {
       const s = spanOf(r);
       const ticks = Math.ceil(s.n / s.per);
       want.set(r.id, Array.from({ length: ticks }, (_, i) => tick(s, i, byIp, inList)));
@@ -308,7 +317,7 @@
     const dt = Math.min(0.1, (t - glidAt) / 1000);
     glidAt = t;
     for (const r of data.ranges) {
-      if (!r.on || !sc.ranges.includes(r.id)) continue;
+      if (!sc.ranges.includes(r.id)) continue;
       const row = $('net-strips').querySelector(`[data-net-range="${CSS.escape(r.id)}"]`);
       if (!row) continue;
       const s = spanOf(r);
@@ -437,8 +446,8 @@
     if (!data) return;
     const inList = new Set(rows.map((d) => d.id));
     const byIp = new Map(data.devices.map((d) => [ipNum(d.ip), d]));
-    const ranges = data.ranges.filter((r) => r.on);
-    const html = !ranges.length ? '<p class="net-none">No range is on. Add or turn on a range in Settings, Network.</p>'
+    const ranges = data.ranges;
+    const html = !ranges.length ? `<p class="net-none">${esc(noRanges())}</p>`
       : mapKey(rows) + ranges.map((r) => {
         const blocks = blocksOf(r);
         const show = blocks.length === 1 ? blocks : blocks.filter(([a, b]) => [...byIp.keys()].some((n) => n >= a && n <= b));
@@ -486,6 +495,7 @@
     if (data || problem) grid.draw(rows);
     else R.skeleton($('net-table'), 'rows', 6);
     drawStrips(rows);
+    drawJobs();
     if (view === 'map') drawMap(rows);
     // Devices found while the page is open come in as rows do everywhere (R.arrive).
     came.forEach((t, id) => {
@@ -498,6 +508,7 @@
   };
   const mark = () => {
     document.querySelectorAll('#net-table [data-net-row]').forEach((el) => el.classList.toggle('dw-on', panel.shows('network', el.dataset.netRow)));
+    document.querySelectorAll('#net-jobs [data-net-job]').forEach((el) => el.classList.toggle('dw-on', panel.shows('job', el.dataset.netJob)));
     document.querySelectorAll('#net-strips [data-net-cell], #net-maps [data-net-cell]').forEach((el) => el.classList.toggle('on', panel.shows('network', el.dataset.netCell)));
   };
   const drawTicks = () => {
@@ -594,14 +605,14 @@
       if (panel.is('network')) { const d = devOf(panel.key); if (d) openDevice(d, true); else panel.close(); }
     }
   };
-  // Every range that's on, or one range (↻ on its strip).
+  // Scan now runs every scan job that is turned on, one after another; ↻ on a range's strip scans that range now, as its job would.
   const scan = async (range = '') => {
-    const on = (data?.ranges || []).filter((r) => r.on && (!range || r.id === range));
-    if (await act(() => send('/api/network/scan', range ? { range } : {}))) {
-      wasScan = data.scan;
-      soon();
-      toast('Scan started.', `${count(on.reduce((t, r) => t + r.size, 0), 'address', 'addresses')} in ${on.map((r) => r.name).join(', ')}.`);
-    }
+    const r = data?.ranges.find((x) => x.id === range);
+    if (!await act(() => send('/api/network/scan', range ? { range } : {}))) return;
+    wasScan = data.scan;
+    soon();
+    if (r) toast('Scan started.', `${count(r.size, 'address', 'addresses')} in ${r.name}.`);
+    else toast('Scan started.', 'Every scan job that is turned on runs, one after another. Their runs are in Jobs, Run history.');
   };
   const again = async (list) => {
     const one = list.length === 1;
@@ -672,8 +683,14 @@
       + section('Details', facts([['Name', esc(nameOf(d))], d.custom && d.reported && d.reported !== d.name ? ['Reported name', esc(d.reported)] : null, ['Name from', esc(d.custom && d.reported !== d.name ? 'Edit' : d.nameFrom || 'No name found')],
         ['IP address', `<span class="mono">${esc(d.ip)}</span>`], ['MAC address', d.mac ? `<span class="mono">${esc(d.mac)}</span>` : 'Not found'], ['Vendor', esc(d.vendor || 'Unknown')], ['Type', esc(k[0])],
         ['Ping', esc(pingText(d))], d.ttl ? ['TTL', `${d.ttl} <span class="muted">(${esc(ttlWords(d.ttl))})</span>`] : null, d.os ? ['Operating system', esc(d.os)] : null,
-        d.snmp ? ['SNMP', esc(d.snmp)] : null, ['Range', r ? `${esc(r.name)} <span class="muted mono">${esc(r.cidr)}</span>` : 'Removed'], ['First seen', esc(day(d.first))], ['Last seen', esc(day(d.last))]])
+        d.snmp ? ['SNMP', esc(d.snmp)] : null,
+        ['Range', r ? `${esc(r.name)} <span class="muted mono">${esc(r.cidr)}</span>` : `<span class="mono">${esc(d.range)}</span> <span class="muted">No scan job scans it now</span>`],
+        ['First seen', esc(day(d.first))], ['Last seen', esc(day(d.last))]])
         + `<p class="dw-how">${esc(why)} The vendor comes from the first half of the MAC address.</p>`)
+      // What it said when a scan job asked: its product, web page, certificate and SSH banner; and a watched printer's supplies.
+      + (d.product || d.page || d.certificate || d.ssh ? section('What it says about itself', facts([d.product ? ['Product', esc(d.product)] : null, d.page ? ['Web page', esc(d.page)] : null,
+        d.certificate ? ['Certificate', esc(d.certificate)] : null, d.ssh ? ['SSH', `<span class="mono">${esc(d.ssh)}</span>`] : null])) : '')
+      + (d.supplies?.length ? section('Supplies', R.supplyBars(d.supplies)) : '')
       + section(`Open ports <small>${d.ports.length}</small>`, ports);
     if (!again2) panel.open('network', d.id);
     mark();
@@ -803,51 +820,104 @@
     if (c) rowClick(c.dataset.netCell);
   });
 
-  // --- Settings > Lab > Network ---
-  // The ranges are a grid, one row each, and a row opens the dialog that edits it (no side panel). Add range and Edit are the same dialog, which validates the range as it is typed. Every change saves at once.
-  const SCHEDULES = { '10m': 'Every 10 minutes', '30m': 'Every 30 minutes', '1h': 'Every hour', '2h': 'Every 2 hours', '6h': 'Every 6 hours', day: 'Every day at 6:00 AM', off: 'Only when someone selects Scan now' };
-  const rangeBy = (id) => data?.ranges.find((r) => r.id === id);
-  const answering = (r) => data.devices.filter((d) => d.range === r.id && d.online).length;
-  const answerText = (r) => (answering(r) ? `${answering(r).toLocaleString()} answering` : 'None yet');
-  const lastText = (r) => (r.last ? ago(r.last) : 'Not scanned yet');
-  // A range as typed: its network, address count and first to last address, or why it can't be scanned (same rule as the server).
-  const readRange = (text) => {
-    const m = /^\s*(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\s*\/\s*(\d{1,2})\s*$/.exec(text);
-    if (!m || m.slice(1, 5).some((p) => Number(p) > 255)) return { error: 'Enter IPv4 in CIDR form, such as 10.10.40.0/24.' };
-    const bits = Number(m[5]);
-    if (bits < 20 || bits > 30) return { error: 'Enter a range from /20 (4,094 addresses) to /30.' };
-    const size = 2 ** (32 - bits);
-    const base = Math.floor(ipNum(m.slice(1, 5).join('.')) / size) * size;
-    return { cidr: `${ipOf(base)}/${bits}`, size: size - 2, first: ipOf(base + 1), last: ipOf(base + size - 2) };
-  };
-  const nsGrid = R.grid({
-    el: $('ns-ranges'), key: 'netranges', sort: { key: 'name', dir: 1 },
+  // --- Scanned by: the jobs that scan the network, and the box over the page while nothing does ---
+  // The scan jobs (Jobs.cs) in the app's grid with ticks and Actions, as Jobs lists them; a row opens the job's side panel (jobs.js). New scan job, Set up network scanning
+  // and Edit open the scan window (netjob.js).
+  const jpicked = new Set();
+  const scanWords = (s) => (s.kind === 'scan' && s.scan ? `${R.netjob.label(s.scan.targets)} · ${count(s.scan.targets.length, 'range')}` : s.title);
+  const jobGrid = R.grid({
+    el: $('net-jobs'), store: 'rabbidlab.network', key: 'scanjobs', sort: { key: 'name', dir: 1 },
+    lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-net-jtick-all aria-label="Select all"></label>',
+      cell: (j) => `<label class="tk"><input type="checkbox" data-net-jtick="${esc(j.id)}" aria-label="Select ${esc(j.name)}"${jpicked.has(j.id) ? ' checked' : ''}></label>` },
     cols: [
-      { key: 'name', label: 'Name', w: 190, fixed: true, get: (r) => r.name, cell: (r) => `<b class="ell">${esc(r.name)}</b>` },
-      { key: 'cidr', label: 'Range', w: 150, on: true, get: (r) => ipNum(r.cidr.split('/')[0]), text: (r) => r.cidr, cell: (r) => `<span class="ell mono">${esc(r.cidr)}</span>` },
-      { key: 'size', label: 'Addresses', w: 100, on: true, get: (r) => r.size, text: (r) => r.size.toLocaleString() },
-      { key: 'devices', label: 'Devices', w: 130, on: true, get: answering, text: answerText, cell: (r) => `<span class="ell${answering(r) ? '' : ' muted'}">${answerText(r)}</span>` },
-      { key: 'last', label: 'Last scan', w: 160, on: true, get: (r) => ms(r.last), text: lastText, cell: (r) => `<span class="ell${r.last ? '' : ' muted'}">${esc(lastText(r))}</span>` },
-      { key: 'on', label: 'Scanning', w: 100, on: true, get: (r) => (r.on ? 1 : 0), text: (r) => (r.on ? 'On' : 'Off'), cell: (r) => `<span class="state${r.on ? '' : ' offline'}">${r.on ? 'On' : 'Off'}</span>` },
+      { key: 'name', label: 'Name', w: 200, fixed: true, get: (j) => j.name, cell: (j) => `<div class="who"><span class="pic">${svg('radar')}</span><b class="ell">${esc(j.name)}</b></div>` },
+      { key: 'what', label: 'What it scans', w: 220, on: true, get: (j) => j.steps.map(scanWords).join(' → ') },
+      { key: 'when', label: 'When', w: 190, on: true, get: (j) => R.jobs.whenWords(j) },
+      { key: 'next', label: 'Next run', w: 140, on: true, get: (j) => R.jobs.nextText(j) },
+      { key: 'last', label: 'Last run', w: 200, on: true, get: (j) => (j.last ? new Date(j.last.started).getTime() : 0), text: (j) => (j.last ? R.jobs.pastWords(j.last.started) : 'Never run'),
+        cell: (j) => R.jobs.runCell(j) },
+      { key: 'status', label: 'Status', w: 100, on: true, get: (j) => R.jobs.statusOf(j)[0], cell: (j) => badge(...R.jobs.statusOf(j)) },
     ],
-    row: (r) => ` data-ns-range="${esc(r.id)}"`,
-    empty: () => 'No ranges. Select Add range to add a network to scan.',
-    loading: () => !data, redraw: () => drawSettings(),
+    row: (j) => ` data-net-job="${esc(j.id)}" tabindex="0"`, rowClass: (j) => `${jpicked.has(j.id) ? 'picked' : ''}${panel.shows('job', j.id) ? ' dw-on' : ''}${j.on ? '' : ' off'}`,
+    empty: () => 'No job scans the network yet. Select New scan job to make one.', loading: () => !data, redraw: () => drawJobs(), picked: () => jpicked.size,
   });
+  // Nothing scans and nothing has been found: the page waits under a box, as Active Directory does until it is set up.
+  const gated = () => !!data && !data.jobs.any && !data.devices.length;
+  const drawGate = () => {
+    const el = $('net-gate');
+    if (!gated()) { el.hidden = true; return; }
+    const may = data.jobs.canMake;
+    el.innerHTML = `<div class="dgate-card"><span class="big-ic">${svg('radar')}</span><div class="ustatus-text"><b>Network scanning is off</b><span>${esc(may
+      ? 'Rabbid Lab does not ping or probe any address until someone chooses what to scan. What you choose becomes a scan job, in Automation, Jobs.'
+      : 'Rabbid Lab does not ping or probe any address until someone who can manage jobs and scan the network sets it up.')}</span></div>`
+      + `<div class="dgate-acts">${may ? '<button type="button" class="primary" data-net-setup>Set up network scanning</button>' : ''}</div></div>`;
+    el.hidden = false;
+  };
+  const drawJobs = () => {
+    drawGate();
+    const list = data?.jobs.list;
+    $('net-sby').hidden = !list || gated();
+    if ($('net-sby').hidden) return;
+    [...jpicked].forEach((id) => { if (!list.some((j) => j.id === id)) jpicked.delete(id); });
+    $('net-newjob').hidden = !data.jobs.canMake;
+    jobGrid.tools($('net-jtools'), $('net-jrows'));
+    jobGrid.draw(list);
+    drawJobTicks();
+  };
+  const drawJobTicks = () => {
+    R.grid.ticks($('net-jobs'), 'netJtick', jpicked);
+    $('net-jact').disabled = !jpicked.size;
+    $('net-jact').dataset.tip = jpicked.size ? '' : 'Select jobs first';
+    $('net-jact').querySelector('.cnt').hidden = !jpicked.size;
+    $('net-jact').querySelector('.cnt').textContent = jpicked.size;
+    jobGrid.recount();
+  };
+  const newScanJob = () => R.netjob.open({ after: () => load() });
+  $('net-gate').addEventListener('click', (e) => { if (e.target.closest('[data-net-setup]')) newScanJob(); });
+  $('net-newjob').addEventListener('click', newScanJob);
+  $('net-alljobs').addEventListener('click', () => { location.hash = '#jobs'; });
+  $('net-jobs').addEventListener('click', (e) => {
+    const ticked = R.grid.tick(e, $('net-jobs'), 'netJtick', jpicked);
+    if (ticked !== null) {
+      if (ticked) drawJobTicks();
+      return;
+    }
+    if (e.target.closest('input, button, a')) return;
+    const row = e.target.closest('[data-net-job]');
+    if (row) R.jobs.show(row.dataset.netJob);
+  });
+  $('net-jobs').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-net-job]')) e.target.click(); });
+  $('net-jact').addEventListener('click', () => {
+    const jobs = () => (data?.jobs.list || []).filter((j) => jpicked.has(j.id));
+    const mine = jobs().filter((j) => j.canChange);
+    R.actions.open($('net-jact'), {
+      items: [{ act: 'run', label: 'Run now', hint: String(mine.length), disabled: !mine.length }, { act: 'edit', label: 'Edit', disabled: jobs().length !== 1 || !mine.length },
+        { act: 'on', label: 'Turn on', disabled: !mine.some((j) => !j.on) }, { act: 'off', label: 'Turn off', disabled: !jobs().some((j) => j.on) },
+        '-', { act: 'delete', label: 'Delete…', hint: String(jobs().length), danger: true }],
+      pick: (act) => {
+        if (act === 'run') R.jobs.runNow(mine);
+        else if (act === 'edit') R.jobs.edit(jobs()[0]);
+        else if (act === 'on') R.jobs.turnOn(mine.filter((j) => !j.on), true);
+        else if (act === 'off') R.jobs.turnOn(jobs().filter((j) => j.on), false);
+        else { R.jobs.remove(jobs()); jpicked.clear(); }
+      },
+    });
+  });
+  // A job changed, ran or went (jobs.js read them again): this page reads its own again.
+  document.addEventListener('rabbidlab:jobs', () => { if (R.where()[0] === 'network' && has('network.view')) live.now(); });
+
+  // --- Settings > Lab > Network ---
+  // Which ranges are scanned, and when, is up to the scan jobs (Automation, Jobs); here are the SNMP community and Reset. A change saves at once.
   const drawSettings = () => {
     if (R.where()[0] !== 'settings' || R.where()[1] !== 'network' || !data) return;
-    R.skeleton($('ns-ranges'), '');
-    nsGrid.draw(data.ranges);
-    $('ns-add').disabled = data.ranges.length >= 16;
-    $('ns-add').dataset.tip = data.ranges.length >= 16 ? 'Up to 16 ranges' : '';
-    $('ns-schedule').innerHTML = Object.entries(SCHEDULES).map(([k, label]) => `<option value="${k}"${k === data.schedule ? ' selected' : ''}>${esc(label)}</option>`).join('');
-    $('ns-next').textContent = `How often every range that is on is scanned without anyone selecting Scan now.${data.next ? ` Next scan: ${day(data.next)}.` : ''}`;
+    const n = data.jobs.list?.length;
+    $('ns-jobs').textContent = !data.jobs.any ? 'No job scans the network yet, so nothing is pinged or probed. Network has New scan job.'
+      : `${n === undefined ? 'Scan jobs decide' : n === 1 ? '1 scan job decides' : `${n} scan jobs decide`} which ranges are scanned, when, and how. Each is changed in Automation, Jobs.`;
     if (document.activeElement !== $('ns-community')) $('ns-community').value = data.community || 'public';
     $('ns-reset').disabled = !!data.scan;
     $('ns-reset').dataset.tip = data.scan ? 'A scan is running' : '';
   };
   const loadSettings = async () => {
-    if (!data) R.skeleton($('ns-ranges'), 'rows', 2);
     try {
       took(await get('/api/network'));
       R.say('ns-problem', '');
@@ -856,79 +926,15 @@
     }
     drawSettings();
   };
-  // Every change saves at once: the ranges, the schedule and the community. where: the element that shows why not.
-  const save = async (change, said, where = 'ns-problem') => {
-    const form = { ranges: data.ranges.map((r) => ({ id: r.id, name: r.name, cidr: r.cidr, on: r.on })), schedule: data.schedule, community: data.community, ...change(data) };
+  $('ns-community').addEventListener('change', async () => {
     try {
-      took(await send('/api/network/settings', form));
-      R.say(where, '');
-      if (said) toast(said[0], said[1] || '');
-      drawSettings();
-      return true;
+      took(await send('/api/network/settings', { community: $('ns-community').value.trim() || 'public' }));
+      R.say('ns-problem', '');
+      toast('SNMP community saved.', '');
     } catch (e) {
-      if (!e.cancelled) R.say(where, e.message);
-      drawSettings();
-      return false;
+      if (!e.cancelled) R.say('ns-problem', e.message);
     }
-  };
-  const rangesWith = (fn) => () => ({ ranges: fn(data.ranges.map((r) => ({ id: r.id, name: r.name, cidr: r.cidr, on: r.on }))) });
-  const removeRange = (r) => sure(`Remove ${r.name}?`, `${r.cidr} is no longer scanned. Devices already found on it stay on Network until you remove them.`, 'Remove',
-    () => save(rangesWith((rs) => rs.filter((x) => x.id !== r.id)), ['Range removed.', `${r.name} (${r.cidr}).`]));
-  // The window: one for adding a range and for editing one (rangeNow). This server's own range keeps its address.
-  let rangeNow = null;
-  const checkRange = () => {
-    const text = $('rg-cidr').value;
-    const own = rangeNow?.from === 'local';
-    const got = readRange(text);
-    const taken = !got.error && data.ranges.some((x) => x !== rangeNow && x.cidr === got.cidr);
-    $('rg-check').classList.toggle('bad', !own && !!text.trim() && (!!got.error || taken));
-    $('rg-check').textContent = own ? 'This server\'s own network. Its range is read from the server.' : !text.trim() ? 'IPv4 in CIDR form, from /20 to /30.'
-      : got.error || (taken ? 'That range is already in the list.' : `${got.size.toLocaleString()} address${got.size === 1 ? '' : 'es'}: ${got.first} to ${got.last}.`);
-    return own ? { cidr: rangeNow.cidr } : !got.error && !taken ? got : null;
-  };
-  const openRangeWindow = (r = null) => {
-    rangeNow = r;
-    $('rg-title').textContent = r ? `Edit ${r.name}` : 'Add a range';
-    $('rg-lead').textContent = r ? 'A network for the scan to ping.' : 'A network for the scan to ping. Up to 16 ranges.';
-    $('rg-name').value = r ? r.name : '';
-    $('rg-cidr').value = r ? r.cidr : '';
-    $('rg-cidr').readOnly = r?.from === 'local';
-    $('rg-on').checked = !r || r.on;
-    $('rg-delete').hidden = !r;
-    $('rg-save').textContent = r ? 'Save' : 'Add range';
-    R.say('rg-problem', '');
-    checkRange();
-    $('range-dialog').showModal();
-    $('rg-name').focus();
-  };
-  $('rg-cidr').addEventListener('input', checkRange);
-  $('rg-cancel').addEventListener('click', () => $('range-dialog').close());
-  $('rg-delete').addEventListener('click', () => { const r = rangeNow; $('range-dialog').close(); if (r) removeRange(r); });
-  const saveRange = async () => {
-    const got = checkRange();
-    if (!got) { $('rg-cidr').focus(); return; }
-    const r = rangeNow;
-    const name = $('rg-name').value.trim() || got.cidr;
-    const on = $('rg-on').checked;
-    const done = await save(rangesWith((rs) => (r ? rs.map((x) => (x.id === r.id ? { ...x, name, cidr: got.cidr, on } : x)) : [...rs, { id: '', name, cidr: got.cidr, on }])),
-      r ? ['Range saved.', `${name} (${got.cidr}).`] : ['Range added.', `${name}. Select Scan now on Network to scan it.`], 'rg-problem');
-    if (done) $('range-dialog').close();
-  };
-  $('rg-save').addEventListener('click', saveRange);
-  $('range-dialog').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input:not(.switch)')) { e.preventDefault(); saveRange(); } });
-  $('ns-add').addEventListener('click', () => openRangeWindow());
-  $('ns-ranges').addEventListener('click', (e) => {
-    if (e.target.closest('input, select, button, a')) return;
-    const r = rangeBy(e.target.closest('[data-ns-range]')?.dataset.nsRange);
-    if (r) openRangeWindow(r);
-  });
-  $('ns-schedule').addEventListener('change', () => {
-    const schedule = $('ns-schedule').value;
-    save(() => ({ schedule }), ['Schedule saved.', SCHEDULES[schedule]]);
-  });
-  $('ns-community').addEventListener('change', () => {
-    const community = $('ns-community').value.trim() || 'public';
-    save(() => ({ community }), ['SNMP community saved.', '']);
+    drawSettings();
   });
   // Reset: Network as it was before its first scan, after asking.
   $('ns-reset').addEventListener('click', () => {
@@ -937,7 +943,7 @@
       picked.clear();
       if (panel.is('network')) panel.close();
       drawSettings();
-      toast('Network reset.', 'Select Scan now on Network to find the devices again.');
+      toast('Network reset.', 'Its scan jobs find the devices again the next time they run.');
     });
   });
 })();

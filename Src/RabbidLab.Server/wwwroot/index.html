@@ -39,6 +39,7 @@
 <link rel="stylesheet" href="Assets/apps.css">
 <link rel="stylesheet" href="Assets/alerts-page.css">
 <link rel="stylesheet" href="Assets/network.css">
+<link rel="stylesheet" href="Assets/netjob.css">
 <link rel="stylesheet" href="Assets/cloud.css">
 <link rel="stylesheet" href="Assets/search.css">
 <link rel="stylesheet" href="Assets/overview.css">
@@ -118,6 +119,7 @@
 <script src="Assets/netblock.js" defer></script>
 <script src="Assets/recovery.js" defer></script>
 <script src="Assets/gpo.js" defer></script>
+<script src="Assets/netjob.js" defer></script>
 <script src="Assets/network.js" defer></script>
 <script src="Assets/search.js" defer></script>
 <script src="Assets/notes.js" defer></script>
@@ -973,15 +975,12 @@
       <p class="hint problem" id="keys-problem" hidden></p>
     </section>
 
-    <!-- Network: the ranges the scan pings, how often it scans on its own, and the SNMP community (network.js). -->
+    <!-- Network: where scanning is set (scan jobs), the SNMP community, and Reset (network.js). -->
     <section class="sub" data-sub="network" data-title="Network" hidden>
-      <header class="sub-head"><h2>Network</h2><p>The ranges the network scan pings, how often it scans on its own, and how it identifies devices. Changes are saved immediately.</p></header>
-      <section class="ds-sec ns-ranges-sec" data-sec="ranges"><h3 class="ds-h has-reset">Ranges<button type="button" class="ds-btn primary ns-add" id="ns-add"><svg><use href="#i-plus"/></svg>Add range</button></h3>
-        <div class="table adt dgrid" id="ns-ranges" data-skel="rows:2"></div>
-      </section>
-      <section class="ds-sec" data-sec="schedule"><h3 class="ds-h">Schedule</h3>
-        <div class="ds-row"><div class="ds-l"><b>Scan on its own</b><span id="ns-next">How often every range that is on is scanned without anyone selecting Scan now.</span></div>
-          <div class="ds-r"><select id="ns-schedule" aria-label="Scan on its own"></select></div></div>
+      <header class="sub-head"><h2>Network</h2><p>How the network scan identifies devices. Which ranges are scanned, and when, is set in scan jobs. Changes are saved immediately.</p></header>
+      <section class="ds-sec" data-sec="scanning"><h3 class="ds-h">Scanning</h3>
+        <div class="ds-row"><div class="ds-l"><b>Scan jobs</b><span id="ns-jobs">Scan jobs decide which ranges are scanned, when, and how.</span></div>
+          <div class="ds-r"><a class="ds-btn" href="#jobs" data-can="jobs.view jobs.manage">Open Jobs</a></div></div>
       </section>
       <section class="ds-sec" data-sec="identify"><h3 class="ds-h">Identifying devices</h3>
         <div class="ds-row"><div class="ds-l"><b>SNMP community</b><span>Read-only community string used to ask switches, access points and printers what they are. Windows computers are not asked. The default is public.</span></div>
@@ -994,7 +993,7 @@
           <div class="ds-r"><a class="ds-btn" href="#alerts">Open Alerts</a></div></div>
       </section>
       <section class="ds-sec" data-sec="danger"><h3 class="ds-h danger">Danger zone</h3>
-        <div class="ds-row"><div class="ds-l"><b>Reset Network</b><span>Removes every discovered device, with any name or type set by hand. The next scan finds them again and marks none as new. The ranges and the schedule stay.</span></div>
+        <div class="ds-row"><div class="ds-l"><b>Reset Network</b><span>Removes every discovered device, with any name or type set by hand. The next scan finds them again and marks none as new. The scan jobs stay.</span></div>
           <div class="ds-r"><button type="button" class="ds-btn danger" id="ns-reset">Reset</button></div></div>
       </section>
       <p class="hint problem" id="ns-problem" hidden></p>
@@ -1171,7 +1170,19 @@
       </div>
       </div>
     </header>
+    <!-- While nothing scans and nothing has been found, the page waits under this box (network.js). -->
+    <div class="dgate" id="net-gate" hidden></div>
     <div class="net-body">
+      <!-- Scanned by: the jobs that scan the network (Automation, Jobs), in the app's grid with Actions, All jobs and New scan job. -->
+      <section class="gcard net-sby" id="net-sby" hidden>
+        <div class="gbar">
+          <button type="button" class="small" id="net-jact" aria-haspopup="menu" disabled data-tip="Select jobs first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+          <b class="net-sbyh">Scanned by</b><div id="net-jtools"></div><span id="net-jrows"></span><span class="grow"></span>
+          <button type="button" class="small" id="net-alljobs" data-can="jobs.view jobs.manage">All jobs</button>
+          <button type="button" class="small primary" id="net-newjob" hidden><svg><use href="#i-plus"/></svg>New scan job</button>
+        </div>
+        <div class="table adt drows" id="net-jobs"></div>
+      </section>
       <!-- The address strips: each range one thin strip of its addresses, coloured by what answered, swept by the ping. -->
       <section class="gcard net-strips-card">
         <div class="net-sbar">
@@ -1179,7 +1190,7 @@
           <span class="net-when" id="net-when"></span>
           <button type="button" class="small net-fold" id="net-fold" aria-expanded="false" hidden><span>Show ranges</span><svg class="chev"><use href="#i-chevron-down"/></svg></button><span class="grow"></span>
           <div class="net-key" id="net-key"></div>
-          <a class="gcols" href="#settings/network" id="net-gear" data-can="network.settings" data-tip="Ranges and schedule" aria-label="Network settings"><svg><use href="#i-gear"/></svg></a>
+          <a class="gcols" href="#settings/network" id="net-gear" data-can="network.settings" data-tip="Network settings" aria-label="Network settings"><svg><use href="#i-gear"/></svg></a>
         </div>
         <div class="net-strips" id="net-strips"></div>
       </section>
@@ -2330,18 +2341,6 @@
     <button type="button" id="ty-cancel">Cancel</button><button type="button" class="primary" id="ty-save">Add alert type</button></div>
 </dialog>
 
-<!-- Settings, Network: add a range or edit one. The range is checked as it is typed. -->
-<dialog class="dialog" id="range-dialog" aria-labelledby="rg-title">
-  <h2 id="rg-title">Add a range</h2>
-  <p class="dialog-lead" id="rg-lead">A network for the scan to ping.</p>
-  <div class="rg-form"><label for="rg-name">Name</label><input id="rg-name" class="ds-input" maxlength="40" placeholder="Office" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
-    <label for="rg-cidr">Range</label><input id="rg-cidr" class="ds-input mono" maxlength="18" placeholder="10.10.40.0/24" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
-    <p class="rg-check" id="rg-check"></p></div>
-  <label class="rg-on" for="rg-on"><span><b>Scan this range</b><small>Off keeps the range and its devices, without scanning it.</small></span><input type="checkbox" class="switch" id="rg-on" role="switch"></label>
-  <p class="hint problem" id="rg-problem" hidden></p>
-  <div class="dialog-foot"><button type="button" class="danger" id="rg-delete" hidden><svg><use href="#i-trash"/></svg>Remove range</button><span class="grow"></span>
-    <button type="button" id="rg-cancel">Cancel</button><button type="button" class="primary" id="rg-save">Add range</button></div>
-</dialog>
 
 <!-- One sensor: how it is, its last hour, and what happened to it. -->
 <!-- One sensor in a window: its name and state along the top with one Actions and the ×, its parts down the left as the side panel lists them, the one open at the right (sensors.js). -->
@@ -2354,6 +2353,47 @@
   <p class="hint problem" id="sv-problem" hidden></p>
 </dialog>
 
+
+<!-- A scan job, as NinjaOne makes a discovery job (netjob.js): every range at the left with Targets under it, the job at the right, Turned on, Save or Save and run. -->
+<dialog class="dialog nj-win" id="netjob-dialog" aria-labelledby="nj-title">
+  <header class="nj-top"><h2 id="nj-title"><svg><use href="#i-radar"/></svg><span id="nj-title-text">New scan job</span></h2>
+    <button type="button" class="icon" id="nj-close" aria-label="Close" data-tip="Close"><svg><use href="#i-x"/></svg></button></header>
+  <div class="nj-split">
+    <section class="nj-left">
+      <div class="nj-bar"><label class="nj-find"><svg><use href="#i-search"/></svg><input id="nj-find" placeholder="Find a range, site or address" autocomplete="off" spellcheck="false" aria-label="Find a range, site or address"></label>
+        <span class="grow"></span><span class="nj-count" id="nj-count"></span></div>
+      <div class="table adt nj-grid" id="nj-grid"></div>
+      <p class="nj-note" id="nj-sites" hidden></p>
+      <label class="nj-fld nj-tfld" for="nj-targets"><b>Targets</b><span>The ranges this job scans, separated by commas. Tick them above or type them in.</span></label>
+      <textarea class="ds-input mono nj-targets" id="nj-targets" rows="2" spellcheck="false" placeholder="10.10.1.0/24, 10.10.2.0/24" data-1p-ignore data-lpignore="true" data-bwignore></textarea>
+      <p class="hint problem" id="nj-terr" hidden></p>
+    </section>
+    <aside class="nj-side">
+      <div class="nj-namef" id="nj-namef"><label class="nj-fld" for="nj-name"><b>Name</b></label>
+        <input class="ds-input" id="nj-name" maxlength="80" placeholder="Named after what it scans until you type one" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore></div>
+      <p class="nj-cap">What will run</p>
+      <p class="nj-says" id="nj-says"></p>
+      <div class="nj-rows">
+        <div class="nj-row" id="nj-whenrow"><div class="nj-l"><b>Scan on its own</b><span>How often the chosen ranges are scanned without anyone selecting Run now. Times are by the server’s clock.</span></div>
+          <select id="nj-when" aria-label="Scan on its own"></select></div>
+        <div class="nj-row sw"><div class="nj-l"><b>Watch found devices</b><span>Every 15 minutes between runs, checks that each device found still answers, and reads printers’ toner.</span></div>
+          <input type="checkbox" class="switch" id="nj-watch" aria-label="Watch found devices"></div>
+        <div class="nj-row sw"><div class="nj-l"><b>Read web pages, certificates and SSH banners</b><span>Tells similar devices apart by what they say about themselves. More is asked of each device, so it is off until turned on.</span></div>
+          <input type="checkbox" class="switch" id="nj-deep" aria-label="Read web pages, certificates and SSH banners"></div>
+        <details class="nj-row nj-adv"><summary><svg><use href="#i-chevron-down"/></svg>Ping settings</summary>
+          <div class="nj-advrows">
+            <label><span>Ping timeout (ms)</span><input type="number" class="ds-input" id="nj-timeout" min="100" max="10000" step="100"></label>
+            <label><span>Pings per address</span><input type="number" class="ds-input" id="nj-pings" min="1" max="5"></label>
+            <label><span>Delay between pings (ms)</span><input type="number" class="ds-input" id="nj-gap" min="0" max="5000" step="100"></label>
+            <p class="nj-hint">Raise the timeout for a site behind a VPN or a slow link.</p>
+          </div></details>
+      </div>
+    </aside>
+  </div>
+  <p class="hint problem" id="nj-problem" hidden></p>
+  <div class="dialog-foot nj-foot"><label class="nj-on" id="nj-onf"><input type="checkbox" class="switch" id="nj-on" aria-label="Turned on">Turned on</label><span class="grow"></span>
+    <button type="button" id="nj-cancel">Cancel</button><button type="button" id="nj-save">Save</button><button type="button" class="primary" id="nj-run">Save and run</button></div>
+</dialog>
 
 <!-- A new group, for links or sensors, empty until something is put in it. -->
 <dialog class="dialog" id="lgroup-dialog" aria-labelledby="lgroup-title">

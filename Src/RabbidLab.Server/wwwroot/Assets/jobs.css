@@ -88,6 +88,11 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
 .jb-sb b { overflow: hidden; color: var(--title); font-size: 13px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .jb-sb select, .jb-sb input { width: 100%; }
 .jb-sb .muted { font-size: 12.5px; }
+/* A Scan the network step: what it scans, and Choose ranges, which opens the scan window (netjob.js). */
+.jb-scanpick { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: rgb(0 0 0 / .28); color: var(--text); font-size: 13px; text-align: left; }
+.jb-scanpick:hover { border-color: var(--accent-line, var(--accent)); background: rgb(0 0 0 / .28); }
+.jb-sb .jb-scanpick span { flex: 1; min-width: 0; color: var(--text); font-size: 13px; }
+.jb-sb .jb-scanpick b { flex: none; color: var(--accent-soft); font-size: 12.5px; }
 .jb-mv { display: flex; gap: 2px; }
 .jb-mv button, .jb-step > .icon { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
 .jb-mv button:hover:not(:disabled), .jb-step > .icon:hover { background: #1A1D2B; color: var(--title); }

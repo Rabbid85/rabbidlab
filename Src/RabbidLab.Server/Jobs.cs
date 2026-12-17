@@ -3,11 +3,12 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>One step of a job. Pick is what the step works with: a script's, workflow's or app's id, a message's text, a network range's id, or for a restart "pending" or "always".</summary>
+/// <summary>One step of a job. Pick is what the step works with: a script's, workflow's or app's id, a message's text, or for a restart "pending" or "always". A scan keeps its ranges and settings in Scan.</summary>
 public sealed class JobPart
 {
     public string Kind { get; set; } = Jobs.RunScript;
     public string? Pick { get; set; }
+    public ScanStep? Scan { get; set; }
 }
 
 /// <summary>A job (Automation, Jobs): steps that run in order on a group of computers or on this server, once or on a schedule.</summary>
@@ -67,7 +68,7 @@ public sealed record JobForm(string? Id, string? Name, string? About, bool? On, 
     string? Ends, string? Until, int? Times, string? Busy, int? Retry, string? Offline, bool? Alert, bool Run = false);
 
 /// <summary>The jobs, kept in jobs.json: adding, changing and deleting them, and what they do in words. Running them is JobRunner's.</summary>
-public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, Workflows workflows, NetworkScan network, Clients clients, DeviceGroups groups)
+public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, Workflows workflows, Clients clients, DeviceGroups groups)
 {
     // What a step can do. Scan and Wake run on this server; the rest run on each computer.
     public const string RunScript = "script";
@@ -104,6 +105,12 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
 
     /// <summary>Whether a job works on computers at all. One that only scans the network doesn't.</summary>
     public static bool UsesComputers(Job job) => job.Steps.Any(s => s.Kind != Scan);
+
+    /// <summary>Whether a job does nothing but scan the network: Network's Scan now runs these, and they are changed in their own window.</summary>
+    public static bool OnlyScans(Job job) => job.Steps.Count > 0 && job.Steps.All(s => s.Kind == Scan);
+
+    /// <summary>The jobs that scan the network, in a step or as all they do.</summary>
+    public IReadOnlyList<Job> Scanning() => [.. All().Where(j => j.Steps.Any(s => s.Kind == Scan))];
 
     public IReadOnlyList<Job> All()
     {
@@ -210,9 +217,9 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
                 return "Select an app for each Install an app step.";
             case Message:
                 return DeviceActions.MessageProblem(pick);
-            case Scan when !string.IsNullOrEmpty(pick) && network.Ranges().All(r => r.Id != pick):
-                return "That network range no longer exists.";
-            case RunScript or RunWorkflow or Install or Scan or Restart or Updates or Shutdown or GpUpdate or Wake:
+            case Scan:
+                return ScanSteps.Problem(step.Scan);
+            case RunScript or RunWorkflow or Install or Restart or Updates or Shutdown or GpUpdate or Wake:
                 return null;
             default:
                 return "One of the steps is not something a job can do.";
@@ -322,6 +329,10 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
     // A step as it is kept: only what its kind uses. A restart is "pending" unless it was asked to always restart.
     private static JobPart Kept(JobPart step)
     {
+        if (step.Kind == Scan)
+        {
+            return new JobPart { Kind = Scan, Scan = ScanSteps.Kept(step.Scan!) };
+        }
         var pick = step.Pick?.Trim();
         if (step.Kind == Restart)
         {
@@ -374,8 +385,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         Updates => "Install Windows updates",
         Shutdown => "Shut down",
         GpUpdate => "Refresh Group Policy",
-        Scan when step.Pick is null => "Scan the network",
-        Scan => $"Scan {network.Ranges().FirstOrDefault(r => r.Id == step.Pick)?.Name ?? "(deleted range)"}",
+        Scan => $"Scan {ScanSteps.Label(step.Scan?.Targets ?? [])}",
         _ => "Wake computers up",
     };
 
