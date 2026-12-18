@@ -1,5 +1,9 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.548', [
+    'Panic mode is gone: its section in Settings, Sign-in, its line in the account menu and in Ctrl+K, its permission and its alert.',
+    'If it was on, it is off now: everyone can sign in again and computers are sent their jobs.',
+    'To cut one computer off the network while it stays connected to Rabbid Lab, use Block network on the computer.']],
   ['1.1.547', [
     'Network scanning is off until someone sets it up. Nothing is pinged or probed until there is a scan job, and Network says so in a box with Set up network scanning.',
     'A scan job is a job like any other, in Automation, Jobs. Its window lists every range: the networks of this server, the subnets of each Active Directory site, and ranges typed in before. Tick ranges or a whole site, or type them into Targets.',
@@ -1787,6 +1791,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.548': ['2026-12-17', 'update', 'Panic mode removed'],
   '1.1.547': ['2026-12-17', 'feature', 'Network scanning runs as scan jobs', 'netjobs.jpg'],
   '1.1.546': ['2026-12-16', 'update', 'Automation holds Jobs, Workflows and Scripts'],
   '1.1.545': ['2026-12-16', 'update', 'Drop-down lists open joined to their box'],

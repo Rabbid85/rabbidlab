@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.548 (2026-12-17)
+
+- Panic mode is gone: its section in Settings, Sign-in, its line in the account menu and in Ctrl+K, its permission and its alert.
+- If it was on, it is off now: everyone can sign in again and computers are sent their jobs.
+- To cut one computer off the network while it stays connected to Rabbid Lab, use Block network on the computer.
+
 ## 1.1.547 (2026-12-17)
 
 - Network scanning is off until someone sets it up. Nothing is pinged or probed until there is a scan job, and Network says so in a box with Set up network scanning.

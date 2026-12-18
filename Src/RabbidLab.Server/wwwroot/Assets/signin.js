@@ -809,12 +809,6 @@
       $('local-password-label').textContent = 'Password (at least 8 characters)';// the box's name, in the box until it's typed in
       $('local-password').autocomplete = 'new-password';
     }
-    // Panic mode: away from the server the forms step aside and the page gives nothing else away.
-    document.body.classList.toggle('panic-away', s.panic === 'away');
-    $('panic-away').hidden = s.panic !== 'away';
-    $('panic-here').hidden = s.panic !== 'here';
-    if (s.panic === 'away') $('heading').textContent = 'Sign-in is turned off';
-
     // The Domain and Domain controller inputs. A domain can be typed or picked: any domain during setup; when signing in, only one accounts can sign in from (the configured one, the rest of its forest, and trusted domains), decided by the server.
     let domains = setup ? [] : [s.domain];
     let controllers = [];
@@ -945,7 +939,7 @@
     };
 
     // One way shows at a time; the link under the button switches to the other. With the company's sign-in on, its button sits under the AD form: each account is set to one or the other (CompanySignIn.cs).
-    const co = !setup && s.panic !== 'away' ? s.company : null;
+    const co = !setup ? s.company : null;
     if (co) {
       $('co-mark').className = `co-mark ${co.kind === 'google' ? 'g' : 'ms'}`;
       $('co-word').textContent = `Sign in with ${co.word}`;
@@ -1145,8 +1139,8 @@
         if (r) showError(r.problem);
       }
     }
-    // Show the notice on page open if this browser hasn't accepted this wording. If it was just declined after the password, show the line saying so instead. Not in panic mode away from the server: nobody is signing in.
-    if (s.notice && s.plain !== 'refused' && s.panic !== 'away') {
+    // Show the notice on page open if this browser hasn't accepted this wording. If it was just declined after the password, show the line saying so instead.
+    if (s.notice && s.plain !== 'refused') {
       noticeShown = s.notice;
       if (declinedNow) declined(true);
       else if (noticeTaken().wording !== s.notice.wording) notice(s.notice);

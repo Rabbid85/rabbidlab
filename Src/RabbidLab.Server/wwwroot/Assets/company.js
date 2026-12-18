@@ -24,7 +24,7 @@
   };
   const RULES = (k) => `${k === 'microsoft' ? 'An AD account synced to Microsoft 365 signs in as itself, matched by its SID. A cloud-only account cannot use it.'
     : 'A Google account signs in as the AD account with the same email the first time, and from then on by Google\'s own ID for it, so a changed email cannot move it to someone else.'}`
-    + ` Turning it on switches nobody: each account is set to it in Roles and people, and from then on does not use its password here, except on the server itself. ${WORD[k]} only says who someone is; their role, lockout and panic mode stay ${R.app()}'s.`;
+    + ` Turning it on switches nobody: each account is set to it in Roles and people, and from then on does not use its password here, except on the server itself. ${WORD[k]} only says who someone is; their role and lockout stay ${R.app()}'s.`;
   const STEP = (k, step) => (step === 'done' ? `${WORD[k]} said a second step was done.`
     : step === 'skipped' ? `${WORD[k]} said no second step was done, so ${R.app()} asks for its code.`
       : `${WORD[k]} did not say whether a second step was done, so ${R.app()} asks for its code every time. ${k === 'microsoft' ? 'Add the amr claim' : 'Turn on Authentication strength claims'} to change that.`);

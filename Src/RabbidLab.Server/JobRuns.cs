@@ -189,7 +189,7 @@ public sealed class JobHistory(DataFolder folder, TimeProvider clock)
 /// computer has run them, failed, or was off for as long as it had to take them. A scan or a wake-up runs on this server. A step that fails stops the run, and a computer
 /// a step failed on gets no more steps.</summary>
 public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scripts, DeviceApps apps, Workflows workflows, DeviceJobs devices, Clients clients, ClientCommands commands,
-    DeviceGroups groups, NetworkScan network, Waker waker, ActivityLog log, TimeProvider clock, ILogger<JobRunner> logger, Panic? panic = null)
+    DeviceGroups groups, NetworkScan network, Waker waker, ActivityLog log, TimeProvider clock, ILogger<JobRunner> logger)
 {
     // A run's state, and each step's.
     public const string Waiting = "waiting";
@@ -224,10 +224,6 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
     public void Tick()
     {
         MoveOnAll();
-        if (panic?.On == true)
-        {
-            return;
-        }
         StartDueJobs();
         RetryFailedRuns();
     }
@@ -301,10 +297,6 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
     // Starts a run: on the job's computers (only some of them when a failed run is tried again), from its first step.
     private (JobRun? Run, string? Problem) Start(Job job, string by, DateTime? due, int attempt, IReadOnlyCollection<string>? only)
     {
-        if (panic?.On == true)
-        {
-            return (null, "Panic mode is on, so nothing runs on computers.");
-        }
         var computers = Jobs.UsesComputers(job) ? jobs.Targets(job).Where(c => only is null || only.Contains(c.Id)).ToList() : [];
         var run = new JobRun
         {

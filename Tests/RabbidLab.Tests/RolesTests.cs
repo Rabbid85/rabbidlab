@@ -193,7 +193,7 @@ public sealed class RolesTests : IDisposable
         Assert.True(during);
         Assert.DoesNotContain("\"minutes\"", saved);
         Assert.DoesNotContain("\"closed\"", saved);
-        Assert.Contains("\"version\": 12", saved);
+        Assert.Contains("\"version\": 13", saved);
         Assert.DoesNotContain("ad.view", roles.Allowed(who)); // its end came, as it was given
     }
 
@@ -392,7 +392,7 @@ public sealed class RolesTests : IDisposable
         app.Dispose();
         // As a version before the split wrote it: no version, and Change alone.
         var path = Path.Combine(data, "roles.json");
-        File.WriteAllText(path, File.ReadAllText(path).Replace("\"version\": 12,", "").Replace(",\n      \"seats.installs\"", "").Replace(",\r\n      \"seats.installs\"", ""));
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"version\": 13,", "").Replace(",\n      \"seats.installs\"", "").Replace(",\r\n      \"seats.installs\"", ""));
         File.Delete(path + ".bak");
 
         using var again = new TestApp(data);
@@ -413,8 +413,28 @@ public sealed class RolesTests : IDisposable
         Assert.DoesNotContain("network.view", roles[viewer]);
         // Once upgraded it stays as it's set: taking one away isn't undone at the next start.
         (await page.PostAsJsonAsync($"/api/roles/{old}", new { name = "Old desk", color = "#5FD4A0", permissions = new[] { "ad.view", "ad.change" } })).EnsureSuccessStatusCode();
-        Assert.Contains("\"version\": 12", File.ReadAllText(path));
+        Assert.Contains("\"version\": 13", File.ReadAllText(path));
 
+    }
+
+    [Fact]
+    public async Task A_role_with_the_panic_mode_permission_loses_it_and_can_still_be_saved()
+    {
+        var admin = await app.SignedIn();
+        var desk = await Make(admin, "Desk", "ad.view");
+        app.Dispose();
+        // As 1.1.546 wrote it: version 12, and Turn on panic mode, which is gone.
+        var path = Path.Combine(data, "roles.json");
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"version\": 13,", "\"version\": 12,").Replace("\"ad.view\"", "\"access.panic\", \"ad.view\""));
+        File.Delete(path + ".bak");
+
+        using var again = new TestApp(data);
+        var page = again.Page();
+        (await page.PostAsJsonAsync("/api/signin", new { username = "admin", password = "correct horse" })).EnsureSuccessStatusCode();
+        var role = (await Json(page, "/api/roles")).GetProperty("roles").EnumerateArray().Single(r => r.GetProperty("id").GetString() == desk);
+
+        Assert.Equal(["ad.view"], role.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()));
+        (await page.PostAsJsonAsync($"/api/roles/{desk}", new { name = "Desk", color = "#5FD4A0", permissions = new[] { "ad.view" } })).EnsureSuccessStatusCode();
     }
 
     [Fact]

@@ -47,7 +47,6 @@
 <link rel="stylesheet" href="Assets/news.css">
 <link rel="stylesheet" href="Assets/help.css">
 <link rel="stylesheet" href="Assets/myrole.css">
-<link rel="stylesheet" href="Assets/panic.css">
 <link rel="stylesheet" href="Assets/company.css">
 <link rel="stylesheet" href="Assets/signwith.css">
 <link rel="stylesheet" href="Assets/fields.css">
@@ -78,7 +77,6 @@
 <script src="Assets/people.js" defer></script>
 <script src="Assets/myrole.js" defer></script>
 <script src="Assets/picture.js" defer></script>
-<script src="Assets/panic.js" defer></script>
 <script src="Assets/company.js" defer></script>
 <script src="Assets/offboard.js" defer></script>
 <script src="Assets/given.js" defer></script>
@@ -305,7 +303,6 @@
         <a href="#settings/appearance" class="am-link"><svg><use href="#i-brush"/></svg>Appearance</a>
       </div>
       <div class="am-links"><button type="button" class="am-link out" id="signout"><svg><use href="#i-logout"/></svg>Sign out</button></div>
-      <div class="am-links" data-can="access.panic"><button type="button" class="am-link am-hold" id="menu-panic"><svg><use href="#i-lock"/></svg><span>Panic mode</span><small>Hold</small></button></div>
     </div>
   </div>
 </header>
@@ -313,7 +310,6 @@
 
 <!-- An alert sent to the console banner: a red row on every page until someone acknowledges it (alarm.js). -->
 <div class="alarm" id="alarm" role="alert" hidden></div>
-<div class="alarm" id="panic-bar" role="alert" hidden></div>
 
 <!-- The rail: the pages, in groups, and Settings at the foot. Collapse shrinks it to icons. -->
 <nav class="rail" aria-label="Pages">
@@ -416,7 +412,7 @@
       <a href="#settings/address" data-sub="address"><svg><use href="#i-browser"/></svg><span>Console address</span></a>
       <a href="#settings/updates" data-sub="updates" data-can="updates.install"><svg><use href="#i-updates"/></svg><span>Updates</span><i class="rail-dot" id="srail-dot" data-can="updates.install" hidden></i></a>
       <a href="#settings/people" data-sub="people" data-can="access.view"><svg><use href="#i-shield"/></svg><span>Roles and people</span><small id="rail-roles"></small></a>
-      <a href="#settings/signin" data-sub="signin" data-can="access.roles access.unlock access.panic"><svg><use href="#i-lock"/></svg><span>Sign-in</span></a>
+      <a href="#settings/signin" data-sub="signin" data-can="access.roles access.unlock"><svg><use href="#i-lock"/></svg><span>Sign-in</span></a>
       <a href="#settings/activity" data-sub="activity" data-can="activity.view"><svg class="all-flask" viewBox="0 0 24 24" aria-hidden="true"><path class="liquid" d="M6.6 15.2h10.8l2 3.2A1.7 1.7 0 0 1 17.9 21H6.1a1.7 1.7 0 0 1-1.5-2.6z"/><path d="M9 3h6M10 3v6.2L4.6 18.4A1.7 1.7 0 0 0 6.1 21h11.8a1.7 1.7 0 0 0 1.5-2.6L14 9.2V3"/></svg><span>Activity log</span></a>
       <div class="dkids" data-kids="activity">
         <a href="#settings/activity/signins" data-sub="activity" data-sec="signins"><span class="nm">Sign-ins</span></a>
@@ -715,7 +711,7 @@
     </section>
 
     <section class="sub" data-sub="signin" data-title="Sign-in" hidden>
-      <header class="sub-head"><h2>Sign-in</h2><p>Company accounts, panic mode, session timeout and account lockout for <span data-app>Rabbid Lab</span>.</p></header>
+      <header class="sub-head"><h2>Sign-in</h2><p>Company accounts, session timeout and account lockout for <span data-app>Rabbid Lab</span>.</p></header>
       <!-- Company accounts: signing in with the company's Microsoft 365 or Google Workspace (company.js, CompanySignIn.cs). -->
       <section class="ds-sec" data-sec="company" data-can="access.roles"><h3 class="ds-h">Company accounts <small class="ds-scope">Everyone</small></h3>
         <div class="ds-row"><div class="ds-l"><b>Company accounts sign in with</b><span id="co-says"></span></div>
@@ -723,11 +719,6 @@
         <div class="ds-row" id="co-live" hidden><div class="ds-l"><b id="co-live-head"></b><span id="co-live-text"></span></div>
           <div class="ds-r"><button type="button" class="ds-btn" id="co-change">Change…</button></div></div>
         <p class="hint problem" id="co-problem" hidden></p>
-      </section>
-      <!-- Panic mode: sign-in off and nothing sent to computers (panic.js). -->
-      <section class="ds-sec" data-sec="panic" data-can="access.panic"><h3 class="ds-h">Panic mode <small class="ds-scope">Everyone</small></h3>
-        <div class="ds-row"><div class="ds-l"><b id="pn-head">Panic mode</b><span id="pn-text"></span></div>
-          <div class="ds-r"><button type="button" class="ds-btn danger" id="pn-on"><svg><use href="#i-lock"/></svg>Turn on panic mode…</button><button type="button" class="ds-btn" id="pn-off" hidden>Turn off panic mode…</button></div></div>
       </section>
       <section class="ds-sec" data-sec="idle" data-can="access.roles"><h3 class="ds-h">Session timeout <small class="ds-scope">Everyone</small></h3>
         <div class="ds-row"><div class="ds-l"><b>Sign out when idle</b><span>Users are signed out after this long with no clicks, key presses or scrolling in any open tab. They are warned one minute before.</span></div>
@@ -2830,22 +2821,6 @@
   <p class="co-tried" id="co-tried" role="status"></p>
   <p class="hint problem" id="co-dlg-problem" hidden></p>
   <div class="dialog-foot"><button type="button" id="co-cancel">Cancel</button><button type="button" id="co-try">Try it</button><button type="button" class="primary" id="co-on" disabled>Turn on</button></div>
-</dialog>
-
-<!-- Panic mode: what stops, and the word that means it (panic.js). -->
-<dialog class="dialog" id="panic-dialog" aria-labelledby="panic-title">
-  <h2 id="panic-title">Turn on panic mode?</h2>
-  <p class="dialog-lead">Nobody can sign in to <span data-app>Rabbid Lab</span>, and it sends nothing to any computer, until it is turned off on the server itself.</p>
-  <ul class="pn-lines">
-    <li><svg><use href="#i-logout"/></svg><span>Everyone is signed out at once, you included.</span></li>
-    <li><svg><use href="#i-x"/></svg><span>Nothing new starts: no jobs, scripts, tools, installs or workflows, and no Active Directory changes. Jobs that are waiting are cancelled.</span></li>
-    <li><svg><use href="#i-monitor"/></svg><span>Computers keep checking in and are sent nothing. A job a computer has already taken finishes there.</span></li>
-    <li><svg><use href="#i-bell"/></svg><span>Alerts still go out. Panic mode has an alert of its own under Settings, Alert rules.</span></li>
-    <li><svg><use href="#i-server"/></svg><span>It is turned off on the server itself and nowhere else: an administrator signs in there with a password and a code.</span></li>
-  </ul>
-  <div class="form-in sure-type"><label for="panic-typed">Type PANIC to confirm</label><input class="ds-input" id="panic-typed" maxlength="12" autocomplete="off" spellcheck="false"></div>
-  <p class="hint problem" id="panic-problem" hidden></p>
-  <div class="dialog-foot"><button type="button" id="panic-cancel">Cancel</button><button type="button" class="danger solid" id="panic-go" disabled>Turn on panic mode</button></div>
 </dialog>
 
 <dialog class="dialog" id="sure-dialog" aria-labelledby="sure-title">

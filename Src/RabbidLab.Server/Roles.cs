@@ -101,8 +101,8 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     private const int MostPlaces = 20;
     // Schema history. 2: Change users, groups and computers split into four. 3: Group Policy. 4: Install apps. 5: Network. 6: tiers replace order, scope moves to assignments.
     // 7: View new, Reject new and Decommission computers. 8: fields on computers. 9: groups of computers replace computer tiers, with a level for each group in a role.
-    // 10: device policies, with a level for each policy in a role. 11: nothing to do. 1.1.541 wrote files with this number. 12: Jobs.
-    private const int Current = 12;
+    // 10: device policies, with a level for each policy in a role. 11: nothing to do. 1.1.541 wrote files with this number. 12: Jobs. 13: panic mode removed.
+    private const int Current = 13;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     // Watched: --add-admin writes it while the service runs.
     private readonly JsonFile<RolesFile> file = folder.Json<RolesFile>("roles.json", Json, watch: true);
@@ -1141,6 +1141,11 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         foreach (var r in f.Roles.Where(r => f.Version < 12 && r.Permissions.Contains(Permissions.Workflows)))
         {
             r.Permissions = [.. r.Permissions.Union([Permissions.JobsView, Permissions.JobsManage]).Order()];
+        }
+        // v13: panic mode was taken out, and its permission with it.
+        foreach (var r in f.Roles.Where(_ => f.Version < 13))
+        {
+            r.Permissions.Remove("access.panic");
         }
         f.Version = Current;
         return true;
