@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.550 (2026-12-17)
+
+- Windows, the opening screen and the update window are now Tinted glass: the colour of the theme at 80%, a stronger blur, and an edge in the accent colour. They no longer follow the sign-in card, which stays Black glass.
+- Tinted glass is also a choice for the whole app, each part, toasts and the sign-in card, in Settings, Appearance and Brand. To have windows follow the sign-in card again, choose Same as the sign-in card.
+
 ## 1.1.549 (2026-12-17)
 
 - Workflows for computers now have drafts. In the workflow window, Save draft keeps your changes off computers, which keep running the published workflow until you select Publish.

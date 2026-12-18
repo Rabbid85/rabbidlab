@@ -249,11 +249,11 @@ html[data-si-card="open"] .card-foot { border: 1px solid var(--sty-signin-edge, 
 html[data-si-card="split"][data-sty-signin] .signin-card { border-color: var(--sty-signin-edge); background: none; }
 html[data-si-card="split"][data-sty-signin] .side { background: var(--sty-signin-bg); backdrop-filter: var(--sty-signin-blur); }
 html[data-si-card="split"][data-sty-signin] .card-body, html[data-si-card="split"][data-sty-signin] .card-foot { background: #11131D; }
-/* Black glass, the default card style: one even sheet of glass. The left side and foot have no shade of their own, and inputs are a shade darker than the card with a border slightly brighter than its edge. */
-html[data-si-card="whole"][data-sty-signin="black"] .side { border-right-color: var(--sty-signin-edge); background: none; }
-html[data-si-card="whole"][data-sty-signin="black"] .card-foot { border-top-color: var(--sty-signin-edge); background: none; }
-html[data-sty-signin="black"] .input input, html[data-sty-signin="black"] .foot-pill { background: rgb(0 0 0 / .28); }
-html[data-sty-signin="black"] .in-line, html[data-sty-signin="black"] .foot-pill { border-color: color-mix(in srgb, var(--sty-signin-edge), rgb(255 255 255 / .18)); }
+/* Black glass, the default card style, and Tinted glass: one even sheet of glass. The left side and foot have no shade of their own, and inputs are a shade darker than the card with a border slightly brighter than its edge. */
+html[data-si-card="whole"]:is([data-sty-signin="black"], [data-sty-signin="tint"]) .side { border-right-color: var(--sty-signin-edge); background: none; }
+html[data-si-card="whole"]:is([data-sty-signin="black"], [data-sty-signin="tint"]) .card-foot { border-top-color: var(--sty-signin-edge); background: none; }
+html:is([data-sty-signin="black"], [data-sty-signin="tint"]) .input input, html:is([data-sty-signin="black"], [data-sty-signin="tint"]) .foot-pill { background: rgb(0 0 0 / .28); }
+html:is([data-sty-signin="black"], [data-sty-signin="tint"]) .in-line, html:is([data-sty-signin="black"], [data-sty-signin="tint"]) .foot-pill { border-color: color-mix(in srgb, var(--sty-signin-edge), rgb(255 255 255 / .18)); }
 /* The lists under Domain and Domain controller when the form is styled: the card's colour, solid and a shade darker, so nothing shows through and no second blur is recomputed as the background moves. Rows highlight with a faint band, and the arrow and eye brighten with no box behind them. */
 /* The list's fill: the card's colour, solid, mixed 30% toward the console's raised dark, a shade lighter than the card. */
 html[data-sty-signin]:not([data-si-card="split"]) .signin-card { --list-fill: color-mix(in srgb, rgb(from var(--sty-signin-bg) r g b / 1), #1A1D2B 30%); --list-band: rgb(255 255 255 / .07); }

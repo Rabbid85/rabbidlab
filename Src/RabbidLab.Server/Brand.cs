@@ -32,7 +32,7 @@ public static partial class Brand
     public static readonly string[] Cards = ["whole", "open", "split"];
 
     /// <summary>Sign-in card styles: glass (with opacity; black is the default), nearly solid, or the console's card colour.</summary>
-    public static readonly string[] Styles = ["glass", "frost", "black", "dark", "solid"];
+    public static readonly string[] Styles = ["glass", "frost", "black", "tint", "dark", "solid"];
 
     /// <summary>The size of the sign-in card: as it was, a little larger, or larger (the left side grows most).</summary>
     public static readonly string[] Sizes = ["now", "larger", "largest"];

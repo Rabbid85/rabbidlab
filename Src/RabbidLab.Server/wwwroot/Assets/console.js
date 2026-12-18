@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.550', [
+    'Windows, the opening screen and the update window are now Tinted glass: the colour of the theme at 80%, a stronger blur, and an edge in the accent colour. They no longer follow the sign-in card, which stays Black glass.',
+    'Tinted glass is also a choice for the whole app, each part, toasts and the sign-in card, in Settings, Appearance and Brand. To have windows follow the sign-in card again, choose Same as the sign-in card.']],
   ['1.1.549', [
     'Workflows for computers now have drafts. In the workflow window, Save draft keeps your changes off computers, which keep running the published workflow until you select Publish.',
     'The side panel shows a draft and how many things it changes, with Publish and Discard the draft. The Workflows list has a Published column.',
@@ -1795,6 +1798,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.550': ['2026-12-17', 'update', 'Windows are made of Tinted glass'],
   '1.1.549': ['2026-12-17', 'feature', 'Workflows have drafts and Publish', 'flowdraft.jpg'],
   '1.1.548': ['2026-12-17', 'update', 'Panic mode removed'],
   '1.1.547': ['2026-12-17', 'feature', 'Network scanning runs as scan jobs', 'netjobs.jpg'],
@@ -4027,7 +4031,7 @@ const RELEASE_INFO = {
     return {
       type: o.type in TOAST_MOST ? o.type : TOAST_DEFAULT.type,
       at: ['tl', 'tc', 'tr', 'bl', 'bc', 'br'].includes(o.at) ? o.at : TOAST_DEFAULT.at,
-      look: ['app', 'glass', 'frost', 'black', 'dark', 'solid'].includes(o.look) ? o.look : TOAST_DEFAULT.look,
+      look: ['app', 'glass', 'frost', 'black', 'tint', 'dark', 'solid'].includes(o.look) ? o.look : TOAST_DEFAULT.look,
       glass: Math.min(95, Math.max(20, Number(o.glass) || TOAST_DEFAULT.glass)),
       secs: [3, 5, 8, 15, 0].includes(Number(o.secs)) ? Number(o.secs) : TOAST_DEFAULT.secs,
       errors: o.errors !== false,
@@ -4260,9 +4264,10 @@ const RELEASE_INFO = {
   // Style (Settings > Appearance), per browser: one for the whole app, and dialogs, side panel and menus each same-as-app or their own; toasts pick theirs under Toasts. System uses the lab's. The style engine (style.js) applies each part's look.
   const STYLE_LOOKS = window.RabbidLabStyle.LOOKS;
   const STYLE_PARTS = ['win', 'panel', 'menus', 'boot'];
-  // The opening screen plays right after sign-in, so it and every dialog use the sign-in card's look and opacity; the rest follow the app (Solid). A per-part style saved before that is ignored; only one picked since (bootOwn, winOwn) stays.
+  // Every dialog, the opening screen and the update window are Tinted glass at 80% (picked 2026-12-17); the rest follow the app (Solid). Same as the sign-in card is still a choice.
+  // A per-part style saved before that is ignored; only one picked since (bootOwn, winOwn) stays.
   const CARD_PARTS = ['win', 'boot'];
-  const STYLE_DEFAULT = { look: 'solid', glass: 65, win: 'signin', winGlass: 65, panel: 'app', panelGlass: 65, menus: 'app', menusGlass: 65, boot: 'signin', bootGlass: 65 };
+  const STYLE_DEFAULT = { look: 'solid', glass: 65, win: 'tint', winGlass: 80, panel: 'app', panelGlass: 65, menus: 'app', menusGlass: 65, boot: 'tint', bootGlass: 80 };
   const styleMine = () => {
     try { return JSON.parse(localStorage.getItem('rabbidlab.style') || 'null'); } catch { return null; }
   };
@@ -4284,7 +4289,7 @@ const RELEASE_INFO = {
   };
   window.addEventListener('rabbidlab:brand', styleApply); // the sign-in card changed: the opening screen follows
   // Each part's control: Same as the app or a style of its own, and its own glass opacity when that's glass.
-  const PART_LOOKS = [['app', 'Same as the app'], ['solid', 'Solid'], ['glass', 'Smoked glass'], ['frost', 'Frosted glass'], ['black', 'Black glass'], ['dark', 'Dark']];
+  const PART_LOOKS = [['app', 'Same as the app'], ['solid', 'Solid'], ['glass', 'Smoked glass'], ['frost', 'Frosted glass'], ['black', 'Black glass'], ['tint', 'Tinted glass'], ['dark', 'Dark']];
   document.querySelectorAll('.ap-look').forEach((box) => {
     const k = box.dataset.part;
     const name = box.closest('.ds-row').querySelector('.ds-l b').textContent;
