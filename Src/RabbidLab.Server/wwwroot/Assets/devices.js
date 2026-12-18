@@ -152,6 +152,7 @@
       { key: 'when', label: 'Trigger', w: 230, on: true, get: (w) => whenText(w), cell: (w) => `<span class="ell">${esc(whenText(w))}</span>` },
       { key: 'steps', label: 'Steps', w: 250, on: true, get: (w) => w.steps.map(stepText).join(', '), cell: (w) => `<span class="ell">${esc(w.steps.map(stepText).join(' → '))}</span>` },
       { key: 'on', label: 'State', w: 80, on: true, get: (w) => (w.on ? 0 : 1), text: (w) => (w.on ? 'Enabled' : 'Disabled'), cell: (w) => pill(w.on ? ['online', 'Enabled'] : ['offline', 'Disabled']) },
+      { key: 'pub', label: 'Published', w: 140, on: true, get: (w) => (w.unpublished ? 2 : w.draft ? 1 : 0), text: (w) => published(w)[1], cell: (w) => pill(published(w)) },
       { key: 'lastRun', label: 'Last run', w: 130, on: true, get: (w) => ms(w.lastRun), text: (w) => w.lastRun || '', cell: (w) => `<span class="muted">${w.lastRun ? esc(when(w.lastRun)) : 'Never'}</span>` },
       { key: 'if', label: 'Computers', w: 200, get: (w) => ifText(w) || 'All computers' },
     ],
@@ -955,12 +956,22 @@
   // --- A workflow: in the side panel, and the window that makes one ---------------------------------------------
   // The groups of computers a workflow runs in: where its steps worked for whoever saved it, or every group for an administrator's.
   const runsIn = (w) => (!w.groups ? 'Every group' : R.listed(w.groups.map((id) => R.groups?.name(id)).filter(Boolean)) || 'No group');
+  // Changes are a draft until they are published; computers run what is published (the Still to decide mock's Workflows: saving, take C).
+  const changes = (n) => `${n} change${n === 1 ? '' : 's'}`;
+  const published = (w) => (w.unpublished ? ['offline', 'Not published'] : w.draft ? ['waiting', `Draft: ${changes(w.draft.changes)}`] : ['online', 'Published']);
   const openFlow = (w) => {
     shown = w;
     const row = (k, v, icon) => `<div class="mrow"><span class="pic small">${svg(icon)}</span><div class="two"><small>${esc(k)}</small><b>${esc(v)}</b></div></div>`;
-    panel.body.innerHTML = head('org', w.name, pill(w.on ? ['online', 'Enabled'] : ['offline', 'Disabled']))
-      + `<div class="dw-bar">${R.editButton('data-fl-edit')}${qa('data-fl-toggle', 'power', w.on ? 'Disable' : 'Enable')}${qa('data-fl-run', 'right', 'Run now')}${qa('data-fl-del', 'trash', 'Delete')}</div>`
-      + section('Steps', `<div class="dw-list seat-list fl-view">${row('Trigger', whenText(w), 'clock')}${row('Runs in', runsIn(w), 'folder')}${ifText(w) ? row('Computers', ifText(w), 'filter') : ''}${w.steps.map((s, i) => row(i ? 'Then' : 'First', stepText(s), 'right')).join('')}</div>`)
+    const lines = (x) => `<div class="dw-list seat-list fl-view">${row('Trigger', whenText(x), 'clock')}${row('Runs in', runsIn(x), 'folder')}${ifText(x) ? row('Computers', ifText(x), 'filter') : ''}`
+      + `${x.steps.map((s, i) => row(i ? 'Then' : 'First', stepText(s), 'right')).join('')}</div>`;
+    const publish = `<button type="button" class="small primary" data-fl-publish>${svg('upload')}Publish</button>`;
+    const draft = w.unpublished ? section('Not published', `<p class="dw-how">Nothing runs it yet: not its trigger, Run now or a job. Publish it to make it live.</p><div class="seat-acts">${publish}</div>`)
+      : w.draft ? section(`Draft: ${changes(w.draft.changes)}`, `<p class="dw-how">Saved ${esc(when(w.draft.changed))}${w.draft.by ? ` by ${esc(w.draft.by)}` : ''}. Computers run the published steps until it is published.</p>`
+        + `${lines(w.draft)}<div class="seat-acts">${publish}<button type="button" class="small" data-fl-discard>${svg('x')}Discard the draft</button></div>`) : '';
+    panel.body.innerHTML = head('org', w.draft?.name || w.name, `${pill(w.on ? ['online', 'Enabled'] : ['offline', 'Disabled'])} ${pill(published(w))}`)
+      + `<div class="dw-bar">${R.editButton('data-fl-edit')}${qa('data-fl-toggle', 'power', w.on ? 'Disable' : 'Enable')}${w.unpublished ? '' : qa('data-fl-run', 'right', 'Run now')}${qa('data-fl-del', 'trash', 'Delete')}</div>`
+      + draft
+      + section(w.draft ? 'Published steps' : 'Steps', lines(w))
       + section('Last run', w.lastRun ? facts([['When', when(w.lastRun)]]) + (w.lastJob ? `<div class="seat-acts"><button type="button" class="small" data-job-open="${esc(w.lastJob)}">${svg('history')}Open job</button></div>` : '') : none('Not run yet.'))
       + section('Modified', facts([['When', when(w.changed)], w.by && ['By', w.by]]));
     panel.open('devices', `flow:${w.id}`);
@@ -999,7 +1010,8 @@
       oops(e);
       return;
     }
-    flow = w ? { id: w.id, name: w.name, on: w.on, when: w.when, days: [...w.days], time: w.time || '02:00', below: w.below, if: w.if, ifText: w.ifText || '', steps: w.steps.map((s) => ({ ...s })) }
+    const d = w?.draft || w; // a draft is edited where it was left
+    flow = w ? { id: w.id, name: d.name, on: w.on, when: d.when, days: [...d.days], time: d.time || '02:00', below: d.below, if: d.if, ifText: d.ifText || '', steps: d.steps.map((s) => ({ ...s })) }
       : { id: null, name: '', on: true, when: 'approved', days: [2], time: '02:00', below: 10, if: 'always', ifText: '', steps: [] };
     $('fl-title').textContent = w ? 'Edit workflow' : 'New workflow';
     $('fl-name').value = flow.name;
@@ -1046,21 +1058,36 @@
     await D.home.flows.load();
     changed('flows');
   };
-  $('fl-save').addEventListener('click', async () => {
-    const form = { ...flow, name: $('fl-name').value, time: `${$('fl-hour').value}:${$('fl-minute').value}`, below: Number($('fl-below').value) || 10, ifText: $('fl-if-text').value, on: $('fl-on').checked };
-    R.doing($('fl-save'), 'Saving');
+  // Save draft keeps the changes off computers; Publish makes them what computers run.
+  const saveFlow = async (publish) => {
+    const form = { ...flow, name: $('fl-name').value, time: `${$('fl-hour').value}:${$('fl-minute').value}`, below: Number($('fl-below').value) || 10, ifText: $('fl-if-text').value, on: $('fl-on').checked, publish };
+    const button = $(publish ? 'fl-save' : 'fl-draft');
+    R.doing(button, publish ? 'Publishing' : 'Saving');
     try {
       const made = await confirmed(() => send('/api/devices/workflows', form));
       $('flow-dialog').close();
       await readFlows();
-      toast(flow.id ? 'Workflow saved.' : 'Workflow created.', form.on ? 'It runs at the next trigger.' : 'It is disabled and does not run until it is enabled.');
+      if (publish) toast('Workflow published.', form.on ? 'Computers run it from its next trigger.' : 'It is disabled and does not run until it is enabled.');
+      else toast('Draft saved.', flow.id && !(flows || []).find((w) => w.id === made.id)?.unpublished ? 'Computers keep running what is published until you publish it.' : 'It runs nowhere until you publish it.');
       const now = (flows || []).find((w) => w.id === made.id);
       if (panel.is('devices') && now) openFlow(now);
     } catch (e) {
       if (!e.cancelled) say('fl-problem', e.message);
     }
-    R.doing($('fl-save'));
-  });
+    R.doing(button);
+  };
+  $('fl-save').addEventListener('click', () => saveFlow(true));
+  $('fl-draft').addEventListener('click', () => saveFlow(false));
+  // From the side panel: the draft, or a workflow never published, goes live as it was saved.
+  const publishFlow = async (w) => {
+    const d = w.draft || w;
+    const form = { id: w.id, name: d.name, on: w.on, when: d.when, days: d.days, time: d.time, below: d.below, if: d.if, ifText: d.ifText, steps: d.steps, publish: true };
+    await confirmed(() => send('/api/devices/workflows', form));
+    await readFlows();
+    toast('Workflow published.', `${d.name}: computers run it from its next trigger.`);
+    const now = flows.find((x) => x.id === w.id);
+    if (now) openFlow(now);
+  };
 
   // --- Clicks: the three lists, New, and the side panel -------------------------------------------------------
   const mark = () => document.querySelectorAll('#page-seats [data-row], #dv-scripts [data-row], #dv-jobs [data-row], #dv-workflows [data-row]').forEach((el) => el.classList.toggle('dw-on', panel.shows('devices', el.dataset.row)));
@@ -1133,6 +1160,21 @@
           }
         });
       } else if (on('data-fl-edit')) openFlowEdit(shown);
+      else if (on('data-fl-publish')) await publishFlow(shown);
+      else if (on('data-fl-discard')) {
+        const w = shown;
+        sure(`Discard the draft of ${w.name}?`, `Its ${changes(w.draft.changes)} ${w.draft.changes === 1 ? 'is' : 'are'} lost. Computers keep running what is published.`, 'Discard', async () => {
+          try {
+            await send(`/api/devices/workflows/${w.id}/discard`);
+            await readFlows();
+            toast('Draft discarded.', w.name);
+            const now = flows.find((x) => x.id === w.id);
+            if (now) openFlow(now);
+          } catch (err) {
+            oops(err);
+          }
+        });
+      }
       else if (on('data-fl-toggle')) {
         const w = shown;
         await confirmed(() => send(`/api/devices/workflows/${w.id}/on`, { on: !w.on }));

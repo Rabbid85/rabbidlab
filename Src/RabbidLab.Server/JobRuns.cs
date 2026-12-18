@@ -458,7 +458,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
             case Jobs.RunScript:
                 return scripts.Find(step.Pick) is { } script ? [Workflows.Step(script)] : null;
             case Jobs.RunWorkflow:
-                return workflows.Find(step.Pick) is { } workflow ? workflows.Steps(workflow) : null;
+                return workflows.Live(step.Pick) is { } workflow ? workflows.Steps(workflow) : null; // what is published, never a draft
             case Jobs.Install:
                 return apps.Find(step.Pick) is { } app ? [DeviceApps.Step(app)] : null;
             case Jobs.Message:

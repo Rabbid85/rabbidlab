@@ -1,5 +1,9 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.549', [
+    'Workflows for computers now have drafts. In the workflow window, Save draft keeps your changes off computers, which keep running the published workflow until you select Publish.',
+    'The side panel shows a draft and how many things it changes, with Publish and Discard the draft. The Workflows list has a Published column.',
+    'A new workflow saved as a draft runs nowhere, not even with Run now or from a job, until it is published.']],
   ['1.1.548', [
     'Panic mode is gone: its section in Settings, Sign-in, its line in the account menu and in Ctrl+K, its permission and its alert.',
     'If it was on, it is off now: everyone can sign in again and computers are sent their jobs.',
@@ -1791,6 +1795,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.549': ['2026-12-17', 'feature', 'Workflows have drafts and Publish', 'flowdraft.jpg'],
   '1.1.548': ['2026-12-17', 'update', 'Panic mode removed'],
   '1.1.547': ['2026-12-17', 'feature', 'Network scanning runs as scan jobs', 'netjobs.jpg'],
   '1.1.546': ['2026-12-16', 'update', 'Automation holds Jobs, Workflows and Scripts'],

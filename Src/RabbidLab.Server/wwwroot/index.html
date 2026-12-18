@@ -2756,7 +2756,7 @@
 <!-- A workflow: what starts it, on which computers, and its steps in order. -->
 <dialog class="dialog wide flow-dialog" id="flow-dialog" aria-labelledby="fl-title">
   <h2 id="fl-title">New workflow</h2>
-  <p class="dialog-lead">Steps run in order on each computer. The workflow stops at the first step that fails.</p>
+  <p class="dialog-lead">Steps run in order on each computer. The workflow stops at the first step that fails. Save draft keeps your changes off computers, which run what is published until you publish.</p>
   <div class="form two">
     <div class="wide"><label for="fl-name">Name</label><input id="fl-name" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Patch night"></div>
     <div><label for="fl-when">When</label><select id="fl-when"></select></div>
@@ -2771,7 +2771,7 @@
   </div>
   <div class="ticks"><label class="tick"><input type="checkbox" id="fl-on" checked>Enabled</label></div>
   <p class="hint problem" id="fl-problem" role="alert" hidden></p>
-  <div class="dialog-foot"><button type="button" id="fl-cancel">Cancel</button><button type="button" class="primary" id="fl-save">Save</button></div>
+  <div class="dialog-foot"><button type="button" id="fl-cancel">Cancel</button><button type="button" id="fl-draft">Save draft</button><button type="button" class="primary" id="fl-save">Publish</button></div>
 </dialog>
 
 <!-- Sign out when idle (console.js): a minute's warning, then the sign-in page. -->

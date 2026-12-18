@@ -344,6 +344,50 @@ public sealed class DevicesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_draft_changes_nothing_computers_run_until_it_is_published()
+    {
+        var admin = await Admin(approve: true);
+        var script = await Script(admin, "Install Chrome", "winget install Google.Chrome");
+        var flow = await Id(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "New computer", on = true, when = "approved", publish = true, steps = new object[] { new { kind = "restart" } } }));
+        var change = new { id = flow, name = "New computer", on = true, when = "approved", publish = false, steps = new object[] { new { kind = "script", script }, new { kind = "restart" } } };
+        Assert.False((await Json(await admin.PostAsJsonAsync("/api/devices/workflows", change))).GetProperty("published").GetBoolean());
+
+        var listed = Assert.Single((await Json(await admin.GetAsync("/api/devices/workflows"))).EnumerateArray());
+        Assert.Single(listed.GetProperty("steps").EnumerateArray());
+        Assert.Equal(1, listed.GetProperty("draft").GetProperty("changes").GetInt32()); // one step added
+        Assert.Equal(2, listed.GetProperty("draft").GetProperty("steps").GetArrayLength());
+
+        // Computers still get the published steps.
+        var (id, client) = await Computer();
+        (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
+        Assert.Single(Assert.Single(await Take(client)).GetProperty("steps").EnumerateArray());
+
+        // The draft can be thrown away, and published.
+        (await admin.PostAsync($"/api/devices/workflows/{flow}/discard", null)).EnsureSuccessStatusCode();
+        Assert.Equal(JsonValueKind.Null, Assert.Single((await Json(await admin.GetAsync("/api/devices/workflows"))).EnumerateArray()).GetProperty("draft").ValueKind);
+        await Id(await admin.PostAsJsonAsync("/api/devices/workflows", change));
+        Assert.True((await Json(await admin.PostAsJsonAsync("/api/devices/workflows", new { change.id, change.name, change.on, change.when, change.steps, publish = true }))).GetProperty("published").GetBoolean());
+        var live = Assert.Single((await Json(await admin.GetAsync("/api/devices/workflows"))).EnumerateArray());
+        Assert.Equal(2, live.GetProperty("steps").GetArrayLength());
+        Assert.Equal(JsonValueKind.Null, live.GetProperty("draft").ValueKind);
+    }
+
+    [Fact]
+    public async Task A_workflow_never_published_runs_nowhere()
+    {
+        var admin = await Admin(approve: true);
+        var flow = await Id(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Not yet", on = true, when = "approved", publish = false, steps = new object[] { new { kind = "restart" } } }));
+        Assert.True(Assert.Single((await Json(await admin.GetAsync("/api/devices/workflows"))).EnumerateArray()).GetProperty("unpublished").GetBoolean());
+
+        var (id, client) = await Computer();
+        (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
+        Assert.Empty(await Take(client));
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync($"/api/devices/workflows/{flow}/run", null)).StatusCode);
+        var job = await admin.PostAsJsonAsync("/api/jobs", new { name = "Runs it", steps = new object[] { new { kind = "workflow", pick = flow } }, when = "hand" });
+        Assert.Equal(HttpStatusCode.BadRequest, job.StatusCode);
+    }
+
+    [Fact]
     public async Task A_scheduled_workflow_runs_once_at_its_time_on_the_computers_it_fits()
     {
         var admin = await Admin();

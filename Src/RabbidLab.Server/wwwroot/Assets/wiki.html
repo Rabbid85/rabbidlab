@@ -137,6 +137,7 @@
     <li><b>Computers:</b> all computers, names that match a pattern such as <code>SHOP-*</code>, computers whose Windows version contains (or does not contain) a word such as Server, or only computers with no signed-in user.</li>
     <li><b>Steps:</b> run a script from the library, install missing Windows updates, restart, or restart if a restart is pending. Steps run in order on each computer, and the workflow stops at the first step that fails.</li>
     <li><b>Run now</b> starts the workflow on every approved computer it applies to. <b>Disable</b> keeps the workflow without running it.</li>
+    <li><b>Save draft and Publish:</b> changes you save as a draft do not reach computers; they keep running the published workflow until you select <b>Publish</b>. The side panel shows the draft and how many things it changes, with <b>Publish</b> and <b>Discard the draft</b>. A new workflow saved as a draft runs nowhere, not even with Run now or from a job, until it is published.</li>
   </ul>
   <p>Each run is listed under Jobs, Run history as a workflow. A scheduled run reaches a computer that was offline if the computer comes back online within four hours. A workflow can contain only steps that its creator has permission to run.</p>
   <p>A workflow runs on a computer only while its group's <a href="#seats/policies">device policy</a> has it ticked. A new workflow is ticked in every policy until someone unticks it.</p>

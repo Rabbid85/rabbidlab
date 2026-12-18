@@ -47,7 +47,7 @@ public static class JobsApi
             {
                 scripts = Access.Can(context, Permissions.ScriptsRun) ? scripts.All().Select(s => new { id = s.Id, name = s.Name, about = s.About, minutes = s.Minutes }) : [],
                 workflows = Access.Can(context, Permissions.Workflows)
-                    ? workflows.All().Select(w => new { id = w.Id, name = w.Name, steps = workflows.StepWords(w), minutes = workflows.Steps(w)?.Sum(s => s.Minutes) ?? 0 }) : [],
+                    ? workflows.All().Where(w => !w.Unpublished).Select(w => new { id = w.Id, name = w.Name, steps = workflows.StepWords(w), minutes = workflows.Steps(w)?.Sum(s => s.Minutes) ?? 0 }) : [],
                 apps = Access.Can(context, Permissions.SeatsInstalls) ? apps.All().Select(a => new { id = a.Id, name = a.Name, minutes = DeviceApps.Step(a).Minutes }) : [],
                 actions = Access.Can(context, Permissions.SeatsActions),
                 scan = Access.Can(context, Permissions.NetworkScan),

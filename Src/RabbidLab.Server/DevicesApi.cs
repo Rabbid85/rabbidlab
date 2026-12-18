@@ -391,6 +391,13 @@ public static class DevicesApi
                 id = w.Id, name = w.Name, on = w.On, when = w.When, days = w.Days, time = w.Time, below = w.Below, @if = w.If, ifText = w.IfText,
                 steps = w.Steps.Select(s => new { kind = s.Kind, script = s.Script, app = s.App }), by = w.By, changed = w.Changed, lastRun = w.LastRun, lastJob = w.LastJob,
                 groups = w.Groups, // the groups it runs on; none of it means every group
+                unpublished = w.Unpublished,
+                // The changes saved but not published, as the same fields, and how many things they change.
+                draft = w.Draft is not { } d ? null : new
+                {
+                    name = d.Name, when = d.When, days = d.Days, time = d.Time, below = d.Below, @if = d.If, ifText = d.IfText, groups = d.Groups,
+                    steps = d.Steps.Select(s => new { kind = s.Kind, script = s.Script, app = s.App }), by = d.By, changed = d.Changed, changes = Workflows.Changes(w),
+                },
             })));
 
         // A workflow can only do what the person saving it may do by hand.
@@ -416,8 +423,10 @@ public static class DevicesApi
             {
                 return Results.BadRequest(new { error = problem });
             }
-            log.Record(context, "clients", "workflow.save", $"{(string.IsNullOrEmpty(form.Id) ? "Added" : "Changed")} the workflow {w.Name}", "ok", w.On ? "Enabled" : "Disabled");
-            return Results.Ok(new { id = w.Id });
+            var drafted = w.Draft is not null || w.Unpublished;
+            var what = drafted ? $"Saved a draft of the workflow {w.Draft?.Name ?? w.Name}" : form.Publish == true ? $"Published the workflow {w.Name}" : $"{(string.IsNullOrEmpty(form.Id) ? "Added" : "Changed")} the workflow {w.Name}";
+            log.Record(context, "clients", drafted ? "workflow.draft" : "workflow.save", what, "ok", w.On ? "Enabled" : "Disabled");
+            return Results.Ok(new { id = w.Id, published = !drafted });
         });
 
         app.MapPost("/api/devices/workflows/{id}/on", (string id, WorkflowOnForm form, HttpContext context, Workflows workflows, Confirmations confirm, ActivityLog log) =>
@@ -449,9 +458,28 @@ public static class DevicesApi
             {
                 return Results.NotFound(new { error = "That workflow no longer exists." });
             }
+            if (w.Unpublished)
+            {
+                return Results.BadRequest(new { error = "Publish the workflow before running it." });
+            }
             // Run by hand, it also stays on the computers this person's roles reach.
             return workflows.RunNow(w, ActivityLog.Who(context), c => DeviceGroups.Can(context, Permissions.Workflows, c)) is { } job ? Results.Ok(new { id = job.Id, computers = job.Targets.Count })
                 : Results.BadRequest(new { error = "The workflow did not run. No approved computers that your roles work on match it, or one of its scripts was deleted." });
+        });
+
+        // Throwing a draft away changes nothing computers run.
+        app.MapPost("/api/devices/workflows/{id}/discard", (string id, HttpContext context, Workflows workflows, ActivityLog log) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.Workflows) is { } refused)
+            {
+                return refused;
+            }
+            if (workflows.Discard(id) is not { } w)
+            {
+                return Results.NotFound(new { error = "That workflow no longer exists." });
+            }
+            log.Record(context, "clients", "workflow.discard", $"Discarded the draft of the workflow {w.Name}");
+            return Results.Ok();
         });
 
         app.MapPost("/api/devices/workflows/{id}/delete", (string id, HttpContext context, Workflows workflows, DevicePolicies policies, ActivityLog log) =>

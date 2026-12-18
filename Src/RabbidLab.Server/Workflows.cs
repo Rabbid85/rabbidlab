@@ -51,6 +51,28 @@ public sealed class Workflow
 
     /// <summary>From before groups: the highest tier it ran on. Read once, when tiers become groups (Workflows.TiersToGroups).</summary>
     public int? Tier { get; set; }
+
+    /// <summary>Changes saved but not published: computers keep running the fields above until it is published. Null when there are none.</summary>
+    public WorkflowDraft? Draft { get; set; }
+
+    /// <summary>Made but never published: it runs nowhere, not even by hand or from a job, until it is.</summary>
+    public bool Unpublished { get; set; }
+}
+
+/// <summary>What a workflow will be once its draft is published: everything that can be edited, and who saved it when.</summary>
+public sealed class WorkflowDraft
+{
+    public string Name { get; set; } = "";
+    public string When { get; set; } = Workflows.Approved;
+    public List<int> Days { get; set; } = [];
+    public string? Time { get; set; }
+    public int Below { get; set; } = 10;
+    public string If { get; set; } = Workflows.Always;
+    public string? IfText { get; set; }
+    public List<WorkflowStep> Steps { get; set; } = [];
+    public List<string>? Groups { get; set; }
+    public string? By { get; set; }
+    public DateTime Changed { get; set; }
 }
 
 public sealed class WorkflowsFile
@@ -58,8 +80,8 @@ public sealed class WorkflowsFile
     public List<Workflow> Workflows { get; set; } = [];
 }
 
-/// <summary>What the page sends to add or change a workflow.</summary>
-public sealed record WorkflowForm(string? Id, string? Name, bool On, string? When, List<int>? Days, string? Time, int? Below, string? If, string? IfText, List<WorkflowStep>? Steps);
+/// <summary>What the page sends to add or change a workflow. Publish false keeps the changes a draft; left out, they go live at once, as before drafts.</summary>
+public sealed record WorkflowForm(string? Id, string? Name, bool On, string? When, List<int>? Days, string? Time, int? Below, string? If, string? IfText, List<WorkflowStep>? Steps, bool? Publish = null);
 
 /// <summary>Workflows (workflows.json). One starts on a trigger (approved, back online, updates missing, restart needed, C: low) or on a schedule. Its steps are queued as one job (DeviceJobs) and stop at the first failure.</summary>
 public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, DeviceJobs jobs, Clients clients, ActivityLog log, DeviceGroups groups, DevicePolicies policies)
@@ -122,11 +144,11 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
         }
     }
 
-    /// <summary>The workflows a library script is a step of.</summary>
-    public IReadOnlyList<Workflow> Using(string script) => [.. All().Where(w => w.Steps.Any(s => s.Kind == RunScript && s.Script == script))];
+    /// <summary>The workflows a library script is a step of, published or in a draft.</summary>
+    public IReadOnlyList<Workflow> Using(string script) => [.. All().Where(w => w.Steps.Concat(w.Draft?.Steps ?? []).Any(s => s.Kind == RunScript && s.Script == script))];
 
     /// <summary>The workflows that install an app from the Installs page.</summary>
-    public IReadOnlyList<Workflow> Installing(string app) => [.. All().Where(w => w.Steps.Any(s => s.Kind == InstallApp && s.App == app))];
+    public IReadOnlyList<Workflow> Installing(string app) => [.. All().Where(w => w.Steps.Concat(w.Draft?.Steps ?? []).Any(s => s.Kind == InstallApp && s.App == app))];
 
     /// <summary>Adds a workflow, or changes the one with this id.</summary>
     public (Workflow? Workflow, string? Problem) Save(WorkflowForm form, string by, IReadOnlyList<string>? on = null)
@@ -173,7 +195,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
         lock (file.Gate)
         {
             var f = file.Read();
-            if (f.Workflows.Any(w => w.Id != form.Id && string.Equals(w.Name, name, StringComparison.OrdinalIgnoreCase)))
+            if (f.Workflows.Any(w => w.Id != form.Id && (string.Equals(w.Name, name, StringComparison.OrdinalIgnoreCase) || string.Equals(w.Draft?.Name, name, StringComparison.OrdinalIgnoreCase))))
             {
                 return (null, $"A workflow named {name} already exists.");
             }
@@ -188,17 +210,70 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
                 {
                     return (null, $"You can have up to {MaxWorkflows} workflows.");
                 }
-                w = new Workflow { Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant() };
+                w = new Workflow { Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(), Unpublished = true };
                 f.Workflows.Add(w);
             }
-            (w.Name, w.On, w.When, w.Days, w.Time) = (name, form.On, form.When!, days, form.When == Schedule ? form.Time : null);
-            (w.Below, w.If, w.IfText) = (Math.Clamp(form.Below ?? 10, 1, 90), form.If ?? Always, words.Length > 0 ? words : null);
-            w.Steps = [.. steps.Select(s => new WorkflowStep { Kind = s.Kind, Script = s.Kind == RunScript ? s.Script : null, App = s.Kind == InstallApp ? s.App : null })];
-            (w.By, w.Changed, w.Groups, w.Tier) = (by, Now, on is null ? null : [.. on], null);
+            var draft = new WorkflowDraft
+            {
+                Name = name, When = form.When!, Days = days, Time = form.When == Schedule ? form.Time : null, Below = Math.Clamp(form.Below ?? 10, 1, 90),
+                If = form.If ?? Always, IfText = words.Length > 0 ? words : null, Groups = on is null ? null : [.. on], By = by, Changed = Now,
+                Steps = [.. steps.Select(s => new WorkflowStep { Kind = s.Kind, Script = s.Kind == RunScript ? s.Script : null, App = s.Kind == InstallApp ? s.App : null })],
+            };
+            // Turning it on or off is never a draft. The rest goes live now when published, or when nothing of it is live yet; otherwise it waits as the draft.
+            w.On = form.On;
+            if (form.Publish != false || w.Unpublished)
+            {
+                Apply(w, draft);
+                w.Unpublished &= form.Publish == false;
+            }
+            else
+            {
+                w.Draft = draft;
+            }
             file.Save(f);
             return (w, null);
         }
     }
+
+    /// <summary>The draft becomes what computers run.</summary>
+    private static void Apply(Workflow w, WorkflowDraft d)
+    {
+        (w.Name, w.When, w.Days, w.Time, w.Below, w.If, w.IfText) = (d.Name, d.When, d.Days, d.Time, d.Below, d.If, d.IfText);
+        (w.Steps, w.Groups, w.By, w.Changed, w.Tier, w.Draft) = (d.Steps, d.Groups, d.By, d.Changed, null, null);
+    }
+
+    /// <summary>Throws the draft away: computers go on running what is published.</summary>
+    public Workflow? Discard(string id) => Change(id, w => w.Draft = null);
+
+    /// <summary>How many things the draft changes: the name, the trigger, which computers, where it runs, each step added or taken out, and the order of the steps.</summary>
+    public static int Changes(Workflow w)
+    {
+        if (w.Draft is not { } d)
+        {
+            return 0;
+        }
+        static string Step(WorkflowStep s) => $"{s.Kind}:{s.Script}:{s.App}";
+        List<string> before = [.. w.Steps.Select(Step)], after = [.. d.Steps.Select(Step)];
+        var added = after.ToList(); // what is left once each step the published version has is taken out
+        var removed = 0;
+        foreach (var s in before)
+        {
+            if (!added.Remove(s))
+            {
+                removed++;
+            }
+        }
+        var steps = added.Count + removed;
+        if (steps == 0 && !before.SequenceEqual(after))
+        {
+            steps = 1; // the same steps in another order
+        }
+        return (w.Name != d.Name ? 1 : 0) + (w.When != d.When || !w.Days.SequenceEqual(d.Days) || w.Time != d.Time || w.Below != d.Below ? 1 : 0)
+            + (w.If != d.If || w.IfText != d.IfText ? 1 : 0) + (string.Join(",", w.Groups ?? []) != string.Join(",", d.Groups ?? []) || (w.Groups is null) != (d.Groups is null) ? 1 : 0) + steps;
+    }
+
+    /// <summary>A published workflow, for jobs and Run now: one never published runs nowhere.</summary>
+    public Workflow? Live(string? id) => Find(id) is { Unpublished: false } w ? w : null;
 
     public Workflow? Enable(string id, bool on) => Change(id, w => w.On = on);
 
@@ -290,7 +365,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
         {
             return;
         }
-        foreach (var w in All().Where(w => w.On && w.When == trigger && (which?.Invoke(w) ?? true) && Fits(w, c)))
+        foreach (var w in All().Where(w => w.On && !w.Unpublished && w.When == trigger && (which?.Invoke(w) ?? true) && Fits(w, c)))
         {
             lock (started)
             {
@@ -339,7 +414,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
     public void Tick()
     {
         var now = clock.GetLocalNow();
-        foreach (var w in All().Where(w => w.On && w.When == Schedule && w.Days.Contains((int) now.DayOfWeek)))
+        foreach (var w in All().Where(w => w.On && !w.Unpublished && w.When == Schedule && w.Days.Contains((int) now.DayOfWeek)))
         {
             if (!TimeOnly.TryParseExact(w.Time, "HH:mm", out var at))
             {

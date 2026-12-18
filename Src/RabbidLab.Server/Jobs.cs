@@ -211,8 +211,8 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         {
             case RunScript when scripts.Find(pick) is null:
                 return "Select a script for each Run a script step.";
-            case RunWorkflow when workflows.Find(pick) is null:
-                return "Select a workflow for each Run a workflow step.";
+            case RunWorkflow when workflows.Live(pick) is null:
+                return "Select a published workflow for each Run a workflow step.";
             case Install when apps.Find(pick) is null:
                 return "Select an app for each Install an app step.";
             case Message:

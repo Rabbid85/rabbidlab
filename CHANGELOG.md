@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.549 (2026-12-17)
+
+- Workflows for computers now have drafts. In the workflow window, Save draft keeps your changes off computers, which keep running the published workflow until you select Publish.
+- The side panel shows a draft and how many things it changes, with Publish and Discard the draft. The Workflows list has a Published column.
+- A new workflow saved as a draft runs nowhere, not even with Run now or from a job, until it is published.
+
 ## 1.1.548 (2026-12-17)
 
 - Panic mode is gone: its section in Settings, Sign-in, its line in the account menu and in Ctrl+K, its permission and its alert.
