@@ -277,7 +277,7 @@
 
   // --- A role in the side panel: its permissions (changed in place, then saved), its assignments, its name and tier ---
 
-  const rp = { id: null, tab: 'can', edit: null, lv: null, pol: null, form: null, open: new Set(), find: '' };
+  const rp = { id: null, tab: 'can', edit: null, lv: null, pol: null, scr: null, form: null, open: new Set(), find: '' };
   const editWhy = (r) => (r.id === 'admin' ? 'Administrator always has every permission.' : !r.manage ? `Only someone in a higher tier than ${r.name} can change it.` : !mine('access.roles') ? 'Your roles do not include changing roles.' : '');
   const tierWhy = (r, t) => {
     if (r.id === 'admin') return 'Administrator is always tier 0.';
@@ -288,7 +288,7 @@
   };
   const formOf = (r) => ({ name: r.name, about: r.about || '', color: r.color, tier: r.tier });
   const formDirty = (r) => !!rp.form && (rp.form.name !== r.name || rp.form.about !== (r.about || '') || rp.form.color !== r.color || rp.form.tier !== r.tier);
-  const editChanges = (r) => (rp.edit ? allParts().filter((k) => rp.edit.has(k) !== permsOf(r).has(k)).length : 0) + lvChanges(r) + polChanges(r);
+  const editChanges = (r) => (rp.edit ? allParts().filter((k) => rp.edit.has(k) !== permsOf(r).has(k)).length : 0) + lvChanges(r) + polChanges(r) + scrChanges(r);
 
   // --- Device access: a role's level in each group of computers (groups.js keeps the groups, DeviceGroups.cs decides). x is { levels: { group id: level }, newGroups } ---
   const GROUP_KEY = 'View: sees the computers and their tabs. Run: also restarts, scripts, tools and installs, as far as this role\'s permissions go. Change: also their fields, group and notes. '
@@ -389,10 +389,84 @@
   };
   // The open role's levels for the policies, as the panel has them now.
   const policiesOf = (r) => policyView({ at: 'pp', x: polNow(r), was: polOf(r), why: editWhy(r), admin: r.id === 'admin' });
+  // --- Scripts it runs: a level for every category, each category set apart from it, and each script of its own (ScriptAccess.cs). x is { cats: { category: level }, def, own: { script id: level } } ---
+  const SCRIPT_KEY = 'Run: runs it without seeing what is in it. View: also reads it. Edit: also changes it. Delete: also removes it. A script in two categories runs only for a role with access to both. '
+    + 'Every script runs as SYSTEM.';
+  let scr = null; // /api/devices/scripts/access: the levels, the categories with someone's own level in each, and every script
+  const scriptsAgain = async () => {
+    try {
+      scr = await R.get('/api/devices/scripts/access');
+    } catch {
+      scr = null;
+    }
+  };
+  const sName = (n) => scr?.levels[n] || '';
+  const scrOf = (r) => ({ cats: r.scriptCategories || {}, def: r.scriptDefault || 0, own: r.scriptOwn || {} });
+  const scrNow = (r) => rp.scr || scrOf(r);
+  const catIn = (x, c) => x.cats[c] ?? x.def;
+  const owned = () => (scr?.scripts || []).filter((s) => s.own);
+  const scrChanges = (r) => (rp.scr ? (scr?.categories || []).filter((c) => catIn(rp.scr, c.name) !== catIn(scrOf(r), c.name)).length + (rp.scr.def !== scrOf(r).def ? 1 : 0)
+    + owned().filter((s) => (rp.scr.own[s.id] ?? 0) !== (scrOf(r).own[s.id] ?? 0)).length : 0);
+  // Every category first, then each category with the scripts of its own listed in it under it. o: { at, x, was (or null for a role being made), why, admin, manage }.
+  const scriptView = (o) => {
+    if (o.admin) return `<p class="pp-where">${svg('code')}<span>Every script in every category, to view, run, edit and delete.</span></p>`;
+    if (!scr) return '<p class="hint">The script categories could not be loaded.</p>';
+    const chg = (moved) => (moved ? '<i class="pp-chg add">Will change</i>' : '');
+    const box = (id, n, top, same) => {
+      const no = o.why || (n > top ? 'Above your own roles\' level for it.' : '');
+      return `<button type="button" class="pp-lv pp-glv lv-${n === 0 ? 'none' : n === 4 ? 'all' : 'some'}" data-${o.at}-slv="${esc(id)}" aria-haspopup="menu" aria-expanded="false"${no ? ` disabled data-tip="${esc(no)}"` : ''}>`
+        + `<span class="ell">${esc(same ? `Default: ${sName(n)}` : sName(n))}</span>${svg('chevron-down')}</button>`;
+    };
+    const ownLine = (s) => `<div class="pp-gl pp-sown"><span class="pp-two"><b>${esc(s.name)}${chg(o.was && (o.x.own[s.id] ?? 0) !== (o.was.own[s.id] ?? 0))}</b>`
+      + `<small>${esc(`Its own, set apart from ${R.listed(s.categories)}`)}</small></span>`
+      + `${o.manage ? `<button type="button" class="icon pp-sback" data-${o.at}-sback="${esc(s.id)}" aria-label="Back to its categories" data-tip="Back to its categories">${svg('x')}</button>` : ''}`
+      + `${box(`s:${s.id}`, o.x.own[s.id] ?? 0, s.mine, false)}</div>`;
+    const line = (c) => {
+      const mine = owned().filter((s) => s.categories[0] === c.name);
+      return `<div class="pp-gl"><span class="pp-two"><b>${esc(c.name)}${chg(o.was && catIn(o.x, c.name) !== catIn(o.was, c.name))}</b>`
+        + `<small>${esc(`${plural(c.scripts, 'script', 'scripts')}${mine.length ? `, ${mine.length} with ${mine.length === 1 ? 'its' : 'their'} own` : ''}`)}</small></span>`
+        + `${box(`c:${c.name}`, catIn(o.x, c.name), c.mine, o.x.cats[c.name] === undefined)}</div>${mine.map(ownLine).join('')}`;
+    };
+    return `<div class="pp-access"><div class="pp-gl pp-gnew pp-sdef"><span class="pp-two"><b>Every category${chg(o.was && o.x.def !== o.was.def)}</b>`
+      + '<small>Each category follows it unless set apart</small></span>'
+      + `${box('def', o.x.def, scr.mine, false)}</div>${scr.categories.map(line).join('')}</div>`
+      + (o.manage && scr.scripts.some((s) => !s.own) ? `<div class="pp-saddown"><button type="button" class="small" data-${o.at}-sown aria-haspopup="menu">${svg('plus')}A script of its own…</button></div>` : '')
+      + `<p class="hint pp-gkey">${esc(SCRIPT_KEY)}</p>`;
+  };
+  // The list a box opens: a category can follow Every category; none above the person's own.
+  const scriptMenu = (button, id, x, done) => {
+    const [kind, key] = id === 'def' ? ['def', ''] : [id.slice(0, 1), id.slice(2)];
+    const top = kind === 'def' ? scr.mine : kind === 'c' ? scr.categories.find((c) => c.name === key)?.mine ?? 0 : scr.scripts.find((s) => s.id === key)?.mine ?? 0;
+    const now = kind === 'def' ? x.def : kind === 'c' ? x.cats[key] : x.own[key] ?? 0;
+    const same = kind === 'c' ? [{ act: 'same', label: `Default: ${sName(x.def)}`, hint: now === undefined ? 'Now' : 'Follows Every category', disabled: now === undefined }] : [];
+    R.actions.open(button, { items: [...same, ...scr.levels.map((l, n) => ({ act: String(n), label: l, hint: n === now ? 'Now' : n > top ? 'Above your own' : '', disabled: n === now || n > top }))],
+      pick: (act) => {
+        const next = { cats: { ...x.cats }, def: x.def, own: { ...x.own } };
+        if (kind === 'def') next.def = Number(act);
+        else if (kind === 'c' && act === 'same') delete next.cats[key];
+        else if (kind === 'c') next.cats[key] = Number(act);
+        else next.own[key] = Number(act);
+        done(next);
+      } });
+  };
+  // The open role's scripts, as the panel has them now. Giving a script levels of its own, or taking them away, is for every role at once, so it is done straight away.
+  const scriptsOf = (r) => scriptView({ at: 'pp', x: scrNow(r), was: scrOf(r), why: editWhy(r), admin: r.id === 'admin', manage: R.has('access.roles') });
+  const scriptOwn = async (r, id, own) => {
+    const s = scr.scripts.find((x) => x.id === id);
+    try {
+      await R.send(`/api/devices/scripts/${encodeURIComponent(id)}/own`, { own });
+      await Promise.all([scriptsAgain(), refresh()]);
+      R.toast(own ? `${s.name} has its own levels now.` : `${s.name} follows ${R.listed(s.categories)} again.`,
+        own ? `Every role starts with what ${R.listed(s.categories)} ${s.categories.length > 1 ? 'give' : 'gives'} it. Change ${r.name}'s here; the others are on their own roles and on the script.` : 'For every role.');
+      openRole(role(r.id), true);
+    } catch (err) {
+      R.toast('Could not change the script.', err.message, { tone: 'warn' });
+    }
+  };
   // Permissions: a find box over the areas. Each area has a level (No access, View only, Everything, or some of it) and opens on its switches; while something is typed,
   // only the areas with a match show, open on what was found. A change waits in the bar at the foot until it is saved.
   const LEVEL = { none: 'No access', view: 'View only', all: 'Everything', some: 'Some' };
-  const DANGER = { 'seats.scripts.run': 'Runs code as SYSTEM', 'seats.scripts.edit': 'Runs any code as SYSTEM', 'seats.shell': 'Runs code as SYSTEM', 'seats.installs': 'Runs code as SYSTEM',
+  const DANGER = { 'seats.scripts.edit': 'Runs any code as SYSTEM', 'seats.shell': 'Runs code as SYSTEM', 'seats.installs': 'Runs code as SYSTEM',
     'seats.workflows': 'Runs code as SYSTEM', 'seats.registry': 'Changes the computer', 'seats.files': 'Changes the computer', 'access.roles': 'Changes who can do what',
     'access.members': 'Changes who can do what', 'ad.connect': 'Holds the service account', 'gpo.change': 'Reaches every computer in the domain' };
   const viewOf = (p) => p.actions.filter((a) => a.key.endsWith('.view') || a.key === 'alerts.banner' || a.key === 'seats.new').map((a) => a.key);
@@ -479,6 +553,7 @@
   const canTab = (r) => `<p class="pp-short">${esc(shortOf(r))}</p>`
     + sec('Device access', `<div data-pp-access>${accessOf(r)}</div>`)
     + (pols().length ? sec('Device policies', `<div data-pp-policies>${policiesOf(r)}</div>`) : '')
+    + sec('Scripts it runs', `<div data-pp-scripts>${scriptsOf(r)}</div>`)
     + sec('What it can do', `<label class="side-find pp-pfind">${svg('search')}<input type="search" data-pp-pfind placeholder="Find a permission" aria-label="Find a permission" autocomplete="off" spellcheck="false" value="${esc(rp.find || '')}"></label>`
       + `<div data-pp-areas>${areasOf(r)}</div>`) + saveBar(r);
   // After a change: the areas, the sentence and the bar again, the rest of the panel as it is.
@@ -489,6 +564,7 @@
     box.innerHTML = areasOf(r);
     b.querySelector('[data-pp-access]').innerHTML = accessOf(r);
     if (b.querySelector('[data-pp-policies]')) b.querySelector('[data-pp-policies]').innerHTML = policiesOf(r);
+    if (b.querySelector('[data-pp-scripts]')) b.querySelector('[data-pp-scripts]').innerHTML = scriptsOf(r);
     b.querySelector('.pp-short').textContent = shortOf(r);
     b.querySelector('[data-pp-savebar]').outerHTML = saveBar(r);
     R.paint(box);
@@ -827,14 +903,39 @@
         });
         return;
       }
-      if (on('data-pp-ecancel')) { rp.edit = null; rp.lv = null; rp.pol = null; permsAgain(r); return; }
-      if (on('data-pp-esave') && (rp.edit || rp.lv || rp.pol)) {
+      const slv = on('data-pp-slv');
+      if (slv && !slv.disabled) {
+        scriptMenu(slv, slv.dataset.ppSlv, scrNow(r), (next) => {
+          rp.scr = next;
+          if (!scrChanges(r)) rp.scr = null;
+          permsAgain(r);
+        });
+        return;
+      }
+      // A script of its own: the scripts that follow their categories, by category. The cross puts one back for every role.
+      const sown = on('data-pp-sown');
+      if (sown) {
+        R.actions.open(sown, { items: scr.categories.flatMap((c) => { const free = scr.scripts.filter((s) => !s.own && s.categories[0] === c.name);
+          return free.length ? [{ act: '', label: c.name, disabled: true }, ...free.map((s) => ({ act: s.id, label: s.name }))] : []; }), pick: (id) => id && scriptOwn(r, id, true) });
+        return;
+      }
+      const sback = on('data-pp-sback');
+      if (sback) {
+        const s = scr.scripts.find((x) => x.id === sback.dataset.ppSback);
+        sure(`Put ${s.name} back to its categories?`, `Every role runs it again as ${R.listed(s.categories)} ${s.categories.length > 1 ? 'give' : 'gives'} it, and its own levels are gone.`, 'Put back', () => scriptOwn(r, s.id, false));
+        return;
+      }
+      if (on('data-pp-ecancel')) { rp.edit = null; rp.lv = null; rp.pol = null; rp.scr = null; permsAgain(r); return; }
+      if (on('data-pp-esave') && (rp.edit || rp.lv || rp.pol || rp.scr)) {
         const n = editChanges(r);
-        const body = { ...(rp.edit ? { permissions: [...rp.edit] } : {}), ...(rp.lv ? { levels: rp.lv.levels, newGroups: rp.lv.newGroups } : {}), ...(rp.pol ? { policies: rp.pol.policies, newPolicies: rp.pol.newPolicies } : {}) };
+        const body = { ...(rp.edit ? { permissions: [...rp.edit] } : {}), ...(rp.lv ? { levels: rp.lv.levels, newGroups: rp.lv.newGroups } : {}), ...(rp.pol ? { policies: rp.pol.policies, newPolicies: rp.pol.newPolicies } : {}),
+          ...(rp.scr ? { scriptCategories: rp.scr.cats, scriptDefault: rp.scr.def, scriptOwn: rp.scr.own } : {}) };
         if (await saveRole(r, body, `${r.name}: ${plural(n, 'change', 'changes')} saved.`)) {
           rp.edit = null;
           rp.lv = null;
           rp.pol = null;
+          rp.scr = null;
+          await scriptsAgain(); // their own level for a script may be what they just changed
           await R.groups?.again();
           await R.policies?.again(); // their own level for a policy may be what they just changed
           await refresh();
@@ -1158,15 +1259,16 @@
   const TEMPLATES = [
     // acc: its level in the groups of computers, and what groups made later start with. None of it: no computers.
     // pol: its level for every device policy there is, and for the ones made later. None of it: no policies.
+    // scr: its level for every script category. None of it: no scripts.
     { id: 'none', name: 'New role', about: 'Blank. Nothing is turned on.', keys: () => [] },
     { id: 'help', name: 'Help desk', about: 'First-line support: resets passwords, looks at a workstation, runs scripts on it. No command line, files or registry.',
-      keys: () => ['overview.view', 'links.view', 'sensors.view', 'alerts.banner', 'seats.view', 'seats.processes', 'seats.screen', 'seats.scripts.run', 'ad.view', 'ad.password'], acc: { workstations: 2 } },
+      keys: () => ['overview.view', 'links.view', 'sensors.view', 'alerts.banner', 'seats.view', 'seats.processes', 'seats.screen', 'ad.view', 'ad.password'], acc: { workstations: 2 }, scr: 1 },
     { id: 'it', name: 'IT staff', about: 'Day-to-day administration: every tool on a computer, and users and groups. No roles, settings, script editing or new computers.',
       keys: () => ['overview.view', 'links.view', 'sensors.view', 'alerts.banner', 'network.view', 'seats.view', 'seats.wmi', 'seats.actions', 'seats.printers', 'seats.processes', 'seats.services',
-        'seats.events', 'seats.shell', 'seats.files', 'seats.registry', 'seats.drives', 'seats.screen', 'seats.scripts.run', 'seats.installs', 'ad.view', 'ad.create', 'ad.password', 'ad.enable',
-        'ad.groups', 'ad.change', 'ad.delete', 'gpo.view', 'gpo.link', 'windows.view'], acc: { servers: 2, dcs: 1, workstations: 3 }, pol: 1 },
+        'seats.events', 'seats.shell', 'seats.files', 'seats.registry', 'seats.drives', 'seats.screen', 'seats.installs', 'ad.view', 'ad.create', 'ad.password', 'ad.enable',
+        'ad.groups', 'ad.change', 'ad.delete', 'gpo.view', 'gpo.link', 'windows.view'], acc: { servers: 2, dcs: 1, workstations: 3 }, pol: 1, scr: 1 },
     { id: 'read', name: 'Read-only', about: 'For an auditor or a manager: sees every page, changes nothing.', keys: () => data.catalog.flatMap(viewOf), acc: { servers: 1, workstations: 1 }, accNew: 1, pol: 1 },
-    { id: 'all', name: 'Everything', about: 'Every permission your roles let you give. Turn off what it should not do.', keys: () => allParts(), acc: { servers: 4, workstations: 4 }, accNew: 4, pol: 3 },
+    { id: 'all', name: 'Everything', about: 'Every permission your roles let you give. Turn off what it should not do.', keys: () => allParts(), acc: { servers: 4, workstations: 4 }, accNew: 4, pol: 3, scr: 4 },
   ];
   let nr = null; // the role being made, while the window is open
   const nrSource = (id) => (id.startsWith('role:') ? role(id.slice(5)) : TEMPLATES.find((t) => t.id === id));
@@ -1186,6 +1288,11 @@
     // And its levels for the device policies, none above the maker's own for one.
     const from = s.keys ? { policies: {}, newPolicies: s.pol || 0 } : polOf(s);
     nr.pol = { policies: Object.fromEntries(pols().map((p) => [p.id, Math.min(polIn(from, p), p.mine)])), newPolicies: Math.min(from.newPolicies, data.me.newPolicies) };
+    // And its levels for scripts, none above the maker's own for a category or a script.
+    const fromS = s.keys ? { cats: {}, def: s.scr || 0, own: {} } : scrOf(s);
+    const capS = (list, key, n) => Math.min(n, list?.find((y) => (y.name ?? y.id) === key)?.mine ?? 0);
+    nr.scr = { cats: Object.fromEntries(Object.entries(fromS.cats).map(([c, n]) => [c, capS(scr?.categories, c, n)])), def: Math.min(fromS.def, scr?.mine ?? 0),
+      own: Object.fromEntries(Object.entries(fromS.own).map(([id, n]) => [id, capS(scr?.scripts, id, n)])) };
     // The description follows what it starts from until it is typed over.
     if (!nr.about || (was && nr.about === (was.about || ''))) nr.about = id === 'none' ? '' : s.about || '';
   };
@@ -1209,6 +1316,7 @@
     $('nr-areas').innerHTML = nrAreas();
     $('nr-access').innerHTML = accessView({ at: 'nr', x: nr.x, was: null, why: '' });
     $('nr-policies').innerHTML = policyView({ at: 'nr', x: nr.pol, was: null, why: '' });
+    $('nr-scripts').innerHTML = scriptView({ at: 'nr', x: nr.scr, was: null, why: '', manage: false });
     $('nr-short').textContent = sentence(nr.name.trim() || 'This role', (k) => nr.perms.has(k));
     $('nr-colors').querySelectorAll('[data-nr-color]').forEach((b) => b.setAttribute('aria-checked', String(same(b.dataset.nrColor, nr.color))));
     const s = nr.from && nrSource(nr.from);
@@ -1218,7 +1326,7 @@
     R.paint($('newrole-dialog'));
   };
   const openNew = (start = {}) => {
-    nr = { name: start.name || '', about: '', color: SWATCHES[(data.roles.length * 3) % SWATCHES.length], from: '', perms: new Set(), x: { levels: {}, newGroups: 0 }, pol: { policies: {}, newPolicies: 0 }, open: new Set(), ffind: '', find: '' };
+    nr = { name: start.name || '', about: '', color: SWATCHES[(data.roles.length * 3) % SWATCHES.length], from: '', perms: new Set(), x: { levels: {}, newGroups: 0 }, pol: { policies: {}, newPolicies: 0 }, scr: { cats: {}, def: 0, own: {} }, open: new Set(), ffind: '', find: '' };
     nrLoad(start.from || 'none');
     $('nr-name').value = nr.name;
     $('nr-about').value = nr.about;
@@ -1234,12 +1342,12 @@
   document.addEventListener('rabbidlab:groups', () => {
     if (!here || !data) return;
     drawTab();
-    if (panelOn?.role && R.panel.is('people') && !rp.edit && !rp.lv && !rp.pol) openRole(role(panelOn.role), true);
+    if (panelOn?.role && R.panel.is('people') && !rp.edit && !rp.lv && !rp.pol && !rp.scr) openRole(role(panelOn.role), true);
   });
   // The device policies arrived or changed (policies.js): an open role names them.
   document.addEventListener('rabbidlab:policies', () => {
     if (!here || !data) return;
-    if (panelOn?.role && R.panel.is('people') && !rp.edit && !rp.lv && !rp.pol) openRole(role(panelOn.role), true);
+    if (panelOn?.role && R.panel.is('people') && !rp.edit && !rp.lv && !rp.pol && !rp.scr) openRole(role(panelOn.role), true);
   });
   $('nr-cancel').addEventListener('click', () => $('newrole-dialog').close());
   $('newrole-dialog').addEventListener('input', (e) => {
@@ -1286,6 +1394,11 @@
       policyMenu(plv, plv.dataset.nrPlv, nr.pol, (next) => { nr.pol = next; nrDraw(); });
       return;
     }
+    const slv = on('data-nr-slv');
+    if (slv && !slv.disabled) {
+      scriptMenu(slv, slv.dataset.nrSlv, nr.scr, (next) => { nr.scr = next; nrDraw(); });
+      return;
+    }
     const lvb = on('data-nr-lv');
     if (lvb) {
       const p = data.catalog.find((x) => x.key === lvb.dataset.nrLv);
@@ -1304,6 +1417,7 @@
         // A copy brings the role's Active Directory scope along too; its permissions are the ones set here.
         const made = await R.send('/api/roles', { name: nr.name.trim(), about: nr.about.trim(), color: nr.color, permissions: [...nr.perms], levels: nr.x.levels, newGroups: nr.x.newGroups,
           policies: nr.pol.policies, newPolicies: nr.pol.newPolicies,
+          scriptCategories: nr.scr.cats, scriptDefault: nr.scr.def, scriptOwn: nr.scr.own,
           ...(from.startsWith('role:') && nr.perms.size ? { copy: from.slice(5) } : {}) });
         await R.groups?.again();
         $('newrole-dialog').close();
@@ -1357,7 +1471,7 @@
   let failed = false; // the last read didn't work, so the next one that does draws
   const refresh = async () => {
     try {
-      data = await R.get('/api/roles');
+      [data] = await Promise.all([R.get('/api/roles'), scriptsAgain()]);
       failed = false;
       problem('');
     } catch (err) {

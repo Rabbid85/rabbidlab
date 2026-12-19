@@ -308,3 +308,12 @@ button.link:hover { background: none; color: var(--title); }
 .pp-glv .ell { min-width: 0; }
 .pp-gkey { margin: 10px 0 0; }
 .nr-dialog #nr-access { margin-bottom: 18px; }
+/* Scripts it runs: Every category heads the list, a script of its own sits under its category with a cross that puts it back, then A script of its own… */
+.pp-gl.pp-sdef + .pp-gl { border-top-color: var(--line-strong); }
+.pp-gl.pp-sown { padding-left: 34px; }
+.pp-gl.pp-sown .pp-two b { font-weight: 500; }
+.pp-sback { flex: none; width: 28px; height: 28px; margin: 0 -6px 0 auto; }
+.pp-sback svg { width: 14px; height: 14px; }
+.pp-saddown { margin: 10px 0 0; }
+.pp-saddown .small { display: inline-flex; align-items: center; gap: 7px; }
+.pp-saddown .small svg { width: 14px; height: 14px; }

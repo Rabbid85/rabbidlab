@@ -174,7 +174,7 @@ public sealed class GroupsTests : IDisposable
         var admin = await Admin();
         var fs = await Computer("FS01", "Windows Server 2022 Standard");
         var pc = await Computer("SHOP-PC", "Windows 11 Pro");
-        var runs = await Role(admin, "Runners", 2, new() { ["workstations"] = 4 }, "seats.view", "seats.actions", "seats.wmi", "windows.view", "seats.scripts.run");
+        var runs = await Role(admin, "Runners", 2, new() { ["workstations"] = 4 }, "seats.view", "seats.actions", "seats.wmi", "windows.view");
         var desk = await SignedIn(admin, "desk", runs);
         var job = (await Json(await Restart(admin, fs))).GetProperty("id").GetString();
         (await admin.PostAsJsonAsync("/api/notes", new { on = $"seat:{fs}", text = "Holds the payroll share" })).EnsureSuccessStatusCode();

@@ -36,7 +36,7 @@ public static class JobsApi
         });
 
         // What the New job page offers this person: the steps their roles allow, how long each may take, the groups, and the computers in them.
-        app.MapGet("/api/jobs/catalog", (HttpContext context, DeviceScripts scripts, Workflows workflows, DeviceApps apps, DeviceGroups groups, Clients clients) =>
+        app.MapGet("/api/jobs/catalog", (HttpContext context, DeviceScripts scripts, Workflows workflows, DeviceApps apps, DeviceGroups groups, Clients clients, Roles roles) =>
         {
             if (!Access.Can(context, Permissions.JobsManage))
             {
@@ -45,7 +45,8 @@ public static class JobsApi
             var computers = clients.All().Where(c => c.Approved is not null && DeviceGroups.Sees(context, c));
             return Results.Ok(new
             {
-                scripts = Access.Can(context, Permissions.ScriptsRun) ? scripts.All().Select(s => new { id = s.Id, name = s.Name, about = s.About, minutes = s.Minutes }) : [],
+                // The library scripts their roles run (ScriptAccess.cs).
+                scripts = scripts.All().Where(s => roles.ScriptBest(Who.Of(context.User), s) >= ScriptAccess.Run).Select(s => new { id = s.Id, name = s.Name, about = s.About, minutes = s.Minutes }),
                 workflows = Access.Can(context, Permissions.Workflows)
                     ? workflows.All().Where(w => !w.Unpublished).Select(w => new { id = w.Id, name = w.Name, steps = workflows.StepWords(w), minutes = workflows.Steps(w)?.Sum(s => s.Minutes) ?? 0 }) : [],
                 apps = Access.Can(context, Permissions.SeatsInstalls) ? apps.All().Select(a => new { id = a.Id, name = a.Name, minutes = DeviceApps.Step(a).Minutes }) : [],
@@ -252,7 +253,7 @@ public static class JobsApi
         switch (step.Kind)
         {
             case Jobs.RunScript:
-                return [Permissions.ScriptsRun];
+                return string.IsNullOrEmpty(step.Pick) ? [] : [ScriptAccess.Need(step.Pick)]; // none picked yet: saving it says so
             case Jobs.RunWorkflow:
                 var workflow = workflows.Find(step.Pick);
                 return [Permissions.Workflows, .. workflow is null ? [] : DevicesApi.Needs(workflow.Steps)];
@@ -270,7 +271,7 @@ public static class JobsApi
     {
         var workflows = context.RequestServices.GetRequiredService<Workflows>();
         var needs = job.Steps.SelectMany(s => Needs(s, workflows)).Distinct().ToList();
-        if (needs.Any(p => !Access.Can(context, p)))
+        if (needs.Any(p => !DevicesApi.Allows(context, p)))
         {
             return "You do not have permission to run one of these steps, so you cannot add it to a job.";
         }

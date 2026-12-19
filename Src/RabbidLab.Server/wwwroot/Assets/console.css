@@ -809,6 +809,8 @@ body.hide-name .account-name { display: none; }
 .xact-item:hover, .xact-item:focus-visible, .xact-item.on { background: #1A1D2B; color: #fff; outline: none; }
 .xact-item small { margin-left: auto; padding-left: 16px; color: #5E6380; font-size: 11.5px; }
 .xact-item .xact-more { flex: none; width: 14px; height: 14px; margin-left: auto; color: #8B90A5; }
+.xact-item .xact-on { flex: none; width: 14px; height: 14px; margin-left: auto; color: var(--accent-soft); }
+.xact-item small + .xact-on { margin-left: 10px; }
 .xact-item small + .xact-more { margin-left: 8px; }
 .xact-item.out { color: #FF8A97; }
 .xact-item:disabled { opacity: .45; cursor: default; }
@@ -1295,3 +1297,9 @@ body.has-alarm .toasts.at-tl, body.has-alarm .toasts.at-tc, body.has-alarm .toas
 .avatar.has-pic { background: var(--pic) center / cover no-repeat; color: transparent; }
 .acc-pic { display: flex; align-items: center; gap: 12px; }
 .acc-pic select { min-width: 190px; }
+/* Scripts (devices.js): a script in several categories says where else it is listed, one with levels of its own says so, and its panel's boxes. */
+.sc-also { flex: none; margin-left: 8px; color: var(--muted); font-size: 12px; font-style: normal; white-space: nowrap; }
+.sc-own { flex: none; margin-left: 8px; padding: 1px 7px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-soft); font-size: 11.5px; font-style: normal; font-weight: 600; white-space: nowrap; }
+.sc-set { margin: 0 0 10px; }
+.pp-lv.sc-box { width: auto; min-width: 220px; max-width: 100%; }
+.sc-said { flex: none; color: var(--text); font-size: 13px; }

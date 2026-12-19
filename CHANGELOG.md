@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.552 (2026-12-19)
+
+- Scripts are in categories: Checks, Domain, Fixes and Software and settings, and any you add. A role has a level for each category under Scripts it runs: No access, Run, View and run, View, run and edit, or all of it with delete. Run scripts is no longer a permission of its own.
+- Every category is the level each category follows unless it is set apart. A script can be in several categories, and then a role needs access to all of them. A script can also have levels of its own for each role, set in its panel or on the role.
+- Roles that ran scripts run every category, and roles that managed scripts view, run, edit and delete every one.
+
 ## 1.1.551 (2026-12-19)
 
 - Setup has a new step, Name this install, for the name people see on their computers. It suggests the name of the domain. With Contoso, Installed apps lists the client as Contoso Client on every computer and the server as Contoso Server (Rabbid Lab).

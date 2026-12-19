@@ -16,7 +16,8 @@
     const grid = D()[key].grid();
     bar.draw();
     grid.tools($(ids.tools), $(ids.rows));
-    grid.draw(D()[key].rows().filter(bar.test()));
+    // shown: the rows as the grid has them, when a list shows one thing in several places (a script in two categories).
+    grid.draw((D()[key].shown || D()[key].rows)().filter(bar.test()));
     R.devices.mark?.();
   };
   const read = async (key, problem) => {
@@ -40,7 +41,7 @@
     $('sp-n-mine').textContent = all.length - builtIn;
     $('sp-n-built').textContent = builtIn;
     $('sp-n-used').textContent = all.filter((s) => s.workflows.length).length;
-    $('sp-new').hidden = !has('seats.scripts.edit');
+    $('sp-new').hidden = !D().scripts.adds();
     drawList('scripts', SCRIPTS);
   };
   $('sp-new').addEventListener('click', () => D().scripts.add());

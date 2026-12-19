@@ -42,6 +42,9 @@
   // The device policies a role has a level for, by level: "View and edit: Workstations. View: Servers."
   const policies = (r) => [3, 2, 1].map((n) => [n, r.policies.filter((p) => p.level === n).map((p) => p.name)]).filter(([, names]) => names.length)
     .map(([n, names]) => `${mine.policyLevels[n]}: ${listed(names)}`).join('. ');
+  // The script categories a role has a level for, the same way: "View and run: Checks. Run: Fixes."
+  const scripts = (r) => [4, 3, 2, 1].map((n) => [n, (r.scripts || []).filter((c) => c.level === n).map((c) => c.name)]).filter(([, names]) => names.length)
+    .map(([n, names]) => `${mine.scriptLevels[n]}: ${listed(names)}`).join('. ');
   const until = (r) => {
     if (!r.through.length || r.through.some((m) => !m.ends)) return 'No end date';
     return day(r.through.map((m) => m.ends).sort().pop());
@@ -113,6 +116,7 @@
       + strip([['You have it through', esc(from(r))], ['Counts for', esc(where(r))], ['Until', esc(until(r))]])
       + section('Computers', `<p class="dw-how">${esc(r.computers ? computers(r) === 'None' ? 'It has no level in any group of computers.' : `${computers(r)}.` : 'Every computer, in every group.')}</p>`)
       + section('Device policies', `<p class="dw-how">${esc(r.policies ? policies(r) ? `${policies(r)}.` : 'It has no level for any device policy.' : 'Every device policy, to view, edit and delete.')}</p>`)
+      + section('Scripts it runs', `<p class="dw-how">${esc(r.scripts ? scripts(r) ? `${scripts(r)}.` : 'It runs no scripts.' : 'Every script in every category, to view, run, edit and delete.')}</p>`)
       + `<p class="dw-how pp-lede">${esc(r.id === 'admin' ? 'Administrator can do everything.' : `${r.name} lets you do ${has.size} of the ${total} things.`)}</p>`
       + section(`${svg('check')}Can <small>${has.size}</small>`, list(true) || '<p class="muted dw-empty">Nothing yet.</p>')
       + section(`${svg('x')}Can't <small>${total - has.size}</small>`, list(false) || `<p class="muted dw-empty">Nothing. ${esc(r.name)} has every permission.</p>`);

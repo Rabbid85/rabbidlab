@@ -61,6 +61,15 @@ public sealed class Role
 
     /// <summary>Its level for a policy that has none here: what a policy made later starts with. At View and edit or more, the role also makes policies.</summary>
     public int NewPolicies { get; set; }
+
+    /// <summary>Its level for the scripts in each category set apart from its default, by the category's name (ScriptAccess.cs): 0 No access to 4 View, run, edit and delete.</summary>
+    public Dictionary<string, int> ScriptCategories { get; set; } = [];
+
+    /// <summary>Its level for every other category, and for one made later.</summary>
+    public int ScriptDefault { get; set; }
+
+    /// <summary>Its level for each script with levels of its own (DeviceScript.Own), by the script's id. None here is No access.</summary>
+    public Dictionary<string, int> ScriptOwn { get; set; } = [];
 }
 
 /// <summary>Someone who has signed in: who they are, and the groups in roles they were in then.</summary>
@@ -102,7 +111,8 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     // Schema history. 2: Change users, groups and computers split into four. 3: Group Policy. 4: Install apps. 5: Network. 6: tiers replace order, scope moves to assignments.
     // 7: View new, Reject new and Decommission computers. 8: fields on computers. 9: groups of computers replace computer tiers, with a level for each group in a role.
     // 10: device policies, with a level for each policy in a role. 11: nothing to do. 1.1.541 wrote files with this number. 12: Jobs. 13: panic mode removed.
-    private const int Current = 13;
+    // 14: script categories, with a level for each category in a role; Run scripts comes from those levels.
+    private const int Current = 14;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     // Watched: --add-admin writes it while the service runs.
     private readonly JsonFile<RolesFile> file = folder.Json<RolesFile>("roles.json", Json, watch: true);
@@ -147,7 +157,8 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     {
         lock (gate)
         {
-            return [.. Mine(Fresh(), who).Select(r => (new Role { Id = r.Id, Name = r.Name, About = r.About, Color = r.Color, Tier = r.Tier, Permissions = [.. r.Permissions], Scope = [.. r.Scope], Levels = new(r.Levels), NewGroups = r.NewGroups, Policies = new(r.Policies), NewPolicies = r.NewPolicies },
+            return [.. Mine(Fresh(), who).Select(r => (new Role { Id = r.Id, Name = r.Name, About = r.About, Color = r.Color, Tier = r.Tier, Permissions = [.. r.Permissions], Scope = [.. r.Scope], Levels = new(r.Levels), NewGroups = r.NewGroups, Policies = new(r.Policies), NewPolicies = r.NewPolicies,
+                ScriptCategories = new(r.ScriptCategories), ScriptDefault = r.ScriptDefault, ScriptOwn = new(r.ScriptOwn) },
                 (IReadOnlyList<Member>) [.. r.Members.Where(m => Active(m) && Matches(m, who))]))];
         }
     }
@@ -158,7 +169,8 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         lock (gate)
         {
             return Fresh().Roles.FirstOrDefault(x => x.Id == id) is { } r
-                ? new Role { Id = r.Id, Name = r.Name, About = r.About, Color = r.Color, Tier = r.Tier, Permissions = [.. r.Permissions], Scope = [.. r.Scope], Mfa = r.Mfa, Members = [.. r.Members], Levels = new(r.Levels), NewGroups = r.NewGroups, Policies = new(r.Policies), NewPolicies = r.NewPolicies }
+                ? new Role { Id = r.Id, Name = r.Name, About = r.About, Color = r.Color, Tier = r.Tier, Permissions = [.. r.Permissions], Scope = [.. r.Scope], Mfa = r.Mfa, Members = [.. r.Members], Levels = new(r.Levels), NewGroups = r.NewGroups, Policies = new(r.Policies), NewPolicies = r.NewPolicies,
+                ScriptCategories = new(r.ScriptCategories), ScriptDefault = r.ScriptDefault, ScriptOwn = new(r.ScriptOwn) }
                 : null;
         }
     }
@@ -195,9 +207,41 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         lock (gate)
         {
             var mine = Mine(Fresh(), who);
-            return mine.Any(r => r.Id == Admin) || mine.Any(r => r.Permissions.Contains(permission) && LevelIn(r, chain) >= needs);
+            return mine.Any(r => r.Id == Admin) || mine.Any(r => Grants(r, permission) && LevelIn(r, chain) >= needs);
         }
     }
+
+    /// <summary>Whether one of someone's roles both runs this script and has Run or more in the group. One role's script level never joins another role's group.</summary>
+    public bool RunsScript(Who who, DeviceScript s, IReadOnlyList<string> chain)
+    {
+        lock (gate)
+        {
+            return Mine(Fresh(), who).Any(r => ScriptAccess.Of(r, s) >= ScriptAccess.Run && LevelIn(r, chain) >= DeviceGroups.Run);
+        }
+    }
+
+    /// <summary>The highest level any of someone's roles has for a script. None means it is not theirs to know of.</summary>
+    public int ScriptBest(Who who, DeviceScript s)
+    {
+        lock (gate)
+        {
+            return ScriptBest(Mine(Fresh(), who), s);
+        }
+    }
+
+    private static int ScriptBest(IReadOnlyList<Role> mine, DeviceScript s) => mine.Select(r => ScriptAccess.Of(r, s)).DefaultIfEmpty(ScriptAccess.None).Max();
+
+    /// <summary>The highest level any of someone's roles has for a category, or with null for every category (the default).</summary>
+    public int CategoryBest(Who who, string? category)
+    {
+        lock (gate)
+        {
+            return CategoryBest(Mine(Fresh(), who), category);
+        }
+    }
+
+    private static int CategoryBest(IReadOnlyList<Role> mine, string? category) =>
+        mine.Select(r => category is null ? ScriptAccess.Default(r) : ScriptAccess.InCategory(r, category)).DefaultIfEmpty(ScriptAccess.None).Max();
 
     /// <summary>The highest level any of someone's roles has in a group. None means its computers are not theirs to know of.</summary>
     public int Best(Who who, IReadOnlyList<string> chain)
@@ -304,6 +348,161 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
             {
                 Save(f);
             }
+        }
+    }
+
+    // --- Scripts: a level for each category, a default, and a level for each script of its own (ScriptAccess.cs) ---
+
+    /// <summary>Whether new levels would give a role more than it has for any category, for every category, or for a script of its own: that needs Confirm it's you.</summary>
+    public bool RaisesScripts(string id, IReadOnlyDictionary<string, int>? categories, int? scriptDefault, IReadOnlyDictionary<string, int>? own, IReadOnlyList<string> all, IReadOnlyList<DeviceScript> scripts)
+    {
+        lock (gate)
+        {
+            if (Fresh().Roles.FirstOrDefault(r => r.Id == id) is not { } role || (categories is null && scriptDefault is null && own is null))
+            {
+                return false;
+            }
+            var next = Next(role, categories, scriptDefault, own, scripts);
+            return next.ScriptDefault > role.ScriptDefault || all.Any(c => ScriptAccess.InCategory(next, c) > ScriptAccess.InCategory(role, c))
+                || scripts.Any(s => ScriptAccess.Of(next, s) > ScriptAccess.Of(role, s));
+        }
+    }
+
+    // A role with these script levels: own only for the scripts that have levels of their own, each kept as it was when it isn't sent.
+    private static Role Next(Role role, IReadOnlyDictionary<string, int>? categories, int? scriptDefault, IReadOnlyDictionary<string, int>? own, IReadOnlyList<DeviceScript> scripts) => new()
+    {
+        Id = role.Id,
+        ScriptCategories = categories is null ? new(role.ScriptCategories) : new(categories),
+        ScriptDefault = scriptDefault ?? role.ScriptDefault,
+        ScriptOwn = own is null ? new(role.ScriptOwn)
+            : scripts.Where(s => s.Own).ToDictionary(s => s.Id, s => own.TryGetValue(s.Id, out var level) ? level : role.ScriptOwn.GetValueOrDefault(s.Id)),
+    };
+
+    // Why someone can't give a role these script levels, or null: each level they change stays within their own for that category or script.
+    private static string? ScriptProblem(List<Role> makers, Role role, Role next, IReadOnlyList<string> all, IReadOnlyList<DeviceScript> scripts)
+    {
+        if (next.ScriptCategories.FirstOrDefault(l => !all.Contains(l.Key)) is { Key: not null })
+        {
+            return "One of the script categories no longer exists. Open the role again.";
+        }
+        if (next.ScriptCategories.Values.Append(next.ScriptDefault).Concat(next.ScriptOwn.Values).Any(l => l is < ScriptAccess.None or > ScriptAccess.Delete))
+        {
+            return "Select a level from No access to View, run, edit and delete.";
+        }
+        if (next.ScriptDefault != role.ScriptDefault && CategoryBest(makers, null) < Math.Max(next.ScriptDefault, role.ScriptDefault))
+        {
+            return $"You can set the level for every category only up to your own roles' level for every category ({ScriptAccess.LevelNames[CategoryBest(makers, null)]}).";
+        }
+        foreach (var c in all)
+        {
+            var (was, now) = (ScriptAccess.InCategory(role, c), ScriptAccess.InCategory(next, c));
+            if (was != now && CategoryBest(makers, c) < Math.Max(was, now))
+            {
+                return $"You can set a level for {c} only up to your own roles' level for it ({ScriptAccess.LevelNames[CategoryBest(makers, c)]}).";
+            }
+        }
+        foreach (var s in scripts.Where(s => s.Own))
+        {
+            var (was, now) = (ScriptAccess.Of(role, s), ScriptAccess.Of(next, s));
+            if (was != now && ScriptBest(makers, s) < Math.Max(was, now))
+            {
+                return $"You can set a level for {s.Name} only up to your own roles' level for it ({ScriptAccess.LevelNames[ScriptBest(makers, s)]}).";
+            }
+        }
+        return null;
+    }
+
+    /// <summary>A script gets levels of its own: every role starts with what its categories give it, so nobody gains or loses it.</summary>
+    public void GiveOwn(DeviceScript s)
+    {
+        lock (gate)
+        {
+            var f = Fresh();
+            foreach (var r in f.Roles.Where(r => r.Id != Admin))
+            {
+                r.ScriptOwn[s.Id] = ScriptAccess.InCategories(r, s.Categories);
+            }
+            Save(f);
+        }
+    }
+
+    /// <summary>Why someone can't put a script back to its categories, or null: every role it changes must be one they manage, with no level above their own for the script.
+    /// raises: whether it gives any role more than it has now, which needs Confirm it's you.</summary>
+    public (string? Problem, bool Raises) Back(DeviceScript s, Who by)
+    {
+        lock (gate)
+        {
+            var f = Fresh();
+            var makers = Mine(f, by);
+            var top = ScriptBest(makers, s);
+            var raises = false;
+            for (var i = 0; i < f.Roles.Count; i++)
+            {
+                var r = f.Roles[i];
+                var (was, now) = (ScriptAccess.Of(r, s), ScriptAccess.InCategories(r, s.Categories));
+                if (r.Id == Admin || was == now)
+                {
+                    continue;
+                }
+                if (!Manages(f, by, i) || top < Math.Max(was, now))
+                {
+                    return ($"Going back to its categories changes {r.Name}'s level for {s.Name}, which your roles cannot change.", false);
+                }
+                raises |= now > was;
+            }
+            return (null, raises);
+        }
+    }
+
+    /// <summary>A script follows its categories again, or was deleted: its own levels leave every role.</summary>
+    public void ForgetScript(string id)
+    {
+        lock (gate)
+        {
+            var f = Fresh();
+            if (f.Roles.Count(r => r.ScriptOwn.Remove(id)) > 0)
+            {
+                Save(f);
+            }
+        }
+    }
+
+    /// <summary>Sets one role's level for a script of its own, from the script's panel: a role they manage, and only up to their own level for the script. Null when it is set.</summary>
+    public string? SetOwn(string id, DeviceScript s, int level, Who by)
+    {
+        lock (gate)
+        {
+            var f = Fresh();
+            var index = f.Roles.FindIndex(r => r.Id == id);
+            if (index < 0)
+            {
+                return "The role no longer exists.";
+            }
+            var role = f.Roles[index];
+            if (role.Id == Admin)
+            {
+                return "The Administrator role always views, runs, edits and deletes every script.";
+            }
+            if (!s.Own)
+            {
+                return $"{s.Name} follows its categories. Give it levels of its own first.";
+            }
+            if (!Manages(f, by, index))
+            {
+                return $"Only someone in a higher tier than {role.Name} can change this role.";
+            }
+            if (level is < ScriptAccess.None or > ScriptAccess.Delete)
+            {
+                return "Select a level from No access to View, run, edit and delete.";
+            }
+            var top = ScriptBest(Mine(f, by), s);
+            if (top < Math.Max(level, ScriptAccess.Of(role, s)))
+            {
+                return $"You can set a level for {s.Name} only up to your own roles' level for it ({ScriptAccess.LevelNames[top]}).";
+            }
+            role.ScriptOwn[s.Id] = level;
+            Save(f);
+            return null;
         }
     }
 
@@ -476,6 +675,10 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
                 // And its levels for the device policies, the same way.
                 role.Policies = from.Policies.ToDictionary(l => l.Key, l => Math.Min(l.Value, PolicyBest(makers, l.Key)));
                 role.NewPolicies = Math.Min(from.NewPolicies, PolicyNew(makers));
+                // And its levels for scripts: each category, every category, and each script of its own.
+                role.ScriptCategories = from.ScriptCategories.ToDictionary(l => l.Key, l => Math.Min(l.Value, CategoryBest(makers, l.Key)));
+                role.ScriptDefault = Math.Min(ScriptAccess.Default(from), CategoryBest(makers, null));
+                role.ScriptOwn = from.ScriptOwn.ToDictionary(l => l.Key, l => Math.Min(l.Value, makers.Select(r => r.Id == Admin ? ScriptAccess.Delete : r.ScriptOwn.GetValueOrDefault(l.Key)).DefaultIfEmpty(ScriptAccess.None).Max()));
                 // Its scope comes along, and what the maker's own roles don't cover there is left out.
                 role.Scope = from.Id == Admin ? [] : [.. from.Scope];
                 role.Permissions = [.. (from.Id == Admin ? Permissions.All : (IEnumerable<string>) from.Permissions).Where(can.Contains)
@@ -489,11 +692,13 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     }
 
     /// <summary>Changes a role's name, description, colour, permissions, default AD scope, tier, its levels in the groups of computers (levels: every level of its own; groups: the groups there are)
-    /// and its levels for the device policies (policies: every level of its own; allPolicies: the policies there are).
+    /// and its levels for the device policies (policies: every level of its own; allPolicies: the policies there are) and for scripts (scriptCategories: the categories set apart; scriptOwn: its level for each script of its own).
     /// Administrator can't be changed, nor User's name or tier. A tier can only be set below the changer's own, and a level only up to the changer's own in that group or for that policy.</summary>
     public string? Change(string id, string? name, string? about, string? color, IReadOnlyCollection<string>? permissions, Who by, IReadOnlyCollection<string>? scope = null, int? tier = null,
         IReadOnlyDictionary<string, int>? levels = null, int? newGroups = null, IReadOnlyList<DeviceGroup>? groups = null,
-        IReadOnlyDictionary<string, int>? policies = null, int? newPolicies = null, IReadOnlyList<DevicePolicy>? allPolicies = null)
+        IReadOnlyDictionary<string, int>? policies = null, int? newPolicies = null, IReadOnlyList<DevicePolicy>? allPolicies = null,
+        IReadOnlyDictionary<string, int>? scriptCategories = null, int? scriptDefault = null, IReadOnlyDictionary<string, int>? scriptOwn = null, IReadOnlyList<string>? categories = null,
+        IReadOnlyList<DeviceScript>? scripts = null)
     {
         lock (gate)
         {
@@ -629,6 +834,16 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
                     return "You can set the level for new policies only up to your own roles' level for new policies.";
                 }
                 (role.Policies, role.NewPolicies) = (next.Policies, next.NewPolicies);
+            }
+            // Nor a level for scripts above their own for that category or script.
+            if (scriptCategories is not null || scriptDefault is not null || scriptOwn is not null)
+            {
+                var next = Next(role, scriptCategories, scriptDefault, scriptOwn, scripts ?? []);
+                if (ScriptProblem(Mine(f, by), role, next, categories ?? [], scripts ?? []) is { } beyondScripts)
+                {
+                    return beyondScripts;
+                }
+                (role.ScriptCategories, role.ScriptDefault, role.ScriptOwn) = (next.ScriptCategories, next.ScriptDefault, next.ScriptOwn);
             }
             role.Permissions = allows;
             role.Scope = places;
@@ -872,8 +1087,16 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     private IReadOnlySet<string> Allowed(RolesFile f, Who who)
     {
         var mine = Mine(f, who);
-        return mine.Any(r => r.Id == Admin) ? Permissions.All : mine.SelectMany(r => r.Permissions).ToHashSet();
+        var can = mine.Any(r => r.Id == Admin) ? Permissions.All.ToHashSet() : mine.SelectMany(r => r.Permissions).ToHashSet();
+        if (mine.Any(ScriptAccess.RunsAny))
+        {
+            can.Add(Permissions.ScriptsRun);
+        }
+        return can;
     }
+
+    /// <summary>Whether a role allows a permission. Run scripts comes from its levels for scripts, not from the list.</summary>
+    private static bool Grants(Role r, string permission) => r.Permissions.Contains(permission) || (permission == Permissions.ScriptsRun && ScriptAccess.RunsAny(r));
 
     // Each assignment of a role that allows it covers its own OUs (or the role's default). One that covers everywhere makes it everywhere. User covers what its role says.
     private IReadOnlyList<string>? Reach(RolesFile f, Who who, string permission)
@@ -1146,6 +1369,16 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         foreach (var r in f.Roles.Where(_ => f.Version < 13))
         {
             r.Permissions.Remove("access.panic");
+        }
+        // v14: script categories. A role that ran scripts runs every one (Run, its level for every category); one that managed them views, runs, edits and deletes every one.
+        // Run scripts is no longer a permission: a role has it when a level of its own lets it run a script.
+        foreach (var r in f.Roles.Where(_ => f.Version < 14))
+        {
+            if (r.Id != Admin)
+            {
+                r.ScriptDefault = r.Permissions.Contains(Permissions.ScriptsEdit) ? ScriptAccess.Delete : r.Permissions.Contains(Permissions.ScriptsRun) ? ScriptAccess.Run : r.ScriptDefault;
+            }
+            r.Permissions.Remove(Permissions.ScriptsRun);
         }
         f.Version = Current;
         return true;

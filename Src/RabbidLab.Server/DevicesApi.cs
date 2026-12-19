@@ -44,33 +44,92 @@ public static class DevicesApi
             return Results.Ok(new { until = confirm.Until(context) });
         });
 
-        // The script library, for whoever may run or write scripts, or put them in workflows.
-        app.MapGet("/api/devices/scripts", (HttpContext context, DeviceScripts scripts, Workflows workflows) =>
-            !Seeing(context, Permissions.ScriptsRun, Permissions.ScriptsEdit, Permissions.Workflows) ? Access.NotAllowed()
-            : Results.Ok(scripts.All().Select(s => new
-            {
-                id = s.Id, name = s.Name, about = s.About, language = s.Language, text = s.Text, minutes = s.Minutes, by = s.By, changed = s.Changed, builtIn = s.BuiltIn,
-                workflows = workflows.Using(s.Id).Select(w => w.Name),
-            })));
-
-        app.MapPost("/api/devices/scripts", (ScriptForm form, HttpContext context, DeviceScripts scripts, Confirmations confirm, ActivityLog log) =>
+        // The script library: the scripts someone's roles run, the text only of those they view, and for whoever sees roles, each role's level for each script (ScriptAccess.cs).
+        app.MapGet("/api/devices/scripts", (HttpContext context, DeviceScripts scripts, Workflows workflows, Roles roles) =>
         {
-            if ((Access.RefuseUnless(context, Permissions.ScriptsEdit) ?? confirm.Refuse(context)) is { } refused)
+            if (!Seeing(context, Permissions.ScriptsRun, Permissions.ScriptsEdit, Permissions.Workflows))
             {
-                return refused;
+                return Access.NotAllowed();
             }
-            var (script, problem) = scripts.Save(form.Id, form.Name, form.About, form.Language, form.Text, form.Minutes, ActivityLog.Who(context));
+            var who = Who.Of(context.User);
+            var all = Access.Can(context, Permissions.AccessView) ? roles.Snapshot().Roles.Where(r => r.Id != Roles.Admin).ToList() : null;
+            var managed = all is null || !Access.Can(context, Permissions.AccessRoles) ? new HashSet<string>() : roles.Managed(who);
+            return Results.Ok(scripts.All().Select(s => (Script: s, Level: roles.ScriptBest(who, s))).Where(x => x.Level >= ScriptAccess.Run).Select(x => new
+            {
+                id = x.Script.Id, name = x.Script.Name, about = x.Script.About, language = x.Script.Language, minutes = x.Script.Minutes, by = x.Script.By, changed = x.Script.Changed, builtIn = x.Script.BuiltIn,
+                text = x.Level >= ScriptAccess.View ? x.Script.Text : null,
+                categories = x.Script.Categories, own = x.Script.Own, level = x.Level,
+                roles = all?.Select(r => new { id = r.Id, name = r.Name, level = ScriptAccess.Of(r, x.Script), categories = ScriptAccess.InCategories(r, x.Script.Categories), manage = managed.Contains(r.Id) }),
+                workflows = workflows.Using(x.Script.Id).Select(w => w.Name),
+            }));
+        });
+
+        // The categories, and someone's own highest level for each, for every category and for each script: what the role editor may give (Roles.cs). Every script is named, to pick one to give levels of its own.
+        app.MapGet("/api/devices/scripts/access", (HttpContext context, DeviceScripts scripts, Roles roles) =>
+        {
+            if (!Seeing(context, Permissions.ScriptsRun, Permissions.ScriptsEdit, Permissions.Workflows, Permissions.AccessView))
+            {
+                return Access.NotAllowed();
+            }
+            var who = Who.Of(context.User);
+            var library = scripts.All();
+            return Results.Ok(new
+            {
+                levels = ScriptAccess.LevelNames,
+                categories = scripts.Categories().Select(c => new { name = c, scripts = library.Count(s => s.Categories.Contains(c)), mine = roles.CategoryBest(who, c) }),
+                mine = roles.CategoryBest(who, null),
+                scripts = library.Select(s => new { id = s.Id, name = s.Name, categories = s.Categories, own = s.Own, mine = roles.ScriptBest(who, s) }),
+                add = Access.Can(context, Permissions.ScriptsEdit),
+            });
+        });
+
+        app.MapPost("/api/devices/scripts", (ScriptForm form, HttpContext context, DeviceScripts scripts, Roles roles, Confirmations confirm, ActivityLog log) =>
+        {
+            var who = Who.Of(context.User);
+            var old = string.IsNullOrEmpty(form.Id) ? null : scripts.Find(form.Id);
+            if (!string.IsNullOrEmpty(form.Id) && old is null)
+            {
+                return Results.NotFound(new { error = "That script no longer exists." });
+            }
+            // Changing one takes View, run and edit for it. A new one goes into the categories picked, or the first where their roles edit scripts, and every category it goes into or leaves takes the same there.
+            if (old is not null && roles.ScriptBest(who, old) < ScriptAccess.Edit)
+            {
+                return Results.Json(new { error = $"Your roles cannot edit {old.Name}." }, statusCode: StatusCodes.Status403Forbidden);
+            }
+            var into = form.Categories ?? old?.Categories ?? scripts.Categories().Where(c => roles.CategoryBest(who, c) >= ScriptAccess.Edit).Take(1).ToList();
+            if (into.Count == 0)
+            {
+                return Results.Json(new { error = "Your roles cannot add scripts to any category." }, statusCode: StatusCodes.Status403Forbidden);
+            }
+            var moved = old is null ? into : into.Except(old.Categories).Concat(old.Categories.Except(into)).ToList();
+            if (moved.FirstOrDefault(c => roles.CategoryBest(who, c) < ScriptAccess.Edit) is { } beyond)
+            {
+                return Results.Json(new { error = $"Your roles cannot add or move scripts in {beyond}." }, statusCode: StatusCodes.Status403Forbidden);
+            }
+            if (confirm.Refuse(context) is { } unconfirmed)
+            {
+                return unconfirmed;
+            }
+            var (script, problem) = scripts.Save(form.Id, form.Name, form.About, form.Language, form.Text, form.Minutes, ActivityLog.Who(context), into);
             if (script is null)
             {
                 return Results.BadRequest(new { error = problem });
             }
-            log.Record(context, "clients", "script.save", $"{(string.IsNullOrEmpty(form.Id) ? "Added" : "Changed")} the script {script.Name}", "ok", $"SHA-256 {DeviceActions.Fingerprint([Workflows.Step(script)])}");
+            log.Record(context, "clients", "script.save", $"{(old is null ? "Added" : "Changed")} the script {script.Name}", "ok", $"SHA-256 {DeviceActions.Fingerprint([Workflows.Step(script)])}");
             return Results.Ok(new { id = script.Id });
         });
 
-        app.MapPost("/api/devices/scripts/{id}/delete", (string id, HttpContext context, DeviceScripts scripts, Workflows workflows, Confirmations confirm, ActivityLog log) =>
+        app.MapPost("/api/devices/scripts/{id}/delete", (string id, HttpContext context, DeviceScripts scripts, Workflows workflows, Roles roles, Confirmations confirm, ActivityLog log) =>
         {
-            if ((Access.RefuseUnless(context, Permissions.ScriptsEdit) ?? confirm.Refuse(context)) is { } refused)
+            if (scripts.Find(id) is not { } script)
+            {
+                return Results.NotFound(new { error = "That script no longer exists." });
+            }
+            if (roles.ScriptBest(Who.Of(context.User), script) < ScriptAccess.Delete)
+            {
+                return Results.Json(new { error = $"Your roles cannot delete {script.Name}." }, statusCode: StatusCodes.Status403Forbidden);
+            }
+            if (confirm.Refuse(context) is { } refused)
             {
                 return refused;
             }
@@ -86,7 +145,110 @@ public static class DevicesApi
             {
                 return Results.NotFound(new { error = "That script no longer exists." });
             }
+            roles.ForgetScript(id);
             log.Record(context, "clients", "script.delete", $"Deleted the script {gone.Name}");
+            return Results.Ok();
+        });
+
+        // A new category, at the end of the list. Every role starts with its level for every category there.
+        app.MapPost("/api/devices/scripts/categories", (CategoryForm form, HttpContext context, DeviceScripts scripts, ActivityLog log) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.ScriptsEdit) is { } refused)
+            {
+                return refused;
+            }
+            if (scripts.AddCategory(form.Name) is { } problem)
+            {
+                return Results.BadRequest(new { error = problem });
+            }
+            log.Record(context, "clients", "script.category", $"Added the script category {form.Name!.Trim()}");
+            return Results.Ok();
+        });
+
+        // Puts a script, built-in or not, in other categories: View, run and edit for it, and in every category it goes into or leaves.
+        app.MapPost("/api/devices/scripts/{id}/categories", (string id, CategoriesForm form, HttpContext context, DeviceScripts scripts, Roles roles, Confirmations confirm, ActivityLog log) =>
+        {
+            var who = Who.Of(context.User);
+            if (scripts.Find(id) is not { } script)
+            {
+                return Results.NotFound(new { error = "That script no longer exists." });
+            }
+            var into = form.Categories ?? [];
+            var moved = into.Except(script.Categories).Concat(script.Categories.Except(into)).ToList();
+            if (roles.ScriptBest(who, script) < ScriptAccess.Edit || moved.Any(c => roles.CategoryBest(who, c) < ScriptAccess.Edit))
+            {
+                return Results.Json(new { error = $"Your roles cannot move {script.Name} there." }, statusCode: StatusCodes.Status403Forbidden);
+            }
+            if (confirm.Refuse(context) is { } refused)
+            {
+                return refused;
+            }
+            if (scripts.Place(id, into) is { } problem)
+            {
+                return Results.BadRequest(new { error = problem });
+            }
+            log.Record(context, "clients", "script.categories", $"Put the script {script.Name} in {Reports.And(scripts.Find(id)?.Categories ?? into)}");
+            return Results.Ok();
+        });
+
+        // Levels of its own for a script, or back to its categories. Giving it its own changes nobody's level: each role starts with what its categories give it.
+        app.MapPost("/api/devices/scripts/{id}/own", (string id, OwnForm form, HttpContext context, DeviceScripts scripts, Roles roles, Confirmations confirm, ActivityLog log) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.AccessRoles) is { } refused)
+            {
+                return refused;
+            }
+            if (scripts.Find(id) is not { } script)
+            {
+                return Results.NotFound(new { error = "That script no longer exists." });
+            }
+            if (form.Own == script.Own)
+            {
+                return Results.Ok();
+            }
+            if (form.Own)
+            {
+                roles.GiveOwn(script);
+                scripts.SetOwn(id, true);
+                log.Record(context, "access", "script.own", $"Gave the script {script.Name} levels of its own");
+                return Results.Ok();
+            }
+            var (problem, raises) = roles.Back(script, Who.Of(context.User));
+            if (problem is not null)
+            {
+                return Results.Json(new { error = problem }, statusCode: StatusCodes.Status403Forbidden);
+            }
+            if (raises && confirm.Refuse(context) is { } unconfirmed)
+            {
+                return unconfirmed;
+            }
+            scripts.SetOwn(id, false);
+            roles.ForgetScript(id);
+            log.Record(context, "access", "script.own", $"Put the script {script.Name} back to its categories");
+            return Results.Ok();
+        });
+
+        // One role's level for a script of its own, from the script's panel. Raising it needs Confirm it's you.
+        app.MapPost("/api/devices/scripts/{id}/level", (string id, ScriptLevelForm form, HttpContext context, DeviceScripts scripts, Roles roles, Confirmations confirm, ActivityLog log) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.AccessRoles) is { } refused)
+            {
+                return refused;
+            }
+            if (scripts.Find(id) is not { } script || roles.Find(form.Role ?? "") is not { } role)
+            {
+                return Results.NotFound(new { error = "That script or role no longer exists." });
+            }
+            var was = ScriptAccess.Of(role, script);
+            if (form.Level > was && confirm.Refuse(context) is { } unconfirmed)
+            {
+                return unconfirmed;
+            }
+            if (roles.SetOwn(role.Id, script, form.Level, Who.Of(context.User)) is { } problem)
+            {
+                return Results.BadRequest(new { error = problem });
+            }
+            log.Record(context, "access", "role.change", $"Changed the role {role.Name}", detail: $"{script.Name} from {ScriptAccess.LevelNames[was]} to {ScriptAccess.LevelNames[form.Level]}");
             return Results.Ok();
         });
 
@@ -266,6 +428,13 @@ public static class DevicesApi
             }
             else if (scripts.Find(form.Script) is { } script)
             {
+                // A library script runs only where one of their roles both runs this script and has Run in the computer's group.
+                var (groups, roles, who) = (context.RequestServices.GetRequiredService<DeviceGroups>(), context.RequestServices.GetRequiredService<Roles>(), Who.Of(context.User));
+                if (on.FirstOrDefault(c => !roles.RunsScript(who, script, groups.Chain(c))) is { } not)
+                {
+                    return Results.Json(new { error = roles.ScriptBest(who, script) < ScriptAccess.Run ? $"Your roles cannot run {script.Name}." : $"Your roles cannot run {script.Name} on {not.Computer}." },
+                        statusCode: StatusCodes.Status403Forbidden);
+                }
                 (step, title) = (Workflows.Step(script), script.Name);
             }
             else
@@ -408,7 +577,7 @@ public static class DevicesApi
                 return refused;
             }
             var needs = Needs(form.Steps ?? []);
-            if (needs.Any(p => !Access.Can(context, p)))
+            if (needs.Any(p => !Allows(context, p)))
             {
                 return Results.Json(new { error = "You do not have permission to run one of these steps, so you cannot add it to a workflow." }, statusCode: StatusCodes.Status403Forbidden);
             }
@@ -511,19 +680,29 @@ public static class DevicesApi
     private static string AboveWorkflow(Workflow w) =>
         $"The workflow {w.Name} runs on computers in groups where your roles cannot run its steps. Someone whose roles can may change it or turn it on.";
 
-    /// <summary>The permission each step of a workflow takes when it is done by hand.</summary>
+    /// <summary>What each step of a workflow takes when it is done by hand: a permission, or for a script step that script at Run (ScriptAccess.Need).</summary>
     public static List<string> Needs(IEnumerable<WorkflowStep> steps) =>
-        [.. steps.Select(s => s.Kind == Workflows.RunScript ? Permissions.ScriptsRun : s.Kind == Workflows.InstallApp ? Permissions.SeatsInstalls : Permissions.SeatsActions)];
+        [.. steps.Where(s => s.Kind != Workflows.RunScript || !string.IsNullOrEmpty(s.Script))
+            .Select(s => s.Kind == Workflows.RunScript ? ScriptAccess.Need(s.Script) : s.Kind == Workflows.InstallApp ? Permissions.SeatsInstalls : Permissions.SeatsActions)];
+
+    /// <summary>Whether someone may do this by hand anywhere: a permission, or a library script at Run or more. A script that no longer exists is left to saving, which refuses it.</summary>
+    public static bool Allows(HttpContext context, string need) => ScriptAccess.NeedOf(need) is not { } id ? Access.Can(context, need)
+        : context.RequestServices.GetRequiredService<DeviceScripts>().Find(id) is not { } s || context.RequestServices.GetRequiredService<Roles>().ScriptBest(Who.Of(context.User), s) >= ScriptAccess.Run;
 
     /// <summary>The groups where someone's roles let them manage workflows and do every one of these steps by hand, and whether that is everywhere, as it is for an administrator.</summary>
     private static (List<string> On, bool Everywhere) Reach(HttpContext context, IEnumerable<string> needs) => Works(context, needs.Append(Permissions.Workflows));
 
-    /// <summary>The groups where one of someone's roles allows each of these permissions at the level it needs, and whether that is everywhere, as it is for an administrator.</summary>
+    /// <summary>The groups where one of someone's roles allows each of these at the level it needs, and whether that is everywhere, as it is for an administrator.
+    /// A script need works in a group where one of their roles both runs that script and has Run there. A script that no longer exists is left to saving, which refuses it.</summary>
     public static (List<string> On, bool Everywhere) Works(HttpContext context, IEnumerable<string> needs)
     {
         var (groups, roles, who) = (context.RequestServices.GetRequiredService<DeviceGroups>(), context.RequestServices.GetRequiredService<Roles>(), Who.Of(context.User));
+        var library = context.RequestServices.GetRequiredService<DeviceScripts>();
         List<string> all = [.. needs.Distinct()];
-        return ([.. groups.All().Where(g => all.All(p => roles.Works(who, p, groups.Chain(g.Id), DeviceGroups.Needs(p)))).Select(g => g.Id)], roles.IsAdmin(who));
+        var scripts = all.Select(ScriptAccess.NeedOf).OfType<string>().ToDictionary(id => id, library.Find);
+        bool In(string need, string group) => ScriptAccess.NeedOf(need) is not { } id ? roles.Works(who, need, groups.Chain(group), DeviceGroups.Needs(need))
+            : scripts[id] is not { } s || roles.RunsScript(who, s, groups.Chain(group));
+        return ([.. groups.All().Where(g => all.All(p => In(p, g.Id))).Select(g => g.Id)], roles.IsAdmin(who));
     }
 
     /// <summary>Whether someone's roles let them manage workflows and do every step of this one by hand in each of these groups: what it takes to make it run there (DevicePolicies.cs).</summary>
@@ -640,7 +819,15 @@ public static class DevicesApi
 /// <summary>A WMI query: computers, namespace (root\cimv2 if empty) and WQL. The class list takes one computer.</summary>
 public sealed record WmiForm(List<string>? Clients, string? Space, string? Query);
 
-public sealed record ScriptForm(string? Id, string? Name, string? About, string? Language, string? Text, int? Minutes);
+public sealed record ScriptForm(string? Id, string? Name, string? About, string? Language, string? Text, int? Minutes, List<string>? Categories = null);
+
+public sealed record CategoryForm(string? Name);
+
+public sealed record CategoriesForm(List<string>? Categories);
+
+public sealed record OwnForm(bool Own);
+
+public sealed record ScriptLevelForm(string? Role, int Level);
 
 /// <summary>What to run and where: a library script by id, a typed one (Language, Text), or an action. Count is the answer to the "this affects N computers" check.</summary>
 public sealed record RunForm(string? Kind, List<string>? Clients, string? Script = null, string? Language = null, string? Text = null, int? Minutes = null, int? Count = null,

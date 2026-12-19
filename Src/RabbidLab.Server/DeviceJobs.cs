@@ -19,14 +19,33 @@ public sealed class DeviceScript
     public string? By { get; set; }
     public DateTime Changed { get; set; }
 
+    /// <summary>The categories it is in, by name. A role needs a level in every one of them to use it (ScriptAccess.cs).</summary>
+    public List<string> Categories { get; set; } = [];
+
+    /// <summary>It has a level of its own for each role (Role.ScriptOwn) in place of what its categories give.</summary>
+    public bool Own { get; set; }
+
     /// <summary>One Rabbid Lab comes with (BuiltInScripts): not kept in scripts.json, and not changed or deleted.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool BuiltIn { get; set; }
 }
 
+/// <summary>Where a built-in script was put, once someone moved it or gave it levels of its own.</summary>
+public sealed class ScriptPlace
+{
+    public List<string> Categories { get; set; } = [];
+    public bool Own { get; set; }
+}
+
 public sealed class DeviceScriptsFile
 {
     public List<DeviceScript> Scripts { get; set; } = [];
+
+    /// <summary>The script categories, in order. None in a file from before 1.1.552: the starting four.</summary>
+    public List<string>? Categories { get; set; }
+
+    /// <summary>The built-in scripts someone moved or gave levels of their own, by id.</summary>
+    public Dictionary<string, ScriptPlace> BuiltIn { get; set; } = [];
 }
 
 /// <summary>The script library, kept in scripts.json in the data folder.</summary>
@@ -40,6 +59,25 @@ public sealed class DeviceScripts(DataFolder folder, TimeProvider clock)
     public const int UsualMinutes = 10;
     public const int MaxMinutes = 240;
 
+    public const int MostCategories = 40;
+    public const int MostCategoryName = 40;
+
+    /// <summary>The categories a library starts with: how the built-in scripts sort by what they do.</summary>
+    public static readonly IReadOnlyList<string> Starting = [Checks, Domain, Fixes, Software];
+    private const string Checks = "Checks";
+    private const string Domain = "Domain";
+    private const string Fixes = "Fixes";
+    private const string Software = "Software and settings";
+
+    // Where each built-in script starts. A script made before categories goes into Software and settings, as it could change anything.
+    private static readonly Dictionary<string, string> Home = new Dictionary<string, string[]>
+    {
+        [Checks] = ["network", "signed-in", "uptime", "disk-space", "disk-health", "local-admins", "recent-updates", "system-errors", "windows-update-sources", "whoami"],
+        [Domain] = ["secure-channel", "find-dc", "dc-list", "domain-trusts", "domain-report"],
+        [Fixes] = ["clear-temp", "restart-service", "clear-print-queue", "flush-dns", "gpupdate", "defender-scan"],
+        [Software] = ["wake-on-lan", "winget-install", "winget-uninstall"],
+    }.SelectMany(c => c.Value.Select(id => (Id: BuiltInScripts.Prefix + id, Category: c.Key))).ToDictionary(x => x.Id, x => x.Category);
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly JsonFile<DeviceScriptsFile> file = folder.Json<DeviceScriptsFile>("scripts.json", Json);
 
@@ -47,19 +85,122 @@ public sealed class DeviceScripts(DataFolder folder, TimeProvider clock)
     {
         lock (file.Gate)
         {
-            return [.. file.Read().Scripts.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase), .. BuiltInScripts.All];
+            var f = file.Read();
+            return [.. f.Scripts.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).Select(s => Placed(s, null)), .. BuiltInScripts.All.Select(b => Placed(b, f.BuiltIn.GetValueOrDefault(b.Id)))];
         }
     }
 
     public DeviceScript? Find(string? id)
     {
-        if (BuiltInScripts.Find(id) is { } builtIn)
+        lock (file.Gate)
         {
-            return builtIn;
+            var f = file.Read();
+            return BuiltInScripts.Find(id) is { } builtIn ? Placed(builtIn, f.BuiltIn.GetValueOrDefault(builtIn.Id))
+                : f.Scripts.FirstOrDefault(s => s.Id == id) is { } s ? Placed(s, null) : null;
+        }
+    }
+
+    // A copy of a script with where it is: a built-in one where someone put it, else where it starts.
+    private static DeviceScript Placed(DeviceScript s, ScriptPlace? put)
+    {
+        var categories = put?.Categories ?? s.Categories;
+        return new DeviceScript
+        {
+            Id = s.Id, Name = s.Name, About = s.About, Language = s.Language, Text = s.Text, Minutes = s.Minutes, By = s.By, Changed = s.Changed, BuiltIn = s.BuiltIn,
+            Categories = categories.Count > 0 ? [.. categories] : [Home.GetValueOrDefault(s.Id, Software)], Own = put?.Own ?? s.Own,
+        };
+    }
+
+    /// <summary>The script categories, in order.</summary>
+    public IReadOnlyList<string> Categories()
+    {
+        lock (file.Gate)
+        {
+            return [.. file.Read().Categories ?? Starting];
+        }
+    }
+
+    /// <summary>Adds a category at the end. Why not, or null.</summary>
+    public string? AddCategory(string? name)
+    {
+        var n = name?.Trim() ?? "";
+        if (n.Length is 0 or > MostCategoryName || n.Any(char.IsControl))
+        {
+            return $"Enter a category name of up to {MostCategoryName} characters.";
         }
         lock (file.Gate)
         {
-            return file.Read().Scripts.FirstOrDefault(s => s.Id == id);
+            var f = file.Read();
+            List<string> all = [.. f.Categories ?? Starting];
+            if (all.Contains(n, StringComparer.OrdinalIgnoreCase))
+            {
+                return $"A category named {n} already exists.";
+            }
+            if (all.Count >= MostCategories)
+            {
+                return $"There can be up to {MostCategories} script categories.";
+            }
+            f.Categories = [.. all, n];
+            file.Save(f);
+            return null;
+        }
+    }
+
+    /// <summary>Why a script can't be in these categories, or null.</summary>
+    public static string? CategoryProblem(IReadOnlyCollection<string>? categories, IReadOnlyList<string> all) =>
+        categories is not { Count: > 0 } ? "Select at least one category."
+        : categories.FirstOrDefault(c => !all.Contains(c)) is { } gone ? $"The category {gone} no longer exists. Open the script again."
+        : null;
+
+    /// <summary>Puts a script, built-in or not, in these categories. Why not, or null.</summary>
+    public string? Place(string id, IReadOnlyCollection<string>? categories)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            var all = f.Categories ?? Starting;
+            if (CategoryProblem(categories, all) is { } problem)
+            {
+                return problem;
+            }
+            List<string> put = [.. all.Where(categories!.Contains)];
+            if (BuiltInScripts.Find(id) is { } builtIn)
+            {
+                f.BuiltIn[id] = new ScriptPlace { Categories = put, Own = Placed(builtIn, f.BuiltIn.GetValueOrDefault(id)).Own };
+            }
+            else if (f.Scripts.FirstOrDefault(s => s.Id == id) is { } s)
+            {
+                s.Categories = put;
+            }
+            else
+            {
+                return "That script no longer exists.";
+            }
+            file.Save(f);
+            return null;
+        }
+    }
+
+    /// <summary>Gives a script levels of its own, or puts it back to its categories. False when it no longer exists.</summary>
+    public bool SetOwn(string id, bool own)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            if (BuiltInScripts.Find(id) is { } builtIn)
+            {
+                f.BuiltIn[id] = new ScriptPlace { Categories = Placed(builtIn, f.BuiltIn.GetValueOrDefault(id)).Categories, Own = own };
+            }
+            else if (f.Scripts.FirstOrDefault(s => s.Id == id) is { } s)
+            {
+                (s.Categories, s.Own) = (Placed(s, null).Categories, own);
+            }
+            else
+            {
+                return false;
+            }
+            file.Save(f);
+            return true;
         }
     }
 
@@ -93,8 +234,8 @@ public sealed class DeviceScripts(DataFolder folder, TimeProvider clock)
 
     public static int Minutes(int? minutes) => Math.Clamp(minutes ?? UsualMinutes, 1, MaxMinutes);
 
-    /// <summary>Adds a script, or changes the one with this id.</summary>
-    public (DeviceScript? Script, string? Problem) Save(string? id, string? name, string? about, string? language, string? text, int? minutes, string by)
+    /// <summary>Adds a script, or changes the one with this id. categories: where it goes; left out, a new one goes into Software and settings and a changed one stays where it is.</summary>
+    public (DeviceScript? Script, string? Problem) Save(string? id, string? name, string? about, string? language, string? text, int? minutes, string by, IReadOnlyCollection<string>? categories = null)
     {
         if (BuiltInScripts.Is(id))
         {
@@ -116,6 +257,11 @@ public sealed class DeviceScripts(DataFolder folder, TimeProvider clock)
             {
                 return (null, $"A script named {n} already exists.");
             }
+            var all = f.Categories ?? Starting;
+            if (categories is not null && CategoryProblem(categories, all) is { } wrong)
+            {
+                return (null, wrong);
+            }
             var script = f.Scripts.FirstOrDefault(s => s.Id == id);
             if (script is null)
             {
@@ -133,6 +279,7 @@ public sealed class DeviceScripts(DataFolder folder, TimeProvider clock)
             var note = about?.Trim() ?? "";
             (script.Name, script.Language, script.Text, script.Minutes) = (n, language!, Clean(text!), Minutes(minutes));
             script.About = note.Length == 0 ? null : note.Length > 200 ? note[..200] : note;
+            script.Categories = categories is not null ? [.. all.Where(categories.Contains)] : script.Categories.Count > 0 ? script.Categories : [Software];
             (script.By, script.Changed) = (by, clock.GetUtcNow().UtcDateTime);
             file.Save(f);
             return (script, null);

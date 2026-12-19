@@ -193,7 +193,7 @@ public sealed class RolesTests : IDisposable
         Assert.True(during);
         Assert.DoesNotContain("\"minutes\"", saved);
         Assert.DoesNotContain("\"closed\"", saved);
-        Assert.Contains("\"version\": 13", saved);
+        Assert.Contains("\"version\": 14", saved);
         Assert.DoesNotContain("ad.view", roles.Allowed(who)); // its end came, as it was given
     }
 
@@ -387,33 +387,38 @@ public sealed class RolesTests : IDisposable
         var old = await Make(admin, "Old desk", "ad.view", "ad.change");
         var viewer = await Make(admin, "Viewer", "ad.view");
         var setup = await Make(admin, "AD setup", "ad.view", "ad.connect");
-        var scripts = await Make(admin, "Scripts", "seats.view", "seats.scripts.run");
+        var scripts = await Make(admin, "Scripts", "seats.view");
         var remover = await Make(admin, "Remover", "seats.remove");
         app.Dispose();
         // As a version before the split wrote it: no version, and Change alone.
         var path = Path.Combine(data, "roles.json");
-        File.WriteAllText(path, File.ReadAllText(path).Replace("\"version\": 13,", "").Replace(",\n      \"seats.installs\"", "").Replace(",\r\n      \"seats.installs\"", ""));
+        // Run scripts was a permission then, given by hand.
+        var file = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        file["roles"]!.AsArray().First(r => r!["id"]!.GetValue<string>() == scripts)!["permissions"]!.AsArray().Add("seats.scripts.run");
+        File.WriteAllText(path, file.ToJsonString(new JsonSerializerOptions { WriteIndented = true }).Replace("\"version\": 14,", "").Replace(",\n      \"seats.installs\"", "").Replace(",\r\n      \"seats.installs\"", ""));
         File.Delete(path + ".bak");
 
         using var again = new TestApp(data);
         var page = again.Page();
         (await page.PostAsJsonAsync("/api/signin", new { username = "admin", password = "correct horse" })).EnsureSuccessStatusCode();
-        var roles = (await Json(page, "/api/roles")).GetProperty("roles").EnumerateArray().ToDictionary(r => r.GetProperty("id").GetString()!,
-            r => r.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).ToList());
+        var all = (await Json(page, "/api/roles")).GetProperty("roles").EnumerateArray().ToList();
+        var roles = all.ToDictionary(r => r.GetProperty("id").GetString()!, r => r.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).ToList());
 
         // v3 upgrade: Group Policy view for roles that see all of AD, full access for roles that set up the AD account.
         Assert.Equal(["ad.change", "ad.enable", "ad.groups", "ad.password", "ad.view", "gpo.view"], roles[old]);
         Assert.Equal(["ad.view", "gpo.view"], roles[viewer]);
         Assert.Equal(["ad.connect", "ad.view", "gpo.change", "gpo.delete", "gpo.link", "gpo.view"], roles[setup]);
         // v4 upgrade: Install apps for roles that run scripts. v5: Network view for roles that see computers. v7: they saw the computers that wait too, and still do.
-        Assert.Equal(["network.view", "seats.installs", "seats.new", "seats.scripts.run", "seats.view"], roles[scripts]);
+        // v14: Run scripts is no longer a permission: the role runs every category instead.
+        Assert.Equal(["network.view", "seats.installs", "seats.new", "seats.view"], roles[scripts]);
+        Assert.Equal(ScriptAccess.Run, all.Single(r => r.GetProperty("id").GetString() == scripts).GetProperty("scriptDefault").GetInt32());
         // v7: a role that removed computers can reject and decommission them, which each do less.
         Assert.Equal(["seats.decommission", "seats.new", "seats.reject", "seats.remove"], roles[remover]);
         Assert.DoesNotContain("seats.installs", roles[viewer]);
         Assert.DoesNotContain("network.view", roles[viewer]);
         // Once upgraded it stays as it's set: taking one away isn't undone at the next start.
         (await page.PostAsJsonAsync($"/api/roles/{old}", new { name = "Old desk", color = "#5FD4A0", permissions = new[] { "ad.view", "ad.change" } })).EnsureSuccessStatusCode();
-        Assert.Contains("\"version\": 13", File.ReadAllText(path));
+        Assert.Contains("\"version\": 14", File.ReadAllText(path));
 
     }
 
@@ -425,7 +430,7 @@ public sealed class RolesTests : IDisposable
         app.Dispose();
         // As 1.1.546 wrote it: version 12, and Turn on panic mode, which is gone.
         var path = Path.Combine(data, "roles.json");
-        File.WriteAllText(path, File.ReadAllText(path).Replace("\"version\": 13,", "\"version\": 12,").Replace("\"ad.view\"", "\"access.panic\", \"ad.view\""));
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"version\": 14,", "\"version\": 12,").Replace("\"ad.view\"", "\"access.panic\", \"ad.view\""));
         File.Delete(path + ".bak");
 
         using var again = new TestApp(data);

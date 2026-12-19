@@ -23,6 +23,7 @@ public static class Permissions
     public const string SeatsWatch = "seats.watch";
     public const string SeatsBlock = "seats.block";
     public const string SeatsRecovery = "seats.recovery";
+    /// <summary>Run scripts: never given by hand. A role has it when its levels for scripts let it run one (ScriptAccess.RunsAny).</summary>
     public const string ScriptsRun = "seats.scripts.run";
     public const string ScriptsEdit = "seats.scripts.edit";
     public const string Workflows = "seats.workflows";
@@ -131,8 +132,7 @@ public static class Permissions
             new(SeatsBlock, "Block network", "Cut a computer off from the network and the internet, and unblock it. A blocked computer stays connected to Rabbid Lab. Each block and unblock is recorded in the activity log."),
             new(SeatsRecovery, "Make and restore the recovery file", "Download a file that holds this server's identity and every computer's uninstall code, encrypted with a passphrase, and restore one into this server. Whoever has the file and its passphrase can stand in for this server to its computers."),
             new(SeatsWatch, "Change watched programs", "Add, change and delete the programs every client looks for, and choose whether a program is ended as it starts. The list is under Devices, Watched programs."),
-            new(ScriptsRun, "Run scripts", "Run library scripts on computers as SYSTEM and view the output under Run history."),
-            new(ScriptsEdit, "Manage scripts", "Add, edit and delete scripts, and run custom scripts. This permission can run any code on every computer."),
+            new(ScriptsEdit, "Run typed scripts and add categories", "Run a script typed in on the spot, and add script categories. Which library scripts a role runs, views, edits and deletes is set under Scripts it runs. This permission can run any code on every computer."),
             new(Workflows, "Manage workflows", "Automated steps that run on computers when an event occurs or on a schedule."),
             new(Processes, "View and end processes", "The Tools tab of a computer: what is running on it now, and End on a process. Each process ended is recorded in the activity log."),
             new(Services, "Manage services", "The Tools tab of a computer: its services, and Start, Stop and Restart. Each change is recorded in the activity log."),

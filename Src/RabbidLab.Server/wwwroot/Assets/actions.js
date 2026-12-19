@@ -1,4 +1,4 @@
-// Actions menus for every list: plain labels, sub-menus for related actions, risky ones last in red. R.actions.open(button, { items, pick, note }). items: [{ act, label, hint, danger, disabled, sub: [items] }], '-' for a divider.
+// Actions menus for every list: plain labels, sub-menus for related actions, risky ones last in red. R.actions.open(button, { items, pick, note }). items: [{ act, label, hint, danger, disabled, on, sub: [items] }], '-' for a divider. on: a list you tick, with a check at the right of each one ticked.
 (() => {
   const R = window.RabbidLab;
   const { esc, svg } = R;
@@ -7,8 +7,8 @@
   let shut = { button: null, at: 0 }; // a click on the button that shut it (outside the menu) doesn't open it again
 
   const row = (e, path) => (e === '-' ? '<hr>'
-    : `<button type="button" role="menuitem" class="xact-item${e.danger ? ' out' : ''}" data-path="${path}"${e.disabled ? ' disabled' : ''}${e.sub ? ' aria-haspopup="menu"' : ''}>`
-      + `<span>${esc(e.label)}</span>${e.hint ? `<small>${esc(e.hint)}</small>` : ''}${e.sub ? svg('right', 'xact-more') : ''}</button>`);
+    : `<button type="button" role="${'on' in e ? 'menuitemcheckbox' : 'menuitem'}" class="xact-item${e.danger ? ' out' : ''}" data-path="${path}"${e.disabled ? ' disabled' : ''}${e.sub ? ' aria-haspopup="menu"' : ''}${'on' in e ? ` aria-checked="${!!e.on}"` : ''}>`
+      + `<span>${esc(e.label)}</span>${e.hint ? `<small>${esc(e.hint)}</small>` : ''}${e.sub ? svg('right', 'xact-more') : ''}${e.on ? svg('check', 'xact-on') : ''}</button>`);
   const at = (path) => path.split('.').reduce((list, i, n, all) => (n === all.length - 1 ? list[Number(i)] : list[Number(i)].sub), now.items);
 
   const make = () => {

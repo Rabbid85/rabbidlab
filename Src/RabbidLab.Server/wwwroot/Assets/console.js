@@ -1,5 +1,9 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.552', [
+    'Scripts are in categories: Checks, Domain, Fixes and Software and settings, and any you add. A role has a level for each category under Scripts it runs: No access, Run, View and run, View, run and edit, or all of it with delete. Run scripts is no longer a permission of its own.',
+    'Every category is the level each category follows unless it is set apart. A script can be in several categories, and then a role needs access to all of them. A script can also have levels of its own for each role, set in its panel or on the role.',
+    'Roles that ran scripts run every category, and roles that managed scripts view, run, edit and delete every one.']],
   ['1.1.551', [
     'Setup has a new step, Name this install, for the name people see on their computers. It suggests the name of the domain. With Contoso, Installed apps lists the client as Contoso Client on every computer and the server as Contoso Server (Rabbid Lab).',
     'The client menu and window show the name too, and the console keeps its own. Change it later in Settings, Appearance. Computers follow at their next check-in.']],
@@ -1801,6 +1805,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.552': ['2026-12-19', 'feature', 'Script categories, with a level for each in a role', 'scriptcats.jpg'],
   '1.1.551': ['2026-12-19', 'feature', 'Name this install: your name on every computer', 'installname.jpg'],
   '1.1.550': ['2026-12-17', 'update', 'Windows are made of Tinted glass'],
   '1.1.549': ['2026-12-17', 'feature', 'Workflows have drafts and Publish', 'flowdraft.jpg'],

@@ -428,6 +428,6 @@ public sealed class PoliciesTests : IDisposable
         // Whoever changed the Devices settings views and edits every policy, the ones made later too. Nobody else got a level.
         var roles = (await admin.GetFromJsonAsync<JsonElement>("/api/roles")).GetProperty("roles").EnumerateArray().ToDictionary(r => r.GetProperty("id").GetString()!, r => r.GetProperty("newPolicies").GetInt32());
         Assert.Equal((2, 0, 3), (roles[keeper], roles[desk], roles["admin"]));
-        Assert.Contains("\"version\": 13", File.ReadAllText(Path.Combine(data, "roles.json")));
+        Assert.Contains("\"version\": 14", File.ReadAllText(Path.Combine(data, "roles.json")));
     }
 }

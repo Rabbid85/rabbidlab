@@ -115,10 +115,23 @@
   const ms = (iso) => (iso ? new Date(iso).getTime() : 0);
 
   let scriptsG = null;
+  // Script categories (ScriptAccess.cs): the list, someone's own level in each, and which levels they may give. A script in several categories is a row under each, saying where else it is.
+  let access = null; // /api/devices/scripts/access
+  const LEVELS = () => access?.levels || ['No access', 'Run', 'View and run', 'View, run and edit', 'View, run, edit and delete'];
+  const catNames = () => (access?.categories || []).map((c) => c.name);
+  const editsIn = (c) => ((access?.categories || []).find((x) => x.name === c)?.mine || 0) >= 3;
+  const scriptRows = () => (scripts || []).flatMap((s) => s.categories.map((c) => ({ ...s, cat: c, also: s.categories.filter((x) => x !== c) })));
+  const loadScripts = async () => { [scripts, access] = await Promise.all([get('/api/devices/scripts'), get('/api/devices/scripts/access').catch(() => access)]); };
+  // Who runs a script: every role with Run or more, for someone who sees roles; else their own level.
+  const runners = (s) => (s.roles ? R.listed(['Administrator', ...s.roles.filter((r) => r.level >= 1).map((r) => r.name)]) : `Your roles: ${LEVELS()[s.level]}`);
   const scriptsGrid = () => (scriptsG ||= R.grid({
-    el: $('dv-scripts'), key: 'scripts',
+    el: $('dv-scripts'), key: 'scripts', group: { on: true, keys: ['cat'] },
     cols: [
-      { key: 'name', label: 'Name', w: 240, fixed: true, get: (s) => s.name, cell: (s) => `<b>${esc(s.name)}</b>` },
+      { key: 'name', label: 'Name', w: 240, fixed: true, get: (s) => s.name,
+        cell: (s) => `<b class="ell">${esc(s.name)}</b>${s.also?.length ? `<i class="sc-also">Also in ${esc(R.listed(s.also))}</i>` : ''}` },
+      { key: 'cat', label: 'Category', w: 170, on: true, get: (s) => s.cat || '', group: { key: (s) => s.cat || '', rank: (s) => catNames().indexOf(s.cat) } },
+      { key: 'runs', label: 'Who may run it', w: 230, on: true, get: (s) => runners(s),
+        cell: (s) => `<span class="ell">${esc(runners(s))}</span>${s.own ? '<i class="sc-own">Its own</i>' : ''}` },
       { key: 'language', label: 'Language', w: 100, on: true, get: (s) => LANG[s.language] },
       { key: 'about', label: 'Description', w: 280, on: true, get: (s) => s.about || '', cell: (s) => `<span class="ell muted">${esc(s.about || '')}</span>` },
       { key: 'changed', label: 'Modified', w: 150, on: true, get: (s) => ms(s.changed), text: (s) => s.changed || '', cell: (s) => `<span class="muted">${esc(when(s.changed))}</span>` },
@@ -163,16 +176,16 @@
   // The lists that live under Automation: Scripts, Jobs › Run history and Workflows › For computers. Their pages read them here and redraw when one changes.
   const changed = (key) => document.dispatchEvent(new CustomEvent('rabbidlab:devlist', { detail: key }));
   D.home = {
-    scripts: { grid: scriptsGrid, rows: () => scripts || [], can: () => canScripts() || has('seats.workflows'), noun: 'scripts',
-      load: async () => { scripts = await get('/api/devices/scripts'); },
-      empty: () => (!scripts ? 'Could not load the list.' : has('seats.scripts.edit') ? 'No scripts yet. Select New script to add one.' : 'No scripts yet.'),
+    scripts: { grid: scriptsGrid, rows: () => scripts || [], shown: scriptRows, adds: () => (access?.categories || []).some((c) => c.mine >= 3), can: () => canScripts() || has('seats.workflows'), noun: 'scripts',
+      load: loadScripts,
+      empty: () => (!scripts ? 'Could not load the list.' : (access?.categories || []).some((c) => c.mine >= 3) ? 'No scripts yet. Select New script to add one.' : 'No scripts yet.'),
       add: () => openScriptEdit(null) },
     history: { grid: jobsGrid, rows: () => jobs || [], can: canJobs, noun: 'runs', running: () => (jobs || []).filter(open).length,
       load: async () => { jobs = await get('/api/devices/jobs'); },
       empty: () => (jobs ? 'Nothing has run on a computer yet.' : 'Could not load the list.') },
     flows: { grid: flowsGrid, rows: () => flows || [], can: () => has('seats.workflows'), noun: 'workflows',
       // A workflow's steps are shown by their script's name, or their app's.
-      load: async () => { [flows, scripts] = await Promise.all([get('/api/devices/workflows'), get('/api/devices/scripts'), D.loadApps?.()?.catch(() => {})]); },
+      load: async () => { [flows] = await Promise.all([get('/api/devices/workflows'), loadScripts(), D.loadApps?.()?.catch(() => {})]); },
       empty: () => (flows ? 'No workflows for computers yet. Select New workflow to make one.' : 'Could not load the list.'),
       add: () => openFlowEdit(null) },
   };
@@ -630,7 +643,7 @@
     }
     if (kind === 'script') {
       try {
-        scripts = await get('/api/devices/scripts');
+        await loadScripts();
       } catch (e) {
         oops(e);
         return;
@@ -695,7 +708,7 @@
     R.doing($('run-save-go'), 'Saving');
     try {
       const made = await confirmed(() => send('/api/devices/scripts', { name, language: run.lang, text: $('run-text').value, minutes: 10 }));
-      scripts = await get('/api/devices/scripts');
+      await loadScripts();
       fillScripts(made.id);
       $('run-save-form').hidden = true;
       $('run-save').hidden = false;
@@ -877,14 +890,87 @@
 
   // --- A script: in the side panel, and the window that writes one ---------------------------------------------
   let shown = null; // the script or workflow open in the side panel
+  // A box that opens a list, as the role editor's levels are.
+  const box = (attr, said, why = '') => `<button type="button" class="pp-lv sc-box" ${attr} aria-haspopup="menu" aria-expanded="false"${why ? ` disabled data-tip="${esc(why)}"` : ''}>`
+    + `<span class="ell">${esc(said)}</span>${svg('chevron-down')}</button>`;
+  const gives = (s) => `${R.listed(s.categories)} ${s.categories.length > 1 ? 'give' : 'gives'}`;
+  const sameAs = (s) => (s.categories.length > 1 ? `Same as its categories, ${R.listed(s.categories)}` : `Same as its category, ${s.categories[0]}`);
+  // Who may run it: for someone who sees roles, each role's level; one who changes roles also picks its categories' levels or its own, and sets each role's own.
+  const whoRuns = (s) => {
+    if (!s.roles) return `<p class="dw-how">${esc(`Your roles: ${LEVELS()[s.level]}.`)}</p>`;
+    const manage = s.roles.some((r) => r.manage);
+    const line = (r) => `<div class="pp-gl"><span class="pp-two"><b>${esc(r.name)}</b><small>${esc(r.fixed ? 'Always everything' : `${gives(s)} it ${LEVELS()[r.categories].toLowerCase()}`)}</small></span>`
+      + (r.manage ? box(`data-sc-rlv="${esc(r.id)}"`, LEVELS()[r.level]) : `<span class="sc-said">${esc(LEVELS()[r.level])}</span>`) + '</div>';
+    return (manage ? `<div class="sc-set">${box('data-sc-mode', s.own ? 'Its own' : sameAs(s))}</div>` : '')
+      + (s.own ? `<div class="pp-access">${[{ name: 'Administrator', fixed: true, level: 4 }, ...s.roles].map(line).join('')}</div><p class="dw-how">These levels are its own: a change to ${esc(R.listed(s.categories))} does not change them.</p>`
+        : `<p class="dw-how">${esc(`${runners(s)}, as ${gives(s)} them.`)}</p>`);
+  };
+  // After a change to a script: the list and its panel again, and who runs it now said.
+  const afterScript = async (s, bold, more = '') => {
+    await loadScripts();
+    changed('scripts');
+    const now = scriptOf(s.id);
+    if (now && panel.is('devices')) openScript(now);
+    toast(bold, more || (now ? `Who may run it: ${runners(now)}.` : 'Your roles no longer run it.'));
+  };
+  const scriptDo = async (act, s, bold, more) => {
+    try {
+      await confirmed(act);
+      await afterScript(s, bold, more);
+    } catch (e) {
+      if (!e.cancelled) oops(e);
+    }
+  };
+  const moveTo = (s, categories) => scriptDo(() => send(`/api/devices/scripts/${s.id}/categories`, { categories }), s, `${s.name} is in ${R.listed(categories)}.`);
+  const setOwn = (s, own) => scriptDo(() => send(`/api/devices/scripts/${s.id}/own`, { own }), s, own ? `${s.name} has its own levels now.` : `${s.name} follows ${R.listed(s.categories)} again.`,
+    own ? `Every role starts with what ${gives(s)} it.` : '');
+  const setLevel = (s, r, level) => scriptDo(() => send(`/api/devices/scripts/${s.id}/level`, { role: r.id, level }), s, `${r.name}: ${LEVELS()[level]} for ${s.name}.`);
+  // New category: a name. Every role has its level for every category in it until one is set apart; done(name) puts the script it was asked from in it.
+  let catDlg = null;
+  const newCategory = (done) => {
+    if (!catDlg) {
+      catDlg = document.createElement('dialog');
+      catDlg.className = 'dialog grp-new-dialog';
+      catDlg.setAttribute('aria-labelledby', 'scn-title');
+      catDlg.innerHTML = '<h2 id="scn-title">New category</h2><p class="dialog-lead">Every role has its level for every category in it, until the category is set apart in the role.</p>'
+        + '<div class="form"><label for="scn-name">Name</label><input id="scn-name" maxlength="40" autocomplete="off" placeholder="Printers, Onboarding, Lab"></div>'
+        + '<p class="hint problem" id="scn-problem" role="alert" hidden></p><div class="dialog-foot"><button type="button" id="scn-cancel">Cancel</button><button type="button" class="primary" id="scn-go">Create category</button></div>';
+      (document.querySelector('dialog:modal') || document.body).append(catDlg);
+      $('scn-cancel').addEventListener('click', () => catDlg.close());
+      $('scn-name').addEventListener('input', () => { $('scn-go').disabled = !$('scn-name').value.trim(); });
+    }
+    $('scn-name').value = '';
+    $('scn-go').disabled = true;
+    say('scn-problem', '');
+    $('scn-go').onclick = async () => {
+      R.doing($('scn-go'), 'Saving');
+      try {
+        const name = $('scn-name').value.trim();
+        await send('/api/devices/scripts/categories', { name });
+        catDlg.close();
+        await loadScripts();
+        done(name);
+      } catch (e) {
+        say('scn-problem', e.message);
+      }
+      R.doing($('scn-go'));
+    };
+    catDlg.showModal();
+    $('scn-name').focus();
+  };
   const openScript = (s) => {
     shown = s;
+    const lv = s.level || 0;
+    const where = s.own ? `It is listed under ${R.listed(s.categories)}. Its own levels decide who runs it.`
+      : s.categories.length > 1 ? `A role needs access to ${s.categories.length === 2 ? 'both' : 'all of'} ${R.listed(s.categories)} to run it.` : `Roles with access to ${s.categories[0]} can run it.`;
     panel.body.innerHTML = head('code', s.name, esc(`${LANG[s.language]} · time limit ${s.minutes} minutes`))
-      + `<div class="dw-bar">${R.editButton('data-sc-edit', !has('seats.scripts.edit') ? 'Your role cannot edit scripts' : s.builtIn ? 'Built-in scripts cannot be edited. Duplicate it to make an editable copy.' : '')}`
-      + `${has('seats.scripts.run') ? qa('data-sc-run', 'right', 'Run…') : ''}${has('seats.scripts.edit') ? qa('data-sc-copy', 'copy', 'Duplicate') + (s.builtIn ? '' : qa('data-sc-del', 'trash', 'Delete')) : ''}</div>`
+      + `<div class="dw-bar">${R.editButton('data-sc-edit', s.builtIn ? 'Built-in scripts cannot be edited. Duplicate it to make an editable copy.' : lv < 3 ? 'Your roles cannot edit this script' : '')}`
+      + `${qa('data-sc-run', 'right', 'Run…')}${lv >= 2 && D.home.scripts.adds() ? qa('data-sc-copy', 'copy', 'Duplicate') : ''}${lv >= 4 && !s.builtIn ? qa('data-sc-del', 'trash', 'Delete') : ''}</div>`
       + (s.builtIn ? `<p class="dw-how">Built into ${esc(R.app())}. Duplicate it to make an editable copy.</p>` : '')
       + (s.about ? section('About', `<p class="dw-how">${esc(s.about)}</p>`) : '')
-      + section('Script', `<pre class="code-box">${esc(s.text)}</pre>`)
+      + section(s.categories.length > 1 ? 'Categories' : 'Category', `<div class="sc-set">${box('data-sc-cats', s.categories.join(' · '), lv < 3 ? 'Your roles cannot move this script' : '')}</div><p class="dw-how">${esc(where)}</p>`)
+      + section('Who may run it', whoRuns(s))
+      + section('Script', s.text != null ? `<pre class="code-box">${esc(s.text)}</pre>` : '<p class="dw-how">Your roles run this script without seeing what is in it.</p>')
       + (s.workflows.length ? section(`Used by workflows <small>${s.workflows.length}</small>`, `<div class="dw-list">${s.workflows.map((w) => `<div class="mrow"><span class="pic small">${svg('org')}</span><div class="two"><b>${esc(w)}</b></div></div>`).join('')}</div>`) : '')
       + section('Modified', facts([['When', when(s.changed)], s.by && ['By', s.by]]));
     panel.open('devices', `script:${s.id}`);
@@ -892,18 +978,22 @@
   };
   // A new script can start from a built-in one (BuiltInScripts.cs): things people run on computers all the time.
   const builtIns = () => (scripts || []).filter((s) => s.builtIn);
-  let editing = { id: null, lang: 'powershell' };
+  let editing = { id: null, lang: 'powershell', cats: [] };
+  // The categories it goes in: one or more, each a toggle; only where their roles edit scripts can one be put in or taken out.
+  const drawCats = () => { $('sc-cats').innerHTML = (access?.add ? '<button type="button" data-cat-new>New category…</button>' : '') + catNames().map((c) => `<button type="button" data-cat="${esc(c)}" aria-pressed="${editing.cats.includes(c)}"${editsIn(c) ? '' : ' disabled data-tip="Your roles cannot add scripts here"'}>${esc(c)}</button>`).join(''); };
   $('sc-min').innerHTML = `${R.stepper('id="sc-minutes" min="1" max="240" value="10" aria-label="Minutes"')}<span>minutes</span>`;
   const openScriptEdit = async (s, copy = false) => {
     if (!scripts) {
       try {
-        scripts = await get('/api/devices/scripts');
+        await loadScripts();
       } catch (e) {
         oops(e);
         return;
       }
     }
-    editing = { id: s && !copy ? s.id : null, lang: s?.language || 'powershell' };
+    const mine = (s?.categories || []).filter(editsIn);
+    editing = { id: s && !copy ? s.id : null, lang: s?.language || 'powershell', cats: s && !copy ? [...s.categories] : mine.length ? mine : catNames().filter(editsIn).slice(0, 1) };
+    drawCats();
     $('sc-title').textContent = editing.id ? 'Edit script' : 'New script';
     $('sc-name').value = s ? (copy ? `${s.name} (copy)`.slice(0, 80) : s.name) : '';
     $('sc-about').value = s?.about || '';
@@ -922,6 +1012,17 @@
     editing.lang = b.dataset.lang;
     pressed($('sc-lang'), 'lang', editing.lang);
   });
+  $('sc-cats').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    if (b.hasAttribute('data-cat-new')) {
+      newCategory((name) => { editing.cats = catNames().filter((x) => x === name || editing.cats.includes(x)); drawCats(); });
+      return;
+    }
+    const c = b.dataset.cat;
+    editing.cats = editing.cats.includes(c) ? editing.cats.filter((x) => x !== c) : catNames().filter((x) => x === c || editing.cats.includes(x));
+    drawCats();
+  });
   $('sc-start').addEventListener('change', () => {
     const x = builtIns().find((s) => s.id === $('sc-start').value);
     if (!x) return;
@@ -938,12 +1039,12 @@
   }
   $('sc-cancel').addEventListener('click', () => $('script-dialog').close());
   $('sc-save').addEventListener('click', async () => {
-    const form = { id: editing.id, name: $('sc-name').value, about: $('sc-about').value, language: editing.lang, text: $('sc-text').value, minutes: Number($('sc-minutes').value) || 10 };
+    const form = { id: editing.id, name: $('sc-name').value, about: $('sc-about').value, language: editing.lang, text: $('sc-text').value, minutes: Number($('sc-minutes').value) || 10, categories: editing.cats };
     R.doing($('sc-save'), 'Saving');
     try {
       const made = await confirmed(() => send('/api/devices/scripts', form));
       $('script-dialog').close();
-      scripts = await get('/api/devices/scripts');
+      await loadScripts();
       changed('scripts');
       toast(editing.id ? 'Script saved.' : 'Script created.', form.name.trim());
       if (panel.is('devices') && scriptOf(made.id)) openScript(scriptOf(made.id));
@@ -1005,7 +1106,7 @@
   };
   const openFlowEdit = async (w) => {
     try {
-      [scripts] = await Promise.all([get('/api/devices/scripts'), D.loadApps?.()?.catch(() => {})]);
+      await Promise.all([loadScripts(), D.loadApps?.()?.catch(() => {})]);
     } catch (e) {
       oops(e);
       return;
@@ -1144,7 +1245,24 @@
         await openJob(job.id);
         if (historyShown()) { await D.home.history.load(); changed('history'); }
       } else if (on('data-sc-run')) openRun('script', ticked().length ? ticked() : D.computers().filter((c) => c.approved), shown.id);
-      else if (on('data-sc-edit')) openScriptEdit(shown);
+      else if (on('data-sc-cats')) {
+        // Its categories: a list you tick. The last one left can't be taken away, and only where their roles edit scripts can one be put in or taken out.
+        const s = shown;
+        R.actions.open(on('data-sc-cats'), { items: [...(access?.add ? [{ act: '+new', label: 'New category…' }, '-'] : []),
+          ...catNames().map((c) => ({ act: c, label: c, on: s.categories.includes(c), hint: editsIn(c) ? '' : 'Not your roles\'', disabled: !editsIn(c) || (s.categories.length === 1 && s.categories[0] === c) }))],
+        pick: (act) => (act === '+new' ? newCategory((name) => moveTo(s, [...s.categories, name]))
+          : moveTo(s, s.categories.includes(act) ? s.categories.filter((x) => x !== act) : catNames().filter((x) => x === act || s.categories.includes(x)))) });
+      } else if (on('data-sc-mode')) {
+        const s = shown;
+        R.actions.open(on('data-sc-mode'), { items: [{ act: 'cat', label: sameAs(s), hint: s.own ? '' : 'Now', disabled: !s.own }, { act: 'own', label: 'Its own', hint: s.own ? 'Now' : 'A level for each role', disabled: s.own }],
+          pick: (act) => setOwn(s, act === 'own') });
+      } else if (on('data-sc-rlv')) {
+        // A role's own level for it: up to their own.
+        const s = shown;
+        const r = s.roles.find((x) => x.id === on('data-sc-rlv').dataset.scRlv);
+        R.actions.open(on('data-sc-rlv'), { items: LEVELS().map((l, n) => ({ act: String(n), label: l, hint: n === r.level ? 'Now' : n > s.level ? 'Above your own' : '', disabled: n === r.level || n > s.level })),
+          pick: (act) => setLevel(s, r, Number(act)) });
+      } else if (on('data-sc-edit')) openScriptEdit(shown);
       else if (on('data-sc-copy')) openScriptEdit(shown, true);
       else if (on('data-sc-del')) {
         const s = shown;
@@ -1152,7 +1270,7 @@
           try {
             await confirmed(() => send(`/api/devices/scripts/${s.id}/delete`));
             panel.close();
-            scripts = await get('/api/devices/scripts');
+            await loadScripts();
             changed('scripts');
             toast('Script deleted.', s.name);
           } catch (err) {
