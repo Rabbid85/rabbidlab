@@ -7,8 +7,10 @@ using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security;
 using System.ServiceProcess;
+using System.Text;
 using Microsoft.Win32;
 
 namespace RabbidLab.Setup
@@ -87,24 +89,17 @@ namespace RabbidLab.Setup
         private static string Unlocked(string why) =>
             $"Setup could not uninstall the Rabbid Lab client from this computer ({why}). Its uninstall lock was removed. Uninstall the client from Settings > Apps > Installed apps.";
 
+        // The client's product code, found by its upgrade code (Package.wxs), whatever its entry in Installed apps is named (Contoso Client).
         private static string Product()
         {
-            using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
-            using (var list = machine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"))
-            {
-                foreach (var name in list?.GetSubKeyNames() ?? new string[0])
-                {
-                    using (var entry = list.OpenSubKey(name))
-                    {
-                        if (name.StartsWith("{", StringComparison.Ordinal) && entry?.GetValue("DisplayName") as string == "Rabbid Lab Client" && entry.GetValue("WindowsInstaller") is int msi && msi == 1)
-                        {
-                            return name;
-                        }
-                    }
-                }
-            }
-            return null;
+            var code = new StringBuilder(39);
+            return MsiEnumRelatedProducts(UpgradeCode, 0, 0, code) == 0 ? code.ToString() : null;
         }
+
+        private const string UpgradeCode = "{C344F3AC-01E7-4D01-AB7E-C0BB0DF38689}";
+
+        [DllImport("msi.dll", CharSet = CharSet.Unicode)]
+        private static extern uint MsiEnumRelatedProducts(string upgradeCode, uint reserved, uint index, StringBuilder productCode);
 
         // Group Policy first, as the client reads it.
         private static string Server()

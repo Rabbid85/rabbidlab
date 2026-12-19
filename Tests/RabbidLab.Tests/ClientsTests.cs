@@ -67,6 +67,26 @@ public sealed class ClientsTests : IDisposable
         Assert.True(listed.GetProperty("online").GetBoolean());
     }
 
+    [Fact]
+    public async Task The_name_on_peoples_computers_names_the_client_and_its_entries_in_Installed_apps()
+    {
+        var settings = app.Services.GetRequiredService<SettingsStore>();
+        var (id, secret, _) = await Join();
+        static string? Entry(JsonElement lab) => lab.TryGetProperty("entry", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+
+        settings.Change(s => s.LabName = "Wiles Lab");
+        var labOnly = (await Json(await CheckIn(id, secret))).GetProperty("lab");
+        settings.Change(s => s.ClientName = "Contoso");
+        var named = (await Json(await CheckIn(id, secret))).GetProperty("lab");
+
+        Assert.Equal("Wiles Lab", labOnly.GetProperty("name").GetString());
+        Assert.Null(Entry(labOnly)); // the client keeps Rabbid Lab Client
+        Assert.Equal("Contoso", named.GetProperty("name").GetString());
+        Assert.Equal("Contoso Client", Entry(named));
+        Assert.Equal($"Contoso Server ({Product.Name})", InstallEntry.Server("Contoso"));
+        Assert.Equal($"{Product.Name} Server", InstallEntry.Server(null));
+    }
+
     /// <summary>Someone signed in with one role of their own, with these permissions, who has just confirmed who they are.</summary>
     private async Task<HttpClient> With(HttpClient admin, string name, params string[] permissions)
     {

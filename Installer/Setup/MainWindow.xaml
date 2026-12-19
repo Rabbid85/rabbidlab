@@ -214,6 +214,24 @@
       </ScrollViewer>
 
       <!-- Installation options: folder and shortcuts -->
+      <!-- Name this install: what people see on their computers and in Installed apps. New installs only; later in the console's Settings > Appearance. -->
+      <ScrollViewer x:Name="NamePage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="0,0,4,4">
+        <TextBlock Style="{StaticResource H1}" Text="Name this install" />
+        <TextBlock Style="{StaticResource Lead}" Text="What people see on their computers: the client's menu and window, and its entry in Installed apps. The console keeps the name Rabbid Lab." />
+        <TextBlock Style="{StaticResource Label}" Text="Name on people's computers (optional)" />
+        <TextBox x:Name="InstallNameBox" Style="{StaticResource ClearableBox}" Tag="For example, the company's name" MaxLength="40" TextChanged="InstallName_Changed" />
+        <TextBlock x:Name="InstallNameHint" Style="{StaticResource Hint}" Margin="0,8,0,14" TextWrapping="Wrap" />
+        <Border Style="{StaticResource Panel}" Padding="16,10" Margin="0,0,0,14">
+          <StackPanel>
+            <TextBlock Text="Where it shows" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,0,6" />
+            <StackPanel x:Name="WhereList" />
+          </StackPanel>
+        </Border>
+        <TextBlock Style="{StaticResource Hint}" Margin="0" TextWrapping="Wrap" Text="It can be changed later in the console, in Settings &gt; Appearance. Every computer's client follows at its next check-in." />
+      </StackPanel>
+      </ScrollViewer>
+
       <ScrollViewer x:Name="OptionsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="0,0,4,4">
         <TextBlock Style="{StaticResource H1}" Text="Installation options" />

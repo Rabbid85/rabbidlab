@@ -368,6 +368,9 @@ DeviceGroups.FromTiers(app.Services);
 // Device policies (1.1.540): the first time, the two starting policies are made as the lab-wide settings were (the uninstall lock, Ask IT for help and its pictures, the time before a quiet computer is alerted on).
 DevicePolicies.FromSettings(app.Services);
 
+// The name Setup was given for people's computers goes into the settings, and this server's entry in Installed apps follows it (InstallEntry).
+InstallEntry.Start(app.Services.GetRequiredService<SettingsStore>());
+
 // The certificates for added console addresses, checked now and once a day (ConsoleNames.RenewDaily).
 app.Services.GetRequiredService<ConsoleNames>().RenewDaily(app.Logger);
 

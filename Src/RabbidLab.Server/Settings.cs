@@ -20,6 +20,9 @@ public sealed class ConsoleSettings
     public string? LabIcon { get; set; }
     public string? Accent { get; set; } = "#5900FF";
 
+    /// <summary>The name on people's computers: the client's menu and window, "Contoso Client" and "Contoso Server (Rabbid Lab)" in Installed apps. Null = the lab's name and Rabbid Lab's own entries.</summary>
+    public string? ClientName { get; set; }
+
     /// <summary>The line under the name, with tags such as {username} filled in by the page. Null: "Lab console".</summary>
     public string? LabTagline { get; set; }
 

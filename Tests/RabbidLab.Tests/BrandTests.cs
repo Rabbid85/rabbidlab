@@ -28,6 +28,22 @@ public sealed class BrandTests
         Assert.Null(s.Accent);
     }
 
+    [Fact]
+    public void The_name_on_peoples_computers_is_saved_apart_from_the_lab_name_and_an_empty_one_clears()
+    {
+        var s = new ConsoleSettings { LabName = "Wiles Lab" };
+
+        Assert.Null(Brand.Problem(new BrandForm(null, null, null, ClientName: "  Contoso  ")));
+        Brand.Apply(s, new BrandForm(null, null, null, ClientName: "  Contoso  "));
+        var set = (s.LabName, s.ClientName, JsonSerializer.SerializeToElement(Brand.Read(s)).GetProperty("clientName").GetString());
+        Brand.Apply(s, new BrandForm(null, null, null, ClientName: ""));
+
+        Assert.Equal(("Wiles Lab", "Contoso", "Contoso"), set);
+        Assert.Null(s.ClientName);
+        Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, ClientName: "A name far too long for every computer in the place")));
+        Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, ClientName: "Two\nlines")));
+    }
+
     [Theory]
     [InlineData("A name far too long for the top bar of anyone's lab", null, null)]
     [InlineData("Two\nlines", null, null)]

@@ -22,11 +22,12 @@ internal sealed class Act
     [DataMember(Name = "at")] public DateTime At { get; set; }
 }
 
-/// <summary>The lab's own look, from the server (Settings, Appearance): its name, accent, and its icon's hash.</summary>
+/// <summary>The lab's own look, from the server (Settings, Appearance): its name on people's computers, the client's entry in Installed apps, accent, and its icon's hash.</summary>
 [DataContract]
 internal sealed class LabLook
 {
     [DataMember(Name = "name")] public string? Name { get; set; }
+    [DataMember(Name = "entry")] public string? Entry { get; set; }
     [DataMember(Name = "accent")] public string? Accent { get; set; }
     [DataMember(Name = "icon")] public string? Icon { get; set; }
 }

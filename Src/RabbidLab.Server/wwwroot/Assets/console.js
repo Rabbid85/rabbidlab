@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.551', [
+    'Setup has a new step, Name this install, for the name people see on their computers. It suggests the name of the domain. With Contoso, Installed apps lists the client as Contoso Client on every computer and the server as Contoso Server (Rabbid Lab).',
+    'The client menu and window show the name too, and the console keeps its own. Change it later in Settings, Appearance. Computers follow at their next check-in.']],
   ['1.1.550', [
     'Windows, the opening screen and the update window are now Tinted glass: the colour of the theme at 80%, a stronger blur, and an edge in the accent colour. They no longer follow the sign-in card, which stays Black glass.',
     'Tinted glass is also a choice for the whole app, each part, toasts and the sign-in card, in Settings, Appearance and Brand. To have windows follow the sign-in card again, choose Same as the sign-in card.']],
@@ -1798,6 +1801,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.551': ['2026-12-19', 'feature', 'Name this install: your name on every computer', 'installname.jpg'],
   '1.1.550': ['2026-12-17', 'update', 'Windows are made of Tinted glass'],
   '1.1.549': ['2026-12-17', 'feature', 'Workflows have drafts and Publish', 'flowdraft.jpg'],
   '1.1.548': ['2026-12-17', 'update', 'Panic mode removed'],
@@ -2763,6 +2767,8 @@ const RELEASE_INFO = {
     if (brand.icon) $('brand-img').src = brand.icon;
     // Settings, Appearance.
     if (document.activeElement !== $('br-name')) $('br-name').value = brand.name || '';
+    if (document.activeElement !== $('br-client')) $('br-client').value = brand.clientName || '';
+    $('br-client').placeholder = brand.name || 'Rabbid Lab'; // blank: computers show the lab name
     if (document.activeElement !== $('br-tag')) $('br-tag').value = brand.tagline || '';
     $('br-icon').innerHTML = brand.icon ? '<img alt="">' : document.querySelector('.brand svg.mark').outerHTML.replace(' gone', '');
     if (brand.icon) $('br-icon').querySelector('img').src = brand.icon;
@@ -2772,11 +2778,13 @@ const RELEASE_INFO = {
       + `<label class="ds-sw custom${may ? '' : ' off'}" title="Custom colour" aria-pressed="${at === -1}"><input type="color" id="br-custom" value="${Brand.shades(brand.accent)[1] || Brand.SWATCHES[0][2]}"${may ? '' : ' disabled'}></label>`;
     paint($('br-swatches'));
     $('br-name').disabled = !may;
+    $('br-client').disabled = !may;
     $('br-tag').disabled = !may;
     document.querySelectorAll('.br-tag').forEach((b) => { b.disabled = !may; });
     document.querySelectorAll('.br-edit').forEach((b) => b.classList.toggle('cant', !may));
     // Each Reset puts Rabbid Lab's own back, and has nothing to do while that's what there is.
     $('br-name-reset').disabled = !brand.name;
+    $('br-client-reset').disabled = !brand.clientName;
     $('br-tag-reset').disabled = !brand.tagline;
     $('br-reset').disabled = !brand.icon;
     $('br-accent-reset').disabled = !brand.accent;
@@ -2827,6 +2835,12 @@ const RELEASE_INFO = {
   };
   $('br-name').addEventListener('change', () => saveBrand({ name: $('br-name').value }));
   $('br-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('br-name').blur(); });
+  $('br-client').addEventListener('change', () => saveBrand({ clientName: $('br-client').value }));
+  $('br-client').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('br-client').blur(); });
+  $('br-client-reset').addEventListener('click', () => {
+    $('br-client').value = '';
+    saveBrand({ clientName: '' });
+  });
   $('br-tag').addEventListener('change', () => saveBrand({ tagline: $('br-tag').value }));
   $('br-tag').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('br-tag').blur(); });
   // A tag is inserted where the cursor last was (the end, before any typing) and saved at once so the top bar shows it.

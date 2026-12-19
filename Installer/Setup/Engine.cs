@@ -124,7 +124,7 @@ namespace RabbidLab.Setup
             throw new InvalidOperationException("This is a preview build of Setup. It displays the setup pages only and does not install Rabbid Lab.");
 #else
             // A new installation only: an update repairs the folder it's already in, whatever is missing from it.
-            if (c.InstalledVersion == null && FolderProblem(c.InstallDir) is string problem)
+            if (c.InstalledVersion == null && (FolderProblem(c.InstallDir) ?? Choices.InstallNameProblem(c.InstallName)) is string problem)
             {
                 throw new InvalidOperationException(problem);
             }
@@ -1186,9 +1186,11 @@ namespace RabbidLab.Setup
         private void Register(Choices c)
         {
             var setup = Path.Combine(c.InstallDir, "Setup", "RabbidLab-Setup.exe");
+            // A new install with a name on people's computers is "Contoso Server (Rabbid Lab)", beside Contoso Client; an update keeps the name the console last gave it.
+            var named = c.InstalledVersion == null && c.InstallName.Trim().Length > 0;
             using (var key = Registry.LocalMachine.CreateSubKey(Choices.UninstallKey))
             {
-                key.SetValue("DisplayName", $"{Edition.Name} Server"); // beside Rabbid Lab Client in Settings > Apps
+                key.SetValue("DisplayName", named ? $"{c.InstallName.Trim()} Server ({Edition.Name})" : key.GetValue("DisplayName") as string ?? $"{Edition.Name} Server");
                 key.SetValue("DisplayVersion", Version);
                 key.SetValue("Publisher", "Rabbid");
                 key.SetValue("DisplayIcon", IconFile(c.InstallDir));
@@ -1220,6 +1222,10 @@ namespace RabbidLab.Setup
                 }
                 key.SetValue("CertificateSubject", c.CertificateSubject);
                 key.SetValue("ExtraName", c.ExtraName);
+                if (named)
+                {
+                    key.SetValue("InstallName", c.InstallName.Trim()); // the console takes it into its settings at its first start (InstallEntry.Start)
+                }
                 key.SetValue("StartMenu", c.StartMenu ? 1 : 0, RegistryValueKind.DWord);
                 key.SetValue("Desktop", c.Desktop ? 1 : 0, RegistryValueKind.DWord);
             }

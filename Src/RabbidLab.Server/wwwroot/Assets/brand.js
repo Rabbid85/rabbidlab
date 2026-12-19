@@ -83,7 +83,7 @@
     window.RabbidLabStyle?.set('signin', now.style || SIGNIN.style, now.glass || SIGNIN.glass);
   };
   const apply = (brand) => {
-    now = { name: brand?.name || null, icon: brand?.icon || null, accent: brand?.accent || null, tagline: brand?.tagline || null,
+    now = { name: brand?.name || null, clientName: brand?.clientName || null, icon: brand?.icon || null, accent: brand?.accent || null, tagline: brand?.tagline || null,
       background: brand?.background || null, card: brand?.card || SIGNIN.card, style: brand?.style || SIGNIN.style, glass: brand?.glass || SIGNIN.glass,
       size: brand?.size || SIGNIN.size, quote: brand?.quote || SIGNIN.quote, quoteKind: brand?.quoteKind || SIGNIN.quoteKind,
       quotes: Array.isArray(brand?.quotes) ? brand.quotes : [], look: brand?.look || null };

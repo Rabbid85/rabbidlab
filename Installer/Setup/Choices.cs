@@ -18,7 +18,7 @@ namespace RabbidLab.Setup
     ///   &lt;RabbidLab&gt;
     ///     &lt;Setup Quiet="yes" AcceptLicense="yes" /&gt;
     ///     &lt;Company Name="Home" /&gt;
-    ///     &lt;Install Folder="C:\Program Files\Rabbid Lab" StartMenu="yes" Desktop="no" /&gt;
+    ///     &lt;Install Name="Home" Folder="C:\Program Files\Rabbid Lab" StartMenu="yes" Desktop="no" /&gt;
     ///     &lt;Web Port="8420" Https="yes" Name="lab.home.lan" AddToDns="no" Firewall="yes" Redirect="yes" CertificateSubject="" /&gt;
     ///   &lt;/RabbidLab&gt;
     /// </summary>
@@ -27,6 +27,9 @@ namespace RabbidLab.Setup
         public const string ServiceName = Edition.Id;
         public const string SavedKey = @"SOFTWARE\Rabbid\" + Edition.Name;
         public const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\" + Edition.Id;
+
+        /// <summary>The name on people's computers: the client's menu and window, "Contoso Client" and "Contoso Server (Rabbid Lab)" in Installed apps. Blank: Rabbid Lab's own. New installs only; then Settings &gt; Appearance.</summary>
+        public string InstallName = "";
 
         public string InstallDir = Edition.ProgramDir;
         public int Port = Edition.DefaultPort;
@@ -100,6 +103,7 @@ namespace RabbidLab.Setup
                     case "name": c.ExtraName = value; break;
                     case "adddns": c.AddToDns = true; break;
                     case "dir": c.InstallDir = value; break;
+                    case "installname": c.InstallName = value.Trim(); break;
                     case "nostartmenu": c.StartMenu = false; break;
                     case "nodesktop": c.Desktop = false; break;
                     case "desktop": c.Desktop = true; break;
@@ -166,6 +170,7 @@ namespace RabbidLab.Setup
             var install = root.Element("Install");
             if (install != null)
             {
+                InstallName = install.Attribute("Name") != null ? Attr(install, "Name") : InstallName;
                 InstallDir = Attr(install, "Folder").Length > 0 ? Attr(install, "Folder") : InstallDir;
                 StartMenu = Attr(install, "StartMenu").Length > 0 ? IsYes(Attr(install, "StartMenu")) : StartMenu;
                 Desktop = Attr(install, "Desktop").Length > 0 ? IsYes(Attr(install, "Desktop")) : Desktop;
@@ -214,6 +219,20 @@ namespace RabbidLab.Setup
                 }
             }
         }
+
+        /// <summary>The name Setup suggests for people's computers: the domain's first part, such as Contoso from contoso.local. Blank outside a domain.</summary>
+        public static string SuggestedName
+        {
+            get
+            {
+                var first = Domain.Split('.')[0];
+                return first.Length == 0 ? "" : first.Length <= 4 ? first.ToUpperInvariant() : char.ToUpperInvariant(first[0]) + first.Substring(1);
+            }
+        }
+
+        /// <summary>Why the name on people's computers can't be used, or null: up to 40 characters on one line, as in the console (Brand.NameLength).</summary>
+        public static string InstallNameProblem(string name) =>
+            name.Trim().Length > 40 || name.Any(char.IsControl) ? "The name on people's computers can be up to 40 characters on one line." : null;
 
         /// <summary>This computer's IPv4 addresses on networks that are up, leaving out loopback and self-assigned ones.</summary>
         public static List<string> Addresses()

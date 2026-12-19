@@ -158,6 +158,7 @@
   <p>The client is a Windows service with a tray icon. It checks in every 5 minutes, and keeps a connection open in between so it shows online and jobs start at once. It reports the signed-in user, updates itself to the server's version, and makes the local account changes you request on a computer's Accounts tab in <a href="#seats">Devices</a>.</p>
   <ul>
     <li><b>Client window:</b> select the tray icon, or open <b>Rabbid Lab Client</b> from the Start menu. It shows the connection status, the server, the signed-in Windows user, both versions and the last check-in.</li>
+    <li><b>Its name:</b> set <b>Name on people's computers</b> in Setup, or later in <a href="#settings/appearance">Settings &gt; Appearance</a>. With Contoso, the tray menu and window say Contoso, Installed apps lists the client as Contoso Client on every computer and the server as Contoso Server (Rabbid Lab), and the console keeps its own name. Computers follow at their next check-in. The Start menu shortcut and the services keep the name Rabbid Lab Client.</li>
     <li><b>Tray icon:</b> shown as soon as the client is installed manually. After a silent install (Intune, Group Policy), it appears at the next sign-in.</li>
     <li><b>Not connected to a server?</b> The window has <b>Connect to a server</b>.</li>
     <li><b>Block account changes on specific computers:</b> in the Group Policy template, set <b>Allow account changes</b> to Disabled.</li>

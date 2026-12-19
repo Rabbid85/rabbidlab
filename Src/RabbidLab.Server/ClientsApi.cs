@@ -714,10 +714,11 @@ public static class ClientsApi
         });
     }
 
-    /// <summary>The lab's look for the client: name, accent and icon hash (null name or hash = Rabbid Lab's own).</summary>
+    /// <summary>The lab's look for the client: name (the name on people's computers, else the lab's), its Installed apps entry, accent and icon hash (null = Rabbid Lab's own).</summary>
     private static object Lab(ConsoleSettings s) => new
     {
-        name = string.IsNullOrWhiteSpace(s.LabName) ? null : s.LabName,
+        name = s.ClientName ?? (string.IsNullOrWhiteSpace(s.LabName) ? null : s.LabName),
+        entry = InstallEntry.Client(s.ClientName),
         accent = s.Accent,
         icon = string.IsNullOrEmpty(s.LabIcon) ? null : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(s.LabIcon)))[..16],
     };

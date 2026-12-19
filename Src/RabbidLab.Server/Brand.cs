@@ -6,7 +6,7 @@ namespace RabbidLab.Server;
 /// <summary>A change to the lab's look. Null leaves that part as it is; an empty string puts Rabbid Lab's own back.</summary>
 public sealed record BrandForm(string? Name, string? Icon, string? Accent, string? Tagline = null, string? Background = null,
     string? Card = null, string? Style = null, int? Glass = null, string? Size = null, string? Quote = null, string? QuoteKind = null,
-    IReadOnlyList<SignInQuote>? Quotes = null, JsonElement? Look = null);
+    IReadOnlyList<SignInQuote>? Quotes = null, JsonElement? Look = null, string? ClientName = null);
 
 /// <summary>One of the lab's own quotes for the sign-in card, and who said it (none: no name under it).</summary>
 public sealed record SignInQuote(string Text, string? By);
@@ -59,6 +59,7 @@ public static partial class Brand
     public static object Read(ConsoleSettings s) => new
     {
         name = s.LabName, icon = s.LabIcon, accent = s.Accent, tagline = s.LabTagline,
+        clientName = s.ClientName,
         // One picked before it left the list (such as Data rain or Ink) shows as Squares.
         background = Backgrounds.Contains(s.SignInBackground, StringComparer.Ordinal) ? s.SignInBackground : "squares",
         card = Pick(Cards, s.SignInCard, "whole"),
@@ -95,6 +96,10 @@ public static partial class Brand
         if (form.Name is { Length: > 0 } name && (name.Trim().Length > NameLength || name.Any(char.IsControl)))
         {
             return $"The name can be up to {NameLength} characters on one line.";
+        }
+        if (form.ClientName is { Length: > 0 } client && (client.Trim().Length > NameLength || client.Any(char.IsControl)))
+        {
+            return $"The name on people's computers can be up to {NameLength} characters on one line.";
         }
         if (form.Icon is { Length: > 0 } icon)
         {
@@ -188,6 +193,10 @@ public static partial class Brand
         {
             s.LabName = form.Name.Trim() is { Length: > 0 } n ? n : null;
         }
+        if (form.ClientName is not null)
+        {
+            s.ClientName = form.ClientName.Trim() is { Length: > 0 } c ? c : null;
+        }
         if (form.Icon is not null)
         {
             s.LabIcon = form.Icon.Length > 0 ? form.Icon : null;
@@ -255,10 +264,14 @@ public static partial class Brand
                 return Results.BadRequest(new { error = problem });
             }
             settings.Change(s => Apply(s, form));
+            if (form.ClientName is not null)
+            {
+                InstallEntry.Keep(settings.Current.ClientName);
+            }
             var what = new[] { form.Name is null ? null : "name", form.Icon is null ? null : "icon", form.Accent is null ? null : "accent colour", form.Tagline is null ? null : "tagline",
                 form.Background is null ? null : "sign-in background", form.Card is null ? null : "sign-in card", form.Style is null ? null : "sign-in card style",
                 form.Glass is null ? null : "sign-in glass opacity", form.Size is null ? null : "sign-in card size", form.Quote is null ? null : "sign-in quote",
-                form.QuoteKind is null ? null : "kind of quote", form.Quotes is null ? null : "own quotes", form.Look is null ? null : "default look" }.OfType<string>();
+                form.QuoteKind is null ? null : "kind of quote", form.Quotes is null ? null : "own quotes", form.Look is null ? null : "default look", form.ClientName is null ? null : "name on people's computers" }.OfType<string>();
             log.Record(context, "admin", "brand", $"Changed the lab's {string.Join(" and ", what)}");
             return Results.Ok(Read(settings.Current));
         });

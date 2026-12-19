@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.551 (2026-12-19)
+
+- Setup has a new step, Name this install, for the name people see on their computers. It suggests the name of the domain. With Contoso, Installed apps lists the client as Contoso Client on every computer and the server as Contoso Server (Rabbid Lab).
+- The client menu and window show the name too, and the console keeps its own. Change it later in Settings, Appearance. Computers follow at their next check-in.
+
 ## 1.1.550 (2026-12-17)
 
 - Windows, the opening screen and the update window are now Tinted glass: the colour of the theme at 80%, a stronger blur, and an edge in the accent colour. They no longer follow the sign-in card, which stays Black glass.

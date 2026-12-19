@@ -2,6 +2,8 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using Microsoft.Win32;
 
 namespace RabbidLab.Client;
@@ -131,25 +133,17 @@ internal static class Removal
         return until;
     }
 
-    /// <summary>The client's product code, from Windows' list of installed programs.</summary>
+    /// <summary>The client's product code, found by its upgrade code (Package.wxs), whatever its entry in Installed apps is named.</summary>
     public static string? ProductCode()
     {
-        using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-        using var list = machine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
-        if (list is null)
-        {
-            return null;
-        }
-        foreach (var name in list.GetSubKeyNames())
-        {
-            using var entry = list.OpenSubKey(name);
-            if (name.StartsWith("{", StringComparison.Ordinal) && entry?.GetValue("DisplayName") as string == "Rabbid Lab Client" && entry.GetValue("WindowsInstaller") is int msi && msi == 1)
-            {
-                return name;
-            }
-        }
-        return null;
+        var code = new StringBuilder(39);
+        return MsiEnumRelatedProducts(UpgradeCode, 0, 0, code) == 0 ? code.ToString() : null;
     }
+
+    private const string UpgradeCode = "{C344F3AC-01E7-4D01-AB7E-C0BB0DF38689}";
+
+    [DllImport("msi.dll", CharSet = CharSet.Unicode)]
+    private static extern uint MsiEnumRelatedProducts(string upgradeCode, uint reserved, uint index, StringBuilder productCode);
 
     /// <summary>Starts the uninstall: quiet when the server ordered it, with Windows prompts from the window. False if it couldn't start.</summary>
     public static bool Uninstall(bool quiet)

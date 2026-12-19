@@ -63,6 +63,7 @@ namespace RabbidLab.Setup
                     // New install: license, one page per choice, summary. Update: straight to the summary (license first only if it changed).
                     new Page { Key = "license", Step = "License agreement", Next = "Next", Element = LicensePage, Skip = () => licenseAccepted },
                     new Page { Key = "notice", Step = "Use at your own risk", Next = "Next", Element = NoticePage, Skip = () => noticeAccepted },
+                    new Page { Key = "name", Step = "Name this install", Next = "Next", Element = NamePage, Skip = () => Updating },
                     new Page { Key = "options", Step = "Installation options", Next = "Next", Element = OptionsPage, Skip = () => Updating },
                     new Page { Key = "address", Step = "Console address", Next = "Next", Element = AddressPage, Skip = () => Updating },
                     new Page { Key = "security", Step = "HTTPS certificate", Next = "Next", Element = SecurityPage, Skip = () => Updating },
@@ -135,6 +136,12 @@ namespace RabbidLab.Setup
             FillCertificates();
             (choices.Https ? (choices.CertificateSubject.Length > 0 ? OwnCertChoice : MakeCertChoice) : HttpChoice).IsChecked = true;
 
+
+            // Name on people's computers: the answer file's or /installname=, else the domain's
+            InstallNameBox.Text = choices.InstallName.Length > 0 ? choices.InstallName : Choices.SuggestedName;
+            InstallNameHint.Text = (InstallNameBox.Text.Length > 0 && InstallNameBox.Text == Choices.SuggestedName ? $"Taken from this computer's domain, {Choices.Domain}. Change it if people know it by another name. " : "")
+                + "Leave it blank to keep Rabbid Lab.";
+            ShowWhere();
 
             // Shortcuts
             FolderBox.Text = choices.InstallDir;
@@ -377,7 +384,7 @@ namespace RabbidLab.Setup
         {
             at = index;
             var page = pages[at];
-            foreach (var element in new FrameworkElement[] { LicensePage, NoticePage, WelcomePage, SettingsPage, AddressPage, SecurityPage, OptionsPage, WorkPage, DonePage, RemovePage })
+            foreach (var element in new FrameworkElement[] { LicensePage, NoticePage, NamePage, WelcomePage, SettingsPage, AddressPage, SecurityPage, OptionsPage, WorkPage, DonePage, RemovePage })
             {
                 element.Visibility = element == page.Element ? Visibility.Visible : Visibility.Collapsed;
             }
@@ -448,6 +455,10 @@ namespace RabbidLab.Setup
                 if (installed == null)
                 {
                     steps.Add(("Install", "Blue", "Program files", c.InstallDir));
+                }
+                if (installed == null && c.InstallName.Length > 0)
+                {
+                    steps.Add(("Name", "Blue", "Installed apps", $"{c.InstallName} Server ({Edition.Name}), {c.InstallName} Client"));
                 }
                 if (c.Https)
                 {
@@ -933,6 +944,13 @@ namespace RabbidLab.Setup
             {
                 case "welcome":
                     break;
+                case "name":
+                    problem = Choices.InstallNameProblem(InstallNameBox.Text);
+                    if (problem == null)
+                    {
+                        choices.InstallName = InstallNameBox.Text.Trim();
+                    }
+                    break;
                 case "address":
                     var name = TypedName;
                     if (!int.TryParse(PortBox.Text.Trim(), out var port) || port < 1 || port > 65535)
@@ -1321,6 +1339,35 @@ namespace RabbidLab.Setup
             FitHeight();
         }
 
+
+        /// <summary>The Name this install page's list, as typed: each place the name shows, and the console, which keeps Rabbid Lab.</summary>
+        private void ShowWhere()
+        {
+            if (WhereList == null)
+            {
+                return;
+            }
+            var name = InstallNameBox.Text.Trim();
+            var named = name.Length > 0;
+            WhereList.Children.Clear();
+            WhereList.Children.Add(WhereRow("Installed apps on people's computers", named ? $"{name} Client" : "Rabbid Lab Client"));
+            WhereList.Children.Add(WhereRow("Installed apps on this server", named ? $"{name} Server ({Edition.Name})" : $"{Edition.Name} Server"));
+            WhereList.Children.Add(WhereRow("The client's menu and window", named ? name : "Rabbid Lab"));
+            WhereList.Children.Add(WhereRow("The console", "Rabbid Lab"));
+            FitHeight();
+        }
+
+        private UIElement WhereRow(string place, string shown)
+        {
+            var line = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+            var label = new TextBlock { Text = place, FontSize = 12, Foreground = (Brush) FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+            DockPanel.SetDock(label, Dock.Right);
+            line.Children.Add(label);
+            line.Children.Add(new TextBlock { Text = shown, FontSize = 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis });
+            return line;
+        }
+
+        private void InstallName_Changed(object sender, TextChangedEventArgs e) => ShowWhere();
 
         /// <summary>An address on the Web address page: the address, and what it is (server name, IP address).</summary>
         private UIElement UrlRow(string url, string what)

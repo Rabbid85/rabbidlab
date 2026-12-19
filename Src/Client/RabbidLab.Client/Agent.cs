@@ -116,6 +116,7 @@ internal sealed class Agent
             // For the window: last check-in, the lab's look, Ask IT for help, and the lab icon when it changed (lab-icon.png, also used by the tray).
             Logbook.CheckedIn();
             Logbook.From(answer.Lab, answer.Help);
+            InstallEntry.Name(answer.Lab?.Entry);
             Watch.Follow(answer.Approved ? answer.Watch : null);
             NetBlock.Follow(answer.Approved ? answer.Block : null, answer.BlockWhy);
             await KeepIcon(api, me, answer.Lab, stop).ConfigureAwait(false);
