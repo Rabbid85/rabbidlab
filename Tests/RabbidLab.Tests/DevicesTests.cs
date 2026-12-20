@@ -584,6 +584,83 @@ public sealed class DevicesTests : IDisposable
     }
 
     [Fact]
+    public async Task An_MSI_package_on_a_share_is_checked_and_its_install_script_copies_runs_and_detects_it()
+    {
+        var admin = await Admin();
+        var (id, client) = await Computer();
+        const string code = "{0DC51760-4FB7-41F3-8967-D3DEC9D320EB}";
+        object Msi(string path, string? product = code) => new
+        {
+            name = "FortiClient VPN", type = "msi", path, version = "7.4.1", switches = "/qn /norestart TRANSFORMS=Company.mst",
+            detect = product is null ? null : new { type = "product", value = product }, files = new[] { @"\\FS01\Software\FortiClient\Company.mst" },
+            steps = new object[] { new { when = "before", type = "command", text = "taskkill /im FortiClient.exe /f" }, new { when = "after", type = "powershell", text = "Write-Output 'done'\nexit 0" } },
+        };
+        // The installer is a .msi on a share, and an MSI needs its product code.
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/apps", Msi(@"C:\Installers\FortiClientVPN.msi"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/apps", Msi(@"\\FS01\Software\FortiClient\FortiClientVPN.exe"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/apps", Msi(@"\\FS01\Software\FortiClient\FortiClientVPN.msi", "not-a-code"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/apps", new { name = "Bad", type = "msi", path = @"\\FS01\Software\a.msi", detect = new { type = "product", value = code }, switches = "/qn\r\ndel C:\\" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/apps", new { name = "Bad", type = "zip", path = @"\\FS01\Software\a.zip" })).StatusCode);
+
+        var forti = await Id(await admin.PostAsJsonAsync("/api/devices/apps", Msi(@"\\FS01\Software\FortiClient\FortiClientVPN.msi")));
+        var listed = App(await Apps(admin), forti);
+        Assert.Equal("msi", listed.GetProperty("type").GetString());
+        Assert.Equal($"msiexec /x {code} /qn", listed.GetProperty("uninstall").GetString()); // made from the product code
+        Assert.Equal("msiexec /i \"FortiClientVPN.msi\" /qn /norestart TRANSFORMS=Company.mst", listed.GetProperty("commandLine").GetString());
+        Assert.Equal(new[] { 0, 3010, 1641 }, listed.GetProperty("codes").EnumerateArray().Select(c => c.GetInt32()));
+
+        await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "install", apps = new[] { forti }, clients = new[] { id } }));
+        var step = Assert.Single(Assert.Single(await Take(client)).GetProperty("steps").EnumerateArray());
+        var text = step.GetProperty("text").GetString()!;
+        Assert.Equal(DeviceApps.UsualTimeLimit, step.GetProperty("minutes").GetInt32());
+        Assert.Contains(@"$source = '\\FS01\Software\FortiClient\FortiClientVPN.msi'", text);
+        Assert.Contains(@"$files = @('\\FS01\Software\FortiClient\Company.mst')", text);
+        Assert.Contains($"(Join-Path $root '{code}')", text); // detected by the product code under Uninstall
+        Assert.Contains("'taskkill /im FortiClient.exe /f'", text);
+        Assert.Contains("'msiexec /i \"FortiClientVPN.msi\" /qn /norestart TRANSFORMS=Company.mst'", text);
+        Assert.Contains("$codes = @(0, 3010, 1641)", text);
+        Assert.True(text.IndexOf("taskkill", StringComparison.Ordinal) < text.IndexOf("Installing $name", StringComparison.Ordinal));
+        Assert.True(text.IndexOf("step2.ps1", StringComparison.Ordinal) > text.IndexOf("Installing $name", StringComparison.Ordinal)); // the PowerShell step comes after
+
+        // Changing it to a winget package drops what only a package on a share has.
+        await Id(await admin.PostAsJsonAsync("/api/devices/apps", new { id = forti, name = "FortiClient VPN", type = "winget", winget = "Fortinet.FortiClientVPN" }));
+        listed = App(await Apps(admin), forti);
+        Assert.Equal(JsonValueKind.Null, listed.GetProperty("path").ValueKind);
+        Assert.Empty(listed.GetProperty("steps").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task An_EXE_or_script_package_needs_a_detection_rule_and_the_right_to_edit_scripts()
+    {
+        var admin = await Admin();
+        object Exe(object? detect) => new { name = "7-Zip 24.09", type = "exe", path = @"\\FS01\Software\7-Zip\7z2409-x64.exe", framework = "nsis", switches = "/S", detect, restart = "never" };
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/apps", Exe(null))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/apps", Exe(new { type = "file", value = "7z.exe" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/apps", Exe(new { type = "file", value = @"%ProgramFiles%\7-Zip\7z.exe", version = "24.x" }))).StatusCode);
+        var seven = await Id(await admin.PostAsJsonAsync("/api/devices/apps", Exe(new { type = "file", value = @"%ProgramFiles%\7-Zip\7z.exe", version = "24.9" })));
+        var script = (await admin.GetFromJsonAsync<JsonElement>($"/api/devices/apps/{seven}/script")).GetProperty("text").GetString()!;
+        Assert.Contains("[version]'24.9.0.0'", script);
+        Assert.Contains("'\"7z2409-x64.exe\" /S'", script);
+        Assert.Contains("The restart behavior is Never restart", script);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/apps", new { name = "Wallpaper", type = "script", path = @"\\FS01\Software\Set-Wallpaper.ps1", detect = new { type = "registry", value = @"HKCU\Software\Contoso" } })).StatusCode);
+        await Id(await admin.PostAsJsonAsync("/api/devices/apps", new { name = "Wallpaper", type = "script", path = @"\\FS01\Software\Set-Wallpaper.ps1", detect = new { type = "registry", value = @"HKLM\SOFTWARE\Contoso\Wallpaper" } }));
+
+        // Someone who can install apps but not edit scripts can add a winget package, but not one with command lines of its own, nor change one.
+        var made = await admin.PostAsJsonAsync("/api/roles", new { name = "Installers", color = "#5FD4A0" });
+        var role = (await Json(made)).GetProperty("id").GetString()!;
+        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = "Installers", color = "#5FD4A0", permissions = new[] { "seats.view", "seats.installs" }, levels = TestApp.Everywhere })).EnsureSuccessStatusCode();
+        app.Services.GetRequiredService<Accounts>().Add("ina", "install password", Roles.User);
+        (await admin.PostAsJsonAsync($"/api/roles/{role}/members", new { kind = "local", name = "ina" })).EnsureSuccessStatusCode();
+        var ina = app.Page();
+        (await ina.PostAsJsonAsync("/api/signin", new { username = "ina", password = "install password" })).EnsureSuccessStatusCode();
+        await TestApp.Confirm(ina, "install password");
+        Assert.Equal(HttpStatusCode.Forbidden, (await ina.PostAsJsonAsync("/api/devices/apps", Exe(new { type = "file", value = @"C:\x.exe" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ina.PostAsJsonAsync("/api/devices/apps", new { id = seven, name = "7-Zip 24.09", type = "winget", winget = "7zip.7zip.Mine" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ina.PostAsJsonAsync("/api/devices/apps/read", new { path = @"\\FS01\Software\a.msi" })).StatusCode);
+        await Id(await ina.PostAsJsonAsync("/api/devices/apps", new { name = "OBS Studio", winget = "OBSProject.OBSStudio" }));
+    }
+
+    [Fact]
     public async Task A_workflow_installs_apps_when_a_computer_is_approved()
     {
         var admin = await Admin(approve: true);

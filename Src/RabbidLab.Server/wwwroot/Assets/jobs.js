@@ -16,7 +16,7 @@
     updates: { group: 'Devices', icon: 'updates', name: 'Install Windows updates', about: 'Every missing update, antivirus definitions too. Feature updates and optional drivers stay out. It does not restart.' },
     restart: { group: 'Devices', icon: 'restart', name: 'Restart', about: 'Whoever is signed in gets 5 minutes’ warning.' },
     shutdown: { group: 'Devices', icon: 'power', name: 'Shut down', about: 'Whoever is signed in gets 5 minutes’ warning.' },
-    install: { group: 'Devices', icon: 'box', name: 'Install an app', about: 'An app from Installs, for every user of the computer.' },
+    install: { group: 'Devices', icon: 'box', name: 'Install software', about: 'A package from Software, for every user of the computer.' },
     gpupdate: { group: 'Devices', icon: 'policy', name: 'Refresh Group Policy', about: 'gpupdate /force for the computer and everyone signed in.' },
     message: { group: 'Devices', icon: 'message', name: 'Send a message', about: 'A message on the screen of everyone signed in, for up to an hour.' },
     wake: { group: 'Devices', icon: 'wake', name: 'Wake computers up', about: 'Wake-on-LAN, from this server or a computer on the same network. Put it before the steps the computers run.' },

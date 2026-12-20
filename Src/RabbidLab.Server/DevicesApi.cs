@@ -265,6 +265,9 @@ public static class DevicesApi
             return Results.Ok(apps.All().Select(a => new
             {
                 id = a.Id, name = a.Name, publisher = a.Publisher, about = a.About, category = a.Category, winget = a.Winget, shows = a.Shows, builtIn = a.BuiltIn, by = a.By, changed = a.Changed,
+                type = a.Type, version = a.Version, path = a.Path, framework = a.Framework, switches = a.Switches, command = a.Command, detect = a.Detect, timeLimit = DeviceApps.TimeLimitOf(a),
+                codes = a.Codes, restart = a.Restart, uninstall = a.Uninstall, steps = a.Steps ?? [], files = a.Files ?? [],
+                commandLine = a.Type == DeviceApps.Winget ? null : string.IsNullOrEmpty(a.Command) ? PackageScripts.CommandLine(a) : a.Command,
                 extensions = a.Extensions.Select(e => new { id = e.Id, name = e.Name }),
                 on = on.Where(x => x.Has.ContainsKey(a.Id)).Select(x => new { id = x.Client.Id, computer = x.Client.Computer, version = x.Has[a.Id].Version })
                     .OrderBy(x => x.computer, StringComparer.OrdinalIgnoreCase),
@@ -276,11 +279,13 @@ public static class DevicesApi
         app.MapGet("/api/devices/apps/{id}/script", (string id, HttpContext context, DeviceApps apps) =>
             !Seeing(context, Permissions.SeatsInstalls, Permissions.Workflows) ? Access.NotAllowed()
             : apps.Find(id) is not { } a ? Results.NotFound(new { error = "That app no longer exists." })
-            : Results.Ok(new { text = DeviceApps.Step(a).Text, minutes = DeviceApps.Minutes }));
+            : Results.Ok(new { text = DeviceApps.Step(a).Text, minutes = DeviceApps.TimeLimitOf(a) }));
 
+        // An MSI, EXE or script package holds command lines that run as SYSTEM, so making or changing one also needs Edit scripts. Changing one that was such a package does too.
         app.MapPost("/api/devices/apps", (AppForm form, HttpContext context, DeviceApps apps, Confirmations confirm, ActivityLog log) =>
         {
-            if ((Access.RefuseUnless(context, Permissions.SeatsInstalls) ?? confirm.Refuse(context)) is { } refused)
+            var code = (form.Type ?? DeviceApps.Winget) != DeviceApps.Winget || apps.Find(form.Id) is { Type: not DeviceApps.Winget };
+            if ((Access.RefuseUnless(context, Permissions.SeatsInstalls) ?? (code ? Access.RefuseUnless(context, Permissions.ScriptsEdit) : null) ?? confirm.Refuse(context)) is { } refused)
             {
                 return refused;
             }
@@ -289,8 +294,20 @@ public static class DevicesApi
             {
                 return Results.BadRequest(new { error = problem });
             }
-            log.Record(context, "clients", "app.save", $"{(string.IsNullOrEmpty(form.Id) ? "Added" : "Changed")} the app {made.Name} on Installs", "ok", $"winget {made.Winget}");
+            log.Record(context, "clients", "app.save", $"{(string.IsNullOrEmpty(form.Id) ? "Added" : "Changed")} the package {made.Name} on Software", "ok",
+                made.Type == DeviceApps.Winget ? $"winget {made.Winget}" : $"{made.Type.ToUpperInvariant()} {made.Path}");
             return Results.Ok(new { id = made.Id });
+        });
+
+        // What an installer on a share says about itself (an MSI's product code, name, version and manufacturer; an EXE's version resource), read by the server as its own account.
+        app.MapPost("/api/devices/apps/read", async (ReadForm form, HttpContext context, CancellationToken stop) =>
+        {
+            if ((Access.RefuseUnless(context, Permissions.SeatsInstalls) ?? Access.RefuseUnless(context, Permissions.ScriptsEdit)) is { } refused)
+            {
+                return refused;
+            }
+            var (read, problem) = await PackageScripts.ReadAsync(form.Path ?? "", stop);
+            return read is null ? Results.BadRequest(new { error = problem }) : Results.Ok(read);
         });
 
         app.MapPost("/api/devices/apps/{id}/delete", (string id, HttpContext context, DeviceApps apps, Workflows workflows, Confirmations confirm, ActivityLog log) =>
@@ -826,6 +843,8 @@ public sealed record CategoryForm(string? Name);
 public sealed record CategoriesForm(List<string>? Categories);
 
 public sealed record OwnForm(bool Own);
+
+public sealed record ReadForm(string? Path);
 
 public sealed record ScriptLevelForm(string? Role, int Level);
 

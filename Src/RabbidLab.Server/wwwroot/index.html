@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="Assets/people-flows.css">
 <link rel="stylesheet" href="Assets/lifecycle.css">
 <link rel="stylesheet" href="Assets/jobs.css">
+<link rel="stylesheet" href="Assets/package.css">
 <link rel="stylesheet" href="Assets/automation.css">
 <link rel="stylesheet" href="Assets/apps.css">
 <link rel="stylesheet" href="Assets/alerts-page.css">
@@ -113,6 +114,7 @@
 
 <script src="Assets/printers.js" defer></script>
 <script src="Assets/installs.js" defer></script>
+<script src="Assets/package.js" defer></script>
 <script src="Assets/watch.js" defer></script>
 <script src="Assets/netblock.js" defer></script>
 <script src="Assets/recovery.js" defer></script>
@@ -1073,7 +1075,7 @@
       <div class="hero-row">
       <div class="hero-stats" id="dv-stats"></div>
       <div class="cmdbar" id="dv-cmd" role="toolbar" aria-label="Devices">
-        <!-- New adds what the open list holds. Its arrow has Add computers, Add an app, New program, New script, New workflow and New policy, each for whoever may (devices.js hides it when there is nothing they can add). -->
+        <!-- New adds what the open list holds. Its arrow has Add computers, New software, New program, New script, New workflow and New policy, each for whoever may (devices.js hides it when there is nothing they can add). -->
         <div class="cmd-pair" id="dv-new-pair" data-can="seats.view seats.add seats.installs seats.scripts.edit seats.workflows" hidden>
           <button type="button" class="cmd" id="dv-new" data-tip="Add computers"><svg><use href="#i-plus"/></svg><span>New</span></button><i class="cmd-rule"></i>
           <button type="button" class="cmd cmd-arrow" id="dv-new-more" aria-haspopup="menu" data-tip="More options" aria-label="More options"><svg class="chev"><use href="#i-chevron-down"/></svg></button>
@@ -1093,7 +1095,7 @@
         <a href="#seats/printers" data-dv="printers" data-can="seats.view"><svg><use href="#i-printer"/></svg><span>Printers</span><small id="dv-n-printers"></small></a>
         <p class="rail-label" data-can="seats.installs seats.wmi seats.add">Tools</p>
         <a href="#seats/wmi" data-dv="wmi" data-can="seats.wmi"><svg><use href="#i-list"/></svg><span>WMI query</span><small id="dv-n-wmi"></small></a>
-        <a href="#seats/installs" data-dv="installs" data-can="seats.installs"><svg><use href="#i-box"/></svg><span>Installs</span><small id="dv-n-installs"></small></a>
+        <a href="#seats/installs" data-dv="installs" data-can="seats.installs"><svg><use href="#i-box"/></svg><span>Software</span><small id="dv-n-installs"></small></a>
 
         <a href="#seats/deploy" data-dv="deploy" data-can="seats.add"><svg><use href="#i-download"/></svg><span>Deploy the client</span><small id="dv-n-deploy"></small></a>
         <p class="rail-label" data-can="sessions.view">Console</p>
@@ -1147,6 +1149,8 @@
         <p class="hint problem" id="seats-problem" hidden></p>
       </div></div></div>
     </div>
+    <!-- A software package's own page, in place of the banner and lists: #seats/installs/new and #seats/installs/<id> (package.js). -->
+    <div class="jb-edit pk-edit" id="pk-edit" hidden></div>
   </section>
 
   <!-- Network: everything that answers on the network ranges, pinged and identified like a network scanner (network.js, NetworkScan.cs). A small card of address strips with Scan now on its bar, then the list or the map. -->
@@ -2632,35 +2636,18 @@
   <div class="dialog-foot"><button type="button" id="pr-cancel">Cancel</button><button type="button" class="primary" id="pr-go">Add</button></div>
 </dialog>
 
-<!-- Install apps: the apps from the Installs page and the computers to put them on, as a job (installs.js). -->
+<!-- Install software: packages from the Software page and the computers to put them on, as a job (installs.js). -->
 <dialog class="dialog wide" id="ins-dialog" aria-labelledby="ins-title">
-  <h2 id="ins-title">Install an app</h2>
+  <h2 id="ins-title">Install software</h2>
   <p class="dialog-lead" id="ins-lead"></p>
   <div class="form">
-    <label for="ins-app" id="ins-app-label">App</label><select id="ins-app"></select>
+    <label for="ins-app" id="ins-app-label">Package</label><select id="ins-app"></select>
     <label for="ins-on" id="ins-on-label">Computers</label><select id="ins-on"></select>
     <label for="ins-count" id="ins-count-label" hidden></label><input id="ins-count" inputmode="numeric" maxlength="6" autocomplete="off" hidden>
   </div>
   <p class="hint" id="ins-note"></p>
   <p class="hint problem" id="ins-problem" role="alert" hidden></p>
   <div class="dialog-foot"><button type="button" id="ins-cancel">Cancel</button><button type="button" class="primary" id="ins-go">Install</button></div>
-</dialog>
-
-<!-- An app on the Installs page: its name and its ID in the winget repository (installs.js). -->
-<dialog class="dialog wide" id="app-dialog" aria-labelledby="app-title">
-  <h2 id="app-title">Add an app</h2>
-  <p class="dialog-lead">Any package in the winget repository, by package ID. Apps install for all users on the computer, as SYSTEM.</p>
-  <div class="form two">
-    <div><label for="app-name">Name</label><input id="app-name" maxlength="80" autocomplete="off" spellcheck="false" placeholder="OBS Studio"></div>
-    <div><label for="app-winget">winget ID</label><input id="app-winget" maxlength="128" autocomplete="off" spellcheck="false" placeholder="OBSProject.OBSStudio"></div>
-    <div><label for="app-publisher">Publisher (optional)</label><input id="app-publisher" maxlength="80" autocomplete="off" spellcheck="false" placeholder="OBS Project"></div>
-    <div><label for="app-category">Category</label><select id="app-category"></select></div>
-    <div class="wide"><label for="app-about">Description (optional)</label><input id="app-about" maxlength="200" autocomplete="off" placeholder="What it is"></div>
-    <div class="wide"><label for="app-shows">Name under Installed apps (optional)</label><input id="app-shows" maxlength="80" autocomplete="off" spellcheck="false" placeholder="The start of the app's name in Windows, if different from Name"></div>
-  </div>
-  <p class="hint">To find an ID, run winget search with the app's name. The name under Installed apps is used to count the computers that have the app. Packages that install for a single user cannot be installed this way.</p>
-  <p class="hint problem" id="app-problem" role="alert" hidden></p>
-  <div class="dialog-foot"><button type="button" id="app-cancel">Cancel</button><button type="button" class="primary" id="app-save">Save</button></div>
 </dialog>
 
 <!-- The recovery file: made under a passphrase, and restored into a rebuilt server (recovery.js). -->

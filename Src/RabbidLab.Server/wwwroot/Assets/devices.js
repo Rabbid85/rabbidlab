@@ -108,7 +108,7 @@
   const whenText = (w) => (w.when === 'schedule' ? `${w.days.length === 7 ? 'Every day' : w.days.map((d) => DAYS[d]).join(', ')} at ${clock(w.time)}`
     : w.when === 'disk' ? `Free space on C: below ${w.below}%` : WHEN.find((x) => x[0] === w.when)?.[1] || w.when);
   const ifText = (w) => (w.if === 'always' ? '' : w.if === 'nobody' ? 'No user signed in' : `${IF.find((x) => x[0] === w.if)?.[1] || w.if} ${w.ifText || ''}`);
-  // An install step is named by its app on the Installs page (installs.js keeps those).
+  // An install step is named by its package on the Software page (installs.js keeps those).
   const appName = (id) => D.apps?.().find((a) => a.id === id)?.name;
   const stepText = (s) => (s.kind === 'script' ? `Run script: ${scriptOf(s.script)?.name || '(deleted script)'}`
     : s.kind === 'install' ? `Install ${appName(s.app) || '(deleted app)'}` : ACTIONS.find((a) => a[0] === s.kind)?.[1] || s.kind);
@@ -1100,7 +1100,7 @@
       + `<button type="button" class="icon" data-step-x="${i}" data-tip="Remove" aria-label="Remove this step">${svg('x')}</button></div>`).join('') || none('No steps yet. Add a step below.');
     const run1 = has('seats.scripts.run') && (scripts || []).length ? `<optgroup label="Run script">${scripts.map((s) => `<option value="script:${esc(s.id)}">${esc(s.name)}</option>`).join('')}</optgroup>` : '';
     const acts = has('seats.actions') ? `<optgroup label="Actions">${ACTIONS.map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join('')}</optgroup>` : '';
-    const installs = has('seats.installs') && D.apps?.().length ? `<optgroup label="Install an app">${[...D.apps()].sort((a, b) => a.name.localeCompare(b.name))
+    const installs = has('seats.installs') && D.apps?.().length ? `<optgroup label="Install software">${[...D.apps()].sort((a, b) => a.name.localeCompare(b.name))
       .map((a) => `<option value="install:${esc(a.id)}">${esc(a.name)}</option>`).join('')}</optgroup>` : '';
     $('fl-add').innerHTML = `<option value="" selected>Add a step…</option>${run1}${installs}${acts}`;
   };
@@ -1210,10 +1210,10 @@
       if (row) openRow(row.dataset.row);
     });
   }
-  // New in the banner's bar: adds what the open list holds (Add computers elsewhere); its arrow lists everything this page can add. Add computers is console.js's, Add an app installs.js's, New program watch.js's.
+  // New in the banner's bar: adds what the open list holds (Add computers elsewhere); its arrow lists everything this page can add. Add computers is console.js's, New software installs.js's, New program watch.js's.
   const ADDS = [
     ['computers', 'monitor', 'Add computers', () => has('seats.add'), () => D.hooks.addComputers?.()],
-    ['installs', 'box', 'Add app', () => has('seats.installs'), () => D.hooks.addApp?.()],
+    ['installs', 'box', 'New software', () => has('seats.installs'), () => D.hooks.addApp?.()],
     ['watch', 'shield', 'New program', () => has('seats.watch'), () => D.hooks.addWatch?.()],
     ['policies', 'policy', 'New policy', () => !!R.policies?.canMake(), () => D.hooks.addPolicy?.()],
   ];

@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.553 (2026-12-20)
+
+- Installs under Devices is now Software. Besides winget packages, it takes MSI and EXE installers and PowerShell scripts on a file share.
+- New software and Edit open a page of their own. Choose the installer type down the left, and only the settings for that type show: installer path, install command, detection rule, install behavior and uninstall command. Pre- and post-install steps and additional files are optional settings you tick.
+- The product code of an MSI is read from the file. MSI, EXE and script packages run command lines as Local System, so saving them also needs Edit scripts.
+
 ## 1.1.552 (2026-12-19)
 
 - Scripts are in categories: Checks, Domain, Fixes and Software and settings, and any you add. A role has a level for each category under Scripts it runs: No access, Run, View and run, View, run and edit, or all of it with delete. Run scripts is no longer a permission of its own.

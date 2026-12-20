@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
 
-/// <summary>An app on the Installs page: a winget package, installed for everyone on a computer, as SYSTEM.</summary>
+/// <summary>A package on the Software page, installed for everyone on a computer, as SYSTEM: a winget package, or an MSI, EXE or PowerShell script on a file share (PackageScripts).</summary>
 public sealed class DeviceApp
 {
     public string Id { get; set; } = "";
@@ -15,8 +15,43 @@ public sealed class DeviceApp
     public string? About { get; set; }
     public string Category { get; set; } = DeviceApps.Other;
 
-    /// <summary>The package's ID in the winget repository, such as Microsoft.VisualStudioCode.</summary>
+    /// <summary>winget, msi, exe or script. Apps saved before packages had types are winget.</summary>
+    public string Type { get; set; } = DeviceApps.Winget;
+
+    /// <summary>The package's ID in the winget repository, such as Microsoft.VisualStudioCode. Empty for the other types.</summary>
     public string Winget { get; set; } = "";
+
+    /// <summary>The version it installs, as the person who added it wrote it or as read from the installer.</summary>
+    public string? Version { get; set; }
+
+    /// <summary>The .msi, .exe or .ps1 on a file share (\\server\share\...).</summary>
+    public string? Path { get; set; }
+
+    /// <summary>What made an .exe (nsis, inno, ishield, adobe, odt or other), which gives its usual silent switches.</summary>
+    public string? Framework { get; set; }
+
+    /// <summary>Silent install switches, or a script's arguments.</summary>
+    public string? Switches { get; set; }
+
+    /// <summary>A command line written by hand, run in the folder the installer is copied to, in place of the one built from the path and switches.</summary>
+    public string? Command { get; set; }
+
+    public PackageDetection? Detect { get; set; }
+
+    /// <summary>How long installing may run before it's stopped, in minutes.</summary>
+    public int? TimeLimit { get; set; }
+
+    /// <summary>Exit codes that count as success.</summary>
+    public List<int>? Codes { get; set; }
+
+    /// <summary>required (when the exit code asks for one), never, or always.</summary>
+    public string? Restart { get; set; }
+
+    public string? Uninstall { get; set; }
+    public List<PackageStep>? Steps { get; set; }
+
+    /// <summary>Files on the share copied next to the installer before it runs: a transform, a settings file, a license.</summary>
+    public List<string>? Files { get; set; }
 
     /// <summary>How its name starts under Installed apps, when that isn't its name here.</summary>
     public string? Shows { get; set; }
@@ -45,12 +80,28 @@ public sealed class DeviceAppsFile
     public List<DeviceApp> Apps { get; set; } = [];
 }
 
-public sealed record AppForm(string? Id, string? Name, string? Winget, string? Publisher = null, string? About = null, string? Category = null, string? Shows = null);
+/// <summary>How a computer is checked for a package: product (an MSI product code), file (a path, with a lowest version), registry (a key) or script (a .ps1 on a share that writes something and exits 0).</summary>
+public sealed record PackageDetection(string Type, string Value, string? Version = null);
 
-/// <summary>Apps on the Installs page: built-in ones and ones added by winget ID (apps.json). Installing is a normal job (DeviceJobs) with a script the server builds around the ID, so nothing typed here runs as code.</summary>
+/// <summary>A command or PowerShell run before or after the install, in the folder the installer is copied to.</summary>
+public sealed record PackageStep(string When, string Type, string Text);
+
+public sealed record AppForm(string? Id, string? Name, string? Winget, string? Publisher = null, string? About = null, string? Category = null, string? Shows = null,
+    string? Type = null, string? Version = null, string? Path = null, string? Framework = null, string? Switches = null, string? Command = null, PackageDetection? Detect = null,
+    int? TimeLimit = null, List<int>? Codes = null, string? Restart = null, string? Uninstall = null, List<PackageStep>? Steps = null, List<string>? Files = null);
+
+/// <summary>Packages on the Software page (apps.json): built-in winget apps, winget packages added by ID, and MSI, EXE and script packages on a file share. Installing is a normal job (DeviceJobs) with a script the server builds: around a winget ID, so nothing typed runs as code, or from a package's settings (PackageScripts), which only people who can edit scripts may change.</summary>
 public sealed partial class DeviceApps(DataFolder folder, TimeProvider clock)
 {
     public const string Other = "Other";
+    public const string Winget = "winget";
+    public const string Msi = "msi";
+    public const string Exe = "exe";
+    public const string Script = "script";
+    public static readonly IReadOnlyList<string> Types = [Winget, Msi, Exe, Script];
+
+    /// <summary>A package's time limit unless set otherwise, in minutes.</summary>
+    public const int UsualTimeLimit = 30;
     public static readonly IReadOnlyList<string> Categories = ["Browsers", "Developer tools", "Admin tools", "Utilities", "Office", "Media", "Runtimes", Other];
     public const int MaxApps = 300;
     public const int MaxName = 80;
@@ -108,13 +159,31 @@ public sealed partial class DeviceApps(DataFolder folder, TimeProvider clock)
         var name = form.Name?.Trim() ?? "";
         if (name.Length is 0 or > MaxName || name.Any(char.IsControl))
         {
-            return (null, name.Length == 0 ? "App name is required." : $"Names can be up to {MaxName} characters.");
+            return (null, name.Length == 0 ? "Name is required." : $"Names can be up to {MaxName} characters.");
         }
-        if (BadId(form.Winget) is { } bad)
+        var type = Types.FirstOrDefault(t => t == (form.Type ?? Winget).Trim().ToLowerInvariant());
+        if (type is null)
         {
-            return (null, bad);
+            return (null, "Choose the installer type: Windows Installer (MSI), Executable (EXE), PowerShell script or winget package.");
         }
-        var winget = form.Winget!.Trim();
+        var winget = "";
+        PackageSettings? package = null;
+        if (type == Winget)
+        {
+            if (BadId(form.Winget) is { } bad)
+            {
+                return (null, bad);
+            }
+            winget = form.Winget!.Trim();
+        }
+        else
+        {
+            (package, var problem) = PackageScripts.Check(type, form);
+            if (package is null)
+            {
+                return (null, problem);
+            }
+        }
         var category = Categories.FirstOrDefault(c => string.Equals(c, form.Category?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? Other;
         lock (file.Gate)
         {
@@ -122,9 +191,9 @@ public sealed partial class DeviceApps(DataFolder folder, TimeProvider clock)
             var others = f.Apps.Where(a => a.Id != form.Id).Concat(BuiltInApps.All).ToList();
             if (others.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase)) is not null)
             {
-                return (null, $"An app named {name} already exists.");
+                return (null, $"A package named {name} already exists.");
             }
-            if (others.FirstOrDefault(a => string.Equals(a.Winget, winget, StringComparison.OrdinalIgnoreCase)) is { } same)
+            if (type == Winget && others.FirstOrDefault(a => a.Type == Winget && string.Equals(a.Winget, winget, StringComparison.OrdinalIgnoreCase)) is { } same)
             {
                 return (null, $"{same.Name} already uses the winget ID {same.Winget}.");
             }
@@ -142,8 +211,12 @@ public sealed partial class DeviceApps(DataFolder folder, TimeProvider clock)
                 app = new DeviceApp { Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant() };
                 f.Apps.Add(app);
             }
-            (app.Name, app.Winget, app.Category) = (name, winget, category);
+            (app.Name, app.Type, app.Winget, app.Category) = (name, type, winget, category);
             (app.Publisher, app.About, app.Shows) = (Short(form.Publisher, 80), Short(form.About, 200), Short(form.Shows, 80));
+            var p = package;
+            (app.Version, app.Path, app.Framework, app.Switches, app.Command, app.Detect) = (p?.Version, p?.Path, p?.Framework, p?.Switches, p?.Command, p?.Detect);
+            (app.TimeLimit, app.Codes, app.Restart, app.Uninstall) = (p?.TimeLimit, p?.Codes, p?.Restart, p?.Uninstall);
+            (app.Steps, app.Files) = (p is { Steps.Count: > 0 } ? p.Steps : null, p is { Files.Count: > 0 } ? p.Files : null);
             (app.By, app.Changed) = (by, clock.GetUtcNow().UtcDateTime);
             file.Save(f);
             Interlocked.Increment(ref stamp);
@@ -210,12 +283,17 @@ public sealed partial class DeviceApps(DataFolder folder, TimeProvider clock)
     /// <summary>Several apps by name: all of them when they're few, otherwise how many.</summary>
     public static string Names(IReadOnlyList<DeviceApp> apps) => apps.Count <= 3 ? string.Join(", ", apps.Select(a => a.Name)) : $"{apps.Count} apps";
 
-    /// <summary>An app as a job step: winget installs it machine-wide or upgrades it, then its extras follow.</summary>
-    public static JobStep Step(DeviceApp app) => new()
-    {
-        Title = $"Install {app.Name}", Language = DeviceScripts.PowerShell, Minutes = Minutes,
-        Text = DeviceScripts.Clean(Install(app) + (app.Extensions.Count > 0 ? "\n" + AddExtensions(app.Extensions) : "")),
-    };
+    /// <summary>An app as a job step: winget installs it machine-wide or upgrades it, then its extras follow. An MSI, EXE or script package runs the script built from its settings.</summary>
+    public static JobStep Step(DeviceApp app) => app.Type == Winget
+        ? new()
+        {
+            Title = $"Install {app.Name}", Language = DeviceScripts.PowerShell, Minutes = Minutes,
+            Text = DeviceScripts.Clean(Install(app) + (app.Extensions.Count > 0 ? "\n" + AddExtensions(app.Extensions) : "")),
+        }
+        : new() { Title = $"Install {app.Name}", Language = DeviceScripts.PowerShell, Minutes = TimeLimitOf(app), Text = DeviceScripts.Clean(PackageScripts.Install(app)) };
+
+    /// <summary>How long installing it may run, in minutes.</summary>
+    public static int TimeLimitOf(DeviceApp app) => app.Type == Winget ? Minutes : app.TimeLimit ?? UsualTimeLimit;
 
     // Finds winget where Windows keeps it (SYSTEM has none on PATH) and passes name and ID as quoted strings. Already installed, up to date or restart pending counts as success; anything else fails with winget's exit code. Progress-bar lines are dropped from the output.
     private static string Install(DeviceApp app) => $$"""

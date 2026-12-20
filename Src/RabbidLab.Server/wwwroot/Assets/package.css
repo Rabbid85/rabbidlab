@@ -1,0 +1,83 @@
+/* A software package's page (package.js), on the job page's frame (jobs.css: jb-edit, jb-ehead, jb-part). While it is open it takes the place of the Devices banner and lists. */
+.seats-page.pk-open > :not(.pk-edit) { display: none; }
+.pk-edit { box-sizing: border-box; width: 100%; }
+.pk-edit .mono { font: 12.5px Consolas, "Cascadia Mono", monospace; }
+.pk-edit .hint.problem { margin: 0 0 14px; }
+
+/* The installer types down the left, a line each with its sentence and the check at the right; the sections at the right, in one column. */
+.pk-page { display: grid; grid-template-columns: 280px minmax(0, 1fr); align-items: start; gap: 24px; }
+.pk-menu { position: sticky; top: 104px; display: grid; gap: 4px; }
+.pk-mh { margin: 0 0 4px 10px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.pk-kind { display: grid; grid-template-columns: 16px minmax(0, 1fr) 14px; align-items: start; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 6px; background: none;
+  color: var(--text); text-align: left; cursor: pointer; }
+.pk-kind > svg { width: 15px; height: 15px; margin-top: 1px; color: var(--muted); }
+.pk-kind > span { display: grid; gap: 2px; min-width: 0; }
+.pk-kind b { color: var(--title); font-size: 13.5px; font-weight: 600; }
+.pk-kind small { color: var(--muted); font-size: 12px; line-height: 16px; }
+.pk-kind:hover:not(:disabled) { background: #1A1D2B; }
+.pk-kind.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.pk-kind.on > svg:first-child { color: var(--accent-soft); }
+.pk-kind:disabled { opacity: .5; cursor: default; }
+.pk-tick { visibility: hidden; width: 14px; height: 14px; margin-top: 2px; color: var(--accent-soft); }
+:is(.pk-kind, .pk-ln).on .pk-tick { visibility: visible; }
+.pk-col { display: grid; gap: 14px; min-width: 0; }
+.pk-pick { display: grid; place-content: center; justify-items: center; gap: 10px; min-height: 360px; padding: 24px; border: 1px dashed var(--line-strong); border-radius: 8px; color: var(--muted); text-align: center; }
+.pk-pick svg { width: 22px; height: 22px; }
+.pk-pick p { max-width: 340px; margin: 0; font-size: 13.5px; line-height: 20px; }
+.pk-phr { display: flex; align-items: center; gap: 6px; }
+
+/* A section's boxes: a label over each, two to a row where they pair. */
+.pk-f { display: grid; gap: 5px; min-width: 0; }
+.pk-f > span:first-child { color: var(--muted); font-size: 12px; font-weight: 600; line-height: 16px; }
+.pk-f :is(input, select, textarea) { width: 100%; }
+.pk-f.half { max-width: calc(50% - 5px); }
+.pk-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.pk-note { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 17px; }
+.pk-sub { margin: 2px 0 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+.pk-read { display: flex; gap: 8px; margin: -2px 0 0; color: var(--muted); font-size: 12.5px; line-height: 17px; }
+.pk-read svg { flex: none; width: 13px; height: 13px; margin-top: 2px; color: var(--accent-soft); }
+.pk-read.bad, .pk-read.bad svg { color: var(--amber, #F5B651); }
+.pk-pre { margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: rgb(0 0 0 / .25); color: #C9CDE0; font: 12.5px/18px Consolas, "Cascadia Mono", monospace;
+  white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* A line you tick, with the check at the right: Custom command line and the optional settings. */
+.pk-ln { display: grid; grid-template-columns: 16px minmax(0, 1fr) 14px; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 5px 10px; border: 0; border-radius: 6px;
+  background: none; color: var(--text); text-align: left; cursor: pointer; }
+.pk-ln > svg { width: 15px; height: 15px; color: var(--muted); }
+.pk-ln > span { display: grid; gap: 1px; min-width: 0; }
+.pk-ln b { color: var(--title); font-size: 13px; font-weight: 500; }
+.pk-ln small { color: var(--muted); font-size: 12px; line-height: 16px; }
+.pk-ln:hover { background: #1A1D2B; }
+.pk-ln.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.pk-ln.on > svg:first-child { color: var(--accent-soft); }
+
+/* Success codes and additional files: a chip each with × to remove it, then Add. */
+.pk-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pk-chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px 0 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: rgb(0 0 0 / .2); }
+.pk-chip b { color: var(--title); font-size: 13px; font-weight: 500; }
+.pk-chip small { overflow: hidden; max-width: 320px; color: var(--muted); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.pk-ib { display: grid; flex: none; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); cursor: pointer; }
+.pk-ib:hover { background: #1A1D2B; color: var(--title); }
+.pk-ib svg { width: 13px; height: 13px; }
+.pk-adding { display: inline-flex; align-items: center; gap: 8px; }
+.pk-adding input { width: 320px; }
+.pk-adding input[inputmode="numeric"] { width: 110px; }
+
+/* Pre- and post-install steps around the install, in the order they run. */
+.pk-steps { display: grid; gap: 6px; }
+.pk-step { display: grid; grid-template-columns: 22px 15px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 46px; padding: 6px 6px 6px 10px; border: 1px solid var(--line-strong);
+  border-radius: 6px; background: rgb(0 0 0 / .2); }
+.pk-step > svg { width: 15px; height: 15px; color: var(--muted); }
+.pk-step.inst { grid-template-columns: 22px 15px minmax(0, 1fr); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.pk-step.inst > svg { color: var(--accent-soft); }
+.pk-step.editing { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 12px; border-style: dashed; border-color: var(--accent); }
+.pk-n { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; background: rgb(255 255 255 / .06); color: var(--muted); font-size: 12px; font-weight: 600; }
+.pk-st { display: grid; gap: 1px; min-width: 0; }
+.pk-st b { color: var(--title); font-size: 13px; font-weight: 500; }
+.pk-st code { color: #A9AECB; font: 12px Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pk-sacts { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* The side panel's list of steps. */
+.pk-psteps { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.pk-psteps b { color: var(--title); font-size: 12.5px; font-weight: 600; }
+.pk-psteps .code-box { margin: 4px 0 8px; }
