@@ -20,6 +20,9 @@
     gpupdate: { group: 'Devices', icon: 'policy', name: 'Refresh Group Policy', about: 'gpupdate /force for the computer and everyone signed in.' },
     message: { group: 'Devices', icon: 'message', name: 'Send a message', about: 'A message on the screen of everyone signed in, for up to an hour.' },
     wake: { group: 'Devices', icon: 'wake', name: 'Wake computers up', about: 'Wake-on-LAN, from this server or a computer on the same network. Put it before the steps the computers run.' },
+    bitlocker: { group: 'Devices', icon: 'lock', name: 'Turn on BitLocker', about: 'Encrypts the system drive with its TPM. The recovery key is kept in Active Directory, on the computer object.' },
+    power: { group: 'Devices', icon: 'plug', name: 'Set the power plan', about: 'Balanced and never sleeping while plugged in, or High performance.' },
+    apps: { group: 'Devices', icon: 'trash', name: 'Remove built-in apps', about: 'Games and consumer apps, or everything but the Store and system apps, for every user.' },
   };
   const GROUPS = ['Scripts', 'Workflows', 'Network', 'Devices'];
   const ON_SERVER = ['scan', 'wake'];
@@ -469,7 +472,7 @@
     c.scripts.forEach((s) => lines.push({ group: 'Scripts', icon: 'code', name: s.name, about: s.about || 'A script from the library, on each computer.', step: { kind: 'script', pick: s.id } }));
     c.workflows.forEach((w) => lines.push({ group: 'Workflows', icon: 'org', name: w.name, about: w.steps.join(', then '), step: { kind: 'workflow', pick: w.id } }));
     if (c.scan) lines.push({ group: 'Network', icon: 'radar', name: KINDS.scan.name, about: KINDS.scan.about, step: { kind: 'scan', pick: null } });
-    if (c.actions) ['updates', 'restart', 'shutdown', 'gpupdate', 'message', 'wake'].forEach((k) => lines.push({ group: 'Devices', icon: KINDS[k].icon, name: KINDS[k].name, about: KINDS[k].about, step: { kind: k, pick: null } }));
+    if (c.actions) ['updates', 'restart', 'shutdown', 'gpupdate', 'message', 'wake', 'bitlocker', 'power', 'apps'].forEach((k) => lines.push({ group: 'Devices', icon: KINDS[k].icon, name: KINDS[k].name, about: KINDS[k].about, step: { kind: k, pick: null } }));
     if (c.apps.length) lines.push({ group: 'Devices', icon: 'box', name: KINDS.install.name, about: KINDS.install.about, step: { kind: 'install', pick: null } });
     return lines;
   };
@@ -500,6 +503,9 @@
     if (s.kind === 'workflow') what = choice(`pick.${i}`, c.workflows.map((x) => [x.id, x.name]), s.pick, 'Workflow');
     if (s.kind === 'install') what = choice(`pick.${i}`, c.apps.map((x) => [x.id, x.name]), s.pick, 'App');
     if (s.kind === 'restart') what = choice(`pick.${i}`, [['pending', 'Only if a restart is pending'], ['always', 'Always']], s.pick || 'pending', 'Restart');
+    if (s.kind === 'power') what = choice(`pick.${i}`, [['balanced', 'Balanced, never sleep on power'], ['high', 'High performance']], s.pick || 'balanced', 'Power plan');
+    if (s.kind === 'apps') what = choice(`pick.${i}`, [['consumer', 'Games and consumer apps'], ['all', 'Everything but the Store and system apps']], s.pick || 'consumer', 'Apps');
+    if (s.kind === 'bitlocker') what = '<span class="muted ell">Recovery key kept in Active Directory</span>';
     if (s.kind === 'scan') {
       const n = s.scan?.targets?.length || 0;
       what = `<button type="button" class="jb-scanpick" data-jb-scan="${i}"><span class="ell">${esc(n ? `${R.netjob.label(s.scan.targets)} · ${count(n, 'range')}` : 'No ranges yet')}</span><b>Choose ranges</b></button>`;

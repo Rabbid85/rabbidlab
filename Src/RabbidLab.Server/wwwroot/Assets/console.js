@@ -1,5 +1,9 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.554', [
+    'New Imaging page with setups. A setup is blocks of steps that set a computer up, and blocks are shared: change one and every setup with it changes. Run a setup on computers that have Windows and the client, and it shows under Run history.',
+    'Steps include Windows updates, restarts, software from Software, workflows and scripts, and three new ones that jobs can use too: Turn on BitLocker with the recovery key in Active Directory, Set the power plan, and Remove built-in apps.',
+    'In a job or setup, the steps after a restart now wait for the computer to start again, instead of running during the 5 minute countdown.']],
   ['1.1.553', [
     'Installs under Devices is now Software. Besides winget packages, it takes MSI and EXE installers and PowerShell scripts on a file share.',
     'New software and Edit open a page of their own. Choose the installer type down the left, and only the settings for that type show: installer path, install command, detection rule, install behavior and uninstall command. Pre- and post-install steps and additional files are optional settings you tick.',
@@ -1809,6 +1813,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.554': ['2026-12-20', 'feature', 'Imaging: setups made of shared blocks of steps', 'imaging.jpg'],
   '1.1.553': ['2026-12-20', 'feature', 'Software: MSI, EXE and script packages on a page of their own', 'software.jpg'],
   '1.1.552': ['2026-12-19', 'feature', 'Script categories, with a level for each in a role', 'scriptcats.jpg'],
   '1.1.551': ['2026-12-19', 'feature', 'Name this install: your name on every computer', 'installname.jpg'],

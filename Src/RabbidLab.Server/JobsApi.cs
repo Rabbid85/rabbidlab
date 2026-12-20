@@ -60,6 +60,9 @@ public static class JobsApi
                     shutdown = DeviceActions.Shutdown().Minutes,
                     gpupdate = DeviceActions.GpUpdate().Minutes,
                     message = DeviceActions.Message("-").Minutes,
+                    bitlocker = SetupActions.BitLocker().Minutes,
+                    power = SetupActions.PowerPlan(null).Minutes,
+                    apps = SetupActions.RemoveApps(null).Minutes,
                 },
                 groups = groups.All().Select(g => new { id = g.Id, name = g.Name, parent = g.Parent }),
                 computers = computers.Select(c => new { id = c.Id, computer = c.Computer, chain = groups.Chain(c), online = clients.IsOnline(c), user = c.User }),
@@ -246,6 +249,9 @@ public static class JobsApi
         }
         return run.Clients.Count;
     }
+
+    /// <summary>The permissions these steps take when they are done by hand: what Imaging asks of a setup too.</summary>
+    public static List<string> NeedsOf(IEnumerable<JobPart> steps, Workflows workflows) => [.. steps.SelectMany(s => Needs(s, workflows)).Distinct()];
 
     // The permissions a step takes when it is done by hand.
     private static List<string> Needs(JobPart step, Workflows workflows)

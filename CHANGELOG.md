@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.554 (2026-12-20)
+
+- New Imaging page with setups. A setup is blocks of steps that set a computer up, and blocks are shared: change one and every setup with it changes. Run a setup on computers that have Windows and the client, and it shows under Run history.
+- Steps include Windows updates, restarts, software from Software, workflows and scripts, and three new ones that jobs can use too: Turn on BitLocker with the recovery key in Active Directory, Set the power plan, and Remove built-in apps.
+- In a job or setup, the steps after a restart now wait for the computer to start again, instead of running during the 5 minute countdown.
+
 ## 1.1.553 (2026-12-20)
 
 - Installs under Devices is now Software. Besides winget packages, it takes MSI and EXE installers and PowerShell scripts on a file share.

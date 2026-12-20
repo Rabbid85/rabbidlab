@@ -122,6 +122,7 @@ builder.Services.AddHostedService<WorkflowWorker>();
 // Jobs: steps on computers or this server, once or on a schedule (Jobs.cs, JobSchedule.cs, JobRuns.cs).
 builder.Services.AddSingleton<Jobs>();
 builder.Services.AddSingleton<JobHistory>();
+builder.Services.AddSingleton<Imaging>();
 builder.Services.AddSingleton<JobRunner>();
 builder.Services.AddHostedService<JobsWorker>();
 builder.Services.AddSingleton<JoinLimiter>();
@@ -320,6 +321,7 @@ app.MapDrivesApi();
 app.MapScreenApi();
 app.MapDevicesApi();
 app.MapJobsApi();
+app.MapImagingApi();
 app.MapUsersApi();
 app.MapServiceAccountApi();
 app.MapGivenApi();

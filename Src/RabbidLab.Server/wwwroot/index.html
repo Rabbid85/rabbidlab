@@ -36,6 +36,7 @@
 <link rel="stylesheet" href="Assets/lifecycle.css">
 <link rel="stylesheet" href="Assets/jobs.css">
 <link rel="stylesheet" href="Assets/package.css">
+<link rel="stylesheet" href="Assets/imaging.css">
 <link rel="stylesheet" href="Assets/automation.css">
 <link rel="stylesheet" href="Assets/apps.css">
 <link rel="stylesheet" href="Assets/alerts-page.css">
@@ -115,6 +116,7 @@
 <script src="Assets/printers.js" defer></script>
 <script src="Assets/installs.js" defer></script>
 <script src="Assets/package.js" defer></script>
+<script src="Assets/imaging.js" defer></script>
 <script src="Assets/watch.js" defer></script>
 <script src="Assets/netblock.js" defer></script>
 <script src="Assets/recovery.js" defer></script>
@@ -320,6 +322,7 @@
   <a href="#links" data-page="links" title="Links" data-can="links.view"><svg><use href="#i-link"/></svg><span>Links</span><small id="rail-links"></small><i class="rail-dot bad" id="links-dot" hidden></i></a>
   <a href="#sensors" data-page="sensors" title="Sensors" data-can="sensors.view"><svg><use href="#i-activity"/></svg><span>Sensors</span><i class="rail-dot bad" id="sensors-dot" hidden></i></a>
   <a href="#seats" data-page="seats" title="Devices" data-can="seats.view sessions.view"><svg><use href="#i-monitor"/></svg><span>Devices</span><small id="rail-seats"></small><i class="rail-dot" id="seats-dot" hidden></i></a>
+  <a href="#imaging" data-page="imaging" title="Imaging" data-can="jobs.view jobs.manage"><svg><use href="#i-disk"/></svg><span>Imaging</span><small id="rail-imaging"></small></a>
   <a href="#network" data-page="network" title="Network" data-can="network.view"><svg><use href="#i-radar"/></svg><span>Network</span><small id="rail-network"></small><i class="rail-dot" id="network-dot" hidden></i></a>
   <p class="rail-label" data-can="ad.view ad.connect">Directory</p>
   <a href="#ad/users" data-page="ad" id="rail-dir" title="Active Directory" data-can="ad.view ad.connect"><svg><use href="#i-users"/></svg><span>Active Directory</span><i class="rail-dot bad" id="rail-dir-dot" hidden></i></a>
@@ -1593,6 +1596,36 @@
     <div class="jb-edit" id="jb-edit" hidden></div>
   </section>
 
+  <!-- Imaging: setups made of blocks of steps that setups share, run on computers that have Windows and the Rabbid Lab client (imaging.js, Imaging.cs). #imaging is the list; #imaging/new and #imaging/<id> are a setup's own page. -->
+  <section class="page home jobs-page imaging-page" id="page-imaging" data-page="imaging" data-title="Imaging" hidden>
+    <div id="im-list-view">
+      <header class="hero" id="im-hero">
+        <h1 class="hero-title">Imaging</h1>
+        <p class="hero-lead"><b id="im-state"></b> <span>Setups made of blocks of steps, run on computers that have Windows and the Rabbid Lab client. A block that several setups share is changed once for all of them.</span></p>
+        <div class="hero-row">
+        <div class="hero-stats">
+          <div><b id="im-n-setups"><i class="sk sk-num"></i></b><span>Setups</span></div>
+          <div><b id="im-n-blocks"><i class="sk sk-num"></i></b><span>Blocks</span></div>
+          <div><b id="im-n-running"><i class="sk sk-num"></i></b><span>Running now</span></div>
+        </div>
+        </div>
+      </header>
+      <div class="jb-body">
+        <div id="im-fbar"></div>
+        <div class="gcard jb-card">
+          <div class="gbar">
+            <button type="button" class="small" id="im-act" aria-haspopup="menu" disabled data-tip="Select setups first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+            <div id="im-tools"></div><span id="im-rows"></span><span class="grow"></span>
+            <button type="button" class="small primary" id="im-new" hidden><svg><use href="#i-plus"/></svg>New setup</button>
+          </div>
+          <div class="table adt drows" id="im-table" data-skel="rows:4"></div>
+        </div>
+        <p class="hint problem" id="im-problem" hidden></p>
+      </div>
+    </div>
+    <div class="jb-edit" id="im-edit" hidden></div>
+  </section>
+
   <!-- Scripts under Automation: the library that jobs, workflows and people run on computers (devices.js draws it, automation.js keeps the page). -->
   <section class="page home scripts-page" id="page-scripts" data-page="scripts" data-title="Scripts" hidden>
     <header class="hero" id="sp-hero">
@@ -2634,6 +2667,19 @@
   <p class="hint" id="pr-note"></p>
   <p class="hint problem" id="pr-problem" role="alert" hidden></p>
   <div class="dialog-foot"><button type="button" id="pr-cancel">Cancel</button><button type="button" class="primary" id="pr-go">Add</button></div>
+</dialog>
+
+<!-- Run a setup: the computers to set up with it, as a job run (imaging.js). -->
+<dialog class="dialog wide" id="im-run-dialog" aria-labelledby="im-run-title">
+  <h2 id="im-run-title">Run a setup</h2>
+  <p class="dialog-lead" id="im-run-lead"></p>
+  <div class="form">
+    <label for="im-run-on">Computers</label><select id="im-run-on"></select>
+    <label for="im-run-count" id="im-run-count-label" hidden></label><input id="im-run-count" inputmode="numeric" maxlength="6" autocomplete="off" hidden>
+  </div>
+  <p class="hint" id="im-run-note"></p>
+  <p class="hint problem" id="im-run-problem" role="alert" hidden></p>
+  <div class="dialog-foot"><button type="button" id="im-run-cancel">Cancel</button><button type="button" class="primary" id="im-run-go">Run</button></div>
 </dialog>
 
 <!-- Install software: packages from the Software page and the computers to put them on, as a job (installs.js). -->

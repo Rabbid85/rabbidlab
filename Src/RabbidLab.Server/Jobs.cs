@@ -81,10 +81,19 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
     public const string Message = "message";
     public const string Scan = "scan";
     public const string Wake = "wake";
+    public const string BitLocker = "bitlocker";
+    public const string PowerPlan = "power";
+    public const string RemoveApps = "apps";
 
     // A restart step restarts only when Windows is waiting for one, or always.
     public const string IfPending = "pending";
     public const string Always = "always";
+
+    // What the setup steps (SetupActions) do: BitLocker keeps its recovery key in Active Directory; the power plan is Balanced, never sleeping on power, or High performance;
+    // Remove built-in apps takes games and consumer apps, or everything but the Store and system apps.
+    public const string KeyInAd = "ad";
+    public static readonly IReadOnlyList<string> Plans = ["balanced", "high"];
+    public static readonly IReadOnlyList<string> AppSets = ["consumer", "all"];
 
     // What happens when something goes wrong (Job.Busy, Job.Offline, Job.Retry).
     public const string Skip = "skip";
@@ -204,11 +213,14 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         return WhenProblem(form) ?? WrongProblem(form);
     }
 
-    private string? StepProblem(JobPart step)
+    /// <summary>Why a step can't be kept as it is, or null when it can. Imaging's setups check their steps here too.</summary>
+    public string? StepProblem(JobPart step)
     {
         var pick = step.Pick?.Trim();
         switch (step.Kind)
         {
+            case BitLocker or PowerPlan or RemoveApps:
+                return null; // their settings are taken as they are kept (Kept)
             case RunScript when scripts.Find(pick) is null:
                 return "Select a script for each Run a script step.";
             case RunWorkflow when workflows.Live(pick) is null:
@@ -326,8 +338,8 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         job.Alert = form.Alert ?? true;
     }
 
-    // A step as it is kept: only what its kind uses. A restart is "pending" unless it was asked to always restart.
-    private static JobPart Kept(JobPart step)
+    /// <summary>A step as it is kept: only what its kind uses. A restart is "pending" unless it was asked to always restart; a setup step keeps a setting it knows, or its first.</summary>
+    public static JobPart Kept(JobPart step)
     {
         if (step.Kind == Scan)
         {
@@ -337,6 +349,18 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         if (step.Kind == Restart)
         {
             pick = pick == Always ? Always : IfPending;
+        }
+        else if (step.Kind == BitLocker)
+        {
+            pick = KeyInAd;
+        }
+        else if (step.Kind == PowerPlan)
+        {
+            pick = Plans.Contains(pick) ? pick : Plans[0];
+        }
+        else if (step.Kind == RemoveApps)
+        {
+            pick = AppSets.Contains(pick) ? pick : AppSets[0];
         }
         else if (step.Kind is Updates or Shutdown or GpUpdate or Wake || string.IsNullOrEmpty(pick))
         {
@@ -386,6 +410,9 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         Shutdown => "Shut down",
         GpUpdate => "Refresh Group Policy",
         Scan => $"Scan {ScanSteps.Label(step.Scan?.Targets ?? [])}",
+        BitLocker => "Turn on BitLocker",
+        PowerPlan => step.Pick == "high" ? "Set the power plan to High performance" : "Set the power plan to Balanced, never sleep on power",
+        RemoveApps => step.Pick == "all" ? "Remove built-in apps, all but the Store and system apps" : "Remove built-in games and consumer apps",
         _ => "Wake computers up",
     };
 

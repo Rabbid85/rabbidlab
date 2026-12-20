@@ -21,6 +21,9 @@ public sealed class JobRun
 {
     public string Id { get; set; } = "";
     public string Job { get; set; } = "";
+
+    /// <summary>The name of what ran, for steps that are not a saved job (an Imaging setup).</summary>
+    public string? Name { get; set; }
     public string By { get; set; } = "";
     public DateTime Started { get; set; }
     public DateTime? Finished { get; set; }
@@ -205,6 +208,9 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
     /// <summary>A failed run is tried again this long after it ended.</summary>
     public static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(5);
 
+    /// <summary>How long the steps after a restart wait: its 5 minutes, and time for the computer to start again.</summary>
+    public static readonly TimeSpan AfterRestart = TimeSpan.FromMinutes(8);
+
     /// <summary>What the activity log and Devices show as having started a run the schedule began.</summary>
     private const string Scheduler = "Jobs";
 
@@ -219,6 +225,10 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
 
     /// <summary>Runs a job now, for a person. Returns the run, or why it didn't start.</summary>
     public (JobRun? Run, string? Problem) RunNow(Job job, string by) => Start(job, by, null, 0, null);
+
+    /// <summary>Runs steps that are not a saved job (an Imaging setup) on these computers, now, for a person. Its runs are kept under id, by name.</summary>
+    public (JobRun? Run, string? Problem) RunSteps(string id, string name, List<JobPart> steps, IReadOnlyCollection<string> computers, string by) =>
+        Start(new Job { Id = id, Name = name, Steps = steps, When = JobSchedule.Now }, by, null, 0, computers);
 
     /// <summary>Every half minute: runs under way go on, jobs whose time has come start, and failed runs due to be tried again are.</summary>
     public void Tick()
@@ -302,6 +312,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         {
             Id = NewId(),
             Job = job.Id,
+            Name = job.Name,
             By = by,
             Started = Utc,
             Try = attempt,
@@ -389,7 +400,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
 
     // --- Steps on computers ---
 
-    // The step a run is on, and the computer steps right after it, go out together. True when the run can go on to its next step.
+    // The step a run is on, and the computer steps right after it, go out together, up to and with a restart. True when the run can go on to its next step.
     private bool StepOnComputers(JobRun run)
     {
         var first = run.At;
@@ -397,9 +408,18 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         while (end < run.Parts.Count && Jobs.RunsOnComputers(run.Parts[end].Kind))
         {
             end++;
+            if (run.Parts[end - 1].Kind == Jobs.Restart)
+            {
+                break;
+            }
         }
         if (run.Steps[first].Device is null)
         {
+            // The steps after a restart wait for it: the restart is 5 minutes away when its step ends, so they go out once the computers have had time to start again.
+            if (first > 0 && run.Parts[first - 1].Kind == Jobs.Restart && run.Steps[first - 1].Finished is { } restarted && Utc < restarted + AfterRestart)
+            {
+                return false;
+            }
             return SendToComputers(run, first, end);
         }
         return HeardFromComputers(run, first, end);
@@ -433,7 +453,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
             steps.AddRange(made);
         }
         var computers = run.Clients.Select(clients.Find).OfType<Client>().Where(c => c.Approved is not null).ToList();
-        var name = jobs.Find(run.Job)?.Name ?? "Job";
+        var name = jobs.Find(run.Job)?.Name ?? run.Name ?? "Job";
         var by = ByPerson(run.By) ? run.By : Scheduler;
         var timeToTake = lives.TryGetValue(run.Id, out var life) ? life : DevicesApi.Life;
         var sent = devices.Add(by, DeviceJobs.ByJob, name, steps, computers, timeToTake);
@@ -471,6 +491,12 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
                 return [DeviceActions.Shutdown()];
             case Jobs.GpUpdate:
                 return [DeviceActions.GpUpdate()];
+            case Jobs.BitLocker:
+                return [SetupActions.BitLocker()];
+            case Jobs.PowerPlan:
+                return [SetupActions.PowerPlan(step.Pick)];
+            case Jobs.RemoveApps:
+                return [SetupActions.RemoveApps(step.Pick)];
             default:
                 return null;
         }
@@ -691,6 +717,11 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         if (jobs.Find(run.Job) is { } job)
         {
             AfterEnd(job, run);
+        }
+        else if (run.State == Failed && run.Name is not null)
+        {
+            // Steps that are not a saved job (an Imaging setup): no retries, and the failure sends the alert A job fails.
+            log.Record(Scheduler, null, "clients", "job.failed", $"{run.Name} failed", "failed", run.Problem);
         }
     }
 
