@@ -15,8 +15,8 @@
       || '<span class="hr-none">Nowhere yet: add where requests go.</span>';
   };
   const draw = () => {
-    $('hr-alert').checked = s.alert; $('hr-alert-label').textContent = s.alert ? 'On' : 'Off';
-    $('hr-details').checked = s.details; $('hr-details-label').textContent = s.details ? 'On' : 'Off';
+    $('hr-alert').checked = s.alert;
+    $('hr-details').checked = s.details;
     if (document.activeElement !== $('hr-text')) $('hr-text').value = s.text || '';
     if (document.activeElement !== $('hr-subject')) $('hr-subject').value = s.subject || '';
     drawChips();

@@ -624,7 +624,7 @@
   const drawEditor = () => {
     const job = editing.job;
     $('jb-edit').innerHTML = `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-jb-leave>${svg('back')}Jobs</button><h1>${esc(job.id ? `Edit ${editing.was}` : 'New job')}</h1></div>`
-      + `<div class="jb-ebtns"><label class="jb-on"><input type="checkbox" class="switch" data-jb-f="on"${job.on ? ' checked' : ''} aria-label="Turned on">Turned on</label>`
+      + `<div class="jb-ebtns"><label class="jb-on"><input type="checkbox" data-jb-f="on"${job.on ? ' checked' : ''} aria-label="Turned on">Turned on</label>`
       + '<button type="button" data-jb-leave>Cancel</button><button type="button" data-jb-save>Save</button><button type="button" class="primary" data-jb-save="run">Save and run</button></div></header>'
       + '<div class="jb-epage"><div class="jb-emain">'
       + part(1, 'Name it', `<div class="jb-name"><input data-jb-f="name" value="${esc(job.name)}" maxlength="80" placeholder="Named after its steps until you type one" autocomplete="off" spellcheck="false" aria-label="Name">`

@@ -4,7 +4,7 @@
   --text: #E6E8F2; --title: #F2F3FA; --muted: #8A8FA8;
   --accent: #E8542F; --accent-line: #FF6A45; --accent-hover: #FF7452; --accent-soft: #FF8A3D;
   --ok: #5FD4A0; --red: #FF6B7D; --amber: #F2BE6B;
-  --ember: linear-gradient(90deg, #FF8A3D, #E8542F); /* primary buttons, switches that are on, progress bars */
+  --ember: linear-gradient(90deg, #FF8A3D, #E8542F); /* primary buttons, progress bars */
   /* Banner squares and second glow, derived from the accent. With Ember they are the original orange, amber, purple and green. */
   --tile-a: var(--accent); --tile-b: var(--accent-soft); --tile-c: hsl(from var(--accent-soft) calc(h + 15) s l);
   --tile-d: hsl(from var(--accent) calc(h + 270) s l); --tile-e: hsl(from var(--accent) calc(h + 140) calc(s * .7) l);
@@ -121,7 +121,7 @@ body.app.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 .ds-r select { width: 260px; max-width: 100%; height: 38px; padding-left: 12px; border: 1px solid var(--line-strong); border-radius: 8px; background-color: #0C0E17; color: var(--title); font: inherit; font-size: 13.5px; }
 .ds-r .seg { margin: 0; }
 /* A setting waiting for its first read, or one that can't be changed. */
-.ds-r select:disabled, .ds-r input.switch:disabled { opacity: .45; cursor: default; }
+.ds-r select:disabled { opacity: .45; cursor: default; }
 .ds-link { display: inline-flex; align-items: center; gap: 6px; color: #D7DAE8; font-size: 14.5px; }
 .ds-link svg { width: 16px; height: 16px; color: #8B90A5; }
 .ds-add { margin-top: 12px; }
@@ -434,7 +434,6 @@ dialog.busy-host { position: fixed; } /* a dialog stays where it is under its co
 .row .t b { display: block; color: var(--title); font-size: 14px; font-weight: 600; }
 .row .t > span { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
 .row svg.chev { width: 16px; height: 16px; color: #5E6380; }
-.sw-label { font-size: 13px; color: var(--muted); }
 /* Tick boxes in the console's own look, not the browser's white ones. */
 input[type="checkbox"]:not(.switch) { appearance: none; flex: none; display: inline-grid; place-content: center; width: 16px; height: 16px; margin: 0; padding: 0;
   border: 1.5px solid #464B66; border-radius: 4px; background: #12141F; vertical-align: middle; cursor: pointer; transition: background .12s, border-color .12s; }
@@ -446,11 +445,15 @@ input[type="checkbox"]:not(.switch):is(:checked, :indeterminate) { border-color:
 input[type="checkbox"]:not(.switch):is(:checked, :indeterminate)::before { transform: scale(1); }
 input[type="checkbox"]:not(.switch):focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
 input[type="checkbox"]:not(.switch):disabled { opacity: .45; cursor: default; }
-input.switch { appearance: none; position: relative; flex: none; width: 40px; height: 22px; margin: 0; border-radius: 6px; background: #2A2D3E; cursor: pointer; transition: background .15s; }
-input.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 4px; background: #C9CCDA; transition: left .15s; }
-input.switch:checked { background: var(--ember); }
-input.switch:checked::after { left: 21px; background: #fff; }
+/* A setting that is on or off: the two-button box (.seg), Off and On, drawn on its checkbox. The half pressed is how it is now; console.js keeps a click on it from changing anything. */
+input.switch { appearance: none; position: relative; flex: none; width: 104px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 9px; background: #1A1D2B; font-family: inherit; cursor: pointer; }
+input.switch::before, input.switch::after { position: absolute; top: 3px; display: grid; place-items: center; width: 48px; height: 26px; border-radius: 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
+input.switch::before { content: "Off"; left: 3px; }
+input.switch::after { content: "On"; right: 3px; }
+input.switch:not(:checked)::before, input.switch:checked::after { background: #0B0C14; color: var(--title); }
+input.switch:hover:not(:disabled):not(:checked)::after, input.switch:hover:not(:disabled):checked::before { color: var(--title); }
 input.switch:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+input.switch:disabled { opacity: .45; cursor: default; }
 
 /* A typed-in box outside a form, and buttons in a row. */
 input.pick, .row select { height: 34px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px;

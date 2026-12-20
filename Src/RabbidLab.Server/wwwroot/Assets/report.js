@@ -479,7 +479,6 @@
     const a = rp.activity;
     const may = canChange();
     $('rp-on').checked = a.on;
-    $('rp-on-label').textContent = a.on ? 'On' : 'Off';
     $('rp-every').value = a.every;
     $('rp-day-row').hidden = a.every === 'daily';
     if ($('rp-day').dataset.every !== a.every) {

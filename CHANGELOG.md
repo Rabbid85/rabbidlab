@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.555 (2026-12-20)
+
+- The on/off switch is gone. A setting on its own row has a box with Off and On, and the one pressed is how it is now.
+- Permissions in a role, offboarding steps and options with their own words beside them, such as Hide empty and Turned on, are tick boxes.
+
 ## 1.1.554 (2026-12-20)
 
 - New Imaging page with setups. A setup is blocks of steps that set a computer up, and blocks are shared: change one and every setup with it changes. Run a setup on computers that have Windows and the client, and it shows under Run history.

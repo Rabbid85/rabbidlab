@@ -233,9 +233,6 @@ body.col-moving, body.col-moving * { cursor: grabbing !important; user-select: n
 .gtools { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; }
 .gtools .grow { flex: 1; }
 .gby { display: inline-flex; align-items: center; gap: 8px; margin-left: 4px; color: var(--text); font-size: 13px; white-space: nowrap; cursor: pointer; }
-.gby input.switch { width: 32px; height: 18px; }
-.gby input.switch::after { top: 3px; left: 3px; width: 12px; height: 12px; }
-.gby input.switch:checked::after { left: 17px; }
 .gby-pick { display: inline-flex; align-items: center; gap: 4px; height: 28px; margin-left: -6px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--title); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .gby-pick:hover { background: #1A1D2B; }
 .gby-pick .chev { width: 13px; height: 13px; }
@@ -250,7 +247,7 @@ body.col-moving, body.col-moving * { cursor: grabbing !important; user-select: n
 .gbar > .small .chev { width: 13px; height: 13px; color: currentColor; }
 .gbar .gby { position: relative; height: 32px; margin: 0; padding: 0 11px; gap: 6px; border: 1px solid transparent; border-radius: 8px; background: #1A1D2B; font-weight: 600; }
 .gbar .gby:hover { background: #222536; }
-.gbar .gby input.switch { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.gbar .gby input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .gbar .gby:has(:focus-visible) { outline: 2px solid var(--accent-line); outline-offset: 1px; }
 .gbar .gby::before { content: ""; flex: none; width: 14px; height: 14px; background: currentColor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat; }

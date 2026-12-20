@@ -140,7 +140,7 @@ button.link:hover { background: none; color: var(--title); }
 /* The tier rule over the page. */
 .pp-rule { display: flex; align-items: flex-start; gap: 9px; margin: -6px 0 18px; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .pp-rule svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: #6D7290; }
-/* Assignments: a role's dot and name in its cell, people from a group under it, and the switch that shows them. */
+/* Assignments: a role's dot and name in its cell, people from a group under it, and the tick box that shows them. */
 .pp-role { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .pp-role .dot { width: 8px; height: 8px; }
 .table.dgrid .tr.pp-via > div:not(.lead) { color: var(--muted); }
@@ -148,7 +148,6 @@ button.link:hover { background: none; color: var(--title); }
 .table.dgrid .tr.pp-via .pic { width: 26px; height: 26px; font-size: 10.5px; }
 .table.dgrid .tr.off .who b, .table.dgrid .tr.off .pp-role { opacity: .55; }
 .pp-expand { display: inline-flex; align-items: center; gap: 8px; margin-left: 4px; color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.pp-expand .switch { margin: 0; }
 /* In the side panel: a role, how it's had, where and until when. */
 .pp-mrow { cursor: pointer; }
 .pp-mrow:not([tabindex]) { cursor: default; }
@@ -215,7 +214,7 @@ button.link:hover { background: none; color: var(--title); }
 .pp-lock { display: inline-grid; flex: none; place-items: center; color: #5E6380; }
 .pp-lock svg { width: 12px; height: 12px; }
 .pp-lede { margin: 2px 0 10px; }
-/* A role's permissions: a sentence of what it can do, the find box, then the areas, each with its level box, opening on its switches. A change waits in the bar at the foot. */
+/* A role's permissions: a sentence of what it can do, the find box, then the areas, each with its level box, opening on its tick boxes. A change waits in the bar at the foot. */
 .pp-short { margin: 2px 0 12px; color: var(--title); font-size: 13.5px; line-height: 1.5; }
 .side-find.pp-pfind { display: flex; max-width: 420px; margin: 0 0 12px; }
 .pp-areas { border: 1px solid var(--line-strong); border-radius: 10px; }
@@ -235,8 +234,7 @@ button.link:hover { background: none; color: var(--title); }
 .pp-lv:disabled { cursor: default; opacity: .7; }
 .pp-ain { padding: 0 12px 8px 54px; }
 .pp-ain .pp-where { margin: 4px 0 8px; color: var(--muted); font-size: 12.5px; }
-.pp-p { display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 7px 0; border-top: 1px solid var(--line); cursor: pointer; }
-.pp-p .switch { flex: none; }
+.pp-p { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 7px 0; border-top: 1px solid var(--line); cursor: pointer; }
 .pp-p.off .pp-two b { color: var(--text); font-weight: 500; }
 .pp-two.pp-wrap b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; white-space: normal; }
 .pp-two.pp-wrap small { color: var(--muted); font-size: 12.5px; line-height: 1.4; white-space: normal; }

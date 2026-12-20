@@ -18,10 +18,11 @@
 .ob-ruler button.locked i { background: rgba(95, 212, 160, .16); color: var(--ok); }
 .ob-ruler button.empty small { color: #6D7290; }
 
-/* A step: what it does and its switch, with anything it needs under it. */
+/* A step: its tick box and what it does, with anything it needs under it. */
 .ob-row { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .ob-row:last-child { border-bottom: 0; }
-.ob-sw { display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; }
+.ob-row > .ob-sw ~ * { margin-left: 30px; } /* what a step needs lines up with its words, past the tick box */
+.ob-sw { display: flex; align-items: center; gap: 14px; cursor: pointer; }
 .ob-sw span, .ob-seg > span { display: grid; gap: 2px; min-width: 0; }
 .ob-sw b, .ob-seg b { color: var(--title); font-size: 13.5px; font-weight: 600; }
 .ob-sw small, .ob-seg small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }

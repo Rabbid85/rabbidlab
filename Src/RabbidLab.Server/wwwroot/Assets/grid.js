@@ -285,7 +285,7 @@
       const s = groupSet();
       const by = s.keys.map((k) => cols().find((c) => c.key === k)?.label).filter(Boolean).join(', ');
       const rows = `<div class="vswitch">${[['compact', 'Compact rows', 'view-list'], ['relaxed', 'Relaxed rows', 'view-rows']].map(([d, tip, icon]) => `<button type="button" data-density="${d}" aria-pressed="${density() === d}" data-tip="${tip}" aria-label="${tip}">${svg(icon)}</button>`).join('')}</div>`;
-      bar.innerHTML = `<label class="gby"><input type="checkbox" class="switch" data-grid-group-on${s.on && by ? ' checked' : ''}><span>Group by</span></label>`
+      bar.innerHTML = `<label class="gby"><input type="checkbox" data-grid-group-on${s.on && by ? ' checked' : ''}><span>Group by</span></label>`
         + `<button type="button" class="gby-pick" data-grid-group-pick>${esc(by || 'Select a column')}${svg('chevron-down', 'chev')}</button>`
         + `<span class="gcount">${count()}</span>${rowsBar ? '' : `<span class="grow"></span>${rows}`}`;
       if (rowsBar) rowsBar.innerHTML = rows;

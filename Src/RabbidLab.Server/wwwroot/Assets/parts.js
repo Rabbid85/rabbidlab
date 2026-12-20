@@ -44,5 +44,17 @@
   // A change that failed says so, unless it was only cancelled.
   const oops = (e) => { if (!e.cancelled) toast('The operation failed.', e.message, { tone: 'warn' }); };
 
+  // The Off and On box (input.switch, console.css) is one checkbox drawn as two buttons: a click on the half already pressed changes nothing.
+  let pressedHalf = null; // [the box, whether the press was on its On half]
+  document.addEventListener('pointerdown', (e) => {
+    const box = e.target.closest?.('input.switch');
+    pressedHalf = box ? [box, e.clientX >= box.getBoundingClientRect().left + box.offsetWidth / 2] : null;
+  }, true);
+  document.addEventListener('click', (e) => {
+    if (!pressedHalf || pressedHalf[0] !== e.target) return;
+    if (pressedHalf[1] !== e.target.checked) { e.preventDefault(); e.stopPropagation(); } // the click has already flipped it; this puts it back
+    pressedHalf = null;
+  }, true);
+
   Object.assign(R, { head, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, sameText, below, BRAKE, stored, saved, save, oops });
 })();

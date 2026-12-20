@@ -142,8 +142,8 @@
 .dialog .al-rows .ds-l b { font-size: 14px; }
 .dialog .al-rows .ds-l > span { font-size: 12.5px; }
 .al-rows .ds-r select { width: 230px; height: 36px; }
-.al-rows .ds-r select:disabled, .al-rows input.switch:disabled { opacity: .45; cursor: default; }
-.form input.switch, .ds-r input.switch { width: 40px; height: 22px; padding: 0; border: 0; border-radius: 6px; } /* the form sizes every input; a switch keeps its own */
+.al-rows .ds-r select:disabled { opacity: .45; cursor: default; }
+.form input.switch, .ds-r input.switch { width: 104px; height: 32px; padding: 0; border: 0; border-radius: 9px; } /* the form sizes every input; the Off and On box keeps its own */
 .ld-alerts { margin-top: 14px; }
 
 /* Find a check, over the kinds. */

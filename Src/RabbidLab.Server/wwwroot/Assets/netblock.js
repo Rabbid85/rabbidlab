@@ -36,7 +36,7 @@
     const on = !!c.blocked && !c.blocked.unblocking;
     const why = c.thisServer ? `Off. The ${R.app()} server cannot be blocked.` : !c.canBlock ? `Off. Its client is older than 1.1.506 and cannot block the network. It updates itself.`
       : c.blocked ? `${on ? 'On' : 'Turning off'}. ${since(c)}${c.online && c.blocked.seen && !c.blocked.unblocking ? '' : ` ${away(c)}`}` : 'Off. This computer can reach the network and the internet.';
-    return `<div class="nb-sw"><div><b>Block network</b><span>${esc(why)}</span></div><span class="sw-label">${on ? 'On' : 'Off'}</span>`
+    return `<div class="nb-sw"><div><b>Block network</b><span>${esc(why)}</span></div>`
       + `<input type="checkbox" class="switch" role="switch" data-nb-sw aria-label="Block network"${on ? ' checked' : ''}${!reaches(c) || c.thisServer || (!c.canBlock && !c.blocked) || c.blocked?.unblocking ? ' disabled' : ''}></div>`;
   };
   const open = () => (panel.is('seats') ? D.rows().find((c) => c.id === panel.key) : null);

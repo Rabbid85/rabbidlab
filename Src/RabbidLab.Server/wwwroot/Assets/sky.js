@@ -143,13 +143,13 @@
   // Overview's line of words and its quote of the day.
   const words = () => `<div class="sky-row"><span>Text position</span><div>${seg('line', [['top', 'Top'], ['bottom', 'Bottom']], st.line)}`
     + '<p class="sky-note">Where the lab name, the date, the time and the weather appear on the Overview banner.</p></div></div>'
-    + `<div class="sky-row"><span>Quote of the day</span><div><label class="sky-switch"><input type="checkbox" class="switch" data-sky-quote ${st.quote ? 'checked' : ''}><span>Show the quote of the day</span></label>`
+    + `<div class="sky-row"><span>Quote of the day</span><div><label class="sky-switch"><input type="checkbox" data-sky-quote ${st.quote ? 'checked' : ''}><span>Show the quote of the day</span></label>`
     + '<p class="sky-note">Appears on the Overview banner. Quotes come from the kind set for the sign-in page under Settings, Appearance.</p></div></div>';
   // inPage: in Settings > Banner, which has no Showing row (the dialog's preview of the other mode ends when it closes).
   const form = (inPage) => (inPage ? '' : `<div class="sky-row"><span>Showing</span>${seg('showing', [['dark', 'Dark mode'], ['light', 'Light mode']], mode())}</div>`)
     + `<div class="sky-row"><span>Dark mode</span><div>${seg('dark', TIMES, st.dark)}${swatches('dark')}</div></div>`
     + `<div class="sky-row"><span>Light mode</span><div>${seg('light', TIMES, st.light)}${swatches('light')}</div></div>`
-    + `<div class="sky-row"><span>Holidays</span><div><label class="sky-switch"><input type="checkbox" class="switch" data-sky-holidays ${st.holidays ? 'checked' : ''}><span>Show holiday banners</span></label>`
+    + `<div class="sky-row"><span>Holidays</span><div><label class="sky-switch"><input type="checkbox" data-sky-holidays ${st.holidays ? 'checked' : ''}><span>Show holiday banners</span></label>`
     + `<p class="sky-note">${esc(note())}</p></div></div>`
     + `<div class="sky-row"><span>Weather</span><div>${seg('weather', [['off', 'Off'], ['on', 'Current weather']], st.weather ? 'on' : 'off')}${place()}</div></div>`;
 

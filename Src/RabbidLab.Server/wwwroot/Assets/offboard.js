@@ -228,8 +228,8 @@
     if (k === 'archive') return `<label class="ob-sub${dim}"><span>Archive share</span><input data-ob-field="archiveTo" value="${esc(o.archiveTo || '')}" placeholder="\\\\FS01\\Archive$" autocomplete="off" spellcheck="false"></label>`;
     return '';
   };
-  const row = ([k, , label]) => `<div class="ob-row"><label class="ob-sw"><span><b>${esc(label)}</b><small>${esc(help(k))}</small></span>`
-    + `<input type="checkbox" class="switch" role="switch" data-ob-step="${k}"${on(k) ? ' checked' : ''} aria-label="${esc(label)}"></label>${under(k)}</div>`;
+  const row = ([k, , label]) => `<div class="ob-row"><label class="ob-sw"><input type="checkbox" data-ob-step="${k}"${on(k) ? ' checked' : ''} aria-label="${esc(label)}">`
+    + `<span><b>${esc(label)}</b><small>${esc(help(k))}</small></span></label>${under(k)}</div>`;
   const seg = (field, opts, label) => `<div class="ob-seg"><span><b>${esc(label)}</b><small>This stage runs ${esc(stageWhen(field === 'days2' ? 2 : 3))}.</small></span>`
     + `<div class="seg" role="group" aria-label="${esc(label)}">${opts.map((d) => `<button type="button" data-ob-days="${field}:${d}" aria-pressed="${W.p[field] === d}">${d} days</button>`).join('')}</div></div>`;
 

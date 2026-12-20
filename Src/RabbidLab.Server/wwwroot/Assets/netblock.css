@@ -21,7 +21,7 @@
 .nb-note p + p { color: var(--muted); }
 
 /* Under Network: the switch on a line of its own, over the adapters. */
-.nb-sw { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; margin: 0 0 14px; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
+.nb-sw { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 0 0 14px; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
 .nb-sw:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
 .nb-sw > div { display: grid; gap: 3px; min-width: 0; }
 .nb-sw b { color: var(--title); font-size: 13.5px; font-weight: 600; }

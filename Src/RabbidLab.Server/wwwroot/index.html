@@ -494,7 +494,7 @@
           <div class="ds-r acc-pic"><span class="avatar big" id="acc-pic" aria-hidden="true"></span><select id="acc-pic-source" aria-label="Picture"></select><button type="button" class="ds-btn" id="acc-pic-choose" hidden>Choose a picture</button>
             <input type="file" id="acc-pic-file" accept="image/png,image/jpeg" hidden></div></div>
         <div class="ds-row"><div class="ds-l"><b>Name in the top bar</b><span>Shown next to your avatar, top right. Turn this off when you share your screen. Applies to this browser only.</span></div>
-          <div class="ds-r"><span class="sw-label" id="acc-showname-label">On</span><input type="checkbox" class="switch" id="acc-showname" role="switch" aria-label="Show your name in the top bar"></div></div>
+          <div class="ds-r"><input type="checkbox" class="switch" id="acc-showname" role="switch" aria-label="Show your name in the top bar"></div></div>
         <div class="ds-row"><div class="ds-l"><b>Username</b></div><div class="ds-r"><span class="ds-v" id="acc-user"></span></div></div>
         <div class="ds-row"><div class="ds-l"><b>Signed in with</b></div><div class="ds-r"><span class="ds-v" id="acc-how"></span></div></div>
         <div class="ds-row" data-can="access.view"><div class="ds-l"><b>Roles and people</b><span>Manage what each role can do.</span></div><div class="ds-r"><a class="ds-btn" href="#settings/people">Open</a></div></div>
@@ -667,7 +667,7 @@
       </section>
       <section class="ds-sec" data-sec="auto" data-can="updates.auto"><h3 class="ds-h">Automatic updates</h3>
         <div class="ds-row"><div class="ds-l"><b>Update automatically</b><span>New versions install automatically when <span data-app>Rabbid Lab</span> is not in use.</span></div>
-          <div class="ds-r"><span class="sw-label" id="upd-auto-label">Off</span><input type="checkbox" class="switch" id="upd-auto" role="switch" aria-label="Update automatically"></div></div>
+          <div class="ds-r"><input type="checkbox" class="switch" id="upd-auto" role="switch" aria-label="Update automatically"></div></div>
         <p class="ds-note"><svg><use href="#i-lock"/></svg><span>Updates come from <a id="upd-source" href="#" rel="noopener">GitHub</a> and install only if they are signed by Rabbid Lab.</span></p>
       </section>
     </section>
@@ -696,7 +696,7 @@
       <div class="gcard" id="ppl-card" data-pppane="assignments" hidden>
         <div class="gbar">
           <button type="button" class="small" id="ppl-act" aria-haspopup="menu" disabled data-tip="Select assignments first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
-          <label class="pp-expand"><input type="checkbox" class="switch" role="switch" id="ppl-expand"><span>People from groups</span></label>
+          <label class="pp-expand"><input type="checkbox" id="ppl-expand"><span>People from groups</span></label>
           <div id="ppl-tools"></div><span id="ppl-rows"></span>
         </div>
         <div class="table adt drows" id="ppl-table" data-skel="rows:8"></div>
@@ -801,13 +801,13 @@
           <div class="ds-r hr-to"><span class="hr-chips" id="hr-chips"></span><button type="button" class="ds-btn" id="hr-add" aria-haspopup="menu" aria-expanded="false"><svg><use href="#i-plus"/></svg>Add</button>
             <div class="hr-menu" id="hr-menu" role="menu" hidden></div></div></div>
         <div class="ds-row"><div class="ds-l"><b>Also an alert in <span data-app>Rabbid Lab</span></b><span>Written in Alert history, with the computer and who asked, so a request isn't lost if nobody reads the email.</span></div>
-          <div class="ds-r"><span class="sw-label" id="hr-alert-label">On</span><input type="checkbox" class="switch" id="hr-alert" role="switch" aria-label="Also an alert"></div></div>
+          <div class="ds-r"><input type="checkbox" class="switch" id="hr-alert" role="switch" aria-label="Also an alert"></div></div>
         <div class="ds-row"><div class="ds-l"><b>Subject</b><span>{title} is what they wrote as the title; {computer} and {user} work too.</span></div>
           <div class="ds-r"><input class="ds-input hr-subject" id="hr-subject" maxlength="160" autocomplete="off" spellcheck="false" aria-label="Subject"></div></div>
       </section>
       <section class="ds-sec"><h3 class="ds-h">What's sent</h3>
         <div class="ds-row"><div class="ds-l"><b>This computer's details</b><span>Its name, who is signed in, its IP address, make and model, serial number, Windows and the client's version.</span></div>
-          <div class="ds-r"><span class="sw-label" id="hr-details-label">On</span><input type="checkbox" class="switch" id="hr-details" role="switch" aria-label="This computer's details"></div></div>
+          <div class="ds-r"><input type="checkbox" class="switch" id="hr-details" role="switch" aria-label="This computer's details"></div></div>
         <div class="ds-row"><div class="ds-l"><b>What IT gets</b><span>The email as it arrives. Send a test to check it reaches the help desk.</span></div>
           <div class="ds-r"><button type="button" class="ds-btn" id="hr-preview"><svg><use href="#i-eye"/></svg>Preview the email</button><button type="button" class="ds-btn" id="hr-test">Send a test</button></div></div>
       </section>
@@ -858,7 +858,7 @@
       <header class="sub-head"><h2>Reports</h2><p>Email the Activity log as a report on a schedule.</p></header>
       <section class="ds-sec" data-sec="activity"><h3 class="ds-h">Activity report</h3>
         <div class="ds-row"><div class="ds-l"><b>Email the report</b><span>Sends the summary by user and by area, with every entry attached as a CSV file.</span></div>
-          <div class="ds-r"><span class="sw-label" id="rp-on-label"></span><input type="checkbox" class="switch" id="rp-on" role="switch" aria-label="Email the report" disabled></div></div>
+          <div class="ds-r"><input type="checkbox" class="switch" id="rp-on" role="switch" aria-label="Email the report" disabled></div></div>
         <div class="ds-row"><div class="ds-l"><b>How often</b></div>
           <div class="ds-r"><select id="rp-every" aria-label="How often" disabled><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></div></div>
         <div class="ds-row" id="rp-day-row"><div class="ds-l"><b>Day</b><span id="rp-day-help"></span></div>
@@ -895,7 +895,7 @@
         </section>
         <section class="ds-sec" data-sec="descriptions"><h3 class="ds-h">Icons and descriptions</h3>
           <div class="ds-row"><div class="ds-l"><b>Auto-fill descriptions</b><span><span data-app>Rabbid Lab</span> recognises common devices such as TrueNAS, iDRAC, ESXi and UniFi and fills in a description. Turn this off to clear the automatic descriptions. Descriptions you entered are kept.</span></div>
-            <div class="ds-r"><span class="sw-label" id="lc-known-label">On</span><input type="checkbox" class="switch" id="lc-known" role="switch" aria-label="Auto-fill descriptions"></div></div>
+            <div class="ds-r"><input type="checkbox" class="switch" id="lc-known" role="switch" aria-label="Auto-fill descriptions"></div></div>
           <div class="ds-row"><div class="ds-l"><b>Refresh icons and descriptions</b><span>Reloads the site of every link, four at a time, from the top of the list. Site icons are updated, empty descriptions are filled in, and links on your network get their IP address. Uploaded icons, No icon and descriptions you entered are not changed. If an internet site blocks <span data-app>Rabbid Lab</span>, its icon comes from DuckDuckGo's icon service. Addresses on your network are never sent there.</span></div>
             <div class="ds-r"><button type="button" class="ds-btn" id="lc-refresh">Refresh</button></div></div>
           <p class="hint note" id="lc-refresh-done" role="status" hidden></p>
@@ -919,7 +919,7 @@
       <header class="sub-head"><h2>Devices</h2><p>Approval of new computers, the groups they are in, and installation of the <span data-app>Rabbid Lab</span> client.</p></header>
       <section class="ds-sec" data-sec="new" data-can="seats.settings"><h3 class="ds-h">New computers</h3>
         <div class="ds-row"><div class="ds-l"><b>Require approval for new computers</b><span>New computers show as Pending approval until an admin approves them. When this is off, they connect immediately.</span></div>
-          <div class="ds-r"><span class="sw-label" id="seat-approve-label"></span><input type="checkbox" class="switch" id="seat-approve" role="switch" aria-label="Require approval for new computers" disabled></div></div>
+          <div class="ds-r"><input type="checkbox" class="switch" id="seat-approve" role="switch" aria-label="Require approval for new computers" disabled></div></div>
       </section>
       <!-- Groups: every computer is in one, and a role has a level in each. Made here, set on the role, and a computer is moved from Devices (groups.js, DeviceGroups.cs). -->
       <section class="ds-sec" data-sec="groups" data-can="seats.settings"><h3 class="ds-h">Groups</h3>
@@ -1023,9 +1023,9 @@
       <header class="sub-head"><h2>Developer</h2><p>Tools for testing this Dev build. Release builds do not include them.</p></header>
       <section class="ds-sec" data-sec="tools">
         <div class="ds-row"><div class="ds-l"><b>Developer tools</b><span>Enables developer-only options.</span></div>
-          <div class="ds-r"><span class="sw-label" id="dev-tools-label"></span><input type="checkbox" class="switch" id="dev-tools" role="switch" aria-label="Developer tools" disabled></div></div>
+          <div class="ds-r"><input type="checkbox" class="switch" id="dev-tools" role="switch" aria-label="Developer tools" disabled></div></div>
         <div class="ds-row"><div class="ds-l"><b>Skip MFA</b><span>Adds Skip MFA this time to the code step of the sign-in page, on any computer, so testing does not need your phone. Anyone with a password can then sign in to Rabbid Lab Dev without a code. The release always requires the code.</span></div>
-          <div class="ds-r"><span class="sw-label" id="dev-skip-mfa-label"></span><input type="checkbox" class="switch" id="dev-skip-mfa" role="switch" aria-label="Skip MFA" disabled></div></div>
+          <div class="ds-r"><input type="checkbox" class="switch" id="dev-skip-mfa" role="switch" aria-label="Skip MFA" disabled></div></div>
       </section>
       <p class="hint problem" id="dev-problem" hidden></p>
     </section>
@@ -1689,7 +1689,7 @@
       </aside>
       <div class="lib-body">
         <div class="lib-bar"><h2 id="at-title">Select an object on the left</h2><span class="bar-note" id="at-line"></span>
-          <span class="at-tools" id="at-tools" hidden><label class="at-hide"><input type="checkbox" class="switch" id="at-empty" role="switch" checked><span>Hide empty</span></label>
+          <span class="at-tools" id="at-tools" hidden><label class="at-hide"><input type="checkbox" id="at-empty" checked><span>Hide empty</span></label>
             <span class="ds-pair"><button type="button" class="ds-btn ds-ibtn" id="at-copy-dn" data-tip="Copy DN" aria-label="Copy the distinguished name"><svg><use href="#i-copy"/></svg></button><button type="button" class="ds-btn ds-ibtn" id="at-export" data-tip="Export CSV" aria-label="Export every attribute to a CSV file"><svg><use href="#i-download"/></svg></button></span></span></div>
         <label class="side-find at-find" id="at-find-row" hidden><svg><use href="#i-search"/></svg><input type="search" id="at-find" placeholder="Find an attribute or value" aria-label="Find an attribute or value" autocomplete="off" spellcheck="false"></label>
         <div class="table attrs" id="at-table"></div>
@@ -1788,7 +1788,7 @@
       <span class="rp-break"></span>
       <span class="rp-l">Areas</span>
       <span class="rp-areas" id="rp-areas"></span>
-      <label class="rp-sw"><input type="checkbox" class="switch" id="rp-probs"><span>Warnings and failures only</span></label>
+      <label class="rp-sw"><input type="checkbox" id="rp-probs"><span>Warnings and failures only</span></label>
     </div>
     <div class="rp-do"><span class="rp-count" id="rp-pages"></span><span class="grow"></span><span class="rp-pdf">To save a PDF, select Save as PDF as the printer.</span>
       <button type="button" class="primary" id="rp-print"><svg><use href="#i-printer"/></svg>Print</button></div>
@@ -2082,7 +2082,7 @@
   <p class="dialog-lead">Steps run in order as the service account, within your roles, and stop at the first failure. Fields are asked for each time the workflow runs.</p>
   <div class="pf-body" id="pf-edit-body"></div>
   <p class="hint problem" id="pf-edit-problem" hidden></p>
-  <div class="dialog-foot"><label class="pf-on"><input type="checkbox" class="switch" role="switch" id="pf-on" checked>Enabled</label><span class="grow"></span>
+  <div class="dialog-foot"><label class="pf-on"><input type="checkbox" id="pf-on" checked>Enabled</label><span class="grow"></span>
     <button type="button" id="pf-edit-cancel">Cancel</button><button type="button" class="primary" id="pf-edit-save">Save</button></div>
 </dialog>
 <dialog class="dialog pf-dialog" id="pf-run" aria-labelledby="pf-run-title">
@@ -2423,7 +2423,7 @@
     </aside>
   </div>
   <p class="hint problem" id="nj-problem" hidden></p>
-  <div class="dialog-foot nj-foot"><label class="nj-on" id="nj-onf"><input type="checkbox" class="switch" id="nj-on" aria-label="Turned on">Turned on</label><span class="grow"></span>
+  <div class="dialog-foot nj-foot"><label class="nj-on" id="nj-onf"><input type="checkbox" id="nj-on">Turned on</label><span class="grow"></span>
     <button type="button" id="nj-cancel">Cancel</button><button type="button" id="nj-save">Save</button><button type="button" class="primary" id="nj-run">Save and run</button></div>
 </dialog>
 

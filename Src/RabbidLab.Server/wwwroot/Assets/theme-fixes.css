@@ -5,3 +5,5 @@
 /* Light: a box of choices is a grey box with the chosen one white, so both show on the page and on a card. */
 html[data-theme="light"] .seg { background: #DFE1E8; }
 html[data-theme="light"] .seg button[aria-pressed="true"], html[data-theme="light"] .seg button[aria-pressed="true"]:hover { background: #FFFFFF; }
+html[data-theme="light"] input.switch { background: #DFE1E8; }
+html[data-theme="light"] input.switch:not(:checked)::before, html[data-theme="light"] input.switch:checked::after { background: #FFFFFF; }

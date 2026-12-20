@@ -489,11 +489,10 @@ dialog.drawer:not(:modal) { z-index: 60; }
 .dw-link { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--accent-soft); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .dw-link:hover { background: #1A1D2B; color: #fff; }
 .dw-link svg { width: 14px; height: 14px; }
-/* Settings as switches, the app's own. */
+/* Settings that are on or off, each with the Off and On box. */
 .dw-fact.dw-sw { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 4px 0; cursor: pointer; }
 .dw-sw > span { color: var(--text); font-size: 13.5px; }
 .dw-sw > span small { display: block; color: #6D7290; font-size: 12px; }
-.dw-sw input.switch:disabled { opacity: .45; cursor: default; }
 
 /* Domain health is its own area: on its page the left list has only its views (under Browse, so Find keeps its gap), and the AD pages leave it out. */
 #dir-rail.domain-only > a:not([data-adpage="domain"]), #dir-rail.domain-only > .rail-label:not(:first-of-type) { display: none; }

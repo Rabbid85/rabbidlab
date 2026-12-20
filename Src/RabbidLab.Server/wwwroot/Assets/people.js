@@ -498,9 +498,9 @@
     const now = o.has(a.key);
     const moved = now !== o.was(a.key);
     const lock = !!o.why || !mine(a.key);
-    return `<label class="pp-p${now ? '' : ' off'}"><span class="pp-two pp-wrap"><b>${esc(a.name)}${DANGER[a.key] ? `<i class="pp-risk">${esc(DANGER[a.key])}</i>` : ''}`
-      + `${moved ? `<i class="pp-chg ${now ? 'add' : 'cut'}">${now ? 'Will be added' : 'Will be removed'}</i>` : ''}</b><small>${esc(a.about)}${!o.why && !mine(a.key) ? ' You cannot grant a permission your roles do not include.' : ''}</small></span>`
-      + `<input type="checkbox" class="switch" role="switch" data-${o.at}-perm="${esc(a.key)}" aria-label="${esc(a.name)}"${now ? ' checked' : ''}${lock ? ' disabled' : ''}></label>`;
+    return `<label class="pp-p${now ? '' : ' off'}"><input type="checkbox" data-${o.at}-perm="${esc(a.key)}" aria-label="${esc(a.name)}"${now ? ' checked' : ''}${lock ? ' disabled' : ''}>`
+      + `<span class="pp-two pp-wrap"><b>${esc(a.name)}${DANGER[a.key] ? `<i class="pp-risk">${esc(DANGER[a.key])}</i>` : ''}`
+      + `${moved ? `<i class="pp-chg ${now ? 'add' : 'cut'}">${now ? 'Will be added' : 'Will be removed'}</i>` : ''}</b><small>${esc(a.about)}${!o.why && !mine(a.key) ? ' You cannot grant a permission your roles do not include.' : ''}</small></span></label>`;
   };
   const areasView = (o) => {
     const q = (o.find || '').trim().toLowerCase();

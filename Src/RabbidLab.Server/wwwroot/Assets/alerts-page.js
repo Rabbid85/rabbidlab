@@ -121,7 +121,7 @@
         { key: 'sev', label: 'Severity', w: 100, on: true, filter: true, get: (r) => Object.keys(SEV).indexOf(r.severity), text: (r) => SEV[r.severity][0], cell: (r) => sevBadge(r.severity) },
         { key: 'to', label: 'Send to', w: 140, on: true, filter: true, get: (r) => sendTo(r), cell: (r) => `<span class="ell${goesTo(r).length ? '' : ' muted'}">${esc(goesTo(r).length ? sendTo(r) : 'Nobody yet')}</span>` },
         { key: 'fired', label: 'Last 7 days', w: 100, on: true, get: week, cell: (r) => (week(r) ? `<span class="num">${week(r)}</span>` : '<span class="muted">0</span>') },
-        { key: 'on', label: 'On', w: 60, on: true, get: (r) => (r.on ? 0 : 1), text: (r) => (r.on ? 'On' : 'Off'), cell: (r) => `<input type="checkbox" class="switch" data-ea-ron="${esc(r.id)}"${r.on ? ' checked' : ''} aria-label="On">` },
+        { key: 'on', label: 'On', w: 124, on: true, get: (r) => (r.on ? 0 : 1), text: (r) => (r.on ? 'On' : 'Off'), cell: (r) => `<input type="checkbox" class="switch" data-ea-ron="${esc(r.id)}"${r.on ? ' checked' : ''} aria-label="On">` },
         { key: 'by', label: 'Added by', w: 120, get: (r) => r.by },
       ],
       tail: { w: 30, cell: (r) => more(r.id, nameOf(r)) },

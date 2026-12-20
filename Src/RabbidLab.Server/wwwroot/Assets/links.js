@@ -749,7 +749,6 @@
     $('lc-after').innerHTML = segs(AFTER, checks.downAfter);
     $('lc-known').disabled = waiting;
     $('lc-known').checked = checks.describe !== false;
-    $('lc-known-label').textContent = checks.describe !== false ? 'On' : 'Off';
     $('lc-note').textContent = checks.downAfter
       ? `A link that does not respond turns amber and is retried every few seconds. It is marked down (red) after ${span(checks.downAfter)} without a response, so a single slow response does not count as down.`
       : 'A link is marked down (red) the first time it does not respond, even for a single slow response.';

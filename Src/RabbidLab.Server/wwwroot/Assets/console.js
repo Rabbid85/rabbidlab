@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.555', [
+    'The on/off switch is gone. A setting on its own row has a box with Off and On, and the one pressed is how it is now.',
+    'Permissions in a role, offboarding steps and options with their own words beside them, such as Hide empty and Turned on, are tick boxes.']],
   ['1.1.554', [
     'New Imaging page with setups. A setup is blocks of steps that set a computer up, and blocks are shared: change one and every setup with it changes. Run a setup on computers that have Windows and the client, and it shows under Run history.',
     'Steps include Windows updates, restarts, software from Software, workflows and scripts, and three new ones that jobs can use too: Turn on BitLocker with the recovery key in Active Directory, Set the power plan, and Remove built-in apps.',
@@ -1813,6 +1816,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.555': ['2026-12-20', 'update', 'Off and On boxes and tick boxes in place of the switch', 'onoff.jpg'],
   '1.1.554': ['2026-12-20', 'feature', 'Imaging: setups made of shared blocks of steps', 'imaging.jpg'],
   '1.1.553': ['2026-12-20', 'feature', 'Software: MSI, EXE and script packages on a page of their own', 'software.jpg'],
   '1.1.552': ['2026-12-19', 'feature', 'Script categories, with a level for each in a role', 'scriptcats.jpg'],
@@ -2702,7 +2706,6 @@ const RELEASE_INFO = {
     try { shown = localStorage.getItem('rabbidlab.name') !== 'hidden'; } catch { /* shown */ }
     document.body.classList.toggle('hide-name', !shown);
     $('acc-showname').checked = shown;
-    $('acc-showname-label').textContent = shown ? 'On' : 'Off';
   };
   $('acc-showname').addEventListener('change', (e) => {
     try {
@@ -2745,9 +2748,7 @@ const RELEASE_INFO = {
       const d = change === undefined ? await get('/api/devtools') : await send('/api/devtools', typeof change === 'boolean' ? { on: change } : change);
       document.body.classList.toggle('dev-tools', !!d.on);
       $('dev-tools').checked = !!d.on;
-      $('dev-tools-label').textContent = d.on ? 'On' : 'Off';
       $('dev-skip-mfa').checked = !!d.skipMfa;
-      $('dev-skip-mfa-label').textContent = d.skipMfa ? 'On' : 'Off';
       // Both switches wait, dimmed, until they're read.
       $('dev-tools').disabled = false;
       $('dev-skip-mfa').disabled = false;
@@ -3092,7 +3093,6 @@ const RELEASE_INFO = {
     $('upd-install').disabled = busy;
     $('upd-check').disabled = busy || resting();
     $('upd-auto').checked = !!u.automatic;
-    $('upd-auto-label').textContent = u.automatic ? 'On' : 'Off';
     $('upd-source').href = u.source;
     // Poll every second during an update. Otherwise the server holds the next request until something changes, so send it right away; when hidden, or the server doesn't hold, use the slow pace.
     schedule(busy ? 1000 : document.hidden ? 60000 : unheld ? 15000 : 300);
@@ -6236,7 +6236,6 @@ const RELEASE_INFO = {
     location.hash = '#overview';
   });
   $('seat-approve').addEventListener('change', async (e) => {
-    $('seat-approve-label').textContent = e.target.checked ? 'On' : 'Off';
     try {
       await send('/api/clients/settings', { approve: e.target.checked });
       say('seat-set-problem', '');
@@ -6279,7 +6278,6 @@ const RELEASE_INFO = {
       }
       // The switch waits, off and dimmed, and the lines as placeholders, until this is read.
       $('seat-approve').checked = !!joining.approve;
-      $('seat-approve-label').textContent = joining.approve ? 'On' : 'Off';
       $('seat-approve').disabled = false;
       const line = [`msiexec /i RabbidLab-Client-${joining.version}.msi /qn SERVER=${location.origin}`];
       if (joining.fingerprint) line.push(`FINGERPRINT=${joining.fingerprint}`);
