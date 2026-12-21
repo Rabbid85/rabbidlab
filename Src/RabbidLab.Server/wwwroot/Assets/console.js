@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.558', [
+    'Install on computers on Software opens an Install software page laid out like New job: General, then Software with software groups and packages in order, Computers, Schedule and Settings. Add software finds more by name or publisher.',
+    'Install saves it as a job. One that runs now opens Run history, and one for a set time waits in Jobs. Jobs also have a new step, Install a software group, which installs its packages in order.']],
   ['1.1.557', [
     'New software groups on Software, such as Help desk software: packages that install together, one after another. Make one on the Software groups tab, and install it from its panel with Install on computers.',
     'On a group page, type a package name or publisher in the search box to add it, and move packages up or down to set the order.']],
@@ -1822,6 +1825,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.558': ['2026-12-21', 'feature', 'Install software', 'swinstall.jpg'],
   '1.1.557': ['2026-12-21', 'feature', 'Software groups', 'swgroups.jpg'],
   '1.1.556': ['2026-12-21', 'update', 'Standard names for headings and labels', 'headings.jpg'],
   '1.1.555': ['2026-12-20', 'update', 'Off and On boxes and tick boxes in place of the switch', 'onoff.jpg'],

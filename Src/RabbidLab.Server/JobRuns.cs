@@ -192,7 +192,7 @@ public sealed class JobHistory(DataFolder folder, TimeProvider clock)
 /// computer has run them, failed, or was off for as long as it had to take them. A scan or a wake-up runs on this server. A step that fails stops the run, and a computer
 /// a step failed on gets no more steps.</summary>
 public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scripts, DeviceApps apps, Workflows workflows, DeviceJobs devices, Clients clients, ClientCommands commands,
-    DeviceGroups groups, NetworkScan network, Waker waker, ActivityLog log, TimeProvider clock, ILogger<JobRunner> logger)
+    DeviceGroups groups, NetworkScan network, Waker waker, ActivityLog log, TimeProvider clock, ILogger<JobRunner> logger, SoftwareGroups swgroups)
 {
     // A run's state, and each step's.
     public const string Waiting = "waiting";
@@ -446,7 +446,8 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
             if (made is null)
             {
                 run.Steps[i].State = Failed;
-                run.Steps[i].Note = $"{run.Steps[i].Title} was deleted, so the job did not run it.";
+                run.Steps[i].Note = run.Parts[i].Kind == Jobs.InstallGroup && swgroups.Find(run.Parts[i].Pick) is { } empty
+                    ? $"The software group {empty.Name} has no packages left, so the job did not run it." : $"{run.Steps[i].Title} was deleted, so the job did not run it.";
                 StopAfterFailure(run);
                 return true;
             }
@@ -470,7 +471,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         return false;
     }
 
-    // What a computer runs for a step; null when its script, workflow or app was deleted.
+    // What a computer runs for a step; null when its script, workflow, app or software group was deleted, or the group has no packages left.
     private List<JobStep>? WhatComputersRun(JobPart step)
     {
         switch (step.Kind)
@@ -481,6 +482,9 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
                 return workflows.Live(step.Pick) is { } workflow ? workflows.Steps(workflow) : null; // what is published, never a draft
             case Jobs.Install:
                 return apps.Find(step.Pick) is { } app ? [DeviceApps.Step(app)] : null;
+            case Jobs.InstallGroup:
+                var packages = swgroups.Find(step.Pick)?.Apps.Select(apps.Find).OfType<DeviceApp>().Select(DeviceApps.Step).ToList();
+                return packages is { Count: > 0 } ? packages : null;
             case Jobs.Message:
                 return [DeviceActions.Message(step.Pick ?? "")];
             case Jobs.Restart:

@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>One step of a job. Pick is what the step works with: a script's, workflow's or app's id, a message's text, or for a restart "pending" or "always". A scan keeps its ranges and settings in Scan.</summary>
+/// <summary>One step of a job. Pick is what the step works with: a script's, workflow's, app's or software group's id, a message's text, or for a restart "pending" or "always". A scan keeps its ranges and settings in Scan.</summary>
 public sealed class JobPart
 {
     public string Kind { get; set; } = Jobs.RunScript;
@@ -68,7 +68,7 @@ public sealed record JobForm(string? Id, string? Name, string? About, bool? On, 
     string? Ends, string? Until, int? Times, string? Busy, int? Retry, string? Offline, bool? Alert, bool Run = false);
 
 /// <summary>The jobs, kept in jobs.json: adding, changing and deleting them, and what they do in words. Running them is JobRunner's.</summary>
-public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, Workflows workflows, Clients clients, DeviceGroups groups)
+public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, Workflows workflows, Clients clients, DeviceGroups groups, SoftwareGroups swgroups)
 {
     // What a step can do. Scan and Wake run on this server; the rest run on each computer.
     public const string RunScript = "script";
@@ -77,6 +77,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
     public const string Restart = "restart";
     public const string Shutdown = "shutdown";
     public const string Install = "install";
+    public const string InstallGroup = "swgroup"; // a software group's packages, in its order
     public const string GpUpdate = "gpupdate";
     public const string Message = "message";
     public const string Scan = "scan";
@@ -226,12 +227,14 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
             case RunWorkflow when workflows.Live(pick) is null:
                 return "Select a published workflow for each Run a workflow step.";
             case Install when apps.Find(pick) is null:
-                return "Select an app for each Install an app step.";
+                return "Select a package for each Install software step.";
+            case InstallGroup when swgroups.Find(pick) is null:
+                return "Select a software group for each Install a software group step.";
             case Message:
                 return DeviceActions.MessageProblem(pick);
             case Scan:
                 return ScanSteps.Problem(step.Scan);
-            case RunScript or RunWorkflow or Install or Restart or Updates or Shutdown or GpUpdate or Wake:
+            case RunScript or RunWorkflow or Install or InstallGroup or Restart or Updates or Shutdown or GpUpdate or Wake:
                 return null;
             default:
                 return "One of the steps is not something a job can do.";
@@ -403,6 +406,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         RunScript => scripts.Find(step.Pick)?.Name ?? "(deleted script)",
         RunWorkflow => $"Workflow: {workflows.Find(step.Pick)?.Name ?? "(deleted workflow)"}",
         Install => $"Install {apps.Find(step.Pick)?.Name ?? "(deleted app)"}",
+        InstallGroup => swgroups.Find(step.Pick) is { } g ? $"Install {g.Name} ({g.Apps.Count} package{(g.Apps.Count == 1 ? "" : "s")})" : "Install (deleted software group)",
         Message => "Send a message",
         Restart when step.Pick == Always => "Restart",
         Restart => "Restart if a restart is pending",

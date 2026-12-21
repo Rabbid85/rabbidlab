@@ -1,5 +1,5 @@
 // Software groups (SoftwareGroups.cs): packages from Software that install together, one after another, such as Help desk software. A tab of Software beside Packages; a group's
-// side panel, where Install on computers opens installs.js's window with its packages in order; and its own page (#seats/swgroups/new, #seats/swgroups/<id>) on the job page's
+// side panel, where Install on computers opens the install page with the group on it (installs.js); and its own page (#seats/swgroups/new, #seats/swgroups/<id>) on the job page's
 // frame (jobs.css), where packages are added by typing their name (findadd.js) and moved up or down.
 (() => {
   const R = window.RabbidLab;
@@ -133,7 +133,7 @@
       toast(`${g.name} has no packages.`, 'Edit the group to add some.', { tone: 'warn' });
       return;
     }
-    D.install({ apps: list, name: g.name });
+    D.install({ apps: list, name: g.name, group: g.id });
   };
   const remove = (list) => {
     if (!list.length) return;
@@ -318,7 +318,7 @@
     R.findadd.shut();
     $('sg-edit').hidden = true;
     $('sg-edit').innerHTML = '';
-    if ($('pk-edit').hidden) $('page-seats').classList.remove('pk-open');
+    if (!$('page-seats').querySelector('.pk-edit:not([hidden])')) $('page-seats').classList.remove('pk-open');
   };
   document.addEventListener('rabbidlab:show', (e) => {
     const [page, , rest] = e.detail;

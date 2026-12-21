@@ -322,9 +322,9 @@
   };
   const close = () => {
     ed = null;
-    $('page-seats').classList.remove('pk-open');
     $('pk-edit').hidden = true;
     $('pk-edit').innerHTML = '';
+    if (!$('page-seats').querySelector('.pk-edit:not([hidden])')) $('page-seats').classList.remove('pk-open');
   };
   document.addEventListener('rabbidlab:show', (e) => {
     const [page, , rest] = e.detail;

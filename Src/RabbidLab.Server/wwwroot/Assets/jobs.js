@@ -1,7 +1,7 @@
 // Jobs (Jobs.cs, JobSchedule.cs, JobRuns.cs), under Automation, in two tabs: Scheduled (#jobs) and Run history (#jobs/history), everything run on computers, which devices.js
 // keeps and draws (D.home.history). Scheduled is every job in the app's own list, grouped by what each does first; a row opens the side panel
 // with Edit, Run now, Turn on or off, its steps, its runs and what happens when something goes wrong. #jobs/new and #jobs/<id> are a job's own page: five numbered parts,
-// and at the side the computers it runs on and a run step by step.
+// and at the side the computers it runs on and a run step by step. Software's Install on computers… is the same page at #seats/install, with Software in the place of Steps.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge } = R;
@@ -17,6 +17,7 @@
     restart: { group: 'Devices', icon: 'restart', name: 'Restart', about: 'Whoever is signed in gets 5 minutes’ warning.' },
     shutdown: { group: 'Devices', icon: 'power', name: 'Shut down', about: 'Whoever is signed in gets 5 minutes’ warning.' },
     install: { group: 'Devices', icon: 'box', name: 'Install software', about: 'A package from Software, for every user of the computer.' },
+    swgroup: { group: 'Devices', icon: 'folder', name: 'Install a software group', about: 'The packages of a software group, in its order, for every user of the computer.' },
     gpupdate: { group: 'Devices', icon: 'policy', name: 'Refresh Group Policy', about: 'gpupdate /force for the computer and everyone signed in.' },
     message: { group: 'Devices', icon: 'message', name: 'Send a message', about: 'A message on the screen of everyone signed in, for up to an hour.' },
     wake: { group: 'Devices', icon: 'wake', name: 'Wake computers up', about: 'Wake-on-LAN, from this server or a computer on the same network. Put it before the steps the computers run.' },
@@ -90,7 +91,10 @@
   let data = null; // /api/jobs
   let catalog = null; // /api/jobs/catalog, for a job's own page
   let runsOf = { job: '', runs: null }; // /api/jobs/<id>/runs, for the job open in the side panel
-  let editing = null; // the job on its own page: { job, named (a name was typed), adding (Add a step's list is open), was (its name before) }
+  // The job on its own page: { job, named (a name was typed), adding (the Add list is open), was (its name before), el (the page it is drawn in),
+  // install and back on Software's install page (the address Cancel goes to) }
+  let editing = null;
+  const host = () => editing?.el || $('jb-edit');
   let openNext = ''; // a job just saved: its side panel opens once the list has it
   const picked = new Set();
   const runShown = new Map(); // a run in the side panel opened or closed by hand, so a redraw keeps it that way. The newest is open until it is closed.
@@ -458,12 +462,82 @@
   const pickName = (s) => {
     if (s.kind === 'script') return catalog.scripts.find((x) => x.id === s.pick)?.name || '(deleted script)';
     if (s.kind === 'workflow') return `Workflow: ${catalog.workflows.find((x) => x.id === s.pick)?.name || '(deleted workflow)'}`;
-    if (s.kind === 'install') return `Install ${catalog.apps.find((x) => x.id === s.pick)?.name || '(deleted app)'}`;
+    if (s.kind === 'install') return `Install ${appOf(s.pick)?.name || '(deleted app)'}`;
+    if (s.kind === 'swgroup') return `Install ${groupOf(s.pick)?.name || '(deleted software group)'}`;
     if (s.kind === 'restart') return s.pick === 'always' ? 'Restart' : 'Restart if a restart is pending';
     if (s.kind === 'scan') return `Scan ${R.netjob.label(s.scan?.targets || [])}`;
     return KINDS[s.kind].name;
   };
-  const autoName = (job) => job.steps.map((s, i) => (i ? pickName(s).charAt(0).toLowerCase() + pickName(s).slice(1) : pickName(s))).join(', then ');
+  const autoName = (job) => (editing?.install ? installName(job)
+    : job.steps.map((s, i) => (i ? pickName(s).charAt(0).toLowerCase() + pickName(s).slice(1) : pickName(s))).join(', then '));
+
+  // --- Software, on Software's install page: a line per package or software group, and Add software ---
+  const TYPE_SHORT = { winget: 'winget', msi: 'MSI', exe: 'EXE', script: 'Script' };
+  const SHOW = 8; // packages Add software lists before "more"
+  const appOf = (id) => catalog.apps.find((a) => a.id === id);
+  const groupOf = (id) => catalog.swgroups.find((g) => g.id === id);
+  const appIcon = (a) => (a?.type === 'script' ? 'code' : a?.type === 'winget' ? 'download' : 'box');
+  const listed = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+  // What installs, in order: each group's packages where the group is. A package on its own and in a group installs twice; the second time finds it there.
+  const packagesOf = (job) => job.steps.flatMap((s) => (s.kind === 'swgroup' ? groupOf(s.pick)?.apps || [] : [s.pick])).map(appOf).filter(Boolean);
+  const inGroupOnPage = (job, appId) => job.steps.map((s) => s.kind === 'swgroup' && groupOf(s.pick)).find((g) => g && g.apps.includes(appId));
+  // Named after its software: a package already in a group on the page is the group's. A name another job has gets a number after it.
+  const installName = (job) => {
+    const names = job.steps.map((s) => (s.kind === 'swgroup' ? groupOf(s.pick)?.name : inGroupOnPage(job, s.pick) ? '' : appOf(s.pick)?.name)).filter(Boolean);
+    const base = !names.length ? '' : names.length < 3 ? `Install ${listed(names)}` : `Install ${count(packagesOf(job).length, 'package')}`;
+    const taken = new Set((data?.jobs || []).map((j) => j.name.toLowerCase()));
+    let name = base.slice(0, 74);
+    for (let n = 2; name && taken.has(name.toLowerCase()); n++) name = `${base.slice(0, 74)} (${n})`;
+    return name;
+  };
+  // A line's picture, name and what it is: a group and its size, or a package's type and version, or the group on the page it is also in.
+  const swLine = (s) => {
+    if (s.kind === 'swgroup') {
+      const g = groupOf(s.pick);
+      return { icon: 'folder', name: g?.name || '(deleted software group)', what: g ? `Software group · ${count(g.apps.length, 'package')}` : '' };
+    }
+    const a = appOf(s.pick);
+    const also = inGroupOnPage(editing.job, s.pick);
+    return { icon: appIcon(a), name: a?.name || '(deleted app)', what: also ? `Also in ${also.name}` : [TYPE_SHORT[a?.type], a?.version || (a?.type === 'winget' ? 'Latest' : '')].filter(Boolean).join(' · ') };
+  };
+  // Add software: every software group, and the packages that match what is typed, by name first, then publisher. The whole library is never listed.
+  const rank = (q, t) => { const x = String(t || '').toLowerCase(); return x.startsWith(q) ? 0 : x.split(/[\s.+-]+/).some((w) => w.startsWith(q)) ? 1 : x.includes(q) ? 2 : 9; };
+  const swHits = (text) => {
+    const q = text.trim().toLowerCase();
+    const groups = catalog.swgroups.filter((g) => !q || rank(q, g.name) < 9);
+    const apps = !q ? [] : catalog.apps.map((a) => ({ a, r: Math.min(rank(q, a.name), rank(q, a.publisher) + 3) })).filter((x) => x.r < 9)
+      .sort((x, y) => x.r - y.r || x.a.name.localeCompare(y.a.name)).map((x) => x.a);
+    return { q, groups, apps };
+  };
+  const inInstall = (kind, id) => editing.job.steps.some((s) => s.kind === kind && s.pick === id);
+  const swOffer = (kind, id, icon, name, sub) => {
+    const inJob = inInstall(kind, id);
+    return `<button type="button" class="jb-ci${inJob ? ' in' : ''}" data-jb-sw="${esc(JSON.stringify({ kind, pick: id }))}">${svg(icon)}<span><b>${esc(name)}</b><small>${esc(sub)}</small></span>`
+      + `${inJob ? svg('check', 'jb-cck') : '<i></i>'}</button>`;
+  };
+  const swList = (text) => {
+    const { q, groups, apps } = swHits(text);
+    const first = (g) => { const ns = g.apps.map((id) => appOf(id)?.name).filter(Boolean); return ns.length > 3 ? `${ns.slice(0, 2).join(', ')} and ${ns.length - 2} more` : listed(ns); };
+    return (groups.length ? `<p class="jb-cg">Software groups<small>${groups.length}</small></p>${groups.map((g) => swOffer('swgroup', g.id, 'folder', g.name, `${count(g.apps.length, 'package')}: ${first(g)}`)).join('')}` : '')
+      + `<p class="jb-cg">Packages<small>${q ? apps.length : catalog.apps.length}</small></p>`
+      + (!q ? '<p class="jb-cnone">Type a name or publisher to find a package.</p>'
+        : !apps.length ? `<p class="jb-cnone">No packages match “${esc(text.trim())}”.</p>`
+          : apps.slice(0, SHOW).map((a) => swOffer('install', a.id, appIcon(a), a.name, [a.publisher, TYPE_SHORT[a.type], a.version].filter(Boolean).join(' · '))).join('')
+            + (apps.length > SHOW ? `<p class="jb-cnone">${apps.length - SHOW} more. Keep typing to narrow the list.</p>` : ''));
+  };
+  // Adds a package or group at the end, or takes it out when it is already on the page.
+  const swToggle = (step) => {
+    const job = editing.job;
+    const at = job.steps.findIndex((s) => s.kind === step.kind && s.pick === step.pick);
+    if (at < 0 && job.steps.length >= 20) {
+      toast('Install up to 20 packages and software groups at a time.', 'Remove one to add another.', { tone: 'warn' });
+      return;
+    }
+    if (at >= 0) job.steps.splice(at, 1); else job.steps.push({ kind: step.kind, pick: step.pick, scan: null });
+    editing.adding = false;
+    named();
+    fill();
+  };
 
   // Everything Add a step offers this person, one line each: each script and workflow its own line. A scan's ranges are chosen in its own window once it is added.
   const offers = () => {
@@ -474,6 +548,7 @@
     if (c.scan) lines.push({ group: 'Network', icon: 'radar', name: KINDS.scan.name, about: KINDS.scan.about, step: { kind: 'scan', pick: null } });
     if (c.actions) ['updates', 'restart', 'shutdown', 'gpupdate', 'message', 'wake', 'bitlocker', 'power', 'apps'].forEach((k) => lines.push({ group: 'Devices', icon: KINDS[k].icon, name: KINDS[k].name, about: KINDS[k].about, step: { kind: k, pick: null } }));
     if (c.apps.length) lines.push({ group: 'Devices', icon: 'box', name: KINDS.install.name, about: KINDS.install.about, step: { kind: 'install', pick: null } });
+    if (c.swgroups.length) lines.push({ group: 'Devices', icon: 'folder', name: KINDS.swgroup.name, about: KINDS.swgroup.about, step: { kind: 'swgroup', pick: null } });
     return lines;
   };
   const sameStep = (a, b) => a.kind === b.kind && (['script', 'workflow', 'scan'].includes(a.kind) ? (a.pick ?? null) === (b.pick ?? null) : true);
@@ -495,13 +570,16 @@
   const options = (list, now) => list.map(([k, label]) => `<option value="${esc(k)}"${String(k) === String(now) ? ' selected' : ''}>${esc(label)}</option>`).join('');
   const choice = (field, list, now, label) => `<select data-jb-f="${field}" aria-label="${esc(label)}">${options(list, now)}</select>`;
 
-  // A step's row: its number, picture and name, what it works with, and Move up, Move down and Remove.
+  // A step's row: its number, picture and name, what it works with, and Move up, Move down and Remove. On the install page, a package's or group's name and what it is.
   const stepRow = (s, i, all) => {
     const c = catalog;
+    const sw = editing.install ? swLine(s) : null;
     let what = `<span class="muted ell">${esc(KINDS[s.kind].about || '')}</span>`;
     if (s.kind === 'script') what = choice(`pick.${i}`, c.scripts.map((x) => [x.id, x.name]), s.pick, 'Script');
     if (s.kind === 'workflow') what = choice(`pick.${i}`, c.workflows.map((x) => [x.id, x.name]), s.pick, 'Workflow');
     if (s.kind === 'install') what = choice(`pick.${i}`, c.apps.map((x) => [x.id, x.name]), s.pick, 'App');
+    if (s.kind === 'swgroup') what = choice(`pick.${i}`, c.swgroups.map((x) => [x.id, x.name]), s.pick, 'Software group');
+    if (sw) what = `<span class="muted ell">${esc(sw.what)}</span>`;
     if (s.kind === 'restart') what = choice(`pick.${i}`, [['pending', 'Only if a restart is pending'], ['always', 'Always']], s.pick || 'pending', 'Restart');
     if (s.kind === 'power') what = choice(`pick.${i}`, [['balanced', 'Balanced, never sleep on power'], ['high', 'High performance']], s.pick || 'balanced', 'Power plan');
     if (s.kind === 'apps') what = choice(`pick.${i}`, [['consumer', 'Games and consumer apps'], ['all', 'Everything but the Store and system apps']], s.pick || 'consumer', 'Apps');
@@ -511,10 +589,10 @@
       what = `<button type="button" class="jb-scanpick" data-jb-scan="${i}"><span class="ell">${esc(n ? `${R.netjob.label(s.scan.targets)} · ${count(n, 'range')}` : 'No ranges yet')}</span><b>Choose ranges</b></button>`;
     }
     if (s.kind === 'message') what = `<input data-jb-f="pick.${i}" value="${esc(s.pick || '')}" maxlength="250" placeholder="What everyone signed in sees" aria-label="Message">`;
-    return `<li class="jb-step"><span class="jb-n">${i + 1}</span><span class="jb-sic">${svg(KINDS[s.kind].icon)}</span><div class="jb-sb"><b>${esc(KINDS[s.kind].name)}</b>${what}</div>`
+    return `<li class="jb-step"><span class="jb-n">${i + 1}</span><span class="jb-sic">${svg(sw ? sw.icon : KINDS[s.kind].icon)}</span><div class="jb-sb"><b>${esc(sw ? sw.name : KINDS[s.kind].name)}</b>${what}</div>`
       + `<span class="jb-mv"><button type="button" data-jb-up="${i}" aria-label="Move up" data-tip="Move up"${i ? '' : ' disabled'}>${svg('arrow-up')}</button>`
       + `<button type="button" data-jb-down="${i}" aria-label="Move down" data-tip="Move down"${i < all.length - 1 ? '' : ' disabled'}>${svg('arrow-down')}</button></span>`
-      + `<button type="button" class="icon" data-jb-remove="${i}" aria-label="Remove step ${i + 1}" data-tip="Remove">${svg('x')}</button></li>`;
+      + `<button type="button" class="icon" data-jb-remove="${i}" aria-label="${esc(sw ? `Remove ${sw.name}` : `Remove step ${i + 1}`)}" data-tip="Remove">${svg('x')}</button></li>`;
   };
 
   // The computers in a group and the groups inside it, or every computer.
@@ -556,7 +634,7 @@
   // The schedule, as boxes inside a sentence: [Every week] on [Sunday] at [3:00 AM], and it ends [Never].
   const whenPart = (job) => {
     const time = `<input type="time" data-jb-f="at" value="${esc(job.at)}" aria-label="Time">`;
-    const parts = [choice('when', WHEN, job.when, 'Schedule')];
+    const parts = [choice('when', editing?.install ? WHEN.filter(([k]) => k === 'now' || k === 'once') : WHEN, job.when, 'Schedule')];
     if (job.when === 'once') parts.push('on', `<input type="date" data-jb-f="date" value="${esc(job.date)}" min="${R.ymd(today())}" aria-label="Day">`, 'at', time);
     if (['day', 'weekdays'].includes(job.when)) parts.push('at', time);
     if (job.when === 'week') parts.push('on', choice('day', DAYS.map((d, i) => [String(i), d]), job.day, 'Day of the week'), 'at', time);
@@ -567,7 +645,7 @@
       if (job.ends === 'count') parts.push(`<input type="number" data-jb-f="times" value="${esc(job.times)}" min="1" max="9999" class="jb-times" aria-label="Runs">`, 'runs');
     }
     const next = nextTimes(job);
-    const runs = job.when === 'now' ? '<span>Runs</span><b>As soon as it is saved</b>' : job.when === 'hand' ? '<span>Runs</span><b>When someone selects Run now</b>'
+    const runs = job.when === 'now' ? `<span>Runs</span><b>${editing?.install ? 'As soon as you select Install' : 'As soon as it is saved'}</b>` : job.when === 'hand' ? '<span>Runs</span><b>When someone selects Run now</b>'
       : next.length ? `<span>Next runs</span>${next.map((d) => `<b>${esc(shortTime(d))}</b>`).join('')}` : '<span>Runs</span><b>Not again: pick a time to come</b>';
     return `<div class="jb-sentence">${parts.map((p) => (p.startsWith('<') ? p : `<span>${p}</span>`)).join('')}</div><div class="jb-next">${runs}</div>`;
   };
@@ -575,7 +653,9 @@
     : `<p class="jb-fixed">${svg('server')}${esc(`${catalog.server}, this server`)}</p>`);
   const wrongPart = (job) => {
     const row = (label, control) => `<div class="jb-wr"><span>${label}</span>${control}</div>`;
-    return (repeats(job.when) ? row('If it is still running when it is due again', choice('busy', BUSY, job.busy, 'Still running')) : '')
+    // A package is found by its detection rule and skipped; winget updates it when there is a newer version (DeviceApps.cs, PackageScripts.cs).
+    return (editing?.install ? row('If the software is already installed', '<p class="jb-fixed">Skip it. winget packages are updated.</p>') : '')
+      + (repeats(job.when) ? row('If it is still running when it is due again', choice('busy', BUSY, job.busy, 'Still running')) : '')
       + row('If a run fails', choice('retry', RETRY, job.retry, 'A run fails'))
       + (usesComputers(job) ? row('If a computer is off', choice('offline', OFFLINE, job.offline, 'A computer is off')) : '')
       + row('When a run fails', choice('alert', ALERT, job.alert ? 'yes' : 'no', 'Alert'));
@@ -601,36 +681,48 @@
     const c = catalog;
     if (s.kind === 'script') return c.scripts.find((x) => x.id === s.pick)?.minutes ?? null;
     if (s.kind === 'workflow') return c.workflows.find((x) => x.id === s.pick)?.minutes ?? null;
-    if (s.kind === 'install') return c.apps.find((x) => x.id === s.pick)?.minutes ?? null;
+    if (s.kind === 'install') return appOf(s.pick)?.minutes ?? null;
+    if (s.kind === 'swgroup') return groupOf(s.pick)?.apps.reduce((sum, id) => sum + (appOf(id)?.minutes || 0), 0) ?? null;
     if (s.kind === 'scan') return null;
     if (s.kind === 'wake') return 0;
     return c.limits[s.kind] ?? null;
   };
   const howLong = (m) => (m === null ? 'until it finishes' : m === 0 ? 'at once' : m < 60 ? `up to ${count(m, 'minute')}` : `up to ${count(Math.round(m / 6) / 10, 'hour')}`);
+  // On the install page a line is a package, each group's packages one by one; the first 7 show, then how many more.
   const timelineCard = (job) => {
-    if (!job.steps.length) return '<p class="jb-more">Add a step to see a run.</p>';
+    if (!job.steps.length) return `<p class="jb-more">${editing?.install ? 'Add software to see a run.' : 'Add a step to see a run.'}</p>`;
     const timed = TIMED.includes(job.when);
     const start = timed ? timeOf(job.at) : 'Start';
-    const limits = job.steps.map(limitOf);
-    const known = limits.every((m) => m !== null);
-    const total = limits.reduce((sum, m) => sum + (m || 0), 0);
+    const lines = editing?.install ? packagesOf(job).map((a) => ({ name: `Install ${a.name}`, limit: a.minutes ?? null, icon: appIcon(a), here: true }))
+      : job.steps.map((s) => ({ name: pickName(s), limit: limitOf(s), icon: KINDS[s.kind].icon, here: onComputers(s.kind) }));
+    const known = lines.every((l) => l.limit !== null);
+    const total = lines.reduce((sum, l) => sum + (l.limit || 0), 0);
     const [h, m] = (job.at || '00:00').split(':').map(Number);
     const end = !known ? 'When its last step finishes' : timed ? `Done by ${new Date(2000, 0, 1, h, m + total).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} at the latest` : `Done within ${howLong(total).replace('up to ', '')}`;
-    return `<ol class="jb-tl">${job.steps.map((s, i) => `<li><span class="jb-tt">${i ? 'then' : esc(start)}</span><b>${esc(pickName(s))}</b><small>${esc(howLong(limits[i]))}${onComputers(s.kind) ? '' : ', on this server'}</small>${svg(KINDS[s.kind].icon)}</li>`).join('')}`
+    const shown = editing?.install ? lines.slice(0, 7) : lines;
+    return `<ol class="jb-tl">${shown.map((l, i) => `<li><span class="jb-tt">${i ? 'then' : esc(start)}</span><b>${esc(l.name)}</b><small>${esc(howLong(l.limit))}${l.here ? '' : ', on this server'}</small>${svg(l.icon)}</li>`).join('')}`
+      + (lines.length > shown.length ? `<li class="jb-gap"><span class="jb-tt"></span><b>${esc(`and ${count(lines.length - shown.length, 'more package')}`)}</b></li>` : '')
       + `<li class="end"><span class="jb-tt"></span><b>${esc(end)}</b></li></ol>`;
   };
 
   const part = (n, title, body, about = '', right = '') => `<section class="jb-part"><div class="jb-ph"><h3><i>${n}</i>${title}</h3>${right}</div>${about ? `<p class="jb-about">${about}</p>` : ''}${body}</section>`;
   const drawEditor = () => {
     const job = editing.job;
-    $('jb-edit').innerHTML = `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-jb-leave>${svg('back')}Jobs</button><h1>${esc(job.id ? `Edit ${editing.was}` : 'New job')}</h1></div>`
-      + `<div class="jb-ebtns"><label class="jb-on"><input type="checkbox" data-jb-f="on"${job.on ? ' checked' : ''} aria-label="Turned on">Turned on</label>`
-      + '<button type="button" data-jb-leave>Cancel</button><button type="button" data-jb-save>Save</button><button type="button" class="primary" data-jb-save="run">Save and run</button></div></header>'
+    const sw = editing.install;
+    const head = sw
+      ? `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-jb-leave>${svg('back')}Software</button><h1>Install software</h1></div>`
+        + '<div class="jb-ebtns"><button type="button" data-jb-leave>Cancel</button><button type="button" class="primary" data-jb-save="install">Install</button></div></header>'
+      : `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-jb-leave>${svg('back')}Jobs</button><h1>${esc(job.id ? `Edit ${editing.was}` : 'New job')}</h1></div>`
+        + `<div class="jb-ebtns"><label class="jb-on"><input type="checkbox" data-jb-f="on"${job.on ? ' checked' : ''} aria-label="Turned on">Turned on</label>`
+        + '<button type="button" data-jb-leave>Cancel</button><button type="button" data-jb-save>Save</button><button type="button" class="primary" data-jb-save="run">Save and run</button></div></header>';
+    host().innerHTML = head
       + '<div class="jb-epage"><div class="jb-emain">'
-      + part(1, 'General', `<div class="jb-name"><input data-jb-f="name" value="${esc(job.name)}" maxlength="80" placeholder="Name (the step names if left empty)" autocomplete="off" spellcheck="false" aria-label="Name">`
+      + part(1, 'General', `<div class="jb-name"><input data-jb-f="name" value="${esc(job.name)}" maxlength="80" placeholder="${sw ? 'Name (the software names if left empty)' : 'Name (the step names if left empty)'}" autocomplete="off" spellcheck="false" aria-label="Name">`
         + `<textarea data-jb-f="about" rows="2" maxlength="200" placeholder="Description (optional)" aria-label="Description">${esc(job.about || '')}</textarea></div>`)
-      + part(2, 'Steps', '<ol class="jb-steps" data-jb-slot="steps"></ol>', 'Steps run in order. If one fails, the steps after it do not run.', '<div class="jb-addw" data-jb-slot="add"></div>')
-      + part(3, 'Computers', '<div data-jb-slot="where"></div>', 'Steps that run on computers run as Local System. Computers added to a group later are included.')
+      + (sw ? part(2, 'Software', '<ol class="jb-steps" data-jb-slot="steps"></ol>', 'Packages install in this order, one at a time. If one fails, the packages after it do not install.', '<div class="jb-addw" data-jb-slot="add"></div>')
+        : part(2, 'Steps', '<ol class="jb-steps" data-jb-slot="steps"></ol>', 'Steps run in order. If one fails, the steps after it do not run.', '<div class="jb-addw" data-jb-slot="add"></div>'))
+      + part(3, 'Computers', '<div data-jb-slot="where"></div>', sw ? 'Packages install as Local System on each computer. Computers added to a group later are included.'
+        : 'Steps that run on computers run as Local System. Computers added to a group later are included.')
       + part(4, 'Schedule', '<div data-jb-slot="when"></div>', 'Times use the server’s clock.')
       + part(5, 'Settings', '<div class="jb-wrongs" data-jb-slot="wrong"></div>')
       + '</div><aside class="jb-eside"><div class="jb-card"><p class="jb-ch">Runs on</p><div data-jb-slot="who"></div></div>'
@@ -640,44 +732,50 @@
   // Draws the parts that follow from what is picked: all of them, only When ('when'), or only the side and the buttons ('side'). Typing in the name or a message keeps its box.
   const fill = (only = '') => {
     const job = editing.job;
-    const put = (slot, html) => { const el = $('jb-edit').querySelector(`[data-jb-slot="${slot}"]`); if (el) el.innerHTML = html; };
+    const put = (slot, html) => { const el = host().querySelector(`[data-jb-slot="${slot}"]`); if (el) el.innerHTML = html; };
     if (!only) {
+      const sw = editing.install;
+      const findWhat = sw ? 'Find a software group or package' : 'Find a step';
       put('steps', job.steps.length ? job.steps.map(stepRow).join('')
-        : '<li class="jb-none">No steps yet. Add a step, at the top right: a script, a workflow, a scan, updates or a restart.</li>');
-      put('add', `<button type="button" class="jb-add" data-jb-adding aria-expanded="${editing.adding}">${svg('plus')}Add a step</button>`
-        + (editing.adding ? `<div class="jb-menu"><label class="jb-find">${svg('search')}<input data-jb-find placeholder="Find a step" autocomplete="off" spellcheck="false" aria-label="Find a step"></label><div class="jb-clist" data-jb-slot="offers">${offerList('')}</div></div>` : ''));
+        : `<li class="jb-none">${sw ? 'No software yet. Add software, at the top right: a software group or a package.' : 'No steps yet. Add a step, at the top right: a script, a workflow, a scan, updates or a restart.'}</li>`);
+      put('add', `<button type="button" class="jb-add" data-jb-adding aria-expanded="${editing.adding}">${svg('plus')}${sw ? 'Add software' : 'Add a step'}</button>`
+        + (editing.adding ? `<div class="jb-menu"><label class="jb-find">${svg('search')}<input data-jb-find placeholder="${findWhat}" autocomplete="off" spellcheck="false" aria-label="${findWhat}"></label>`
+          + `<div class="jb-clist" data-jb-slot="offers">${sw ? swList('') : offerList('')}</div></div>` : ''));
       put('where', wherePart(job));
       put('wrong', wrongPart(job));
-      if (editing.adding) $('jb-edit').querySelector('[data-jb-find]')?.focus();
+      if (editing.adding) host().querySelector('[data-jb-find]')?.focus();
     }
     if (!only || only === 'when') put('when', whenPart(job));
     put('who', whoCard(job));
     put('timeline', timelineCard(job));
     const ready = job.steps.length > 0 && job.name.trim().length > 0 && job.steps.every((s) => s.kind !== 'scan' || s.scan?.targets?.length);
-    $('jb-edit').querySelectorAll('[data-jb-save]').forEach((b) => { b.disabled = !ready; });
+    host().querySelectorAll('[data-jb-save]').forEach((b) => { b.disabled = !ready; });
   };
   const named = () => {
     if (editing.named) return;
     editing.job.name = autoName(editing.job).slice(0, 80);
-    const box = $('jb-edit').querySelector('[data-jb-f="name"]');
+    const box = host().querySelector('[data-jb-f="name"]');
     if (box) box.value = editing.job.name;
   };
-  // A new step with what it works with picked: the first script, workflow or app in its list when it came without one. A scan starts with no ranges.
+  // A new step with what it works with picked: the first script, workflow, app or software group in its list when it came without one. A scan starts with no ranges.
   const added = (step) => {
-    const first = { workflow: catalog.workflows[0]?.id, install: catalog.apps[0]?.id, restart: 'pending', message: '' }[step.kind];
+    const first = { workflow: catalog.workflows[0]?.id, install: catalog.apps[0]?.id, swgroup: catalog.swgroups[0]?.id, restart: 'pending', message: '' }[step.kind];
     return { kind: step.kind, pick: step.pick ?? first ?? null, scan: step.kind === 'scan' ? R.netjob.blank() : null };
   };
   // A scan step's ranges and settings, chosen in the scan window; Done puts them in the step.
   const chooseRanges = (i) => R.netjob.step({ scan: editing.job.steps[i].scan, done: (scan) => { editing.job.steps[i].scan = scan; named(); fill(); } });
 
-  $('jb-edit').addEventListener('click', (e) => {
-    if (!editing) return;
+  // The page's clicks, keys and typing, on Jobs' page and Software's install page alike; only the page open listens.
+  const onClick = (e) => {
+    if (!editing || e.currentTarget !== host()) return;
     const job = editing.job;
     const t = e.target;
     if (t.closest('[data-jb-leave]')) { leave(); return; }
     const save = t.closest('[data-jb-save]:not(:disabled)');
     if (save) { saveJob(save.dataset.jbSave === 'run'); return; }
     if (t.closest('[data-jb-adding]')) { editing.adding = !editing.adding; fill(); return; }
+    const sw = t.closest('[data-jb-sw]');
+    if (sw) { swToggle(JSON.parse(sw.dataset.jbSw)); return; }
     const add = t.closest('[data-jb-add]');
     if (add) {
       const step = JSON.parse(add.dataset.jbAdd);
@@ -699,23 +797,31 @@
     if (up) move(Number(up.dataset.jbUp), Number(up.dataset.jbUp) - 1);
     else if (down) move(Number(down.dataset.jbDown), Number(down.dataset.jbDown) + 1);
     else if (out) { job.steps.splice(Number(out.dataset.jbRemove), 1); named(); fill(); }
-  });
-  $('jb-edit').addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && editing?.adding && !document.querySelector('select:open')) { editing.adding = false; fill(); }
-  });
-  $('jb-edit').addEventListener('input', (e) => {
-    if (!editing) return;
+  };
+  const onKey = (e) => {
+    if (!editing || e.currentTarget !== host()) return;
+    if (e.key === 'Escape' && editing.adding && !document.querySelector('select:open')) { editing.adding = false; fill(); }
+    // Enter in Add software's box adds the first match that is not on the page yet.
+    if (e.key === 'Enter' && editing.install && e.target.matches('[data-jb-find]')) {
+      e.preventDefault();
+      const { groups, apps } = swHits(e.target.value);
+      const hit = [...groups.map((g) => ({ kind: 'swgroup', pick: g.id })), ...apps.slice(0, SHOW).map((a) => ({ kind: 'install', pick: a.id }))].find((x) => !inInstall(x.kind, x.pick));
+      if (hit) swToggle(hit);
+    }
+  };
+  const onInput = (e) => {
+    if (!editing || e.currentTarget !== host()) return;
     const job = editing.job;
     const t = e.target;
-    if (t.matches('[data-jb-find]')) { $('jb-edit').querySelector('[data-jb-slot="offers"]').innerHTML = offerList(t.value); return; }
+    if (t.matches('[data-jb-find]')) { host().querySelector('[data-jb-slot="offers"]').innerHTML = editing.install ? swList(t.value) : offerList(t.value); return; }
     const field = t.dataset.jbF;
     if (field === 'name') { job.name = t.value; editing.named = !!t.value.trim(); fill('side'); }
     if (field === 'about') job.about = t.value;
     if (field?.startsWith('pick.') && t.tagName === 'INPUT') job.steps[Number(field.slice(5))].pick = t.value;
     if (field === 'times') { job.times = Math.max(1, Number(t.value) || 1); fill('when'); }
-  });
-  $('jb-edit').addEventListener('change', (e) => {
-    if (!editing) return;
+  };
+  const onChange = (e) => {
+    if (!editing || e.currentTarget !== host()) return;
     const job = editing.job;
     const t = e.target;
     const field = t.dataset.jbF;
@@ -728,14 +834,22 @@
     else if (field === 'day') job.day = Number(t.value);
     else job[field] = t.value;
     fill(['at', 'date', 'day', 'monthDay', 'until', 'ends'].includes(field) ? 'when' : '');
-  });
+  };
+  for (const page of [$('jb-edit'), $('si-edit')]) {
+    page.addEventListener('click', onClick);
+    page.addEventListener('keydown', onKey);
+    page.addEventListener('input', onInput);
+    page.addEventListener('change', onChange);
+  }
 
   const saveJob = async (run) => {
     const job = editing.job;
-    const buttons = $('jb-edit').querySelectorAll('[data-jb-save]');
+    const buttons = host().querySelectorAll('[data-jb-save]');
     buttons.forEach((b) => { b.disabled = true; });
     try {
-      const r = await send('/api/jobs', { ...formOf(job), name: job.name.trim(), run });
+      // Install runs a job set to Once, now as it is saved; one for later waits for its time.
+      const r = await send('/api/jobs', { ...formOf(job), name: job.name.trim(), run: run && !editing.install });
+      if (editing.install) { installed(job, r); return; }
       const saved = job.id ? `${job.name.trim()} changed.` : `${job.name.trim()} saved.`;
       if (r.run) toast(saved, `It started: ${autoName(job)}.`);
       else if (r.problem) toast(saved, `It did not run: ${r.problem}`, { tone: 'warn' });
@@ -747,13 +861,70 @@
       buttons.forEach((b) => { b.disabled = false; });
     }
   };
-  const leave = () => { editing = null; location.hash = '#jobs'; };
+  const leave = () => {
+    const back = editing?.install ? editing.back : '#jobs';
+    editing = null;
+    location.hash = back;
+  };
+  // After Install: one that started opens Run history; one for later opens Jobs with its panel.
+  const installed = (job, r) => {
+    const name = job.name.trim();
+    const where = `${job.group ? catalog.groups.find((g) => g.id === job.group)?.name || 'its group' : 'All computers'} (${computersOf(job.group).length})`;
+    if (r.run) toast(`${name} started.`, `On ${where}. View progress under Run history.`);
+    else if (r.problem) toast(`${name} saved in Jobs.`, `It did not run: ${r.problem}`, { tone: 'warn' });
+    else toast(`${name} saved in Jobs.`, `${whenWords(job)}, on ${where}.`);
+    openNext = r.run ? '' : r.id;
+    editing = null;
+    location.hash = r.run ? '#jobs/history' : '#jobs';
+  };
+
+  // --- Software's install page (#seats/install): New job's page over the Devices page, as a package's and a group's pages are ---
+  let given = null; // what Install on computers… was selected on, until the page opens
+  const installPage = ({ apps = [], groups = [], back = '#seats/installs' }) => {
+    given = { apps, groups, back };
+    location.hash = '#seats/install';
+  };
+  // The console says the page is shown again when roles are read again: a page being filled in stays as it is.
+  const openInstall = async () => {
+    if (editing?.install && !given) return;
+    const want = given || { apps: [], groups: [], back: '#seats/installs' };
+    given = null;
+    if (!has('jobs.manage')) { location.hash = want.back; return; }
+    if (panel.is('devices')) panel.close();
+    $('page-seats').classList.add('pk-open');
+    $('si-edit').hidden = false;
+    $('si-edit').innerHTML = '<div class="jb-eskel"></div>';
+    try {
+      [catalog] = await Promise.all([get('/api/jobs/catalog'), data ? null : load()]);
+    } catch (e) {
+      $('si-edit').innerHTML = `<p class="hint problem">${esc(e.message)}</p>`;
+      return;
+    }
+    if ($('si-edit').hidden) return; // left while it read
+    const steps = [...want.groups.filter(groupOf).map((id) => ({ kind: 'swgroup', pick: id, scan: null })), ...want.apps.filter(appOf).map((id) => ({ kind: 'install', pick: id, scan: null }))];
+    editing = { job: { ...blank(), when: 'now', steps }, named: false, adding: false, was: '', install: true, back: want.back, el: $('si-edit') };
+    named();
+    drawEditor();
+    window.scrollTo(0, 0);
+  };
+  const closeInstall = () => {
+    if (editing?.install) editing = null;
+    $('si-edit').hidden = true;
+    $('si-edit').innerHTML = '';
+    if (!$('page-seats').querySelector('.pk-edit:not([hidden])')) $('page-seats').classList.remove('pk-open');
+  };
+  document.addEventListener('rabbidlab:show', (e) => {
+    const [page, , rest] = e.detail;
+    if (page === 'seats' && rest?.[0] === 'install') openInstall();
+    else if (!$('si-edit').hidden) closeInstall();
+  });
+  R.jobs.install = installPage; // Install on computers… on Software (installs.js, swgroups.js)
 
   // Opens a job's own page: a new one, or one from the list. The console says the page is shown again when roles are read again; the page being edited stays as it is.
   const openEditor = async (id) => {
     $('jb-list-view').hidden = true;
     $('jb-edit').hidden = false;
-    if (editing && (editing.job.id || 'new') === id) return;
+    if (editing && !editing.install && (editing.job.id || 'new') === id) return;
     $('jb-edit').innerHTML = '<div class="jb-eskel"></div>';
     try {
       [catalog] = await Promise.all([get('/api/jobs/catalog'), data ? null : load()]);
@@ -773,7 +944,7 @@
       edit(was);
       return;
     }
-    editing = { job: was ? formOf(was) : blank(), named: !!was, adding: false, was: was?.name || '' };
+    editing = { job: was ? formOf(was) : blank(), named: !!was, adding: false, was: was?.name || '', el: $('jb-edit') };
     if (panel.is('job')) panel.close();
     drawEditor();
   };

@@ -159,6 +159,48 @@ public sealed class JobsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_software_group_step_sends_its_packages_in_the_group_order_after_the_steps_before_it()
+    {
+        var admin = await Admin();
+        var (_, pc) = await Computer("HELP-PC");
+        var group = await Saved(await admin.PostAsJsonAsync("/api/devices/swgroups", new { name = "Help desk software", apps = new[] { "builtin-putty", "builtin-7zip" } }));
+
+        // A group that does not exist can't be a step.
+        var none = await admin.PostAsJsonAsync("/api/jobs", new { name = "Install nothing", steps = new object[] { new { kind = "swgroup", pick = "no-such-group" } }, group = DeviceGroups.Workstations, when = "now" });
+        Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
+        Assert.Contains("software group", (await Json(none)).GetProperty("error").GetString());
+
+        // Install software, as Software's install page makes it: a package, then the group, as one Devices job.
+        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new
+        {
+            name = "Install Google Chrome and Help desk software", steps = new object[] { new { kind = "install", pick = "builtin-chrome" }, new { kind = "swgroup", pick = group } },
+            group = DeviceGroups.Workstations, when = "now",
+        }));
+        var taken = Assert.Single(await Take(pc));
+        var scripts = taken.GetProperty("steps").EnumerateArray().Select(s => s.GetProperty("text").GetString()!).ToList();
+        Assert.Equal(3, scripts.Count);
+        Assert.Contains("Google.Chrome", scripts[0]);
+        Assert.Contains("PuTTY.PuTTY", scripts[1]);
+        Assert.Contains("7zip.7zip", scripts[2]);
+        var job = await Listed(admin, id);
+        Assert.Equal("Install Help desk software (2 packages)", job.GetProperty("steps")[1].GetProperty("title").GetString());
+
+        (await Report(pc, taken, 0)).EnsureSuccessStatusCode();
+        Engine.Tick();
+        Assert.Equal("done", (await Listed(admin, id)).GetProperty("last").GetProperty("state").GetString());
+
+        // A group whose packages were all deleted stops the run, and says why.
+        var obs = await Saved(await admin.PostAsJsonAsync("/api/devices/apps", new { name = "OBS Studio", winget = "OBSProject.OBSStudio" }));
+        var streaming = await Saved(await admin.PostAsJsonAsync("/api/devices/swgroups", new { name = "Streaming", apps = new[] { obs } }));
+        var emptied = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Install Streaming", steps = new object[] { new { kind = "swgroup", pick = streaming } }, group = DeviceGroups.Workstations, when = "hand" }));
+        (await admin.PostAsync($"/api/devices/apps/{obs}/delete", null)).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/jobs/{emptied}/run", new { })).EnsureSuccessStatusCode();
+        var step = (await Runs(admin, emptied))[0].GetProperty("steps")[0];
+        Assert.Equal("failed", step.GetProperty("state").GetString());
+        Assert.Equal("The software group Streaming has no packages left, so the job did not run it.", step.GetProperty("note").GetString());
+    }
+
+    [Fact]
     public async Task A_daily_job_runs_once_at_its_time_and_counts_towards_its_end()
     {
         var admin = await Admin();

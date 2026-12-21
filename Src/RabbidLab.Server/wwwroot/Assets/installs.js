@@ -1,6 +1,6 @@
 // Software on Devices: packages installed machine-wide as SYSTEM, either winget packages or MSI, EXE and PowerShell script packages on a file share (DeviceApps.cs, PackageScripts.cs).
-// The list with the computers that have each, a package's side panel, and Install (a normal job). New software and Edit open the package's own page (package.js). Installing needs
-// Confirm it's you and shows under Run history.
+// The list with the computers that have each, a package's side panel, and Install (a normal job). New software and Edit open the package's own page (package.js). Install on
+// computers… opens the install page (jobs.js, #seats/install); from Computers' Actions it is a window. Installing needs Confirm it's you and shows under Run history.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -102,7 +102,7 @@
           picked.clear();
           drawTicks();
         } else if (act === 'export') grid().csv(grid().sorted(now), 'installs-ticked');
-        else if (act === 'install') openInstall({ apps: now.sort(byName) });
+        else if (act === 'install') installSoftware({ apps: now.sort(byName) });
         else if (act === 'delete') remove(now.filter((a) => !a.builtIn));
       },
     });
@@ -181,7 +181,7 @@
   panel.el.addEventListener('click', (e) => {
     if (!panel.is('devices') || !String(panel.key).startsWith('app:') || !shown) return;
     const on = (attr) => e.target.closest(`[${attr}]`);
-    if (on('data-app-install')) openInstall({ apps: [shown] });
+    if (on('data-app-install')) installSoftware({ apps: [shown] });
     else if (on('data-app-edit')) location.hash = `#seats/installs/${encodeURIComponent(shown.id)}`;
     else if (on('data-app-del')) remove([shown]);
     else if (on('data-app-pc')) D.open(on('data-app-pc').dataset.appPc, 'software');
@@ -280,7 +280,12 @@
     R.doing($('ins-go'));
   });
 
-  D.install = openInstall; // a software group's Install on computers (swgroups.js)
+  // Install on computers… from Software opens the install page, laid out as New job is (jobs.js), for people who can make jobs; for anyone else, the window.
+  const installSoftware = ({ apps: list = [], group = null, name = '' }) => {
+    if (has('jobs.manage') && R.jobs?.install) R.jobs.install({ apps: group ? [] : list.map((a) => a.id), groups: group ? [group] : [], back: group ? '#seats/swgroups' : '#seats/installs' });
+    else openInstall({ apps: list, name });
+  };
+  D.install = installSoftware; // a software group's Install on computers (swgroups.js)
 
   // In Computers' Actions, for the ticked computers, and in a computer's own Actions.
   const H = D.hooks;

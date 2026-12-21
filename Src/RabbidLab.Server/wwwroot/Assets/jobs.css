@@ -167,6 +167,9 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
 .jb-tt { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .jb-tl b { color: var(--title); font-weight: 600; }
 .jb-tl small { grid-column: 2; color: var(--muted); font-size: 12px; }
+.jb-tl .jb-gap b { color: var(--muted); font-weight: 500; }
+/* Software's install page (jobs.js, #seats/install): a package's or group's name is never cut; what it is gives way first */
+.si-edit .jb-sb { grid-template-columns: minmax(min-content, 1fr) minmax(0, 320px); }
 .jb-tl li > svg { grid-row: 1; grid-column: 3; width: 14px; height: 14px; color: var(--accent-soft); }
 
 @media (max-width: 1100px) {

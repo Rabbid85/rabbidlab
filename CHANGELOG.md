@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.558 (2026-12-21)
+
+- Install on computers on Software opens an Install software page laid out like New job: General, then Software with software groups and packages in order, Computers, Schedule and Settings. Add software finds more by name or publisher.
+- Install saves it as a job. One that runs now opens Run history, and one for a set time waits in Jobs. Jobs also have a new step, Install a software group, which installs its packages in order.
+
 ## 1.1.557 (2026-12-21)
 
 - New software groups on Software, such as Help desk software: packages that install together, one after another. Make one on the Software groups tab, and install it from its panel with Install on computers.

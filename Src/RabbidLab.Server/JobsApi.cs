@@ -35,8 +35,8 @@ public static class JobsApi
             }));
         });
 
-        // What the New job page offers this person: the steps their roles allow, how long each may take, the groups, and the computers in them.
-        app.MapGet("/api/jobs/catalog", (HttpContext context, DeviceScripts scripts, Workflows workflows, DeviceApps apps, DeviceGroups groups, Clients clients, Roles roles) =>
+        // What the New job page and Software's install page offer this person: the steps their roles allow, how long each may take, the groups, and the computers in them.
+        app.MapGet("/api/jobs/catalog", (HttpContext context, DeviceScripts scripts, Workflows workflows, DeviceApps apps, SoftwareGroups swgroups, DeviceGroups groups, Clients clients, Roles roles) =>
         {
             if (!Access.Can(context, Permissions.JobsManage))
             {
@@ -49,7 +49,9 @@ public static class JobsApi
                 scripts = scripts.All().Where(s => roles.ScriptBest(Who.Of(context.User), s) >= ScriptAccess.Run).Select(s => new { id = s.Id, name = s.Name, about = s.About, minutes = s.Minutes }),
                 workflows = Access.Can(context, Permissions.Workflows)
                     ? workflows.All().Where(w => !w.Unpublished).Select(w => new { id = w.Id, name = w.Name, steps = workflows.StepWords(w), minutes = workflows.Steps(w)?.Sum(s => s.Minutes) ?? 0 }) : [],
-                apps = Access.Can(context, Permissions.SeatsInstalls) ? apps.All().Select(a => new { id = a.Id, name = a.Name, minutes = DeviceApps.Step(a).Minutes }) : [],
+                apps = Access.Can(context, Permissions.SeatsInstalls)
+                    ? apps.All().Select(a => new { id = a.Id, name = a.Name, minutes = DeviceApps.TimeLimitOf(a), type = a.Type, version = a.Version, publisher = a.Publisher }) : [],
+                swgroups = Access.Can(context, Permissions.SeatsInstalls) ? swgroups.All().Select(g => new { id = g.Id, name = g.Name, apps = g.Apps }) : [],
                 actions = Access.Can(context, Permissions.SeatsActions),
                 scan = Access.Can(context, Permissions.NetworkScan),
                 // How long each action may run on a computer before it is stopped, in minutes.
@@ -263,7 +265,7 @@ public static class JobsApi
             case Jobs.RunWorkflow:
                 var workflow = workflows.Find(step.Pick);
                 return [Permissions.Workflows, .. workflow is null ? [] : DevicesApi.Needs(workflow.Steps)];
-            case Jobs.Install:
+            case Jobs.Install or Jobs.InstallGroup:
                 return [Permissions.SeatsInstalls];
             case Jobs.Scan:
                 return [Permissions.NetworkScan];

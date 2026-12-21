@@ -115,7 +115,7 @@
     <li><b>Packages</b> are winget packages, and MSI, EXE and PowerShell script packages on a file share. Select <b>New software</b> to add one. Each installs for all users as Local System.</li>
     <li><b>Software groups</b> are packages that install together, such as Help desk software. Select <b>New software group</b>, enter a name, then type a package's name or publisher in <b>Search packages to add</b> and pick it from the list. Up to 20 packages, and a package can be in more than one group.</li>
     <li>Packages install in the group's order, one at a time. Use the arrows on a line, or tick lines and use <b>Actions</b>, to change the order. If one fails, the packages after it do not install.</li>
-    <li>To install a group, select it and then <b>Install on computers</b>. The install shows under Run history.</li>
+    <li>To install, select a package or a group and then <b>Install on computers</b>, or tick packages and use <b>Actions</b>. The <b>Install software</b> page is laid out like a new job: <b>General</b> (the name), <b>Software</b> (groups and packages in order; <b>Add software</b> finds more by name or publisher), <b>Computers</b>, <b>Schedule</b> (once now, or once at a set time) and <b>Settings</b>. A computer where a package is already found is skipped, and winget packages are updated. <b>Install</b> saves it as a job: one that runs now opens Run history, and one for later waits in Jobs. People whose roles cannot manage jobs install from a window instead.</li>
     <li>Deleting a package removes it from its software groups. Deleting a group leaves its packages in Software, and nothing is uninstalled from any computer.</li>
   </ul>
 </article>
@@ -158,7 +158,7 @@
 <article data-key="jobs" data-group="Computers" data-title="Jobs">
   <p>A job runs steps in order, once or on a schedule, like a scheduled task. Open <a href="#jobs">Jobs</a> under Automation and select <b>New job</b>.</p>
   <ul>
-    <li><b>Steps:</b> run a script from the library, run a device workflow's steps, install Windows updates, restart (only if a restart is pending, or always), shut down, install an app, refresh Group Policy, or send a message. These run on each computer as Local System. Scan the network and Wake computers up run on this server.</li>
+    <li><b>Steps:</b> run a script from the library, run a device workflow's steps, install Windows updates, restart (only if a restart is pending, or always), shut down, install a package from Software, install a software group (its packages in order), refresh Group Policy, or send a message. These run on each computer as Local System. Scan the network and Wake computers up run on this server.</li>
     <li><b>Computers:</b> all computers, or a group and the groups inside it. A computer added to the group later is included.</li>
     <li><b>Schedule:</b> only when someone selects Run now, once now, once at a set time, every 5 or 15 minutes, every hour, every day, every weekday, every week, or every month on a day you choose (the second Tuesday too). A repeating job can stop on a date or after a number of runs. Times are this server's.</li>
     <li><b>Settings:</b> what happens when the run before is still going, whether a failed run is tried again on the computers it failed on, whether a computer that is off runs it when it comes back online, and whether a failure sends the alert <b>A job fails</b>.</li>
