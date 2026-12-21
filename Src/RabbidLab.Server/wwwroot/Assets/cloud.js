@@ -149,7 +149,7 @@
             { key: 'state', label: 'Status', w: 110, on: true, get: (r) => r.state || '', cell: (r) => on(r.state === 'Enabled') },
             { key: 'priority', label: 'Priority', w: 90, on: true, get: (r) => r.priority ?? 0 },
             { key: 'mode', label: 'Mode', w: 150, on: true, get: (r) => ({ Enforce: 'Enforce', Audit: 'Test', AuditAndNotify: 'Test with Policy Tips' }[r.mode] || r.mode || '') },
-            { key: 'description', label: 'What it does', w: 420, on: true, get: (r) => (r.description || '').replace(/\s+/g, ' ').trim() },
+            { key: 'description', label: 'Description', w: 420, on: true, get: (r) => (r.description || '').replace(/\s+/g, ' ').trim() },
           ],
           open: () => `${EXO}/transportrules`,
         },

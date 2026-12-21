@@ -194,7 +194,7 @@
     $('cat-go').disabled = !n;
     $('cat-go').textContent = n ? `Add ${plural(n, 'link')}` : 'Add links';
   };
-  // Who sees them: Everyone and each role with Manage links, Only you with Add links only you see.
+  // Visible to: Everyone and each role with Manage links, Only you with Add links only you see.
   const openCatalogue = (keys = []) => {
     if (!can('links.edit') && !can('links.own')) return;
     const { groups, roles } = now();

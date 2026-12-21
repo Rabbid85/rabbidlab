@@ -180,7 +180,7 @@
     const gpo = R.has('gpo.view') ? `<button type="button" class="dw-qa" data-dcs-gpo>${svg('policy')}<span>${dcGpo(s, kind) ? 'Open GPO' : 'Open Group Policy'}</span></button>` : '';
     const tools = n > 6 ? `<div class="dwa-bar"><label class="side-find">${svg('search')}<input type="search" id="dcs-find" placeholder="Find a computer or value" aria-label="Find a computer or value"`
       + ` autocomplete="off" spellcheck="false" value="${esc(P.q)}"></label>${groupable(kind) ? `<label class="dwa-all"><input type="checkbox" id="dcs-group"${P.group ? ' checked' : ''}>${kind === 'dc' ? 'Group by site' : 'Group by type'}</label>` : ''}</div>` : '';
-    const fix = t.off.length ? '<section class="dw-sec"><div class="dw-sec-head"><h3>How to fix it</h3></div>'
+    const fix = t.off.length ? '<section class="dw-sec"><div class="dw-sec-head"><h3>Recommended action</h3></div>'
       + `<div class="dcs-fix"><div><span class="l">GPO</span><span class="v">${esc(gpoOf(s, kind))}</span></div><div><span class="l">Path</span><span class="v">${esc(s.path)}</span></div>`
       + `<div><span class="l">Policy setting</span><span class="v">${esc(s.policy)}</span></div><div><span class="l">Value</span><span class="v"><b>${esc(s.setTo)}</b></span></div></div>`
       + '<p class="dw-how">Computers apply the change at their next Group Policy refresh (within 5 minutes on DCs, 90 minutes on others), or run gpupdate /force on each one. Then select Re-check.</p></section>' : '';
@@ -194,7 +194,7 @@
         .map(([l, v]) => `<div><span class="l">${esc(l)}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>`
       + `<section class="dw-sec"><div class="dw-sec-head"><h3>On each ${esc(WORDS[kind][0])} <small>${n}</small></h3></div>${tools}<div data-dcs-rows>${rowsHtml(s, rs, kind)}</div>`
       + `<p class="dw-src">Read from: ${esc(readFrom(s, kind, false))}</p></section>`
-      + `<section class="dw-sec"><div class="dw-sec-head"><h3>Why it matters</h3></div><p class="dw-how">${esc(s.about)}</p></section>`
+      + `<section class="dw-sec"><div class="dw-sec-head"><h3>Description</h3></div><p class="dw-how">${esc(s.about)}</p></section>`
       + fix;
   };
   // The panel's controls. again(names) re-reads those computers (users.js then redraws the list and panel).

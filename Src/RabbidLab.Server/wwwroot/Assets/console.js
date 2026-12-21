@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.556', [
+    'Headings use standard names. A job has General, Steps, Computers, Schedule and Settings, and a setup starts with General.',
+    'Other labels changed the same way, such as Error and Recommended action in panels, Visible to on Links, Allowed roles on scripts, Permissions on roles and Failure alert on the Jobs list.']],
   ['1.1.555', [
     'The on/off switch is gone. A setting on its own row has a box with Off and On, and the one pressed is how it is now.',
     'Permissions in a role, offboarding steps and options with their own words beside them, such as Hide empty and Turned on, are tick boxes.']],
@@ -1816,6 +1819,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.556': ['2026-12-21', 'update', 'Standard names for headings and labels', 'headings.jpg'],
   '1.1.555': ['2026-12-20', 'update', 'Off and On boxes and tick boxes in place of the switch', 'onoff.jpg'],
   '1.1.554': ['2026-12-20', 'feature', 'Imaging: setups made of shared blocks of steps', 'imaging.jpg'],
   '1.1.553': ['2026-12-20', 'feature', 'Software: MSI, EXE and script packages on a page of their own', 'software.jpg'],

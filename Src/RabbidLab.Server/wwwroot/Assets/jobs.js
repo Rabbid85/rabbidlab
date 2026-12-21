@@ -142,8 +142,8 @@
     cols: [
       { key: 'name', label: 'Name', w: 220, fixed: true, get: (j) => j.name,
         cell: (j) => `<div class="who"><span class="pic">${svg(KINDS[j.steps[0]?.kind]?.icon || 'history')}</span><b class="ell">${esc(j.name)}</b></div>` },
-      { key: 'kind', label: 'What it does first', w: 150, get: (j) => KINDS[j.steps[0]?.kind]?.group || '' },
-      { key: 'steps', label: 'What it does', w: 220, on: true, get: (j) => stepsWords(j), cell: (j) => `<span class="ell">${esc(stepsWords(j))}</span>` },
+      { key: 'kind', label: 'First step', w: 150, get: (j) => KINDS[j.steps[0]?.kind]?.group || '' },
+      { key: 'steps', label: 'Steps', w: 220, on: true, get: (j) => stepsWords(j), cell: (j) => `<span class="ell">${esc(stepsWords(j))}</span>` },
       { key: 'where', label: 'Runs on', w: 160, on: true, get: (j) => whereWords(j) },
       { key: 'when', label: 'When', w: 190, on: true, get: (j) => whenWords(j), cell: (j) => `<span class="ell">${esc(whenWords(j))}</span>` },
       { key: 'repeats', label: 'Repeats', w: 140, get: (j) => REPEATS[j.when] || '' },
@@ -152,7 +152,7 @@
       { key: 'last', label: 'Last run', w: 220, on: true, get: (j) => (j.last ? new Date(j.last.started).getTime() : 0), text: (j) => (j.last ? pastWords(j.last.started) : 'Never run'), cell: runCell },
       { key: 'result', label: 'Result', w: 110, get: resultOf },
       { key: 'status', label: 'Status', w: 110, on: true, get: (j) => statusOf(j)[0], cell: (j) => badge(...statusOf(j)) },
-      { key: 'alert', label: 'When it fails', w: 170, get: (j) => (j.alert ? 'Sends an alert' : 'No alert') },
+      { key: 'alert', label: 'Failure alert', w: 170, get: (j) => (j.alert ? 'Sends an alert' : 'No alert') },
       { key: 'by', label: 'Changed by', w: 130, get: (j) => j.by || '' },
     ],
     row: (j) => ` data-jb-row="${esc(j.id)}" tabindex="0"`,
@@ -305,10 +305,10 @@
     panel.body.innerHTML = head(KINDS[j.steps[0]?.kind]?.icon || 'history', j.name, whenWords(j)) + acts
       + (j.about ? `<p class="dw-how">${esc(j.about)}</p>` : '')
       + strip([['Runs on', esc(whereWords(j))], ['When', esc(whenWords(j))], ['Next run', esc(nextText(j))], ['Status', badge(status, tone)]])
-      + section('What it does', `<ol class="jb-plist">${j.steps.map(stepLine).join('')}</ol>`)
+      + section('Steps', `<ol class="jb-plist">${j.steps.map(stepLine).join('')}</ol>`)
       + section(`Runs <small>${runs ? runs.length : ''}</small>`, runs === null ? '<div data-jb-skel></div>'
         : runs.length ? `<div class="jb-runs">${runs.map(runOf).join('')}</div><p class="dw-how">The newest 100 runs are kept, for up to 90 days.</p>` : none('Not run yet.'))
-      + section('If something goes wrong', `<dl class="jb-dl">${wrong.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`)
+      + section('Settings', `<dl class="jb-dl">${wrong.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`)
       + `<p class="dw-how">${esc(`Saved by ${j.by || 'someone'} ${R.when(j.changed)}. It runs with what their roles allowed then.`)}</p>`;
     if (runs === null) R.skeleton(panel.body.querySelector('[data-jb-skel]'), 'rows', 3);
     if (again) panel.body.scrollTop = scroll;
@@ -553,10 +553,10 @@
   };
   const shortTime = (d) => d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-  // When it runs, as boxes inside a sentence: [Every week] on [Sunday] at [3:00 AM], and it ends [Never].
+  // The schedule, as boxes inside a sentence: [Every week] on [Sunday] at [3:00 AM], and it ends [Never].
   const whenPart = (job) => {
     const time = `<input type="time" data-jb-f="at" value="${esc(job.at)}" aria-label="Time">`;
-    const parts = [choice('when', WHEN, job.when, 'When it runs')];
+    const parts = [choice('when', WHEN, job.when, 'Schedule')];
     if (job.when === 'once') parts.push('on', `<input type="date" data-jb-f="date" value="${esc(job.date)}" min="${R.ymd(today())}" aria-label="Day">`, 'at', time);
     if (['day', 'weekdays'].includes(job.when)) parts.push('at', time);
     if (job.when === 'week') parts.push('on', choice('day', DAYS.map((d, i) => [String(i), d]), job.day, 'Day of the week'), 'at', time);
@@ -627,14 +627,14 @@
       + `<div class="jb-ebtns"><label class="jb-on"><input type="checkbox" data-jb-f="on"${job.on ? ' checked' : ''} aria-label="Turned on">Turned on</label>`
       + '<button type="button" data-jb-leave>Cancel</button><button type="button" data-jb-save>Save</button><button type="button" class="primary" data-jb-save="run">Save and run</button></div></header>'
       + '<div class="jb-epage"><div class="jb-emain">'
-      + part(1, 'Name it', `<div class="jb-name"><input data-jb-f="name" value="${esc(job.name)}" maxlength="80" placeholder="Named after its steps until you type one" autocomplete="off" spellcheck="false" aria-label="Name">`
-        + `<textarea data-jb-f="about" rows="2" maxlength="200" placeholder="What it is for (optional)" aria-label="Description">${esc(job.about || '')}</textarea></div>`)
-      + part(2, 'What it does', '<ol class="jb-steps" data-jb-slot="steps"></ol>', 'The steps run in order, top to bottom. If one fails, the ones after it do not run.', '<div class="jb-addw" data-jb-slot="add"></div>')
-      + part(3, 'Where it runs', '<div data-jb-slot="where"></div>', 'Steps that run on computers run as Local System on each one. A computer added to the group later is included.')
-      + part(4, 'When it runs', '<div data-jb-slot="when"></div>', 'Times are by the server’s clock.')
-      + part(5, 'If something goes wrong', '<div class="jb-wrongs" data-jb-slot="wrong"></div>')
-      + '</div><aside class="jb-eside"><div class="jb-card"><p class="jb-ch">It runs on</p><div data-jb-slot="who"></div></div>'
-      + '<div class="jb-card"><p class="jb-ch">A run, step by step</p><div data-jb-slot="timeline"></div></div></aside></div>';
+      + part(1, 'General', `<div class="jb-name"><input data-jb-f="name" value="${esc(job.name)}" maxlength="80" placeholder="Name (the step names if left empty)" autocomplete="off" spellcheck="false" aria-label="Name">`
+        + `<textarea data-jb-f="about" rows="2" maxlength="200" placeholder="Description (optional)" aria-label="Description">${esc(job.about || '')}</textarea></div>`)
+      + part(2, 'Steps', '<ol class="jb-steps" data-jb-slot="steps"></ol>', 'Steps run in order. If one fails, the steps after it do not run.', '<div class="jb-addw" data-jb-slot="add"></div>')
+      + part(3, 'Computers', '<div data-jb-slot="where"></div>', 'Steps that run on computers run as Local System. Computers added to a group later are included.')
+      + part(4, 'Schedule', '<div data-jb-slot="when"></div>', 'Times use the server’s clock.')
+      + part(5, 'Settings', '<div class="jb-wrongs" data-jb-slot="wrong"></div>')
+      + '</div><aside class="jb-eside"><div class="jb-card"><p class="jb-ch">Runs on</p><div data-jb-slot="who"></div></div>'
+      + '<div class="jb-card"><p class="jb-ch">Timeline</p><div data-jb-slot="timeline"></div></div></aside></div>';
     fill();
   };
   // Draws the parts that follow from what is picked: all of them, only When ('when'), or only the side and the buttons ('side'). Typing in the name or a message keeps its box.

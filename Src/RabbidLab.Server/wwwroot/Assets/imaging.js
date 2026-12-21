@@ -1,5 +1,5 @@
 // Imaging (#imaging): setups made of blocks of steps that setups share, run on computers that have Windows and the Rabbid Lab client (Imaging.cs, ImagingApi.cs). The list, a setup's
-// side panel, Run on computers, and a setup's own page (#imaging/new, #imaging/<id>) on the job page's frame (jobs.css): Name it, then its blocks, each with its steps and settings,
+// side panel, Run on computers, and a setup's own page (#imaging/new, #imaging/<id>) on the job page's frame (jobs.css): General, then its blocks, each with its steps and settings,
 // and at the side a computer set up with it, step by step. A setup's steps are job steps; changing a block changes every setup with it. Installing Windows comes with network boot.
 (() => {
   const R = window.RabbidLab;
@@ -251,7 +251,7 @@
     if (r.kind === 'message') return `<input data-im-pick="${at}" value="${esc(r.pick || '')}" maxlength="250" placeholder="What everyone signed in sees" aria-label="Message">`;
     if (r.kind === 'install') {
       const left = catalog.apps.filter((a) => !r.picks.includes(a.id));
-      return `<div class="im-chips">${r.picks.map((p, j) => `<span class="im-chip">${esc(appName(p))}<button type="button" data-im-unpick="${at}.${j}" aria-label="Take ${esc(appName(p))} out" data-tip="Take it out">${svg('x')}</button></span>`).join('')}`
+      return `<div class="im-chips">${r.picks.map((p, j) => `<span class="im-chip">${esc(appName(p))}<button type="button" data-im-unpick="${at}.${j}" aria-label="Remove ${esc(appName(p))}" data-tip="Remove">${svg('x')}</button></span>`).join('')}`
         + (left.length ? `<span class="jb-addw"><button type="button" class="jb-add" data-im-adding="pkg:${at}">${svg('plus')}Software…</button>${ed.adding === `pkg:${at}` ? `<div class="jb-menu"><div class="jb-clist">${left.map((a) => `<button type="button" class="jb-ci" data-im-pkg="${at}|${esc(a.id)}">${svg('box')}<span><b>${esc(a.name)}</b><small>${esc(`up to ${minutes(a.minutes)}`)}</small></span><i></i></button>`).join('')}</div></div>` : ''}</span>` : '')
         + '</div>';
     }
@@ -278,7 +278,7 @@
       + `<span class="jb-addw"><button type="button" class="jb-add" data-im-adding="step:${b}">${svg('plus')}Add a step</button>${ed.adding === `step:${b}` ? stepMenu(b) : ''}</span>`
       + `<span class="jb-mv"><button type="button" data-im-bmv="${b}.-1" aria-label="Move the block up" data-tip="Move up"${b ? '' : ' disabled'}>${svg('arrow-up')}</button>`
       + `<button type="button" data-im-bmv="${b}.1" aria-label="Move the block down" data-tip="Move down"${b < ed.blocks.length - 1 ? '' : ' disabled'}>${svg('arrow-down')}</button></span>`
-      + `<button type="button" class="icon" data-im-bx="${b}" aria-label="Take the block out of this setup" data-tip="Take it out">${svg('x')}</button></div>`
+      + `<button type="button" class="icon" data-im-bx="${b}" aria-label="Remove the block from this setup" data-tip="Remove">${svg('x')}</button></div>`
       + (bl.rows.length ? `<ol class="jb-steps">${bl.rows.map((r, i, all) => stepRow(r, b, i, all)).join('')}</ol>` : '<p class="jb-none">No steps yet. Add a step, at the top right of the block.</p>')
       + '</div>';
   };
@@ -305,13 +305,13 @@
       + '<div class="jb-ebtns"><button type="button" data-im-leave>Cancel</button><button type="button" class="primary" data-im-save>Save</button></div></header>'
       + '<p class="hint problem" id="im-edit-problem" role="alert" hidden></p>'
       + '<div class="jb-epage"><div class="jb-emain">'
-      + part(1, 'Name it', `<div class="jb-name"><input data-im-f="name" value="${esc(ed.setup.name)}" maxlength="80" placeholder="Front office" autocomplete="off" spellcheck="false" aria-label="Name">`
-        + `<textarea data-im-f="about" rows="2" maxlength="200" placeholder="What it is for (optional)" aria-label="Description">${esc(ed.setup.about || '')}</textarea></div>`)
+      + part(1, 'General', `<div class="jb-name"><input data-im-f="name" value="${esc(ed.setup.name)}" maxlength="80" placeholder="Name" autocomplete="off" spellcheck="false" aria-label="Name">`
+        + `<textarea data-im-f="about" rows="2" maxlength="200" placeholder="Description (optional)" aria-label="Description">${esc(ed.setup.about || '')}</textarea></div>`)
       + part(2, 'Blocks', `<div class="im-blocks">${ed.blocks.map(blockCard).join('') || '<p class="jb-none">No blocks yet. Add a block, at the top right.</p>'}</div>`,
         'A block is steps that more than one setup can use. Change a block and every setup with it changes. Blocks run in order, top to bottom, and so do their steps.',
         `<span class="jb-addw"><button type="button" class="jb-add" data-im-adding="block">${svg('plus')}Add a block</button>${ed.adding === 'block' ? blockMenu() : ''}</span>`)
-      + '</div><aside class="jb-eside"><div class="jb-card"><p class="jb-ch">A computer set up with it</p><div data-im-slot="tl"></div></div>'
-      + '<div class="jb-card"><p class="jb-ch">Before you run it</p><p class="im-say">It runs on computers that have Windows and the Rabbid Lab client, as Local System. Installing Windows on a new computer comes with network boot, in a later version.</p></div></aside></div>';
+      + '</div><aside class="jb-eside"><div class="jb-card"><p class="jb-ch">Timeline</p><div data-im-slot="tl"></div></div>'
+      + '<div class="jb-card"><p class="jb-ch">Requirements</p><p class="im-say">It runs on computers that have Windows and the Rabbid Lab client, as Local System. Installing Windows on a new computer comes with network boot, in a later version.</p></div></aside></div>';
     $('im-edit').querySelector('[data-im-slot="tl"]').innerHTML = timeline();
   };
   const redraw = () => { const y = window.scrollY; drawEditor(); window.scrollTo(0, y); };

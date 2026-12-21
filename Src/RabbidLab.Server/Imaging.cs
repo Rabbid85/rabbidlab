@@ -250,7 +250,7 @@ public sealed class Imaging(DataFolder folder, TimeProvider clock, Jobs jobs)
             }
             if (f.Setups.FirstOrDefault(s => s.Blocks.Contains(id)) is { } user)
             {
-                return (null, $"The setup {user.Name} uses this block. Take it out of every setup first.");
+                return (null, $"The setup {user.Name} uses this block. Remove it from every setup first.");
             }
             f.Blocks.Remove(block);
             file.Save(f);

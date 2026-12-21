@@ -76,7 +76,7 @@
       + section('Details', `<div class="dw-facts">${fact('Decommissioned', `${when(c.decommissioned)}${c.by ? ` by ${c.by}` : ''}`)}${fact('Its client', client(c))}${fact('Last seen', when(c.lastSeen))}`
         + `${fact('First connected', when(c.joined))}${fact('Client version', c.version)}${fact('Serial number', inv.serial)}${fact('Client ID', c.id)}</div>`)
       + section('Kept', '<p class="dw-how">Its jobs, notes, activity and inventory are kept as they were. They show on the computer again when it comes back, and are deleted when it is removed.</p>')
-      + section('To bring it back', `<p class="dw-how">${esc(c.left ? 'Install the client on it again. It then waits for approval, with its history.'
+      + section('Restore', `<p class="dw-how">${esc(c.left ? 'Install the client on it again. It then waits for approval, with its history.'
         : 'Recommission it while its client is still installed: the uninstall is called off and it goes back into Computers as it was. Once its client has been told to uninstall, install the client on it again.')}</p>`);
     R.paint(panel.body);
   };

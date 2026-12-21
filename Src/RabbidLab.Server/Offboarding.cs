@@ -595,8 +595,8 @@ public sealed class Offboarding(DataFolder folder, TimeProvider clock, Roles rol
             }
             var said = await mail.Send(to, new MailNote($"Offboarding tomorrow: stage {s.N} for {p.Name}", "warn",
             [
-                ("User", $"{p.Name} ({p.Username})"), ("When", Shown(s.At)), ("What it does", string.Join("; ", s.Steps.Select(Label))),
-                ("To change it", "Open Active Directory > Users, select the user, then the Offboarding tab to edit or cancel it."),
+                ("User", $"{p.Name} ({p.Username})"), ("When", Shown(s.At)), ("Steps", string.Join("; ", s.Steps.Select(Label))),
+                ("Edit or cancel", "Open Active Directory > Users, select the user, then the Offboarding tab to edit or cancel it."),
             ]), stop);
             if (said is not null)
             {

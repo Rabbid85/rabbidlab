@@ -352,7 +352,7 @@
       + `<div class="dw-strip"><div><span class="l">Type</span><span class="v">${esc(KIND[n.kind] || n.kind)}</span></div><div><span class="l">Used by</span><span class="v">${esc(usedWords(n) || 'Nothing yet')}</span></div>`
       + `<div><span class="l">Last sent</span><span class="v">${esc(n.lastSent ? at(n.lastSent) : 'Never')}</span></div><div><span class="l">State</span><span class="v">${STATES[st][1]}</span></div></div>`
       + (st === 'bad' ? `<p class="hint problem nt-pproblem">${esc(n.lastProblem)}</p>` : '')
-      + sec('Where it goes', `<div class="dw-facts">${fact('Sends through', how(n))}${n.kind === 'email' ? fact('Send alerts to', (n.mail?.to || []).join(', ')) : n.kind === 'console' ? fact('Shown', 'Across every page, to people whose role may see alert banners, until one of them acknowledges it')
+      + sec('Delivery', `<div class="dw-facts">${fact('Sends through', how(n))}${n.kind === 'email' ? fact('Send alerts to', (n.mail?.to || []).join(', ')) : n.kind === 'console' ? fact('Shown', 'Across every page, to people whose role may see alert banners, until one of them acknowledges it')
         : fact(n.kind === 'ntfy' ? 'Topic URL' : 'Webhook URL', n.where)}</div>`)
       + sec('Gets by severity', `<div class="ar-prow">${levelSel(n)}</div><p class="hint ar-note">Alerts of this severity and above come here as well as the alerts it is selected for.</p>`)
       + sec(`Used by <small>${names.length}</small>`, names.length ? `<div class="dw-list">${names.map((x) => `<div class="mrow"><b class="ell">${esc(x)}</b></div>`).join('')}</div>`
@@ -731,7 +731,7 @@
       + (t ? `<div class="dw-bar">${R.editButton('data-ar-tedit', '')}</div>` : '')
       + `<div class="dw-strip"><div><span class="l">Alerts</span><span class="v">${mine.length}</span></div>`
       + (t ? `<div><span class="l">Sensors and links</span><span class="v">${esc(used || 'None')}</span></div><div><span class="l">New sensors</span><span class="v">${t.id === rules.now.startType ? 'Start with it' : 'No'}</span></div>` : '') + '</div>'
-      + (t ? sec('Where it sends', `<div class="ar-to">${toChips(t.to)}</div>`) : '')
+      + (t ? sec('Recipients', `<div class="ar-to">${toChips(t.to)}</div>`) : '')
       + sec(`Alerts <small>${mine.length}</small>`, mine.length ? `<div class="dw-list">${mine.map((it) => `<button type="button" class="mrow ar-pitem" data-ar-item="${esc(it.id)}">${pic(it)}<b class="ell">${esc(it.name)}</b>${sevBadge(it.sev)}</button>`).join('')}</div>`
         : '<p class="muted dw-empty">None.</p>');
     if (!again) panel.open('artype', id);

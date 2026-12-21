@@ -66,7 +66,7 @@
   // The eye beside the pencil hides a link from this person's page, or shows a hidden one again.
   const hideBtn = (l) => (ticking() ? '' : `<button type="button" class="icon ledit lhide" data-hide="${esc(l.id)}" data-tip="${hidden.has(l.id) ? 'Show it again' : 'Hide from your links'}" aria-label="${hidden.has(l.id) ? 'Show' : 'Hide'} ${esc(l.name)}">${svg(hidden.has(l.id) ? 'eye' : 'eye-off')}</button>`);
   // The figures a big link on the board shows, and the cards while ticking: up to four, picked in Edit on the card itself, the same everywhere and kept in this browser.
-  const FIGS = [['answer', 'Answer time'], ['opened', 'Last opened'], ['times', 'Opened this week'], ['who', 'Who sees it'], ['where', 'Where'], ['week', 'This week'], ['cert', 'Certificate']];
+  const FIGS = [['answer', 'Answer time'], ['opened', 'Last opened'], ['times', 'Opened this week'], ['who', 'Visible to'], ['where', 'Where'], ['week', 'This week'], ['cert', 'Certificate']];
   const MOST_FIGS = 4;
   const START_FIGS = ['answer', 'opened', 'who'];
   const figsKept = () => {
@@ -93,7 +93,7 @@
     return /^(10|127)\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || /^169\.254\./.test(h) || /^(fc|fd|fe80:)/.test(h)
       || !h.includes('.') || /\.(local|lan|home\.arpa|internal|localdomain)$/.test(h);
   };
-  // A figure: what it says, what it is, how it reads (quiet when there's nothing to say, amber or red when it needs a look), and a hint. Who sees it can be the Edit window's own.
+  // A figure: what it says, what it is, how it reads (quiet when there's nothing to say, amber or red when it needs a look), and a hint. Visible to can be the Edit window's own.
   const figure = (k, l, who = null) => {
     const s = states[l.id];
     const o = opened[l.id];
@@ -104,7 +104,7 @@
             : ['Retrying', 'Answer', 'warn', `Not responding${s.why ? `: ${s.why}` : ''}. Marked down after ${span(checks.downAfter)}.`];
       case 'opened': return o ? [ago(o.last), 'Last opened', '', `You last opened it from here ${new Date(o.last).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`] : ['Never', 'Last opened', 'quiet', 'You haven\'t opened it from here.'];
       case 'times': return !o?.week ? ['None', 'Opened this week', 'quiet'] : [o.week === 1 ? 'Once' : `${o.week} times`, 'Opened this week', '', 'By you, from here, in the last 7 days.'];
-      case 'who': return [who ?? whoWords(l), 'Who sees it', (who ? who === 'Everyone' : whoOf(l) === 'all') ? 'quiet' : ''];
+      case 'who': return [who ?? whoWords(l), 'Visible to', (who ? who === 'Everyone' : whoOf(l) === 'all') ? 'quiet' : ''];
       case 'where': return inLab(l) ? ['In the lab', 'Where', ''] : ['Internet', 'Where', 'quiet'];
       case 'week': return s?.week == null ? (l.sensor ? ['Not yet', 'This week', 'quiet', 'Its first checks are on the way.'] : ['Not watched', 'This week', 'quiet', 'Only a watched link keeps its week.'])
         : [`${s.week >= 100 ? 100 : Math.floor(s.week * 10) / 10}%`, 'This week', s.week < 99 ? 'bad' : s.week < 100 ? 'warn' : '', 'How much of the last 7 days it answered.'];
@@ -278,7 +278,7 @@
     { key: 'ip', label: 'IP', get: (l) => l.address || '' },
     { key: 'watched', label: 'Watched', get: (l) => (l.sensor ? 'Yes' : 'No') },
     { key: 'protocol', label: 'Protocol', get: (l) => protocol(l) },
-    { key: 'who', label: 'Who sees it', filter: true, get: (l) => whoWords(l) },
+    { key: 'who', label: 'Visible to', filter: true, get: (l) => whoWords(l) },
   ]);
   const FIELDS = [['Link', [
     { key: 'name', label: 'Name', type: 'text', get: (l) => l.name },
@@ -290,7 +290,7 @@
     { key: 'watched', label: 'Watched', type: 'yes', get: (l) => !!l.sensor },
     { key: 'protocol', label: 'Protocol', type: 'choice', get: (l) => protocol(l) },
     { key: 'icon', label: 'Has an icon', type: 'yes', get: (l) => own(l) },
-    { key: 'who', label: 'Who sees it', type: 'choice', get: (l) => whoWords(l) },
+    { key: 'who', label: 'Visible to', type: 'choice', get: (l) => whoWords(l) },
   ]]];
   let barOn = null;
   const bar = () => (barOn ||= R.filter.bar({ el: $('ln-fbar'), key: 'links', grid: () => COLS, rows: () => links, noun: 'links', fields: () => FIELDS,
@@ -960,7 +960,7 @@
     area: () => $('le-card'), draw: () => drawEdit(), found: (ok, text) => say('le-problem', ok ? '' : text), group: () => newGroup ?? editGroup };
   const win = () => (editing ? EDIT : ADD);
 
-  // Who sees it: Everyone and a role's take Manage links; Only you takes Add links only you see.
+  // Visible to: Everyone and a role's take Manage links; Only you takes Add links only you see.
   let who = 'all';
   let whoRoles = new Set();
   const WHO_HINT = {
@@ -1400,7 +1400,7 @@
   };
   $('ln-save').addEventListener('click', () => (!many ? saveOne() : rows ? addMany() : readMany()));
 
-  // --- Edit: the link's card. Name, description and address are inputs; the picture opens the icon picker. Group, Who sees it and Alert when down are chips, each with its list (R.picker.choose) ---
+  // --- Edit: the link's card. Name, description and address are inputs; the picture opens the icon picker. Group, Visible to and Alert when down are chips, each with its list (R.picker.choose) ---
 
   let editGroup = ''; // the group picked for the link in the card
   let newGroup = null; // the name typed once New group… is picked and the Group chip is its box; null while it is the chip
@@ -1472,7 +1472,7 @@
     drawEdit();
     $('le-chips').querySelector(newGroup === null ? '[data-le="group"]' : '#le-group-new').focus();
   };
-  // The lists. Who sees it is one list: Everyone, Only you, then roles to tick. Ticking a role makes it "people with a role".
+  // The lists. Visible to is one list: Everyone, Only you, then roles to tick. Ticking a role makes it "people with a role".
   const LISTS = {
     icon: {
       items: () => [['site', siteIcon ? 'Site icon' : 'Get the site icon'], ['letter', 'First letter'], ['upload', 'Upload an image'], ['none', 'No icon']].map(([key, label]) => ({ key, label, on: key === iconKind() })),
@@ -1513,7 +1513,7 @@
       items: () => {
         const cur = figAt === 'add' ? null : figDraft[figAt];
         return [...FIGS.map(([key, label]) => ({ key, label, on: key === cur, off: figAt === 'add' && figDraft.includes(key), tip: figAt === 'add' && figDraft.includes(key) ? 'On the card already' : '' })),
-          ...(figAt === 'add' ? [] : [{ key: 'off', label: 'Take it off' }])];
+          ...(figAt === 'add' ? [] : [{ key: 'off', label: 'Remove' }])];
       },
       pick: (k) => {
         const next = [...figDraft];
@@ -1557,7 +1557,7 @@
     faceNow = '';
     figDraft = [...figures];
     figsNow = '';
-    $('le-chips').innerHTML = groupChip() + chip('who', 'Who sees it') + (watch ? chip('type', 'Alert when down') : '');
+    $('le-chips').innerHTML = groupChip() + chip('who', 'Visible to') + (watch ? chip('type', 'Alert when down') : '');
     $('le-delete').hidden = !(changes(l) || l.owner);
     say('le-problem', '');
     drawEdit();
@@ -1711,7 +1711,7 @@
   // --- Showing the page ---
 
   // --- Select: tick links, then change them all from the bar at the end of the tab line ---
-  // Who sees them, group, watching, hide, delete. Only links this person can change can be ticked.
+  // Visible to, group, watching, hide, delete. Only links this person can change can be ticked.
   const chosen = () => links.filter((l) => picks.has(l.id));
   const nLinks = (n) => `${n} link${n === 1 ? '' : 's'}`;
   const drawPicks = () => {
@@ -1749,7 +1749,7 @@
     if (failed.length) R.toast(failed.length === 1 ? 'One link was not changed.' : `${failed.length} links were not changed.`, failed[0], { tone: 'warn' });
     else R.toast(done, text, undo ? { action: { label: 'Undo', run: undo } } : {});
   };
-  // Who sees them. Each link is saved the way a single edit saves it, so the server checks and logs every one.
+  // Visible to. Each link is saved the way a single edit saves it, so the server checks and logs every one.
   const saveAs = (l, over) => R.send(`/api/links/${encodeURIComponent(l.id)}`, { url: l.url, name: l.name, group: l.group, description: l.description, address: l.address, icon: l.icon,
     iconFrom: l.iconFrom, place: l.place, catalog: l.catalog, who: whoOf(l), roles: l.roles || null, ...over });
   const saveWho = (l, who, roles) => saveAs(l, { who, roles: who === 'roles' ? roles : null });
@@ -1848,14 +1848,14 @@
   };
   $('ln-select').addEventListener('click', () => setPicking(true));
   $('lb-done').addEventListener('click', () => setPicking(false));
-  $('lb-who').addEventListener('click', () => R.picker.menu($('lb-who'), [{ head: 'Who sees them' },
+  $('lb-who').addEventListener('click', () => R.picker.menu($('lb-who'), [{ head: 'Visible to' },
     { label: 'Everyone', icon: 'users', off: !can('links.edit'), run: () => changeWho('all') },
     { label: 'People with a role…', icon: 'shield', off: !can('links.edit') || !roleList.length, run: pickRoles },
     { label: 'Only you', icon: 'user', off: !can('links.own') || (!can('links.edit') && chosen().some((l) => !l.owner)), run: onlyYou }], { key: 'lb-who', right: true }));
   $('lb-move').addEventListener('click', () => R.picker.menu($('lb-move'), [{ head: 'Move to' }, ...groups.map((g) => ({ label: g, icon: 'folder', run: () => moveTo(g) })),
     '-', { label: NO_GROUP, run: () => moveTo('') }], { key: 'lb-move', right: true }));
-  $('lb-watch').addEventListener('click', () => R.picker.menu($('lb-watch'), [{ label: 'Watch them', icon: 'eye', run: () => watchThem(true) },
-    { label: 'Stop watching them', icon: 'eye-off', run: () => watchThem(false) }], { key: 'lb-watch', right: true }));
+  $('lb-watch').addEventListener('click', () => R.picker.menu($('lb-watch'), [{ label: 'Watch', icon: 'eye', run: () => watchThem(true) },
+    { label: 'Stop watching', icon: 'eye-off', run: () => watchThem(false) }], { key: 'lb-watch', right: true }));
   $('lb-hide').addEventListener('click', () => hideThem(true));
   $('lb-delete').addEventListener('click', deleteThem);
   // The groups down the left: picking one sets the filter bar's Group chip, so there is one filter, not two.

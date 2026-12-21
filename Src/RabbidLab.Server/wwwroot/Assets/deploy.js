@@ -148,7 +148,7 @@
           : !log.written ? section('Install log', say('There is no install log on this computer, so the installer has not run there. Computers run it at a Group Policy refresh after the GPO changes.')
             + `<div class="dp-log-acts">${get1('Read again')}</div>`)
             : (log.status === 0 ? section('Result', say('The installer finished successfully, but the client has not connected to this server yet.'))
-              : (log.reason ? section('What went wrong', say(log.reason)) : '') + (c.advice ? section('How to fix it', say(c.advice)) : ''))
+              : (log.reason ? section('Error', say(log.reason)) : '') + (c.advice ? section('Recommended action', say(c.advice)) : ''))
               + section('Install log', `<pre class="code-box dp-log">${esc(log.tail || '')}</pre><div class="dp-log-acts">`
                 + `<button type="button" class="ds-btn" data-deploy-copy="${esc(log.tail || '')}">${svg('copy')}Copy</button>`
                 + `<button type="button" class="ds-btn" data-deploy-save="${esc(c.name)}">${svg('download')}Download</button>${get1('Read again')}</div>`);

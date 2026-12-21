@@ -116,7 +116,7 @@
       + strip([['You have it through', esc(from(r))], ['Counts for', esc(where(r))], ['Until', esc(until(r))]])
       + section('Computers', `<p class="dw-how">${esc(r.computers ? computers(r) === 'None' ? 'It has no level in any group of computers.' : `${computers(r)}.` : 'Every computer, in every group.')}</p>`)
       + section('Device policies', `<p class="dw-how">${esc(r.policies ? policies(r) ? `${policies(r)}.` : 'It has no level for any device policy.' : 'Every device policy, to view, edit and delete.')}</p>`)
-      + section('Scripts it runs', `<p class="dw-how">${esc(r.scripts ? scripts(r) ? `${scripts(r)}.` : 'It runs no scripts.' : 'Every script in every category, to view, run, edit and delete.')}</p>`)
+      + section('Scripts', `<p class="dw-how">${esc(r.scripts ? scripts(r) ? `${scripts(r)}.` : 'It runs no scripts.' : 'Every script in every category, to view, run, edit and delete.')}</p>`)
       + `<p class="dw-how pp-lede">${esc(r.id === 'admin' ? 'Administrator can do everything.' : `${r.name} lets you do ${has.size} of the ${total} things.`)}</p>`
       + section(`${svg('check')}Can <small>${has.size}</small>`, list(true) || '<p class="muted dw-empty">Nothing yet.</p>')
       + section(`${svg('x')}Can't <small>${total - has.size}</small>`, list(false) || `<p class="muted dw-empty">Nothing. ${esc(r.name)} has every permission.</p>`);

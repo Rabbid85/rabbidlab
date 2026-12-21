@@ -202,7 +202,7 @@
     + `<span class="sy-cell" data-s="${esc(c.places[place])}">${svg(c.places[place] === 'notyet' ? 'alert' : 'history')}<span>${c.places[place] === 'notyet' ? 'Not replicated at sync time' : 'Pending'}</span></span></div>`).join('')}</div>`;
   const eventList = (list, word) => `<div class="dw-list">${list.map((e) => `<div class="mrow"><span class="pic small">${svg(ICON[e.kind] || 'list')}</span>`
     + `<div class="two"><b>${esc(e.name)}</b><small>${esc(`${e.what}, ${word(e)} ${at(e.at)}`)}</small></div></div>`).join('')}</div>`;
-  const trouble = (error, advice) => section('What went wrong', `<div class="sy-err"><b>${esc(error)}</b>${advice ? `<p>${esc(advice)}</p>` : ''}</div>`);
+  const trouble = (error, advice) => section('Error', `<div class="sy-err"><b>${esc(error)}</b>${advice ? `<p>${esc(advice)}</p>` : ''}</div>`);
   const details = (list) => `<ul class="does">${list.map((d) => {
     const i = d.indexOf(': ');
     return i > 0 ? `<li><b>${esc(d.slice(0, i))}</b><span>${esc(d.slice(i + 2))}</span></li>` : `<li><b>${esc(d)}</b><span></span></li>`;

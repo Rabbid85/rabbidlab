@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.556 (2026-12-21)
+
+- Headings use standard names. A job has General, Steps, Computers, Schedule and Settings, and a setup starts with General.
+- Other labels changed the same way, such as Error and Recommended action in panels, Visible to on Links, Allowed roles on scripts, Permissions on roles and Failure alert on the Jobs list.
+
 ## 1.1.555 (2026-12-20)
 
 - The on/off switch is gone. A setting on its own row has a box with Off and On, and the one pressed is how it is now.

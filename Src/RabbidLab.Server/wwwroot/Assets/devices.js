@@ -130,7 +130,7 @@
       { key: 'name', label: 'Name', w: 240, fixed: true, get: (s) => s.name,
         cell: (s) => `<b class="ell">${esc(s.name)}</b>${s.also?.length ? `<i class="sc-also">Also in ${esc(R.listed(s.also))}</i>` : ''}` },
       { key: 'cat', label: 'Category', w: 170, on: true, get: (s) => s.cat || '', group: { key: (s) => s.cat || '', rank: (s) => catNames().indexOf(s.cat) } },
-      { key: 'runs', label: 'Who may run it', w: 230, on: true, get: (s) => runners(s),
+      { key: 'runs', label: 'Allowed roles', w: 230, on: true, get: (s) => runners(s),
         cell: (s) => `<span class="ell">${esc(runners(s))}</span>${s.own ? '<i class="sc-own">Its own</i>' : ''}` },
       { key: 'language', label: 'Language', w: 100, on: true, get: (s) => LANG[s.language] },
       { key: 'about', label: 'Description', w: 280, on: true, get: (s) => s.about || '', cell: (s) => `<span class="ell muted">${esc(s.about || '')}</span>` },
@@ -969,7 +969,7 @@
       + (s.builtIn ? `<p class="dw-how">Built into ${esc(R.app())}. Duplicate it to make an editable copy.</p>` : '')
       + (s.about ? section('About', `<p class="dw-how">${esc(s.about)}</p>`) : '')
       + section(s.categories.length > 1 ? 'Categories' : 'Category', `<div class="sc-set">${box('data-sc-cats', s.categories.join(' · '), lv < 3 ? 'Your roles cannot move this script' : '')}</div><p class="dw-how">${esc(where)}</p>`)
-      + section('Who may run it', whoRuns(s))
+      + section('Allowed roles', whoRuns(s))
       + section('Script', s.text != null ? `<pre class="code-box">${esc(s.text)}</pre>` : '<p class="dw-how">Your roles run this script without seeing what is in it.</p>')
       + (s.workflows.length ? section(`Used by workflows <small>${s.workflows.length}</small>`, `<div class="dw-list">${s.workflows.map((w) => `<div class="mrow"><span class="pic small">${svg('org')}</span><div class="two"><b>${esc(w)}</b></div></div>`).join('')}</div>`) : '')
       + section('Modified', facts([['When', when(s.changed)], s.by && ['By', s.by]]));

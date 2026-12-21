@@ -688,7 +688,7 @@
         ['First seen', esc(day(d.first))], ['Last seen', esc(day(d.last))]])
         + `<p class="dw-how">${esc(why)} The vendor comes from the first half of the MAC address.</p>`)
       // What it said when a scan job asked: its product, web page, certificate and SSH banner; and a watched printer's supplies.
-      + (d.product || d.page || d.certificate || d.ssh ? section('What it says about itself', facts([d.product ? ['Product', esc(d.product)] : null, d.page ? ['Web page', esc(d.page)] : null,
+      + (d.product || d.page || d.certificate || d.ssh ? section('Device details', facts([d.product ? ['Product', esc(d.product)] : null, d.page ? ['Web page', esc(d.page)] : null,
         d.certificate ? ['Certificate', esc(d.certificate)] : null, d.ssh ? ['SSH', `<span class="mono">${esc(d.ssh)}</span>`] : null])) : '')
       + (d.supplies?.length ? section('Supplies', R.supplyBars(d.supplies)) : '')
       + section(`Open ports <small>${d.ports.length}</small>`, ports);
@@ -831,7 +831,7 @@
       cell: (j) => `<label class="tk"><input type="checkbox" data-net-jtick="${esc(j.id)}" aria-label="Select ${esc(j.name)}"${jpicked.has(j.id) ? ' checked' : ''}></label>` },
     cols: [
       { key: 'name', label: 'Name', w: 200, fixed: true, get: (j) => j.name, cell: (j) => `<div class="who"><span class="pic">${svg('radar')}</span><b class="ell">${esc(j.name)}</b></div>` },
-      { key: 'what', label: 'What it scans', w: 220, on: true, get: (j) => j.steps.map(scanWords).join(' → ') },
+      { key: 'what', label: 'Ranges', w: 220, on: true, get: (j) => j.steps.map(scanWords).join(' → ') },
       { key: 'when', label: 'When', w: 190, on: true, get: (j) => R.jobs.whenWords(j) },
       { key: 'next', label: 'Next run', w: 140, on: true, get: (j) => R.jobs.nextText(j) },
       { key: 'last', label: 'Last run', w: 200, on: true, get: (j) => (j.last ? new Date(j.last.started).getTime() : 0), text: (j) => (j.last ? R.jobs.pastWords(j.last.started) : 'Never run'),

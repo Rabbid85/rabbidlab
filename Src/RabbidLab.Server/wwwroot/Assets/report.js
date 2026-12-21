@@ -584,7 +584,7 @@
       + (canChange() ? `<div class="dw-bar">${qa('data-rp-again', 'refresh', 'Send again')}</div>` : '')
       + strip([['Sent', esc(stamp(r.at))], ['Entries', num(r.entries)], ['Type', esc(TYPE[r.type] || '')], ['Result', outBadge(r.outcome)]])
       + section(`Sent to <small>${r.to.length}</small>`, `<div class="dw-list">${r.to.map((n) => `<div class="mrow"><span class="chan-ic email">${R.notes.mark('email')}</span><div class="two"><b>${esc(n)}</b></div></div>`).join('')}</div>`)
-      + (r.why ? section('What went wrong', `<p class="rp-why">${esc(r.why)}</p>`) : '')
+      + (r.why ? section('Error', `<p class="rp-why">${esc(r.why)}</p>`) : '')
       + section('Sent by', `<p class="rp-by">${esc(r.by)}</p>`);
     if (!again2) panel.open('reports', id);
     markRows('reports', $('rp-sent'));

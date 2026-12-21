@@ -171,8 +171,8 @@
       + `${canEdit() ? `<button type="button" class="small dw-acts" data-wp-acts aria-haspopup="menu">${svg('menu')}Actions${svg('chevron-down', 'chev')}</button>` : ''}</div>`
       + strip([['Matched', p.matches.length === 1 ? esc(by(p.matches[0].by)) : `${p.matches.length} ways`], ['Computers', esc(where(p))], ['On the computer', does(p)], ['Send to', esc(p.sendTo.join(', ') || 'Nobody')],
         ['Seen', p.seen === 1 ? '1 time' : `${p.seen.toLocaleString()} times`]])
-      + section('What it matches', `<p class="dw-how">A program or file matches when any one of these does.</p>${facts(p.matches.map((m) => [by(m.by), `<span class="wp-val">${esc(m.value)}</span>`]))}`)
-      + section('When it is seen', `<p class="dw-how">When ${esc(either(words))} on a computer. ${p.end ? 'The client ends it as it starts, then reports it.' : p.block ? 'The client reports it.' : 'The client reports it and does nothing else.'}`
+      + section('Match rules', `<p class="dw-how">A program or file matches when any one of these does.</p>${facts(p.matches.map((m) => [by(m.by), `<span class="wp-val">${esc(m.value)}</span>`]))}`)
+      + section('Action', `<p class="dw-how">When ${esc(either(words))} on a computer. ${p.end ? 'The client ends it as it starts, then reports it.' : p.block ? 'The client reports it.' : 'The client reports it and does nothing else.'}`
         + `${p.block ? ` When it starts or is running, the client blocks the computer's network at once; it is unblocked under Devices, Blocked. A domain controller and the ${esc(R.app())} server are never blocked this way.` : ''}</p>`
         + (old.length ? `<p class="dw-how">${many(old.length)} ${old.length === 1 ? 'has' : 'have'} a client older than ${esc(got.needs)} and ${old.length === 1 ? 'does' : 'do'} not look for programs until the client updates.</p>` : ''))
       + section(`Seen <small>${seen.length}</small>`, seen.length ? `<div class="wp-hits"><div><span>Computer</span><span>Signed in</span><span>When</span><span>What</span><span>What was done</span></div>${seen.map(hit).join('')}</div>` : none('Not seen on any computer.'))

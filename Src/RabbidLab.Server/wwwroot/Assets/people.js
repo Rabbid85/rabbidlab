@@ -553,8 +553,8 @@
   const canTab = (r) => `<p class="pp-short">${esc(shortOf(r))}</p>`
     + sec('Device access', `<div data-pp-access>${accessOf(r)}</div>`)
     + (pols().length ? sec('Device policies', `<div data-pp-policies>${policiesOf(r)}</div>`) : '')
-    + sec('Scripts it runs', `<div data-pp-scripts>${scriptsOf(r)}</div>`)
-    + sec('What it can do', `<label class="side-find pp-pfind">${svg('search')}<input type="search" data-pp-pfind placeholder="Find a permission" aria-label="Find a permission" autocomplete="off" spellcheck="false" value="${esc(rp.find || '')}"></label>`
+    + sec('Scripts', `<div data-pp-scripts>${scriptsOf(r)}</div>`)
+    + sec('Permissions', `<label class="side-find pp-pfind">${svg('search')}<input type="search" data-pp-pfind placeholder="Find a permission" aria-label="Find a permission" autocomplete="off" spellcheck="false" value="${esc(rp.find || '')}"></label>`
       + `<div data-pp-areas>${areasOf(r)}</div>`) + saveBar(r);
   // After a change: the areas, the sentence and the bar again, the rest of the panel as it is.
   const permsAgain = (r) => {
@@ -655,8 +655,8 @@
       + (x.built ? sec('Built-in', `<p class="dw-how">${esc(x.built)}. It cannot be removed.</p>`) : '')
       + (ended(m) ? sec('Ended', `<p class="dw-how">This assignment ended on ${esc(day(m.ends))} and no longer gives ${esc(r.name)}. Edit it to set a new end date, or remove it.</p>`) : '')
       + (scoped(r) ? sec('Where', `<p class="dw-how">${esc(m?.scope?.length ? `Its Active Directory tasks work only on what is in ${m.scope.map((o) => o.path).join(', ')}, child OUs included.` : 'Its Active Directory tasks work on every user, group and computer the service account can reach.')}</p>`) : '')
-      + sec(`What it gives <small>${r.id === 'admin' ? 'All' : r.permissions.length}</small>`, gives(r, whereText(x)))
-      + (reach ? sec(`Who it reaches <small>${reach.length}</small>`, reach.length ? `<div class="dw-list">${reach.map((p) => `<div class="mrow pp-mrow" data-pp-person="user:${esc(p.username)}" tabindex="0">${pic({ kind: 'user', name: p.username, display: p.name })}`
+      + sec(`Permissions <small>${r.id === 'admin' ? 'All' : r.permissions.length}</small>`, gives(r, whereText(x)))
+      + (reach ? sec(`People <small>${reach.length}</small>`, reach.length ? `<div class="dw-list">${reach.map((p) => `<div class="mrow pp-mrow" data-pp-person="user:${esc(p.username)}" tabindex="0">${pic({ kind: 'user', name: p.username, display: p.name })}`
         + `<span class="pp-two"><b>${esc(p.name || p.username)}</b><small>${esc(p.username)}</small></span><span class="muted">${esc(since(p.lastSignIn))}</span></div>`).join('')}</div>`
         + `<p class="dw-how">${esc(x.kind === 'group' ? `Members of ${whoOf(x)}, including members of nested groups, get ${r.name} when they sign in. People who have not signed in yet are not listed.` : 'People who have signed in.')}</p>`
         : '<p class="muted dw-empty">Nobody it reaches has signed in yet.</p>') : '');
@@ -765,7 +765,7 @@
   $('ppl-act').addEventListener('click', () => {
     const xs = [...picked].map(assignOf).filter(Boolean);
     R.actions.open($('ppl-act'), {
-      items: [{ act: 'edit', label: 'Change where and when it ends…', disabled: xs.length !== 1 }, { act: 'clear', label: 'Clear selection' }, '-',
+      items: [{ act: 'edit', label: 'Edit assignment…', disabled: xs.length !== 1 }, { act: 'clear', label: 'Clear selection' }, '-',
         { act: 'remove', label: 'Remove assignments…', hint: String(xs.length), danger: true }],
       pick: (act) => {
         if (act === 'edit' && xs.length === 1) openGive({ edit: xs[0] });

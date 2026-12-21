@@ -1916,13 +1916,13 @@
         + `<small class="hint">${DWS_POLICY.includes(s.key) ? 'Saved in the Default Domain Policy and applied to the domain immediately. ' : ''}`
         + 'These credentials are used once and are not stored.</small></div>'
         + '<p class="hint problem" id="dws-problem" hidden></p><div class="dws-foot"><button type="button" class="primary" data-dws-save>Save</button></div></section>'
-      : s.how ? `<section class="dw-sec"><div class="dw-sec-head"><h3>How to change it</h3><div class="dw-links">${dwsLink(s.key)}</div></div><p class="dw-how">${esc(s.how)}</p></section>` : '';
+      : s.how ? `<section class="dw-sec"><div class="dw-sec-head"><h3>Change setting</h3><div class="dw-links">${dwsLink(s.key)}</div></div><p class="dw-how">${esc(s.how)}</p></section>` : '';
     return `<div class="dw-head"><span class="pic dw-pic">${svg(AREA_ICON[s.area] || 'shield')}</span><div class="dw-name"><h2 id="dw-title">${esc(s.name)}</h2><p>${esc(s.area)}</p></div>`
       + `${closeX}</div>`
       + `<div class="dw-status">${TONE[s.tone] || ''}</div>`
       + dwFacts('Check', [dwFact('Current', esc(s.now)), dwFact('Recommended', esc(s.recommended)), dwFact('Details', esc(s.about), true)])
       + dwFound(s)
-      + (s.fix ? `<section class="dw-sec"><div class="dw-sec-head"><h3>How to fix it</h3></div><p class="dw-how">${esc(s.fix)}</p></section>` : '')
+      + (s.fix ? `<section class="dw-sec"><div class="dw-sec-head"><h3>Recommended action</h3></div><p class="dw-how">${esc(s.fix)}</p></section>` : '')
       + change
       + (s.source ? `<p class="dw-src">Source: ${esc(s.source)}</p>` : '');
   };
