@@ -36,6 +36,8 @@
 <link rel="stylesheet" href="Assets/lifecycle.css">
 <link rel="stylesheet" href="Assets/jobs.css">
 <link rel="stylesheet" href="Assets/package.css">
+<link rel="stylesheet" href="Assets/findadd.css">
+<link rel="stylesheet" href="Assets/swgroups.css">
 <link rel="stylesheet" href="Assets/imaging.css">
 <link rel="stylesheet" href="Assets/automation.css">
 <link rel="stylesheet" href="Assets/apps.css">
@@ -116,6 +118,8 @@
 <script src="Assets/printers.js" defer></script>
 <script src="Assets/installs.js" defer></script>
 <script src="Assets/package.js" defer></script>
+<script src="Assets/findadd.js" defer></script>
+<script src="Assets/swgroups.js" defer></script>
 <script src="Assets/imaging.js" defer></script>
 <script src="Assets/watch.js" defer></script>
 <script src="Assets/netblock.js" defer></script>
@@ -1144,6 +1148,7 @@
           <div class="table adt drows" id="dv-pjobs" hidden></div>
           <div class="table adt drows" id="sessions-table" hidden></div>
           <div class="table adt drows" id="dv-installs" hidden></div>
+          <div class="table adt drows" id="dv-swgroups" hidden></div>
           <div class="table adt drows" id="dv-watch" hidden></div>
           <div class="table adt drows" id="dv-blocked" hidden></div>
 
@@ -1154,6 +1159,8 @@
     </div>
     <!-- A software package's own page, in place of the banner and lists: #seats/installs/new and #seats/installs/<id> (package.js). -->
     <div class="jb-edit pk-edit" id="pk-edit" hidden></div>
+    <!-- A software group's own page: #seats/swgroups/new and #seats/swgroups/<id> (swgroups.js). -->
+    <div class="jb-edit pk-edit sg-edit" id="sg-edit" hidden></div>
   </section>
 
   <!-- Network: everything that answers on the network ranges, pinged and identified like a network scanner (network.js, NetworkScan.cs). A small card of address strips with Scan now on its bar, then the list or the map. -->

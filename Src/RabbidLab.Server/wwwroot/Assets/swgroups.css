@@ -1,0 +1,20 @@
+/* Software groups (swgroups.js): the group's page on the job page's frame (jobs.css, package.css), its packages in the list's own card, and the group in the side panel. */
+.sg-page { display: grid; gap: 14px; }
+.sg-edit .hint.problem { margin: 0 0 14px; }
+.sg-card { margin-top: 2px; }
+.sg-card .gbar { gap: 8px; }
+.sg-card .gbar .grow { flex: 1; }
+.sg-card .gbar .gtools { flex: none; } /* Group by and the count keep their room; the search box gives way */
+/* Up, down and remove at the end of each package's line. */
+.sg-do { display: inline-flex; gap: 2px; }
+.sg-mv { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: #8A8FA8; cursor: pointer; }
+.sg-mv svg { width: 14px; height: 14px; }
+.sg-mv:hover:not(:disabled) { background: #1A1D2B; color: var(--title); }
+.sg-mv:disabled { opacity: .3; cursor: default; }
+/* The panel: each package with its place in the order, and a package's groups as chips. */
+.sg-n { flex: none; width: 18px; color: var(--muted); font-size: 12px; font-weight: 600; text-align: right; }
+.sg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sg-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: #0F111A; color: var(--text);
+  font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.sg-chip svg { width: 13px; height: 13px; color: var(--muted); }
+.sg-chip:hover { border-color: var(--accent-line); color: var(--title); }

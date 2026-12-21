@@ -310,7 +310,7 @@ public static class DevicesApi
             return read is null ? Results.BadRequest(new { error = problem }) : Results.Ok(read);
         });
 
-        app.MapPost("/api/devices/apps/{id}/delete", (string id, HttpContext context, DeviceApps apps, Workflows workflows, Confirmations confirm, ActivityLog log) =>
+        app.MapPost("/api/devices/apps/{id}/delete", (string id, HttpContext context, DeviceApps apps, SoftwareGroups groups, Workflows workflows, Confirmations confirm, ActivityLog log) =>
         {
             if ((Access.RefuseUnless(context, Permissions.SeatsInstalls) ?? confirm.Refuse(context)) is { } refused)
             {
@@ -328,7 +328,45 @@ public static class DevicesApi
             {
                 return Results.NotFound(new { error = "That app no longer exists." });
             }
-            log.Record(context, "clients", "app.delete", $"Deleted the app {gone.Name} from Installs");
+            var left = groups.Forget(id);
+            log.Record(context, "clients", "app.delete", $"Deleted the package {gone.Name} from Software", "ok",
+                left.Count == 0 ? null : $"Removed from the software groups {string.Join(", ", left.Select(g => g.Name))}");
+            return Results.Ok();
+        });
+
+        // Software groups: packages that install together, in order (SoftwareGroups.cs).
+        app.MapGet("/api/devices/swgroups", (HttpContext context, SoftwareGroups groups) =>
+            !Access.Can(context, Permissions.SeatsInstalls) ? Access.NotAllowed()
+            : Results.Ok(groups.All().Select(g => new { id = g.Id, name = g.Name, about = g.About, apps = g.Apps, by = g.By, changed = g.Changed })));
+
+        app.MapPost("/api/devices/swgroups", (SoftwareGroupForm form, HttpContext context, SoftwareGroups groups, DeviceApps apps, ActivityLog log) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.SeatsInstalls) is { } refused)
+            {
+                return refused;
+            }
+            var was = groups.Find(form.Id)?.Name;
+            var (made, problem) = groups.Save(form, ActivityLog.Who(context));
+            if (made is null)
+            {
+                return Results.BadRequest(new { error = problem });
+            }
+            log.Record(context, "clients", "swgroup.save", was is null ? $"Made the software group {made.Name}" : $"Changed the software group {made.Name}", "ok",
+                string.Join(", ", made.Apps.Select(a => apps.Find(a)?.Name)));
+            return Results.Ok(new { id = made.Id });
+        });
+
+        app.MapPost("/api/devices/swgroups/{id}/delete", (string id, HttpContext context, SoftwareGroups groups, ActivityLog log) =>
+        {
+            if (Access.RefuseUnless(context, Permissions.SeatsInstalls) is { } refused)
+            {
+                return refused;
+            }
+            if (groups.Delete(id) is not { } gone)
+            {
+                return Results.NotFound(new { error = "That software group no longer exists." });
+            }
+            log.Record(context, "clients", "swgroup.delete", $"Deleted the software group {gone.Name}", "ok", "Its packages stay in Software.");
             return Results.Ok();
         });
 

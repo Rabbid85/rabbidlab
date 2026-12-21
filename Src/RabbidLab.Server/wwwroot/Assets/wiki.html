@@ -109,6 +109,17 @@
   <p>The client collects inventory once a day and after a job runs, as Datto does. It sends it all only when something changed, otherwise a short note that it is the same. Disk space goes with every check-in, so disk alerts never wait. It checks Windows Update for missing updates once a day; antivirus definition updates are excluded. Requires client 1.1.165 or later.</p>
 </article>
 
+<article data-key="software" data-group="Computers" data-title="Software and software groups">
+  <p>Open <a href="#seats/installs">Software</a> under Devices. It has two tabs: <b>Packages</b> and <b>Software groups</b>.</p>
+  <ul>
+    <li><b>Packages</b> are winget packages, and MSI, EXE and PowerShell script packages on a file share. Select <b>New software</b> to add one. Each installs for all users as Local System.</li>
+    <li><b>Software groups</b> are packages that install together, such as Help desk software. Select <b>New software group</b>, enter a name, then type a package's name or publisher in <b>Search packages to add</b> and pick it from the list. Up to 20 packages, and a package can be in more than one group.</li>
+    <li>Packages install in the group's order, one at a time. Use the arrows on a line, or tick lines and use <b>Actions</b>, to change the order. If one fails, the packages after it do not install.</li>
+    <li>To install a group, select it and then <b>Install on computers</b>. The install shows under Run history.</li>
+    <li>Deleting a package removes it from its software groups. Deleting a group leaves its packages in Software, and nothing is uninstalled from any computer.</li>
+  </ul>
+</article>
+
 <article data-key="scripts" data-group="Computers" data-title="Scripts, restarts and updates on computers">
   <p>On <a href="#seats">Devices</a>, you can run scripts on computers, install missing Windows updates, or restart computers. Scripts are written in PowerShell or Command and run as SYSTEM.</p>
   <ul>

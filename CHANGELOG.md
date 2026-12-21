@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.557 (2026-12-21)
+
+- New software groups on Software, such as Help desk software: packages that install together, one after another. Make one on the Software groups tab, and install it from its panel with Install on computers.
+- On a group page, type a package name or publisher in the search box to add it, and move packages up or down to set the order.
+
 ## 1.1.556 (2026-12-21)
 
 - Headings use standard names. A job has General, Steps, Computers, Schedule and Settings, and a setup starts with General.

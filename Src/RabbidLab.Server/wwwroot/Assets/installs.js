@@ -21,7 +21,12 @@
 
   let apps = null; // /api/devices/apps
   const appOf = (id) => (apps || []).find((a) => a.id === id);
-  const load = async () => { apps = await get('/api/devices/apps'); };
+  // The software groups come with the packages, in the same read (swgroups.js keeps them).
+  const load = async () => {
+    const [a, g] = await Promise.all([get('/api/devices/apps'), can() ? get('/api/devices/swgroups') : null]);
+    apps = a;
+    if (g) D.sg?.read(g);
+  };
   // Workflows name their install steps by these (devices.js).
   D.apps = () => apps || [];
   D.loadApps = load;
@@ -59,6 +64,8 @@
 
   D.lists.installs = ['Software', 'box', 'Packages to install on computers for all users: winget packages, and MSI, EXE and PowerShell script packages on a file share.'];
   D.more.installs = { table: 'dv-installs', grid, rows: () => apps || [], count: () => apps?.length, can, noun: 'packages', fields: () => FIELDS, load,
+    // Its tab beside Software groups (swgroups.js).
+    tabs: (make) => make('#seats/installs', D.at() === 'installs', 'box', 'Packages', apps ? apps.length : ''),
     empty: () => (apps ? 'No matching packages.' : 'Could not load the list.'),
     acts: { can, count: () => pickedRows().length, open: (button) => openActs(button) } };
   D.hooks.addApp = () => { location.hash = '#seats/installs/new'; }; // New software, from New in the banner's bar (devices.js)
@@ -125,6 +132,8 @@
       + `<div class="dw-bar">${R.editButton('data-app-edit', a.builtIn ? 'Built-in apps cannot be edited.' : '')}${qa('data-app-install', 'download', 'Install…')}${a.builtIn ? '' : qa('data-app-del', 'trash', 'Delete')}</div>`
       + `<div class="dw-strip">${strip}</div>`
       + section('About', `<p class="dw-how">${esc(a.about || 'No description.')}</p>${wg ? `<p class="dw-how">winget installs it for all users as SYSTEM. If it is already installed, it is updated.</p>${extras}` : ''}`)
+      + (D.sg ? section('Software groups', D.sg.of(a.id).length ? `<div class="sg-chips">${D.sg.of(a.id).map((g) => `<button type="button" class="sg-chip" data-app-sg="${esc(g.id)}">${svg('folder')}${esc(g.name)}</button>`).join('')}</div>`
+        : none('Not in any software group.')) : '')
       + pkg
       + section(`Installed on <small>${a.on.length}</small>`, a.on.length ? `<div class="dw-list">${a.on.map((x) => `<div class="mrow acc-row" data-app-pc="${esc(x.id)}"><span class="pic small">${svg('monitor')}</span>`
         + `<div class="two"><b>${esc(x.computer)}</b><small>${esc(x.version ? `Version ${x.version}` : '')}</small></div>${svg('right', 'acc-go')}</div>`).join('')}</div>`
@@ -148,7 +157,9 @@
   const remove = (list) => {
     if (!list.length) return;
     const one = list.length === 1;
-    sure(one ? `Delete ${list[0].name}?` : `Delete ${list.length} packages?`, `${one ? 'The package is removed' : `${appNames(list)}. The packages are removed`} from Software. Nothing is uninstalled from any computer.`, 'Delete', async () => {
+    const inGroups = [...new Set(list.flatMap((a) => D.sg?.of(a.id) || []).map((g) => g.name))];
+    const also = inGroups.length ? ` ${one ? 'It is' : 'They are'} also removed from ${inGroups.length === 1 ? 'the software group' : 'the software groups'} ${inGroups.join(', ')}.` : '';
+    sure(one ? `Delete ${list[0].name}?` : `Delete ${list.length} packages?`, `${one ? 'The package is removed' : `${appNames(list)}. The packages are removed`} from Software. Nothing is uninstalled from any computer.${also}`, 'Delete', async () => {
       let failed = '';
       for (const a of list) {
         try {
@@ -174,11 +185,12 @@
     else if (on('data-app-edit')) location.hash = `#seats/installs/${encodeURIComponent(shown.id)}`;
     else if (on('data-app-del')) remove([shown]);
     else if (on('data-app-pc')) D.open(on('data-app-pc').dataset.appPc, 'software');
+    else if (on('data-app-sg')) D.sg?.open(on('data-app-sg').dataset.appSg);
   });
 
   // --- Install: which apps on which computers ---
   // From this page the apps are given and the computers are picked; from Computers' Actions it is the other way round.
-  let ins = null; // { apps, on } while the window is open
+  let ins = null; // { apps, on, name } while the window is open
   const approved = () => D.computers().filter((c) => c.approved).sort((a, b) => a.computer.localeCompare(b.computer));
   const targets = () => {
     if (ins.on) return ins.on;
@@ -206,7 +218,8 @@
       + (!off ? '' : off < n ? ` ${off} ${off === 1 ? 'is offline and receives' : 'are offline and receive'} the job when back online, within a day.` : n === 1 ? ' The computer is offline. The job runs when it is back online, within a day.' : ' The computers are offline. The job runs when they are back online, within a day.')
       + ' The output and who ran it are recorded under Run history.';
   };
-  const openInstall = async ({ apps: given = null, on = null }) => {
+  // name: a software group's, when its packages are the ones given.
+  const openInstall = async ({ apps: given = null, on = null, name = '' }) => {
     if (!apps) {
       try {
         await load();
@@ -220,9 +233,9 @@
       toast('No computers selected.', 'Select approved computers.', { tone: 'warn' });
       return;
     }
-    ins = { apps: given, on: pcs };
-    $('ins-title').textContent = !given ? 'Install software' : given.length === 1 ? `Install ${given[0].name}` : `Install ${given.length} packages`;
-    const lead = [given && given.length > 1 ? `${given.map((a) => a.name).join(', ')}.` : '', pcs ? `On ${names(pcs)}.` : ''].filter(Boolean).join(' ');
+    ins = { apps: given, on: pcs, name };
+    $('ins-title').textContent = !given ? 'Install software' : name ? `Install ${name}` : given.length === 1 ? `Install ${given[0].name}` : `Install ${given.length} packages`;
+    const lead = [given && given.length > 1 ? `${name ? 'In this order: ' : ''}${given.map((a) => a.name).join(', ')}.` : '', pcs ? `On ${names(pcs)}.` : ''].filter(Boolean).join(' ');
     $('ins-lead').textContent = lead;
     $('ins-lead').hidden = !lead;
     for (const id of ['ins-app', 'ins-app-label']) $(id).hidden = !!given;
@@ -258,7 +271,7 @@
       $('ins-dialog').close();
       picked.clear();
       drawTicks();
-      toast('Installation requested.', `${appNames(list)} on ${names(on)}. View progress under Run history.`);
+      toast('Installation requested.', `${ins.name || appNames(list)} on ${names(on)}. View progress under Run history.`);
       D.openJob(made.id);
       if (D.at() === 'jobs') D.reload();
     } catch (e) {
@@ -266,6 +279,8 @@
     }
     R.doing($('ins-go'));
   });
+
+  D.install = openInstall; // a software group's Install on computers (swgroups.js)
 
   // In Computers' Actions, for the ticked computers, and in a computer's own Actions.
   const H = D.hooks;

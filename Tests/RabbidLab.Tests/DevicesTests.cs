@@ -584,6 +584,50 @@ public sealed class DevicesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_software_group_keeps_its_packages_in_order_and_a_deleted_package_leaves_it()
+    {
+        var admin = await Admin();
+        var mine = await Id(await admin.PostAsJsonAsync("/api/devices/apps", new { name = "OBS Studio", winget = "OBSProject.OBSStudio" }));
+        async Task<List<JsonElement>> Groups() => [.. (await admin.GetFromJsonAsync<JsonElement>("/api/devices/swgroups")).EnumerateArray()];
+        static string[] Order(JsonElement g) => [.. g.GetProperty("apps").EnumerateArray().Select(a => a.GetString()!)];
+
+        // A name, and between one and 20 packages that exist.
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/swgroups", new { name = "", apps = new[] { "builtin-7zip" } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/swgroups", new { name = "Help desk", apps = Array.Empty<string>() })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/swgroups", new { name = "Help desk", apps = new[] { "builtin-7zip", "nothing-here" } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/swgroups", new { name = "Too many", apps = BuiltInApps.All.Take(21).Select(a => a.Id) })).StatusCode);
+
+        // The order is kept as given, once each, and two groups can't share a name.
+        var help = await Id(await admin.PostAsJsonAsync("/api/devices/swgroups", new { name = "Help desk", about = "Tools for the help desk.", apps = new[] { "builtin-putty", mine, "builtin-7zip", "builtin-putty" } }));
+        var same = await admin.PostAsJsonAsync("/api/devices/swgroups", new { name = "help DESK", apps = new[] { "builtin-7zip" } });
+        Assert.Contains("already exists", (await Json(same)).GetProperty("error").GetString());
+        var group = Assert.Single(await Groups());
+        Assert.Equal(new[] { "builtin-putty", mine, "builtin-7zip" }, Order(group));
+        Assert.Equal("Tools for the help desk.", group.GetProperty("about").GetString());
+        await Id(await admin.PostAsJsonAsync("/api/devices/swgroups", new { id = help, name = "Help desk", apps = new[] { "builtin-7zip", "builtin-putty", mine } }));
+        Assert.Equal(new[] { "builtin-7zip", "builtin-putty", mine }, Order(Assert.Single(await Groups())));
+
+        // A deleted package leaves the group; a deleted group leaves its packages in Software.
+        (await admin.PostAsync($"/api/devices/apps/{mine}/delete", null)).EnsureSuccessStatusCode();
+        Assert.Equal(new[] { "builtin-7zip", "builtin-putty" }, Order(Assert.Single(await Groups())));
+        (await admin.PostAsync($"/api/devices/swgroups/{help}/delete", null)).EnsureSuccessStatusCode();
+        Assert.Empty(await Groups());
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync($"/api/devices/swgroups/{help}/delete", null)).StatusCode);
+        Assert.Contains(await Apps(admin), a => a.GetProperty("id").GetString() == "builtin-putty");
+
+        // Software groups come with Install apps.
+        var made = await admin.PostAsJsonAsync("/api/roles", new { name = "Viewers", color = "#5FD4A0" });
+        var role = (await Json(made)).GetProperty("id").GetString()!;
+        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = "Viewers", color = "#5FD4A0", permissions = new[] { "seats.view" }, levels = TestApp.Everywhere })).EnsureSuccessStatusCode();
+        app.Services.GetRequiredService<Accounts>().Add("viv", "viewer password", Roles.User);
+        (await admin.PostAsJsonAsync($"/api/roles/{role}/members", new { kind = "local", name = "viv" })).EnsureSuccessStatusCode();
+        var viv = app.Page();
+        (await viv.PostAsJsonAsync("/api/signin", new { username = "viv", password = "viewer password" })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, (await viv.GetAsync("/api/devices/swgroups")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viv.PostAsJsonAsync("/api/devices/swgroups", new { name = "Mine", apps = new[] { "builtin-7zip" } })).StatusCode);
+    }
+
+    [Fact]
     public async Task An_MSI_package_on_a_share_is_checked_and_its_install_script_copies_runs_and_detects_it()
     {
         var admin = await Admin();

@@ -114,6 +114,7 @@ builder.Services.AddSingleton<IWakeSender, WakeSender>();
 builder.Services.AddSingleton<Waker>();
 builder.Services.AddSingleton<DeviceScripts>();
 builder.Services.AddSingleton<DeviceApps>();
+builder.Services.AddSingleton<SoftwareGroups>();
 builder.Services.AddSingleton<DeviceJobs>();
 // Per-computer activity for the side panel (DeviceActivity.cs). It subscribes to job completion, so it is created at startup.
 builder.Services.AddSingleton<DeviceActivity>();

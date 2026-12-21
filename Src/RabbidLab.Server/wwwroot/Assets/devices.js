@@ -1210,10 +1210,12 @@
       if (row) openRow(row.dataset.row);
     });
   }
-  // New in the banner's bar: adds what the open list holds (Add computers elsewhere); its arrow lists everything this page can add. Add computers is console.js's, New software installs.js's, New program watch.js's.
+  // New in the banner's bar: adds what the open list holds (Add computers elsewhere); its arrow lists everything this page can add. Add computers is console.js's, New software installs.js's,
+  // New software group swgroups.js's, New program watch.js's.
   const ADDS = [
     ['computers', 'monitor', 'Add computers', () => has('seats.add'), () => D.hooks.addComputers?.()],
     ['installs', 'box', 'New software', () => has('seats.installs'), () => D.hooks.addApp?.()],
+    ['swgroups', 'folder', 'New software group', () => has('seats.installs'), () => D.hooks.addSwGroup?.()],
     ['watch', 'shield', 'New program', () => has('seats.watch'), () => D.hooks.addWatch?.()],
     ['policies', 'policy', 'New policy', () => !!R.policies?.canMake(), () => D.hooks.addPolicy?.()],
   ];
