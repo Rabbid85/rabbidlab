@@ -17,7 +17,7 @@
       localStorage.setItem(LAST, JSON.stringify({ name: $('acc-name').textContent || me.username, user: me.username, source: me.source, picture: mine?.picture || '' }));
     } catch { /* private browsing: the sign-in page stays plain */ }
   };
-  // Signing out by hand forgets them here. Being signed out for inactivity does not.
+  // Signing out by hand forgets them here. Being signed out automatically does so in console.js (toSignIn).
   const forget = () => { try { localStorage.removeItem(LAST); } catch { /* nothing was kept */ } };
 
   const show = () => {

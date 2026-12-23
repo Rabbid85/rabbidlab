@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.561 (2026-12-23)
+
+- When you are signed out automatically, such as for inactivity, the sign-in page no longer shows your name, picture or username.
+
 ## 1.1.560 (2026-12-22)
 
 - Restart and Shut down on a computer have a timer you pick, from immediately up to 8 hours. Picking a new time replaces a timer that is already counting down.
