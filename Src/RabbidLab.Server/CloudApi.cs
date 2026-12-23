@@ -16,10 +16,12 @@ public static class CloudApi
             {
                 return Access.NotAllowed();
             }
-            var f = cloud.Now();
             var c = cloud.Connecting;
+            // Read once and first: a connect that finishes during this request must not show as finished but not connected.
+            var finished = c?.Finished ?? true;
+            var f = cloud.Now();
             // Not connected until the connect has finished: an app made by hand is saved before Exchange and Azure are looked at.
-            var connected = cloud.Connected && c is not { Finished: false };
+            var connected = cloud.Connected && finished;
             // The sign-in's address goes only to the person who started it: whoever has it can finish the sign-in.
             var mine = c is not null && Access.Can(context, Permissions.CloudConnect) && c.By == ActivityLog.Who(context);
             return Results.Ok(new
@@ -32,7 +34,7 @@ public static class CloudApi
                 here = AtServer.Here(context), computer = Environment.MachineName,
                 connecting = c is null ? null : new
                 {
-                    url = mine ? c.Url : "", expires = c.Expires, by = c.By, manual = c.Manual, step = c.Step, at = c.At, of = c.Of, done = c.Done.ToList(), problem = c.Problem, finished = c.Finished,
+                    url = mine ? c.Url : "", expires = c.Expires, by = c.By, manual = c.Manual, step = c.Step, at = c.At, of = c.Of, done = c.Done.ToList(), problem = c.Problem, finished,
                 },
             });
         });
