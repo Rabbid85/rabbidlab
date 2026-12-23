@@ -137,7 +137,10 @@
     a.click();
     a.remove();
   };
-  const act = (what) => (what === 'usb' ? openUsb() : download(what));
+  // Microsoft signs its boot manager with a 2011 certificate and a 2023 one, and a computer has to trust the one it gets.
+  const pickIso = () => R.actions.open($('im-boot').querySelector('[data-boot=iso]'), {
+    items: [{ act: 'iso', label: 'For most computers', hint: '2011 certificate' }, { act: 'iso2023', label: 'For computers that refuse it', hint: '2023 certificate' }], pick: download });
+  const act = (what) => (what === 'usb' ? openUsb() : what === 'iso' ? pickIso() : download(what));
   const readBoot = async () => {
     const was = boot?.step;
     boot = await get('/api/imaging/boot');
@@ -173,6 +176,10 @@
   // --- Make a USB drive: a computer with the client, and a USB drive in it ---
   let drives = [];
   const usbProblem = (text) => say('im-usb-problem', text);
+  const usbHow = () => {
+    $('im-usb-how').textContent = $('im-usb-for').value ? 'For a computer that refuses the other kind and shows no second entry for it in its boot menu.'
+      : 'It has a partition for each of Microsoft\'s Secure Boot certificates, 2011 and 2023. If a computer refuses it, select the second entry for the USB drive in the boot menu.';
+  };
   const usbReady = () => { $('im-usb-go').disabled = !$('im-usb-drive').value; };
   const loadDrives = async () => {
     const box = $('im-usb-drive');
@@ -203,6 +210,8 @@
     const on = list.filter((c) => c.approved && c.online).sort((a, b) => a.computer.localeCompare(b.computer));
     $('im-usb-pc').innerHTML = `<option value="">${on.length ? 'Select a computer' : 'No computers online'}</option>${on.map((c) => `<option value="${esc(c.id)}">${esc(`${c.computer}${c.id === here?.seat?.id ? ' (this computer)' : ''}`)}</option>`).join('')}`;
     if (on.some((c) => c.id === here?.seat?.id)) $('im-usb-pc').value = here.seat.id;
+    $('im-usb-for').value = '';
+    usbHow();
     $('im-usb-dialog').showModal();
     loadDrives();
   };
@@ -223,6 +232,7 @@
   };
   $('im-usb-pc').addEventListener('change', loadDrives);
   $('im-usb-drive').addEventListener('change', usbReady);
+  $('im-usb-for').addEventListener('change', usbHow);
   $('im-usb-cancel').addEventListener('click', () => $('im-usb-dialog').close());
   $('im-usb-go').addEventListener('click', async () => {
     const d = drives.find((x) => x.drive === $('im-usb-drive').value);
@@ -230,7 +240,7 @@
     const pc = $('im-usb-pc').selectedOptions[0].textContent;
     $('im-usb-go').disabled = true;
     try {
-      const { job } = await confirmed(() => send('/api/imaging/boot/usb', { client: $('im-usb-pc').value, drive: d.drive, size: d.size }));
+      const { job } = await confirmed(() => send('/api/imaging/boot/usb', { client: $('im-usb-pc').value, drive: d.drive, size: d.size, only2023: !!$('im-usb-for').value }));
       $('im-usb-dialog').close();
       follow(job, `${d.drive} on ${pc.replace(' (this computer)', '')}`);
     } catch (e) {

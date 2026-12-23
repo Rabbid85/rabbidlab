@@ -211,7 +211,8 @@ public sealed class PeopleWorkflowsTests : IDisposable
         }
         if (confirmed)
         {
-            (await page.PostAsJsonAsync("/api/confirm", new { password = "correct horse", code = app.MfaSecrets.ContainsKey("admin") ? app.MfaCode("admin") : null })).EnsureSuccessStatusCode();
+            var said = await page.PostAsJsonAsync("/api/confirm", new { password = "correct horse", code = app.MfaSecrets.ContainsKey("admin") ? app.MfaCode("admin") : null });
+            Assert.True(said.IsSuccessStatusCode, await said.Content.ReadAsStringAsync());
         }
         return page;
     }

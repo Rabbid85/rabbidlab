@@ -45,7 +45,7 @@ public static class BootApi
             return problem is null ? Results.Accepted() : Results.Conflict(new { error = problem });
         });
 
-        app.MapGet("/api/imaging/boot/{what:regex(^(iso|wim)$)}", (string what, HttpContext context, BootMedia media, ActivityLog log) =>
+        app.MapGet("/api/imaging/boot/{what:regex(^(iso|iso2023|wim)$)}", (string what, HttpContext context, BootMedia media, ActivityLog log) =>
         {
             if (!Access.Can(context, Permissions.JobsManage))
             {
@@ -55,8 +55,8 @@ public static class BootApi
             {
                 return Results.NotFound(new { error = "The boot media has not been made yet." });
             }
-            log.Record(context, "clients", "boot.download", what == "iso" ? "Downloaded the boot media ISO" : "Downloaded the boot image");
-            var file = what == "iso" ? media.Iso : media.Wim;
+            log.Record(context, "clients", "boot.download", what == "wim" ? "Downloaded the boot image" : "Downloaded the boot media ISO");
+            var file = what switch { "iso" => media.Iso, "iso2023" => media.Iso2023, _ => media.Wim };
             return Results.File(file, "application/octet-stream", Path.GetFileName(file), enableRangeProcessing: true);
         });
 
@@ -81,7 +81,7 @@ public static class BootApi
             {
                 return Results.Conflict(new { error = "The boot media has not been made yet." });
             }
-            var step = BootMedia.UsbStep(drive, form.Size.Value, made.Servers, media.Ticket(), made.IsoHash);
+            var step = BootMedia.UsbStep(drive, form.Size.Value, form.Only2023 is not true, made.Servers, media.Ticket(), made.IsoHash);
             var job = jobs.Add(ActivityLog.Who(context), DeviceJobs.Script, step.Title, [step], [c!], TimeSpan.FromHours(1));
             log.Record(context, "clients", "boot.usb", $"Started making a boot USB drive on {drive} of {c!.Computer}");
             activity.Note(c.Id, DeviceActivity.Task, step.Title, "Runs as a job.", ToolsApi.By(context));
@@ -157,5 +157,5 @@ public static class BootApi
     }
 }
 
-/// <summary>A USB drive to make: the computer it is in, its letter, and its size as the list showed it.</summary>
-public sealed record UsbForm(string? Client, string? Drive, long? Size);
+/// <summary>A USB drive to make: the computer it is in, its letter, its size as the list showed it, and whether it is only for computers that need the 2023 certificate.</summary>
+public sealed record UsbForm(string? Client, string? Drive, long? Size, bool? Only2023 = null);

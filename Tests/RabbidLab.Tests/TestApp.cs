@@ -243,7 +243,8 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
                 code = app.MfaCode(username);
             }
         }
-        (await page.PostAsJsonAsync("/api/confirm", new { password, code })).EnsureSuccessStatusCode();
+        var said = await page.PostAsJsonAsync("/api/confirm", new { password, code });
+        Assert.True(said.IsSuccessStatusCode, await said.Content.ReadAsStringAsync());
     }
 
     /// <summary>Adds a notification and gives back its id: an email one through Gmail, or a webhook kind at an address.</summary>

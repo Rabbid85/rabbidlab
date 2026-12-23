@@ -42,6 +42,8 @@ public sealed class BootFile
     public List<string> Servers { get; set; } = [];
     public string IsoHash { get; set; } = "";
     public long IsoSize { get; set; }
+    /// <summary>What the media holds: 2 has the boot manager signed with each of Microsoft's certificates.</summary>
+    public int Form { get; set; }
     public long WimSize { get; set; }
 }
 
@@ -53,6 +55,7 @@ public sealed partial class BootMedia(DataFolder folder, TimeProvider clock, IBo
     private const string PeUrl = "https://go.microsoft.com/fwlink/?linkid=2289981";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    private const int Form = 2;
     private static readonly TimeSpan TicketLife = TimeSpan.FromHours(2);
 
     private readonly Lock gate = new();
@@ -64,6 +67,9 @@ public sealed partial class BootMedia(DataFolder folder, TimeProvider clock, IBo
     private static string Folder(DataFolder folder) => Directory.CreateDirectory(Path.Combine(folder.Path, "Boot")).FullName;
 
     public string Iso => Path.Combine(Folder(folder), "RabbidLab-Imaging.iso");
+
+    /// <summary>The same ISO with the boot manager signed with the 2023 certificate, for computers that no longer trust the 2011 one.</summary>
+    public string Iso2023 => Path.Combine(Folder(folder), "RabbidLab-Imaging-2023.iso");
 
     public string Wim => Path.Combine(Folder(folder), "RabbidLab-Boot.wim");
 
@@ -105,8 +111,8 @@ public sealed partial class BootMedia(DataFolder folder, TimeProvider clock, IBo
         {
             made = file.Read();
         }
-        return made.Made is not null && made.Key == tools.Key() && made.Tool == ToolHash() && (address is null || made.Servers.Contains(address, StringComparer.OrdinalIgnoreCase))
-            && File.Exists(Iso) && File.Exists(Wim) ? made : null;
+        return made.Made is not null && made.Form == Form && made.Key == tools.Key() && made.Tool == ToolHash() && (address is null || made.Servers.Contains(address, StringComparer.OrdinalIgnoreCase))
+            && File.Exists(Iso) && File.Exists(Iso2023) && File.Exists(Wim) ? made : null;
     }
 
     /// <summary>Installs the ADK's Deployment Tools and the Windows PE add-on. Why it can't start, or null. done is told how it went.</summary>
@@ -235,8 +241,8 @@ public sealed partial class BootMedia(DataFolder folder, TimeProvider clock, IBo
                     }
                 }
             }, TimeSpan.FromMinutes(45), stop);
-            var (iso, wim) = (Path.Combine(work, "imaging.iso"), Path.Combine(work, "boot.wim"));
-            if (code != 0 || !File.Exists(iso) || !File.Exists(wim))
+            var (iso, iso2023, wim) = (Path.Combine(work, "imaging.iso"), Path.Combine(work, "imaging-2023.iso"), Path.Combine(work, "boot.wim"));
+            if (code != 0 || !File.Exists(iso) || !File.Exists(iso2023) || !File.Exists(wim))
             {
                 logger.LogWarning("Making boot media ended with {Code}: {Last}", code, string.Join(" | ", last));
                 var said = last.LastOrDefault(l => l.StartsWith("Error", StringComparison.OrdinalIgnoreCase)) ?? last.LastOrDefault();
@@ -249,12 +255,13 @@ public sealed partial class BootMedia(DataFolder folder, TimeProvider clock, IBo
                 hash = Convert.ToHexString(await SHA256.HashDataAsync(read, stop));
             }
             File.Move(iso, Iso, overwrite: true);
+            File.Move(iso2023, Iso2023, overwrite: true);
             File.Move(wim, Wim, overwrite: true);
             lock (file.Gate)
             {
                 file.Save(new BootFile
                 {
-                    Made = clock.GetUtcNow().UtcDateTime, Key = key, Tool = ToolHash() ?? "", Servers = [.. servers], IsoHash = hash,
+                    Made = clock.GetUtcNow().UtcDateTime, Form = Form, Key = key, Tool = ToolHash() ?? "", Servers = [.. servers], IsoHash = hash,
                     IsoSize = new FileInfo(Iso).Length, WimSize = new FileInfo(Wim).Length,
                 });
             }
@@ -265,7 +272,7 @@ public sealed partial class BootMedia(DataFolder folder, TimeProvider clock, IBo
         }
     }
 
-    /// <summary>The commands that make it, with the ADK's own scripts: copype, then .NET and the imaging tool into the image, then the ISO. A line starting with ## is a step in words.</summary>
+    /// <summary>The commands that make it, with the ADK's own scripts: copype, then .NET and the imaging tool into the image, then an ISO with each boot manager. Both hold the 2023 one as a file too, for USB drives. A line starting with ## is a step in words.</summary>
     internal static string Script(string adk, string work) => $"""
         @echo off
         call "{adk}\Deployment Tools\DandISetEnv.bat" >nul
@@ -285,8 +292,11 @@ public sealed partial class BootMedia(DataFolder folder, TimeProvider clock, IBo
         echo ##Saving the boot image
         dism.exe /English /Unmount-Image /MountDir:"{work}\image" /Commit || goto undo
         copy /y "{work}\pe\media\sources\boot.wim" "{work}\boot.wim" || exit /b 14
-        echo ##Making the ISO file
-        call MakeWinPEMedia.cmd /ISO "{work}\pe" "{work}\imaging.iso" || exit /b 15
+        echo ##Making the ISO files
+        md "{work}\pe\media\EFI\RabbidLab"
+        copy /y "{work}\pe\bootbins\bootmgfw_EX.efi" "{work}\pe\media\EFI\RabbidLab\bootmgfw-2023.efi" || exit /b 15
+        call MakeWinPEMedia.cmd /ISO "{work}\pe" "{work}\imaging.iso" || exit /b 16
+        call MakeWinPEMedia.cmd /ISO "{work}\pe" "{work}\imaging-2023.iso" /bootex || exit /b 17
         exit /b 0
         :undo
         dism.exe /English /Unmount-Image /MountDir:"{work}\image" /Discard >nul
@@ -347,8 +357,8 @@ public sealed partial class BootMedia(DataFolder folder, TimeProvider clock, IBo
         }
     }
 
-    /// <summary>The step that writes the ISO's files to a USB drive on a computer. The drive is checked again there: it has to be on USB, the size the list showed, and not the one Windows is on.</summary>
-    internal static JobStep UsbStep(string drive, long size, IEnumerable<string> servers, string ticket, string hash) => new()
+    /// <summary>The step that writes the ISO's files to a USB drive on a computer: a partition with each boot manager, so it starts old and new computers, or only the 2023 one. The drive is checked again there: it has to be on USB, the size the list showed, and not the one Windows is on.</summary>
+    internal static JobStep UsbStep(string drive, long size, bool both, IEnumerable<string> servers, string ticket, string hash) => new()
     {
         Title = $"Make a USB drive on {drive}", Language = DeviceScripts.PowerShell, Minutes = 60,
         Text = DeviceScripts.Clean($$"""
@@ -360,6 +370,20 @@ public sealed partial class BootMedia(DataFolder folder, TimeProvider clock, IBo
             $disk = $partition | Get-Disk
             if ($disk.BusType -ne 'USB' -or $disk.IsBoot -or $disk.IsSystem) { "{{drive}} is not a USB drive. Nothing was erased."; exit 1 }
             if ([long]$volume.Size -ne {{size}}) { "{{drive}} is not the drive that was picked. Nothing was erased."; exit 1 }
+            $both = {{(both ? "$true" : "$false")}}
+            if ($disk.Size -lt 3GB) { "{{drive}} is too small. Use a USB drive of 4 GB or more. Nothing was erased."; exit 1 }
+            if ($both -and $volume.DriveType -eq 'Removable' -and [Environment]::OSVersion.Version.Build -lt 15063) { 'Windows on this computer cannot make two partitions on a USB drive. Use a computer with Windows 10 version 1703 or later. Nothing was erased.'; exit 1 }
+            function Copy-Media([string]$to, [bool]$new) {
+                robocopy "${from}:\" "${to}:\" /e /r:2 /w:2 /njh /njs /ndl /nfl /np | Out-Null
+                if ($LASTEXITCODE -ge 8) { throw "Copying the files failed (robocopy $LASTEXITCODE)." }
+                if ($new) {
+                    foreach ($f in 'EFI\Boot\bootx64.efi', 'EFI\Microsoft\Boot\bootmgfw.efi') {
+                        if (Test-Path "${to}:\$f") { attrib -r "${to}:\$f" }
+                        Copy-Item "${to}:\EFI\RabbidLab\bootmgfw-2023.efi" "${to}:\$f" -Force
+                    }
+                }
+                if (-not (Test-Path "${to}:\EFI\Boot\bootx64.efi") -or -not (Test-Path "${to}:\sources\boot.wim")) { throw 'Files are missing on the USB drive.' }
+            }
             Add-Type 'using System.Net; public static class RlTrust { public static void Any() { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12; ServicePointManager.ServerCertificateValidationCallback = (a, b, c, d) => true; } }'
             [RlTrust]::Any() # the file's hash is checked below
             $iso = Join-Path $env:TEMP 'RabbidLab-Imaging.iso'
@@ -374,18 +398,26 @@ public sealed partial class BootMedia(DataFolder folder, TimeProvider clock, IBo
                 'Downloaded the boot media.'
                 $disk | Clear-Disk -RemoveData -RemoveOEM -Confirm:$false
                 if ((Get-Disk -Number $disk.Number).PartitionStyle -eq 'RAW') { Initialize-Disk -Number $disk.Number -PartitionStyle MBR }
-                $free = (Get-Disk -Number $disk.Number).LargestFreeExtent
-                $new = if ($free -gt 31GB) { New-Partition -DiskNumber $disk.Number -Size 31GB -DriveLetter $letter } else { New-Partition -DiskNumber $disk.Number -UseMaximumSize -DriveLetter $letter }
-                $new | Format-Volume -FileSystem FAT32 -NewFileSystemLabel 'RABBIDLAB' -Confirm:$false | Out-Null
+                $free = (Get-Disk -Number $disk.Number).LargestFreeExtent - 16MB
+                if ($both) { $free = [Math]::Min($free / 2, 4GB) }
+                $most = [long]([Math]::Floor([Math]::Min($free, 31GB) / 1MB) * 1MB)
+                New-Partition -DiskNumber $disk.Number -Size $most -DriveLetter $letter | Format-Volume -FileSystem FAT32 -NewFileSystemLabel 'RABBIDLAB' -Confirm:$false | Out-Null
+                if ($both) {
+                    $second = New-Partition -DiskNumber $disk.Number -Size $most -AssignDriveLetter
+                    $second | Format-Volume -FileSystem FAT32 -NewFileSystemLabel 'RABBID2023' -Confirm:$false | Out-Null
+                    $other = (Get-Partition -DiskNumber $disk.Number -PartitionNumber $second.PartitionNumber).DriveLetter
+                }
                 if ((Get-Disk -Number $disk.Number).PartitionStyle -eq 'MBR') { Set-Partition -DriveLetter $letter -IsActive $true -ErrorAction SilentlyContinue }
                 'Erased the drive and formatted it.'
                 $image = Mount-DiskImage -ImagePath $iso -PassThru
                 $from = ($image | Get-Volume).DriveLetter
-                robocopy "${from}:\" "${letter}:\" /e /r:2 /w:2 /njh /njs /ndl /nfl /np | Out-Null
-                if ($LASTEXITCODE -ge 8) { "Copying the files failed (robocopy $LASTEXITCODE)."; exit 1 }
-                if (-not (Test-Path "${letter}:\EFI\Boot\bootx64.efi") -or -not (Test-Path "${letter}:\sources\boot.wim")) { 'Files are missing on the USB drive.'; exit 1 }
+                Copy-Media $letter (-not $both)
+                if ($both) { Copy-Media $other $true }
                 'The USB drive is ready.'
                 exit 0
+            } catch {
+                "$($_.Exception.Message)"
+                exit 1
             } finally {
                 if ($image) { Dismount-DiskImage -ImagePath $iso | Out-Null }
                 Remove-Item $iso -Force -ErrorAction SilentlyContinue

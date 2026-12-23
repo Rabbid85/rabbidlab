@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.563 (2026-12-23)
+
+- Boot media works on old and new computers. A USB drive has a partition for each of the Secure Boot certificates from Microsoft, 2011 and 2023. If a computer refuses it, select the second entry for the USB drive in the boot menu.
+- The ISO file comes with either certificate, and a USB drive can be made for only the 2023 one. Boot media made before this version is made again the first time you use it.
+
 ## 1.1.562 (2026-12-23)
 
 - New boot media on Imaging: make a USB drive, or download an ISO file or a boot image, and start a new computer from it. It is made on this server with the Windows ADK from Microsoft, which Imaging can install for you.

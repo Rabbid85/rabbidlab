@@ -112,6 +112,7 @@ public sealed class BootMediaTests : IDisposable
         var state = await Made(admin);
         Assert.True(state.GetProperty("ready").GetBoolean(), state.ToString());
         Assert.Equal("the iso", await admin.GetStringAsync("/api/imaging/boot/iso"));
+        Assert.Equal("the 2023 iso", await admin.GetStringAsync("/api/imaging/boot/iso2023"));
         Assert.Equal("the wim", await admin.GetStringAsync("/api/imaging/boot/wim"));
         Assert.All(app.Boot.Folders, f => Assert.False(Directory.Exists(f)));
 
@@ -121,6 +122,7 @@ public sealed class BootMediaTests : IDisposable
         Assert.Equal(app.Boot.Fingerprint, server.GetProperty("key").GetString());
         Assert.All(server.GetProperty("servers").EnumerateArray(), s => Assert.StartsWith("https://", s.GetString()));
         Assert.Contains("copype.cmd amd64", app.Boot.Script);
+        Assert.Contains("/bootex", app.Boot.Script);
         Assert.DoesNotContain("{", app.Boot.Script);
 
         app.Boot.Fingerprint = "another key";
@@ -250,6 +252,7 @@ public sealed class BootMediaTests : IDisposable
         var text = job.GetProperty("steps")[0].GetProperty("text").GetString()!;
         Assert.Contains("$disk.BusType -ne 'USB'", text);
         Assert.Contains("-ne 32000000000", text);
+        Assert.Contains("$both = $true", text);
         Assert.Equal("", await ParseErrors(text));
 
         var path = text[text.IndexOf("/api/imaging/start/media/", StringComparison.Ordinal)..].Split('"')[0];
@@ -337,6 +340,7 @@ public sealed class FakeBootTools(string data) : IBootTools
             return Task.FromResult(12);
         }
         File.WriteAllText(Path.Combine(work, "imaging.iso"), "the iso");
+        File.WriteAllText(Path.Combine(work, "imaging-2023.iso"), "the 2023 iso");
         File.WriteAllText(Path.Combine(work, "boot.wim"), "the wim");
         return Task.FromResult(0);
     }
