@@ -403,6 +403,12 @@ public static class DevicesApi
             {
                 return Results.BadRequest(new { error = $"This affects {on.Count} computers. Type {on.Count} to confirm.", count = on.Count });
             }
+            var timer = form.Timer ?? DeviceActions.UsualTimer;
+            if (timer is < 0 or > DeviceActions.LongestTimer)
+            {
+                return Results.BadRequest(new { error = "Set the timer to 24 hours or less." });
+            }
+            var after = timer == 0 ? "immediately" : $"in {DeviceActions.Time(timer)}";
             JobStep step;
             string title;
             List<JobStep> steps = []; // more than one only for installs: a step for each app
@@ -434,7 +440,7 @@ public static class DevicesApi
             }
             else if (form.Kind == DeviceJobs.Restart)
             {
-                (step, title) = (DeviceActions.Restart(), "Restart");
+                (step, title) = (DeviceActions.Restart(timer), $"Restart {after}");
             }
             else if (form.Kind == DeviceJobs.Client)
             {
@@ -454,8 +460,7 @@ public static class DevicesApi
             }
             else if (form.Kind == DeviceJobs.Shutdown)
             {
-                step = DeviceActions.Shutdown(form.Immediate);
-                title = step.Title;
+                (step, title) = (DeviceActions.Shutdown(timer), $"Shut down {after}");
             }
             else if (form.Kind == DeviceJobs.Message)
             {
@@ -497,8 +502,8 @@ public static class DevicesApi
             {
                 return Results.NotFound(new { error = "That script no longer exists." });
             }
-            // Lock, sign out, shut down and message are for right now: an offline computer doesn't get them later.
-            var now = form.Kind is DeviceJobs.Lock or DeviceJobs.SignOut or DeviceJobs.Shutdown or DeviceJobs.Message or DeviceJobs.Client or DeviceJobs.GpUpdate;
+            // Lock, sign out, shut down, message and a restart with no warning are for right now: an offline computer doesn't get them later.
+            var now = form.Kind is DeviceJobs.Lock or DeviceJobs.SignOut or DeviceJobs.Shutdown or DeviceJobs.Message or DeviceJobs.Client or DeviceJobs.GpUpdate || (form.Kind == DeviceJobs.Restart && timer == 0);
             if (steps.Count == 0)
             {
                 steps.Add(step);
@@ -510,10 +515,10 @@ public static class DevicesApi
                 DeviceJobs.Printer or DeviceJobs.Check => $"{title} on {computers}",
                 DeviceJobs.Install => $"Installed {installed} on {computers}",
                 DeviceJobs.Script => $"Ran {(typed ? "an ad hoc script" : $"the script {title}")} on {computers}",
-                DeviceJobs.Restart => $"Restarted {computers}",
+                DeviceJobs.Restart => $"Restarted {computers} {(timer == 0 ? after : $"with a timer of {DeviceActions.Time(timer)}")}",
                 DeviceJobs.Lock => $"Locked {computers}",
                 DeviceJobs.SignOut => $"Signed everyone out of {computers}",
-                DeviceJobs.Shutdown => $"Shut down {computers}{(form.Immediate ? " immediately" : "")}",
+                DeviceJobs.Shutdown => $"Shut down {computers} {(timer == 0 ? after : $"with a timer of {DeviceActions.Time(timer)}")}",
                 DeviceJobs.Message => $"Sent a message to {computers}",
                 DeviceJobs.Client => $"Updated the client on {computers}",
                 DeviceJobs.GpUpdate => $"Ran gpupdate on {computers}",
@@ -889,6 +894,6 @@ public sealed record ScriptLevelForm(string? Role, int Level);
 
 /// <summary>What to run and where: a library script by id, a typed one (Language, Text), or an action. Count is the answer to the "this affects N computers" check.</summary>
 public sealed record RunForm(string? Kind, List<string>? Clients, string? Script = null, string? Language = null, string? Text = null, int? Minutes = null, int? Count = null,
-    PrinterForm? Printer = null, List<string>? Apps = null, bool Immediate = false);
+    PrinterForm? Printer = null, List<string>? Apps = null, int? Timer = null);
 
 public sealed record WorkflowOnForm(bool On);

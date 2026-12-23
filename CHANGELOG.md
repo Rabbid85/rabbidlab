@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.560 (2026-12-22)
+
+- Restart and Shut down on a computer have a timer you pick, from immediately up to 8 hours. Picking a new time replaces a timer that is already counting down.
+
 ## 1.1.559 (2026-12-22)
 
 - Shut down on a computer can run immediately, as well as after a five-minute warning. Pick it under When in the Shut down window. Immediately closes open apps, and unsaved work is lost.

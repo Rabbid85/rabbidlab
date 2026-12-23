@@ -688,16 +688,33 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
 /// <summary>Built-in actions. Each is a script the client runs like any other, so no client change is needed.</summary>
 public static class DeviceActions
 {
-    private const string Warning = "Your administrator is restarting this computer in 5 minutes. Save your work.";
+    /// <summary>The timer on a restart or shutdown when none is picked, and the longest one, in minutes.</summary>
+    public const int UsualTimer = 5;
+    public const int LongestTimer = 24 * 60;
 
-    public static JobStep Restart() => new()
+    private static readonly string Warning = $"Your administrator is restarting this computer in {Time(UsualTimer)}. Save your work.";
+
+    /// <summary>A timer in words: 1 minute, 30 minutes, 2 hours.</summary>
+    public static string Time(int minutes)
     {
-        Title = "Restart", Language = DeviceScripts.Command, Minutes = 2,
+        var (n, unit) = minutes >= 60 && minutes % 60 == 0 ? (minutes / 60, "hour") : (minutes, "minute");
+        return $"{n} {unit}{(n == 1 ? "" : "s")}";
+    }
+
+    public static JobStep Restart(int timer = UsualTimer) => Power("Restart", "/r", "restarting", timer);
+
+    public static JobStep Shutdown(int timer = UsualTimer) => Power("Shut down", "/s", "shutting down", timer);
+
+    // No timer still waits 5 seconds, so the client can report back. One already counting down is cancelled first, or Windows refuses the second.
+    private static JobStep Power(string title, string flag, string doing, int timer) => new()
+    {
+        Title = title, Language = DeviceScripts.Command, Minutes = 2,
         Text = DeviceScripts.Clean($"""
             @echo off
-            shutdown.exe /r /t 300 /c "{Warning}" /d p:0:0
+            shutdown.exe /a >nul 2>&1
+            shutdown.exe {flag} {(timer == 0 ? "/f /t 5" : $"/t {timer * 60} /c \"Your administrator is {doing} this computer in {Time(timer)}. Save your work.\"")} /d p:0:0
             if errorlevel 1 exit /b %errorlevel%
-            echo The computer restarts in 5 minutes.
+            echo The computer is {doing} {(timer == 0 ? "now" : $"in {Time(timer)}")}.
             """),
     };
 
@@ -723,8 +740,6 @@ public static class DeviceActions
         if (-not $ids) { 'Nobody is signed in.'; exit 0 }
         function Tool($name) { @("$env:windir\Sysnative\$name", "$env:windir\System32\$name") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
         """;
-
-    private const string ShutdownWarning = "Your administrator is shutting down this computer in 5 minutes. Save your work.";
 
     /// <summary>Everyone signed in goes back to the sign-in screen: their session is disconnected, so their apps keep running.</summary>
     public static JobStep Lock() => new()
@@ -773,28 +788,6 @@ public static class DeviceActions
             if ($ids.Count -eq 0) { "$name is not signed in here."; exit 0 }
             foreach ($id in $ids) { & $logoff $id 2>&1 | ForEach-Object { "Session ${id}: $_" } }
             "Signed out $name from $($ids.Count) session(s)."
-            """),
-    };
-
-    /// <summary>Shuts down in 5 minutes with a warning, or right away: 5 seconds, so the client can still report back. A shutdown already counting down is cancelled first, or Windows refuses the second one.</summary>
-    public static JobStep Shutdown(bool immediate = false) => immediate ? new()
-    {
-        Title = "Shut down immediately", Language = DeviceScripts.Command, Minutes = 2,
-        Text = DeviceScripts.Clean("""
-            @echo off
-            shutdown.exe /a >nul 2>&1
-            shutdown.exe /s /f /t 5 /d p:0:0
-            if errorlevel 1 exit /b %errorlevel%
-            echo The computer is shutting down now.
-            """),
-    } : new()
-    {
-        Title = "Shut down", Language = DeviceScripts.Command, Minutes = 2,
-        Text = DeviceScripts.Clean($"""
-            @echo off
-            shutdown.exe /s /t 300 /c "{ShutdownWarning}" /d p:0:0
-            if errorlevel 1 exit /b %errorlevel%
-            echo The computer shuts down in 5 minutes.
             """),
     };
 

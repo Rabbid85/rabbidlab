@@ -143,7 +143,10 @@ public sealed class DevicesTests : IDisposable
         var locked = await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "lock", clients = new[] { id } }));
         await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "signout", clients = new[] { id } }));
         var warned = await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "shutdown", clients = new[] { id } }));
-        var atOnce = await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "shutdown", clients = new[] { id }, immediate = true }));
+        var atOnce = await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "shutdown", clients = new[] { id }, timer = 0 }));
+        var restarted = await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "restart", clients = new[] { id }, timer = 120 }));
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/run", new { kind = "restart", clients = new[] { id }, timer = -1 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/run", new { kind = "restart", clients = new[] { id }, timer = 1441 })).StatusCode);
         var said = await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "message", clients = new[] { id }, text = "Bob's \"server\" restarts at 6.\r\nSave your work." }));
         var empty = await admin.PostAsJsonAsync("/api/devices/run", new { kind = "message", clients = new[] { id }, text = "  " });
         var tooLong = await admin.PostAsJsonAsync("/api/devices/run", new { kind = "message", clients = new[] { id }, text = new string('x', 251) });
@@ -151,28 +154,35 @@ public sealed class DevicesTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
 
         var taken = await Take(client);
-        Assert.Equal(5, taken.Count);
+        Assert.Equal(6, taken.Count);
         string Text(string job) => taken.Single(j => j.GetProperty("id").GetString() == job).GetProperty("steps")[0].GetProperty("text").GetString()!;
         Assert.Contains("tsdiscon.exe", Text(locked));
         Assert.Contains("shutdown.exe /s /t 300", Text(warned));
-        Assert.Contains("shutdown.exe /s /f /t 5 ", Text(atOnce));
+        Assert.Contains("shutdown.exe /s /f /t 5 /d", Text(atOnce));
+        Assert.Contains("shutdown.exe /r /t 7200 /c \"Your administrator is restarting this computer in 2 hours. Save your work.\" /d", Text(restarted));
         // One line, the double quotes gone and the single quote doubled, inside a single-quoted string.
         Assert.Contains("/TIME:3600 'Bob''s ''server'' restarts at 6. Save your work.'", Text(said));
 
         var log = (await (await admin.GetAsync("/api/activity")).Content.ReadAsStringAsync()).Replace("\\u0027", "'");
         Assert.Contains("Locked SHOP-PC", log);
         Assert.Contains("Signed everyone out of SHOP-PC", log);
-        Assert.Contains("Shut down SHOP-PC", log);
+        Assert.Contains("Shut down SHOP-PC with a timer of 5 minutes", log);
+        Assert.Contains("Restarted SHOP-PC with a timer of 2 hours", log);
         Assert.Contains("Shut down SHOP-PC immediately", log);
         Assert.Contains("Sent a message to SHOP-PC", log);
 
         // An offline computer doesn't get them hours later: they expire after 15 minutes, not a day.
         var (late, _) = await Computer("LATE-PC");
         var later = await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "lock", clients = new[] { late } }));
+        // A restart with no warning is for now too; one on a timer waits for the computer.
+        var restartNow = await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "restart", clients = new[] { late }, timer = 0 }));
+        var restartLater = await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "restart", clients = new[] { late } }));
         await Later(admin, 16);
         app.Services.GetRequiredService<DeviceJobs>().Sweep();
-        var job = await admin.GetFromJsonAsync<JsonElement>($"/api/devices/jobs/{later}");
-        Assert.Equal("expired", job.GetProperty("targets")[0].GetProperty("state").GetString());
+        async Task<string?> State(string of) => (await admin.GetFromJsonAsync<JsonElement>($"/api/devices/jobs/{of}")).GetProperty("targets")[0].GetProperty("state").GetString();
+        Assert.Equal("expired", await State(later));
+        Assert.Equal("expired", await State(restartNow));
+        Assert.Equal("waiting", await State(restartLater));
     }
 
     [Fact]

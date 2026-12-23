@@ -1,5 +1,7 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.560', [
+    'Restart and Shut down on a computer have a timer you pick, from immediately up to 8 hours. Picking a new time replaces a timer that is already counting down.']],
   ['1.1.559', [
     'Shut down on a computer can run immediately, as well as after a five-minute warning. Pick it under When in the Shut down window. Immediately closes open apps, and unsaved work is lost.']],
   ['1.1.558', [
@@ -1827,6 +1829,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.560': ['2026-12-22', 'update', 'Pick a timer for Restart and Shut down', 'timer.jpg'],
   '1.1.559': ['2026-12-22', 'update', 'Shut down immediately', 'shutdown.jpg'],
   '1.1.558': ['2026-12-21', 'feature', 'Install software', 'swinstall.jpg'],
   '1.1.557': ['2026-12-21', 'feature', 'Software groups', 'swgroups.jpg'],
