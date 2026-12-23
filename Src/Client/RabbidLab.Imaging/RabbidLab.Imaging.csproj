@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The imaging tool on Rabbid Lab's boot media: the one screen a new computer shows in Windows PE. .NET Framework, which is what Windows PE has.
+    Its version stays the same between releases: the server makes the boot media again when this program changes.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssemblyName>RabbidLab-Imaging</AssemblyName>
+    <RootNamespace>RabbidLab.Imaging</RootNamespace>
+    <Version>1.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=/imaging</PathMap>
+    <DebugType>none</DebugType>
+    <Product>Rabbid Lab</Product>
+    <Company>Rabbid</Company>
+    <AssemblyTitle>Rabbid Lab Imaging</AssemblyTitle>
+    <PlatformTarget>x64</PlatformTarget>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Management" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Net.Http.WebRequest" />
+    <Reference Include="System.Runtime.Serialization" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The server is trusted by its key, checked by the same code as the client's. -->
+    <Compile Include="..\RabbidLab.Client\Pin.cs" Link="Shared\Pin.cs" />
+  </ItemGroup>
+
+</Project>

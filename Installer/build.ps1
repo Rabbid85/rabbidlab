@@ -99,6 +99,9 @@ foreach ($ask in 'SELECT `Version` FROM `File` WHERE `File` = ''ClientExe''', 'S
     Copy-Item (Join-Path $handout 'RabbidLab-Client.msi') (Join-Path $artifacts "RabbidLab-Client-$version.msi") -Force
     Copy-Item $policyZip (Join-Path $artifacts "RabbidLab-Client-Policy-$version.zip") -Force
     Remove-Item $clientOut -Recurse -Force
+    # The imaging tool that goes on the boot media (BootMedia.cs). Its version is its own, so the boot media is made again only when the tool changes.
+    dotnet build (Join-Path $client 'RabbidLab.Imaging\RabbidLab.Imaging.csproj') --no-incremental -c Release -o (Join-Path $publish 'Imaging')
+    if ($LASTEXITCODE) { throw 'Building the imaging tool failed.' }
     if ($Stage -eq 'Console') {
         "Console published to $publish"
         return

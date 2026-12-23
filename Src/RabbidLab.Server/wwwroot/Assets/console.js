@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.562', [
+    'New boot media on Imaging: make a USB drive, or download an ISO file or a boot image, and start a new computer from it. It is made on this server with the Windows ADK from Microsoft, which Imaging can install for you.',
+    'A computer started from it connects to this server and waits under New computers, with its serial number, model and MAC address. Nothing on it is changed. Installing Windows on it from Rabbid Lab comes later.']],
   ['1.1.561', [
     'When you are signed out automatically, such as for inactivity, the sign-in page no longer shows your name, picture or username.']],
   ['1.1.560', [
@@ -1831,6 +1834,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.562': ['2026-12-23', 'feature', 'Boot media for new computers', 'bootmedia.jpg'],
   '1.1.561': ['2026-12-23', 'update', 'Your name is hidden after an automatic sign-out', 'signedout.jpg'],
   '1.1.560': ['2026-12-22', 'update', 'Pick a timer for Restart and Shut down', 'timer.jpg'],
   '1.1.559': ['2026-12-22', 'update', 'Shut down immediately', 'shutdown.jpg'],

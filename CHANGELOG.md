@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.562 (2026-12-23)
+
+- New boot media on Imaging: make a USB drive, or download an ISO file or a boot image, and start a new computer from it. It is made on this server with the Windows ADK from Microsoft, which Imaging can install for you.
+- A computer started from it connects to this server and waits under New computers, with its serial number, model and MAC address. Nothing on it is changed. Installing Windows on it from Rabbid Lab comes later.
+
 ## 1.1.561 (2026-12-23)
 
 - When you are signed out automatically, such as for inactivity, the sign-in page no longer shows your name, picture or username.

@@ -75,6 +75,9 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
 
     public FakeNetProbe Net { get; } = new();
 
+    /// <summary>Stands in for the Windows ADK, so no test makes real boot media.</summary>
+    public FakeBootTools Boot => field ??= new(data);
+
     /// <summary>Stands in for Microsoft's sign-in, Graph, Exchange Online and Azure, so no test reaches a real tenant.</summary>
     public FakeMicrosoft Microsoft { get; } = new();
 
@@ -142,6 +145,8 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
             // Nor the real network: Network scans a pretend one, and only when a test asks.
             services.RemoveAll<INetProbe>();
             services.AddSingleton<INetProbe>(Net);
+            services.RemoveAll<IBootTools>();
+            services.AddSingleton<IBootTools>(Boot);
             services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter>(new FromFilter(() => From));
             // Nor Microsoft: the cloud pages talk to a pretend tenant.
             services.RemoveAll<CloudHttp>();

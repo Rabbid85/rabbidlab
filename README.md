@@ -55,6 +55,10 @@ The client on each computer is locked to its server, so uninstall it from Device
 
 Releases are built from this repository on the maintainer's PC and uploaded here. Nothing is built on GitHub. The installers aren't code-signed yet, so Windows may warn the first time you run one. Each release does carry Rabbid Lab's own signature, and the built-in updater checks it before installing anything.
 
+## Boot media
+
+Imaging can make a USB drive, an ISO file or a boot image that starts a new computer and connects it to your server. It needs Rabbid Lab on Windows with HTTPS, and Microsoft's Windows ADK with the Windows PE add-on, which Imaging downloads from Microsoft and installs when you ask it to. A computer started from it waits under **New computers**; nothing on it is changed.
+
 ## Privacy
 
 Rabbid Lab doesn't send data anywhere you haven't told it to. The one exception is the update check: it asks [GitHub](https://github.com/Rabbid85/rabbidlab/releases) for the latest release when it starts, every 12 hours, when you click **Check for updates**, and every 5 minutes while the sign-in page is open. Setup checks once when it opens. Nothing about you or your network is sent, only what any web request includes: your IP address and a `RabbidLab/<version>` user agent.

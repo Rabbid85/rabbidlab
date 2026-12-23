@@ -230,7 +230,7 @@ public static class SignIn
     private static bool Open(PathString path) =>
         path == "/signin.html" || path.StartsWithSegments("/Assets") || path.StartsWithSegments("/favicon.svg")
         || path.StartsWithSegments("/favicon-dev.svg") || path == "/api/health" || path.StartsWithSegments("/api/signin")
-        || path.StartsWithSegments("/api/setup") || path == "/api/signout" || path.StartsWithSegments("/api/update/watch") || ForClients(path);
+        || path.StartsWithSegments("/api/setup") || path == "/api/signout" || path.StartsWithSegments("/api/update/watch") || path.StartsWithSegments(BootApi.Start) || ForClients(path);
 
     // The client's own endpoints: open (they carry the client's id and secret) and never count as someone working.
     private static readonly HashSet<string> ClientPaths = new(StringComparer.OrdinalIgnoreCase)
@@ -249,7 +249,7 @@ public static class SignIn
     {
         var path = context.Request.Path;
         return context.User.Identity?.IsAuthenticated == true && path.StartsWithSegments("/api") && !ForClients(path)
-            && !path.StartsWithSegments("/api/update/watch") && path != "/api/health"
+            && !path.StartsWithSegments("/api/update/watch") && !path.StartsWithSegments(BootApi.Start) && path != "/api/health"
             && !(HttpMethods.IsGet(context.Request.Method) && Polled.Contains(path.Value ?? ""));
     }
 

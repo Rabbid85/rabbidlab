@@ -4,6 +4,7 @@
   </Folder>
   <Folder Name="/Src/Client/">
     <Project Path="Src/Client/RabbidLab.Client/RabbidLab.Client.csproj" />
+    <Project Path="Src/Client/RabbidLab.Imaging/RabbidLab.Imaging.csproj" />
   </Folder>
   <Folder Name="/Src/Utilities/">
     <Project Path="Src/Utilities/RabbidLab.Updater/RabbidLab.Updater.csproj" />

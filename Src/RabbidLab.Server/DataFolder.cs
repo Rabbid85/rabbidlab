@@ -101,6 +101,9 @@ public sealed class DataFolder
         return security;
     }
 
+    /// <summary>Makes a folder outside the data folder that only administrators, SYSTEM and the account Rabbid Lab runs as can open.</summary>
+    public static void CreateLocked(string path) => Create(path);
+
     /// <summary>Whether the folder inherits nothing, and only trusted accounts own it or are allowed in.</summary>
     [SupportedOSPlatform("windows")]
     private static bool IsLocked(string path)

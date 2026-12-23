@@ -121,6 +121,7 @@
 <script src="Assets/findadd.js" defer></script>
 <script src="Assets/swgroups.js" defer></script>
 <script src="Assets/imaging.js" defer></script>
+<script src="Assets/bootmedia.js" defer></script>
 <script src="Assets/watch.js" defer></script>
 <script src="Assets/netblock.js" defer></script>
 <script src="Assets/recovery.js" defer></script>
@@ -1605,12 +1606,12 @@
     <div class="jb-edit" id="jb-edit" hidden></div>
   </section>
 
-  <!-- Imaging: setups made of blocks of steps that setups share, run on computers that have Windows and the Rabbid Lab client (imaging.js, Imaging.cs). #imaging is the list; #imaging/new and #imaging/<id> are a setup's own page. -->
+  <!-- Imaging: setups made of blocks of steps that setups share, run on computers that have Windows and the Rabbid Lab client (imaging.js, Imaging.cs). #imaging is the list; #imaging/new and #imaging/<id> are a setup's own page. New computers and Boot media are bootmedia.js. -->
   <section class="page home jobs-page imaging-page" id="page-imaging" data-page="imaging" data-title="Imaging" hidden>
-    <div id="im-list-view">
+    <div id="im-list-view" class="dir-top">
       <header class="hero" id="im-hero">
         <h1 class="hero-title">Imaging</h1>
-        <p class="hero-lead"><b id="im-state"></b> <span>Setups made of blocks of steps, run on computers that have Windows and the Rabbid Lab client. A block that several setups share is changed once for all of them.</span></p>
+        <p class="hero-lead"><b id="im-state"></b> <span>Setups for computers that have Windows, and boot media to start new ones from.</span></p>
         <div class="hero-row">
         <div class="hero-stats">
           <div><b id="im-n-setups"><i class="sk sk-num"></i></b><span>Setups</span></div>
@@ -1619,7 +1620,15 @@
         </div>
         </div>
       </header>
-      <div class="jb-body">
+      <div class="dir-area">
+        <nav class="dnav lists" id="im-nav" aria-label="Imaging">
+          <a href="#imaging" data-im-list="setups"><svg><use href="#i-list"/></svg><span>Setups</span><small id="im-n-list"></small></a>
+          <p class="rail-label">New computers</p>
+          <a href="#imaging/computers" data-im-list="computers"><svg><use href="#i-laptop"/></svg><span>New computers</span><small id="im-n-new"></small></a>
+          <a href="#imaging/boot" data-im-list="boot"><svg><use href="#i-save"/></svg><span>Boot media</span></a>
+        </nav>
+        <div class="dmain">
+        <div class="im-list" id="im-setups">
         <div id="im-fbar"></div>
         <div class="gcard jb-card">
           <div class="gbar">
@@ -1630,6 +1639,19 @@
           <div class="table adt drows" id="im-table" data-skel="rows:4"></div>
         </div>
         <p class="hint problem" id="im-problem" hidden></p>
+        </div>
+        <div class="im-list" id="im-computers" hidden>
+          <div class="gcard jb-card">
+            <div class="gbar">
+              <button type="button" class="small" id="im-pc-act" aria-haspopup="menu" disabled data-tip="Select computers first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+              <div id="im-pc-tools"></div><span id="im-pc-rows"></span><span class="grow"></span>
+            </div>
+            <div class="table adt drows" id="im-pc-table" data-skel="rows:3"></div>
+          </div>
+          <p class="im-under">A computer started from the boot media connects and waits here. Nothing on it is changed, and Windows cannot be installed on it from here yet.</p>
+        </div>
+        <div class="im-stack" id="im-boot" hidden></div>
+        </div>
       </div>
     </div>
     <div class="jb-edit" id="im-edit" hidden></div>
@@ -2677,6 +2699,19 @@
   <p class="hint" id="pr-note"></p>
   <p class="hint problem" id="pr-problem" role="alert" hidden></p>
   <div class="dialog-foot"><button type="button" id="pr-cancel">Cancel</button><button type="button" class="primary" id="pr-go">Add</button></div>
+</dialog>
+
+<!-- Make a USB drive: the computer it is in, and the drive (bootmedia.js). -->
+<dialog class="dialog" id="im-usb-dialog" aria-labelledby="im-usb-title">
+  <h2 id="im-usb-title">Make a USB drive</h2>
+  <p class="dialog-lead">Windows PE with Rabbid Lab's imaging tool, on a USB drive in a computer that has the client. A computer started from it connects to this server.</p>
+  <div class="form">
+    <label for="im-usb-pc">Computer</label><select id="im-usb-pc"></select>
+    <label for="im-usb-drive">USB drive</label><select id="im-usb-drive"></select>
+  </div>
+  <p class="hint">Everything on the USB drive is erased, on every partition. It holds no password.</p>
+  <p class="hint problem" id="im-usb-problem" role="alert" hidden></p>
+  <div class="dialog-foot"><button type="button" id="im-usb-cancel">Cancel</button><button type="button" class="primary" id="im-usb-go" disabled>Make the drive</button></div>
 </dialog>
 
 <!-- Run a setup: the computers to set up with it, as a job run (imaging.js). -->

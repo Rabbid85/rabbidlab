@@ -1,6 +1,6 @@
 // Imaging (#imaging): setups made of blocks of steps that setups share, run on computers that have Windows and the Rabbid Lab client (Imaging.cs, ImagingApi.cs). The list, a setup's
 // side panel, Run on computers, and a setup's own page (#imaging/new, #imaging/<id>) on the job page's frame (jobs.css): General, then its blocks, each with its steps and settings,
-// and at the side a computer set up with it, step by step. A setup's steps are job steps; changing a block changes every setup with it. Installing Windows comes with network boot.
+// and at the side a computer set up with it, step by step. A setup's steps are job steps; changing a block changes every setup with it. New computers and Boot media are bootmedia.js.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge, BRAKE } = R;
@@ -95,6 +95,7 @@
       $('im-n-blocks').textContent = data.blocks.length;
       $('im-n-running').textContent = running;
       $('rail-imaging').textContent = data.setups.length || '';
+      $('im-n-list').textContent = data.setups.length || '';
     }
     $('im-new').hidden = !may();
     filter.draw();
@@ -421,7 +422,7 @@
   document.addEventListener('rabbidlab:show', (e) => {
     if (e.detail[0] !== 'imaging') return;
     const sub = e.detail[2]?.[0];
-    if (sub) openEditor(sub);
+    if (sub && sub !== 'computers' && sub !== 'boot') openEditor(sub);
     else showList();
   });
   document.addEventListener('rabbidlab:me', () => { if ((has('jobs.view') || has('jobs.manage')) && !data) load().then(draw).catch(() => {}); });
