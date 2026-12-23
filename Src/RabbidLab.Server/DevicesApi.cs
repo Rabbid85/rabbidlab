@@ -454,7 +454,8 @@ public static class DevicesApi
             }
             else if (form.Kind == DeviceJobs.Shutdown)
             {
-                (step, title) = (DeviceActions.Shutdown(), "Shut down");
+                step = DeviceActions.Shutdown(form.Immediate);
+                title = step.Title;
             }
             else if (form.Kind == DeviceJobs.Message)
             {
@@ -512,7 +513,7 @@ public static class DevicesApi
                 DeviceJobs.Restart => $"Restarted {computers}",
                 DeviceJobs.Lock => $"Locked {computers}",
                 DeviceJobs.SignOut => $"Signed everyone out of {computers}",
-                DeviceJobs.Shutdown => $"Shut down {computers}",
+                DeviceJobs.Shutdown => $"Shut down {computers}{(form.Immediate ? " immediately" : "")}",
                 DeviceJobs.Message => $"Sent a message to {computers}",
                 DeviceJobs.Client => $"Updated the client on {computers}",
                 DeviceJobs.GpUpdate => $"Ran gpupdate on {computers}",
@@ -888,6 +889,6 @@ public sealed record ScriptLevelForm(string? Role, int Level);
 
 /// <summary>What to run and where: a library script by id, a typed one (Language, Text), or an action. Count is the answer to the "this affects N computers" check.</summary>
 public sealed record RunForm(string? Kind, List<string>? Clients, string? Script = null, string? Language = null, string? Text = null, int? Minutes = null, int? Count = null,
-    PrinterForm? Printer = null, List<string>? Apps = null);
+    PrinterForm? Printer = null, List<string>? Apps = null, bool Immediate = false);
 
 public sealed record WorkflowOnForm(bool On);

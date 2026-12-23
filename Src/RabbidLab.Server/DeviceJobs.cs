@@ -776,7 +776,18 @@ public static class DeviceActions
             """),
     };
 
-    public static JobStep Shutdown() => new()
+    /// <summary>Shuts down in 5 minutes with a warning, or right away: 5 seconds, so the client can still report back. A shutdown already counting down is cancelled first, or Windows refuses the second one.</summary>
+    public static JobStep Shutdown(bool immediate = false) => immediate ? new()
+    {
+        Title = "Shut down immediately", Language = DeviceScripts.Command, Minutes = 2,
+        Text = DeviceScripts.Clean("""
+            @echo off
+            shutdown.exe /a >nul 2>&1
+            shutdown.exe /s /f /t 5 /d p:0:0
+            if errorlevel 1 exit /b %errorlevel%
+            echo The computer is shutting down now.
+            """),
+    } : new()
     {
         Title = "Shut down", Language = DeviceScripts.Command, Minutes = 2,
         Text = DeviceScripts.Clean($"""

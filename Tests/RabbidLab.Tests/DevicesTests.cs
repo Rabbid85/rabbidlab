@@ -142,7 +142,8 @@ public sealed class DevicesTests : IDisposable
 
         var locked = await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "lock", clients = new[] { id } }));
         await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "signout", clients = new[] { id } }));
-        await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "shutdown", clients = new[] { id } }));
+        var warned = await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "shutdown", clients = new[] { id } }));
+        var atOnce = await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "shutdown", clients = new[] { id }, immediate = true }));
         var said = await Id(await admin.PostAsJsonAsync("/api/devices/run", new { kind = "message", clients = new[] { id }, text = "Bob's \"server\" restarts at 6.\r\nSave your work." }));
         var empty = await admin.PostAsJsonAsync("/api/devices/run", new { kind = "message", clients = new[] { id }, text = "  " });
         var tooLong = await admin.PostAsJsonAsync("/api/devices/run", new { kind = "message", clients = new[] { id }, text = new string('x', 251) });
@@ -150,9 +151,11 @@ public sealed class DevicesTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
 
         var taken = await Take(client);
-        Assert.Equal(4, taken.Count);
+        Assert.Equal(5, taken.Count);
         string Text(string job) => taken.Single(j => j.GetProperty("id").GetString() == job).GetProperty("steps")[0].GetProperty("text").GetString()!;
         Assert.Contains("tsdiscon.exe", Text(locked));
+        Assert.Contains("shutdown.exe /s /t 300", Text(warned));
+        Assert.Contains("shutdown.exe /s /f /t 5 ", Text(atOnce));
         // One line, the double quotes gone and the single quote doubled, inside a single-quoted string.
         Assert.Contains("/TIME:3600 'Bob''s ''server'' restarts at 6. Save your work.'", Text(said));
 
@@ -160,6 +163,7 @@ public sealed class DevicesTests : IDisposable
         Assert.Contains("Locked SHOP-PC", log);
         Assert.Contains("Signed everyone out of SHOP-PC", log);
         Assert.Contains("Shut down SHOP-PC", log);
+        Assert.Contains("Shut down SHOP-PC immediately", log);
         Assert.Contains("Sent a message to SHOP-PC", log);
 
         // An offline computer doesn't get them hours later: they expire after 15 minutes, not a day.

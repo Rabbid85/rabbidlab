@@ -600,7 +600,7 @@
   const runNote = () => {
     const off = run.on.filter((c) => D.stateOf(c) === 'offline').length;
     const old = run.on.filter(older).length;
-    const base = kindOf(run.kind).note;
+    const base = run.kind === 'shutdown' && $('run-when').value ? 'Signed-in users get no warning. Open apps are closed and unsaved work is lost.' : kindOf(run.kind).note;
     const within = kindOf(run.kind).now ? 'within 15 minutes' : 'within a day';
     const all = run.on.length;
     return base + (!off ? '' : off < all ? ` ${off} ${off === 1 ? 'is offline and receives' : 'are offline and receive'} the job when back online, ${within}.`
@@ -621,7 +621,9 @@
     $('run-test').hidden = !script || (!picked && !typed);
     const message = run.kind === 'message';
     for (const id of ['run-message', 'run-message-label']) $(id).hidden = !message;
-    $('run-form').hidden = !script && !message && run.on.length <= BRAKE;
+    const shutdown = run.kind === 'shutdown';
+    for (const id of ['run-when', 'run-when-label']) $(id).hidden = !shutdown;
+    $('run-form').hidden = !script && !message && !shutdown && run.on.length <= BRAKE;
     $('run-go').disabled = (script && !picked && !typed) || (message && !$('run-message').value.trim());
     pressed($('run-lang'), 'lang', run.lang);
     $('run-text').placeholder = run.lang === 'cmd' ? 'ipconfig /flushdns' : 'Get-Service Spooler';
@@ -653,6 +655,7 @@
     const n = list.length;
     $('run-title').textContent = kindOf(kind).title(n);
     $('run-message').value = '';
+    $('run-when').value = '';
     $('run-lead').textContent = `On ${names(list)}.`;
     fillScripts(preset);
     $('run-text').value = '';
@@ -674,6 +677,7 @@
     if (kind === 'message') $('run-message').focus();
   };
   $('run-script').addEventListener('change', drawRun);
+  $('run-when').addEventListener('change', () => { $('run-note').textContent = runNote(); });
   $('run-message').addEventListener('input', drawRun);
   $('run-lang').addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -776,6 +780,7 @@
       else Object.assign(body, { language: run.lang, text: $('run-text').value });
     }
     if (run.kind === 'message') body.text = $('run-message').value;
+    if (run.kind === 'shutdown') body.immediate = !!$('run-when').value;
     if (run.on.length > BRAKE) body.count = Number($('run-count').value) || 0;
     R.doing($('run-go'), 'Sending');
     try {

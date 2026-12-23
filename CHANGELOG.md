@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.559 (2026-12-22)
+
+- Shut down on a computer can run immediately, as well as after a five-minute warning. Pick it under When in the Shut down window. Immediately closes open apps, and unsaved work is lost.
+
 ## 1.1.558 (2026-12-21)
 
 - Install on computers on Software opens an Install software page laid out like New job: General, then Software with software groups and packages in order, Computers, Schedule and Settings. Add software finds more by name or publisher.
