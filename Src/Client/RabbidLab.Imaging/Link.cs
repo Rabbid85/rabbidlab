@@ -68,6 +68,12 @@ internal sealed class Link : IDisposable
     public Link(Media media, ThisComputer me)
     {
         (this.media, this.me) = (media, me);
+        http = Client(media, ok => stranger |= !ok, TimeSpan.FromSeconds(8));
+    }
+
+    /// <summary>Requests to the server on the boot media, and to nothing else. seen is told whether what answered had its key.</summary>
+    public static HttpClient Client(Media media, Action<bool> seen, TimeSpan limit)
+    {
         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
         // The key alone decides: the clock of a new computer is often wrong, and its Windows PE trusts no company certificate.
         var handler = new WebRequestHandler
@@ -75,12 +81,13 @@ internal sealed class Link : IDisposable
             ServerCertificateValidationCallback = (_, shown, _, _) =>
             {
                 var ok = shown is not null && Pin.Matches(shown.GetRawCertData(), media.Key);
-                stranger |= !ok;
+                seen(ok);
                 return ok;
             },
         };
-        http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(8) };
+        var http = new HttpClient(handler) { Timeout = limit };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("RabbidLab-Imaging/1.0");
+        return http;
     }
 
     /// <summary>One round: finds the server when it has none, says hello or that it is still here, and what to show.</summary>
@@ -100,7 +107,7 @@ internal sealed class Link : IDisposable
             {
                 if (ticket is null)
                 {
-                    var (code, made) = await Post<Ticket>(address + "/api/imaging/start/hello", me, stop).ConfigureAwait(false);
+                    var (code, made) = await Post<Ticket>(http, address + "/api/imaging/start/hello", me, stop).ConfigureAwait(false);
                     if (made is null)
                     {
                         if (code == (HttpStatusCode) 429)
@@ -112,7 +119,7 @@ internal sealed class Link : IDisposable
                     (ticket, server) = (made, address);
                     return Waits();
                 }
-                var (status, answer) = await Post<Answer>(address + "/api/imaging/start/still", ticket, stop).ConfigureAwait(false);
+                var (status, answer) = await Post<Answer>(http, address + "/api/imaging/start/still", ticket, stop).ConfigureAwait(false);
                 if (answer?.State == "removed")
                 {
                     return new Say("Removed from Rabbid Lab", "This computer was removed from the list of new computers. Turn it off, or start it again to add it back.", Who()) { Over = true };
@@ -141,7 +148,7 @@ internal sealed class Link : IDisposable
 
     private string Who() => string.Join(", ", new[] { me.Name, me.Serial is null ? "" : $"serial {me.Serial}", me.Mac is null ? "" : $"MAC address {me.Mac}" }.Where(x => x.Length > 0));
 
-    private async Task<(HttpStatusCode Code, T? Answer)> Post<T>(string url, object body, CancellationToken stop) where T : class
+    public static async Task<(HttpStatusCode Code, T? Answer)> Post<T>(HttpClient http, string url, object body, CancellationToken stop) where T : class
     {
         using var json = new MemoryStream();
         new DataContractJsonSerializer(body.GetType()).WriteObject(json, body);
@@ -149,6 +156,10 @@ internal sealed class Link : IDisposable
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         using var response = await http.PostAsync(url, content, stop).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
+        {
+            return (response.StatusCode, null);
+        }
+        if (typeof(T) == typeof(object))
         {
             return (response.StatusCode, null);
         }

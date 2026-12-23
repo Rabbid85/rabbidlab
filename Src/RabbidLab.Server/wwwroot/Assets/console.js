@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.564', [
+    'New Images on Imaging: capture Windows from a reference computer, with the software you put on it, and keep it as an image. Sysprep resets the reference computer, so use a virtual machine and take a checkpoint first.',
+    'The image is saved on this server or on a share you pick, and its progress shows in the list. Installing an image on a new computer comes next. Boot media made before this version is made again the first time you use it.']],
   ['1.1.563', [
     'Boot media works on old and new computers. A USB drive has a partition for each of the Secure Boot certificates from Microsoft, 2011 and 2023. If a computer refuses it, select the second entry for the USB drive in the boot menu.',
     'The ISO file comes with either certificate, and a USB drive can be made for only the 2023 one. Boot media made before this version is made again the first time you use it.']],
@@ -1837,6 +1840,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.564': ['2026-12-23', 'feature', 'Capture an image of Windows', 'images.jpg'],
   '1.1.563': ['2026-12-23', 'update', 'Boot media for old and new computers', 'bootcerts.jpg'],
   '1.1.562': ['2026-12-23', 'feature', 'Boot media for new computers', 'bootmedia.jpg'],
   '1.1.561': ['2026-12-23', 'update', 'Your name is hidden after an automatic sign-out', 'signedout.jpg'],

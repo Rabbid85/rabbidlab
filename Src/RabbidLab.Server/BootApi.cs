@@ -129,7 +129,7 @@ public static class BootApi
             media.Admits(ticket) && File.Exists(media.Iso) ? Results.File(media.Iso, "application/octet-stream", enableRangeProcessing: true) : Results.NotFound());
     }
 
-    private static bool Sees(HttpContext context) => Access.Can(context, Permissions.JobsView) || Access.Can(context, Permissions.JobsManage);
+    internal static bool Sees(HttpContext context) => Access.Can(context, Permissions.JobsView) || Access.Can(context, Permissions.JobsManage);
 
     private static string Words(NewComputer c)
     {
@@ -139,7 +139,7 @@ public static class BootApi
     }
 
     // The address this browser uses, when another computer could use it too.
-    private static string? Address(HttpContext context)
+    internal static string? Address(HttpContext context)
     {
         var host = context.Request.Host;
         return context.Request.Scheme != "https" || !host.HasValue || host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)

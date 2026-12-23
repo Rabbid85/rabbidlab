@@ -122,6 +122,7 @@
 <script src="Assets/swgroups.js" defer></script>
 <script src="Assets/imaging.js" defer></script>
 <script src="Assets/bootmedia.js" defer></script>
+<script src="Assets/images.js" defer></script>
 <script src="Assets/watch.js" defer></script>
 <script src="Assets/netblock.js" defer></script>
 <script src="Assets/recovery.js" defer></script>
@@ -1625,6 +1626,7 @@
           <a href="#imaging" data-im-list="setups"><svg><use href="#i-list"/></svg><span>Setups</span><small id="im-n-list"></small></a>
           <p class="rail-label">New computers</p>
           <a href="#imaging/computers" data-im-list="computers"><svg><use href="#i-laptop"/></svg><span>New computers</span><small id="im-n-new"></small></a>
+          <a href="#imaging/images" data-im-list="images"><svg><use href="#i-disk"/></svg><span>Images</span><small id="im-n-img"></small></a>
           <a href="#imaging/boot" data-im-list="boot"><svg><use href="#i-save"/></svg><span>Boot media</span></a>
         </nav>
         <div class="dmain">
@@ -1649,6 +1651,18 @@
             <div class="table adt drows" id="im-pc-table" data-skel="rows:3"></div>
           </div>
           <p class="im-under">A computer started from the boot media connects and waits here. Nothing on it is changed, and Windows cannot be installed on it from here yet.</p>
+        </div>
+        <div class="im-list" id="im-images" hidden>
+          <div class="gcard jb-card">
+            <div class="gbar">
+              <button type="button" class="small" id="im-img-act" aria-haspopup="menu" disabled data-tip="Select images first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+              <div id="im-img-tools"></div><span id="im-img-rows"></span><span class="grow"></span>
+              <button type="button" class="small" id="im-img-folder" hidden>Image folder…</button>
+              <button type="button" class="small primary" id="im-img-new" hidden><svg><use href="#i-disk"/></svg>Capture an image</button>
+            </div>
+            <div class="table adt drows" id="im-img-table" data-skel="rows:3"></div>
+          </div>
+          <p class="im-under">An image is Windows with what every computer needs, captured once. It cannot be installed on a computer from here yet. <span id="im-img-where"></span></p>
         </div>
         <div class="im-stack" id="im-boot" hidden></div>
         </div>
@@ -2699,6 +2713,38 @@
   <p class="hint" id="pr-note"></p>
   <p class="hint problem" id="pr-problem" role="alert" hidden></p>
   <div class="dialog-foot"><button type="button" id="pr-cancel">Cancel</button><button type="button" class="primary" id="pr-go">Add</button></div>
+</dialog>
+
+<!-- Images: capturing one, changing its name, and where new ones are saved (images.js). -->
+<dialog class="dialog" id="im-cap-dialog" aria-labelledby="im-cap-title">
+  <h2 id="im-cap-title">Capture an image</h2>
+  <p class="dialog-lead" id="im-cap-lead"></p>
+  <div class="form">
+    <label for="im-cap-pc">Reference computer</label><select id="im-cap-pc"></select>
+    <label for="im-cap-name">Image name</label><input id="im-cap-name" maxlength="80" autocomplete="off">
+  </div>
+  <p class="hint">Sysprep resets Windows on the reference computer: it leaves its domain, and its next start asks to set it up again. Take a checkpoint of the virtual machine first.</p>
+  <p class="hint">Best from a virtual machine with no VM tools on it, so the image carries no drivers of its own.</p>
+  <div class="form" id="im-cap-sure" hidden><label for="im-cap-type" id="im-cap-sure-label"></label><input id="im-cap-type" autocomplete="off" spellcheck="false"></div>
+  <p class="hint problem" id="im-cap-problem" role="alert" hidden></p>
+  <div class="dialog-foot"><button type="button" id="im-cap-cancel">Cancel</button><button type="button" class="primary" id="im-cap-go" disabled>Capture</button></div>
+</dialog>
+<dialog class="dialog" id="im-ie-dialog" aria-labelledby="im-ie-title">
+  <h2 id="im-ie-title">Edit image</h2>
+  <div class="form">
+    <label for="im-ie-name">Name</label><input id="im-ie-name" maxlength="80" autocomplete="off">
+    <label for="im-ie-about">Description (optional)</label><input id="im-ie-about" maxlength="200" autocomplete="off">
+  </div>
+  <p class="hint problem" id="im-ie-problem" role="alert" hidden></p>
+  <div class="dialog-foot"><button type="button" id="im-ie-cancel">Cancel</button><button type="button" class="primary" id="im-ie-go">Save</button></div>
+</dialog>
+<dialog class="dialog" id="im-if-dialog" aria-labelledby="im-if-title">
+  <h2 id="im-if-title">Image folder</h2>
+  <p class="dialog-lead">Where new images are saved. Images you already have stay where they are.</p>
+  <div class="form"><label for="im-if-path">Folder</label><input id="im-if-path" class="mono" maxlength="200" autocomplete="off" spellcheck="false"></div>
+  <p class="hint">A folder on this server, or a share such as \\FS01\Images. For a share, give this server's computer account permission to change files on it.</p>
+  <p class="hint problem" id="im-if-problem" role="alert" hidden></p>
+  <div class="dialog-foot"><button type="button" id="im-if-cancel">Cancel</button><button type="button" class="primary" id="im-if-go">Save</button></div>
 </dialog>
 
 <!-- Make a USB drive: the computer it is in, and the drive (bootmedia.js). -->

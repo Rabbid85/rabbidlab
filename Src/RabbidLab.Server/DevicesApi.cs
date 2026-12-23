@@ -584,7 +584,7 @@ public static class DevicesApi
             return jobs.Read(all => all.FirstOrDefault(j => j.Id == id && j.Targets.Any(t => !hidden.Contains(t.Client))) is not { } j ? null : new
             {
                 id = j.Id, at = j.At, by = j.By, kind = j.Kind, title = j.Title, workflow = j.Workflow, expires = j.Expires,
-                steps = j.Steps.Select(s => new { title = s.Title, language = s.Language, text = s.Text, minutes = s.Minutes }).ToList(),
+                steps = j.Steps.Select(s => new { title = s.Title, language = s.Language, text = Images.Shown(s.Text), minutes = s.Minutes }).ToList(),
                 targets = j.Targets.Where(t => !hidden.Contains(t.Client)).Select(t => new
                 {
                     client = t.Client, computer = t.Computer, state = t.State, sent = t.Sent, finished = t.Finished, problem = t.Problem,

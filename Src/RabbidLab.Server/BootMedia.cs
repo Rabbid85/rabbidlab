@@ -44,6 +44,7 @@ public sealed class BootFile
     public long IsoSize { get; set; }
     /// <summary>What the media holds: 2 has the boot manager signed with each of Microsoft's certificates.</summary>
     public int Form { get; set; }
+    public string WimHash { get; set; } = "";
     public long WimSize { get; set; }
 }
 
@@ -249,11 +250,7 @@ public sealed partial class BootMedia(DataFolder folder, TimeProvider clock, IBo
                 throw new BootProblem($"{Step} failed{(said is null ? "." : $": {said}")}");
             }
             Say("Saving the boot media");
-            string hash;
-            await using (var read = File.OpenRead(iso))
-            {
-                hash = Convert.ToHexString(await SHA256.HashDataAsync(read, stop));
-            }
+            var (hash, wimHash) = (await HashOf(iso, stop), await HashOf(wim, stop));
             File.Move(iso, Iso, overwrite: true);
             File.Move(iso2023, Iso2023, overwrite: true);
             File.Move(wim, Wim, overwrite: true);
@@ -261,7 +258,7 @@ public sealed partial class BootMedia(DataFolder folder, TimeProvider clock, IBo
             {
                 file.Save(new BootFile
                 {
-                    Made = clock.GetUtcNow().UtcDateTime, Form = Form, Key = key, Tool = ToolHash() ?? "", Servers = [.. servers], IsoHash = hash,
+                    Made = clock.GetUtcNow().UtcDateTime, Form = Form, Key = key, Tool = ToolHash() ?? "", Servers = [.. servers], IsoHash = hash, WimHash = wimHash,
                     IsoSize = new FileInfo(Iso).Length, WimSize = new FileInfo(Wim).Length,
                 });
             }
@@ -319,6 +316,12 @@ public sealed partial class BootMedia(DataFolder folder, TimeProvider clock, IBo
         }
     }
 
+    private static async Task<string> HashOf(string path, CancellationToken stop)
+    {
+        await using var read = File.OpenRead(path);
+        return Convert.ToHexString(await SHA256.HashDataAsync(read, stop));
+    }
+
     private string? ToolHash()
     {
         if (tools.Tool() is not { } tool)
@@ -333,7 +336,7 @@ public sealed partial class BootMedia(DataFolder folder, TimeProvider clock, IBo
         return Convert.ToHexString(all.GetHashAndReset());
     }
 
-    /// <summary>A ticket for one computer to download the ISO without signing in, for two hours.</summary>
+    /// <summary>A ticket for one computer to download the ISO or the boot image without signing in, for two hours.</summary>
     public string Ticket()
     {
         var ticket = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();

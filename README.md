@@ -59,6 +59,8 @@ Releases are built from this repository on the maintainer's PC and uploaded here
 
 Imaging can make a USB drive, an ISO file or a boot image that starts a new computer and connects it to your server. It needs Rabbid Lab on Windows with HTTPS, and Microsoft's Windows ADK with the Windows PE add-on, which Imaging downloads from Microsoft and installs when you ask it to. A computer started from it waits under **New computers**; nothing on it is changed.
 
+Under **Images**, Imaging captures Windows from a reference computer: a job runs Sysprep on it, it restarts once into Windows PE, and its drive is saved as a WIM file on the server or a share. Sysprep resets that computer, so use a virtual machine. Images cannot be installed on a computer from Rabbid Lab yet.
+
 ## Privacy
 
 Rabbid Lab doesn't send data anywhere you haven't told it to. The one exception is the update check: it asks [GitHub](https://github.com/Rabbid85/rabbidlab/releases) for the latest release when it starts, every 12 hours, when you click **Check for updates**, and every 5 minutes while the sign-in page is open. Setup checks once when it opens. Nothing about you or your network is sent, only what any web request includes: your IP address and a `RabbidLab/<version>` user agent.

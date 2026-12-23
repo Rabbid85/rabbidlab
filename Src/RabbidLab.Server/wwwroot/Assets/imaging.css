@@ -40,6 +40,8 @@
 
 /* Boot media: one card under another; and a new computer's details in its panel (bootmedia.js). */
 #im-list-view { min-width: 0; }
+#im-ie-title, #im-if-dialog .dialog-lead, #im-cap-lead { margin-bottom: 14px; }
+#im-cap-sure { margin-top: 14px; }
 #im-fbar { margin-top: 0; }
 .im-stack { position: relative; display: grid; gap: 14px; }
 .im-stack .dp-card, .im-stack .hint { margin: 0; }

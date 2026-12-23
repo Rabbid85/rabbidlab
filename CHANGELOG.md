@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.564 (2026-12-23)
+
+- New Images on Imaging: capture Windows from a reference computer, with the software you put on it, and keep it as an image. Sysprep resets the reference computer, so use a virtual machine and take a checkpoint first.
+- The image is saved on this server or on a share you pick, and its progress shows in the list. Installing an image on a new computer comes next. Boot media made before this version is made again the first time you use it.
+
 ## 1.1.563 (2026-12-23)
 
 - Boot media works on old and new computers. A USB drive has a partition for each of the Secure Boot certificates from Microsoft, 2011 and 2023. If a computer refuses it, select the second entry for the USB drive in the boot menu.

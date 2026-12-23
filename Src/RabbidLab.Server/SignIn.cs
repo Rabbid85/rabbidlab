@@ -197,7 +197,7 @@ public static class SignIn
             }
             // Request size limits: a client's answer may list a computer's accounts, Ask IT for help carries screen pictures (base64, HelpRequests' limits), everything else is a small form.
             var most = path == "/api/clients/help" ? HelpRequests.MostPictures * (long) HelpRequests.PictureBytes * 4 / 3 + 1024 * 1024
-                : path == "/api/clients/done" || path == "/api/clients/inventory" ? 2 * 1024 * 1024 : 64 * 1024;
+                : path == "/api/clients/done" || path == "/api/clients/inventory" ? 2 * 1024 * 1024 : path == ImagesApi.PiecePath ? Images.Piece : 64 * 1024;
             if (open && TooBig(context, most))
             {
                 context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;

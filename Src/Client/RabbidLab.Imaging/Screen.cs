@@ -28,17 +28,41 @@ internal sealed class Screen : Form
         Shown += async (_, _) => await Go();
     }
 
+    private void Show(Say now)
+    {
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(() => Show(now)));
+        }
+        else if (now.Title != say.Title || !now.Lines.SequenceEqual(say.Lines))
+        {
+            say = now;
+            Invalidate();
+        }
+    }
+
     private async Task Go()
     {
+        // A reference computer that restarted to be captured (DiskCapture.cs), not a new one.
+        using (var capture = await Task.Run(() => DiskCapture.Find(media)))
+        {
+            if (capture is not null)
+            {
+                var (end, done) = await Task.Run(() => capture.Run(Show, stop.Token));
+                Show(end);
+                if (done)
+                {
+                    await Task.Delay(10000);
+                    await Task.Run(() => DiskCapture.Tool("wpeutil.exe", "shutdown", _ => { }));
+                }
+                return;
+            }
+        }
         using var link = await Task.Run(() => new Link(media, ThisComputer.Read()));
         while (!stop.IsCancellationRequested)
         {
             var now = await Task.Run(() => link.Round(stop.Token));
-            if (now.Title != say.Title || !now.Lines.SequenceEqual(say.Lines))
-            {
-                say = now;
-                Invalidate();
-            }
+            Show(now);
             if (now.Over)
             {
                 return;
