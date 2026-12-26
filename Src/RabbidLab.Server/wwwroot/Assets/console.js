@@ -1,5 +1,7 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.569', [
+    'The built-in script Largest folders is removed.']],
   ['1.1.568', [
     'New Run scripts page: select scripts in the library, then Run scripts. Pick the computers, run them now or on a schedule, and choose whether the rest still run when one fails. Clients older than this version stop at the first script that fails.',
     'There are 27 more built-in scripts, and many now ask what they need: which services to restart, from a list of the services on your computers, which update to uninstall or which address to test. Jobs, workflows and imaging setups ask the same.',
@@ -1852,6 +1854,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.569': ['2026-12-25', 'update', 'One built-in script removed', 'scriptlist.jpg'],
   '1.1.568': ['2026-12-25', 'feature', 'Run a set of scripts', 'runscripts.jpg'],
   '1.1.567': ['2026-12-25', 'update', 'A simpler update screen', 'updating.jpg'],
   '1.1.566': ['2026-12-25', 'feature', 'Slack and Teams bots', 'whichbot.jpg'],

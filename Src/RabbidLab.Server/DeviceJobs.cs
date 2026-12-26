@@ -87,7 +87,7 @@ public sealed class DeviceScripts(DataFolder folder, TimeProvider clock)
     private static readonly Dictionary<string, string> Home = new Dictionary<string, string[]>
     {
         [Checks] = ["network", "signed-in", "uptime", "disk-space", "disk-health", "local-admins", "recent-updates", "system-errors", "windows-update-sources", "whoami",
-            "list-services", "printers", "largest-folders", "test-connection", "bitlocker-status", "failed-sign-ins", "installed-software", "startup-programs"],
+            "list-services", "printers", "test-connection", "bitlocker-status", "failed-sign-ins", "installed-software", "startup-programs"],
         [Domain] = ["secure-channel", "find-dc", "dc-list", "domain-trusts", "domain-report"],
         [Fixes] = ["clear-temp", "clear-print-queue", "flush-dns", "gpupdate", "defender-scan", "start-stopped-services", "old-print-jobs", "component-cleanup", "reset-windows-update",
             "repair-system-files", "check-disk", "repair-wmi", "sync-clock", "renew-ip", "reset-network", "update-defender"],

@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.569 (2026-12-25)
+
+- The built-in script Largest folders is removed.
+
 ## 1.1.568 (2026-12-25)
 
 - New Run scripts page: select scripts in the library, then Run scripts. Pick the computers, run them now or on a schedule, and choose whether the rest still run when one fails. Clients older than this version stop at the first script that fails.

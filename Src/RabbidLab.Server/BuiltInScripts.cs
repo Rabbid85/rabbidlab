@@ -290,27 +290,6 @@ public static class BuiltInScripts
                 Select-Object DeviceID, @{n='SizeGB';e={[math]::Round($_.Size / 1GB)}}, @{n='FreeGB';e={[math]::Round($_.FreeSpace / 1GB)}} |
                 Format-Table -AutoSize
             """),
-        S(Disk, "largest-folders", "Largest folders", Ps, "Lists the folders that use the most space on a drive, with what is inside them, up to four folders deep. Read-only.", """
-            if (-not (Test-Path "$drive\")) { "There is no drive $drive on this computer."; exit 1 }
-            $sizes = @{}
-            $stack = New-Object System.Collections.Stack
-            $stack.Push([IO.DirectoryInfo]"$drive\")
-            while ($stack.Count) {
-                $at = $stack.Pop()
-                $own = 0
-                try {
-                    foreach ($x in $at.EnumerateFileSystemInfos()) {
-                        if ($x.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
-                        if ($x -is [IO.DirectoryInfo]) { $stack.Push($x) } else { $own += $x.Length }
-                    }
-                } catch { <# A folder that will not open is left out. #> }
-                # Its size counts for the folder and for each one it is in.
-                $parts = $at.FullName.TrimEnd('\').Split('\')
-                for ($i = 2; $i -le [Math]::Min($parts.Count, 5); $i++) { $sizes[$parts[0..($i - 1)] -join '\'] += $own }
-            }
-            $sizes.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First $count @{n='GB';e={'{0:N1}' -f ($_.Value / 1GB)}}, @{n='Folder';e={$_.Key}} |
-                Format-Table -AutoSize | Out-String -Width 250
-            """, 60, options: [Typed("drive", "Drive", "C:", DriveLetter, "C:"), Number("count", "List", "folders", 20, 1, 200)]),
         S(Disk, "disk-health", "Disk health", Ps, "Lists each physical disk and its health status.", """
             Get-PhysicalDisk | Select-Object FriendlyName, MediaType, HealthStatus, OperationalStatus, @{n='SizeGB';e={[math]::Round($_.Size / 1GB)}} |
                 Format-Table -AutoSize
