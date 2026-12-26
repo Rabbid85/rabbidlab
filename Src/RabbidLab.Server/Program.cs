@@ -97,6 +97,8 @@ builder.Services.AddSingleton<CompanySignIn>();
 
 // The client on computers and what it is asked to do (ClientsApi.cs): inventory, wake, scripts, installs, jobs, workflows.
 builder.Services.AddSingleton<Clients>();
+// Which computers get a new client, and when (ClientRollout.cs).
+builder.Services.AddSingleton<ClientRollout>();
 // The groups computers are in, and each role's level in them (DeviceGroups.cs).
 builder.Services.AddSingleton<DeviceGroups>();
 // The device policy each group uses, and each role's level for it (DevicePolicies.cs).

@@ -127,6 +127,9 @@ body.app.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 .ds-add { margin-top: 12px; }
 .ds-note { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; color: #6D7290; font-size: 12.5px; }
 .ds-note svg { flex: none; width: 14px; height: 14px; }
+.dv-stopped { margin: 12px 0 2px; color: var(--ink); font-size: 13px; }
+.dv-stopped svg { width: 16px; height: 16px; color: var(--amber); }
+.dv-stopped[hidden] { display: none; }
 .ds-empty { margin: 6px 0; color: var(--muted); font-size: 13.5px; }
 .ds-sec .ustatus { margin: 8px 0 6px; }
 .ds-sec .uinstall { margin: 8px 0 6px; }

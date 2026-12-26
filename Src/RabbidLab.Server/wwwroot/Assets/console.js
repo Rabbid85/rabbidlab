@@ -1,5 +1,10 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.573', [
+    'A new client no longer goes to every computer at once. Three workstations get it first, the other workstations a day after those three work, servers a day later, and domain controllers one at a time. There is nothing to set up.',
+    'If a computer goes back to its old client, or several do not check in again after the update, no other computer gets it. A line above the list in Devices says which computer it was, and the alert A client update is rolled back covers both.',
+    'The alert now also works when the new client never reached the server at all. It missed that before.',
+    'Update client under Actions still updates the selected computers right away. This version has a new client.']],
   ['1.1.571', [
     'The client has its own version number now, which changes only when the client does. Most updates no longer install anything on your computers. This one does, once.']],
   ['1.1.570', [
@@ -1859,6 +1864,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.573': ['2026-12-25', 'feature', 'Three computers first', 'clientstages.jpg'],
   '1.1.571': ['2026-12-25', 'update', 'Fewer client updates', 'clientversion.jpg'],
   '1.1.570': ['2026-12-25', 'feature', 'Client updates can be undone', 'rollback.jpg'],
   '1.1.569': ['2026-12-25', 'update', 'One built-in script removed', 'scriptlist.jpg'],
@@ -4596,6 +4602,19 @@ const RELEASE_INFO = {
     $('seats-dot').hidden = !dvAll().some((c) => stateOf(c) === 'waiting');
     window.RabbidLab?.needs?.look(); // computers waiting for approval are among what needs you (needs.js)
   };
+  // A client update that went wrong somewhere, over Computers: which computer, and what the others do (ClientRollout.cs).
+  const drawStopped = () => {
+    const bad = computers.filter((c) => c.update === 'back').concat(computers.filter((c) => c.update === 'missing'));
+    const on = dvAt === 'computers' && computers.some((c) => c.update === 'stopped' || c.update === 'back');
+    $('dv-stopped').hidden = !on;
+    if (!on) return;
+    const { newest } = computers.find((c) => c.newest);
+    const back = bad.some((c) => c.update === 'back');
+    const who = bad.filter((c) => !back || c.update === 'back').map((c) => c.computer);
+    const names = !who.length ? 'A computer' : who.length > 3 ? `${who.length} computers` : who.join(' and ');
+    $('dv-stopped').lastElementChild.textContent = `Client ${newest} is stopped: ${names} ${back ? `went back to ${bad.length === 1 ? bad[0].version : 'the client before it'}` : 'did not check in again after the update'}. `
+      + 'No other computer gets it. To install it anyway, use Update client under Actions.';
+  };
   // The open list of devices.js's, and what it was when it was last read and drawn.
   const dvRows = () => (dvMore[dvAt] && dvMore[dvAt].every !== 0 ? JSON.stringify(dvMore[dvAt].rows()) : '');
   let dvDrawn = '';
@@ -4609,6 +4628,7 @@ const RELEASE_INFO = {
     // The filter bar narrows the list that's open; a page with no list of its own (Deploy the client) has neither.
     const listed = !!window.RabbidLab?.filter && typeof dvGrid().cols === 'function';
     $('dv-fbar').hidden = !listed;
+    drawStopped();
     $('dv-card').hidden = !listed;
     dvShown = listed ? dvBase().filter(dvBar().test()) : dvBase();
     // A list that is a tab of Computers (Local admins) keeps Computers lit in the rail, and has no entry of its own.
@@ -4729,7 +4749,7 @@ const RELEASE_INFO = {
       // The client's version, or Not installed for this server without it.
       { key: 'version', label: 'Client', w: 95, on: true, get: (c) => (c.server ? '' : c.version), text: (c) => (c.server ? 'Not installed' : c.version || ''),
         cell: (c) => (c.server ? '<span class="muted">Not installed</span>'
-          : `<span class="${c.behind ? 'old' : ''}"${c.behind ? ' data-tip="Out of date"' : ''}>${esc(c.version || '?')}</span>`) },
+          : `<span class="${c.behind ? 'old' : ''}"${c.behind ? ` data-tip="${c.update === 'back' ? 'Rolled back' : 'Out of date'}"` : ''}>${esc(c.version || '?')}</span>`) },
       { key: 'address', label: 'Address', w: 105, get: (c) => addr(c.address), cell: (c) => `<span class="mono muted ell">${esc(addr(c.address))}</span>` },
       { key: 'mac', label: 'MAC address', w: 135, get: (c) => c.inventory?.mac || '', cell: (c) => `<span class="mono muted ell">${esc(c.inventory?.mac || '-')}</span>` },
       { key: 'model', label: 'Model', w: 180, get: (c) => [c.inventory?.manufacturer, c.inventory?.model].filter(Boolean).join(' ') },
@@ -5147,11 +5167,13 @@ const RELEASE_INFO = {
     let seatInv = null; // its whole inventory once the server answered: { inventory }, where inventory is null when it has sent none
     const markSeat = () => document.querySelectorAll('#page-seats [data-client], #page-seats [data-thing]').forEach((el) => el.classList.toggle('dw-on', panel.shows('seats', el.dataset.client || el.dataset.thing)));
     panel.el.addEventListener('close', markSeat);
+    const CLIENT_SAID = { turn: (c) => ` (${c.newest} installs later)`, updating: (c) => ` (${c.newest} is being installed)`, stopped: (c) => ` (${c.newest} is stopped)`, back: (c) => ` (went back from ${c.newest})`,
+      missing: (c) => ` (did not check in after the update to ${c.newest})` };
     const drawSeat = () => {
       const st = stateOf(seat);
       // This server has no client: nothing to approve, remove or uninstall, and no inventory yet.
       const facts = seat.server ? [['Operating system', seat.os || 'Unknown'], ['Address', 'This server'], [productName, seat.version || '?']]
-        : [['Operating system', seat.os || 'Unknown'], ['Signed in', seat.user || 'None'], ['Client', `${seat.version || '?'}${seat.behind ? ' (out of date)' : ''}`],
+        : [['Operating system', seat.os || 'Unknown'], ['Signed in', seat.user || 'None'], ['Client', `${seat.version || '?'}${CLIENT_SAID[seat.update]?.(seat) || (seat.behind ? ' (out of date)' : '')}`],
           ['Client ID', seat.id], // the same ID the client's window shows on its Client tab
           ['Group', `${groupName(seat) || 'Unknown'}, ${seat.groupBy ? `set by ${seat.groupBy}${seat.groupWhy ? `: ${seat.groupWhy}` : ''}` : 'set by itself'}`],
           ['Address', addr(seat.address)], ['Last seen', ago(seat.lastSeen)], ['First connected', when(seat.joined)],

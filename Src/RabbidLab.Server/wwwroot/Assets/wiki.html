@@ -173,6 +173,7 @@
   <ul>
     <li><b>Client window:</b> select the tray icon, or open <b>Rabbid Lab Client</b> from the Start menu. It shows the connection status, the server, the signed-in Windows user, both versions and the last check-in.</li>
     <li><b>Updates:</b> the client has its own version number, which changes only when the client does. Most <span data-app>Rabbid Lab</span> updates do not change it, and then nothing is installed on your computers. Before a client updates, it keeps a copy of itself and checks that the copy runs and reaches the server. If the new client is not running, or does not check in within about 20 minutes while the server is reachable, a Windows task (Rabbid Lab Client Rollback) puts the previous client back. The computer then skips that version and installs the next one. To try the same version again, use <b>Update the client</b> under Actions. The alert <b>A client update is rolled back</b> tells you when it happens.</li>
+    <li><b>Who gets a new client first:</b> three workstations, then the other workstations 24 hours after those three work, then servers 24 hours later, then domain controllers one at a time. A company with only servers starts with one server. If a computer goes back to its old client, or several do not check in again within an hour, no other computer gets that version, and a line above the list in Devices says so. Computers you install the client on yourself always get the server's current client. To update computers right away, or to go ahead with a version that was stopped, select them and use <b>Update client</b> under Actions.</li>
     <li><b>Its name:</b> set <b>Name on people's computers</b> in Setup, or later in <a href="#settings/appearance">Settings &gt; Appearance</a>. With Contoso, the tray menu and window say Contoso, Installed apps lists the client as Contoso Client on every computer and the server as Contoso Server (Rabbid Lab), and the console keeps its own name. Computers follow at their next check-in. The Start menu shortcut and the services keep the name Rabbid Lab Client.</li>
     <li><b>Tray icon:</b> shown as soon as the client is installed manually. After a silent install (Intune, Group Policy), it appears at the next sign-in.</li>
     <li><b>Not connected to a server?</b> The window has <b>Connect to a server</b>.</li>
@@ -625,7 +626,7 @@
   <p>When a computer cannot accept changes, its Accounts tab shows the reason, and the members of Administrators as of its last report.</p>
   <ul>
     <li><b>Offline:</b> the computer is off, or cannot reach the server.</li>
-    <li><b>Client out of date:</b> the client updates itself to the version this server has for it within a few minutes.</li>
+    <li><b>Client out of date:</b> a newer client was stopped, or did not install on this computer. A computer that is only waiting its turn for a new client is not listed.</li>
     <li><b>Client not ready:</b> the client was just started or updated. Wait a minute.</li>
     <li><b>Account changes disabled by Group Policy:</b> Allow account changes is set to Disabled for that computer.</li>
   </ul>
@@ -859,7 +860,7 @@
     <li>On Windows, a new version installs automatically when <span data-app>Rabbid Lab</span> has not been used for a few minutes. To turn this off, set <b>Update automatically</b> to Off in <a href="#settings/updates">Settings &gt; Updates</a>.</li>
     <li><b>Install now</b> installs the update immediately. Rabbid Lab is unavailable for up to a minute while the update installs, and every open page shows the same progress.</li>
     <li>Only updates signed with the Rabbid Lab release key are installed.</li>
-    <li>When an update includes a new client, computers in Devices install it automatically. Most updates do not.</li>
+    <li>When an update includes a new client, computers in Devices install it automatically over a few days, three workstations first. Most updates do not.</li>
   </ul>
   <p>In Docker, update with <code>docker compose up -d --build</code>.</p>
 </article>

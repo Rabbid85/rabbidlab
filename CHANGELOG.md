@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.573 (2026-12-25)
+
+- A new client no longer goes to every computer at once. Three workstations get it first, the other workstations a day after those three work, servers a day later, and domain controllers one at a time. There is nothing to set up.
+- If a computer goes back to its old client, or several do not check in again after the update, no other computer gets it. A line above the list in Devices says which computer it was, and the alert A client update is rolled back covers both.
+- The alert now also works when the new client never reached the server at all. It missed that before.
+- Update client under Actions still updates the selected computers right away. This version has a new client.
+
 ## 1.1.571 (2026-12-25)
 
 - The client has its own version number now, which changes only when the client does. Most updates no longer install anything on your computers. This one does, once.

@@ -44,7 +44,7 @@ public static class AlertEvents
         new("dev.updates", "Devices", "A computer is missing updates", ["computers"], Device, "info", Per: "computer"),
         new("dev.admins", "Devices", "Local administrators change on a computer", [], Device, "warning", NotYet: $"Needs the last list kept to compare with. {Later}"),
         new("dev.new", "Devices", "A new computer connects", [], Device, "info", Per: "computer"),
-        new("dev.rollback", "Devices", "A client update is rolled back", [], Device, "critical", Note: "The new client did not check in with the server, so the computer went back to the client before it.", Per: "computer"),
+        new("dev.rollback", "Devices", "A client update is rolled back", [], Device, "critical", Note: "The new client did not check in with the server, so the computer went back to the client before it. Also when several computers do not check in again after a client update.", Per: "computer"),
         new("dev.uninstall", "Devices", "The client is uninstalled or removed", [], ["by", "hour", "day"], "warning", Per: "all"),
         new(Watching.Event, "Devices", "A watched program is seen", ["computers"], ["program", "seen", "computer", "account", "hour", "day"], "critical",
             Note: "From the client on each computer: a program on the watch list (Devices, Watched programs) starts, is installed, or its file arrives. An alert that names a program takes the place of the one for any program.", Per: "computer"),
@@ -870,7 +870,8 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
             "ad.workflow.run" or "ad.offboard.stage" when e.Result is "failed" or "warning" =>
                 Fact("rl.flow", $"{e.Title} stopped at a failed step", e.Detail ?? by, After(@" for (\S+)$"), After(@" for (.+)$")),
             "client.join" => Fact("dev.new", e.Title, e.From is { } ip ? $"From {ip}." : "", computer: After(@"^(\S+) connected")),
-            "client.rollback" => Fact("dev.rollback", e.Title, "The new client did not check in with the server.", computer: After(@" on (\S+) rolled back")),
+            "client.rollback" => Fact("dev.rollback", e.Title, $"The new client did not check in with the server. {e.Detail}".TrimEnd(), computer: After(@" on (\S+) rolled back")),
+            "client.stopped" => Fact("dev.rollback", e.Title, e.Detail ?? ""),
             "client.uninstall" or "client.remove" => Fact("dev.uninstall", e.Title, by),
             "network.new" => Fact("net.new", e.Title, e.Detail ?? "", computer: After(@"^(.+?) \(")),
             "gpo.change" or "gpo.new" or "gpo.delete" or "gpo.link" or "gpo.rename" or "gpo.restore" or "gpo.block" or "gpo.apply" or "gpo.wmifilter" when e.Result != "failed" => Fact("ad.gpo", e.Title, by),

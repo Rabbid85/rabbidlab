@@ -181,7 +181,7 @@ public sealed partial class DeviceActivity
     public static bool RolledBack(string? before, string? now) => Version.TryParse(before, out var was) && Version.TryParse(now, out var has) && has < was;
 
     /// <summary>A check-in from a computer in Devices: logs back online (after longer than a restart or update takes) and a client version change. seen: last heard from. stopped: the client had said it was stopping.</summary>
-    public void CheckedIn(Client c, string? versionBefore, DateTime seen, bool stopped)
+    public void CheckedIn(Client c, string? versionBefore, DateTime seen, bool stopped, string? wentBack = null)
     {
         var gone = c.LastSeen - seen;
         if (gone >= Clients.Online)
@@ -189,9 +189,9 @@ public sealed partial class DeviceActivity
             Note(c.Id, Link, "Went offline", stopped ? "Its client stopped." : "It stopped checking in.", bad: true, at: seen);
             Note(c.Id, Link, "Back online", $"Offline for {Span(gone)}.");
         }
-        if (RolledBack(versionBefore, c.Version))
+        if (wentBack is not null)
         {
-            Note(c.Id, Update, "Client rolled back", $"From {versionBefore} to {c.Version}.", Automatic, bad: true);
+            Note(c.Id, Update, "Client rolled back", $"From {wentBack} to {c.Version}.", Automatic, bad: true);
         }
         else if (versionBefore is { Length: > 0 } && c.Version is { Length: > 0 } && versionBefore != c.Version)
         {

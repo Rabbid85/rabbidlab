@@ -513,6 +513,10 @@ public static class DevicesApi
             {
                 steps.Add(step);
             }
+            if (form.Kind == DeviceJobs.Client)
+            {
+                context.RequestServices.GetRequiredService<ClientRollout>().Ask(on);
+            }
             var job = jobs.Add(ActivityLog.Who(context), form.Kind!, title, steps, on, now ? Soon : Life, typed ? null : form.Script);
             var computers = Workflows.Computers(on);
             log.Record(context, "clients", "job.run", form.Kind switch

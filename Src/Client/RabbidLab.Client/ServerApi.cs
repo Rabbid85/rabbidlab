@@ -170,6 +170,9 @@ internal sealed class CheckInRequest
     /// <summary>Whether this computer is a laptop or a tablet: it goes in Laptops by itself.</summary>
     [DataMember(Name = "laptop")] public bool Laptop { get; set; }
 
+    /// <summary>The version this computer went back from, until a newer one works (Rollback).</summary>
+    [DataMember(Name = "failed", EmitDefaultValue = false)] public string? Failed { get; set; }
+
     /// <summary>Whether this computer's network is blocked now (NetBlock), since when and why, as it has them.</summary>
     [DataMember(Name = "blocked")] public bool Blocked { get; set; }
     [DataMember(Name = "blockedSince", EmitDefaultValue = false)] public string? BlockedSince { get; set; }

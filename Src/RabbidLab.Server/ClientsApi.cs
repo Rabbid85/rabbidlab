@@ -60,7 +60,7 @@ public static class ClientsApi
             return Results.Ok(new { modulus, exponent, tls, sig = identity.Sign(nonce, tls) });
         });
 
-        app.MapPost("/api/clients/checkin", (CheckInForm form, HttpContext context, Clients clients, ActivityLog log, Workflows workflows, ServerIdentity identity, SettingsStore settings, HelpRequests help, Inventories inventories, DeviceActivity activity, Watching watching, DevicePolicies policies, IConfiguration config) =>
+        app.MapPost("/api/clients/checkin", (CheckInForm form, HttpContext context, Clients clients, ActivityLog log, Workflows workflows, ServerIdentity identity, SettingsStore settings, HelpRequests help, Inventories inventories, DeviceActivity activity, Watching watching, DevicePolicies policies, IConfiguration config, ClientRollout rollout) =>
         {
             // Away until now: its client had stopped, or it hadn't checked in for a while.
             var before = Credentials(context) is (var asking, _) && clients.Find(asking) is { Approved: not null } known
@@ -77,7 +77,7 @@ public static class ClientsApi
                 }
                 var (m, e) = identity.Public();
                 var last = policies.For(leaving);
-                return Results.Ok(new { approved = false, version = Product.ClientVersion, uninstall = true, code = leaving.CodeCheck, unlockAfterDays = last.Unlock, identity = new { modulus = m, exponent = e },
+                return Results.Ok(new { approved = false, version = form.Version, uninstall = true, code = leaving.CodeCheck, unlockAfterDays = last.Unlock, identity = new { modulus = m, exponent = e },
                     tls = ClientFiles.KeyFingerprint(config), lab = Lab(settings.Current), help = help.ForClient(last) });
             }
             if (Credentials(context) is not (var id, var secret)
@@ -105,11 +105,20 @@ public static class ClientsApi
             }
             if (before is { } was)
             {
-                activity.CheckedIn(c, was.Version, was.Seen, was.Stopped);
-                if (DeviceActivity.RolledBack(was.Version, c.Version))
+                // The new client may never have checked in, and then only the client itself knows it went back.
+                var back = clients.WentBack(c.Id, form.Failed) ? form.Failed : DeviceActivity.RolledBack(was.Version, c.Version) ? was.Version : null;
+                activity.CheckedIn(c, was.Version, was.Seen, was.Stopped, back);
+                if (back is not null)
                 {
-                    log.Record($"The client on {c.Computer}", ActivityLog.Address(context), "clients", "client.rollback", $"Client on {c.Computer} rolled back from {was.Version} to {c.Version}", "warn");
+                    log.Record($"The client on {c.Computer}", ActivityLog.Address(context), "clients", "client.rollback", $"Client on {c.Computer} rolled back from {back} to {c.Version}", "warn",
+                        back == Product.ClientVersion ? $"No other computer gets client {back}. The next version is installed as usual." : null);
                 }
+            }
+            var version = rollout.VersionFor(clients.Find(c.Id) ?? c, form.Failed, out var missing);
+            if (missing is { } lost)
+            {
+                log.Record(Product.Title, null, "clients", "client.stopped", $"Client {Product.ClientVersion} stopped after {lost} computers did not check in again", "warn",
+                    "They were given it more than an hour ago. No other computer gets it until they check in.");
             }
             // Errors its client ran into since its last check-in that got through.
             if (form.Problems is { Count: > 0 } problems && c.Approved is not null)
@@ -135,7 +144,7 @@ public static class ClientsApi
             {
                 approved = c.Approved is not null,
                 rejected = c.Rejected is not null, // it was turned away: its client stops asking, and looks again once a day in case it is allowed after all
-                version = Product.ClientVersion,
+                version, // the newest client when it is this computer's turn, or else the one it has (ClientRollout.cs)
                 removalUntil = clients.RemovalUntil(c)?.ToString("o"),
                 uninstall = clients.TakeUninstall(c.Id),
                 code = c.CodeCheck,
@@ -255,8 +264,14 @@ public static class ClientsApi
         });
 
         // Computers that wait to be let in, and the ones turned away, are only for people who may see new computers. A computer in a group where their roles have no level is not listed at all.
-        app.MapGet("/api/clients", (HttpContext context, Clients clients, Inventories inventories, DeviceGroups groups, DevicePolicies policies) =>
-            Access.Can(context, Permissions.SeatsView) ? Results.Ok(clients.All().Where(c => DeviceGroups.Can(context, c.Approved is not null ? Permissions.SeatsView : Permissions.SeatsNew, c)).Select(c => new
+        app.MapGet("/api/clients", (HttpContext context, Clients clients, Inventories inventories, DeviceGroups groups, DevicePolicies policies, ClientRollout rollout) =>
+        {
+            if (!Access.Can(context, Permissions.SeatsView))
+            {
+                return Access.NotAllowed();
+            }
+            var update = rollout.View();
+            return Results.Ok(clients.All().Where(c => DeviceGroups.Can(context, c.Approved is not null ? Permissions.SeatsView : Permissions.SeatsNew, c)).Select(c => new
             {
                 id = c.Id,
                 computer = c.Computer,
@@ -271,7 +286,9 @@ public static class ClientsApi
                 approved = c.Approved,
                 approvedBy = c.ApprovedBy,
                 online = clients.IsOnline(c),
-                behind = Behind(c.Version),
+                behind = Behind(c.Version) && update(c) is not (ClientRollout.Turn or ClientRollout.Updating),
+                update = update(c), // where the newest client is for it (ClientRollout.cs)
+                newest = update(c) is null ? null : Product.ClientVersion,
                 removalUntil = clients.RemovalUntil(c),
                 uninstalling = c.Uninstall,
                 inventory = Summary(inventories.Get(c.Id)),
@@ -289,7 +306,8 @@ public static class ClientsApi
                 canBlock = NetBlocks.Can(c),
                 dc = c.Dc,
                 problems = (c.Problems ?? []).Select(p => new { area = p.Area, message = p.Message, first = p.First, at = p.At, count = p.Count }),
-            })) : Access.NotAllowed());
+            }));
+        });
 
         // The computer's errors were looked at: cleared from its list, for whoever may act on computers.
         app.MapPost("/api/clients/{id}/problems/clear", (string id, HttpContext context, Clients clients, ActivityLog log) =>
@@ -829,7 +847,7 @@ public sealed record VouchForm(string? Nonce);
 
 /// <summary>A check-in: computer, OS, version, user, and current drives (every 5 minutes, so disk alerts don't wait for the daily inventory).</summary>
 public sealed record CheckInForm(string? Computer, string? Os, string? Version, string? User, string? Code = null, string? CodeUsed = null, List<ProblemForm>? Problems = null, List<DeviceDisk>? Disks = null,
-    bool? Blocked = null, string? BlockedSince = null, string? BlockedWhy = null, string? Opened = null, string? OpenedAt = null, bool? Dc = null, bool? Laptop = null);
+    bool? Blocked = null, string? BlockedSince = null, string? BlockedWhy = null, string? Opened = null, string? OpenedAt = null, bool? Dc = null, bool? Laptop = null, string? Failed = null);
 
 public sealed record ClientSettingsForm(bool? Approve = null);
 

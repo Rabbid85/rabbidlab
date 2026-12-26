@@ -185,6 +185,45 @@ public sealed class DeviceActivityTests : IDisposable
     }
 
     [Fact]
+    public async Task A_client_that_went_back_before_the_new_one_ever_checked_in_says_so_once()
+    {
+        var admin = await app.SignedIn();
+        var (id, client) = await Computer(version: "1.0.0");
+        (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
+        for (var i = 0; i < 2; i++)
+        {
+            var said = await client.PostAsJsonAsync("/api/clients/checkin", new { computer = "SHOP-PC", os = "Windows 11 Pro", version = "1.0.0", failed = Product.ClientVersion });
+            Assert.Equal("1.0.0", (await Json(said)).GetProperty("version").GetString());
+        }
+        var row = (await admin.GetFromJsonAsync<JsonElement>("/api/clients")).EnumerateArray().Single(c => c.GetProperty("id").GetString() == id);
+
+        Assert.Equal($"From {Product.ClientVersion} to 1.0.0.", Assert.Single(await Activity(admin, id), e => Title(e) == "Client rolled back").GetProperty("detail").GetString());
+        var entry = Assert.Single(app.Services.GetRequiredService<ActivityLog>().Recent(50), e => e.Action == "client.rollback");
+        Assert.Equal(("dev.rollback", "SHOP-PC"), (EventAlerts.FromActivity(entry)?.Event, EventAlerts.FromActivity(entry)?.Computer));
+        Assert.Equal(("back", true), (row.GetProperty("update").GetString(), row.GetProperty("behind").GetBoolean()));
+    }
+
+    [Fact]
+    public async Task Computers_that_do_not_return_from_an_update_are_logged_once_and_send_an_alert()
+    {
+        var admin = await app.SignedIn();
+        var pcs = new List<HttpClient>();
+        foreach (var name in new[] { "SHOP-PC1", "SHOP-PC2", "SHOP-PC3", "SHOP-PC4" })
+        {
+            var (id, client) = await Computer(name, "1.0.0");
+            (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
+            pcs.Add(client);
+        }
+        async Task<string?> Told(int pc) => (await Json(await pcs[pc].PostAsJsonAsync("/api/clients/checkin", new { os = "Windows 11 Pro", version = "1.0.0" }))).GetProperty("version").GetString();
+        Assert.Equal([Product.ClientVersion, Product.ClientVersion], [await Told(0), await Told(1)]);
+        app.Clock.Advance(ClientRollout.Late);
+        Assert.Equal(["1.0.0", "1.0.0"], [await Told(2), await Told(3)]);
+
+        var entry = Assert.Single(app.Services.GetRequiredService<ActivityLog>().Recent(50), e => e.Action == "client.stopped");
+        Assert.Equal("dev.rollback", EventAlerts.FromActivity(entry)?.Event);
+    }
+
+    [Fact]
     public async Task Computers_are_told_the_version_of_the_client_and_not_of_the_server()
     {
         var admin = await app.SignedIn();

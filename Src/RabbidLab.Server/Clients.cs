@@ -47,6 +47,9 @@ public sealed class Client
     /// <summary>Errors its client ran into, newest first; the same one again counts up. Cleared from Devices.</summary>
     public List<ClientProblem>? Problems { get; set; }
 
+    /// <summary>The client version it went back from after an update, or null.</summary>
+    public string? WentBack { get; set; }
+
     /// <summary>The group someone put it in, with who, when and why. Null while it is in the group it gets by itself (DeviceGroups.cs).</summary>
     public string? Group { get; set; }
     public string? GroupBy { get; set; }
@@ -415,6 +418,23 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
                 Save(f);
             }
             return c;
+        }
+    }
+
+    /// <summary>The version a computer went back from, as its client says at every check-in. True the first time it says it.</summary>
+    public bool WentBack(string id, string? version)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            var said = Cut(version);
+            if (f.Clients.FirstOrDefault(x => x.Id == id) is not { } c || c.WentBack == said)
+            {
+                return false;
+            }
+            c.WentBack = said;
+            Save(f);
+            return said is not null;
         }
     }
 

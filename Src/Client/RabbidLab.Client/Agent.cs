@@ -85,6 +85,7 @@ internal sealed class Agent
                     Disks = Inventory.Drives(),
                     Dc = Machine.DomainController,
                     Laptop = Machine.Laptop,
+                    Failed = Rollback.Failed,
                     Blocked = NetBlock.Blocked, BlockedSince = NetBlock.Since?.ToString("o", System.Globalization.CultureInfo.InvariantCulture), BlockedWhy = NetBlock.Why,
                     Opened = NetBlock.Opened?.How, OpenedAt = NetBlock.Opened?.At,
                 },
