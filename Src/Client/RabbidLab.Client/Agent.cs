@@ -47,7 +47,7 @@ internal sealed class Agent
                 try
                 {
                     (code, made) = await api.Post<JoinAnswer>("api/clients/join",
-                        new JoinRequest { Computer = Machine.Name, Os = Machine.Os, Version = Version, Proof = JoinProof.Make() }, null, stop).ConfigureAwait(false);
+                        new JoinRequest { Computer = Machine.Name, Os = Machine.Os, Version = Version, Proof = JoinProof.Make(), Ticket = InstallTicket.Read() }, null, stop).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -72,6 +72,7 @@ internal sealed class Agent
                     return Unreachable(status, held, $"The server returned an error (HTTP {(int) code}).");
                 }
                 me = Identity.Save(made.Id, made.Secret, settings.Server);
+                InstallTicket.Forget();
                 status.Id = me.Id;
             }
             joined = held = true;

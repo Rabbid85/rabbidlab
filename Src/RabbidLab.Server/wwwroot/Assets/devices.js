@@ -111,7 +111,7 @@
   // An install step is named by its package on the Software page (installs.js keeps those).
   const appName = (id) => D.apps?.().find((a) => a.id === id)?.name;
   const stepText = (s) => (s.kind === 'script' ? `Run script: ${scriptOf(s.script) ? R.scriptOpts.title(scriptOf(s.script), R.scriptOpts.start(scriptOf(s.script), s.set ?? null)) : '(deleted script)'}`
-    : s.kind === 'install' ? `Install ${appName(s.app) || '(deleted app)'}` : ACTIONS.find((a) => a[0] === s.kind)?.[1] || s.kind);
+    : s.kind === 'install' ? `Install ${appName(s.app) || '(deleted app)'}` : s.kind === 'job' ? `Run the job ${s.jobName || '(deleted job)'}` : ACTIONS.find((a) => a[0] === s.kind)?.[1] || s.kind);
   const ms = (iso) => (iso ? new Date(iso).getTime() : 0);
 
   let scriptsG = null;
@@ -1109,12 +1109,15 @@
       + `<div class="dw-bar">${R.editButton('data-fl-edit')}${qa('data-fl-toggle', 'power', w.on ? 'Disable' : 'Enable')}${w.unpublished ? '' : qa('data-fl-run', 'right', 'Run now')}${qa('data-fl-del', 'trash', 'Delete')}</div>`
       + draft
       + section(w.draft ? 'Published steps' : 'Steps', lines(w))
-      + section('Last run', w.lastRun ? facts([['When', when(w.lastRun)]]) + (w.lastJob ? `<div class="seat-acts"><button type="button" class="small" data-job-open="${esc(w.lastJob)}">${svg('history')}Open job</button></div>` : '') : none('Not run yet.'))
+      + section('Last run', w.lastRun ? facts([['When', when(w.lastRun)]]) + (w.lastJob ? `<div class="seat-acts"><button type="button" class="small" data-job-open="${esc(w.lastJob)}">${svg('history')}Open job</button></div>` : w.lastJobRun ? '<p class="dw-how"><a href="#jobs/history">See it under Run history</a></p>' : '') : none('Not run yet.'))
       + section('Modified', facts([['When', when(w.changed)], w.by && ['By', w.by]]));
     panel.open('devices', `flow:${w.id}`);
     mark();
   };
   let flow = null; // the one being made or changed
+  let libraryJobs = []; // the jobs a workflow can run, for whoever manages jobs: the ones that do not run a workflow themselves
+  const loadJobs = async () => { libraryJobs = has('jobs.manage') ? (await get('/api/jobs')).jobs.filter((j) => j.canChange && !j.steps.some((s) => s.kind === 'workflow')) : []; };
+  const erasing = (steps) => steps.map((s) => s.kind === 'job' && libraryJobs.find((j) => j.id === s.job)).find((j) => j && j.steps.some((s) => s.kind === 'reimage'));
   $('fl-when').innerHTML = WHEN.map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join('');
   $('fl-if').innerHTML = IF.map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join('');
   $('fl-hour').innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${String(h).padStart(2, '0')}">${esc(new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' }))}</option>`).join('');
@@ -1144,11 +1147,16 @@
     const acts = has('seats.actions') ? `<optgroup label="Actions">${ACTIONS.map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join('')}</optgroup>` : '';
     const installs = has('seats.installs') && D.apps?.().length ? `<optgroup label="Install software">${[...D.apps()].sort((a, b) => a.name.localeCompare(b.name))
       .map((a) => `<option value="install:${esc(a.id)}">${esc(a.name)}</option>`).join('')}</optgroup>` : '';
-    $('fl-add').innerHTML = `<option value="" selected>Add a step…</option>${run1}${installs}${acts}`;
+    const runJob = libraryJobs.length ? `<optgroup label="Run a job">${libraryJobs.map((j) => `<option value="job:${esc(j.id)}">${esc(j.name)}</option>`).join('')}</optgroup>` : '';
+    $('fl-add').innerHTML = `<option value="" selected>Add a step…</option>${run1}${installs}${acts}${runJob}`;
+    const erases = erasing(flow.steps);
+    $('fl-note').hidden = !flow.steps.some((s) => s.kind === 'job');
+    $('fl-note').textContent = erases ? `${erases.name} erases the computers this workflow runs on. It can start when a computer is approved, or on a schedule for computers chosen by name or Windows edition.`
+      : 'A job’s steps run on the computers this workflow runs on. The job’s own computers and schedule are not used.';
   };
   const openFlowEdit = async (w) => {
     try {
-      await Promise.all([loadScripts(), D.loadApps?.()?.catch(() => {})]);
+      await Promise.all([loadScripts(), loadJobs(), D.loadApps?.()?.catch(() => {})]);
     } catch (e) {
       oops(e);
       return;
@@ -1183,7 +1191,8 @@
   $('fl-add').addEventListener('change', () => {
     const v = $('fl-add').value;
     if (!v) return;
-    flow.steps.push(v.startsWith('script:') ? { kind: 'script', script: v.slice(7), set: R.scriptOpts.start(scriptOf(v.slice(7))) } : v.startsWith('install:') ? { kind: 'install', app: v.slice(8) } : { kind: v });
+    flow.steps.push(v.startsWith('script:') ? { kind: 'script', script: v.slice(7), set: R.scriptOpts.start(scriptOf(v.slice(7))) } : v.startsWith('install:') ? { kind: 'install', app: v.slice(8) }
+      : v.startsWith('job:') ? { kind: 'job', job: v.slice(4), jobName: libraryJobs.find((j) => j.id === v.slice(4))?.name } : { kind: v });
     drawFlow();
   });
   $('fl-steps').addEventListener('click', (e) => {
@@ -1220,18 +1229,41 @@
     }
     R.doing(button);
   };
-  $('fl-save').addEventListener('click', () => saveFlow(true));
+  // Publishing one that reimages says so first: from then on it erases by itself.
+  const askPublish = (name, on, erases, go) => (erases && on
+    ? sure(`Publish ${name}?`, 'It reimages the computers it runs on. Their disks are erased each time it starts.', 'Publish', go) : go());
+  $('fl-save').addEventListener('click', () => askPublish($('fl-name').value.trim() || 'this workflow', $('fl-on').checked, !!erasing(flow.steps), () => saveFlow(true)));
   $('fl-draft').addEventListener('click', () => saveFlow(false));
   // From the side panel: the draft, or a workflow never published, goes live as it was saved.
   const publishFlow = async (w) => {
     const d = w.draft || w;
     const form = { id: w.id, name: d.name, on: w.on, when: d.when, days: d.days, time: d.time, below: d.below, if: d.if, ifText: d.ifText, steps: d.steps, publish: true };
-    await confirmed(() => send('/api/devices/workflows', form));
-    await readFlows();
-    toast('Workflow published.', `${d.name}: computers run it from its next trigger.`);
-    const now = flows.find((x) => x.id === w.id);
-    if (now) openFlow(now);
+    askPublish(d.name, w.on, d.reimages, async () => {
+      try {
+        await confirmed(() => send('/api/devices/workflows', form));
+        await readFlows();
+        toast('Workflow published.', `${d.name}: computers run it from its next trigger.`);
+        const now = flows.find((x) => x.id === w.id);
+        if (now) openFlow(now);
+      } catch (e) {
+        oops(e);
+      }
+    });
   };
+  // Runs it now. One that reimages more than a few computers comes back with how many, to be typed.
+  const runFlow = (w, erased = 0) => sure(`Run ${w.name} now?`, `Runs on all approved computers in scope. ${w.reimages ? `${erased ? `${erased} computers are` : 'They are'} reimaged, and their disks erased. ` : ''}Offline computers run it when back online, within a day.`, 'Run now', async () => {
+    try {
+      const made = await confirmed(() => send(`/api/devices/workflows/${w.id}/run`, { count: erased || null }));
+      toast('Workflow started.', `On ${many(made.computers)}. View progress under Run history.`);
+      await readFlows();
+      const now = flows.find((x) => x.id === w.id);
+      if (now?.lastJob) openJob(now.lastJob);
+      else if (now) openFlow(now);
+    } catch (err) {
+      if (err.answer?.count) runFlow(w, err.answer.count);
+      else oops(err);
+    }
+  }, { type: erased ? String(erased) : '' });
 
   // --- Clicks: the three lists, New, and the side panel -------------------------------------------------------
   const mark = () => document.querySelectorAll('#page-seats [data-row], #dv-scripts [data-row], #dv-jobs [data-row], #dv-workflows [data-row]').forEach((el) => el.classList.toggle('dw-on', panel.shows('devices', el.dataset.row)));
@@ -1341,23 +1373,17 @@
       }
       else if (on('data-fl-toggle')) {
         const w = shown;
-        await confirmed(() => send(`/api/devices/workflows/${w.id}/on`, { on: !w.on }));
-        await readFlows();
-        const now = flows.find((x) => x.id === w.id);
-        if (now) openFlow(now);
-        toast(w.on ? 'Workflow disabled.' : 'Workflow enabled.', w.name);
+        const turn = async () => {
+          await confirmed(() => send(`/api/devices/workflows/${w.id}/on`, { on: !w.on }));
+          await readFlows();
+          const now = flows.find((x) => x.id === w.id);
+          if (now) openFlow(now);
+          toast(w.on ? 'Workflow disabled.' : 'Workflow enabled.', w.name);
+        };
+        if (w.on || !w.reimages) await turn();
+        else sure(`Enable ${w.name}?`, 'It reimages the computers it runs on. Their disks are erased each time it starts.', 'Enable', () => turn().catch(oops));
       } else if (on('data-fl-run')) {
-        const w = shown;
-        sure(`Run ${w.name} now?`, 'Runs on all approved computers in scope. Offline computers run it when back online, within a day.', 'Run now', async () => {
-          try {
-            const made = await confirmed(() => send(`/api/devices/workflows/${w.id}/run`));
-            toast('Workflow started.', `On ${many(made.computers)}. View progress under Run history.`);
-            await readFlows();
-            openJob(made.id);
-          } catch (err) {
-            oops(err);
-          }
-        });
+        runFlow(shown);
       } else if (on('data-fl-del')) {
         const w = shown;
         sure(`Delete ${w.name}?`, 'The workflow no longer runs. What it ran stays under Run history.', 'Delete', async () => {

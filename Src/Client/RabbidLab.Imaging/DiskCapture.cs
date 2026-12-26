@@ -178,6 +178,7 @@ internal sealed class DiskCapture : IDisposable
         {
             Tool("reg.exe", $@"delete ""{hive}\Rabbid Lab\Client"" /v {value} /f", _ => { });
         }
+        Tool("reg.exe", $@"delete ""{hive}\Rabbid Lab\Client\Install"" /f", _ => { });
         Tool("reg.exe", $"unload {hive}", _ => { });
     }
 

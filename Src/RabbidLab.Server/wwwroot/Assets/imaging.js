@@ -1,6 +1,7 @@
 // Imaging (#imaging): setups made of blocks of steps that setups share, run on computers that have Windows and the Rabbid Lab client (Imaging.cs, ImagingApi.cs). The list, a setup's
-// side panel, Run on computers, and a setup's own page (#imaging/new, #imaging/<id>) on the job page's frame (jobs.css): General, then its blocks, each with its steps and settings,
-// and at the side a computer set up with it, step by step. A setup's steps are job steps; changing a block changes every setup with it. New computers and Boot media are bootmedia.js, Images is images.js.
+// side panel, Run on computers, and a setup's own page (#imaging/new, #imaging/<id>) on the job page's frame (jobs.css): General, the image it installs, then its blocks, each with its steps and
+// settings, and at the side a computer set up with it, step by step. A setup's steps are job steps; changing a block changes every setup with it. New computers and Boot media are bootmedia.js,
+// Images is images.js, and Reimage computers (#imaging/reimage) is a job, made in jobs.js.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge, BRAKE } = R;
@@ -30,6 +31,7 @@
   const loadCatalog = async () => { catalog = await get('/api/jobs/catalog'); };
   const blockOf = (id) => data?.blocks.find((b) => b.id === id);
   const setupOf = (id) => data?.setups.find((s) => s.id === id);
+  const imageOf = (s) => data?.images.find((i) => i.id === s.image);
   const pastWords = (iso) => (iso ? R.when(iso) : '');
 
   // --- Steps: kept as job steps; on the page, installs one after another are one row of packages ---
@@ -65,6 +67,7 @@
     lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-im-tick-all aria-label="Select all"></label>', cell: tick },
     cols: [
       { key: 'name', label: 'Name', w: 220, fixed: true, get: (s) => s.name, cell: (s) => `<div class="who"><span class="pic">${svg('disk')}</span><b class="ell">${esc(s.name)}</b></div>` },
+      { key: 'image', label: 'Image', w: 180, on: true, get: (s) => imageOf(s)?.name || 'None', cell: (s) => `<span class="ell${imageOf(s) ? '' : ' muted'}">${esc(imageOf(s)?.name || 'None')}</span>` },
       { key: 'blocks', label: 'Blocks', w: 320, on: true, get: blocksWords, cell: (s) => `<span class="ell">${esc(blocksWords(s))}</span>` },
       { key: 'steps', label: 'Steps', w: 90, on: true, get: (s) => s.steps },
       { key: 'last', label: 'Last run', w: 200, on: true, get: (s) => (s.last ? new Date(s.last.started).getTime() : 0), text: lastWords,
@@ -133,8 +136,8 @@
     const steps = s.blocks.flatMap((id) => blockOf(id)?.steps || []);
     const run = s.going || s.last;
     panel.body.innerHTML = head('disk', s.name, s.about || `${count(s.blocks.length, 'block')}, ${count(steps.length, 'step')}`)
-      + (may() ? `<div class="dw-bar">${R.editButton('data-im-edit', '')}${qa('data-im-run', 'play', 'Run on computers…')}${qa('data-im-del', 'trash', 'Delete')}</div>` : '')
-      + strip([['Blocks', esc(String(s.blocks.length))], ['Steps', esc(String(steps.length))], ['Last run', run ? badge(...(s.going ? ['Running', 'warn'] : s.last.state === 'failed' ? ['Failed', 'bad'] : ['Done', 'ok'])) : esc('Never')]])
+      + (may() ? `<div class="dw-bar">${R.editButton('data-im-edit', '')}${qa('data-im-re', 'disk', 'Reimage computers…')}${qa('data-im-run', 'play', 'Run on computers…')}${qa('data-im-del', 'trash', 'Delete')}</div>` : '')
+      + strip([['Image', esc(imageOf(s)?.name || 'None')], ['Blocks', esc(String(s.blocks.length))], ['Steps', esc(String(steps.length))], ['Last run', run ? badge(...(s.going ? ['Running', 'warn'] : s.last.state === 'failed' ? ['Failed', 'bad'] : ['Done', 'ok'])) : esc('Never')]])
       + section('Blocks', s.blocks.map((id, i) => {
         const b = blockOf(id);
         return `<div class="im-pblock"><p><b>${esc(`${i + 1}. ${b?.name || '(deleted block)'}`)}</b>${b && b.used.length > 1 ? `<small>${esc(`also in ${b.used.filter((n) => n !== s.name).join(', ')}`)}</small>` : ''}</p>`
@@ -142,13 +145,14 @@
       }).join(''))
       + section('Last run', !run ? none('Not run yet.') : `<p class="dw-how">${esc(`${s.going ? 'Started' : s.last.state === 'failed' ? 'Failed' : 'Finished'} ${pastWords(run.started)}, by ${run.by}, on ${count(run.of, 'computer')}.`)}</p>`
         + `${run.problem ? `<p class="dw-how">${esc(run.problem)}</p>` : ''}<p class="dw-how"><a href="#jobs/history">See it under Run history</a></p>`)
-      + `<p class="dw-how">${esc(`Saved by ${s.by || 'someone'} ${pastWords(s.changed)}. It runs on computers that have Windows and the Rabbid Lab client.`)}</p>`;
+      + `<p class="dw-how">${esc(`Saved by ${s.by || 'someone'} ${pastWords(s.changed)}. ${imageOf(s) ? 'A new or reimaged computer gets the image first, then the blocks.' : 'It has no image, so it only runs on computers that have Windows and the Rabbid Lab client.'}`)}</p>`;
     panel.open('setup', s.id);
     document.querySelectorAll('#im-table [data-im-row]').forEach((el) => el.classList.toggle('dw-on', panel.shows('setup', el.dataset.imRow)));
   };
   panel.el.addEventListener('click', (e) => {
     if (!panel.is('setup') || !shown) return;
     if (e.target.closest('[data-im-edit]')) location.hash = `#imaging/${encodeURIComponent(shown.id)}`;
+    else if (e.target.closest('[data-im-re]')) R.jobs.reimage(shown.id);
     else if (e.target.closest('[data-im-run]')) openRun(shown);
     else if (e.target.closest('[data-im-del]')) remove([shown]);
   });
@@ -303,11 +307,13 @@
     const limits = all.map(limitOf);
     const total = limits.reduce((n, m) => n + (m || 0), 0);
     const restarts = all.filter((s) => s.kind === 'restart').length;
-    return `<ol class="im-tl">${steps.map((r) => {
+    const image = imageOf(ed.setup);
+    return `<ol class="im-tl">${image ? `<li><b>${esc(`Install ${image.name}`)}</b><small>new or reimaged</small></li>` : ''}${steps.map((r) => {
       const m = (r.kind === 'install' ? r.picks.map((p) => limitOf({ kind: 'install', pick: p })) : [limitOf(r)]).reduce((n, x) => (x === null || n === null ? null : n + x), 0);
       return `<li><b>${esc(rowName(r))}</b><small>${esc(m === null ? '' : `up to ${minutes(m)}`)}</small></li>`;
     }).join('')}</ol><p class="im-done">${svg('check')}${esc(`Done within ${minutes(total + restarts * 8)} at the most`)}</p>`;
   };
+  const imageWords = () => { const i = imageOf(ed.setup); return i ? `<span class="muted">${esc([i.os, `${(i.size / 1073741824).toFixed(1)} GB`].filter(Boolean).join(', '))}</span>` : ''; };
   const drawEditor = () => {
     $('im-edit').innerHTML = `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-im-leave>${svg('back')}Imaging</button><h1>${esc(ed.was || 'New setup')}</h1></div>`
       + '<div class="jb-ebtns"><button type="button" data-im-leave>Cancel</button><button type="button" class="primary" data-im-save>Save</button></div></header>'
@@ -315,11 +321,13 @@
       + '<div class="jb-epage"><div class="jb-emain">'
       + part(1, 'General', `<div class="jb-name"><input data-im-f="name" value="${esc(ed.setup.name)}" maxlength="80" placeholder="Name" autocomplete="off" spellcheck="false" aria-label="Name">`
         + `<textarea data-im-f="about" rows="2" maxlength="200" placeholder="Description (optional)" aria-label="Description">${esc(ed.setup.about || '')}</textarea></div>`)
-      + part(2, 'Blocks', `<div class="im-blocks">${ed.blocks.map(blockCard).join('') || '<p class="jb-none">No blocks yet. Add a block, at the top right.</p>'}</div>`,
+      + part(2, 'Image', `<div class="im-image"><select data-im-image aria-label="Image">${options([['', 'None'], ...data.images.map((i) => [i.id, i.name])], ed.setup.image || '')}</select>${imageWords()}</div>`,
+        'The Windows a new or reimaged computer gets before the blocks run. Images are captured under Imaging, Images.')
+      + part(3, 'Blocks', `<div class="im-blocks">${ed.blocks.map(blockCard).join('') || '<p class="jb-none">No blocks yet. Add a block, at the top right.</p>'}</div>`,
         'A block is steps that more than one setup can use. Change a block and every setup with it changes. Blocks run in order, top to bottom, and so do their steps.',
         `<span class="jb-addw"><button type="button" class="jb-add" data-im-adding="block">${svg('plus')}Add a block</button>${ed.adding === 'block' ? blockMenu() : ''}</span>`)
       + '</div><aside class="jb-eside"><div class="jb-card"><p class="jb-ch">Timeline</p><div data-im-slot="tl"></div></div>'
-      + '<div class="jb-card"><p class="jb-ch">Requirements</p><p class="im-say">It runs on computers that have Windows and the Rabbid Lab client, as Local System. Installing Windows on a new computer comes with network boot, in a later version.</p></div></aside></div>';
+      + '<div class="jb-card"><p class="jb-ch">Requirements</p><p class="im-say">Run on computers needs Windows and the Rabbid Lab client on them. New computers and Reimage computers need an image here, and the boot media. Steps run as Local System.</p></div></aside></div>';
     $('im-edit').querySelector('[data-im-slot="tl"]').innerHTML = timeline();
   };
   const redraw = () => { const y = window.scrollY; setupOpts.keep(drawEditor); window.scrollTo(0, y); };
@@ -366,6 +374,7 @@
     if (t.dataset.imPick && t.tagName === 'INPUT') { const [b, i] = at(t.dataset.imPick); ed.blocks[b].rows[i].pick = t.value; }
   });
   $('im-edit').addEventListener('change', (e) => {
+    if (ed && e.target.dataset.imImage !== undefined) { ed.setup.image = e.target.value || null; redraw(); return; }
     if (!ed || e.target.tagName !== 'SELECT' || !e.target.dataset.imPick) return;
     const [b, i] = at(e.target.dataset.imPick);
     ed.blocks[b].rows[i].pick = e.target.value;
@@ -376,7 +385,7 @@
 
   const save = async (button) => {
     problem('');
-    const body = { id: ed.setup.id, name: ed.setup.name.trim(), about: ed.setup.about || '', blocks: ed.blocks.map((b) => ({ id: b.id, name: b.name.trim(), steps: stepsOf(b.rows) })) };
+    const body = { id: ed.setup.id, name: ed.setup.name.trim(), about: ed.setup.about || '', image: ed.setup.image, blocks: ed.blocks.map((b) => ({ id: b.id, name: b.name.trim(), steps: stepsOf(b.rows) })) };
     R.doing(button, 'Saving');
     try {
       const r = await R.devices.confirmed(() => send('/api/imaging/setups', body));
@@ -408,7 +417,7 @@
     }
     const s = id === 'new' ? null : setupOf(decodeURIComponent(id));
     if (id !== 'new' && !s) { toast('That setup no longer exists.', '', { tone: 'warn' }); leave(); return; }
-    ed = { setup: { id: s?.id || null, name: s?.name || '', about: s?.about || '' }, was: s?.name || '', adding: null,
+    ed = { setup: { id: s?.id || null, name: s?.name || '', about: s?.about || '', image: s?.image || null }, was: s?.name || '', adding: null,
       blocks: (s?.blocks || []).map((bid) => blockOf(bid)).filter(Boolean).map((b) => ({ id: b.id, name: b.name, rows: rowsOf(b.steps) })) };
     if (panel.is('setup')) panel.close();
     drawEditor();
@@ -430,7 +439,8 @@
   document.addEventListener('rabbidlab:show', (e) => {
     if (e.detail[0] !== 'imaging') return;
     const sub = e.detail[2]?.[0];
-    if (sub && !['computers', 'images', 'boot'].includes(sub)) openEditor(sub);
+    if (sub === 'reimage') ed = null; // jobs.js draws it, over this page
+    else if (sub && !['computers', 'images', 'boot'].includes(sub)) openEditor(sub);
     else showList();
   });
   document.addEventListener('rabbidlab:me', () => { if ((has('jobs.view') || has('jobs.manage')) && !data) load().then(draw).catch(() => {}); });

@@ -97,6 +97,14 @@ public sealed partial class Images(DataFolder folder, TimeProvider clock)
         }
     }
 
+    public WinImage? Find(string? id)
+    {
+        lock (file.Gate)
+        {
+            return file.Read().Images.FirstOrDefault(i => i.Id == id);
+        }
+    }
+
     public IReadOnlyList<ImageCapture> Captures()
     {
         lock (file.Gate)
@@ -360,34 +368,20 @@ public sealed partial class Images(DataFolder folder, TimeProvider clock)
             $ErrorActionPreference = 'Stop'
             $folder = "$env:SystemDrive\RabbidLabCapture"
             function Stop-Here([string]$why) { "$why Nothing was changed."; exit 1 }
-            $os = Get-CimInstance Win32_OperatingSystem
-            if ($os.ProductType -ne 1) { Stop-Here 'This is a server. Images are captured from Windows 10 and Windows 11.' }
-            if (Get-Service 'RabbidLab*', 'Rabbid Lab*' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'Client' }) { Stop-Here 'Rabbid Lab itself runs on this computer.' }
-            if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { Stop-Here 'The boot image is for 64-bit Intel and AMD computers.' }
+            {{BootOnce.Checks("This is a server. Images are captured from Windows 10 and Windows 11.")}}
             $locked = $true
             try { $locked = "$((Get-BitLockerVolume -MountPoint $env:SystemDrive).VolumeStatus)" -ne 'FullyDecrypted' } catch { $locked = "$(manage-bde.exe -status $env:SystemDrive | Out-String)" -notmatch '\s0[.,]0\s?%' }
             if ($locked) { Stop-Here "BitLocker is on for $env:SystemDrive. Turn it off and wait until the drive is decrypted." }
             $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$env:SystemDrive'"
             $needs = ($disk.Size - $disk.FreeSpace) * 0.7 + 3GB
             if ($disk.FreeSpace -lt $needs) { Stop-Here ('The image needs {0:N0} GB free on {1} while it is captured, and {2:N0} GB is free.' -f ($needs / 1GB), $env:SystemDrive, ($disk.FreeSpace / 1GB)) }
-            $sdi = "$env:windir\Boot\DVD\EFI\boot.sdi"
-            if (-not (Test-Path $sdi)) { Stop-Here 'Windows is missing the file boot.sdi.' }
             $changed = $false
             try {
-                New-Item -ItemType Directory -Force $folder | Out-Null
-                icacls.exe $folder /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
-                Add-Type 'using System.Net; public static class RlTrust { public static void Any() { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12; ServicePointManager.ServerCertificateValidationCallback = (a, b, c, d) => true; } }'
-                [RlTrust]::Any() # the file's hash is checked below
-                $got = $false
-                foreach ($server in @({{string.Join(", ", servers.Select(DeviceScripts.Quote))}})) {
-                    try { (New-Object System.Net.WebClient).DownloadFile("$server/api/imaging/start/image/{{ticket}}", "$folder\boot.wim"); $got = $true; break } catch { $why = $_.Exception.Message }
-                }
-                if (-not $got) { throw "The boot image could not be downloaded: $why" }
-                if ((Get-FileHash "$folder\boot.wim" -Algorithm SHA256).Hash -ne '{{hash}}') { throw 'The boot image did not download correctly.' }
-                Copy-Item $sdi "$folder\boot.sdi"
+                {{BootOnce.Download(servers, ticket, hash)}}
                 [IO.File]::WriteAllText("$folder\capture.json", '{"token":"{{token}}"}')
                 'Downloaded the boot image. Running Sysprep.'
                 $changed = $true
+                reagentc.exe /disable | Out-Null # puts the recovery environment on the drive, so the image has it
                 Remove-Item "$env:windir\System32\Sysprep\Panther\setuperr.log" -ErrorAction SilentlyContinue
                 Start-Process "$env:windir\System32\Sysprep\sysprep.exe" -ArgumentList '/generalize /oobe /quit /quiet' -Wait
                 $state = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Setup\State').ImageState
@@ -396,21 +390,7 @@ public sealed partial class Images(DataFolder folder, TimeProvider clock)
                     throw "Sysprep did not finish: $(if ($said) { ($said -replace '^.*?SYSPRP\s*', '') -join ' ' } else { "Windows is in the state $state." })"
                 }
                 'Sysprep finished.'
-                function Invoke-Bcd { $said = & bcdedit.exe @args | Out-String; if ($LASTEXITCODE) { throw "bcdedit: $($said.Trim())" }; $said }
-                function New-Entry { [regex]::Match((Invoke-Bcd @args), '\{[0-9a-fA-F-]{36}\}').Value }
-                $loader = if ((Invoke-Bcd /enum '{current}') -match 'winload\.efi') { 'winload.efi' } else { 'winload.exe' }
-                $ram = New-Entry /create /d 'Rabbid Lab imaging' /device
-                Invoke-Bcd /set $ram ramdisksdidevice "partition=$env:SystemDrive" | Out-Null
-                Invoke-Bcd /set $ram ramdisksdipath '\RabbidLabCapture\boot.sdi' | Out-Null
-                $entry = New-Entry /create /d 'Rabbid Lab imaging' /application osloader
-                foreach ($what in 'device', 'osdevice') { Invoke-Bcd /set $entry $what "ramdisk=[$env:SystemDrive]\RabbidLabCapture\boot.wim,$ram" | Out-Null }
-                Invoke-Bcd /set $entry path "\windows\system32\boot\$loader" | Out-Null
-                Invoke-Bcd /set $entry systemroot '\windows' | Out-Null
-                Invoke-Bcd /set $entry winpe yes | Out-Null
-                Invoke-Bcd /set $entry detecthal yes | Out-Null
-                Invoke-Bcd /bootsequence $entry | Out-Null
-                shutdown.exe /r /t 20 /c 'Rabbid Lab is capturing an image of this computer.' | Out-Null
-                'Restarting into Rabbid Lab imaging.'
+                {{BootOnce.Restart("RabbidLabCapture", "Rabbid Lab is capturing an image of this computer.")}}
                 exit 0
             } catch {
                 Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue

@@ -20,6 +20,9 @@ internal sealed class ThisComputer
     [DataMember(Name = "memory")] public long? Memory { get; set; }
     [DataMember(Name = "via")] public string? Via { get; set; }
 
+    /// <summary>The disks Windows may go on.</summary>
+    [DataMember(Name = "disks")] public List<DiskInfo> Disks { get; set; } = new();
+
     public string Name => string.Join(" ", new[] { Maker, Model }.Where(x => !string.IsNullOrEmpty(x)));
 
     public static ThisComputer Read()
@@ -36,6 +39,7 @@ internal sealed class ThisComputer
         {
             found.Maker = found.Model?.StartsWith(first, StringComparison.OrdinalIgnoreCase) == true ? null : first;
         }
+        found.Disks = Imaging.Disks.All().Where(d => d.Bus is { } bus && InstallPlan.May(bus)).ToList();
         found.ReadMac();
         return found;
     }

@@ -36,24 +36,33 @@ public static class JobsApi
         });
 
         // What the New job page and Software's install page offer this person: the steps their roles allow, how long each may take, the groups, and the computers in them.
-        app.MapGet("/api/jobs/catalog", (HttpContext context, DeviceScripts scripts, Workflows workflows, DeviceApps apps, SoftwareGroups swgroups, DeviceGroups groups, Clients clients, Roles roles) =>
+        app.MapGet("/api/jobs/catalog", (HttpContext context, DeviceScripts scripts, Workflows workflows, DeviceApps apps, SoftwareGroups swgroups, DeviceGroups groups, Clients clients, Roles roles,
+            SetupStore setups, Images images, Jobs jobs, BootMedia media) =>
         {
             if (!Access.Can(context, Permissions.JobsManage))
             {
                 return Access.NotAllowed();
             }
             var computers = clients.All().Where(c => c.Approved is not null && DeviceGroups.Sees(context, c));
+            var blocks = setups.Blocks().ToDictionary(b => b.Id, b => b.Name);
             return Results.Ok(new
             {
                 // The library scripts their roles run (ScriptAccess.cs).
                 scripts = scripts.All().Where(s => roles.ScriptBest(Who.Of(context.User), s) >= ScriptAccess.Run).Select(ScriptRow),
                 topics = BuiltInScripts.Topics,
                 workflows = Access.Can(context, Permissions.Workflows)
-                    ? workflows.All().Where(w => !w.Unpublished).Select(w => new { id = w.Id, name = w.Name, steps = workflows.StepWords(w), minutes = workflows.Steps(w)?.Sum(s => s.Minutes) ?? 0 }) : [],
+                    ? workflows.All().Where(w => !w.Unpublished && w.Steps.All(s => s.Kind != Workflows.RunJob)).Select(w => new { id = w.Id, name = w.Name, steps = workflows.StepWords(w), minutes = workflows.Steps(w)?.Sum(s => s.Minutes) ?? 0 }) : [],
                 apps = Access.Can(context, Permissions.SeatsInstalls)
                     ? apps.All().Select(a => new { id = a.Id, name = a.Name, minutes = DeviceApps.TimeLimitOf(a), type = a.Type, version = a.Version, publisher = a.Publisher }) : [],
                 swgroups = Access.Can(context, Permissions.SeatsInstalls) ? swgroups.All().Select(g => new { id = g.Id, name = g.Name, apps = g.Apps }) : [],
                 actions = Access.Can(context, Permissions.SeatsActions),
+                // Imaging's setups, for a Reimage step: the ones without an image are shown with why they can't be used.
+                setups = Access.Can(context, Permissions.SeatsActions) && Access.Can(context, Permissions.ScriptsRun) ? setups.All().Select(s => new
+                {
+                    id = s.Id, name = s.Name, about = s.About, image = images.Find(s.Image) is { } i ? new { name = i.Name, os = i.Os, size = i.Size } : null,
+                    blocks = s.Blocks.Select(b => blocks.GetValueOrDefault(b)).OfType<string>(), steps = setups.Steps(s).Select(p => new { kind = p.Kind, pick = p.Pick, title = jobs.Title(p) }),
+                }) : [],
+                bootReady = media.Ready(null) is not null,
                 scan = Access.Can(context, Permissions.NetworkScan),
                 // How long each action may run on a computer before it is stopped, in minutes.
                 limits = new
@@ -68,7 +77,7 @@ public static class JobsApi
                     apps = SetupActions.RemoveApps(null).Minutes,
                 },
                 groups = groups.All().Select(g => new { id = g.Id, name = g.Name, parent = g.Parent }),
-                computers = computers.Select(c => new { id = c.Id, computer = c.Computer, chain = groups.Chain(c), online = clients.IsOnline(c), user = c.User }),
+                computers = computers.Select(c => new { id = c.Id, computer = c.Computer, chain = groups.Chain(c), online = clients.IsOnline(c), user = c.User, os = c.Os, never = Installs.Never(c) }),
                 server = Environment.MachineName,
             });
         });
@@ -84,10 +93,14 @@ public static class JobsApi
             {
                 return Forbidden(Above(old));
             }
-            var asked = new Job { Steps = form.Steps ?? [], Group = string.IsNullOrEmpty(form.Group) ? null : form.Group };
+            var asked = new Job { Id = form.Id ?? "", Steps = form.Steps ?? [], Group = string.IsNullOrEmpty(form.Group) ? null : form.Group, Clients = form.Clients };
             if (WhyNot(context, jobs, asked) is { } why)
             {
                 return Forbidden(why);
+            }
+            if (form.On != false && Brake(jobs, asked, form.Count) is { } brake)
+            {
+                return brake;
             }
             var (job, problem) = jobs.Save(form, ActivityLog.Who(context));
             if (job is null)
@@ -105,7 +118,7 @@ public static class JobsApi
             return Results.Ok(new { id = job.Id });
         });
 
-        app.MapPost("/api/jobs/{id}/run", (string id, HttpContext context, Jobs jobs, JobRunner runner, Confirmations confirm) =>
+        app.MapPost("/api/jobs/{id}/run", (string id, JobRunForm? form, HttpContext context, Jobs jobs, JobRunner runner, Confirmations confirm) =>
         {
             if ((Access.RefuseUnless(context, Permissions.JobsManage) ?? confirm.Refuse(context)) is { } refused)
             {
@@ -118,6 +131,10 @@ public static class JobsApi
             if (!MayChange(context, jobs, job))
             {
                 return Forbidden(Above(job));
+            }
+            if (Brake(jobs, job, form?.Count) is { } brake)
+            {
+                return brake;
             }
             var (run, problem) = runner.RunNow(job, ActivityLog.Who(context));
             if (run is null)
@@ -143,6 +160,10 @@ public static class JobsApi
             {
                 return Forbidden(Above(off));
             }
+            if (form.On && jobs.Find(id) is { } erases && Brake(jobs, erases, form.Count) is { } brake)
+            {
+                return brake;
+            }
             if (jobs.TurnOn(id, form.On) is not { } job)
             {
                 return Results.NotFound(new { error = "That job no longer exists." });
@@ -151,11 +172,18 @@ public static class JobsApi
             return Results.Ok();
         });
 
-        app.MapPost("/api/jobs/delete", (JobIdsForm form, HttpContext context, Jobs jobs, JobHistory history, ActivityLog log) =>
+        app.MapPost("/api/jobs/delete", (JobIdsForm form, HttpContext context, Jobs jobs, Workflows workflows, JobHistory history, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.JobsManage) is { } refused)
             {
                 return refused;
+            }
+            foreach (var id in form.Ids ?? [])
+            {
+                if (jobs.Find(id) is { } used && workflows.Including(id) is [var w, ..])
+                {
+                    return Results.BadRequest(new { error = $"The workflow {w.Draft?.Name ?? w.Name} runs the job {used.Name}. Remove that step from the workflow first." });
+                }
             }
             var deleted = 0;
             foreach (var id in (form.Ids ?? []).Distinct())
@@ -183,7 +211,6 @@ public static class JobsApi
         var services = context.RequestServices;
         var jobs = services.GetRequiredService<Jobs>();
         var runner = services.GetRequiredService<JobRunner>();
-        var groups = services.GetRequiredService<DeviceGroups>();
         var (last, going) = services.GetRequiredService<JobHistory>().Latest(job.Id);
         return new
         {
@@ -193,7 +220,9 @@ public static class JobsApi
             on = job.On,
             steps = job.Steps.Select(s => new { kind = s.Kind, pick = s.Pick, scan = s.Scan, set = s.Set, title = jobs.Title(s) }),
             group = job.Group,
-            groupName = job.Group is null ? "All computers" : groups.Find(job.Group)?.Name ?? "(deleted group)",
+            clients = job.Clients,
+            groupName = jobs.Where(job),
+            erases = jobs.Erases(job),
             computers = Jobs.UsesComputers(job) ? jobs.Targets(job).Count : (int?) null,
             when = job.When,
             at = job.At,
@@ -258,19 +287,27 @@ public static class JobsApi
         return run.Clients.Except(run.FailedOn).Count();
     }
 
-    /// <summary>The permissions these steps take when they are done by hand: what Imaging asks of a setup too.</summary>
-    public static List<string> NeedsOf(IEnumerable<JobPart> steps, Workflows workflows) => [.. steps.SelectMany(s => Needs(s, workflows)).Distinct()];
+    // Reimaging more than a few computers takes typing how many, as running anything else on that many does.
+    private static IResult? Brake(Jobs jobs, Job job, int? typed) => jobs.Erases(job) is var on && on > DevicesApi.Brake && typed != on
+        ? Results.BadRequest(new { error = $"This job erases {on} computers. Type {on} to confirm.", count = on }) : null;
 
-    // The permissions a step takes when it is done by hand.
-    private static List<string> Needs(JobPart step, Workflows workflows)
+    /// <summary>The permissions these steps take when they are done by hand: what Imaging asks of a setup too.</summary>
+    public static List<string> NeedsOf(HttpContext context, IEnumerable<JobPart> steps) => [.. steps.SelectMany(s => Needs(context, s)).Distinct()];
+
+    // The permissions a step takes when it is done by hand. Reimaging takes what its setup's steps take too.
+    private static List<string> Needs(HttpContext context, JobPart step)
     {
+        var services = context.RequestServices;
         switch (step.Kind)
         {
             case Jobs.RunScript:
                 return string.IsNullOrEmpty(step.Pick) ? [] : [ScriptAccess.Need(step.Pick)]; // none picked yet: saving it says so
             case Jobs.RunWorkflow:
-                var workflow = workflows.Find(step.Pick);
-                return [Permissions.Workflows, .. workflow is null ? [] : DevicesApi.Needs(workflow.Steps)];
+                var workflow = services.GetRequiredService<Workflows>().Find(step.Pick);
+                return [Permissions.Workflows, .. workflow is null ? [] : DevicesApi.Needs(context, workflow.Steps)];
+            case Jobs.Reimage:
+                var setups = services.GetRequiredService<SetupStore>();
+                return [Permissions.SeatsActions, Permissions.ScriptsRun, .. setups.Find(step.Pick) is { } setup ? NeedsOf(context, setups.Steps(setup)) : []];
             case Jobs.Install or Jobs.InstallGroup:
                 return [Permissions.SeatsInstalls];
             case Jobs.Scan:
@@ -283,21 +320,36 @@ public static class JobsApi
     // Why someone can't make this job, or null when they can: a step their roles don't allow, or computers it runs on where their roles can't do its steps.
     private static string? WhyNot(HttpContext context, Jobs jobs, Job job)
     {
-        var workflows = context.RequestServices.GetRequiredService<Workflows>();
-        var needs = job.Steps.SelectMany(s => Needs(s, workflows)).Distinct().ToList();
+        var needs = NeedsOf(context, job.Steps);
         if (needs.Any(p => !DevicesApi.Allows(context, p)))
         {
             return "You do not have permission to run one of these steps, so you cannot add it to a job.";
         }
-        if (!Jobs.UsesComputers(job))
+        return Jobs.UsesComputers(job) ? WhyNotOn(context, jobs, job, needs) : null;
+    }
+
+    /// <summary>Why someone's roles can't do what these need on every computer a job runs on, or null when they can.</summary>
+    public static string? WhyNotOn(HttpContext context, Jobs jobs, Job job, List<string> needs)
+    {
+        // Scanning the network isn't done on a computer, so a group's level doesn't decide it.
+        var (reached, everywhere) = DevicesApi.Works(context, needs.Where(p => p != Permissions.NetworkScan));
+        if (everywhere)
         {
             return null;
         }
-        // Scanning the network isn't done on a computer, so a group's level doesn't decide it.
-        var (reached, everywhere) = DevicesApi.Works(context, needs.Where(p => p != Permissions.NetworkScan));
-        if (everywhere || jobs.Reaches(job).All(reached.Contains))
+        // A workflow that runs this job runs its steps on the workflow's computers.
+        var all = context.RequestServices.GetRequiredService<DeviceGroups>().All().Select(g => g.Id).ToList();
+        if (job.Id.Length > 0 && context.RequestServices.GetRequiredService<Workflows>().Including(job.Id).FirstOrDefault(w => !(w.Groups ?? all).Where(all.Contains).All(reached.Contains)) is { } above)
+        {
+            return $"The workflow {above.Name} runs this job in groups where your roles cannot run these steps.";
+        }
+        if (jobs.Reaches(job).All(reached.Contains))
         {
             return null;
+        }
+        if (job.Clients is not null)
+        {
+            return "Your roles cannot run these steps on every computer you selected.";
         }
         if (job.Group is null)
         {
@@ -313,6 +365,9 @@ public static class JobsApi
         $"The job {job.Name} does something your roles cannot do, or runs on computers where they cannot. Someone whose roles can may change it, run it or turn it on.";
 }
 
-public sealed record JobOnForm(bool On);
+public sealed record JobOnForm(bool On, int? Count = null);
+
+/// <summary>Count is how many computers it erases, typed, for a job that reimages many.</summary>
+public sealed record JobRunForm(int? Count = null);
 
 public sealed record JobIdsForm(List<string>? Ids);

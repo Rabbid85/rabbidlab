@@ -165,11 +165,11 @@ public sealed class BootMediaTests : IDisposable
 
         // Started again: one row, and the old secret is done.
         await Hello(pc, "ABC1234");
-        Assert.Single((await admin.GetFromJsonAsync<JsonElement>("/api/imaging/new")).EnumerateArray());
+        Assert.Single((await admin.GetFromJsonAsync<JsonElement>("/api/imaging/new")).GetProperty("waiting").EnumerateArray());
         Assert.Equal(HttpStatusCode.NotFound, (await pc.PostAsJsonAsync("/api/imaging/start/still", new { id, secret })).StatusCode);
 
         app.Clock.Advance(TimeSpan.FromMinutes(1));
-        Assert.False((await admin.GetFromJsonAsync<JsonElement>("/api/imaging/new"))[0].GetProperty("here").GetBoolean());
+        Assert.False((await admin.GetFromJsonAsync<JsonElement>("/api/imaging/new")).GetProperty("waiting")[0].GetProperty("here").GetBoolean());
         app.Clock.Advance(TimeSpan.FromHours(1));
         Assert.Empty(app.Services.GetRequiredService<NewComputers>().All());
     }

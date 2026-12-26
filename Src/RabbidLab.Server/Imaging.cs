@@ -13,12 +13,15 @@ public sealed class SetupBlock
     public DateTime Changed { get; set; }
 }
 
-/// <summary>A setup (Imaging): blocks of steps, in order, that set a computer up. Run on computers that have Windows and the Rabbid Lab client.</summary>
+/// <summary>A setup (Imaging): blocks of steps, in order, that set a computer up. With an image it also puts Windows on new computers and on ones that are reimaged; without one it runs on computers that have Windows.</summary>
 public sealed class Setup
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public string? About { get; set; }
+
+    /// <summary>The image it installs (Images), by id.</summary>
+    public string? Image { get; set; }
     public List<string> Blocks { get; set; } = [];
     public string? By { get; set; }
     public DateTime Changed { get; set; }
@@ -34,10 +37,52 @@ public sealed class ImagingFile
 public sealed record ImagingBlockForm(string? Id, string? Name, List<JobPart>? Steps);
 
 /// <summary>A setup as its page sends it, with its blocks. Saving it saves the blocks too.</summary>
-public sealed record ImagingSetupForm(string? Id, string? Name, string? About, List<ImagingBlockForm>? Blocks);
+public sealed record ImagingSetupForm(string? Id, string? Name, string? About, List<ImagingBlockForm>? Blocks, string? Image = null);
 
-/// <summary>Imaging's setups and the blocks they share, kept in imaging.json. Their steps are job steps (Jobs), checked the same way, and a setup runs as a job run (JobRunner.RunSteps).</summary>
-public sealed class Imaging(DataFolder folder, TimeProvider clock, Jobs jobs)
+/// <summary>Imaging's setups and the blocks they share as they are kept, in imaging.json. Changing them is Imaging's; a job that reimages computers reads them here.</summary>
+public sealed class SetupStore(DataFolder folder)
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+
+    internal JsonFile<ImagingFile> File { get; } = folder.Json<ImagingFile>("imaging.json", Json);
+
+    public IReadOnlyList<Setup> All()
+    {
+        lock (File.Gate)
+        {
+            return [.. File.Read().Setups.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)];
+        }
+    }
+
+    public IReadOnlyList<SetupBlock> Blocks()
+    {
+        lock (File.Gate)
+        {
+            return [.. File.Read().Blocks.OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase)];
+        }
+    }
+
+    public Setup? Find(string? id)
+    {
+        lock (File.Gate)
+        {
+            return File.Read().Setups.FirstOrDefault(s => s.Id == id);
+        }
+    }
+
+    /// <summary>A setup's steps, block after block, in order.</summary>
+    public List<JobPart> Steps(Setup setup)
+    {
+        lock (File.Gate)
+        {
+            var blocks = File.Read().Blocks;
+            return [.. setup.Blocks.Select(id => blocks.FirstOrDefault(b => b.Id == id)).OfType<SetupBlock>().SelectMany(b => b.Steps)];
+        }
+    }
+}
+
+/// <summary>Adding, changing and deleting setups and their blocks. Their steps are job steps (Jobs), checked the same way, and a setup runs as a job run (JobRunner.RunSteps).</summary>
+public sealed class Imaging(SetupStore store, TimeProvider clock, Jobs jobs, Images images)
 {
     public const int MaxSetups = 100;
     public const int MaxBlocks = 200;
@@ -50,42 +95,7 @@ public sealed class Imaging(DataFolder folder, TimeProvider clock, Jobs jobs)
     /// <summary>The prefix of a setup's runs in the job history: setup-id.</summary>
     public const string RunPrefix = "setup-";
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<ImagingFile> file = folder.Json<ImagingFile>("imaging.json", Json);
-
-    public IReadOnlyList<Setup> Setups()
-    {
-        lock (file.Gate)
-        {
-            return [.. file.Read().Setups.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)];
-        }
-    }
-
-    public IReadOnlyList<SetupBlock> Blocks()
-    {
-        lock (file.Gate)
-        {
-            return [.. file.Read().Blocks.OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase)];
-        }
-    }
-
-    public Setup? FindSetup(string? id)
-    {
-        lock (file.Gate)
-        {
-            return file.Read().Setups.FirstOrDefault(s => s.Id == id);
-        }
-    }
-
-    /// <summary>A setup's steps, block after block, in order.</summary>
-    public List<JobPart> Steps(Setup setup)
-    {
-        lock (file.Gate)
-        {
-            var blocks = file.Read().Blocks;
-            return [.. setup.Blocks.Select(id => blocks.FirstOrDefault(b => b.Id == id)).OfType<SetupBlock>().SelectMany(b => b.Steps)];
-        }
-    }
+    private readonly JsonFile<ImagingFile> file = store.File;
 
     /// <summary>Every step the form would save, new or changed blocks with the steps the page sent: for checking what someone may save before it is saved.</summary>
     public static List<JobPart> StepsOf(ImagingSetupForm form) => [.. (form.Blocks ?? []).SelectMany(b => b.Steps ?? [])];
@@ -125,6 +135,10 @@ public sealed class Imaging(DataFolder folder, TimeProvider clock, Jobs jobs)
         if (blocks.Sum(b => b.Steps!.Count) > MaxStepsInSetup)
         {
             return (null, $"A setup can have up to {MaxStepsInSetup} steps.");
+        }
+        if (!string.IsNullOrEmpty(form.Image) && images.Find(form.Image) is null)
+        {
+            return (null, "That image no longer exists. Select another one.");
         }
         lock (file.Gate)
         {
@@ -183,7 +197,7 @@ public sealed class Imaging(DataFolder folder, TimeProvider clock, Jobs jobs)
                 f.Setups.Add(setup);
             }
             var about = form.About?.Trim();
-            (setup.Name, setup.About, setup.Blocks, setup.By, setup.Changed) = (name, string.IsNullOrEmpty(about) ? null : about, ids, by, now);
+            (setup.Name, setup.About, setup.Image, setup.Blocks, setup.By, setup.Changed) = (name, string.IsNullOrEmpty(about) ? null : about, string.IsNullOrEmpty(form.Image) ? null : form.Image, ids, by, now);
             file.Save(f);
             return (setup, null);
         }
@@ -211,6 +225,10 @@ public sealed class Imaging(DataFolder folder, TimeProvider clock, Jobs jobs)
             if (!Jobs.RunsOnComputers(step.Kind ?? ""))
             {
                 return "A setup can only have steps that run on computers.";
+            }
+            if (step.Kind == Jobs.Reimage)
+            {
+                return "A setup cannot reimage a computer. Add the Reimage step to a job.";
             }
             if (jobs.StepProblem(step) is { } problem)
             {

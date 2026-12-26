@@ -122,7 +122,7 @@ public sealed class ImagingTests : IDisposable
         Assert.Contains("'7zip.7zip'", texts);
         (await Report(pcA, second)).EnsureSuccessStatusCode();
         Engine.Tick();
-        var (last, going) = app.Services.GetRequiredService<JobHistory>().Latest(Imaging.RunPrefix + front);
+        var (last, going) = app.Services.GetRequiredService<JobHistory>().Latest(Server.Imaging.RunPrefix + front);
         Assert.Null(going);
         Assert.Equal(JobRunner.Done, last!.State);
         Assert.Equal("Set up with Front office", last.Name);

@@ -43,7 +43,7 @@ public sealed class DebloatTests : IDisposable
         {
             Registry.CurrentUser.DeleteSubKeyTree(practice, throwOnMissingSubKey: false);
         }
-        Directory.Delete(folder, recursive: true);
+        try { Directory.Delete(folder, recursive: true); } catch (IOException) { } // the virus scanner can still be reading a script
     }
 
     [Fact]
@@ -189,7 +189,7 @@ public sealed class DebloatTests : IDisposable
         var text = ScriptOptions.TextOf(BuiltInScripts.Find(id)!, extras is null ? null : new() { ["extras"] = [.. extras] });
         var script = (StandIns + text).Replace(@"HKLM:\", $@"HKCU:\{practice}\");
         Assert.DoesNotContain("HKLM", script);
-        var file = Path.Combine(folder, "run.ps1");
+        var file = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".ps1");
         await File.WriteAllTextAsync(file, $"$sense = ${(sense ? "true" : "false")}\r\n{script}");
         using var p = Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{file}\"")
         {

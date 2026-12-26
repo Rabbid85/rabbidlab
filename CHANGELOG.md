@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.577 (2026-12-26)
+
+- Imaging installs Windows now. A new computer started from the boot media waits under New computers until someone approves it and picks its setup. Its disk is erased, and it gets the image, its name, the client and the steps of the setup.
+- Reimage computers, on the side panel of a setup, does the same to computers you already have, now or at a set time. It is a job, user files can be copied to a shared folder first, and servers are never reimaged.
+- Reimage is also a step in New job, a job can run on selected computers as well as on a group, and a workflow can run a job.
+- Try it on a spare computer first: it has not run on a real one yet. The computer is not joined to a domain, and Windows asks for its first account when it starts. Boot media has to be downloaded again. This version has a new client.
+
 ## 1.1.576 (2026-12-26)
 
 - The sign-in page no longer says Welcome back. It does not keep or show the name, user name or picture of the last person who signed in.

@@ -58,6 +58,11 @@ internal sealed class Screen : Form
                 return;
             }
         }
+        // A computer that a job reimages, with its token on its own drive.
+        if (await Task.Run(() => DiskInstall.Find(media)) is { } again && await Install(again))
+        {
+            return;
+        }
         using var link = await Task.Run(() => new Link(media, ThisComputer.Read()));
         while (!stop.IsCancellationRequested)
         {
@@ -67,7 +72,32 @@ internal sealed class Screen : Form
             {
                 return;
             }
-            await Task.Delay(now.Waiting ? 10000 : 4000);
+            if (now.Token is { } token)
+            {
+                if (await Install(new DiskInstall(media, token)))
+                {
+                    return;
+                }
+                link.Again();
+                continue;
+            }
+            await Task.Delay(now.Waiting ? 5000 : 4000);
+        }
+    }
+
+    // Installs Windows. False when it failed with no Windows to go back to: this computer goes back to waiting in Rabbid Lab, which shows why.
+    private async Task<bool> Install(DiskInstall install)
+    {
+        using (install)
+        {
+            var (end, restart) = await Task.Run(() => install.Run(Show, stop.Token));
+            Show(end);
+            await Task.Delay(restart ? 15000 : 30000);
+            if (restart)
+            {
+                await Task.Run(() => DiskCapture.Tool("wpeutil.exe", "reboot", _ => { }));
+            }
+            return restart;
         }
     }
 

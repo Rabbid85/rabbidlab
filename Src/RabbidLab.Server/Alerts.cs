@@ -586,7 +586,7 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
 }
 
 /// <summary>Alerts nothing else raises, checked every 30 seconds: a client that went quiet (and its all-clear), an update that is ready or failed, repeated failed sign-ins for one account.</summary>
-public sealed class AlertWatch(Alerts alerts, Clients clients, DevicePolicies policies, RabbidLab.Updater.UpdateEngine updates, ActivityLog activity, TimeProvider clock, ILogger<AlertWatch> log) : BackgroundService
+public sealed class AlertWatch(Alerts alerts, Clients clients, Installs installs, DevicePolicies policies, RabbidLab.Updater.UpdateEngine updates, ActivityLog activity, TimeProvider clock, ILogger<AlertWatch> log) : BackgroundService
 {
     private readonly Dictionary<string, DateTime> quietSeats = []; // computers told about, by id
     private readonly HashSet<string> held = []; // held for quiet hours, written down once
@@ -653,7 +653,8 @@ public sealed class AlertWatch(Alerts alerts, Clients clients, DevicePolicies po
     private async Task Seats(CancellationToken stop)
     {
         var rule = alerts.Rule("seat.offline");
-        var seats = clients.All().Where(c => c.Approved is not null).ToList();
+        var busy = installs.Busy(); // quiet while Windows is installed on them
+        var seats = clients.All().Where(c => c.Approved is not null && !busy.Contains(c.Id)).ToList();
         foreach (var gone in quietSeats.Keys.Where(id => seats.All(c => c.Id != id)).ToList())
         {
             quietSeats.Remove(gone);

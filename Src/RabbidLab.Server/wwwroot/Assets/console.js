@@ -1,5 +1,10 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.577', [
+    'Imaging installs Windows now. A new computer started from the boot media waits under New computers until someone approves it and picks its setup. Its disk is erased, and it gets the image, its name, the client and the steps of the setup.',
+    'Reimage computers, on the side panel of a setup, does the same to computers you already have, now or at a set time. It is a job, user files can be copied to a shared folder first, and servers are never reimaged.',
+    'Reimage is also a step in New job, a job can run on selected computers as well as on a group, and a workflow can run a job.',
+    'Try it on a spare computer first: it has not run on a real one yet. The computer is not joined to a domain, and Windows asks for its first account when it starts. Boot media has to be downloaded again. This version has a new client.']],
   ['1.1.576', [
     'The sign-in page no longer says Welcome back. It does not keep or show the name, user name or picture of the last person who signed in.',
     'The Light theme can be read again: the sign-in card, the numbers under the banners, New job, and small colored text. The pictures in the banners look the same in every theme.',
@@ -1874,6 +1879,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.577': ['2026-12-26', 'feature', 'Imaging installs Windows', 'reimage.jpg'],
   '1.1.576': ['2026-12-26', 'fix', 'The Light theme can be read again', 'lighttheme.jpg'],
   '1.1.575': ['2026-12-26', 'update', 'A countdown to the next attempt', 'countdown.jpg'],
   '1.1.574': ['2026-12-26', 'fix', 'One row for each computer', 'onerow.jpg'],

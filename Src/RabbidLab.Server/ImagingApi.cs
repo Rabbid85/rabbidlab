@@ -7,13 +7,13 @@ public static class ImagingApi
     public static void MapImagingApi(this WebApplication app)
     {
         // Every setup and block, with each step in words and how long it may run, which setups use each block, and how each setup's last run went.
-        app.MapGet("/api/imaging", (HttpContext context, Imaging imaging, Jobs jobs, JobHistory history, JobRunner runner) =>
+        app.MapGet("/api/imaging", (HttpContext context, SetupStore store, Images images, Jobs jobs, JobHistory history) =>
         {
             if (!Access.Can(context, Permissions.JobsView) && !Access.Can(context, Permissions.JobsManage))
             {
                 return Access.NotAllowed();
             }
-            var setups = imaging.Setups();
+            var setups = store.All();
             return Results.Ok(new
             {
                 canManage = Access.Can(context, Permissions.JobsManage),
@@ -22,11 +22,12 @@ public static class ImagingApi
                     var (last, going) = history.Latest(Imaging.RunPrefix + s.Id);
                     return new
                     {
-                        id = s.Id, name = s.Name, about = s.About, blocks = s.Blocks, by = s.By, changed = s.Changed, steps = imaging.Steps(s).Count,
+                        id = s.Id, name = s.Name, about = s.About, image = s.Image, blocks = s.Blocks, by = s.By, changed = s.Changed, steps = store.Steps(s).Count,
                         last = Brief(last), going = Brief(going),
                     };
                 }),
-                blocks = imaging.Blocks().Select(b => new
+                images = images.All().Select(i => new { id = i.Id, name = i.Name, os = i.Os, size = i.Size }),
+                blocks = store.Blocks().Select(b => new
                 {
                     id = b.Id, name = b.Name, by = b.By, changed = b.Changed,
                     steps = b.Steps.Select(p => new { kind = p.Kind, pick = p.Pick, set = p.Set, title = jobs.Title(p) }),
@@ -36,19 +37,27 @@ public static class ImagingApi
         });
 
         // Adds or changes a setup and its blocks. Changing a block that other setups use changes them too, so it takes the right to do its steps as well.
-        app.MapPost("/api/imaging/setups", (ImagingSetupForm form, HttpContext context, Imaging imaging, Workflows workflows, Confirmations confirm, ActivityLog log) =>
+        app.MapPost("/api/imaging/setups", (ImagingSetupForm form, HttpContext context, Imaging imaging, SetupStore store, Jobs jobs, Confirmations confirm, ActivityLog log) =>
         {
             if ((Access.RefuseUnless(context, Permissions.JobsManage) ?? confirm.Refuse(context)) is { } refused)
             {
                 return refused;
             }
-            if (!string.IsNullOrEmpty(form.Id) && imaging.FindSetup(form.Id) is { } old && Refused(context, imaging.Steps(old), workflows) is { } above)
+            if (!string.IsNullOrEmpty(form.Id) && store.Find(form.Id) is { } old && Refused(context, store.Steps(old)) is { } above)
             {
                 return above;
             }
-            if (Refused(context, Imaging.StepsOf(form), workflows) is { } notAllowed)
+            if (Refused(context, Imaging.StepsOf(form)) is { } notAllowed)
             {
                 return notAllowed;
+            }
+            // A job that reimages with this setup, or with one that shares a block, runs these steps on its own computers.
+            var blocks = (form.Blocks ?? []).Select(b => b.Id).Where(b => !string.IsNullOrEmpty(b)).ToList();
+            var setups = store.All().Where(s => s.Id == form.Id || s.Blocks.Any(blocks.Contains)).Select(s => s.Id).ToList();
+            var needs = JobsApi.NeedsOf(context, Imaging.StepsOf(form));
+            if (jobs.All().FirstOrDefault(j => j.Steps.Any(s => s.Kind == Jobs.Reimage && setups.Contains(s.Pick!)) && JobsApi.WhyNotOn(context, jobs, j, needs) is not null) is { } theirs)
+            {
+                return Results.Json(new { error = $"The job {theirs.Name} reimages computers with this setup, and your roles cannot run these steps on all of them." }, statusCode: StatusCodes.Status403Forbidden);
             }
             var (setup, problem) = imaging.Save(form, ActivityLog.Who(context));
             if (setup is null)
@@ -60,11 +69,19 @@ public static class ImagingApi
             return Results.Ok(new { id = setup.Id });
         });
 
-        app.MapPost("/api/imaging/setups/{id}/delete", (string id, HttpContext context, Imaging imaging, JobHistory history, Confirmations confirm, ActivityLog log) =>
+        app.MapPost("/api/imaging/setups/{id}/delete", (string id, HttpContext context, Imaging imaging, Jobs jobs, Installs installs, JobHistory history, Confirmations confirm, ActivityLog log) =>
         {
             if ((Access.RefuseUnless(context, Permissions.JobsManage) ?? confirm.Refuse(context)) is { } refused)
             {
                 return refused;
+            }
+            if (jobs.All().FirstOrDefault(j => j.Steps.Any(s => s.Kind == Jobs.Reimage && s.Pick == id)) is { } user)
+            {
+                return Results.BadRequest(new { error = $"The job {user.Name} reimages computers with this setup. Change or delete the job first." });
+            }
+            if (installs.All().FirstOrDefault(i => Installs.Going(i) && i.Setup == id) is { } going)
+            {
+                return Results.BadRequest(new { error = $"Windows is being installed on {going.Computer} with this setup. Wait for it to finish." });
             }
             if (imaging.Delete(id) is not { } gone)
             {
@@ -91,18 +108,18 @@ public static class ImagingApi
         });
 
         // Runs a setup on computers, now, as a job run: under Run history, with the steps after a restart waiting for it.
-        app.MapPost("/api/imaging/setups/{id}/run", (string id, SetupRunForm form, HttpContext context, Imaging imaging, Workflows workflows, Clients clients, JobRunner runner, Confirmations confirm) =>
+        app.MapPost("/api/imaging/setups/{id}/run", (string id, SetupRunForm form, HttpContext context, SetupStore store, Clients clients, JobRunner runner, Confirmations confirm) =>
         {
             if ((Access.RefuseUnless(context, Permissions.JobsManage) ?? confirm.Refuse(context)) is { } refused)
             {
                 return refused;
             }
-            if (imaging.FindSetup(id) is not { } setup)
+            if (store.Find(id) is not { } setup)
             {
                 return Results.NotFound(new { error = "That setup no longer exists." });
             }
-            var steps = imaging.Steps(setup);
-            if (Refused(context, steps, workflows) is { } notAllowed)
+            var steps = store.Steps(setup);
+            if (Refused(context, steps) is { } notAllowed)
             {
                 return notAllowed;
             }
@@ -115,7 +132,7 @@ public static class ImagingApi
             {
                 return DeviceGroups.Gone();
             }
-            var needs = JobsApi.NeedsOf(steps, workflows);
+            var needs = JobsApi.NeedsOf(context, steps);
             if (on.Where(c => !Reaches(context, needs, c)).ToList() is { Count: > 0 } no)
             {
                 return Results.Json(new { error = DeviceGroups.Why(context, no) }, statusCode: StatusCodes.Status403Forbidden);
@@ -130,13 +147,13 @@ public static class ImagingApi
     }
 
     // Why someone can't save or run these steps: one their roles don't allow them to do by hand. Null when they can.
-    private static IResult? Refused(HttpContext context, IEnumerable<JobPart> steps, Workflows workflows) =>
-        JobsApi.NeedsOf(steps, workflows).Any(p => !DevicesApi.Allows(context, p))
+    public static IResult? Refused(HttpContext context, IEnumerable<JobPart> steps) =>
+        JobsApi.NeedsOf(context, steps).Any(p => !DevicesApi.Allows(context, p))
             ? Results.Json(new { error = "You do not have permission to run one of these steps, so you cannot add it to a setup or run the setup." }, statusCode: StatusCodes.Status403Forbidden)
             : null;
 
     // Whether someone's roles let them do every one of these by hand on this computer: a permission in its group, or a library script they run there.
-    private static bool Reaches(HttpContext context, IEnumerable<string> needs, Client c)
+    internal static bool Reaches(HttpContext context, IEnumerable<string> needs, Client c)
     {
         var (groups, roles, scripts, who) = (context.RequestServices.GetRequiredService<DeviceGroups>(), context.RequestServices.GetRequiredService<Roles>(),
             context.RequestServices.GetRequiredService<DeviceScripts>(), Who.Of(context.User));

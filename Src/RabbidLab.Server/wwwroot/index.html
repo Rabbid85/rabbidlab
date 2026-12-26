@@ -1618,7 +1618,7 @@
     <div id="im-list-view" class="dir-top">
       <header class="hero" id="im-hero">
         <h1 class="hero-title">Imaging</h1>
-        <p class="hero-lead"><b id="im-state"></b> <span>Setups for computers that have Windows, and boot media to start new ones from.</span></p>
+        <p class="hero-lead"><b id="im-state"></b> <span>Puts Windows and a setup on new computers, and on computers you already have.</span></p>
         <div class="hero-row">
         <div class="hero-stats">
           <div><b id="im-n-setups"><i class="sk sk-num"></i></b><span>Setups</span></div>
@@ -1656,7 +1656,7 @@
             </div>
             <div class="table adt drows" id="im-pc-table" data-skel="rows:3"></div>
           </div>
-          <p class="im-under">A computer started from the boot media connects and waits here. Nothing on it is changed, and Windows cannot be installed on it from here yet.</p>
+          <p class="im-under">A new computer waits here until someone approves it and picks its setup. Approving it asks you to verify your identity.</p>
         </div>
         <div class="im-list" id="im-images" hidden>
           <div class="gcard jb-card">
@@ -1668,13 +1668,15 @@
             </div>
             <div class="table adt drows" id="im-img-table" data-skel="rows:3"></div>
           </div>
-          <p class="im-under">An image is Windows with what every computer needs, captured once. It cannot be installed on a computer from here yet. <span id="im-img-where"></span></p>
+          <p class="im-under">An image is Windows with what every computer needs, captured once. A setup installs it on new and reimaged computers. <span id="im-img-where"></span></p>
         </div>
         <div class="im-stack" id="im-boot" hidden></div>
         </div>
       </div>
     </div>
     <div class="jb-edit" id="im-edit" hidden></div>
+    <!-- Reimage computers: a job made on New job's page, with a setup (#imaging/reimage, jobs.js). -->
+    <div class="jb-edit" id="im-reimage" hidden></div>
   </section>
 
   <!-- Scripts under Automation: the library that jobs, workflows and people run on computers (devices.js draws it, automation.js keeps the page). -->
@@ -2819,6 +2821,20 @@
   <div class="dialog-foot"><button type="button" id="im-usb-cancel">Cancel</button><button type="button" class="primary" id="im-usb-go" disabled>Make the drive</button></div>
 </dialog>
 
+<!-- Approve a new computer: its setup, its name, and the disk to erase (bootmedia.js). -->
+<dialog class="dialog" id="im-ap-dialog" aria-labelledby="im-ap-title">
+  <h2 id="im-ap-title">Approve a computer</h2>
+  <p class="dialog-lead" id="im-ap-lead"></p>
+  <div class="form">
+    <label for="im-ap-setup">Setup</label><select id="im-ap-setup"></select>
+    <label for="im-ap-name">Computer name</label><input id="im-ap-name" maxlength="15" placeholder="PC-0413" autocomplete="off" spellcheck="false">
+    <label for="im-ap-disk" id="im-ap-disk-label">Disk to erase</label><select id="im-ap-disk"></select>
+  </div>
+  <p class="hint" id="im-ap-how"></p>
+  <p class="hint problem" id="im-ap-problem" role="alert" hidden></p>
+  <div class="dialog-foot"><button type="button" id="im-ap-cancel">Cancel</button><button type="button" class="primary" id="im-ap-go" disabled>Approve</button></div>
+</dialog>
+
 <!-- Run a setup: the computers to set up with it, as a job run (imaging.js). -->
 <dialog class="dialog wide" id="im-run-dialog" aria-labelledby="im-run-title">
   <h2 id="im-run-title">Run a setup</h2>
@@ -2955,7 +2971,7 @@
     <div class="wide" id="fl-days-row"><p class="form-label">On</p><div class="seg pw-mode" id="fl-days"></div></div>
     <div><label for="fl-if">Computers</label><select id="fl-if"></select></div>
     <div id="fl-if-row"><label for="fl-if-text" id="fl-if-label">Name</label><input id="fl-if-text" maxlength="100" autocomplete="off" spellcheck="false"></div>
-    <div class="wide"><p class="form-label">Steps</p><div class="dw-list fl-steps" id="fl-steps"></div><select id="fl-add" aria-label="Add a step"></select></div>
+    <div class="wide"><p class="form-label">Steps</p><div class="dw-list fl-steps" id="fl-steps"></div><select id="fl-add" aria-label="Add a step"></select><p class="hint" id="fl-note" hidden></p></div>
   </div>
   <div class="ticks"><label class="tick"><input type="checkbox" id="fl-on" checked>Enabled</label></div>
   <p class="hint problem" id="fl-problem" role="alert" hidden></p>

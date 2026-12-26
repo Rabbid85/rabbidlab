@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
 
-/// <summary>One step of a workflow: a script from the library, or one of the built-in actions.</summary>
+/// <summary>One step of a workflow: a script from the library, one of the built-in actions, or a job with all its steps.</summary>
 public sealed class WorkflowStep
 {
     public string Kind { get; set; } = Workflows.RunScript;
@@ -14,6 +14,9 @@ public sealed class WorkflowStep
 
     /// <summary>The app's id on the Installs page, for an install step.</summary>
     public string? App { get; set; }
+
+    /// <summary>The job's id, for a job step. Its steps run where the workflow runs; the job's own computers and schedule are not used.</summary>
+    public string? Job { get; set; }
 
     /// <summary>What a script's options are set to (ScriptOptions.cs).</summary>
     public Dictionary<string, List<string>>? Set { get; set; }
@@ -44,7 +47,10 @@ public sealed class Workflow
     public string? By { get; set; }
     public DateTime Changed { get; set; }
     public DateTime? LastRun { get; set; }
+
+    /// <summary>The Devices job of its last run, or the job run when it has a job step.</summary>
     public string? LastJob { get; set; }
+    public string? LastJobRun { get; set; }
 
     /// <summary>The scheduled time it last ran for, so one time runs once.</summary>
     public string? LastSlot { get; set; }
@@ -86,9 +92,14 @@ public sealed class WorkflowsFile
 /// <summary>What the page sends to add or change a workflow. Publish false keeps the changes a draft; left out, they go live at once, as before drafts.</summary>
 public sealed record WorkflowForm(string? Id, string? Name, bool On, string? When, List<int>? Days, string? Time, int? Below, string? If, string? IfText, List<WorkflowStep>? Steps, bool? Publish = null);
 
-/// <summary>Workflows (workflows.json). One starts on a trigger (approved, back online, updates missing, restart needed, C: low) or on a schedule. Its steps are queued as one job (DeviceJobs) and stop at the first failure.</summary>
-public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, DeviceJobs jobs, Clients clients, ActivityLog log, DeviceGroups groups, DevicePolicies policies)
+/// <summary>Workflows (workflows.json). One starts on a trigger (approved, back online, updates missing, restart needed, C: low) or on a schedule. Its steps are queued as one job (DeviceJobs) and stop at the first failure.
+/// One with a job step runs as a job run instead (JobRunner), which can wait for a restart or for Windows to be installed again.</summary>
+public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, DeviceJobs jobs, Clients clients, ActivityLog log, DeviceGroups groups, DevicePolicies policies,
+    SetupStore setups, Func<Jobs> library, Func<JobRunner> runner)
 {
+    /// <summary>What its job runs are kept under, before the workflow's id.</summary>
+    public const string RunPrefix = "workflow-";
+
     public const string Approved = "approved";
     public const string Schedule = "schedule";
     public const string Online = "online";
@@ -109,7 +120,8 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
     public const string Restart = "restart";
     public const string RestartIfNeeded = "restart-if-needed";
     public const string InstallApp = "install";
-    public static readonly IReadOnlyList<string> StepKinds = [RunScript, InstallUpdates, Restart, RestartIfNeeded, InstallApp];
+    public const string RunJob = "job";
+    public static readonly IReadOnlyList<string> StepKinds = [RunScript, InstallUpdates, Restart, RestartIfNeeded, InstallApp, RunJob];
 
     public const int MaxWorkflows = 100;
     public const int MaxSteps = 20;
@@ -152,6 +164,60 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
 
     /// <summary>The workflows that install an app from the Installs page.</summary>
     public IReadOnlyList<Workflow> Installing(string app) => [.. All().Where(w => w.Steps.Concat(w.Draft?.Steps ?? []).Any(s => s.Kind == InstallApp && s.App == app))];
+
+    /// <summary>The workflows that run a job, published or in a draft.</summary>
+    public IReadOnlyList<Workflow> Including(string job) => [.. All().Where(w => w.Steps.Concat(w.Draft?.Steps ?? []).Any(s => s.Kind == RunJob && s.Job == job))];
+
+    private Job? JobOf(WorkflowStep s) => s.Kind == RunJob ? library().Find(s.Job) : null;
+
+    /// <summary>The name of the job a step runs, or null when it was deleted or the step runs no job.</summary>
+    public string? JobName(WorkflowStep s) => JobOf(s)?.Name;
+
+    /// <summary>Whether these steps erase the computers they run on: a job among them does.</summary>
+    public bool Reimages(IEnumerable<WorkflowStep> steps) => steps.Any(s => JobOf(s) is { } job && Jobs.Reimages(job.Steps));
+
+    // Why these steps can't be a workflow's because of the jobs in them, or null.
+    private string? JobProblem(WorkflowForm form, List<WorkflowStep> steps)
+    {
+        if (!steps.Any(s => s.Kind == RunJob))
+        {
+            return null;
+        }
+        foreach (var step in steps.Where(s => s.Kind == RunJob))
+        {
+            if (JobOf(step) is not { } job)
+            {
+                return "Select a job for each Run a job step.";
+            }
+            if (job.Steps.Any(s => s.Kind == Jobs.RunWorkflow))
+            {
+                return $"The job {job.Name} runs a workflow, so a workflow cannot run it.";
+            }
+        }
+        bool Runs(JobPart s) => s.Kind == Jobs.RunWorkflow && s.Pick == form.Id;
+        if (library().All().FirstOrDefault(j => j.Steps.Any(Runs)) is { } user)
+        {
+            return $"The job {user.Name} runs this workflow, so this workflow cannot run a job.";
+        }
+        if (setups.Blocks().FirstOrDefault(b => b.Steps.Any(Runs)) is { } block)
+        {
+            return $"The block {block.Name} under Imaging runs this workflow, so this workflow cannot run a job.";
+        }
+        if (steps.Where(s => JobOf(s) is { } job && Jobs.Reimages(job.Steps)).ToList() is not { Count: > 0 } erasing)
+        {
+            return null;
+        }
+        if (erasing.Count > 1)
+        {
+            return "A workflow can run one job that reimages computers.";
+        }
+        if (form.When is not (Approved or Schedule))
+        {
+            return $"The job {JobOf(erasing[0])!.Name} reimages computers. A workflow that runs it can start when a computer is approved, or on a schedule.";
+        }
+        return form.When == Schedule && form.If is null or Always or NobodySignedIn
+            ? $"The job {JobOf(erasing[0])!.Name} reimages computers. On a schedule, choose which computers by name or Windows edition." : null;
+    }
 
     /// <summary>Adds a workflow, or changes the one with this id.</summary>
     public (Workflow? Workflow, string? Problem) Save(WorkflowForm form, string by, IReadOnlyList<string>? on = null)
@@ -199,6 +265,10 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
                 return (null, "Select an app for each Install an app step.");
             }
         }
+        if (JobProblem(form, steps) is { } jobs)
+        {
+            return (null, jobs);
+        }
         lock (file.Gate)
         {
             var f = file.Read();
@@ -224,7 +294,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
             {
                 Name = name, When = form.When!, Days = days, Time = form.When == Schedule ? form.Time : null, Below = Math.Clamp(form.Below ?? 10, 1, 90),
                 If = form.If ?? Always, IfText = words.Length > 0 ? words : null, Groups = on is null ? null : [.. on], By = by, Changed = Now,
-                Steps = [.. steps.Select(s => new WorkflowStep { Kind = s.Kind, Script = s.Kind == RunScript ? s.Script : null, App = s.Kind == InstallApp ? s.App : null,
+                Steps = [.. steps.Select(s => new WorkflowStep { Kind = s.Kind, Script = s.Kind == RunScript ? s.Script : null, App = s.Kind == InstallApp ? s.App : null, Job = s.Kind == RunJob ? s.Job : null,
                     Set = s.Kind == RunScript ? ScriptOptions.Kept(scripts.Find(s.Script), s.Set) : null })],
             };
             // Turning it on or off is never a draft. The rest goes live now when published, or when nothing of it is live yet; otherwise it waits as the draft.
@@ -260,7 +330,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
         {
             return 0;
         }
-        static string Step(WorkflowStep s) => $"{s.Kind}:{s.Script}:{s.App}:{(s.Set is null ? "" : JsonSerializer.Serialize(s.Set))}";
+        static string Step(WorkflowStep s) => $"{s.Kind}:{s.Script}:{s.App}{s.Job}:{(s.Set is null ? "" : JsonSerializer.Serialize(s.Set))}";
         List<string> before = [.. w.Steps.Select(Step)], after = [.. d.Steps.Select(Step)];
         var added = after.ToList(); // what is left once each step the published version has is taken out
         var removed = 0;
@@ -353,6 +423,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
         InstallApp => $"Install {apps.Find(s.App)?.Name ?? "(deleted app)"}",
         InstallUpdates => "Install missing Windows updates",
         Restart => "Restart",
+        RunJob => $"Run the job {JobOf(s)?.Name ?? "(deleted job)"}",
         _ => "Restart if a restart is pending",
     })];
 
@@ -440,14 +511,69 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
         }
     }
 
-    /// <summary>Runs it now on every approved computer it's for. Null when there are none, or a step's script is gone.</summary>
-    public DeviceJob? RunNow(Workflow w, string by, Func<Client, bool>? mine = null) => Run(w, [.. clients.All().Where(c => c.Approved is not null && Fits(w, c) && (mine?.Invoke(c) ?? true))], EventLife, by);
+    /// <summary>The approved computers it is for now, of the ones someone works on.</summary>
+    public IReadOnlyList<Client> For(Workflow w, Func<Client, bool>? mine = null) => [.. clients.All().Where(c => c.Approved is not null && Fits(w, c) && (mine?.Invoke(c) ?? true))];
 
-    private DeviceJob? Run(Workflow w, IReadOnlyList<Client> on, TimeSpan life, string? by = null)
+    /// <summary>Runs it now on every approved computer it's for: the Devices job, or the job run when it has a job step. Null when there are no computers, or something it runs is gone.</summary>
+    public string? RunNow(Workflow w, string by, Func<Client, bool>? mine = null) => Run(w, For(w, mine), EventLife, by);
+
+    // Its steps as a job's, with the steps of each job in place of the job. Null when a job was deleted.
+    private List<JobPart>? Parts(Workflow w)
+    {
+        List<JobPart> parts = [];
+        foreach (var step in w.Steps)
+        {
+            if (step.Kind == RunJob && JobOf(step) is null)
+            {
+                return null;
+            }
+            parts.AddRange(step.Kind switch
+            {
+                RunJob => JobOf(step)!.Steps,
+                InstallApp => [new JobPart { Kind = Jobs.Install, Pick = step.App }],
+                InstallUpdates => [new JobPart { Kind = Jobs.Updates }],
+                Restart => [new JobPart { Kind = Jobs.Restart, Pick = Jobs.Always }],
+                RestartIfNeeded => [new JobPart { Kind = Jobs.Restart, Pick = Jobs.IfPending }],
+                _ => [new JobPart { Kind = Jobs.RunScript, Pick = step.Script, Set = step.Set }],
+            });
+        }
+        return parts;
+    }
+
+    // One with a job step: a job run of its own.
+    private string? RunAsJob(Workflow w, IReadOnlyList<Client> on, string? by)
+    {
+        if (Parts(w) is not { } parts)
+        {
+            log.Record("Workflow", null, "clients", "workflow.failed", $"The workflow {w.Name} did not run because one of its jobs was deleted", "failed");
+            return null;
+        }
+        // A job can change after a workflow includes it, so what starts one that reimages is checked again here.
+        if (Jobs.Reimages(parts) && by is null && w.When is not (Approved or Schedule))
+        {
+            log.Record("Workflow", null, "clients", "workflow.failed", $"The workflow {w.Name} did not run because its job reimages computers, which only an approval or a schedule may start", "failed");
+            return null;
+        }
+        var (run, problem) = runner().RunSteps(RunPrefix + w.Id, w.Name, parts, [.. on.Select(c => c.Id)], by ?? JobRunner.ByWorkflow);
+        if (run is null)
+        {
+            log.Record("Workflow", null, "clients", "workflow.failed", $"The workflow {w.Name} did not run", "failed", problem);
+            return null;
+        }
+        Change(w.Id, x => (x.LastRun, x.LastJob, x.LastJobRun) = (Now, null, run.Id));
+        log.Record(by ?? "Workflow", null, "clients", "workflow.run", $"The workflow {w.Name} started on {Computers(on)}", "ok", $"Run {run.Id}");
+        return run.Id;
+    }
+
+    private string? Run(Workflow w, IReadOnlyList<Client> on, TimeSpan life, string? by = null)
     {
         if (on.Count == 0)
         {
             return null;
+        }
+        if (w.Steps.Any(s => s.Kind == RunJob))
+        {
+            return RunAsJob(w, on, by);
         }
         if (Steps(w) is not { } steps)
         {
@@ -455,14 +581,18 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
             return null;
         }
         var job = jobs.Add(by ?? "Workflow", DeviceJobs.Workflow, w.Name, steps, on, life, workflow: w.Id);
-        Change(w.Id, x => (x.LastRun, x.LastJob) = (Now, job.Id));
+        Change(w.Id, x => (x.LastRun, x.LastJob, x.LastJobRun) = (Now, job.Id, null));
         log.Record(by ?? "Workflow", null, "clients", "workflow.run", $"The workflow {w.Name} started on {Computers(on)}", "ok", $"Job {job.Id}, SHA-256 {DeviceActions.Fingerprint(steps)}");
-        return job;
+        return job.Id;
     }
 
-    /// <summary>What a computer runs for a workflow, in order; null when one of its scripts or apps was deleted.</summary>
+    /// <summary>What a computer runs for a workflow, in order; null when one of its scripts or apps was deleted, or it runs a job.</summary>
     public List<JobStep>? Steps(Workflow w)
     {
+        if (w.Steps.Any(s => s.Kind == RunJob))
+        {
+            return null;
+        }
         List<JobStep> steps = [];
         foreach (var step in w.Steps)
         {

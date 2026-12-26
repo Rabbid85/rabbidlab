@@ -40,6 +40,7 @@ internal sealed class Ticket
 internal sealed class Answer
 {
     [DataMember(Name = "state")] public string State { get; set; } = "";
+    [DataMember(Name = "token")] public string? Token { get; set; }
 }
 
 /// <summary>What the screen shows: a title and the lines under it.</summary>
@@ -53,6 +54,9 @@ internal sealed class Say
 
     /// <summary>Removed in Rabbid Lab: it stops asking.</summary>
     public bool Over { get; set; }
+
+    /// <summary>Approved in Rabbid Lab: the token of its install (DiskInstall.cs).</summary>
+    public string? Token { get; set; }
 }
 
 /// <summary>This computer's line to the server: says hello once, then every few seconds that it is still here. It only talks to a server with the key on the boot media.</summary>
@@ -126,7 +130,9 @@ internal sealed class Link : IDisposable
                 }
                 if (answer is not null)
                 {
-                    return Waits();
+                    var now = Waits();
+                    now.Token = answer.State == "install" ? answer.Token : null;
+                    return now;
                 }
                 if (status == HttpStatusCode.NotFound)
                 {
@@ -166,6 +172,9 @@ internal sealed class Link : IDisposable
         using var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
         return (response.StatusCode, (T?) new DataContractJsonSerializer(typeof(T)).ReadObject(stream));
     }
+
+    /// <summary>Says hello again at the next round, as a computer that is waiting.</summary>
+    public void Again() => ticket = null;
 
     public void Dispose() => http.Dispose();
 }

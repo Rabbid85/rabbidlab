@@ -350,6 +350,9 @@ public sealed class JobTarget
     public DateTime? Finished { get; set; }
     public string? Problem { get; set; }
     public List<StepOutcome> Steps { get; set; } = [];
+
+    /// <summary>What only this computer's steps get, in place of DeviceJobs.SecretMark, and only until it has taken them.</summary>
+    public string? Secret { get; set; }
 }
 
 /// <summary>Something run on computers: by whom, what exactly, on which computers, and how it went on each.</summary>
@@ -409,6 +412,9 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
     public const string Cancelled = "cancelled";
     public const string Expired = "expired";
 
+    /// <summary>Stands in a step's text for each computer's own secret, so nobody reading the job sees it.</summary>
+    public const string SecretMark = "%RABBIDLAB-SECRET%";
+
     public const int Keep = 200;
     public const int MaxOutput = 64 * 1024;
 
@@ -445,13 +451,13 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
     }
 
     /// <summary>Queues a job for these computers and rings the ones listening.</summary>
-    public DeviceJob Add(string by, string kind, string title, IReadOnlyList<JobStep> steps, IEnumerable<Client> on, TimeSpan life, string? script = null, string? workflow = null)
+    public DeviceJob Add(string by, string kind, string title, IReadOnlyList<JobStep> steps, IEnumerable<Client> on, TimeSpan life, string? script = null, string? workflow = null, IReadOnlyDictionary<string, string>? secrets = null)
     {
         var job = new DeviceJob
         {
             Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(),
             At = Now, By = by, Kind = kind, Title = title, Script = script, Workflow = workflow, Expires = Now + life, Steps = [.. steps],
-            Targets = [.. on.DistinctBy(c => c.Id).Select(c => new JobTarget { Client = c.Id, Computer = c.Computer })],
+            Targets = [.. on.DistinctBy(c => c.Id).Select(c => new JobTarget { Client = c.Id, Computer = c.Computer, Secret = secrets?.GetValueOrDefault(c.Id) })],
         };
         lock (gate)
         {
@@ -503,7 +509,8 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
                 else
                 {
                     (target.State, target.Sent) = (Running, Now);
-                    taken.Add(new TakenJob(job.Id, job.Steps));
+                    taken.Add(new TakenJob(job.Id, target.Secret is not { } secret ? job.Steps
+                        : [.. job.Steps.Select(s => new JobStep { Title = s.Title, Language = s.Language, Text = s.Text.Replace(SecretMark, secret), Minutes = s.Minutes, GoOn = s.GoOn })]));
                 }
                 Save(job);
             }
@@ -678,6 +685,10 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
 
     private void Save(DeviceJob job)
     {
+        foreach (var over in job.Targets.Where(t => t.State != Waiting))
+        {
+            over.Secret = null;
+        }
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, job.Id + ".json");
         File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(job, Json));

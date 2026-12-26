@@ -57,9 +57,9 @@ Releases are built from this repository on the maintainer's PC and uploaded here
 
 ## Boot media
 
-Imaging can make a USB drive, an ISO file or a boot image that starts a new computer and connects it to your server. It needs Rabbid Lab on Windows with HTTPS, and Microsoft's Windows ADK with the Windows PE add-on, which Imaging downloads from Microsoft and installs when you ask it to. A computer started from it waits under **New computers**; nothing on it is changed.
+Imaging can make a USB drive, an ISO file or a boot image that starts a new computer and connects it to your server. It needs Rabbid Lab on Windows with HTTPS, and Microsoft's Windows ADK with the Windows PE add-on, which Imaging downloads from Microsoft and installs when you ask it to. A computer started from it waits under **New computers**, and nothing on it is changed until someone approves it and picks its setup. Then its disk is erased, and it gets the image of the setup, its name, the client and the steps of the setup.
 
-Under **Images**, Imaging captures Windows from a reference computer: a job runs Sysprep on it, it restarts once into Windows PE, and its drive is saved as a WIM file on the server or a share. Sysprep resets that computer, so use a virtual machine. Images cannot be installed on a computer from Rabbid Lab yet.
+Under **Images**, Imaging captures Windows from a reference computer: a job runs Sysprep on it, it restarts once into Windows PE, and its drive is saved as a WIM file on the server or a share. Sysprep resets that computer, so use a virtual machine. **Reimage computers**, on a setup, makes a job that installs an image on computers that already have the client. Installing images has not been tested on a real computer yet: try it on a spare one first. The computer is not joined to a domain.
 
 Bots, under Apps, runs your own Discord, Slack and Teams bots on the server. A bot posts in the channels you pick when a job, workflow or alert changes. A Discord bot also keeps the rules post, bans whoever posts in a honeypot channel, and answers /ban, /unban, /kick, /timeout and /clear. Tokens and webhook addresses are stored encrypted.
 

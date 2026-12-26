@@ -2,10 +2,10 @@
 // keeps and draws (D.home.history). Scheduled is every job in the app's own list, grouped by what each does first; a row opens the side panel
 // with Edit, Run now, Turn on or off, its steps, its runs and what happens when something goes wrong. #jobs/new and #jobs/<id> are a job's own page: five numbered parts,
 // and at the side the computers it runs on and a run step by step. Software's Install on computers… is the same page at #seats/install, with Software in the place of Steps,
-// and Scripts' Run scripts is it at #scripts/run, with Scripts in the place of Steps.
+// Scripts' Run scripts is it at #scripts/run, with Scripts in the place of Steps, and Imaging's Reimage computers is it at #imaging/reimage, with a setup.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge, listed, BRAKE } = R;
 
   // --- Words ---
 
@@ -25,12 +25,14 @@
     bitlocker: { group: 'Devices', icon: 'lock', name: 'Turn on BitLocker', about: 'Encrypts the system drive with its TPM. The recovery key is kept in Active Directory, on the computer object.' },
     power: { group: 'Devices', icon: 'plug', name: 'Set the power plan', about: 'Balanced and never sleeping while plugged in, or High performance.' },
     apps: { group: 'Devices', icon: 'trash', name: 'Remove built-in apps', about: 'Games and consumer apps, or everything but the Store and system apps, for every user.' },
+    reimage: { group: 'Devices', icon: 'disk', name: 'Reimage', about: 'Erases the disk, puts Windows on it and runs a setup from Imaging.' },
   };
   const GROUPS = ['Scripts', 'Workflows', 'Network', 'Devices'];
   const ON_SERVER = ['scan', 'wake'];
   const onComputers = (kind) => !ON_SERVER.includes(kind);
   // A job works on computers unless it only scans the network. One with no steps yet shows its computers too.
   const usesComputers = (job) => !job.steps.length || job.steps.some((s) => s.kind !== 'scan');
+  const reimageOf = (job) => job.steps.find((s) => s.kind === 'reimage');
 
   const WHEN = [['hand', 'Only when someone selects Run now'], ['now', 'Once, now'], ['once', 'Once, at a set time'], ['m5', 'Every 5 minutes'], ['m15', 'Every 15 minutes'], ['hour', 'Every hour'], ['day', 'Every day'],
     ['weekdays', 'Every weekday'], ['week', 'Every week'], ['month', 'Every month']];
@@ -45,6 +47,12 @@
   const FAILS = [['stop', 'Stop there'], ['goon', 'Run the rest']];
   const OFFLINE = [['wait', 'Run it when it comes back online'], ['skip', 'Skip it this time']];
   const ALERT = [['yes', 'Send the alert “A job fails”'], ['no', 'Send no alert']];
+  // A Reimage step's settings (Installs.cs): what happens to user files, and to a computer someone is signed in to.
+  const FILES = [['copy', 'Copy them to a shared folder first'], ['erase', 'Erase them']];
+  const SIGNED = [['warn', 'Warn them, then start in 15 minutes'], ['skip', 'Skip that computer'], ['now', 'Start right away']];
+  const PICKED = 'picked'; // Runs on: the computers selected on the page, not a group
+  // What a Reimage step erases. files is the shared folder it copies to first, or nothing.
+  const erasedWords = (step) => (step.set?.files ? `Windows and programs are erased. User files are copied to ${step.set.files[0].trim() || 'a shared folder'} first.` : 'Everything on the disk is erased: Windows, programs and user files.');
   const wordOf = (list, key) => list.find(([k]) => k === String(key))?.[1] || '';
 
   const timeOf = (hhmm) => {
@@ -117,7 +125,7 @@
   // A job that does nothing but scan the network has a window of its own (netjob.js) instead of the job page.
   const onlyScans = (j) => j.steps.length > 0 && j.steps.every((s) => s.kind === 'scan');
   const REPEATS = { hand: 'By hand', now: 'Once', once: 'Once', m5: 'Every few minutes', m15: 'Every few minutes', hour: 'Every hour', day: 'Every day', weekdays: 'Every day', week: 'Every week', month: 'Every month' };
-  const whereWords = (j) => (j.computers === null ? (catalog ? `${catalog.server}, this server` : 'This server') : `${j.groupName} (${j.computers})`);
+  const whereWords = (j) => (j.computers === null ? (catalog ? `${catalog.server}, this server` : 'This server') : j.clients ? j.groupName : `${j.groupName} (${j.computers})`);
 
   // A run as a small bar and a few words. A run on computers counts them; one on this server only says how it went.
   const bar = (value, max, cls = '') => `<meter class="jb-bar${cls}" min="0" max="${max}" value="${value}"></meter>`;
@@ -302,9 +310,12 @@
     const acts = !may() ? ''
       : `<div class="dw-bar">${R.editButton('data-jb-edit', j.canChange ? '' : 'Your roles cannot do every step of this job on every computer it runs on.')}`
         + (j.canChange ? qa('data-jb-runnow', 'play', 'Run now') + qa('data-jb-on', 'power', j.on ? 'Turn off' : 'Turn on') : '') + '</div>';
+    const reimage = reimageOf(j);
     const wrong = [
+      reimage && ['User files', reimage.set?.files ? `Copied to ${reimage.set.files[0]} first` : 'Erased'],
+      reimage && ['If someone is signed in', wordOf(SIGNED, reimage.set?.signedin?.[0] || 'warn')],
       repeats(j.when) && ['If it is still running when it is due again', wordOf(BUSY, j.busy)],
-      ['If a run fails', wordOf(RETRY, j.retry)],
+      !reimage && ['If a run fails', wordOf(RETRY, j.retry)],
       j.computers !== null && ['If a step fails on a computer', wordOf(FAILS, j.fails)],
       j.computers !== null && ['If a computer is off', wordOf(OFFLINE, j.offline)],
       ['When a run fails', wordOf(ALERT, j.alert ? 'yes' : 'no')],
@@ -349,10 +360,20 @@
 
   // --- Doing things to jobs ---
 
-  const runNow = async (jobs) => {
+  // Jobs that reimage say what they erase before they go on; more than a few computers take typing how many.
+  const askErase = (jobs, title, button, go) => {
+    const erasing = jobs.filter((j) => j.erases);
+    if (!erasing.length) { go(); return; }
+    const n = erasing.reduce((sum, j) => sum + j.erases, 0);
+    const lead = erasing.length === 1 ? `It reimages ${erasing[0].clients ? erasing[0].groupName : `${count(n, 'computer')} in ${erasing[0].groupName}`}. ${erasedWords(reimageOf(erasing[0]))}`
+      : `${listed(erasing.map((j) => j.name))} reimage ${count(n, 'computer')}, and erase their disks.`;
+    sure(title, lead, button, go, { type: n > BRAKE ? String(n) : '' });
+  };
+  const namesOf = (jobs) => (jobs.length === 1 ? jobs[0].name : count(jobs.length, 'job'));
+  const runNow = (jobs) => askErase(jobs, `Run ${namesOf(jobs)} now?`, 'Run now', async () => {
     for (const j of jobs) {
       try {
-        const r = await send(`/api/jobs/${j.id}/run`, {});
+        const r = await send(`/api/jobs/${j.id}/run`, { count: j.erases });
         if (r.state === 'failed') toast(`${j.name} did not run.`, r.problem || '', { tone: 'warn' });
         else toast(`${j.name} started.`, `${stepsWords(j)}, on ${whereWords(j)}.`);
       } catch (e) {
@@ -360,17 +381,16 @@
       }
     }
     await load();
-  };
-  const turnOn = async (jobs, on) => {
+  });
+  const turnOn = (jobs, on) => askErase(on ? jobs : [], `Turn on ${namesOf(jobs)}?`, 'Turn on', async () => {
     try {
-      for (const j of jobs) await send(`/api/jobs/${j.id}/on`, { on });
-      const who = jobs.length === 1 ? jobs[0].name : count(jobs.length, 'job');
-      toast(`${who} turned ${on ? 'on' : 'off'}.`, on ? 'It runs on its schedule again.' : 'It keeps its settings and does not run.');
+      for (const j of jobs) await send(`/api/jobs/${j.id}/on`, { on, count: j.erases });
+      toast(`${namesOf(jobs)} turned ${on ? 'on' : 'off'}.`, on ? 'It runs on its schedule again.' : 'It keeps its settings and does not run.');
     } catch (e) {
       oops(e);
     }
     await load();
-  };
+  });
   // A copy starts turned off, so it runs only once someone turns it on.
   const copy = async (jobs) => {
     try {
@@ -452,16 +472,17 @@
   const inDays = (n) => R.ymd(new Date(Date.now() + n * 86400000));
   // A job as the page sends it.
   const formOf = (j) => ({
-    id: j.id || null, name: j.name, about: j.about || '', on: j.on, steps: j.steps.map((s) => ({ kind: s.kind, pick: s.pick ?? null, scan: s.scan ?? null, set: s.set ?? null })), group: j.group,
+    id: j.id || null, name: j.name, about: j.about || '', on: j.on, steps: j.steps.map((s) => ({ kind: s.kind, pick: s.pick ?? null, scan: s.scan ?? null, set: s.set ?? null })), group: j.group, clients: j.clients && usesComputers(j) ? [...j.clients] : null,
     when: j.when, at: j.at, date: j.date, day: j.day, monthDay: j.monthDay, ends: j.ends, until: j.until, times: j.times, busy: j.busy, retry: j.retry, offline: j.offline, fails: j.fails, alert: j.alert,
   });
   const blank = () => {
     const ws = catalog.groups.find((g) => g.id === 'workstations');
-    return { id: null, name: '', about: '', on: true, steps: [], group: ws ? ws.id : null, when: 'day', at: '02:00', date: inDays(1), day: 0, monthDay: '1',
+    return { id: null, name: '', about: '', on: true, steps: [], group: ws ? ws.id : null, clients: null, when: 'day', at: '02:00', date: inDays(1), day: 0, monthDay: '1',
       ends: 'never', until: inDays(30), times: 10, busy: 'skip', retry: 0, offline: 'wait', fails: 'stop', alert: true };
   };
 
   const scriptOf = (id) => catalog.scripts.find((x) => x.id === id);
+  const setupOf = (id) => catalog.setups.find((x) => x.id === id);
 
   // What the steps are called, from what the catalogue says.
   const pickName = (s) => {
@@ -471,9 +492,10 @@
     if (s.kind === 'swgroup') return `Install ${groupOf(s.pick)?.name || '(deleted software group)'}`;
     if (s.kind === 'restart') return s.pick === 'always' ? 'Restart' : 'Restart if a restart is pending';
     if (s.kind === 'scan') return `Scan ${R.netjob.label(s.scan?.targets || [])}`;
+    if (s.kind === 'reimage') return `Reimage with ${setupOf(s.pick)?.name || '(deleted setup)'}`;
     return KINDS[s.kind].name;
   };
-  const autoName = (job) => (editing?.install ? installName(job) : editing?.run ? runName(job)
+  const autoName = (job) => (editing?.install ? installName(job) : editing?.run ? runName(job) : editing?.reimage ? reimageName(job)
     : job.steps.map((s, i) => (i ? pickName(s).charAt(0).toLowerCase() + pickName(s).slice(1) : pickName(s))).join(', then '));
 
   // --- Software, on Software's install page: a line per package or software group, and Add software ---
@@ -482,7 +504,6 @@
   const appOf = (id) => catalog.apps.find((a) => a.id === id);
   const groupOf = (id) => catalog.swgroups.find((g) => g.id === id);
   const appIcon = (a) => (a?.type === 'script' ? 'code' : a?.type === 'winget' ? 'download' : 'box');
-  const listed = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
   // What installs, in order: each group's packages where the group is. A package on its own and in a group installs twice; the second time finds it there.
   const packagesOf = (job) => job.steps.flatMap((s) => (s.kind === 'swgroup' ? groupOf(s.pick)?.apps || [] : [s.pick])).map(appOf).filter(Boolean);
   const inGroupOnPage = (job, appId) => job.steps.map((s) => s.kind === 'swgroup' && groupOf(s.pick)).find((g) => g && g.apps.includes(appId));
@@ -498,6 +519,11 @@
     const first = scriptOf(job.steps[0]?.pick)?.name;
     const short = first && names.length > 1 ? `${first} and ${names.length - 1} more script${names.length > 2 ? 's' : ''}` : first;
     return free(all.length > 74 && short ? short : all);
+  };
+  // Named after its computers.
+  const reimageName = (job) => {
+    const on = onOf(job).map((c) => c.computer);
+    return free(!on.length ? '' : `Reimage ${on.length < 3 ? listed(on) : count(on.length, 'computer')}`);
   };
   // A name no other job has: a number goes after it when one does.
   const free = (base) => {
@@ -580,8 +606,10 @@
     if (c.actions) ['updates', 'restart', 'shutdown', 'gpupdate', 'message', 'wake', 'bitlocker', 'power', 'apps'].forEach((k) => lines.push({ group: 'Devices', icon: KINDS[k].icon, name: KINDS[k].name, about: KINDS[k].about, step: { kind: k, pick: null } }));
     if (c.apps.length) lines.push({ group: 'Devices', icon: 'box', name: KINDS.install.name, about: KINDS.install.about, step: { kind: 'install', pick: null } });
     if (c.swgroups.length) lines.push({ group: 'Devices', icon: 'folder', name: KINDS.swgroup.name, about: KINDS.swgroup.about, step: { kind: 'swgroup', pick: null } });
+    if (c.setups.length) lines.push({ group: 'Devices', icon: 'disk', name: KINDS.reimage.name, about: KINDS.reimage.about, step: { kind: 'reimage', pick: null } });
     return lines;
   };
+  const ONE_EACH = ['script', 'workflow', 'scan', 'reimage']; // adding one that is in the job takes it out
   const sameStep = (a, b) => a.kind === b.kind && (['script', 'workflow', 'scan'].includes(a.kind) ? (a.pick ?? null) === (b.pick ?? null) : true);
   const offerList = (text) => {
     const t = text.trim().toLowerCase();
@@ -599,6 +627,8 @@
   };
 
   const options = (list, now) => list.map(([k, label]) => `<option value="${esc(k)}"${String(k) === String(now) ? ' selected' : ''}>${esc(label)}</option>`).join('');
+  // The setups a Reimage step can use: one with no image has no Windows to install.
+  const setupPick = (field, now) => `<select data-jb-f="${field}" aria-label="Setup">${catalog.setups.map((s) => `<option value="${esc(s.id)}"${s.id === now ? ' selected' : ''}${s.image ? '' : ' disabled'}>${esc(`${s.name}${s.image ? '' : ' (no image)'}`)}</option>`).join('')}</select>`;
   const choice = (field, list, now, label) => `<select data-jb-f="${field}" aria-label="${esc(label)}">${options(list, now)}</select>`;
 
   // A step's row: its number, picture and name, what it works with, and Move up, Move down and Remove. On the install page, a package's or group's name and what it is.
@@ -616,6 +646,7 @@
     if (s.kind === 'restart') what = choice(`pick.${i}`, [['pending', 'Only if a restart is pending'], ['always', 'Always']], s.pick || 'pending', 'Restart');
     if (s.kind === 'power') what = choice(`pick.${i}`, [['balanced', 'Balanced, never sleep on power'], ['high', 'High performance']], s.pick || 'balanced', 'Power plan');
     if (s.kind === 'apps') what = choice(`pick.${i}`, [['consumer', 'Games and consumer apps'], ['all', 'Everything but the Store and system apps']], s.pick || 'consumer', 'Apps');
+    if (s.kind === 'reimage') what = setupPick(`pick.${i}`, s.pick);
     if (s.kind === 'bitlocker') what = '<span class="muted ell">Recovery key kept in Active Directory</span>';
     if (s.kind === 'scan') {
       const n = s.scan?.targets?.length || 0;
@@ -632,9 +663,13 @@
 
   // The computers in a group and the groups inside it, or every computer.
   const computersOf = (group) => catalog.computers.filter((c) => !group || c.chain.includes(group));
-  const groupOptions = () => {
+  // The computers a job runs on: the ones selected on the page, or a group's.
+  const onOf = (job) => (job.clients ? job.clients.map((id) => catalog.computers.find((c) => c.id === id)).filter(Boolean) : computersOf(job.group));
+  const erasedOn = (job) => (reimageOf(job) ? onOf(job).filter((c) => !c.never) : []);
+  // A job that reimages never runs on every computer.
+  const groupOptions = (job) => {
     const depth = (g) => { let n = 0; for (let p = g.parent; p; p = catalog.groups.find((x) => x.id === p)?.parent) n++; return n; };
-    return [['', `All computers (${computersOf(null).length})`], ...catalog.groups.map((g) => [g.id, `${'   '.repeat(depth(g))}${g.name} (${computersOf(g.id).length})`])];
+    return [...(reimageOf(job) ? [] : [['', `All computers (${computersOf(null).length})`]]), [PICKED, 'Selected computers'], ...catalog.groups.map((g) => [g.id, `${'   '.repeat(depth(g))}${g.name} (${computersOf(g.id).length})`])];
   };
 
   // The next times, worked out here the way the server does (JobSchedule.Next), from this browser's clock.
@@ -669,7 +704,7 @@
   // The schedule, as boxes inside a sentence: [Every week] on [Sunday] at [3:00 AM], and it ends [Never].
   const whenPart = (job) => {
     const time = `<input type="time" data-jb-f="at" value="${esc(job.at)}" aria-label="Time">`;
-    const parts = [choice('when', editing?.install ? WHEN.filter(([k]) => k === 'now' || k === 'once') : WHEN, job.when, 'Schedule')];
+    const parts = [choice('when', editing?.install || editing?.reimage ? WHEN.filter(([k]) => k === 'now' || k === 'once') : WHEN, job.when, 'Schedule')];
     if (job.when === 'once') parts.push('on', `<input type="date" data-jb-f="date" value="${esc(job.date)}" min="${R.ymd(today())}" aria-label="Day">`, 'at', time);
     if (['day', 'weekdays'].includes(job.when)) parts.push('at', time);
     if (job.when === 'week') parts.push('on', choice('day', DAYS.map((d, i) => [String(i), d]), job.day, 'Day of the week'), 'at', time);
@@ -680,18 +715,49 @@
       if (job.ends === 'count') parts.push(`<input type="number" data-jb-f="times" value="${esc(job.times)}" min="1" max="9999" class="jb-times" aria-label="Runs">`, 'runs');
     }
     const next = nextTimes(job);
-    const runs = job.when === 'now' ? `<span>Runs</span><b>${editing?.install ? 'As soon as you select Install' : editing?.run ? 'As soon as you select Run' : 'As soon as it is saved'}</b>` : job.when === 'hand' ? '<span>Runs</span><b>When someone selects Run now</b>'
+    const runs = job.when === 'now' ? `<span>Runs</span><b>${editing?.install ? 'As soon as you select Install' : editing?.run ? 'As soon as you select Run' : editing?.reimage ? 'As soon as you select Reimage' : 'As soon as it is saved'}</b>` : job.when === 'hand' ? '<span>Runs</span><b>When someone selects Run now</b>'
       : next.length ? `<span>Next runs</span>${next.map((d) => `<b>${esc(shortTime(d))}</b>`).join('')}` : '<span>Runs</span><b>Not again: pick a time to come</b>';
     return `<div class="jb-sentence">${parts.map((p) => (p.startsWith('<') ? p : `<span>${p}</span>`)).join('')}</div><div class="jb-next">${runs}</div>`;
   };
-  const wherePart = (job) => (usesComputers(job) ? choice('group', groupOptions(), job.group || '', 'Runs on')
-    : `<p class="jb-fixed">${svg('server')}${esc(`${catalog.server}, this server`)}</p>`);
+  const wherePart = (job) => (!usesComputers(job) ? `<p class="jb-fixed">${svg('server')}${esc(`${catalog.server}, this server`)}</p>`
+    : (editing.reimage ? '' : choice('group', groupOptions(job), job.clients ? PICKED : job.group || '', 'Runs on')) + (job.clients ? '<ol class="jb-steps" data-jb-slot="pcs"></ol>' : ''));
+  // The selected computers, a line each, and Add computers: found by name, by who is signed in or by group. A job that reimages is not offered servers.
+  const aboutPc = (c) => [c.os || 'Windows', !c.online ? 'Off' : c.user ? `${c.user} is signed in` : 'Nobody signed in'].join(' · ');
+  const pcIcon = (c) => (/server/i.test(c.os || '') ? 'server' : 'laptop');
+  const pcLines = (job) => onOf(job).map((c) => `<li class="jb-step jb-pcl"><span class="jb-sic">${svg(pcIcon(c))}</span><div class="jb-sb"><b>${esc(c.computer)}</b>`
+    + `<span class="muted ell">${esc(reimageOf(job) && c.never ? `${c.never}, so it is not reimaged` : aboutPc(c))}</span></div>`
+    + `<button type="button" class="icon" data-jb-pcx="${esc(c.id)}" aria-label="Remove ${esc(c.computer)}" data-tip="Remove">${svg('x')}</button></li>`).join('')
+    || '<li class="jb-none">No computers yet. Select Add computers to find one by its name or who uses it.</li>';
+  const PC_SHOW = 100; // computers the list holds before "more"
+  const pcOffers = (text) => {
+    const q = text.trim().toLowerCase();
+    const inGroups = (c) => catalog.groups.filter((g) => c.chain.includes(g.id)).map((g) => g.name).join(' ');
+    const hits = catalog.computers.filter((c) => !(reimageOf(editing.job) && c.never) && `${c.computer} ${c.user || ''} ${inGroups(c)}`.toLowerCase().includes(q)).sort((a, b) => a.computer.localeCompare(b.computer));
+    if (!hits.length) return `<p class="jb-cnone">${esc(q ? `No computers match “${text.trim()}”.` : 'No approved computers yet.')}</p>`;
+    return hits.slice(0, PC_SHOW).map((c) => {
+      const inJob = editing.job.clients.includes(c.id);
+      return `<button type="button" class="jb-ci${inJob ? ' in' : ''}" data-jb-pc="${esc(c.id)}">${svg(pcIcon(c))}<span><b>${esc(c.computer)}</b><small>${esc(aboutPc(c))}</small></span>${inJob ? svg('check', 'jb-cck') : '<i></i>'}</button>`;
+    }).join('') + (hits.length > PC_SHOW ? `<p class="jb-cnone">${hits.length - PC_SHOW} more. Keep typing to narrow the list.</p>` : '');
+  };
+  // The setup, on the Reimage computers page: its Windows and its blocks.
+  const setupPart = (job) => {
+    const s = setupOf(job.steps[0].pick);
+    if (!catalog.setups.some((x) => x.image)) return `<p class="jb-none">${catalog.setups.length ? 'No setup has an image. Select one on a setup’s page under Imaging first.' : 'Your roles do not run any setup, or there are none yet.'}</p>`;
+    return `${setupPick('pick.0', job.steps[0].pick)}${s?.image ? `<div class="jb-next"><span>Windows</span><b>${esc(s.image.name)}</b><span>Blocks</span>${s.blocks.map((b) => `<b>${esc(b)}</b>`).join('')}</div>` : ''}`;
+  };
   const wrongPart = (job) => {
     const row = (label, control) => `<div class="jb-wr"><span>${label}</span>${control}</div>`;
+    const step = reimageOf(job);
+    const reimage = !step ? '' : row('User files', choice('files', FILES, step.set.files ? 'copy' : 'erase', 'User files'))
+      + (step.set.files ? `${row('Shared folder', `<input data-jb-f="share" value="${esc(step.set.files[0])}" maxlength="200" placeholder="\\\\FS01\\UserFiles" autocomplete="off" spellcheck="false" aria-label="Shared folder">`)}`
+        + '<p class="jb-about jb-under">Each computer copies them with its own account, so give Domain Computers permission to change files there. AppData is not copied, and neither are files that are only in OneDrive.</p>' : '')
+      + row('If someone is signed in', choice('signedin', SIGNED, step.set.signedin[0], 'Someone is signed in'));
+    if (editing.reimage) return reimage + row('If a computer is off', choice('offline', OFFLINE, job.offline, 'A computer is off'));
     // A package is found by its detection rule and skipped; winget updates it when there is a newer version (DeviceApps.cs, PackageScripts.cs).
     return (editing?.install ? row('If the software is already installed', '<p class="jb-fixed">Skip it. winget packages are updated.</p>') : '')
+      + reimage
       + (repeats(job.when) ? row('If it is still running when it is due again', choice('busy', BUSY, job.busy, 'Still running')) : '')
-      + row('If a run fails', choice('retry', RETRY, job.retry, 'A run fails'))
+      + (step ? '' : row('If a run fails', choice('retry', RETRY, job.retry, 'A run fails')))
       + (usesComputers(job) && !editing?.install ? row(editing?.run ? 'If a script fails' : 'If a step fails on a computer', choice('fails', FAILS, job.fails, 'A step fails')) : '')
       + (usesComputers(job) ? row('If a computer is off', choice('offline', OFFLINE, job.offline, 'A computer is off')) : '')
       + row('When a run fails', choice('alert', ALERT, job.alert ? 'yes' : 'no', 'Alert'));
@@ -700,16 +766,21 @@
   // At the side: the computers it runs on, who is signed in, and a run step by step with how long each step may take.
   const whoCard = (job) => {
     if (!usesComputers(job)) return `<p class="jb-wsum"><b>${esc(`${catalog.server}, this server`)}</b><span>Online</span></p>`;
-    const list = computersOf(job.group);
+    const step = reimageOf(job);
+    const list = step ? erasedOn(job) : onOf(job);
+    const left = step ? onOf(job).filter((c) => c.never) : [];
     const off = list.filter((c) => !c.online);
     const signedIn = list.filter((c) => c.online && c.user);
     const stops = job.steps.some((s) => s.kind === 'restart' || s.kind === 'shutdown');
     const rows = list.slice(0, 7).map((c) => `<div class="jb-pc"><i class="${c.online ? 'on' : 'off'}"></i><b class="ell">${esc(c.computer)}</b>`
       + `<span class="ell">${esc(!c.online ? 'Off' : c.user ? `${c.user} is signed in` : 'Online')}</span></div>`).join('');
     return `<p class="jb-wsum"><b>${esc(count(list.length, 'computer'))}</b><span>${list.length - off.length} online · ${off.length} off</span></p>`
-      + (list.length ? `<div class="jb-pcs">${rows}</div>` : `<p class="jb-note warn">${svg('alert')}<span>No approved computers are in this group yet.</span></p>`)
+      + (list.length ? `<div class="jb-pcs">${rows}</div>` : job.clients ? '<p class="jb-more">Add computers to see them here.</p>' : `<p class="jb-note warn">${svg('alert')}<span>No approved computers are in this group yet.</span></p>`)
       + (list.length > 7 ? `<p class="jb-more">and ${list.length - 7} more</p>` : '')
       + (off.length ? `<p class="jb-note">${svg('info')}<span>${esc(`The ${off.length} that ${off.length === 1 ? 'is' : 'are'} off: ${wordOf(OFFLINE, job.offline).toLowerCase()}.`)}</span></p>` : '')
+      + (left.length ? `<p class="jb-note">${svg('info')}<span>${esc(`${left.length < 3 ? listed(left.map((c) => c.never)) : `${left.length} are servers`}, and ${left.length === 1 ? 'is' : 'are'} not reimaged.`)}</span></p>` : '')
+      + (step && list.length ? `<p class="jb-note warn">${svg('alert')}<span>${esc(erasedWords(step))}</span></p>` : '')
+      + (step && list.length && !catalog.bootReady ? `<p class="jb-note warn">${svg('alert')}<span>The boot image has not been made for this version of Rabbid Lab. Download it under Imaging, Boot media, before this runs.</span></p>` : '')
       + (stops && signedIn.length ? `<p class="jb-note warn">${svg('alert')}<span>${esc(`${count(signedIn.length, 'person is', 'people are')} signed in now. Each gets 5 minutes’ warning before a restart or shut down.`)}</span></p>` : '');
   };
   // How long a step may run before it is stopped, in minutes; null when it runs until it is done (a scan), 0 when it is at once (a wake-up).
@@ -723,21 +794,29 @@
     if (s.kind === 'wake') return 0;
     return c.limits[s.kind] ?? null;
   };
+  // A Reimage step in the timeline: the files, the restart, Windows, then its setup's steps in the new Windows.
+  const reimageLines = (s) => {
+    const setup = setupOf(s.pick);
+    const warned = s.set.signedin[0] === 'warn' ? '15 minutes after a warning if someone is signed in' : 'without a warning';
+    return [...(s.set.files ? [{ name: 'Copy user files', limit: null, icon: 'save', here: true }] : []), { name: 'Restart into the imaging tool', limit: null, icon: 'restart', note: s.set.signedin[0] === 'skip' ? '' : warned },
+      { name: `Install ${setup?.image?.name || 'Windows'}`, limit: null, icon: 'disk', note: 'erases the disk first' },
+      ...(setup?.steps || []).map((x) => ({ name: x.title, limit: limitOf(x), icon: KINDS[x.kind]?.icon || 'history', here: true }))];
+  };
   const howLong = (m) => (m === null ? 'until it finishes' : m === 0 ? 'at once' : m < 60 ? `up to ${count(m, 'minute')}` : `up to ${count(Math.round(m / 6) / 10, 'hour')}`);
-  // On the install page a line is a package, each group's packages one by one; the first 7 show, then how many more.
+  // On the install page a line is a package, each group's packages one by one. A long one shows its first lines, then how many more.
   const timelineCard = (job) => {
     if (!job.steps.length) return `<p class="jb-more">${editing?.install ? 'Add software to see a run.' : editing?.run ? 'Add a script to see a run.' : 'Add a step to see a run.'}</p>`;
     const timed = TIMED.includes(job.when);
     const start = timed ? timeOf(job.at) : 'Start';
     const lines = editing?.install ? packagesOf(job).map((a) => ({ name: `Install ${a.name}`, limit: a.minutes ?? null, icon: appIcon(a), here: true }))
-      : job.steps.map((s) => ({ name: pickName(s), limit: limitOf(s), icon: editing?.run ? scriptIcon(scriptOf(s.pick)) : KINDS[s.kind].icon, here: onComputers(s.kind) }));
+      : job.steps.flatMap((s) => (s.kind === 'reimage' ? reimageLines(s) : [{ name: pickName(s), limit: limitOf(s), icon: editing?.run ? scriptIcon(scriptOf(s.pick)) : KINDS[s.kind].icon, here: onComputers(s.kind) }]));
     const known = lines.every((l) => l.limit !== null);
     const total = lines.reduce((sum, l) => sum + (l.limit || 0), 0);
     const [h, m] = (job.at || '00:00').split(':').map(Number);
     const end = !known ? 'When its last step finishes' : timed ? `Done by ${new Date(2000, 0, 1, h, m + total).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} at the latest` : `Done within ${howLong(total).replace('up to ', '')}`;
-    const shown = editing?.install ? lines.slice(0, 7) : lines;
-    return `<ol class="jb-tl">${shown.map((l, i) => `<li><span class="jb-tt">${i ? 'then' : esc(start)}</span><b>${esc(l.name)}</b><small>${esc(howLong(l.limit))}${l.here ? '' : ', on this server'}</small>${svg(l.icon)}</li>`).join('')}`
-      + (lines.length > shown.length ? `<li class="jb-gap"><span class="jb-tt"></span><b>${esc(`and ${count(lines.length - shown.length, 'more package')}`)}</b></li>` : '')
+    const shown = editing?.install ? lines.slice(0, 7) : reimageOf(job) ? lines.slice(0, 12) : lines;
+    return `<ol class="jb-tl">${shown.map((l, i) => `<li><span class="jb-tt">${i ? 'then' : esc(start)}</span><b>${esc(l.name)}</b><small>${esc(l.note ?? `${howLong(l.limit)}${l.here ? '' : ', on this server'}`)}</small>${svg(l.icon)}</li>`).join('')}`
+      + (lines.length > shown.length ? `<li class="jb-gap"><span class="jb-tt"></span><b>${esc(`and ${count(lines.length - shown.length, editing?.install ? 'more package' : 'more step')}`)}</b></li>` : '')
       + `<li class="end"><span class="jb-tt"></span><b>${esc(end)}</b></li></ol>`;
   };
 
@@ -745,9 +824,12 @@
   const drawEditor = () => {
     const job = editing.job;
     const sw = editing.install;
-    const run = editing.run;
+    const { run, reimage } = editing;
     const need = '<span class="so-need" data-jb-slot="need"></span>';
-    const head = run
+    const head = reimage
+      ? `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-jb-leave>${svg('back')}Imaging</button><h1>Reimage computers</h1></div>`
+        + `<div class="jb-ebtns">${need}<button type="button" data-jb-leave>Cancel</button><button type="button" class="primary" data-jb-save="reimage">Reimage</button></div></header>`
+      : run
       ? `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-jb-leave>${svg('back')}Scripts</button><h1>Run scripts</h1></div>`
         + `<div class="jb-ebtns">${need}<button type="button" data-jb-leave>Cancel</button><button type="button" class="primary" data-jb-save="script">Run</button></div></header>`
       : sw
@@ -758,30 +840,54 @@
         + '<button type="button" data-jb-leave>Cancel</button><button type="button" data-jb-save>Save</button><button type="button" class="primary" data-jb-save="run">Save and run</button></div></header>';
     host().innerHTML = head
       + '<div class="jb-epage"><div class="jb-emain">'
-      + part(1, 'General', `<div class="jb-name"><input data-jb-f="name" value="${esc(job.name)}" maxlength="80" placeholder="${sw ? 'Name (the software names if left empty)' : run ? 'Name (the script names if left empty)' : 'Name (the step names if left empty)'}" autocomplete="off" spellcheck="false" aria-label="Name">`
+      + part(1, 'General', `<div class="jb-name"><input data-jb-f="name" value="${esc(job.name)}" maxlength="80" placeholder="${reimage ? 'Name (the computers if left empty)' : sw ? 'Name (the software names if left empty)' : run ? 'Name (the script names if left empty)' : 'Name (the step names if left empty)'}" autocomplete="off" spellcheck="false" aria-label="Name">`
         + `<textarea data-jb-f="about" rows="2" maxlength="200" placeholder="Description (optional)" aria-label="Description">${esc(job.about || '')}</textarea></div>`)
-      + (sw ? part(2, 'Software', '<ol class="jb-steps" data-jb-slot="steps"></ol>', 'Packages install in this order, one at a time. If one fails, the packages after it do not install.', '<div class="jb-addw" data-jb-slot="add"></div>')
+      + (reimage ? part(2, 'Computers', '<div data-jb-slot="where"></div>', 'Each keeps its name and its group in Devices. Servers are not offered.', '<div class="jb-addw" data-jb-slot="addpc"></div>')
+          + part(3, 'Setup', '<div data-jb-slot="setup"></div>', 'Windows goes on first, then the setup runs its steps.')
+        : sw ? part(2, 'Software', '<ol class="jb-steps" data-jb-slot="steps"></ol>', 'Packages install in this order, one at a time. If one fails, the packages after it do not install.', '<div class="jb-addw" data-jb-slot="add"></div>')
         : run ? part(2, 'Scripts', '<ol class="jb-steps" data-jb-slot="steps"></ol>', 'Scripts run in this order as Local System.', '<div class="jb-addw" data-jb-slot="add"></div>')
         : part(2, 'Steps', '<ol class="jb-steps" data-jb-slot="steps"></ol>', 'Steps run in order. What happens when one fails is under Settings.', '<div class="jb-addw" data-jb-slot="add"></div>'))
-      + part(3, 'Computers', '<div data-jb-slot="where"></div>', sw ? 'Packages install as Local System on each computer. Computers added to a group later are included.'
-        : run ? 'Computers added to a group later are included.' : 'Steps that run on computers run as Local System. Computers added to a group later are included.')
+      + (reimage ? '' : part(3, 'Computers', '<div data-jb-slot="where"></div>', sw ? 'Packages install as Local System on each computer. Computers added to a group later are included.'
+        : run ? 'Computers added to a group later are included.' : 'Steps that run on computers run as Local System. Computers added to a group later are included.', '<div class="jb-addw" data-jb-slot="addpc"></div>'))
       + part(4, 'Schedule', '<div data-jb-slot="when"></div>', 'Times use the server’s clock.')
       + part(5, 'Settings', '<div class="jb-wrongs" data-jb-slot="wrong"></div>')
       + '</div><aside class="jb-eside"><div class="jb-card"><p class="jb-ch">Runs on</p><div data-jb-slot="who"></div></div>'
       + '<div class="jb-card"><p class="jb-ch">Timeline</p><div data-jb-slot="timeline"></div></div></aside></div>';
     fill();
   };
-  // Draws the parts that follow from what is picked: all of them, the steps and leaving Add scripts as it is ('steps'), only the Add list ('add'), only When ('when'), or only the side and the buttons ('side').
+  const noComputers = (job) => usesComputers(job) && !!job.clients && !job.clients.length;
+  // What is still missing before the job can be saved, in words. A list with nothing in it yet says so itself.
+  const missing = (job) => {
+    const texts = job.steps.map((s) => {
+      const script = s.kind === 'script' ? scriptOf(s.pick) : null;
+      const text = R.scriptOpts.missing(script, s.set);
+      return text && job.steps.length > 1 ? `${script.name}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text;
+    });
+    const step = reimageOf(job);
+    if (step && !setupOf(step.pick)?.image) texts.push(setupOf(step.pick) ? `${setupOf(step.pick).name} has no image.` : 'Select a setup.');
+    if (step?.set.files && !/^\\\\[^\\]+\\[^\\]+/.test(step.set.files[0].trim())) texts.push('Enter the shared folder for user files.');
+    if (step && job.when === 'now' && !catalog.bootReady) texts.push('The boot image has not been made.');
+    if (noComputers(job) && !editing.reimage) texts.push('Add computers.');
+    return texts.find(Boolean) || '';
+  };
+  // Draws the parts that follow from what is picked: all of them, the steps and leaving Add scripts as it is ('steps'), the selected computers and leaving Add computers as it is ('pcs'),
+  // only the Add list ('add'), only When ('when'), or only the side and the buttons ('side').
   // Typing in the name or a message keeps its box.
   const fill = (only = '') => {
     const job = editing.job;
     const put = (slot, html) => { const el = host().querySelector(`[data-jb-slot="${slot}"]`); if (el) el.innerHTML = html; };
-    const { install: sw, run } = editing;
-    if (!only || only === 'steps') {
+    const { install: sw, run, reimage } = editing;
+    if ((!only || only === 'steps') && !reimage) {
       asked[host().id].keep(() => put('steps', job.steps.length ? job.steps.map(stepRow).join('')
         : `<li class="jb-none">${run ? 'No scripts yet. Select Add scripts, at the top right.' : sw ? 'No software yet. Add software, at the top right: a software group or a package.' : 'No steps yet. Add a step, at the top right: a script, a workflow, a scan, updates or a restart.'}</li>`));
     }
     if (!only || only === 'add') {
+      put('addpc', !job.clients || !usesComputers(job) ? '' : `<button type="button" class="jb-add" data-jb-picking aria-expanded="${editing.picking}">${svg('plus')}Add computers</button>`
+        + (editing.picking ? `<div class="jb-menu"><label class="jb-find">${svg('search')}<input data-jb-findpc placeholder="Find a computer or a person" autocomplete="off" spellcheck="false" aria-label="Find a computer or a person"></label>`
+          + `<div class="jb-clist" data-jb-slot="pcoffers">${pcOffers('')}</div></div>` : ''));
+      if (editing.picking) host().querySelector('[data-jb-findpc]')?.focus({ preventScroll: true });
+    }
+    if ((!only || only === 'add') && !reimage) {
       const findWhat = run ? 'Find a script' : sw ? 'Find a software group or package' : 'Find a step';
       put('add', `<button type="button" class="jb-add" data-jb-adding aria-expanded="${editing.adding}">${svg('plus')}${run ? 'Add scripts' : sw ? 'Add software' : 'Add a step'}</button>`
         + (editing.adding ? `<div class="jb-menu${run ? ' sr-menu' : ''}"><label class="jb-find">${svg('search')}<input data-jb-find placeholder="${findWhat}" autocomplete="off" spellcheck="false" aria-label="${findWhat}"></label>`
@@ -793,17 +899,16 @@
       put('where', wherePart(job));
       put('wrong', wrongPart(job));
     }
+    if (!only || only === 'pcs') put('pcs', job.clients ? pcLines(job) : '');
+    if (only === 'pcs' && editing.picking) put('pcoffers', pcOffers(host().querySelector('[data-jb-findpc]').value));
+    if (reimage) put('setup', setupPart(job));
     if (!only || only === 'when') put('when', whenPart(job));
     put('who', whoCard(job));
     put('timeline', timelineCard(job));
-    const unset = job.steps.map((s) => {
-      const script = s.kind === 'script' ? scriptOf(s.pick) : null;
-      const text = R.scriptOpts.missing(script, s.set);
-      return text && job.steps.length > 1 ? `${script.name}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text;
-    }).find(Boolean) || '';
+    const unset = missing(job);
     put('need', esc(unset));
-    if (run) host().querySelector('[data-jb-save]').textContent = job.when === 'now' ? 'Run' : 'Save job';
-    const ready = !unset && job.steps.length > 0 && job.name.trim().length > 0 && job.steps.every((s) => s.kind !== 'scan' || s.scan?.targets?.length);
+    if (run || reimage) host().querySelector('[data-jb-save]').textContent = job.when !== 'now' ? 'Save job' : run ? 'Run' : 'Reimage';
+    const ready = !unset && job.steps.length > 0 && job.name.trim().length > 0 && !noComputers(job) && job.steps.every((s) => s.kind !== 'scan' || s.scan?.targets?.length);
     host().querySelectorAll('[data-jb-save]').forEach((b) => { b.disabled = !ready; });
   };
   const named = () => {
@@ -812,18 +917,20 @@
     const box = host().querySelector('[data-jb-f="name"]');
     if (box) box.value = editing.job.name;
   };
-  // A new step with what it works with picked: the first script, workflow, app or software group in its list when it came without one. A scan starts with no ranges.
+  // A new step with what it works with picked: the first script, workflow, app, software group or setup in its list when it came without one. A scan starts with no ranges.
+  // A Reimage step copies user files until someone says to erase them.
   const added = (step) => {
-    const first = { workflow: catalog.workflows[0]?.id, install: catalog.apps[0]?.id, swgroup: catalog.swgroups[0]?.id, restart: 'pending', message: '' }[step.kind];
-    return { kind: step.kind, pick: step.pick ?? first ?? null, scan: step.kind === 'scan' ? R.netjob.blank() : null, set: step.kind === 'script' ? R.scriptOpts.start(scriptOf(step.pick)) : null };
+    const first = { workflow: catalog.workflows[0]?.id, install: catalog.apps[0]?.id, swgroup: catalog.swgroups[0]?.id, restart: 'pending', message: '', reimage: catalog.setups.find((s) => s.image)?.id }[step.kind];
+    return { kind: step.kind, pick: step.pick ?? first ?? null, scan: step.kind === 'scan' ? R.netjob.blank() : null,
+      set: step.kind === 'script' ? R.scriptOpts.start(scriptOf(step.pick)) : step.kind === 'reimage' ? { signedin: ['warn'], files: [''] } : null };
   };
   // A scan step's ranges and settings, chosen in the scan window; Done puts them in the step.
   const chooseRanges = (i) => R.netjob.step({ scan: editing.job.steps[i].scan, done: (scan) => { editing.job.steps[i].scan = scan; named(); fill(); } });
 
   // What the scripts on the page ask for. Setting one changes the script's title, the job's name and the side.
   const asked = Object.fromEntries(['jb-edit', 'si-edit', 'sp-edit'].map((id) => [id, R.scriptOpts.on($(id), {
-    of: (key) => { const s = editing && host().id === id ? editing.job.steps[Number(key)] : null; return s ? { script: scriptOf(s.pick), set: s.set } : null; },
-    where: () => ({ group: editing.job.group || null }),
+    of: (key) => { const s = editing && host().id === id ? editing.job.steps[Number(key)] : null; return s?.kind === 'script' ? { script: scriptOf(s.pick), set: s.set } : null; },
+    where: () => (editing.job.clients ? { clients: editing.job.clients } : { group: editing.job.group || null }),
     changed: (key) => {
       const title = host().querySelector(`[data-jb-title="${key}"]`);
       if (title) title.textContent = pickName(editing.job.steps[Number(key)]);
@@ -832,7 +939,7 @@
     },
   })]));
 
-  // The page's clicks, keys and typing, on Jobs' page, Software's install page and Run scripts alike; only the page open listens.
+  // The page's clicks, keys and typing, on Jobs' page, Software's install page, Run scripts and Reimage computers alike; only the page open listens.
   const onClick = (e) => {
     if (!editing || e.currentTarget !== host()) return;
     const job = editing.job;
@@ -840,14 +947,30 @@
     if (t.closest('[data-jb-leave]')) { leave(); return; }
     const save = t.closest('[data-jb-save]:not(:disabled)');
     if (save) { saveJob(save.dataset.jbSave === 'run'); return; }
-    if (t.closest('[data-jb-adding]')) { editing.adding = !editing.adding; fill('add'); return; }
+    if (t.closest('[data-jb-adding]')) { editing.adding = !editing.adding; editing.picking = false; fill('add'); return; }
+    if (t.closest('[data-jb-picking]')) { editing.picking = !editing.picking; editing.adding = false; fill('add'); return; }
+    const pc = t.closest('[data-jb-pc]')?.dataset.jbPc || t.closest('[data-jb-pcx]')?.dataset.jbPcx;
+    if (pc) {
+      const at = job.clients.indexOf(pc);
+      if (at >= 0) job.clients.splice(at, 1);
+      else if (job.clients.length < 500) job.clients.push(pc);
+      else { toast('A job can have up to 500 selected computers.', 'Use a group for more.', { tone: 'warn' }); return; }
+      named();
+      fill('pcs');
+      return;
+    }
     const sw = t.closest('[data-jb-sw]');
     if (sw) { swToggle(JSON.parse(sw.dataset.jbSw)); return; }
     const add = t.closest('[data-jb-add]');
     if (add) {
       const step = JSON.parse(add.dataset.jbAdd);
-      const at = job.steps.findIndex((s) => sameStep(s, step) && ['script', 'workflow', 'scan'].includes(s.kind));
+      const at = job.steps.findIndex((s) => sameStep(s, step) && ONE_EACH.includes(s.kind));
       if (at >= 0) job.steps.splice(at, 1); else job.steps.push(added(step));
+      // A group and a schedule meant for other steps are not ones to erase computers by: they are selected again.
+      if (at < 0 && step.kind === 'reimage') {
+        job.clients ||= [];
+        if (!job.id && repeats(job.when)) job.when = 'once';
+      }
       editing.adding = false;
       named();
       fill();
@@ -856,7 +979,7 @@
     }
     const scanPick = t.closest('[data-jb-scan]');
     if (scanPick) { chooseRanges(Number(scanPick.dataset.jbScan)); return; }
-    if (editing.adding && !t.closest('.jb-addw')) { editing.adding = false; fill('add'); }
+    if ((editing.adding || editing.picking) && !t.closest('.jb-addw')) { editing.adding = editing.picking = false; fill('add'); }
     const move = (from, to) => { [job.steps[from], job.steps[to]] = [job.steps[to], job.steps[from]]; named(); fill(); };
     const up = t.closest('[data-jb-up]:not(:disabled)');
     const down = t.closest('[data-jb-down]:not(:disabled)');
@@ -867,7 +990,13 @@
   };
   const onKey = (e) => {
     if (!editing || e.currentTarget !== host()) return;
-    if (e.key === 'Escape' && editing.adding && !document.querySelector('select:open')) { editing.adding = false; fill('add'); }
+    if (e.key === 'Escape' && (editing.adding || editing.picking) && !document.querySelector('select:open')) { editing.adding = editing.picking = false; fill('add'); }
+    // Enter in Add computers' box adds the first match that is not selected yet, and empties the box for the next.
+    if (e.key === 'Enter' && e.target.matches('[data-jb-findpc]')) {
+      e.preventDefault();
+      const hit = e.target.value.trim() && host().querySelector('[data-jb-pc]:not(.in)');
+      if (hit) { e.target.value = ''; hit.click(); }
+    }
     // Enter in Add software's box adds the first match that is not on the page yet.
     if (e.key === 'Enter' && editing.install && e.target.matches('[data-jb-find]')) {
       e.preventDefault();
@@ -881,7 +1010,9 @@
     const job = editing.job;
     const t = e.target;
     if (t.matches('[data-jb-find]')) { host().querySelector('[data-jb-slot="offers"]').innerHTML = editing.run ? runList(t.value) : editing.install ? swList(t.value) : offerList(t.value); return; }
+    if (t.matches('[data-jb-findpc]')) { host().querySelector('[data-jb-slot="pcoffers"]').innerHTML = pcOffers(t.value); return; }
     const field = t.dataset.jbF;
+    if (field === 'share') { reimageOf(job).set.files = [t.value]; fill('side'); }
     if (field === 'name') { job.name = t.value; editing.named = !!t.value.trim(); fill('side'); }
     if (field === 'about') job.about = t.value;
     if (field?.startsWith('pick.') && t.tagName === 'INPUT') job.steps[Number(field.slice(5))].pick = t.value;
@@ -901,7 +1032,7 @@
       return;
     }
     const field = t.dataset.jbF;
-    if (!field || field === 'name' || field === 'about' || field === 'times') return;
+    if (!field || ['name', 'about', 'times', 'share'].includes(field)) return;
     if (field === 'on') { job.on = t.checked; return; }
     if (field.startsWith('pick.')) {
       const step = job.steps[Number(field.slice(5))];
@@ -913,26 +1044,43 @@
     }
     if (field === 'retry') job.retry = Number(t.value);
     else if (field === 'alert') job.alert = t.value === 'yes';
-    else if (field === 'group') job.group = t.value || null;
+    else if (field === 'group') {
+      editing.picking = t.value === PICKED;
+      [job.group, job.clients] = editing.picking ? [null, []] : [t.value || null, null];
+    }
+    else if (field === 'signedin') reimageOf(job).set.signedin = [t.value];
+    else if (field === 'files' && t.value === 'copy') reimageOf(job).set.files = [''];
+    else if (field === 'files') delete reimageOf(job).set.files;
     else if (field === 'day') job.day = Number(t.value);
     else job[field] = t.value;
     fill(['at', 'date', 'day', 'monthDay', 'until', 'ends'].includes(field) ? 'when' : '');
+    if (field === 'files') host().querySelector('[data-jb-f="share"]')?.focus();
   };
-  for (const page of [$('jb-edit'), $('si-edit'), $('sp-edit')]) {
+  for (const page of [$('jb-edit'), $('si-edit'), $('sp-edit'), $('im-reimage')]) {
     page.addEventListener('click', onClick);
     page.addEventListener('keydown', onKey);
     page.addEventListener('input', onInput);
     page.addEventListener('change', onChange);
   }
 
-  const saveJob = async (run) => {
-    const job = editing.job;
+  // Saving a job that reimages, turned on, says first what it erases and when.
+  const saveJob = (run) => {
+    const { job } = editing;
+    const step = reimageOf(job);
+    const on = erasedOn(job);
+    if (!step || !job.on || !on.length) { storeJob(run); return; }
+    const now = run || job.when === 'now';
+    sure(`Reimage ${on.length < 4 ? listed(on.map((c) => c.computer)) : count(on.length, 'computer')}?`, `${erasedWords(step)} ${now ? 'It starts right away.' : `It runs ${whenWords(job).charAt(0).toLowerCase()}${whenWords(job).slice(1)}.`}`,
+      now ? 'Reimage' : 'Save job', () => storeJob(run, on.length), { type: on.length > BRAKE ? String(on.length) : '' });
+  };
+  const storeJob = async (run, erased) => {
+    const { job } = editing;
     const buttons = host().querySelectorAll('[data-jb-save]');
     buttons.forEach((b) => { b.disabled = true; });
     try {
       // Install and Run run a job set to Once, now as it is saved; one for later waits for its time.
-      const r = await send('/api/jobs', { ...formOf(job), name: job.name.trim(), run });
-      if (editing.install || editing.run) { installed(job, r); return; }
+      const r = await send('/api/jobs', { ...formOf(job), name: job.name.trim(), run, count: erased });
+      if (editing.install || editing.run || editing.reimage) { installed(job, r); return; }
       const saved = job.id ? `${job.name.trim()} changed.` : `${job.name.trim()} saved.`;
       if (r.run) toast(saved, `It started: ${autoName(job)}.`);
       else if (r.problem) toast(saved, `It did not run: ${r.problem}`, { tone: 'warn' });
@@ -949,16 +1097,37 @@
     editing = null;
     location.hash = back;
   };
-  // After Install or Run: one that started opens Run history; one for later opens Jobs with its panel.
+  // After Install, Run or Reimage: one that started opens Run history; a reimage, and one for later, opens Jobs with its panel.
   const installed = (job, r) => {
     const name = job.name.trim();
-    const where = `${job.group ? catalog.groups.find((g) => g.id === job.group)?.name || 'its group' : 'All computers'} (${computersOf(job.group).length})`;
-    if (r.run) toast(`${name} started.`, `On ${where}. View progress under Run history.`);
+    const on = onOf(job);
+    const where = job.clients ? (on.length < 4 ? listed(on.map((c) => c.computer)) : count(on.length, 'computer'))
+      : `${job.group ? catalog.groups.find((g) => g.id === job.group)?.name || 'its group' : 'All computers'} (${on.length})`;
+    const steps = r.run && !reimageOf(job);
+    if (r.run) toast(`${name} started.`, steps ? `On ${where}. View progress under Run history.` : `On ${where}. Its progress is under Runs.`);
     else if (r.problem) toast(`${name} saved in Jobs.`, `It did not run: ${r.problem}`, { tone: 'warn' });
     else toast(`${name} saved in Jobs.`, `${whenWords(job)}, on ${where}.`);
-    openNext = r.run ? '' : r.id;
+    openNext = steps ? '' : r.id;
     editing = null;
-    location.hash = r.run ? '#jobs/history' : '#jobs';
+    location.hash = steps ? '#jobs/history' : '#jobs';
+  };
+
+  // Draws New job's page in another page's element, once the catalogue is read: made() gives the job, and how the page works.
+  const openOwn = async (el, made) => {
+    if (panel.is('devices')) panel.close();
+    el.hidden = false;
+    el.innerHTML = '<div class="jb-eskel"></div>';
+    try {
+      [catalog] = await Promise.all([get('/api/jobs/catalog'), data ? null : load()]);
+    } catch (e) {
+      el.innerHTML = `<p class="hint problem">${esc(e.message)}</p>`;
+      return;
+    }
+    if (el.hidden) return; // left while it read
+    editing = { named: false, adding: false, picking: false, was: '', el, ...made() };
+    named();
+    drawEditor();
+    window.scrollTo(0, 0);
   };
 
   // --- Software's install page (#seats/install): New job's page over the Devices page, as a package's and a group's pages are ---
@@ -973,22 +1142,11 @@
     const want = given || { apps: [], groups: [], back: '#seats/installs' };
     given = null;
     if (!has('jobs.manage')) { location.hash = want.back; return; }
-    if (panel.is('devices')) panel.close();
     $('page-seats').classList.add('pk-open');
-    $('si-edit').hidden = false;
-    $('si-edit').innerHTML = '<div class="jb-eskel"></div>';
-    try {
-      [catalog] = await Promise.all([get('/api/jobs/catalog'), data ? null : load()]);
-    } catch (e) {
-      $('si-edit').innerHTML = `<p class="hint problem">${esc(e.message)}</p>`;
-      return;
-    }
-    if ($('si-edit').hidden) return; // left while it read
-    const steps = [...want.groups.filter(groupOf).map((id) => ({ kind: 'swgroup', pick: id, scan: null })), ...want.apps.filter(appOf).map((id) => ({ kind: 'install', pick: id, scan: null }))];
-    editing = { job: { ...blank(), when: 'now', steps }, named: false, adding: false, was: '', install: true, back: want.back, el: $('si-edit') };
-    named();
-    drawEditor();
-    window.scrollTo(0, 0);
+    await openOwn($('si-edit'), () => {
+      const steps = [...want.groups.filter(groupOf).map((id) => ({ kind: 'swgroup', pick: id, scan: null })), ...want.apps.filter(appOf).map((id) => ({ kind: 'install', pick: id, scan: null }))];
+      return { job: { ...blank(), when: 'now', steps }, install: true, back: want.back };
+    });
   };
   const closeInstall = () => {
     if (editing?.install) editing = null;
@@ -1011,21 +1169,8 @@
     const want = givenScripts || [];
     givenScripts = null;
     if (!has('jobs.manage')) { location.hash = '#scripts'; return; }
-    if (panel.is('devices')) panel.close();
     $('page-scripts').classList.add('sr-open');
-    $('sp-edit').hidden = false;
-    $('sp-edit').innerHTML = '<div class="jb-eskel"></div>';
-    try {
-      [catalog] = await Promise.all([get('/api/jobs/catalog'), data ? null : load()]);
-    } catch (e) {
-      $('sp-edit').innerHTML = `<p class="hint problem">${esc(e.message)}</p>`;
-      return;
-    }
-    if ($('sp-edit').hidden) return; // left while it read
-    editing = { job: { ...blank(), when: 'now', fails: 'goon', steps: want.filter(scriptOf).slice(0, 20).map((id) => added({ kind: 'script', pick: id })) }, named: false, adding: !want.length, was: '', run: true, back: '#scripts', el: $('sp-edit') };
-    named();
-    drawEditor();
-    window.scrollTo(0, 0);
+    await openOwn($('sp-edit'), () => ({ job: { ...blank(), when: 'now', fails: 'goon', steps: want.filter(scriptOf).slice(0, 20).map((id) => added({ kind: 'script', pick: id })) }, adding: !want.length, run: true, back: '#scripts' }));
   };
   const closeRunPage = () => {
     if (editing?.run) editing = null;
@@ -1037,6 +1182,30 @@
     const [page, , rest] = e.detail;
     if (page === 'scripts' && rest?.[0] === 'run') openRunPage();
     else if (!$('sp-edit').hidden) closeRunPage();
+  });
+
+  // --- Imaging's Reimage computers page (#imaging/reimage): New job's page over the Imaging page, with the setup it was opened from ---
+  let givenSetup = null;
+  R.jobs.reimage = (setup = '') => { givenSetup = setup; location.hash = '#imaging/reimage'; };
+  const openReimage = async () => {
+    if (editing?.reimage && givenSetup === null) return;
+    const want = givenSetup;
+    givenSetup = null;
+    if (!has('jobs.manage')) { location.hash = '#imaging'; return; }
+    if (panel.is('setup')) panel.close();
+    $('page-imaging').classList.add('re-open');
+    await openOwn($('im-reimage'), () => ({ job: { ...blank(), when: 'now', group: null, clients: [], steps: [added({ kind: 'reimage', pick: setupOf(want) ? want : null })] }, reimage: true, back: '#imaging' }));
+  };
+  const closeReimage = () => {
+    if (editing?.reimage) editing = null;
+    $('im-reimage').hidden = true;
+    $('im-reimage').innerHTML = '';
+    $('page-imaging').classList.remove('re-open');
+  };
+  document.addEventListener('rabbidlab:show', (e) => {
+    const [page, , rest] = e.detail;
+    if (page === 'imaging' && rest?.[0] === 'reimage') openReimage();
+    else if (!$('im-reimage').hidden) closeReimage();
   });
 
   // Opens a job's own page: a new one, or one from the list. The console says the page is shown again when roles are read again; the page being edited stays as it is.
@@ -1064,8 +1233,11 @@
       return;
     }
     const job = was ? formOf(was) : blank();
-    job.steps.forEach((s) => { if (s.kind === 'script') s.set = R.scriptOpts.start(scriptOf(s.pick), s.set); });
-    editing = { job, named: !!was, adding: false, was: was?.name || '', el: $('jb-edit') };
+    job.steps.forEach((s) => {
+      if (s.kind === 'script') s.set = R.scriptOpts.start(scriptOf(s.pick), s.set);
+      if (s.kind === 'reimage') s.set = { signedin: s.set?.signedin || ['warn'], ...(s.set?.files ? { files: [...s.set.files] } : {}) };
+    });
+    editing = { job, named: !!was, adding: false, picking: false, was: was?.name || '', el: $('jb-edit') };
     if (panel.is('job')) panel.close();
     drawEditor();
   };

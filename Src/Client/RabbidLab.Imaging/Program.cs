@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 namespace RabbidLab.Imaging;
 
-/// <summary>No arguments: the full-screen window in Windows PE. --picture draws one of its screens to a PNG, --once connects once and says how it went, and --send sends a WIM that is already in a folder as a capture; all three are for testing.</summary>
+/// <summary>No arguments: the full-screen window in Windows PE. --picture draws one of its screens to a PNG, --once connects once and says how it went, --send sends a WIM that is already in a folder as a capture, and --disk installs on a virtual disk in a file with a token; all four are for testing.</summary>
 internal static class Program
 {
     [STAThread]
@@ -30,6 +30,13 @@ internal static class Program
             using var capture = DiskCapture.At(Media.Read(folder), args[1], made: true);
             var (end, done) = capture is null ? (new Say("No capture there"), false) : capture.Run(_ => { }, CancellationToken.None).GetAwaiter().GetResult();
             File.WriteAllText(args[2], end.Title + "\r\n" + string.Join("\r\n", end.Lines));
+            return done ? 0 : 1;
+        }
+        if (args.Length == 4 && args[0] == "--disk")
+        {
+            using var install = new DiskInstall(Media.Read(folder), args[1], test: int.Parse(args[2]));
+            var (end, done) = install.Run(_ => { }, CancellationToken.None).GetAwaiter().GetResult();
+            File.WriteAllText(args[3], end.Title + "\r\n" + string.Join("\r\n", end.Lines));
             return done ? 0 : 1;
         }
         Application.Run(new Screen(Media.Read(folder)));

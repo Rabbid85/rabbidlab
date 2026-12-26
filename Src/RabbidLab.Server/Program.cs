@@ -124,10 +124,16 @@ builder.Services.AddSingleton<DeviceJobs>();
 builder.Services.AddSingleton<DeviceActivity>();
 builder.Services.AddSingleton<Workflows>();
 builder.Services.AddHostedService<WorkflowWorker>();
+// A workflow can run a job and a job a workflow, so workflows ask for the jobs when they need them.
+builder.Services.AddSingleton<Func<Jobs>>(services => services.GetRequiredService<Jobs>);
+builder.Services.AddSingleton<Func<JobRunner>>(services => services.GetRequiredService<JobRunner>);
 // Jobs: steps on computers or this server, once or on a schedule (Jobs.cs, JobSchedule.cs, JobRuns.cs).
 builder.Services.AddSingleton<Jobs>();
 builder.Services.AddSingleton<JobHistory>();
+builder.Services.AddSingleton<SetupStore>();
 builder.Services.AddSingleton<Imaging>();
+// The computers Windows is being installed on (Installs.cs, InstallsApi.cs).
+builder.Services.AddSingleton<Installs>();
 // Boot media, and the new computers started from it (BootMedia.cs, NewComputers.cs, BootApi.cs).
 builder.Services.AddSingleton<IBootTools, BootTools>();
 builder.Services.AddSingleton<BootMedia>();
@@ -342,6 +348,7 @@ app.MapJobsApi();
 app.MapImagingApi();
 app.MapBootApi();
 app.MapImagesApi();
+app.MapInstallsApi();
 app.MapUsersApi();
 app.MapServiceAccountApi();
 app.MapGivenApi();

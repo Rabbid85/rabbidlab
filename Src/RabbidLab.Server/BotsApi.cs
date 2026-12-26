@@ -328,7 +328,8 @@ public sealed class BotsWorker(Bots bots, JobRunner runner, DeviceJobs devices, 
         var failed = run.State == JobRunner.Failed;
         var on = run.Of > 0 ? failed && run.FailedOn.Count > 0 ? $"It failed on {run.FailedOn.Count} of {Computers(run.Of)}." : $"It ran on {Computers(run.Of)}." : "";
         var took = run.Finished is { } end && end - run.Started >= TimeSpan.FromMinutes(1) ? $"It took {(int) (end - run.Started).TotalMinutes} min." : "";
-        return new BotNews(failed ? Bots.JobFailed : Bots.JobDone, new BotMessage($"Job {(failed ? "failed" : "completed")}: {name}", Lines(on, failed ? run.Problem : null, took, $"Started by {run.By}."), failed ? "bad" : "ok"));
+        var flow = run.Job.StartsWith(Workflows.RunPrefix); // a workflow with a job in it runs as a job run
+        return new BotNews(flow ? failed ? Bots.FlowFailed : Bots.FlowDone : failed ? Bots.JobFailed : Bots.JobDone, new BotMessage($"{(flow ? "Workflow" : "Job")} {(failed ? "failed" : "completed")}: {name}", Lines(on, failed ? run.Problem : null, took, $"Started by {run.By}."), failed ? "bad" : "ok"));
     }
 
     /// <summary>A workflow on computers is told about once, when the last computer is done with it.</summary>

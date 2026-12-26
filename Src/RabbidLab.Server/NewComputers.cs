@@ -6,10 +6,23 @@ namespace RabbidLab.Server;
 public sealed record NewComputer(string Id, string Secret, string Serial, string? Maker, string? Model, string? Mac, long? Memory, string? Via, string? Address, DateTimeOffset Started)
 {
     public DateTimeOffset Heard { get; set; }
+
+    /// <summary>Its disks that Windows can go on. Null when its boot media is from before installing.</summary>
+    public IReadOnlyList<HelloDisk>? Disks { get; init; }
+
+    /// <summary>What it is approved for (Installs), and why the last try failed.</summary>
+    public string? Install { get; set; }
+    public string? Problem { get; set; }
+
+    /// <summary>What it is, in words: its make and model.</summary>
+    public string Kind => string.Join(' ', new[] { Maker, Model }.OfType<string>());
 }
 
+/// <summary>A disk in a new computer, by Windows' number for it.</summary>
+public sealed record HelloDisk(int Number, string? Name, long Size);
+
 /// <summary>What the imaging tool says about its computer.</summary>
-public sealed record HelloForm(string? Serial, string? Maker, string? Model, string? Mac, long? Memory, string? Via);
+public sealed record HelloForm(string? Serial, string? Maker, string? Model, string? Mac, long? Memory, string? Via, List<HelloDisk>? Disks = null);
 
 public sealed record StillForm(string? Id, string? Secret);
 
@@ -52,7 +65,10 @@ public sealed class NewComputers(TimeProvider clock)
             }
             var made = new NewComputer(Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(), Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), serial,
                 Clean(form.Maker, 64), Clean(form.Model, 64), mac, form.Memory is > 0 and < 1L << 50 ? form.Memory : null,
-                form.Via is "usb" or "iso" or "network" ? form.Via : null, address, now) { Heard = now };
+                form.Via is "usb" or "iso" or "network" ? form.Via : null, address, now)
+            {
+                Heard = now, Disks = form.Disks?.Where(d => d.Number is >= 0 and < 1000 && d.Size > 0).Take(32).Select(d => d with { Name = Clean(d.Name, 64) }).ToList(),
+            };
             all.Add(made);
             return made;
         }
@@ -75,6 +91,15 @@ public sealed class NewComputers(TimeProvider clock)
             }
             c.Heard = clock.GetUtcNow();
             return "waiting";
+        }
+    }
+
+    public NewComputer? Find(string? id)
+    {
+        lock (gate)
+        {
+            Sweep();
+            return all.FirstOrDefault(x => x.Id == id);
         }
     }
 

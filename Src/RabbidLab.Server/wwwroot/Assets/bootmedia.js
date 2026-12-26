@@ -1,4 +1,5 @@
-// Imaging's lists down the left, and two of them: New computers, started from the boot media and waiting, and Boot media, which makes the USB drive, the ISO and the boot image (BootApi.cs). Setups is imaging.js, Images is images.js.
+// Imaging's lists down the left, and two of them: New computers, started from the boot media, which wait here until someone approves them and picks their setup (InstallsApi.cs),
+// and Boot media, which makes the USB drive, the ISO and the boot image (BootApi.cs). Setups is imaging.js, Images is images.js.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, say } = R;
@@ -9,23 +10,37 @@
 
   let at = null; // the list shown; null on a setup's page
   let boot = null; // /api/imaging/boot
-  let pcs = null; // /api/imaging/new
+  let news = null; // /api/imaging/new
+  const rowsNow = () => (news ? [...news.waiting, ...news.installs] : []); // the computers that wait, then the ones approved in the last week
   let want = null; // what to do once the boot media is made: usb, iso or wim
   const picked = new Set();
 
   // --- New computers ---
   const modelOf = (c) => [c.maker, c.model].filter(Boolean).join(' ') || 'Unknown model';
-  const nameOf = (c) => (c.serial ? `Serial ${c.serial}` : modelOf(c));
-  const stateOf = (c) => (c.here ? ['waiting', 'Waiting'] : ['offline', 'Not responding']);
+  const nameOf = (c) => c.computer || (c.serial ? `Serial ${c.serial}` : modelOf(c));
+  // One that was approved: how far the install is, then how its setup went.
+  const DOING = { waiting: 'Approved', restarting: 'Approved', erasing: 'Erasing the disk', downloading: 'Downloading the image', applying: 'Installing Windows', starting: 'Starting Windows' };
+  const going = (c) => c.state in DOING;
+  const stateOf = (c) => {
+    if (!c.computer) return c.here ? ['waiting', 'Waiting for approval'] : ['offline', 'Not responding'];
+    if (going(c)) return ['run', `${DOING[c.state]}${c.percent && ['downloading', 'applying'].includes(c.state) ? `, ${c.percent}%` : ''}`];
+    if (c.state === 'failed') return ['bad', 'Failed'];
+    if (c.run?.state === 'running') return ['run', `Setting up, step ${c.run.at + 1} of ${c.run.steps}`];
+    return c.run?.state === 'failed' ? ['bad', 'Setup failed'] : ['online', 'Done'];
+  };
+  const whyOf = (c) => c.problem || (c.run?.state === 'failed' ? c.run.problem : '') || '';
+  const canApprove = (c) => !!news?.canApprove && !c.computer && c.here;
   const time = (iso) => new Date(iso).getTime();
   const grid = R.grid({
     el: $('im-pc-table'), key: 'imaging-new', sort: { key: 'started', dir: -1 },
     lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-pc-tick-all aria-label="Select all"></label>',
       cell: (c) => `<label class="tk"><input type="checkbox" data-pc-tick="${esc(c.id)}" aria-label="Select ${esc(nameOf(c))}"${picked.has(c.id) ? ' checked' : ''}></label>` },
     cols: [
-      { key: 'serial', label: 'Computer', w: 230, fixed: true, get: nameOf, cell: (c) => `<div class="who"><span class="pic">${svg('laptop')}</span><b class="ell">${esc(nameOf(c))}</b></div>` },
-      { key: 'model', label: 'Model', w: 200, on: true, get: modelOf },
-      { key: 'state', label: 'State', w: 140, on: true, get: (c) => stateOf(c)[1], cell: (c) => `<span class="state ${stateOf(c)[0]}">${stateOf(c)[1]}</span>` },
+      { key: 'serial', label: 'Computer', w: 200, fixed: true, get: nameOf, cell: (c) => `<div class="who"><span class="pic">${svg('laptop')}</span><b class="ell">${esc(nameOf(c))}</b></div>` },
+      { key: 'model', label: 'Model', w: 170, on: true, get: modelOf },
+      { key: 'state', label: 'State', w: 210, on: true, get: (c) => stateOf(c)[1], cell: (c) => `<span class="state ${stateOf(c)[0]}"${whyOf(c) ? ` data-tip="${esc(whyOf(c))}"` : ''}>${esc(stateOf(c)[1])}</span>` },
+      { key: 'setup', label: 'Setup', w: 150, on: true, get: (c) => c.setupName || '',
+        cell: (c) => (canApprove(c) ? `<button type="button" class="small primary" data-pc-approve="${esc(c.id)}">Approve…</button>` : `<span class="ell">${esc(c.setupName || '')}</span>`) },
       { key: 'via', label: 'Started from', w: 120, on: true, get: (c) => VIA[c.via] || 'Boot media' },
       { key: 'mac', label: 'MAC address', w: 160, on: true, get: (c) => c.mac || '', cell: (c) => `<span class="mono muted">${esc(c.mac || '')}</span>` },
       { key: 'address', label: 'IP address', w: 130, get: (c) => c.address || '', cell: (c) => `<span class="mono muted">${esc(c.address || '')}</span>` },
@@ -34,7 +49,7 @@
     row: (c) => ` data-pc-row="${esc(c.id)}" tabindex="0"`,
     rowClass: (c) => `${picked.has(c.id) ? 'picked' : ''}${panel.shows('newpc', c.id) ? ' dw-on' : ''}`,
     empty: () => 'No new computers. A computer started from the boot media shows up here.',
-    loading: () => !pcs, redraw: () => drawPcs(),
+    loading: () => !news, redraw: () => drawPcs(),
   });
   const drawTicks = () => {
     R.grid.ticks($('im-pc-table'), 'pcTick', picked);
@@ -46,37 +61,104 @@
     grid.recount();
   };
   const drawPcs = () => {
-    if (pcs) {
-      $('im-n-new').textContent = pcs.length || '';
-      for (const id of picked) if (!pcs.some((c) => c.id === id)) picked.delete(id);
+    const rows = rowsNow();
+    if (news) {
+      $('im-n-new').textContent = news.waiting.length || '';
+      for (const id of picked) if (!rows.some((c) => c.id === id)) picked.delete(id);
     }
     if (at !== 'computers') return;
     grid.tools($('im-pc-tools'), $('im-pc-rows'));
-    grid.draw(pcs || []);
+    grid.draw(rows);
     drawTicks();
+    const open = panel.is('newpc') && rows.find((c) => panel.shows('newpc', c.id));
+    if (open) openPc(open, true);
+    else if (panel.is('newpc')) panel.close();
   };
-  const openPc = (c) => {
-    panel.body.innerHTML = head('laptop', nameOf(c), modelOf(c)) + (may() ? `<div class="dw-bar">${qa('data-pc-del', 'trash', 'Remove from list')}</div>` : '')
-      + strip([['State', `<span class="state ${stateOf(c)[0]}">${stateOf(c)[1]}</span>`], ['Started from', esc(VIA[c.via] || 'Boot media')], ['Started', esc(R.when(c.started))]])
-      + section('Details', `<dl class="im-facts">${[['Serial number', c.serial || 'None'], ['Model', modelOf(c)], ['Memory', c.memory ? `${Math.round(c.memory / 1073741824)} GB` : 'Unknown'],
-        ['MAC address', c.mac || 'Unknown'], ['IP address', c.address || 'Unknown'], ['Last response', R.when(c.heard)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`)
-      + '<p class="im-under">Nothing on it has been changed, and Windows cannot be installed on it from here yet.</p>';
-    panel.open('newpc', c.id);
+  const gb = (n) => `${Math.round(n / 1e9).toLocaleString()} GB`;
+  const diskOf = (d) => `${d.name || 'Disk'}, ${gb(d.size)}`;
+  let shownPc = ''; // the open panel as it was drawn, so an update that changes nothing leaves it alone
+  const openPc = (c, again = false) => {
+    const why = whyOf(c);
+    const says = c.computer ? (going(c) ? 'Its disk is being erased and set up. Keep it plugged in and on the network cable.' : c.state === 'done' ? 'It is in Devices now, approved.' : 'Start it from the boot media to try again.')
+      : `Nothing on it has been changed.${c.here ? '' : ' It stopped responding: start it from the boot media again to approve it.'}`;
+    const facts = [['Serial number', c.serial || 'None'], ['Model', modelOf(c)], !c.computer && ['Memory', c.memory ? `${Math.round(c.memory / 1073741824)} GB` : 'Unknown'], c.disks && ['Disks', c.disks.map(diskOf).join('; ') || 'None found'],
+      ['MAC address', c.mac || 'Unknown'], ['IP address', c.address || 'Unknown'], c.by && ['Approved by', c.by], c.finished && ['Finished', R.when(c.finished)], c.heard && ['Last response', R.when(c.heard)]].filter(Boolean);
+    const html = head('laptop', nameOf(c), modelOf(c))
+      + (may() ? `<div class="dw-bar">${canApprove(c) ? `<button type="button" class="primary dw-edit" data-pc-yes>${svg('check')}<span>Approve…</span></button>` : ''}${going(c) ? '' : qa('data-pc-del', 'trash', 'Remove from list')}</div>` : '')
+      + strip([['State', `<span class="state ${stateOf(c)[0]}">${esc(stateOf(c)[1])}</span>`], c.setupName ? ['Setup', esc(c.setupName)] : ['Started from', esc(VIA[c.via] || 'Boot media')], ['Started', esc(R.when(c.started))]])
+      + (why ? `<p class="hint problem">${esc(why)}</p>` : '')
+      + section('Details', `<dl class="im-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`)
+      + `<p class="im-under">${says}</p>`;
+    if (again && html === shownPc) return;
+    shownPc = html;
+    const scroll = panel.body.scrollTop;
+    panel.body.innerHTML = html;
+    if (again) panel.body.scrollTop = scroll;
+    else panel.open('newpc', c.id);
     document.querySelectorAll('#im-pc-table [data-pc-row]').forEach((el) => el.classList.toggle('dw-on', panel.shows('newpc', el.dataset.pcRow)));
   };
+  const readPcs = async () => { news = await get('/api/imaging/new'); drawPcs(); };
+
+  // --- Approve a new computer: its setup, its name, and the disk to erase when it has more than one ---
+  let approving = null;
+  const approveReady = () => { $('im-ap-go').disabled = !$('im-ap-setup').value || !$('im-ap-name').value.trim() || (approving.disks?.length > 1 && !$('im-ap-disk').value); };
+  const openApprove = async (c) => {
+    let setups;
+    try {
+      const got = await get('/api/imaging');
+      setups = got.setups.filter((s) => got.images.some((i) => i.id === s.image)).map((s) => ({ ...s, from: got.images.find((i) => i.id === s.image).name }));
+    } catch (e) { oops(e); return; }
+    approving = c;
+    const disks = c.disks || [];
+    $('im-ap-title').textContent = `Approve ${c.serial ? `serial ${c.serial}` : modelOf(c)}`;
+    $('im-ap-lead').textContent = `${modelOf(c)}, started from ${{ usb: 'the USB drive', iso: 'the ISO file', network: 'the network' }[c.via] || 'the boot media'}. Approving it erases its disk, puts Windows on it and runs the setup.`;
+    $('im-ap-setup').innerHTML = setups.length ? setups.map((s) => `<option value="${esc(s.id)}">${esc(`${s.name}, from ${s.from}`)}</option>`).join('') : '<option value="">No setup has an image</option>';
+    $('im-ap-name').value = '';
+    $('im-ap-disk').innerHTML = `<option value="">Select the disk to erase</option>${disks.map((d) => `<option value="${d.number}">${esc(`Disk ${d.number}: ${diskOf(d)}`)}</option>`).join('')}`;
+    for (const id of ['im-ap-disk', 'im-ap-disk-label']) $(id).hidden = disks.length < 2;
+    $('im-ap-how').textContent = `${disks.length === 1 ? `Everything on ${diskOf(disks[0])} is erased. ` : ''}The computer joins Devices with this name, already approved. Windows asks for its first account when it starts.`;
+    say('im-ap-problem', setups.length ? '' : 'Select an image on a setup’s page first, under Setups.');
+    approveReady();
+    $('im-ap-dialog').showModal();
+    $('im-ap-name').focus();
+  };
+  const approve = async () => {
+    const c = approving;
+    const name = $('im-ap-name').value.trim().toUpperCase();
+    R.doing($('im-ap-go'), 'Approving');
+    try {
+      await confirmed(() => send(`/api/imaging/new/${encodeURIComponent(c.id)}/approve`, { setup: $('im-ap-setup').value, name, disk: $('im-ap-disk').value ? Number($('im-ap-disk').value) : null }));
+      $('im-ap-dialog').close();
+      if (panel.is('newpc')) panel.close();
+      toast(`${name} is approved.`, `It is being set up with ${$('im-ap-setup').selectedOptions[0].textContent}.`);
+      await readPcs();
+    } catch (e) {
+      if (!e.cancelled) say('im-ap-problem', e.message);
+    }
+    R.doing($('im-ap-go'));
+    approveReady();
+  };
+  $('im-ap-go').addEventListener('click', approve);
+  $('im-ap-cancel').addEventListener('click', () => $('im-ap-dialog').close());
+  for (const id of ['im-ap-setup', 'im-ap-disk']) $(id).addEventListener('change', approveReady);
+  $('im-ap-name').addEventListener('input', approveReady);
+  $('im-ap-name').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('im-ap-go').disabled) approve(); });
+
   const remove = (list) => {
     if (!list.length) return;
     const one = list.length === 1;
-    sure(one ? `Remove ${nameOf(list[0])}?` : `Remove ${list.length} computers?`, `${one ? 'It is' : 'They are'} taken off the list. Nothing on ${one ? 'it' : 'them'} is changed, and starting ${one ? 'it' : 'one'} from the boot media again adds it back.`, 'Remove', async () => {
+    const finished = list.every((c) => c.computer);
+    const says = finished ? `${one ? 'It is' : 'They are'} taken off this list. A computer that was set up stays in Devices.`
+      : `${one ? 'It is' : 'They are'} taken off the list. Nothing on ${one ? 'it' : 'them'} is changed, and starting ${one ? 'it' : 'one'} from the boot media again adds it back.`;
+    sure(one ? `Remove ${nameOf(list[0])}?` : `Remove ${list.length} computers?`, says, 'Remove', async () => {
       let failed = '';
       for (const c of list) {
         try {
-          await send(`/api/imaging/new/${encodeURIComponent(c.id)}/remove`);
+          await send(`/api/imaging/${c.computer ? 'installs' : 'new'}/${encodeURIComponent(c.id)}/remove`);
         } catch (e) { failed ||= e.message; }
       }
       if (panel.is('newpc')) panel.close();
-      pcs = await get('/api/imaging/new').catch(() => pcs);
-      drawPcs();
+      await readPcs().catch(() => {});
       if (failed) toast('Could not remove every computer.', failed, { tone: 'warn' });
       else toast(one ? 'Computer removed.' : `${list.length} computers removed.`, one ? nameOf(list[0]) : '');
     });
@@ -88,23 +170,29 @@
       return;
     }
     const row = e.target.closest('[data-pc-row]');
-    const c = row && pcs.find((x) => x.id === row.dataset.pcRow);
+    const c = row && rowsNow().find((x) => x.id === row.dataset.pcRow);
     if (!c) return;
+    if (e.target.closest('[data-pc-approve]')) { openApprove(c); return; }
     if (panel.shows('newpc', c.id)) panel.close();
     else openPc(c);
   });
   $('im-pc-act').addEventListener('click', () => {
-    const rows = pcs.filter((c) => picked.has(c.id));
+    const rows = rowsNow().filter((c) => picked.has(c.id));
+    const ready = rows.length === 1 && canApprove(rows[0]);
     R.actions.open($('im-pc-act'), {
-      items: [{ act: 'export', label: 'Export selected' }, { act: 'clear', label: 'Clear selection' }, ...(may() ? ['-', { act: 'remove', label: 'Remove from list…', hint: String(rows.length), danger: true }] : [])],
+      items: [...(news.canApprove ? [{ act: 'approve', label: 'Approve…', disabled: !ready }] : []), { act: 'export', label: 'Export selected' }, { act: 'clear', label: 'Clear selection' }, ...(may() ? ['-', { act: 'remove', label: 'Remove from list…', hint: String(rows.length), danger: true }] : [])],
       pick: (act) => {
         if (act === 'clear') { picked.clear(); drawTicks(); } else if (act === 'export') grid.csv(grid.sorted(rows), 'new-computers-ticked');
+        else if (act === 'approve') openApprove(rows[0]);
         else if (act === 'remove') remove(rows);
       },
     });
   });
   panel.el.addEventListener('click', (e) => {
-    if (panel.is('newpc') && e.target.closest('[data-pc-del]')) remove((pcs || []).filter((c) => panel.shows('newpc', c.id)));
+    const c = panel.is('newpc') && rowsNow().find((x) => panel.shows('newpc', x.id));
+    if (!c) return;
+    if (e.target.closest('[data-pc-del]')) remove([c]);
+    else if (e.target.closest('[data-pc-yes]')) openApprove(c);
   });
 
   // --- Boot media ---
@@ -255,8 +343,8 @@
     if (at === 'boot') { await readBoot(); return boot; }
     return get('/api/imaging/new');
   };
-  const following = R.live({ page: shown, every: () => (at === 'boot' && !boot?.step ? 15000 : 3000), areas: () => [$('im-computers')], read, now: () => (at === 'boot' ? boot : pcs),
-    draw: (got) => { if (at === 'computers') { pcs = got; drawPcs(); } } });
+  const following = R.live({ page: shown, every: () => (at === 'boot' && !boot?.step ? 15000 : 3000), areas: () => [$('im-computers')], read, now: () => (at === 'boot' ? boot : news),
+    draw: (got) => { if (at === 'computers') { news = got; drawPcs(); } } });
   document.addEventListener('rabbidlab:show', (e) => {
     if (e.detail[0] !== 'imaging') { at = null; return; }
     const sub = e.detail[2]?.[0];
@@ -272,6 +360,6 @@
     drawBoot();
     drawPcs();
     if (at === 'boot') readBoot().catch(oops);
-    get('/api/imaging/new').then((got) => { pcs = got; drawPcs(); }).catch(() => {});
+    readPcs().catch(() => {});
   });
 })();

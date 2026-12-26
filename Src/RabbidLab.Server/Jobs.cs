@@ -3,14 +3,14 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>One step of a job. Pick is what the step works with: a script's, workflow's, app's or software group's id, a message's text, or for a restart "pending" or "always". A scan keeps its ranges and settings in Scan.</summary>
+/// <summary>One step of a job. Pick is what the step works with: a script's, workflow's, app's, software group's or setup's id, a message's text, or for a restart "pending" or "always". A scan keeps its ranges and settings in Scan.</summary>
 public sealed class JobPart
 {
     public string Kind { get; set; } = Jobs.RunScript;
     public string? Pick { get; set; }
     public ScanStep? Scan { get; set; }
 
-    /// <summary>What a script's options are set to (ScriptOptions.cs).</summary>
+    /// <summary>What a script's options are set to (ScriptOptions.cs), or how a Reimage step treats user files and people signed in (Installs.cs).</summary>
     public Dictionary<string, List<string>>? Set { get; set; }
 }
 
@@ -25,6 +25,9 @@ public sealed class Job
 
     /// <summary>The group of computers it runs on, and the groups inside it. Null means every computer.</summary>
     public string? Group { get; set; }
+
+    /// <summary>The computers it runs on when they were picked one by one, in place of a group.</summary>
+    public List<string>? Clients { get; set; }
 
     // When it runs (JobSchedule). At is HH:mm. Date is the day of a job that runs once, Day the day of a weekly one (0 is Sunday), MonthDay the day of a monthly one.
     public string When { get; set; } = JobSchedule.Daily;
@@ -69,12 +72,12 @@ public sealed class JobsFile
     public List<Job> Jobs { get; set; } = [];
 }
 
-/// <summary>What the page sends to add or change a job. Run asks for a run as soon as it is saved.</summary>
+/// <summary>What the page sends to add or change a job. Run asks for a run as soon as it is saved. Count is how many computers it erases, typed, for a job that reimages many.</summary>
 public sealed record JobForm(string? Id, string? Name, string? About, bool? On, List<JobPart>? Steps, string? Group, string? When, string? At, string? Date, int? Day, string? MonthDay,
-    string? Ends, string? Until, int? Times, string? Busy, int? Retry, string? Offline, bool? Alert, bool Run = false, string? Fails = null);
+    string? Ends, string? Until, int? Times, string? Busy, int? Retry, string? Offline, bool? Alert, bool Run = false, string? Fails = null, List<string>? Clients = null, int? Count = null);
 
 /// <summary>The jobs, kept in jobs.json: adding, changing and deleting them, and what they do in words. Running them is JobRunner's.</summary>
-public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, Workflows workflows, Clients clients, DeviceGroups groups, SoftwareGroups swgroups)
+public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, Workflows workflows, Clients clients, DeviceGroups groups, SoftwareGroups swgroups, SetupStore setups, Images images)
 {
     // What a step can do. Scan and Wake run on this server; the rest run on each computer.
     public const string RunScript = "script";
@@ -91,6 +94,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
     public const string BitLocker = "bitlocker";
     public const string PowerPlan = "power";
     public const string RemoveApps = "apps";
+    public const string Reimage = "reimage"; // erases the computer, installs a setup's image and runs its steps
 
     // A restart step restarts only when Windows is waiting for one, or always.
     public const string IfPending = "pending";
@@ -114,6 +118,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
     public const int MaxSteps = 20;
     public const int MaxName = 80;
     public const int MaxAbout = 200;
+    public const int MaxPicked = 500;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly JsonFile<JobsFile> file = folder.Json<JobsFile>("jobs.json", Json);
@@ -126,6 +131,9 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
 
     /// <summary>Whether a job does nothing but scan the network: Network's Scan now runs these, and they are changed in their own window.</summary>
     public static bool OnlyScans(Job job) => job.Steps.Count > 0 && job.Steps.All(s => s.Kind == Scan);
+
+    /// <summary>Whether these steps erase the computers they run on.</summary>
+    public static bool Reimages(IEnumerable<JobPart> steps) => steps.Any(s => s.Kind == Reimage);
 
     /// <summary>The jobs that scan the network, in a step or as all they do.</summary>
     public IReadOnlyList<Job> Scanning() => [.. All().Where(j => j.Steps.Any(s => s.Kind == Scan))];
@@ -215,9 +223,32 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
                 return problem;
             }
         }
-        if (!string.IsNullOrEmpty(form.Group) && groups.Find(form.Group) is null)
+        if (form.Clients is { } picked && (picked.Count is 0 or > MaxPicked || picked.All(id => clients.Find(id) is null)))
+        {
+            return picked.Count > MaxPicked ? $"A job can have up to {MaxPicked} selected computers. Use a group for more." : "Add at least one computer.";
+        }
+        if (form.Clients is null && !string.IsNullOrEmpty(form.Group) && groups.Find(form.Group) is null)
         {
             return "That group of computers no longer exists.";
+        }
+        if (Reimages(steps))
+        {
+            if (steps.Count(s => s.Kind == Reimage) > 1)
+            {
+                return "A job can have one Reimage step.";
+            }
+            if (form.Clients is null && string.IsNullOrEmpty(form.Group))
+            {
+                return "Select the computers, or a group, for a job that reimages them. It cannot run on every computer.";
+            }
+            if (!string.IsNullOrEmpty(form.Id) && workflows.Including(form.Id).FirstOrDefault(w => w.When is not (Workflows.Approved or Workflows.Schedule)) is { } other)
+            {
+                return $"The workflow {other.Name} runs this job. A job that reimages computers can only be in a workflow that starts when a computer is approved, or on a schedule.";
+            }
+        }
+        if (steps.Any(s => s.Kind == RunWorkflow) && !string.IsNullOrEmpty(form.Id) && workflows.Including(form.Id) is [var includes, ..])
+        {
+            return $"The workflow {includes.Name} runs this job, so this job cannot run a workflow.";
         }
         return WhenProblem(form) ?? WrongProblem(form);
     }
@@ -236,6 +267,14 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
                 return ScriptOptions.Problem(scripts.Find(pick)!, step.Set);
             case RunWorkflow when workflows.Live(pick) is null:
                 return "Select a published workflow for each Run a workflow step.";
+            case RunWorkflow when workflows.Live(pick) is { } w && w.Steps.Any(s => s.Kind == Workflows.RunJob):
+                return $"The workflow {w.Name} runs a job, so it cannot be a step here.";
+            case Reimage when setups.Find(pick) is not { } setup:
+                return "Select a setup for the Reimage step.";
+            case Reimage when images.Find(setups.Find(pick)!.Image) is null:
+                return $"The setup {setups.Find(pick)!.Name} has no image to install. Select one on its page under Imaging.";
+            case Reimage:
+                return Installs.SetProblem(step.Set);
             case Install when apps.Find(pick) is null:
                 return "Select a package for each Install software step.";
             case InstallGroup when swgroups.Find(pick) is null:
@@ -334,7 +373,8 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         job.About = string.IsNullOrEmpty(about) ? null : about;
         job.On = form.On ?? true;
         job.Steps = [.. form.Steps!.Select(Kept)];
-        job.Group = string.IsNullOrEmpty(form.Group) ? null : form.Group;
+        job.Clients = form.Clients is null ? null : [.. form.Clients.Distinct().Where(id => clients.Find(id) is not null)];
+        job.Group = job.Clients is not null || string.IsNullOrEmpty(form.Group) ? null : form.Group;
 
         job.When = when;
         job.At = at;
@@ -346,7 +386,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         job.Times = ends == JobSchedule.AfterRuns ? form.Times!.Value : 10;
 
         job.Busy = form.Busy ?? Skip;
-        job.Retry = form.Retry ?? 0;
+        job.Retry = Reimages(job.Steps) ? 0 : form.Retry ?? 0; // trying again would erase the computer again
         job.Offline = form.Offline ?? Wait;
         job.Fails = form.Fails ?? Stop;
         job.Alert = form.Alert ?? true;
@@ -380,7 +420,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         {
             pick = null;
         }
-        return new JobPart { Kind = step.Kind, Pick = pick, Set = step.Kind == RunScript ? ScriptOptions.Kept(scripts.Find(pick), step.Set) : null };
+        return new JobPart { Kind = step.Kind, Pick = pick, Set = step.Kind == RunScript ? ScriptOptions.Kept(scripts.Find(pick), step.Set) : step.Kind == Reimage ? Installs.Kept(step.Set) : null };
     }
 
     public Job? TurnOn(string id, bool on) => Change(id, job => job.On = on);
@@ -428,16 +468,24 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         BitLocker => "Turn on BitLocker",
         PowerPlan => step.Pick == "high" ? "Set the power plan to High performance" : "Set the power plan to Balanced, never sleep on power",
         RemoveApps => step.Pick == "all" ? "Remove built-in apps, all but the Store and system apps" : "Remove built-in games and consumer apps",
+        Reimage => $"Reimage with {setups.Find(step.Pick)?.Name ?? "(deleted setup)"}",
         _ => "Wake computers up",
     };
 
-    /// <summary>The computers a job runs on now: the approved ones in its group, or in a group inside it.</summary>
+    /// <summary>The computers a job runs on now: the ones picked for it, or the approved ones in its group or a group inside it.</summary>
     public IReadOnlyList<Client> Targets(Job job) =>
-        [.. clients.All().Where(c => c.Approved is not null && (job.Group is null || groups.Holds(job.Group, c)))];
+        [.. clients.All().Where(c => c.Approved is not null && (job.Clients is { } picked ? picked.Contains(c.Id) : job.Group is null || groups.Holds(job.Group, c)))];
 
-    /// <summary>The groups a job reaches: its own group and every group inside it, or all of them.</summary>
-    public IReadOnlyList<string> Reaches(Job job) =>
-        [.. groups.All().Where(g => job.Group is null || groups.Chain(g.Id).Contains(job.Group)).Select(g => g.Id)];
+    /// <summary>How many computers a job erases: the ones it runs on, without the servers it leaves alone. None when it reimages nothing.</summary>
+    public int Erases(Job job) => Reimages(job.Steps) ? Targets(job).Count(c => Installs.Never(c) is null) : 0;
+
+    /// <summary>The groups a job reaches: its own group and every group inside it, the ones its picked computers are in, or all of them.</summary>
+    public IReadOnlyList<string> Reaches(Job job) => job.Clients is not null ? [.. Targets(job).Select(groups.Of).Distinct()]
+        : [.. groups.All().Where(g => job.Group is null || groups.Chain(g.Id).Contains(job.Group)).Select(g => g.Id)];
+
+    /// <summary>Where a job runs, in words.</summary>
+    public string Where(Job job) => job.Clients is not null ? Targets(job) is { Count: > 0 } on ? Workflows.Computers(on) : "(removed computers)"
+        : job.Group is null ? "All computers" : groups.Find(job.Group)?.Name ?? "(deleted group)";
 
     private Job? Change(string id, Action<Job> change)
     {

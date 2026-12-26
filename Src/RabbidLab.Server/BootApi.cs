@@ -88,11 +88,6 @@ public static class BootApi
             return Results.Ok(new { job = job.Id });
         });
 
-        app.MapGet("/api/imaging/new", (HttpContext context, NewComputers waiting) => !Sees(context) ? Access.NotAllowed() : Results.Ok(waiting.All().Select(c => new
-        {
-            id = c.Id, serial = c.Serial, maker = c.Maker, model = c.Model, mac = c.Mac, memory = c.Memory, via = c.Via, address = c.Address, started = c.Started, heard = c.Heard, here = waiting.Here(c),
-        })));
-
         app.MapPost("/api/imaging/new/{id}/remove", (string id, HttpContext context, NewComputers waiting, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.JobsManage) is { } refused)
@@ -108,7 +103,7 @@ public static class BootApi
         });
 
         // A computer started from the boot media: who it is, then every few seconds that it is still there.
-        app.MapPost($"{Start}/hello", (HelloForm form, HttpContext context, NewComputers waiting, HelloLimiter limiter, ActivityLog log) =>
+        app.MapPost($"{Start}/hello", (HelloForm form, HttpContext context, NewComputers waiting, Installs installs, HelloLimiter limiter, ActivityLog log) =>
         {
             var from = ActivityLog.Address(context);
             if (!limiter.Take(from))
@@ -119,10 +114,13 @@ public static class BootApi
             {
                 return Results.Json(new { error = "Too many computers are waiting. Remove some under Imaging, New computers." }, statusCode: StatusCodes.Status429TooManyRequests);
             }
-            log.Record("Boot media", from, "clients", "boot.hello", $"{Words(c)} started from the boot media and is waiting", "ok");
+            c.Problem = installs.StartedAgain(c.Serial, c.Mac);
+            log.Record("Boot media", from, "clients", "boot.hello", $"{Words(c)} started from the boot media and is waiting", "ok", c.Problem);
             return Results.Ok(new { id = c.Id, secret = c.Secret });
         });
-        app.MapPost($"{Start}/still", (StillForm form, NewComputers waiting) => waiting.Still(form) is { } state ? Results.Ok(new { state }) : Results.NotFound());
+        // Once it is approved the answer has the token for its install, a new one each time until it starts.
+        app.MapPost($"{Start}/still", (StillForm form, NewComputers waiting, Installs installs) => waiting.Still(form) is not { } state ? Results.NotFound()
+            : state == "waiting" && waiting.Find(form.Id)?.Install is { } order && installs.Renew(order) is { } token ? Results.Ok(new { state = "install", token }) : Results.Ok(new { state }));
 
         // The ISO for a computer making a USB drive, with its job's ticket.
         app.MapGet($"{Start}/media/{{ticket}}", (string ticket, BootMedia media) =>
@@ -131,11 +129,10 @@ public static class BootApi
 
     internal static bool Sees(HttpContext context) => Access.Can(context, Permissions.JobsView) || Access.Can(context, Permissions.JobsManage);
 
-    private static string Words(NewComputer c)
+    internal static string Words(NewComputer c)
     {
-        var model = string.Join(' ', new[] { c.Maker, c.Model }.OfType<string>());
         var serial = c.Serial.Length == 0 ? "a computer with no serial number" : $"serial {c.Serial}";
-        return model.Length == 0 ? serial : $"{serial} ({model})";
+        return c.Kind.Length == 0 ? serial : $"{serial} ({c.Kind})";
     }
 
     // The address this browser uses, when another computer could use it too.

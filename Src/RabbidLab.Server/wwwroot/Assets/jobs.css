@@ -75,7 +75,8 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
 .jb-edit textarea { height: auto; padding: 8px 10px; resize: vertical; }
 .jb-name { display: grid; gap: 8px; max-width: 640px; }
 .jb-name input { height: 34px; font-size: 13.5px; }
-[data-jb-slot="where"] select { width: min(340px, 100%); }
+[data-jb-slot="where"] { display: grid; gap: 10px; }
+:is([data-jb-slot="where"], [data-jb-slot="setup"]) select { width: min(340px, 100%); }
 
 /* What it does: the steps in order, each with what it works with and Move up, Move down and Remove. */
 .jb-steps { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -88,6 +89,10 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
 .jb-sb b { overflow: hidden; color: var(--title); font-size: 13px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .jb-sb select, .jb-sb input { width: 100%; }
 .jb-sb .muted { font-size: 12.5px; }
+/* A selected computer: its name, and its Windows and who is signed in. */
+.jb-pcl { grid-template-columns: 30px minmax(0, 1fr) 28px; }
+.jb-pcl .jb-sb { grid-template-columns: minmax(min-content, 1fr) minmax(0, 320px); }
+.imaging-page.re-open > :not(#im-reimage) { display: none; }
 /* A Scan the network step: what it scans, and Choose ranges, which opens the scan window (netjob.js). */
 .jb-scanpick { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: rgb(0 0 0 / .28); color: var(--text); font-size: 13px; text-align: left; }
 .jb-scanpick:hover { border-color: var(--accent-line, var(--accent)); background: rgb(0 0 0 / .28); }
@@ -140,7 +145,8 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
 /* If something goes wrong: a question and its answer on each row. */
 .jb-wrongs { display: grid; gap: 8px; }
 .jb-wr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 320px); align-items: center; gap: 12px; color: var(--text); font-size: 13px; }
-.jb-wr select { width: 100%; }
+.jb-wr :is(select, input) { width: 100%; }
+.jb-under { margin: -2px 0 4px; }
 
 /* At the side, under the buttons. */
 .jb-eside { position: sticky; top: 104px; display: grid; gap: 14px; }
@@ -155,6 +161,7 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
 .jb-pc i.off { background: #5E6380; }
 .jb-pc b { color: var(--title); font-weight: 600; }
 .jb-pc span { color: var(--muted); }
+[data-jb-slot="who"] { display: grid; gap: 10px; }
 .jb-more { margin: 0; color: var(--muted); font-size: 12.5px; }
 .jb-note { display: flex; gap: 8px; margin: 0; color: var(--text); font-size: 12.5px; line-height: 17px; }
 .jb-note svg { flex: none; width: 14px; height: 14px; margin-top: 1px; color: var(--muted); }

@@ -198,7 +198,7 @@ public sealed class JobHistory(DataFolder folder, TimeProvider clock)
 /// computer has run them, failed, or was off for as long as it had to take them. A scan or a wake-up runs on this server. A step that fails stops the run, and a computer
 /// a step failed on gets no more steps.</summary>
 public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scripts, DeviceApps apps, Workflows workflows, DeviceJobs devices, Clients clients, ClientCommands commands,
-    DeviceGroups groups, NetworkScan network, Waker waker, ActivityLog log, TimeProvider clock, ILogger<JobRunner> logger, SoftwareGroups swgroups)
+    DeviceGroups groups, NetworkScan network, Waker waker, ActivityLog log, TimeProvider clock, ILogger<JobRunner> logger, SoftwareGroups swgroups, SetupStore setups, Images images, Installs installs, BootMedia media)
 {
     // A run's state, and each step's.
     public const string Waiting = "waiting";
@@ -210,6 +210,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
     // Who started a run, when no person did. A person's run carries their name.
     public const string BySchedule = "Schedule";
     public const string ByRetry = "Try again";
+    public const string ByWorkflow = "Workflow";
 
     /// <summary>A run ended for good, with the name of what ran: done, or failed with no try left.</summary>
     public event Action<JobRun, string>? Ended;
@@ -219,6 +220,9 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
 
     /// <summary>How long the steps after a restart wait: its 5 minutes, and time for the computer to start again.</summary>
     public static readonly TimeSpan AfterRestart = TimeSpan.FromMinutes(8);
+
+    /// <summary>A computer that restarted into the imaging tool and whose old client checks in this long after did not get there.</summary>
+    public static readonly TimeSpan CameBack = TimeSpan.FromMinutes(5);
 
     /// <summary>What the activity log and Devices show as having started a run the schedule began.</summary>
     private const string Scheduler = "Jobs";
@@ -230,18 +234,22 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
 
     private DateTime Utc => clock.GetUtcNow().UtcDateTime;
 
-    private static bool ByPerson(string by) => by is not (BySchedule or ByRetry);
+    private static bool ByPerson(string by) => by is not (BySchedule or ByRetry or ByWorkflow);
 
     /// <summary>Runs a job now, for a person. Returns the run, or why it didn't start.</summary>
     public (JobRun? Run, string? Problem) RunNow(Job job, string by) => Start(job, by, null, 0, null);
 
-    /// <summary>Runs steps that are not a saved job (an Imaging setup) on these computers, now, for a person. Its runs are kept under id, by name.</summary>
+    /// <summary>Runs steps that are not a saved job (an Imaging setup, a workflow with a job in it) on these computers, now. Its runs are kept under id, by name.</summary>
     public (JobRun? Run, string? Problem) RunSteps(string id, string name, List<JobPart> steps, IReadOnlyCollection<string> computers, string by) =>
         Start(new Job { Id = id, Name = name, Steps = steps, When = JobSchedule.Now }, by, null, 0, computers);
 
     /// <summary>Every half minute: runs under way go on, jobs whose time has come start, and failed runs due to be tried again are.</summary>
     public void Tick()
     {
+        foreach (var quiet in installs.Sweep().Where(i => i.New))
+        {
+            log.Record(quiet.By, null, "clients", "imaging.install", $"Could not install Windows on {quiet.Computer}", "failed", quiet.Problem);
+        }
         MoveOnAll();
         StartDueJobs();
         RetryFailedRuns();
@@ -265,6 +273,12 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         if (run.At >= run.Steps.Count || run.Steps[run.At].Device is not { } device)
         {
             return (0, 0);
+        }
+        if (run.Parts[run.At].Kind == Jobs.Reimage)
+        {
+            var going = installs.Of(run.Id).Where(Installs.Going).ToList();
+            var notYet = going.Count(i => i.State == Installs.Waiting && !commands.Listening(i.Client!));
+            return (going.Count - notYet, notYet);
         }
         return devices.Read(all =>
         {
@@ -317,6 +331,8 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
     private (JobRun? Run, string? Problem) Start(Job job, string by, DateTime? due, int attempt, IReadOnlyCollection<string>? only)
     {
         var computers = Jobs.UsesComputers(job) ? jobs.Targets(job).Where(c => only is null || only.Contains(c.Id)).ToList() : [];
+        // A Reimage step is followed by its setup's steps, which run in the new Windows.
+        var parts = job.Steps.SelectMany(s => s.Kind == Jobs.Reimage && setups.Find(s.Pick) is { } setup ? [s, .. setups.Steps(setup)] : new[] { s }).ToList();
         var run = new JobRun
         {
             Id = NewId(),
@@ -326,8 +342,8 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
             Started = Utc,
             Try = attempt,
             GoOn = job.Fails == Jobs.GoOn,
-            Parts = [.. job.Steps.Select(s => new JobPart { Kind = s.Kind, Pick = s.Pick, Scan = s.Scan, Set = s.Set })],
-            Steps = [.. job.Steps.Select(s => new RunStep { Title = jobs.Title(s), Kind = s.Kind })],
+            Parts = [.. parts.Select(s => new JobPart { Kind = s.Kind, Pick = s.Pick, Scan = s.Scan, Set = s.Set })],
+            Steps = [.. parts.Select(s => new RunStep { Title = jobs.Title(s), Kind = s.Kind })],
             Clients = [.. computers.Select(c => c.Id)],
             Of = computers.Count,
         };
@@ -335,10 +351,11 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         {
             run.State = Failed;
             run.Finished = Utc;
-            run.Problem = job.Group is null ? "No approved computers are in Devices." : $"No approved computers are in {groups.Find(job.Group)?.Name ?? "its group"}.";
+            run.Problem = job.Clients is not null ? "None of its computers are in Devices any more."
+                : job.Group is null ? "No approved computers are in Devices." : $"No approved computers are in {groups.Find(job.Group)?.Name ?? "its group"}.";
         }
         history.Add(run);
-        if (ByPerson(by))
+        if (ByPerson(by) && !job.Id.StartsWith(Workflows.RunPrefix)) // a workflow's own log line says it
         {
             var where = Jobs.UsesComputers(job) ? $"on {Workflows.Computers(computers)}" : "on this server";
             log.Record(by, null, "clients", "job.run", $"Ran the job {job.Name} {where}", run.State == Failed ? "failed" : "ok", run.Problem ?? $"Run {run.Id}");
@@ -399,7 +416,8 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
                     Finish(run);
                     return;
                 }
-                var wentOn = Jobs.RunsOnComputers(run.Parts[run.At].Kind) ? StepOnComputers(run) : StepOnServer(run);
+                var kind = run.Parts[run.At].Kind;
+                var wentOn = kind == Jobs.Reimage ? StepReimage(run) : Jobs.RunsOnComputers(kind) ? StepOnComputers(run) : StepOnServer(run);
                 if (!wentOn)
                 {
                     return;
@@ -410,12 +428,12 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
 
     // --- Steps on computers ---
 
-    // The step a run is on, and the computer steps right after it, go out together, up to and with a restart. True when the run can go on to its next step.
+    // The step a run is on, and the computer steps right after it, go out together, up to and with a restart, or up to a Reimage step. True when the run can go on to its next step.
     private bool StepOnComputers(JobRun run)
     {
         var first = run.At;
         var end = first;
-        while (end < run.Parts.Count && Jobs.RunsOnComputers(run.Parts[end].Kind))
+        while (end < run.Parts.Count && run.Parts[end].Kind != Jobs.Reimage && Jobs.RunsOnComputers(run.Parts[end].Kind))
         {
             end++;
             if (run.Parts[end - 1].Kind == Jobs.Restart)
@@ -425,15 +443,14 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         }
         if (run.Steps[first].Device is null)
         {
-            // The steps after a restart wait for it: the restart is 5 minutes away when its step ends, so they go out once the computers have had time to start again.
-            if (first > 0 && run.Parts[first - 1].Kind == Jobs.Restart && run.Steps[first - 1].Finished is { } restarted && Utc < restarted + AfterRestart)
-            {
-                return false;
-            }
-            return SendToComputers(run, first, end);
+            return !JustRestarted(run) && SendToComputers(run, first, end);
         }
         return HeardFromComputers(run, first, end);
     }
+
+    // The steps after a restart wait for it: the restart is 5 minutes away when its step ends, so they go out once the computers have had time to start again.
+    private bool JustRestarted(JobRun run) =>
+        run.At > 0 && run.Parts[run.At - 1].Kind == Jobs.Restart && run.Steps[run.At - 1].Finished is { } restarted && Utc < restarted + AfterRestart;
 
     // Queues the steps from first to end for the run's computers. True when there was nothing to send, so the run goes on.
     private bool SendToComputers(JobRun run, int first, int end)
@@ -580,6 +597,139 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         var its = ran.Select(r => r.Skip(at).Take(parts).ToList()).ToList();
         return its.Any(r => r.Contains(false)) ? Failed : its.Any(r => r.Count == parts) ? Done : Skipped;
     }
+
+    // --- Reimaging ---
+
+    // Windows installed again on the run's computers: the step in the old Windows, which restarts into the imaging tool, then what that says, until the new Windows' client connects.
+    // The steps after it run only on the computers that came back. True when the run can go on.
+    private bool StepReimage(JobRun run) => run.Steps[run.At].Device is null ? !JustRestarted(run) && SendReimage(run) : HeardFromReimage(run);
+
+    private bool SendReimage(JobRun run)
+    {
+        var (step, part) = (run.Steps[run.At], run.Parts[run.At]);
+        var setup = setups.Find(part.Pick);
+        var image = images.Find(setup?.Image);
+        var boot = media.Ready(null);
+        List<Client> on = [];
+        List<string> not = [];
+        var busy = installs.Busy();
+        foreach (var c in run.Clients.Select(clients.Find).OfType<Client>().Where(c => c.Approved is not null))
+        {
+            if ((Installs.Never(c) ?? (busy.Contains(c.Id) ? $"Windows is already being installed on {c.Computer}" : null)) is { } why)
+            {
+                not.Add(why);
+                run.OffOn.Add(c.Id);
+            }
+            else
+            {
+                on.Add(c);
+            }
+        }
+        var problem = setup is null ? "The setup was deleted."
+            : image is null ? $"The setup {setup.Name} has no image to install."
+            : !File.Exists(image.File) ? $"The image {image.Name} is not in {Path.GetDirectoryName(image.File)} any more."
+            : boot is not { WimHash.Length: > 0 } ? "The boot image has not been made for this version yet. Download it under Imaging, Boot media, then run the job again."
+            : on.Count == 0 ? $"{(not.Count == 0 ? "No computers were left to reimage" : string.Join(". ", not.Take(3)))}." : null;
+        if (problem is not null)
+        {
+            (step.State, step.Started, step.Finished, step.Note) = (Failed, Utc, Utc, $"{problem} Nothing was changed.");
+            StopAfterFailure(run);
+            return true;
+        }
+
+        var by = ByPerson(run.By) ? run.By : Scheduler;
+        var ticket = Installs.NewTicket();
+        var tokens = on.ToDictionary(c => c.Id, c => installs.Begin(new Install
+        {
+            Computer = c.Computer.Split('.')[0], Client = c.Id, Setup = setup!.Id, SetupName = setup.Name, Image = image!.Id, Run = run.Id, Ticket = ticket, By = by, Address = c.Address,
+        }));
+        var name = jobs.Find(run.Job)?.Name ?? run.Name ?? "Job";
+        var sent = devices.Add(by, DeviceJobs.ByJob, name, [Installs.Step(setup!.Name, image!.Size, boot!.Servers, ticket, boot.WimHash, part.Set)], on,
+            lives.TryGetValue(run.Id, out var life) ? life : DevicesApi.Life, secrets: tokens);
+        (step.State, step.Device, step.Started, step.Parts) = (Running, sent.Id, Utc, 1);
+        step.Note = not.Count == 0 ? null : $"{string.Join(". ", not.Take(3))}.";
+        run.Problem ??= step.Note;
+        run.Clients = [.. on.Select(c => c.Id)];
+        history.Save(run);
+        log.Record(by, null, "clients", "imaging.reimage", $"The job {name} is reimaging {Workflows.Computers(on)} with {setup.Name}", "ok", $"Run {run.Id}, Devices job {sent.Id}, image {image.Name}");
+        return false;
+    }
+
+    // False while a computer is still under way, true once every one is done or was given up on.
+    private bool HeardFromReimage(JobRun run)
+    {
+        var step = run.Steps[run.At];
+        var sent = devices.Read(all => all.FirstOrDefault(d => d.Id == step.Device)?.Targets.ToDictionary(t => t.Client, t => (t.State, t.Problem, t.Steps.FirstOrDefault()?.Exit))) ?? [];
+        foreach (var i in installs.Of(run.Id).Where(Installs.Going))
+        {
+            var target = sent.GetValueOrDefault(i.Client!);
+            if (i.State == Installs.Waiting)
+            {
+                switch (target.State)
+                {
+                    case DeviceJobs.Done:
+                        installs.Restarted(i.Id);
+                        break;
+                    case DeviceJobs.Expired or DeviceJobs.Cancelled:
+                        installs.Leave(i.Id, target.State == DeviceJobs.Expired ? "It was off." : "It was cancelled.");
+                        break;
+                    case DeviceJobs.Failed when target.Exit == Installs.WasSignedIn:
+                        installs.Leave(i.Id, Said(step.Device!, i.Client!) ?? "Someone is signed in.");
+                        break;
+                    case DeviceJobs.Failed or DeviceJobs.Refused or DeviceJobs.NoAnswer:
+                        installs.Fail(i.Id, Said(step.Device!, i.Client!) ?? target.Problem ?? "It could not start. Nothing was changed.");
+                        break;
+                }
+            }
+            else if (i.State == Installs.Restarting && clients.Find(i.Client!) is { } old && old.LastSeen > i.Heard + CameBack)
+            {
+                installs.Fail(i.Id, "It started its old Windows again and not the imaging tool. Nothing was changed.");
+            }
+        }
+
+        var all = installs.Of(run.Id);
+        var done = all.Where(i => i.State == Installs.Done).ToList();
+        var failed = all.Where(i => i.State == Installs.Failed).ToList();
+        var skipped = all.Where(i => i.State == Installs.Skipped).ToList();
+        var going = all.Where(Installs.Going).ToList();
+        var note = all.Count > 1 || going.Count == 0 ? $"Windows was installed on {done.Count} of {all.Count}." : "";
+        foreach (var i in failed.Concat(skipped).Take(3))
+        {
+            note += $" {i.Computer}: {i.Problem}";
+        }
+        if (failed.Count + skipped.Count > 3)
+        {
+            note += $" And {failed.Count + skipped.Count - 3} more.";
+        }
+        if (going.Count > 0)
+        {
+            note += string.Concat(going.Take(5).Select(i => $" {i.Computer} is {Installs.Doing(i)}."));
+            if (step.Note != note.Trim())
+            {
+                step.Note = note.Trim();
+                history.Save(run);
+            }
+            return false;
+        }
+
+        run.Clients = [.. done.Select(i => i.Client!)];
+        run.FailedOn = [.. run.FailedOn.Union(failed.Select(i => i.Client!))];
+        run.OffOn = [.. run.OffOn.Union(skipped.Select(i => i.Client!))];
+        run.Problem ??= failed.Count > 0 ? $"{failed[0].Computer}: {failed[0].Problem}" : null;
+        (step.State, step.Finished, step.Note) = (failed.Count > 0 ? Failed : done.Count > 0 ? Done : Skipped, Utc, note.Trim());
+        run.At++;
+        if (done.Count == 0)
+        {
+            StopAfterFailure(run);
+            return true;
+        }
+        history.Save(run);
+        return true;
+    }
+
+    // The last line a computer's step wrote: why it stopped.
+    private string? Said(string device, string client) =>
+        devices.Output(device, client)?.FirstOrDefault()?.Trim().Split('\n').LastOrDefault()?.Trim() is { Length: > 0 } last ? last : null;
 
     // --- Steps on this server ---
 

@@ -385,6 +385,34 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
         }
     }
 
+    /// <summary>The client of a Windows that Rabbid Lab just installed: approved by whoever approved the install. A computer that was here keeps its entry, its group and what is kept about it, and gets a new secret, so the old Windows' client is no one any more. Null when Devices is full.</summary>
+    public (Client Client, string Secret)? JoinInstalled(string? id, string computer, string? os, string? version, string? address, string by)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            var client = f.Clients.FirstOrDefault(c => c.Id == id);
+            var now = clock.GetUtcNow().UtcDateTime;
+            if (client is null)
+            {
+                if (f.Clients.Count >= MaxClients)
+                {
+                    return null;
+                }
+                client = new Client { Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant(), Joined = now };
+                f.Clients.Add(client);
+            }
+            var secret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+            (client.Computer, client.Os, client.Version, client.Address, client.LastSeen, client.Fresh, client.SecretHash) = (computer, Cut(os), Cut(version), address, now, true, Hash(secret));
+            (client.Approved, client.ApprovedBy) = (client.Approved ?? now, client.ApprovedBy ?? by);
+            // What was true of the Windows that is gone.
+            (client.User, client.Stopped, client.Problems, client.WentBack, client.RemovalUntil, client.CodeUsed) = (null, null, null, null, null, null);
+            NewCode(client);
+            Save(f);
+            return (client, secret);
+        }
+    }
+
     /// <summary>A check-in with what the client reports now. Null if the id or secret is wrong or the client was removed. codeHash: hash in the code check the computer holds. codeUsed: when the code was last typed there; usedNow is true when that is new, to log once. renamed: the name it had, when it reports a new one, and whether another computer here has the new name.</summary>
     public Client? CheckIn(string id, string secret, string? computer, string? os, string? version, string? user, string? address,
         string? codeHash, DateTime? codeUsed, out bool usedNow, out (string From, bool Taken)? renamed)

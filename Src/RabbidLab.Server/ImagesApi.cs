@@ -31,7 +31,7 @@ public static partial class ImagesApi
 
         // The computers an image can be captured from: online, with the client, not a server and not this one. Virtual machines first.
         app.MapGet("/api/imaging/images/from", (HttpContext context, Clients clients, Inventories inventories) => !Access.Can(context, Permissions.JobsManage) ? Access.NotAllowed()
-            : Results.Ok(clients.All().Where(c => c.Approved is not null && clients.IsOnline(c) && DeviceGroups.Sees(context, c) && !NotThis(c)).Select(c =>
+            : Results.Ok(clients.All().Where(c => c.Approved is not null && clients.IsOnline(c) && DeviceGroups.Sees(context, c) && Installs.Never(c) is null).Select(c =>
             {
                 var i = inventories.Get(c.Id);
                 return new { id = c.Id, computer = c.Computer, model = string.Join(' ', new[] { i?.Manufacturer, i?.Model }.Where(x => !string.IsNullOrWhiteSpace(x))), isVirtual = Virtual(i) };
@@ -63,7 +63,7 @@ public static partial class ImagesApi
             {
                 return refused;
             }
-            if (NotThis(c!))
+            if (Installs.Never(c!) is not null)
             {
                 return Results.BadRequest(new { error = $"{c!.Computer} cannot be a reference computer. Capturing an image resets Windows on it, so servers and the computer Rabbid Lab runs on are not allowed." });
             }
@@ -104,11 +104,19 @@ public static partial class ImagesApi
             return Results.Ok();
         });
 
-        app.MapPost("/api/imaging/images/{id}/delete", (string id, HttpContext context, Images images, Confirmations confirm, ActivityLog log) =>
+        app.MapPost("/api/imaging/images/{id}/delete", (string id, HttpContext context, Images images, SetupStore setups, Installs installs, Confirmations confirm, ActivityLog log) =>
         {
             if ((Access.RefuseUnless(context, Permissions.JobsManage) ?? confirm.Refuse(context)) is { } refused)
             {
                 return refused;
+            }
+            if (setups.All().FirstOrDefault(s => s.Image == id) is { } user)
+            {
+                return Results.BadRequest(new { error = $"The setup {user.Name} installs this image. Select another image on its page first." });
+            }
+            if (installs.All().FirstOrDefault(i => Installs.Going(i) && i.Image == id) is { } going)
+            {
+                return Results.BadRequest(new { error = $"This image is being installed on {going.Computer}. Wait for it to finish." });
             }
             var (name, problem) = images.Delete(id);
             if (name is null)
@@ -119,9 +127,9 @@ public static partial class ImagesApi
             return Results.Ok();
         });
 
-        // The boot image for a reference computer, with its job's ticket.
-        app.MapGet($"{BootApi.Start}/image/{{ticket}}", (string ticket, BootMedia media) =>
-            media.Admits(ticket) && File.Exists(media.Wim) ? Results.File(media.Wim, "application/octet-stream", enableRangeProcessing: true) : Results.NotFound());
+        // The boot image for a reference computer or one that is reimaged, with its job's ticket.
+        app.MapGet($"{BootApi.Start}/image/{{ticket}}", (string ticket, BootMedia media, Installs installs) =>
+            (media.Admits(ticket) || installs.Admits(ticket)) && File.Exists(media.Wim) ? Results.File(media.Wim, "application/octet-stream", enableRangeProcessing: true) : Results.NotFound());
 
         // The reference computer in Windows PE: which image it is and how much of it is here, how it goes, each piece, and the end.
         app.MapPost($"{BootApi.Start}/capture/begin", (CaptureSay form, Images images) => images.ByToken(form.Token) is { } c ? Results.Ok(new { name = c.Name, at = Images.At(c), piece = Images.Piece }) : Results.NotFound());
@@ -200,9 +208,6 @@ public static partial class ImagesApi
         }
         return now - c.Heard > (c.State == Images.Preparing ? TimeSpan.FromHours(3) : TimeSpan.FromMinutes(30)) ? (Images.Failed, "The computer stopped responding.") : (c.State, null);
     }
-
-    // Capturing resets Windows, so never a server, and never the computer this console runs on.
-    private static bool NotThis(Client c) => DcSettings.KindOf(c.Os) == "server" || string.Equals(c.Computer.Split('.')[0], Environment.MachineName, StringComparison.OrdinalIgnoreCase);
 
     private static bool Virtual(DeviceInventory? i) => i is not null && VirtualModel().IsMatch($"{i.Manufacturer} {i.Model}");
 

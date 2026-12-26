@@ -133,6 +133,9 @@ internal sealed class JoinRequest
 
     /// <summary>JoinProof: lets the server's own client in without approval.</summary>
     [DataMember(Name = "proof", EmitDefaultValue = false)] public string? Proof { get; set; }
+
+    /// <summary>InstallTicket: this Windows was just installed by Rabbid Lab.</summary>
+    [DataMember(Name = "ticket", EmitDefaultValue = false)] public string? Ticket { get; set; }
 }
 
 [DataContract]

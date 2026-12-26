@@ -13,7 +13,7 @@ public static class ClientsApi
         app.Lifetime.ApplicationStopping.Register(() => app.Services.GetRequiredService<Clients>().Flush());
 
         // Anyone can join; new computers wait to be let in. Joins are limited per address so nobody can flood the list.
-        app.MapPost("/api/clients/join", (JoinForm form, HttpContext context, Clients clients, JoinLimiter limiter, ActivityLog log, Workflows workflows, DeviceActivity activity) =>
+        app.MapPost("/api/clients/join", (JoinForm form, HttpContext context, Clients clients, JoinLimiter limiter, ActivityLog log, Workflows workflows, DeviceActivity activity, Installs installs) =>
         {
             var from = ActivityLog.Address(context);
             if (!limiter.Take(from))
@@ -25,6 +25,12 @@ public static class ClientsApi
             {
                 limiter.GiveBack(from); // not a join
                 return Results.BadRequest(new { error = "Computer name is required." });
+            }
+            // The first start of a Windows that Rabbid Lab installed (InstallsApi.cs): the install was approved, so the computer is.
+            if (installs.ForJoin(form.Ticket) is { } order && (order.State != Installs.Done || clients.Find(order.Client!) is { Fresh: true }))
+            {
+                return InstallsApi.Joined(context, order, form) is var (installed, itsSecret) ? Results.Ok(new { id = installed.Id, secret = itsSecret, approved = true, version = Product.ClientVersion })
+                    : Results.Json(new { error = "Devices is full. Remove some computers first." }, statusCode: StatusCodes.Status429TooManyRequests);
             }
             // This server's own client (Install the client here) is approved at once: it joins from this computer under its own name, with the proof only SYSTEM or an administrator here can give.
             var self = Addresses.OnServer(context.Connection.RemoteIpAddress) && string.Equals(computer, Environment.MachineName, StringComparison.OrdinalIgnoreCase) && Proven(form.Proof);
@@ -485,7 +491,7 @@ public static class ClientsApi
             return Results.Ok();
         });
 
-        app.MapPost("/api/clients/{id}/remove", (string id, HttpContext context, Clients clients, ClientCommands commands, Inventories inventories, DeviceJobs jobs, ActivityLog log, DeviceActivity activity, Fields fields) =>
+        app.MapPost("/api/clients/{id}/remove", (string id, HttpContext context, Clients clients, ClientCommands commands, Inventories inventories, DeviceJobs jobs, ActivityLog log, DeviceActivity activity, Fields fields, Installs installs) =>
         {
             if (Access.RefuseUnless(context, Permissions.SeatsRemove) is { } refused)
             {
@@ -499,6 +505,10 @@ public static class ClientsApi
             if (clients.Find(id) is { Blocked: not null } cut)
             {
                 return Results.BadRequest(new { error = $"{cut.Computer}'s network is blocked. Unblock it first, then remove it." });
+            }
+            if (Installing(clients, installs, id) is { } busy)
+            {
+                return busy;
             }
             // A decommissioned computer is removed the same way: what was kept about it goes with it.
             if ((clients.Remove(id) ?? clients.RemoveGone(id)) is not { } c)
@@ -555,7 +565,7 @@ public static class ClientsApi
         });
 
         // A computer that is leaving: its client is told to uninstall when it next checks in, and the computer is kept under Decommissioned with its jobs, notes, activity and inventory.
-        app.MapPost("/api/clients/{id}/decommission", (string id, HttpContext context, Clients clients, ClientCommands commands, ActivityLog log, DeviceActivity activity) =>
+        app.MapPost("/api/clients/{id}/decommission", (string id, HttpContext context, Clients clients, ClientCommands commands, ActivityLog log, DeviceActivity activity, Installs installs) =>
         {
             if (Access.RefuseUnless(context, Permissions.SeatsDecommission) is { } refused)
             {
@@ -569,6 +579,10 @@ public static class ClientsApi
             if (clients.Find(id) is { Blocked: not null } cut)
             {
                 return Results.BadRequest(new { error = $"{cut.Computer}'s network is blocked. Unblock it first, then decommission it." });
+            }
+            if (Installing(clients, installs, id) is { } busy)
+            {
+                return busy;
             }
             var online = clients.Find(id) is { } was && clients.IsOnline(was);
             if (clients.Decommission(id, By(context)) is not { } c)
@@ -843,9 +857,14 @@ public static class ClientsApi
     /// <summary>Whether a client runs an older version than the one this server has for it.</summary>
     public static bool Behind(string? version) =>
         Version.TryParse(version, out var theirs) && Version.TryParse(Product.ClientVersion, out var ours) && theirs < ours;
+
+    // A computer that Windows is being installed on stays until that is over.
+    private static IResult? Installing(Clients clients, Installs installs, string id) => installs.Busy().Contains(id)
+        ? Results.BadRequest(new { error = $"Windows is being installed on {clients.Find(id)?.Computer}. Wait for it to finish." }) : null;
 }
 
-public sealed record JoinForm(string? Computer, string? Os, string? Version, string? Proof = null);
+/// <summary>A client joining. Proof: it is this server's own. Ticket: its Windows was just installed by Rabbid Lab, with the token of that install.</summary>
+public sealed record JoinForm(string? Computer, string? Os, string? Version, string? Proof = null, string? Ticket = null);
 
 /// <summary>A client asking the server to vouch for its HTTPS key: its nonce, base64 or hex, 32 to 128 chars.</summary>
 public sealed record VouchForm(string? Nonce);
