@@ -7,6 +7,9 @@ namespace RabbidLab.Server;
 /// <summary>How one step of a run went. Device is the Devices job its computers ran it in.</summary>
 public sealed class RunStep
 {
+    /// <summary>How many steps it is in the Devices job it was sent with: a workflow or a software group is several.</summary>
+    public int Parts { get; set; }
+
     public string Title { get; set; } = "";
     public string Kind { get; set; } = "";
     public string State { get; set; } = JobRunner.Waiting;
@@ -41,6 +44,9 @@ public sealed class JobRun
     public List<string> Clients { get; set; } = [];
     public List<string> FailedOn { get; set; } = [];
     public List<string> OffOn { get; set; } = [];
+
+    /// <summary>A computer a step failed on takes the steps after it all the same.</summary>
+    public bool GoOn { get; set; }
 
     /// <summary>How many computers it started with.</summary>
     public int Of { get; set; }
@@ -319,7 +325,8 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
             By = by,
             Started = Utc,
             Try = attempt,
-            Parts = [.. job.Steps.Select(s => new JobPart { Kind = s.Kind, Pick = s.Pick, Scan = s.Scan })],
+            GoOn = job.Fails == Jobs.GoOn,
+            Parts = [.. job.Steps.Select(s => new JobPart { Kind = s.Kind, Pick = s.Pick, Scan = s.Scan, Set = s.Set })],
             Steps = [.. job.Steps.Select(s => new RunStep { Title = jobs.Title(s), Kind = s.Kind })],
             Clients = [.. computers.Select(c => c.Id)],
             Of = computers.Count,
@@ -449,13 +456,17 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
             if (made is null)
             {
                 run.Steps[i].State = Failed;
-                run.Steps[i].Note = run.Parts[i].Kind == Jobs.InstallGroup && swgroups.Find(run.Parts[i].Pick) is { } empty
+                run.Steps[i].Note = run.Parts[i].Kind == Jobs.RunScript && scripts.Find(run.Parts[i].Pick) is { } unset
+                    ? ScriptOptions.Problem(unset, run.Parts[i].Set)
+                    : run.Parts[i].Kind == Jobs.InstallGroup && swgroups.Find(run.Parts[i].Pick) is { } empty
                     ? $"The software group {empty.Name} has no packages left, so the job did not run it." : $"{run.Steps[i].Title} was deleted, so the job did not run it.";
                 StopAfterFailure(run);
                 return true;
             }
+            run.Steps[i].Parts = made.Count;
             steps.AddRange(made);
         }
+        steps.ForEach(s => s.GoOn = run.GoOn);
         var computers = run.Clients.Select(clients.Find).OfType<Client>().Where(c => c.Approved is not null).ToList();
         var name = jobs.Find(run.Job)?.Name ?? run.Name ?? "Job";
         var by = ByPerson(run.By) ? run.By : Scheduler;
@@ -480,7 +491,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         switch (step.Kind)
         {
             case Jobs.RunScript:
-                return scripts.Find(step.Pick) is { } script ? [Workflows.Step(script)] : null;
+                return scripts.Find(step.Pick) is { } script && ScriptOptions.Problem(script, step.Set) is null ? [ScriptOptions.Step(script, step.Set)] : null;
             case Jobs.RunWorkflow:
                 return workflows.Live(step.Pick) is { } workflow ? workflows.Steps(workflow) : null; // what is published, never a draft
             case Jobs.Install:
@@ -513,7 +524,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
     private bool HeardFromComputers(JobRun run, int first, int end)
     {
         var device = run.Steps[first].Device;
-        var outcome = devices.Read(all => all.FirstOrDefault(d => d.Id == device) is { } sent ? sent.Targets.Select(t => (t.Client, t.Computer, t.State, t.Problem)).ToList() : null);
+        var outcome = devices.Read(all => all.FirstOrDefault(d => d.Id == device) is { } sent ? sent.Targets.Select(t => (t.Client, t.Computer, t.State, t.Problem, Steps: t.Steps.Select(s => s.Exit == 0 && !s.TimedOut).ToList())).ToList() : null);
         // A Devices job dropped from the history has nothing more to say.
         outcome ??= [];
         if (outcome.Any(t => t.State is DeviceJobs.Waiting or DeviceJobs.Running))
@@ -524,7 +535,8 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         var done = outcome.Where(t => t.State == DeviceJobs.Done).ToList();
         var failed = outcome.Where(t => t.State is DeviceJobs.Failed or DeviceJobs.Refused or DeviceJobs.NoAnswer).ToList();
         var off = outcome.Where(t => t.State is DeviceJobs.Expired or DeviceJobs.Cancelled).ToList();
-        run.Clients = [.. done.Select(t => t.Client)];
+        var going = run.GoOn ? outcome.Where(t => t.State is DeviceJobs.Done or DeviceJobs.Failed).ToList() : done;
+        run.Clients = [.. going.Select(t => t.Client)];
         run.FailedOn = [.. run.FailedOn.Union(failed.Select(t => t.Client))];
         run.OffOn = [.. run.OffOn.Union(off.Select(t => t.Client))];
 
@@ -540,21 +552,33 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
             note += off.Count == 1 ? $" {off[0].Computer} was off." : $" {off.Count} were off.";
         }
         var state = failed.Count > 0 ? Failed : done.Count > 0 || outcome.Count == 0 ? Done : Skipped;
-        for (var i = first; i < end; i++)
+        var ran = outcome.Select(t => t.Steps).ToList();
+        for (int i = first, at = 0; i < end; at += run.Steps[i].Parts, i++)
         {
-            run.Steps[i].State = state;
-            run.Steps[i].Note = i == first ? note : null;
+            run.Steps[i].State = StateOf(ran, at, run.Steps[i].Parts) ?? state;
             run.Steps[i].Finished = Utc;
         }
+        (run.Steps[first..end].Find(s => s.State == Failed) ?? run.Steps[first]).Note = note;
         run.At = end;
-        // Nothing completed anywhere: the steps after these have no computers left.
-        if (done.Count == 0 && outcome.Count > 0)
+        // The steps after these have no computers left.
+        if (going.Count == 0 && outcome.Count > 0)
         {
             StopAfterFailure(run);
             return true;
         }
         history.Save(run);
         return true;
+    }
+
+    // How one of the steps sent together went, from what each computer reported for its part. Null when no computer reported anything.
+    private static string? StateOf(List<List<bool>> ran, int at, int parts)
+    {
+        if (parts == 0 || ran.All(r => r.Count == 0))
+        {
+            return null;
+        }
+        var its = ran.Select(r => r.Skip(at).Take(parts).ToList()).ToList();
+        return its.Any(r => r.Contains(false)) ? Failed : its.Any(r => r.Count == parts) ? Done : Skipped;
     }
 
     // --- Steps on this server ---

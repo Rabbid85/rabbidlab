@@ -110,7 +110,7 @@
   const ifText = (w) => (w.if === 'always' ? '' : w.if === 'nobody' ? 'No user signed in' : `${IF.find((x) => x[0] === w.if)?.[1] || w.if} ${w.ifText || ''}`);
   // An install step is named by its package on the Software page (installs.js keeps those).
   const appName = (id) => D.apps?.().find((a) => a.id === id)?.name;
-  const stepText = (s) => (s.kind === 'script' ? `Run script: ${scriptOf(s.script)?.name || '(deleted script)'}`
+  const stepText = (s) => (s.kind === 'script' ? `Run script: ${scriptOf(s.script) ? R.scriptOpts.title(scriptOf(s.script), R.scriptOpts.start(scriptOf(s.script), s.set ?? null)) : '(deleted script)'}`
     : s.kind === 'install' ? `Install ${appName(s.app) || '(deleted app)'}` : ACTIONS.find((a) => a[0] === s.kind)?.[1] || s.kind);
   const ms = (iso) => (iso ? new Date(iso).getTime() : 0);
 
@@ -124,8 +124,13 @@
   const loadScripts = async () => { [scripts, access] = await Promise.all([get('/api/devices/scripts'), get('/api/devices/scripts/access').catch(() => access)]); };
   // Who runs a script: every role with Run or more, for someone who sees roles; else their own level.
   const runners = (s) => (s.roles ? R.listed(['Administrator', ...s.roles.filter((r) => r.level >= 1).map((r) => r.name)]) : `Your roles: ${LEVELS()[s.level]}`);
+  // The scripts ticked on the Scripts page, for its Actions and Run scripts.
+  const pickedScripts = new Set();
+  const runs = (s) => s.level >= 1 && has('seats.scripts.run');
   const scriptsGrid = () => (scriptsG ||= R.grid({
-    el: $('dv-scripts'), key: 'scripts', group: { on: true, keys: ['cat'] },
+    el: $('dv-scripts'), key: 'scripts', group: { on: true, keys: ['cat'] }, picked: () => pickedScripts.size,
+    lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-sc-tick-all aria-label="Select all"></label>',
+      cell: (s) => `<label class="tk"><input type="checkbox" data-sc-tick="${esc(s.id)}" aria-label="Select ${esc(s.name)}"${pickedScripts.has(s.id) ? ' checked' : ''}></label>` },
     cols: [
       { key: 'name', label: 'Name', w: 240, fixed: true, get: (s) => s.name,
         cell: (s) => `<b class="ell">${esc(s.name)}</b>${s.also?.length ? `<i class="sc-also">Also in ${esc(R.listed(s.also))}</i>` : ''}` },
@@ -134,12 +139,13 @@
         cell: (s) => `<span class="ell">${esc(runners(s))}</span>${s.own ? '<i class="sc-own">Its own</i>' : ''}` },
       { key: 'language', label: 'Language', w: 100, on: true, get: (s) => LANG[s.language] },
       { key: 'about', label: 'Description', w: 280, on: true, get: (s) => s.about || '', cell: (s) => `<span class="ell muted">${esc(s.about || '')}</span>` },
+      { key: 'asks', label: 'Options', w: 170, on: true, get: (s) => R.scriptOpts.asks(s), cell: (s) => (s.options.length ? `<span class="ell">${esc(R.scriptOpts.asks(s))}</span>` : '<span class="muted">None</span>') },
       { key: 'changed', label: 'Modified', w: 150, on: true, get: (s) => ms(s.changed), text: (s) => s.changed || '', cell: (s) => `<span class="muted">${esc(when(s.changed))}</span>` },
       { key: 'by', label: 'By', w: 110, on: true, get: (s) => (s.builtIn ? 'Built-in' : s.by || '') },
       { key: 'minutes', label: 'Time limit', w: 100, get: (s) => s.minutes, text: (s) => `${s.minutes} min`, cell: (s) => `<span class="muted">${s.minutes} min</span>` },
       { key: 'workflows', label: 'Workflows', w: 180, get: (s) => s.workflows.join(', ') },
     ],
-    row: (s) => ` data-row="script:${esc(s.id)}"`,
+    row: (s) => ` data-row="script:${esc(s.id)}"`, rowClass: (s) => (pickedScripts.has(s.id) ? 'picked' : ''),
     empty: () => D.home.scripts.empty(), loading: () => !scripts,
     redraw: () => changed('scripts'),
   }));
@@ -177,6 +183,7 @@
   const changed = (key) => document.dispatchEvent(new CustomEvent('rabbidlab:devlist', { detail: key }));
   D.home = {
     scripts: { grid: scriptsGrid, rows: () => scripts || [], shown: scriptRows, adds: () => (access?.categories || []).some((c) => c.mine >= 3), can: () => canScripts() || has('seats.workflows'), noun: 'scripts',
+      picked: pickedScripts, runs, run: (ids) => runScripts(ids), copy: (id) => openScriptEdit(scriptOf(id), true), copies: (id) => scriptOf(id)?.level >= 2 && D.home.scripts.adds(),
       load: loadScripts,
       empty: () => (!scripts ? 'Could not load the list.' : (access?.categories || []).some((c) => c.mine >= 3) ? 'No scripts yet. Select New script to add one.' : 'No scripts yet.'),
       add: () => openScriptEdit(null) },
@@ -611,13 +618,32 @@
       + (!old ? '' : old === all && all === 1 ? ` The client is older than ${NEEDS}. The job runs after the client updates.`
         : ` ${old} ${old === 1 ? 'has' : 'have'} a client older than ${NEEDS} and ${old === 1 ? 'receives' : 'receive'} the job after updating.`);
   };
+  // Someone who makes jobs gets the Run scripts page, with computers and a schedule; anyone else the window, for every approved computer.
+  const runScripts = (ids) => {
+    if (has('jobs.manage')) R.jobs.runScripts(ids);
+    else openRun('script', ticked().length ? ticked() : D.computers().filter((c) => c.approved), ids[0] || '');
+  };
+  // What the script picked in the window asks for.
+  const runOpts = R.scriptOpts.on($('run-opts'), {
+    of: () => (run?.kind === 'script' && scriptOf($('run-script').value) ? { script: scriptOf($('run-script').value), set: run.set } : null),
+    where: () => ({ clients: run.on.map((c) => c.id) }),
+    changed: () => drawRun(),
+  });
+  const pickRun = () => {
+    run.set = R.scriptOpts.start(scriptOf($('run-script').value));
+    $('run-opts').innerHTML = runOpts.html('run');
+    drawRun();
+  };
   const drawRun = () => {
     const script = run.kind === 'script';
     const picked = $('run-script').value;
+    const asks = script && scriptOf(picked)?.options.length > 0;
+    const missing = asks ? R.scriptOpts.missing(scriptOf(picked), run.set) : '';
+    $('run-opts').hidden = !asks;
     const typed = script && !picked && has('seats.scripts.edit');
     for (const id of ['run-script', 'run-script-label']) $(id).hidden = !script;
     $('run-typed').hidden = !typed;
-    $('run-preview').hidden = !(script && picked);
+    $('run-preview').hidden = !(script && picked) || asks; // its text has the options as they start, not as they are set
     $('run-preview').textContent = script && picked ? scriptOf(picked)?.text || '' : '';
     $('run-copy').hidden = !(script && picked && has('seats.scripts.edit'));
     $('run-save-row').hidden = !typed;
@@ -627,7 +653,8 @@
     const { timer } = kindOf(run.kind);
     for (const id of ['run-timer', 'run-timer-label']) $(id).hidden = !timer;
     $('run-form').hidden = !script && !message && !timer && run.on.length <= BRAKE;
-    $('run-go').disabled = (script && !picked && !typed) || (message && !$('run-message').value.trim());
+    $('run-go').disabled = $('run-test-go').disabled = !!missing;
+    $('run-go').disabled ||= (script && !picked && !typed) || (message && !$('run-message').value.trim());
     pressed($('run-lang'), 'lang', run.lang);
     $('run-text').placeholder = run.lang === 'cmd' ? 'ipconfig /flushdns' : 'Get-Service Spooler';
   };
@@ -675,11 +702,11 @@
     $('run-go').textContent = kindOf(kind).go;
     $('run-note').textContent = runNote();
     say('run-problem', '');
-    drawRun();
+    pickRun();
     $('run-dialog').showModal();
     if (kind === 'message') $('run-message').focus();
   };
-  $('run-script').addEventListener('change', drawRun);
+  $('run-script').addEventListener('change', pickRun);
   $('run-timer').addEventListener('change', () => { $('run-note').textContent = runNote(); });
   $('run-message').addEventListener('input', drawRun);
   $('run-lang').addEventListener('click', (e) => {
@@ -696,7 +723,7 @@
     $('run-script').value = '';
     run.lang = s.language;
     $('run-text').value = s.text.replace(/\r\n/g, '\n');
-    drawRun();
+    pickRun();
     $('run-text').focus();
   });
   // What was typed, kept in the library; it's then the script picked.
@@ -720,7 +747,7 @@
       $('run-save-form').hidden = true;
       $('run-save').hidden = false;
       say('run-problem', '');
-      drawRun();
+      pickRun();
       toast('Script saved.', `${name} was added to Scripts.`);
       changed('scripts');
     } catch (e) {
@@ -742,7 +769,7 @@
     const c = run.on.find((x) => x.id === $('run-test-on').value);
     if (!c) return;
     const body = { kind: 'script', clients: [c.id] };
-    if ($('run-script').value) body.script = $('run-script').value;
+    if ($('run-script').value) Object.assign(body, { script: $('run-script').value, set: run.set });
     else Object.assign(body, { language: run.lang, text: $('run-text').value });
     R.doing($('run-test-go'), 'Testing');
     try {
@@ -779,7 +806,7 @@
   $('run-go').addEventListener('click', async () => {
     const body = { kind: run.kind, clients: run.on.map((c) => c.id) };
     if (run.kind === 'script') {
-      if ($('run-script').value) body.script = $('run-script').value;
+      if ($('run-script').value) Object.assign(body, { script: $('run-script').value, set: run.set });
       else Object.assign(body, { language: run.lang, text: $('run-text').value });
     }
     if (run.kind === 'message') body.text = $('run-message').value;
@@ -976,6 +1003,7 @@
       + `${qa('data-sc-run', 'right', 'Run…')}${lv >= 2 && D.home.scripts.adds() ? qa('data-sc-copy', 'copy', 'Duplicate') : ''}${lv >= 4 && !s.builtIn ? qa('data-sc-del', 'trash', 'Delete') : ''}</div>`
       + (s.builtIn ? `<p class="dw-how">Built into ${esc(R.app())}. Duplicate it to make an editable copy.</p>` : '')
       + (s.about ? section('About', `<p class="dw-how">${esc(s.about)}</p>`) : '')
+      + (s.options.length ? section('Options', `<p class="dw-how">${esc(R.listed(s.options.map((o) => o.label)))}. They are set when the script runs.</p>`) : '')
       + section(s.categories.length > 1 ? 'Categories' : 'Category', `<div class="sc-set">${box('data-sc-cats', s.categories.join(' · '), lv < 3 ? 'Your roles cannot move this script' : '')}</div><p class="dw-how">${esc(where)}</p>`)
       + section('Allowed roles', whoRuns(s))
       + section('Script', s.text != null ? `<pre class="code-box">${esc(s.text)}</pre>` : '<p class="dw-how">Your roles run this script without seeing what is in it.</p>')
@@ -1093,6 +1121,12 @@
   $('fl-minute').innerHTML = ['00', '15', '30', '45'].map((m) => `<option value="${m}">:${m}</option>`).join('');
   $('fl-days').innerHTML = [1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" data-day="${d}" aria-pressed="false">${DAYS[d]}</button>`).join('');
   $('fl-below-box').innerHTML = `${R.stepper('id="fl-below" min="1" max="90" value="10" aria-label="Percent"')}<span>% free</span>`;
+  // What a workflow's scripts ask for, under each step.
+  const flowOpts = R.scriptOpts.on($('fl-steps'), {
+    of: (key) => { const s = flow?.steps[Number(key)]; return s?.kind === 'script' && scriptOf(s.script) ? { script: scriptOf(s.script), set: s.set } : null; },
+    where: () => ({}),
+    changed: (key) => { $('fl-steps').querySelector(`[data-fl-title="${key}"]`).textContent = stepText(flow.steps[Number(key)]); },
+  });
   const drawFlow = () => {
     $('fl-time-row').hidden = $('fl-days-row').hidden = flow.when !== 'schedule';
     $('fl-below-row').hidden = flow.when !== 'disk';
@@ -1102,10 +1136,10 @@
     $('fl-if-text').placeholder = flow.if === 'name' ? 'SHOP-*' : 'Server';
     $('fl-days').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(flow.days.includes(Number(b.dataset.day)))));
     const last = flow.steps.length - 1;
-    $('fl-steps').innerHTML = flow.steps.map((s, i) => `<div class="mrow"><span class="pic small">${i + 1}</span><div class="two"><b>${esc(stepText(s))}</b></div>`
+    flowOpts.keep(() => { $('fl-steps').innerHTML = flow.steps.map((s, i) => `<div class="fl-step"><div class="mrow"><span class="pic small">${i + 1}</span><div class="two"><b data-fl-title="${i}">${esc(stepText(s))}</b></div>`
       + `<button type="button" class="icon" data-step-up="${i}" data-tip="Move up" aria-label="Move up"${i ? '' : ' disabled'}>${svg('chevron-up')}</button>`
       + `<button type="button" class="icon" data-step-down="${i}" data-tip="Move down" aria-label="Move down"${i < last ? '' : ' disabled'}>${svg('chevron-down')}</button>`
-      + `<button type="button" class="icon" data-step-x="${i}" data-tip="Remove" aria-label="Remove this step">${svg('x')}</button></div>`).join('') || none('No steps yet. Add a step below.');
+      + `<button type="button" class="icon" data-step-x="${i}" data-tip="Remove" aria-label="Remove this step">${svg('x')}</button></div>${flowOpts.html(String(i))}</div>`).join('') || none('No steps yet. Add a step below.'); });
     const run1 = has('seats.scripts.run') && (scripts || []).length ? `<optgroup label="Run script">${scripts.map((s) => `<option value="script:${esc(s.id)}">${esc(s.name)}</option>`).join('')}</optgroup>` : '';
     const acts = has('seats.actions') ? `<optgroup label="Actions">${ACTIONS.map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join('')}</optgroup>` : '';
     const installs = has('seats.installs') && D.apps?.().length ? `<optgroup label="Install software">${[...D.apps()].sort((a, b) => a.name.localeCompare(b.name))
@@ -1122,6 +1156,7 @@
     const d = w?.draft || w; // a draft is edited where it was left
     flow = w ? { id: w.id, name: d.name, on: w.on, when: d.when, days: [...d.days], time: d.time || '02:00', below: d.below, if: d.if, ifText: d.ifText || '', steps: d.steps.map((s) => ({ ...s })) }
       : { id: null, name: '', on: true, when: 'approved', days: [2], time: '02:00', below: 10, if: 'always', ifText: '', steps: [] };
+    flow.steps.forEach((s) => { if (s.kind === 'script') s.set = R.scriptOpts.start(scriptOf(s.script), s.set); });
     $('fl-title').textContent = w ? 'Edit workflow' : 'New workflow';
     $('fl-name').value = flow.name;
     $('fl-when').value = flow.when;
@@ -1148,7 +1183,7 @@
   $('fl-add').addEventListener('change', () => {
     const v = $('fl-add').value;
     if (!v) return;
-    flow.steps.push(v.startsWith('script:') ? { kind: 'script', script: v.slice(7) } : v.startsWith('install:') ? { kind: 'install', app: v.slice(8) } : { kind: v });
+    flow.steps.push(v.startsWith('script:') ? { kind: 'script', script: v.slice(7), set: R.scriptOpts.start(scriptOf(v.slice(7))) } : v.startsWith('install:') ? { kind: 'install', app: v.slice(8) } : { kind: v });
     drawFlow();
   });
   $('fl-steps').addEventListener('click', (e) => {
@@ -1214,6 +1249,7 @@
   };
   for (const id of ['dv-scripts', 'dv-jobs', 'dv-workflows', 'dv-wmi']) {
     $(id).addEventListener('click', (e) => {
+      if (e.target.closest('.tk')) return;
       const row = e.target.closest('[data-row]');
       if (row) openRow(row.dataset.row);
     });
@@ -1254,7 +1290,7 @@
         await send(`/api/devices/jobs/${job.id}/cancel`);
         await openJob(job.id);
         if (historyShown()) { await D.home.history.load(); changed('history'); }
-      } else if (on('data-sc-run')) openRun('script', ticked().length ? ticked() : D.computers().filter((c) => c.approved), shown.id);
+      } else if (on('data-sc-run')) runScripts([shown.id]);
       else if (on('data-sc-cats')) {
         // Its categories: a list you tick. The last one left can't be taken away, and only where their roles edit scripts can one be put in or taken out.
         const s = shown;

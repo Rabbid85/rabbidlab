@@ -9,6 +9,9 @@ public sealed class JobPart
     public string Kind { get; set; } = Jobs.RunScript;
     public string? Pick { get; set; }
     public ScanStep? Scan { get; set; }
+
+    /// <summary>What a script's options are set to (ScriptOptions.cs).</summary>
+    public Dictionary<string, List<string>>? Set { get; set; }
 }
 
 /// <summary>A job (Automation, Jobs): steps that run in order on a group of computers or on this server, once or on a schedule.</summary>
@@ -44,6 +47,9 @@ public sealed class Job
     /// <summary>A computer that is off: it runs the steps when it comes back online, or skips them this time.</summary>
     public string Offline { get; set; } = Jobs.Wait;
 
+    /// <summary>A step that fails on a computer: the steps after it don't run there, or run all the same.</summary>
+    public string Fails { get; set; } = Jobs.Stop;
+
     /// <summary>Whether a failed run sends the alert A job fails.</summary>
     public bool Alert { get; set; } = true;
 
@@ -65,7 +71,7 @@ public sealed class JobsFile
 
 /// <summary>What the page sends to add or change a job. Run asks for a run as soon as it is saved.</summary>
 public sealed record JobForm(string? Id, string? Name, string? About, bool? On, List<JobPart>? Steps, string? Group, string? When, string? At, string? Date, int? Day, string? MonthDay,
-    string? Ends, string? Until, int? Times, string? Busy, int? Retry, string? Offline, bool? Alert, bool Run = false);
+    string? Ends, string? Until, int? Times, string? Busy, int? Retry, string? Offline, bool? Alert, bool Run = false, string? Fails = null);
 
 /// <summary>The jobs, kept in jobs.json: adding, changing and deleting them, and what they do in words. Running them is JobRunner's.</summary>
 public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, Workflows workflows, Clients clients, DeviceGroups groups, SoftwareGroups swgroups)
@@ -96,10 +102,12 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
     public static readonly IReadOnlyList<string> Plans = ["balanced", "high"];
     public static readonly IReadOnlyList<string> AppSets = ["consumer", "all"];
 
-    // What happens when something goes wrong (Job.Busy, Job.Offline, Job.Retry).
+    // What happens when something goes wrong (Job.Busy, Job.Offline, Job.Fails, Job.Retry).
     public const string Skip = "skip";
     public const string Queue = "queue";
     public const string Wait = "wait";
+    public const string Stop = "stop";
+    public const string GoOn = "goon";
     public static readonly IReadOnlyList<int> Retries = [0, 1, 3];
 
     public const int MaxJobs = 200;
@@ -224,6 +232,8 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
                 return null; // their settings are taken as they are kept (Kept)
             case RunScript when scripts.Find(pick) is null:
                 return "Select a script for each Run a script step.";
+            case RunScript:
+                return ScriptOptions.Problem(scripts.Find(pick)!, step.Set);
             case RunWorkflow when workflows.Live(pick) is null:
                 return "Select a published workflow for each Run a workflow step.";
             case Install when apps.Find(pick) is null:
@@ -234,7 +244,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
                 return DeviceActions.MessageProblem(pick);
             case Scan:
                 return ScanSteps.Problem(step.Scan);
-            case RunScript or RunWorkflow or Install or InstallGroup or Restart or Updates or Shutdown or GpUpdate or Wake:
+            case RunWorkflow or Install or InstallGroup or Restart or Updates or Shutdown or GpUpdate or Wake:
                 return null;
             default:
                 return "One of the steps is not something a job can do.";
@@ -294,7 +304,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         var busy = form.Busy ?? Skip;
         var offline = form.Offline ?? Wait;
         var retry = form.Retry ?? 0;
-        if (busy is not (Skip or Queue) || offline is not (Wait or Skip) || !Retries.Contains(retry))
+        if (busy is not (Skip or Queue) || (form.Fails ?? Stop) is not (Stop or GoOn) || offline is not (Wait or Skip) || !Retries.Contains(retry))
         {
             return "Select what happens when something goes wrong.";
         }
@@ -302,7 +312,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
     }
 
     // Puts what the page sent into the job. A changed schedule starts its count of runs again.
-    private static void Fill(Job job, JobForm form)
+    private void Fill(Job job, JobForm form)
     {
         var when = form.When!;
         var timed = JobSchedule.HasTime(when);
@@ -338,11 +348,12 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         job.Busy = form.Busy ?? Skip;
         job.Retry = form.Retry ?? 0;
         job.Offline = form.Offline ?? Wait;
+        job.Fails = form.Fails ?? Stop;
         job.Alert = form.Alert ?? true;
     }
 
     /// <summary>A step as it is kept: only what its kind uses. A restart is "pending" unless it was asked to always restart; a setup step keeps a setting it knows, or its first.</summary>
-    public static JobPart Kept(JobPart step)
+    public JobPart Kept(JobPart step)
     {
         if (step.Kind == Scan)
         {
@@ -369,7 +380,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         {
             pick = null;
         }
-        return new JobPart { Kind = step.Kind, Pick = pick };
+        return new JobPart { Kind = step.Kind, Pick = pick, Set = step.Kind == RunScript ? ScriptOptions.Kept(scripts.Find(pick), step.Set) : null };
     }
 
     public Job? TurnOn(string id, bool on) => Change(id, job => job.On = on);
@@ -403,7 +414,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
     /// <summary>A step in words, as the lists and the side panel show it.</summary>
     public string Title(JobPart step) => step.Kind switch
     {
-        RunScript => scripts.Find(step.Pick)?.Name ?? "(deleted script)",
+        RunScript => scripts.Find(step.Pick) is { } script ? ScriptOptions.Title(script, step.Set) : "(deleted script)",
         RunWorkflow => $"Workflow: {workflows.Find(step.Pick)?.Name ?? "(deleted workflow)"}",
         Install => $"Install {apps.Find(step.Pick)?.Name ?? "(deleted app)"}",
         InstallGroup => swgroups.Find(step.Pick) is { } g ? $"Install {g.Name} ({g.Apps.Count} package{(g.Apps.Count == 1 ? "" : "s")})" : "Install (deleted software group)",

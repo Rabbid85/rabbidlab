@@ -57,7 +57,7 @@ public static class DevicesApi
             return Results.Ok(scripts.All().Select(s => (Script: s, Level: roles.ScriptBest(who, s))).Where(x => x.Level >= ScriptAccess.Run).Select(x => new
             {
                 id = x.Script.Id, name = x.Script.Name, about = x.Script.About, language = x.Script.Language, minutes = x.Script.Minutes, by = x.Script.By, changed = x.Script.Changed, builtIn = x.Script.BuiltIn,
-                text = x.Level >= ScriptAccess.View ? x.Script.Text : null,
+                text = x.Level >= ScriptAccess.View ? x.Script.Text : null, topic = x.Script.Topic, says = x.Script.Says, options = ScriptOptions.Shown(x.Script),
                 categories = x.Script.Categories, own = x.Script.Own, level = x.Level,
                 roles = all?.Select(r => new { id = r.Id, name = r.Name, level = ScriptAccess.Of(r, x.Script), categories = ScriptAccess.InCategories(r, x.Script.Categories), manage = managed.Contains(r.Id) }),
                 workflows = workflows.Using(x.Script.Id).Select(w => w.Name),
@@ -115,7 +115,7 @@ public static class DevicesApi
             {
                 return Results.BadRequest(new { error = problem });
             }
-            log.Record(context, "clients", "script.save", $"{(old is null ? "Added" : "Changed")} the script {script.Name}", "ok", $"SHA-256 {DeviceActions.Fingerprint([Workflows.Step(script)])}");
+            log.Record(context, "clients", "script.save", $"{(old is null ? "Added" : "Changed")} the script {script.Name}", "ok", $"SHA-256 {DeviceActions.Fingerprint([ScriptOptions.Step(script)])}");
             return Results.Ok(new { id = script.Id });
         });
 
@@ -496,7 +496,12 @@ public static class DevicesApi
                     return Results.Json(new { error = roles.ScriptBest(who, script) < ScriptAccess.Run ? $"Your roles cannot run {script.Name}." : $"Your roles cannot run {script.Name} on {not.Computer}." },
                         statusCode: StatusCodes.Status403Forbidden);
                 }
-                (step, title) = (Workflows.Step(script), script.Name);
+                if (ScriptOptions.Problem(script, form.Set) is { } unset)
+                {
+                    return Results.BadRequest(new { error = unset });
+                }
+                step = ScriptOptions.Step(script, form.Set);
+                title = step.Title;
             }
             else
             {
@@ -619,14 +624,14 @@ public static class DevicesApi
             !Seeing(context, Permissions.Workflows) ? Access.NotAllowed() : Results.Ok(workflows.All().Select(w => new
             {
                 id = w.Id, name = w.Name, on = w.On, when = w.When, days = w.Days, time = w.Time, below = w.Below, @if = w.If, ifText = w.IfText,
-                steps = w.Steps.Select(s => new { kind = s.Kind, script = s.Script, app = s.App }), by = w.By, changed = w.Changed, lastRun = w.LastRun, lastJob = w.LastJob,
+                steps = w.Steps.Select(s => new { kind = s.Kind, script = s.Script, app = s.App, set = s.Set }), by = w.By, changed = w.Changed, lastRun = w.LastRun, lastJob = w.LastJob,
                 groups = w.Groups, // the groups it runs on; none of it means every group
                 unpublished = w.Unpublished,
                 // The changes saved but not published, as the same fields, and how many things they change.
                 draft = w.Draft is not { } d ? null : new
                 {
                     name = d.Name, when = d.When, days = d.Days, time = d.Time, below = d.Below, @if = d.If, ifText = d.IfText, groups = d.Groups,
-                    steps = d.Steps.Select(s => new { kind = s.Kind, script = s.Script, app = s.App }), by = d.By, changed = d.Changed, changes = Workflows.Changes(w),
+                    steps = d.Steps.Select(s => new { kind = s.Kind, script = s.Script, app = s.App, set = s.Set }), by = d.By, changed = d.Changed, changes = Workflows.Changes(w),
                 },
             })));
 
@@ -730,7 +735,7 @@ public static class DevicesApi
         // Client side: a client told jobs are waiting (ClientCommands) takes them here, each once, and reports below.
         app.MapPost("/api/clients/jobs/take", (HttpContext context, Clients clients, DeviceJobs jobs) =>
             ClientsApi.Caller(context, clients) is not { Approved: not null } c ? ClientsApi.Unknown()
-            : Results.Ok(new { jobs = jobs.Take(c.Id).Select(j => new { id = j.Id, steps = j.Steps.Select(s => new { language = s.Language, text = s.Text, minutes = s.Minutes }) }) }));
+            : Results.Ok(new { jobs = jobs.Take(c.Id).Select(j => new { id = j.Id, steps = j.Steps.Select(s => new { language = s.Language, text = s.Text, minutes = s.Minutes, goOn = s.GoOn }) }) }));
 
         app.MapPost("/api/clients/jobs/done", (JobReport report, HttpContext context, Clients clients, DeviceJobs jobs) =>
             ClientsApi.Caller(context, clients) is not { } c ? ClientsApi.Unknown() : jobs.Finish(c.Id, report) ? Results.Ok() : Results.NotFound());
@@ -894,6 +899,6 @@ public sealed record ScriptLevelForm(string? Role, int Level);
 
 /// <summary>What to run and where: a library script by id, a typed one (Language, Text), or an action. Count is the answer to the "this affects N computers" check.</summary>
 public sealed record RunForm(string? Kind, List<string>? Clients, string? Script = null, string? Language = null, string? Text = null, int? Minutes = null, int? Count = null,
-    PrinterForm? Printer = null, List<string>? Apps = null, int? Timer = null);
+    PrinterForm? Printer = null, List<string>? Apps = null, int? Timer = null, Dictionary<string, List<string>>? Set = null);
 
 public sealed record WorkflowOnForm(bool On);

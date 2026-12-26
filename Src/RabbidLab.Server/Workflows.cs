@@ -14,6 +14,9 @@ public sealed class WorkflowStep
 
     /// <summary>The app's id on the Installs page, for an install step.</summary>
     public string? App { get; set; }
+
+    /// <summary>What a script's options are set to (ScriptOptions.cs).</summary>
+    public Dictionary<string, List<string>>? Set { get; set; }
 }
 
 /// <summary>A workflow: steps that run on computers automatically, on a trigger or a schedule, and only on computers that match.</summary>
@@ -187,6 +190,10 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
             {
                 return (null, step.Kind == RunScript ? "Select a script for each Run script step." : "One of the steps is not supported in a workflow.");
             }
+            if (step.Kind == RunScript && ScriptOptions.Problem(scripts.Find(step.Script)!, step.Set) is { } wrong)
+            {
+                return (null, wrong);
+            }
             if (step.Kind == InstallApp && apps.Find(step.App) is null)
             {
                 return (null, "Select an app for each Install an app step.");
@@ -217,7 +224,8 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
             {
                 Name = name, When = form.When!, Days = days, Time = form.When == Schedule ? form.Time : null, Below = Math.Clamp(form.Below ?? 10, 1, 90),
                 If = form.If ?? Always, IfText = words.Length > 0 ? words : null, Groups = on is null ? null : [.. on], By = by, Changed = Now,
-                Steps = [.. steps.Select(s => new WorkflowStep { Kind = s.Kind, Script = s.Kind == RunScript ? s.Script : null, App = s.Kind == InstallApp ? s.App : null })],
+                Steps = [.. steps.Select(s => new WorkflowStep { Kind = s.Kind, Script = s.Kind == RunScript ? s.Script : null, App = s.Kind == InstallApp ? s.App : null,
+                    Set = s.Kind == RunScript ? ScriptOptions.Kept(scripts.Find(s.Script), s.Set) : null })],
             };
             // Turning it on or off is never a draft. The rest goes live now when published, or when nothing of it is live yet; otherwise it waits as the draft.
             w.On = form.On;
@@ -252,7 +260,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
         {
             return 0;
         }
-        static string Step(WorkflowStep s) => $"{s.Kind}:{s.Script}:{s.App}";
+        static string Step(WorkflowStep s) => $"{s.Kind}:{s.Script}:{s.App}:{(s.Set is null ? "" : JsonSerializer.Serialize(s.Set))}";
         List<string> before = [.. w.Steps.Select(Step)], after = [.. d.Steps.Select(Step)];
         var added = after.ToList(); // what is left once each step the published version has is taken out
         var removed = 0;
@@ -341,7 +349,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
     /// <summary>A workflow's steps in words, for a list that only names it.</summary>
     public IReadOnlyList<string> StepWords(Workflow w) => [.. w.Steps.Select(s => s.Kind switch
     {
-        RunScript => $"Run script: {scripts.Find(s.Script)?.Name ?? "(deleted script)"}",
+        RunScript => $"Run script: {(scripts.Find(s.Script) is { } script ? ScriptOptions.Title(script, s.Set) : "(deleted script)")}",
         InstallApp => $"Install {apps.Find(s.App)?.Name ?? "(deleted app)"}",
         InstallUpdates => "Install missing Windows updates",
         Restart => "Restart",
@@ -470,14 +478,11 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
                 InstallUpdates => DeviceActions.InstallUpdates(),
                 Restart => DeviceActions.Restart(),
                 RestartIfNeeded => DeviceActions.RestartIfNeeded(),
-                _ => Step(script!),
+                _ => ScriptOptions.Step(script!, step.Set),
             });
         }
         return steps;
     }
-
-    /// <summary>A library script as a job's step.</summary>
-    public static JobStep Step(DeviceScript s) => new() { Title = s.Name, Language = s.Language, Text = s.Text, Minutes = s.Minutes };
 
     /// <summary>The computers by name when they're few, otherwise how many.</summary>
     public static string Computers(IReadOnlyList<Client> on) => on.Count <= 3 ? string.Join(", ", on.Select(c => c.Computer)) : $"{on.Count} computers";

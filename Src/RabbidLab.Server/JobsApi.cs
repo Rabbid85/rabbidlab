@@ -46,7 +46,8 @@ public static class JobsApi
             return Results.Ok(new
             {
                 // The library scripts their roles run (ScriptAccess.cs).
-                scripts = scripts.All().Where(s => roles.ScriptBest(Who.Of(context.User), s) >= ScriptAccess.Run).Select(s => new { id = s.Id, name = s.Name, about = s.About, minutes = s.Minutes }),
+                scripts = scripts.All().Where(s => roles.ScriptBest(Who.Of(context.User), s) >= ScriptAccess.Run).Select(ScriptRow),
+                topics = BuiltInScripts.Topics,
                 workflows = Access.Can(context, Permissions.Workflows)
                     ? workflows.All().Where(w => !w.Unpublished).Select(w => new { id = w.Id, name = w.Name, steps = workflows.StepWords(w), minutes = workflows.Steps(w)?.Sum(s => s.Minutes) ?? 0 }) : [],
                 apps = Access.Can(context, Permissions.SeatsInstalls)
@@ -170,6 +171,10 @@ public static class JobsApi
         });
     }
 
+    /// <summary>A script as the pages that add steps show it: what it asks for, and what it does once that is set.</summary>
+    private static object ScriptRow(DeviceScript s) =>
+        new { id = s.Id, name = s.Name, about = s.About, minutes = s.Minutes, builtIn = s.BuiltIn, topic = s.Topic, says = s.Says, options = ScriptOptions.Shown(s) };
+
     private static bool Sees(HttpContext context) => Access.Can(context, Permissions.JobsView) || Access.Can(context, Permissions.JobsManage);
 
     /// <summary>A job as the lists show it: its steps, where and when it runs, how its last run went and the one under way, and whether this person may change it. Network lists its scan jobs this way too.</summary>
@@ -186,7 +191,7 @@ public static class JobsApi
             name = job.Name,
             about = job.About,
             on = job.On,
-            steps = job.Steps.Select(s => new { kind = s.Kind, pick = s.Pick, scan = s.Scan, title = jobs.Title(s) }),
+            steps = job.Steps.Select(s => new { kind = s.Kind, pick = s.Pick, scan = s.Scan, set = s.Set, title = jobs.Title(s) }),
             group = job.Group,
             groupName = job.Group is null ? "All computers" : groups.Find(job.Group)?.Name ?? "(deleted group)",
             computers = Jobs.UsesComputers(job) ? jobs.Targets(job).Count : (int?) null,
@@ -202,6 +207,7 @@ public static class JobsApi
             busy = job.Busy,
             retry = job.Retry,
             offline = job.Offline,
+            fails = job.Fails,
             alert = job.Alert,
             by = job.By,
             made = job.Made,
@@ -249,7 +255,7 @@ public static class JobsApi
         {
             return 0;
         }
-        return run.Clients.Count;
+        return run.Clients.Except(run.FailedOn).Count();
     }
 
     /// <summary>The permissions these steps take when they are done by hand: what Imaging asks of a setup too.</summary>

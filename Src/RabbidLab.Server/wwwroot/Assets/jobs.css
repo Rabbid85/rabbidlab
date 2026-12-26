@@ -47,7 +47,7 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
 .jb-dl dd { margin: 0; color: var(--title); }
 
 /* --- A job's own page: the buttons at the top, staying there as you scroll; five numbered parts; at the side who it runs on and a run step by step --- */
-.jb-edit { max-width: 1260px; margin: 0 auto; padding: 0 28px 64px; }
+.jb-edit { box-sizing: border-box; width: 100%; max-width: 1260px; margin: 0 auto; padding: 0 28px 64px; }
 .jb-eskel { min-height: 320px; }
 .jb-ehead { position: sticky; top: 0; z-index: 4; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 0 -28px 18px; padding: 22px 28px 14px;
   border-bottom: 1px solid var(--line); background: rgb(10 12 20 / .86); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }

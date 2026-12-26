@@ -28,6 +28,20 @@ public sealed class DeviceScript
     /// <summary>One Rabbid Lab comes with (BuiltInScripts): not kept in scripts.json, and not changed or deleted.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool BuiltIn { get; set; }
+
+    /// <summary>What a built-in script asks for when it is run (ScriptOptions.cs). Text has them filled in as variables at its top; Body is the script without them.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<ScriptOption> Options { get; set; } = [];
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Body { get; set; } = "";
+
+    /// <summary>What it does once its options are set, such as "{action} {services}". Null when its name says it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? Says { get; set; }
+
+    /// <summary>What a built-in script is about (BuiltInScripts.Topics).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? Topic { get; set; }
 }
 
 /// <summary>Where a built-in script was put, once someone moved it or gave it levels of its own.</summary>
@@ -72,10 +86,13 @@ public sealed class DeviceScripts(DataFolder folder, TimeProvider clock)
     // Where each built-in script starts. A script made before categories goes into Software and settings, as it could change anything.
     private static readonly Dictionary<string, string> Home = new Dictionary<string, string[]>
     {
-        [Checks] = ["network", "signed-in", "uptime", "disk-space", "disk-health", "local-admins", "recent-updates", "system-errors", "windows-update-sources", "whoami"],
+        [Checks] = ["network", "signed-in", "uptime", "disk-space", "disk-health", "local-admins", "recent-updates", "system-errors", "windows-update-sources", "whoami",
+            "list-services", "printers", "largest-folders", "test-connection", "bitlocker-status", "failed-sign-ins", "installed-software", "startup-programs"],
         [Domain] = ["secure-channel", "find-dc", "dc-list", "domain-trusts", "domain-report"],
-        [Fixes] = ["clear-temp", "restart-service", "clear-print-queue", "flush-dns", "gpupdate", "defender-scan"],
-        [Software] = ["wake-on-lan", "winget-install", "winget-uninstall"],
+        [Fixes] = ["clear-temp", "clear-print-queue", "flush-dns", "gpupdate", "defender-scan", "start-stopped-services", "old-print-jobs", "component-cleanup", "reset-windows-update",
+            "repair-system-files", "check-disk", "repair-wmi", "sync-clock", "renew-ip", "reset-network", "update-defender"],
+        [Software] = ["wake-on-lan", "winget-install", "winget-uninstall", "winget-update", "restart-service", "service-startup", "end-program", "old-profiles", "uninstall-update",
+            "firewall-on", "sign-out-disconnected", "power-plan"],
     }.SelectMany(c => c.Value.Select(id => (Id: BuiltInScripts.Prefix + id, Category: c.Key))).ToDictionary(x => x.Id, x => x.Category);
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
@@ -107,6 +124,7 @@ public sealed class DeviceScripts(DataFolder folder, TimeProvider clock)
         return new DeviceScript
         {
             Id = s.Id, Name = s.Name, About = s.About, Language = s.Language, Text = s.Text, Minutes = s.Minutes, By = s.By, Changed = s.Changed, BuiltIn = s.BuiltIn,
+            Options = s.Options, Body = s.Body, Says = s.Says, Topic = s.Topic,
             Categories = categories.Count > 0 ? [.. categories] : [Home.GetValueOrDefault(s.Id, Software)], Own = put?.Own ?? s.Own,
         };
     }
@@ -309,6 +327,9 @@ public sealed class JobStep
     public string Language { get; set; } = DeviceScripts.PowerShell;
     public string Text { get; set; } = "";
     public int Minutes { get; set; } = DeviceScripts.UsualMinutes;
+
+    /// <summary>The steps after it run also when it fails. Clients before 1.1.568 stop there.</summary>
+    public bool GoOn { get; set; }
 }
 
 /// <summary>How a step went on one computer. Its output is kept in a file of its own.</summary>
@@ -513,6 +534,11 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
                 : bad < 0 ? "The job stopped before all steps completed."
                 : steps[bad].TimedOut ? $"{job.Steps[bad].Title} timed out after {job.Steps[bad].Minutes} minutes."
                 : $"{job.Steps[bad].Title} failed with exit code {steps[bad].Exit?.ToString() ?? "unknown"}.");
+            var others = steps.Count(s => s.TimedOut || s.Exit != 0) - 1;
+            if (report.Problem is null && target.State == Failed && others > 0)
+            {
+                target.Problem += $" {others} more step{(others == 1 ? "" : "s")} failed too.";
+            }
             Directory.CreateDirectory(dir);
             File.WriteAllBytes(OutputFile(job.Id, client), JsonSerializer.SerializeToUtf8Bytes(steps.Select(s => Cut(s.Output, MaxOutput) ?? "").ToList(), Json));
             Save(job);

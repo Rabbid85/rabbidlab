@@ -42,9 +42,33 @@
     $('sp-n-built').textContent = builtIn;
     $('sp-n-used').textContent = all.filter((s) => s.workflows.length).length;
     $('sp-new').hidden = !D().scripts.adds();
+    $('sp-run').hidden = !all.some(D().scripts.runs);
     drawList('scripts', SCRIPTS);
+    [...D().scripts.picked].forEach((id) => { if (!all.some((s) => s.id === id)) D().scripts.picked.delete(id); });
+    drawScriptTicks();
   };
+  const drawScriptTicks = () => {
+    const { picked } = D().scripts;
+    R.grid.ticks($('dv-scripts'), 'scTick', picked);
+    $('sp-act').disabled = !picked.size;
+    $('sp-act').dataset.tip = picked.size ? '' : 'Select scripts first';
+    $('sp-act').querySelector('.cnt').hidden = !picked.size;
+    $('sp-act').querySelector('.cnt').textContent = picked.size;
+    D().scripts.grid().recount();
+  };
+  // The ones ticked, in the order of the list.
+  const pickedScripts = () => D().scripts.rows().filter((s) => D().scripts.picked.has(s.id));
+  $('dv-scripts').addEventListener('click', (e) => { if (R.grid.tick(e, $('dv-scripts'), 'scTick', D().scripts.picked)) drawScriptTicks(); });
   $('sp-new').addEventListener('click', () => D().scripts.add());
+  $('sp-run').addEventListener('click', () => D().scripts.run(pickedScripts().filter(D().scripts.runs).map((s) => s.id)));
+  $('sp-act').addEventListener('click', () => {
+    const all = pickedScripts();
+    const mine = all.filter(D().scripts.runs);
+    R.actions.open($('sp-act'), {
+      items: [{ act: 'run', label: 'Run…', hint: String(mine.length), disabled: !mine.length }, { act: 'copy', label: 'Duplicate', disabled: all.length !== 1 || !D().scripts.copies(all[0].id) }],
+      pick: (act) => (act === 'run' ? D().scripts.run(mine.map((s) => s.id)) : D().scripts.copy(all[0].id)),
+    });
+  });
 
   // --- Workflows: For computers and For people ---
   const FLOWS = { fbar: 'wf-fbar', tools: 'wf-tools', rows: 'wf-rows' };
@@ -85,7 +109,7 @@
     if (e.detail === 'flows' || e.detail === 'people') drawWorkflows();
   });
   document.addEventListener('rabbidlab:show', async (e) => {
-    if (e.detail[0] === 'scripts') {
+    if (e.detail[0] === 'scripts' && e.detail[2]?.[0] !== 'run') {
       drawScripts();
       await read('scripts', 'sp-problem');
       drawScripts();

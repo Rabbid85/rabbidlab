@@ -31,6 +31,9 @@ internal sealed class TakenStep
     [DataMember(Name = "language")] public string? Language { get; set; }
     [DataMember(Name = "text")] public string? Text { get; set; }
     [DataMember(Name = "minutes")] public int Minutes { get; set; }
+
+    /// <summary>The steps after it run also when it fails.</summary>
+    [DataMember(Name = "goOn")] public bool GoOn { get; set; }
 }
 
 [DataContract]
@@ -166,8 +169,8 @@ internal static class Jobs
         {
             var result = RunStep($"{job.Id}-{++n}", step, stop);
             report.Steps.Add(result);
-            // The steps are in order: the next one doesn't run after one that failed.
-            if (result.TimedOut || result.Exit != 0)
+            // The steps are in order: the next one doesn't run after one that failed, unless the job says to go on.
+            if (stop.IsCancellationRequested || (!step.GoOn && (result.TimedOut || result.Exit != 0)))
             {
                 break;
             }

@@ -330,6 +330,7 @@ app.MapClientsApi();
 app.MapGroupsApi();
 app.MapPoliciesApi();
 app.MapToolsApi();
+app.MapServicesApi();
 app.MapFilesApi();
 app.MapRegistryApi();
 app.MapDrivesApi();

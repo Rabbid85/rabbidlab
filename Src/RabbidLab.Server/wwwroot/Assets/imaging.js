@@ -38,18 +38,18 @@
     for (const s of steps) {
       const last = rows[rows.length - 1];
       if (s.kind === 'install' && last?.kind === 'install') last.picks.push(s.pick);
-      else rows.push(s.kind === 'install' ? { kind: 'install', picks: [s.pick] } : { kind: s.kind, pick: s.pick ?? null });
+      else rows.push(s.kind === 'install' ? { kind: 'install', picks: [s.pick] } : { kind: s.kind, pick: s.pick ?? null, set: s.kind === 'script' ? R.scriptOpts.start(scriptOf(s.pick), s.set) : null });
     }
     return rows;
   };
-  const stepsOf = (rows) => rows.flatMap((r) => (r.kind === 'install' ? r.picks.map((pick) => ({ kind: 'install', pick })) : [{ kind: r.kind, pick: r.pick }]));
+  const stepsOf = (rows) => rows.flatMap((r) => (r.kind === 'install' ? r.picks.map((pick) => ({ kind: 'install', pick })) : [{ kind: r.kind, pick: r.pick, set: r.set }]));
   const appName = (id) => catalog?.apps.find((a) => a.id === id)?.name || '(deleted package)';
   const rowName = (r) => (r.kind === 'install' ? `Install software (${r.picks.length})` : KINDS[r.kind]?.name || r.kind);
   // How long a step may run, in minutes, as the job page works it out.
   const limitOf = (s) => {
     const c = catalog;
     if (!c) return null;
-    if (s.kind === 'script') return c.scripts.find((x) => x.id === s.pick)?.minutes ?? null;
+    if (s.kind === 'script') return R.scriptOpts.minutes(scriptOf(s.pick), s.set);
     if (s.kind === 'workflow') return c.workflows.find((x) => x.id === s.pick)?.minutes ?? null;
     if (s.kind === 'install') return c.apps.find((x) => x.id === s.pick)?.minutes ?? null;
     return c.limits[s.kind] ?? null;
@@ -239,11 +239,18 @@
   // --- A setup's own page ---
   const part = (n, title, body, about = '', right = '') => `<section class="jb-part"><div class="jb-ph"><h3><i>${n}</i>${title}</h3>${right}</div>${about ? `<p class="jb-about">${about}</p>` : ''}${body}</section>`;
   const options = (list, now) => list.map(([k, label]) => `<option value="${esc(k)}"${String(k) === String(now) ? ' selected' : ''}>${esc(label)}</option>`).join('');
+  const scriptOf = (id) => catalog.scripts.find((x) => x.id === id);
+  // What a setup's scripts ask for, under each one.
+  const setupOpts = R.scriptOpts.on($('im-edit'), {
+    of: (key) => { const [b, i] = key.split('.').map(Number); const r = ed?.blocks[b]?.rows[i]; return r?.kind === 'script' ? { script: scriptOf(r.pick), set: r.set } : null; },
+    where: () => ({}),
+    changed: () => { $('im-edit').querySelector('[data-im-slot="tl"]').innerHTML = timeline(); },
+  });
   // A row's settings: the script, workflow or packages it runs, or what it is set to.
   const settings = (r, b, i) => {
     const at = `${b}.${i}`;
     const choice = (list) => `<select data-im-pick="${at}" aria-label="${esc(KINDS[r.kind].name)}">${options(list, r.pick)}</select>`;
-    if (r.kind === 'script') return choice(catalog.scripts.map((x) => [x.id, x.name]));
+    if (r.kind === 'script') return choice(catalog.scripts.map((x) => [x.id, x.name])) + setupOpts.html(at);
     if (r.kind === 'workflow') return choice(catalog.workflows.map((x) => [x.id, x.name]));
     if (r.kind === 'restart') return choice([['pending', 'Only if a restart is pending'], ['always', 'Always']]);
     if (r.kind === 'power') return choice([['balanced', 'Balanced, never sleep on power'], ['high', 'High performance']]);
@@ -315,7 +322,7 @@
       + '<div class="jb-card"><p class="jb-ch">Requirements</p><p class="im-say">It runs on computers that have Windows and the Rabbid Lab client, as Local System. Installing Windows on a new computer comes with network boot, in a later version.</p></div></aside></div>';
     $('im-edit').querySelector('[data-im-slot="tl"]').innerHTML = timeline();
   };
-  const redraw = () => { const y = window.scrollY; drawEditor(); window.scrollTo(0, y); };
+  const redraw = () => { const y = window.scrollY; setupOpts.keep(drawEditor); window.scrollTo(0, y); };
   const problem = (text) => { R.say('im-edit-problem', text); if (text) $('im-edit-problem').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
   const at = (v) => v.split('.').map(Number);
 
@@ -331,7 +338,7 @@
     if (on('[data-im-addk]')) {
       const [b, k] = on('[data-im-addk]').dataset.imAddk.split('|');
       const first = { script: catalog.scripts[0]?.id, workflow: catalog.workflows[0]?.id, restart: 'always', power: 'balanced', apps: 'consumer', bitlocker: 'ad', message: '' }[k] ?? null;
-      ed.blocks[Number(b)].rows.push(k === 'install' ? { kind: 'install', picks: [catalog.apps[0].id] } : { kind: k, pick: first });
+      ed.blocks[Number(b)].rows.push(k === 'install' ? { kind: 'install', picks: [catalog.apps[0].id] } : { kind: k, pick: first, set: k === 'script' ? R.scriptOpts.start(scriptOf(first)) : null });
       ed.adding = null;
       redraw();
       return;
@@ -362,6 +369,7 @@
     if (!ed || e.target.tagName !== 'SELECT' || !e.target.dataset.imPick) return;
     const [b, i] = at(e.target.dataset.imPick);
     ed.blocks[b].rows[i].pick = e.target.value;
+    if (ed.blocks[b].rows[i].kind === 'script') { ed.blocks[b].rows[i].set = R.scriptOpts.start(scriptOf(e.target.value)); redraw(); return; }
     $('im-edit').querySelector('[data-im-slot="tl"]').innerHTML = timeline();
   });
   $('im-edit').addEventListener('keydown', (e) => { if (e.key === 'Escape' && ed?.adding) { ed.adding = null; redraw(); } });

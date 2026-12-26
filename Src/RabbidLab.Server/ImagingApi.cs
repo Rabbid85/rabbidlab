@@ -29,7 +29,7 @@ public static class ImagingApi
                 blocks = imaging.Blocks().Select(b => new
                 {
                     id = b.Id, name = b.Name, by = b.By, changed = b.Changed,
-                    steps = b.Steps.Select(p => new { kind = p.Kind, pick = p.Pick, title = jobs.Title(p) }),
+                    steps = b.Steps.Select(p => new { kind = p.Kind, pick = p.Pick, set = p.Set, title = jobs.Title(p) }),
                     used = setups.Where(s => s.Blocks.Contains(b.Id)).Select(s => s.Name),
                 }),
             });

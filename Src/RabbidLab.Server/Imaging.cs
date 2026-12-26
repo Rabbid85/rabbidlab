@@ -170,7 +170,7 @@ public sealed class Imaging(DataFolder folder, TimeProvider clock, Jobs jobs)
                     block = new SetupBlock { Id = NewId() };
                     f.Blocks.Add(block);
                 }
-                var steps = b.Steps!.Select(Jobs.Kept).ToList();
+                var steps = b.Steps!.Select(jobs.Kept).ToList();
                 if (block.Name != b.Name!.Trim() || JsonSerializer.Serialize(block.Steps) != JsonSerializer.Serialize(steps))
                 {
                     (block.Name, block.Steps, block.By, block.Changed) = (b.Name!.Trim(), steps, by, now);

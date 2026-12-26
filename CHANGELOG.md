@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.568 (2026-12-25)
+
+- New Run scripts page: select scripts in the library, then Run scripts. Pick the computers, run them now or on a schedule, and choose whether the rest still run when one fails. Clients older than this version stop at the first script that fails.
+- There are 27 more built-in scripts, and many now ask what they need: which services to restart, from a list of the services on your computers, which update to uninstall or which address to test. Jobs, workflows and imaging setups ask the same.
+- Restart a service is now Restart, start or stop services, and moved from the Fixes category to Software and settings. Check that the roles that use it have that category.
+
 ## 1.1.567 (2026-12-25)
 
 - While an update installs, the console shows the lab icon, a line that fills and what is happening, in the same place as the opening screen. It replaces the window with the ring and the steps.

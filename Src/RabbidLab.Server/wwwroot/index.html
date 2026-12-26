@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="Assets/people-flows.css">
 <link rel="stylesheet" href="Assets/lifecycle.css">
 <link rel="stylesheet" href="Assets/jobs.css">
+<link rel="stylesheet" href="Assets/scriptopts.css">
 <link rel="stylesheet" href="Assets/package.css">
 <link rel="stylesheet" href="Assets/findadd.css">
 <link rel="stylesheet" href="Assets/swgroups.css">
@@ -89,6 +90,7 @@
 <script src="Assets/users.js" defer></script>
 <script src="Assets/people-flows.js" defer></script>
 <script src="Assets/lifecycle.js" defer></script>
+<script src="Assets/scriptopts.js" defer></script>
 <script src="Assets/jobs.js" defer></script>
 <script src="Assets/automation.js" defer></script>
 <script src="Assets/apps.js" defer></script>
@@ -1691,12 +1693,16 @@
     <div class="pf-page-body">
       <div id="sp-fbar"></div>
       <div class="gcard sp-card">
-        <div class="gbar"><div id="sp-tools"></div><span id="sp-rows"></span><span class="grow"></span>
-          <button type="button" class="small primary" id="sp-new" data-can="seats.scripts.edit"><svg><use href="#i-plus"/></svg>New script</button></div>
+        <div class="gbar"><button type="button" class="small" id="sp-act" aria-haspopup="menu" disabled data-tip="Select scripts first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+          <div id="sp-tools"></div><span id="sp-rows"></span><span class="grow"></span>
+          <button type="button" class="small" id="sp-new" data-can="seats.scripts.edit"><svg><use href="#i-plus"/></svg>New script</button>
+          <button type="button" class="small primary" id="sp-run" hidden><svg><use href="#i-play"/></svg>Run scripts</button></div>
         <div class="table adt drows" id="dv-scripts" data-skel="rows:6"></div>
       </div>
       <p class="hint problem" id="sp-problem" hidden></p>
     </div>
+    <!-- Run scripts: a job made on New job's page, from this list (#scripts/run, jobs.js). -->
+    <div class="jb-edit" id="sp-edit" hidden></div>
   </section>
 
   <!-- Connected apps: the apps, and the access rules that give AD group members groups and roles in them (apps.js). -->
@@ -2717,6 +2723,7 @@
   <p class="dialog-lead" id="run-lead"></p>
   <div class="form" id="run-form">
     <label for="run-script" id="run-script-label">Script</label><select id="run-script"></select>
+    <div id="run-opts" hidden></div>
     <label for="run-message" id="run-message-label" hidden>Message</label><textarea id="run-message" maxlength="250" rows="3" autocomplete="off" placeholder="The server restarts at 6 PM. Save your work." hidden></textarea>
     <label for="run-timer" id="run-timer-label" hidden>Timer</label><select id="run-timer" hidden><option value="0">Immediately</option><option value="1">1 minute</option><option value="5" selected>5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="240">4 hours</option><option value="480">8 hours</option></select>
     <div class="form-in" id="run-typed" hidden>
