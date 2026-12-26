@@ -230,6 +230,12 @@ if (app.UnlockCommand(args) is int unlocked)
     return unlocked;
 }
 
+// --add-bot: adds a Discord or Slack bot from its token, then it exits.
+if (app.AddBotCommand(args) is int botted)
+{
+    return botted;
+}
+
 // --setup-code: prints the code that setting Rabbid Lab up from another computer takes, then it exits.
 if (SetupCode.Command(app, args) is int coded)
 {

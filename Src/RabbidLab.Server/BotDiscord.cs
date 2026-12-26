@@ -13,6 +13,10 @@ public sealed record BotCommand(string Name, string About, GuildPermission Needs
 
 public sealed class DiscordPlatform(TimeProvider clock, ILogger<DiscordPlatform> log) : IBotPlatform
 {
+    public string Id => Bots.Discord;
+    public string Name => "Discord";
+    public IReadOnlyList<string> Can => Bots.Features;
+
     /// <summary>What a bot asks for when it is added to a server. Never Administrator.</summary>
     private const GuildPermission Needs = GuildPermission.ViewChannel | GuildPermission.SendMessages | GuildPermission.ReadMessageHistory | GuildPermission.EmbedLinks | GuildPermission.ManageMessages
         | GuildPermission.ManageChannels | GuildPermission.ManageRoles | GuildPermission.KickMembers | GuildPermission.BanMembers | GuildPermission.ModerateMembers;

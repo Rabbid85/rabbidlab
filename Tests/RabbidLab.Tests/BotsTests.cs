@@ -13,6 +13,10 @@ public sealed class FakeBotPlatform : IBotPlatform
     public const string Good = "good-token";
     public const string Homeless = "no-server-token";
 
+    public string Id => Bots.Discord;
+    public string Name => "Discord";
+    public IReadOnlyList<string> Can => Bots.Features;
+
     public List<FakeBotLine> Opened { get; } = [];
 
     /// <summary>What signing in says: null to work, or why the token was refused.</summary>
@@ -98,6 +102,37 @@ public sealed class FakeBotLine(string token, string? refuses) : IBotLine
     }
 }
 
+/// <summary>A pretend Slack and Teams: what was sent to each, and what they answer.</summary>
+public sealed class FakeBotWeb : HttpMessageHandler
+{
+    public const string Token = "xoxb-made-up";
+
+    public System.Collections.Concurrent.ConcurrentQueue<(string Url, string Body)> Asked { get; } = new();
+
+    /// <summary>What Slack answers instead, by method.</summary>
+    public Dictionary<string, string> Slack { get; } = [];
+
+    public HttpStatusCode Teams { get; set; } = HttpStatusCode.Accepted;
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken stop)
+    {
+        var url = request.RequestUri!.ToString();
+        Asked.Enqueue((url, await request.Content!.ReadAsStringAsync(stop)));
+        if (request.RequestUri.Host != "slack.com")
+        {
+            return new HttpResponseMessage(Teams);
+        }
+        var method = url[(url.LastIndexOf('/') + 1)..];
+        var says = request.Headers.Authorization?.Parameter != Token ? """{"ok":false,"error":"invalid_auth"}""" : Slack.GetValueOrDefault(method) ?? method switch
+        {
+            "auth.test" => """{"ok":true,"team":"Contoso","team_id":"T1","user":"labbot"}""",
+            "conversations.list" => """{"ok":true,"channels":[{"id":"C1","name":"general","is_member":true,"is_private":false},{"id":"C2","name":"sales","is_member":false,"is_private":false}],"response_metadata":{"next_cursor":""}}""",
+            _ => """{"ok":true,"channel":"C1","ts":"15.01"}""",
+        };
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(says, System.Text.Encoding.UTF8, "application/json") };
+    }
+}
+
 public sealed class BotsTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-tests-" + Guid.NewGuid().ToString("N"));
@@ -143,9 +178,9 @@ public sealed class BotsTests : IDisposable
     public async Task A_bot_is_added_from_its_token_and_the_token_never_comes_back()
     {
         var admin = await app.SignedIn();
-        await Refused(await admin.PostAsJsonAsync("/api/bots/check", new { token = "wrong" }), "did not accept");
+        await Refused(await admin.PostAsJsonAsync("/api/bots/check", new { platform = "discord", token = "wrong" }), "did not accept");
         await Refused(await admin.PostAsJsonAsync("/api/bots", new { token = FakeBotPlatform.Homeless }), "not in a server yet");
-        Assert.Equal(2, (await Json(await admin.PostAsJsonAsync("/api/bots/check", new { token = $" {FakeBotPlatform.Good} " }))).GetProperty("servers").GetArrayLength());
+        Assert.Equal(2, (await Json(await admin.PostAsJsonAsync("/api/bots/check", new { platform = "discord", token = $" {FakeBotPlatform.Good} " }))).GetProperty("servers").GetArrayLength());
 
         // A channel of another server, and an event there is none of, are left out.
         var id = await Add(admin, new Dictionary<string, string> { [Bots.JobDone] = "11", [Bots.Alert] = "20", ["nothing"] = "10" });
@@ -295,6 +330,82 @@ public sealed class BotsTests : IDisposable
         await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/power", new { on = false }));
         await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/commands", new { command = "kick", on = false }), "stopped");
         Assert.Equal(["ban"], Store.Get(id).CommandsOff);
+    }
+
+    [Fact]
+    public async Task A_Slack_bot_posts_where_it_was_invited_and_does_only_what_Slack_can()
+    {
+        var admin = await app.SignedIn();
+        await Refused(await admin.PostAsJsonAsync("/api/bots/check", new { platform = "slack", token = "xapp-wrong-kind" }), "starts with xoxb-");
+        await Refused(await admin.PostAsJsonAsync("/api/bots/check", new { platform = "slack", token = "xoxb-old" }), "does not accept this token");
+        var id = (await Json(await admin.PostAsJsonAsync("/api/bots", new { platform = "slack", token = FakeBotWeb.Token, tell = new Dictionary<string, string> { [Bots.JobFailed] = "C1", [Bots.JobDone] = "C2" } }))).GetProperty("id").GetString()!;
+        var bot = Store.Get(id);
+        Assert.Equal(("labbot", "Contoso"), (bot.Name, bot.ServerName));
+        Assert.Equal([Bots.JobFailed], bot.Tell.Keys); // it is not in #sales
+        await Store.Tell(new BotNews(Bots.JobFailed, new BotMessage("Job failed: <!channel>", "No access.", "bad")));
+        Assert.Contains("chat.postMessage", app.BotWeb.Asked.Last().Url);
+        Assert.Contains("C1", app.BotWeb.Asked.Last().Body);
+        Assert.DoesNotContain("<!channel>", System.Text.RegularExpressions.Regex.Unescape(app.BotWeb.Asked.Last().Body));
+
+        await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/feature", new { feature = Bots.TrapFeature, on = true }), "Slack bot cannot do this");
+        await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/members/5", new { what = "ban" }), "Only a Discord bot");
+        await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/posts", new { channel = "C2", title = "Hi", text = "Hello" }), "Invite it there");
+        var post = (await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/posts", new { channel = "C1", title = "Hi", text = "Hello" }))).GetProperty("id").GetString()!;
+        Assert.Equal("15.01", post);
+        app.BotWeb.Slack["chat.delete"] = """{"ok":false,"error":"message_not_found"}""";
+        await Json(await admin.PostAsync($"/api/bots/{id}/posts/{post}/delete", null));
+        Assert.Empty(Store.Get(id).Posts);
+
+        // A token that stops working is said on the page.
+        app.BotWeb.Slack["chat.postMessage"] = """{"ok":false,"error":"token_revoked"}""";
+        await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/posts", new { channel = "C1", title = "Hi", text = "Hello" }), "does not accept this token");
+        Assert.Equal("failed", Store.StateOf(Store.Get(id)).State);
+    }
+
+    [Fact]
+    public async Task A_Teams_bot_posts_through_the_address_of_each_channel_and_never_shows_it()
+    {
+        const string hook = "https://contoso.example/hook?sig=abc123";
+        var admin = await app.SignedIn();
+        await Refused(await admin.PostAsJsonAsync("/api/bots", new { platform = "teams", name = "Teams", hooks = Array.Empty<object>() }), "Add a channel");
+        await Refused(await admin.PostAsJsonAsync("/api/bots", new { platform = "teams", name = "Teams", hooks = new[] { new { name = "IT", url = "http://contoso.example/hook" } } }), "https://");
+        app.BotWeb.Teams = HttpStatusCode.Forbidden;
+        await Refused(await admin.PostAsJsonAsync("/api/bots/test", new { platform = "teams", hooks = new[] { new { name = "IT", url = hook } } }), "HTTP 403");
+        app.BotWeb.Teams = HttpStatusCode.Accepted;
+        await Json(await admin.PostAsJsonAsync("/api/bots/test", new { platform = "teams", hooks = new[] { new { name = "IT", url = hook } } }));
+
+        var id = (await Json(await admin.PostAsJsonAsync("/api/bots", new { platform = "teams", name = "Office", hooks = new[] { new { name = "IT", url = hook } }, tell = new Dictionary<string, string> { [Bots.Alert] = "IT" } }))).GetProperty("id").GetString()!;
+        await Store.Tell(new BotNews(Bots.Alert, new BotMessage("FILE-01 is offline", "No answer.", "bad")));
+        Assert.Equal(hook, app.BotWeb.Asked.Last().Url);
+        Assert.Contains("AdaptiveCard", app.BotWeb.Asked.Last().Body);
+        Assert.DoesNotContain("abc123", await admin.GetStringAsync("/api/bots") + await admin.GetStringAsync($"/api/bots/{id}") + await File.ReadAllTextAsync(Path.Combine(data, "bots.json")));
+
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/hooks", new { name = "Office", url = hook + "2" }));
+        Assert.Equal(2, Store.Line(id).Channels().Count);
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/hooks/delete", new { name = "IT" }));
+        Assert.Equal("Office", Assert.Single(Store.Line(id).Channels()).Name);
+        Assert.Empty(Store.Get(id).Tell);
+        await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/hooks/delete", new { name = "Office" }), "Add a channel");
+        await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/token", new { token = "x" }), "no token");
+    }
+
+    [Fact]
+    public async Task A_bot_handed_over_on_the_server_is_added_and_its_token_is_taken_away()
+    {
+        await app.SignedIn();
+        var folder = app.Services.GetRequiredService<DataFolder>();
+        var activity = app.Services.GetRequiredService<ActivityLog>();
+        var file = Path.Combine(data, "bot-add.json");
+        foreach (var token in new[] { "wrong", FakeBotPlatform.Good })
+        {
+            await File.WriteAllTextAsync(file, JsonSerializer.Serialize(new { Platform = "discord", Token = token }));
+            await BotCommandLine.Take(folder, Store, activity, default);
+            Assert.False(File.Exists(file));
+        }
+        Assert.Equal("LabBot", Assert.Single(Store.All()).Name);
+        Assert.True(app.BotPlatform.Line.Online);
+        await BotCommandLine.Take(folder, Store, activity, default);
+        Assert.Single(Store.All());
     }
 
     [Fact]

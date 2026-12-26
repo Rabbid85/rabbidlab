@@ -1,5 +1,8 @@
 /* Bots (bots.js): the list, a bot's own page with its features down the left, the preview of a post, and New bot. */
-.bt-pic { background: #5865F2; color: #fff; }
+.bt-pic { color: #fff; }
+.bt-pic.bt-discord { background: #5865F2; }
+.bt-pic.bt-slack { background: #611F69; }
+.bt-pic.bt-teams { background: #4B53BC; }
 .bt-pic svg { width: 16px; height: 16px; }
 #bt-one .bt-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 40px var(--side) 0; }
 #bt-one .small svg { width: 14px; height: 14px; }
@@ -53,8 +56,8 @@
 #bt-make { width: 100%; max-width: 860px; }
 #bt-new-tell { margin-top: 14px; }
 #bt-make .pw-wrap { width: 100%; max-width: 480px; }
-#bt-act-dialog .form > div { display: grid; justify-items: start; gap: 6px; }
-#bt-act-dialog .form > div[hidden] { display: none; }
+:is(#bt-act-dialog, #bt-ch-dialog) .form > div { display: grid; justify-items: start; gap: 6px; }
+:is(#bt-act-dialog, #bt-ch-dialog) .form > div[hidden] { display: none; }
 .bt-found { display: flex; align-items: center; gap: 12px; }
 .bt-found > div { display: grid; gap: 1px; }
 .bt-found b { color: var(--title); font-size: 14px; font-weight: 600; }
@@ -64,3 +67,20 @@
 @media (max-width: 1200px) { .bt-edit.jb-edit { grid-template-columns: minmax(0, 1fr); } }
 .bt-acts { display: flex; gap: 8px; }
 .bt-acts .small { display: inline-flex; align-items: center; gap: 6px; }
+#bt-ch-url { width: 100%; }
+
+/* Add bot: which bot, and the channels of a Teams bot */
+.bt-which { display: grid; gap: 6px; }
+.bt-which a { display: grid; grid-template-columns: 32px minmax(0, 1fr) 16px; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: rgb(0 0 0 / .18); color: inherit; text-decoration: none; }
+.bt-which a:is(:hover, :focus-visible) { border-color: rgb(255 255 255 / .2); }
+.bt-which a > span:not(.pic) { display: grid; gap: 1px; }
+.bt-which b { color: var(--title); font-size: 13.5px; font-weight: 600; }
+.bt-which small { color: var(--muted); font-size: 12.5px; line-height: 17px; }
+.bt-which a > svg { width: 16px; height: 16px; color: var(--muted); rotate: -90deg; }
+.bt-which a:hover > svg { color: var(--title); }
+.bt-hooks { display: grid; gap: 8px; }
+.bt-hooks > * { display: grid; grid-template-columns: 200px minmax(0, 1fr) 28px; align-items: center; gap: 8px; margin: 0; }
+.bt-hooks > p { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.bt-x { display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
+.bt-x:hover { color: var(--title); }
+.bt-x svg { width: 14px; height: 14px; }

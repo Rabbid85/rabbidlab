@@ -89,7 +89,8 @@ public sealed class BotProblem(string message) : Exception(message);
 /// <summary>A server a token's bot is in, with the text channels it can see.</summary>
 public sealed record BotServer(string Id, string Name, IReadOnlyList<BotPlace> Channels);
 
-public sealed record BotPlace(string Id, string Name);
+/// <summary>A channel, before the bot is added. Why: why it cannot post there, or null when it can.</summary>
+public sealed record BotPlace(string Id, string Name, string? Why = null);
 
 /// <summary>What a token turned out to be: the bot's name, the servers it is in, and the link that adds it to one.</summary>
 public sealed record BotFound(string Name, IReadOnlyList<BotServer> Servers, string Invite);
@@ -108,11 +109,16 @@ public sealed record BotAct(string What, string? Reason, int Minutes, int Hours)
 /// <summary>A chat platform: checks a token, and opens a connection for a bot.</summary>
 public interface IBotPlatform
 {
+    string Id { get; }
+    string Name { get; }
+
+    /// <summary>What a bot can do there (Bots.Features).</summary>
+    IReadOnlyList<string> Can { get; }
     Task<BotFound> Check(string token, CancellationToken stop);
     IBotLine Open(string bot, string token, Bots bots);
 }
 
-/// <summary>One bot's connection to its platform.</summary>
+/// <summary>One bot's connection to its platform. What only Discord has is refused by the others.</summary>
 public interface IBotLine : IAsyncDisposable
 {
     bool Online { get; }
@@ -121,29 +127,33 @@ public interface IBotLine : IAsyncDisposable
     string? Problem { get; }
     Task Start(CancellationToken stop);
     IReadOnlyList<BotChannel> Channels();
-    Task<IReadOnlyList<BotMember>> Members();
+    Task<IReadOnlyList<BotMember>> Members() => throw OnlyDiscord();
     Task<string> Post(string channel, BotMessage message);
     Task Edit(string channel, string post, BotMessage message);
     Task Delete(string channel, string post);
-    Task<string> NewChannel(string name, string by);
-    Task SaveRules(string channel, string text, bool agree, string by);
+    Task<string> NewChannel(string name, string by) => throw OnlyDiscord();
+    Task SaveRules(string channel, string text, bool agree, string by) => throw OnlyDiscord();
 
     /// <summary>Opens the server again and takes the button off. The post stays.</summary>
-    Task StopAgreeing(string by);
-    Task WarnTrap(string channel, string act);
+    Task StopAgreeing(string by) => throw OnlyDiscord();
+    Task WarnTrap(string channel, string act) => throw OnlyDiscord();
 
     /// <summary>Gives the platform the commands that are on.</summary>
-    Task SetCommands();
-    Task Act(string member, BotAct act, string by);
+    Task SetCommands() => throw OnlyDiscord();
+    Task Act(string member, BotAct act, string by) => throw OnlyDiscord();
+
+    private static BotProblem OnlyDiscord() => new("Only a Discord bot can do this.");
 }
 
 /// <summary>Something Rabbid Lab tells about: which event (Bots.Events), and what to say.</summary>
 public sealed record BotNews(string Event, BotMessage Message);
 
 /// <summary>The bots in bots.json and their connections. BotsWorker keeps them connected and passes on the news.</summary>
-public sealed class Bots(DataFolder folder, SettingsStore secrets, IBotPlatform platform, TimeProvider clock, ILogger<Bots> log) : IAsyncDisposable
+public sealed class Bots(DataFolder folder, SettingsStore secrets, IEnumerable<IBotPlatform> platforms, TimeProvider clock, ILogger<Bots> log) : IAsyncDisposable
 {
     public const string Discord = "discord";
+    public const string Slack = "slack";
+    public const string Teams = "teams";
     public const string Notify = "notify";
     public const string RulesFeature = "rules";
     public const string TrapFeature = "honeypot";
@@ -235,18 +245,25 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IBotPlatform 
     public IBotLine Line(string id) => lines.GetValueOrDefault(id) is { Online: true } line ? line
         : throw new BotProblem(Find(id) is { On: false } ? "The bot is stopped. Start it first." : "The bot is not connected right now.");
 
-    public Task<BotFound> Check(string? token, CancellationToken stop) =>
-        platform.Check(string.IsNullOrWhiteSpace(token) ? throw new BotProblem("Paste the bot token.") : token.Trim(), stop);
+    public IBotPlatform Platform(string? id) => platforms.FirstOrDefault(p => p.Id == id) ?? throw new BotProblem("Select which bot to add.");
 
-    public async Task<Bot> Add(string? token, string? server, IReadOnlyDictionary<string, string>? tell, string by, CancellationToken stop)
+    public Task<BotFound> Check(string? platform, string? token, CancellationToken stop) =>
+        Platform(platform).Check(string.IsNullOrWhiteSpace(token) ? throw new BotProblem("Paste the bot token.") : token.Trim(), stop);
+
+    public async Task<Bot> Add(string? platform, string? token, string? server, string? name, IReadOnlyDictionary<string, string>? tell, string by, CancellationToken stop)
     {
-        var found = await Check(token, stop);
+        var found = await Check(platform, token, stop);
+        var called = string.IsNullOrWhiteSpace(name) ? found.Name : name.Trim();
+        if (called.Length > 80)
+        {
+            throw new BotProblem("The name can be up to 80 characters.");
+        }
         var into = (string.IsNullOrEmpty(server) ? found.Servers.FirstOrDefault() : found.Servers.FirstOrDefault(s => s.Id == server))
             ?? throw new BotProblem($"{found.Name} is not in a server yet. Add it to one first.");
         var bot = new Bot
         {
-            Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant(), Name = found.Name, Token = secrets.Encrypt(token!.Trim()), Server = into.Id, ServerName = into.Name,
-            Features = [Notify], Tell = (tell ?? new Dictionary<string, string>()).Where(t => Events.Any(e => e.Id == t.Key) && into.Channels.Any(c => c.Id == t.Value)).ToDictionary(), By = by, Added = Now, Log = [new BotLogLine(Now, by, "Bot added")],
+            Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant(), Platform = platform!, Name = called, Token = secrets.Encrypt(token!.Trim()), Server = into.Id, ServerName = into.Name,
+            Features = [Notify], Tell = (tell ?? new Dictionary<string, string>()).Where(t => Events.Any(e => e.Id == t.Key) && into.Channels.Any(c => c.Id == t.Value && c.Why is null)).ToDictionary(), By = by, Added = Now, Log = [new BotLogLine(Now, by, "Bot added")],
         };
         lock (file.Gate)
         {
@@ -257,7 +274,7 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IBotPlatform 
             }
             if (f.Bots.Any(b => secrets.TryDecrypt(b.Token) == token.Trim()))
             {
-                throw new BotProblem($"{found.Name} is already in the list.");
+                throw new BotProblem($"{called} is already in the list.");
             }
             f.Bots.Add(bot);
             file.Save(f);
@@ -266,10 +283,37 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IBotPlatform 
         return Copy(bot);
     }
 
+    /// <summary>Adds a channel to a Teams bot, gives one a new address, or takes one away when the address is null.</summary>
+    public async Task SetHook(string id, string name, string? url, string by, CancellationToken stop)
+    {
+        var bot = Get(id);
+        if (bot.Platform != Teams)
+        {
+            throw new BotProblem("Only a Teams bot has webhook addresses.");
+        }
+        var hooks = TeamsPlatform.Read(secrets.TryDecrypt(bot.Token) ?? "[]").Where(h => h.Name != name).ToList();
+        if (url is not null)
+        {
+            hooks.Add(new BotHook(name, url));
+        }
+        var token = TeamsPlatform.Write(hooks);
+        var found = await Check(Teams, token, stop);
+        Change(id, b =>
+        {
+            (b.Token, b.ServerName) = (secrets.Encrypt(token), found.Servers[0].Name);
+            foreach (var gone in b.Tell.Where(t => found.Servers[0].Channels.All(c => c.Id != t.Value)).Select(t => t.Key).ToList())
+            {
+                b.Tell.Remove(gone);
+            }
+        });
+        Wrote(id, by, url is null ? $"Removed the channel {name}" : $"Saved the webhook address of {name}");
+        await Restart(id, stop);
+    }
+
     public async Task NewToken(string id, string? token, CancellationToken stop)
     {
         var bot = Get(id);
-        var found = await Check(token, stop);
+        var found = await Check(bot.Platform, token, stop);
         if (found.Servers.All(s => s.Id != bot.Server))
         {
             throw new BotProblem($"This token is for {found.Name}, which is not in {bot.ServerName}.");
@@ -319,7 +363,7 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IBotPlatform 
             {
                 return;
             }
-            var line = platform.Open(id, secrets.TryDecrypt(bot.Token) ?? "", this);
+            var line = Platform(bot.Platform).Open(id, secrets.TryDecrypt(bot.Token) ?? "", this);
             lines[id] = line;
             try
             {
@@ -433,6 +477,10 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IBotPlatform 
     public async Task Feature(string id, string feature, bool on, string by)
     {
         var bot = Get(id);
+        if (!Platform(bot.Platform).Can.Contains(feature))
+        {
+            throw new BotProblem($"A {Platform(bot.Platform).Name} bot cannot do this.");
+        }
         var line = feature == CommandsFeature ? Line(id) : null;
         // A server that hides its channels until people agree must open again, or new members would be stuck.
         if (feature == RulesFeature && !on && bot.Rules.Agree)

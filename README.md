@@ -61,7 +61,7 @@ Imaging can make a USB drive, an ISO file or a boot image that starts a new comp
 
 Under **Images**, Imaging captures Windows from a reference computer: a job runs Sysprep on it, it restarts once into Windows PE, and its drive is saved as a WIM file on the server or a share. Sysprep resets that computer, so use a virtual machine. Images cannot be installed on a computer from Rabbid Lab yet.
 
-Bots, under Apps, runs your own Discord bots on the server. A bot posts in the channels you pick when a job, workflow or alert changes, keeps the rules post, bans whoever posts in a honeypot channel, writes posts, and answers /ban, /unban, /kick, /timeout and /clear. Its token is stored encrypted.
+Bots, under Apps, runs your own Discord, Slack and Teams bots on the server. A bot posts in the channels you pick when a job, workflow or alert changes. A Discord bot also keeps the rules post, bans whoever posts in a honeypot channel, and answers /ban, /unban, /kick, /timeout and /clear. Tokens and webhook addresses are stored encrypted.
 
 ## Privacy
 

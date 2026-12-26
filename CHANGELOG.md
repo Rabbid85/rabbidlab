@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.566 (2026-12-25)
+
+- Add bot now asks which bot first, Discord, Slack or Teams, and then opens its setup. Slack bots send notifications and write posts. Teams bots send notifications through a webhook address for each channel. None of them needs this server open to the internet.
+- Start, Stop and Restart on a bot page wait until the bot is online, or say why it is not. An administrator of the server can also add a bot from a command prompt with --add-bot.
+
 ## 1.1.565 (2026-12-25)
 
 - New Bots page under Apps: run your own Discord bots on this server. Paste a bot token and pick a channel for each thing it posts: jobs and workflows that complete or fail, alerts, and new computers waiting for approval.

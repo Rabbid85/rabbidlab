@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.566', [
+    'Add bot now asks which bot first, Discord, Slack or Teams, and then opens its setup. Slack bots send notifications and write posts. Teams bots send notifications through a webhook address for each channel. None of them needs this server open to the internet.',
+    'Start, Stop and Restart on a bot page wait until the bot is online, or say why it is not. An administrator of the server can also add a bot from a command prompt with --add-bot.']],
   ['1.1.565', [
     'New Bots page under Apps: run your own Discord bots on this server. Paste a bot token and pick a channel for each thing it posts: jobs and workflows that complete or fail, alerts, and new computers waiting for approval.',
     'Each bot has its own page to start, stop and restart it, post the rules, set a honeypot channel, write posts, turn commands on or off, and manage members and channels. Slack and Teams are not included yet.']],
@@ -1843,6 +1846,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.566': ['2026-12-25', 'feature', 'Slack and Teams bots', 'whichbot.jpg'],
   '1.1.565': ['2026-12-25', 'feature', 'Discord bots', 'bots.jpg'],
   '1.1.564': ['2026-12-23', 'feature', 'Capture an image of Windows', 'images.jpg'],
   '1.1.563': ['2026-12-23', 'update', 'Boot media for old and new computers', 'bootcerts.jpg'],

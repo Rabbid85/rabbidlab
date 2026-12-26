@@ -2,7 +2,13 @@ using System.Threading.Channels;
 
 namespace RabbidLab.Server;
 
-public sealed record BotTokenForm(string? Token, string? Server = null, Dictionary<string, string>? Tell = null);
+public sealed record BotTokenForm(string? Token, string? Platform = null, string? Server = null, string? Name = null, List<BotHook>? Hooks = null, Dictionary<string, string>? Tell = null)
+{
+    /// <summary>What signs the bot in: its token, or the channels of a Teams bot.</summary>
+    public string? Secret() => Platform == Bots.Teams ? TeamsPlatform.Write(Hooks ?? []) : Token;
+}
+
+public sealed record BotHookForm(string? Name, string? Url);
 
 public sealed record BotFeatureForm(string? Feature, bool On);
 
@@ -25,7 +31,10 @@ public static class BotsApi
 {
     public static void AddBots(this IServiceCollection services)
     {
+        services.AddSingleton(new BotHttp());
         services.AddSingleton<IBotPlatform, DiscordPlatform>();
+        services.AddSingleton<IBotPlatform, SlackPlatform>();
+        services.AddSingleton<IBotPlatform, TeamsPlatform>();
         services.AddSingleton<Bots>();
         services.AddHostedService<BotsWorker>();
     }
@@ -57,11 +66,11 @@ public static class BotsApi
         var line = state == "online" ? bots.Line(b.Id) : null;
         return new
         {
-            b.Id, b.Platform, b.Name, b.ServerName, state, problem, features = Bots.Features.Where(b.Features.Contains), last = b.Log.FirstOrDefault(), b.By, b.Added,
+            b.Id, b.Platform, platformName = bots.Platform(b.Platform).Name, can = bots.Platform(b.Platform).Can, b.Name, b.ServerName, state, problem, features = Bots.Features.Where(b.Features.Contains), last = b.Log.FirstOrDefault(), b.By, b.Added,
             channels = whole ? line?.Channels() : null,
             rules = whole ? new { b.Rules.Channel, b.Rules.Text, b.Rules.Agree, posted = b.Rules.Post is not null } : null,
             trap = whole ? b.Trap : null, tell = whole ? b.Tell : null, posts = whole ? b.Posts : null, log = whole ? b.Log : null,
-            commands = whole ? DiscordPlatform.Commands.Select(c => new { c.Name, c.About, c.Who, on = !b.CommandsOff.Contains(c.Name) }) : null,
+            commands = whole && b.Platform == Bots.Discord ? DiscordPlatform.Commands.Select(c => new { c.Name, c.About, c.Who, on = !b.CommandsOff.Contains(c.Name) }) : null,
         };
     }
 
@@ -94,17 +103,33 @@ public static class BotsApi
         });
 
         // What a token is, before anything is saved.
-        app.MapPost("/api/bots/check", (BotTokenForm form, HttpContext context, Bots bots) => Changing(context, confirm: false, async _ => await bots.Check(form.Token, context.RequestAborted)));
+        app.MapPost("/api/bots/check", (BotTokenForm form, HttpContext context, Bots bots) => Changing(context, confirm: false, async _ => await bots.Check(form.Platform, form.Secret(), context.RequestAborted)));
+
+        // A webhook can only be tried by posting with it.
+        app.MapPost("/api/bots/test", (BotTokenForm form, HttpContext context, Bots bots) => Changing(context, confirm: false, async by =>
+        {
+            var found = await bots.Check(Bots.Teams, form.Secret(), context.RequestAborted);
+            await using var line = bots.Platform(Bots.Teams).Open("", form.Secret()!, bots);
+            foreach (var c in found.Servers[0].Channels)
+            {
+                await line.Post(c.Id, new BotMessage("Test post", $"{Product.Lab} can post here. Sent by {by}."));
+            }
+            return new { sent = found.Servers[0].Name };
+        }));
 
         app.MapPost("/api/bots", (BotTokenForm form, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: true, async by =>
         {
-            var b = await bots.Add(form.Token, form.Server, form.Tell, by, context.RequestAborted);
-            log.Record(context, "bots", "bots.add", $"Added the bot {b.Name}", detail: $"It works in {b.ServerName} on Discord.");
+            var b = await bots.Add(form.Platform ?? Bots.Discord, form.Secret(), form.Server, form.Name, form.Tell, by, context.RequestAborted);
+            log.Record(context, "bots", "bots.add", $"Added the bot {b.Name}", detail: $"{bots.Platform(b.Platform).Name}: {b.ServerName}.");
             return new { b.Id, b.Name, b.ServerName };
         }));
 
         app.MapPost("/api/bots/{id}/token", (string id, BotTokenForm form, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: true, async _ =>
         {
+            if (bots.Get(id).Platform == Bots.Teams)
+            {
+                throw new BotProblem("A Teams bot has no token. Change its channels instead.");
+            }
             await bots.NewToken(id, form.Token, context.RequestAborted);
             log.Record(context, "bots", "bots.token", $"Replaced the token of the bot {bots.Get(id).Name}");
             return new { };
@@ -217,6 +242,21 @@ public static class BotsApi
             return new { id = made };
         }));
 
+        // A Teams channel and its webhook address: added, given a new address, or removed.
+        app.MapPost("/api/bots/{id}/hooks", (string id, BotHookForm form, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: false, async by =>
+        {
+            await bots.SetHook(id, (form.Name ?? "").Trim(), form.Url ?? "", by, context.RequestAborted);
+            log.Record(context, "bots", "bots.channel", $"Saved a Teams channel of the bot {bots.Get(id).Name}", detail: form.Name);
+            return new { };
+        }));
+
+        app.MapPost("/api/bots/{id}/hooks/delete", (string id, BotHookForm form, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: false, async by =>
+        {
+            await bots.SetHook(id, form.Name ?? "", null, by, context.RequestAborted);
+            log.Record(context, "bots", "bots.channel", $"Removed a Teams channel of the bot {bots.Get(id).Name}", detail: form.Name);
+            return new { };
+        }));
+
         app.MapPost("/api/bots/{id}/members/{member}", (string id, string member, BotActForm form, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: false, async by =>
         {
             await bots.Line(id).Act(member, new BotAct(form.What ?? "", form.Reason, form.Minutes, form.Hours), by);
@@ -227,7 +267,7 @@ public static class BotsApi
 }
 
 /// <summary>Keeps the bots connected, and passes on what Rabbid Lab does: jobs, workflows, alerts and new computers.</summary>
-public sealed class BotsWorker(Bots bots, JobRunner runner, DeviceJobs devices, Alerts alerts, ActivityLog activity, ILogger<BotsWorker> log) : BackgroundService
+public sealed class BotsWorker(Bots bots, JobRunner runner, DeviceJobs devices, Alerts alerts, ActivityLog activity, DataFolder folder, ILogger<BotsWorker> log) : BackgroundService
 {
     private readonly System.Threading.Channels.Channel<BotNews> queue = System.Threading.Channels.Channel.CreateBounded<BotNews>(new BoundedChannelOptions(500) { FullMode = BoundedChannelFullMode.DropWrite });
 
@@ -257,6 +297,7 @@ public sealed class BotsWorker(Bots bots, JobRunner runner, DeviceJobs devices, 
         {
             try
             {
+                await BotCommandLine.Take(folder, bots, activity, stop);
                 await bots.ConnectAll(stop);
             }
             catch (Exception e) when (e is not OperationCanceledException)

@@ -377,28 +377,28 @@
   <p><b>View connected apps</b> shows the page. <b>Manage connected apps</b> connects apps, matches accounts, changes rules and applies changes.</p>
 </article>
 
-<article data-key="bots" data-group="Bots" data-title="Add a Discord bot and choose what it does">
-  <p><a href="#bots">Bots</a> runs your own Discord bots on this server. A bot can tell a channel when a job, workflow or alert changes, post the rules, ban whoever posts in a honeypot channel, write posts, and answer commands. Each bot works in one Discord server.</p>
+<article data-key="bots" data-group="Bots" data-title="Add a Discord, Slack or Teams bot">
+  <p><a href="#bots">Bots</a> runs your own bots on this server. A bot can tell a channel when a job, workflow or alert changes. A Discord bot can also post the rules, ban whoever posts in a honeypot channel, answer commands and look after members. Nothing on this server has to be open to the internet for any of them.</p>
   <h3>Add a bot</h3>
-  <ol>
-    <li>In Discord's Developer Portal, create an application, then open <b>Bot</b>.</li>
-    <li>Turn on <b>Server Members Intent</b>, then select <b>Reset Token</b> and copy the token.</li>
-    <li>In <span data-app>Rabbid Lab</span>, select <b>New bot</b> and paste the token. It is checked with Discord right away.</li>
-    <li>If the bot is not in a server yet, select <b>Add it to a server</b>, then <b>Check again</b>.</li>
-    <li>Under <b>Notifications</b>, select a channel for each thing the bot posts, then select <b>Add bot</b>.</li>
-  </ol>
-  <p>The token is stored encrypted on the server and is never sent back to a browser. A bot can only run in one place, so stop it anywhere else first.</p>
+  <p>Select <b>Add bot</b>, then which bot, and set it up. Under <b>Notifications</b>, select a channel for each thing the bot posts, then select <b>Add bot</b>.</p>
+  <ul>
+    <li><b>Discord:</b> in Discord's Developer Portal, create an application and open <b>Bot</b>. Turn on <b>Server Members Intent</b>, select <b>Reset Token</b> and paste the token. If the bot is not in a server yet, select <b>Add it to a server</b>, then <b>Check again</b>. A bot can only run in one place, so stop it anywhere else first.</li>
+    <li><b>Slack:</b> create an app at api.slack.com. Under <b>OAuth &amp; Permissions</b>, add the bot scopes <code>chat:write</code>, <code>channels:read</code> and <code>groups:read</code>, install the app and paste the Bot User OAuth Token. Invite the bot to each channel it posts in.</li>
+    <li><b>Teams:</b> in the channel's menu, select <b>Workflows</b> and add one that posts when it receives a webhook request. Enter the channel's name and the address the workflow gives you. <b>Send a test post</b> tries each one.</li>
+  </ul>
+  <p>Tokens and webhook addresses are stored encrypted on the server and are never sent back to a browser.</p>
   <h3>What a bot can do</h3>
   <ul>
-    <li><b>Notifications:</b> jobs and workflows that complete or fail, alerts, and new computers waiting for approval. An alert reaches the bot when it is sent to a notification under <a href="#alerts">Alerts</a>, so its quiet hours count here too.</li>
-    <li><b>Rules:</b> one post with the rules. With <b>New members must agree</b>, new members see only that channel until they select I agree. Everybody already in the server gets the Member role first.</li>
-    <li><b>Honeypot:</b> a channel nobody should post in. Whoever does is banned or kicked, and their recent messages are deleted. People who can ban, manage messages or manage the server are left alone.</li>
-    <li><b>Posts:</b> write a post as the bot, and edit or delete it later.</li>
-    <li><b>Commands:</b> /ban, /unban, /kick, /timeout and /clear. Discord shows each one only to people with that permission. Turning Commands on replaces commands the bot had from another program.</li>
+    <li><b>Notifications (all):</b> jobs and workflows that complete or fail, alerts, and new computers waiting for approval. An alert reaches the bot when it is sent to a notification under <a href="#alerts">Alerts</a>, so its quiet hours count here too.</li>
+    <li><b>Posts (Discord and Slack):</b> write a post as the bot, and edit or delete it later.</li>
+    <li><b>Rules (Discord):</b> one post with the rules. With <b>New members must agree</b>, new members see only that channel until they select I agree. Everybody already in the server gets the Member role first.</li>
+    <li><b>Honeypot (Discord):</b> a channel nobody should post in. Whoever does is banned or kicked, and their recent messages are deleted. People who can ban, manage messages or manage the server are left alone.</li>
+    <li><b>Commands (Discord):</b> /ban, /unban, /kick, /timeout and /clear. Discord shows each one only to people with that permission. Turning Commands on replaces commands the bot had from another program.</li>
   </ul>
-  <p>Under <b>Server</b> are the members, to kick, time out or ban, and the channels.</p>
   <h3>Stop, start and restart</h3>
-  <p>The buttons are at the top of the bot's page. A stopped bot is offline in Discord and does nothing, and its posts stay. If the status is Sign-in failed, the page says why. A new token goes in under <b>Settings</b>.</p>
+  <p>The buttons are at the top of the bot's page, and under Actions in the list for several bots. A stopped bot does nothing, and its posts stay. If the status is Sign-in failed, the page says why. A new token goes in under <b>Settings</b>, and a new Teams address under <b>Channels</b>.</p>
+  <h3>Add a bot from a command prompt</h3>
+  <p>An administrator of this server can run <code>"C:\Program Files\Rabbid Lab\RabbidLab.Server.exe" --add-bot discord</code>, or <code>slack</code>, and paste the token when it asks.</p>
   <h3>Permissions</h3>
   <p><b>View bots</b> shows the page. <b>Manage bots</b> adds and changes bots, writes posts, and removes members. Adding or removing a bot and replacing its token ask you to verify your identity.</p>
 </article>

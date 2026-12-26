@@ -18,6 +18,7 @@
   };
   // The console banner (Banners.cs): a siren. Always listed; can't be added, edited or deleted.
   MARK.console = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18v-5a5 5 0 0 1 10 0v5M4 21h16M12 3v2M4.4 6.4l1.4 1.4M19.6 6.4l-1.4 1.4"/></svg>';
+  R.marks = MARK; // the Bots page shows the same logos
   const mark = (k) => MARK[k] || svg('link');
   // What sends it, as a tag: Gmail, Mail server, Microsoft 365, Webhook or Topic.
   const how = (n) => (n.kind === 'email' ? { gmail: 'Gmail', m365: 'Microsoft 365' }[n.mail?.provider] || 'Mail server' : n.kind === 'ntfy' ? 'Topic' : n.kind === 'console' ? 'In the console' : 'Webhook');

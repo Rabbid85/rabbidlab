@@ -1724,12 +1724,12 @@
     </div>
   </section>
 
-  <!-- Bots: Discord bots that run on this server (bots.js, Bots.cs). #bots is the list, #bots/new adds one, #bots/<id> is a bot's own page. -->
+  <!-- Bots: Discord, Slack and Teams bots that run on this server (bots.js, Bots.cs). #bots is the list, #bots/new adds one, #bots/<id> is a bot's own page. -->
   <section class="page home bots-page" id="page-bots" data-page="bots" data-title="Bots" hidden>
     <div id="bt-list-view">
       <header class="hero" id="bt-hero">
         <h1 class="hero-title">Bots</h1>
-        <p class="hero-lead"><b id="bt-state"></b> <span>Discord bots that post, answer commands and look after members. They run on this server.</span></p>
+        <p class="hero-lead"><b id="bt-state"></b> <span>Bots that post, answer commands and look after members in Discord, Slack and Teams. They run on this server.</span></p>
         <div class="hero-row">
         <div class="hero-stats">
           <div><b id="bt-n-all"><i class="sk sk-num"></i></b><span>Bots</span></div>
@@ -1744,7 +1744,7 @@
           <div class="gbar">
             <button type="button" class="small" id="bt-act" aria-haspopup="menu" disabled data-tip="Select rows first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
             <div id="bt-tools"></div><span id="bt-rows"></span><span class="grow"></span>
-            <button type="button" class="small primary" id="bt-new" hidden><svg><use href="#i-plus"/></svg>New bot</button>
+            <button type="button" class="small primary" id="bt-new" hidden><svg><use href="#i-plus"/></svg>Add bot</button>
           </div>
           <div class="table adt drows" id="bt-table" data-skel="rows:4"></div>
         </div>
@@ -2188,7 +2188,7 @@
 </dialog>
 <dialog class="dialog" id="bt-ch-dialog" aria-labelledby="bt-ch-title">
   <h2 id="bt-ch-title">New channel</h2>
-  <div class="form"><label for="bt-ch-name">Name</label><input id="bt-ch-name" maxlength="100" autocomplete="off"></div>
+  <div class="form"><label for="bt-ch-name">Name</label><input id="bt-ch-name" maxlength="100" autocomplete="off"><div id="bt-ch-hook" hidden><label for="bt-ch-url">Webhook address</label><input id="bt-ch-url" maxlength="500" placeholder="https://" autocomplete="off" spellcheck="false"></div></div>
   <p class="hint problem" id="bt-ch-problem" role="alert" hidden></p>
   <div class="dialog-foot"><button type="button" id="bt-ch-cancel">Cancel</button><button type="button" class="primary" id="bt-ch-go">Create</button></div>
 </dialog>
