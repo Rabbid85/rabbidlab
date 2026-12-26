@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.578', [
+    'Cancel and Move in Change group work again. Neither has done anything since 1.1.539, when groups for computers were added.',
+    'Create group in Active Directory no longer runs Move as well. If Change group had been open before it, the computer picked there could move to the group picked there.',
+    'The dotted background is gone from Connect on the Microsoft cloud pages and from the Change sign-in window.',
+    'If Lifecycle cannot load, the reason now shows on that page. There is no new client in this version.',
+  ]],
   ['1.1.577', [
     'Imaging installs Windows now. A new computer started from the boot media waits under New computers until someone approves it and picks its setup. Its disk is erased, and it gets the image, its name, the client and the steps of the setup.',
     'Reimage computers, on the side panel of a setup, does the same to computers you already have, now or at a set time. It is a job, user files can be copied to a shared folder first, and servers are never reimaged.',
@@ -1879,6 +1885,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.578': ['2026-12-26', 'fix', 'Change group closes and moves', 'changegroup.jpg'],
   '1.1.577': ['2026-12-26', 'feature', 'Imaging installs Windows', 'reimage.jpg'],
   '1.1.576': ['2026-12-26', 'fix', 'The Light theme can be read again', 'lighttheme.jpg'],
   '1.1.575': ['2026-12-26', 'update', 'A countdown to the next attempt', 'countdown.jpg'],

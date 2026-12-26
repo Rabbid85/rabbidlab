@@ -5,8 +5,7 @@
 .dgate-card.cl-card { position: static; translate: none; display: block; justify-items: normal; width: 822px; max-height: none; padding: 0; overflow: hidden; border-radius: 12px; text-align: left;
   font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
 /* The drawing: the lab's icon, your sign-in, Microsoft, and its branches to what Rabbid Lab reads. Everything in it is placed on an 820 by 250 sheet. */
-.cl-map { position: relative; width: 820px; height: 250px; border-bottom: 1px solid var(--line-strong);
-  background: var(--night) radial-gradient(circle, color-mix(in srgb, var(--muted) 34%, transparent) .9px, transparent 1.2px) 0 0 / 10px 10px; }
+.cl-map { position: relative; width: 820px; height: 250px; border-bottom: 1px solid var(--line-strong); background: var(--night); }
 .cl-map > svg { position: absolute; inset: 0; width: 820px; height: 250px; }
 .cl-map > svg > path { fill: none; stroke: var(--accent-soft); stroke-width: 1.5; }
 .cl-map > svg marker path { fill: var(--accent-soft); }

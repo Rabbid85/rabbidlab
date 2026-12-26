@@ -756,9 +756,9 @@
   const saveChecks = async (change) => {
     try {
       take(await R.send('/api/links/checks', change));
-      say('lc-problem', '');
+      say('lc-checks-problem', '');
     } catch (err) {
-      say('lc-problem', err.message);
+      say('lc-checks-problem', err.message);
     }
     drawChecks();
     check();
@@ -895,13 +895,13 @@
   // Links settings, from the cogwheel's menu: drawn from a fresh read each time it shows.
   document.addEventListener('rabbidlab:show', async (e) => {
     if (e.detail[0] !== 'settings' || e.detail[1] !== 'links' || !can('links.edit')) return;
-    say('lc-problem', '');
+    say('lc-checks-problem', '');
     drawChecks(true);
     try {
       take(await R.get('/api/links'));
       drawChecks();
     } catch (err) {
-      say('lc-problem', err.message);
+      say('lc-checks-problem', err.message);
     }
   });
   $('ln-list').addEventListener('click', (e) => {

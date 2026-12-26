@@ -50,8 +50,8 @@
     + '<div class="form"><label for="grp-to">Group</label><select id="grp-to"></select>'
     + '<p class="form-label" id="grp-who-label">Who works on it there</p><div class="grp-who" id="grp-who"></div>'
     + `<label for="grp-why">Reason (optional)</label><input id="grp-why" maxlength="${REASON}" autocomplete="off" placeholder="For example: the owner's own PC"></div>`
-    + '<p class="hint grp-warn" id="grp-warn" hidden></p><p class="hint problem" id="grp-problem" role="alert" hidden></p>'
-    + '<div class="dialog-foot"><button type="button" id="grp-cancel">Cancel</button><button type="button" class="primary" id="grp-go">Move</button></div>';
+    + '<p class="hint grp-warn" id="grp-warn" hidden></p><p class="hint problem" id="grp-move-problem" role="alert" hidden></p>'
+    + '<div class="dialog-foot"><button type="button" id="grp-move-cancel">Cancel</button><button type="button" class="primary" id="grp-move-go">Move</button></div>';
   document.body.append(dialog);
   // Where the computers would be: the chosen group, or the one each gets by itself.
   const target = (c, to) => to || c.groupAuto;
@@ -90,7 +90,7 @@
       if (said?.moved) toast(`${on.length === 1 ? `${on[0].computer} is` : `${many(on.length)} are`} ${where ? `now in ${where}` : 'back where each belongs'}.`, to && find(to)?.roles ? means(find(to)).replace('it.', on.length === 1 ? 'it.' : 'them.') : '');
       return true;
     } catch (e) {
-      if (!e.cancelled) say('grp-problem', e.message);
+      if (!e.cancelled) say('grp-move-problem', e.message);
       return false;
     }
   };
@@ -105,7 +105,7 @@
     $('grp-lead').textContent = `${one ? `${list[0].computer} is in ${name(list[0].group)}${hand(list[0]) ? `, where ${list[0].groupBy} put it` : ', the group it gets by itself'}.` : `${names(list)}.`}`
       + ` A computer is in one group, and each role has a level there.${list.length < on.length ? ` ${on.length - list.length} that your roles cannot move ${on.length - list.length === 1 ? 'is' : 'are'} left out.` : ''}`;
     $('grp-why').value = one ? list[0].groupWhy || '' : '';
-    say('grp-problem', '');
+    say('grp-move-problem', '');
     drawWin();
     dialog.showModal();
   };
@@ -119,12 +119,12 @@
     win.to = $('grp-to').value;
     drawWin();
   });
-  $('grp-cancel').addEventListener('click', () => dialog.close());
-  $('grp-go').addEventListener('click', async () => {
-    doing($('grp-go'), 'Moving');
+  $('grp-move-cancel').addEventListener('click', () => dialog.close());
+  $('grp-move-go').addEventListener('click', async () => {
+    doing($('grp-move-go'), 'Moving');
     // The window says what moving a server means, so Move is the answer to it.
     if (await save(win.on, win.to, $('grp-why').value.trim())) dialog.close();
-    doing($('grp-go'));
+    doing($('grp-move-go'));
   });
   D.hooks.changeGroup = openWin;
 

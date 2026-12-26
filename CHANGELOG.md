@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.578 (2026-12-26)
+
+- Cancel and Move in Change group work again. Neither has done anything since 1.1.539, when groups for computers were added.
+- Create group in Active Directory no longer runs Move as well. If Change group had been open before it, the computer picked there could move to the group picked there.
+- The dotted background is gone from Connect on the Microsoft cloud pages and from the Change sign-in window.
+- If Lifecycle cannot load, the reason now shows on that page. There is no new client in this version.
+
 ## 1.1.577 (2026-12-26)
 
 - Imaging installs Windows now. A new computer started from the boot media waits under New computers until someone approves it and picks its setup. Its disk is erased, and it gets the image, its name, the client and the steps of the setup.

@@ -42,4 +42,30 @@ public sealed class SharedPartsTests
         Assert.NotEmpty(added);
         Assert.All(added, name => Assert.DoesNotMatch($@"(?<![\w$]){System.Text.RegularExpressions.Regex.Escape(name)}(?![\w$:(])\s*,", given));
     }
+
+    [Fact]
+    public void An_id_is_used_in_one_place_only()
+    {
+        // A button with an id that another window also has gets no clicks: the page gives them to the first one.
+        var page = new System.Text.RegularExpressions.Regex(@"(?<![\w-])id=""([a-z][\w-]*)""|\.id = '([\w-]+)'");
+        string Id(System.Text.RegularExpressions.Match m) => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+        var index = page.Matches(File.ReadAllText(Path.Combine(Web, "index.html"))).Select(Id).ToList();
+        Assert.True(index.Count > 1000);
+        Assert.Empty(index.GroupBy(id => id).Where(g => g.Count() > 1).Select(g => g.Key));
+        // The sign-in page is a page of its own, and dw-title is the title of whatever the side panel shows.
+        var scripts = Directory.GetFiles(Path.Combine(Web, "Assets"), "*.js").Where(f => Path.GetFileName(f) != "signin.js")
+            .SelectMany(f => page.Matches(File.ReadAllText(f)).Select(Id).Distinct().Select(id => (Id: id, File: Path.GetFileName(f))));
+        var twice = scripts.Concat(index.Select(id => (Id: id, File: "index.html"))).Where(x => x.Id != "dw-title")
+            .GroupBy(x => x.Id).Where(g => g.Count() > 1).Select(g => $"{g.Key} in {string.Join(", ", g.Select(x => x.File))}");
+        Assert.Empty(twice);
+    }
+
+    [Fact]
+    public void Nothing_has_a_dotted_background()
+    {
+        foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.css"))
+        {
+            Assert.DoesNotMatch(@"radial-gradient\([^;]*\b0 0 \/ \d+px \d+px", File.ReadAllText(file));
+        }
+    }
 }
