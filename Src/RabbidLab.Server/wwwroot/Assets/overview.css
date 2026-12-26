@@ -139,10 +139,10 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 /* The line under the title is always one line, so a longer one never makes the banner taller. Truncated only when the window is too narrow. */
 .hero-lead { max-width: 1000px; margin: 6px 48px 22px; overflow: hidden; color: var(--sk-lead, #C9CCDA); font-size: 15px; line-height: 1.5; white-space: nowrap; text-overflow: ellipsis; }
 .hero-lead b { color: var(--sk-text, #fff); font-weight: 650; }
-/* Back to the page you came from, at the top left over the sky, on Overview's banner too. */
-:is(.ovb, .hero) > .backlink { position: absolute; top: 20px; left: 48px; margin: 0; }
+/* Back to the page you came from, at the top left over the sky, on Overview's banner too. White by name: no theme turns that. */
+:is(.ovb, .hero) > .backlink { position: absolute; top: 20px; left: 48px; margin: 0; color: var(--sk-text, white); }
 /* Solid under the strip's glass, as on Overview, so no moonlight shows through. A long label widens its number. */
-.hero-row { position: relative; flex-wrap: wrap; row-gap: 12px; min-height: 84px; padding-block: 14px; background: rgb(7 7 22); }
+.hero-row { position: relative; flex-wrap: wrap; row-gap: 12px; min-height: 84px; padding-block: 14px; background: #070716; }
 .hero-stats > div { width: auto; min-width: 150px; }
 .hero-stats > div:first-child { width: auto; min-width: 122px; }
 .hero-row > .cmdbar { margin-left: auto; }

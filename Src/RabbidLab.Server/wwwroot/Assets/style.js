@@ -4,7 +4,7 @@
     solid: null,
     glass: (a) => ({ bg: `color-mix(in srgb, var(--panel) ${a}%, transparent)`, blur: 'blur(16px) saturate(135%)', edge: 'color-mix(in srgb, var(--text) 10%, transparent)' }),
     frost: (a) => ({ bg: `color-mix(in srgb, color-mix(in srgb, var(--panel), #fff 12%) ${a}%, transparent)`, blur: 'blur(28px) saturate(180%)', edge: 'color-mix(in srgb, var(--text) 16%, transparent)' }),
-    black: (a) => ({ bg: `color-mix(in srgb, #000 ${a}%, transparent)`, blur: 'blur(22px) saturate(148%)', edge: 'color-mix(in srgb, var(--text) 5%, transparent)' }),
+    black: (a) => ({ bg: `color-mix(in srgb, var(--sty-black, #000) ${a}%, transparent)`, blur: 'blur(22px) saturate(148%)', edge: 'color-mix(in srgb, var(--text) 5%, transparent)' }),
     // The colour of the theme, a strong blur and an edge in the accent: what windows are made of (picked 2026-12-17 in the mock, Windows: what they are made of, take C).
     tint: (a) => ({ bg: `color-mix(in srgb, var(--panel) ${a}%, transparent)`, blur: 'blur(28px) saturate(160%)', edge: 'color-mix(in srgb, var(--accent-soft) 18%, transparent)' }),
     dark: () => ({ bg: 'color-mix(in srgb, var(--night) 88%, transparent)', blur: 'blur(10px) saturate(115%)', edge: 'color-mix(in srgb, var(--text) 8%, transparent)' }),

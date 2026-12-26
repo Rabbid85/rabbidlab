@@ -394,7 +394,7 @@ dialog.busy-host { position: fixed; } /* a dialog stays where it is under its co
 /* Tick boxes in the console's own look, not the browser's white ones. */
 input[type="checkbox"]:not(.switch) { appearance: none; flex: none; display: inline-grid; place-content: center; width: 16px; height: 16px; margin: 0; padding: 0;
   border: 1.5px solid #464B66; border-radius: 4px; background: #12141F; vertical-align: middle; cursor: pointer; transition: background .12s, border-color .12s; }
-input[type="checkbox"]:not(.switch)::before { content: ""; width: 10px; height: 10px; background: #fff; transform: scale(0); transition: transform .12s;
+input[type="checkbox"]:not(.switch)::before { content: ""; width: 10px; height: 10px; background: white; transform: scale(0); transition: transform .12s;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 5.2 4 7.6 8.6 2.6' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
 input[type="checkbox"]:not(.switch):indeterminate::before { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5h6' stroke='%23000' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E"); }
 input[type="checkbox"]:not(.switch):hover { border-color: #6B7090; }
@@ -708,7 +708,7 @@ a.button.primary:hover { background: var(--ember); }
 /* What someone's roles don't allow stays out of sight (data-can, console.js). */
 .cant { display: none !important; }
 /* MFA: the QR code for an authenticator app and the key to type instead. Used on the sign-in page and in Settings. */
-.mfa-qr { width: 188px; margin: 2px auto 12px; padding: 6px; border-radius: 12px; background: #fff; }
+.mfa-qr { width: 188px; margin: 2px auto 12px; padding: 6px; border-radius: 12px; background: white; }
 .mfa-qr svg { display: block; width: 100%; height: auto; }
 .mfa-key { margin: 0 0 16px; color: var(--muted); font-size: 12.5px; line-height: 1.5; text-align: center; }
 .mfa-key code { display: block; margin-top: 4px; color: var(--title); font: 13px Consolas, "Cascadia Mono", monospace; letter-spacing: .04em; user-select: all; }

@@ -33,12 +33,20 @@ public static partial class Themes
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comment();
 
-    [GeneratedRegex(@"url\([^)]*\)|#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})\b|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*(?:,\s*[\d.]+\s*)?\)")]
+    [GeneratedRegex(@"url\([^)]*\)|#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})\b|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*(?:,\s*[\d.]+\s*)?\)|rgba?\(\s*\d+\s+\d+\s+\d+\s*/\s*[\d.]+\s*\)")]
     private static partial Regex Colour();
 
     /// <summary>Properties a theme rewrites under its own selector, colour or not, so a rule that sets one through a variable still beats another rule's themed colour.</summary>
     [GeneratedRegex(@"^(--|color$|background(-color|-image)?$|border(-(top|right|bottom|left|block|inline)(-(start|end))?)?(-color)?$|outline(-color)?$|box-shadow$|text-shadow$|fill$|stroke$|caret-color$|accent-color$|text-decoration(-color)?$|column-rule(-color)?$|color-scheme$)")]
     private static partial Regex Painted();
+
+    /// <summary>The banners' pictures: no theme changes them. The strip under a picture follows the theme.</summary>
+    [GeneratedRegex(@"\.(ovs|ovm|wx-|ovb-art|hero-art)\b")]
+    private static partial Regex Picture();
+
+    /// <summary>What looks the same in every theme: the words on a banner's picture, and the red alarm bar.</summary>
+    [GeneratedRegex(@"\.(hero-(title|lead)|ovw-(line|lab|date|time|wx|quote)|ln-(line|hico|state)|alarm)\b")]
+    private static partial Regex Same();
 
     private static readonly object Gate = new();
     private static (string Css, string Tag)? made;
@@ -148,8 +156,17 @@ public static partial class Themes
 
     private static void Rule(StringBuilder o, string theme, string selectors, string body)
     {
-        // White on the accent (Sign in, the tab that's on) stays white in every theme.
-        var onAccent = Regex.IsMatch(body, @"background(-color)?\s*:[^;]*var\(--(accent|ember)");
+        // A rule that looks the same in every theme is written again as it is, so a theme's rule for every button or link doesn't outrank it.
+        foreach (var kind in Split(selectors).Select(s => s.Trim()).Where(s => !Picture().IsMatch(s)).GroupBy(s => Same().IsMatch(s)))
+        {
+            Rule(o, theme, [.. kind], body, turned: !kind.Key);
+        }
+    }
+
+    private static void Rule(StringBuilder o, string theme, List<string> selectors, string body, bool turned)
+    {
+        // White on the accent (Sign in, the tab that's on) stays white in every theme. A faint wash of the accent is not that.
+        var onAccent = Regex.Match(body, @"background(-color)?\s*:[^;]*var\(--(accent|ember)[^;]*") is { Success: true } b && !b.Value.Contains("transparent");
         var kept = new List<string>();
         foreach (var part in body.Split(';'))
         {
@@ -172,13 +189,13 @@ public static partial class Themes
                 }
                 continue;
             }
-            kept.Add($"{name}: {Turn(value, theme, onAccent)}");
+            kept.Add($"{name}: {(turned ? Turn(value, theme, onAccent, text: name is "color" or "--ok" or "--red" or "--amber") : value)}");
         }
         if (kept.Count == 0)
         {
             return;
         }
-        var scoped = string.Join(", ", Split(selectors).Select(s => Scope(s.Trim(), theme)));
+        var scoped = string.Join(", ", selectors.Select(s => Scope(s, theme)));
         o.Append(scoped).Append(" { ").Append(string.Join("; ", kept)).Append("; }\n");
     }
 
@@ -224,8 +241,8 @@ public static partial class Themes
         return $"{tag} {selector}";
     }
 
-    /// <summary>Every colour in a value turned for the theme; url(…) left as it is.</summary>
-    public static string Turn(string value, string theme, bool onAccent = false) => Colour().Replace(value, m =>
+    /// <summary>Every colour in a value turned for the theme; url(…) left as it is. text: it is the colour of words, which Light makes dark enough to read on white.</summary>
+    public static string Turn(string value, string theme, bool onAccent = false, bool text = false) => Colour().Replace(value, m =>
     {
         var v = m.Value;
         if (v.StartsWith("url(", StringComparison.Ordinal))
@@ -257,7 +274,8 @@ public static partial class Themes
                 a = n[3];
             }
         }
-        return Format(Map(r, g, b, a, theme));
+        var to = Map(r, g, b, a, theme);
+        return Format(text && theme == "light" ? Readable(to) : to);
     });
 
     private static (double R, double G, double B, double A) Map(double r, double g, double b, double a, string theme)
@@ -286,6 +304,27 @@ public static partial class Themes
             return l < 0.3 ? With(FromHsl(t.Hue / 360, t.Dark, l * t.Times + t.Lift), a) : With(FromHsl(t.Hue / 360, t.Text, l), a);
         }
         return (r, g, b, a);
+    }
+
+    // Green, amber and pastel words on white: darker until they stand out 4.5 to 1.
+    private static (double R, double G, double B, double A) Readable((double R, double G, double B, double A) c)
+    {
+        var (h, s, l) = ToHsl(c.R, c.G, c.B);
+        if (s < 0.3)
+        {
+            return c;
+        }
+        while (l > 0.1 && Luminance(FromHsl(h, s, l)) > 0.18)
+        {
+            l -= 0.02;
+        }
+        return With(FromHsl(h, s, l), c.A);
+    }
+
+    private static double Luminance((double R, double G, double B) c)
+    {
+        static double Part(double v) => v / 255 <= 0.03928 ? v / 255 / 12.92 : Math.Pow((v / 255 + 0.055) / 1.055, 2.4);
+        return 0.2126 * Part(c.R) + 0.7152 * Part(c.G) + 0.0722 * Part(c.B);
     }
 
     private static (double, double, double, double) With((double R, double G, double B) c, double a) => (c.R, c.G, c.B, a);

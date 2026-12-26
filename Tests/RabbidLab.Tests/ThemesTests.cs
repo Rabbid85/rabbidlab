@@ -97,6 +97,41 @@ public sealed class ThemesTests : IDisposable
     }
 
     [Fact]
+    public void Colours_written_with_a_slash_are_turned_too()
+    {
+        var panel = Themes.Turn("rgb(7 7 22 / .8)", "light");
+
+        Assert.StartsWith("rgba(", panel);
+        Assert.True(int.Parse(panel[5..].Split(',')[0], CultureInfo.InvariantCulture) > 200, panel);
+    }
+
+    [Theory]
+    [InlineData("#5FD4A0")]
+    [InlineData("#F2BE6B")]
+    [InlineData("#FF6B7D")]
+    public void Coloured_words_are_dark_enough_to_read_in_light(string colour)
+    {
+        static double Part(int v) => v / 255.0 <= 0.03928 ? v / 255.0 / 12.92 : Math.Pow((v / 255.0 + 0.055) / 1.055, 2.4);
+        var (r, g, b) = Rgb(Themes.Turn(colour, "light", text: true));
+        var contrast = 1.05 / (0.2126 * Part(r) + 0.7152 * Part(g) + 0.0722 * Part(b) + 0.05);
+
+        Assert.True(contrast >= 4.5, $"{contrast:0.0} to 1");
+    }
+
+    [Fact]
+    public void A_banners_picture_and_the_words_on_it_look_the_same_in_every_theme()
+    {
+        var css = Themes.Build([".ovw-time, .stat { color: #F2F3FA; }\n.ovs-star { fill: #fff; }\n"]);
+
+        foreach (var theme in Themes.Names)
+        {
+            Assert.Contains($"[data-theme=\"{theme}\"] .ovw-time {{ color: #F2F3FA; }}", css);
+        }
+        Assert.DoesNotContain("[data-theme=\"light\"] .stat { color: #F2F3FA; }", css);
+        Assert.DoesNotContain("ovs-star", css);
+    }
+
+    [Fact]
     public async Task The_pages_get_themes_css_signed_in_or_not_and_a_304_while_it_hasnt_changed()
     {
         var page = app.RawPage();

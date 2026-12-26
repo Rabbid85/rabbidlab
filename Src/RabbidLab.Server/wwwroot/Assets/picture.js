@@ -1,24 +1,12 @@
-// Your picture (Pictures.cs, /api/me/picture): by your name in the top bar and the account menu, on Settings, Account where you choose it, and kept in this browser for the sign-in page's Welcome back.
+// Your picture (Pictures.cs, /api/me/picture): by your name in the top bar and the account menu and on Settings, Account, where you choose it.
 (() => {
   const R = window.RabbidLab;
   const { $, get, send, toast } = R;
   if (!$('acc-pic-source')) return;
 
-  const LAST = 'rabbidlab.lastperson';
   const SIDE = 256; // a chosen picture is cropped to a square this size
   const MOST = 96 * 1024; // as Pictures.cs allows
-  let me = null; // who is signed in
   let mine = null; // /api/me/picture: source, cloud, own, picture
-
-  // This browser remembers the last person who signed in on it: their name, how they sign in and their picture. The sign-in page reads it there, so the server is never asked for anyone's picture by someone who has not signed in.
-  const remember = () => {
-    if (!me) return;
-    try {
-      localStorage.setItem(LAST, JSON.stringify({ name: $('acc-name').textContent || me.username, user: me.username, source: me.source, picture: mine?.picture || '' }));
-    } catch { /* private browsing: the sign-in page stays plain */ }
-  };
-  // Signing out by hand forgets them here. Being signed out automatically does so in console.js (toSignIn).
-  const forget = () => { try { localStorage.removeItem(LAST); } catch { /* nothing was kept */ } };
 
   const show = () => {
     const picture = mine?.picture || '';
@@ -38,13 +26,12 @@
   const took = (answer) => {
     mine = answer;
     show();
-    remember();
   };
   const read = async () => {
     try {
       took(await get('/api/me/picture'));
     } catch {
-      remember(); // their name is still worth greeting them by
+      // Their initials stay.
     }
   };
   const save = async (body, said) => {
@@ -99,7 +86,6 @@
   });
   // Cancelling the file window leaves the box on My own picture with nothing chosen: put it back.
   $('acc-pic-file').addEventListener('cancel', show);
-  for (const id of ['signout', 'idle-out']) $(id)?.addEventListener('click', forget);
-  // The console says who is signed in just before it writes their name on the page, so this waits a moment for the name.
-  document.addEventListener('rabbidlab:me', (e) => { me = e.detail; setTimeout(read, 0); });
+  // The console says who is signed in just before it writes their initials on the page, so this waits a moment for them.
+  document.addEventListener('rabbidlab:me', () => setTimeout(read, 0));
 })();

@@ -1,5 +1,9 @@
 /* Manual fixes for what the generated themes (Themes.cs, themes.css) get wrong. Loaded after them. */
-[data-theme="light"] { color-scheme: light; }
+[data-theme="light"] { color-scheme: light; --sty-black: #FFFFFF; } /* Black glass (style.js) is white glass here */
+/* Light: Overview's strip is solid, as the picture is dark under it. */
+[data-theme="light"] .ovb-strip { background: #EDEDF4; }
+/* The word beside Links is on the picture: its green, amber and red stay the bright ones. */
+html[data-theme="light"] .ln-line { --ok: #5FD4A0; --amber: #F2BE6B; --red: #FF6B7D; }
 /* Light: the sign-in page's left side a soft grey of its own, so it doesn't melt into the page behind. */
 [data-theme="light"] .side { background: linear-gradient(180deg, #E6E7EE, #DFE0E8); }
 /* Light: a box of choices is a grey box with the chosen one white, so both show on the page and on a card. */

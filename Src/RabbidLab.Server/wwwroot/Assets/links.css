@@ -273,11 +273,11 @@
 .tl-cmds { flex: none; gap: 6px; padding-bottom: 6px; font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
 .tl-cmds .cmd { height: 32px; font-family: inherit; }
 .tl-cmds .cmd-pair { border-radius: 6px; background: var(--ember); }
-.tl-cmds .cmd-pair > .cmd { padding: 0 12px 0 10px; border-radius: 6px 0 0 6px; color: #fff; }
-.tl-cmds .cmd-pair > .cmd svg { color: #fff; }
+.tl-cmds .cmd-pair > .cmd { padding: 0 12px 0 10px; border-radius: 6px 0 0 6px; color: white; } /* on the accent: white by name, which no theme turns */
+.tl-cmds .cmd-pair > .cmd svg { color: white; }
 .tl-cmds .cmd-pair > .cmd-rule { height: 32px; background: rgb(255 255 255 / .28); }
 .tl-cmds .cmd-pair > .cmd-arrow { width: 28px; padding: 0; border-radius: 0 6px 6px 0; }
-.tl-cmds .cmd-pair > .cmd-arrow svg { color: #fff; }
+.tl-cmds .cmd-pair > .cmd-arrow svg { color: white; }
 .tl-cmds .cmd-pair > .cmd:hover:not(:disabled) { background: rgb(0 0 0 / .18); }
 .tl-cmds .tl-plain { padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); color: var(--title); }
 .tl-cmds .tl-plain:hover:not(:disabled) { border-color: var(--accent-line); background: var(--panel); }

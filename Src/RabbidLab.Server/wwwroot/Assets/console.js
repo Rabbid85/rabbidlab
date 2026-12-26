@@ -1,5 +1,9 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.576', [
+    'The sign-in page no longer says Welcome back. It does not keep or show the name, user name or picture of the last person who signed in.',
+    'The Light theme can be read again: the sign-in card, the numbers under the banners, New job, and small colored text. The pictures in the banners look the same in every theme.',
+    'Scripts has three new built-in scripts: Windows debloat: check lists the Windows extras most people never use, Windows debloat: turn off extras turns off the ones you select, and Windows debloat: undo puts them back. There is no new client in this version.']],
   ['1.1.575', [
     'Connection lost is now a countdown: the seconds until the next attempt in large numbers, then how much has loaded once the server answers. After two minutes it also says that the sign-in page opens when the server answers.',
     'The screen shown during an update can now be read in the Light theme. There is no new client in this version.']],
@@ -1870,6 +1874,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.576': ['2026-12-26', 'fix', 'The Light theme can be read again', 'lighttheme.jpg'],
   '1.1.575': ['2026-12-26', 'update', 'A countdown to the next attempt', 'countdown.jpg'],
   '1.1.574': ['2026-12-26', 'fix', 'One row for each computer', 'onerow.jpg'],
   '1.1.573': ['2026-12-25', 'feature', 'Three computers first', 'clientstages.jpg'],
@@ -2533,9 +2538,8 @@ const RELEASE_INFO = {
     return t;
   };
   const idleLeft = () => idleLast() + idleMin * 60000 - Date.now();
-  // Back to the sign-in page, which returns here after and doesn't show who was signed in.
+  // Back to the sign-in page, which returns here after.
   const toSignIn = (idle) => {
-    try { localStorage.removeItem('rabbidlab.lastperson'); } catch { /* nothing was kept */ }
     try { if (location.hash.length > 1) sessionStorage.setItem('rabbidlab.back', location.hash); } catch { /* none */ }
     location.replace(idle ? `/signin.html?idle=${idleMin}` : '/signin.html');
   };
@@ -3810,11 +3814,11 @@ const RELEASE_INFO = {
       if (!el) return;
       const first = (meInfo?.name || meInfo?.username || '').split(' ')[0];
       const last = [...steps].reverse().find((s) => got[s.path]);
-      const hello = first ? `<b>${signing ? 'Welcome' : 'Welcome back'}, ${esc(first)}.</b>` : '';
+      const hello = first ? `<b>Welcome, ${esc(first)}.</b>` : '';
       if (solo) {
         at = 1;
         paint();
-        if (first) say(solo, `${signing ? 'Welcome' : 'Welcome back'}, ${first}.`, true);
+        if (first) say(solo, `Welcome, ${first}.`, true);
         solo = null;
       } else if (playing) el.querySelector('.boot-step').innerHTML = `${hello}${hello && last ? `<span> · ${esc(got[last.path])}</span>` : ''}`;
       const gone = el;

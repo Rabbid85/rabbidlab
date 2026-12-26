@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.576 (2026-12-26)
+
+- The sign-in page no longer says Welcome back. It does not keep or show the name, user name or picture of the last person who signed in.
+- The Light theme can be read again: the sign-in card, the numbers under the banners, New job, and small colored text. The pictures in the banners look the same in every theme.
+- Scripts has three new built-in scripts: Windows debloat: check lists the Windows extras most people never use, Windows debloat: turn off extras turns off the ones you select, and Windows debloat: undo puts them back. There is no new client in this version.
+
 ## 1.1.575 (2026-12-26)
 
 - Connection lost is now a countdown: the seconds until the next attempt in large numbers, then how much has loaded once the server answers. After two minutes it also says that the sign-in page opens when the server answers.
