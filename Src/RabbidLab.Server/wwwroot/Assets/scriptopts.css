@@ -20,7 +20,7 @@
 .so-sv:last-child { border-bottom: 0; }
 .so-sv:hover { background: #1A1D2B; }
 .so-sv:has(input:checked) { background: #1F2233; }
-.so-sv b { padding: 5px 0; color: var(--title); font-weight: 600; line-height: 17px; }
+.so-opts .so-sv b { overflow: visible; padding: 5px 0; white-space: normal; color: var(--title); font-weight: 600; line-height: 17px; }
 .so-sn, .so-run { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .so-sn, .so-run { color: var(--muted); font-size: 12.5px; }
 .so-run.bad { color: var(--amber); }
