@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.575 (2026-12-26)
+
+- Connection lost is now a countdown: the seconds until the next attempt in large numbers, then how much has loaded once the server answers. After two minutes it also says that the sign-in page opens when the server answers.
+- The screen shown during an update can now be read in the Light theme. There is no new client in this version.
+
 ## 1.1.574 (2026-12-26)
 
 - A client that keeps connecting but never checks in is now one row in Devices, one line in the activity log and one alert, however often it tries. It also no longer starts a workflow on every try. There is no new client in this version.

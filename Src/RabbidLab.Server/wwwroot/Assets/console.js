@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.575', [
+    'Connection lost is now a countdown: the seconds until the next attempt in large numbers, then how much has loaded once the server answers. After two minutes it also says that the sign-in page opens when the server answers.',
+    'The screen shown during an update can now be read in the Light theme. There is no new client in this version.']],
   ['1.1.574', [
     'A client that keeps connecting but never checks in is now one row in Devices, one line in the activity log and one alert, however often it tries. It also no longer starts a workflow on every try. There is no new client in this version.']],
   ['1.1.573', [
@@ -1867,6 +1870,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.575': ['2026-12-26', 'update', 'A countdown to the next attempt', 'countdown.jpg'],
   '1.1.574': ['2026-12-26', 'fix', 'One row for each computer', 'onerow.jpg'],
   '1.1.573': ['2026-12-25', 'feature', 'Three computers first', 'clientstages.jpg'],
   '1.1.571': ['2026-12-25', 'update', 'Fewer client updates', 'clientversion.jpg'],
@@ -3694,18 +3698,18 @@ const RELEASE_INFO = {
     + '<g class="flask-pop" fill="#F2BE6B"><circle cx="46" cy="9.5" r="2.2"/><circle cx="21.5" cy="10" r="1.7"/></g></svg>';
 
   // --- Opening screen: plays as the console's first reads return, right after sign-in or an update ---
-  // Each step: a read the console makes at start, its text while running and when done, the words for the result, and the permission it needs.
+  // Each step: a read the console makes at start, its text while running, the words for the result, and the permission it needs.
   const BOOT = [
-    { path: '/api/signin', doing: 'Signing in', done: 'Signed in', said: (j) => j.user?.name || j.user?.username || '' },
-    { path: '/api/links', doing: 'Loading links', done: 'Loaded links', can: 'links.view', said: (j) => `${(j.links || []).length} links` },
-    { path: '/api/sensors', doing: 'Checking sensors', done: 'Checked sensors', can: 'sensors.view', said: (j) => {
+    { path: '/api/signin', doing: 'Signing in', said: (j) => j.user?.name || j.user?.username || '' },
+    { path: '/api/links', doing: 'Loading links', can: 'links.view', said: (j) => `${(j.links || []).length} links` },
+    { path: '/api/sensors', doing: 'Checking sensors', can: 'sensors.view', said: (j) => {
       const all = j.sensors || [];
       const up = all.filter((x) => x.status === 'up').length;
       const down = all.filter((x) => x.status === 'down').length;
       return down ? `${up} up, ${down} down` : `${up} up`;
     } },
-    { path: '/api/clients', doing: 'Loading devices', done: 'Loaded devices', can: 'seats.view', said: (j) => `${(Array.isArray(j) ? j : []).filter((c) => c.approved && c.online).length} online` },
-    { path: '/api/update', doing: 'Checking for updates', done: 'Checked for updates', can: 'updates.install', said: (j) => (j.status === 'available' ? `Version ${j.available} available` : 'Up to date') },
+    { path: '/api/clients', doing: 'Loading devices', can: 'seats.view', said: (j) => `${(Array.isArray(j) ? j : []).filter((c) => c.approved && c.online).length} online` },
+    { path: '/api/update', doing: 'Checking for updates', can: 'updates.install', said: (j) => (j.status === 'available' ? `Version ${j.available} available` : 'Up to date') },
   ];
   // Opening screen settings (Settings > Appearance > Opening screen), per browser. kind: the icon and a line, small window, or full-screen flask. when: after sign-in and updates, or updates only. note: first release note, or just the version.
   const OPENING_DEFAULT = { kind: 'iconline', when: 'both', note: 'note' };
@@ -3955,69 +3959,57 @@ const RELEASE_INFO = {
   })();
   boot.early();
 
-  // Connection lost: a read can't reach the server. One extra read confirms it, then the opening screen's window shows over the blurred page and retries every 5 seconds. After 2 minutes it goes to sign-in as soon as the server answers.
+  // Connection lost: a read can't reach the server. One extra read confirms it, then a full screen counts down to the next attempt, and shows how much has loaded once the server answers.
+  // After 2 minutes it tries half as often, and goes to sign-in as soon as the server answers.
   const LOST_TRY = 5000;
   const LOST_GIVE_UP = 120000;
   let lostEl = null;
   let lostAsking = false;
   const lostHost = () => location.hostname.toUpperCase() || product;
-  const lostSet = (k, s, label, small) => {
-    const r = lostEl?.querySelectorAll('.boot-row')[k];
-    if (!r) return;
-    r.dataset.s = s;
-    r.querySelector('.boot-lbl').textContent = label;
-    r.querySelector('small').textContent = small;
-  };
   const lostShow = () => {
     const steps = BOOT.filter((x) => x.path !== '/api/signin' && (!x.can || can.has(x.can)));
-    lostEl = document.createElement('div');
-    lostEl.className = 'boot win reads lost';
-    lostEl.setAttribute('role', 'status');
-    const rows = [`Connecting to ${lostHost()}`, ...steps.map((s) => s.doing)]
-      .map((t) => `<div class="boot-row" data-s="wait"><span class="boot-ic"><i></i>${svg('check')}</span><span class="boot-lbl">${esc(t)}</span><small></small></div>`).join('');
-    lostEl.innerHTML = `<div class="boot-box"><div class="boot-flask">${FLASK}</div><div class="boot-side"><h1 class="boot-name">${esc(labName)}</h1>`
-      + `<p class="boot-step"><b>Connection lost. Reconnecting…</b></p><div class="boot-rows">${rows}</div></div></div>`;
-    document.body.append(lostEl);
-    const since = Date.now();
-    let tries = 0;
-    const attempt = async () => {
-      if (!lostEl) return;
-      tries++;
-      const late = Date.now() - since >= LOST_GIVE_UP;
-      lostSet(0, 'run', `Connecting to ${lostHost()}`, `Attempt ${tries}`);
-      let r = null;
-      try { r = await plainFetch('/api/signin', { headers: { Accept: 'application/json' } }); } catch { /* still away */ }
-      if (!lostEl) return;
-      if (!r) {
-        if (late) lostEl.querySelector('.boot-step').innerHTML = `<b>Still can't reach ${esc(lostHost())}.</b> <span>The sign-in page opens when it answers.</span>`;
-        lostSet(0, 'bad', `Could not reach ${lostHost()}`, `Attempt ${tries}`);
-        setTimeout(attempt, late ? 2 * LOST_TRY : LOST_TRY);
-        return;
-      }
-      // It answered: after a long wait, or with the session gone meanwhile, the sign-in page.
-      if (late || r.status === 401) { toSignIn(false); return; }
-      lostSet(0, 'ok', `Connected to ${lostHost()}`, '');
-      // The reads land again, one at a time, each with what came back.
-      for (let k = 0; k < steps.length; k++) {
-        lostSet(k + 1, 'run', steps[k].doing, '');
-        let said = '';
-        try {
-          const a = await plainFetch(steps[k].path, { headers: { Accept: 'application/json' } });
-          said = a.ok ? steps[k].said(await a.json()) : '';
-        } catch { /* shown without what came back */ }
-        await new Promise((res) => { setTimeout(res, 250); });
-        lostSet(k + 1, 'ok', steps[k].done, said);
-      }
-      lostEl.querySelector('.boot-step').innerHTML = '<b>Back online.</b>';
-      const gone = lostEl;
-      lostEl = null;
-      setTimeout(() => {
-        gone.classList.add('out');
-        setTimeout(() => gone.remove(), 500);
-        document.dispatchEvent(new Event('rabbidlab:online'));
-      }, 700);
+    const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
+    const el = document.createElement('div');
+    lostEl = el;
+    el.className = 'boot lost';
+    el.setAttribute('role', 'status');
+    el.innerHTML = '<b class="lost-num" aria-hidden="true"></b><h2></h2><p></p>'; // the number isn't read aloud every second
+    // state: wait (seconds left), try, or load (percent)
+    const say = (state, number, title, line) => {
+      el.dataset.state = state;
+      [number, title, line].forEach((text, k) => { if (el.children[k].textContent !== String(text)) el.children[k].textContent = text; });
     };
-    attempt();
+    const load = (k, title, line) => say('load', Math.round((100 * k) / (steps.length + 1)), title, line);
+    const since = Date.now();
+    const run = async () => {
+      for (;;) {
+        const late = Date.now() - since >= LOST_GIVE_UP;
+        say('try', 0, 'Connection lost', `Connecting to ${lostHost()}`);
+        const [r] = await Promise.all([plainFetch('/api/signin', { headers: { Accept: 'application/json' } }).catch(() => null), pause(600)]);
+        // It answered: after a long wait, or with the session gone meanwhile, the sign-in page.
+        if (r && (late || r.status === 401)) { toSignIn(false); return; }
+        if (r) break;
+        // Counted from the clock, so a tab in the background doesn't fall behind.
+        const until = Date.now() + (late ? 2 * LOST_TRY : LOST_TRY);
+        for (let left; (left = Math.ceil((until - Date.now()) / 1000)) > 0;) {
+          say('wait', left, 'Connection lost', `Seconds until the next attempt${late ? '\nThe sign-in page opens when the server answers.' : ''}`);
+          await pause(until - Date.now() - (left - 1) * 1000);
+        }
+      }
+      for (let k = 0; k < steps.length; k++) {
+        load(k + 1, 'Connected', steps[k].doing);
+        await Promise.all([plainFetch(steps[k].path, { headers: { Accept: 'application/json' } }).catch(() => null), pause(250)]);
+      }
+      load(steps.length + 1, 'Back online', '');
+      lostEl = null;
+      await pause(700);
+      el.classList.add('out');
+      document.dispatchEvent(new Event('rabbidlab:online'));
+      await pause(500);
+      el.remove();
+    };
+    run();
+    document.body.append(el);
   };
   lostFail = () => {
     if (lostEl || lostAsking || idleGone || document.body.classList.contains('booting') || !$('upd-installing').hidden) return;

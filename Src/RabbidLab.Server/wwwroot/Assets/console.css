@@ -329,33 +329,15 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 @media (prefers-reduced-motion: reduce) { .boot.win .boot-box { animation-name: boot-fade; } }
 .boot-box { display: grid; justify-items: center; width: min(380px, calc(100vw - 32px)); padding: 30px 36px 26px; border: 1px solid var(--sty-boot-edge, var(--line-strong)); border-radius: 20px;
   background: var(--sty-boot-bg, #11131D); backdrop-filter: var(--sty-boot-blur, none); }
-/* Connection lost (console.js lost) uses the window with rows: flask on the left, name and one line on the right, then a row per read saying what it is doing, then the result. */
-.boot.reads .boot-box { grid-template-columns: 104px minmax(0, 1fr); justify-items: stretch; align-items: start; gap: 22px; width: min(540px, calc(100vw - 32px)); padding: 28px 30px 24px; text-align: left; }
-.boot.reads .boot-flask { align-self: center; }
-.boot.reads .boot-name { margin: 0; }
-.boot.reads .boot-step { margin: 6px 0 0; white-space: nowrap; }
-.boot-rows { display: grid; margin-top: 12px; border-top: 1px solid rgba(255, 255, 255, .07); }
-.boot-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 10px; height: 32px; border-bottom: 1px solid rgba(255, 255, 255, .05); color: #8B90A5; font-size: 13px; transition: color .3s; }
-.boot-row small { color: #858AA2; font-size: 12.5px; opacity: 0; transition: opacity .3s; }
-.boot-row[data-s="run"] { color: #fff; }
-.boot-row[data-s="ok"] { color: #D7DAE8; }
-.boot-row[data-s="ok"] small { opacity: 1; }
-.boot-ic { position: relative; display: grid; place-items: center; width: 18px; height: 18px; }
-.boot-ic i { width: 7px; height: 7px; border-radius: 50%; background: #3A3F58; transition: opacity .2s; }
-.boot-row[data-s="run"] .boot-ic i { background: var(--accent-line); animation: sk-pulse 1s ease-in-out infinite; }
-.boot-ic svg { position: absolute; width: 15px; height: 15px; color: var(--ok); opacity: 0; transform: scale(.4); transition: opacity .25s, transform .3s cubic-bezier(.3, 1.4, .5, 1); }
-.boot-row[data-s="ok"] .boot-ic i { opacity: 0; }
-.boot-row[data-s="ok"] .boot-ic svg { opacity: 1; transform: none; }
-.boot-note { margin: 14px 0 0; color: #9DA2B8; font-size: 12.5px; line-height: 1.5; }
+.boot-note { max-width: 420px; margin: 14px 0 0; color: #9DA2B8; font-size: 12.5px; line-height: 1.5; }
 .boot-note b { color: #fff; font-weight: 650; }
-.boot:not(.reads) .boot-note { max-width: 420px; text-align: center; }
 /* Icon and a line (Settings > Appearance > Opening screen): no window. The lab's icon, a short line under it that fills (--p, set by console.js), and what the console is reading under that.
    A dark clearing behind it, so the background's squares fade out before they reach it, and a soft rise as it appears. Every part has a fixed size, so nothing moves when the words change. */
 .boot-solo { isolation: isolate; display: grid; justify-items: center; animation: boot-rise .6s cubic-bezier(.16, 1, .3, 1) both; }
 .boot-solo::before { content: ""; position: absolute; inset: -110px -100px; z-index: -1; background: radial-gradient(closest-side, var(--night) 55%, transparent); pointer-events: none; }
 @keyframes boot-rise { from { opacity: 0; transform: translateY(6px) scale(.97); } }
 :is(.boot-solo, .update-screen) .mark { width: 64px; height: 64px; border-radius: 16px; object-fit: contain; }
-.boot-line { width: 168px; height: 3px; margin-top: 18px; overflow: hidden; border-radius: 2px; background: rgb(255 255 255 / .09); }
+.boot-line { width: 168px; height: 3px; margin-top: 18px; overflow: hidden; border-radius: 2px; background: rgba(255, 255, 255, .09); }
 .boot-line i { display: block; height: 100%; border-radius: 2px; background: #E8E9F2; transform: scaleX(var(--p, 0)); transform-origin: 0 50%; }
 /* The words cross-fade by colour and top: an opacity fade put them on a layer of their own, which drew a box round them. */
 .boot-words { position: relative; width: 260px; height: 20px; margin: 16px 0 0; }
@@ -368,11 +350,13 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-solo .boot-note { position: absolute; top: 100%; left: 50%; width: min(420px, calc(100vw - 32px)); max-width: none; margin-top: 18px; translate: -50% 0; }
 .boot-solo:has(.boot-note)::before { inset: -110px -190px -160px; }
 @media (prefers-reduced-motion: reduce) { .boot-solo, .boot-words span { animation: none; } }
-/* Connection lost (console.js lost): the same window over the blurred page, first row saying it can't reach the server and is retrying. */
-.boot.lost { background: rgba(8, 9, 14, .55); backdrop-filter: blur(6px); }
-.boot-row[data-s="bad"] { color: #FF8D9B; }
-.boot-row[data-s="bad"] .boot-ic i { background: var(--red); animation: sk-pulse 1s ease-in-out infinite; }
-.boot-row[data-s="bad"] small { opacity: 1; color: #B4B8C8; }
+/* Connection lost (console.js lost), over the blurred page: the seconds until the next attempt, then how much has loaded. Every line has a fixed height, so nothing moves when the words change. */
+.boot.lost { background: rgba(9, 10, 16, .94); backdrop-filter: blur(5px); animation: boot-fade .3s; }
+.boot.lost::before { display: none; }
+.lost-num { height: 96px; color: #fff; font-size: 92px; font-weight: 700; line-height: 96px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.boot.lost[data-state="try"] .lost-num { color: #6D7290; }
+.boot.lost[data-state="load"] .lost-num::after { content: "%"; margin-left: 4px; color: #8B90A5; font-size: 34px; letter-spacing: 0; }
+.boot.lost p { height: 20px; white-space: pre-line; }
 .boot-drop { position: fixed; top: -30px; z-index: 1; width: 11px; height: 11px; border-radius: 24%; animation: boot-drop .75s cubic-bezier(.55, 0, .75, .4) forwards; }
 @keyframes boot-drop { to { transform: translate(var(--dx), var(--dy)) rotate(200deg) scale(.4); opacity: .2; } }
 @media (max-width: 700px) { .boot .flask { width: 88px; height: 88px; } .boot-name { font-size: 26px; } }
@@ -387,12 +371,13 @@ dialog.busy-host { position: fixed; } /* a dialog stays where it is under its co
 /* Update in progress: the opening screen's icon and line in the same place, so the update runs into it when the page reloads. --p is how far it has got. */
 .update-screen { width: min(320px, calc(100vw - 32px)); padding: 0; overflow: visible; border: 0; background: none; text-align: center; }
 .update-screen[open] { display: grid; justify-items: center; }
-.update-screen::backdrop { background: rgb(9 10 16 / .94); backdrop-filter: blur(5px); }
+.update-screen::backdrop { background: rgba(9, 10, 16, .94); backdrop-filter: blur(5px); }
 .update-screen:focus-visible { outline: none; }
 .updlg-icon { display: grid; }
 .update-screen .boot-line i { transition: transform .3s linear; }
-.update-screen h2 { min-height: 22px; margin: 14px 0 0; color: #E8E9F2; font-size: 14px; font-weight: 600; line-height: 22px; }
-.update-screen p { position: absolute; top: 100%; width: 100%; margin: 0; color: #8B90A5; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+:is(.update-screen, .boot.lost) h2 { min-height: 22px; margin: 14px 0 0; color: #E8E9F2; font-size: 14px; font-weight: 600; line-height: 22px; }
+.update-screen p { position: absolute; top: 100%; width: 100%; }
+:is(.update-screen, .boot.lost) p { margin: 0; color: #8B90A5; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
 
 /* Rows, like system settings: what it is on the left, its control on the right. */
 .rows { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
