@@ -205,6 +205,9 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
     public const string BySchedule = "Schedule";
     public const string ByRetry = "Try again";
 
+    /// <summary>A run ended for good, with the name of what ran: done, or failed with no try left.</summary>
+    public event Action<JobRun, string>? Ended;
+
     /// <summary>A failed run is tried again this long after it ended.</summary>
     public static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(5);
 
@@ -726,6 +729,10 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         {
             // Steps that are not a saved job (an Imaging setup): no retries, and the failure sends the alert A job fails.
             log.Record(Scheduler, null, "clients", "job.failed", $"{run.Name} failed", "failed", run.Problem);
+        }
+        if (run.Again is null && (jobs.Find(run.Job)?.Name ?? run.Name) is { } name)
+        {
+            Ended?.Invoke(run, name);
         }
     }
 

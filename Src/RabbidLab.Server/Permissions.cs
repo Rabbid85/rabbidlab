@@ -83,6 +83,8 @@ public static class Permissions
     public const string CloudConnect = "cloud.connect";
     public const string AppsView = "apps.view";
     public const string AppsManage = "apps.manage";
+    public const string BotsView = "bots.view";
+    public const string BotsManage = "bots.manage";
     public const string JobsView = "jobs.view";
     public const string JobsManage = "jobs.manage";
 
@@ -203,6 +205,11 @@ public static class Permissions
         [
             new(AppsView, "View connected apps", "The apps Rabbid Lab is connected to, their accounts, groups and roles, and the access rules."),
             new(AppsManage, "Manage connected apps", "Connect and remove apps, match accounts, change access rules and apply their changes. This permission can give anyone a group or role in a connected app."),
+        ]),
+        new("bots", "Bots", "message",
+        [
+            new(BotsView, "View bots", "The Discord bots, the servers they work in, their members and channels, and what each bot did."),
+            new(BotsManage, "Manage bots", "Add and remove bots, change what they do, write posts as a bot, and kick, time out or ban members.", [BotsView]),
         ]),
         new("jobs", "Jobs", "history",
         [

@@ -109,6 +109,8 @@ builder.Services.AddSingleton(_ => new CloudHttp());
 builder.Services.AddSingleton<MicrosoftCloud>();
 // Connected apps: their connectors, the access rules and the sync (ConnectedApps.cs).
 builder.Services.AddConnectedApps();
+// Bots: Discord bots that post, answer commands and look after members (Bots.cs).
+builder.Services.AddBots();
 builder.Services.AddSingleton<Inventories>();
 builder.Services.AddSingleton<IWakeSender, WakeSender>();
 builder.Services.AddSingleton<Waker>();
@@ -360,6 +362,7 @@ app.MapChangesApi();
 app.MapLinksApi();
 app.MapCloudApi();
 app.MapConnectedAppsApi();
+app.MapBotsApi();
 app.MapSensorsApi();
 app.MapDevToolsApi();
 app.MapBrandApi();

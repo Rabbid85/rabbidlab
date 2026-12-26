@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.565 (2026-12-25)
+
+- New Bots page under Apps: run your own Discord bots on this server. Paste a bot token and pick a channel for each thing it posts: jobs and workflows that complete or fail, alerts, and new computers waiting for approval.
+- Each bot has its own page to start, stop and restart it, post the rules, set a honeypot channel, write posts, turn commands on or off, and manage members and channels. Slack and Teams are not included yet.
+
 ## 1.1.564 (2026-12-23)
 
 - New Images on Imaging: capture Windows from a reference computer, with the software you put on it, and keep it as an image. Sysprep resets the reference computer, so use a virtual machine and take a checkpoint first.

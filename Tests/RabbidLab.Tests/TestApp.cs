@@ -75,6 +75,9 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
 
     public FakeNetProbe Net { get; } = new();
 
+    /// <summary>Stands in for Discord, so no test signs a real bot in.</summary>
+    public FakeBotPlatform BotPlatform { get; } = new();
+
     /// <summary>Stands in for the Windows ADK, so no test makes real boot media.</summary>
     public FakeBootTools Boot => field ??= new(data);
 
@@ -147,6 +150,8 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
             services.AddSingleton<INetProbe>(Net);
             services.RemoveAll<IBootTools>();
             services.AddSingleton<IBootTools>(Boot);
+            services.RemoveAll<IBotPlatform>();
+            services.AddSingleton<IBotPlatform>(BotPlatform);
             services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter>(new FromFilter(() => From));
             // Nor Microsoft: the cloud pages talk to a pretend tenant.
             services.RemoveAll<CloudHttp>();

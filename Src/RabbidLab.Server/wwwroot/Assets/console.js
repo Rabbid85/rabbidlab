@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.565', [
+    'New Bots page under Apps: run your own Discord bots on this server. Paste a bot token and pick a channel for each thing it posts: jobs and workflows that complete or fail, alerts, and new computers waiting for approval.',
+    'Each bot has its own page to start, stop and restart it, post the rules, set a honeypot channel, write posts, turn commands on or off, and manage members and channels. Slack and Teams are not included yet.']],
   ['1.1.564', [
     'New Images on Imaging: capture Windows from a reference computer, with the software you put on it, and keep it as an image. Sysprep resets the reference computer, so use a virtual machine and take a checkpoint first.',
     'The image is saved on this server or on a share you pick, and its progress shows in the list. Installing an image on a new computer comes next. Boot media made before this version is made again the first time you use it.']],
@@ -1840,6 +1843,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.565': ['2026-12-25', 'feature', 'Discord bots', 'bots.jpg'],
   '1.1.564': ['2026-12-23', 'feature', 'Capture an image of Windows', 'images.jpg'],
   '1.1.563': ['2026-12-23', 'update', 'Boot media for old and new computers', 'bootcerts.jpg'],
   '1.1.562': ['2026-12-23', 'feature', 'Boot media for new computers', 'bootmedia.jpg'],
@@ -2573,7 +2577,7 @@ const RELEASE_INFO = {
   const has = (p) => can.has(p);
   const PAGES = { overview: 'overview.view', links: 'links.view', sensors: 'sensors.view', seats: 'seats.view sessions.view', ad: 'ad.view ad.connect',
     org: 'ad.view', attrs: 'ad.view', sync: 'ad.view', report: 'activity.view', alerts: 'sensors.alerts', network: 'network.view', workflows: 'ad.view seats.workflows', lifecycle: 'ad.view', jobs: 'jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows',
-    scripts: 'seats.scripts.run seats.scripts.edit seats.workflows', apps: 'apps.view',
+    scripts: 'seats.scripts.run seats.scripts.edit seats.workflows', apps: 'apps.view', bots: 'bots.view',
     entra: 'cloud.view cloud.connect', exchange: 'cloud.view cloud.connect', m365: 'cloud.view cloud.connect', azure: 'cloud.view cloud.connect' };
   // Settings' pages and what each needs; About is for everyone, Developer for Rabbid Lab Dev only.
   const SUBS = { account: '', appearance: '', banner: '', keys: '', viewas: 'access.view', address: '', updates: 'updates.install', people: 'access.view', signin: 'access.roles access.unlock', activity: 'activity.view', reports: 'activity.view', alerts: 'sensors.alerts', notifications: 'sensors.alerts', history: 'sensors.alerts',

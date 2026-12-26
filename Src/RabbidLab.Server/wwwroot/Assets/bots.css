@@ -1,0 +1,66 @@
+/* Bots (bots.js): the list, a bot's own page with its features down the left, the preview of a post, and New bot. */
+.bt-pic { background: #5865F2; color: #fff; }
+.bt-pic svg { width: 16px; height: 16px; }
+#bt-one .bt-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 40px var(--side) 0; }
+#bt-one .small svg { width: 14px; height: 14px; }
+.bt-title { display: grid; justify-items: start; gap: 6px; min-width: 0; }
+.bt-h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.bt-h1 h1 { margin: 0; color: var(--title); font-size: 26px; line-height: 32px; }
+.bt-h1 > span:last-child { color: var(--muted); font-size: 13px; }
+.bt-body { display: grid; gap: 14px; min-width: 0; }
+.bt-sh { display: flex; align-items: center; gap: 16px; min-height: 44px; }
+.bt-sh > div { flex: 1; min-width: 0; }
+.bt-sh h2 { margin: 0; color: var(--title); font-size: 18px; line-height: 24px; }
+.bt-sh p { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 18px; }
+.bt-off { display: grid; place-items: center; min-height: 160px; margin: 0; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 13.5px; }
+.bt-body .ds-sec { padding: 12px 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.bt-body .ds-row + .ds-row { border-top: 1px solid var(--line); }
+.bt-body .ds-r select { width: 220px; }
+.bt-nr { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; border-top: 1px solid var(--line); }
+.bt-nr > span { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13.5px; }
+.bt-nr > span svg { width: 16px; height: 16px; }
+.bt-nr > span b { font-weight: 500; }
+.bt-nr.on > span b { color: var(--title); }
+.bt-nr select { width: 220px; }
+.bt-g { margin: 16px 0 6px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.bt-g:first-child { margin-top: 0; }
+.bt-say { margin: 0; color: var(--muted); font-size: 13px; line-height: 19px; }
+.bt-foot { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Writing: the form, and beside it the post as Discord shows it. */
+.bt-edit.jb-edit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); align-items: start; gap: 14px; max-width: none; margin: 0; padding: 0; }
+.bt-f { display: grid; justify-items: start; gap: 6px; margin: 0; }
+.bt-f > span { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.bt-f > :is(input, textarea) { width: 100%; }
+.bt-f > select { min-width: 260px; }
+.bt-f > small, .bt-tick small { color: var(--muted); font-size: 12.5px; line-height: 17px; }
+.bt-tick { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 10px; margin: 0; cursor: pointer; }
+.bt-tick input { margin-top: 2px; }
+.bt-tick span { display: grid; gap: 1px; }
+.bt-tick b { color: var(--title); font-size: 13.5px; font-weight: 600; }
+.bt-msg { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; padding: 14px 12px; border-radius: 6px; background: #1a1a1e; color: #dfe0e2; font-size: 13px; line-height: 18px; }
+.bt-av { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #6d3bd6; color: #fff; font-weight: 600; }
+.bt-by { display: flex; align-items: center; gap: 6px; margin: 0; }
+.bt-by b, .bt-embed h4, .bt-embed p b { color: #f3f3f4; font-weight: 600; }
+.bt-by i { padding: 0 4px; border-radius: 3px; background: #5865F2; color: #fff; font-size: 10px; font-style: normal; font-weight: 600; line-height: 15px; }
+.bt-embed { display: grid; gap: 8px; margin-top: 4px; padding: 9px 12px 11px; border: 1px solid #2e2e34; border-left: 4px solid #9B59FF; border-radius: 4px; background: #242429; }
+.bt-embed h4 { margin: 0; font-size: 14px; }
+.bt-embed p { margin: 0; overflow-wrap: anywhere; }
+.bt-agree { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 7px; background: #00863a; color: #fff; font-weight: 500; }
+.bt-text { margin: 0; color: var(--text); font-size: 13px; line-height: 19px; overflow-wrap: anywhere; }
+
+/* New bot */
+#bt-make { width: 100%; max-width: 860px; }
+#bt-new-tell { margin-top: 14px; }
+#bt-make .pw-wrap { width: 100%; max-width: 480px; }
+#bt-act-dialog .form > div { display: grid; justify-items: start; gap: 6px; }
+#bt-act-dialog .form > div[hidden] { display: none; }
+.bt-found { display: flex; align-items: center; gap: 12px; }
+.bt-found > div { display: grid; gap: 1px; }
+.bt-found b { color: var(--title); font-size: 14px; font-weight: 600; }
+.bt-found small { color: var(--muted); font-size: 12.5px; }
+.bt-found .grow { flex: 1; }
+#bt-make .small svg { width: 14px; height: 14px; }
+@media (max-width: 1200px) { .bt-edit.jb-edit { grid-template-columns: minmax(0, 1fr); } }
+.bt-acts { display: flex; gap: 8px; }
+.bt-acts .small { display: inline-flex; align-items: center; gap: 6px; }

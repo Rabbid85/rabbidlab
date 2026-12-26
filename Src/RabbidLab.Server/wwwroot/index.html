@@ -41,6 +41,7 @@
 <link rel="stylesheet" href="Assets/imaging.css">
 <link rel="stylesheet" href="Assets/automation.css">
 <link rel="stylesheet" href="Assets/apps.css">
+<link rel="stylesheet" href="Assets/bots.css">
 <link rel="stylesheet" href="Assets/alerts-page.css">
 <link rel="stylesheet" href="Assets/network.css">
 <link rel="stylesheet" href="Assets/netjob.css">
@@ -91,6 +92,7 @@
 <script src="Assets/jobs.js" defer></script>
 <script src="Assets/automation.js" defer></script>
 <script src="Assets/apps.js" defer></script>
+<script src="Assets/bots.js" defer></script>
 <script src="Assets/alerts-page.js" defer></script>
 <script src="Assets/alerts.js" defer></script>
 <script src="Assets/alarm.js" defer></script>
@@ -340,8 +342,9 @@
   <a href="#exchange" data-page="exchange" title="Exchange" data-can="cloud.view cloud.connect"><svg><use href="#i-mail"/></svg><span>Exchange</span></a>
   <a href="#m365" data-page="m365" title="Microsoft 365" data-can="cloud.view cloud.connect"><svg><use href="#i-license"/></svg><span>Microsoft 365</span></a>
   <a href="#azure" data-page="azure" title="Azure" data-can="cloud.view cloud.connect"><svg><use href="#i-cloud"/></svg><span>Azure</span></a>
-  <p class="rail-label" data-can="apps.view">Apps</p>
+  <p class="rail-label" data-can="apps.view bots.view">Apps</p>
   <a href="#apps" data-page="apps" title="Connected apps" data-can="apps.view"><svg><use href="#i-plug"/></svg><span>Connected apps</span><small id="rail-apps"></small></a>
+  <a href="#bots" data-page="bots" title="Bots" data-can="bots.view"><svg><use href="#i-message"/></svg><span>Bots</span><small id="rail-bots"></small></a>
   <p class="rail-label" data-can="sensors.alerts">Alerts</p>
   <a href="#alerts" data-page="alerts" id="rail-alerts" title="Alerts" data-can="sensors.alerts"><svg><use href="#i-bell"/></svg><span>Alerts</span><small id="rail-alerts-n"></small></a>
   <p class="rail-label" data-can="ad.view jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows">Automation</p>
@@ -1721,6 +1724,40 @@
     </div>
   </section>
 
+  <!-- Bots: Discord bots that run on this server (bots.js, Bots.cs). #bots is the list, #bots/new adds one, #bots/<id> is a bot's own page. -->
+  <section class="page home bots-page" id="page-bots" data-page="bots" data-title="Bots" hidden>
+    <div id="bt-list-view">
+      <header class="hero" id="bt-hero">
+        <h1 class="hero-title">Bots</h1>
+        <p class="hero-lead"><b id="bt-state"></b> <span>Discord bots that post, answer commands and look after members. They run on this server.</span></p>
+        <div class="hero-row">
+        <div class="hero-stats">
+          <div><b id="bt-n-all"><i class="sk sk-num"></i></b><span>Bots</span></div>
+          <div><b id="bt-n-on"><i class="sk sk-num"></i></b><span>Online</span></div>
+          <div><b id="bt-n-bad"><i class="sk sk-num"></i></b><span>Need attention</span></div>
+        </div>
+        </div>
+      </header>
+      <div class="pf-page-body">
+        <div id="bt-fbar"></div>
+        <div class="gcard">
+          <div class="gbar">
+            <button type="button" class="small" id="bt-act" aria-haspopup="menu" disabled data-tip="Select rows first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+            <div id="bt-tools"></div><span id="bt-rows"></span><span class="grow"></span>
+            <button type="button" class="small primary" id="bt-new" hidden><svg><use href="#i-plus"/></svg>New bot</button>
+          </div>
+          <div class="table adt drows" id="bt-table" data-skel="rows:4"></div>
+        </div>
+        <p class="hint problem" id="bt-problem" hidden></p>
+      </div>
+    </div>
+    <div class="dir-top" id="bt-one" hidden>
+      <header class="bt-head"><div class="bt-title" id="bt-title"></div><div class="bt-acts"><button type="button" class="small" id="bt-restart" hidden><svg><use href="#i-restart"/></svg>Restart</button><button type="button" class="small" id="bt-power" hidden></button></div></header>
+      <div class="dir-area"><nav class="dnav lists" id="bt-nav" aria-label="Bot"></nav><div class="dmain"><div class="bt-body" id="bt-body"></div></div></div>
+    </div>
+    <div class="jb-edit" id="bt-make" hidden></div>
+  </section>
+
   <!-- Attribute browser: the directory as a tree, and every attribute of whatever's picked (directory.js). -->
   <section class="page home dir-top people-page attrs-page" id="page-attrs" data-page="attrs" data-title="Attribute browser" data-lead="Every OU, container and object in the domain, with all of its attributes." hidden>
   <div class="dir-area">
@@ -2136,6 +2173,30 @@
   <div class="pf-body" id="pf-run-body"></div>
   <p class="hint problem" id="pf-run-problem" hidden></p>
   <div class="dialog-foot"><button type="button" id="pf-run-cancel">Cancel</button><button type="button" class="primary" id="pf-run-go">Run</button></div>
+</dialog>
+<!-- Bots: kick, time out or ban a member, a new channel, and a new token (bots.js). -->
+<dialog class="dialog" id="bt-act-dialog" aria-labelledby="bt-act-title">
+  <h2 id="bt-act-title"></h2>
+  <p class="dialog-lead" id="bt-act-lead"></p>
+  <div class="form">
+    <div id="bt-act-time"><label for="bt-act-minutes">For</label><select id="bt-act-minutes"><option value="5">5 minutes</option><option value="60" selected>1 hour</option><option value="1440">1 day</option><option value="10080">1 week</option></select></div>
+    <div id="bt-act-clean"><label for="bt-act-hours">Delete their messages</label><select id="bt-act-hours"><option value="0">None</option><option value="1">Last hour</option><option value="24">Last 24 hours</option><option value="168">Last 7 days</option></select></div>
+    <label for="bt-act-reason">Reason (optional)</label><input id="bt-act-reason" maxlength="400" autocomplete="off">
+  </div>
+  <p class="hint problem" id="bt-act-problem" role="alert" hidden></p>
+  <div class="dialog-foot"><button type="button" id="bt-act-cancel">Cancel</button><button type="button" class="primary" id="bt-act-go"></button></div>
+</dialog>
+<dialog class="dialog" id="bt-ch-dialog" aria-labelledby="bt-ch-title">
+  <h2 id="bt-ch-title">New channel</h2>
+  <div class="form"><label for="bt-ch-name">Name</label><input id="bt-ch-name" maxlength="100" autocomplete="off"></div>
+  <p class="hint problem" id="bt-ch-problem" role="alert" hidden></p>
+  <div class="dialog-foot"><button type="button" id="bt-ch-cancel">Cancel</button><button type="button" class="primary" id="bt-ch-go">Create</button></div>
+</dialog>
+<dialog class="dialog" id="bt-tok-dialog" aria-labelledby="bt-tok-title">
+  <h2 id="bt-tok-title">Replace the bot token</h2>
+  <div class="form"><label for="bt-tok-new">New token</label><input id="bt-tok-new" type="password" autocomplete="off" spellcheck="false"></div>
+  <p class="hint problem" id="bt-tok-problem" role="alert" hidden></p>
+  <div class="dialog-foot"><button type="button" id="bt-tok-cancel">Cancel</button><button type="button" class="primary" id="bt-tok-go">Replace</button></div>
 </dialog>
 <!-- Connected apps: connect an app or change its connection, give access with a rule, and review pending changes (apps.js). -->
 <dialog class="dialog ap-dialog" id="ap-connect" aria-labelledby="ap-connect-title">

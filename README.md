@@ -61,6 +61,8 @@ Imaging can make a USB drive, an ISO file or a boot image that starts a new comp
 
 Under **Images**, Imaging captures Windows from a reference computer: a job runs Sysprep on it, it restarts once into Windows PE, and its drive is saved as a WIM file on the server or a share. Sysprep resets that computer, so use a virtual machine. Images cannot be installed on a computer from Rabbid Lab yet.
 
+Bots, under Apps, runs your own Discord bots on the server. A bot posts in the channels you pick when a job, workflow or alert changes, keeps the rules post, bans whoever posts in a honeypot channel, writes posts, and answers /ban, /unban, /kick, /timeout and /clear. Its token is stored encrypted.
+
 ## Privacy
 
 Rabbid Lab doesn't send data anywhere you haven't told it to. The one exception is the update check: it asks [GitHub](https://github.com/Rabbid85/rabbidlab/releases) for the latest release when it starts, every 12 hours, when you click **Check for updates**, and every 5 minutes while the sign-in page is open. Setup checks once when it opens. Nothing about you or your network is sent, only what any web request includes: your IP address and a `RabbidLab/<version>` user agent.

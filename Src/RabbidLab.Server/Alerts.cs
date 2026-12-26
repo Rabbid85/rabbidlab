@@ -95,6 +95,9 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
+    /// <summary>An alert went out, whatever its notifications answered.</summary>
+    public event Action<string, MailNote>? Sent;
+
     // What each rule starts as.
     private static AlertSetting Start(string key) => key switch
     {
@@ -528,6 +531,7 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
         }
         Write(new AlertEntry(Now, key, note.Card?.Title ?? note.Subject, [.. to.Distinct().Select(channels.Name)],
             failed.Count == 0 ? "sent" : went.Count == 0 ? "failed" : "partial", failed.Count == 0 ? null : string.Join(" · ", failed)));
+        Sent?.Invoke(key, note);
         return (went, failed);
     }
 
