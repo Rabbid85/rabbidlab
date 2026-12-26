@@ -238,7 +238,6 @@ internal sealed class Logbook
                 }
                 j.State = now;
             }
-            s.LastOk = j.Ok.Count > 0 ? Epoch.AddMinutes(j.Ok[j.Ok.Count - 1]) : null;
             s.WaitingSince = now == Status.Waiting ? j.WaitingSince : null;
             s.Lab = j.Lab;
             s.Help = j.Help;

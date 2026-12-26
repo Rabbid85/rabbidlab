@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.579 (2026-12-26)
+
+- The client window has a larger ring. The connection and the time until the next check-in are inside it, and the two cards fill the window.
+- Click a value in the client window to copy it, such as the IP address or the serial number.
+- How to reach IT, from Help requests in Settings, still shows under the buttons if you filled it in.
+- This version has a new client. It goes to three workstations first, then to the rest.
+
 ## 1.1.578 (2026-12-26)
 
 - Cancel and Move in Change group work again. Neither has done anything since 1.1.539, when groups for computers were added.

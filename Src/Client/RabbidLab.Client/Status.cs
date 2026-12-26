@@ -46,8 +46,7 @@ internal sealed class Status
     [DataMember(Name = "removalUntil")] public DateTime? RemovalUntil { get; set; }
     [DataMember(Name = "unlocked")] public string? Unlocked { get; set; }
 
-    // For the window (from Logbook.Fill): last check-in, join request, the lab's look, Ask IT for help, hardware, next round. Never what the client did.
-    [DataMember(Name = "lastOk")] public DateTime? LastOk { get; set; }
+    // For the window (from Logbook.Fill): join request, the lab's look, Ask IT for help, hardware, next round. Never what the client did.
     [DataMember(Name = "waitingSince")] public DateTime? WaitingSince { get; set; }
     [DataMember(Name = "lab")] public LabLook? Lab { get; set; }
     [DataMember(Name = "help")] public HelpLook? Help { get; set; }

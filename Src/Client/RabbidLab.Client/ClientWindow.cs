@@ -18,6 +18,7 @@ namespace RabbidLab.Client;
 internal sealed class ClientWindow : Form
 {
     private const float W = 880, H = 600, Aside = 300;
+    private const float Dial = 236, From = 64, Foot = 552; // the ring's size, and the lines it sits between
     private readonly Action<string, string> toast;
     private readonly System.Windows.Forms.Timer tick = new() { Interval = 50 };
     private readonly ToolTip tip = new() { InitialDelay = 400 };
@@ -32,10 +33,12 @@ internal sealed class ClientWindow : Form
     private AskWindow? asked; // Ask IT for help, while it's open
     private DateTime? doneAt; // the ring's finish when a check-in just came
     private RectangleF ring;
-    private Font? fBrand, fTitle, fSub, fBtn, fSmall, fName, fMeta, fH3, fRow, fRing;
+    private Font? fBrand, fSub, fBtn, fSmall, fName, fMeta, fH3, fRow, fRing;
     private string? ip;
     private (string? Maker, string? Model, string? Serial)? read; // read from Windows when the inventory hasn't said yet
     private string? domain; // the domain it is joined to, read from Windows once; empty while that's being read
+    private (string Text, float K, float W, float H) fitted = ("", 0, 0, 0); // the line under the ring, measured (Fitted)
+    private string? copied; // the row whose value was just copied
     private Point? corner; // where to open, once it has its size for that screen (Restore)
 
     public ClientWindow(Action<string, string> toast)
@@ -56,6 +59,8 @@ internal sealed class ClientWindow : Form
             {
                 Invalidate(Rectangle.Inflate(Rectangle.Round(busy), 2, 2));
             }
+            // The arc moves about two pixels a second. Only what pulses or fades needs 20 frames.
+            tick.Interval = s.State == Status.Waiting || asking || doneAt is not null || !busy.IsEmpty ? 50 : 250;
         };
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += Themed;
     }
@@ -111,12 +116,12 @@ internal sealed class ClientWindow : Form
         }
         Font F(string face, float px) => new(face, px * k, FontStyle.Regular, GraphicsUnit.Pixel);
         const string semi = "Segoe UI Semibold", plain = "Segoe UI";
-        foreach (var f in new[] { fBrand, fTitle, fSub, fBtn, fSmall, fName, fMeta, fH3, fRow, fRing })
+        foreach (var f in new[] { fBrand, fSub, fBtn, fSmall, fName, fMeta, fH3, fRow, fRing })
         {
             f?.Dispose();
         }
-        (fBrand, fTitle, fSub, fBtn, fSmall) = (F(semi, 15), F(semi, 21), F(plain, 13), F(semi, 13), F(plain, 12));
-        (fName, fMeta, fH3, fRow, fRing) = (F(semi, 18), F(plain, 12.5f), F(semi, 13), F(plain, 13), F(semi, 29));
+        (fBrand, fSub, fBtn, fSmall) = (F(semi, 15), F(plain, 13), F(semi, 13), F(plain, 12));
+        (fName, fMeta, fH3, fRow, fRing) = (F(semi, 18), F(plain, 12.5f), F(semi, 13), F(plain, 13), F(semi, 52));
         Invalidate();
     }
 
@@ -165,6 +170,7 @@ internal sealed class ClientWindow : Form
         if (now.CheckedIn != s.CheckedIn && s.CheckedIn is not null && now.State == Status.Connected)
         {
             doneAt = DateTime.UtcNow;
+            tick.Interval = 50;
         }
         s = now;
         ink = Ink.Now(s.Lab?.Accent);
@@ -227,25 +233,26 @@ internal sealed class ClientWindow : Form
             : "No answer from the server.";
     }
 
-    private string[] Lead()
+    // The line under the ring. The last check-in is on the Client card.
+    private string Lead()
     {
         string At(DateTime? utc) => utc is { } t ? t.ToLocalTime().ToString("h:mm tt", CultureInfo.CurrentCulture) : "";
         // Its network is blocked: that, whatever else is so, and the ways back are the buttons.
         if (s.Blocked)
         {
-            return new[] { s.AdminUnblock ? BlockedWindow.Gone : BlockedWindow.Says };
+            return s.AdminUnblock ? BlockedWindow.Gone : BlockedWindow.Says;
         }
         return s.State switch
         {
-            Status.Connected => new[] { $"Checked in at {At(s.CheckedIn)}.", "The ring counts down to the next." },
-            Status.Waiting => new[] { $"{Lab} has this computer's request.", "An admin needs to approve it." },
-            Status.Unreachable => new[] { Why(), s.LastOk is { } l ? $"Last check-in at {At(l)}. The ring counts down to the next try." : "The ring counts down to the next try." },
-            Status.NoServer => new[] { "Connect to a server here. Or uninstall this client and install the one from the server's console, which already knows its server." },
-            Status.Refused => new[] { "It tries again in a few minutes." },
-            Status.Removed => new[] { "It was taken out of Devices. It reconnects by itself." },
-            Status.Rejected => new[] { $"{Lab} did not let this computer in.", "An admin can allow it again in Devices. It asks once a day." },
-            Status.IdentityUnreadable => new[] { "Reinstall the client, or contact your IT team." },
-            _ => new[] { "Waiting for the Rabbid Lab Client service to start." },
+            Status.Connected => $"Checked in at {At(s.CheckedIn)}",
+            Status.Waiting => "An admin needs to approve this computer.",
+            Status.Unreachable => Why(),
+            Status.NoServer => "Connect to a server here. Or uninstall this client and install the one from the server's console, which already knows its server.",
+            Status.Refused => "It tries again in a few minutes.",
+            Status.Removed => "It was taken out of Devices. It reconnects by itself.",
+            Status.Rejected => $"{Lab} did not let this computer in. An admin can allow it again in Devices. It asks once a day.",
+            Status.IdentityUnreadable => "Reinstall the client, or contact your IT team.",
+            _ => "Waiting for the Rabbid Lab Client service to start.",
         };
     }
 
@@ -334,44 +341,38 @@ internal sealed class ClientWindow : Form
     private void PaintAside(Graphics g)
     {
         // The lab: its mark and its name (two lines at most).
-        Glyphs.Mark(g, R(24, 22, 28, 28), ink.AccentSoft);
+        Glyphs.Mark(g, R(24, 29, 28, 28), ink.AccentSoft);
         var nameH = Math.Min(Measure(g, Lab, fBrand, 214, wrap: true), 40);
-        Say(g, Lab, fBrand, ink.Head, R(62, 36 - nameH / 2, 214, nameH + 2), TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+        Say(g, Lab, fBrand, ink.Head, R(62, 43 - nameH / 2, 214, nameH + 2), TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
 
         // At the foot, Uninstall; the version is on the Client card.
-        var un = R(18, 556, 104, 30);
+        var un = R(17, Foot, 90, 30);
+        var unInk = hover == "uninstall" ? ink.Head : ink.Soft;
         if (hover == "uninstall")
         {
             using var p = Ink.Round(un, 6 * k);
             using var b = new SolidBrush(ink.Btn);
             g.FillPath(b, p);
         }
-        Glyphs.Draw(g, Removal.Allowed ? "trash" : "lock", R(25, 564, 14, 14), hover == "uninstall" ? ink.Head : ink.Soft, 2f);
-        Say(g, "Uninstall", fBtn, hover == "uninstall" ? ink.Head : ink.Soft, R(47, 556, 80, 30), TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+        Glyphs.Draw(g, Removal.Allowed ? "trash" : "lock", R(24, Foot + 8.5f, 13, 13), unInk, 2f);
+        Say(g, "Uninstall", fMeta, unInk, R(44, Foot, 80, 30), TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
         Hit(un, "uninstall", Uninstall);
 
-        // Ring, state and what to do, centred between the lab and the footer. Under the buttons: how to reach IT, when Ask IT for help is on.
-        var lead = Lead();
-        var leadH = lead.Sum(l => Measure(g, l, fSub, 240, wrap: true));
+        // The ring keeps its place in every state: what is under it grows downwards, and the ring moves up only when that would not fit.
+        var says = Lead();
+        var (leadW, leadH) = Fitted(g, says);
         var buttons = Buttons();
-        // The lab's own line, or ours: a request can be sent from here only while connected.
-        var reach = s.Help is { On: true } && s.State is not (Status.NoServer or Status.Removed)
-            ? (s.Help.Text is { Length: > 0 } said ? said : s.State == Status.Connected ? "Ask your IT team, or send them a request from here." : "Contact your IT team.") : null;
-        var reachH = reach is null ? 0 : Math.Min(Measure(g, reach, fSmall, 252, wrap: true), 72);
-        var total = 112 + 18 + 28 + 6 + leadH + (buttons.Count > 0 ? 22 + buttons.Count * 38 + (buttons.Count - 1) * 8 : 0) + (reach is null ? 0 : 12 + reachH);
-        var top = 62 + (540 - 62 - total) / 2;
-        ring = R(94, top, 112, 112);
+        // The lab's own line under the buttons (Settings > Help requests).
+        var reach = s.Help is { On: true, Text: { Length: > 0 } said } && s.State is not (Status.NoServer or Status.Removed) ? said : null;
+        var reachH = reach is null ? 0 : Math.Min(Measure(g, reach, fSmall, 252, wrap: true), 72) + 12;
+        var under = 18 + Math.Max(36, leadH) + 14 + Math.Max(0, buttons.Count * 46 - 8);
+        var home = From + (Foot - From - (Dial + 18 + 36 + 14 + 84 + reachH)) / 2;
+        var top = Math.Max(From, Math.Min(home, Foot - 4 - Dial - under - reachH));
+        ring = R((Aside - Dial) / 2, top, Dial, Dial);
         PaintRing(g, ring);
-        var y = top + 112 + 18;
-        Say(g, Title, fTitle, ink.Head, R(20, y, 260, 28), TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-        y += 34;
-        foreach (var l in lead)
-        {
-            var h = Measure(g, l, fSub, 240, wrap: true);
-            Say(g, l, fSub, ink.Soft, R(30, y, 240, h + 2), TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak);
-            y += h;
-        }
-        y += 22;
+        var y = top + Dial + 18;
+        Say(g, says, fSub, ink.Soft, R((Aside - leadW) / 2, y, leadW, leadH + 2), TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak);
+        y += Math.Max(36, leadH) + 14;
         foreach (var (label, id, click, primary) in buttons)
         {
             var at = R(24, y, 252, 38);
@@ -392,12 +393,26 @@ internal sealed class ClientWindow : Form
             }
             y += 46;
         }
-        if (reach is not null)
+        if (reach is not null && Foot - 4 - (y + 4) is var room and >= 16)
         {
-            // 12 under the last button, or under the lead where there is no button.
-            var under = buttons.Count > 0 ? y - 8 : y - 22;
-            Say(g, reach, fSmall, ink.Muted, R(24, under + 12, 252, reachH + 2), TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+            Say(g, reach, fSmall, ink.Muted, R(24, y + 4, 252, Math.Min(reachH - 12, room) + 2), TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
         }
+    }
+
+    // The narrowest box that keeps the text's number of lines, so no line ends on a single word. Measured again only when the words or the scale change.
+    private (float W, float H) Fitted(Graphics g, string text)
+    {
+        if (fitted.Text != text || fitted.K != k)
+        {
+            var h = Measure(g, text, fSub, 252, wrap: true);
+            var w = 252f;
+            while (w > 120 && Measure(g, text, fSub, w - 6, wrap: true) <= h)
+            {
+                w -= 6;
+            }
+            fitted = (text, k, w, h);
+        }
+        return (fitted.W, fitted.H);
     }
 
     private List<(string Label, string Id, Action Click, bool Primary)> Buttons()
@@ -441,30 +456,38 @@ internal sealed class ClientWindow : Form
         return list;
     }
 
+    // The state, and the time to the next check-in, inside the ring.
     private void PaintRing(Graphics g, RectangleF box)
     {
-        var u = box.Width / 120f;
-        var c = new RectangleF(box.X + 10 * u, box.Y + 10 * u, 100 * u, 100 * u);
+        const TextFormatFlags centred = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine;
+        var c = RectangleF.Inflate(box, -4 * k, -4 * k);
+        var (cx, cy) = (box.X + box.Width / 2, box.Y + box.Height / 2);
         var now = DateTime.UtcNow;
+        void Name(float y) => Say(g, Title, fBrand, ink.Head, new RectangleF(box.X + 14 * k, cy + y * k, box.Width - 28 * k, 22 * k), centred);
+        void Sign(string glyph, Color colour)
+        {
+            Name(-42);
+            Glyphs.Draw(g, glyph, new RectangleF(cx - 23 * k, cy - 8 * k, 46 * k, 46 * k), colour, 1.5f);
+        }
         if (s.Blocked)
         {
             // Network blocked: the ring whole and red, a lock in it, as the window that came up when it was blocked.
             using (var fill = new SolidBrush(Color.FromArgb(18, ink.Bad)))
-            using (var line = new Pen(Color.FromArgb(190, ink.Bad), 3 * u))
+            using (var line = new Pen(Color.FromArgb(190, ink.Bad), 3 * k))
             {
                 g.FillEllipse(fill, c);
                 g.DrawEllipse(line, c);
             }
-            Glyphs.Draw(g, "lock", new RectangleF(box.X + 41 * u, box.Y + 41 * u, 38 * u, 38 * u), ink.Bad, 1.7f);
+            Sign("lock", ink.Bad);
             return;
         }
         var counting = s.State is Status.Connected or Status.Unreachable;
-        using (var track = new Pen(ink.Ring, 3 * u))
+        using (var track = new Pen(ink.Ring, 3 * k))
         {
             if (!counting && s.State != Status.Waiting)
             {
                 track.DashStyle = DashStyle.Dot;
-                track.Width = 2.5f * u;
+                track.Width = 2.5f * k;
             }
             g.DrawEllipse(track, c);
         }
@@ -474,17 +497,15 @@ internal sealed class ClientWindow : Form
             var every = Status.Every(s.State).TotalSeconds;
             var next = s.Next ?? (s.CheckedIn ?? now).AddSeconds(every);
             var left = Math.Max(0, Math.Min(every, (next - now).TotalSeconds));
-            var colour = s.State == Status.Connected ? ink.Head : ink.Bad;
             var secs = (int) Math.Ceiling(left);
-            var number = $"{secs / 60}:{secs % 60:00}";
-            var alpha = 255;
+            var (alpha, shown) = (255, 1f);
             var sweep = (float) ((every - left) / every * 360);
             // A check-in just came: the arc finishes its sweep and fades, then starts again; the new number fades in.
-            if (doneAt is { } d && (now - d).TotalMilliseconds < 700)
+            if (doneAt is { } d && (now - d).TotalMilliseconds is var ms and < 700)
             {
-                var ms = (now - d).TotalMilliseconds;
                 sweep = 360;
                 alpha = ms < 350 ? 255 : (int) (255 * (1 - (ms - 350) / 350));
+                shown = (float) Math.Min(1, ms / 450);
             }
             else
             {
@@ -492,43 +513,42 @@ internal sealed class ClientWindow : Form
             }
             if (sweep > 0.5f && alpha > 0)
             {
-                using var arc = new Pen(Color.FromArgb(alpha, colour), 3 * u) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                using var arc = new Pen(Color.FromArgb(alpha, s.State == Status.Connected ? ink.Head : ink.Bad), 3 * k) { StartCap = LineCap.Round, EndCap = LineCap.Round };
                 g.DrawArc(arc, c, -90, sweep);
             }
-            var numAlpha = doneAt is { } d2 ? (int) Math.Min(255, 255 * (now - d2).TotalMilliseconds / 450) : 255;
-            Say(g, number, fRing, Color.FromArgb(numAlpha, ink.Head), box, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            Name(-51);
+            Say(g, $"{secs / 60}:{secs % 60:00}", fRing, Ink.Mix(ink.Aside, ink.Head, shown), new RectangleF(box.X, cy - 31 * k, box.Width, 64 * k), centred);
+            Say(g, s.State == Status.Connected ? "until the next check-in" : "until the next try", fMeta, ink.Muted, new RectangleF(box.X, cy + 32 * k, box.Width, 18 * k), centred);
         }
         else if (s.State == Status.Waiting)
         {
             // Waiting for approval: a dot circles the ring slowly and three dots pulse in the middle.
             var ms = now.TimeOfDay.TotalMilliseconds;
             var a = (ms % 4000 / 4000 * 2 * Math.PI) - Math.PI / 2;
-            var (cx, cy) = (box.X + 60 * u, box.Y + 60 * u);
             using (var sat = new SolidBrush(ink.Head))
             {
-                g.FillEllipse(sat, (float) (cx + Math.Cos(a) * 50 * u - 4.5f * u), (float) (cy + Math.Sin(a) * 50 * u - 4.5f * u), 9 * u, 9 * u);
+                g.FillEllipse(sat, (float) (cx + Math.Cos(a) * c.Width / 2 - 4 * k), (float) (cy + Math.Sin(a) * c.Width / 2 - 4 * k), 8 * k, 8 * k);
             }
+            Name(-42);
             for (var i = 0; i < 3; i++)
             {
                 // 0.22 to 1 and back over 1.4 s, each a fifth of a second after the one before.
                 var t = ((ms - i * 200) % 1400 + 1400) % 1400 / 1400;
                 var o = t < 0.4 ? 0.22 + 0.78 * (t / 0.4) : t < 0.8 ? 1 - 0.78 * ((t - 0.4) / 0.4) : 0.22;
                 using var dot = new SolidBrush(Color.FromArgb((int) (o * 255), ink.Head));
-                g.FillEllipse(dot, cx + (i - 1) * 12 * u - 3.6f * u, cy - 3.6f * u, 7.2f * u, 7.2f * u);
+                g.FillEllipse(dot, cx + (i - 1) * 18 * k - 5 * k, cy + 6 * k, 10 * k, 10 * k);
             }
         }
         else
         {
-            var glyph = s.State switch { Status.NoServer or Status.Removed => "plug", Status.IdentityUnreadable or Status.Rejected => "x", _ => "clock" };
-
-            Glyphs.Draw(g, glyph, new RectangleF(box.X + 39 * u, box.Y + 39 * u, 42 * u, 42 * u), ink.Tone(Tone(s.State)), 1.7f);
+            Sign(s.State switch { Status.NoServer or Status.Removed => "plug", Status.IdentityUnreadable or Status.Rejected => "x", _ => "clock" }, ink.Tone(Tone(s.State)));
         }
     }
 
     private void PaintMain(Graphics g)
     {
         // The computer, and the window's own buttons.
-        var tile = R(330, 18, 42, 42);
+        var tile = R(CardLeft, 22, 42, 42);
         using (var p = Ink.Round(tile, 11 * k))
         using (var b = new SolidBrush(ink.Tile))
         using (var line = new Pen(ink.Line, k))
@@ -536,12 +556,12 @@ internal sealed class ClientWindow : Form
             g.FillPath(b, p);
             g.DrawPath(line, p);
         }
-        Glyphs.Draw(g, "monitor", R(341, 29, 20, 20), ink.Soft, 2f);
-        Say(g, Environment.MachineName, fName, ink.Head, R(386, 19, 380, 24), TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-        Say(g, $"{Machine.Os} · {Me}", fMeta, ink.Muted, R(386, 44, 380, 18), TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-        foreach (var (x, id, glyph) in new[] { (W - 82f, "min", "minus"), (W - 46f, "close", "close") })
+        Glyphs.Draw(g, "monitor", R(CardLeft + 11, 33, 20, 20), ink.Soft, 2f);
+        Say(g, Environment.MachineName, fName, ink.Head, R(384, 23, 400, 24), TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+        Say(g, $"{Machine.Os} · {Me}", fMeta, ink.Muted, R(384, 47, 400, 18), TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+        foreach (var (x, id, glyph) in new[] { (W - 75f, "min", "minus"), (W - 39f, "close", "close") })
         {
-            var r = R(x, 14, 34, 30);
+            var r = R(x, 5, 34, 30);
             if (hover == id)
             {
                 using var p = Ink.Round(r, 6 * k);
@@ -667,36 +687,40 @@ internal sealed class ClientWindow : Form
         });
     }
 
-    private const float CardHead = 46, CardRow = 29, CardPad = 4, CardGap = 14;
+    private const float CardLeft = 328, CardWide = 524, CardHead = 43, CardPad = 4, CardGap = 24, CardsTop = 88, CardsFoot = 579;
 
-    // Two stacked cards under the computer name: the computer, then the client. The computer card skips name, Windows and signed-in user (shown at the top).
+    // Two stacked cards under the computer name, filling the window to its foot: the computer, then the client. The computer card skips name, Windows and signed-in user (shown at the top).
     private void PaintCards(Graphics g)
     {
         var computer = Facts().Where(f => f.Label is "IP address" or "Domain" or "Make and model" or "Serial number").ToList();
         var client = About();
-        float High(int rows) => CardHead + 1 + CardPad * 2 + rows * CardRow;
-        var total = High(computer.Count) + CardGap + High(client.Count);
-        var y = 80 + Math.Max(16, (600 - 80 - total) / 2);
-        Card(g, y, "monitor", "This computer", computer, copy: true);
-        Card(g, y + High(computer.Count) + CardGap, "shield", "Client", client, copy: false);
+        const float around = CardHead + 1 + CardPad * 2;
+        var row = (float) Math.Floor((CardsFoot - CardsTop - CardGap - around * 2) / (computer.Count + client.Count));
+        Card(g, CardsTop, row, "monitor", "This computer", computer, copy: true);
+        Card(g, CardsTop + around + computer.Count * row + CardGap, row, "shield", "Client", client, copy: false);
     }
 
-    // A card: its icon and name on top (and Copy for IT, which copies both cards), then a row for each fact.
-    private void Card(Graphics g, float y, string glyph, string name, List<(string Label, string Value, string? Note)> facts, bool copy)
+    // A line one pixel sharp, whatever the scale.
+    private void Hair(Graphics g, Brush b, float x, float y, float w) =>
+        g.FillRectangle(b, (float) Math.Round(x * k), (float) Math.Round(y * k), (float) Math.Round(w * k), Math.Max(1, (float) Math.Round(k)));
+
+    // A card: its icon and name on top (and Copy for IT, which copies both cards), then a row for each fact. Click a row to copy its value.
+    private void Card(Graphics g, float y, float row, string glyph, string name, List<(string Label, string Value, string? Note)> facts, bool copy)
     {
-        var box = R(330, y, 520, CardHead + 1 + CardPad * 2 + facts.Count * CardRow);
-        using var hair = new Pen(ink.Line, Math.Max(1, k));
+        var box = R(CardLeft, y, CardWide, CardHead + 1 + CardPad * 2 + facts.Count * row);
+        using var hair = new SolidBrush(ink.Line);
         using (var p = Ink.Round(box, 10 * k))
         using (var b = new SolidBrush(ink.Tile))
+        using (var line = new Pen(ink.Line, Math.Max(1, k)))
         {
             g.FillPath(b, p);
-            g.DrawPath(hair, p);
+            g.DrawPath(line, p);
         }
-        Glyphs.Draw(g, glyph, R(346, y + 15, 16, 16), ink.Soft, 2f);
-        Say(g, name, fH3, ink.Head, R(372, y, 300, CardHead), TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+        Glyphs.Draw(g, glyph, R(CardLeft + 17, y + 14, 15, 15), ink.Soft, 2f);
+        Say(g, name, fH3, ink.Head, R(CardLeft + 42, y, 300, CardHead), TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
         if (copy)
         {
-            var at = R(810, y + 8, 30, 30);
+            var at = R(CardLeft + CardWide - 40, y + 6.5f, 30, 30);
             using (var p = Ink.Round(at, 6 * k))
             using (var b = new SolidBrush(hover == "copy" ? ink.Hover : ink.Btn))
             using (var line = new Pen(ink.BtnLine, k))
@@ -704,25 +728,42 @@ internal sealed class ClientWindow : Form
                 g.FillPath(b, p);
                 g.DrawPath(line, p);
             }
-            Glyphs.Draw(g, "copy", R(817.5f, y + 15.5f, 15, 15), hover == "copy" ? ink.Head : ink.Soft, 2f);
+            Glyphs.Draw(g, "copy", R(CardLeft + CardWide - 32.5f, y + 14, 15, 15), hover == "copy" ? ink.Head : ink.Soft, 2f);
             Hit(at, "copy", CopyForIt, "Copy for IT");
         }
-        g.DrawLine(hair, 330 * k, (y + CardHead) * k, 850 * k, (y + CardHead) * k);
+        Hair(g, hair, CardLeft, y + CardHead, CardWide);
         var top = y + CardHead + 1 + CardPad;
+        const TextFormatFlags line1 = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine;
         for (var i = 0; i < facts.Count; i++)
         {
             var (label, value, note) = facts[i];
-            Say(g, label, fRow, ink.Muted, R(346, top, 180, CardRow), TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
-            Say(g, value, fRow, ink.Text, R(526, top, 308, CardRow), TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+            var id = "fact " + label;
+            var at = R(CardLeft + 1, top, CardWide - 2, row);
+            if (hover == id)
+            {
+                using var over = new SolidBrush(ink.Hover);
+                g.FillRectangle(over, at);
+            }
+            Say(g, label, fRow, ink.Muted, R(CardLeft + 17, top, 176, row), line1);
+            Say(g, value, fRow, ink.Text, R(CardLeft + 197, top, 268, row), line1 | TextFormatFlags.EndEllipsis);
             if (note is not null)
             {
-                Say(g, note, fSmall, ink.Ok, R(526 + TextWidth(g, value, fRow) + 10, top, 120, CardRow), TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                Say(g, note, fSmall, ink.Ok, R(CardLeft + 207 + TextWidth(g, value, fRow), top, 120, row), line1);
+            }
+            if (copied == id)
+            {
+                Say(g, "Copied", fSmall, ink.Ok, R(CardLeft + CardWide - 77, top, 60, row), line1 | TextFormatFlags.Right);
+            }
+            else if (hover == id)
+            {
+                Glyphs.Draw(g, "copy", R(CardLeft + CardWide - 30, top + (row - 13) / 2, 13, 13), ink.Soft, 2f);
             }
             if (i < facts.Count - 1)
             {
-                g.DrawLine(hair, 346 * k, (top + CardRow) * k, 834 * k, (top + CardRow) * k);
+                Hair(g, hair, CardLeft + 17, top + row, CardWide - 34);
             }
-            top += CardRow;
+            Hit(at, id, () => CopyFact(id, value));
+            top += row;
         }
     }
 
@@ -834,6 +875,7 @@ internal sealed class ClientWindow : Form
             return;
         }
         asking = true;
+        tick.Interval = 50;
         Invalidate();
         var before = s.CheckedIn;
         var lab = Lab;
@@ -917,15 +959,40 @@ internal sealed class ClientWindow : Form
         // Everything as text, each part under its heading: the computer (with what the top shows) and the client with its state.
         static string Lines(string head, IEnumerable<(string Label, string Value, string? Note)> facts) =>
             head + Environment.NewLine + string.Join(Environment.NewLine, facts.Select(f => $"{f.Label}: {f.Value}{(f.Note is null ? "" : $" ({f.Note.ToLowerInvariant()})")}"));
-        var text = Lines("This computer", Facts()) + Environment.NewLine + Environment.NewLine + Lines("Client", new[] { ("Status", Title, (string?) null) }.Concat(About()));
+        if (Clip(Lines("This computer", Facts()) + Environment.NewLine + Environment.NewLine + Lines("Client", new[] { ("Status", Title, (string?) null) }.Concat(About()))))
+        {
+            toast("Copied", "Paste it into your email or ticket to IT.");
+        }
+    }
+
+    // One value: its row says Copied for a moment.
+    private async void CopyFact(string id, string value)
+    {
+        if (!Clip(value))
+        {
+            return;
+        }
+        copied = id;
+        Invalidate();
+        await Task.Delay(1300);
+        if (copied == id && !IsDisposed)
+        {
+            copied = null;
+            Invalidate();
+        }
+    }
+
+    private bool Clip(string text)
+    {
         try
         {
             Clipboard.SetText(text);
-            toast("Copied", "Paste it into your email or ticket to IT.");
+            return true;
         }
         catch (ExternalException)
         {
             toast("Couldn't copy", "Another program is using the clipboard. Try again.");
+            return false;
         }
     }
 
