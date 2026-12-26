@@ -1,5 +1,9 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.580', [
+    'Until Microsoft cloud is connected, Entra ID, Exchange, Microsoft 365 and Azure show their banner with the Connect card under it. The empty lists behind the card are gone.',
+    'After you sign in, the lights run in the same place while it sets up, and then the lists come in.',
+  ]],
   ['1.1.579', [
     'The client window has a larger ring. The connection and the time until the next check-in are inside it, and the two cards fill the window.',
     'Click a value in the client window to copy it, such as the IP address or the serial number.',
@@ -1891,6 +1895,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.580': ['2026-12-26', 'update', 'Microsoft cloud before it is connected', 'cloudbanner.jpg'],
   '1.1.579': ['2026-12-26', 'update', 'A larger ring in the client window', 'clientring.jpg'],
   '1.1.578': ['2026-12-26', 'fix', 'Change group closes and moves', 'changegroup.jpg'],
   '1.1.577': ['2026-12-26', 'feature', 'Imaging installs Windows', 'reimage.jpg'],

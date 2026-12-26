@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.580 (2026-12-26)
+
+- Until Microsoft cloud is connected, Entra ID, Exchange, Microsoft 365 and Azure show their banner with the Connect card under it. The empty lists behind the card are gone.
+- After you sign in, the lights run in the same place while it sets up, and then the lists come in.
+
 ## 1.1.579 (2026-12-26)
 
 - The client window has a larger ring. The connection and the time until the next check-in are inside it, and the two cards fill the window.

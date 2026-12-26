@@ -1,9 +1,11 @@
 /* Microsoft cloud (cloud.js): the Connect card, the connecting screen, and the connection's panel. */
 
-/* The Connect card sits in the middle of the page's cover and is the same size whatever it says: one drawing over a line of words and the button. */
-.cl-cover:not([hidden]) { display: grid; place-items: center; padding: 16px; overflow-y: auto; container-type: inline-size; }
-.dgate-card.cl-card { position: static; translate: none; display: block; justify-items: normal; width: 822px; max-height: none; padding: 0; overflow: hidden; border-radius: 12px; text-align: left;
-  font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
+/* Not connected: the page is its banner, with the Connect card in the middle of the room under it. The lists are not there until it is connected. */
+.cl-off:not([hidden]) { display: flex; flex: 1 0 auto; flex-direction: column; }
+.cl-off > .dir-area, .cl-gate { display: none; }
+.cl-off > .cl-gate { display: grid; flex: 1; place-items: center; padding: 26px 16px; container-type: inline-size; }
+/* The card is the same size whatever it says: one drawing over a line of words and the button. */
+.cl-card { width: 822px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--panel); font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
 /* The drawing: the lab's icon, your sign-in, Microsoft, and its branches to what Rabbid Lab reads. Everything in it is placed on an 820 by 250 sheet. */
 .cl-map { position: relative; width: 820px; height: 250px; border-bottom: 1px solid var(--line-strong); background: var(--night); }
 .cl-map > svg { position: absolute; inset: 0; width: 820px; height: 250px; }
@@ -43,16 +45,15 @@
 .cl-manual .dialog-foot { gap: 8px; }
 /* A narrower page: the drawing smaller, then the words and the button alone. */
 @container (max-width: 830px) {
-  .dgate-card.cl-card { width: 658px; }
+  .cl-card { width: 658px; }
   .cl-map { zoom: .8; }
 }
 @container (max-width: 665px) {
-  .dgate-card.cl-card { width: min(480px, 100%); }
+  .cl-card { width: min(480px, 100%); }
   .cl-map { display: none; }
 }
 
-/* Signed in: the lab's icon and Microsoft's over the whole page, nothing showing through, with lights running from one to the other until it is set up. Then the line turns green with a check on it. */
-.cl-cover:has(> .cl-link) { background: var(--night); }
+/* Signed in: the lab's icon and Microsoft's in the card's place, with lights running from one to the other until it is set up. Then the line turns green with a check on it. */
 .cl-link { display: grid; justify-items: center; gap: 8px; font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; text-align: center; }
 .cl-pair { position: relative; display: flex; align-items: center; }
 .cl-pair .cl-mark { width: 64px; height: 64px; border-radius: 14px; transition: border-color .4s; }
