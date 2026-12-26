@@ -351,7 +351,7 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-solo { isolation: isolate; display: grid; justify-items: center; animation: boot-rise .6s cubic-bezier(.16, 1, .3, 1) both; }
 .boot-solo::before { content: ""; position: absolute; inset: -110px -100px; z-index: -1; background: radial-gradient(closest-side, var(--night) 55%, transparent); pointer-events: none; }
 @keyframes boot-rise { from { opacity: 0; transform: translateY(6px) scale(.97); } }
-.boot-solo .mark { width: 64px; height: 64px; border-radius: 16px; object-fit: contain; }
+:is(.boot-solo, .update-screen) .mark { width: 64px; height: 64px; border-radius: 16px; object-fit: contain; }
 .boot-line { width: 168px; height: 3px; margin-top: 18px; overflow: hidden; border-radius: 2px; background: rgb(255 255 255 / .09); }
 .boot-line i { display: block; height: 100%; border-radius: 2px; background: #E8E9F2; transform: scaleX(var(--p, 0)); transform-origin: 0 50%; }
 /* The words cross-fade by colour and top: an opacity fade put them on a layer of their own, which drew a box round them. */
@@ -361,7 +361,9 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-words span.hi { color: #E8E9F2; }
 @keyframes boot-word-in { from { color: transparent; top: 5px; } }
 @keyframes boot-word-out { to { color: transparent; top: -5px; } }
-.boot-solo .boot-note { margin-top: 18px; }
+/* The note hangs below, so the icon sits at the same height with or without it, and where the update screen has it. */
+.boot-solo .boot-note { position: absolute; top: 100%; left: 50%; width: min(420px, calc(100vw - 32px)); max-width: none; margin-top: 18px; translate: -50% 0; }
+.boot-solo:has(.boot-note)::before { inset: -110px -190px -160px; }
 @media (prefers-reduced-motion: reduce) { .boot-solo, .boot-words span { animation: none; } }
 /* Connection lost (console.js lost): the same window over the blurred page, first row saying it can't reach the server and is retrying. */
 .boot.lost { background: rgba(8, 9, 14, .55); backdrop-filter: blur(6px); }
@@ -379,48 +381,15 @@ dialog.busy-host { position: fixed; } /* a dialog stays where it is under its co
 .busy-cover small:empty { display: none; }
 @keyframes busy-in { from { opacity: 0; } }
 .uinstall .say { margin: 14px 0 0; font-size: 12.5px; color: #5E6380; }
-/* Update in progress, centred: the flask in a ring that fills, the versions, the current step, and the steps as joined dots with icons. The line into a dot fills while the step before it runs. Green when done. */
-.update-dialog { width: min(460px, calc(100vw - 32px)); padding: 28px 26px 16px; border-radius: 18px; text-align: center; box-shadow: none; } /* no shadow: the user never wanted one */
-.update-dialog::backdrop { background: rgba(5, 6, 10, .62); backdrop-filter: blur(5px); }
-.updlg-ring { position: relative; width: 156px; height: 156px; margin: 0 auto 14px; }
-.updlg-ring .ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
-.updlg-ring .track { fill: none; stroke: color-mix(in srgb, var(--accent-soft) 12%, transparent); stroke-width: 7; }
-.updlg-ring .prog { fill: none; stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset .6s ease; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent-line) 55%, transparent)); }
-.updlg-ring .flask { position: absolute; left: 50%; top: 50%; width: 78px; height: 78px; translate: -50% -52%; }
-.updlg-pct { position: absolute; left: 50%; bottom: -12px; translate: -50% 0; padding: 3px 12px; border: 1px solid color-mix(in srgb, var(--accent-line) 40%, transparent); border-radius: 6px; background: #161926; color: #fff; font: 700 14px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
-.update-dialog h2 { margin-top: 18px; }
-.updlg-vers { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; padding: 3px 11px; border: 1px solid var(--line-strong); border-radius: 6px; background: #0C0E17; color: var(--muted); font: 12.5px Consolas, monospace; }
-.updlg-vers[hidden] { display: none; }
-.updlg-vers b { color: var(--title); font-weight: 600; }
-.updlg-vers svg { width: 13px; height: 13px; color: var(--accent-soft); }
-.updlg-now { min-height: 42px; margin: 8px 0 14px; color: var(--muted); font-size: 14px; }
-.updlg-steps { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; padding: 0; list-style: none; }
-.updlg-steps li { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; color: #6D7290; font-size: 13px; }
-.updlg-steps .node { position: relative; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 7px; border: 2px solid #3A3E55; border-radius: 50%; background: #0C0E17; }
-.updlg-steps .node svg { width: 16px; height: 16px; color: #6D7290; }
-.updlg-steps .cn { position: absolute; top: 17px; left: calc(-50% + 24px); right: calc(50% + 24px); height: 2px; border-radius: 2px; background: var(--line-strong); overflow: hidden; }
-.updlg-steps .cn i { display: block; width: 0; height: 100%; background: var(--ember); transition: width .6s ease; }
-.updlg-steps small { min-height: 18px; color: #5E6380; font-size: 12px; }
-.updlg-steps .done { color: var(--text); }
-.updlg-steps .done .node { border-color: transparent; background: var(--ember); }
-.updlg-steps .done .node svg { color: #fff; stroke-width: 2.6; }
-.updlg-steps .now { color: #fff; } /* white, not bold: a bolder word would be wider and nudge the rest */
-.updlg-steps .now small { color: var(--accent-soft); font-weight: 400; }
-.updlg-steps .now .node { border-color: color-mix(in srgb, var(--accent-soft) 25%, transparent); background: color-mix(in srgb, var(--accent) 20%, #0C0E17); }
-.updlg-steps .now .node svg { color: var(--accent-soft); }
-.updlg-steps .now .node::after { content: ""; position: absolute; inset: -2px; border: 2px solid; border-color: var(--accent-soft) transparent transparent; border-radius: 50%; animation: spin .9s linear infinite; }
-.update-dialog.is-done .prog { stroke: var(--ok); filter: drop-shadow(0 0 6px rgba(95, 212, 160, .5)); }
-.update-dialog.is-done .updlg-pct { border-color: rgba(95, 212, 160, .45); color: var(--ok); }
-.update-dialog.is-done .updlg-steps .done .node, .update-dialog.is-done .updlg-steps .cn i { background: var(--ok); }
-.update-dialog .dialog-foot { justify-content: center; align-items: center; height: 32px; margin-top: 14px; } /* one height, empty or with how long it took, so nothing moves when it is done */
-/* A word that changes when the update ends holds both forms in one grid cell: the wider sets the width, only visibility changes. Same for the percent. */
-.upd-two { display: inline-grid; }
-.upd-two > span { grid-area: 1 / 1; visibility: hidden; text-align: center; }
-.upd-two > span.on { visibility: visible; }
-.upd-two.end > span { text-align: right; }
-.updlg-pct { min-width: 64px; text-align: center; }
-.updlg-took { color: #5E6380; font-size: 13px; }
-.updlg-took b { color: var(--ok); font-weight: 600; }
+/* Update in progress: the opening screen's icon and line in the same place, so the update runs into it when the page reloads. --p is how far it has got. */
+.update-screen { width: min(320px, calc(100vw - 32px)); padding: 0; overflow: visible; border: 0; background: none; text-align: center; }
+.update-screen[open] { display: grid; justify-items: center; }
+.update-screen::backdrop { background: rgb(9 10 16 / .94); backdrop-filter: blur(5px); }
+.update-screen:focus-visible { outline: none; }
+.updlg-icon { display: grid; }
+.update-screen .boot-line i { transition: transform .3s linear; }
+.update-screen h2 { min-height: 22px; margin: 14px 0 0; color: #E8E9F2; font-size: 14px; font-weight: 600; line-height: 22px; }
+.update-screen p { position: absolute; top: 100%; width: 100%; margin: 0; color: #8B90A5; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
 
 /* Rows, like system settings: what it is on the left, its control on the right. */
 .rows { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
@@ -1091,9 +1060,6 @@ html[data-sty-win] :is(.dialog, .dgate-card) { border-color: var(--sty-win-edge)
 html[data-sty-win] .dialog::backdrop { background: rgba(5, 6, 10, .45); backdrop-filter: blur(4px); }
 html[data-sty-panel] dialog.drawer { border-left-color: var(--sty-panel-edge); background: var(--sty-panel-bg); backdrop-filter: var(--sty-panel-blur); }
 html[data-sty-menus] :is(.gear-menu, .account-menu) { border-color: var(--sty-menus-edge); background: var(--sty-menus-bg); backdrop-filter: var(--sty-menus-blur); }
-/* The update dialog uses the opening screen's style (Style > Opening screen), so the update and the opening screen after the reload match. The page behind is dimmed less and blurred. */
-html[data-sty-boot] .update-dialog { border-color: var(--sty-boot-edge); background: var(--sty-boot-bg); backdrop-filter: var(--sty-boot-blur); }
-html[data-sty-boot] .update-dialog::backdrop { background: rgba(8, 9, 14, .55); backdrop-filter: blur(4px); }
 
 /* Console address: rows with an icon, a description, and icon buttons on the right (Copy, Download, Remove). */
 .ca-row { display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 9px 0; }

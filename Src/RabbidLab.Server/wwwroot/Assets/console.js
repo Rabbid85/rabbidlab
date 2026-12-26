@@ -1,5 +1,7 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.567', [
+    'While an update installs, the console shows the lab icon, a line that fills and what is happening, in the same place as the opening screen. It replaces the window with the ring and the steps.']],
   ['1.1.566', [
     'Add bot now asks which bot first, Discord, Slack or Teams, and then opens its setup. Slack bots send notifications and write posts. Teams bots send notifications through a webhook address for each channel. None of them needs this server open to the internet.',
     'Start, Stop and Restart on a bot page wait until the bot is online, or say why it is not. An administrator of the server can also add a bot from a command prompt with --add-bot.']],
@@ -1846,6 +1848,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.567': ['2026-12-25', 'update', 'A simpler update screen', 'updating.jpg'],
   '1.1.566': ['2026-12-25', 'feature', 'Slack and Teams bots', 'whichbot.jpg'],
   '1.1.565': ['2026-12-25', 'feature', 'Discord bots', 'bots.jpg'],
   '1.1.564': ['2026-12-23', 'feature', 'Capture an image of Windows', 'images.jpg'],
@@ -2995,21 +2998,17 @@ const RELEASE_INFO = {
     return d.toDateString() === new Date().toDateString() ? `Last checked today at ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : `Last checked ${when(iso)}`;
   };
 
-  // An update in progress replaces the status card and shows in a centred dialog: download, install, restart. Phase null restores the status card.
+  // An update in progress replaces the status card and covers the page with the update screen: download, install, restart. Phase null restores the status card.
   let installSince = 0; // when installing began
   let heard = 0; // when the server last answered this page
   let began = 0; // when this page first saw the update under way
   let dl = null; // the download so far, { got, total } in bytes
   let tick = null;
-  // Every open page shows the update window, with the same numbers: they all count from what the server said.
+  // Every open page shows the update screen, with the same numbers: they all count from what the server said.
   try { sessionStorage.removeItem('rabbidlab.updating'); } catch { /* none */ } // from when only one page did
-  const secs = (ms) => Math.max(1, Math.round(ms / 1000));
-  const took = (s) => {
-    const say = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
-    const m = Math.floor(s / 60);
-    return m ? `${say(m, 'minute')}${s % 60 ? ` ${say(s % 60, 'second')}` : ''}` : say(s, 'second');
-  };
-  const STEP_ICONS = ['i-download', 'i-box', 'i-refresh'];
+  // The lab's icon as the top bar has it: its own picture, or the mark.
+  const labIcon = () => (brand.icon ? `<img class="mark" alt="" src="${esc(brand.icon)}">`
+    : document.querySelector('.brand svg.mark').outerHTML.replace(/class="[^"]*"/, 'class="mark"').replace(' data-brand-mark', ''));
   const bar = (phase, pct, version, line) => {
     const on = phase != null;
     $('upd-installing').hidden = !on;
@@ -3027,43 +3026,21 @@ const RELEASE_INFO = {
     began ||= Date.now();
     const steps = { download: ['now', '', ''], install: ['done', 'now', ''], done: ['done', 'done', 'done'] }[phase];
     const names = [phase === 'download' ? 'Downloading' : 'Downloaded', done ? 'Installed' : 'Installing', done ? 'Restarted' : 'Restarting'];
-    // The update dialog: flask in a ring, versions, steps as dots. Stays until the update ends. Each changing word holds both forms in one spot (.upd-two) so nothing moves when it ends.
-    const form = (two, second) => two.querySelectorAll(':scope > span').forEach((s, i) => s.classList.toggle('on', i === (second ? 1 : 0)));
-    const title = `${done ? 'Updated' : 'Updating'} to Rabbid Lab ${version}`;
-    $('updlg-flask').innerHTML ||= FLASK;
-    $('update-dialog').classList.toggle('is-done', done);
-    form($('updlg-verb'), done);
-    $('updlg-name').textContent = `Rabbid Lab ${version}`;
-    $('updlg-vers').hidden = !last?.version;
-    $('updlg-from').textContent = last?.version || '';
-    $('updlg-to').textContent = version;
-    $('updlg-now').textContent = done ? 'Update complete. Loading the new version.' : phase === 'install' ? 'Installing the update. Rabbid Lab is unavailable until the installation completes.'
-      : 'Downloading the update. You can keep using Rabbid Lab until the installation starts.';
-    const size = dl?.total ? mb(dl.total) : '';
-    const notes = [phase === 'download' ? (size && `${mb(dl.got)} of ${size}`) : size,
-      done ? (installSince ? `Completed in ${secs(Date.now() - installSince)} s` : '') : phase === 'install' ? 'Less than a minute' : '',
-      done ? 'Loading the new version' : 'The page reloads'];
-    // How far each step has got: the line into the next dot fills with it.
-    const part = [phase === 'download' ? (dl?.total ? dl.got / dl.total : 0) : 1, done ? 1 : phase === 'install' ? Math.max(0, (pct - 66) / 32) : 0];
-    ['download', 'install', 'back'].forEach((id, i) => {
-      const li = $(`updlg-${id}`);
-      li.className = steps[i];
-      form(li.querySelector('.upd-two'), steps[i] === 'done');
-      li.querySelector('small').textContent = notes[i];
-      li.querySelector('.node use').setAttribute('href', `#${steps[i] === 'done' ? 'i-check' : STEP_ICONS[i]}`);
-      li.querySelector('.cn i')?.style.setProperty('width', `${Math.min(100, 100 * part[i - 1])}%`);
-    });
-    // Done: the duration shows in the footer (fixed height, so the window keeps its size). Counted from when installing began, which every page was told, so they all agree.
-    $('updlg-took').hidden = !(done && installSince);
-    if (done && installSince) $('updlg-took').replaceChildren('Completed in ', Object.assign(document.createElement('b'), { textContent: took(secs(Date.now() - installSince)) }));
-    if (!$('update-dialog').open) $('update-dialog').showModal();
+    // The update screen: no window, the opening screen's icon and line. Stays until the update ends.
     const n = Math.min(100, pct);
-    const p = `${Math.round(n)}%`;
-    $('inst-fill').style.width = p;
-    $('updlg-fill').setAttribute('stroke-dashoffset', String(452.4 * (1 - n / 100)));
-    $('inst-pct').textContent = p;
-    $('updlg-pct').textContent = p;
-    $('inst-title').textContent = title;
+    const now = done ? 'Loading the new version.' : phase === 'install' ? 'Installing. The page reloads when it is done.'
+      : dl?.total ? `Downloading, ${mb(dl.got).replace(' MB', '')} of ${mb(dl.total)}` : 'Downloading';
+    const short = `${done ? 'Updated' : 'Updating'} to ${version}`;
+    if ($('updlg-title').textContent !== short) $('updlg-title').textContent = short;
+    $('updlg-now').textContent = now;
+    $('update-dialog').style.setProperty('--p', n / 100);
+    if (!$('update-dialog').open) {
+      $('updlg-icon').innerHTML = labIcon();
+      $('update-dialog').showModal();
+    }
+    $('inst-fill').style.width = `${Math.round(n)}%`;
+    $('inst-pct').textContent = `${Math.round(n)}%`;
+    $('inst-title').textContent = `${done ? 'Updated' : 'Updating'} to Rabbid Lab ${version}`;
     $('inst-line').textContent = line;
     ['download', 'install', 'back'].forEach((id, i) => {
       $(`step-${id}`).className = steps[i];
@@ -3092,7 +3069,7 @@ const RELEASE_INFO = {
       clearInterval(tick);
       // Stagger reloads after an update: 40 ms per signed-in session, 30 s max, so the server isn't hit by every page at once.
       const apart = Math.random() * Math.min(30000, (u.sessions || 1) * 40);
-      // A page that never showed the update under way loads the new version without a window that flashes Done.
+      // A page that never showed the update under way loads the new version without a screen that flashes Updated.
       if (began) bar('done', 100, u.version, `From ${last.version}`);
       setTimeout(() => location.reload(), (began ? 1500 : 0) + apart);
       return;
@@ -3112,7 +3089,7 @@ const RELEASE_INFO = {
     $('top-updates-text').textContent = TOP[u.status] || 'Updates';
     const busy = u.status === 'downloading' || u.status === 'installing';
     $('hero-check').disabled = busy || resting();
-    // An update this page may install: the banner's Check for updates becomes Install <version> in place, and Install opens the update dialog.
+    // An update this page may install: the banner's Check for updates becomes Install <version> in place, and Install opens the update screen.
     $('hero-install').hidden = !(u.status === 'available' || u.status === 'failed') || !mayInstall(u);
     if (u.available) $('hero-install-text').textContent = `Install ${u.available}`;
     $('hero-check').hidden = !$('hero-install').hidden;
@@ -3853,11 +3830,8 @@ const RELEASE_INFO = {
       gone.classList.add('out');
       setTimeout(() => { gone.remove(); stopBg?.(); stopBg = null; }, 500);
     };
-    // The lab's icon as the top bar has it: its own picture, or the mark.
-    const icon = () => (brand.icon ? `<img class="mark" alt="" src="${esc(brand.icon)}">`
-      : document.querySelector('.brand svg.mark').outerHTML.replace(/class="[^"]*"/, 'class="mark"').replace(' data-brand-mark', ''));
     // The icon and a line: no window. The lab's icon, a short line under it that fills, and what the console is reading under that.
-    const iconLine = () => `<div class="boot-solo">${icon()}<div class="boot-line"><i></i></div><p class="boot-words"></p>${news ? note(news.version, 'boot-note') : ''}</div>`;
+    const iconLine = () => `<div class="boot-solo">${labIcon()}<div class="boot-line"><i></i></div><p class="boot-words"></p>${news ? note(news.version, 'boot-note') : ''}</div>`;
     // Builds the screen in the window this person picked. After sign-in or an update a window shows the sign-in background behind it and fades in over it.
     const build = () => {
       kind = openingPrefs().kind;
@@ -4335,7 +4309,7 @@ const RELEASE_INFO = {
   // Style (Settings > Appearance), per browser: one for the whole app, and dialogs, side panel and menus each same-as-app or their own; toasts pick theirs under Toasts. System uses the lab's. The style engine (style.js) applies each part's look.
   const STYLE_LOOKS = window.RabbidLabStyle.LOOKS;
   const STYLE_PARTS = ['win', 'panel', 'menus', 'boot'];
-  // Every dialog, the opening screen and the update window are Tinted glass at 80% (picked 2026-12-17); the rest follow the app (Solid). Same as the sign-in card is still a choice.
+  // Every dialog and the opening screen are Tinted glass at 80% (picked 2026-12-17); the rest follow the app (Solid). Same as the sign-in card is still a choice.
   // A per-part style saved before that is ignored; only one picked since (bootOwn, winOwn) stays.
   const CARD_PARTS = ['win', 'boot'];
   const STYLE_DEFAULT = { look: 'solid', glass: 65, win: 'tint', winGlass: 80, panel: 'app', panelGlass: 65, menus: 'app', menusGlass: 65, boot: 'tint', bootGlass: 80 };
@@ -5084,7 +5058,7 @@ const RELEASE_INFO = {
       localStorage.setItem(LATER, String(Date.now() + 30 * 86400000));
       $('herebar').hidden = true;
     });
-    // The update window stays up until the update is over: no Hide, and Escape doesn't put it away.
+    // The update screen stays up until the update is over: Escape doesn't put it away.
     $('update-dialog').addEventListener('cancel', (e) => e.preventDefault());
     $('upd-check').addEventListener('click', (e) => check(e.currentTarget));
     $('hero-check').addEventListener('click', (e) => check(e.currentTarget));

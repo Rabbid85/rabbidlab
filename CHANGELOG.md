@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.567 (2026-12-25)
+
+- While an update installs, the console shows the lab icon, a line that fills and what is happening, in the same place as the opening screen. It replaces the window with the ring and the steps.
+
 ## 1.1.566 (2026-12-25)
 
 - Add bot now asks which bot first, Discord, Slack or Teams, and then opens its setup. Slack bots send notifications and write posts. Teams bots send notifications through a webhook address for each channel. None of them needs this server open to the internet.
