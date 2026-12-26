@@ -354,7 +354,7 @@ public sealed class SensorsTests : IDisposable
     {
         var clients = app.Services.GetRequiredService<Clients>();
         var commands = app.Services.GetRequiredService<ClientCommands>();
-        var (client, _, _) = clients.Join("PC1", "Windows 11", "1.1.5", "192.0.2.5");
+        var (client, _, _, _) = clients.Join("PC1", "Windows 11", "1.1.5", "192.0.2.5");
         clients.Approve(client!.Id, "test");
         var probe = new NetworkProbe(TimeProvider.System, null, commands, clients);
         var offline = await probe.Check(new Sensor { Kind = "svc", Seat = client.Id, Service = "Spooler", Target = "PC1" }, CancellationToken.None);

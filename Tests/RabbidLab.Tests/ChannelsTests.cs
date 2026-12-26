@@ -206,7 +206,7 @@ public sealed class ChannelsTests : IDisposable
         (await admin.PostAsJsonAsync("/api/alerts/rules/signin.failing", new { on = true, limit = 3, to = new[] { me } })).EnsureSuccessStatusCode();
         (await admin.PostAsJsonAsync("/api/alerts/rules/seat.offline", new { on = true, limit = 15, back = true, to = new[] { me } })).EnsureSuccessStatusCode();
         var clients = app.Services.GetRequiredService<Clients>();
-        var (client, _, _) = clients.Join("PC1", "Windows 11", "1.1.5", "192.0.2.5");
+        var (client, _, _, _) = clients.Join("PC1", "Windows 11", "1.1.5", "192.0.2.5");
         clients.Approve(client!.Id, "test");
         var watch = app.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>().OfType<AlertWatch>().Single();
 

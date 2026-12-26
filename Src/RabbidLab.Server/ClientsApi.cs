@@ -29,15 +29,20 @@ public static class ClientsApi
             // This server's own client (Install the client here) is approved at once: it joins from this computer under its own name, with the proof only SYSTEM or an administrator here can give.
             var self = Addresses.OnServer(context.Connection.RemoteIpAddress) && string.Equals(computer, Environment.MachineName, StringComparison.OrdinalIgnoreCase) && Proven(form.Proof);
             var gone = clients.Gone().Any(c => string.Equals(c.Computer, computer, StringComparison.OrdinalIgnoreCase)); // decommissioned: it comes back as itself
-            var (client, secret, problem) = clients.Join(computer, form.Os, form.Version, from, self);
+            var (client, secret, problem, again) = clients.Join(computer, form.Os, form.Version, from, self);
             if (client is null)
             {
                 // A rejected computer is told so, and its client stops asking. Anything else is the list being full.
                 return problem == Clients.RejectedText ? Results.Json(new { error = problem, rejected = true }, statusCode: StatusCodes.Status403Forbidden)
                     : Results.Json(new { error = problem }, statusCode: StatusCodes.Status429TooManyRequests);
             }
-            var again = gone ? " again after it was decommissioned" : "";
-            log.Record($"The client on {computer}", from, "clients", "client.join", client.Approved is null ? $"{computer} connected{again} and is pending approval" : $"{computer} connected{again}", "ok");
+            // A client that keeps joining and never checks in is one line in the log, one alert and one run of a workflow, not one for every try.
+            if (again)
+            {
+                return Results.Ok(new { id = client.Id, secret, approved = client.Approved is not null, version = Product.ClientVersion });
+            }
+            var anew = gone ? " again after it was decommissioned" : "";
+            log.Record($"The client on {computer}", from, "clients", "client.join", client.Approved is null ? $"{computer} connected{anew} and is pending approval" : $"{computer} connected{anew}", "ok");
             activity.Note(client.Id, DeviceActivity.Link, gone ? "Client installed again" : "Client connected", client.Approved is null ? "Pending approval." : "Approved automatically.");
             workflows.Happened(Workflows.Approved, client); // only when computers join without approval
             return Results.Ok(new { id = client.Id, secret, approved = client.Approved is not null, version = Product.ClientVersion });

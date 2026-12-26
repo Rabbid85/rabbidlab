@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.574 (2026-12-26)
+
+- A client that keeps connecting but never checks in is now one row in Devices, one line in the activity log and one alert, however often it tries. It also no longer starts a workflow on every try. There is no new client in this version.
+
 ## 1.1.573 (2026-12-25)
 
 - A new client no longer goes to every computer at once. Three workstations get it first, the other workstations a day after those three work, servers a day later, and domain controllers one at a time. There is nothing to set up.

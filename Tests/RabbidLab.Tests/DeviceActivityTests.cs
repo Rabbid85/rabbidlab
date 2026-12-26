@@ -203,6 +203,31 @@ public sealed class DeviceActivityTests : IDisposable
         Assert.Equal(("back", true), (row.GetProperty("update").GetString(), row.GetProperty("behind").GetBoolean()));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Twenty_clients_that_join_for_hours_and_never_check_in_are_twenty_rows_and_twenty_log_lines(bool approve)
+    {
+        var admin = await app.SignedIn();
+        (await admin.PostAsJsonAsync("/api/clients/settings", new { approve })).EnsureSuccessStatusCode();
+        var client = app.CreateClient();
+        for (var minute = 0; minute < 60; minute++)
+        {
+            for (var pc = 1; pc <= 20; pc++)
+            {
+                app.From = System.Net.IPAddress.Parse($"192.0.2.{pc}");
+                (await client.PostAsJsonAsync("/api/clients/join", new { computer = $"PC-{pc}", os = "Windows 11 Pro", version = "1.0.0" })).EnsureSuccessStatusCode();
+            }
+            app.Clock.Advance(TimeSpan.FromMinutes(1));
+        }
+        app.From = null;
+        var clients = app.Services.GetRequiredService<Clients>();
+
+        Assert.Equal(20, clients.All().Count);
+        Assert.Equal(20, app.Services.GetRequiredService<ActivityLog>().Recent(5000).Count(e => e.Action == "client.join"));
+        Assert.All(clients.All(), c => Assert.Single(app.Services.GetRequiredService<DeviceActivity>().Read(c.Id, DateTime.MinValue, DateTime.MaxValue)));
+    }
+
     [Fact]
     public async Task Computers_that_do_not_return_from_an_update_are_logged_once_and_send_an_alert()
     {

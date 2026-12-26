@@ -94,7 +94,7 @@ public sealed class ClientRollout(DataFolder folder, TimeProvider clock, Clients
                 changed = !take.Back || take.On is not null;
                 (take.Back, take.On, take.Steady) = (true, null, false);
             }
-            var all = clients.All().Where(x => x.Approved is not null).ToDictionary(x => x.Id);
+            var all = Working();
             if (f.RestAt is null && Proven(f, all))
             {
                 f.RestAt = Now + Rest;
@@ -150,7 +150,7 @@ public sealed class ClientRollout(DataFolder folder, TimeProvider clock, Clients
         lock (file.Gate)
         {
             var f = Current();
-            var all = clients.All().Where(x => x.Approved is not null).ToDictionary(x => x.Id);
+            var all = Working();
             var gone = MissingIds(f, all);
             var takes = f.Takes.ToDictionary(t => t.Client, t => (t.Back, t.Asked));
             var stopped = f.Takes.Exists(t => t.Back) || gone.Count >= MostMissing(f, all.Count);
@@ -172,6 +172,9 @@ public sealed class ClientRollout(DataFolder folder, TimeProvider clock, Clients
         }
         return f;
     }
+
+    // The approved computers that have checked in at least once.
+    private Dictionary<string, Client> Working() => clients.All().Where(c => c.Approved is not null && !c.Fresh).ToDictionary(c => c.Id);
 
     // The ones that try it first: workstations, or where there are none, servers.
     private List<Client> Tryers(RolloutFile f, Dictionary<string, Client> all)

@@ -32,9 +32,10 @@ public sealed class ClientRolloutTests : IDisposable
     {
         foreach (var name in names)
         {
-            var (c, secret, _) = clients.Join(name, os, Old, "192.0.2.10");
+            var (c, secret, _, _) = clients.Join(name, os, Old, "192.0.2.10");
             clients.Approve(c!.Id, "anna");
             clients.Is(c.Id, dc, laptop: false);
+            clients.CheckIn(c.Id, secret!, name, null, Old, null, null, null, null, out _, out _);
             keys[name] = (c.Id, secret!);
         }
     }
@@ -249,7 +250,7 @@ public sealed class ClientRolloutTests : IDisposable
     [Fact]
     public void A_computer_waiting_for_approval_never_goes_first()
     {
-        var (c, _, _) = clients.Join("PC-1", Windows, Old, "192.0.2.10");
+        var (c, _, _, _) = clients.Join("PC-1", Windows, Old, "192.0.2.10");
 
         Assert.Equal(Old, Rollout.VersionFor(c!, null, out _));
     }
@@ -258,7 +259,7 @@ public sealed class ClientRolloutTests : IDisposable
     public void A_client_that_keeps_joining_and_never_checks_in_is_listed_once()
     {
         clients.SetApprove(false);
-        var (works, secret, _) = clients.Join("PC-1", Windows, Old, "192.0.2.10");
+        var (works, secret, _, _) = clients.Join("PC-1", Windows, Old, "192.0.2.10");
         clients.CheckIn(works!.Id, secret!, "PC-1", null, Old, null, null, null, null, out _, out _);
         for (var i = 0; i < 5; i++)
         {

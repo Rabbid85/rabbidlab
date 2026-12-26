@@ -335,8 +335,8 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
     // Who approved a computer that nobody approved by hand.
     private const string ByServer = "this server", ByRule = "automatic approval";
 
-    /// <summary>A computer joining: returns its id and secret, or why there is no room. self: this server's own client, approved at once.</summary>
-    public (Client? Client, string? Secret, string? Problem) Join(string computer, string? os, string? version, string? address, bool self = false)
+    /// <summary>A computer joining: returns its id and secret, or why there is no room. self: this server's own client, approved at once. Again: it joined before and nothing about it is news.</summary>
+    public (Client? Client, string? Secret, string? Problem, bool Again) Join(string computer, string? os, string? version, string? address, bool self = false)
     {
         lock (file.Gate)
         {
@@ -344,23 +344,26 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
             // A rejected computer stays rejected under its name: a new join does not put it back among the ones waiting.
             if (!self && f.Clients.Any(c => c.Rejected is not null && string.Equals(c.Computer, computer, StringComparison.OrdinalIgnoreCase)))
             {
-                return (null, null, RejectedText);
+                return (null, null, RejectedText, false);
             }
-            // The same computer joining again while it waits, or before it ever checked in (it lost its secret, say), replaces its old entry.
-            f.Clients.RemoveAll(c => (c.Approved is null || (c.Fresh && c.Group is null && c.Blocked is null && c.ApprovedBy is ByServer or ByRule)) && string.Equals(c.Computer, computer, StringComparison.OrdinalIgnoreCase) && c.Address == address);
+            // The same computer joining again while it waits, or before it ever checked in (it lost its secret, say), keeps its entry and gets a new secret.
+            bool Same(Client c) => string.Equals(c.Computer, computer, StringComparison.OrdinalIgnoreCase)
+                && (c.Approved is null ? c.Address == address : c.Fresh && c.Group is null && c.Blocked is null && c.ApprovedBy is ByServer or ByRule);
+            var old = f.Clients.Find(Same);
+            f.Clients.RemoveAll(Same);
             if (f.Approve && f.Clients.Count(c => c.Approved is null && c.Rejected is null) >= MaxWaiting)
             {
-                return (null, null, $"{MaxWaiting} computers are already pending approval. Approve or remove some first.");
+                return (null, null, $"{MaxWaiting} computers are already pending approval. Approve or remove some first.", false);
             }
             if (f.Clients.Count >= MaxClients)
             {
-                return (null, null, $"Devices is at its limit of {MaxClients} computers. Remove some first.");
+                return (null, null, $"Devices is at its limit of {MaxClients} computers. Remove some first.", false);
             }
             var secret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
             var now = clock.GetUtcNow().UtcDateTime;
             // A decommissioned computer whose client is installed again comes back as itself, with what was kept about it, and waits to be let in like any other.
             var back = f.Gone.FirstOrDefault(c => string.Equals(c.Computer, computer, StringComparison.OrdinalIgnoreCase));
-            var client = back ?? new Client { Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant(), Computer = computer, Joined = now };
+            var client = back ?? old ?? new Client { Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant(), Computer = computer, Joined = now };
             if (back is not null)
             {
                 f.Gone.Remove(back);
@@ -370,6 +373,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
             client.Version = Cut(version);
             client.Address = address;
             client.LastSeen = now;
+            var again = back is null && old is not null && (old.Approved is null) == (f.Approve && !self);
             client.Approved = f.Approve && !self ? null : now;
             client.ApprovedBy = self ? ByServer : f.Approve ? null : ByRule;
             client.Fresh = true;
@@ -377,7 +381,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
             NewCode(client);
             f.Clients.Add(client);
             Save(f);
-            return (client, secret, null);
+            return (client, secret, null, again);
         }
     }
 

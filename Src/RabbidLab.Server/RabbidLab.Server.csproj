@@ -6,7 +6,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>1.1.573</Version>
+    <Version>1.1.574</Version>
     <!-- The client's own version: the release it last changed in. Raise it to Version only when the client changes, so computers don't reinstall it for nothing. Installer\build.ps1 checks. -->
     <ClientVersion>1.1.573</ClientVersion>
     <Product>Rabbid Lab</Product>

@@ -308,8 +308,8 @@ public sealed class UsersTests : IDisposable
             }
             var clients = app.Services.GetRequiredService<Clients>();
             (await admin.PostAsJsonAsync("/api/clients/settings", new { approve = true })).EnsureSuccessStatusCode();
-            var (self, _, _) = clients.Join(Environment.MachineName, "Windows 11 Pro", "1.1.184", "127.0.0.1", self: true);
-            var (other, _, _) = clients.Join("AMW-LT-099", "Windows 11 Pro", "1.1.184", "192.168.2.50");
+            var (self, _, _, _) = clients.Join(Environment.MachineName, "Windows 11 Pro", "1.1.184", "127.0.0.1", self: true);
+            var (other, _, _, _) = clients.Join("AMW-LT-099", "Windows 11 Pro", "1.1.184", "192.168.2.50");
             var again = await admin.PostAsync("/api/clients/install-here", null);
             var listed = (await Json(await admin.GetAsync("/api/clients"))).EnumerateArray().Single(c => c.GetProperty("id").GetString() == self!.Id);
 

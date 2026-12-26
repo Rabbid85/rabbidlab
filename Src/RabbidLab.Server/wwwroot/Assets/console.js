@@ -1,5 +1,7 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.574', [
+    'A client that keeps connecting but never checks in is now one row in Devices, one line in the activity log and one alert, however often it tries. It also no longer starts a workflow on every try. There is no new client in this version.']],
   ['1.1.573', [
     'A new client no longer goes to every computer at once. Three workstations get it first, the other workstations a day after those three work, servers a day later, and domain controllers one at a time. There is nothing to set up.',
     'If a computer goes back to its old client, or several do not check in again after the update, no other computer gets it. A line above the list in Devices says which computer it was, and the alert A client update is rolled back covers both.',
@@ -1865,6 +1867,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.574': ['2026-12-26', 'fix', 'One row for each computer', 'onerow.jpg'],
   '1.1.573': ['2026-12-25', 'feature', 'Three computers first', 'clientstages.jpg'],
   '1.1.571': ['2026-12-25', 'update', 'Fewer client updates', 'clientversion.jpg'],
   '1.1.570': ['2026-12-25', 'feature', 'Client updates can be undone', 'rollback.jpg'],
