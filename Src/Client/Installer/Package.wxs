@@ -22,6 +22,8 @@
       <RegistrySearch Id="NetRelease" Root="HKLM" Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" Name="Release" Type="raw" Bitness="always64" />
     </Property>
     <Launch Condition="Installed OR NETRELEASE &gt;= &quot;#394802&quot;" Message="The Rabbid Lab client requires .NET Framework 4.6.2 or later. Install .NET Framework 4.8 on this computer, then run the installer again." />
+    <!-- REINSTALL with an MSI that isn't the one installed would remove the old client and put nothing in its place. -->
+    <Launch Condition="Installed OR NOT REINSTALL" Message="This installer is not the one the Rabbid Lab client was installed with, so it cannot repair it. Run it without REINSTALL." />
     <Property Id="SERVER" Secure="yes" />
     <Property Id="FINGERPRINT" Secure="yes" />
     <!-- What was given before, read back so a repair or an update with nothing on the command line keeps it. -->

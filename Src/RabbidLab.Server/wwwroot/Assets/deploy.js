@@ -105,7 +105,7 @@
     const mark = !s.gpo ? badge('Not deployed', 'grey') : s.linked ? badge('Deployed', 'green') : badge('Not linked', 'amber');
     // Under the buttons: who deployed what, or what pressing Deploy asks for.
     const fine = !may() ? 'Deploying requires the Add computers and Create and edit GPOs permissions.'
-      : s.gpo ? `Client ${s.version}, connecting to ${s.server}. Deployed by ${s.by} on ${when(s.at)}.${s.version !== s.thisVersion ? ` This server has version ${s.thisVersion}. Click Deploy again to update the installer in the GPO.` : ''}`
+      : s.gpo ? `Client ${s.version}, connecting to ${s.server}. Deployed by ${s.by} on ${when(s.at)}.${s.version !== s.thisVersion ? ` This server has client ${s.thisVersion}. Click Deploy again to update the installer in the GPO.` : ''}`
         : 'You will be asked to confirm your identity. The deployment is recorded in the Activity log.';
     const gpmc = s.gpmc ? '' : R.gpmcWaiting?.() ? `<div class="dp-note">${svg('alert')}<span>Group Policy Management is installed. Restart this server to finish the installation, then deploy.</span></div>`
       : `<div class="dp-note">${svg('alert')}<span>Group Policy Management is not installed on this server. It is required to create the GPO.</span>`

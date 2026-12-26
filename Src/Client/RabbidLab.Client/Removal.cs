@@ -142,16 +142,34 @@ internal static class Removal
 
     private const string UpgradeCode = "{C344F3AC-01E7-4D01-AB7E-C0BB0DF38689}";
 
-    /// <summary>The version Windows Installer has as installed. After a rollback that is not the one running.</summary>
-    public static string? ProductVersion()
+    /// <summary>The product code in an MSI file, or null when it can't be read. The same client version has another code each time it is built.</summary>
+    public static string? ProductCode(string msi)
     {
-        var version = new StringBuilder(64);
-        var length = version.Capacity;
-        return ProductCode() is { } code && MsiGetProductInfo(code, "VersionString", version, ref length) == 0 ? version.ToString() : null;
+        const uint ignoreThisComputer = 1;
+        if (MsiOpenPackageEx(msi, ignoreThisComputer, out var package) != 0)
+        {
+            return null;
+        }
+        try
+        {
+            var code = new StringBuilder(39);
+            var length = code.Capacity;
+            return MsiGetProductProperty(package, "ProductCode", code, ref length) == 0 ? code.ToString() : null;
+        }
+        finally
+        {
+            MsiCloseHandle(package);
+        }
     }
 
     [DllImport("msi.dll", CharSet = CharSet.Unicode)]
-    private static extern uint MsiGetProductInfo(string productCode, string property, StringBuilder value, ref int length);
+    private static extern uint MsiOpenPackageEx(string path, uint options, out uint package);
+
+    [DllImport("msi.dll", CharSet = CharSet.Unicode)]
+    private static extern uint MsiGetProductProperty(uint package, string property, StringBuilder value, ref int length);
+
+    [DllImport("msi.dll")]
+    private static extern uint MsiCloseHandle(uint handle);
 
     [DllImport("msi.dll", CharSet = CharSet.Unicode)]
     private static extern uint MsiEnumRelatedProducts(string upgradeCode, uint reserved, uint index, StringBuilder productCode);

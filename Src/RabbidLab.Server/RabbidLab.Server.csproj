@@ -6,7 +6,9 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>1.1.570</Version>
+    <Version>1.1.571</Version>
+    <!-- The client's own version: the release it last changed in. Raise it to Version only when the client changes, so computers don't reinstall it for nothing. Installer\build.ps1 checks. -->
+    <ClientVersion>1.1.571</ClientVersion>
     <Product>Rabbid Lab</Product>
     <Company>Rabbid</Company>
     <Authors>Anthony Wiles</Authors>
@@ -23,6 +25,10 @@
     <ApplicationIcon>rabbidlab-dev.ico</ApplicationIcon>
     <DefineConstants>$(DefineConstants);DEV</DefineConstants>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="ClientVersion" Value="$(ClientVersion)" />
+  </ItemGroup>
 
   <!-- -p:TestBuild=true (Installer\build.ps1 on a PC, without -Release): a test build, which the release with the same
        version replaces (Product.Test). -->

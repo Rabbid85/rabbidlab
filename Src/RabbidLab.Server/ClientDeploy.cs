@@ -67,7 +67,7 @@ public sealed partial class DirectoryTools
             var top = (await ldap.Find(ldap.BaseDn, "(objectClass=*)", false, ["gPLink"], 1, stop)).FirstOrDefault();
             linked = name is not null && GpoLinks.Parse(top?.Text("gPLink")).Any(e => string.Equals(e.Gpo, d.Gpo, StringComparison.OrdinalIgnoreCase) && (e.Flags & GpoLinks.Disabled) == 0);
         }
-        return new ClientDeployView(Gpmc.Here, f.Domain, name is null ? null : d.Gpo, name, linked, d.Server, d.Version, d.By, d.At, ClientExe, Product.Version);
+        return new ClientDeployView(Gpmc.Here, f.Domain, name is null ? null : d.Gpo, name, linked, d.Server, d.Version, d.By, d.At, ClientExe, Product.ClientVersion);
     }
 
     /// <summary>Creates the GPO (or updates Rabbid Lab's own), writes the MSI, task and Defender exclusion, bumps the version so computers reread it, and links it at the domain. Nothing installs until each computer refreshes policy.</summary>
@@ -145,7 +145,7 @@ public sealed partial class DirectoryTools
         lock (deploy.Gate)
         {
             // Written whole: the install logs read before are of the last deployment, and every computer now tries again.
-            deploy.Save(new ClientDeployFile { Gpo = id, Server = address.GetLeftPart(UriPartial.Authority), Version = Product.Version, By = by, At = DateTime.UtcNow });
+            deploy.Save(new ClientDeployFile { Gpo = id, Server = address.GetLeftPart(UriPartial.Authority), Version = Product.ClientVersion, By = by, At = DateTime.UtcNow });
         }
         return id;
     }

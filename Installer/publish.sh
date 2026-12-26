@@ -21,7 +21,7 @@ changes=$(awk -v v="$version" -v last="$last" '
 tag="v$version"
 setup="artifacts/RabbidLab-Setup-$version.exe"
 remover="artifacts/RabbidLab-Uninstall-$version.exe"
-client="artifacts/RabbidLab-Client-$version.msi"
+client="artifacts/RabbidLab-Client-$(sed -n 's:.*<ClientVersion>\(.*\)</ClientVersion>.*:\1:p' Src/RabbidLab.Server/RabbidLab.Server.csproj | head -1).msi"
 policy="artifacts/RabbidLab-Client-Policy-$version.zip"
 docker="artifacts/RabbidLab-Docker-$version.zip"
 manifest="artifacts/release.json"

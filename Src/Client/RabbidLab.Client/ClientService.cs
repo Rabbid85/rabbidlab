@@ -272,8 +272,8 @@ internal static class Updater
         }
         // msiexec carries on after this service stops for the upgrade, and starts the new one.
         var system = Environment.GetFolderPath(Environment.SpecialFolder.System);
-        // After a rollback Windows Installer already has this version: its files are put in again.
-        var again = Removal.ProductVersion() == status.ServerVersion ? " REINSTALL=ALL REINSTALLMODE=amus" : "";
+        // After a rollback Windows Installer may already have this very MSI: its files are put in again. Any other MSI installs as usual, even one of the same version.
+        var again = Removal.ProductCode() is { } installed && installed == Removal.ProductCode(msi) ? " REINSTALL=ALL REINSTALLMODE=amus" : "";
         using var installer = Process.Start(new ProcessStartInfo(Path.Combine(system, "msiexec.exe"), $"/i \"{msi}\"{again} /qn /norestart /l*v \"{Folder.Kept("update.log")}\"") { UseShellExecute = false, CreateNoWindow = true });
         // Marked once it's started, so a download that failed is tried again and a broken MSI isn't run all day.
         File.WriteAllText(tried, status.ServerVersion);

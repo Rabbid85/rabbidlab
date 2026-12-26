@@ -148,7 +148,7 @@ public static class GroupPolicyApi
             // Use the key fingerprint, as everywhere else: valid at every console address. Up to 1.1.445 the cert's own was given, and a computer sent to an added address could install but never connect.
             var fingerprint = ClientFiles.KeyFingerprint(config);
             var id = await gp.DeployClient(form.Server ?? "", fingerprint, await File.ReadAllBytesAsync(ClientFiles.Msi, context.RequestAborted), form.Login, ActivityLog.Who(context), context.RequestAborted);
-            log.Record(context, "users", "gpo.client", $"Deployed client version {Product.Version} to all computers with the GPO {DirectoryTools.ClientGpoName}, using server {form.Server}");
+            log.Record(context, "users", "gpo.client", $"Deployed client version {Product.ClientVersion} to all computers with the GPO {DirectoryTools.ClientGpoName}, using server {form.Server}");
             return Results.Ok(new { id });
         }));
 

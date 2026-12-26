@@ -185,6 +185,20 @@ public sealed class DeviceActivityTests : IDisposable
     }
 
     [Fact]
+    public async Task Computers_are_told_the_version_of_the_client_and_not_of_the_server()
+    {
+        var admin = await app.SignedIn();
+        var (id, client) = await Computer(version: Product.ClientVersion);
+        (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
+
+        var said = await Json(await CheckIn(client, Product.ClientVersion));
+
+        Assert.Equal(Product.ClientVersion, said.GetProperty("version").GetString());
+        Assert.False(ClientsApi.Behind(Product.ClientVersion));
+        Assert.True(ClientsApi.Behind("1.1.451"));
+    }
+
+    [Fact]
     public void Activity_is_kept_180_days_and_goes_with_a_computer_that_is_removed()
     {
         var activity = app.Services.GetRequiredService<DeviceActivity>();

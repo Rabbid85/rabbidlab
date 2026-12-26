@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.571 (2026-12-25)
+
+- The client has its own version number now, which changes only when the client does. Most updates no longer install anything on your computers. This one does, once.
+
 ## 1.1.570 (2026-12-25)
 
 - A client update that does not work is now undone. The client keeps a copy of itself before it updates. If the new client is not running, or does not check in within about 20 minutes while the server is reachable, the previous client is put back and that version is skipped. This covers every update after this one.

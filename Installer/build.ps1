@@ -11,6 +11,7 @@ $server = Join-Path $root 'Src\RabbidLab.Server'
 $setup = Join-Path $PSScriptRoot 'Setup\RabbidLab.Setup.csproj'
 $artifacts = Join-Path $root 'artifacts'
 $version = (Select-Xml -Path (Join-Path $server 'RabbidLab.Server.csproj') -XPath '//Version').Node.InnerText
+$clientVersion = (Select-Xml -Path (Join-Path $server 'RabbidLab.Server.csproj') -XPath '//ClientVersion').Node.InnerText
 # The dev build's switch, and what goes in its names (its own folders, so the two builds never mix).
 $edition = if ($Dev) { '-p:Dev=true' } else { '-p:Dev=false' }
 # A local build is a test build unless -Release (or built on GitHub).
@@ -25,11 +26,14 @@ if ($Preview) {
     return
 }
 
+# A changed client with an old number would never reach the computers that have the old one.
+& (Join-Path $PSScriptRoot 'check-client-version.ps1')
+
 $client = Join-Path $root 'Src\Client'
 $clientOut = Join-Path $artifacts "client$suffix"
 if ($Stage -eq 'Client') {
     if (Test-Path $clientOut) { Remove-Item $clientOut -Recurse -Force }
-    dotnet build (Join-Path $client 'RabbidLab.Client\RabbidLab.Client.csproj') --no-incremental -c Release -p:Version=$version -o $clientOut
+    dotnet build (Join-Path $client 'RabbidLab.Client\RabbidLab.Client.csproj') --no-incremental -c Release -p:Version=$clientVersion -o $clientOut
     if ($LASTEXITCODE) { throw 'Building the client failed.' }
     "Client built to $clientOut"
     return
@@ -50,16 +54,16 @@ if ($Stage -ne 'Setup') {
     # Build the client (Src\Client): its MSI and GPO template go inside the console (Client\) and beside the installer.
     if (-not $KeepClient) {
         if (Test-Path $clientOut) { Remove-Item $clientOut -Recurse -Force }
-        dotnet build (Join-Path $client 'RabbidLab.Client\RabbidLab.Client.csproj') --no-incremental -c Release -p:Version=$version -o $clientOut
+        dotnet build (Join-Path $client 'RabbidLab.Client\RabbidLab.Client.csproj') --no-incremental -c Release -p:Version=$clientVersion -o $clientOut
         if ($LASTEXITCODE) { throw 'Building the client failed.' }
     } elseif (-not (Test-Path (Join-Path $clientOut 'RabbidLab-Client.exe'))) {
         throw "No client to put in the MSI: build.ps1 -Stage Client first ($clientOut is missing)."
     }
-    # The client's file version must match this release. 1.1.444 shipped a stale MSI (exe version 0.0.0.0) and the upgrade removed the client. So bin and obj are wiped first and the built exe's version is checked before anything is published.
+    # The client's file version must be the project's ClientVersion. 1.1.444 shipped a stale MSI (exe version 0.0.0.0) and the upgrade removed the client. So bin and obj are wiped first and the built exe's version is checked before anything is published.
     $made = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $clientOut 'RabbidLab-Client.exe')).FileVersion
-    if ($made -ne "$version.0") { throw "The client's file version is $made, not $version.0: it would not replace an older client. Nothing was published." }
+    if ($made -ne "$clientVersion.0") { throw "The client's file version is $made, not $clientVersion.0: it would not replace an older client. Nothing was published." }
     foreach ($old in 'bin', 'obj') { $p = Join-Path $client "Installer\$old"; if (Test-Path $p) { Remove-Item $p -Recurse -Force } }
-    dotnet build (Join-Path $client 'Installer\RabbidLab.Client.Installer.wixproj') --no-incremental -c Release -p:Version=$version "-p:ClientDir=$clientOut" -o (Join-Path $clientOut 'msi')
+    dotnet build (Join-Path $client 'Installer\RabbidLab.Client.Installer.wixproj') --no-incremental -c Release -p:Version=$clientVersion "-p:ClientDir=$clientOut" -o (Join-Path $clientOut 'msi')
     if ($LASTEXITCODE) { throw 'Building the client MSI failed.' }
     # Read back in a process of its own: when it ends nothing holds the MSI, which is copied and cleared away below.
     $reader = Join-Path $clientOut 'read-msi.ps1'
@@ -78,8 +82,8 @@ foreach ($ask in 'SELECT `Version` FROM `File` WHERE `File` = ''ClientExe''', 'S
 '@
     $read = @(powershell.exe -NoProfile -ExecutionPolicy Bypass -File $reader (Join-Path $clientOut 'msi\RabbidLab-Client.msi'))
     $inMsi = @{ exe = "$($read[0])"; product = "$($read[1])" }
-    if ($inMsi.exe -ne "$version.0" -or $inMsi.product -ne $version) {
-        throw "The client MSI holds RabbidLab-Client.exe $($inMsi.exe) as product $($inMsi.product), not ${version}: it would not replace an older client. Nothing was published."
+    if ($inMsi.exe -ne "$clientVersion.0" -or $inMsi.product -ne $clientVersion) {
+        throw "The client MSI holds RabbidLab-Client.exe $($inMsi.exe) as product $($inMsi.product), not ${clientVersion}: it would not replace an older client. Nothing was published."
     }
     # An upgrade removes the old client last (Package.wxs). That only works while the Program component keeps this GUID: with another, removing the old one deletes the service the new MSI just installed.
     $program = '{F40E4F28-4A72-5B70-91B4-2ECCE0A41EC2}'
@@ -94,11 +98,11 @@ foreach ($ask in 'SELECT `Version` FROM `File` WHERE `File` = ''ClientExe''', 'S
     Copy-Item (Join-Path $clientOut 'msi\RabbidLab-Client.msi') (Join-Path $handout 'RabbidLab-Client.msi') -Force
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     # A client that can't check in can't be updated or repaired from the server either.
-    & (Join-Path $PSScriptRoot 'check-client.ps1') -Server (Join-Path $publish 'RabbidLab.Server.exe') -Version $version
+    & (Join-Path $PSScriptRoot 'check-client.ps1') -Server (Join-Path $publish 'RabbidLab.Server.exe') -Version $clientVersion
     $policyZip = Join-Path $handout 'RabbidLab-Client-Policy.zip'
     if (Test-Path $policyZip) { Remove-Item $policyZip -Force }
     [System.IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $client 'Policy'), $policyZip)
-    Copy-Item (Join-Path $handout 'RabbidLab-Client.msi') (Join-Path $artifacts "RabbidLab-Client-$version.msi") -Force
+    Copy-Item (Join-Path $handout 'RabbidLab-Client.msi') (Join-Path $artifacts "RabbidLab-Client-$clientVersion.msi") -Force
     Copy-Item $policyZip (Join-Path $artifacts "RabbidLab-Client-Policy-$version.zip") -Force
     Remove-Item $clientOut -Recurse -Force
     # The imaging tool that goes on the boot media (BootMedia.cs). Its version is its own, so the boot media is made again only when the tool changes.
@@ -140,5 +144,5 @@ foreach ($leftover in $out, $removerOut, $publish, $payload) {
 }
 Get-ChildItem $artifacts -File | Where-Object { $_.Name -like "$name-Setup-*.exe" -or $_.Name -like "$name-Uninstall-*.exe" } |
     Where-Object { $_.FullName -ne $exe -and $_.FullName -ne $remover } | Remove-Item -Force
-Get-ChildItem $artifacts -File | Where-Object { ($_.Name -like 'RabbidLab-Client-*.msi' -or $_.Name -like 'RabbidLab-Client-Policy-*.zip') -and $_.Name -notlike "*-$version.*" } | Remove-Item -Force
-foreach ($f in $exe, $remover, (Join-Path $artifacts "RabbidLab-Client-$version.msi")) { '{0}  ({1:N1} MB)' -f $f, ((Get-Item $f).Length / 1MB) }
+Get-ChildItem $artifacts -File | Where-Object { ($_.Name -like 'RabbidLab-Client-*.msi' -or $_.Name -like 'RabbidLab-Client-Policy-*.zip') -and $_.Name -ne "RabbidLab-Client-$clientVersion.msi" -and $_.Name -ne "RabbidLab-Client-Policy-$version.zip" } | Remove-Item -Force
+foreach ($f in $exe, $remover, (Join-Path $artifacts "RabbidLab-Client-$clientVersion.msi")) { '{0}  ({1:N1} MB)' -f $f, ((Get-Item $f).Length / 1MB) }

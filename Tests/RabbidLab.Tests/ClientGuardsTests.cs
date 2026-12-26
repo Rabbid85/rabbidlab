@@ -65,6 +65,24 @@ public sealed partial class ClientGuardsTests
     }
 
     [Fact]
+    public void The_installer_refuses_REINSTALL_when_it_is_not_the_one_installed()
+    {
+        // The same client version is built again for each release. REINSTALL with another build of it removes the client and installs nothing.
+        Assert.Contains("Condition=\"Installed OR NOT REINSTALL\"", Client("Installer", "Package.wxs"));
+        Assert.Contains("installed == Removal.ProductCode(msi)", Client("RabbidLab.Client", "ClientService.cs"));
+    }
+
+    [Fact]
+    public void The_client_has_a_version_of_its_own_that_the_build_checks()
+    {
+        // The release the client last changed in, so never newer than this one.
+        Assert.True(Version.Parse(RabbidLab.Server.Product.ClientVersion) <= Version.Parse(RabbidLab.Server.Product.Version));
+        var build = File.ReadAllText(ClientPath("..", "..", "Installer", "build.ps1"));
+        Assert.True(build.IndexOf("check-client-version.ps1", StringComparison.Ordinal) is var check && check > 0 && check < build.IndexOf("dotnet restore", StringComparison.Ordinal), "The client's version has to be checked before anything is built.");
+        Assert.DoesNotMatch(@"RabbidLab\.Client\.(csproj|Installer\.wixproj)'\) [^\n]*-p:Version=\$version", build);
+    }
+
+    [Fact]
     public void Every_build_checks_that_its_client_can_check_in()
     {
         var build = File.ReadAllText(ClientPath("..", "..", "Installer", "build.ps1"));

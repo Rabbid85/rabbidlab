@@ -40,7 +40,7 @@ public static class ClientsApi
             log.Record($"The client on {computer}", from, "clients", "client.join", client.Approved is null ? $"{computer} connected{again} and is pending approval" : $"{computer} connected{again}", "ok");
             activity.Note(client.Id, DeviceActivity.Link, gone ? "Client installed again" : "Client connected", client.Approved is null ? "Pending approval." : "Approved automatically.");
             workflows.Happened(Workflows.Approved, client); // only when computers join without approval
-            return Results.Ok(new { id = client.Id, secret, approved = client.Approved is not null, version = Product.Version });
+            return Results.Ok(new { id = client.Id, secret, approved = client.Approved is not null, version = Product.ClientVersion });
         });
 
         // The server vouches for the HTTPS key it serves now, signed with its identity key, so a client whose pinned fingerprint no longer matches can accept the new one unattended. The client's nonce is in the signature (no replay), and the key in it must be the one the client saw.
@@ -77,7 +77,7 @@ public static class ClientsApi
                 }
                 var (m, e) = identity.Public();
                 var last = policies.For(leaving);
-                return Results.Ok(new { approved = false, version = Product.Version, uninstall = true, code = leaving.CodeCheck, unlockAfterDays = last.Unlock, identity = new { modulus = m, exponent = e },
+                return Results.Ok(new { approved = false, version = Product.ClientVersion, uninstall = true, code = leaving.CodeCheck, unlockAfterDays = last.Unlock, identity = new { modulus = m, exponent = e },
                     tls = ClientFiles.KeyFingerprint(config), lab = Lab(settings.Current), help = help.ForClient(last) });
             }
             if (Credentials(context) is not (var id, var secret)
@@ -135,7 +135,7 @@ public static class ClientsApi
             {
                 approved = c.Approved is not null,
                 rejected = c.Rejected is not null, // it was turned away: its client stops asking, and looks again once a day in case it is allowed after all
-                version = Product.Version,
+                version = Product.ClientVersion,
                 removalUntil = clients.RemovalUntil(c)?.ToString("o"),
                 uninstall = clients.TakeUninstall(c.Id),
                 code = c.CodeCheck,
@@ -250,7 +250,7 @@ public static class ClientsApi
                 // Clients pin the key fingerprint. The certificate fingerprint for this address is for clients before 1.1.150.
                 fingerprint = named.For(context.Request.Host.Host) is { } shown ? ClientFiles.Fingerprint(shown) : ClientFiles.Fingerprint(config),
                 key = ClientFiles.KeyFingerprint(config),
-                version = Product.Version,
+                version = Product.ClientVersion,
             });
         });
 
@@ -649,7 +649,7 @@ public static class ClientsApi
                 fingerprint = ClientFiles.KeyFingerprint(config),
                 msi = File.Exists(ClientFiles.Msi),
                 policy = File.Exists(ClientFiles.Policy),
-                version = Product.Version,
+                version = Product.ClientVersion,
             });
         });
 
@@ -692,9 +692,9 @@ public static class ClientsApi
             return Results.Accepted();
         });
 
-        // The client MSI, no sign-in needed: for new installs and for clients updating to this server's version. The file name carries this server so the client connects here (ClientFiles.DownloadName).
+        // The client MSI, no sign-in needed: for new installs and for clients updating to the one this server has. The file name carries this server so the client connects here (ClientFiles.DownloadName).
         app.MapGet("/api/clients/download", (HttpContext context, IConfiguration config) => File.Exists(ClientFiles.Msi)
-            ? Results.File(ClientFiles.Msi, "application/x-msi", ClientFiles.DownloadName(Product.Version, context.Request.Scheme, context.Request.Host, ClientFiles.KeyFingerprint(config)))
+            ? Results.File(ClientFiles.Msi, "application/x-msi", ClientFiles.DownloadName(Product.ClientVersion, context.Request.Scheme, context.Request.Host, ClientFiles.KeyFingerprint(config)))
             : Results.NotFound(new { error = "The client installer is not on this server. Download it from the Rabbid Lab release on GitHub." }));
 
         // The Group Policy template, for admins.
@@ -817,9 +817,9 @@ public static class ClientsApi
         received = i.Received,
     };
 
-    /// <summary>Whether a client runs an older version than this server.</summary>
+    /// <summary>Whether a client runs an older version than the one this server has for it.</summary>
     public static bool Behind(string? version) =>
-        Version.TryParse(version, out var theirs) && Version.TryParse(Product.Version, out var ours) && theirs < ours;
+        Version.TryParse(version, out var theirs) && Version.TryParse(Product.ClientVersion, out var ours) && theirs < ours;
 }
 
 public sealed record JoinForm(string? Computer, string? Os, string? Version, string? Proof = null);

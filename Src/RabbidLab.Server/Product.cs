@@ -30,6 +30,9 @@ public static class Product
     /// <summary>The version, from the project's Version (without the build's commit).</summary>
     public static string Version { get; } = (typeof(Product).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0").Split('+')[0];
 
+    /// <summary>The version of the client this server hands out, from the project's ClientVersion. It stays the same until the client changes.</summary>
+    public static string ClientVersion { get; } = typeof(Product).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == "ClientVersion").Value!;
+
     /// <summary>A test build made on a PC (not a release): the release with the same version is newer than it.</summary>
     public static bool Test { get; } = typeof(Product).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Any(a => a.Key == "TestBuild" && a.Value == "true");
 

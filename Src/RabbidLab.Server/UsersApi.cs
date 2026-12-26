@@ -302,7 +302,7 @@ public static class UsersApi
             }
             if (id != Server && clients.Find(id) is { } c && Version.TryParse(c.Version, out var v) && v < AdminsFrom)
             {
-                return Results.Json(new { error = $"The client on {c.Computer} is version {c.Version}, which cannot change the Administrators group. It updates to {Product.Version} automatically within a few minutes." },
+                return Results.Json(new { error = $"The client on {c.Computer} is version {c.Version}, which cannot change the Administrators group. It updates to {Product.ClientVersion} automatically within a few minutes." },
                     statusCode: StatusCodes.Status409Conflict);
             }
             // Who's being taken out, by name, for the activity log.
@@ -523,7 +523,7 @@ public static class UsersApi
         }
         if (Version.TryParse(c.Version, out var v) && v < new Version(0, 4, 0))
         {
-            return $"The client is version {c.Version}, which cannot manage local accounts. It updates to {Product.Version} automatically within a few minutes.";
+            return $"The client is version {c.Version}, which cannot manage local accounts. It updates to {Product.ClientVersion} automatically within a few minutes.";
         }
         return commands.Listening(c.Id) ? null : "The client is not ready to receive changes yet. Try again in a minute.";
     }

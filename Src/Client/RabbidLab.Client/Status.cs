@@ -33,6 +33,7 @@ internal sealed class Status
     [DataMember(Name = "server")] public string? Server { get; set; }
     [DataMember(Name = "computer")] public string Computer { get; set; } = Environment.MachineName;
     [DataMember(Name = "version")] public string Version { get; set; } = Agent.Version;
+    /// <summary>The client version the server has, not the server's own.</summary>
     [DataMember(Name = "serverVersion")] public string? ServerVersion { get; set; }
     [DataMember(Name = "checkedIn")] public DateTime? CheckedIn { get; set; }
     [DataMember(Name = "problem")] public string? Problem { get; set; }

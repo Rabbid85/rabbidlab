@@ -817,7 +817,7 @@ public static class DeviceActions
             """),
     };
 
-    /// <summary>Makes the client install this server's version now: clears the daily retry wait and a rolled back version, allows it without a rollback, and restarts the client. The restart is launched from outside the step, so stopping the service doesn't kill it.</summary>
+    /// <summary>Makes the client install the version this server has for it now: clears the daily retry wait and a rolled back version, allows it without a rollback, and restarts the client. The restart is launched from outside the step, so stopping the service doesn't kill it.</summary>
     public static JobStep UpdateClient() => new()
     {
         Title = "Update the client", Language = DeviceScripts.PowerShell, Minutes = 2,

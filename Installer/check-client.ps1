@@ -57,7 +57,7 @@ try {
     Set-Content "$work\client\Service\rollback.txt" "from=$Version`r`nto=$Version`r`nfolder=$work\program`r`nserver=https://localhost:1`r`nfingerprint=$env:RABBIDLAB_FINGERPRINT"
     $env:RABBIDLAB_SERVER = 'https://localhost:1'
     if ((Run '--rollback --try') -ne 1) { throw 'The rollback check says a server that is off answers.' }
-    "Client $Version checked in with server $Version$(if (Test-Path $msi) { ', and the server hands out its MSI' })"
+    "Client $Version checked in with the new server$(if (Test-Path $msi) { ', and the server hands out its MSI' })"
 } finally {
     if ($running -and -not $running.HasExited) { Stop-Process -Id $running.Id -Force; $running.WaitForExit(5000) | Out-Null }
     foreach ($n in $saved.Keys) { [Environment]::SetEnvironmentVariable($n, $saved[$n]) }
