@@ -152,7 +152,8 @@ internal static class Keeper
     // Windows Installer's repair of this client, quietly: every file and both services as its installer has them.
     private static bool Repair()
     {
-        if (Removal.ProductCode() is not { } product)
+        // After a rollback Windows Installer still has the client that didn't work: its repair would bring that one back.
+        if (Rollback.Failed is not null || Removal.ProductCode() is not { } product)
         {
             return false;
         }

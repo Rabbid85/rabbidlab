@@ -47,6 +47,8 @@ public sealed class EventAlertsTests : IDisposable
         Assert.Equal(("rl.flow", "gsutton"), Pair(EventAlerts.FromActivity(Act("ad.offboard.stage", "Ran offboarding stage 1 of 3 for gsutton", result: "failed"))));
         Assert.Null(EventAlerts.FromActivity(Act("ad.offboard.stage", "Ran offboarding stage 1 of 3 for gsutton")));
         Assert.Equal("dev.new", EventAlerts.FromActivity(Act("client.join", "GREG-LT connected and is pending approval"))?.Event);
+        var back = EventAlerts.FromActivity(Act("client.rollback", "Client on GREG-LT rolled back from 1.1.571 to 1.1.570", result: "warn"));
+        Assert.Equal(("dev.rollback", "GREG-LT"), (back?.Event, back?.Computer));
         Assert.Null(EventAlerts.FromActivity(Act("gpo.view", "Opened Default Domain Policy")));
     }
 

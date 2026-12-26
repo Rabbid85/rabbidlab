@@ -168,6 +168,23 @@ public sealed class DeviceActivityTests : IDisposable
     }
 
     [Fact]
+    public async Task A_client_that_comes_back_older_was_rolled_back()
+    {
+        var admin = await app.SignedIn();
+        var (id, client) = await Computer(version: "1.1.570");
+        (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
+        foreach (var version in new[] { "1.1.571", "1.1.570", "1.1.570" })
+        {
+            (await CheckIn(client, version)).EnsureSuccessStatusCode();
+        }
+        var entries = await Activity(admin, id);
+
+        Assert.Equal("From 1.1.571 to 1.1.570.", Assert.Single(entries, e => Title(e) == "Client rolled back").GetProperty("detail").GetString());
+        Assert.Single(entries, e => Title(e) == "Client updated" && e.GetProperty("detail").GetString() == "From 1.1.570 to 1.1.571.");
+        Assert.Single(app.Services.GetRequiredService<ActivityLog>().Recent(50), e => e.Action == "client.rollback");
+    }
+
+    [Fact]
     public void Activity_is_kept_180_days_and_goes_with_a_computer_that_is_removed()
     {
         var activity = app.Services.GetRequiredService<DeviceActivity>();

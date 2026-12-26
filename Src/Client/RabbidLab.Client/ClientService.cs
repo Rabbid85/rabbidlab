@@ -114,6 +114,7 @@ internal sealed class ClientService : ServiceBase
             try
             {
                 status = await agent.Round(stop).ConfigureAwait(false);
+                Rollback.Confirm(status);
                 // Not while a job runs: installing the new client stops this service, and the job with it.
                 if (status.State is Status.Connected or Status.Waiting && !Jobs.Busy)
                 {
@@ -210,6 +211,10 @@ internal static class Updater
         {
             return;
         }
+        if (Rollback.Failed == status.ServerVersion)
+        {
+            return; // tried, and rolled back: the next version is installed, not this one
+        }
         var tried = Folder.File("last-update.txt");
         if (File.Exists(tried) && File.ReadAllText(tried).Trim() == status.ServerVersion && DateTime.UtcNow - File.GetLastWriteTimeUtc(tried) < TimeSpan.FromDays(1))
         {
@@ -248,6 +253,14 @@ internal static class Updater
             Problems.Note("update", $"Could not download client {status.ServerVersion} from the server.");
             return;
         }
+        // The client that is running is kept first. Without a way back the update waits, unless someone ran Update the client for this computer.
+        var asked = Folder.Kept("update-anyway.txt");
+        if (Rollback.Prepare(status.ServerVersion!) is { } why && !File.Exists(asked))
+        {
+            Problems.Note("update", $"Client {status.ServerVersion} was not installed, because the current client could not be kept for a rollback: {why}. The update is tried again in 10 minutes. To install it without a rollback, use Update the client under Actions.");
+            return;
+        }
+        File.Delete(asked);
         // The tray icons close first, so the installer doesn't wait for the program file (TrayStarter.StepAside).
         try
         {
@@ -259,7 +272,9 @@ internal static class Updater
         }
         // msiexec carries on after this service stops for the upgrade, and starts the new one.
         var system = Environment.GetFolderPath(Environment.SpecialFolder.System);
-        using var installer = Process.Start(new ProcessStartInfo(Path.Combine(system, "msiexec.exe"), $"/i \"{msi}\" /qn /norestart /l*v \"{Folder.Kept("update.log")}\"") { UseShellExecute = false, CreateNoWindow = true });
+        // After a rollback Windows Installer already has this version: its files are put in again.
+        var again = Removal.ProductVersion() == status.ServerVersion ? " REINSTALL=ALL REINSTALLMODE=amus" : "";
+        using var installer = Process.Start(new ProcessStartInfo(Path.Combine(system, "msiexec.exe"), $"/i \"{msi}\"{again} /qn /norestart /l*v \"{Folder.Kept("update.log")}\"") { UseShellExecute = false, CreateNoWindow = true });
         // Marked once it's started, so a download that failed is tried again and a broken MSI isn't run all day.
         File.WriteAllText(tried, status.ServerVersion);
     }

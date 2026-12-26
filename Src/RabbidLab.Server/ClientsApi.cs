@@ -106,6 +106,10 @@ public static class ClientsApi
             if (before is { } was)
             {
                 activity.CheckedIn(c, was.Version, was.Seen, was.Stopped);
+                if (DeviceActivity.RolledBack(was.Version, c.Version))
+                {
+                    log.Record($"The client on {c.Computer}", ActivityLog.Address(context), "clients", "client.rollback", $"Client on {c.Computer} rolled back from {was.Version} to {c.Version}", "warn");
+                }
             }
             // Errors its client ran into since its last check-in that got through.
             if (form.Problems is { Count: > 0 } problems && c.Approved is not null)

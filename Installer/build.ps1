@@ -93,6 +93,8 @@ foreach ($ask in 'SELECT `Version` FROM `File` WHERE `File` = ''ClientExe''', 'S
     New-Item -ItemType Directory -Force $handout | Out-Null
     Copy-Item (Join-Path $clientOut 'msi\RabbidLab-Client.msi') (Join-Path $handout 'RabbidLab-Client.msi') -Force
     Add-Type -AssemblyName System.IO.Compression.FileSystem
+    # A client that can't check in can't be updated or repaired from the server either.
+    & (Join-Path $PSScriptRoot 'check-client.ps1') -Server (Join-Path $publish 'RabbidLab.Server.exe') -Version $version
     $policyZip = Join-Path $handout 'RabbidLab-Client-Policy.zip'
     if (Test-Path $policyZip) { Remove-Item $policyZip -Force }
     [System.IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $client 'Policy'), $policyZip)

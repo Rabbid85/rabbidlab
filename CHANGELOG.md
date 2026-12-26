@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.570 (2026-12-25)
+
+- A client update that does not work is now undone. The client keeps a copy of itself before it updates. If the new client is not running, or does not check in within about 20 minutes while the server is reachable, the previous client is put back and that version is skipped. This covers every update after this one.
+- A computer that went back shows Client rolled back in its activity, and the new alert A client update is rolled back can tell you.
+
 ## 1.1.569 (2026-12-25)
 
 - The built-in script Largest folders is removed.

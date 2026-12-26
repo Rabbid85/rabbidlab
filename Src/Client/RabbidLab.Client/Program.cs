@@ -70,6 +70,11 @@ internal static class Program
             ServiceBase.Run(new GuardService());
             return 0;
         }
+        if (args.Length is 1 or 2 && args[0] == Rollback.Argument)
+        {
+            // The kept copy of the client before an update, run by a Windows task (Rollback.cs).
+            return Rollback.Run(trying: args.Length == 2 && args[1] == Rollback.Try);
+        }
         if (args.Length == 3 && args[0] == "--join")
         {
             return new JoinLink { Server = args[1], Fingerprint = args[2] }.Run();

@@ -817,13 +817,14 @@ public static class DeviceActions
             """),
     };
 
-    /// <summary>Makes the client install this server's version now: clears the daily retry wait and restarts the client. The restart is launched from outside the step, so stopping the service doesn't kill it.</summary>
+    /// <summary>Makes the client install this server's version now: clears the daily retry wait and a rolled back version, allows it without a rollback, and restarts the client. The restart is launched from outside the step, so stopping the service doesn't kill it.</summary>
     public static JobStep UpdateClient() => new()
     {
         Title = "Update the client", Language = DeviceScripts.PowerShell, Minutes = 2,
         Text = DeviceScripts.Clean($$"""
             $data = Join-Path $env:ProgramData 'Rabbid Lab Client'
-            Remove-Item -LiteralPath (Join-Path $data 'last-update.txt') -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath (Join-Path $data 'last-update.txt'), (Join-Path $data 'Service\update-failed.txt') -Force -ErrorAction SilentlyContinue
+            Set-Content -LiteralPath (Join-Path $data 'Service\update-anyway.txt') -Value 'yes' -ErrorAction SilentlyContinue
             $restart = 'timeout /t 8 /nobreak >nul & net stop {{ClientServiceName}} & net start {{ClientServiceName}}'
             Start-Process -FilePath "$env:windir\System32\cmd.exe" -ArgumentList '/c', $restart -WindowStyle Hidden
             'The client restarts in a few seconds and installs the version this server has.'

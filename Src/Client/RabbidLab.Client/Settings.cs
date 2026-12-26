@@ -70,8 +70,13 @@ internal sealed class Settings
 #if DEBUG
         // Trying it out without installing, in a debug build only: the same from environment variables.
         var tryingOut = installedServer is null;
-        installedServer ??= Environment.GetEnvironmentVariable("RABBIDLAB_SERVER")?.TrimEnd('/');
-        installedFingerprint ??= CleanFingerprint(Environment.GetEnvironmentVariable("RABBIDLAB_FINGERPRINT"));
+        // They win over the computer's own, so a build being checked never talks to the real server.
+        if (Environment.GetEnvironmentVariable("RABBIDLAB_SERVER") is { Length: > 0 } trying)
+        {
+            (tryingOut, s.PolicyServer, policyFingerprint) = (true, null, null);
+            installedServer = trying.TrimEnd('/');
+            installedFingerprint = CleanFingerprint(Environment.GetEnvironmentVariable("RABBIDLAB_FINGERPRINT"));
+        }
 #endif
         s.Server = s.PolicyServer ?? installedServer;
         // The installer's fingerprint belongs to the installer's server, not to another one Group Policy picks.

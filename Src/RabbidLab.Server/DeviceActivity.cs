@@ -177,6 +177,9 @@ public sealed partial class DeviceActivity
     public static string Span(TimeSpan t) =>
         t.TotalMinutes < 1.5 ? "1 minute" : t.TotalMinutes < 90 ? $"{Math.Round(t.TotalMinutes)} minutes" : t.TotalHours < 36 ? $"{Math.Round(t.TotalHours)} hours" : $"{Math.Round(t.TotalDays)} days";
 
+    /// <summary>Whether a computer checks in with an older client than it had: its update was rolled back (the client's Rollback.cs).</summary>
+    public static bool RolledBack(string? before, string? now) => Version.TryParse(before, out var was) && Version.TryParse(now, out var has) && has < was;
+
     /// <summary>A check-in from a computer in Devices: logs back online (after longer than a restart or update takes) and a client version change. seen: last heard from. stopped: the client had said it was stopping.</summary>
     public void CheckedIn(Client c, string? versionBefore, DateTime seen, bool stopped)
     {
@@ -186,7 +189,11 @@ public sealed partial class DeviceActivity
             Note(c.Id, Link, "Went offline", stopped ? "Its client stopped." : "It stopped checking in.", bad: true, at: seen);
             Note(c.Id, Link, "Back online", $"Offline for {Span(gone)}.");
         }
-        if (versionBefore is { Length: > 0 } && c.Version is { Length: > 0 } && versionBefore != c.Version)
+        if (RolledBack(versionBefore, c.Version))
+        {
+            Note(c.Id, Update, "Client rolled back", $"From {versionBefore} to {c.Version}.", Automatic, bad: true);
+        }
+        else if (versionBefore is { Length: > 0 } && c.Version is { Length: > 0 } && versionBefore != c.Version)
         {
             Note(c.Id, Update, "Client updated", $"From {versionBefore} to {c.Version}.", Automatic);
         }

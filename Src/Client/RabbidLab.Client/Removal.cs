@@ -142,6 +142,17 @@ internal static class Removal
 
     private const string UpgradeCode = "{C344F3AC-01E7-4D01-AB7E-C0BB0DF38689}";
 
+    /// <summary>The version Windows Installer has as installed. After a rollback that is not the one running.</summary>
+    public static string? ProductVersion()
+    {
+        var version = new StringBuilder(64);
+        var length = version.Capacity;
+        return ProductCode() is { } code && MsiGetProductInfo(code, "VersionString", version, ref length) == 0 ? version.ToString() : null;
+    }
+
+    [DllImport("msi.dll", CharSet = CharSet.Unicode)]
+    private static extern uint MsiGetProductInfo(string productCode, string property, StringBuilder value, ref int length);
+
     [DllImport("msi.dll", CharSet = CharSet.Unicode)]
     private static extern uint MsiEnumRelatedProducts(string upgradeCode, uint reserved, uint index, StringBuilder productCode);
 
@@ -151,6 +162,10 @@ internal static class Removal
         if (ProductCode() is not { } code)
         {
             return false;
+        }
+        if (quiet)
+        {
+            Rollback.Cancel();
         }
         try
         {

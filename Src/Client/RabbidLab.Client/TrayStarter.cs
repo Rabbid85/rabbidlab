@@ -135,7 +135,7 @@ internal static class TrayStarter
     }
 
     // Current path of a running process's exe. One an installer moved aside shows a different path. Null if Windows won't say.
-    private static string? Where(int id)
+    internal static string? Where(int id)
     {
         const int queryLimited = 0x1000;
         var process = OpenProcess(queryLimited, false, id);

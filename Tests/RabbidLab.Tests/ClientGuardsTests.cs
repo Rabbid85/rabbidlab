@@ -54,6 +54,25 @@ public sealed partial class ClientGuardsTests
     }
 
     [Fact]
+    public void No_update_starts_without_a_way_back()
+    {
+        var service = Client("RabbidLab.Client", "ClientService.cs");
+        var (keep, install) = (service.IndexOf("Rollback.Prepare(", StringComparison.Ordinal), service.IndexOf("\"msiexec.exe\"", StringComparison.Ordinal));
+        Assert.True(keep > 0 && install > keep, "The running client has to be kept before Windows Installer starts.");
+        Assert.True(service.IndexOf("Rollback.Confirm(status)", StringComparison.Ordinal) > service.IndexOf("await agent.Round(", StringComparison.Ordinal), "An update is confirmed only after a check-in.");
+        // The kept identity holds the computer's secret.
+        Assert.Contains("Folder.Kept(\"identity.previous\")", Client("RabbidLab.Client", "Rollback.cs"));
+    }
+
+    [Fact]
+    public void Every_build_checks_that_its_client_can_check_in()
+    {
+        var build = File.ReadAllText(ClientPath("..", "..", "Installer", "build.ps1"));
+        var (check, package) = (build.IndexOf("check-client.ps1", StringComparison.Ordinal), build.IndexOf("CreateFromDirectory($publish", StringComparison.Ordinal));
+        Assert.True(check > 0 && check < package, "The client has to check in with the server before the installer is made.");
+    }
+
+    [Fact]
     public void The_client_connects_only_over_https()
     {
         // Over http there is no certificate to tell the server by, and its scripts run here as SYSTEM.

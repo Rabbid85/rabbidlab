@@ -158,7 +158,9 @@ internal sealed class Logbook
         {
             return;
         }
-        j.Acts.Insert(0, j.Version is null
+        var back = System.Version.TryParse(j.Version, out var was) && System.Version.TryParse(version, out var now) && now < was;
+        j.Acts.Insert(0, back ? new Act { Icon = "download", Tone = "bad", Title = $"Rolled the client back to {version}", Detail = $"{j.Version} did not check in with the server.", At = DateTime.UtcNow }
+            : j.Version is null
             ? new Act { Icon = "download", Tone = "ok", Title = "Installed the client", Detail = $"Version {version}.", At = DateTime.UtcNow }
             : new Act { Icon = "download", Tone = "ok", Title = $"Updated the client to {version}", Detail = $"From {j.Version}, by itself.", At = DateTime.UtcNow });
         j.Updated = j.Version is null ? null : DateTime.UtcNow;
