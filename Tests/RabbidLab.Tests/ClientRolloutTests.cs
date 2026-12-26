@@ -255,6 +255,21 @@ public sealed class ClientRolloutTests : IDisposable
     }
 
     [Fact]
+    public void A_client_that_keeps_joining_and_never_checks_in_is_listed_once()
+    {
+        clients.SetApprove(false);
+        var (works, secret, _) = clients.Join("PC-1", Windows, Old, "192.0.2.10");
+        clients.CheckIn(works!.Id, secret!, "PC-1", null, Old, null, null, null, null, out _, out _);
+        for (var i = 0; i < 5; i++)
+        {
+            clients.Join("PC-1", Windows, New, "192.0.2.10");
+        }
+
+        Assert.Equal(2, clients.All().Count); // the one that worked keeps its entry, for when the client goes back
+        Assert.NotNull(clients.Verify(works.Id, secret!));
+    }
+
+    [Fact]
     public void A_company_with_one_computer_waits_for_nothing()
     {
         Add(Windows, false, "PC-1");

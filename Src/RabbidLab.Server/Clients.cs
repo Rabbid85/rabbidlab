@@ -24,6 +24,9 @@ public sealed class Client
     public string? ApprovedBy { get; set; }
     public DateTime? Approved { get; set; }
 
+    /// <summary>It joined and has not checked in since.</summary>
+    public bool Fresh { get; set; }
+
     /// <summary>SHA-256 of the client's secret, which only the client has.</summary>
     public string SecretHash { get; set; } = "";
 
@@ -329,6 +332,9 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
         return code;
     }
 
+    // Who approved a computer that nobody approved by hand.
+    private const string ByServer = "this server", ByRule = "automatic approval";
+
     /// <summary>A computer joining: returns its id and secret, or why there is no room. self: this server's own client, approved at once.</summary>
     public (Client? Client, string? Secret, string? Problem) Join(string computer, string? os, string? version, string? address, bool self = false)
     {
@@ -340,8 +346,8 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
             {
                 return (null, null, RejectedText);
             }
-            // The same computer joining again while it waits (it lost its secret, say) replaces its old entry.
-            f.Clients.RemoveAll(c => c.Approved is null && string.Equals(c.Computer, computer, StringComparison.OrdinalIgnoreCase) && c.Address == address);
+            // The same computer joining again while it waits, or before it ever checked in (it lost its secret, say), replaces its old entry.
+            f.Clients.RemoveAll(c => (c.Approved is null || (c.Fresh && c.Group is null && c.Blocked is null && c.ApprovedBy is ByServer or ByRule)) && string.Equals(c.Computer, computer, StringComparison.OrdinalIgnoreCase) && c.Address == address);
             if (f.Approve && f.Clients.Count(c => c.Approved is null && c.Rejected is null) >= MaxWaiting)
             {
                 return (null, null, $"{MaxWaiting} computers are already pending approval. Approve or remove some first.");
@@ -365,7 +371,8 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
             client.Address = address;
             client.LastSeen = now;
             client.Approved = f.Approve && !self ? null : now;
-            client.ApprovedBy = self ? "this server" : f.Approve ? null : "automatic approval";
+            client.ApprovedBy = self ? ByServer : f.Approve ? null : ByRule;
+            client.Fresh = true;
             client.SecretHash = Hash(secret);
             NewCode(client);
             f.Clients.Add(client);
@@ -388,7 +395,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
                 return null;
             }
             var before = (c.Computer, c.Os, c.Version, c.User, c.Address, c.CodeCheck, c.CodeHeld, c.CodeUsed, c.Stopped);
-            c.Stopped = null;
+            (c.Stopped, c.Fresh) = (null, false);
             // A client from before uninstall codes gets one now.
             if (c.Code is null || c.CodeCheck is null)
             {
