@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.592', [
+    'Fixed: faint dark rings around the icon on the loading screen. The background fades out before it reaches the icon and the text, with nothing painted over the page. There is no new client in this version.',
+  ]],
   ['1.1.591', [
     'The honeypot of a Discord bot looks like a warning now: a big title, what happens, a honey pot and the number of bans. A warning that is already posted is replaced by itself.',
     'Add bot takes you through a brand new Discord bot: create it in the Developer Portal, paste its token, and add it to your server. The page continues by itself once the bot has joined. Add and set up another starts on the next bot.',
@@ -1945,6 +1948,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.592': ['2026-12-27', 'update', 'No more rings on the loading screen', 'loading-rings.jpg'],
   '1.1.591': ['2026-12-27', 'feature', 'The honeypot looks like a warning', 'honeypot-warning.jpg'],
   '1.1.590': ['2026-12-27', 'feature', 'Defaults for new and offboarded users', 'ad-defaults.jpg'],
   '1.1.589': ['2026-12-27', 'feature', 'A honeypot that changes every day', 'honeypot.jpg'],
@@ -3931,7 +3935,13 @@ const RELEASE_INFO = {
       host.insertAdjacentHTML('afterbegin', '<canvas class="boot-bg" aria-hidden="true"></canvas>');
       let mine = '';
       try { mine = localStorage.getItem('rabbidlab.backdrop') || ''; } catch { /* the lab's */ }
-      stopBg = window.RabbidLabBackdrop.run(host.querySelector('.boot-bg'), mine || brand.background || 'squares', { fit: true });
+      // The icon, its line and the note, with room around them: the background fades out there.
+      const clear = () => {
+        const parts = [...host.querySelectorAll('.boot-solo, .boot-solo .boot-note')].map((x) => x.getBoundingClientRect());
+        const far = (side, of) => of(...parts.map((r) => r[side]));
+        return parts.length ? { left: far('left', Math.min) - 110, top: far('top', Math.min) - 110, right: far('right', Math.max) + 110, bottom: far('bottom', Math.max) + 110 } : null;
+      };
+      stopBg = window.RabbidLabBackdrop.run(host.querySelector('.boot-bg'), mine || brand.background || 'squares', { fit: true, clear });
     };
     // The background on its own goes when the window won't come after all; it fades into the console.
     const unBackground = () => {
@@ -3965,6 +3975,7 @@ const RELEASE_INFO = {
       else el.innerHTML = body;
       if (!had && kind !== 'full' && window.RabbidLabBackdrop) background(el);
       if (!el.isConnected) document.body.append(el);
+      stopBg?.draw?.();
       const q = (sel) => el.querySelector(sel);
       solo = kind !== 'iconline' ? null : { el: q('.boot-solo'), words: q('.boot-words'), k: -1, said: '' };
       [at, before] = [0, 0];

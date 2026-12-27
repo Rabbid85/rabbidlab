@@ -30,8 +30,8 @@
     return c;
   };
 
-  // Draws one kind on a canvas until stopped. width: draw as if the canvas were that wide, so a small preview is the page scaled down. fit: draw at 4K and scale down, so 1440p shows the same fine detail (never under 0.6 of a real pixel). Returns stop().
-  const run = (canvas, kind, { width = 0, fit = false } = {}) => {
+  // Draws one kind on a canvas until stopped. width: draw as if the canvas were that wide, so a small preview is the page scaled down. fit: draw at 4K and scale down, so 1440p shows the same fine detail (never under 0.6 of a real pixel). clear: gives the box on screen the drawing fades out around, or null. Returns stop(), and stop.draw() to draw it now.
+  const run = (canvas, kind, { width = 0, fit = false, clear = null } = {}) => {
     const ctx = canvas.getContext('2d');
     const { A, L, tiles: TILES } = colours();
     let w = 0;
@@ -402,9 +402,28 @@
       ctx.setTransform(ratio * zoom, 0, 0, ratio * zoom, 0, 0);
       return was;
     };
+    // Rubs the drawing out around that box. Nothing is painted over the page, which would show as faint rings.
+    let rubbed = 0;
+    const rub = (dt) => {
+      const box = clear();
+      if (!box) return;
+      rubbed = still ? 1 : Math.min(1, rubbed + dt * 2);
+      const at = canvas.getBoundingClientRect();
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(.55, `rgba(0,0,0,${rubbed})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.save();
+      ctx.translate(((box.left + box.right) / 2 - at.left) / state.zoom, ((box.top + box.bottom) / 2 - at.top) / state.zoom);
+      ctx.scale((box.right - box.left) / 2 / state.zoom, (box.bottom - box.top) / 2 / state.zoom);
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = g;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+    };
     const draw = (t, dt, ms) => {
       ctx.clearRect(0, 0, w, h);
       if (ready) k.frame(t, dt, ms);
+      if (clear) rub(dt);
     };
     // Seeded random, so a resize lays out the same picture at the new size instead of a new one (no jump while dragging the window edge). Math.random is swapped only during setup.
     const seed = Math.floor(Math.random() * 2147483646) + 1;
@@ -463,7 +482,7 @@
     };
     motion.addEventListener('change', motionChanged);
     go();
-    return () => {
+    const stop = () => {
       alive = false;
       motion.removeEventListener('change', motionChanged);
       cancelAnimationFrame(raf);
@@ -473,6 +492,8 @@
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     };
+    stop.draw = () => draw(performance.now() / 1000, 0, 16);
+    return stop;
   };
 
   // One kind on a canvas at a time: show() again with another kind (or after the accent changed) swaps it.

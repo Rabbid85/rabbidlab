@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.592 (2026-12-27)
+
+- Fixed: faint dark rings around the icon on the loading screen. The background fades out before it reaches the icon and the text, with nothing painted over the page. There is no new client in this version.
+
 ## 1.1.591 (2026-12-27)
 
 - The honeypot of a Discord bot looks like a warning now: a big title, what happens, a honey pot and the number of bans. A warning that is already posted is replaced by itself.
