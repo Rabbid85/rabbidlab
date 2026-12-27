@@ -14,6 +14,8 @@ public sealed record BotFeatureForm(string? Feature, bool On);
 
 public sealed record BotRulesForm(string? Channel, string? Text, bool Agree);
 
+public sealed record BotWordingForm(string? Act);
+
 public sealed record BotTrapForm(string? Channel, string? Act, int Hours, int Days = 0);
 
 public sealed record BotTellForm(string? Event, string? Channel);
@@ -195,9 +197,15 @@ public static class BotsApi
 
         app.MapPost("/api/bots/{id}/trap/change", (string id, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: false, async by =>
         {
-            await bots.ChangeTrap(id, by);
+            await bots.ChangeTrap(id, false, by);
             log.Record(context, "bots", "bots.honeypot", $"Renamed the honeypot of the bot {bots.Get(id).Name}");
             return new { };
+        }));
+
+        app.MapPost("/api/bots/{id}/trap/wording", (string id, BotWordingForm form, HttpContext context, Bots bots) => Changing(context, confirm: false, async by =>
+        {
+            var trap = await bots.SwitchWording(id, form.Act == BotTrap.Kick ? BotTrap.Kick : BotTrap.Ban, by);
+            return new { title = trap.Title, text = trap.Text };
         }));
 
         app.MapPost("/api/bots/{id}/tell", (string id, BotTellForm form, HttpContext context, Bots bots) => Changing(context, confirm: false, by =>

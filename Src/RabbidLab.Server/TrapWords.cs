@@ -12,6 +12,10 @@ public static class TrapWords
         "nothing-goes-here", "nothing-to-post-here", "please-dont-post", "please-dont-type", "please-dont-chat", "seriously-dont-post", "stay-out-of-here", "stop-dont-post", "stop-dont-type", "wrong-channel-dont-post",
     ];
 
+    /// <summary>What the warning says until its wording is switched.</summary>
+    public const string Title = "DO NOT SEND MESSAGES IN THIS CHANNEL";
+    public const string Text = "This channel is used to catch spam bots. Any messages sent here will result in **an immediate ban**.";
+
     // {done} is banned or kicked, {act} is ban or kick.
     private static readonly string[] Titles =
     [
@@ -40,6 +44,10 @@ public static class TrapWords
         var (verb, done) = act == BotTrap.Kick ? ("kick", "kicked") : ("ban", "banned");
         return (Pick(Titles.Select(t => t.Replace("{done}", done.ToUpperInvariant())).Where(t => t != last)), $"{Pick(Why)} {Pick(What).Replace("{act}", verb).Replace("{done}", done)}");
     }
+
+    /// <summary>The same words for a ban or a kick.</summary>
+    public static string For(string act, string text) => act == BotTrap.Kick ? text.Replace("BANNED", "KICKED").Replace("banned", "kicked").Replace("immediate ban", "immediate kick")
+        : text.Replace("KICKED", "BANNED").Replace("kicked", "banned").Replace("immediate kick", "immediate ban");
 
     private static string Pick(IEnumerable<string> from)
     {

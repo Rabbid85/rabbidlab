@@ -37,6 +37,7 @@
   const pic = (p) => `<span class="pic bt-pic bt-${p}">${R.marks[p]}</span>`;
   const who = (icon, name) => `<div class="who"><span class="pic">${svg(icon)}</span><b class="ell">${esc(name)}</b></div>`;
   const button = (attr, icon, label, main = false) => `<button type="button" class="small${main ? ' primary' : ''}" ${attr}>${icon ? svg(icon) : ''}${label}</button>`;
+  const linkButton = (href, label, main = false, attr = '') => `<a class="button small${main ? ' primary' : ''}" href="${esc(href)}" target="_blank" rel="noopener" ${attr}>${label}</a>`;
   const lock = () => (may() ? '' : ' disabled');
   const onoff = (attr, on, name) => `<input type="checkbox" class="switch" role="switch" ${attr}${on ? ' checked' : ''}${lock()} aria-label="${esc(name)}">`;
   const row = (name, about, right) => `<div class="ds-row"><div class="ds-l"><b>${name}</b><span>${about}</span></div><div class="ds-r">${right}</div></div>`;
@@ -165,6 +166,9 @@
   // The post as Discord shows it.
   const preview = (title, inner, under = '') => `<div class="bt-msg"><span class="bt-av">${esc(bot.name[0] || '')}</span><div><p class="bt-by"><b>${esc(bot.name)}</b><i>APP</i></p><div class="bt-embed">${title ? `<h4>${esc(title)}</h4>` : ''}${inner}</div>${under}</div></div>`;
   const lines = (t) => esc(t).replace(/\n/g, '<br>');
+  // The honeypot's warning as Discord shows it: the text, a honey pot at the right, and the count.
+  const trapCard = () => `<div class="bt-msg"><span class="bt-av">${esc(bot.name[0] || '')}</span><div><p class="bt-by"><b>${esc(bot.name)}</b><i>APP</i></p><div class="bt-pot"><div><h4>${esc(bot.trap.title)}</h4><p>${esc(bot.trap.text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p></div>`
+    + `<img src="Assets/honey-pot.png" alt="" width="84" height="84"><span class="bt-count">\u{1F36F} ${bot.trap.act === 'kick' ? 'Kicks' : 'Bans'}: ${bot.trap.caught}</span></div></div></div>`;
   const drawPreview = () => {
     const el = $('bt-preview');
     if (!el || !draft) return;
@@ -193,8 +197,8 @@
       + `${row('Whoever posts there', 'Staff who can ban, manage messages or manage the server are left alone.', `<select data-bt-trap="act"${lock()}><option value="ban">Is banned</option><option value="kick"${bot.trap.act === 'kick' ? ' selected' : ''}>Is kicked</option></select>`)}`
       + `${row('Delete their messages', 'Across the whole server.', `<select data-bt-trap="hours"${lock()}>${[[1, 'Last hour'], [24, 'Last 24 hours'], [168, 'Last 7 days']].map(([v, t]) => `<option value="${v}"${bot.trap.hours === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`)}`
       + `${row('Caught', 'Accounts removed by the honeypot.', `<b class="num">${bot.trap.caught}</b>`)}</section>`
-      + (bot.trap.post ? `<section class="jb-card"><p class="jb-ch">In ${bot.platformName} now${channelName(bot.trap.channel) ? `: #${esc(channelName(bot.trap.channel))}` : ''}</p>${preview(bot.trap.title, `<p>${esc(bot.trap.text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>`, `<span class="bt-count">\u{1F36F} ${bot.trap.act === 'kick' ? 'Kicks' : 'Bans'}: ${bot.trap.caught}</span>`)}</section>` : '')
-      + (may() ? `<div class="bt-foot">${bot.trap.post ? button('data-bt-change-trap', '', 'Change now') : ''}${button('data-bt-save-trap', '', bot.trap.channel ? 'Save' : 'Set up', true)}</div>` : ''),
+      + `<section class="jb-card"><div class="bt-ph"><p class="jb-ch">${bot.trap.post ? `In ${bot.platformName} now${channelName(bot.trap.channel) ? `: #${esc(channelName(bot.trap.channel))}` : ''}` : 'What the channel will say'}</p>${may() ? button('data-bt-wording', 'refresh', 'Switch wording') : ''}</div><div id="bt-trap-card">${trapCard()}</div></section>`
+      + (may() ? `<div class="bt-foot">${bot.trap.post ? button('data-bt-change-trap', 'refresh', 'Switch name') : ''}${button('data-bt-save-trap', '', bot.trap.channel ? 'Save' : 'Set up', true)}</div>` : ''),
     settings: () => `<section class="ds-sec">${bot.platform === 'teams' ? '' : row('Bot token', bot.problem ? esc(bot.problem) : 'Saved encrypted on this server. It is never shown again.', may() ? button('data-bt-token', '', 'Replace…') : '')}${row(bot.platform === 'teams' ? 'Posts in' : 'Connected to', PLATFORM[bot.platform][3], `<b>${esc(bot.serverName)}</b>`)}`
       + `${row('Added by', esc(R.when(bot.added)), `<b>${esc(bot.by)}</b>`)}`
       + `${may() ? row('Remove this bot', 'Its posts stay. What signs it in is deleted from this server.', button('data-bt-remove', '', 'Remove…')) : ''}</section>`,
@@ -301,8 +305,10 @@
   const intoServer = () => made?.is?.servers.find((s) => s.id === made.server);
   const hooksIn = () => made.hooks.filter((h) => h.name.trim() && h.url.trim());
   const CONNECT = {
-    discord: () => field('Bot token', '<input type="password" id="bt-token" placeholder="Paste it here" autocomplete="off" spellcheck="false">',
-      'In Discord\'s Developer Portal, open the application, then Bot. Turn on Server Members Intent, then select Reset Token. A bot can only run in one place, so stop it anywhere else first.'),
+    discord: () => `<div>${row('Create the application', 'In the Developer Portal, select New Application. Give it the name the bot should have in Discord.', linkButton('https://discord.com/developers/applications?new_application=true', 'Open Developer Portal'))}`
+      + `${row('Copy its token', 'Open Bot in the menu of the application, then select Reset Token and Copy. Nothing else has to be set there.', '')}</div>`
+      + field('Bot token', '<input type="password" id="bt-token" placeholder="Paste it here" autocomplete="off" spellcheck="false">',
+        'If you already have a bot, paste its token. A bot can only run in one place, so stop it anywhere else first.'),
     slack: () => field('Bot token', '<input type="password" id="bt-token" placeholder="xoxb-…" autocomplete="off" spellcheck="false">',
       'In the Slack app, under OAuth &amp; Permissions, add the bot scopes chat:write, channels:read and groups:read, install the app, then copy the Bot User OAuth Token. Invite the bot to each channel it posts in.'),
     teams: () => field('Name', `<input data-bt-name maxlength="80" value="${esc(made.name)}" autocomplete="off">`)
@@ -311,8 +317,9 @@
       + `<p class="bt-say">In Teams, open the channel's menu, select Workflows, and add one that posts when it receives a webhook request. It gives you the address.</p><div class="bt-acts">${button('data-bt-hook-more', 'plus', 'Add a channel')}${button(`data-bt-test${hooksIn().length ? '' : ' disabled'}`, 'message', 'Send a test post')}</div>`,
   };
   const connected = (f) => `<div class="bt-found">${pic(made.platform)}<div><b>${esc(f.name)}</b><small>${PLATFORM[made.platform][0]}${f.servers.length === 1 ? ` · ${esc(f.servers[0].name)}` : ''}</small></div>${f.servers.length ? '<span class="ubadge green">Connected</span>' : ''}<span class="grow"></span>${button('data-bt-again', '', 'Change')}</div>`
-    + (f.servers.length > 1 ? field('Server', `<select id="bt-server">${f.servers.map((s) => `<option value="${esc(s.id)}"${s.id === made.server ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`) : f.servers.length ? ''
-      : `<p class="bt-say">${esc(f.name)} is not in a server yet. <a href="${esc(f.invite)}" target="_blank" rel="noopener">Add it to a server</a>, then select Check again.</p><div>${button('data-bt-recheck', 'refresh', 'Check again')}</div>`);
+    + (f.servers.length > 1 ? field('Server', `<select id="bt-server">${f.servers.map((s) => `<option value="${esc(s.id)}"${s.id === made.server ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`) : '')
+    + (made.platform !== 'discord' ? '' : `<div>${row(f.servers.length ? 'Use a different server' : 'Add it to your server', `${f.servers.length ? 'A bot works in one server here. ' : ''}Discord opens in a new tab. Select the server, then Authorize. You need the Manage Server permission there.`, linkButton(f.invite, 'Add to a server', !f.servers.length, 'data-bt-invite'))}</div>`)
+    + (made.waiting ? `<p class="bt-say bt-wait">Waiting for ${esc(f.name)} to join. This page continues by itself.</p>` : '');
   const drawNew = () => {
     const head = (back, title, add = '') => `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-bt-back="${back[0]}">${svg('back')}${back[1]}</button>${title}</div><div class="jb-ebtns"><button type="button" data-bt-back>Cancel</button>${add}</div></header>`;
     if (!made) {
@@ -321,10 +328,39 @@
     }
     const channels = made.platform === 'teams' ? hooksIn().map((h) => ({ id: h.name.trim(), name: h.name.trim() })) : intoServer()?.channels;
     const ready = made.platform === 'teams' ? channels.length && made.name.trim() : !!intoServer();
-    $('bt-make').innerHTML = head(['#bots/new', 'Add bot'], `<div class="bt-h1">${pic(made.platform)}<h1>Set up a ${PLATFORM[made.platform][0]} bot</h1></div>`, `<button type="button" class="primary" data-bt-add${ready ? '' : ' disabled'}>Add bot</button>`)
+    $('bt-make').innerHTML = head(['#bots/new', 'Add bot'], `<div class="bt-h1">${pic(made.platform)}<h1>Set up a ${PLATFORM[made.platform][0]} bot</h1></div>`, `<button type="button" data-bt-add="more"${ready ? '' : ' disabled'}>Add and set up another</button><button type="button" class="primary" data-bt-add${ready ? '' : ' disabled'}>Add bot</button>`)
       + `<section class="jb-part"><div class="jb-ph"><h3>Connection</h3></div>${made.is ? connected(made.is) : CONNECT[made.platform]()}<p class="hint problem" id="bt-new-problem" role="alert" hidden></p></section>`
       + (ready ? `<section class="jb-part" id="bt-new-tell"><div class="jb-ph"><h3>Notifications</h3></div><div>${tellList(made.tell, channels)}</div></section>` : '');
   };
+  // Looks for a server the bot was not in before, until it joins one or the page is left.
+  const look = async (mine) => {
+    clearTimeout(mine.timer);
+    const still = () => made === mine && mine.waiting && open() === 'new';
+    if (!still()) return;
+    if (!document.hidden) {
+      try {
+        const is = await send('/api/bots/check', { platform: mine.platform, token: mine.token });
+        if (!still()) return;
+        const joined = is.servers.find((s) => !mine.is.servers.some((x) => x.id === s.id));
+        say('bt-new-problem', '');
+        if (joined) {
+          Object.assign(mine, { is, server: joined.id, tell: {}, waiting: false });
+          drawNew();
+          return;
+        }
+      } catch (e) {
+        if (still()) say('bt-new-problem', e.message);
+      }
+    }
+    clearTimeout(mine.timer);
+    mine.timer = setTimeout(() => look(mine), 4000);
+  };
+  const wait = () => {
+    if (!made.waiting) { made.waiting = true; drawNew(); }
+    clearTimeout(made.timer);
+    made.timer = setTimeout(look, 4000, made);
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && made?.waiting) look(made); });
   const check = async (token) => {
     const mine = made;
     say('bt-new-problem', '');
@@ -333,7 +369,9 @@
     try {
       const is = await send('/api/bots/check', { platform: mine.platform, token });
       Object.assign(mine, { token, is, server: is.servers[0]?.id, tell: {} });
-      if (made === mine) drawNew();
+      if (made !== mine) return;
+      drawNew();
+      if (!is.servers.length) wait();
     } catch (e) {
       if (made === mine) say('bt-new-problem', e.message);
     } finally {
@@ -368,7 +406,7 @@
   $('bt-make').addEventListener('click', async (e) => {
     const hit = (s) => e.target.closest(`[data-bt-${s}]`);
     if (hit('again')) startNew(made.platform);
-    else if (hit('recheck')) check(made.token);
+    else if (hit('invite')) setTimeout(() => made && wait());
     else if (hit('hook-more')) { made.hooks.push({ name: '', url: '' }); drawNew(); $('bt-make').querySelector(`[data-bt-row-hook="${made.hooks.length - 1}"] input`).focus(); }
     else if (hit('hook-del')) { made.hooks.splice(hit('hook-del').closest('[data-bt-row-hook]').dataset.btRowHook, 1); drawNew(); }
     else if (hit('test')) {
@@ -378,12 +416,13 @@
         toast('Test post sent.', `Look in ${sent}.`);
       } catch (err) { say('bt-new-problem', err.message); }
     } else if (hit('add')) {
+      const more = hit('add').dataset.btAdd === 'more';
       try {
         const { platform, token, server, hooks, tell } = made;
         const is = await R.devices.confirmed(() => send('/api/bots', platform === 'teams' ? { platform, name: made.name, hooks, tell } : { platform, token, server, tell }));
         made = null;
         await load();
-        location.hash = `#bots/${is.id}`;
+        if (more) startNew(platform); else location.hash = `#bots/${is.id}`;
         toast(`${is.name} was added.`, platform === 'teams' ? `It posts in ${is.serverName}.` : `It works in ${is.serverName}.`);
       } catch (err) { if (!err.cancelled) say('bt-new-problem', err.message); }
     }
@@ -448,7 +487,8 @@
       const channel = v('channel');
       saveTrap('/trap', { channel, act: v('act'), hours: Number(v('hours')), days: Number(v('days')) }, channel ? 'Saving the honeypot' : 'Making the channel', channel ? 'Honeypot saved.' : 'The honeypot is set up.');
     }
-    if (hit('change-trap')) saveTrap('/trap/change', {}, 'Changing the name and the warning', 'Name and warning changed.');
+    if (hit('change-trap')) saveTrap('/trap/change', {}, 'Changing the name', 'Name changed.');
+    if (hit('wording')) switchWording(e.target.closest('button'));
     if (hit('post')) { draft = { kind: 'post', bot: bot.id, id: '', channel: '', title: '', text: '' }; drawBot(); }
     if (hit('cancel')) { draft = null; drawBot(); }
     if (hit('send')) sendPost();
@@ -498,6 +538,16 @@
       await reload();
       toast(done, channelName(bot.trap.channel) ? `It is in #${channelName(bot.trap.channel)}.` : '');
     } catch (e) { toast('That did not work.', e.message, { tone: 'warn' }); } finally { R.busy($('bt-body'), ''); }
+  };
+  // Only the card is drawn again, so what is picked above and not saved yet stays.
+  const switchWording = async (b) => {
+    const mine = bot;
+    b.disabled = true;
+    try {
+      const made = await send(path('/trap/wording'), { act: page.querySelector('[data-bt-trap="act"]').value });
+      Object.assign(mine.trap, made);
+      if (bot === mine && $('bt-trap-card')) $('bt-trap-card').innerHTML = trapCard();
+    } catch (e) { toast('The wording was not switched.', e.message, { tone: 'warn' }); } finally { b.disabled = false; }
   };
   const saveRules = async () => {
     const { channel, text, agree } = draft;

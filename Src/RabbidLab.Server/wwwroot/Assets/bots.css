@@ -51,6 +51,14 @@
 .bt-embed p { margin: 0; overflow-wrap: anywhere; }
 .bt-agree { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 7px; background: #00863a; color: #fff; font-weight: 500; }
 .bt-count { display: inline-block; margin-top: 8px; padding: 6px 12px; border-radius: 7px; background: #2e2e34; color: #dfe0e2; font-weight: 500; }
+/* The honeypot's warning: no colour down the side, and the pot at the right. */
+.bt-ph { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.bt-pot { display: grid; grid-template-columns: minmax(0, 1fr) 84px; align-items: center; gap: 12px 20px; max-width: 620px; margin-top: 6px; padding: 16px; border: 1px solid #34343a; border-radius: 8px; background: #242429; }
+.bt-pot > div { display: grid; align-self: start; gap: 8px; }
+.bt-pot h4 { margin: 0; color: #fbfbfb; font-size: 17px; font-weight: 700; line-height: 23px; }
+.bt-pot p { margin: 0; color: #dfe0e2; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.bt-pot p b { color: #fbfbfb; font-weight: 700; }
+.bt-pot .bt-count { grid-column: 1 / -1; justify-self: start; margin-top: 2px; }
 .bt-text { margin: 0; color: var(--text); font-size: 13px; line-height: 19px; overflow-wrap: anywhere; }
 
 /* New bot */
@@ -67,7 +75,8 @@
 #bt-make .small svg { width: 14px; height: 14px; }
 @media (max-width: 1200px) { .bt-edit.jb-edit { grid-template-columns: minmax(0, 1fr); } }
 .bt-acts { display: flex; gap: 8px; }
-.bt-acts .small { display: inline-flex; align-items: center; gap: 6px; }
+button:is(.bt-acts *, .bt-ph *, .bt-foot *) { display: inline-flex; align-items: center; gap: 6px; }
+:is(.bt-ph, .bt-foot) .small svg { width: 14px; height: 14px; }
 #bt-ch-url { width: 100%; }
 
 /* Add bot: which bot, and the channels of a Teams bot */

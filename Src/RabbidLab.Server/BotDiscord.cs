@@ -67,6 +67,9 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
 {
     public const string AgreeButton = "rules-agree";
     private const string TrapCount = "honeypot-count";
+
+    // Microsoft's honey pot emoji (MIT). Discord fetches it, so the bot needs no permission to attach files.
+    private const string Pot = "https://raw.githubusercontent.com/microsoft/fluentui-emoji/e8a613a0baedbca8f144fa70950714f2583318a8/assets/Honey%20pot/3D/honey_pot_3d.png";
     private const string AgreeFailed = "That did not work. Please tell a member of staff.";
     private const string RulesTitle = "Server rules";
     private const string MemberRole = "Member";
@@ -422,6 +425,11 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
 
     private async Task OnButton(SocketMessageComponent button)
     {
+        if (button.Data.CustomId == TrapCount && bots.Find(id)?.Trap is { } trap)
+        {
+            await button.RespondAsync($"Spam bots caught by this channel: {trap.Caught}. Do not send a message here.", ephemeral: true);
+            return;
+        }
         if (button.Data.CustomId != AgreeButton || button.User is not SocketGuildUser member || !Mine(member.Guild))
         {
             return;
@@ -490,9 +498,7 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
     {
         var server = There;
         var reason = Reason(by, "Honeypot");
-        var card = Card(new BotMessage(trap.Title, trap.Text));
-        // Only shows the count: nobody can select it.
-        var count = new ComponentBuilder().WithButton($"{(trap.Act == BotTrap.Kick ? "Kicks" : "Bans")}: {trap.Caught}", TrapCount, ButtonStyle.Secondary, new Emoji("\U0001F36F"), disabled: true).Build();
+        var warning = Warning(trap);
         if (trap.Channel is null)
         {
             var made = await server.CreateTextChannelAsync(name!, c =>
@@ -506,7 +512,7 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
             }, reason);
             try
             {
-                var first = await made.SendMessageAsync(embed: card, components: count);
+                var first = await made.SendMessageAsync(components: warning);
                 await Named(made.Id, name!);
                 return (Text(made.Id), Text(first.Id));
             }
@@ -530,13 +536,24 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
             }
             await Named(to.Id, name);
         }
-        if (trap.Post is { } post && await to.GetMessageAsync(ulong.Parse(post, CultureInfo.InvariantCulture)) is not null)
+        if (trap.Post is { } post && await to.GetMessageAsync(ulong.Parse(post, CultureInfo.InvariantCulture)) is { } there)
         {
-            await to.ModifyMessageAsync(ulong.Parse(post, CultureInfo.InvariantCulture), m => (m.Embed, m.Components) = (card, count));
-            return (trap.Channel, post);
+            if (there.Flags?.HasFlag(MessageFlags.ComponentsV2) == true)
+            {
+                await to.ModifyMessageAsync(there.Id, m => m.Components = warning);
+                return (trap.Channel, post);
+            }
+            await there.DeleteAsync(); // a warning from before 1.1.591, which cannot become one of these
         }
-        return (trap.Channel, Text((await to.SendMessageAsync(embed: card, components: count)).Id));
+        return (trap.Channel, Text((await to.SendMessageAsync(components: warning)).Id));
     });
+
+    /// <summary>The warning: a title, what happens and how many it caught, with a honey pot at the right.</summary>
+    public static MessageComponent Warning(BotTrap trap) => new ComponentBuilderV2(new ContainerBuilder()
+        .AddComponent(new SectionBuilder().WithAccessory(new ThumbnailBuilder(new UnfurledMediaItemProperties(Pot))).AddComponent(new TextDisplayBuilder($"## {trap.Title}\n{trap.Text}")))
+        .AddComponent(new ActionRowBuilder().WithButton(Count(trap), TrapCount, ButtonStyle.Secondary, new Emoji("\U0001F36F")))).Build();
+
+    private static string Count(BotTrap trap) => $"{(trap.Act == BotTrap.Kick ? "Kicks" : "Bans")}: {trap.Caught}";
 
     // Discord tells the bot about a new name a moment later. The page reads the name from there.
     private async Task Named(ulong channel, string name)

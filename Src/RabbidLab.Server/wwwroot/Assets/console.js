@@ -1,5 +1,10 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.591', [
+    'The honeypot of a Discord bot looks like a warning now: a big title, what happens, a honey pot and the number of bans. A warning that is already posted is replaced by itself.',
+    'Add bot takes you through a brand new Discord bot: create it in the Developer Portal, paste its token, and add it to your server. The page continues by itself once the bot has joined. Add and set up another starts on the next bot.',
+    'Switch wording on the Honeypot page words the warning another way, before you set it up or after, and shows how it looks. Switch name gives the channel another name. There is no new client in this version.',
+  ]],
   ['1.1.590', [
     'Settings, Active Directory has the groups every new user joins, the OU for offboarded users, and the share for archived home folders. New user, Offboard and your jobs use them.',
     'Browse… is next to every OU list in the steps of a job and in the windows that run one, so you can pick the OU from the tree. There is no new client in this version.',
@@ -1940,6 +1945,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.591': ['2026-12-27', 'feature', 'The honeypot looks like a warning', 'honeypot-warning.jpg'],
   '1.1.590': ['2026-12-27', 'feature', 'Defaults for new and offboarded users', 'ad-defaults.jpg'],
   '1.1.589': ['2026-12-27', 'feature', 'A honeypot that changes every day', 'honeypot.jpg'],
   '1.1.588': ['2026-12-27', 'feature', 'Jobs for people', 'offboard-jobs.jpg'],

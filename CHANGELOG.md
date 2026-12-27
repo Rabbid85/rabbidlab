@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.591 (2026-12-27)
+
+- The honeypot of a Discord bot looks like a warning now: a big title, what happens, a honey pot and the number of bans. A warning that is already posted is replaced by itself.
+- Add bot takes you through a brand new Discord bot: create it in the Developer Portal, paste its token, and add it to your server. The page continues by itself once the bot has joined. Add and set up another starts on the next bot.
+- Switch wording on the Honeypot page words the warning another way, before you set it up or after, and shows how it looks. Switch name gives the channel another name. There is no new client in this version.
+
 ## 1.1.590 (2026-12-27)
 
 - Settings, Active Directory has the groups every new user joins, the OU for offboarded users, and the share for archived home folders. New user, Offboard and your jobs use them.

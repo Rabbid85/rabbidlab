@@ -44,13 +44,17 @@ public sealed class BotTrap
 
     /// <summary>The warning in the channel, and what it says now.</summary>
     public string? Post { get; set; }
-    public string Title { get; set; } = "";
-    public string Text { get; set; } = "";
+    public string Title { get; set => field = value.Length > 0 ? value : TrapWords.Title; } = TrapWords.Title;
+    public string Text { get; set => field = value.Length > 0 ? value : TrapWords.Text; } = TrapWords.Text;
+
+    /// <summary>Which look the warning in the channel has. One with an older look is posted again (Bots.ChangeTraps).</summary>
+    public int Look { get; set; }
 
     /// <summary>How often the channel gets a new name and warning, in days. 0 is never.</summary>
     public int Days { get; set; }
     public DateTime Changed { get; set; }
 
+    public const int LookNow = 2;
     public const string Ban = "ban";
     public const string Kick = "kick";
 }
@@ -522,7 +526,9 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IEnumerable<I
             var line = Line(id);
             var name = channel is null ? TrapWords.Name(line.Channels().Select(c => c.Name)) : null;
             var next = new BotTrap { Channel = channel, Act = act, Caught = was.Caught, Post = channel == was.Channel ? was.Post : null };
-            await Warn(id, line, next, was.Title, name, by);
+            (next.Title, next.Text) = (TrapWords.For(act, was.Title), TrapWords.For(act, was.Text));
+            await Show(id, line, next, name, by);
+            Change(id, b => b.Trap.Changed = Now);
             if (was is { Channel: { } old, Post: { } post } && old != channel)
             {
                 try
@@ -539,8 +545,8 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IEnumerable<I
         Wrote(id, by, channel is null ? "Honeypot set up in a new channel" : "Honeypot changed");
     }
 
-    /// <summary>Gives the honeypot's channel another name and another warning.</summary>
-    public async Task ChangeTrap(string id, string by)
+    /// <summary>Gives the honeypot's channel another name, and another wording with words.</summary>
+    public async Task ChangeTrap(string id, bool words, string by)
     {
         var trap = Get(id).Trap;
         if (trap.Channel is null)
@@ -549,25 +555,56 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IEnumerable<I
         }
         var line = Line(id);
         var name = TrapWords.Name(line.Channels().Select(c => c.Name));
-        await Warn(id, line, trap, trap.Title, name, by);
-        Wrote(id, by, $"Honeypot renamed to #{name}, with a new warning");
+        if (words)
+        {
+            (trap.Title, trap.Text) = TrapWords.Warning(trap.Act, trap.Title);
+        }
+        await Show(id, line, trap, name, by);
+        Change(id, b => b.Trap.Changed = Now);
+        Wrote(id, by, $"Honeypot renamed to #{name}{(words ? ", with a new warning" : "")}");
     }
 
-    private async Task Warn(string id, IBotLine line, BotTrap trap, string last, string? name, string by)
+    /// <summary>Words the warning another way: in its channel, or before there is one, for when it is set up.</summary>
+    public async Task<BotTrap> SwitchWording(string id, string act, string by)
     {
-        (trap.Title, trap.Text) = TrapWords.Warning(trap.Act, last);
-        var (channel, post) = await line.ShowTrap(trap, name, by);
-        Change(id, b => (b.Trap.Channel, b.Trap.Post, b.Trap.Title, b.Trap.Text, b.Trap.Changed) = (channel, post, trap.Title, trap.Text, Now));
+        var trap = Get(id).Trap;
+        (trap.Title, trap.Text) = TrapWords.Warning(trap.Channel is null ? act : trap.Act, trap.Title);
+        if (trap.Channel is null)
+        {
+            Change(id, b => (b.Trap.Title, b.Trap.Text) = (trap.Title, trap.Text));
+            return trap;
+        }
+        await Show(id, Line(id), trap, null, by);
+        Wrote(id, by, "Honeypot warning worded another way");
+        return trap;
     }
 
-    /// <summary>Changes every honeypot whose day has come.</summary>
+    private async Task Show(string id, IBotLine line, BotTrap trap, string? name, string by)
+    {
+        var (channel, post) = await line.ShowTrap(trap, name, by);
+        Change(id, b => (b.Trap.Channel, b.Trap.Post, b.Trap.Title, b.Trap.Text, b.Trap.Look) = (channel, post, trap.Title, trap.Text, BotTrap.LookNow));
+    }
+
+    /// <summary>Changes every honeypot whose day has come, and posts a warning with an older look again.</summary>
     public async Task ChangeTraps()
     {
+        foreach (var b in All().Where(b => b.Features.Contains(TrapFeature) && b.Trap is { Post: not null, Look: < BotTrap.LookNow } && StateOf(b).State == "online"))
+        {
+            Change(b.Id, x => x.Trap.Look = BotTrap.LookNow); // tried once
+            try
+            {
+                await Show(b.Id, Line(b.Id), b.Trap, null, Product.Title);
+            }
+            catch (BotProblem e)
+            {
+                Wrote(b.Id, Product.Title, $"The honeypot warning could not be posted again. {e.Message}", "failed");
+            }
+        }
         foreach (var b in All().Where(b => b.Features.Contains(TrapFeature) && b.Trap is { Channel: not null, Days: > 0 } && Now - b.Trap.Changed >= TimeSpan.FromDays(b.Trap.Days) && StateOf(b).State == "online"))
         {
             try
             {
-                await ChangeTrap(b.Id, Product.Title);
+                await ChangeTrap(b.Id, true, Product.Title);
             }
             catch (BotProblem e)
             {

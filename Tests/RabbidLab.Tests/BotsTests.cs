@@ -11,7 +11,10 @@ namespace RabbidLab.Tests;
 public sealed class FakeBotPlatform : IBotPlatform
 {
     public const string Good = "good-token";
-    public const string Homeless = "no-server-token";
+    public const string Homeless = "new-bot-token-as-long-as-a-real-one-from-discord";
+
+    /// <summary>Whether the new bot was added to Contoso in Discord.</summary>
+    public bool Joined { get; set; }
 
     public string Id => Bots.Discord;
     public string Name => "Discord";
@@ -27,7 +30,7 @@ public sealed class FakeBotPlatform : IBotPlatform
     public Task<BotFound> Check(string token, CancellationToken stop) => token switch
     {
         Good => Task.FromResult(new BotFound("LabBot", [new BotServer("1", "Contoso", [new BotPlace("10", "general"), new BotPlace("11", "alerts")]), new BotServer("2", "Contoso Test", [new BotPlace("20", "general")])], "https://example.com/add")),
-        Homeless => Task.FromResult(new BotFound("NewBot", [], "https://example.com/add")),
+        Homeless => Task.FromResult(new BotFound("NewBot", Joined ? [new BotServer("1", "Contoso", [new BotPlace("10", "general")])] : [], "https://example.com/add")),
         _ => throw new BotProblem("Discord did not accept this token."),
     };
 
@@ -205,6 +208,23 @@ public sealed class BotsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_new_bot_is_added_once_it_joins_and_works_next_to_another_bot_in_the_same_server()
+    {
+        var admin = await app.SignedIn();
+        var first = await Add(admin);
+        var check = new { platform = "discord", token = FakeBotPlatform.Homeless };
+        var before = await Json(await admin.PostAsJsonAsync("/api/bots/check", check));
+        Assert.Equal(0, before.GetProperty("servers").GetArrayLength());
+        Assert.StartsWith("https://", before.GetProperty("invite").GetString());
+
+        app.BotPlatform.Joined = true;
+        Assert.Equal("Contoso", (await Json(await admin.PostAsJsonAsync("/api/bots/check", check))).GetProperty("servers")[0].GetProperty("name").GetString());
+        var second = (await Json(await admin.PostAsJsonAsync("/api/bots", new { token = FakeBotPlatform.Homeless, server = "1" }))).GetProperty("id").GetString()!;
+        Assert.Equal([("LabBot", "1"), ("NewBot", "1")], Store.All().Select(b => (b.Name, b.Server)).Order());
+        Assert.True(Store.Line(first).Online && Store.Line(second).Online);
+    }
+
+    [Fact]
     public async Task Adding_and_removing_need_confirm_and_nobody_signed_out_sees_the_bots()
     {
         var admin = await app.SignedIn(confirmed: false);
@@ -369,6 +389,40 @@ public sealed class BotsTests : IDisposable
         Assert.Equal(["trap 11 ban", $"delete 13/{first.Post}"], app.BotPlatform.Line.Did[2..]);
         Store.Change(id, b => b.Trap.Changed = b.Trap.Changed.AddDays(-30));
         await Store.ChangeTraps();
+        Assert.Equal(4, app.BotPlatform.Line.Did.Count);
+    }
+
+    [Fact]
+    public async Task The_wording_of_a_honeypot_is_switched_before_and_after_it_is_set_up()
+    {
+        var admin = await app.SignedIn();
+        var id = await Add(admin);
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/feature", new { feature = Bots.TrapFeature, on = true }));
+        Assert.Equal((TrapWords.Title, TrapWords.Text), (Store.Get(id).Trap.Title, Store.Get(id).Trap.Text));
+
+        // Before: only kept, and what it is set up with is what the page showed.
+        var shown = await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap/wording", new { act = "kick" }));
+        Assert.Contains("kick", shown.GetProperty("text").GetString());
+        Assert.Empty(app.BotPlatform.Line.Did);
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "", act = "ban", hours = 24, days = 1 }));
+        var first = Store.Get(id).Trap;
+        Assert.Equal((TrapWords.For("ban", shown.GetProperty("title").GetString()!), TrapWords.For("ban", shown.GetProperty("text").GetString()!)), (first.Title, first.Text));
+        Assert.DoesNotContain("kick", first.Text);
+
+        // After: the channel keeps its name and its day, and Switch name keeps the wording.
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap/wording", new { act = "ban" }));
+        var next = Store.Get(id).Trap;
+        Assert.NotEqual(first.Title, next.Title);
+        Assert.Equal((first.Post, first.Changed), (next.Post, next.Changed));
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap/change", new { }));
+        Assert.Equal((next.Title, next.Text), (Store.Get(id).Trap.Title, Store.Get(id).Trap.Text));
+        Assert.Equal(["trap new ban named", "trap 13 ban", "trap 13 ban named"], app.BotPlatform.Line.Did);
+
+        // One posted by an older version is posted again, once.
+        Store.Change(id, b => b.Trap.Look = 0);
+        await Store.ChangeTraps();
+        await Store.ChangeTraps();
+        Assert.Equal("trap 13 ban", app.BotPlatform.Line.Did[3]);
         Assert.Equal(4, app.BotPlatform.Line.Did.Count);
     }
 
