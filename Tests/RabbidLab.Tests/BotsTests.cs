@@ -427,6 +427,46 @@ public sealed class BotsTests : IDisposable
     }
 
     [Fact]
+    public async Task Your_own_honeypot_message_stays_until_the_wording_is_switched()
+    {
+        var admin = await app.SignedIn();
+        var id = await Add(admin);
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/feature", new { feature = Bots.TrapFeature, on = true }));
+        Task<HttpResponseMessage> Save(string act, string title, string text) => admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = Store.Get(id).Trap.Channel ?? "", act, hours = 24, days = 1, title, text });
+
+        // Saved as the page showed it, it is still Rabbid Lab's own.
+        await Json(await Save("ban", TrapWords.Title, TrapWords.Text));
+        Assert.False(Store.Get(id).Trap.Own);
+
+        await Refused(await Save("ban", " ", "Text"), "Write a title and a text");
+        await Refused(await Save("ban", "Title", new string('x', 2001)), "200 characters");
+        await Json(await Save("ban", "Not here", "You get banned.\r\nReally."));
+        var mine = Store.Get(id).Trap;
+        Assert.Equal((true, "Not here", "You get banned.\nReally."), (mine.Own, mine.Title, mine.Text));
+        Assert.Equal(["trap new ban named", "trap 13 ban"], app.BotPlatform.Line.Did);
+
+        // Neither the new name every day nor a kick changes a word of it.
+        Store.Change(id, b => b.Trap.Changed = b.Trap.Changed.AddDays(-1));
+        await Store.ChangeTraps();
+        await Json(await Save("kick", mine.Title, mine.Text));
+        Assert.Equal((mine.Title, mine.Text), (Store.Get(id).Trap.Title, Store.Get(id).Trap.Text));
+        Assert.Equal(["trap 13 ban named", "trap 13 kick"], app.BotPlatform.Line.Did[2..]);
+
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap/wording", new { act = "kick" }));
+        Assert.False(Store.Get(id).Trap.Own);
+        Assert.NotEqual(mine.Text, Store.Get(id).Trap.Text);
+    }
+
+    [Fact]
+    public void The_honeypot_shows_the_bots_own_picture()
+    {
+        var warning = DiscordLine.Warning(new BotTrap { Title = "Do not post", Text = "Banned" }, "https://cdn.discordapp.com/avatars/1/a.png");
+        var picture = warning.Components.OfType<Discord.ContainerComponent>().Single().Components.OfType<Discord.SectionComponent>().Single().Accessory as Discord.ThumbnailComponent;
+
+        Assert.Equal("https://cdn.discordapp.com/avatars/1/a.png", picture!.Media.Url);
+    }
+
+    [Fact]
     public void A_honeypot_warning_says_what_happens_and_never_repeats()
     {
         var last = "";

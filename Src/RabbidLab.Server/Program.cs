@@ -113,6 +113,8 @@ builder.Services.AddSingleton<MicrosoftCloud>();
 builder.Services.AddConnectedApps();
 // Bots: Discord bots that post, answer commands and look after members (Bots.cs).
 builder.Services.AddBots();
+// Company templates: what one kind of company gets, exported to a file (CompanyTemplates.cs, TemplateFiles.cs).
+builder.Services.AddCompanyTemplates();
 builder.Services.AddSingleton<Inventories>();
 builder.Services.AddSingleton<IWakeSender, WakeSender>();
 builder.Services.AddSingleton<Waker>();
@@ -370,6 +372,7 @@ app.MapLinksApi();
 app.MapCloudApi();
 app.MapConnectedAppsApi();
 app.MapBotsApi();
+app.MapCompanyTemplatesApi();
 app.MapSensorsApi();
 app.MapDevToolsApi();
 app.MapBrandApi();

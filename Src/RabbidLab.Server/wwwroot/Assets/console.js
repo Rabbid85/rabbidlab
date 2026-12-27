@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.593', [
+    'You can write the honeypot message yourself, with your own title and text, and see it as you type. It stays when the channel gets a new name. Switch wording asks before it writes over yours.',
+    'The honeypot warning shows the picture your bot has on Discord, in place of the honey pot. A warning that is already posted is replaced by itself, also when you change that picture.',
+    'Settings, Company templates holds a template for each kind of company you look after: the jobs, workflows, scripts, software, setups, device groups, policies, roles and alert types it gets. What something needs goes along with it.',
+    'Export saves a template to one file, with the installers of your software packages if you want them. Passwords, users, computers and your domain are never in it. Importing the file at another company comes in a later version. There is no new client in this version.',
+  ]],
   ['1.1.592', [
     'Fixed: faint dark rings around the icon on the loading screen. The background fades out before it reaches the icon and the text, with nothing painted over the page. There is no new client in this version.',
   ]],
@@ -1948,6 +1954,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.593': ['2026-12-27', 'feature', 'A template for each kind of company', 'company-templates.jpg'],
   '1.1.592': ['2026-12-27', 'update', 'No more rings on the loading screen', 'loading-rings.jpg'],
   '1.1.591': ['2026-12-27', 'feature', 'The honeypot looks like a warning', 'honeypot-warning.jpg'],
   '1.1.590': ['2026-12-27', 'feature', 'Defaults for new and offboarded users', 'ad-defaults.jpg'],
@@ -2710,7 +2717,7 @@ const RELEASE_INFO = {
     scripts: 'seats.scripts.run seats.scripts.edit seats.workflows', apps: 'apps.view', bots: 'bots.view',
     entra: 'cloud.view cloud.connect', exchange: 'cloud.view cloud.connect', m365: 'cloud.view cloud.connect', azure: 'cloud.view cloud.connect' };
   // Settings' pages and what each needs; About is for everyone, Developer for Rabbid Lab Dev only.
-  const SUBS = { account: '', appearance: '', banner: '', keys: '', viewas: 'access.view', address: '', updates: 'updates.install', people: 'access.view', signin: 'access.roles access.unlock', activity: 'activity.view', reports: 'activity.view', alerts: 'sensors.alerts', notifications: 'sensors.alerts', history: 'sensors.alerts',
+  const SUBS = { account: '', appearance: '', banner: '', keys: '', viewas: 'access.view', address: '', updates: 'updates.install', people: 'access.view', signin: 'access.roles access.unlock', templates: 'templates.manage', activity: 'activity.view', reports: 'activity.view', alerts: 'sensors.alerts', notifications: 'sensors.alerts', history: 'sensors.alerts',
     links: 'links.edit', sensors: 'sensors.edit', seats: 'seats.settings seats.add', help: 'seats.settings', network: 'network.settings', ad: 'ad.connect', developer: 'updates.auto', support: '', about: '' };
   const subOk = (s) => s in SUBS && (!SUBS[s] || !shown || allows(SUBS[s])) && (s !== 'developer' || document.body.classList.contains('is-dev'));
   const pageOk = (key) => !shown || !PAGES[key] || allows(PAGES[key]);

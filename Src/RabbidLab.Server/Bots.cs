@@ -47,6 +47,9 @@ public sealed class BotTrap
     public string Title { get; set => field = value.Length > 0 ? value : TrapWords.Title; } = TrapWords.Title;
     public string Text { get; set => field = value.Length > 0 ? value : TrapWords.Text; } = TrapWords.Text;
 
+    /// <summary>Whether someone wrote the warning. Only Switch wording replaces it then.</summary>
+    public bool Own { get; set; }
+
     /// <summary>Which look the warning in the channel has. One with an older look is posted again (Bots.ChangeTraps).</summary>
     public int Look { get; set; }
 
@@ -73,6 +76,10 @@ public sealed class Bot
     /// <summary>The server it works in.</summary>
     public string Server { get; set; } = "";
     public string ServerName { get; set; } = "";
+
+    /// <summary>Its picture on the platform, as a data address for the page, and the address it came from. Null until it has been read.</summary>
+    public string? Icon { get; set; }
+    public string? IconFrom { get; set; }
     public bool On { get; set; } = true;
     public List<string> Features { get; set; } = [];
     public BotRulesPost Rules { get; set; } = new();
@@ -518,15 +525,16 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IEnumerable<I
     }
 
     /// <summary>Saves the honeypot. With no channel, the bot makes one with a random name.</summary>
-    public async Task SetTrap(string id, string? channel, string act, int hours, int days, string by)
+    public async Task SetTrap(string id, string? channel, string act, int hours, int days, string? title, string? text, string by)
     {
         var was = Get(id).Trap;
-        if (channel is null || was.Channel != channel || was.Act != act || was.Post is null)
+        var written = title is not null && text is not null && (title, text) != (was.Title, was.Text);
+        if (channel is null || was.Channel != channel || was.Act != act || was.Post is null || written)
         {
             var line = Line(id);
             var name = channel is null ? TrapWords.Name(line.Channels().Select(c => c.Name)) : null;
-            var next = new BotTrap { Channel = channel, Act = act, Caught = was.Caught, Post = channel == was.Channel ? was.Post : null };
-            (next.Title, next.Text) = (TrapWords.For(act, was.Title), TrapWords.For(act, was.Text));
+            var next = new BotTrap { Channel = channel, Act = act, Caught = was.Caught, Post = channel == was.Channel ? was.Post : null, Own = written || was.Own };
+            (next.Title, next.Text) = written ? (title!, text!) : was.Own ? (was.Title, was.Text) : (TrapWords.For(act, was.Title), TrapWords.For(act, was.Text));
             await Show(id, line, next, name, by);
             Change(id, b => b.Trap.Changed = Now);
             if (was is { Channel: { } old, Post: { } post } && old != channel)
@@ -555,6 +563,7 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IEnumerable<I
         }
         var line = Line(id);
         var name = TrapWords.Name(line.Channels().Select(c => c.Name));
+        words &= !trap.Own;
         if (words)
         {
             (trap.Title, trap.Text) = TrapWords.Warning(trap.Act, trap.Title);
@@ -569,9 +578,10 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IEnumerable<I
     {
         var trap = Get(id).Trap;
         (trap.Title, trap.Text) = TrapWords.Warning(trap.Channel is null ? act : trap.Act, trap.Title);
+        trap.Own = false;
         if (trap.Channel is null)
         {
-            Change(id, b => (b.Trap.Title, b.Trap.Text) = (trap.Title, trap.Text));
+            Change(id, b => (b.Trap.Title, b.Trap.Text, b.Trap.Own) = (trap.Title, trap.Text, false));
             return trap;
         }
         await Show(id, Line(id), trap, null, by);
@@ -582,7 +592,7 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IEnumerable<I
     private async Task Show(string id, IBotLine line, BotTrap trap, string? name, string by)
     {
         var (channel, post) = await line.ShowTrap(trap, name, by);
-        Change(id, b => (b.Trap.Channel, b.Trap.Post, b.Trap.Title, b.Trap.Text, b.Trap.Look) = (channel, post, trap.Title, trap.Text, BotTrap.LookNow));
+        Change(id, b => (b.Trap.Channel, b.Trap.Post, b.Trap.Title, b.Trap.Text, b.Trap.Own, b.Trap.Look) = (channel, post, trap.Title, trap.Text, trap.Own, BotTrap.LookNow));
     }
 
     /// <summary>Changes every honeypot whose day has come, and posts a warning with an older look again.</summary>

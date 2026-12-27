@@ -132,6 +132,9 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         }
     }
 
+    /// <summary>Copies of the roles made here, without Administrator and User, for a company template.</summary>
+    public IReadOnlyList<Role> Made() => [.. Snapshot().Roles.Where(r => r.Id is not (Admin or User)).OrderBy(r => r.Tier).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)];
+
     /// <summary>The roles someone has, highest first. Everyone signed in has User; Windows administrators are administrators.</summary>
     public IReadOnlyList<Role> Of(Who who)
     {

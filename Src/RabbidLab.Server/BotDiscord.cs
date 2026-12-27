@@ -68,8 +68,6 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
     public const string AgreeButton = "rules-agree";
     private const string TrapCount = "honeypot-count";
 
-    // Microsoft's honey pot emoji (MIT). Discord fetches it, so the bot needs no permission to attach files.
-    private const string Pot = "https://raw.githubusercontent.com/microsoft/fluentui-emoji/e8a613a0baedbca8f144fa70950714f2583318a8/assets/Honey%20pot/3D/honey_pot_3d.png";
     private const string AgreeFailed = "That did not work. Please tell a member of staff.";
     private const string RulesTitle = "Server rules";
     private const string MemberRole = "Member";
@@ -83,6 +81,7 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
     private static readonly TimeSpan SameCatch = TimeSpan.FromSeconds(10);
     private readonly ConcurrentDictionary<ulong, DateTimeOffset> caught = [];
 
+    private static readonly HttpClient Web = new() { Timeout = TimeSpan.FromSeconds(20) };
     private readonly DiscordSocketClient client = new(new DiscordSocketConfig
     {
         // Message Content is left out on purpose: nothing here reads what people write.
@@ -106,6 +105,7 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
             return Task.CompletedTask;
         };
         client.Ready += OnReady;
+        client.CurrentUserUpdated += (_, _) => Apart(ReadPicture);
         client.MessageReceived += OnMessage;
         client.UserJoined += OnJoined;
         client.ButtonExecuted += b => Apart(() => OnButton(b));
@@ -162,6 +162,7 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
                 return;
             }
             bots.Change(id, b => (b.Name, b.ServerName) = (client.CurrentUser.Username, server.Name));
+            await ReadPicture();
             if (bots.Get(id).Rules is { Post: null, Text: "" })
             {
                 await FindRules(server);
@@ -171,6 +172,28 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
                 await SetCommands();
             }
         });
+    }
+
+    /// <summary>The bot's picture in Discord, or the one Discord gives a bot without its own.</summary>
+    private string Picture(ushort size) => client.CurrentUser.GetAvatarUrl(ImageFormat.Png, size) ?? client.CurrentUser.GetDefaultAvatarUrl();
+
+    // Kept for the page. The honeypot's warning shows it too, so a new picture posts the warning again.
+    private async Task ReadPicture()
+    {
+        var from = Picture(128);
+        if (bots.Get(id).IconFrom == from)
+        {
+            return;
+        }
+        try
+        {
+            var icon = $"data:image/png;base64,{Convert.ToBase64String(await Web.GetByteArrayAsync(from))}";
+            bots.Change(id, b => (b.Icon, b.IconFrom, b.Trap.Look) = (icon, from, 0));
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            log.LogWarning(e, "The bot's picture could not be read from Discord");
+        }
     }
 
     // --- What the page reads ---
@@ -498,7 +521,7 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
     {
         var server = There;
         var reason = Reason(by, "Honeypot");
-        var warning = Warning(trap);
+        var warning = Warning(trap, Picture(256));
         if (trap.Channel is null)
         {
             var made = await server.CreateTextChannelAsync(name!, c =>
@@ -512,7 +535,7 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
             }, reason);
             try
             {
-                var first = await made.SendMessageAsync(components: warning);
+                var first = await made.SendMessageAsync(components: warning, allowedMentions: AllowedMentions.None);
                 await Named(made.Id, name!);
                 return (Text(made.Id), Text(first.Id));
             }
@@ -540,18 +563,18 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
         {
             if (there.Flags?.HasFlag(MessageFlags.ComponentsV2) == true)
             {
-                await to.ModifyMessageAsync(there.Id, m => m.Components = warning);
+                await to.ModifyMessageAsync(there.Id, m => (m.Components, m.AllowedMentions) = (warning, AllowedMentions.None));
                 return (trap.Channel, post);
             }
             await there.DeleteAsync(); // a warning from before 1.1.591, which cannot become one of these
         }
-        return (trap.Channel, Text((await to.SendMessageAsync(components: warning)).Id));
+        return (trap.Channel, Text((await to.SendMessageAsync(components: warning, allowedMentions: AllowedMentions.None)).Id));
     });
 
-    /// <summary>The warning: a title, what happens and how many it caught, with a honey pot at the right.</summary>
-    public static MessageComponent Warning(BotTrap trap) => new ComponentBuilderV2(new ContainerBuilder()
-        .AddComponent(new SectionBuilder().WithAccessory(new ThumbnailBuilder(new UnfurledMediaItemProperties(Pot))).AddComponent(new TextDisplayBuilder($"## {trap.Title}\n{trap.Text}")))
-        .AddComponent(new ActionRowBuilder().WithButton(Count(trap), TrapCount, ButtonStyle.Secondary, new Emoji("\U0001F36F")))).Build();
+    /// <summary>The warning: a title, what happens and how many it caught, with the bot's own picture at the right.</summary>
+    public static MessageComponent Warning(BotTrap trap, string picture) => new ComponentBuilderV2(new ContainerBuilder()
+        .AddComponent(new SectionBuilder().WithAccessory(new ThumbnailBuilder(new UnfurledMediaItemProperties(picture))).AddComponent(new TextDisplayBuilder($"## {trap.Title}\n{trap.Text}")))
+        .AddComponent(new ActionRowBuilder().WithButton(Count(trap), TrapCount, ButtonStyle.Secondary))).Build();
 
     private static string Count(BotTrap trap) => $"{(trap.Act == BotTrap.Kick ? "Kicks" : "Bans")}: {trap.Caught}";
 

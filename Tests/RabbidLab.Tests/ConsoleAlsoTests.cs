@@ -74,13 +74,14 @@ public sealed class ConsoleAlsoTests : IDisposable
         var also = builder.PlanAlso(() => true, second);
         builder.AddAlso(also);
         builder.WebHost.ServeNames(_ => null);
+        builder.ListenHereOnly();
         await using var app = builder.Build();
         app.MapGet("/where", (HttpContext context) => context.Connection.LocalPort.ToString());
         await app.StartAsync();
         using var http = Trusting();
 
-        var first = await http.GetStringAsync($"https://localhost:{main}/where");
-        var other = await http.GetStringAsync($"https://localhost:{second}/where");
+        var first = await http.GetStringAsync($"https://127.0.0.1:{main}/where");
+        var other = await http.GetStringAsync($"https://127.0.0.1:{second}/where");
         var listening = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses;
 
         Assert.True(also is { Can: true, Wanted: true, Listening: true, Taken: false });
@@ -100,18 +101,18 @@ public sealed class ConsoleAlsoTests : IDisposable
         var main = FreePort();
         using var theirs = new Socket(AddressFamily.InterNetworkV6, SocketType.Stream, ProtocolType.Tcp) { DualMode = true, ExclusiveAddressUse = true };
         theirs.Bind(new IPEndPoint(IPAddress.IPv6Any, 0));
-        theirs.Listen();
         var taken = ((IPEndPoint) theirs.LocalEndPoint!).Port;
         var builder = Console(main);
         var also = builder.PlanAlso(() => true, taken);
         builder.AddAlso(also);
+        builder.ListenHereOnly();
         await using var app = builder.Build();
         app.MapGet("/where", () => "here");
         await app.StartAsync();
         using var http = Trusting();
 
         Assert.True(also is { Wanted: true, Listening: false, Taken: true });
-        Assert.Equal("here", await http.GetStringAsync($"https://localhost:{main}/where"));
+        Assert.Equal("here", await http.GetStringAsync($"https://127.0.0.1:{main}/where"));
         await app.StopAsync();
     }
 

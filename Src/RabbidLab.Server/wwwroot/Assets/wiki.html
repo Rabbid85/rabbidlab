@@ -857,6 +857,20 @@
   </ul>
 </article>
 
+<article data-key="company-templates" data-group="Maintenance" data-title="Company templates">
+  <p><a href="#settings/templates">Settings &gt; Company templates</a> holds a template for each kind of company you look after, such as a small office or a retail store. A template lists the jobs, workflows, scripts, software, setups, device groups, device policies, roles and alert types that kind of company gets.</p>
+  <ol>
+    <li>Select <b>New template</b> and give it a name. Everything is selected at first. Clear what this kind of company does not get, then select <b>Save</b>.</li>
+    <li>What something needs goes along with it. The <b>In the file</b> column shows what it goes along for, such as a script that a job runs.</li>
+    <li>Select the template, then <b>Export</b>. Clear <b>Include the installers</b> to keep the file small, and copy the installers yourself. The server reads them from their share as its own computer account.</li>
+  </ol>
+  <p>The file ends in <code>.rabbidlab</code>. A template follows your changes: it is written from what is here when you export it.</p>
+  <h3>What is not in the file</h3>
+  <p>Passwords, users, computers and your domain are never in it. OUs, groups, shares, network ranges and the people who get alerts are left open, and <b>Filled in at each company</b> lists them. Scripts, messages and command lines are saved exactly as they were typed, so check them for names and passwords.</p>
+  <p><span data-app>Rabbid Lab</span> cannot import the file yet. That comes in a later version.</p>
+  <p>The <b>Manage company templates</b> permission shows the page. An exported file can hold scripts and roles that a person cannot open here, so give it only to people who may see all of them. Exporting asks you to verify your identity and is recorded in the activity log.</p>
+</article>
+
 <article data-key="support-info" data-group="Maintenance" data-title="Support info">
   <p>The <b>i</b> button at the top right (Support info) collects the details a support person needs: the version, the server, the installation type, the sign-in domain, and the number of devices, links and sensors. Select <b>Copy</b> and paste the text into your message. It contains no passwords, and shows only what your roles allow you to view.</p>
 </article>

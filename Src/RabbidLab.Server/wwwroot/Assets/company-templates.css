@@ -1,0 +1,27 @@
+/* Settings, Company templates (company-templates.js): the list, and New, Edit and Export on the job page's frame (jobs.css). */
+.set-area .sub.ct-sub { max-width: none; min-width: 0; }
+.ct-sub .tk { display: grid; place-items: center; align-self: stretch; cursor: pointer; }
+.ct-sub .tk input { margin: 0; accent-color: var(--accent); }
+.ct-sub .gbar .primary { display: inline-flex; align-items: center; gap: 7px; }
+.ct-sub .gbar .grow { flex: 1; }
+.ct-edit .hint.problem { margin: 0 0 14px; }
+.ct-card { min-width: 0; margin-top: 2px; }
+.ct-card .gbar { gap: 8px; }
+.ct-card .jb-find { width: 220px; }
+.ct-ul { display: grid; gap: 7px; margin: 0; padding: 0 0 0 16px; color: var(--title); font-size: 13px; line-height: 18px; }
+.ct-ul li::marker { color: var(--muted); }
+
+/* Export */
+.ct-file { display: flex; align-items: center; gap: 8px; max-width: 480px; color: var(--muted); font-size: 13px; }
+.ct-file input { flex: 1; min-width: 0; }
+.ct-inst { display: grid; gap: 10px; }
+.ct-inst .hint { margin: 0; }
+.ct-inst .small:not(.pic) { display: inline-flex; align-items: center; gap: 6px; }
+.ct-inst .small:not(.pic) svg { width: 14px; height: 14px; }
+.ct-with { display: inline-flex; align-items: center; justify-self: start; gap: 10px; color: var(--title); font-size: 13px; cursor: pointer; }
+.ct-with input { margin: 0; accent-color: var(--accent); }
+.ct-apps { display: grid; }
+.ct-apps > div { display: grid; grid-template-columns: 26px minmax(min-content, 1fr) minmax(0, max-content); align-items: center; gap: 10px; min-height: 40px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.ct-apps b { color: var(--title); font-weight: 600; }
+.ct-apps .bad { color: var(--red); }
+.ct-apps.off { opacity: .5; }

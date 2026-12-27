@@ -87,6 +87,7 @@ public static class Permissions
     public const string BotsManage = "bots.manage";
     public const string JobsView = "jobs.view";
     public const string JobsManage = "jobs.manage";
+    public const string TemplatesManage = "templates.manage";
 
     /// <summary>Needs: the permissions it turns on with it, and that turn it off when they are turned off.</summary>
     public sealed record Action(string Key, string Name, string About, IReadOnlyList<string>? Needs = null);
@@ -215,6 +216,10 @@ public static class Permissions
         [
             new(JobsView, "View jobs", "Automation, Jobs: every job, what it does, where and when it runs, and how its runs went."),
             new(JobsManage, "Manage jobs", "Make, change, run, turn on and off, and delete jobs. A job can only do what the person saving it may do by hand, on the computers their roles reach.", [JobsView]),
+        ]),
+        new("templates", "Company templates", "save",
+        [
+            new(TemplatesManage, "Manage company templates", "Settings, Company templates: make, edit, export and delete them. An exported file holds every script, role and package in the template, whatever the person's own roles let them see."),
         ]),
         new("windows", "Windows accounts", "key",
         [

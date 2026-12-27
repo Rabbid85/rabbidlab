@@ -16,7 +16,7 @@ public sealed record BotRulesForm(string? Channel, string? Text, bool Agree);
 
 public sealed record BotWordingForm(string? Act);
 
-public sealed record BotTrapForm(string? Channel, string? Act, int Hours, int Days = 0);
+public sealed record BotTrapForm(string? Channel, string? Act, int Hours, int Days = 0, string? Title = null, string? Text = null);
 
 public sealed record BotTellForm(string? Event, string? Channel);
 
@@ -69,7 +69,7 @@ public static class BotsApi
         return new
         {
             b.Id, b.Platform, platformName = bots.Platform(b.Platform).Name, can = bots.Platform(b.Platform).Can, b.Name, b.ServerName, state, problem, features = Bots.Features.Where(b.Features.Contains), last = b.Log.FirstOrDefault(), b.By, b.Added,
-            channels = whole ? line?.Channels() : null,
+            icon = whole ? b.Icon : null, channels = whole ? line?.Channels() : null,
             rules = whole ? new { b.Rules.Channel, b.Rules.Text, b.Rules.Agree, posted = b.Rules.Post is not null } : null,
             trap = whole ? b.Trap : null, tell = whole ? b.Tell : null, posts = whole ? b.Posts : null, log = whole ? b.Log : null,
             commands = whole && b.Platform == Bots.Discord ? DiscordPlatform.Commands.Select(c => new { c.Name, c.About, c.Who, on = !b.CommandsOff.Contains(c.Name) }) : null,
@@ -184,13 +184,22 @@ public static class BotsApi
             {
                 throw new BotProblem("Select what happens to whoever posts there.");
             }
+            var (title, text) = (form.Title?.Trim(), form.Text?.Trim().Replace("\r\n", "\n"));
+            if (title is "" || text is "")
+            {
+                throw new BotProblem("Write a title and a text for the message.");
+            }
+            if (title?.Length > 200 || text?.Length > 2000)
+            {
+                throw new BotProblem("The title can have 200 characters, and the text 2,000.");
+            }
             // No channel: the bot makes one.
             var channel = string.IsNullOrEmpty(form.Channel) ? null : form.Channel;
             if (channel is not null && bots.Get(id).Rules.Channel == channel)
             {
                 throw new BotProblem("The rules are in that channel. Select another one.");
             }
-            await bots.SetTrap(id, channel, form.Act, form.Hours, form.Days, by);
+            await bots.SetTrap(id, channel, form.Act, form.Hours, form.Days, title, text, by);
             log.Record(context, "bots", "bots.honeypot", $"Changed the honeypot of the bot {bots.Get(id).Name}");
             return new { };
         }));

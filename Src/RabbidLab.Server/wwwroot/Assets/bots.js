@@ -163,12 +163,13 @@
     + `${may() && LISTS[key].add ? LISTS[key].add() : ''}</div><div class="table adt drows" id="bt-l-table"></div></div>`;
 
   const parts = (text) => text.trim().split(/\n[ \t]*\n\s*/).filter(Boolean).map((r) => (/^\*[^*].*\*$/s.test(r) ? ['', r.slice(1, -1)] : [r.split('\n')[0].replace(/^\d{1,2}[.)]\s+/, ''), r.split('\n').slice(1).join('\n')]));
+  const face = () => (bot.icon ? `<img class="bt-av" src="${esc(bot.icon)}" alt="">` : `<span class="bt-av">${esc(bot.name[0] || '')}</span>`);
   // The post as Discord shows it.
-  const preview = (title, inner, under = '') => `<div class="bt-msg"><span class="bt-av">${esc(bot.name[0] || '')}</span><div><p class="bt-by"><b>${esc(bot.name)}</b><i>APP</i></p><div class="bt-embed">${title ? `<h4>${esc(title)}</h4>` : ''}${inner}</div>${under}</div></div>`;
+  const preview = (title, inner, under = '') => `<div class="bt-msg">${face()}<div><p class="bt-by"><b>${esc(bot.name)}</b><i>APP</i></p><div class="bt-embed">${title ? `<h4>${esc(title)}</h4>` : ''}${inner}</div>${under}</div></div>`;
   const lines = (t) => esc(t).replace(/\n/g, '<br>');
-  // The honeypot's warning as Discord shows it: the text, a honey pot at the right, and the count.
-  const trapCard = () => `<div class="bt-msg"><span class="bt-av">${esc(bot.name[0] || '')}</span><div><p class="bt-by"><b>${esc(bot.name)}</b><i>APP</i></p><div class="bt-pot"><div><h4>${esc(bot.trap.title)}</h4><p>${esc(bot.trap.text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p></div>`
-    + `<img src="Assets/honey-pot.png" alt="" width="84" height="84"><span class="bt-count">\u{1F36F} ${bot.trap.act === 'kick' ? 'Kicks' : 'Bans'}: ${bot.trap.caught}</span></div></div></div>`;
+  // The honeypot's warning as Discord shows it: the text, the bot's picture at the right, and the count.
+  const trapCard = (title = bot.trap.title, text = bot.trap.text) => `<div class="bt-msg">${face()}<div><p class="bt-by"><b>${esc(bot.name)}</b><i>APP</i></p><div class="bt-pot"><div><h4>${esc(title)}</h4><p>${lines(text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p></div>`
+    + `${face()}<span class="bt-count">${bot.trap.act === 'kick' ? 'Kicks' : 'Bans'}: ${bot.trap.caught}</span></div></div></div>`;
   const drawPreview = () => {
     const el = $('bt-preview');
     if (!el || !draft) return;
@@ -193,11 +194,11 @@
       + '<p class="bt-say">Alerts follow the same rules and quiet hours as everywhere else in Rabbid Lab.</p>',
     rules: rulesForm,
     honeypot: () => `<section class="ds-sec">${row('Channel', 'The bot can make one with a random name, at the top of the server, or use one that nobody posts in.', channelPick('data-bt-trap="channel"', bot.trap.channel, 'New channel, random name'))}`
-      + `${row('New name and warning', 'The channel gets another random name, and the warning is worded another way.', `<select data-bt-trap="days"${lock()}>${[[1, 'Every day'], [7, 'Every week'], [0, 'Never']].map(([v, t]) => `<option value="${v}"${(bot.trap.channel ? bot.trap.days : 1) === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`)}`
+      + `${row('New name and message', bot.trap.own ? 'The channel gets another random name. The message stays the one you wrote.' : 'The channel gets another random name, and the message is worded another way.', `<select data-bt-trap="days"${lock()}>${[[1, 'Every day'], [7, 'Every week'], [0, 'Never']].map(([v, t]) => `<option value="${v}"${(bot.trap.channel ? bot.trap.days : 1) === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`)}`
       + `${row('Whoever posts there', 'Staff who can ban, manage messages or manage the server are left alone.', `<select data-bt-trap="act"${lock()}><option value="ban">Is banned</option><option value="kick"${bot.trap.act === 'kick' ? ' selected' : ''}>Is kicked</option></select>`)}`
       + `${row('Delete their messages', 'Across the whole server.', `<select data-bt-trap="hours"${lock()}>${[[1, 'Last hour'], [24, 'Last 24 hours'], [168, 'Last 7 days']].map(([v, t]) => `<option value="${v}"${bot.trap.hours === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`)}`
       + `${row('Caught', 'Accounts removed by the honeypot.', `<b class="num">${bot.trap.caught}</b>`)}</section>`
-      + `<section class="jb-card"><div class="bt-ph"><p class="jb-ch">${bot.trap.post ? `In ${bot.platformName} now${channelName(bot.trap.channel) ? `: #${esc(channelName(bot.trap.channel))}` : ''}` : 'What the channel will say'}</p>${may() ? button('data-bt-wording', 'refresh', 'Switch wording') : ''}</div><div id="bt-trap-card">${trapCard()}</div></section>`
+      + `<section class="ds-sec"><div class="bt-ph"><h4 class="bt-mh">Message</h4>${may() ? button('data-bt-wording', 'refresh', 'Switch wording') : ''}</div><div class="bt-words jb-edit">${field('Title', `<input maxlength="200" data-bt-trap="title" value="${esc(bot.trap.title)}" autocomplete="off"${lock()}>`)}${field('Text', `<textarea rows="3" maxlength="2000" data-bt-trap="text"${lock()}>${esc(bot.trap.text)}</textarea>`, 'Put ** before and after words to make them bold.')}</div><p class="jb-ch" id="bt-trap-where">${bot.trap.post ? `In ${bot.platformName} now${channelName(bot.trap.channel) ? `: #${esc(channelName(bot.trap.channel))}` : ''}` : 'What the channel will say'}</p><div id="bt-trap-card">${trapCard()}</div></section>`
       + (may() ? `<div class="bt-foot">${bot.trap.post ? button('data-bt-change-trap', 'refresh', 'Switch name') : ''}${button('data-bt-save-trap', '', bot.trap.channel ? 'Save' : 'Set up', true)}</div>` : ''),
     settings: () => `<section class="ds-sec">${bot.platform === 'teams' ? '' : row('Bot token', bot.problem ? esc(bot.problem) : 'Saved encrypted on this server. It is never shown again.', may() ? button('data-bt-token', '', 'Replace…') : '')}${row(bot.platform === 'teams' ? 'Posts in' : 'Connected to', PLATFORM[bot.platform][3], `<b>${esc(bot.serverName)}</b>`)}`
       + `${row('Added by', esc(R.when(bot.added)), `<b>${esc(bot.by)}</b>`)}`
@@ -483,12 +484,16 @@
     }
     if (hit('save-rules')) saveRules();
     if (hit('save-trap')) {
-      const v = (k) => page.querySelector(`[data-bt-trap="${k}"]`).value;
+      const v = trapField;
       const channel = v('channel');
-      saveTrap('/trap', { channel, act: v('act'), hours: Number(v('hours')), days: Number(v('days')) }, channel ? 'Saving the honeypot' : 'Making the channel', channel ? 'Honeypot saved.' : 'The honeypot is set up.');
+      saveTrap('/trap', { channel, act: v('act'), hours: Number(v('hours')), days: Number(v('days')), title: v('title'), text: v('text') }, channel ? 'Saving the honeypot' : 'Making the channel', channel ? 'Honeypot saved.' : 'The honeypot is set up.');
     }
     if (hit('change-trap')) saveTrap('/trap/change', {}, 'Changing the name', 'Name changed.');
-    if (hit('wording')) switchWording(e.target.closest('button'));
+    if (hit('wording')) {
+      const b = e.target.closest('button');
+      if (bot.trap.own || reworded()) sure('Replace your message?', 'Switch wording writes another message over the one you wrote.', 'Replace', () => switchWording(b));
+      else switchWording(b);
+    }
     if (hit('post')) { draft = { kind: 'post', bot: bot.id, id: '', channel: '', title: '', text: '' }; drawBot(); }
     if (hit('cancel')) { draft = null; drawBot(); }
     if (hit('send')) sendPost();
@@ -539,14 +544,19 @@
       toast(done, channelName(bot.trap.channel) ? `It is in #${channelName(bot.trap.channel)}.` : '');
     } catch (e) { toast('That did not work.', e.message, { tone: 'warn' }); } finally { R.busy($('bt-body'), ''); }
   };
-  // Only the card is drawn again, so what is picked above and not saved yet stays.
+  const trapField = (k) => page.querySelector(`[data-bt-trap="${k}"]`).value;
+  const reworded = () => trapField('title') !== bot.trap.title || trapField('text') !== bot.trap.text;
+  // Only the message is drawn again, so what is picked above and not saved yet stays.
   const switchWording = async (b) => {
     const mine = bot;
     b.disabled = true;
     try {
-      const made = await send(path('/trap/wording'), { act: page.querySelector('[data-bt-trap="act"]').value });
-      Object.assign(mine.trap, made);
-      if (bot === mine && $('bt-trap-card')) $('bt-trap-card').innerHTML = trapCard();
+      const made = await send(path('/trap/wording'), { act: trapField('act') });
+      Object.assign(mine.trap, made, { own: false });
+      if (bot === mine && $('bt-trap-card')) {
+        for (const k of ['title', 'text']) page.querySelector(`[data-bt-trap="${k}"]`).value = made[k];
+        $('bt-trap-card').innerHTML = trapCard();
+      }
     } catch (e) { toast('The wording was not switched.', e.message, { tone: 'warn' }); } finally { b.disabled = false; }
   };
   const saveRules = async () => {
@@ -573,6 +583,11 @@
   };
   page.addEventListener('input', (e) => {
     const k = e.target.dataset.btD;
+    if (['title', 'text'].includes(e.target.dataset.btTrap)) {
+      edited = true;
+      $('bt-trap-where').textContent = 'What the channel will say';
+      $('bt-trap-card').innerHTML = trapCard(trapField('title'), trapField('text'));
+    }
     if (!k || !draft) return;
     draft[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     drawPreview();

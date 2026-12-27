@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.593 (2026-12-27)
+
+- You can write the honeypot message yourself, with your own title and text, and see it as you type. It stays when the channel gets a new name. Switch wording asks before it writes over yours.
+- The honeypot warning shows the picture your bot has on Discord, in place of the honey pot. A warning that is already posted is replaced by itself, also when you change that picture.
+- Settings, Company templates holds a template for each kind of company you look after: the jobs, workflows, scripts, software, setups, device groups, policies, roles and alert types it gets. What something needs goes along with it.
+- Export saves a template to one file, with the installers of your software packages if you want them. Passwords, users, computers and your domain are never in it. Importing the file at another company comes in a later version. There is no new client in this version.
+
 ## 1.1.592 (2026-12-27)
 
 - Fixed: faint dark rings around the icon on the loading screen. The background fades out before it reaches the icon and the text, with nothing painted over the page. There is no new client in this version.

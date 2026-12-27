@@ -81,6 +81,9 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
     /// <summary>Stands in for Slack and for the webhooks of Teams.</summary>
     public FakeBotWeb BotWeb { get; } = new();
 
+    /// <summary>Stands in for the file share with the installers of packages.</summary>
+    public FakeInstallerShare Installers { get; } = new();
+
     /// <summary>Stands in for the Windows ADK, so no test makes real boot media.</summary>
     public FakeBootTools Boot => field ??= new(data);
 
@@ -123,6 +126,8 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
             services.AddSingleton<IAdminGroups>(AdminGroups);
             services.RemoveAll<IHereClient>();
             services.AddSingleton<IHereClient>(Here);
+            services.RemoveAll<InstallerShare>();
+            services.AddSingleton<InstallerShare>(Installers);
             services.RemoveAll<IWakeSender>();
             services.AddSingleton<IWakeSender>(Wake);
             services.RemoveAll<ISensorProbe>();

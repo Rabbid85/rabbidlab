@@ -51,9 +51,14 @@
 .bt-embed p { margin: 0; overflow-wrap: anywhere; }
 .bt-agree { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 7px; background: #00863a; color: #fff; font-weight: 500; }
 .bt-count { display: inline-block; margin-top: 8px; padding: 6px 12px; border-radius: 7px; background: #2e2e34; color: #dfe0e2; font-weight: 500; }
-/* The honeypot's warning: no colour down the side, and the pot at the right. */
+/* The honeypot's warning: no colour down the side, and the bot's picture at the right. */
+.bt-body .ds-sec + .ds-sec { margin-top: 0; }
+.bt-mh { margin: 0; color: var(--title); font-size: 14.5px; font-weight: 600; }
+.bt-words.jb-edit { display: grid; gap: 12px; max-width: none; margin: 0 0 16px; padding: 0; }
+#bt-trap-where { margin-bottom: 8px; }
 .bt-ph { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .bt-pot { display: grid; grid-template-columns: minmax(0, 1fr) 84px; align-items: center; gap: 12px 20px; max-width: 620px; margin-top: 6px; padding: 16px; border: 1px solid #34343a; border-radius: 8px; background: #242429; }
+.bt-pot > .bt-av { width: 84px; height: 84px; border-radius: 8px; font-size: 34px; }
 .bt-pot > div { display: grid; align-self: start; gap: 8px; }
 .bt-pot h4 { margin: 0; color: #fbfbfb; font-size: 17px; font-weight: 700; line-height: 23px; }
 .bt-pot p { margin: 0; color: #dfe0e2; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }

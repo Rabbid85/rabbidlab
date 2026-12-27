@@ -19,10 +19,9 @@ public sealed class RedirectTests
     [Fact]
     public void A_port_another_program_listens_on_is_taken()
     {
-        // How another console's redirect listens: one IPv6 socket that takes IPv4 too.
+        // How another console's redirect holds the port: one IPv6 socket that takes IPv4 too.
         using var other = new Socket(AddressFamily.InterNetworkV6, SocketType.Stream, ProtocolType.Tcp) { DualMode = true };
         other.Bind(new IPEndPoint(IPAddress.IPv6Any, 0));
-        other.Listen();
 
         var plan = Plan(((IPEndPoint) other.LocalEndPoint!).Port);
 
@@ -64,6 +63,7 @@ public sealed class RedirectTests
         {
             Assert.Throws<SocketException>(() => other.Bind(new IPEndPoint(IPAddress.IPv6Any, port)));
         }
+        builder.ListenHereOnly();
         await using var app = builder.Build();
         app.UseRedirectPort(plan);
         await app.StartAsync();

@@ -41,6 +41,7 @@
 <link rel="stylesheet" href="Assets/automation.css">
 <link rel="stylesheet" href="Assets/apps.css">
 <link rel="stylesheet" href="Assets/bots.css">
+<link rel="stylesheet" href="Assets/company-templates.css">
 <link rel="stylesheet" href="Assets/alerts-page.css">
 <link rel="stylesheet" href="Assets/network.css">
 <link rel="stylesheet" href="Assets/netjob.css">
@@ -96,6 +97,7 @@
 <script src="Assets/automation.js" defer></script>
 <script src="Assets/apps.js" defer></script>
 <script src="Assets/bots.js" defer></script>
+<script src="Assets/company-templates.js" defer></script>
 <script src="Assets/alerts-page.js" defer></script>
 <script src="Assets/alerts.js" defer></script>
 <script src="Assets/alarm.js" defer></script>
@@ -429,6 +431,7 @@
       <a href="#settings/updates" data-sub="updates" data-can="updates.install"><svg><use href="#i-updates"/></svg><span>Updates</span><i class="rail-dot" id="srail-dot" data-can="updates.install" hidden></i></a>
       <a href="#settings/people" data-sub="people" data-can="access.view"><svg><use href="#i-shield"/></svg><span>Roles and people</span><small id="rail-roles"></small></a>
       <a href="#settings/signin" data-sub="signin" data-can="access.roles access.unlock"><svg><use href="#i-lock"/></svg><span>Sign-in</span></a>
+      <a href="#settings/templates" data-sub="templates" data-can="templates.manage"><svg><use href="#i-save"/></svg><span>Company templates</span></a>
       <a href="#settings/activity" data-sub="activity" data-can="activity.view"><svg class="all-flask" viewBox="0 0 24 24" aria-hidden="true"><path class="liquid" d="M6.6 15.2h10.8l2 3.2A1.7 1.7 0 0 1 17.9 21H6.1a1.7 1.7 0 0 1-1.5-2.6z"/><path d="M9 3h6M10 3v6.2L4.6 18.4A1.7 1.7 0 0 0 6.1 21h11.8a1.7 1.7 0 0 0 1.5-2.6L14 9.2V3"/></svg><span>Activity log</span></a>
       <div class="dkids" data-kids="activity">
         <a href="#settings/activity/signins" data-sub="activity" data-sec="signins"><span class="nm">Sign-ins</span></a>
@@ -731,6 +734,20 @@
       </section>
     </section>
 
+    <!-- Company templates: what each kind of company gets, exported to a file (company-templates.js). -->
+    <section class="sub ct-sub" data-sub="templates" data-title="Company templates" hidden>
+      <div id="ct-list">
+        <header class="sub-head"><h2>Company templates</h2><p>One for each kind of company you look after, with the jobs, scripts, software and roles it gets. Export one to a file and take it with you.</p></header>
+        <div id="ct-fbar"></div>
+        <div class="gcard">
+          <div class="gbar"><button type="button" class="small" id="ct-act" aria-haspopup="menu" disabled data-tip="Select templates first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+            <div id="ct-tools"></div><span id="ct-rows"></span><span class="grow"></span><button type="button" class="small primary" id="ct-new"><svg><use href="#i-plus"/></svg>New template</button></div>
+          <div class="table adt drows" id="ct-table" data-skel="rows:3"></div>
+        </div>
+        <p class="hint problem" id="ct-problem" hidden></p>
+      </div>
+      <div class="jb-edit ct-edit" id="ct-edit" hidden></div>
+    </section>
     <!-- Alert rules: every kind of alert, when it fires and where it goes, then gathering and quiet hours (alerts.js). -->
     <section class="sub" data-sub="alerts" data-title="Alert rules" hidden>
       <header class="sub-head"><h2>Alert rules</h2><p id="ar-lead">Every alert in one list. Select an alert type for each alert, or Don't alert.</p></header>
