@@ -291,7 +291,7 @@ public static partial class Themes
             }
             if (a < 1 && l < 0.08)
             {
-                return a >= 0.3 ? (255, 255, 255, Math.Round(Math.Min(0.85, a + 0.15), 3)) : (20, 24, 44, Math.Round(a * 0.28, 3)); // dark glass: white glass
+                return a >= 0.3 ? (255, 255, 255, Math.Round(Math.Min(0.85, a + 0.15), 3)) : (20, 24, 44, Math.Round(a * 0.28, 3)); // a dark wash: a white one
             }
             if (neutral)
             {

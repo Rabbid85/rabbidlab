@@ -5,7 +5,7 @@ namespace RabbidLab.Server;
 
 /// <summary>A change to the lab's look. Null leaves that part as it is; an empty string puts Rabbid Lab's own back.</summary>
 public sealed record BrandForm(string? Name, string? Icon, string? Accent, string? Tagline = null, string? Background = null,
-    string? Card = null, string? Style = null, int? Glass = null, string? Size = null, string? Quote = null, string? QuoteKind = null,
+    string? Card = null, string? Size = null, string? Quote = null, string? QuoteKind = null,
     IReadOnlyList<SignInQuote>? Quotes = null, JsonElement? Look = null, string? ClientName = null);
 
 /// <summary>One of the lab's own quotes for the sign-in card, and who said it (none: no name under it).</summary>
@@ -28,11 +28,8 @@ public static partial class Brand
     /// <summary>What shows behind the sign-in card (backdrop.js draws them); none is the page's plain colour.</summary>
     public static readonly string[] Backgrounds = ["none", "squares", "bubbles", "glass", "net", "fireflies", "fizz", "lava", "stars", "embers"];
 
-    /// <summary>Sign-in card layouts: whole card styled, left side open on the background, or left side styled with a solid form.</summary>
-    public static readonly string[] Cards = ["whole", "open", "split"];
-
-    /// <summary>Sign-in card styles: glass (with opacity; black is the default), nearly solid, or the console's card colour.</summary>
-    public static readonly string[] Styles = ["glass", "frost", "black", "tint", "dark", "solid"];
+    /// <summary>Sign-in card layouts: one whole card, or the left side open on the background.</summary>
+    public static readonly string[] Cards = ["whole", "open"];
 
     /// <summary>The size of the sign-in card: as it was, a little larger, or larger (the left side grows most).</summary>
     public static readonly string[] Sizes = ["now", "larger", "largest"];
@@ -41,8 +38,6 @@ public static partial class Brand
     public static readonly string[] QuoteModes = ["visit", "day", "off"];
     public static readonly string[] QuoteKinds = ["motivational", "funny", "wisdom", "mix", "own"];
 
-    public const int GlassLeast = 20;
-    public const int GlassMost = 95;
     public const int QuoteCount = 50;
     public const int QuoteLength = 200;
     public const int QuoteByLength = 60;
@@ -63,8 +58,6 @@ public static partial class Brand
         // One picked before it left the list (such as Data rain or Ink) shows as Squares.
         background = Backgrounds.Contains(s.SignInBackground, StringComparer.Ordinal) ? s.SignInBackground : "squares",
         card = Pick(Cards, s.SignInCard, "whole"),
-        style = Pick(Styles, s.SignInStyle, "black"),
-        glass = Math.Clamp(s.SignInGlass ?? 52, GlassLeast, GlassMost),
         size = Pick(Sizes, s.SignInSize, "larger"),
         quote = Pick(QuoteModes, s.SignInQuote, "visit"),
         quoteKind = Pick(QuoteKinds, s.SignInQuoteKind, "motivational"),
@@ -141,14 +134,6 @@ public static partial class Brand
         {
             return "Select a sign-in card from the list.";
         }
-        if (form.Style is { Length: > 0 } style && !Styles.Contains(style, StringComparer.Ordinal))
-        {
-            return "Select a sign-in card style from the list.";
-        }
-        if (form.Glass is { } glass && (glass < GlassLeast || glass > GlassMost))
-        {
-            return $"The glass opacity must be between {GlassLeast}% and {GlassMost}%.";
-        }
         if (form.Size is { Length: > 0 } size && !Sizes.Contains(size, StringComparer.Ordinal))
         {
             return "Select a sign-in card size from the list.";
@@ -217,14 +202,6 @@ public static partial class Brand
         {
             s.SignInCard = form.Card.Length > 0 ? form.Card : null;
         }
-        if (form.Style is not null)
-        {
-            s.SignInStyle = form.Style.Length > 0 ? form.Style : null;
-        }
-        if (form.Glass is { } glass)
-        {
-            s.SignInGlass = glass;
-        }
         if (form.Size is not null)
         {
             s.SignInSize = form.Size.Length > 0 ? form.Size : null;
@@ -269,8 +246,8 @@ public static partial class Brand
                 InstallEntry.Keep(settings.Current.ClientName);
             }
             var what = new[] { form.Name is null ? null : "name", form.Icon is null ? null : "icon", form.Accent is null ? null : "accent colour", form.Tagline is null ? null : "tagline",
-                form.Background is null ? null : "sign-in background", form.Card is null ? null : "sign-in card", form.Style is null ? null : "sign-in card style",
-                form.Glass is null ? null : "sign-in glass opacity", form.Size is null ? null : "sign-in card size", form.Quote is null ? null : "sign-in quote",
+                form.Background is null ? null : "sign-in background", form.Card is null ? null : "sign-in card",
+                form.Size is null ? null : "sign-in card size", form.Quote is null ? null : "sign-in quote",
                 form.QuoteKind is null ? null : "kind of quote", form.Quotes is null ? null : "own quotes", form.Look is null ? null : "default look", form.ClientName is null ? null : "name on people's computers" }.OfType<string>();
             log.Record(context, "admin", "brand", $"Changed the lab's {string.Join(" and ", what)}");
             return Results.Ok(Read(settings.Current));

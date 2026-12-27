@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.582', [
+    'Nothing in the console is glass any more. Windows, search, menus, the side panel, toasts, the opening screen and the sign-in card are one solid colour, dark blue in the Dark theme, with a thin edge in your accent colour.',
+    'Nothing blurs the page behind it now. The connection lost and update screens cover the whole page instead of showing it through.',
+    'The settings that chose a glass style are gone: Style, the toast style and the sign-in card style. If you had one picked, you get the new look. The sign-in card is Whole card or Open left side.',
+    'In the Light theme, the arrow in some drop-down boxes no longer repeats across the box. There is no new client in this version.',
+  ]],
   ['1.1.581', [
     'A job can run on any mix of groups and computers. Add computers or groups, in New job, lists both with a find box and stays open, so you can click one, two or ten.',
     'Each one you add is a line you can remove. A computer that is in twice, by itself and in its group, runs the job once.',
@@ -1901,6 +1907,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.582': ['2026-12-27', 'update', 'Solid windows, no more glass', 'solid.jpg'],
   '1.1.581': ['2026-12-26', 'feature', 'Jobs on any mix of groups and computers', 'jobplaces.jpg'],
   '1.1.580': ['2026-12-26', 'update', 'Microsoft cloud before it is connected', 'cloudbanner.jpg'],
   '1.1.579': ['2026-12-26', 'update', 'A larger ring in the client window', 'clientring.jpg'],
@@ -2919,27 +2926,19 @@ const RELEASE_INFO = {
     $('br-bg').value = brand.background || 'squares';
     $('br-bg').disabled = !may;
     bgPreview(brand.background || 'squares');
-    // The sign-in card: which, its style and glass opacity, its size, and the quote.
-    const glass = brand.glass || 52;
+    // The sign-in card: which, its size, and the quote.
     $('br-card').value = brand.card || 'whole';
-    $('br-style').value = brand.style || 'black';
-    $('br-glass').value = String(glass);
-    $('br-glass-v').textContent = `${glass}%`;
-    $('br-glass-row').hidden = !window.RabbidLabStyle.seeThrough(brand.style || 'black');
     $('br-size').value = brand.size || 'larger';
     $('br-quote').value = brand.quote || 'visit';
     $('br-qkind').value = brand.quoteKind || 'motivational';
     if (document.activeElement !== $('br-quotes')) $('br-quotes').value = (brand.quotes || []).map((q) => (q.by ? `${q.text} - ${q.by}` : q.text)).join('\n');
-    ['br-card', 'br-style', 'br-glass', 'br-size', 'br-quote', 'br-qkind', 'br-quotes'].forEach((id) => { $(id).disabled = !may; });
+    ['br-card', 'br-size', 'br-quote', 'br-qkind', 'br-quotes'].forEach((id) => { $(id).disabled = !may; });
   };
   $('br-bg').innerHTML = window.RabbidLabBackdrop.KINDS.map(([k, label]) => `<option value="${k}">${label}</option>`).join('');
   const bgPreview = window.RabbidLabBackdrop.on($('br-bg-preview'), { width: 760 });
   window.addEventListener('rabbidlab:theme', () => bgPreview(brand.background || 'squares'));
   $('br-bg').addEventListener('change', () => saveBrand({ background: $('br-bg').value }));
   $('br-card').addEventListener('change', () => saveBrand({ card: $('br-card').value }));
-  $('br-style').addEventListener('change', () => saveBrand({ style: $('br-style').value }));
-  $('br-glass').addEventListener('input', () => { $('br-glass-v').textContent = `${$('br-glass').value}%`; });
-  $('br-glass').addEventListener('change', () => saveBrand({ glass: Number($('br-glass').value) }));
   $('br-size').addEventListener('change', () => saveBrand({ size: $('br-size').value }));
   $('br-quote').addEventListener('change', () => saveBrand({ quote: $('br-quote').value }));
   $('br-qkind').addEventListener('change', () => saveBrand({ quoteKind: $('br-qkind').value }));
@@ -4113,9 +4112,9 @@ const RELEASE_INFO = {
   // First loads show skeleton placeholders (skeleton.js). A page's lists start as them: data-skel="rows:6".
   const skeleton = window.RabbidSkeleton;
   skeleton.scan(document);
-  // Toasts: action results, stacked in one spot. Per person in Settings > Appearance > Toasts: type (stacking pills, cards, deck), position, style, duration, and whether errors stay until closed. Stored in this browser.
+  // Toasts: action results, stacked in one spot. Per person in Settings > Appearance > Toasts: type (stacking pills, cards, deck), position, duration, and whether errors stay until closed. Stored in this browser.
   const TOAST_FLASK = '<svg class="all-flask" viewBox="0 0 24 24" aria-hidden="true"><path class="liquid" d="M6.6 15.2h10.8l2 3.2A1.7 1.7 0 0 1 17.9 21H6.1a1.7 1.7 0 0 1-1.5-2.6z"/><path d="M9 3h6M10 3v6.2L4.6 18.4A1.7 1.7 0 0 0 6.1 21h11.8a1.7 1.7 0 0 0 1.5-2.6L14 9.2V3"/></svg>';
-  const TOAST_DEFAULT = { type: 'stack', at: 'tc', look: 'glass', glass: 95, secs: 8, errors: true };
+  const TOAST_DEFAULT = { type: 'stack', at: 'tc', secs: 8, errors: true };
   const TOAST_MOST = { stack: 3, cards: 4, deck: 6 }; // how many show at once; the rest wait behind a "more" line
   // This person's own toast settings, or null when they follow the lab's (System).
   const toastMine = () => {
@@ -4129,8 +4128,6 @@ const RELEASE_INFO = {
     return {
       type: o.type in TOAST_MOST ? o.type : TOAST_DEFAULT.type,
       at: ['tl', 'tc', 'tr', 'bl', 'bc', 'br'].includes(o.at) ? o.at : TOAST_DEFAULT.at,
-      look: ['app', 'glass', 'frost', 'black', 'tint', 'dark', 'solid'].includes(o.look) ? o.look : TOAST_DEFAULT.look,
-      glass: Math.min(95, Math.max(20, Number(o.glass) || TOAST_DEFAULT.glass)),
       secs: [3, 5, 8, 15, 0].includes(Number(o.secs)) ? Number(o.secs) : TOAST_DEFAULT.secs,
       errors: o.errors !== false,
     };
@@ -4158,7 +4155,7 @@ const RELEASE_INFO = {
     el.classList.add('out');
     setTimeout(() => { el.remove(); toastLayout(); }, 220);
   };
-  // The box they stack in, set up for this person's type, place and style.
+  // The box they stack in, set up for this person's type and place.
   const toastHost = () => {
     const p = toastPrefs();
     if (!toastBox) {
@@ -4179,10 +4176,7 @@ const RELEASE_INFO = {
       new ResizeObserver(toastReplace).observe(document.querySelector('.main'));
       window.addEventListener('resize', toastReplace);
     }
-    // Same as the app takes the style for the whole app (Settings, Appearance, Style).
-    const [look, glass] = p.look === 'app' ? [stylePrefs().look, stylePrefs().glass] : [p.look, p.glass];
     toastBox.className = `toasts t-${p.type} at-${p.at}${p.at[0] === 'b' ? ' up' : ''}`;
-    window.RabbidLabStyle.set('toasts', look, glass);
     toastPlace();
     return p;
   };
@@ -4318,15 +4312,11 @@ const RELEASE_INFO = {
   document.addEventListener('rabbidlab:undone', (e) => {
     toastBox?.querySelectorAll('.tst').forEach((el) => { if (el.toastChanges?.every((id) => e.detail.ids.includes(id))) el.querySelector('.tst-acts')?.remove(); });
   });
-  // Toast settings in Settings > Appearance: type, position, style, glass opacity, duration, errors. Each change shows a sample.
+  // Toast settings in Settings > Appearance: type, position, duration, errors. Each change shows a sample.
   const toastSettings = () => {
     const p = toastPrefs();
     $('toast-type').value = p.type;
     $('toast-at').value = p.at;
-    $('toast-look').value = p.look;
-    $('toast-glass').value = String(p.glass);
-    $('toast-glass-v').textContent = `${p.glass}%`;
-    $('toast-glass-row').hidden = !window.RabbidLabStyle.seeThrough(p.look);
     $('toast-secs').value = String(p.secs);
     $('toast-errors').checked = p.errors;
     $('toast-reset').disabled = !toastMine();
@@ -4338,19 +4328,12 @@ const RELEASE_INFO = {
     } catch { /* this visit only */ }
     toastSettings();
     lookDraw();
-    // Toasts already up move to the new place and look.
+    // Toasts already up move to the new place.
     if (toastBox) { toastHost(); toastLayout(); }
     toast('Toast settings saved.', 'New toasts look like this one.', { action: { label: 'Details', href: '#settings/appearance' } });
   };
   $('toast-type').addEventListener('change', () => toastSet({ type: $('toast-type').value }));
   $('toast-at').addEventListener('change', () => toastSet({ at: $('toast-at').value }));
-  $('toast-look').addEventListener('change', () => toastSet({ look: $('toast-look').value }));
-  // The glass changes as the slider moves; the sample comes when it's let go.
-  $('toast-glass').addEventListener('input', () => {
-    $('toast-glass-v').textContent = `${$('toast-glass').value}%`;
-    window.RabbidLabStyle.set('toasts', toastPrefs().look, Number($('toast-glass').value)); // only shown for a toast style of its own
-  });
-  $('toast-glass').addEventListener('change', () => toastSet({ glass: Number($('toast-glass').value) }));
   $('toast-secs').addEventListener('change', () => toastSet({ secs: Number($('toast-secs').value) }));
   $('toast-errors').addEventListener('change', () => toastSet({ errors: $('toast-errors').checked }));
   $('toast-reset').addEventListener('click', () => toastSet(null));
@@ -4359,89 +4342,6 @@ const RELEASE_INFO = {
     toast('This is a test toast.', p.secs ? `It closes after ${p.secs} seconds.` : 'It stays until you close it.', { action: { label: 'Details', href: '#settings/appearance' } });
   });
   toastSettings();
-  // Style (Settings > Appearance), per browser: one for the whole app, and dialogs, side panel and menus each same-as-app or their own; toasts pick theirs under Toasts. System uses the lab's. The style engine (style.js) applies each part's look.
-  const STYLE_LOOKS = window.RabbidLabStyle.LOOKS;
-  const STYLE_PARTS = ['win', 'panel', 'menus', 'boot'];
-  // Every dialog and the opening screen are Tinted glass at 80% (picked 2026-12-17); the rest follow the app (Solid). Same as the sign-in card is still a choice.
-  // A per-part style saved before that is ignored; only one picked since (bootOwn, winOwn) stays.
-  const CARD_PARTS = ['win', 'boot'];
-  const STYLE_DEFAULT = { look: 'solid', glass: 65, win: 'tint', winGlass: 80, panel: 'app', panelGlass: 65, menus: 'app', menusGlass: 65, boot: 'tint', bootGlass: 80 };
-  const styleMine = () => {
-    try { return JSON.parse(localStorage.getItem('rabbidlab.style') || 'null'); } catch { return null; }
-  };
-  const stylePrefs = () => {
-    const lab = { ...(window.RabbidLabBrand.now.look?.style || {}) };
-    const mine = { ...(styleMine() || {}) };
-    [lab, mine].forEach((o) => CARD_PARTS.forEach((k) => { if (!o[`${k}Own`]) { delete o[k]; delete o[`${k}Glass`]; } }));
-    const o = { ...STYLE_DEFAULT, ...lab, ...mine };
-    const glass = (v) => Math.min(95, Math.max(20, Number(v) || 65));
-    const part = (v, k) => (v === 'app' || STYLE_LOOKS.includes(v) || (CARD_PARTS.includes(k) && v === 'signin') ? v : 'app');
-    const p = { look: STYLE_LOOKS.includes(o.look) ? o.look : 'solid', glass: glass(o.glass), ...Object.fromEntries(CARD_PARTS.map((k) => [`${k}Own`, !!o[`${k}Own`]])) };
-    STYLE_PARTS.forEach((k) => { p[k] = part(o[k], k); p[`${k}Glass`] = glass(o[`${k}Glass`]); });
-    return p;
-  };
-  const styleApply = () => {
-    const p = stylePrefs();
-    const card = window.RabbidLabBrand.now; // the sign-in card's style and glass opacity (brand.js)
-    STYLE_PARTS.forEach((k) => window.RabbidLabStyle.set(k, ...(p[k] === 'signin' ? [card.style, card.glass] : p[k] === 'app' ? [p.look, p.glass] : [p[k], p[`${k}Glass`]])));
-  };
-  window.addEventListener('rabbidlab:brand', styleApply); // the sign-in card changed: the opening screen follows
-  // Each part's control: Same as the app or a style of its own, and its own glass opacity when that's glass.
-  const PART_LOOKS = [['app', 'Same as the app'], ['solid', 'Solid'], ['glass', 'Smoked glass'], ['frost', 'Frosted glass'], ['black', 'Black glass'], ['tint', 'Tinted glass'], ['dark', 'Dark']];
-  document.querySelectorAll('.ap-look').forEach((box) => {
-    const k = box.dataset.part;
-    const name = box.closest('.ds-row').querySelector('.ds-l b').textContent;
-    const looks = CARD_PARTS.includes(k) ? [['signin', 'Same as the sign-in card'], ...PART_LOOKS] : PART_LOOKS;
-    box.innerHTML = `<select data-style-part="${k}" aria-label="${esc(name)} style">${looks.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>`
-      + `<span class="ap-glass" hidden><input type="range" class="ds-range" min="20" max="95" step="5" data-style-glass="${k}" aria-label="${esc(name)} glass opacity"><b class="ds-range-v"></b></span>`;
-  });
-  const { seeThrough } = window.RabbidLabStyle;
-  const drawStyle = () => {
-    const p = stylePrefs();
-    $('style-look').value = p.look;
-    $('style-glass').value = String(p.glass);
-    $('style-glass-v').textContent = `${p.glass}%`;
-    $('style-glass-row').hidden = !seeThrough(p.look);
-    document.querySelectorAll('.ap-look').forEach((box) => {
-      const k = box.dataset.part;
-      box.querySelector('select').value = p[k];
-      const g = box.querySelector('.ap-glass');
-      g.hidden = !seeThrough(p[k]);
-      g.querySelector('input').value = String(p[`${k}Glass`]);
-      g.querySelector('b').textContent = `${p[`${k}Glass`]}%`;
-    });
-    $('style-all').disabled = STYLE_PARTS.every((k) => p[k] === 'app') && toastPrefs().look === 'app';
-    $('style-reset').disabled = !styleMine();
-  };
-  const styleSet = (change) => {
-    try {
-      if (change) localStorage.setItem('rabbidlab.style', JSON.stringify({ ...stylePrefs(), ...change }));
-      else localStorage.removeItem('rabbidlab.style');
-    } catch { /* this visit only */ }
-    styleApply();
-    drawStyle();
-    lookDraw();
-    // Toasts that follow the app change with it.
-    if (toastBox) { toastHost(); toastLayout(); }
-  };
-  $('style-look').addEventListener('change', () => styleSet({ look: $('style-look').value }));
-  $('style-glass').addEventListener('input', () => styleSet({ glass: Number($('style-glass').value) }));
-  document.addEventListener('change', (e) => {
-    const s = e.target.closest('[data-style-part]');
-    if (s) styleSet({ [s.dataset.stylePart]: s.value, ...(CARD_PARTS.includes(s.dataset.stylePart) ? { [`${s.dataset.stylePart}Own`]: s.value !== 'signin' } : {}) });
-  });
-  document.addEventListener('input', (e) => {
-    const r = e.target.closest('[data-style-glass]');
-    if (r) styleSet({ [`${r.dataset.styleGlass}Glass`]: Number(r.value) });
-  });
-  // Use everywhere: every part, and toasts, the same as the app.
-  $('style-all').addEventListener('click', () => {
-    styleSet({ ...Object.fromEntries(STYLE_PARTS.map((k) => [k, 'app'])), ...Object.fromEntries(CARD_PARTS.map((k) => [`${k}Own`, true])) });
-    toastSet({ look: 'app' });
-  });
-  $('style-reset').addEventListener('click', () => styleSet(null));
-  styleApply();
-  drawStyle();
 
   // Opening screen settings (Settings > Appearance): which window, when, and what it says after an update. Show it plays it now.
   const openingSettings = () => {
@@ -4466,35 +4366,33 @@ const RELEASE_INFO = {
   $('open-test').addEventListener('click', () => boot.preview());
   openingSettings();
 
-  // System (Settings > Appearance): the lab's theme, layout, opening screen, style and toasts, stored on the server and followed as they change. Changing any makes it the person's own again. Someone allowed to change the lab's look can save theirs as the lab's.
-  const lookMine = () => Theme.mine || !!layoutMine() || !!openingMine() || !!styleMine() || !!toastMine();
+  // System (Settings > Appearance): the lab's theme, layout, opening screen and toasts, stored on the server and followed as they change. Changing any makes it the person's own again. Someone allowed to change the lab's look can save theirs as the lab's.
+  const lookMine = () => Theme.mine || !!layoutMine() || !!openingMine() || !!toastMine();
   const lookDraw = () => {
     const mine = lookMine();
     $('look-system').disabled = !mine;
     $('look-system-help').textContent = mine
-      ? "Uses the lab's theme, layout, opening screen, style and toasts, saved on the server, and follows them when they change."
-      : "In use. Your theme, layout, opening screen, style and toasts are the lab's, and follow them when they change.";
+      ? "Uses the lab's theme, layout, opening screen and toasts, saved on the server, and follows them when they change."
+      : "In use. Your theme, layout, opening screen and toasts are the lab's, and follow them when they change.";
     $('look-save-row').hidden = !has('appearance.brand');
   };
   const lookAll = () => {
     layout();
     drawThemes();
     openingSettings();
-    styleApply();
-    drawStyle();
     toastSettings();
     if (toastBox) { toastHost(); toastLayout(); }
     lookDraw();
   };
   $('look-system').addEventListener('click', () => {
     Theme.follow();
-    try { ['rabbidlab.layout', 'rabbidlab.opening', 'rabbidlab.style', 'rabbidlab.toast'].forEach((k) => localStorage.removeItem(k)); } catch { /* this visit only */ }
+    try { ['rabbidlab.layout', 'rabbidlab.opening', 'rabbidlab.toast'].forEach((k) => localStorage.removeItem(k)); } catch { /* this visit only */ }
     lookAll();
-    toast('Now using System.', "Your theme, layout, opening screen, style and toasts are the lab's.");
+    toast('Now using System.', "Your theme, layout, opening screen and toasts are the lab's.");
   });
   $('look-save').addEventListener('click', async () => {
     try {
-      brand = Brand.apply(await send('/api/brand', { look: { theme: Theme.picked, layout: layoutNow(), opening: openingPrefs(), style: stylePrefs(), toast: toastPrefs() } }));
+      brand = Brand.apply(await send('/api/brand', { look: { theme: Theme.picked, layout: layoutNow(), opening: openingPrefs(), toast: toastPrefs() } }));
       toast("Saved as the lab's look.", 'Everyone on System gets it.');
     } catch (err) {
       toast("Could not save the lab's look.", err.message, { tone: 'warn' });

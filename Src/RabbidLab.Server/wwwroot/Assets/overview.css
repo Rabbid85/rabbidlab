@@ -16,7 +16,7 @@
 /* A faint grain over the scene so its gradients don't band. Kept outside the drawing so moving parts never repaint it. */
 .ovb-art::before, .hero-art::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: .05; mix-blend-mode: overlay;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-/* Solid under the strip so no moonlight shows through its glass. The text is white at every time of day, so each piece has a soft shade behind it: a band at the top, the bottom left corner for the quote, a full band for the bottom line. */
+/* Solid under the strip so no moonlight shows through it. The text is white at every time of day, so each piece has a soft shade behind it: a band at the top, the bottom left corner for the quote, a full band for the bottom line. */
 .ovb-art::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
   --solid: linear-gradient(0deg, rgb(7 7 22) 0 84px, transparent 92px);
   --top: linear-gradient(180deg, color-mix(in srgb, var(--sk-shade, #070716) 52%, transparent), color-mix(in srgb, var(--sk-shade, #070716) 24%, transparent) 64px, transparent 136px);
@@ -47,13 +47,10 @@
 .ovw-ic { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .ovw-wx .chev { width: 15px; height: 15px; color: var(--sk-lead, #C9CCDA); transition: transform .2s ease, color 2.4s ease; }
 .ovw-wx[aria-expanded="true"] .chev { transform: rotate(180deg); }
-/* Hourly forecast: black glass on a layer behind it, popping in under the weather. Uses the menus' style if the lab set one (style.js). */
-.ovw-pop { position: absolute; right: 0; top: calc(100% + 16px); z-index: 4; isolation: isolate; width: 300px; padding: 16px 18px; border: 1px solid rgb(255 255 255 / .05); border-radius: 14px; color: #fff;
+/* Hourly forecast, popping in under the weather. */
+.ovw-pop { position: absolute; right: 0; top: calc(100% + 16px); z-index: 4; width: 300px; padding: 16px 18px; border: 1px solid var(--win-edge); border-radius: 14px; background: var(--win); color: #fff;
   transform-origin: 100% 0; animation: ovw-pop .22s ease backwards; }
 .ovw-pop[hidden] { display: none; }
-.ovw-pop::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: rgb(0 0 0 / .52); backdrop-filter: blur(22px) saturate(148%); }
-html[data-sty-menus] .ovw-pop { border-color: var(--sty-menus-edge); }
-html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdrop-filter: var(--sty-menus-blur); }
 @keyframes ovw-pop { from { opacity: 0; transform: scale(.96); } }
 .ovw-pop > p { margin: 0 0 10px; color: #A9ADC2; font-size: 13px; font-weight: 600; }
 .ovw-pop > p[hidden] { display: none; }
@@ -84,9 +81,7 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 /* The strip: the numbers with a thin divider between them, each a fixed width so a changing number moves nothing, and the buttons at the end. Same on every banner. */
 .ovb-strip, .hero-row { isolation: isolate; display: flex; align-items: center; gap: 24px; padding: 0 48px; border-top: 1px solid rgb(255 255 255 / .06); }
 .ovb-strip { position: absolute; inset: auto 0 0; z-index: 1; height: 84px; }
-/* The strip's glass is black over the solid band under it, so there is nothing to blur. A backdrop blur was being recomputed every frame the scene moved, just to show a plain colour. */
-.ovb-strip::before, .hero-row::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(0 0 0 / .52); }
-@media (max-width: 1100px) { .ovb-strip::before { backdrop-filter: blur(22px); } }
+.ovb-strip::before, .hero-row::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #03030B; }
 .ovb-nums, .hero-stats { display: flex; }
 .ovb-nums > div, .hero-stats > div { display: grid; align-content: center; gap: 6px; flex: none; width: 150px; padding: 0 28px; border-left: 1px solid rgb(255 255 255 / .14); }
 .ovb-nums > div:first-child, .hero-stats > div:first-child { width: 122px; padding-left: 0; border-left: 0; }
@@ -300,8 +295,8 @@ html[data-sty-menus] .ovw-pop::before { background: var(--sty-menus-bg); backdro
 .ovs-flat :is(.ovb-art, .hero-art)::before { display: none; }
 /* The sky's window (sky.js): what each row is on the left, its choices in a line on the right. */
 .sky-dialog { width: min(980px, calc(100vw - 32px)); }
-/* The banner changes behind the dialog as you pick, so the page behind is neither blurred nor much dimmed, whatever the dialog style. */
-#sky-dialog::backdrop { background: rgba(5, 6, 10, .3); backdrop-filter: none; }
+/* The banner changes behind the dialog as you pick, so the page behind is dimmed less than usual. */
+#sky-dialog::backdrop { background: rgba(5, 6, 10, .3); }
 .sky-form { display: grid; gap: 22px; margin-top: 22px; }
 .sky-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: start; gap: 12px; }
 .sky-row > span { padding-top: 9px; color: var(--muted); font-size: 14px; font-weight: 600; }

@@ -61,6 +61,15 @@ public sealed class SharedPartsTests
     }
 
     [Fact]
+    public void Nothing_blurs_what_is_behind_it()
+    {
+        foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.css"))
+        {
+            Assert.DoesNotContain("backdrop-filter", File.ReadAllText(file));
+        }
+    }
+
+    [Fact]
     public void Nothing_has_a_dotted_background()
     {
         foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.css"))

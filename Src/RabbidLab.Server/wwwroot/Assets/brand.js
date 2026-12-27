@@ -19,7 +19,7 @@
     return i >= 0 ? [SWATCHES[i][1], SWATCHES[i][2]] : [lighter(accent, 0.15), accent];
   };
   // Sign-in card defaults (Settings > Appearance > Sign-in page), and the lab's look for people on System.
-  const SIGNIN = { card: 'whole', style: 'black', glass: 52, size: 'larger', quote: 'visit', quoteKind: 'motivational', quotes: [] };
+  const SIGNIN = { card: 'whole', size: 'larger', quote: 'visit', quoteKind: 'motivational', quotes: [] };
   let now = { name: null, icon: null, accent: null, tagline: null, background: null, ...SIGNIN, look: null };
   try {
     now = { ...now, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
@@ -75,16 +75,15 @@
     }
     if (mine === asked) link.href = href;
   };
-  // Sets the sign-in card's look on <html> before first paint: card and size (signin.css), style and glass opacity through the style engine (style.js, signin part).
+  // Sets the sign-in card's look on <html> before first paint: card and size (signin.css).
   const card = () => {
     const d = document.documentElement;
     d.dataset.siCard = now.card || SIGNIN.card;
     d.dataset.siSize = now.size || SIGNIN.size;
-    window.RabbidLabStyle?.set('signin', now.style || SIGNIN.style, now.glass || SIGNIN.glass);
   };
   const apply = (brand) => {
     now = { name: brand?.name || null, clientName: brand?.clientName || null, icon: brand?.icon || null, accent: brand?.accent || null, tagline: brand?.tagline || null,
-      background: brand?.background || null, card: brand?.card || SIGNIN.card, style: brand?.style || SIGNIN.style, glass: brand?.glass || SIGNIN.glass,
+      background: brand?.background || null, card: brand?.card || SIGNIN.card,
       size: brand?.size || SIGNIN.size, quote: brand?.quote || SIGNIN.quote, quoteKind: brand?.quoteKind || SIGNIN.quoteKind,
       quotes: Array.isArray(brand?.quotes) ? brand.quotes : [], look: brand?.look || null };
     try {

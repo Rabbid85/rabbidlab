@@ -1,4 +1,4 @@
-/* Ctrl+K search (search.js): a centred dialog, results grouped by kind with each page's shortcut keys, and the Search button in the top bar. Uses the dialog style from Appearance (style.js). */
+/* Ctrl+K search (search.js): a centred dialog, results grouped by kind with each page's shortcut keys, and the Search button in the top bar. */
 .kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border: 1px solid #34384F; border-bottom-width: 2px; border-radius: 5px;
   background: #171A27; color: #B8BCCB; font: 600 11px/1 "Segoe UI", system-ui, sans-serif; }
 .srch-keys { display: inline-flex; flex: none; align-items: center; gap: 3px; }
@@ -13,11 +13,10 @@
 /* The window, over a dim page. */
 .search-layer { position: fixed; inset: 0; z-index: 900; }
 .search-layer[hidden] { display: none; }
-.search-dim { position: absolute; inset: 0; background: rgba(5, 6, 10, .58); animation: srch-fade .15s ease-out; }
+.search-dim { position: absolute; inset: 0; background: rgba(5, 6, 10, .68); animation: srch-fade .15s ease-out; }
 @keyframes srch-fade { from { opacity: 0; } }
 .search-win { position: absolute; top: 10vh; left: 50%; display: flex; flex-direction: column; width: min(900px, calc(100vw - 32px)); max-height: 80vh; overflow: hidden;
-  transform: translateX(-50%); border: 1px solid var(--line-strong); border-radius: 14px; background: #11131D; animation: srch-pop .16s ease-out; }
-html[data-sty-win] .search-win { border-color: var(--sty-win-edge); background: var(--sty-win-bg); backdrop-filter: var(--sty-win-blur); }
+  transform: translateX(-50%); border: 1px solid var(--win-edge); border-radius: 14px; background: var(--win); animation: srch-pop .16s ease-out; }
 @keyframes srch-pop { from { opacity: 0; transform: translate(-50%, -6px) scale(.985); } }
 .search-find { display: flex; flex: none; align-items: center; gap: 12px; height: 56px; padding: 0 14px 0 18px; border-bottom: 1px solid var(--line); cursor: text; }
 .search-find > svg { flex: none; width: 19px; height: 19px; color: var(--muted); }
@@ -29,7 +28,7 @@ html[data-sty-win] .search-win { border-color: var(--sty-win-edge); background: 
 .srch-g { margin: 10px 10px 4px; color: #8B90A5; font-size: 12px; font-weight: 650; }
 .srch-g:first-child { margin-top: 4px; }
 .srch-it { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; min-height: 40px; padding: 0 10px; border-radius: 9px; cursor: pointer; }
-.srch-it.on { background: #1D2133; }
+.srch-it.on { background: var(--win-on); }
 .srch-it .pic.small { width: 26px; height: 26px; }
 .srch-it .pic.small svg { width: 14px; height: 14px; }
 .srch-l { min-width: 0; overflow: hidden; color: var(--title); font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
@@ -60,7 +59,7 @@ html[data-sty-win] .search-win { border-color: var(--sty-win-edge); background: 
 .srch-more.on { border-color: var(--accent); color: var(--title); }
 .srch-do { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 10px; height: 36px; padding: 0 8px 0 10px; border-radius: 8px; color: var(--title); font-size: 13.5px; cursor: pointer; }
 .srch-do > svg { width: 15px; height: 15px; color: var(--muted); }
-.srch-do.on { background: #1D2133; }
+.srch-do.on { background: var(--win-on); }
 .srch-do.on > svg { color: var(--accent-soft); }
 .srch-ent { visibility: hidden; }
 .srch-do.ent .srch-ent { visibility: visible; }

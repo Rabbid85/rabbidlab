@@ -7,7 +7,7 @@
 .pf-v { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: center; gap: 12px; margin: 0 0 10px; font-size: 13px; }
 .pf-v > span { color: var(--muted); }
 .pf-v small { color: #6D7290; }
-.pf-v input, .pf-v select, .pf-v textarea, .pf-field input, .pf-field select, .pf-add { width: 100%; min-height: 34px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px; }
+.pf-v input, .pf-v select, .pf-v textarea, .pf-field input, .pf-field select, .pf-add { width: 100%; min-height: 34px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background-color: var(--panel); color: var(--text); font: inherit; font-size: 13px; }
 .pf-v.wide { grid-template-columns: 140px minmax(0, 1fr); }
 .pf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 4px 0 6px; font-size: 13px; }
 .pf-two > div { display: grid; gap: 2px; }

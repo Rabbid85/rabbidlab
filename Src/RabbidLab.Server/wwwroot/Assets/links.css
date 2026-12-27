@@ -16,7 +16,7 @@
 .lgroup.drop-above::before, .lgroup.drop-below::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; border-radius: 2px; background: var(--accent-line); }
 .lgroup.drop-above::before { top: -12px; }
 .lgroup.drop-below::after { bottom: -12px; }
-.lrename { width: 220px; height: 30px; padding: 0 9px; border: 1px solid var(--accent-line); border-radius: 7px; outline: 0; background: #0C0E17; color: var(--title); font: inherit; font-size: 13px; }
+.lrename { width: 220px; height: 30px; padding: 0 9px; border: 1px solid var(--accent-line); border-radius: 7px; outline: 0; background: var(--field); color: var(--title); font: inherit; font-size: 13px; }
 .lhead .small { padding: 5px 11px; }
 .lnone { margin: 0; padding: 14px 16px; border: 1px dashed var(--line); border-radius: 12px; }
 .lnone .link { padding: 0 4px; color: var(--accent-soft); }
@@ -53,7 +53,7 @@
 
 /* Adding a list: the addresses in one box, and the group they all go in. */
 #link-dialog:not(.many) .many, #link-dialog.many .one { display: none; }
-.form textarea { min-height: 190px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: #0C0E17; color: var(--title); font: 13px/1.6 Consolas, "Cascadia Mono", monospace; resize: vertical; }
+.form textarea { min-height: 190px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--field); color: var(--title); font: 13px/1.6 Consolas, "Cascadia Mono", monospace; resize: vertical; }
 .form textarea:focus { outline: none; border-color: var(--accent-line); }
 /* A link with no icon: nothing on its tile, and an empty dashed square in the dialog. */
 .lic.none { border: 1px dashed var(--line-strong); background: none; }
@@ -72,7 +72,7 @@
 @media (hover: none) { .lhead .lopen { opacity: 1; } }
 /* Open all, when the browser stopped tabs: the steps to allow them. */
 .lopen-steps { display: grid; gap: 8px; margin: 12px 0 10px; padding-left: 22px; font-size: 14px; }
-.lopen-steps code, #lopen-site2 { padding: 1px 6px; border-radius: 5px; background: #0C0E17; color: var(--title); font: 12.5px Consolas, "Cascadia Mono", monospace; }
+.lopen-steps code, #lopen-site2 { padding: 1px 6px; border-radius: 5px; background: var(--field); color: var(--title); font: 12.5px Consolas, "Cascadia Mono", monospace; }
 /* Drag the whole tile, not its link or image (the browser would treat those as something to open). */
 .ltile[draggable="true"] a, .ltile[draggable="true"] img { -webkit-user-drag: none; }
 /* Add a link: the form beside a preview tile, the icon picker in a strip below it. A list is read first, then ticked. */
@@ -229,7 +229,7 @@
 .lp-foot { align-items: center; gap: 8px; }
 .lp-foot .pk-count { margin-right: auto; color: var(--muted); font-size: 13px; }
 .lp-to { display: inline-flex; align-items: center; gap: 8px; margin-right: 10px; color: var(--muted); font-size: 13px; }
-.lp-to select { height: 34px; padding: 0 28px 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; background-color: #0C0E17; color: var(--title); font: inherit; font-size: 13px; }
+.lp-to select { height: 34px; padding: 0 28px 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; background-color: var(--field); color: var(--title); font: inherit; font-size: 13px; }
 
 /* IBM Plex Sans and Mono (SIL Open Font License, Assets/fonts/IBM-Plex-LICENSE.txt), for the link cards and the tab-line buttons. */
 @font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url("fonts/ibm-plex-sans-400.woff2") format("woff2"); }
@@ -242,8 +242,7 @@
 .hero.hero-bare { min-height: 200px; }
 .ln-line { position: relative; z-index: 3; display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; margin: 0 48px 30px; color: var(--sk-text, #fff); }
 .ln-line .hero-title { display: flex; align-items: center; gap: 14px; min-width: 0; margin: 0; }
-.ln-hico { position: relative; isolation: isolate; display: grid; flex: none; place-items: center; width: 42px; height: 42px; border: 1px solid rgb(255 255 255 / .08); border-radius: 10px; color: #fff; }
-.ln-hico::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: rgb(0 0 0 / .52); backdrop-filter: blur(22px) saturate(148%); }
+.ln-hico { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border: 1px solid rgb(255 255 255 / .08); border-radius: 10px; background: #0E1020; color: #fff; }
 .ln-hico svg { width: 22px; height: 22px; }
 .ln-state { align-self: center; margin-top: 4px; padding: 3px 9px; border: 1px solid rgb(255 255 255 / .2); border-radius: 6px; color: #D6D9E6; font: 600 12px/16px "Segoe UI", system-ui, sans-serif; font-style: normal; letter-spacing: 0; white-space: nowrap; }
 .ln-state[hidden] { display: none; }

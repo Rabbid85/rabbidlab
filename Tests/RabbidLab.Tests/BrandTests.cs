@@ -156,26 +156,31 @@ public sealed class BrandTests
         var s = new ConsoleSettings();
         var start = JsonSerializer.SerializeToElement(Brand.Read(s));
         var quotes = new[] { new SignInQuote("  Ship it.  ", "  Anthony  "), new SignInQuote("Change one thing at a time.", " ") };
-        var form = new BrandForm(null, null, null, Card: "split", Style: "frost", Glass: 40, Size: "largest", Quote: "day", QuoteKind: "own", Quotes: quotes);
+        var form = new BrandForm(null, null, null, Card: "open", Size: "largest", Quote: "day", QuoteKind: "own", Quotes: quotes);
 
         Assert.Null(Brand.Problem(form));
         Brand.Apply(s, form);
         var after = JsonSerializer.SerializeToElement(Brand.Read(s));
 
-        Assert.Equal(("whole", "black", 52, "larger", "visit", "motivational"), (start.GetProperty("card").GetString(), start.GetProperty("style").GetString(),
-            start.GetProperty("glass").GetInt32(), start.GetProperty("size").GetString(), start.GetProperty("quote").GetString(), start.GetProperty("quoteKind").GetString()));
-        Assert.Equal(("split", "frost", 40, "largest", "day", "own"), (after.GetProperty("card").GetString(), after.GetProperty("style").GetString(),
-            after.GetProperty("glass").GetInt32(), after.GetProperty("size").GetString(), after.GetProperty("quote").GetString(), after.GetProperty("quoteKind").GetString()));
+        Assert.Equal(("whole", "larger", "visit", "motivational"), (start.GetProperty("card").GetString(),
+            start.GetProperty("size").GetString(), start.GetProperty("quote").GetString(), start.GetProperty("quoteKind").GetString()));
+        Assert.Equal(("open", "largest", "day", "own"), (after.GetProperty("card").GetString(),
+            after.GetProperty("size").GetString(), after.GetProperty("quote").GetString(), after.GetProperty("quoteKind").GetString()));
         Assert.Equal([new SignInQuote("Ship it.", "Anthony"), new SignInQuote("Change one thing at a time.", null)], s.SignInQuotes);
+    }
+
+    [Fact]
+    public void A_sign_in_card_that_left_the_list_shows_as_the_whole_card()
+    {
+        var read = JsonSerializer.SerializeToElement(Brand.Read(new ConsoleSettings { SignInCard = "split" }));
+
+        Assert.Equal("whole", read.GetProperty("card").GetString());
     }
 
     [Fact]
     public void Sign_in_settings_outside_the_lists_are_refused()
     {
         Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, Card: "round")));
-        Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, Style: "neon")));
-        Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, Glass: 10)));
-        Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, Glass: 100)));
         Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, Size: "huge")));
         Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, Quote: "hourly")));
         Assert.NotNull(Brand.Problem(new BrandForm(null, null, null, QuoteKind: "sad")));

@@ -53,7 +53,7 @@ a.dw-qa:hover { background: #181B29; }
 .form.two > div { display: grid; gap: 6px; align-content: start; }
 .form.two > div > label { margin-top: 0; }
 .form.two > .wide { grid-column: 1 / -1; }
-.form select { height: 38px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: #0C0E17; color: var(--title); font: inherit; font-size: 14px; }
+.form select { height: 38px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; background-color: var(--field); color: var(--title); font: inherit; font-size: 14px; }
 .form select:focus { outline: none; border-color: var(--accent-line); }
 .dialog .seg.pw-mode { margin: 8px 0 0; }
 .dialog .seg.pw-mode button { height: 30px; padding: 0 12px; font-size: 13px; }
@@ -247,12 +247,12 @@ button.danger.solid:hover { background: #DB4860; }
 .dset-fld[hidden] { display: none; }
 .dset-fld > span:first-child, .dset-fld > label { color: #C9CCDA; font-size: 12.5px; font-weight: 600; }
 .dset-wide { grid-column: 1 / -1; }
-.dset-login .ou-row select { flex: 1; min-width: 0; height: 42px; padding-left: 12px; border: 1px solid var(--line-strong); border-radius: 10px; background-color: #0C0E17; color: var(--title); font: inherit; font-size: 14px; }
+.dset-login .ou-row select { flex: 1; min-width: 0; height: 42px; padding-left: 12px; border: 1px solid var(--line-strong); border-radius: 10px; background-color: var(--field); color: var(--title); font: inherit; font-size: 14px; }
 .dset-login .ou-row button, .dset-test button { display: inline-flex; flex: none; align-items: center; gap: 7px; height: 42px; padding: 0 14px; border-radius: 10px; }
 .dset-login button svg { width: 15px; height: 15px; }
 .dset-in { position: relative; display: flex; align-items: center; }
 .dset-in svg { position: absolute; left: 12px; width: 16px; height: 16px; color: #6D7290; pointer-events: none; }
-.dset-in input { width: 100%; height: 42px; padding: 0 12px 0 38px; border: 1px solid var(--line-strong); border-radius: 10px; background: #0C0E17; color: var(--title); font: inherit; font-size: 14px; }
+.dset-in input { width: 100%; height: 42px; padding: 0 12px 0 38px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--field); color: var(--title); font: inherit; font-size: 14px; }
 .dset-in input:focus { outline: none; border-color: var(--accent-line); }
 .dset-in:focus-within svg { color: var(--accent-soft); }
 .dset-in input.bad { border-color: var(--red); }
@@ -306,7 +306,7 @@ a.ds-btn { text-decoration: none; }
 .ou-row select { flex: 1; min-width: 0; }
 .ou-row button { display: inline-flex; flex: none; align-items: center; gap: 8px; height: 38px; padding: 0 14px; }
 .ou-row button svg { width: 16px; height: 16px; color: #8B90A5; }
-.dset .ou-row select { height: 42px; padding-left: 12px; border: 1px solid var(--line-strong); border-radius: 10px; background-color: #0C0E17; color: var(--title); font: inherit; font-size: 14px; }
+.dset .ou-row select { height: 42px; padding-left: 12px; border: 1px solid var(--line-strong); border-radius: 10px; background-color: var(--field); color: var(--title); font: inherit; font-size: 14px; }
 .dset .ou-row button { height: 42px; border-radius: 10px; }
 
 /* Pick an OU: the OUs as a rail like Settings, and the one picked as a Settings page beside it */
@@ -330,7 +330,7 @@ a.ds-btn { text-decoration: none; }
 /* What's in the place picked: a count in words, then each thing in it with its icon. */
 .op-h { margin: 14px 0 4px; color: #fff; font: 700 15px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
 .op-count { margin: 0 0 10px; color: var(--muted); font-size: 13.5px; }
-.op-items { display: grid; align-content: start; gap: 1px; max-height: 214px; padding: 4px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: #0C0E17; }
+.op-items { display: grid; align-content: start; gap: 1px; max-height: 214px; padding: 4px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--field); }
 .op-item { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 4px 10px; border-radius: 7px; font-size: 13.5px; }
 .op-item:hover { background: #151826; }
 .op-item svg { flex: none; width: 16px; height: 16px; color: #8A8FA8; }
@@ -394,15 +394,15 @@ a.ds-btn { text-decoration: none; }
 #dir-act:disabled { opacity: .45; cursor: default; }
 
 /* Filter: a row per condition (field, test, value, remove). */
-.flt-join select { height: 30px; margin: 0 4px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 7px; background-color: #0C0E17; color: var(--title); font: inherit; font-size: 13px; }
+.flt-join select { height: 30px; margin: 0 4px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 7px; background-color: var(--field); color: var(--title); font: inherit; font-size: 13px; }
 .flt-rules { display: grid; gap: 8px; margin: 14px 0 12px; }
 .flt-row { display: grid; grid-template-columns: 210px 150px minmax(0, 1fr) 28px; gap: 8px; align-items: start; }
-.flt-row select, .flt-row input[type="text"], .flt-num input { width: 100%; height: 36px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; background-color: #0C0E17; color: var(--title); font: inherit; font-size: 13.5px; }
+.flt-row select, .flt-row input[type="text"], .flt-num input { width: 100%; height: 36px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; background-color: var(--field); color: var(--title); font: inherit; font-size: 13.5px; }
 .flt-row select:focus, .flt-row input:focus { outline: none; border-color: var(--accent-line); }
 .flt-row select:disabled { opacity: .45; }
 .flt-num { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .flt-num input { width: 96px; }
-.flt-tokens { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 36px; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: #0C0E17; }
+.flt-tokens { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 36px; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--field); }
 .flt-tokens:focus-within { border-color: var(--accent-line); }
 .flt-row .flt-tokens input { flex: 1; width: auto; min-width: 110px; height: 26px; padding: 0 2px; border: 0; background: none; }
 .flt-x { opacity: 1; margin: 4px 0 0; }
@@ -413,16 +413,16 @@ a.ds-btn { text-decoration: none; }
 #flt-clear { margin-right: 14px; }
 .flt-count { margin-right: auto; color: var(--muted); font-size: 13px; }
 /* Save filter: what the filter does, under its name. */
-.fsave-what { display: grid; gap: 4px; margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #0C0E17; font-size: 13px; }
+.fsave-what { display: grid; gap: 4px; margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); font-size: 13px; }
 .fsave-what span { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .fsave-what b { color: var(--title); font-weight: 600; overflow-wrap: anywhere; }
 #fsave-note { margin: 10px 0 0; }
 .cmd-head .cmd-clear { float: right; font-size: 12.5px; font-weight: 500; }
 
 /* The side panel: what a row is, sliding in from the right under the top bar. */
-dialog.drawer { position: fixed; inset: 52px 0 0 auto; width: min(580px, 100vw); height: calc(100% - 52px); max-height: calc(100% - 52px); margin: 0; padding: 0; overflow: hidden; border: 0; border-left: 1px solid var(--line-strong);
-  border-radius: 0; background: #11131D; color: var(--text); box-shadow: -8px 0 24px -14px rgba(0, 0, 0, .5); animation: dw-in .24s cubic-bezier(.16, 1, .3, 1); }
-dialog.drawer::backdrop { background: rgba(5, 6, 10, .55); backdrop-filter: blur(2px); }
+dialog.drawer { position: fixed; inset: 52px 0 0 auto; width: min(580px, 100vw); height: calc(100% - 52px); max-height: calc(100% - 52px); margin: 0; padding: 0; overflow: hidden; border: 0; border-left: 1px solid var(--win-edge);
+  border-radius: 0; background: var(--win); color: var(--text); box-shadow: -8px 0 24px -14px rgba(0, 0, 0, .5); animation: dw-in .24s cubic-bezier(.16, 1, .3, 1); }
+dialog.drawer::backdrop { background: rgba(5, 6, 10, .55); }
 @keyframes dw-in { from { transform: translateX(48px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { dialog.drawer { animation: none; } }
 /* The scroll bar keeps its room, so the panel is as wide when its content is short as when it scrolls. */
@@ -586,7 +586,7 @@ dialog.drawer { overflow: visible; }
 .dw-hide svg { width: 16px; height: 16px; }
 /* Tucked: a strip at the right edge with the item's name written down it. A click brings it back. */
 dialog.drawer.tucked { width: 30px !important; min-width: 0; max-width: none; cursor: pointer; animation: dw-tuck .18s ease-out; }
-dialog.drawer.tucked:hover { background: #151827; }
+dialog.drawer.tucked:hover { background: var(--win-on); }
 dialog.drawer.tucked :is(.dw-body, .dw-grip) { display: none; }
 dialog.drawer.tucked .dw-hide svg { transform: rotate(180deg); }
 @keyframes dw-tuck { from { opacity: 0; } }
@@ -718,7 +718,7 @@ button.primary.dw-edit[aria-disabled="true"], button.primary.dw-edit[aria-disabl
 /* AD audit: old values a shade quieter than new ones, the line over the list, and Keep changes for. */
 .table.dgrid .tr > div > .dir-old { display: block; min-width: 0; overflow: hidden; color: #9DA1B3; white-space: nowrap; text-overflow: ellipsis; }
 .dir-banner .dir-keep { display: inline-flex; flex: none; align-items: center; gap: 8px; color: #9DA1B3; font-size: 13px; white-space: nowrap; }
-.dir-banner .dir-keep select { height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 7px; background-color: #0C0E17; color: var(--title); font: inherit; font-size: 13px; }
+.dir-banner .dir-keep select { height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 7px; background-color: var(--field); color: var(--title); font: inherit; font-size: 13px; }
 /* A change that arrives while the page is open expands to its height at the top, with a tint that fades over 2 seconds. */
 @keyframes dir-audit-in {
   0% { max-height: 0; opacity: 0; background: color-mix(in srgb, var(--accent) 14%, transparent); }
@@ -741,14 +741,14 @@ button.primary.dw-edit[aria-disabled="true"], button.primary.dw-edit[aria-disabl
 .dir-op-dc { padding: 1px 8px; border-radius: 6px; background: #1A1D2B; color: #B8BCCB; font-weight: 600; }
 /* A row's panel: the old value over the new one, in full, one value to a line. */
 .dir-bas { display: grid; gap: 8px; margin-bottom: 4px; }
-.dir-ba { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #0C0E17; }
+.dir-ba { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); }
 .dir-ba .l { color: #8B90A5; font-size: 12.5px; font-weight: 600; }
 .dir-ba .v { display: grid; gap: 3px; color: var(--title); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
 .dir-ba.old { border-color: color-mix(in srgb, var(--red) 28%, var(--line)); }
 .dir-ba.old .v { color: #B8BCCB; }
 .dir-ba.new { border-color: color-mix(in srgb, var(--ok) 30%, var(--line)); }
 /* The operation's other changes, as a small table: a row opens in the panel. */
-.dir-mini { margin-bottom: 4px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #0C0E17; }
+.dir-mini { margin-bottom: 4px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--field); }
 .dir-mini-h, .dir-mini-r { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: center; min-height: 34px; padding: 0 12px; }
 .dir-mini-h { color: #9DA1B3; font-size: 12.5px; font-weight: 600; }
 .dir-mini-r { border-top: 1px solid var(--line); font-size: 13.5px; cursor: pointer; }
@@ -762,7 +762,7 @@ button.primary.dw-edit[aria-disabled="true"], button.primary.dw-edit[aria-disabl
 .dir-tl { position: relative; margin: 0 0 4px; padding-left: 22px; }
 .dir-tl::before { content: ""; position: absolute; top: 34px; bottom: 14px; left: 6px; width: 2px; border-radius: 1px; background: var(--line-strong); }
 .dir-tl-day { margin: 16px 0 6px -22px; padding-left: 22px; color: #9DA1B3; font-size: 12.5px; font-weight: 650; }
-.dir-tl-ev { position: relative; margin-bottom: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #0C0E17; }
+.dir-tl-ev { position: relative; margin-bottom: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); }
 .dir-tl-ev::before { content: ""; position: absolute; top: 15px; left: -21px; width: 10px; height: 10px; border: 2px solid #0F111A; border-radius: 50%; background: var(--accent-soft); }
 .dir-tl-ev.unknown::before { background: var(--amber); }
 .dir-tl-head { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13.5px; }

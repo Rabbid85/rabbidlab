@@ -29,10 +29,8 @@ public sealed class ConsoleSettings
     /// <summary>What shows behind the sign-in card (Brand.Backgrounds). Null: squares.</summary>
     public string? SignInBackground { get; set; }
 
-    /// <summary>Sign-in card look (Brand.Cards, Brand.Styles, Brand.Sizes) and glass opacity (20 to 95). Null: whole card, smoked glass, 65, slightly larger.</summary>
+    /// <summary>Sign-in card layout and size (Brand.Cards, Brand.Sizes). Null: whole card, slightly larger.</summary>
     public string? SignInCard { get; set; }
-    public string? SignInStyle { get; set; }
-    public int? SignInGlass { get; set; }
     public string? SignInSize { get; set; }
 
     /// <summary>Sign-in card quote: when it changes (Brand.QuoteModes), which kind (Brand.QuoteKinds), and the lab's own text. Null: a random motivational one per visit.</summary>
@@ -40,7 +38,7 @@ public sealed class ConsoleSettings
     public string? SignInQuoteKind { get; set; }
     public List<SignInQuote>? SignInQuotes { get; set; }
 
-    /// <summary>The lab's look for people who pick System in Settings &gt; Appearance (theme, layout, style, toasts), as sent by the console. Null = Rabbid Lab's own.</summary>
+    /// <summary>The lab's look for people who pick System in Settings &gt; Appearance (theme, layout, opening screen, toasts), as sent by the console. Null = Rabbid Lab's own.</summary>
     public string? LabLook { get; set; }
 
     /// <summary>Sign out when idle: minutes with no click, key or scroll before a session ends (SignIn.IdleOut). 0 = never.</summary>

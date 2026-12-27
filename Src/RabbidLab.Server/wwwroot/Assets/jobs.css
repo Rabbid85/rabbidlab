@@ -50,7 +50,7 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
 .jb-edit { box-sizing: border-box; width: 100%; max-width: 1260px; margin: 0 auto; padding: 0 28px 64px; }
 .jb-eskel { min-height: 320px; }
 .jb-ehead { position: sticky; top: 0; z-index: 4; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 0 -28px 18px; padding: 22px 28px 14px;
-  border-bottom: 1px solid var(--line); background: rgb(10 12 20 / .86); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  border-bottom: 1px solid var(--line); background: var(--night); }
 .jb-etitle { display: grid; justify-items: start; gap: 6px; min-width: 0; }
 .jb-etitle h1 { overflow: hidden; margin: 0; color: var(--title); font-size: 26px; line-height: 32px; white-space: nowrap; text-overflow: ellipsis; }
 .jb-back { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
@@ -68,7 +68,7 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
   font-size: 12px; font-style: normal; font-weight: 700; }
 .jb-about { margin: -4px 0 2px; color: var(--muted); font-size: 12.5px; line-height: 17px; }
 .jb-edit select, .jb-edit input:not([type="checkbox"]), .jb-edit textarea { box-sizing: border-box; height: 32px; margin: 0; border: 1px solid var(--line-strong); border-radius: 6px;
-  outline: 0; background-color: #0C0E17; color: var(--title); font: inherit; font-size: 13px; }
+  outline: 0; background-color: var(--field); color: var(--title); font: inherit; font-size: 13px; }
 .jb-edit input:not([type="checkbox"]), .jb-edit textarea { padding: 0 10px; }
 .jb-edit :is(select, input, textarea):focus { border-color: var(--accent); }
 .jb-edit :is(input, textarea)::placeholder { color: var(--muted); }
@@ -110,7 +110,7 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
   background: none; color: var(--accent-soft); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .jb-add:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .jb-add svg { width: 14px; height: 14px; }
-.jb-menu { position: absolute; top: 38px; right: 0; z-index: 6; display: grid; gap: 4px; width: 420px; padding: 6px; border: 1px solid var(--line-strong); border-radius: 6px; background: #0C0E17; }
+.jb-menu { position: absolute; top: 38px; right: 0; z-index: 6; display: grid; gap: 4px; width: 420px; padding: 6px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); }
 .jb-find { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: rgb(0 0 0 / .28); cursor: text; }
 .jb-find:focus-within { border-color: var(--accent); }
 .jb-find svg { flex: none; width: 14px; height: 14px; color: var(--muted); }
@@ -172,7 +172,7 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
 .jb-tl { position: relative; display: grid; gap: 12px; margin: 2px 0 0; padding: 0 0 0 18px; list-style: none; }
 .jb-tl::before { content: ""; position: absolute; top: 6px; bottom: 6px; left: 4px; width: 1px; background: var(--line-strong); }
 .jb-tl li { position: relative; display: grid; grid-template-columns: 64px minmax(0, 1fr) 16px; gap: 2px 10px; align-items: baseline; font-size: 13px; }
-.jb-tl li::before { content: ""; position: absolute; top: 5px; left: -18px; width: 9px; height: 9px; border: 2px solid var(--accent-soft); border-radius: 50%; background: #0C0E17; box-sizing: border-box; }
+.jb-tl li::before { content: ""; position: absolute; top: 5px; left: -18px; width: 9px; height: 9px; border: 2px solid var(--accent-soft); border-radius: 50%; background: var(--field); box-sizing: border-box; }
 .jb-tl li.end::before { border-color: var(--ok); background: var(--ok); }
 .jb-tt { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .jb-tl b { color: var(--title); font-weight: 600; }

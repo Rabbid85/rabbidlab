@@ -67,11 +67,10 @@ a.dash-name:hover b { color: #fff; }
 .dash-add { display: grid; place-items: center; align-content: center; gap: 8px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--muted); font-size: 14px; font-weight: 600; }
 .dash-add:hover { border-color: var(--accent-soft); color: var(--title); }
 .dash-add svg { width: 20px; height: 20px; color: var(--accent-soft); }
-/* Dragging: the card stays in the grid as its landing slot (a tinted block) while a copy follows the pointer, styled like the app's dialogs on a layer behind it. */
+/* Dragging: the card stays in the grid as its landing slot (a tinted block) while a copy follows the pointer, solid like a window. */
 .dash.editing .dash-card.dash-slot { border: 1px solid color-mix(in srgb, var(--accent-soft) 55%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .dash-card.dash-slot > * { visibility: hidden; }
-.dash-float { position: fixed; z-index: 60; margin: 0; isolation: isolate; border-color: var(--accent-soft); background: none; pointer-events: none; }
-.dash-float::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--sty-win-bg, rgb(8 9 16 / .72)); backdrop-filter: var(--sty-win-blur, blur(22px) saturate(148%)); }
+.dash-float { position: fixed; z-index: 60; margin: 0; border-color: var(--accent-soft); background: var(--win); pointer-events: none; }
 html.dash-carrying, html.dash-carrying * { cursor: grabbing !important; user-select: none; }
 /* A card just added: a short glow, as a new row has. */
 .dash-arrive { animation: dash-arrive 1.6s ease-out; }

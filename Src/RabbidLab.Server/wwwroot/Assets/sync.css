@@ -21,7 +21,7 @@
 .sy-btn:disabled { opacity: .45; cursor: default; }
 .sy-type { display: inline-flex; align-items: center; gap: 8px; }
 .sy-typel { color: var(--muted); font-size: 13px; font-weight: 600; }
-.sy-seg { display: inline-flex; flex-wrap: wrap; padding: 2px; border: 1px solid var(--line-strong); border-radius: 9px; background: #0C0E17; }
+.sy-seg { display: inline-flex; flex-wrap: wrap; padding: 2px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--field); }
 .sy-seg button { height: 28px; padding: 0 11px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 600; }
 .sy-seg button:hover { color: var(--title); }
 .sy-seg button[aria-pressed="true"] { background: #23263A; color: #fff; }

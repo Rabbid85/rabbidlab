@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.582 (2026-12-27)
+
+- Nothing in the console is glass any more. Windows, search, menus, the side panel, toasts, the opening screen and the sign-in card are one solid colour, dark blue in the Dark theme, with a thin edge in your accent colour.
+- Nothing blurs the page behind it now. The connection lost and update screens cover the whole page instead of showing it through.
+- The settings that chose a glass style are gone: Style, the toast style and the sign-in card style. If you had one picked, you get the new look. The sign-in card is Whole card or Open left side.
+- In the Light theme, the arrow in some drop-down boxes no longer repeats across the box. There is no new client in this version.
+
 ## 1.1.581 (2026-12-26)
 
 - A job can run on any mix of groups and computers. Add computers or groups, in New job, lists both with a find box and stays open, so you can click one, two or ten.

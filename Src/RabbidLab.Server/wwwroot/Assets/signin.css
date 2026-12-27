@@ -13,10 +13,10 @@ body.loading .card-body > *, body.loading .card-foot > * { visibility: hidden; }
   .auth-shell > .look { left: calc(50% + (100vw - 100%) / 2); }
 }
 .signin-card { flex: none; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: 1fr auto; width: 100%; max-width: 840px;
-  min-height: 480px; background: #11131D; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  min-height: 480px; background: var(--win); border: 1px solid var(--win-edge); border-radius: 16px; overflow: hidden; }
 
-/* Left side: a plain panel with this computer's time at the top (with a bar for the day) and the lab's name at the foot. */
-.side { position: relative; grid-row: 1 / 3; overflow: hidden; border-right: 1px solid var(--line); background: linear-gradient(180deg, #0C0D15, #090A10); }
+/* Left side: this computer's time at the top (with a bar for the day) and the lab's name at the foot. */
+.side { position: relative; grid-row: 1 / 3; overflow: hidden; border-right: 1px solid var(--win-edge); }
 /* The time and the name share a left edge, and the time's ink sits as far from the top as the name's from the foot. */
 .side-clock { position: absolute; left: 34px; right: 34px; top: 24px; z-index: 1; color: #fff; }
 /* The time in the same type as the tagline and the name over it: Segoe UI Variable, a little lighter than bold. */
@@ -53,12 +53,12 @@ body.loading .card-body > *, body.loading .card-foot > * { visibility: hidden; }
 /* An input with a floating label: the label starts inside and moves up into a gap in the top border once the input has focus or a value. The border is a fieldset over the input (.in-line, added by signin.js) whose legend opens the gap. */
 .input { position: relative; display: flex; align-items: center; margin-bottom: 10px; }
 .input[hidden] { display: none; }
-.input input { width: 100%; height: 44px; padding: 0 42px 0 14px; border: 1px solid transparent; border-radius: 10px; background: #0C0E17;
+.input input { width: 100%; height: 44px; padding: 0 42px 0 14px; border: 1px solid transparent; border-radius: 10px; background: var(--field);
   color: var(--title); font: inherit; font-size: 14px; }
 .input input:focus { outline: none; }
 .input input::placeholder { color: transparent; }
 .input input:focus::placeholder { color: #565B76; }
-.in-line { position: absolute; inset: -6px 0 0; min-width: 0; margin: 0; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 10px; pointer-events: none; transition: border-color .15s; }
+.in-line { position: absolute; inset: -6px 0 0; min-width: 0; margin: 0; padding: 0 9px; border: 1px solid var(--box-edge); border-radius: 10px; pointer-events: none; transition: border-color .15s; }
 .in-line legend { display: block; width: auto; max-width: .01px; height: 12px; padding: 0; overflow: hidden; font-size: 11px; font-weight: 600; line-height: 12px; white-space: nowrap; visibility: hidden;
   transition: max-width .12s; }
 .in-line legend span { display: inline-block; padding: 0 5px; }
@@ -69,9 +69,9 @@ body.loading .card-body > *, body.loading .card-foot > * { visibility: hidden; }
 .input input:focus + .fld, .input input:not(:placeholder-shown) + .fld { top: -7px; left: 10px; padding: 0 5px; color: #8E92A8; font-size: 11px; font-weight: 600; line-height: 14px; }
 .input input:focus + .fld { color: var(--accent-soft); }
 /* Browser autofill paints the box: the box's own colour instead. */
-.input input:-webkit-autofill { -webkit-box-shadow: 0 0 0 1000px #0C0E17 inset !important; -webkit-text-fill-color: var(--title) !important; }
+.input input:-webkit-autofill { -webkit-box-shadow: 0 0 0 1000px var(--field) inset !important; -webkit-text-fill-color: var(--title) !important; }
 .input .end { position: absolute; right: 6px; width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border: 0; background: transparent; color: #6D7290; border-radius: 7px; }
-.input .end:hover { background: #1A1D2B; color: var(--text); }
+.input .end:hover { background: none; color: var(--title); }
 .input .end svg { width: 16px; height: 16px; }
 .input .end.on .eye-open, .input .end:not(.on) .eye-shut { display: none; }
 /* Caps Lock on while typing a password. */
@@ -85,11 +85,11 @@ body.loading .card-body > *, body.loading .card-foot > * { visibility: hidden; }
 .input .now::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .input .now.off { color: var(--red); }
 
-/* The lists under Domain and Domain controller: a separate dark panel under the input. One line per row: a status dot, the name, how it answers, and a tick on the one in use. --list-fill and --list-band are its colours; a styled card changes them (below). */
-.signin-card { --list-fill: #151827; --list-band: #1D2133; }
+/* The lists under Domain and Domain controller: a separate dark panel under the input. One line per row: a status dot, the name, how it answers, and a tick on the one in use. */
+.signin-card { --box-edge: color-mix(in srgb, var(--win-edge), rgb(255 255 255 / .18)); }
 .combo { position: relative; }
 .combo-list { position: absolute; z-index: 5; left: 0; right: 0; top: 50px; max-height: 210px; overflow-y: auto; margin: 0; padding: 4px; list-style: none;
-  background: var(--list-fill); border: 1px solid var(--accent); border-radius: 10px; transform-origin: 50% 0; animation: list-in .12s ease-out; }
+  background: color-mix(in srgb, var(--win), #1A1D2B 30%); border: 1px solid var(--accent); border-radius: 10px; transform-origin: 50% 0; animation: list-in .12s ease-out; }
 .combo-list li { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 6px; cursor: pointer; }
 .combo-list.fresh li { animation: list-row .11s ease-out backwards; animation-delay: calc(var(--i, 0) * 14ms); }
 @keyframes list-in { from { opacity: 0; transform: scale(.98) translateY(-3px); } }
@@ -103,7 +103,7 @@ body.loading .card-body > *, body.loading .card-foot > * { visibility: hidden; }
 .combo-list li small.bad { color: var(--red); }
 .combo-list li svg { flex: none; width: 15px; height: 15px; color: var(--accent-soft); visibility: hidden; }
 .combo-list li[aria-selected="true"] svg { visibility: visible; }
-.combo-list li.active, .combo-list li:not(.empty):hover { background: var(--list-band); }
+.combo-list li.active, .combo-list li:not(.empty):hover { background: rgb(255 255 255 / .07); }
 /* One row lit at a time: the one the keys are on steps aside for the one pointed at. */
 .combo-list:hover li.active:not(:hover) { background: none; }
 .combo-list li.empty { height: auto; padding: 8px 10px; cursor: default; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
@@ -161,8 +161,8 @@ form:not([hidden]):has(.context:not([hidden])) ~ .other-kind { margin-top: 2px; 
 #other-kind.to-ad::before { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3' width='6' height='5' rx='1'/%3E%3Crect x='3' y='16' width='6' height='5' rx='1'/%3E%3Crect x='15' y='16' width='6' height='5' rx='1'/%3E%3Cpath d='M12 8v4M6 16v-2h12v2'/%3E%3C/svg%3E"); }
 
 /* The foot, centred: this computer and the version, faint. Above them, only while an update is available, downloading, installing or failed, a small pill saying so. */
-.card-foot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 36px 14px; border-top: 1px solid var(--line); }
-.foot-pill { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 3px 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: #0C0E17; }
+.card-foot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 36px 14px; border-top: 1px solid var(--win-edge); }
+.foot-pill { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 3px 12px; border: 1px solid var(--box-edge); border-radius: 6px; background: var(--field); }
 .foot-pill:not(:has(.update:not([hidden]))) { display: none; }
 .card-foot .where { margin: 0; color: #5E6380; font-size: 12px; white-space: nowrap; }
 .update { --tone: #5E6380; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0; padding: 3px 4px 3px 0; color: var(--muted); font-size: 13px; }
@@ -180,16 +180,16 @@ form:not([hidden]):has(.context:not([hidden])) ~ .other-kind { margin-top: 2px; 
 /* The page's foot: a two-part button (the background's name and an arrow) that opens a panel above it with the backgrounds as animated tiles and the themes as chips. */
 .look { position: absolute; left: 50%; bottom: 20px; z-index: 6; transform: translateX(-50%); }
 body.loading .look { visibility: hidden; }
-.look-pill { display: inline-flex; align-items: stretch; height: 34px; padding: 0; border: 1px solid var(--line-strong); border-radius: 10px; background: #11131D;
+.look-pill { display: inline-flex; align-items: stretch; height: 34px; padding: 0; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--win);
   color: #A9ADC2; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; transition: color .15s, background .15s; }
-.look-pill:hover, .look-pill[aria-expanded="true"] { background: #161926; border-color: var(--line-strong); color: var(--title); }
+.look-pill:hover, .look-pill[aria-expanded="true"] { background: var(--win-on); border-color: var(--line-strong); color: var(--title); }
 .look-pill > span { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; }
 .look-pill > span + span { padding: 0 9px; border-left: 1px solid var(--line-strong); }
 .look-ic { width: 16px; height: 16px; color: var(--accent-soft); }
 .look-chev { width: 13px; height: 13px; opacity: .7; transform: rotate(180deg); transition: transform .2s; }
 .look-pill[aria-expanded="true"] .look-chev { transform: none; }
 .look-pop { position: absolute; left: 50%; bottom: calc(100% + 10px); width: min(600px, calc(100vw - 32px)); padding: 14px 16px 16px; transform: translateX(-50%);
-  background: #11131D; border: 1px solid var(--line-strong); border-radius: 16px; animation: look-in .16s ease-out; }
+  background: var(--win); border: 1px solid var(--win-edge); border-radius: 16px; animation: look-in .16s ease-out; }
 .look-pop[hidden] { display: none; }
 @keyframes look-in { from { opacity: 0; transform: translate(-50%, 6px); } }
 .look-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 2px 10px; }
@@ -212,7 +212,7 @@ body.loading .look { visibility: hidden; }
 /* Narrow windows: one column, the name on top as a band and no clock. */
 @media (max-width: 900px) {
   .signin-card { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; max-width: 460px; min-height: 0; }
-  .side { grid-row: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .side { grid-row: auto; border-right: 0; border-bottom: 1px solid var(--win-edge); }
   .side-clock { display: none; }
   .card-body h2 { font-size: 32px; }
   .hello-av { width: 70px; height: 70px; margin-bottom: 20px; }
@@ -232,32 +232,13 @@ body.loading .look { visibility: hidden; }
 .mfa-skip[hidden] { display: none; }
 .mfa-skip small { display: block; color: var(--muted); font-size: 12px; }
 
-/* The card's look, as the lab set it in Settings > Appearance > Sign-in page. brand.js sets data-si-card (whole, open or split) and data-si-size on <html> before first paint. Its style comes from the style engine (style.js, signin part). */
-/* Whole card: all of it in the style; the left side, the boxes and the foot a shade darker so they still read. */
-html[data-si-card="whole"][data-sty-signin] .signin-card { border-color: var(--sty-signin-edge); background: var(--sty-signin-bg); backdrop-filter: var(--sty-signin-blur); }
-html[data-si-card="whole"][data-sty-signin] .side { border-right-color: rgba(255, 255, 255, .08); background: rgba(6, 7, 12, .22); }
-html[data-si-card="whole"][data-sty-signin] .card-foot { border-top-color: rgba(255, 255, 255, .08); background: rgba(6, 7, 12, .14); }
-html[data-sty-signin] .input input, html[data-sty-signin] .foot-pill { background: rgba(6, 7, 12, .5); }
-html[data-sty-signin] .in-line, html[data-sty-signin] .foot-pill { border-color: rgba(255, 255, 255, .12); }
+/* The card, as the lab set it in Settings > Appearance > Sign-in page. brand.js sets data-si-card (whole or open) and data-si-size on <html> before first paint. */
 /* Open left side: the clock, the quote and the name straight on the background; only the form is a card. */
 html[data-si-card="open"] .signin-card { overflow: visible; border-color: transparent; background: none; }
-html[data-si-card="open"] .side { border: 0; background: none; text-shadow: 0 1px 12px rgba(0, 0, 0, .5); }
-html[data-si-card="open"] .card-body, html[data-si-card="open"] .card-foot { background: var(--sty-signin-bg, #11131D); backdrop-filter: var(--sty-signin-blur, none); }
-html[data-si-card="open"] .card-body { border: 1px solid var(--sty-signin-edge, #1F2232); border-bottom: 0; border-radius: 16px 16px 0 0; }
-html[data-si-card="open"] .card-foot { border: 1px solid var(--sty-signin-edge, #1F2232); border-top-color: rgba(255, 255, 255, .06); border-radius: 0 0 16px 16px; }
-/* Styled left side, solid form: the left side in the style, the form in the card's own colour. */
-html[data-si-card="split"][data-sty-signin] .signin-card { border-color: var(--sty-signin-edge); background: none; }
-html[data-si-card="split"][data-sty-signin] .side { background: var(--sty-signin-bg); backdrop-filter: var(--sty-signin-blur); }
-html[data-si-card="split"][data-sty-signin] .card-body, html[data-si-card="split"][data-sty-signin] .card-foot { background: #11131D; }
-/* Black glass, the default card style, and Tinted glass: one even sheet of glass. The left side and foot have no shade of their own, and inputs are a shade darker than the card with a border slightly brighter than its edge. */
-html[data-si-card="whole"]:is([data-sty-signin="black"], [data-sty-signin="tint"]) .side { border-right-color: var(--sty-signin-edge); background: none; }
-html[data-si-card="whole"]:is([data-sty-signin="black"], [data-sty-signin="tint"]) .card-foot { border-top-color: var(--sty-signin-edge); background: none; }
-html:is([data-sty-signin="black"], [data-sty-signin="tint"]) .input input, html:is([data-sty-signin="black"], [data-sty-signin="tint"]) .foot-pill { background: rgb(0 0 0 / .28); }
-html:is([data-sty-signin="black"], [data-sty-signin="tint"]) .in-line, html:is([data-sty-signin="black"], [data-sty-signin="tint"]) .foot-pill { border-color: color-mix(in srgb, var(--sty-signin-edge), rgb(255 255 255 / .18)); }
-/* The lists under Domain and Domain controller when the form is styled: the card's colour, solid and a shade darker, so nothing shows through and no second blur is recomputed as the background moves. Rows highlight with a faint band, and the arrow and eye brighten with no box behind them. */
-/* The list's fill: the card's colour, solid, mixed 30% toward the console's raised dark, a shade lighter than the card. */
-html[data-sty-signin]:not([data-si-card="split"]) .signin-card { --list-fill: color-mix(in srgb, rgb(from var(--sty-signin-bg) r g b / 1), #1A1D2B 30%); --list-band: rgb(255 255 255 / .07); }
-html[data-sty-signin]:not([data-si-card="split"]) .input .end:hover { background: none; color: var(--title); }
+html[data-si-card="open"] .side { border: 0; text-shadow: 0 1px 12px rgba(0, 0, 0, .5); }
+html[data-si-card="open"] :is(.card-body, .card-foot) { background: var(--win); }
+html[data-si-card="open"] .card-body { border: 1px solid var(--win-edge); border-bottom: 0; border-radius: 16px 16px 0 0; }
+html[data-si-card="open"] .card-foot { border: 1px solid var(--win-edge); border-radius: 0 0 16px 16px; }
 /* The arrow turns over while its list is open. */
 .combo .end svg { transition: transform .15s; }
 .combo:has(.combo-list:not([hidden])) .end { color: var(--title); }
@@ -268,7 +249,7 @@ html[data-sty-signin]:not([data-si-card="split"]) .input .end:hover { background
   html[data-si-size="largest"] .signin-card { grid-template-columns: minmax(0, 640fr) minmax(0, 480fr); max-width: 1120px; min-height: 600px; }
 }
 
-/* Where you sign in (signin.js): Change opens it over the sign-in side of the card and Back to sign in closes it. It pops in place and the form under it fades out, so it sits on the card's glass. When signing in it holds the Domain and Domain controller inputs. */
+/* Where you sign in (signin.js): Change opens it over the sign-in side of the card and Back to sign in closes it. It pops in place and the form under it fades out, so it sits on the card. When signing in it holds the Domain and Domain controller inputs. */
 .signin-card { position: relative; }
 .where-slot { position: absolute; inset: 0; grid-column: 2; grid-row: 1 / 3; z-index: 4; overflow: hidden; }
 .where-slot[hidden] { display: none; }
@@ -278,10 +259,9 @@ html[data-sty-signin]:not([data-si-card="split"]) .input .end:hover { background
 .where-slot.open .where-win { opacity: 1; transform: none; transition: transform .22s cubic-bezier(.16, 1, .3, 1), opacity .16s ease; }
 .card-body, .card-foot { transition: opacity .12s ease; }
 .signin-card:has(.where-slot.open) > .card-body, .signin-card:has(.where-slot.open) > .card-foot { opacity: 0; }
-/* Where the sign-in side has its own fill instead of the card's (styled left side with a solid form, and the open left side), that fill fades with the form, so the window uses the same one. */
-html[data-si-card="split"][data-sty-signin] .where-win { background: #11131D; }
+/* With the left side open, the sign-in side has its own fill and it fades with the form, so the window has the same one. */
 html[data-si-card="open"] .where-slot { border-radius: 16px; }
-html[data-si-card="open"] .where-win { border: 1px solid var(--sty-signin-edge, #1F2232); border-radius: 16px; background: var(--sty-signin-bg, #11131D); backdrop-filter: var(--sty-signin-blur, none); }
+html[data-si-card="open"] .where-win { border: 1px solid var(--win-edge); border-radius: 16px; background: var(--win); }
 .where-win h2 { margin: 0 0 6px; text-align: center; color: var(--title); font: 700 19px/1.25 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
 .where-lead { margin: 0 0 22px; text-align: center; color: #8E92A8; font-size: 13.5px; line-height: 1.45; }
 .where-win .auth-error { margin: 0 0 10px; }
@@ -319,14 +299,14 @@ body.leaving .auth-shell > .look { opacity: 0; transition: opacity .35s ease; po
 
 /* The risk notice (signin.js): the sign-in card turns into it, at the card's exact position and size (--rn-x, -y, -w, -h from signin.js). Sections are listed at the left and tick off as read; the notice scrolls at the right. */
 dialog.rn { position: fixed; left: var(--rn-x, 16px); top: var(--rn-y, 24px); width: var(--rn-w, calc(100vw - 32px)); height: var(--rn-h, calc(100dvh - 48px)); max-width: none; max-height: none; margin: 0; padding: 0;
-  overflow: hidden; border: 1px solid var(--sty-signin-edge, var(--line-strong)); border-radius: 16px; background: var(--sty-signin-bg, var(--panel)); backdrop-filter: var(--sty-signin-blur, none); color: var(--text); }
+  overflow: hidden; border: 1px solid var(--win-edge); border-radius: 16px; background: var(--win); color: var(--text); }
 dialog.rn[open] { display: grid; grid-template-columns: minmax(0, 340fr) minmax(0, 660fr); animation: rn-in .3s ease both; }
 dialog.rn::backdrop { background: transparent; }
 dialog.rn:focus-visible { outline: none; }
 @keyframes rn-in { from { opacity: 0; } }
 .signin-card { transition: opacity .3s ease; }
 body:has(dialog.rn[open]) .signin-card { opacity: 0; pointer-events: none; }
-.rn-side { display: flex; flex-direction: column; min-height: 0; padding: 30px 22px 22px 30px; border-right: 1px solid var(--sty-signin-edge, var(--line)); }
+.rn-side { display: flex; flex-direction: column; min-height: 0; padding: 30px 22px 22px 30px; border-right: 1px solid var(--win-edge); }
 .rn-side h2 { margin: 0; color: var(--title); font: 800 25px/1.15 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; }
 .rn-side > p { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; }
 /* The sections: a ring that becomes a tick once the section has been read, and the one being read in white. */
@@ -344,7 +324,7 @@ body:has(dialog.rn[open]) .signin-card { opacity: 0; pointer-events: none; }
 .rn-doc { min-height: 0; overflow: auto; padding: 16px 30px 18px; outline: none; }
 @media (max-width: 900px) {
   dialog.rn[open] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .rn-side { padding: 22px 26px 14px; border-right: 0; border-bottom: 1px solid var(--sty-signin-edge, var(--line)); }
+  .rn-side { padding: 22px 26px 14px; border-right: 0; border-bottom: 1px solid var(--win-edge); }
   .rn-side h2 { font-size: 21px; }
   .rn-list, .rn-side > .rn-count { display: none; }
 }
@@ -360,9 +340,9 @@ body:has(dialog.rn[open]) .signin-card { opacity: 0; pointer-events: none; }
   font-size: 11.5px; font-style: normal; font-weight: 650; vertical-align: 1px; }
 .rn-end { display: flex; align-items: center; gap: 8px; margin: 20px 0 0; color: var(--ok); font-size: 13px; }
 .rn-end svg { width: 15px; height: 15px; }
-.rn-error { margin: 0; padding: 10px 30px; border-top: 1px solid var(--sty-signin-edge, var(--line)); color: var(--red); font-size: 13px; }
+.rn-error { margin: 0; padding: 10px 30px; border-top: 1px solid var(--win-edge); color: var(--red); font-size: 13px; }
 .rn-error[hidden] { display: none; }
-.rn-foot { display: flex; align-items: center; gap: 8px; padding: 14px 30px 18px; border-top: 1px solid var(--sty-signin-edge, var(--line)); }
+.rn-foot { display: flex; align-items: center; gap: 8px; padding: 14px 30px 18px; border-top: 1px solid var(--win-edge); }
 .rn-foot .grow { flex: 1; }
 .rn-tick { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; }
 .rn-tick input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
