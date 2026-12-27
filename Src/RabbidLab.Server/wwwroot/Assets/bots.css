@@ -50,6 +50,7 @@
 .bt-embed h4 { margin: 0; font-size: 14px; }
 .bt-embed p { margin: 0; overflow-wrap: anywhere; }
 .bt-agree { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 7px; background: #00863a; color: #fff; font-weight: 500; }
+.bt-count { display: inline-block; margin-top: 8px; padding: 6px 12px; border-radius: 7px; background: #2e2e34; color: #dfe0e2; font-weight: 500; }
 .bt-text { margin: 0; color: var(--text); font-size: 13px; line-height: 19px; overflow-wrap: anywhere; }
 
 /* New bot */

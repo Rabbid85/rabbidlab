@@ -83,7 +83,15 @@ public sealed class FakeBotLine(string token, string? refuses) : IBotLine
 
     public Task StopAgreeing(string by) => Do("stop agreeing");
 
-    public Task WarnTrap(string channel, string act) => Do($"warn {channel} {act}");
+    public Task<(string Channel, string Post)> ShowTrap(BotTrap trap, string? name, string by)
+    {
+        Did.Add($"trap {trap.Channel ?? "new"} {trap.Act}{(name is null ? "" : " named")}");
+        Names.Add(name);
+        return Task.FromResult((trap.Channel ?? "13", trap.Post ?? $"{++made}"));
+    }
+
+    /// <summary>The names the honeypot's channel was given.</summary>
+    public List<string?> Names { get; } = [];
 
     public Task SetCommands() => Do("commands");
 
@@ -317,19 +325,68 @@ public sealed class BotsTests : IDisposable
     {
         var admin = await app.SignedIn();
         var id = await Add(admin);
-        await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "11", act = "shout", hours = 24 }), "Select a channel");
+        await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "11", act = "shout", hours = 24 }), "Select what happens");
         await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "11", act = "kick", hours = 1 }));
         await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "11", act = "kick", hours = 168 }));
         Assert.Equal(("11", "kick", 168), (Store.Get(id).Trap.Channel, Store.Get(id).Trap.Act, Store.Get(id).Trap.Hours));
         await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/commands", new { command = "ban", on = false }));
         await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/commands", new { command = "nuke", on = false }), "Select a command");
         Assert.Equal(["ban"], Store.Get(id).CommandsOff);
-        Assert.Equal(["warn 11 kick", "commands"], app.BotPlatform.Line.Did);
+        Assert.Equal(["trap 11 kick", "commands"], app.BotPlatform.Line.Did);
 
         // A stopped bot keeps its commands as they were.
         await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/power", new { on = false }));
         await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/commands", new { command = "kick", on = false }), "stopped");
         Assert.Equal(["ban"], Store.Get(id).CommandsOff);
+    }
+
+    [Fact]
+    public async Task The_honeypot_gets_its_own_channel_and_a_new_name_and_warning_every_day()
+    {
+        var admin = await app.SignedIn();
+        var id = await Add(admin);
+        await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/trap/change", new { }), "Set up the honeypot first");
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/feature", new { feature = Bots.TrapFeature, on = true }));
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "", act = "ban", hours = 24, days = 1 }));
+        var first = Store.Get(id).Trap;
+        Assert.Equal(("13", 1), (first.Channel, first.Days));
+        Assert.NotNull(first.Post);
+        Assert.Contains(app.BotPlatform.Line.Names[0], TrapWords.Names);
+
+        // Not before its day.
+        await Store.ChangeTraps();
+        Assert.Equal(["trap new ban named"], app.BotPlatform.Line.Did);
+        Store.Change(id, b => b.Trap.Changed = b.Trap.Changed.AddDays(-1));
+        await Store.ChangeTraps();
+        await Store.ChangeTraps();
+        var next = Store.Get(id).Trap;
+        Assert.Equal(["trap new ban named", "trap 13 ban named"], app.BotPlatform.Line.Did);
+        Assert.Equal((first.Channel, first.Post), (next.Channel, next.Post));
+        Assert.NotEqual(first.Title, next.Title);
+
+        // Moved to a channel that exists: it keeps its name, and the old warning goes.
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "11", act = "ban", hours = 24, days = 0 }));
+        Assert.Equal(["trap 11 ban", $"delete 13/{first.Post}"], app.BotPlatform.Line.Did[2..]);
+        Store.Change(id, b => b.Trap.Changed = b.Trap.Changed.AddDays(-30));
+        await Store.ChangeTraps();
+        Assert.Equal(4, app.BotPlatform.Line.Did.Count);
+    }
+
+    [Fact]
+    public void A_honeypot_warning_says_what_happens_and_never_repeats()
+    {
+        var last = "";
+        for (var i = 0; i < 300; i++)
+        {
+            var (title, text) = TrapWords.Warning(i % 2 == 0 ? BotTrap.Ban : BotTrap.Kick, last);
+            Assert.NotEqual(last, title);
+            Assert.Contains(i % 2 == 0 ? "ban" : "kick", text);
+            Assert.DoesNotContain(i % 2 == 0 ? "kick" : "banned", text);
+            Assert.DoesNotContain("{", title + text);
+            last = title;
+        }
+        Assert.All(TrapWords.Names, n => Assert.Matches("^[a-z-]{1,100}$", n));
+        Assert.DoesNotContain(TrapWords.Name(TrapWords.Names[1..]), TrapWords.Names[1..]);
     }
 
     [Fact]

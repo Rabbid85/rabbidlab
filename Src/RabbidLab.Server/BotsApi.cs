@@ -14,7 +14,7 @@ public sealed record BotFeatureForm(string? Feature, bool On);
 
 public sealed record BotRulesForm(string? Channel, string? Text, bool Agree);
 
-public sealed record BotTrapForm(string? Channel, string? Act, int Hours);
+public sealed record BotTrapForm(string? Channel, string? Act, int Hours, int Days = 0);
 
 public sealed record BotTellForm(string? Event, string? Channel);
 
@@ -178,16 +178,25 @@ public static class BotsApi
 
         app.MapPost("/api/bots/{id}/trap", (string id, BotTrapForm form, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: false, async by =>
         {
-            if (string.IsNullOrEmpty(form.Channel) || form.Act is not (BotTrap.Ban or BotTrap.Kick) || form.Hours is not (1 or 24 or 168))
+            if (form.Act is not (BotTrap.Ban or BotTrap.Kick) || form.Hours is not (1 or 24 or 168) || form.Days is not (0 or 1 or 7))
             {
-                throw new BotProblem("Select a channel, and what happens to whoever posts there.");
+                throw new BotProblem("Select what happens to whoever posts there.");
             }
-            if (bots.Get(id).Rules.Channel == form.Channel)
+            // No channel: the bot makes one.
+            var channel = string.IsNullOrEmpty(form.Channel) ? null : form.Channel;
+            if (channel is not null && bots.Get(id).Rules.Channel == channel)
             {
                 throw new BotProblem("The rules are in that channel. Select another one.");
             }
-            await bots.SetTrap(id, form.Channel, form.Act, form.Hours, by);
+            await bots.SetTrap(id, channel, form.Act, form.Hours, form.Days, by);
             log.Record(context, "bots", "bots.honeypot", $"Changed the honeypot of the bot {bots.Get(id).Name}");
+            return new { };
+        }));
+
+        app.MapPost("/api/bots/{id}/trap/change", (string id, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: false, async by =>
+        {
+            await bots.ChangeTrap(id, by);
+            log.Record(context, "bots", "bots.honeypot", $"Renamed the honeypot of the bot {bots.Get(id).Name}");
             return new { };
         }));
 
@@ -298,6 +307,7 @@ public sealed class BotsWorker(Bots bots, JobRunner runner, Alerts alerts, Activ
             {
                 await BotCommandLine.Take(folder, bots, activity, stop);
                 await bots.ConnectAll(stop);
+                await bots.ChangeTraps();
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

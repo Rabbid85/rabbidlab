@@ -66,6 +66,7 @@ public sealed class DiscordPlatform(TimeProvider clock, ILogger<DiscordPlatform>
 public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider clock, ILogger log) : IBotLine
 {
     public const string AgreeButton = "rules-agree";
+    private const string TrapCount = "honeypot-count";
     private const string AgreeFailed = "That did not work. Please tell a member of staff.";
     private const string RulesTitle = "Server rules";
     private const string MemberRole = "Member";
@@ -485,12 +486,66 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
 
     // --- Honeypot ---
 
-    public Task WarnTrap(string channel, string act) => Asked(async () =>
+    public Task<(string Channel, string Post)> ShowTrap(BotTrap trap, string? name, string by) => Asked(async () =>
     {
-        var to = Channel(channel);
-        await to.SendMessageAsync($"**Do not post in this channel.**\nIt is a trap for spam bots and hacked accounts. Anyone who posts here is {(act == BotTrap.Kick ? "kicked" : "banned")} automatically, and their recent messages are deleted.");
-        return true;
+        var server = There;
+        var reason = Reason(by, "Honeypot");
+        var card = Card(new BotMessage(trap.Title, trap.Text));
+        // Only shows the count: nobody can select it.
+        var count = new ComponentBuilder().WithButton($"{(trap.Act == BotTrap.Kick ? "Kicks" : "Bans")}: {trap.Caught}", TrapCount, ButtonStyle.Secondary, new Emoji("\U0001F36F"), disabled: true).Build();
+        if (trap.Channel is null)
+        {
+            var made = await server.CreateTextChannelAsync(name!, c =>
+            {
+                // At the top, where spam bots start. While members have to agree to the rules, it is hidden until they have, like every other channel.
+                c.Position = 0;
+                c.PermissionOverwrites = new List<Overwrite>
+                {
+                    new(server.EveryoneRole.Id, PermissionTarget.Role, new OverwritePermissions(viewChannel: bots.Get(id).Rules.Agree ? PermValue.Inherit : PermValue.Allow, sendMessages: PermValue.Allow)),
+                };
+            }, reason);
+            try
+            {
+                var first = await made.SendMessageAsync(embed: card, components: count);
+                await Named(made.Id, name!);
+                return (Text(made.Id), Text(first.Id));
+            }
+            catch (HttpException)
+            {
+                await made.DeleteAsync(reason);
+                throw;
+            }
+        }
+        var to = Channel(trap.Channel);
+        if (name is not null)
+        {
+            reason.RetryMode = RetryMode.AlwaysFail;
+            try
+            {
+                await to.ModifyAsync(c => c.Name = name, reason);
+            }
+            catch (RateLimitedException)
+            {
+                throw new BotProblem("Discord only lets a channel be renamed twice in 10 minutes. Try again in a few minutes.");
+            }
+            await Named(to.Id, name);
+        }
+        if (trap.Post is { } post && await to.GetMessageAsync(ulong.Parse(post, CultureInfo.InvariantCulture)) is not null)
+        {
+            await to.ModifyMessageAsync(ulong.Parse(post, CultureInfo.InvariantCulture), m => (m.Embed, m.Components) = (card, count));
+            return (trap.Channel, post);
+        }
+        return (trap.Channel, Text((await to.SendMessageAsync(embed: card, components: count)).Id));
     });
+
+    // Discord tells the bot about a new name a moment later. The page reads the name from there.
+    private async Task Named(ulong channel, string name)
+    {
+        for (var i = 0; i < 20 && Server?.GetTextChannel(channel)?.Name != name; i++)
+        {
+            await Task.Delay(100);
+        }
+    }
 
     /// <summary>Staff who can already ban or delete messages are left alone, so a slip doesn't lock them out.</summary>
     public static bool IsStaff(GuildPermissions p) => p.Administrator || p.BanMembers || p.ManageMessages || p.ManageGuild;
@@ -527,6 +582,11 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
             }
             bots.Change(id, b => b.Trap.Caught++);
             bots.Wrote(id, member.DisplayName, $"Posted in the honeypot and was {(bot.Trap.Act == BotTrap.Kick ? "kicked" : "banned")}");
+            if (bots.Get(id).Trap is { Post: not null } trap)
+            {
+                var (_, shown) = await ShowTrap(trap, null, Product.Title);
+                bots.Change(id, b => b.Trap.Post = shown);
+            }
         }
         catch (HttpException e)
         {

@@ -10,7 +10,7 @@
   const FEATURE = {
     notify: ['alert', 'Notifications', 'Tells a channel when jobs, workflows and alerts change.'],
     rules: ['list', 'Rules', 'One post with the rules. New members can be made to agree before they see the other channels.'],
-    honeypot: ['shield', 'Honeypot', 'A channel nobody should post in. Whoever does is banned or kicked.'],
+    honeypot: ['shield', 'Honeypot', 'A channel nobody should post in. Whoever does is banned or kicked, so spam bots remove themselves.'],
     posts: ['message', 'Posts', 'Write posts as the bot and edit them later.'],
     commands: ['code', 'Commands', 'What people can type to the bot in Discord.'],
   };
@@ -22,6 +22,7 @@
   let bot = null; // /api/bots/<id>, the one that is open
   let members = null;
   let draft = null; // what is being typed: the rules, or a post
+  let edited = false; // the honeypot's boxes hold something that is not saved
   let made = null; // the bot that is being added
   const picked = new Set();
   const at = () => R.where();
@@ -162,14 +163,14 @@
 
   const parts = (text) => text.trim().split(/\n[ \t]*\n\s*/).filter(Boolean).map((r) => (/^\*[^*].*\*$/s.test(r) ? ['', r.slice(1, -1)] : [r.split('\n')[0].replace(/^\d{1,2}[.)]\s+/, ''), r.split('\n').slice(1).join('\n')]));
   // The post as Discord shows it.
-  const preview = (title, inner, agree) => `<div class="bt-msg"><span class="bt-av">${esc(bot.name[0] || '')}</span><div><p class="bt-by"><b>${esc(bot.name)}</b><i>APP</i></p><div class="bt-embed">${title ? `<h4>${esc(title)}</h4>` : ''}${inner}</div>${agree ? '<span class="bt-agree">I agree</span>' : ''}</div></div>`;
+  const preview = (title, inner, under = '') => `<div class="bt-msg"><span class="bt-av">${esc(bot.name[0] || '')}</span><div><p class="bt-by"><b>${esc(bot.name)}</b><i>APP</i></p><div class="bt-embed">${title ? `<h4>${esc(title)}</h4>` : ''}${inner}</div>${under}</div></div>`;
   const lines = (t) => esc(t).replace(/\n/g, '<br>');
   const drawPreview = () => {
     const el = $('bt-preview');
     if (!el || !draft) return;
     let n = 0;
     el.innerHTML = draft.kind === 'rules'
-      ? preview('Server rules', parts(draft.text).map(([name, text]) => (name ? `<p><b>${++n}. ${esc(name)}</b>${text ? `<br>${lines(text)}` : ''}</p>` : `<p><em>${lines(text)}</em></p>`)).join('') || '<p>Nothing written yet.</p>', draft.agree)
+      ? preview('Server rules', parts(draft.text).map(([name, text]) => (name ? `<p><b>${++n}. ${esc(name)}</b>${text ? `<br>${lines(text)}` : ''}</p>` : `<p><em>${lines(text)}</em></p>`)).join('') || '<p>Nothing written yet.</p>', draft.agree ? '<span class="bt-agree">I agree</span>' : '')
       : preview(draft.title, `<p>${lines(draft.text) || 'Nothing written yet.'}</p>`);
   };
   const editor = (title, form) => `<div class="bt-edit jb-edit"><section class="jb-part"><div class="jb-ph"><h3>${title}</h3></div>${form}</section><aside class="jb-card"><p class="jb-ch">Preview in ${bot.platformName}</p><div id="bt-preview"></div></aside></div>`;
@@ -187,16 +188,20 @@
     notify: () => `<section class="ds-sec">${tellList(bot.tell, bot.channels)}</section>`
       + '<p class="bt-say">Alerts follow the same rules and quiet hours as everywhere else in Rabbid Lab.</p>',
     rules: rulesForm,
-    honeypot: () => `<section class="ds-sec">${row('Channel', 'Choose one nobody has a reason to post in. The bot posts a warning there.', channelPick('data-bt-trap="channel"', bot.trap.channel))}`
+    honeypot: () => `<section class="ds-sec">${row('Channel', 'The bot can make one with a random name, at the top of the server, or use one that nobody posts in.', channelPick('data-bt-trap="channel"', bot.trap.channel, 'New channel, random name'))}`
+      + `${row('New name and warning', 'The channel gets another random name, and the warning is worded another way.', `<select data-bt-trap="days"${lock()}>${[[1, 'Every day'], [7, 'Every week'], [0, 'Never']].map(([v, t]) => `<option value="${v}"${(bot.trap.channel ? bot.trap.days : 1) === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`)}`
       + `${row('Whoever posts there', 'Staff who can ban, manage messages or manage the server are left alone.', `<select data-bt-trap="act"${lock()}><option value="ban">Is banned</option><option value="kick"${bot.trap.act === 'kick' ? ' selected' : ''}>Is kicked</option></select>`)}`
       + `${row('Delete their messages', 'Across the whole server.', `<select data-bt-trap="hours"${lock()}>${[[1, 'Last hour'], [24, 'Last 24 hours'], [168, 'Last 7 days']].map(([v, t]) => `<option value="${v}"${bot.trap.hours === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`)}`
-      + `${row('Caught', 'Accounts removed by the honeypot.', `<b class="num">${bot.trap.caught}</b>`)}</section>${may() ? `<div class="bt-foot">${button('data-bt-save-trap', '', 'Save', true)}</div>` : ''}`,
+      + `${row('Caught', 'Accounts removed by the honeypot.', `<b class="num">${bot.trap.caught}</b>`)}</section>`
+      + (bot.trap.post ? `<section class="jb-card"><p class="jb-ch">In ${bot.platformName} now${channelName(bot.trap.channel) ? `: #${esc(channelName(bot.trap.channel))}` : ''}</p>${preview(bot.trap.title, `<p>${esc(bot.trap.text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>`, `<span class="bt-count">\u{1F36F} ${bot.trap.act === 'kick' ? 'Kicks' : 'Bans'}: ${bot.trap.caught}</span>`)}</section>` : '')
+      + (may() ? `<div class="bt-foot">${bot.trap.post ? button('data-bt-change-trap', '', 'Change now') : ''}${button('data-bt-save-trap', '', bot.trap.channel ? 'Save' : 'Set up', true)}</div>` : ''),
     settings: () => `<section class="ds-sec">${bot.platform === 'teams' ? '' : row('Bot token', bot.problem ? esc(bot.problem) : 'Saved encrypted on this server. It is never shown again.', may() ? button('data-bt-token', '', 'Replace…') : '')}${row(bot.platform === 'teams' ? 'Posts in' : 'Connected to', PLATFORM[bot.platform][3], `<b>${esc(bot.serverName)}</b>`)}`
       + `${row('Added by', esc(R.when(bot.added)), `<b>${esc(bot.by)}</b>`)}`
       + `${may() ? row('Remove this bot', 'Its posts stay. What signs it in is deleted from this server.', button('data-bt-remove', '', 'Remove…')) : ''}</section>`,
   };
   const drawBot = () => {
     if (!onPage() || !bot || open() !== bot.id) return;
+    edited = false;
     const key = part();
     $('bt-title').innerHTML = `<button type="button" class="jb-back" data-bt-back>${svg('back')}Bots</button><div class="bt-h1">${pic(bot.platform)}<h1>${esc(bot.name)}</h1>${badge(bot)}<span>${bot.platformName} · ${esc(bot.serverName)}</span></div>`;
     $('bt-restart').hidden = !may() || bot.state === 'off';
@@ -440,8 +445,10 @@
     if (hit('save-rules')) saveRules();
     if (hit('save-trap')) {
       const v = (k) => page.querySelector(`[data-bt-trap="${k}"]`).value;
-      change('/trap', { channel: v('channel'), act: v('act'), hours: Number(v('hours')) }, 'Honeypot saved.');
+      const channel = v('channel');
+      saveTrap('/trap', { channel, act: v('act'), hours: Number(v('hours')), days: Number(v('days')) }, channel ? 'Saving the honeypot' : 'Making the channel', channel ? 'Honeypot saved.' : 'The honeypot is set up.');
     }
+    if (hit('change-trap')) saveTrap('/trap/change', {}, 'Changing the name and the warning', 'Name and warning changed.');
     if (hit('post')) { draft = { kind: 'post', bot: bot.id, id: '', channel: '', title: '', text: '' }; drawBot(); }
     if (hit('cancel')) { draft = null; drawBot(); }
     if (hit('send')) sendPost();
@@ -484,6 +491,14 @@
   };
   $('bt-power').addEventListener('click', () => (bot.state === 'off' ? power('/power', { on: true }, 'Starting', 'started') : power('/power', { on: false }, 'Stopping', 'stopped')));
   $('bt-restart').addEventListener('click', () => power('/restart', {}, 'Restarting', 'restarted'));
+  const saveTrap = async (rest, body, doing, done) => {
+    R.busy($('bt-body'), doing, '');
+    try {
+      await send(path(rest), body);
+      await reload();
+      toast(done, channelName(bot.trap.channel) ? `It is in #${channelName(bot.trap.channel)}.` : '');
+    } catch (e) { toast('That did not work.', e.message, { tone: 'warn' }); } finally { R.busy($('bt-body'), ''); }
+  };
   const saveRules = async () => {
     const { channel, text, agree } = draft;
     const go = async () => {
@@ -514,6 +529,7 @@
   });
   page.addEventListener('change', (e) => {
     const d = e.target.dataset;
+    if (d.btTrap) edited = true;
     if (d.btFeature) change('/feature', { feature: d.btFeature, on: e.target.checked }, `${FEATURE[d.btFeature][1]} turned ${e.target.checked ? 'on' : 'off'}.`);
     if (d.btTell && e.target.closest('#bt-body')) change('/tell', { event: d.btTell, channel: e.target.value }, 'Saved.', e.target.value ? `It is posted in ${e.target.selectedOptions[0].textContent}.` : 'It is not sent.');
   });
@@ -585,6 +601,6 @@
   });
   R.live({ page: () => onPage() && !open(), every: 15000, read: () => get('/api/bots'), now: () => data, draw: (got) => { data = got; drawList(); }, areas: () => [$('bt-table')] });
   // While something is being written, nothing is drawn over it.
-  R.live({ page: () => onPage() && !!bot && open() === bot.id, every: 10000, read: () => get(path()), now: () => bot, draw: (got) => { bot = got; drawBot(); }, hold: () => !!draft || part() === 'honeypot', areas: () => [$('bt-body')] });
+  R.live({ page: () => onPage() && !!bot && open() === bot.id, every: 10000, read: () => get(path()), now: () => bot, draw: (got) => { bot = got; drawBot(); }, hold: () => !!draft || edited, areas: () => [$('bt-body')] });
   document.addEventListener('rabbidlab:me', () => { if (has('bots.view') && !data) load(); });
 })();
