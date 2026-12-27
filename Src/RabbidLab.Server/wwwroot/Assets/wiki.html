@@ -161,7 +161,7 @@
   <p>A job runs steps in order, once or on a schedule, like a scheduled task. Open <a href="#jobs">Jobs</a> under Automation and select <b>New job</b>.</p>
   <ul>
     <li><b>Steps:</b> run a script from the library, run a device workflow's steps, install Windows updates, restart (only if a restart is pending, or always), shut down, install a package from Software, install a software group (its packages in order), refresh Group Policy, or send a message. These run on each computer as Local System. Scan the network and Wake computers up run on this server.</li>
-    <li><b>Computers:</b> all computers, or a group and the groups inside it. A computer added to the group later is included.</li>
+    <li><b>Computers:</b> select <b>Add computers or groups</b> and click each one to add: any mix of groups and single computers, or <b>All computers</b>. A group includes the groups inside it, and a computer added to the group later. A computer that is in twice runs the job once.</li>
     <li><b>Schedule:</b> only when someone selects Run now, once now, once at a set time, every 5 or 15 minutes, every hour, every day, every weekday, every week, or every month on a day you choose (the second Tuesday too). A repeating job can stop on a date or after a number of runs. Times are this server's.</li>
     <li><b>Settings:</b> what happens when the run before is still going, whether a failed run is tried again on the computers it failed on, whether a computer that is off runs it when it comes back online, and whether a failure sends the alert <b>A job fails</b>.</li>
   </ul>

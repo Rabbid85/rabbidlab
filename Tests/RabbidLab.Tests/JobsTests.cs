@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
 
@@ -11,7 +12,7 @@ namespace RabbidLab.Tests;
 public sealed class JobsTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-jobs-" + Guid.NewGuid().ToString("N"));
-    private readonly TestApp app;
+    private TestApp app;
 
     public JobsTests()
     {
@@ -128,7 +129,7 @@ public sealed class JobsTests : IDisposable
         var r = await admin.PostAsJsonAsync("/api/jobs", new
         {
             name = "Patch the workstations", steps = new object[] { new { kind = "updates" }, new { kind = "restart", pick = "pending" } },
-            group = DeviceGroups.Workstations, when = "week", day = 0, at = "03:00", run = true,
+            groups = new[] { DeviceGroups.Workstations }, when = "week", day = 0, at = "03:00", run = true,
         });
         var id = await Saved(r);
 
@@ -166,7 +167,7 @@ public sealed class JobsTests : IDisposable
         var group = await Saved(await admin.PostAsJsonAsync("/api/devices/swgroups", new { name = "Help desk software", apps = new[] { "builtin-putty", "builtin-7zip" } }));
 
         // A group that does not exist can't be a step.
-        var none = await admin.PostAsJsonAsync("/api/jobs", new { name = "Install nothing", steps = new object[] { new { kind = "swgroup", pick = "no-such-group" } }, group = DeviceGroups.Workstations, when = "now" });
+        var none = await admin.PostAsJsonAsync("/api/jobs", new { name = "Install nothing", steps = new object[] { new { kind = "swgroup", pick = "no-such-group" } }, groups = new[] { DeviceGroups.Workstations }, when = "now" });
         Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
         Assert.Contains("software group", (await Json(none)).GetProperty("error").GetString());
 
@@ -174,7 +175,7 @@ public sealed class JobsTests : IDisposable
         var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new
         {
             name = "Install Google Chrome and Help desk software", steps = new object[] { new { kind = "install", pick = "builtin-chrome" }, new { kind = "swgroup", pick = group } },
-            group = DeviceGroups.Workstations, when = "now",
+            groups = new[] { DeviceGroups.Workstations }, when = "now",
         }));
         var taken = Assert.Single(await Take(pc));
         var scripts = taken.GetProperty("steps").EnumerateArray().Select(s => s.GetProperty("text").GetString()!).ToList();
@@ -192,7 +193,7 @@ public sealed class JobsTests : IDisposable
         // A group whose packages were all deleted stops the run, and says why.
         var obs = await Saved(await admin.PostAsJsonAsync("/api/devices/apps", new { name = "OBS Studio", winget = "OBSProject.OBSStudio" }));
         var streaming = await Saved(await admin.PostAsJsonAsync("/api/devices/swgroups", new { name = "Streaming", apps = new[] { obs } }));
-        var emptied = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Install Streaming", steps = new object[] { new { kind = "swgroup", pick = streaming } }, group = DeviceGroups.Workstations, when = "hand" }));
+        var emptied = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Install Streaming", steps = new object[] { new { kind = "swgroup", pick = streaming } }, groups = new[] { DeviceGroups.Workstations }, when = "hand" }));
         (await admin.PostAsync($"/api/devices/apps/{obs}/delete", null)).EnsureSuccessStatusCode();
         (await admin.PostAsJsonAsync($"/api/jobs/{emptied}/run", new { })).EnsureSuccessStatusCode();
         var step = (await Runs(admin, emptied))[0].GetProperty("steps")[0];
@@ -208,7 +209,7 @@ public sealed class JobsTests : IDisposable
         var at = app.Clock.GetLocalNow().AddMinutes(2);
         var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new
         {
-            name = "Refresh policy", steps = new object[] { new { kind = "gpupdate" } }, when = "day", at = at.ToString("HH:mm"), ends = "count", times = 1,
+            name = "Refresh policy", steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "day", at = at.ToString("HH:mm"), ends = "count", times = 1,
         }));
 
         Engine.Tick();
@@ -229,7 +230,7 @@ public sealed class JobsTests : IDisposable
         var admin = await Admin();
         var (_, good) = await Computer("SHOP-1");
         var (bad, broken) = await Computer("SHOP-2");
-        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Clear temp", steps = new object[] { new { kind = "gpupdate" } }, when = "day", at = "02:00", retry = 1, run = true }));
+        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Clear temp", steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "day", at = "02:00", retry = 1, run = true }));
 
         (await Report(good, Assert.Single(await Take(good)), 0)).EnsureSuccessStatusCode();
         (await Report(broken, Assert.Single(await Take(broken)), 1)).EnsureSuccessStatusCode();
@@ -261,7 +262,7 @@ public sealed class JobsTests : IDisposable
     {
         var admin = await Admin();
         var (_, pc) = await Computer("PRN01", "Windows Server 2022 Standard");
-        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Watch the spooler", steps = new object[] { new { kind = "gpupdate" } }, when = "m5" }));
+        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Watch the spooler", steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "m5" }));
 
         Engine.Tick();
         Assert.Single(await Take(pc)); // it is running there now
@@ -292,14 +293,123 @@ public sealed class JobsTests : IDisposable
         await TestApp.Confirm(pat, "pat password");
 
         var script = (await Json(await admin.PostAsJsonAsync("/api/devices/scripts", new { name = "Flush DNS", language = "cmd", text = "ipconfig /flushdns", minutes = 5 }))).GetProperty("id").GetString();
-        Assert.Equal(HttpStatusCode.Forbidden, (await pat.PostAsJsonAsync("/api/jobs", new { name = "Flush", steps = new object[] { new { kind = "script", pick = script } }, group = DeviceGroups.Workstations, when = "day", at = "02:00" })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await pat.PostAsJsonAsync("/api/jobs", new { name = "Restart all", steps = new object[] { new { kind = "restart", pick = "always" } }, when = "day", at = "02:00" })).StatusCode);
-        await Saved(await pat.PostAsJsonAsync("/api/jobs", new { name = "Restart the workstations", steps = new object[] { new { kind = "restart", pick = "always" } }, group = DeviceGroups.Workstations, when = "day", at = "02:00" }));
+        Assert.Equal(HttpStatusCode.Forbidden, (await pat.PostAsJsonAsync("/api/jobs", new { name = "Flush", steps = new object[] { new { kind = "script", pick = script } }, groups = new[] { DeviceGroups.Workstations }, when = "day", at = "02:00" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await pat.PostAsJsonAsync("/api/jobs", new { name = "Restart all", steps = new object[] { new { kind = "restart", pick = "always" } }, all = true, when = "day", at = "02:00" })).StatusCode);
+        await Saved(await pat.PostAsJsonAsync("/api/jobs", new { name = "Restart the workstations", steps = new object[] { new { kind = "restart", pick = "always" } }, groups = new[] { DeviceGroups.Workstations }, when = "day", at = "02:00" }));
 
         // One an administrator made for every computer is listed for them, and not theirs to change.
-        var all = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Everyone", steps = new object[] { new { kind = "gpupdate" } }, when = "day", at = "02:00" }));
+        var all = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Everyone", steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "day", at = "02:00" }));
         Assert.False((await Listed(pat, all)).GetProperty("canChange").GetBoolean());
         Assert.Equal(HttpStatusCode.Forbidden, (await pat.PostAsync($"/api/jobs/{all}/run", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_job_runs_on_any_mix_of_groups_and_computers_each_computer_once()
+    {
+        var admin = await Admin();
+        var (shop, onShop) = await Computer("SHOP-PC");
+        var (_, onHelp) = await Computer("HELP-PC");
+        var (kiosk, onKiosk) = await Computer("KIOSK-01");
+        var (files, onFiles) = await Computer("FS01", "Windows Server 2022 Standard");
+        var kiosks = await Saved(await admin.PostAsJsonAsync("/api/devices/groups", new { name = "Kiosk PCs" }));
+        (await admin.PostAsJsonAsync("/api/clients/group", new { clients = new[] { kiosk }, group = kiosks, reason = "" })).EnsureSuccessStatusCode();
+
+        // FS01 is in it twice: in Servers, and by itself.
+        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new
+        {
+            name = "Refresh policy", steps = new object[] { new { kind = "gpupdate" } }, groups = new[] { DeviceGroups.Servers, kiosks }, clients = new[] { shop, files }, when = "hand", run = true,
+        }));
+        foreach (var pc in new[] { onShop, onKiosk, onFiles })
+        {
+            Assert.Single(await Take(pc));
+        }
+        Assert.Empty(await Take(onHelp));
+        var job = await Listed(admin, id);
+        Assert.Equal(("Servers, Kiosk PCs and SHOP-PC", 3, false), (job.GetProperty("where").GetString(), job.GetProperty("computers").GetInt32(), job.GetProperty("all").GetBoolean()));
+
+        // A server that joins later is included, and a group that is deleted takes its computers out of the job, never the rest of Devices into it.
+        await Computer("FS02", "Windows Server 2022 Standard");
+        Assert.Equal(4, (await Listed(admin, id)).GetProperty("computers").GetInt32());
+        (await admin.PostAsJsonAsync("/api/clients/group", new { clients = new[] { kiosk }, group = (string?) null, reason = "" })).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/devices/groups/{kiosks}/delete", null)).EnsureSuccessStatusCode();
+        job = await Listed(admin, id);
+        Assert.Equal(("Servers and SHOP-PC", 3, 1), (job.GetProperty("where").GetString(), job.GetProperty("computers").GetInt32(), job.GetProperty("groups").GetArrayLength()));
+    }
+
+    [Fact]
+    public async Task A_job_runs_on_every_computer_only_when_that_is_asked_for()
+    {
+        var admin = await Admin();
+        await Computer("SHOP-PC");
+        var steps = new object[] { new { kind = "gpupdate" } };
+        async Task<string> Problem(object job) => (await Json(await admin.PostAsJsonAsync("/api/jobs", job))).GetProperty("error").GetString()!;
+
+        Assert.Equal("Add at least one computer or group.", await Problem(new { name = "Nothing", steps, when = "hand" }));
+        Assert.Equal("Add at least one computer or group.", await Problem(new { name = "Empty", steps, groups = Array.Empty<string>(), clients = Array.Empty<string>(), when = "hand" }));
+        Assert.Equal("Add at least one computer or group.", await Problem(new { name = "Gone", steps, clients = new[] { "gone" }, when = "hand" }));
+        Assert.Equal("One of the groups no longer exists. Remove it from the job.", await Problem(new { name = "No group", steps, groups = new[] { "gone", DeviceGroups.Servers }, when = "hand" }));
+        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "All", steps, all = true, when = "hand" }));
+        var job = await Listed(admin, id);
+        Assert.Equal(("All computers", 1, true), (job.GetProperty("where").GetString(), job.GetProperty("computers").GetInt32(), job.GetProperty("all").GetBoolean()));
+    }
+
+    [Fact]
+    public async Task Someone_adds_only_groups_and_computers_where_their_roles_can_run_the_steps()
+    {
+        var admin = await Admin();
+        var (shop, _) = await Computer("SHOP-PC");
+        var (files, _) = await Computer("FS01", "Windows Server 2022 Standard");
+        app.Services.GetRequiredService<Accounts>().Add("pat", "pat password", Roles.User);
+        var role = await Saved(await admin.PostAsJsonAsync("/api/roles", new { name = "Schedulers", color = "#5FD4A0" }));
+        (await admin.PostAsJsonAsync($"/api/roles/{role}", new
+        {
+            name = "Schedulers", color = "#5FD4A0", tier = 2, permissions = new[] { Permissions.JobsView, Permissions.JobsManage, Permissions.SeatsView, Permissions.SeatsActions },
+            levels = new Dictionary<string, int> { [DeviceGroups.Workstations] = DeviceGroups.Run, [DeviceGroups.Servers] = DeviceGroups.View },
+        })).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/roles/{role}/members", new { kind = "local", name = "pat" })).EnsureSuccessStatusCode();
+        var pat = app.Page();
+        (await pat.PostAsJsonAsync("/api/signin", new { username = "pat", password = "pat password" })).EnsureSuccessStatusCode();
+        await TestApp.Confirm(pat, "pat password");
+        Task<HttpResponseMessage> Save(string[] groups, params string[] clients) =>
+            pat.PostAsJsonAsync("/api/jobs", new { name = "Restart", steps = new object[] { new { kind = "restart", pick = "always" } }, groups, clients, when = "day", at = "02:00" });
+
+        foreach (var (groups, clients, says) in new[] { (new[] { DeviceGroups.Workstations, DeviceGroups.Servers }, Array.Empty<string>(), "every computer in Servers"), ([DeviceGroups.Workstations], [files], "every computer you added") })
+        {
+            var refused = await Save(groups, clients);
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Contains(says, (await Json(refused)).GetProperty("error").GetString());
+        }
+        await Saved(await Save([DeviceGroups.Workstations], shop));
+    }
+
+    [Fact]
+    public async Task A_job_from_when_it_had_one_group_keeps_it()
+    {
+        var admin = await Admin();
+        var (shop, _) = await Computer("SHOP-PC");
+        await Computer("FS01", "Windows Server 2022 Standard");
+        foreach (var name in new[] { "Grouped", "Picked", "Everyone" })
+        {
+            await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name, steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "hand" }));
+        }
+        app.Dispose();
+        var path = Path.Combine(data, "jobs.json");
+        var f = JsonNode.Parse(File.ReadAllText(path))!;
+        foreach (var (name, group, clients) in new[] { ("Grouped", DeviceGroups.Servers, (string[]?) null), ("Picked", null, [shop]), ("Everyone", null, null) })
+        {
+            var job = f["jobs"]!.AsArray().Single(j => j!["name"]!.GetValue<string>() == name)!.AsObject();
+            job.Remove("groups");
+            (job["group"], job["clients"]) = (group, clients is null ? null : new JsonArray([.. clients.Select(c => (JsonNode) c)]));
+        }
+        File.WriteAllText(path, f.ToJsonString());
+
+        app = new TestApp(data);
+        admin = await app.SignedIn();
+        var jobs = (await admin.GetFromJsonAsync<JsonElement>("/api/jobs")).GetProperty("jobs").EnumerateArray().ToDictionary(j => j.GetProperty("name").GetString()!, j => (j.GetProperty("where").GetString(), j.GetProperty("computers").GetInt32()));
+        Assert.Equal((("Servers", 1), ("SHOP-PC", 1), ("All computers", 2)), (jobs["Grouped"], jobs["Picked"], jobs["Everyone"]));
+        // The list of computers is written too, empty: an older version takes that as none, not as every computer.
+        var kept = JsonNode.Parse(File.ReadAllText(path))!["jobs"]!.AsArray().Single(j => j!["name"]!.GetValue<string>() == "Grouped")!;
+        Assert.Equal((DeviceGroups.Servers, 0, null), (kept["groups"]![0]!.GetValue<string>(), kept["clients"]!.AsArray().Count, kept["group"]));
     }
 
     // A Scan the network step with these ranges, listed under a site.
@@ -372,7 +482,7 @@ public sealed class JobsTests : IDisposable
         Assert.Null(JobSchedule.Next(Plan(JobSchedule.Manual), new DateTime(2026, 12, 16, 10, 7, 0)));
         Assert.False(JobSchedule.Repeats(JobSchedule.Manual));
         var admin = await Admin();
-        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "By hand", steps = new object[] { new { kind = "gpupdate" } }, when = "hand" }));
+        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "By hand", steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "hand" }));
 
         var job = await Listed(admin, id);
 
@@ -385,7 +495,7 @@ public sealed class JobsTests : IDisposable
     {
         var admin = await Admin();
         var scanJob = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Scan HQ", steps = new[] { ScanOf("HQ-ATL", "10.9.8.0/30") }, when = "hand" }));
-        await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Not a scan", steps = new object[] { new { kind = "gpupdate" } }, when = "hand" }));
+        await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Not a scan", steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "hand" }));
 
         var page = await admin.GetFromJsonAsync<JsonElement>("/api/network");
         var scanNow = await admin.PostAsJsonAsync("/api/network/scan", new { });
@@ -405,11 +515,11 @@ public sealed class JobsTests : IDisposable
 
         Assert.Equal("Add at least one step.", await Problem(new { name = "Empty", steps = Array.Empty<object>(), when = "day", at = "02:00" }));
         Assert.Equal("Select a script for each Run a script step.", await Problem(new { name = "No script", steps = new object[] { new { kind = "script", pick = "gone" } }, when = "day", at = "02:00" }));
-        Assert.Equal("Enter the time as HH:mm, for example 02:00.", await Problem(new { name = "No time", steps = new object[] { new { kind = "gpupdate" } }, when = "day", at = "2am" }));
-        Assert.Equal("Select a day and time that haven't passed.", await Problem(new { name = "Past", steps = new object[] { new { kind = "gpupdate" } }, when = "once", date = "2020-01-01", at = "02:00" }));
-        Assert.Equal("Select the day of the month it runs.", await Problem(new { name = "31st", steps = new object[] { new { kind = "gpupdate" } }, when = "month", monthDay = "31", at = "02:00" }));
+        Assert.Equal("Enter the time as HH:mm, for example 02:00.", await Problem(new { name = "No time", steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "day", at = "2am" }));
+        Assert.Equal("Select a day and time that haven't passed.", await Problem(new { name = "Past", steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "once", date = "2020-01-01", at = "02:00" }));
+        Assert.Equal("Select the day of the month it runs.", await Problem(new { name = "31st", steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "month", monthDay = "31", at = "02:00" }));
         Assert.Equal("Enter a message.", await Problem(new { name = "Say", steps = new object[] { new { kind = "message", pick = " " } }, when = "day", at = "02:00" }));
-        await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Fine", steps = new object[] { new { kind = "gpupdate" } }, when = "day", at = "02:00" }));
-        Assert.Equal("A job named fine already exists.", await Problem(new { name = "fine", steps = new object[] { new { kind = "gpupdate" } }, when = "day", at = "02:00" }));
+        await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Fine", steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "day", at = "02:00" }));
+        Assert.Equal("A job named fine already exists.", await Problem(new { name = "fine", steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "day", at = "02:00" }));
     }
 }

@@ -397,7 +397,7 @@ public sealed class DevicesTests : IDisposable
         (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
         Assert.Empty(await Take(client));
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync($"/api/devices/workflows/{flow}/run", null)).StatusCode);
-        var job = await admin.PostAsJsonAsync("/api/jobs", new { name = "Runs it", steps = new object[] { new { kind = "workflow", pick = flow } }, when = "hand" });
+        var job = await admin.PostAsJsonAsync("/api/jobs", new { name = "Runs it", steps = new object[] { new { kind = "workflow", pick = flow } }, all = true, when = "hand" });
         Assert.Equal(HttpStatusCode.BadRequest, job.StatusCode);
     }
 

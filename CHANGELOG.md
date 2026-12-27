@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.581 (2026-12-26)
+
+- A job can run on any mix of groups and computers. Add computers or groups, in New job, lists both with a find box and stays open, so you can click one, two or ten.
+- Each one you add is a line you can remove. A computer that is in twice, by itself and in its group, runs the job once.
+- A new job starts with no computers. All computers is something you add, so a job never runs everywhere because a box was left as it was.
+- Install software and Run scripts choose computers the same way. Jobs you already have keep their computers. There is no new client in this version.
+
 ## 1.1.580 (2026-12-26)
 
 - Until Microsoft cloud is connected, Entra ID, Exchange, Microsoft 365 and Azure show their banner with the Connect card under it. The empty lists behind the card are gone.

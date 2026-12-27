@@ -75,8 +75,7 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
 .jb-edit textarea { height: auto; padding: 8px 10px; resize: vertical; }
 .jb-name { display: grid; gap: 8px; max-width: 640px; }
 .jb-name input { height: 34px; font-size: 13.5px; }
-[data-jb-slot="where"] { display: grid; gap: 10px; }
-:is([data-jb-slot="where"], [data-jb-slot="setup"]) select { width: min(340px, 100%); }
+[data-jb-slot="setup"] select { width: min(340px, 100%); }
 
 /* What it does: the steps in order, each with what it works with and Move up, Move down and Remove. */
 .jb-steps { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -89,9 +88,9 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
 .jb-sb b { overflow: hidden; color: var(--title); font-size: 13px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .jb-sb select, .jb-sb input { width: 100%; }
 .jb-sb .muted { font-size: 12.5px; }
-/* A selected computer: its name, and its Windows and who is signed in. */
+/* A group or a computer the job runs on: its name, and at the right what it is. */
 .jb-pcl { grid-template-columns: 30px minmax(0, 1fr) 28px; }
-.jb-pcl .jb-sb { grid-template-columns: minmax(min-content, 1fr) minmax(0, 320px); }
+.jb-pcl .jb-sb { grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content); }
 .imaging-page.re-open > :not(#im-reimage) { display: none; }
 /* A Scan the network step: what it scans, and Choose ranges, which opens the scan window (netjob.js). */
 .jb-scanpick { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: rgb(0 0 0 / .28); color: var(--text); font-size: 13px; text-align: left; }
@@ -116,13 +115,17 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
 .jb-find:focus-within { border-color: var(--accent); }
 .jb-find svg { flex: none; width: 14px; height: 14px; color: var(--muted); }
 .jb-edit .jb-find input { flex: 1; min-width: 0; height: 30px; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; }
-.jb-clist { max-height: 340px; overflow: auto; scrollbar-width: thin; scrollbar-color: #2A2D3E transparent; }
+.jb-clist { max-height: 340px; overflow: auto; }
 .jb-cg { display: flex; align-items: center; gap: 8px; margin: 12px 8px 4px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
 .jb-cg small { color: #5E6380; font-weight: 600; }
 .jb-ci { display: grid; grid-template-columns: 16px minmax(0, 1fr) 14px; align-items: start; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 4px; background: none;
   color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .jb-ci:hover, .jb-ci:focus-visible { background: #1A1D2B; outline: 0; }
 .jb-ci.in { background: #1F2233; }
+.jb-ci.jb-deep { padding-left: 32px; }
+/* One that is in the job through its group, or through All computers: it cannot be added again. */
+.jb-ci:disabled { cursor: default; opacity: 1; }
+.jb-ci:disabled :is(b, svg) { color: var(--muted); }
 .jb-ci > svg { width: 15px; height: 15px; margin-top: 1px; color: var(--accent-soft); }
 .jb-ci > span { display: grid; gap: 1px; min-width: 0; }
 .jb-ci b { color: var(--title); font-size: 13px; font-weight: 600; }

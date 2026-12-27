@@ -395,6 +395,9 @@ atStart.Settle(app.Services.GetRequiredService<Links>().All().Where(l => l.Senso
 // Tiers became groups (1.1.539): computers, workflows and watched programs that were set to a tier move to the group it became, once.
 DeviceGroups.FromTiers(app.Services);
 
+// A job had one group and can have several now (1.1.581).
+app.Services.GetRequiredService<Jobs>().GroupToGroups();
+
 // Device policies (1.1.540): the first time, the two starting policies are made as the lab-wide settings were (the uninstall lock, Ask IT for help and its pictures, the time before a quiet computer is alerted on).
 DevicePolicies.FromSettings(app.Services);
 

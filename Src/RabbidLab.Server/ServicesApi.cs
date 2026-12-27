@@ -24,15 +24,13 @@ public static partial class ServicesApi
 
     public static void MapServicesApi(this WebApplication app)
     {
-        app.MapPost("/api/devices/services", async (ServicesForm form, HttpContext context, Clients clients, ClientCommands commands, DeviceGroups groups) =>
+        app.MapPost("/api/devices/services", async (ServicesForm form, HttpContext context, Jobs jobs, ClientCommands commands) =>
         {
             if (!Access.Can(context, Permissions.JobsManage) && !Access.Can(context, Permissions.ScriptsRun) && !Access.Can(context, Permissions.Workflows))
             {
                 return Access.NotAllowed();
             }
-            var ids = form.Clients?.ToHashSet();
-            var on = clients.All().Where(c => c.Approved is not null && DeviceGroups.Sees(context, c)
-                && (ids is not null ? ids.Contains(c.Id) : string.IsNullOrEmpty(form.Group) || groups.Holds(form.Group, c))).ToList();
+            var on = jobs.Targets(new Job { Groups = form.Groups, Clients = form.Clients }).Where(c => DeviceGroups.Sees(context, c)).ToList();
             List<Client> ask = !Access.Can(context, Permissions.Services) ? []
                 : [.. on.Where(c => commands.Listening(c.Id) && Version.TryParse(c.Version, out var v) && v >= ToolsApi.From && DeviceGroups.Refuse(context, Permissions.Services, [c]) is null).Take(Most)];
             using var enough = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
@@ -66,5 +64,5 @@ public static partial class ServicesApi
     }
 }
 
-/// <summary>The computers to list services of: these ones, or a group's and the groups inside it. Neither means every computer.</summary>
-public sealed record ServicesForm(string? Group = null, List<string>? Clients = null);
+/// <summary>The computers to list services of, as a job keeps them: the ones in these groups, and these computers. Neither means every computer.</summary>
+public sealed record ServicesForm(List<string>? Groups = null, List<string>? Clients = null);

@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.581', [
+    'A job can run on any mix of groups and computers. Add computers or groups, in New job, lists both with a find box and stays open, so you can click one, two or ten.',
+    'Each one you add is a line you can remove. A computer that is in twice, by itself and in its group, runs the job once.',
+    'A new job starts with no computers. All computers is something you add, so a job never runs everywhere because a box was left as it was.',
+    'Install software and Run scripts choose computers the same way. Jobs you already have keep their computers. There is no new client in this version.',
+  ]],
   ['1.1.580', [
     'Until Microsoft cloud is connected, Entra ID, Exchange, Microsoft 365 and Azure show their banner with the Connect card under it. The empty lists behind the card are gone.',
     'After you sign in, the lights run in the same place while it sets up, and then the lists come in.',
@@ -1895,6 +1901,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.581': ['2026-12-26', 'feature', 'Jobs on any mix of groups and computers', 'jobplaces.jpg'],
   '1.1.580': ['2026-12-26', 'update', 'Microsoft cloud before it is connected', 'cloudbanner.jpg'],
   '1.1.579': ['2026-12-26', 'update', 'A larger ring in the client window', 'clientring.jpg'],
   '1.1.578': ['2026-12-26', 'fix', 'Change group closes and moves', 'changegroup.jpg'],

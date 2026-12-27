@@ -174,7 +174,7 @@
       draw();
       tops.forEach(([key, top]) => { const el = root.querySelector(`[data-so-list="${CSS.escape(key)}"]`); if (el) el.scrollTop = top; });
     };
-    return { html, keep };
+    return { html, keep, again: lists };
   };
 
   R.scriptOpts = { start, title, missing, minutes, asks, on };

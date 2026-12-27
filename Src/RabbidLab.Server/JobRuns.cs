@@ -198,7 +198,7 @@ public sealed class JobHistory(DataFolder folder, TimeProvider clock)
 /// computer has run them, failed, or was off for as long as it had to take them. A scan or a wake-up runs on this server. A step that fails stops the run, and a computer
 /// a step failed on gets no more steps.</summary>
 public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scripts, DeviceApps apps, Workflows workflows, DeviceJobs devices, Clients clients, ClientCommands commands,
-    DeviceGroups groups, NetworkScan network, Waker waker, ActivityLog log, TimeProvider clock, ILogger<JobRunner> logger, SoftwareGroups swgroups, SetupStore setups, Images images, Installs installs, BootMedia media)
+    NetworkScan network, Waker waker, ActivityLog log, TimeProvider clock, ILogger<JobRunner> logger, SoftwareGroups swgroups, SetupStore setups, Images images, Installs installs, BootMedia media)
 {
     // A run's state, and each step's.
     public const string Waiting = "waiting";
@@ -351,8 +351,8 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         {
             run.State = Failed;
             run.Finished = Utc;
-            run.Problem = job.Clients is not null ? "None of its computers are in Devices any more."
-                : job.Group is null ? "No approved computers are in Devices." : $"No approved computers are in {groups.Find(job.Group)?.Name ?? "its group"}.";
+            run.Problem = Jobs.Everywhere(job) ? "No approved computers are in Devices."
+                : jobs.GroupsOf(job).Count > 0 ? $"No approved computers are in {jobs.Where(job)}." : "None of its computers are in Devices any more.";
         }
         history.Add(run);
         if (ByPerson(by) && !job.Id.StartsWith(Workflows.RunPrefix)) // a workflow's own log line says it

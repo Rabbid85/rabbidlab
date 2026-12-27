@@ -163,7 +163,7 @@ public sealed class ImagingTests : IDisposable
         var (_, pc) = await Computer("SHOP-PC");
         var r = await admin.PostAsJsonAsync("/api/jobs", new
         {
-            name = "Lock it down", steps = new object[] { new { kind = "bitlocker" }, new { kind = "power", pick = "nonsense" }, new { kind = "apps" } }, when = "now",
+            name = "Lock it down", steps = new object[] { new { kind = "bitlocker" }, new { kind = "power", pick = "nonsense" }, new { kind = "apps" } }, all = true, when = "now",
         });
         Assert.True(r.IsSuccessStatusCode, await r.Content.ReadAsStringAsync());
         var texts = Texts(Assert.Single(await Take(pc)));

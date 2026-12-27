@@ -93,7 +93,8 @@ public static class JobsApi
             {
                 return Forbidden(Above(old));
             }
-            var asked = new Job { Id = form.Id ?? "", Steps = form.Steps ?? [], Group = string.IsNullOrEmpty(form.Group) ? null : form.Group, Clients = form.Clients };
+            var asked = new Job { Id = form.Id ?? "", Steps = form.Steps ?? [] };
+            (asked.Groups, asked.Clients) = jobs.RunsOn(form);
             if (WhyNot(context, jobs, asked) is { } why)
             {
                 return Forbidden(why);
@@ -113,9 +114,9 @@ public static class JobsApi
             if (job.On && (job.When == JobSchedule.Now || form.Run))
             {
                 var (run, notRun) = runner.RunNow(job, ActivityLog.Who(context));
-                return Results.Ok(new { id = job.Id, run = run?.Id, problem = notRun });
+                return Results.Ok(new { id = job.Id, where = jobs.Where(job), run = run?.Id, problem = notRun });
             }
-            return Results.Ok(new { id = job.Id });
+            return Results.Ok(new { id = job.Id, where = jobs.Where(job) });
         });
 
         app.MapPost("/api/jobs/{id}/run", (string id, JobRunForm? form, HttpContext context, Jobs jobs, JobRunner runner, Confirmations confirm) =>
@@ -219,9 +220,10 @@ public static class JobsApi
             about = job.About,
             on = job.On,
             steps = job.Steps.Select(s => new { kind = s.Kind, pick = s.Pick, scan = s.Scan, set = s.Set, title = jobs.Title(s) }),
-            group = job.Group,
-            clients = job.Clients,
-            groupName = jobs.Where(job),
+            all = Jobs.Everywhere(job),
+            groups = jobs.GroupsOf(job).Select(g => g.Id),
+            clients = job.Clients ?? [],
+            where = jobs.Where(job),
             erases = jobs.Erases(job),
             computers = Jobs.UsesComputers(job) ? jobs.Targets(job).Count : (int?) null,
             when = job.When,
@@ -338,7 +340,8 @@ public static class JobsApi
             return null;
         }
         // A workflow that runs this job runs its steps on the workflow's computers.
-        var all = context.RequestServices.GetRequiredService<DeviceGroups>().All().Select(g => g.Id).ToList();
+        var groups = context.RequestServices.GetRequiredService<DeviceGroups>();
+        var all = groups.All().Select(g => g.Id).ToList();
         if (job.Id.Length > 0 && context.RequestServices.GetRequiredService<Workflows>().Including(job.Id).FirstOrDefault(w => !(w.Groups ?? all).Where(all.Contains).All(reached.Contains)) is { } above)
         {
             return $"The workflow {above.Name} runs this job in groups where your roles cannot run these steps.";
@@ -347,15 +350,12 @@ public static class JobsApi
         {
             return null;
         }
-        if (job.Clients is not null)
+        if (Jobs.Everywhere(job))
         {
-            return "Your roles cannot run these steps on every computer you selected.";
+            return "Your roles cannot run these steps on every computer. Add the groups where they can instead.";
         }
-        if (job.Group is null)
-        {
-            return "Your roles cannot run these steps on every group of computers. Select a group where they can.";
-        }
-        return "Your roles cannot run these steps on every computer in this group, or a group inside it.";
+        return jobs.GroupsOf(job).FirstOrDefault(g => !groups.With(g.Id).All(reached.Contains)) is { } over
+            ? $"Your roles cannot run these steps on every computer in {over.Name}, or a group inside it." : "Your roles cannot run these steps on every computer you added.";
     }
 
     /// <summary>Whether someone may change, run or turn on a job: they could have made it as it is.</summary>

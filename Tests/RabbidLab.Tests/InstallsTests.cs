@@ -269,7 +269,7 @@ public sealed class InstallsTests : IDisposable
             name = "Reimage the front office", steps = new[] { Reimage(setup, "skip"), new { kind = "message", pick = "After it" } }, clients = new[] { one, two, server }, when = "now", retry = 3,
         }));
         var listed = (await admin.GetFromJsonAsync<JsonElement>("/api/jobs")).GetProperty("jobs")[0];
-        Assert.Equal((0, "PC-0001, PC-0002, FS01", 2), (listed.GetProperty("retry").GetInt32(), string.Join(", ", listed.GetProperty("groupName").GetString()!.Split(", ").OrderBy(x => x == "FS01" ? 1 : 0)), listed.GetProperty("erases").GetInt32()));
+        Assert.Equal((0, "PC-0001, PC-0002, FS01", 2), (listed.GetProperty("retry").GetInt32(), string.Join(", ", listed.GetProperty("where").GetString()!.Replace(" and ", ", ").Split(", ").OrderBy(x => x == "FS01" ? 1 : 0)), listed.GetProperty("erases").GetInt32()));
 
         var a = await Taken(first);
         var b = await Taken(second);
@@ -342,7 +342,7 @@ public sealed class InstallsTests : IDisposable
         var setup = await Setup(admin);
         var (one, _) = await Computer("PC-0001");
         Task<HttpResponseMessage> Save(object steps, object? more = null, string when = "day") =>
-            admin.PostAsJsonAsync("/api/jobs", new { name = "Reimage", steps, clients = more, when, at = "02:00" });
+            admin.PostAsJsonAsync("/api/jobs", new { name = "Reimage", steps, all = more is null, clients = more, when, at = "02:00" });
         Assert.Contains("cannot run on every computer", await Error(await Save(new[] { Reimage(setup) })));
         Assert.Contains("one Reimage step", await Error(await Save(new[] { Reimage(setup), Reimage(setup) }, new[] { one })));
         Assert.Contains("no image", await Error(await Save(new[] { Reimage(await Setup(admin, "Bare", null)) }, new[] { one })));
@@ -377,7 +377,7 @@ public sealed class InstallsTests : IDisposable
         var admin = await Admin();
         var setup = await Setup(admin);
         var (one, pc) = await Computer("PC-0001");
-        var plain = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Get it ready", steps = new object[] { new { kind = "message", pick = "First" }, new { kind = "restart", pick = "always" }, new { kind = "message", pick = "Second" } }, group = "", when = "day", at = "02:00" }));
+        var plain = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Get it ready", steps = new object[] { new { kind = "message", pick = "First" }, new { kind = "restart", pick = "always" }, new { kind = "message", pick = "Second" } }, all = true, when = "day", at = "02:00" }));
         var erase = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Start over", steps = new[] { Reimage(setup) }, clients = new[] { one }, when = "day", at = "03:00" }));
         Task<HttpResponseMessage> Flow(string name, string job, string when, string? @if = null, string? id = null) => admin.PostAsJsonAsync("/api/devices/workflows",
             new { id, name, on = true, when, days = new[] { 0 }, time = "02:00", @if, ifText = "PC-*", publish = true, steps = new[] { new { kind = "job", job } } });
@@ -404,10 +404,10 @@ public sealed class InstallsTests : IDisposable
 
         // Neither can go round in a circle.
         var simple = await Saved(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Simple", on = true, when = "approved", publish = true, steps = new[] { new { kind = "restart" } } }));
-        var circle = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Runs a workflow", steps = new[] { new { kind = "workflow", pick = simple } }, group = "", when = "day", at = "02:00" }));
+        var circle = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Runs a workflow", steps = new[] { new { kind = "workflow", pick = simple } }, all = true, when = "day", at = "02:00" }));
         Assert.Contains("runs a workflow", await Error(await Flow("Circle", circle, "approved")));
         Assert.Contains("runs this workflow", await Error(await Flow("Simple", plain, "approved", id: simple)));
-        Assert.Contains("runs a job", await Error(await admin.PostAsJsonAsync("/api/jobs", new { name = "Other way", steps = new[] { new { kind = "workflow", pick = flow } }, group = "", when = "day", at = "02:00" })));
+        Assert.Contains("runs a job", await Error(await admin.PostAsJsonAsync("/api/jobs", new { name = "Other way", steps = new[] { new { kind = "workflow", pick = flow } }, all = true, when = "day", at = "02:00" })));
     }
 
     [Fact]

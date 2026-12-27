@@ -170,7 +170,7 @@ public sealed class ScriptOptionsTests : IDisposable
             await Task.Delay(10);
         }
 
-        var list = await Json(await admin.PostAsJsonAsync("/api/devices/services", new { group = DeviceGroups.Workstations }));
+        var list = await Json(await admin.PostAsJsonAsync("/api/devices/services", new { groups = new[] { DeviceGroups.Workstations } }));
         await answers;
         Assert.Equal((2, 3), (list.GetProperty("heard").GetInt32(), list.GetProperty("of").GetInt32()));
         var spooler = Assert.Single(list.GetProperty("services").EnumerateArray());
@@ -190,7 +190,7 @@ public sealed class ScriptOptionsTests : IDisposable
         var admin = await Admin();
         var (_, pc) = await Computer("SHOP-PC");
         object[] steps = [new { kind = "script", pick = "builtin-restart-service", set = Set(("action", ["Restart"]), ("services", ["BITS"])) }, new { kind = "script", pick = "builtin-uptime" }];
-        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Fix it", steps, group = DeviceGroups.Workstations, when = "now", run = true, fails }));
+        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Fix it", steps, groups = new[] { DeviceGroups.Workstations }, when = "now", run = true, fails }));
 
         var taken = await Take(pc);
         var sent = taken.GetProperty("steps").EnumerateArray().ToList();

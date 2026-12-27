@@ -177,7 +177,7 @@
     const keep = st.when === 'keep';
     const name = $('nj-name').value.trim();
     const form = {
-      id: old?.id || null, name, about: old?.about || '', on: st.on, steps: [{ kind: 'scan', pick: null, scan: scanOf() }], group: null,
+      id: old?.id || null, name, about: old?.about || '', on: st.on, steps: [{ kind: 'scan', pick: null, scan: scanOf() }],
       when: keep ? old.when : st.when, at: keep ? old.at : SIX.at, date: old?.date || null, day: keep ? old.day : SIX.day, monthDay: keep ? old.monthDay : SIX.monthDay,
       ends: old?.ends || 'never', until: old?.until || null, times: old?.times || 10, busy: old?.busy || 'skip', retry: old?.retry ?? 0, offline: old?.offline || 'wait',
       alert: old?.alert ?? true, run,
