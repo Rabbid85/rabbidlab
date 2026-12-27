@@ -28,7 +28,7 @@ internal sealed class GroupPolicyReport
 [DataContract]
 internal sealed class GpSideReport
 {
-    /// <summary>CONTOSO\FRONT-DESK$ for the computer, CONTOSO\jlopez for a user.</summary>
+    /// <summary>AMW\GARAGE-PC$ for the computer, AMW\mwiles for a user.</summary>
     [DataMember(Name = "who")] public string Who { get; set; } = "";
 
     /// <summary>Where it is in the domain: amw.com/AMW/Computers.</summary>
