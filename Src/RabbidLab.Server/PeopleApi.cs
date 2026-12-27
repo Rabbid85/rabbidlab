@@ -1,3 +1,5 @@
+using RabbidLab.Shared;
+
 namespace RabbidLab.Server;
 
 /// <summary>What to run on whom. Flow or Job: which. When: now, or a time on this server's clock. Days: a later day for a part, by its place.</summary>
@@ -81,11 +83,15 @@ public static class PeopleApi
                         signedIn = plans.SignedIn(u.Username).Where(c => DeviceGroups.Sees(context, c)).Select(c => c.Computer),
                     });
                 }
-                var (moveTo, archiveTo) = plans.Used();
+                // What a job leaves open: the share in Settings, and for an offboarding its OU too, or else the ones used last.
+                var set = tools.State();
+                var (lastOu, lastShare) = plans.Used();
+                var leaving = plan?.Leaving ?? what!.When == PersonJobs.Last;
+                var (moveTo, archiveTo) = ((leaving ? Words.Blank(set?.LeaverOu) : null) ?? lastOu, Words.Blank(set?.ArchiveShare) ?? lastShare);
                 return Results.Ok(new
                 {
                     people, fields = what?.Fields ?? [], stages = what?.Stages().Select(s => new { name = s.Name, days = s.Days, steps = s.Steps.Select(x => new { kind = x.Kind, values = x.Values }) }), plan = plan is null ? null : plans.View(plan, MayChange(context, plan)),
-                    exchange = kinds.Contains("hide") && await directory.HasExchange(stop), mail = channels.CanEmail, moveTo, archiveTo, now = plans.LocalNow, zone = plans.ZoneName, startedBy = ActivityLog.Who(context),
+                    exchange = kinds.Contains("hide") && await directory.HasExchange(stop), mail = channels.CanEmail, moveTo, archiveTo, joins = (set?.NewUserGroups ?? []).Select(g => g.Name), now = plans.LocalNow, zone = plans.ZoneName, startedBy = ActivityLog.Who(context),
                 });
             }, change: false));
 

@@ -470,12 +470,14 @@ public sealed class PersonPlans(PersonJobs store, TimeProvider clock, Roles role
                 var (first, last) = name.Split(' ', 2) is [var a, var b] ? (a, b) : (name, "");
                 var template = V("template") is { Length: > 0 } t ? await Person(t) : null;
                 var ou = V("ou") is { Length: > 0 } o ? o : template is null ? null : Ldap.Parent(template.Dn);
+                // The template's groups, and the ones every new user joins.
+                var join = (template?.Groups ?? []).Concat(tools.State()?.NewUserGroups ?? []).Select(g => g.Dn).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 AdUser made = null!;
                 string? warning = null;
                 await Changed("ad.create", $"Created the AD user {logon}", async () =>
                 {
                     (made, warning) = await tools.Create(new NewAdUser(first, last, name, logon, ou, null, true, true, false, null, null, template?.Title,
-                        template?.Groups.Select(g => g.Dn).ToList()), Passwords.Make(), stop);
+                        join), Passwords.Make(), stop);
                 });
                 (plan.User, plan.Name, plan.Dn, plan.Sid, stage.Created) = (made.Username, made.Name ?? made.Username, made.Dn, made.More?.Sid, true);
                 (run.Values["Logon name"], run.Values["Name"]) = (plan.User, plan.Name);

@@ -363,6 +363,48 @@ public sealed class PeopleTests : IDisposable
         Assert.Equal([("Close the account", 0), ("Remove access", 7), ("Delete the account", 90)], Stages(look).Select(s => (Text(s, "name"), s.GetProperty("days").GetInt32())));
     }
 
+    [Fact]
+    public async Task What_a_job_leaves_open_comes_from_the_Active_Directory_settings()
+    {
+        await Connect();
+        var admin = await SignedIn();
+        async Task Set(object body) => Assert.True((await admin.PostAsJsonAsync("/api/ad/settings", body)).IsSuccessStatusCode);
+        async Task<(string?, string?)> Start(object of)
+        {
+            var look = await Body(await admin.PostAsJsonAsync("/api/people/look", of));
+            return (look.GetProperty("moveTo").GetString(), look.GetProperty("archiveTo").GetString());
+        }
+        var offboard = new { flow = "offboard", users = new[] { "jreyes" } };
+        var plain = await Job(admin, "Move them", [], Step("move"));
+
+        Assert.Equal((null, null), await Start(offboard));
+        await Set(new { leaverOu = $"OU=People,{Lab}" });
+        await Set(new { archiveShare = @"\\FS01\Archive$\" });
+        Assert.Equal(($"OU=People,{Lab}", @"\\FS01\Archive$"), await Start(offboard));
+        // A move that is not an offboarding does not start from the OU for offboarded users.
+        Assert.Equal((null, @"\\FS01\Archive$"), await Start(new { job = plain, users = new[] { "jreyes" } }));
+
+        await Set(new { leaverOu = "" });
+        await Set(new { archiveShare = "" });
+        Assert.Equal((null, null), await Start(offboard));
+    }
+
+    [Fact]
+    public async Task Every_user_a_job_creates_joins_the_groups_in_the_settings()
+    {
+        await Connect();
+        var admin = await SignedIn();
+        Assert.True((await admin.PostAsJsonAsync("/api/ad/settings", new { newUserGroups = new[] { Staff } })).IsSuccessStatusCode);
+        var job = await Job(admin, "New user", FirstAndLast, Create);
+
+        var look = await Body(await admin.PostAsJsonAsync("/api/people/look", new { job }));
+        Assert.Equal("Lab Staff", look.GetProperty("joins")[0].GetString());
+        var plan = (await Ran(admin, new { job, values = new Dictionary<string, string> { ["First name"] = "Maya", ["Last name"] = "Chen" } }))[0];
+
+        Assert.Equal("done", Text(Stages(plan)[0], "state"));
+        Assert.Contains(User("maya.chen")!.Dn, Row(Staff).Values["member"]);
+    }
+
     // --- Jobs and workflows someone makes ---
 
     private static readonly object[] FirstAndLast = [new { label = "First name", kind = "text", required = true }, new { label = "Last name", kind = "text", required = true }];

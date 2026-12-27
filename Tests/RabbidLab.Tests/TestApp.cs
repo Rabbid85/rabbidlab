@@ -678,6 +678,12 @@ public sealed class FakeDirectoryTools : IDirectoryTools
 
     public Task SetNewPlace(string kind, string dn, CancellationToken stop) => Task.CompletedTask;
 
+    public Task SetNewUserGroups(IReadOnlyList<string> groups, CancellationToken stop) => Task.CompletedTask;
+
+    public void SetArchiveShare(string share)
+    {
+    }
+
     public Task<List<AdOu>> Places(CancellationToken stop) => Task.FromResult<List<AdOu>>([new("CN=Users,DC=amw,DC=com", "Users", "Users")]);
 
     public Task<(List<AdUser> Users, bool More)> Users(CancellationToken stop) => Task.FromResult((Ready(), false));

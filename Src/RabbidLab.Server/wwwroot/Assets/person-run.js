@@ -176,6 +176,7 @@
     if (s.kind === 'props' && empty(['title', 'department', 'company', 'office'])) return ['Nothing is filled in.', false];
     if (s.kind === 'manager' && s.values.manager && empty(['manager'])) return ['Nobody is selected.', false];
     if (s.kind === 'email' && !W.look.mail) return ['No email notification is set up in Settings.', false];
+    if (s.kind === 'create' && W.look.joins?.length) return [`Also added to ${listed(W.look.joins)}, as set in Settings.`, true];
     if (!people.length) return ['', true];
     const u = person();
     const flat = (k) => people.flatMap((x) => x[k] || []);
@@ -204,6 +205,8 @@
   const groupsOf = () => { const seen = new Map(); W.look.people.forEach((u) => (u.groups || []).forEach((g) => seen.set(lower(g.dn), g))); return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name)); };
   const ticked = (s, at, words) => (s.kind === 'create' ? true : W.off.has(at) ? !W.off.get(at) : W.edit ? !s.off : about(s, words)[1]);
   const opt = (v, label, now) => `<option value="${esc(v)}"${lower(v) === lower(now) ? ' selected' : ''}>${esc(label)}</option>`;
+  // A list of OUs, with the window that shows them as a tree.
+  const browse = (id, lead, attr, options, off = false) => `<span class="ou-row"><select id="${id}" data-ou-lead="${esc(lead)}" ${attr}>${options}</select><button type="button" data-browse-ou="${id}"${off ? ' disabled' : ''}>${svg('folder')}Browse…</button></span>`;
   const userOptions = (now) => all.users.filter((u) => u.enabled && !W.users.some((x) => lower(x) === lower(u.username))).map((u) => opt(u.dn, u.name || u.username, now)).join('');
 
   const stepRow = (s, si, i, words) => {
@@ -227,7 +230,7 @@
     if (s.kind === 'note') { name = 'Add a note'; right = `<input ${attr} value="${esc(W.set.has(at) ? v : J().fill(v, words))}" maxlength="512" placeholder="Note" autocomplete="off" aria-label="Note">`; }
     if (s.kind === 'move') {
       name = 'Move to';
-      right = `<select ${attr} aria-label="Move to">${opt('', 'Select an OU', v)}${v.startsWith('{') ? opt(v, J().fill(v, words), v) : ''}${all.places.map((p) => opt(p.dn, p.path || p.name, v)).join('')}</select>`;
+      right = browse(`prun-ou-${si}-${i}`, 'Select the OU to move the user to.', `${attr} aria-label="Move to"`, `${opt('', 'Select an OU', v)}${v.startsWith('{') ? opt(v, J().fill(v, words), v) : ''}${all.places.map((p) => opt(p.dn, p.path || p.name, v)).join('')}`, !on || ran);
     }
     if (s.kind === 'archive') { name = 'Move the home folder to'; right = `<input ${attr} value="${esc(v)}" maxlength="200" placeholder="\\\\FS01\\Archive$" autocomplete="off" spellcheck="false" aria-label="Archive share">`; }
     if (s.kind === 'ungroup' && groupsOf().length) {
@@ -252,7 +255,7 @@
     const v = W.values[f.label] || '';
     const attr = `data-prun-ask="${esc(f.label)}" aria-label="${esc(f.label)}"`;
     const control = f.kind === 'choice' ? `<select ${attr}><option value=""></option>${f.choices.map((c) => opt(c, c, v)).join('')}</select>`
-      : f.kind === 'ou' ? `<select ${attr}><option value=""></option>${all.places.map((p) => opt(p.dn, p.path || p.name, v)).join('')}</select>`
+      : f.kind === 'ou' ? browse(`prun-ask-${W.look.fields.indexOf(f)}`, `${f.label}.`, attr, `<option value=""></option>${all.places.map((p) => opt(p.dn, p.path || p.name, v)).join('')}`)
         : f.kind === 'user' ? (v ? `<span class="prun-chips">${chip(v, nameOf(v), `data-prun-unask="${esc(f.label)}"`)}</span>` : R.findadd.box(`data-prun-user-of="${esc(f.label)}"`, 'Find a user by name'))
           : `<input ${attr} type="${f.kind === 'date' ? 'date' : 'text'}" value="${esc(v)}" maxlength="400" autocomplete="off">`;
     return row(f.required ? f.label : `${f.label} (optional)`, control);

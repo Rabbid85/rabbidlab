@@ -72,7 +72,10 @@ button.pj-tok:hover { background: color-mix(in srgb, var(--accent) 34%, transpar
 .prun-stage > header small { color: var(--muted); font-size: 12.5px; }
 .prun-stage > ul { display: grid; margin: 6px 0 0; padding: 0; list-style: none; }
 .prun-step { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 0 12px; min-height: 36px; }
-.prun-step:has(> :is(select, input)) { grid-template-columns: minmax(0, 1fr) 320px; }
+.prun-step:has(> :is(select, input, .ou-row)) { grid-template-columns: minmax(0, 1fr) 320px; }
+.prun-body .ou-row button { height: 32px; padding: 0 12px; border-radius: 6px; font-size: 13px; }
+.jb-edit .jb-sb .ou-row button { height: 34px; padding: 0 12px; font-size: 13px; }
+.jb-edit .jb-sb:has(> .ou-row) { grid-template-columns: minmax(0, 1fr) minmax(180px, 420px); }
 .prun-step > label { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 10px; padding: 4px 0; cursor: pointer; }
 .prun-step input[type="checkbox"], .prun-groups input { margin: 0; accent-color: var(--accent); }
 .prun-step b { color: var(--title); font-size: 13px; font-weight: 500; }
@@ -92,7 +95,7 @@ button.pj-tok:hover { background: color-mix(in srgb, var(--accent) 34%, transpar
 .wp-job.wp-day { grid-template-columns: 16px 30px minmax(0, 1fr) 160px auto auto 28px; }
 
 @media (max-width: 720px) {
-  .prun-row, .prun-when, .prun-stage > header, .prun-step:has(> :is(select, input)), .prun-groups { grid-template-columns: minmax(0, 1fr); }
+  .prun-row, .prun-when, .prun-stage > header, .prun-step:has(> :is(select, input, .ou-row)), .prun-groups { grid-template-columns: minmax(0, 1fr); }
   .prun-zone { margin-left: 0; }
   .pj-ask { grid-template-columns: minmax(0, 1fr) 110px; }
 }

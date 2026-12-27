@@ -563,6 +563,32 @@ public sealed class DirectoryToolsTests : IDisposable
     }
 
     [Fact]
+    public async Task Groups_for_new_users_the_OU_for_offboarded_users_and_the_archive_share_are_checked_kept_and_cleared()
+    {
+        await Connect();
+        var none = CancellationToken.None;
+        var staff = $"CN=Lab Staff,{Lab}";
+
+        await tools.SetNewUserGroups([staff, staff.ToUpperInvariant()], none);
+        await tools.SetNewPlace("leavers", $"OU=People,{Lab}", none);
+        tools.SetArchiveShare(@"\\FS01\Archive$\");
+        var s = tools.State()!;
+        Assert.Equal([new AdGroupRef(staff, "Lab Staff")], s.NewUserGroups!);
+        Assert.Equal(($"OU=People,{Lab}", @"\\FS01\Archive$", Lab), (s.LeaverOu, s.ArchiveShare, s.NewUsers));
+
+        Assert.Contains("no longer exists", (await Refused(() => tools.SetNewUserGroups([staff, $"CN=Gone,{Lab}"], none))).Message);
+        Assert.Contains("only move users within Lab", (await Refused(() => tools.SetNewPlace("leavers", Other, none))).Message);
+        Assert.Contains("is not a share", Assert.Throws<ToolProblem>(() => tools.SetArchiveShare("Archive")).Message);
+        Assert.Contains("is not a share", Assert.Throws<ToolProblem>(() => tools.SetArchiveShare(@"\\FS01")).Message);
+
+        await tools.SetNewUserGroups([], none);
+        await tools.SetNewPlace("leavers", "", none);
+        tools.SetArchiveShare("");
+        s = tools.State()!;
+        Assert.Equal((0, "", ""), (s.NewUserGroups!.Count, s.LeaverOu, s.ArchiveShare));
+    }
+
+    [Fact]
     public async Task Lists_say_when_Active_Directory_had_more_than_it_sent()
     {
         await Connect("DC=amw,DC=com");

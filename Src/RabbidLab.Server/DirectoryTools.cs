@@ -26,6 +26,13 @@ public sealed class DirectoryToolsFile
     /// <summary>Where new computer accounts go; the domain's Computers container when not set.</summary>
     public string? NewComputers { get; set; }
 
+    /// <summary>The groups every new user is added to.</summary>
+    public List<string>? NewUserGroups { get; set; }
+
+    /// <summary>Where an offboarding moves the account, and the share it moves the home folder to, when its job leaves them open.</summary>
+    public string? LeaverOu { get; set; }
+    public string? ArchiveShare { get; set; }
+
     /// <summary>Whether Rabbid Lab made the account (and gave it its rights), rather than being given one.</summary>
     public bool Made { get; set; }
     public string? By { get; set; }
@@ -64,7 +71,8 @@ public sealed class DirectoryReadOnlyFile
 /// <summary>State of the directory tools for the page. Kind: delegated, admin, or existing (from before there were two kinds). Problem: why its sign-in fails (rejected, locked, disabled) or null. ReadOnly is on while it fails.</summary>
 public sealed record DirectoryToolsState(string Domain, string Account, string Scope, string ScopeName, string NewUsers, string NewUsersName, bool Made, string? By, DateTime? At,
     string NewGroups = "", string NewGroupsName = "", string NewComputers = "", string NewComputersName = "", bool ReadOnly = false,
-    string Kind = "delegated", bool Rotates = false, DateTime? PasswordSet = null, DateTime? PasswordNext = null, string? Problem = null, string? ProblemText = null, DateTime? Tested = null);
+    string Kind = "delegated", bool Rotates = false, DateTime? PasswordSet = null, DateTime? PasswordNext = null, string? Problem = null, string? ProblemText = null, DateTime? Tested = null,
+    IReadOnlyList<AdGroupRef>? NewUserGroups = null, string LeaverOu = "", string LeaverOuName = "", string ArchiveShare = "");
 
 /// <summary>An OU or container. Fixed says why nothing new can go in it (Builtin, Domain Controllers), or is null.</summary>
 public sealed record AdOu(string Dn, string Name, string Path, string? Fixed = null);
@@ -144,8 +152,14 @@ public interface IDirectoryTools
 
     Task SetNewUsers(string dn, CancellationToken stop);
 
-    /// <summary>Default OU for New user (users), New group (groups) or New computer (computers).</summary>
+    /// <summary>Default OU for New user (users), New group (groups), New computer (computers) or offboarded users (leavers, which can be empty).</summary>
     Task SetNewPlace(string kind, string dn, CancellationToken stop);
+
+    /// <summary>The groups every new user is added to.</summary>
+    Task SetNewUserGroups(IReadOnlyList<string> groups, CancellationToken stop);
+
+    /// <summary>The share an offboarding moves home folders to, or empty.</summary>
+    void SetArchiveShare(string share);
 
     Task<List<AdOu>> Places(CancellationToken stop);
 
@@ -306,7 +320,8 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
         return new DirectoryToolsState(f.Domain!, f.Account!, f.Scope!, ScopeName(f.Scope!, baseDn, f.Domain!), newUsers, ScopeName(newUsers, baseDn, f.Domain!), f.Made, f.By, f.At,
             newGroups, ScopeName(newGroups, baseDn, f.Domain!), newComputers, ScopeName(newComputers, baseDn, f.Domain!), f.ReadOnly || bad is not null,
             f.Kind ?? (f.Made ? "delegated" : "existing"), f.Rotates, f.PasswordSet, f.Rotates ? (f.PasswordSet ?? f.At) + PasswordLife : null, bad?.State, bad?.Text,
-            f.ReadOnly ? null : health?.At);
+            f.ReadOnly ? null : health?.At, [.. (f.NewUserGroups ?? []).Select(g => new AdGroupRef(g, Ldap.Name(g)))],
+            f.LeaverOu ?? "", f.LeaverOu is null ? "" : ScopeName(f.LeaverOu, baseDn, f.Domain!), f.ArchiveShare ?? "");
     }
 
     /// <summary>The domain this computer is in (tests give one).</summary>
@@ -447,16 +462,57 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
 
     public Task SetNewUsers(string dn, CancellationToken stop) => SetNewPlace("users", dn, stop);
 
-    /// <summary>Where New user, New group or New computer puts things unless another OU is picked.</summary>
+    /// <summary>Where New user, New group or New computer puts things, and an offboarding moves users, unless another OU is picked.</summary>
     public async Task SetNewPlace(string kind, string dn, CancellationToken stop)
     {
-        using var ldap = await Open(stop);
         var f = Ready();
+        if (kind == "leavers" && Words.Blank(dn) is null)
+        {
+            Keep(f, x => x.LeaverOu = null);
+            return;
+        }
+        using var ldap = await Open(stop);
         var place = await Into(ldap, dn, kind == "groups" ? NewGroupsOf(f) : kind == "computers" ? NewComputersOf(f) : NewUsersOf(f), stop);
         if (!Ldap.Under(place, f.Scope!))
         {
-            throw new ToolProblem($"The service account can only create {(kind == "groups" ? "groups" : kind == "computers" ? "computers" : "users")} in {ScopeName(f.Scope!, ldap.BaseDn, f.Domain!)}.");
+            var scope = ScopeName(f.Scope!, ldap.BaseDn, f.Domain!);
+            throw new ToolProblem(kind == "leavers" ? $"The service account can only move users within {scope}." : $"The service account can only create {(kind == "groups" ? "groups" : kind == "computers" ? "computers" : "users")} in {scope}.");
         }
+        Keep(f, x =>
+        {
+            x.NewUsers = kind is "users" ? place : x.NewUsers;
+            x.NewGroups = kind is "groups" ? place : x.NewGroups;
+            x.NewComputers = kind is "computers" ? place : x.NewComputers;
+            x.LeaverOu = kind is "leavers" ? place : x.LeaverOu;
+        });
+    }
+
+    public async Task SetNewUserGroups(IReadOnlyList<string> groups, CancellationToken stop)
+    {
+        using var ldap = await Open(stop);
+        var f = Ready();
+        var kept = new List<string>();
+        foreach (var g in Listed(groups))
+        {
+            // One that was deleted or can't be changed is refused only when it is added, so the others can still be removed.
+            kept.Add((f.NewUserGroups ?? []).Contains(g, StringComparer.OrdinalIgnoreCase) ? g : (await ChangeableGroup(ldap, f, g, stop)).Dn);
+        }
+        Keep(f, x => x.NewUserGroups = kept.Count > 0 ? kept : null);
+    }
+
+    public void SetArchiveShare(string share)
+    {
+        var path = Words.Blank(share)?.TrimEnd('\\');
+        if (path is not null)
+        {
+            HomeFolders.Check(path, share: true);
+        }
+        Keep(Ready(), x => x.ArchiveShare = path);
+    }
+
+    /// <summary>Saves a default, unless the account it was checked against was changed in between.</summary>
+    private void Keep(DirectoryToolsFile f, Action<DirectoryToolsFile> change)
+    {
         lock (gate)
         {
             // Read again under the lock: a disconnect or new setup since then must not be undone by this save.
@@ -465,12 +521,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
             {
                 throw new ToolProblem("The service account was changed while saving. Try again.", StatusCodes.Status409Conflict);
             }
-            Save(now.With(x =>
-            {
-                x.NewUsers = kind is "users" ? place : now.NewUsers;
-                x.NewGroups = kind is "groups" ? place : now.NewGroups;
-                x.NewComputers = kind is "computers" ? place : now.NewComputers;
-            }), keepConnections: true);
+            Save(now.With(change), keepConnections: true);
         }
     }
 

@@ -2467,7 +2467,7 @@
     d.dataset.kind = kind;
     ['new-first', 'new-last', 'new-display', 'new-user', 'new-full', 'new-mail', 'new-job', 'new-about', 'new-group-find'].forEach((id) => { $(id).value = ''; });
     edited = {};
-    joining = [];
+    joining = kind === 'ad' ? [...(ad.state.newUserGroups || [])] : [];
     resetMode('new-pwmode', 'new-password');
     $('new-change').checked = true;
     $('new-never').checked = false;
@@ -2632,7 +2632,7 @@
   const isDomain = (dn) => /^DC=/i.test(dn);
   const pick = { select: null, sel: '', find: '', nodes: [], domain: '' };
   const PICK_LEADS = { 'dset-scope': 'The service account gets Full Control over users, groups and computers in this OU.', 'new-ou': 'Select the OU for the new user.', 'grp-ou': 'Select the OU for the new group.',
-    'adset-ou': 'Default OU for new users.', 'adset-gou': 'Default OU for new groups.', 'adset-cou': 'Default OU for new computers.', 'pcnew-ou': 'Select the OU for the new computer account.',
+    'adset-ou': 'Default OU for new users.', 'adset-gou': 'Default OU for new groups.', 'adset-cou': 'Default OU for new computers.', 'adset-lou': 'OU for offboarded users.', 'pcnew-ou': 'Select the OU for the new computer account.',
     'role-scope-add': 'An OU in the role scope. Child OUs are included.' };
   const ouNode = (dn) => pick.nodes.find((n) => !n.domain && same(n.dn, dn));
   const kidsOf = (dn) => pick.nodes.filter((n) => !n.domain && same(n.parent, dn));
@@ -2714,11 +2714,11 @@
     pick.select = select;
     pick.sel = select.value;
     pick.find = '';
-    pick.nodes = [...select.options].filter((o) => o.value).map((o) => ({ dn: o.value, path: o.textContent, name: dnName(o.value), parent: dnParent(o.value), domain: isDomain(o.value), fixed: o.dataset.fixed || '' }));
+    pick.nodes = [...select.options].filter((o) => o.value.includes('=')).map((o) => ({ dn: o.value, path: o.textContent, name: dnName(o.value), parent: dnParent(o.value), domain: isDomain(o.value), fixed: o.dataset.fixed || '' }));
     inPlace.clear(); // read afresh each time it opens
     const any = pick.nodes[0]?.dn || '';
     pick.domain = any.split(/(?<!\\),/).filter(isDomain).map((p) => p.slice(3)).join('.');
-    $('oupick-lead').textContent = PICK_LEADS[select.id] || '';
+    $('oupick-lead').textContent = PICK_LEADS[select.id] || select.dataset.ouLead || '';
     $('oupick-find').value = '';
     drawPick();
     $('oupick-dialog').showModal();
@@ -3257,8 +3257,8 @@
       $('as-fix-text').textContent = own ? `Enter the new password for ${s.account}. ${R.app()} tests it and stores it encrypted.` : `${B.how} Requires domain admin credentials, which are not saved.`;
       $('as-fix').textContent = own ? 'Update password' : B.fix;
     }
-    ['as-password-row', 'as-alert-row', 'as-ou-row', 'as-gou-row', 'as-cou-row'].forEach((id) => { $(id).hidden = !s; });
-    $('as-danger').classList.toggle('gone', !s);
+    ['as-password-row', 'as-alert-row'].forEach((id) => { $(id).hidden = !s; });
+    ['as-new', 'as-leave', 'as-danger'].forEach((id) => $(id).classList.toggle('gone', !s));
     if (!s) return;
     $('as-password-text').textContent = s.rotates ? `Changed by ${R.app()} every 30 days. Last changed ${R.when(s.passwordSet || s.at)}. Next change ${R.when(s.passwordNext)}.`
       : s.made ? 'A long random password. Set to never expire.' : `Managed by you. ${R.app()} stores the password encrypted and does not change it.`;
@@ -3267,15 +3267,28 @@
     $('adset-stop-title').textContent = 'Disconnect service account';
     $('adset-stop-text').textContent = `${s.account}: ${R.app()} deletes the stored password and stops using the account.${s.made ? ' The account and its permissions remain in AD until you delete them.' : ''}`;
     // Where new things go can't be read or saved while its sign-in fails.
-    const ous = ['adset-ou', 'adset-gou', 'adset-cou'];
-    ous.forEach((id) => { $(id).disabled = true; });
+    const ous = ['adset-ou', 'adset-gou', 'adset-cou', 'adset-lou'];
+    [...ous, 'adset-share'].forEach((id) => { $(id).disabled = true; });
+    $('adset-share').value = s.archiveShare || '';
+    ['as-new-problem', 'as-leave-problem'].forEach((id) => say(id, ''));
+    drawEveryNew(!B);
     if (B) return;
+    $('adset-share').disabled = false;
+    R.keep('/api/ad/groups', 60000).then((all) => { anyGroup = all; }).catch(() => {}); // for the find box
     await placesInto('adset-ou', s.newUsers, 'adset-problem');
+    $('adset-lou').innerHTML = `<option value="">Not set</option>${$('adset-ou').innerHTML}`;
+    $('adset-lou').value = s.leaverOu || '';
     $('adset-gou').innerHTML = $('adset-ou').innerHTML;
     $('adset-cou').innerHTML = $('adset-ou').innerHTML;
     $('adset-gou').value = s.newGroups || s.newUsers;
     $('adset-cou').value = s.newComputers || '';
     ous.forEach((id) => { $(id).disabled = false; });
+  };
+  // The groups every new user joins: a chip each, and the box that adds one.
+  let anyGroup = [];
+  const drawEveryNew = (on = true) => {
+    $('as-groups').innerHTML = (ad.state.newUserGroups || []).map((g) => `<span class="uchip pj-chip">${esc(g.name)}${on ? `<button type="button" class="icon" data-as-drop="${esc(g.dn)}" aria-label="Remove ${esc(g.name)}">${svg('x')}</button>` : ''}</span>`).join('')
+      + (on ? R.findadd.box('data-as-find', 'Find a group by name') : '');
   };
   // After the account changes hands or state: every Active Directory page reads again.
   const saChanged = (info) => {
@@ -3362,17 +3375,30 @@
     }
   });
   $('dset-dialog').addEventListener('close', () => { if (R.where()[0] === 'settings' && R.where()[1] === 'ad') drawAdSettings(true); });
-  // Each default OU saves as it changes: users, groups and computers.
-  [['adset-ou', 'newUsers'], ['adset-gou', 'newGroups'], ['adset-cou', 'newComputers']].forEach(([id, field]) => $(id).addEventListener('change', async () => {
+  // Each default saves as it changes.
+  const saveDefault = async (field, value) => {
+    const problem = ['leaverOu', 'archiveShare'].includes(field) ? 'as-leave-problem' : 'as-new-problem';
     say('as-done', '');
     try {
-      await R.send('/api/ad/settings', { [field]: $(id).value });
+      await R.send('/api/ad/settings', { [field]: value });
       ad = await R.adInfo();
-      say('adset-problem', '');
+      say(problem, '');
     } catch (err) {
-      say('adset-problem', err.message);
+      say(problem, err.message);
     }
-  }));
+  };
+  [['adset-ou', 'newUsers'], ['adset-gou', 'newGroups'], ['adset-cou', 'newComputers'], ['adset-lou', 'leaverOu'], ['adset-share', 'archiveShare']]
+    .forEach(([id, field]) => $(id).addEventListener('change', () => saveDefault(field, $(id).value)));
+  const everyNew = () => (ad.state.newUserGroups || []).map((g) => g.dn);
+  R.findadd.on($('as-groups'), '[data-as-find]', {
+    items: () => anyGroup.map((g) => ({ id: g.dn, icon: 'users', name: g.name, sub: g.description || g.where || '', off: everyNew().some((dn) => same(dn, g.dn)) ? 'Added' : '' })),
+    none: (q) => `No group matches “${q}”.`,
+    pick: (x) => saveDefault('newUserGroups', [...everyNew(), x.id]).then(() => { drawEveryNew(); $('as-groups').querySelector('[data-as-find]').focus(); }),
+  });
+  $('as-groups').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-as-drop]');
+    if (b) saveDefault('newUserGroups', everyNew().filter((dn) => dn !== b.dataset.asDrop)).then(() => drawEveryNew());
+  });
   document.addEventListener('rabbidlab:show', (e) => {
     if (e.detail[0] === 'settings' && e.detail[1] === 'ad' && can('ad.connect')) drawAdSettings(true);
   });

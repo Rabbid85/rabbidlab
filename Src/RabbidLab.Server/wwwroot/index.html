@@ -985,17 +985,28 @@
 
     <!-- Active Directory: the service account Rabbid Lab makes its changes as (users.js). -->
     <section class="sub" data-sub="ad" data-title="Active Directory" hidden>
-      <header class="sub-head"><h2>Active Directory</h2><p>The service account that <span data-app>Rabbid Lab</span> uses to make changes in Active Directory.</p></header>
+      <header class="sub-head"><h2>Active Directory</h2><p>The service account that <span data-app>Rabbid Lab</span> uses to make changes in Active Directory, and the defaults for new and offboarded users.</p></header>
       <section class="ds-sec" data-sec="account"><h3 class="ds-h">Service account</h3>
         <div class="ds-row"><div class="ds-l"><b><span id="as-account"><i class="sk sk-text"></i></span><span class="ubadge" id="as-state" hidden></span></b><span id="as-about"><i class="sk sk-text"></i></span></div><div class="ds-r"><button type="button" class="ds-btn" id="as-ro-off" hidden>Disable read-only</button><button type="button" class="ds-btn" id="as-setup" hidden>Set up</button><button type="button" class="ds-btn" id="as-test" hidden>Test</button><button type="button" class="ds-btn" id="as-change" hidden>Change…</button></div></div>
         <p class="hint problem" id="as-broken" role="alert" hidden></p>
         <div class="ds-row" id="as-fix-row" hidden><div class="ds-l"><b id="as-fix-title"></b><span id="as-fix-text"></span></div><div class="ds-r"><button type="button" class="ds-btn primary" id="as-fix"></button></div></div>
         <div class="ds-row" id="as-password-row" hidden><div class="ds-l"><b>Password</b><span id="as-password-text"></span></div><div class="ds-r"><span class="ds-v" id="as-password-value"></span><button type="button" class="ds-btn" id="as-rotate" hidden>Change now</button></div></div>
         <div class="ds-row" id="as-alert-row" hidden><div class="ds-l"><b>Alert when sign-in fails</b><span>The server tests the service account every 15 minutes. The alert Service account stopped working is sent when sign-in fails.</span></div><div class="ds-r"><a class="ds-btn" href="#alerts" data-can="sensors.alerts">Open Alerts</a></div></div>
-        <div class="ds-row" id="as-ou-row" hidden><div class="ds-l"><b>Default OU for new users</b><span>New user creates users in this OU. Changes are saved immediately.</span></div><div class="ds-r"><select id="adset-ou" aria-label="Default OU for new users"></select><button type="button" class="ds-btn" data-browse-ou="adset-ou"><svg><use href="#i-folder"/></svg>Browse…</button></div></div>
-        <div class="ds-row" id="as-gou-row" hidden><div class="ds-l"><b>Default OU for new groups</b><span>New group creates groups in this OU.</span></div><div class="ds-r"><select id="adset-gou" aria-label="Default OU for new groups"></select><button type="button" class="ds-btn" data-browse-ou="adset-gou"><svg><use href="#i-folder"/></svg>Browse…</button></div></div>
-        <div class="ds-row" id="as-cou-row" hidden><div class="ds-l"><b>Default OU for new computers</b><span>New computer creates pre-staged computer accounts in this OU.</span></div><div class="ds-r"><select id="adset-cou" aria-label="Default OU for new computers"></select><button type="button" class="ds-btn" data-browse-ou="adset-cou"><svg><use href="#i-folder"/></svg>Browse…</button></div></div>
         <p class="hint note" id="as-done" hidden></p>
+      </section>
+      <section class="ds-sec gone" data-sec="new" id="as-new"><h3 class="ds-h">New accounts</h3>
+        <div class="ds-row"><div class="ds-l"><b>Default OU for new users</b><span>New user creates users in this OU. Changes are saved immediately.</span></div><div class="ds-r"><select id="adset-ou" aria-label="Default OU for new users"></select><button type="button" class="ds-btn" data-browse-ou="adset-ou"><svg><use href="#i-folder"/></svg>Browse…</button></div></div>
+        <div class="ds-row"><div class="ds-l"><b>Groups every new user joins</b><span>New user starts with these groups, and jobs that create a user add them.</span></div>
+          <div class="ds-r as-groups" id="as-groups"></div></div>
+        <div class="ds-row"><div class="ds-l"><b>Default OU for new groups</b><span>New group creates groups in this OU.</span></div><div class="ds-r"><select id="adset-gou" aria-label="Default OU for new groups"></select><button type="button" class="ds-btn" data-browse-ou="adset-gou"><svg><use href="#i-folder"/></svg>Browse…</button></div></div>
+        <div class="ds-row"><div class="ds-l"><b>Default OU for new computers</b><span>New computer creates pre-staged computer accounts in this OU.</span></div><div class="ds-r"><select id="adset-cou" aria-label="Default OU for new computers"></select><button type="button" class="ds-btn" data-browse-ou="adset-cou"><svg><use href="#i-folder"/></svg>Browse…</button></div></div>
+        <p class="hint problem" id="as-new-problem" role="alert" hidden></p>
+      </section>
+      <section class="ds-sec gone" data-sec="offboard" id="as-leave"><h3 class="ds-h">Offboarded users</h3>
+        <div class="ds-row"><div class="ds-l"><b>OU for offboarded users</b><span>Offboard moves the account to this OU when the job does not name one.</span></div><div class="ds-r"><select id="adset-lou" aria-label="OU for offboarded users"></select><button type="button" class="ds-btn" data-browse-ou="adset-lou"><svg><use href="#i-folder"/></svg>Browse…</button></div></div>
+        <div class="ds-row"><div class="ds-l"><b>Share for archived home folders</b><span>Home folders are moved to this share when the job does not name one. The service account needs Modify on it.</span></div>
+          <div class="ds-r"><input id="adset-share" class="ds-input" maxlength="200" placeholder="\\FS01\Archive$" autocomplete="off" spellcheck="false" aria-label="Share for archived home folders"></div></div>
+        <p class="hint problem" id="as-leave-problem" role="alert" hidden></p>
       </section>
       <section class="ds-sec gone" data-sec="danger" id="as-danger"><h3 class="ds-h danger">Danger zone</h3>
         <div class="ds-row"><div class="ds-l"><b id="adset-stop-title">Disconnect the service account</b><span id="adset-stop-text"><span data-app>Rabbid Lab</span> deletes the stored password and stops using the account.</span></div>

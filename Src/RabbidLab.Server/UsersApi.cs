@@ -109,12 +109,23 @@ public static class UsersApi
         app.MapPost("/api/ad/settings", (AdSettingsForm form, HttpContext context, IDirectoryTools tools, ActivityLog log) => Try(context, Permissions.AdConnect, async () =>
         {
             // One at a time, as each is changed: only the ones given are set.
-            foreach (var (kind, dn) in new[] { ("users", form.NewUsers), ("groups", form.NewGroups), ("computers", form.NewComputers) }.Where(p => p.Item2 is not null))
+            foreach (var (kind, dn) in new[] { ("users", form.NewUsers), ("groups", form.NewGroups), ("computers", form.NewComputers), ("leavers", form.LeaverOu) }.Where(p => p.Item2 is not null))
             {
                 await tools.SetNewPlace(kind, dn!, context.RequestAborted);
             }
+            if (form.NewUserGroups is not null)
+            {
+                await tools.SetNewUserGroups(form.NewUserGroups, context.RequestAborted);
+            }
+            if (form.ArchiveShare is not null)
+            {
+                tools.SetArchiveShare(form.ArchiveShare);
+            }
             var state = tools.State()!;
-            log.Record(context, "users", "ad.settings", form.NewGroups is not null ? $"Set the default OU for new AD groups to {state.NewGroupsName}"
+            log.Record(context, "users", "ad.settings", form.NewUserGroups is not null ? state.NewUserGroups is { Count: > 0 } g ? $"Set the groups every new AD user joins to {string.Join(", ", g.Select(x => x.Name))}" : "Cleared the groups every new AD user joins"
+                : form.LeaverOu is not null ? state.LeaverOu.Length > 0 ? $"Set the OU for offboarded users to {state.LeaverOuName}" : "Cleared the OU for offboarded users"
+                : form.ArchiveShare is not null ? state.ArchiveShare.Length > 0 ? $"Set the share for archived home folders to {state.ArchiveShare}" : "Cleared the share for archived home folders"
+                : form.NewGroups is not null ? $"Set the default OU for new AD groups to {state.NewGroupsName}"
                 : form.NewComputers is not null ? $"Set the default OU for new AD computers to {state.NewComputersName}" : $"Set the default OU for new AD users to {state.NewUsersName}");
             return Results.Ok(state);
         }));
@@ -543,7 +554,7 @@ public static class UsersApi
     private static string? Normal(string? address) => Addresses.Normal(address);
 }
 
-public sealed record AdSettingsForm(string? NewUsers, string? NewGroups = null, string? NewComputers = null);
+public sealed record AdSettingsForm(string? NewUsers, string? NewGroups = null, string? NewComputers = null, List<string>? NewUserGroups = null, string? LeaverOu = null, string? ArchiveShare = null);
 
 public sealed record PasswordReset(string? Password, bool MustChange);
 

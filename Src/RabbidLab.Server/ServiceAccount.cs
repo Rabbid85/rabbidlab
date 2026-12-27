@@ -227,6 +227,9 @@ public sealed partial class DirectoryTools : IServiceAccount
         next.NewUsers = Keep(was.NewUsers);
         next.NewGroups = Keep(was.NewGroups);
         next.NewComputers = Keep(was.NewComputers);
+        next.LeaverOu = Keep(was.LeaverOu);
+        next.NewUserGroups = was.NewUserGroups?.Where(g => Keep(g) is not null).ToList();
+        next.ArchiveShare = string.Equals(was.Domain, next.Domain, StringComparison.OrdinalIgnoreCase) ? was.ArchiveShare : null;
         health = new ServiceHealth("ok", null, DateTime.UtcNow);
         Save(next);
     }

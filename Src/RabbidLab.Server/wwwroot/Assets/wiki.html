@@ -255,7 +255,7 @@
   </ul>
   <p>Repair, Unlock and Enable ask for domain admin credentials once and do not store them. Each one tests sign-in afterwards.</p>
   <h3>Change the settings later</h3>
-  <p><a href="#settings/ad">Settings &gt; Active Directory</a> (the gear at the bottom of the views on any Active Directory page opens it) has <b>Test</b>, <b>Change…</b> to switch between Delegated and Domain admin, <b>Change now</b> for the password of <code>svc-rabbidlab-admin</code>, the default OUs for new users, groups and computers, and <b>Disconnect</b>. Disconnecting deletes the stored password. The account and its permissions remain in AD until you delete them in Active Directory Users and Computers, and so does the previous account after you switch types.</p>
+  <p><a href="#settings/ad">Settings &gt; Active Directory</a> (the gear at the bottom of the views on any Active Directory page opens it) has <b>Test</b>, <b>Change…</b> to switch between Delegated and Domain admin, <b>Change now</b> for the password of <code>svc-rabbidlab-admin</code>, the default OUs for new users, groups and computers, the groups every new user joins, the OU for offboarded users, the share for archived home folders, and <b>Disconnect</b>. Disconnecting deletes the stored password. The account and its permissions remain in AD until you delete them in Active Directory Users and Computers, and so does the previous account after you switch types.</p>
   <p class="tip">A delegated account can view admin accounts protected by AdminSDHolder (members of Domain Admins and similar groups) but cannot change them.</p>
 </article>
 
@@ -340,7 +340,7 @@
   <ul>
     <li><b>New job:</b> open <a href="#jobs">Jobs</a> and select <b>New job</b>, <b>For a person</b>. Under <b>Asks for</b>, add what is filled in each time, such as a department. A step uses it by its name in braces: <code>{Department}</code>.</li>
     <li><b>New workflow:</b> open <a href="#workflows">Workflows</a>, select <b>New workflow</b>, add a job for a person and select what starts it. Each job after the first can run on a later day.</li>
-    <li><b>Offboard a user:</b> select <b>Offboard…</b> in the user's Actions. Set the last day, clear the steps this person does not need, and change the days if you want to. The first job runs on the last day, and the others wait for theirs.</li>
+    <li><b>Offboard a user:</b> select <b>Offboard…</b> in the user's Actions. Set the last day, clear the steps this person does not need, and change the days if you want to. The first job runs on the last day, and the others wait for theirs. The OU and the archive share start as set in <a href="#settings/ad">Settings &gt; Active Directory</a>, unless the job names its own.</li>
     <li><b>Run another one:</b> select <b>Run a job or workflow…</b> in the user's Actions, or <b>Run…</b> on the job or the workflow. Up to 50 users at once.</li>
   </ul>
   <p>What is scheduled is in the <a href="#queue">Queue</a>, a line for each job. <b>Run now</b> runs it early and <b>Cancel</b> cancels what has not run. An offboarding is also on the <b>Offboarding</b> tab of the user's panel, where <b>Edit</b> changes the day and the steps that have not run.</p>

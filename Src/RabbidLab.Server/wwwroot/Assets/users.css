@@ -304,6 +304,8 @@ a.ds-btn { text-decoration: none; }
 /* An OU list with Browse… beside it */
 .ou-row { display: flex; gap: 8px; }
 .ou-row select { flex: 1; min-width: 0; }
+.as-groups { flex: 0 1 60%; gap: 6px; }
+.as-groups .fadd { flex: 0 1 260px; height: 38px; }
 .ou-row button { display: inline-flex; flex: none; align-items: center; gap: 8px; height: 38px; padding: 0 14px; }
 .ou-row button svg { width: 16px; height: 16px; color: #8B90A5; }
 .dset .ou-row select { height: 42px; padding-left: 12px; border: 1px solid var(--line-strong); border-radius: 10px; background-color: var(--field); color: var(--title); font: inherit; font-size: 14px; }

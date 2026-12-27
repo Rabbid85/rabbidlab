@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.590 (2026-12-27)
+
+- Settings, Active Directory has the groups every new user joins, the OU for offboarded users, and the share for archived home folders. New user, Offboard and your jobs use them.
+- Browse… is next to every OU list in the steps of a job and in the windows that run one, so you can pick the OU from the tree. There is no new client in this version.
+
 ## 1.1.589 (2026-12-27)
 
 - A Discord bot sets up its own honeypot: it makes a channel with a random name, and posts a warning that shows how many accounts it banned.

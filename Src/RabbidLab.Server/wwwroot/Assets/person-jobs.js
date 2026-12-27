@@ -238,6 +238,8 @@
   const userName = (v) => { const u = users.find((x) => [x.username, x.dn].some((y) => (y || '').toLowerCase() === v.toLowerCase())); return u ? u.name || u.username : shown(v); };
   const options = (list, now) => list.map(([k, label]) => `<option value="${esc(k)}"${k === now ? ' selected' : ''}>${esc(label)}</option>`).join('');
   const select = (attr, list, now, label) => `<select ${attr} aria-label="${esc(label)}">${options(list, now)}</select>`;
+  // A list of OUs, with the window that shows them as a tree.
+  const ouSelect = (i, list, now, lead) => `<span class="ou-row">${select(`id="pj-ou-${i}" data-ou-lead="${esc(lead)}" data-pj-v="${i}.ou"`, list, now, 'OU')}<button type="button" data-browse-ou="pj-ou-${i}">${svg('folder')}Browse…</button></span>`;
   const placeList = (now, first) => [first, ...ed.job.fields.filter((f) => f.kind === 'ou' && f.label.trim()).map((f) => [token(f.label.trim()), `${f.label.trim()}, asked for`]),
     ...places.map((p) => [p.dn, p.path || p.name]), ...(isDn(now) && !places.some((p) => p.dn === now) ? [[now, cn(now)]] : [])];
   // A user a step works with: their manager, a user the job asks for, one user, or nobody.
@@ -267,7 +269,7 @@
     const v = s.values;
     const say = (t) => ({ right: `<span class="muted ell">${esc(t)}</span>` });
     switch (s.kind) {
-      case 'create': return { right: select(`data-pj-v="${i}.ou"`, placeList(v.ou, ['', 'Where new users go']), v.ou || '', 'OU'),
+      case 'create': return { right: ouSelect(i, placeList(v.ou, ['', 'Where new users go']), v.ou || '', 'Select the OU for the new user.'),
         under: text(i, 'name', s, 'Name', '{First name} {Last name}') + text(i, 'logon', s, 'Logon name', '{First name}.{Last name}') + inserts(i) + oneUser(i, 'template', s, 'Copy groups, title and department from (optional)') };
       case 'password': return { right: select(`data-pj-v="${i}.change"`, [['', 'Changed at next sign-in'], ['no', 'Not changed at next sign-in']], v.change || '', 'Next sign-in') };
       case 'expire': {
@@ -279,7 +281,7 @@
       case 'manager': return { right: whoSelect(i, 'manager', s, 'Nobody', 'Manager'), under: isOne(s, 'manager', 'Nobody') ? oneUser(i, 'manager', s, 'Manager') : '' };
       case 'reports': return { right: whoSelect(i, 'to', s, 'Nobody', 'Direct reports move to'), under: isOne(s, 'to', 'Nobody') ? oneUser(i, 'to', s, 'Direct reports move to') : '' };
       case 'note': return { right: '<i></i>', under: text(i, 'text', s, 'Note', 'Entered when it runs', ' wide') + inserts(i) };
-      case 'move': return { right: select(`data-pj-v="${i}.ou"`, placeList(v.ou, ['', 'Select when it runs']), v.ou || '', 'OU') };
+      case 'move': return { right: ouSelect(i, placeList(v.ou, ['', 'Select when it runs']), v.ou || '', 'Select the OU to move the user to.') };
       case 'groups': return { right: '<i></i>', under: groupPick(i, 'groups', s, 'Groups', 'Find a group by name') };
       case 'ungroup': return { right: `<span class="muted ell">${v.keep ? 'Every group but the ones kept' : 'Every group except the primary group'}</span>`, under: groupPick(i, 'keep', s, 'Groups kept', 'Find a group to keep') };
       case 'home': return { right: '<i></i>', under: `${text(i, 'path', s, 'Folder', '\\\\FS01\\Home$\\{Logon name}')}<label class="so-o"><span>Drive</span>${select(`data-pj-v="${i}.drive"`, DRIVES.map((d) => [d, d || 'None']), v.drive || '', 'Drive')}</label>${inserts(i)}` };

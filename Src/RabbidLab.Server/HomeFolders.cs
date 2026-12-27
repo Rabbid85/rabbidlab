@@ -88,7 +88,7 @@ public sealed class HomeFolders(IServiceLogin service) : IHomeFolders
     private static string Share(string path) => string.Join('\\', path.TrimStart('\\').Split('\\').Take(2));
 
     /// <summary>A UNC path with a folder below the share (or the share itself, for where things go).</summary>
-    private static void Check(string path, bool share = false)
+    internal static void Check(string path, bool share = false)
     {
         var parts = (path ?? "").StartsWith(@"\\", StringComparison.Ordinal) ? path!.TrimStart('\\').TrimEnd('\\').Split('\\') : [];
         if (parts.Length < (share ? 2 : 3) || parts.Any(p => p.Length == 0 || p is "." or ".."))
