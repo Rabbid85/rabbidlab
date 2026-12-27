@@ -82,7 +82,7 @@ public sealed class WakeTests : IDisposable
     public async Task A_computer_on_the_servers_network_is_woken_by_the_server_and_one_without_a_card_says_so()
     {
         var admin = await Admin();
-        var (garage, garageClient) = await Computer("GARAGE-PC");
+        var (garage, garageClient) = await Computer("FRONT-DESK");
         var (old, _) = await Computer("OLD-PC", "1.1.168");
         (await garageClient.PostAsJsonAsync("/api/clients/inventory", Card("60-cf-84-65-16-51", "192.168.2.37"))).EnsureSuccessStatusCode();
 

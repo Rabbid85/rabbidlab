@@ -29,6 +29,7 @@
     const far = Math.abs(at - Date.now()) > 300 * 86400000;
     return at.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', ...(far ? { year: 'numeric' } : {}) });
   };
+  const when = (r) => `${day(r.at)}, ${R.clock(r.at)}`;
   const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
   const planned = (r) => (!r.schedule ? r.detail : lower(r.job ? R.jobs.whenWords(r.schedule) : R.devices.whenText({ when: 'schedule', ...r.schedule })));
   // After its status: how far it is, why it is queued, where it failed, or how often it runs.
@@ -51,9 +52,14 @@
 
   const MARK = { done: 'check', failed: 'x', stopped: 'x', retried: 'restart' };
   const wrap = (s) => `<span class="qu-w">${esc(s)}</span>`;
-  // Under one that failed: what went wrong on the first computers, and what can be done about it.
-  const under = (r) => (r.state !== 'failed' ? '' : `<div class="qu-under"><div>${r.errors.map((e) => `<span>${e.name ? `<b>${esc(e.name)}</b>` : ''}${esc(e.text)}</span>`).join('')}`
-    + `${r.moreErrors ? `<span>and ${count(r.moreErrors, 'more computer')}</span>` : ''}</div><div class="qu-do">${r.can.map((a) => `<button type="button" class="small" data-qu-do="${a}">${label(r, a)}</button>`).join('')}</div></div>`);
+  // Under one that failed: what went wrong on the first computers, and after it what can be done about it, in words.
+  const under = (r) => {
+    if (r.state !== 'failed') return '';
+    const lines = r.errors.map((e) => `${e.name ? `<b>${esc(e.name)}</b>` : ''}<span>${esc(e.text)}</span>`);
+    if (r.moreErrors) lines.push(`<span>and ${count(r.moreErrors, 'more computer')}</span>`);
+    const acts = r.can.map((a) => `<button type="button" class="linkish" data-qu-do="${a}">${label(r, a)}</button>`).join('');
+    return `<div class="qu-under">${(lines.length ? lines : ['']).map((l, i, all) => `<div>${l}${i === all.length - 1 ? acts : ''}</div>`).join('')}</div>`;
+  };
   const grid = R.grid({
     el: $('qu-table'), key: 'queue', sort: null, group: { on: false, keys: [] }, picked: () => picked.size,
     lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-qu-tick-all aria-label="Select all"></label>',
@@ -62,8 +68,7 @@
       { key: 'name', label: 'Name', w: 210, fixed: true, get: (r) => r.name, cell: (r) => `<div class="qu-name"><i class="qu-sign ${r.state}">${MARK[r.state] ? svg(MARK[r.state]) : ''}</i><b>${esc(r.name)}</b></div>` },
       { key: 'state', label: 'Status', w: 340, on: true, filter: true, get: (r) => STATE[r.state][0], text: status, cell: (r) => `<span class="qu-st ${r.state}"><b>${STATE[r.state][0]}</b><span>${esc(detail(r))}</span></span>`,
         group: { key: (r) => r.state, rank: (r) => Object.keys(STATE).indexOf(r.state), head: (xs) => `<span class="ell">${STATE[xs[0].state][0]}</span>` } },
-      { key: 'date', label: 'Date', w: 92, on: true, nofilter: true, get: (r) => new Date(r.at).getTime(), text: (r) => day(r.at), word: (r) => day(r.at), cell: (r) => wrap(day(r.at)) },
-      { key: 'time', label: 'Time', w: 72, on: true, nofilter: true, nogroup: true, get: (r) => { const at = new Date(r.at); return at.getHours() * 60 + at.getMinutes(); }, text: (r) => R.clock(r.at), cell: (r) => wrap(R.clock(r.at)) },
+      { key: 'when', label: 'Date', w: 164, on: true, nofilter: true, get: (r) => new Date(r.at).getTime(), text: when, cell: (r) => wrap(when(r)), group: { key: (r) => day(r.at) } },
       { key: 'on', label: 'Runs on', w: 130, on: true, filter: true, get: (r) => r.on, cell: (r) => wrap(r.on) },
       { key: 'by', label: 'Started by', w: 140, on: true, filter: true, get: by, cell: (r) => wrap(by(r)) },
       { key: 'for', label: 'For', w: 110, filter: true, get: (r) => (r.person ? 'People' : 'Computers') },

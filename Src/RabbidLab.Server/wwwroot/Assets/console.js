@@ -1,5 +1,8 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.585', [
+    'The Queue has the date and time in one column. Retry and Mark as resolved are words right after the error instead of buttons at the right edge. There is no new client in this version.',
+  ]],
   ['1.1.584', [
     'The sign-in card is glass again and shows the background through. Everything else stays solid.',
     'An update of Rabbid Lab Dev no longer fails when a newer version comes out while it downloads. There is no new client in this version.',
@@ -1916,6 +1919,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.585': ['2026-12-27', 'update', 'A tidier Queue', 'queue-words.jpg'],
   '1.1.584': ['2026-12-27', 'update', 'The sign-in card is glass again', 'signin-glass.jpg'],
   '1.1.583': ['2026-12-27', 'feature', 'The Queue: every job in one list', 'queue.jpg'],
   '1.1.582': ['2026-12-27', 'update', 'Solid windows, no more glass', 'solid.jpg'],

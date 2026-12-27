@@ -70,7 +70,7 @@ public sealed class NotesTests : IDisposable
     {
         var admin = await app.SignedIn();
         var on = "seat:abc123";
-        var added = await admin.PostAsJsonAsync("/api/notes", new { on, text = "Replaced the <b>SSD</b>.", name = "GARAGE-PC" });
+        var added = await admin.PostAsJsonAsync("/api/notes", new { on, text = "Replaced the <b>SSD</b>.", name = "FRONT-DESK" });
         Assert.True(added.IsSuccessStatusCode, await added.Content.ReadAsStringAsync());
         var id = (await added.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
 
@@ -99,11 +99,11 @@ public sealed class NotesTests : IDisposable
         Assert.Equal(2, counts![on]);
 
         // Whoever may act on computers deletes anyone's, and it's in the activity log.
-        Assert.True((await admin.PostAsJsonAsync($"/api/notes/{theirs}/delete", new { name = "GARAGE-PC" })).IsSuccessStatusCode);
+        Assert.True((await admin.PostAsJsonAsync($"/api/notes/{theirs}/delete", new { name = "FRONT-DESK" })).IsSuccessStatusCode);
         Assert.Single(await Read(admin, on));
         var log = await admin.GetStringAsync("/api/activity");
-        Assert.Contains("Added a note on GARAGE-PC", log);
-        Assert.Contains("Deleted mlopez's note on GARAGE-PC", log);
+        Assert.Contains("Added a note on FRONT-DESK", log);
+        Assert.Contains("Deleted mlopez's note on FRONT-DESK", log);
     }
 
     [Fact]

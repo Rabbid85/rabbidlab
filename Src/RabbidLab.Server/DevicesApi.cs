@@ -888,7 +888,7 @@ public static class DevicesApi
         return answer.Ok ? (answer, null) : (null, answer.Error ?? "The query failed.");
     }
 
-    // GARAGE-PC, GARAGE-PC and OFFICE-PC, or 5 computers.
+    // FRONT-DESK, FRONT-DESK and OFFICE-PC, or 5 computers.
     private static string Few(List<string> names) => names.Count switch
     {
         0 => "no computers",

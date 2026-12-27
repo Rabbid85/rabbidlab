@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.585 (2026-12-27)
+
+- The Queue has the date and time in one column. Retry and Mark as resolved are words right after the error instead of buttons at the right edge. There is no new client in this version.
+
 ## 1.1.584 (2026-12-27)
 
 - The sign-in card is glass again and shows the background through. Everything else stays solid.

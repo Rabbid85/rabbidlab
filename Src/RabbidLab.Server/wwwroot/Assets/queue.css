@@ -21,15 +21,15 @@
 .queue-page .qu-st.failed b { color: var(--red); }
 .queue-page .qu-st.done b { color: var(--ok); }
 
-/* Under one that failed, close to its name: the error, and its buttons on the same line, never past what shows of the list. */
+/* Under one that failed, close to its name: the error, and after it Retry and Mark as resolved, never past what shows of the list. */
 .queue-page #qu-table { container-type: inline-size; }
 .queue-page .dgrid .tr.err { row-gap: 5px; padding-top: 10px; padding-bottom: 12px; }
 .queue-page .dgrid .tr.err > .tr-tail { grid-column: 2 / -1; grid-row: 2; justify-content: stretch; max-width: calc(100cqi - 70px); overflow: visible; padding-left: 27px; }
-.qu-under { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); }
-.qu-under > div:first-child { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.qu-under { flex: 1; display: grid; gap: 2px; min-width: 0; color: var(--muted); }
 .queue-page .tr .qu-under b { margin-right: 8px; }
-.qu-do { flex: none; display: flex; gap: 8px; margin: -4px 0; }
-.queue-page .tr .qu-under .small { min-height: 0; height: 26px; padding: 0 10px; font-size: 12px; }
+.qu-under .linkish { min-height: 0; margin-left: 16px; color: color-mix(in srgb, var(--accent-soft) 58%, var(--title)); font-weight: 600; line-height: 18px; white-space: nowrap; }
+.qu-under .linkish:first-child { margin-left: 0; }
+.qu-under .linkish:hover { color: var(--title); }
 
 /* The steps in order: a mark, the step and what it said, and how it went. */
 .qu-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }

@@ -129,7 +129,7 @@ public sealed class JobsTests : IDisposable
         var r = await admin.PostAsJsonAsync("/api/jobs", new
         {
             name = "Patch the workstations", steps = new object[] { new { kind = "updates" }, new { kind = "restart", pick = "pending" } },
-            groups = new[] { DeviceGroups.Workstations }, when = "week", day = 0, at = "03:00", run = true,
+            groups = new[] { DeviceGroups.Workstations }, when = "hand", run = true,
         });
         var id = await Saved(r);
 

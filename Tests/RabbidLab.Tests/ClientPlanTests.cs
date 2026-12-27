@@ -35,7 +35,7 @@ public class ClientPlanTests
     {
         // Written the way Clients.cs writes it.
         var file = new ClientsFile { UnlockAfterDays = 14 };
-        foreach (var name in new[] { "LAB01", "GARAGE-PC", "desk-02" })
+        foreach (var name in new[] { "LAB01", "FRONT-DESK", "desk-02" })
         {
             file.Clients.Add(new RabbidLab.Server.Client { Id = name, Computer = name, Joined = DateTime.UtcNow, LastSeen = DateTime.UtcNow });
         }
