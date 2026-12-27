@@ -1,5 +1,9 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.587', [
+    'A workflow for computers now runs jobs: it says what starts it, on which computers, and which jobs run. New workflow is a page like New job.',
+    'Your workflows are converted by themselves. Their steps are jobs, and the ones on a schedule are jobs on that schedule. There is no new client in this version.',
+  ]],
   ['1.1.586', [
     'Workflows is one list, with no Computers and People tabs. A Category column says which each one is, and you can filter and group by it.',
     'Tick workflows to enable, disable or delete them together, whichever kind they are. There is no new client in this version.',
@@ -1923,6 +1927,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.587': ['2026-12-27', 'feature', 'Workflows run jobs', 'workflow-jobs.jpg'],
   '1.1.586': ['2026-12-27', 'update', 'One list of workflows', 'one-list.jpg'],
   '1.1.585': ['2026-12-27', 'update', 'A tidier Queue', 'queue-words.jpg'],
   '1.1.584': ['2026-12-27', 'update', 'The sign-in card is glass again', 'signin-glass.jpg'],
@@ -2697,7 +2702,7 @@ const RELEASE_INFO = {
     // Scripts and workflows for computers moved from Devices to Automation in 1.1.546. Run history and Lifecycle became the Queue in 1.1.583.
     if (h === 'seats' && rest[0] === 'scripts') return ['scripts', 'scripts', []];
     if (h === 'lifecycle' || (h === 'seats' && rest[0] === 'jobs') || (h === 'jobs' && rest[0] === 'history')) return ['queue', 'queue', []];
-    if (h === 'seats' && rest[0] === 'workflows') return ['workflows', 'workflows', ['computers']];
+    if ((h === 'seats' && rest[0] === 'workflows') || (h === 'workflows' && ['computers', 'people'].includes(rest[0]))) return ['workflows', 'workflows', []]; // its two tabs became one list
     return [h || home(), h, rest];
   };
   const page = () => {

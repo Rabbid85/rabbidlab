@@ -1,10 +1,10 @@
-// Automation's Scripts page (its list is devices.js's, D.home) and Workflows page, one list of what runs on computers (devices.js) and for people (people-flows.js).
-// Jobs is jobs.js's and the Queue queue.js's. Each page redraws when devices.js or people-flows.js says a list changed (rabbidlab:devlist).
+// Automation's Scripts page (its list is devices.js's, D.home) and Workflows page, one list of what runs on computers (workflows.js) and for people (people-flows.js).
+// Jobs is jobs.js's and the Queue queue.js's. Each page redraws when devices.js, workflows.js or people-flows.js says a list changed (rabbidlab:devlist).
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, count, panel, toast, sure, oops } = R;
   const D = () => R.devices.home;
-  const on = (page) => R.where()[0] === page;
+  const on = (page) => R.where()[0] === page && !(page === 'workflows' && R.where()[2]?.[0]); // a workflow's own page is workflows.js's
 
   // A list of devices.js's on a page: its filter bar, the grid's tools (Group by and the count) and the grid, drawn from what was read last.
   const lists = {};
@@ -40,7 +40,7 @@
     $('sp-n-all').textContent = all.length;
     $('sp-n-mine').textContent = all.length - builtIn;
     $('sp-n-built').textContent = builtIn;
-    $('sp-n-used').textContent = all.filter((s) => s.workflows.length).length;
+    $('sp-n-used').textContent = all.filter((s) => s.jobs.length).length;
     $('sp-new').hidden = !D().scripts.adds();
     $('sp-run').hidden = !all.some(D().scripts.runs);
     drawList('scripts', SCRIPTS);
@@ -73,7 +73,7 @@
   // --- Workflows ---
   // Each kind gives its rows in the same shape (listed) and does what is asked of them by id: open, edit, run, turn, del. A workflow's category is what it runs on.
   const KINDS = {
-    Computers: { icon: 'monitor', can: () => has('seats.workflows'), changes: () => has('seats.workflows'), of: () => D().flows },
+    Computers: { icon: 'monitor', can: () => has('seats.workflows'), changes: () => has('seats.workflows'), of: () => R.workflows },
     People: { icon: 'users', can: () => has('ad.view'), changes: () => has('ad.workflows'), of: () => R.flows },
   };
   const seenKinds = () => Object.values(KINDS).filter((k) => k.can());
@@ -91,7 +91,7 @@
       { key: 'category', label: 'Category', w: 110, on: true, filter: true, get: (w) => w.category },
       { key: 'trigger', label: 'Trigger', w: 200, on: true, get: (w) => w.trigger, cell: (w) => `<span class="ell">${esc(w.trigger)}</span>` },
       { key: 'where', label: 'Runs on', w: 180, on: true, get: (w) => w.where, cell: (w) => `<span class="ell">${esc(w.where)}</span>` },
-      { key: 'steps', label: 'Steps', w: 220, on: true, get: (w) => w.steps.join(', '), cell: (w) => `<span class="ell">${esc(w.steps.join(', '))}</span>` },
+      { key: 'runs', label: 'What it runs', w: 220, on: true, get: (w) => w.runs.join(', '), cell: (w) => `<span class="ell">${esc(w.runs.join(', '))}</span>` },
       { key: 'state', label: 'State', w: 160, on: true, filter: true, get: stateOf, word: stateOf,
         cell: (w) => `<span class="wf-st"><span class="ubadge ${w.on && !w.unpublished ? 'green' : 'grey'}">${stateOf(w)}</span>${w.draft ? `<small class="muted ell">${esc(w.draft)}</small>` : ''}</span>` },
       { key: 'last', label: 'Last run', w: 110, on: true, get: (w) => (w.last ? new Date(w.last).getTime() : 0), text: (w) => (w.last ? R.when(w.last) : 'Never'),
@@ -153,7 +153,7 @@
     else go();
   };
   const deleteFlows = (list) => sure(list.length === 1 ? `Delete ${list[0].name}?` : `Delete ${list.length} workflows?`,
-    list.some((w) => w.category === 'People') ? 'The steps and run history of workflows for people are deleted too. Changes they made stay.' : 'Computers no longer run them. What they ran stays in the Queue.', 'Delete',
+    list.some((w) => w.category === 'People') ? 'The steps and run history of workflows for people are deleted too. Changes they made stay.' : 'Computers no longer run them. Their jobs stay in Jobs, and what they ran stays in the Queue.', 'Delete',
     () => each(list, (k, ids) => k.del(ids), list.length === 1 ? 'Workflow deleted.' : `${list.length} workflows deleted.`));
   $('wf-table').addEventListener('click', (e) => {
     const ticked = R.grid.tick(e, $('wf-table'), 'wfTick', pickedFlows);
@@ -183,7 +183,6 @@
       },
     });
   });
-  // The two kinds are still made in windows of their own.
   $('wf-new').addEventListener('click', () => {
     const make = Object.entries(KINDS).filter(([, k]) => k.can() && k.changes());
     if (make.length === 1) make[0][1].of().add();
@@ -201,7 +200,7 @@
       drawScripts();
       await read('scripts', 'sp-problem');
       drawScripts();
-    } else if (e.detail[0] === 'workflows') {
+    } else if (on('workflows')) {
       drawWorkflows();
       await readWorkflows();
       drawWorkflows();
@@ -223,9 +222,7 @@
   });
   // The counts in the sidebar, once someone who may see them is signed in.
   document.addEventListener('rabbidlab:me', () => {
-    if (!D()?.scripts.can() || D().scripts.rows().length) return;
-    // Reading the workflows reads the scripts with them.
-    if (has('seats.workflows')) D().flows.load().then(() => { drawScripts(); drawWorkflows(); }).catch(() => {});
-    else D().scripts.load().then(drawScripts).catch(() => {});
+    if (has('seats.workflows')) R.workflows.load().then(drawWorkflows).catch(() => {});
+    if (D()?.scripts.can() && !D().scripts.rows().length) D().scripts.load().then(drawScripts).catch(() => {});
   });
 })();

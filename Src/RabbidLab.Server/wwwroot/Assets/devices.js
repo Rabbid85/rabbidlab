@@ -1,5 +1,5 @@
-// Devices: doing things on computers. Ticks and the Actions menu, WMI query, the script and workflow dialogs, and Confirm it's you. Plugs into console.js through RabbidLab.devices.
-// The script library and workflows for computers are drawn on their pages under Automation (automation.js, jobs.js) from D.home, and those pages redraw on rabbidlab:devlist.
+// Devices: doing things on computers. Ticks and the Actions menu, WMI query, the script dialogs, and Confirm it's you. Plugs into console.js through RabbidLab.devices.
+// The script library is drawn on its page under Automation (automation.js) from D.home, and that page redraws on rabbidlab:devlist.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -77,30 +77,11 @@
 
   // --- Lists under Tools ---
   let scripts = null; // /api/devices/scripts
-  let flows = null; // /api/devices/workflows
-  let flowsProblem = '';
-  const flowOf = (id) => (flows || []).find((w) => w.id === id);
   const scriptOf = (id) => (scripts || []).find((s) => s.id === id);
   const jobTitle = (j) => (j.kind === 'job' ? `Job: ${j.title}` : j.kind === 'workflow' ? `Workflow: ${j.title}` : j.kind === 'script' ? (j.title === 'A script typed in' ? 'Run an ad hoc script' : `Run script: ${j.title}`) : j.title);
   const JOB_ICON = { job: 'history', script: 'code', restart: 'restart', updates: 'updates', workflow: 'org', printer: 'printer', check: 'refresh', lock: 'lock', signout: 'logout', shutdown: 'power', message: 'message', client: 'download', gpupdate: 'policy', install: 'box' };
   const STATE = { waiting: ['waiting', 'Pending'], running: ['run', 'Running'], done: ['online', 'Completed'], failed: ['bad', 'Failed'], refused: ['bad', 'Rejected'],
     noanswer: ['bad', 'No response'], cancelled: ['offline', 'Cancelled'], expired: ['offline', 'Expired'] };
-  const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const clock = (time) => {
-    const [h, m] = (time || '00:00').split(':').map(Number);
-    return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  };
-  const WHEN = [['approved', 'A new computer is approved'], ['schedule', 'On a schedule'], ['online', 'A computer comes online'], ['updates', 'A computer is missing Windows updates'],
-    ['restart', 'A computer has a restart pending'], ['disk', 'Low free space on C:']];
-  const IF = [['always', 'All computers'], ['name', 'Computers named'], ['windows', 'OS name contains'], ['notwindows', 'OS name does not contain'], ['nobody', 'Computers with no user signed in']];
-  const ACTIONS = [['updates', 'Install missing Windows updates'], ['restart', 'Restart'], ['restart-if-needed', 'Restart if a restart is pending']];
-  const whenText = (w) => (w.when === 'schedule' ? `${w.days.length === 7 ? 'Every day' : w.days.map((d) => DAYS[d]).join(', ')} at ${clock(w.time)}`
-    : w.when === 'disk' ? `Free space on C: below ${w.below}%` : WHEN.find((x) => x[0] === w.when)?.[1] || w.when);
-  const ifText = (w) => (w.if === 'always' ? '' : w.if === 'nobody' ? 'No user signed in' : `${IF.find((x) => x[0] === w.if)?.[1] || w.if} ${w.ifText || ''}`);
-  // An install step is named by its package on the Software page (installs.js keeps those).
-  const appName = (id) => D.apps?.().find((a) => a.id === id)?.name;
-  const stepText = (s) => (s.kind === 'script' ? `Run script: ${scriptOf(s.script) ? R.scriptOpts.title(scriptOf(s.script), R.scriptOpts.start(scriptOf(s.script), s.set ?? null)) : '(deleted script)'}`
-    : s.kind === 'install' ? `Install ${appName(s.app) || '(deleted app)'}` : s.kind === 'job' ? `Run the job ${s.jobName || '(deleted job)'}` : ACTIONS.find((a) => a[0] === s.kind)?.[1] || s.kind);
   const ms = (iso) => (iso ? new Date(iso).getTime() : 0);
 
   let scriptsG = null;
@@ -132,13 +113,13 @@
       { key: 'changed', label: 'Modified', w: 150, on: true, get: (s) => ms(s.changed), text: (s) => s.changed || '', cell: (s) => `<span class="muted">${esc(when(s.changed))}</span>` },
       { key: 'by', label: 'By', w: 110, on: true, get: (s) => (s.builtIn ? 'Built-in' : s.by || '') },
       { key: 'minutes', label: 'Time limit', w: 100, get: (s) => s.minutes, text: (s) => `${s.minutes} min`, cell: (s) => `<span class="muted">${s.minutes} min</span>` },
-      { key: 'workflows', label: 'Workflows', w: 180, get: (s) => s.workflows.join(', ') },
+      { key: 'jobs', label: 'Jobs', w: 180, get: (s) => s.jobs.join(', ') },
     ],
     row: (s) => ` data-row="script:${esc(s.id)}"`, rowClass: (s) => (pickedScripts.has(s.id) ? 'picked' : ''),
     empty: () => D.home.scripts.empty(), loading: () => !scripts,
     redraw: () => changed('scripts'),
   }));
-  // What Automation's Scripts and Workflows pages read here; they redraw when one changes.
+  // What Automation's Scripts page reads here; it redraws when one changes.
   const changed = (key) => document.dispatchEvent(new CustomEvent('rabbidlab:devlist', { detail: key }));
   D.home = {
     scripts: { grid: scriptsGrid, rows: () => scripts || [], shown: scriptRows, adds: () => (access?.categories || []).some((c) => c.mine >= 3), can: () => canScripts() || has('seats.workflows'), noun: 'scripts',
@@ -146,35 +127,6 @@
       load: loadScripts,
       empty: () => (!scripts ? 'Could not load the list.' : (access?.categories || []).some((c) => c.mine >= 3) ? 'No scripts yet. Select New script to add one.' : 'No scripts yet.'),
       add: () => openScriptEdit(null) },
-    flows: {
-      listed: () => flows && flows.map((w) => ({ id: w.id, name: w.name, trigger: whenText(w), where: ifText(w) || 'All computers', steps: w.steps.map(stepText), on: w.on, unpublished: w.unpublished,
-        draft: w.draft && !w.unpublished ? `Draft: ${changes(w.draft.changes)}` : '', reimages: w.reimages, last: w.lastRun })),
-      problem: () => flowsProblem,
-      // A workflow's steps are shown by their script's name, or their app's.
-      load: async () => {
-        try {
-          [flows] = await Promise.all([get('/api/devices/workflows'), loadScripts(), D.loadApps?.()?.catch(() => {})]);
-          flowsProblem = '';
-        } catch (e) {
-          flowsProblem = e.message;
-          flows ||= [];
-          throw e;
-        }
-      },
-      shows: (id) => panel.shows('devices', `flow:${id}`), open: (id) => openFlow(flowOf(id)), edit: (id) => openFlowEdit(flowOf(id)), run: (id) => runFlow(flowOf(id)), add: () => openFlowEdit(null),
-      turn: async (ids, on) => {
-        for (const id of ids) await confirmed(() => send(`/api/devices/workflows/${id}/on`, { on }));
-        await readFlows();
-        const seen = ids.find((id) => panel.shows('devices', `flow:${id}`));
-        if (seen) openFlow(flowOf(seen));
-      },
-      del: async (ids) => {
-        for (const id of ids) {
-          await send(`/api/devices/workflows/${id}/delete`);
-          if (panel.shows('devices', `flow:${id}`)) panel.close();
-        }
-        await readFlows();
-      } },
   };
 
   // --- WMI query ---
@@ -897,7 +849,7 @@
   };
 
   // --- A script: in the side panel, and the window that writes one ---------------------------------------------
-  let shown = null; // the script or workflow open in the side panel
+  let shown = null; // the script open in the side panel
   // A box that opens a list, as the role editor's levels are.
   const box = (attr, said, why = '') => `<button type="button" class="pp-lv sc-box" ${attr} aria-haspopup="menu" aria-expanded="false"${why ? ` disabled data-tip="${esc(why)}"` : ''}>`
     + `<span class="ell">${esc(said)}</span>${svg('chevron-down')}</button>`;
@@ -980,7 +932,7 @@
       + section(s.categories.length > 1 ? 'Categories' : 'Category', `<div class="sc-set">${box('data-sc-cats', s.categories.join(' · '), lv < 3 ? 'Your roles cannot move this script' : '')}</div><p class="dw-how">${esc(where)}</p>`)
       + section('Allowed roles', whoRuns(s))
       + section('Script', s.text != null ? `<pre class="code-box">${esc(s.text)}</pre>` : '<p class="dw-how">Your roles run this script without seeing what is in it.</p>')
-      + (s.workflows.length ? section(`Used by workflows <small>${s.workflows.length}</small>`, `<div class="dw-list">${s.workflows.map((w) => `<div class="mrow"><span class="pic small">${svg('org')}</span><div class="two"><b>${esc(w)}</b></div></div>`).join('')}</div>`) : '')
+      + (s.jobs.length ? section(`Used by jobs <small>${s.jobs.length}</small>`, `<div class="dw-list">${s.jobs.map((w) => `<div class="mrow"><span class="pic small">${svg('history')}</span><div class="two"><b>${esc(w)}</b></div></div>`).join('')}</div>`) : '')
       + section('Modified', facts([['When', when(s.changed)], s.by && ['By', s.by]]));
     panel.open('devices', `script:${s.id}`);
     mark();
@@ -1062,181 +1014,6 @@
     }
     R.doing($('sc-save'));
   });
-
-  // --- A workflow: in the side panel, and the window that makes one ---------------------------------------------
-  // The groups of computers a workflow runs in: where its steps worked for whoever saved it, or every group for an administrator's.
-  const runsIn = (w) => (!w.groups ? 'Every group' : R.listed(w.groups.map((id) => R.groups?.name(id)).filter(Boolean)) || 'No group');
-  // Changes are a draft until they are published; computers run what is published (the Still to decide mock's Workflows: saving, take C).
-  const changes = (n) => `${n} change${n === 1 ? '' : 's'}`;
-  const published = (w) => (w.unpublished ? ['offline', 'Not published'] : w.draft ? ['waiting', `Draft: ${changes(w.draft.changes)}`] : ['online', 'Published']);
-  const openFlow = (w) => {
-    shown = w;
-    const row = (k, v, icon) => `<div class="mrow"><span class="pic small">${svg(icon)}</span><div class="two"><small>${esc(k)}</small><b>${esc(v)}</b></div></div>`;
-    const lines = (x) => `<div class="dw-list seat-list fl-view">${row('Trigger', whenText(x), 'clock')}${row('Runs in', runsIn(x), 'folder')}${ifText(x) ? row('Computers', ifText(x), 'filter') : ''}`
-      + `${x.steps.map((s, i) => row(i ? 'Then' : 'First', stepText(s), 'right')).join('')}</div>`;
-    const publish = `<button type="button" class="small primary" data-fl-publish>${svg('upload')}Publish</button>`;
-    const draft = w.unpublished ? section('Not published', `<p class="dw-how">Nothing runs it yet: not its trigger, Run now or a job. Publish it to make it live.</p><div class="seat-acts">${publish}</div>`)
-      : w.draft ? section(`Draft: ${changes(w.draft.changes)}`, `<p class="dw-how">Saved ${esc(when(w.draft.changed))}${w.draft.by ? ` by ${esc(w.draft.by)}` : ''}. Computers run the published steps until it is published.</p>`
-        + `${lines(w.draft)}<div class="seat-acts">${publish}<button type="button" class="small" data-fl-discard>${svg('x')}Discard the draft</button></div>`) : '';
-    panel.body.innerHTML = head('org', w.draft?.name || w.name, `${pill(w.on ? ['online', 'Enabled'] : ['offline', 'Disabled'])} ${pill(published(w))}`)
-      + `<div class="dw-bar">${R.editButton('data-fl-edit')}${qa('data-fl-toggle', 'power', w.on ? 'Disable' : 'Enable')}${w.unpublished ? '' : qa('data-fl-run', 'right', 'Run now')}${qa('data-fl-del', 'trash', 'Delete')}</div>`
-      + draft
-      + section(w.draft ? 'Published steps' : 'Steps', lines(w))
-      + section('Last run', w.lastRun ? facts([['When', when(w.lastRun)]]) + (w.lastJob ? `<div class="seat-acts"><button type="button" class="small" data-job-open="${esc(w.lastJob)}">${svg('history')}Open job</button></div>` : w.lastJobRun ? `<div class="seat-acts"><button type="button" class="small" data-fl-run-open="${esc(w.lastJobRun)}">${svg('list')}Open in Queue</button></div>` : '') : none('Not run yet.'))
-      + section('Modified', facts([['When', when(w.changed)], w.by && ['By', w.by]]));
-    panel.open('devices', `flow:${w.id}`);
-    mark();
-  };
-  let flow = null; // the one being made or changed
-  let libraryJobs = []; // the jobs a workflow can run, for whoever manages jobs: the ones that do not run a workflow themselves
-  const loadJobs = async () => { libraryJobs = has('jobs.manage') ? (await get('/api/jobs')).jobs.filter((j) => j.canChange && !j.steps.some((s) => s.kind === 'workflow')) : []; };
-  const erasing = (steps) => steps.map((s) => s.kind === 'job' && libraryJobs.find((j) => j.id === s.job)).find((j) => j && j.steps.some((s) => s.kind === 'reimage'));
-  $('fl-when').innerHTML = WHEN.map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join('');
-  $('fl-if').innerHTML = IF.map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join('');
-  $('fl-hour').innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${String(h).padStart(2, '0')}">${esc(new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' }))}</option>`).join('');
-  $('fl-minute').innerHTML = ['00', '15', '30', '45'].map((m) => `<option value="${m}">:${m}</option>`).join('');
-  $('fl-days').innerHTML = [1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" data-day="${d}" aria-pressed="false">${DAYS[d]}</button>`).join('');
-  $('fl-below-box').innerHTML = `${R.stepper('id="fl-below" min="1" max="90" value="10" aria-label="Percent"')}<span>% free</span>`;
-  // What a workflow's scripts ask for, under each step.
-  const flowOpts = R.scriptOpts.on($('fl-steps'), {
-    of: (key) => { const s = flow?.steps[Number(key)]; return s?.kind === 'script' && scriptOf(s.script) ? { script: scriptOf(s.script), set: s.set } : null; },
-    where: () => ({}),
-    changed: (key) => { $('fl-steps').querySelector(`[data-fl-title="${key}"]`).textContent = stepText(flow.steps[Number(key)]); },
-  });
-  const drawFlow = () => {
-    $('fl-time-row').hidden = $('fl-days-row').hidden = flow.when !== 'schedule';
-    $('fl-below-row').hidden = flow.when !== 'disk';
-    const words = ['name', 'windows', 'notwindows'].includes(flow.if);
-    $('fl-if-row').hidden = !words;
-    $('fl-if-label').textContent = flow.if === 'name' ? 'Name (* is a wildcard)' : 'Text';
-    $('fl-if-text').placeholder = flow.if === 'name' ? 'SHOP-*' : 'Server';
-    $('fl-days').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(flow.days.includes(Number(b.dataset.day)))));
-    const last = flow.steps.length - 1;
-    flowOpts.keep(() => { $('fl-steps').innerHTML = flow.steps.map((s, i) => `<div class="fl-step"><div class="mrow"><span class="pic small">${i + 1}</span><div class="two"><b data-fl-title="${i}">${esc(stepText(s))}</b></div>`
-      + `<button type="button" class="icon" data-step-up="${i}" data-tip="Move up" aria-label="Move up"${i ? '' : ' disabled'}>${svg('chevron-up')}</button>`
-      + `<button type="button" class="icon" data-step-down="${i}" data-tip="Move down" aria-label="Move down"${i < last ? '' : ' disabled'}>${svg('chevron-down')}</button>`
-      + `<button type="button" class="icon" data-step-x="${i}" data-tip="Remove" aria-label="Remove this step">${svg('x')}</button></div>${flowOpts.html(String(i))}</div>`).join('') || none('No steps yet. Add a step below.'); });
-    const run1 = has('seats.scripts.run') && (scripts || []).length ? `<optgroup label="Run script">${scripts.map((s) => `<option value="script:${esc(s.id)}">${esc(s.name)}</option>`).join('')}</optgroup>` : '';
-    const acts = has('seats.actions') ? `<optgroup label="Actions">${ACTIONS.map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join('')}</optgroup>` : '';
-    const installs = has('seats.installs') && D.apps?.().length ? `<optgroup label="Install software">${[...D.apps()].sort((a, b) => a.name.localeCompare(b.name))
-      .map((a) => `<option value="install:${esc(a.id)}">${esc(a.name)}</option>`).join('')}</optgroup>` : '';
-    const runJob = libraryJobs.length ? `<optgroup label="Run a job">${libraryJobs.map((j) => `<option value="job:${esc(j.id)}">${esc(j.name)}</option>`).join('')}</optgroup>` : '';
-    $('fl-add').innerHTML = `<option value="" selected>Add a step…</option>${run1}${installs}${acts}${runJob}`;
-    const erases = erasing(flow.steps);
-    $('fl-note').hidden = !flow.steps.some((s) => s.kind === 'job');
-    $('fl-note').textContent = erases ? `${erases.name} erases the computers this workflow runs on. It can start when a computer is approved, or on a schedule for computers chosen by name or Windows edition.`
-      : 'A job’s steps run on the computers this workflow runs on. The job’s own computers and schedule are not used.';
-  };
-  const openFlowEdit = async (w) => {
-    try {
-      await Promise.all([loadScripts(), loadJobs(), D.loadApps?.()?.catch(() => {})]);
-    } catch (e) {
-      oops(e);
-      return;
-    }
-    const d = w?.draft || w; // a draft is edited where it was left
-    flow = w ? { id: w.id, name: d.name, on: w.on, when: d.when, days: [...d.days], time: d.time || '02:00', below: d.below, if: d.if, ifText: d.ifText || '', steps: d.steps.map((s) => ({ ...s })) }
-      : { id: null, name: '', on: true, when: 'approved', days: [2], time: '02:00', below: 10, if: 'always', ifText: '', steps: [] };
-    flow.steps.forEach((s) => { if (s.kind === 'script') s.set = R.scriptOpts.start(scriptOf(s.script), s.set); });
-    $('fl-title').textContent = w ? 'Edit workflow' : 'New workflow';
-    $('fl-name').value = flow.name;
-    $('fl-when').value = flow.when;
-    [$('fl-hour').value, $('fl-minute').value] = flow.time.split(':');
-    if (!$('fl-minute').value) $('fl-minute').value = '00';
-    $('fl-below').value = flow.below;
-    $('fl-if').value = flow.if;
-    $('fl-if-text').value = flow.ifText;
-    $('fl-on').checked = flow.on;
-    say('fl-problem', '');
-    drawFlow();
-    $('flow-dialog').showModal();
-    $('fl-name').focus();
-  };
-  $('fl-when').addEventListener('change', () => { flow.when = $('fl-when').value; drawFlow(); });
-  $('fl-if').addEventListener('change', () => { flow.if = $('fl-if').value; drawFlow(); });
-  $('fl-days').addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    const d = Number(b.dataset.day);
-    flow.days = flow.days.includes(d) ? flow.days.filter((x) => x !== d) : [...flow.days, d];
-    drawFlow();
-  });
-  $('fl-add').addEventListener('change', () => {
-    const v = $('fl-add').value;
-    if (!v) return;
-    flow.steps.push(v.startsWith('script:') ? { kind: 'script', script: v.slice(7), set: R.scriptOpts.start(scriptOf(v.slice(7))) } : v.startsWith('install:') ? { kind: 'install', app: v.slice(8) }
-      : v.startsWith('job:') ? { kind: 'job', job: v.slice(4), jobName: libraryJobs.find((j) => j.id === v.slice(4))?.name } : { kind: v });
-    drawFlow();
-  });
-  $('fl-steps').addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    const i = Number(b.dataset.stepUp ?? b.dataset.stepDown ?? b.dataset.stepX);
-    if (b.dataset.stepX !== undefined) flow.steps.splice(i, 1);
-    else {
-      const j = b.dataset.stepUp !== undefined ? i - 1 : i + 1;
-      [flow.steps[i], flow.steps[j]] = [flow.steps[j], flow.steps[i]];
-    }
-    drawFlow();
-  });
-  $('fl-cancel').addEventListener('click', () => $('flow-dialog').close());
-  const readFlows = async () => {
-    await D.home.flows.load();
-    changed('flows');
-  };
-  // Save draft keeps the changes off computers; Publish makes them what computers run.
-  const saveFlow = async (publish) => {
-    const form = { ...flow, name: $('fl-name').value, time: `${$('fl-hour').value}:${$('fl-minute').value}`, below: Number($('fl-below').value) || 10, ifText: $('fl-if-text').value, on: $('fl-on').checked, publish };
-    const button = $(publish ? 'fl-save' : 'fl-draft');
-    R.doing(button, publish ? 'Publishing' : 'Saving');
-    try {
-      const made = await confirmed(() => send('/api/devices/workflows', form));
-      $('flow-dialog').close();
-      await readFlows();
-      if (publish) toast('Workflow published.', form.on ? 'Computers run it from its next trigger.' : 'It is disabled and does not run until it is enabled.');
-      else toast('Draft saved.', flow.id && !(flows || []).find((w) => w.id === made.id)?.unpublished ? 'Computers keep running what is published until you publish it.' : 'It runs nowhere until you publish it.');
-      const now = (flows || []).find((w) => w.id === made.id);
-      if (panel.is('devices') && now) openFlow(now);
-    } catch (e) {
-      if (!e.cancelled) say('fl-problem', e.message);
-    }
-    R.doing(button);
-  };
-  // Publishing one that reimages says so first: from then on it erases by itself.
-  const askPublish = (name, on, erases, go) => (erases && on
-    ? sure(`Publish ${name}?`, 'It reimages the computers it runs on. Their disks are erased each time it starts.', 'Publish', go) : go());
-  $('fl-save').addEventListener('click', () => askPublish($('fl-name').value.trim() || 'this workflow', $('fl-on').checked, !!erasing(flow.steps), () => saveFlow(true)));
-  $('fl-draft').addEventListener('click', () => saveFlow(false));
-  // From the side panel: the draft, or a workflow never published, goes live as it was saved.
-  const publishFlow = async (w) => {
-    const d = w.draft || w;
-    const form = { id: w.id, name: d.name, on: w.on, when: d.when, days: d.days, time: d.time, below: d.below, if: d.if, ifText: d.ifText, steps: d.steps, publish: true };
-    askPublish(d.name, w.on, d.reimages, async () => {
-      try {
-        await confirmed(() => send('/api/devices/workflows', form));
-        await readFlows();
-        toast('Workflow published.', `${d.name}: computers run it from its next trigger.`);
-        const now = flows.find((x) => x.id === w.id);
-        if (now) openFlow(now);
-      } catch (e) {
-        oops(e);
-      }
-    });
-  };
-  // Runs it now. One that reimages more than a few computers comes back with how many, to be typed.
-  const runFlow = (w, erased = 0) => sure(`Run ${w.name} now?`, `Runs on all approved computers in scope. ${w.reimages ? `${erased ? `${erased} computers are` : 'They are'} reimaged, and their disks erased. ` : ''}Offline computers run it when back online, within a day.`, 'Run now', async () => {
-    try {
-      const made = await confirmed(() => send(`/api/devices/workflows/${w.id}/run`, { count: erased || null }));
-      toast('Workflow started.', `On ${many(made.computers)}.`, { action: { label: 'Queue', run: () => { location.hash = '#queue'; } } });
-      await readFlows();
-      const now = flows.find((x) => x.id === w.id);
-      if (now?.lastJob) openJob(now.lastJob);
-      else if (now) openFlow(now);
-    } catch (err) {
-      if (err.answer?.count) runFlow(w, err.answer.count);
-      else oops(err);
-    }
-  }, { type: erased ? String(erased) : '' });
 
   // --- Clicks: the three lists, New, and the side panel -------------------------------------------------------
   const mark = () => document.querySelectorAll('#page-seats [data-row], #dv-scripts [data-row]').forEach((el) => el.classList.toggle('dw-on', panel.shows('devices', el.dataset.row)));
@@ -1330,42 +1107,6 @@
             oops(err);
           }
         });
-      } else if (on('data-fl-edit')) openFlowEdit(shown);
-      else if (on('data-fl-publish')) await publishFlow(shown);
-      else if (on('data-fl-discard')) {
-        const w = shown;
-        sure(`Discard the draft of ${w.name}?`, `Its ${changes(w.draft.changes)} ${w.draft.changes === 1 ? 'is' : 'are'} lost. Computers keep running what is published.`, 'Discard', async () => {
-          try {
-            await send(`/api/devices/workflows/${w.id}/discard`);
-            await readFlows();
-            toast('Draft discarded.', w.name);
-            const now = flows.find((x) => x.id === w.id);
-            if (now) openFlow(now);
-          } catch (err) {
-            oops(err);
-          }
-        });
-      }
-      else if (on('data-fl-toggle')) {
-        const w = shown;
-        const turn = async () => {
-          await D.home.flows.turn([w.id], !w.on);
-          toast(w.on ? 'Workflow disabled.' : 'Workflow enabled.', w.name);
-        };
-        if (w.on || !w.reimages) await turn();
-        else sure(`Enable ${w.name}?`, 'It reimages the computers it runs on. Their disks are erased each time it starts.', 'Enable', () => turn().catch(oops));
-      } else if (on('data-fl-run')) {
-        runFlow(shown);
-      } else if (on('data-fl-del')) {
-        const w = shown;
-        sure(`Delete ${w.name}?`, 'The workflow no longer runs. What it ran stays in the Queue.', 'Delete', async () => {
-          try {
-            await D.home.flows.del([w.id]);
-            toast('Workflow deleted.', w.name);
-          } catch (err) {
-            oops(err);
-          }
-        });
       }
     } catch (err) {
       oops(err);
@@ -1449,20 +1190,8 @@
   D.confirmed = confirmed;
   R.askConfirm = askConfirm; // send() in console.js asks with it, for changes on any page
   D.mark = mark;
-  D.whenText = whenText; // a workflow's trigger in words, for the device policies that tick it (policies.js)
   D.drawPicked = drawPicked;
   D.openJob = (id) => openJob(id);
   D.jobIcon = (kind) => JOB_ICON[kind];
-  // From the Queue: a workflow on its own page, open in the panel.
-  D.openWorkflow = async (id) => {
-    location.hash = '#workflows';
-    try {
-      await readFlows();
-      const w = flows.find((x) => x.id === id);
-      if (w) openFlow(w);
-    } catch (e) {
-      oops(e);
-    }
-  };
   D.run = (kind, on) => openRun(kind, on);
 })();

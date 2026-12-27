@@ -445,19 +445,6 @@ public sealed class BotsTests : IDisposable
     }
 
     [Fact]
-    public void A_workflow_is_told_about_once_when_the_last_computer_is_done()
-    {
-        var job = new DeviceJob { Workflow = "w1", Title = "New laptop", By = "admin", Targets = [new JobTarget { State = DeviceJobs.Done }, new JobTarget { State = DeviceJobs.Running }] };
-        Assert.Null(BotsWorker.OfWorkflow(job));
-        job.Targets[1].State = DeviceJobs.Done;
-        Assert.Equal(Bots.FlowDone, BotsWorker.OfWorkflow(job)!.Event);
-        job.Targets[1].State = DeviceJobs.Failed;
-        Assert.Contains("1 of 2 computers", BotsWorker.OfWorkflow(job)!.Message.Text);
-        job.Workflow = null;
-        Assert.Null(BotsWorker.OfWorkflow(job));
-    }
-
-    [Fact]
     public void A_job_and_an_alert_say_how_they_ended()
     {
         var now = DateTime.UtcNow;

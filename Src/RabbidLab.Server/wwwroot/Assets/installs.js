@@ -139,7 +139,7 @@
         + `<div class="two"><b>${esc(x.computer)}</b><small>${esc(x.version ? `Version ${x.version}` : '')}</small></div>${svg('right', 'acc-go')}</div>`).join('')}</div>`
         : none(has('seats.view') ? "Not listed under Installed apps on any computer. A computer's list updates a minute or two after an install." : ''))
       + section('Install script', ran ? `<details class="job-what"><summary><b>Install ${esc(a.name)}</b><small>PowerShell · as Local System · time limit ${ran.minutes} min</small></summary><pre class="code-box">${esc(ran.text)}</pre></details>` : '<div data-app-skel></div>')
-      + (a.workflows.length ? section(`Used by workflows <small>${a.workflows.length}</small>`, `<div class="dw-list">${a.workflows.map((w) => `<div class="mrow"><span class="pic small">${svg('org')}</span><div class="two"><b>${esc(w)}</b></div></div>`).join('')}</div>`) : '')
+      + (a.jobs.length ? section(`Used by jobs <small>${a.jobs.length}</small>`, `<div class="dw-list">${a.jobs.map((w) => `<div class="mrow"><span class="pic small">${svg('history')}</span><div class="two"><b>${esc(w)}</b></div></div>`).join('')}</div>`) : '')
       + (a.builtIn ? '' : section('Modified', `<ul class="does"><li><b>When</b><span>${esc(when(a.changed))}</span></li>${a.by ? `<li><b>By</b><span>${esc(a.by)}</span></li>` : ''}</ul>`));
     panel.open('devices', `app:${a.id}`);
     D.mark?.();

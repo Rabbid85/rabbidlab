@@ -379,8 +379,7 @@ public sealed class InstallsTests : IDisposable
         var (one, pc) = await Computer("PC-0001");
         var plain = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Get it ready", steps = new object[] { new { kind = "message", pick = "First" }, new { kind = "restart", pick = "always" }, new { kind = "message", pick = "Second" } }, all = true, when = "hand" }));
         var erase = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Start over", steps = new[] { Reimage(setup) }, clients = new[] { one }, when = "hand" }));
-        Task<HttpResponseMessage> Flow(string name, string job, string when, string? @if = null, string? id = null) => admin.PostAsJsonAsync("/api/devices/workflows",
-            new { id, name, on = true, when, days = new[] { 0 }, time = "02:00", @if, ifText = "PC-*", publish = true, steps = new[] { new { kind = "job", job } } });
+        Task<HttpResponseMessage> Flow(string name, string job, string when) => admin.PostAsJsonAsync("/api/devices/workflows", new { name, on = true, when, publish = true, all = true, jobs = new[] { job } });
 
         // Its steps go out up to the restart, and the rest after it.
         var flow = await Saved(await Flow("New hires", plain, "approved"));
@@ -394,20 +393,16 @@ public sealed class InstallsTests : IDisposable
         Engine.Tick();
         Assert.Contains("Second", Text(await Taken(pc)));
         var listed = (await admin.GetFromJsonAsync<JsonElement>("/api/devices/workflows"))[0];
-        Assert.Equal((JsonValueKind.Null, JsonValueKind.String, plain), (listed.GetProperty("lastJob").ValueKind, listed.GetProperty("lastJobRun").ValueKind, listed.GetProperty("steps")[0].GetProperty("job").GetString()));
+        Assert.Equal((JsonValueKind.String, plain), (listed.GetProperty("lastJobRun").ValueKind, listed.GetProperty("jobs")[0].GetProperty("id").GetString()));
 
         await TestApp.Confirm(admin, "correct horse");
         Assert.Contains("The workflow New hires", await Error(await admin.PostAsJsonAsync("/api/jobs/delete", new { ids = new[] { plain } })));
-        Assert.Contains("when a computer is approved, or on a schedule", await Error(await Flow("Erase", erase, "online")));
-        Assert.Contains("choose which computers", await Error(await Flow("Erase", erase, "schedule")));
-        await Saved(await Flow("Erase", erase, "schedule", "name"));
+        Assert.Contains("only start when a computer is approved", await Error(await Flow("Erase", erase, "online")));
+        await Saved(await Flow("Erase", erase, "approved"));
 
-        // Neither can go round in a circle.
-        var simple = await Saved(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Simple", on = true, when = "approved", publish = true, steps = new[] { new { kind = "restart" } } }));
-        var circle = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Runs a workflow", steps = new[] { new { kind = "workflow", pick = simple } }, all = true, when = "day", at = "02:00" }));
-        Assert.Contains("runs a workflow", await Error(await Flow("Circle", circle, "approved")));
-        Assert.Contains("runs this workflow", await Error(await Flow("Simple", plain, "approved", id: simple)));
-        Assert.Contains("runs a job", await Error(await admin.PostAsJsonAsync("/api/jobs", new { name = "Other way", steps = new[] { new { kind = "workflow", pick = flow } }, all = true, when = "day", at = "02:00" })));
+        // A job in a workflow that starts on anything else can't be made to reimage.
+        await Saved(await Flow("Back online", plain, "online"));
+        Assert.Contains("The workflow Back online runs this job", await Error(await admin.PostAsJsonAsync("/api/jobs", new { id = plain, name = "Get it ready", steps = new[] { Reimage(setup) }, clients = new[] { one }, when = "hand" })));
     }
 
     [Fact]

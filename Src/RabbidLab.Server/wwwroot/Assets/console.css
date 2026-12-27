@@ -523,12 +523,6 @@ input.pick:focus { outline: none; border-color: var(--accent); }
 #run-form .run-test-out { max-height: 240px; white-space: pre-wrap; }
 .run-test-out.bad { border-color: color-mix(in srgb, var(--red) 55%, transparent); }
 .sc-min { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
-.fl-time { display: flex; gap: 8px; }
-.fl-time select { flex: 1; min-width: 0; }
-.flow-dialog .seg.pw-mode { margin: 0; }
-.flow-dialog .fl-steps { margin: 0 0 8px; }
-.flow-dialog .fl-steps .dw-empty { margin: 2px 0; }
-.flow-dialog .ticks { margin-top: 12px; }
 /* A computer's software and updates in the side panel: a long update title takes the lines it needs. */
 .seat-list .two small { white-space: normal; }
 .seats-page:not([data-at="computers"]):not([data-at="admins"]):not([data-at="gplocal"]) #dv-act { display: none; }

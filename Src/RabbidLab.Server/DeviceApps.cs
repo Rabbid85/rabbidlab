@@ -110,7 +110,7 @@ public sealed partial class DeviceApps(DataFolder folder, TimeProvider clock)
     public const int Minutes = 45;
 
     /// <summary>At most this many apps in one job.</summary>
-    public const int MostAtOnce = Workflows.MaxSteps;
+    public const int MostAtOnce = Jobs.MaxSteps;
 
     // A winget package ID: two to eight parts with dots between, of letters, digits, + - and _.
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9+_-]{0,31}(\.[A-Za-z0-9+_-]{1,32}){1,7}$")]

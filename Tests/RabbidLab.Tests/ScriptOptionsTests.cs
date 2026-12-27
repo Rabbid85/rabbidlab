@@ -210,14 +210,11 @@ public sealed class ScriptOptionsTests : IDisposable
     }
 
     [Fact]
-    public async Task A_job_and_a_workflow_with_an_option_left_empty_are_not_saved()
+    public async Task A_job_with_an_option_left_empty_is_not_saved()
     {
         var admin = await Admin();
         object[] steps = [new { kind = "script", pick = "builtin-restart-service", set = Set(("action", ["Restart"]), ("services", [])) }];
         var job = await admin.PostAsJsonAsync("/api/jobs", new { name = "Fix it", steps, when = "day", at = "02:00" });
         Assert.Equal("Restart, start or stop services: select at least one service.", (await Json(job)).GetProperty("error").GetString());
-        var flow = await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Fix it", when = "approved", steps = new object[] { new { kind = "script", script = "builtin-restart-service", set = Set(("services", [])) } } });
-        Assert.False(flow.IsSuccessStatusCode);
-        Assert.Contains("select at least one service", await flow.Content.ReadAsStringAsync());
     }
 }

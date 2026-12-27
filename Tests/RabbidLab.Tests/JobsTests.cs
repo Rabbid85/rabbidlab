@@ -344,10 +344,14 @@ public sealed class JobsTests : IDisposable
         var steps = new object[] { new { kind = "gpupdate" } };
         async Task<string> Problem(object job) => (await Json(await admin.PostAsJsonAsync("/api/jobs", job))).GetProperty("error").GetString()!;
 
-        Assert.Equal("Add at least one computer or group.", await Problem(new { name = "Nothing", steps, when = "hand" }));
-        Assert.Equal("Add at least one computer or group.", await Problem(new { name = "Empty", steps, groups = Array.Empty<string>(), clients = Array.Empty<string>(), when = "hand" }));
-        Assert.Equal("Add at least one computer or group.", await Problem(new { name = "Gone", steps, clients = new[] { "gone" }, when = "hand" }));
+        Assert.Equal("Add at least one computer or group.", await Problem(new { name = "Nothing", steps, when = "day", at = "02:00" }));
+        Assert.Equal("Add at least one computer or group.", await Problem(new { name = "Empty", steps, groups = Array.Empty<string>(), clients = Array.Empty<string>(), when = "day", at = "02:00" }));
+        Assert.Equal("Add at least one computer or group.", await Problem(new { name = "Gone", steps, clients = new[] { "gone" }, when = "day", at = "02:00" }));
         Assert.Equal("One of the groups no longer exists. Remove it from the job.", await Problem(new { name = "No group", steps, groups = new[] { "gone", DeviceGroups.Servers }, when = "hand" }));
+        // One with no schedule can have none, for a workflow to run it. It does not run by itself.
+        var none = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "For workflows", steps, when = "hand" }));
+        Assert.Equal("No computers", (await Listed(admin, none)).GetProperty("where").GetString());
+        Assert.StartsWith("This job has no computers of its own.", (await Json(await admin.PostAsync($"/api/jobs/{none}/run", null))).GetProperty("error").GetString());
         var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "All", steps, all = true, when = "hand" }));
         var job = await Listed(admin, id);
         Assert.Equal(("All computers", 1, true), (job.GetProperty("where").GetString(), job.GetProperty("computers").GetInt32(), job.GetProperty("all").GetBoolean()));

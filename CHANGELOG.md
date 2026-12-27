@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.587 (2026-12-27)
+
+- A workflow for computers now runs jobs: it says what starts it, on which computers, and which jobs run. New workflow is a page like New job.
+- Your workflows are converted by themselves. Their steps are jobs, and the ones on a schedule are jobs on that schedule. There is no new client in this version.
+
 ## 1.1.586 (2026-12-27)
 
 - Workflows is one list, with no Computers and People tabs. A Category column says which each one is, and you can filter and group by it.

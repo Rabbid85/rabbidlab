@@ -381,7 +381,7 @@
   const few = (ids) => ids.map(flowOf).filter(Boolean);
   R.flows = {
     runFor: (user) => openRun(null, user), any: () => has('ad.view'), // users.js: a user's Actions › Run workflow…
-    listed: () => data && data.flows.map((f) => ({ id: f.id, name: f.name, trigger: 'By hand', where: makes(f) ? 'A new user' : 'A user', steps: f.steps.map((s) => s.label), on: f.on, last: f.runs[0]?.at })),
+    listed: () => data && data.flows.map((f) => ({ id: f.id, name: f.name, trigger: 'By hand', where: makes(f) ? 'A new user' : 'A user', runs: f.steps.map((s) => s.label), on: f.on, last: f.runs[0]?.at })),
     problem: () => problem, load, shows: (id) => panel.shows('pflow', id), open: (id) => openFlow(flowOf(id)), edit: (id) => openEdit(flowOf(id)), run: (id) => openRun(flowOf(id)), add: () => openEdit(null),
     turn: (ids, on) => turn(few(ids), on), del: (ids) => del(few(ids)),
   };

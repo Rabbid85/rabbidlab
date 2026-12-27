@@ -15,7 +15,6 @@
     power: { group: 'Windows', icon: 'plug', name: 'Set the power plan', about: 'Balanced and never sleeping while plugged in, or High performance.' },
     gpupdate: { group: 'Windows', icon: 'policy', name: 'Refresh Group Policy', about: 'gpupdate /force for the computer.' },
     install: { group: 'Software', icon: 'box', name: 'Install software', about: 'Packages from Software, one after another.' },
-    workflow: { group: 'Run something', icon: 'org', name: 'Run a workflow', about: 'A published workflow for computers.' },
     script: { group: 'Run something', icon: 'code', name: 'Run a script', about: 'A script from the library.' },
     message: { group: 'Run something', icon: 'message', name: 'Send a message', about: 'A message on the screen of everyone signed in.' },
   };
@@ -24,7 +23,7 @@
   const may = () => has('jobs.manage');
 
   let data = null; // /api/imaging
-  let catalog = null; // /api/jobs/catalog: the scripts, workflows and packages this person may use, time limits, groups and computers
+  let catalog = null; // /api/jobs/catalog: the scripts and packages this person may use, time limits, groups and computers
   let ed = null; // the setup open on its page: { setup, blocks: [{ id, name, rows }], adding, was }
   const picked = new Set();
   const load = async () => { data = await get('/api/imaging'); };
@@ -52,7 +51,6 @@
     const c = catalog;
     if (!c) return null;
     if (s.kind === 'script') return R.scriptOpts.minutes(scriptOf(s.pick), s.set);
-    if (s.kind === 'workflow') return c.workflows.find((x) => x.id === s.pick)?.minutes ?? null;
     if (s.kind === 'install') return c.apps.find((x) => x.id === s.pick)?.minutes ?? null;
     return c.limits[s.kind] ?? null;
   };
@@ -250,12 +248,11 @@
     where: () => ({}),
     changed: () => { $('im-edit').querySelector('[data-im-slot="tl"]').innerHTML = timeline(); },
   });
-  // A row's settings: the script, workflow or packages it runs, or what it is set to.
+  // A row's settings: the script or packages it runs, or what it is set to.
   const settings = (r, b, i) => {
     const at = `${b}.${i}`;
     const choice = (list) => `<select data-im-pick="${at}" aria-label="${esc(KINDS[r.kind].name)}">${options(list, r.pick)}</select>`;
     if (r.kind === 'script') return choice(catalog.scripts.map((x) => [x.id, x.name])) + setupOpts.html(at);
-    if (r.kind === 'workflow') return choice(catalog.workflows.map((x) => [x.id, x.name]));
     if (r.kind === 'restart') return choice([['pending', 'Only if a restart is pending'], ['always', 'Always']]);
     if (r.kind === 'power') return choice([['balanced', 'Balanced, never sleep on power'], ['high', 'High performance']]);
     if (r.kind === 'apps') return choice([['consumer', 'Games and consumer apps'], ['all', 'Everything but the Store and system apps']]);
@@ -275,7 +272,7 @@
     + `<button type="button" class="icon" data-im-rx="${b}.${i}" aria-label="Remove the step" data-tip="Remove">${svg('x')}</button></li>`;
   // Add a step: what this person may add, by group, in the job page's menu.
   const stepMenu = (b) => {
-    const lines = [...(catalog.actions ? ACTIONS : []), ...(catalog.apps.length ? ['install'] : []), ...(catalog.workflows.length ? ['workflow'] : []), ...(catalog.scripts.length ? ['script'] : [])];
+    const lines = [...(catalog.actions ? ACTIONS : []), ...(catalog.apps.length ? ['install'] : []), ...(catalog.scripts.length ? ['script'] : [])];
     const html = GROUPS.map((g) => {
       const mine = lines.filter((k) => KINDS[k].group === g);
       return mine.length ? `<p class="jb-cg">${g}<small>${mine.length}</small></p>${mine.map((k) => `<button type="button" class="jb-ci" data-im-addk="${b}|${k}">${svg(KINDS[k].icon)}<span><b>${esc(KINDS[k].name)}</b><small>${esc(KINDS[k].about)}</small></span><i></i></button>`).join('')}` : '';
@@ -345,7 +342,7 @@
     if (on('[data-im-bnew]')) { ed.blocks.push({ id: null, name: '', rows: [] }); ed.adding = null; redraw(); $('im-edit').querySelector(`[data-im-bname="${ed.blocks.length - 1}"]`)?.focus(); return; }
     if (on('[data-im-addk]')) {
       const [b, k] = on('[data-im-addk]').dataset.imAddk.split('|');
-      const first = { script: catalog.scripts[0]?.id, workflow: catalog.workflows[0]?.id, restart: 'always', power: 'balanced', apps: 'consumer', bitlocker: 'ad', message: '' }[k] ?? null;
+      const first = { script: catalog.scripts[0]?.id, restart: 'always', power: 'balanced', apps: 'consumer', bitlocker: 'ad', message: '' }[k] ?? null;
       ed.blocks[Number(b)].rows.push(k === 'install' ? { kind: 'install', picks: [catalog.apps[0].id] } : { kind: k, pick: first, set: k === 'script' ? R.scriptOpts.start(scriptOf(first)) : null });
       ed.adding = null;
       redraw();

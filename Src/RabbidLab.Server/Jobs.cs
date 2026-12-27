@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>One step of a job. Pick is what the step works with: a script's, workflow's, app's, software group's or setup's id, a message's text, or for a restart "pending" or "always". A scan keeps its ranges and settings in Scan.</summary>
+/// <summary>One step of a job. Pick is what the step works with: a script's, app's, software group's or setup's id, a message's text, or for a restart "pending" or "always". A scan keeps its ranges and settings in Scan.</summary>
 public sealed class JobPart
 {
     public string Kind { get; set; } = Jobs.RunScript;
@@ -14,8 +14,8 @@ public sealed class JobPart
     public Dictionary<string, List<string>>? Set { get; set; }
 }
 
-/// <summary>A job (Automation, Jobs): steps that run in order on computers or on this server, once or on a schedule.</summary>
-public sealed class Job
+/// <summary>A job (Automation, Jobs): steps that run in order on computers or on this server: by hand, on a schedule, or when a workflow starts it (Workflows.cs).</summary>
+public sealed class Job : IRunsOn
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
@@ -26,6 +26,10 @@ public sealed class Job
     /// <summary>The groups it runs on, each with the groups inside it, and the computers added one by one. Both null means every computer; both empty means none.</summary>
     public List<string>? Groups { get; set; }
     public List<string>? Clients { get; set; }
+
+    /// <summary>Of those computers, only the ones that match (RunsOn).</summary>
+    public string If { get; set; } = RunsOn.Always;
+    public string? IfText { get; set; }
 
     /// <summary>From when a job had one group: read once (Jobs.GroupToGroups).</summary>
     public string? Group { get; set; }
@@ -78,14 +82,14 @@ public sealed class JobsFile
 
 /// <summary>What the page sends to add or change a job. Run asks for a run as soon as it is saved. Count is how many computers it erases, typed, for a job that reimages many. All asks for every computer, in place of Groups and Clients.</summary>
 public sealed record JobForm(string? Id, string? Name, string? About, bool? On, List<JobPart>? Steps, string? When, string? At, string? Date, int? Day, string? MonthDay,
-    string? Ends, string? Until, int? Times, string? Busy, int? Retry, string? Offline, bool? Alert, bool Run = false, string? Fails = null, bool All = false, List<string>? Groups = null, List<string>? Clients = null, int? Count = null);
+    string? Ends, string? Until, int? Times, string? Busy, int? Retry, string? Offline, bool? Alert, bool Run = false, string? Fails = null, bool All = false, List<string>? Groups = null, List<string>? Clients = null, int? Count = null,
+    string? If = null, string? IfText = null);
 
 /// <summary>The jobs, kept in jobs.json: adding, changing and deleting them, and what they do in words. Running them is JobRunner's.</summary>
-public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, Workflows workflows, Clients clients, DeviceGroups groups, SoftwareGroups swgroups, SetupStore setups, Images images)
+public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts scripts, DeviceApps apps, Clients clients, DeviceGroups groups, SoftwareGroups swgroups, SetupStore setups, Images images)
 {
     // What a step can do. Scan and Wake run on this server; the rest run on each computer.
     public const string RunScript = "script";
-    public const string RunWorkflow = "workflow";
     public const string Updates = "updates";
     public const string Restart = "restart";
     public const string Shutdown = "shutdown";
@@ -127,6 +131,9 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly JsonFile<JobsFile> file = folder.Json<JobsFile>("jobs.json", Json);
 
+    /// <summary>The file itself, for turning what other versions kept into jobs (WorkflowJobs.cs).</summary>
+    internal JsonFile<JobsFile> File => file;
+
     /// <summary>Whether a step runs on each computer, rather than on this server.</summary>
     public static bool RunsOnComputers(string kind) => kind is not (Scan or Wake);
 
@@ -139,8 +146,14 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
     /// <summary>Whether these steps erase the computers they run on.</summary>
     public static bool Reimages(IEnumerable<JobPart> steps) => steps.Any(s => s.Kind == Reimage);
 
-    /// <summary>Whether a job runs on every computer.</summary>
-    public static bool Everywhere(Job job) => job.Groups is null && job.Clients is null;
+    /// <summary>Whether a job has no computers of its own: only workflows run it.</summary>
+    public static bool Nowhere(IRunsOn on) => on is { Groups.Count: 0, Clients.Count: 0 };
+
+    /// <summary>The jobs a library script is a step of.</summary>
+    public IReadOnlyList<Job> Using(string script) => [.. All().Where(j => j.Steps.Any(s => s.Kind == RunScript && s.Pick == script))];
+
+    /// <summary>The jobs that install a package by itself.</summary>
+    public IReadOnlyList<Job> Installing(string app) => [.. All().Where(j => j.Steps.Any(s => s.Kind == Install && s.Pick == app))];
 
     /// <summary>The jobs that scan the network, in a step or as all they do.</summary>
     public IReadOnlyList<Job> Scanning() => [.. All().Where(j => j.Steps.Any(s => s.Kind == Scan))];
@@ -232,7 +245,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         }
         if (!form.All && steps.Any(s => s.Kind != Scan))
         {
-            var (inGroups, single) = RunsOn(form);
+            var (inGroups, single) = On(form);
             if (form.Groups?.Any(id => groups.Find(id) is null) == true)
             {
                 return "One of the groups no longer exists. Remove it from the job.";
@@ -241,7 +254,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
             {
                 return $"You can add up to {MaxPicked} computers one by one. Add a group for more.";
             }
-            if (inGroups!.Count + single.Count == 0)
+            if (inGroups!.Count + single.Count == 0 && form.When != JobSchedule.Manual)
             {
                 return "Add at least one computer or group.";
             }
@@ -252,20 +265,12 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
             {
                 return "A job can have one Reimage step.";
             }
-            if (form.All)
+            if (form.All && !RunsOn.Narrows(form.If))
             {
                 return "Add the computers or groups to reimage. A job that reimages cannot run on every computer.";
             }
-            if (!string.IsNullOrEmpty(form.Id) && workflows.Including(form.Id).FirstOrDefault(w => w.When is not (Workflows.Approved or Workflows.Schedule)) is { } other)
-            {
-                return $"The workflow {other.Name} runs this job. A job that reimages computers can only be in a workflow that starts when a computer is approved, or on a schedule.";
-            }
         }
-        if (steps.Any(s => s.Kind == RunWorkflow) && !string.IsNullOrEmpty(form.Id) && workflows.Including(form.Id) is [var includes, ..])
-        {
-            return $"The workflow {includes.Name} runs this job, so this job cannot run a workflow.";
-        }
-        return WhenProblem(form) ?? WrongProblem(form);
+        return RunsOn.Problem(form.If, form.IfText) ?? WhenProblem(form) ?? WrongProblem(form);
     }
 
     /// <summary>Why a step can't be kept as it is, or null when it can. Imaging's setups check their steps here too.</summary>
@@ -280,10 +285,6 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
                 return "Select a script for each Run a script step.";
             case RunScript:
                 return ScriptOptions.Problem(scripts.Find(pick)!, step.Set);
-            case RunWorkflow when workflows.Live(pick) is null:
-                return "Select a published workflow for each Run a workflow step.";
-            case RunWorkflow when workflows.Live(pick) is { } w && w.Steps.Any(s => s.Kind == Workflows.RunJob):
-                return $"The workflow {w.Name} runs a job, so it cannot be a step here.";
             case Reimage when setups.Find(pick) is not { } setup:
                 return "Select a setup for the Reimage step.";
             case Reimage when images.Find(setups.Find(pick)!.Image) is null:
@@ -298,7 +299,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
                 return DeviceActions.MessageProblem(pick);
             case Scan:
                 return ScanSteps.Problem(step.Scan);
-            case RunWorkflow or Install or InstallGroup or Restart or Updates or Shutdown or GpUpdate or Wake:
+            case Install or InstallGroup or Restart or Updates or Shutdown or GpUpdate or Wake:
                 return null;
             default:
                 return "One of the steps is not something a job can do.";
@@ -389,7 +390,9 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         job.About = string.IsNullOrEmpty(about) ? null : about;
         job.On = form.On ?? true;
         job.Steps = [.. form.Steps!.Select(Kept)];
-        (job.Groups, job.Clients) = RunsOn(form);
+        (job.Groups, job.Clients) = On(form);
+        job.If = form.If ?? RunsOn.Always;
+        job.IfText = RunsOn.Kept(form.If, form.IfText);
 
         job.When = when;
         job.At = at;
@@ -408,8 +411,11 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
     }
 
     /// <summary>The groups and computers a form asks for, as a job keeps them: every computer only when it asks for All.</summary>
-    public (List<string>? Groups, List<string>? Clients) RunsOn(JobForm form) => form.All ? (null, null)
-        : ([.. (form.Groups ?? []).Distinct().Where(id => groups.Find(id) is not null)], [.. (form.Clients ?? []).Distinct().Where(id => clients.Find(id) is not null)]);
+    public (List<string>? Groups, List<string>? Clients) On(JobForm form) => On(form.All, form.Groups, form.Clients);
+
+    /// <summary>The groups and computers a page asks for, without the ones that no longer exist.</summary>
+    public (List<string>? Groups, List<string>? Clients) On(bool all, List<string>? inGroups, List<string>? single) => all ? (null, null)
+        : ([.. (inGroups ?? []).Distinct().Where(id => groups.Find(id) is not null)], [.. (single ?? []).Distinct().Where(id => clients.Find(id) is not null)]);
 
     /// <summary>A job had one group: it goes into the list of them. The list of computers is made too, so an older version never reads the job as one for every computer.</summary>
     public void GroupToGroups()
@@ -512,7 +518,6 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
     public string Title(JobPart step) => step.Kind switch
     {
         RunScript => scripts.Find(step.Pick) is { } script ? ScriptOptions.Title(script, step.Set) : "(deleted script)",
-        RunWorkflow => $"Workflow: {workflows.Find(step.Pick)?.Name ?? "(deleted workflow)"}",
         Install => $"Install {apps.Find(step.Pick)?.Name ?? "(deleted app)"}",
         InstallGroup => swgroups.Find(step.Pick) is { } g ? $"Install {g.Name} ({g.Apps.Count} package{(g.Apps.Count == 1 ? "" : "s")})" : "Install (deleted software group)",
         Message => "Send a message",
@@ -526,36 +531,46 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         PowerPlan => step.Pick == "high" ? "Set the power plan to High performance" : "Set the power plan to Balanced, never sleep on power",
         RemoveApps => step.Pick == "all" ? "Remove built-in apps, all but the Store and system apps" : "Remove built-in games and consumer apps",
         Reimage => $"Reimage with {setups.Find(step.Pick)?.Name ?? "(deleted setup)"}",
-        _ => "Wake computers up",
+        Wake => "Wake computers up",
+        _ => "(deleted step)",
     };
 
-    /// <summary>The computers a job runs on now, each once: the approved ones in its groups and the groups inside them, and the ones added to it.</summary>
-    public IReadOnlyList<Client> Targets(Job job) => [.. clients.All().Where(c => c.Approved is not null && (Everywhere(job) || job.Clients?.Contains(c.Id) == true || Grouped(job, c)))];
+    /// <summary>The computers a job runs on now, each once: the approved ones in its groups and the groups inside them, and the ones added to it, that match its condition.</summary>
+    public IReadOnlyList<Client> Targets(IRunsOn on) => [.. clients.All().Where(c => c.Approved is not null && Takes(on, c))];
 
-    private bool Grouped(Job job, Client c) => job.Groups is { Count: > 0 } on && groups.Chain(c).Any(on.Contains);
+    /// <summary>Whether a computer is one a job runs on, or one that can start a workflow.</summary>
+    public bool Takes(IRunsOn on, Client c) => Picked(on, c) && RunsOn.Matches(on, c);
+
+    private bool Picked(IRunsOn on, Client c) => RunsOn.Everywhere(on) || on.Clients?.Contains(c.Id) == true || Grouped(on, c);
+
+    private bool Grouped(IRunsOn on, Client c) => on.Groups is { Count: > 0 } its && groups.Chain(c).Any(its.Contains);
 
     /// <summary>How many computers a job erases: the ones it runs on, without the servers it leaves alone. None when it reimages nothing.</summary>
     public int Erases(Job job) => Reimages(job.Steps) ? Targets(job).Count(c => Installs.Never(c) is null) : 0;
 
-    /// <summary>The groups a job reaches: its own and every group inside them, and the ones its computers are in, or all of them.</summary>
-    public IReadOnlyList<string> Reaches(Job job) => Everywhere(job) ? [.. groups.All().Select(g => g.Id)]
-        : [.. (job.Groups ?? []).SelectMany(groups.With).Concat(Targets(job).Select(groups.Of)).Distinct()];
+    /// <summary>The groups a job reaches: its own and every group inside them, and the ones its computers are in, or all of them. A condition doesn't make it fewer: what matches can change.</summary>
+    public IReadOnlyList<string> Reaches(IRunsOn on) => RunsOn.Everywhere(on) ? [.. groups.All().Select(g => g.Id)]
+        : [.. (on.Groups ?? []).SelectMany(groups.With).Concat(clients.All().Where(c => Picked(on, c)).Select(groups.Of)).Distinct()];
 
     /// <summary>The groups a job runs on that still exist.</summary>
-    public IReadOnlyList<DeviceGroup> GroupsOf(Job job) => [.. (job.Groups ?? []).Select(groups.Find).OfType<DeviceGroup>()];
+    public IReadOnlyList<DeviceGroup> GroupsOf(IRunsOn on) => [.. (on.Groups ?? []).Select(groups.Find).OfType<DeviceGroup>()];
 
     /// <summary>Where a job runs, in words: its groups, then the computers added to it that are in none of them.</summary>
-    public string Where(Job job)
+    public string Where(IRunsOn on)
     {
-        if (Everywhere(job))
+        if (RunsOn.Everywhere(on))
         {
-            return "All computers";
+            return "All computers" + RunsOn.Words(on);
         }
-        var on = GroupsOf(job);
-        var single = Targets(job).Where(c => !Grouped(job, c)).ToList();
-        List<string> names = [.. on.Where(g => on.All(up => up.Id != g.Parent)).Select(g => g.Name)];
+        if (Nowhere(on))
+        {
+            return "No computers";
+        }
+        var its = GroupsOf(on);
+        var single = clients.All().Where(c => c.Approved is not null && Picked(on, c) && !Grouped(on, c)).ToList();
+        List<string> names = [.. its.Where(g => its.All(up => up.Id != g.Parent)).Select(g => g.Name)];
         names.AddRange(single.Count > 3 ? [$"{single.Count} computers"] : single.Select(c => c.Computer));
-        return names.Count > 0 ? Reports.And(names) : job.Clients is { Count: > 0 } ? "(removed computers)" : "(deleted group)";
+        return names.Count > 0 ? Reports.And(names) + RunsOn.Words(on) : on.Clients is { Count: > 0 } ? "(removed computers)" : "(deleted group)";
     }
 
     private Job? Change(string id, Action<Job> change)

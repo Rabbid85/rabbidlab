@@ -44,11 +44,10 @@
 .sr-li small { color: var(--muted); font-size: 12px; line-height: 16px; }
 .scripts-page.sr-open > :not(#sp-edit) { display: none; }
 
-/* In a window: Run script and a workflow's steps (devices.js). */
+/* In a window: Run script (devices.js). */
 .dialog .so-opts label { margin: 0; font-weight: 400; letter-spacing: 0; text-transform: none; }
 .dialog .so-opts .so-sv, .dialog .so-opts .so-tick { color: var(--text); font-size: 13px; }
 .dialog .so-opts :is(select, input:not([type="checkbox"])) { margin: 0; }
-.fl-step > .so-opts { padding: 4px 12px 14px 44px; }
 
 @media (max-width: 700px) {
   .jb-step > .so-opts { padding-left: 14px; }

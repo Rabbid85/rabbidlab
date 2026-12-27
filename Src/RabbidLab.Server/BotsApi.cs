@@ -267,7 +267,7 @@ public static class BotsApi
 }
 
 /// <summary>Keeps the bots connected, and passes on what Rabbid Lab does: jobs, workflows, alerts and new computers.</summary>
-public sealed class BotsWorker(Bots bots, JobRunner runner, DeviceJobs devices, Alerts alerts, ActivityLog activity, DataFolder folder, ILogger<BotsWorker> log) : BackgroundService
+public sealed class BotsWorker(Bots bots, JobRunner runner, Alerts alerts, ActivityLog activity, DataFolder folder, ILogger<BotsWorker> log) : BackgroundService
 {
     private readonly System.Threading.Channels.Channel<BotNews> queue = System.Threading.Channels.Channel.CreateBounded<BotNews>(new BoundedChannelOptions(500) { FullMode = BoundedChannelFullMode.DropWrite });
 
@@ -277,7 +277,6 @@ public sealed class BotsWorker(Bots bots, JobRunner runner, DeviceJobs devices, 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         runner.Ended += (run, name) => Say(OfJob(run, name));
-        devices.Ended += (job, _) => Say(OfWorkflow(job));
         alerts.Sent += (key, note) => Say(OfAlert(key, note));
         activity.Recorded += e => Say(OfActivity(e));
         await Task.WhenAll(Connecting(stop), Telling(stop));
@@ -328,20 +327,8 @@ public sealed class BotsWorker(Bots bots, JobRunner runner, DeviceJobs devices, 
         var failed = run.State == JobRunner.Failed;
         var on = run.Of > 0 ? failed && run.FailedOn.Count > 0 ? $"It failed on {run.FailedOn.Count} of {Computers(run.Of)}." : $"It ran on {Computers(run.Of)}." : "";
         var took = run.Finished is { } end && end - run.Started >= TimeSpan.FromMinutes(1) ? $"It took {(int) (end - run.Started).TotalMinutes} min." : "";
-        var flow = run.Job.StartsWith(Workflows.RunPrefix); // a workflow with a job in it runs as a job run
+        var flow = run.Job.StartsWith(Workflows.RunPrefix); // a workflow's jobs run as one job run
         return new BotNews(flow ? failed ? Bots.FlowFailed : Bots.FlowDone : failed ? Bots.JobFailed : Bots.JobDone, new BotMessage($"{(flow ? "Workflow" : "Job")} {(failed ? "failed" : "completed")}: {name}", Lines(on, failed ? run.Problem : null, took, $"Started by {run.By}."), failed ? "bad" : "ok"));
-    }
-
-    /// <summary>A workflow on computers is told about once, when the last computer is done with it.</summary>
-    public static BotNews? OfWorkflow(DeviceJob job)
-    {
-        if (job.Workflow is null || job.Kind == DeviceJobs.ByJob || job.Targets.Any(t => t.State is DeviceJobs.Waiting or DeviceJobs.Running))
-        {
-            return null;
-        }
-        var bad = job.Targets.Count(t => t.State != DeviceJobs.Done);
-        return new BotNews(bad > 0 ? Bots.FlowFailed : Bots.FlowDone, new BotMessage($"Workflow {(bad > 0 ? "failed" : "completed")}: {job.Title}",
-            Lines(bad > 0 ? $"It did not complete on {bad} of {Computers(job.Targets.Count)}." : $"It ran on {Computers(job.Targets.Count)}.", $"Started by {job.By}."), bad > 0 ? "bad" : "ok"));
     }
 
     public static BotNews? OfAlert(string key, MailNote note)

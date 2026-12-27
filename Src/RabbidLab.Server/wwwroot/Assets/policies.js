@@ -138,9 +138,9 @@
   };
 
   // --- A policy in the side panel: every part is a line with its choice in a box, and a change is saved as it is made ---
-  // A workflow in a sentence: when it starts, then its steps.
-  const flowSays = (w) => `${w.on ? '' : 'Disabled. '}${D.whenText(w)}. ${w.steps.map((s, i) => (i ? `${s.charAt(0).toLowerCase()}${s.slice(1)}` : s)).join(', then ')}.`;
-  // The groups of this policy where a workflow stays out whatever is ticked: whoever saved it could not run its steps there.
+  // A workflow in a sentence: when it starts, then its jobs.
+  const flowSays = (w) => `${w.on ? '' : 'Disabled. '}${R.workflows.whenText(w)}. Runs ${w.jobs.join(', then ')}.`;
+  // The groups of this policy where a workflow stays out whatever is ticked: their computers are not among its computers.
   const capped = (p, w) => (w.groups ? p.reach.filter((g) => !w.groups.includes(g)).map((g) => group(g)?.name).filter(Boolean) : []);
   const line = (label, small, right, kid = false) => `<div class="pp-gl${kid ? ' kid' : ''}"><span class="pp-two pp-wrap"><b>${esc(label)}</b>${small ? `<small>${esc(small)}</small>` : ''}</span>${right}</div>`;
   const box = (attr, text, no) => `<button type="button" class="pp-lv pp-glv" ${attr} aria-haspopup="menu" aria-expanded="false"${no ? ` disabled data-tip="${esc(no)}"` : ''}><span class="ell">${esc(text)}</span>${svg('chevron-down')}</button>`;
@@ -158,7 +158,7 @@
     const alert = data.alert.on && data.alert.to.length ? `The alert is sent to ${listed(data.alert.to)}.` : `The alert itself is ${data.alert.on ? 'sent to nobody yet' : 'turned off'}: nothing is sent until that is set under Alerts.`;
     const flowLine = (w) => {
       const out = capped(p, w);
-      return `<label class="pp-gl pol-flow"><span class="pp-two pp-wrap"><b>${esc(w.name)}</b><small>${esc(flowSays(w))}${out.length && !p.off.includes(w.id) ? ` ${esc(`It stays out of ${listed(out)}: whoever saved it cannot run its steps there.`)}` : ''}</small></span>`
+      return `<label class="pp-gl pol-flow"><span class="pp-two pp-wrap"><b>${esc(w.name)}</b><small>${esc(flowSays(w))}${out.length && !p.off.includes(w.id) ? ` ${esc(`It does not start in ${listed(out)}: those computers are not in the workflow.`)}` : ''}</small></span>`
         + `<input type="checkbox" data-pol-flow="${esc(w.id)}" aria-label="${esc(w.name)}"${p.off.includes(w.id) ? '' : ' checked'}${cant(p, 'flows') ? ` disabled data-tip="${esc(cant(p, 'flows'))}"` : ''}></label>`;
     };
     panel.body.innerHTML = head('policy', p.name, `Device policy · ${p.groups.length ? `used by ${used(p)}` : 'no group uses it'}`)

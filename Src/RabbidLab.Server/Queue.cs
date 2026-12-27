@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace RabbidLab.Server;
 
-/// <summary>A line of the Queue. Id says where it comes from: run (a job run), device (something run on computers by hand), job and workflow (what runs next), planned, person and stage (people).</summary>
+/// <summary>A line of the Queue. Id says where it comes from: run (a job run), device (something run on computers by hand), job (what runs next), planned, person and stage (people).</summary>
 public sealed record QueueRow
 {
     public required string Id { get; init; }
@@ -29,7 +29,7 @@ public sealed record QueueRow
     public List<QueueError> Errors { get; init; } = [];
     public int MoreErrors { get; init; }
 
-    /// <summary>A job's or a workflow's schedule, for a line that runs next.</summary>
+    /// <summary>A job's schedule, for a line that runs next.</summary>
     public object? Schedule { get; init; }
 
     /// <summary>How many computers it erases when it runs.</summary>
@@ -67,7 +67,6 @@ public static class QueueApi
     private const string Run = "run";
     private const string Device = "device";
     private const string FromJob = "job";
-    private const string FromWorkflow = "workflow";
     private const string Planned = "planned";
     private const string Person = "person";
     private const string Stage = "stage";
@@ -436,14 +435,13 @@ public static class QueueApi
         public string? NeedOf(DeviceJob j) => j.Kind switch
         {
             DeviceJobs.Script => j.Script is null ? Permissions.ScriptsEdit : Permissions.ScriptsRun,
-            DeviceJobs.Workflow => workflows.Find(j.Workflow) is null ? null : Permissions.Workflows,
             DeviceJobs.Install => Permissions.SeatsInstalls,
             DeviceJobs.Restart or DeviceJobs.Updates or DeviceJobs.Printer or DeviceJobs.Check or DeviceJobs.Lock or DeviceJobs.SignOut or DeviceJobs.Shutdown or DeviceJobs.Message
                 or DeviceJobs.GpUpdate => Permissions.SeatsActions,
             _ => null,
         };
 
-        /// <summary>Why their roles can't run it on these computers, past the permission itself: the script, or a workflow's steps.</summary>
+        /// <summary>Why their roles can't run it on these computers, past the permission itself: the script.</summary>
         public string? WhyNot(DeviceJob j, List<Client> on)
         {
             var (groups, roles, who) = (Get<DeviceGroups>(), Get<Roles>(), Who.Of(context.User));
@@ -452,17 +450,12 @@ public static class QueueApi
                 return Get<DeviceScripts>().Find(id) is not { } script ? "That script no longer exists."
                     : on.FirstOrDefault(c => !roles.RunsScript(who, script, groups.Chain(c))) is { } not ? $"Your roles cannot run {script.Name} on {not.Computer}." : null;
             }
-            if (j.Kind == DeviceJobs.Workflow && workflows.Find(j.Workflow) is { } w && !DevicesApi.Reaches(context, w, on.SelectMany(groups.Chain).Distinct()))
-            {
-                return "Your roles cannot run every step of this workflow on these computers.";
-            }
             return null;
         }
 
-        /// <summary>What to run again: a workflow, and a script without options, as they are now; anything else as it ran.</summary>
+        /// <summary>What to run again: a script without options as it is now, anything else as it ran.</summary>
         public IReadOnlyList<JobStep> StepsOf(DeviceJob j) => j.Kind switch
         {
-            DeviceJobs.Workflow when workflows.Find(j.Workflow) is { } w && workflows.Steps(w) is { } now => now,
             DeviceJobs.Script when Get<DeviceScripts>().Find(j.Script) is { Options.Count: 0 } script => [ScriptOptions.Step(script)],
             _ => j.Steps,
         };
@@ -497,10 +490,6 @@ public static class QueueApi
             if (seesJobs)
             {
                 rows.AddRange(jobs.All().Select(Next).OfType<QueueRow>());
-            }
-            if (seesFlows)
-            {
-                rows.AddRange(workflows.All().Select(Next).OfType<QueueRow>());
             }
             if (seesPeople)
             {
@@ -614,7 +603,7 @@ public static class QueueApi
 
         private List<JobTarget> Targets(string device) => devices.Read(all => all.FirstOrDefault(d => d.Id == device)?.Targets.ToList()) ?? [];
 
-        // Something run on computers by hand, or by a workflow with steps of its own. Null when it was only on computers they may not know of.
+        // Something run on computers by hand, or by a workflow before its steps were jobs. Null when it was only on computers they may not know of.
         private QueueRow? Of(DeviceJob j)
         {
             var on = j.Targets.Where(t => !hidden.Contains(t.Client)).ToList();
@@ -662,20 +651,6 @@ public static class QueueApi
             Schedule = new { when = job.When, at = job.At, date = job.Date, day = job.Day, monthDay = job.MonthDay, ends = job.Ends, until = job.Until, times = job.Times },
             Can = Only(MayChange(job) ? "now" : null, Access.Can(context, Permissions.JobsManage) ? JobSchedule.Repeats(job.When) ? "skip" : "cancel" : null),
         };
-
-        private QueueRow? Next(Workflow w)
-        {
-            if (workflows.NextUtc(w) is not { } at)
-            {
-                return null;
-            }
-            var on = workflows.For(w, c => !hidden.Contains(c.Id));
-            return new QueueRow
-            {
-                Id = $"{FromWorkflow}:{w.Id}", State = Scheduled, Name = w.Name, Kind = FromWorkflow, On = on.Count == 1 ? on[0].Computer : Count(on.Count, "computer"), By = JobRunner.BySchedule, At = at, Workflow = w.Id,
-                Erases = workflows.Reimages(w.Steps) ? on.Count(c => Installs.Never(c) is null) : 0, Schedule = new { days = w.Days, time = w.Time }, Can = ["now"],
-            };
-        }
 
         // Workflows run for a person, now or on a date, and the stages of each offboarding.
         private IEnumerable<QueueRow> People()
@@ -784,8 +759,6 @@ public static class QueueApi
                     };
                 case FromJob when seesJobs && jobs.Find(id) is { } job && Next(job) is { } row:
                     return new { row, steps = job.Steps.Select(s => StepOf(jobs.Title(s), "")).ToList(), computers = Array.Empty<object>() };
-                case FromWorkflow when seesFlows && workflows.Find(id) is { } w && Next(w) is { } row:
-                    return new { row, steps = workflows.StepWords(w).Select(s => StepOf(s, "")).ToList(), computers = Array.Empty<object>() };
                 case Planned when seesPeople && Get<PeopleWorkflows>().Planned().FirstOrDefault(p => p.Id == id) is { } p:
                     var flow = Get<PeopleWorkflows>().Find(p.Flow);
                     var values = new Dictionary<string, string>(p.Values, StringComparer.OrdinalIgnoreCase) { ["Logon name"] = p.User ?? "", ["Name"] = p.Name };

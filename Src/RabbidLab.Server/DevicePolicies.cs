@@ -367,7 +367,7 @@ public static class PoliciesApi
     public static void MapPoliciesApi(this WebApplication app)
     {
         // The policies someone's roles let them see, with what each sets, the groups that use it and how many of the computers they may see get it. People who see roles get every policy's name, to set a role's level for it.
-        app.MapGet("/api/devices/policies", (HttpContext context, DevicePolicies policies, DeviceGroups groups, Clients clients, Roles roles, Workflows workflows, Alerts alerts) =>
+        app.MapGet("/api/devices/policies", (HttpContext context, DevicePolicies policies, DeviceGroups groups, Clients clients, Roles roles, Workflows workflows, Jobs jobs, Alerts alerts) =>
         {
             var named = Access.Can(context, Permissions.AccessView);
             if (!Access.Can(context, Permissions.SeatsView) && !named)
@@ -401,8 +401,8 @@ public static class PoliciesApi
                 groups = all.Select(g => new { id = g.Id, name = g.Name, parent = g.Parent, computers = held.GetValueOrDefault(g.Id), policy = uses.GetValueOrDefault(g.Id), gets = gets[g.Id] }),
                 workflows = list.All(x => x.Mine == DevicePolicies.None) ? null : workflows.All().Select(w => new
                 {
-                    id = w.Id, name = w.Name, on = w.On, when = w.When, days = w.Days, time = w.Time, below = w.Below, steps = workflows.StepWords(w),
-                    groups = w.Groups, // where whoever saved it could run its steps; none of it means every group
+                    id = w.Id, name = w.Name, on = w.On, when = w.When, below = w.Below, jobs = workflows.JobNames(w.Steps), where = jobs.Where(w),
+                    groups = RunsOn.Everywhere(w) ? null : jobs.Reaches(w), // the groups with computers that can start it; none of it means every group
                 }),
             });
         });
@@ -568,7 +568,7 @@ public static class PoliciesApi
 
         // Gives a group a policy, or none. Everything the policy sets reaches the group's computers at once, so it takes View and edit on the policy it gets and on every policy its computers have now,
         // what changing each part takes, and confirming.
-        app.MapPost("/api/devices/policies/use", (PolicyUseForm form, HttpContext context, DevicePolicies policies, DeviceGroups groups, Workflows workflows, Clients clients, Confirmations confirm, ActivityLog log) =>
+        app.MapPost("/api/devices/policies/use", (PolicyUseForm form, HttpContext context, DevicePolicies policies, DeviceGroups groups, Workflows workflows, Jobs jobs, Clients clients, Confirmations confirm, ActivityLog log) =>
         {
             if ((Access.RefuseUnless(context, Permissions.SeatsView) ?? confirm.Refuse(context)) is { } refused)
             {
@@ -596,8 +596,8 @@ public static class PoliciesApi
                 {
                     return Above($"This changes what the clients in {name} do about watched programs. That takes Change watched programs.");
                 }
-                // A workflow that could start running there: the group's cap lets it, a policy it would get runs it, and a policy it has now does not.
-                var starts = workflows.All().FirstOrDefault(w => (w.Groups is null || w.Groups.Contains(at)) && after.Any(p => !p.NoWorkflows.Contains(w.Id)) && before.Any(p => p.NoWorkflows.Contains(w.Id))
+                // A workflow that could start running there: it is for computers in the group, a policy it would get runs it, and a policy it has now does not.
+                var starts = workflows.All().FirstOrDefault(w => jobs.Reaches(w).Contains(at) && after.Any(p => !p.NoWorkflows.Contains(w.Id)) && before.Any(p => p.NoWorkflows.Contains(w.Id))
                     && !DevicesApi.Reaches(context, w, [at]));
                 if (starts is not null)
                 {

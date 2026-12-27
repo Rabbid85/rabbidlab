@@ -306,31 +306,33 @@ public sealed class GroupsTests : IDisposable
     }
 
     [Fact]
-    public async Task A_workflow_runs_only_in_the_groups_where_its_maker_does_its_steps()
+    public async Task A_workflow_runs_only_on_computers_where_its_maker_may_do_its_steps()
     {
         var admin = await Admin();
         var fs = await Computer("FS01", "Windows Server 2022 Standard");
         var pc = await Computer("SHOP-PC", "Windows 11 Pro");
         var desk = await With(admin, "desk", new() { ["servers"] = 1, ["workstations"] = 2 }, "seats.view", "seats.actions", "seats.workflows");
 
-        var mine = (await Json(await desk.PostAsJsonAsync("/api/devices/workflows", new { name = "Restarts", on = true, when = "restart", steps = new object[] { new { kind = "restart" } } }))).GetProperty("id").GetString();
-        var saved = (await admin.GetFromJsonAsync<JsonElement>("/api/devices/workflows")).EnumerateArray().Single(w => w.GetProperty("id").GetString() == mine);
-        Assert.Equal(["workstations", "laptops"], saved.GetProperty("groups").EnumerateArray().Select(g => g.GetString()));
+        var (restart, patch) = (await TestApp.Job(admin, "Restart it", new { kind = "restart" }), await TestApp.Job(admin, "Install updates", new { kind = "updates" }));
+        Task<HttpResponseMessage> Saves(object on) => desk.PostAsJsonAsync("/api/devices/workflows", on);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Saves(new { name = "Restarts", on = true, when = "restart", all = true, jobs = new[] { restart } })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Saves(new { name = "Restarts", on = true, when = "restart", clients = new[] { fs, pc }, jobs = new[] { restart } })).StatusCode);
+        var mine = (await Json(await Saves(new { name = "Restarts", on = true, when = "restart", groups = new[] { "workstations", "laptops" }, jobs = new[] { restart } }))).GetProperty("id").GetString();
         var ran = await Json(await desk.PostAsync($"/api/devices/workflows/{mine}/run", null));
         Assert.Equal(1, ran.GetProperty("computers").GetInt32());
-        var job = await admin.GetFromJsonAsync<JsonElement>($"/api/devices/jobs/{ran.GetProperty("id").GetString()}");
-        Assert.Equal(pc, job.GetProperty("targets")[0].GetProperty("client").GetString());
+        Assert.Equal([pc], app.Services.GetRequiredService<JobHistory>().Find(ran.GetProperty("id").GetString()!)!.Everyone());
 
-        // A group made inside one it runs on joins it. A group of its own does not.
+        // A group made inside one it runs on is part of it. A group of its own is not.
         var kiosks = (await Json(await admin.PostAsJsonAsync("/api/devices/groups", new { name = "Kiosks", parent = "workstations" }))).GetProperty("id").GetString()!;
-        (await admin.PostAsJsonAsync("/api/devices/groups", new { name = "CEO computers" })).EnsureSuccessStatusCode();
-        saved = (await admin.GetFromJsonAsync<JsonElement>("/api/devices/workflows")).EnumerateArray().Single(w => w.GetProperty("id").GetString() == mine);
-        Assert.Equal(["workstations", "laptops", kiosks], saved.GetProperty("groups").EnumerateArray().Select(g => g.GetString()));
+        var ceo = (await Json(await admin.PostAsJsonAsync("/api/devices/groups", new { name = "CEO computers" }))).GetProperty("id").GetString()!;
+        var workflow = app.Services.GetRequiredService<Workflows>().Find(mine)!;
+        Assert.Equal(["laptops", "workstations", kiosks], app.Services.GetRequiredService<Jobs>().Reaches(workflow).Order(StringComparer.Ordinal).OrderBy(g => g == kiosks));
+        Assert.DoesNotContain(ceo, app.Services.GetRequiredService<Jobs>().Reaches(workflow));
 
         // An administrator's workflow runs in every group, and someone whose roles don't can't change it or turn it on. Turning it off is never held up.
-        var theirs = (await Json(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Patch", on = false, when = "updates", steps = new object[] { new { kind = "updates" } } }))).GetProperty("id").GetString();
+        var theirs = (await Json(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Patch", on = false, when = "updates", all = true, jobs = new[] { patch } }))).GetProperty("id").GetString();
         Assert.Equal(HttpStatusCode.Forbidden, (await desk.PostAsJsonAsync($"/api/devices/workflows/{theirs}/on", new { on = true })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await desk.PostAsJsonAsync("/api/devices/workflows", new { id = theirs, name = "Patch", on = true, when = "updates", steps = new object[] { new { kind = "updates" } } })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await desk.PostAsJsonAsync("/api/devices/workflows", new { id = theirs, name = "Patch", on = true, when = "updates", groups = new[] { "workstations" }, jobs = new[] { patch } })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await desk.PostAsJsonAsync($"/api/devices/workflows/{theirs}/on", new { on = false })).StatusCode);
         Assert.Equal(2, (await Json(await admin.PostAsync($"/api/devices/workflows/{theirs}/run", null))).GetProperty("computers").GetInt32());
         Assert.NotEqual(fs, pc);
@@ -351,7 +353,7 @@ public sealed class GroupsTests : IDisposable
         app.Services.GetRequiredService<Accounts>().Add("desk", "desk password", Roles.User);
         (await admin.PostAsJsonAsync($"/api/roles/{leads}/members", new { kind = "local", name = "lead" })).EnsureSuccessStatusCode();
         (await admin.PostAsJsonAsync($"/api/roles/{desks}/members", new { kind = "local", name = "desk" })).EnsureSuccessStatusCode();
-        var flow = (await Json(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Restarts", on = true, when = "restart", steps = new object[] { new { kind = "restart" } } }))).GetProperty("id").GetString();
+        var flow = await TestApp.Flow(admin, "Restarts", "restart", on: true, new { kind = "restart" });
         (await admin.PostAsJsonAsync("/api/devices/watch", new { name = "AnyDesk", matches = new[] { new { by = "publisher", value = "AnyDesk Software GmbH" } } })).EnsureSuccessStatusCode();
         app.Services.GetRequiredService<Clients>().Flush();
         app.Dispose();

@@ -123,10 +123,6 @@ builder.Services.AddSingleton<DeviceJobs>();
 // Per-computer activity for the side panel (DeviceActivity.cs). It subscribes to job completion, so it is created at startup.
 builder.Services.AddSingleton<DeviceActivity>();
 builder.Services.AddSingleton<Workflows>();
-builder.Services.AddHostedService<WorkflowWorker>();
-// A workflow can run a job and a job a workflow, so workflows ask for the jobs when they need them.
-builder.Services.AddSingleton<Func<Jobs>>(services => services.GetRequiredService<Jobs>);
-builder.Services.AddSingleton<Func<JobRunner>>(services => services.GetRequiredService<JobRunner>);
 // Jobs: steps on computers or this server, once or on a schedule (Jobs.cs, JobSchedule.cs, JobRuns.cs).
 builder.Services.AddSingleton<Jobs>();
 builder.Services.AddSingleton<JobHistory>();
@@ -397,6 +393,9 @@ DeviceGroups.FromTiers(app.Services);
 
 // A job had one group and can have several now (1.1.581).
 app.Services.GetRequiredService<Jobs>().GroupToGroups();
+
+// Workflows had steps and schedules of their own, which are jobs now (1.1.587).
+WorkflowJobs.Convert(app.Services);
 
 // Device policies (1.1.540): the first time, the two starting policies are made as the lab-wide settings were (the uninstall lock, Ask IT for help and its pictures, the time before a quiet computer is alerted on).
 DevicePolicies.FromSettings(app.Services);

@@ -45,7 +45,7 @@ public static class DevicesApi
         });
 
         // The script library: the scripts someone's roles run, the text only of those they view, and for whoever sees roles, each role's level for each script (ScriptAccess.cs).
-        app.MapGet("/api/devices/scripts", (HttpContext context, DeviceScripts scripts, Workflows workflows, Roles roles) =>
+        app.MapGet("/api/devices/scripts", (HttpContext context, DeviceScripts scripts, Jobs jobs, Roles roles) =>
         {
             if (!Seeing(context, Permissions.ScriptsRun, Permissions.ScriptsEdit, Permissions.Workflows))
             {
@@ -60,7 +60,7 @@ public static class DevicesApi
                 text = x.Level >= ScriptAccess.View ? x.Script.Text : null, topic = x.Script.Topic, says = x.Script.Says, options = ScriptOptions.Shown(x.Script),
                 categories = x.Script.Categories, own = x.Script.Own, level = x.Level,
                 roles = all?.Select(r => new { id = r.Id, name = r.Name, level = ScriptAccess.Of(r, x.Script), categories = ScriptAccess.InCategories(r, x.Script.Categories), manage = managed.Contains(r.Id) }),
-                workflows = workflows.Using(x.Script.Id).Select(w => w.Name),
+                jobs = jobs.Using(x.Script.Id).Select(j => j.Name),
             }));
         });
 
@@ -119,7 +119,7 @@ public static class DevicesApi
             return Results.Ok(new { id = script.Id });
         });
 
-        app.MapPost("/api/devices/scripts/{id}/delete", (string id, HttpContext context, DeviceScripts scripts, Workflows workflows, Roles roles, Confirmations confirm, ActivityLog log) =>
+        app.MapPost("/api/devices/scripts/{id}/delete", (string id, HttpContext context, DeviceScripts scripts, Jobs jobs, Roles roles, Confirmations confirm, ActivityLog log) =>
         {
             if (scripts.Find(id) is not { } script)
             {
@@ -137,9 +137,9 @@ public static class DevicesApi
             {
                 return Results.BadRequest(new { error = "Built-in scripts cannot be deleted." });
             }
-            if (workflows.Using(id) is { Count: > 0 } used)
+            if (jobs.Using(id) is { Count: > 0 } used)
             {
-                return Results.BadRequest(new { error = $"The workflow {used[0].Name} uses this script. Remove the script from the workflow first." });
+                return Results.BadRequest(new { error = $"The job {used[0].Name} runs this script. Remove the script from the job first." });
             }
             if (scripts.Delete(id) is not { } gone)
             {
@@ -252,8 +252,8 @@ public static class DevicesApi
             return Results.Ok();
         });
 
-        // Apps on the Installs page with the computers that have each (from Installed apps). People who can edit workflows see them too, to pick an install step.
-        app.MapGet("/api/devices/apps", (HttpContext context, DeviceApps apps, Clients clients, Inventories inventories, Workflows workflows) =>
+        // Apps on the Installs page with the computers that have each (from Installed apps). People who can edit workflows see them too: jobs install them.
+        app.MapGet("/api/devices/apps", (HttpContext context, DeviceApps apps, Clients clients, Inventories inventories, Jobs jobs) =>
         {
             if (!Seeing(context, Permissions.SeatsInstalls, Permissions.Workflows))
             {
@@ -261,7 +261,7 @@ public static class DevicesApi
             }
             List<(Client Client, IReadOnlyDictionary<string, DeviceProgram> Has)> on = !Access.Can(context, Permissions.SeatsView) ? []
                 : [.. clients.All().Where(c => c.Approved is not null && DeviceGroups.Can(context, Permissions.SeatsView, c)).Select(c => (c, apps.On(inventories.Get(c.Id))))];
-            var flows = workflows.All();
+            var all = jobs.All();
             return Results.Ok(apps.All().Select(a => new
             {
                 id = a.Id, name = a.Name, publisher = a.Publisher, about = a.About, category = a.Category, winget = a.Winget, shows = a.Shows, builtIn = a.BuiltIn, by = a.By, changed = a.Changed,
@@ -271,7 +271,7 @@ public static class DevicesApi
                 extensions = a.Extensions.Select(e => new { id = e.Id, name = e.Name }),
                 on = on.Where(x => x.Has.ContainsKey(a.Id)).Select(x => new { id = x.Client.Id, computer = x.Client.Computer, version = x.Has[a.Id].Version })
                     .OrderBy(x => x.computer, StringComparer.OrdinalIgnoreCase),
-                workflows = flows.Where(w => w.Steps.Any(s => s.Kind == Workflows.InstallApp && s.App == a.Id)).Select(w => w.Name),
+                jobs = all.Where(j => j.Steps.Any(s => s.Kind == Jobs.Install && s.Pick == a.Id)).Select(j => j.Name),
             }));
         });
 
@@ -310,7 +310,7 @@ public static class DevicesApi
             return read is null ? Results.BadRequest(new { error = problem }) : Results.Ok(read);
         });
 
-        app.MapPost("/api/devices/apps/{id}/delete", (string id, HttpContext context, DeviceApps apps, SoftwareGroups groups, Workflows workflows, Confirmations confirm, ActivityLog log) =>
+        app.MapPost("/api/devices/apps/{id}/delete", (string id, HttpContext context, DeviceApps apps, SoftwareGroups groups, Jobs jobs, Confirmations confirm, ActivityLog log) =>
         {
             if ((Access.RefuseUnless(context, Permissions.SeatsInstalls) ?? confirm.Refuse(context)) is { } refused)
             {
@@ -320,9 +320,9 @@ public static class DevicesApi
             {
                 return Results.BadRequest(new { error = "Built-in apps cannot be deleted." });
             }
-            if (workflows.Installing(id) is { Count: > 0 } used)
+            if (jobs.Installing(id) is { Count: > 0 } used)
             {
-                return Results.BadRequest(new { error = $"The workflow {used[0].Name} installs this app. Remove the app from the workflow first." });
+                return Results.BadRequest(new { error = $"The job {used[0].Name} installs this package. Remove the package from the job first." });
             }
             if (apps.Delete(id) is not { } gone)
             {
@@ -624,47 +624,74 @@ public static class DevicesApi
             return Results.Ok(new { cancelled });
         });
 
-        app.MapGet("/api/devices/workflows", (HttpContext context, Workflows workflows) =>
-            !Seeing(context, Permissions.Workflows) ? Access.NotAllowed() : Results.Ok(workflows.All().Select(w => new
+        app.MapGet("/api/devices/workflows", (HttpContext context, Workflows workflows, Jobs jobs) =>
+        {
+            if (!Seeing(context, Permissions.Workflows))
             {
-                id = w.Id, name = w.Name, on = w.On, when = w.When, days = w.Days, time = w.Time, below = w.Below, @if = w.If, ifText = w.IfText,
-                steps = w.Steps.Select(s => new { kind = s.Kind, script = s.Script, app = s.App, job = s.Job, jobName = workflows.JobName(s), set = s.Set }), reimages = workflows.Reimages(w.Steps), by = w.By, changed = w.Changed, lastRun = w.LastRun, lastJob = w.LastJob, lastJobRun = w.LastJobRun,
-                groups = w.Groups, // the groups it runs on; none of it means every group
-                unpublished = w.Unpublished,
+                return Access.NotAllowed();
+            }
+            // Its jobs with their steps in words, and the computers that can start it: a workflow and its draft have the same fields.
+            object JobsOf(List<WorkflowStep> steps) => steps.Select(s => jobs.Find(s.Job) is { } job ? new { id = job.Id, name = (string?) job.Name, steps = job.Steps.Select(jobs.Title).ToList() } : new { id = s.Job ?? "", name = (string?) null, steps = new List<string>() });
+            return Results.Ok(workflows.All().Select(w => new
+            {
+                id = w.Id, name = w.Name, about = w.About, on = w.On, when = w.When, below = w.Below, all = RunsOn.Everywhere(w), groups = jobs.GroupsOf(w).Select(g => g.Id), clients = w.Clients ?? [], @if = w.If, ifText = w.IfText,
+                where = jobs.Where(w), jobs = JobsOf(w.Steps), reimages = workflows.Reimages(w.Steps), by = w.By, changed = w.Changed, lastRun = w.LastRun, lastJobRun = w.LastJobRun, unpublished = w.Unpublished,
                 // The changes saved but not published, as the same fields, and how many things they change.
                 draft = w.Draft is not { } d ? null : new
                 {
-                    name = d.Name, when = d.When, days = d.Days, time = d.Time, below = d.Below, @if = d.If, ifText = d.IfText, groups = d.Groups,
-                    steps = d.Steps.Select(s => new { kind = s.Kind, script = s.Script, app = s.App, job = s.Job, jobName = workflows.JobName(s), set = s.Set }), reimages = workflows.Reimages(d.Steps), by = d.By, changed = d.Changed, changes = Workflows.Changes(w),
+                    name = d.Name, about = d.About, when = d.When, below = d.Below, all = RunsOn.Everywhere(d), groups = jobs.GroupsOf(d).Select(g => g.Id), clients = d.Clients ?? [], @if = d.If, ifText = d.IfText,
+                    where = jobs.Where(d), jobs = JobsOf(d.Steps), reimages = workflows.Reimages(d.Steps), by = d.By, changed = d.Changed, changes = Workflows.Changes(w),
                 },
-            })));
+            }));
+        });
 
-        // A workflow can only do what the person saving it may do by hand.
-        app.MapPost("/api/devices/workflows", (WorkflowForm form, HttpContext context, Workflows workflows, Confirmations confirm, ActivityLog log) =>
+        // What a workflow's page offers: the jobs whose every step this person may run, each step with how long it may take, the groups, and the computers.
+        app.MapGet("/api/devices/workflows/catalog", (HttpContext context, Jobs jobs, JobRunner runner) =>
+        {
+            if (!Access.Can(context, Permissions.Workflows))
+            {
+                return Access.NotAllowed();
+            }
+            return Results.Ok(new
+            {
+                jobs = jobs.All().Where(j => Jobs.UsesComputers(j) && JobsApi.NeedsOf(context, j.Steps).All(p => Allows(context, p))).Select(j => new
+                {
+                    id = j.Id, name = j.Name, about = j.About, reimages = Jobs.Reimages(j.Steps), steps = j.Steps.Select(s => new { kind = s.Kind, title = jobs.Title(s), minutes = runner.Minutes(s) }),
+                }),
+                groups = JobsApi.GroupRows(context),
+                computers = JobsApi.ComputerRows(context),
+            });
+        });
+
+        // A workflow can only run what the person saving it may do by hand, on the computers it is for.
+        app.MapPost("/api/devices/workflows", (WorkflowForm form, HttpContext context, Workflows workflows, Jobs jobs, Confirmations confirm, ActivityLog log) =>
         {
             if ((Access.RefuseUnless(context, Permissions.Workflows) ?? confirm.Refuse(context)) is { } refused)
             {
                 return refused;
             }
-            var needs = Needs(context, form.Steps ?? []);
-            if (needs.Any(p => !Allows(context, p)))
+            if (!string.IsNullOrEmpty(form.Id) && workflows.Find(form.Id) is { } old && !Covers(context, old))
             {
-                return Results.Json(new { error = "You do not have permission to run one of these steps, so you cannot add it to a workflow." }, statusCode: StatusCodes.Status403Forbidden);
+                return JobsApi.Forbidden(AboveWorkflow(old));
             }
-            // It runs in the groups where every one of its steps works for whoever saves it, and nowhere else. One that runs anywhere they can't is not theirs to change.
-            var (on, everywhere) = Reach(context, needs);
-            if (!string.IsNullOrEmpty(form.Id) && workflows.Find(form.Id) is { } old && !Covers(context, old, on, everywhere))
+            var asked = new Workflow { Steps = [.. (form.Jobs ?? []).Select(id => new WorkflowStep { Job = id })] };
+            (asked.Groups, asked.Clients) = jobs.On(form.All, form.Groups, form.Clients);
+            if (Needs(context, asked.Steps).Any(p => !Allows(context, p)))
             {
-                return Results.Json(new { error = AboveWorkflow(old) }, statusCode: StatusCodes.Status403Forbidden);
+                return JobsApi.Forbidden("You do not have permission to run every step of one of these jobs, so you cannot add it to a workflow.");
             }
-            var (w, problem) = workflows.Save(form, ActivityLog.Who(context), everywhere ? null : on);
+            if (!Covers(context, asked))
+            {
+                return JobsApi.Forbidden(form.All ? "Your roles cannot run these jobs on every computer. Add the groups where they can instead." : "Your roles cannot run these jobs on every computer you added.");
+            }
+            var (w, problem) = workflows.Save(form, ActivityLog.Who(context));
             if (w is null)
             {
                 return Results.BadRequest(new { error = problem });
             }
             var drafted = w.Draft is not null || w.Unpublished;
             var what = drafted ? $"Saved a draft of the workflow {w.Draft?.Name ?? w.Name}" : form.Publish == true ? $"Published the workflow {w.Name}" : $"{(string.IsNullOrEmpty(form.Id) ? "Added" : "Changed")} the workflow {w.Name}";
-            log.Record(context, "clients", drafted ? "workflow.draft" : "workflow.save", what, "ok", w.On ? "Enabled" : "Disabled");
+            log.Record(context, "clients", drafted ? "workflow.draft" : "workflow.save", what, "ok", $"{string.Join(", then ", workflows.JobNames((w.Draft?.Steps ?? w.Steps)))}. {(w.On ? "Enabled" : "Disabled")}.");
             return Results.Ok(new { id = w.Id, published = !drafted });
         });
 
@@ -675,9 +702,9 @@ public static class DevicesApi
             {
                 return refused;
             }
-            if (form.On && workflows.Find(id) is { } off && Reach(context, Needs(context, off.Steps)) is var (mine, all) && !Covers(context, off, mine, all))
+            if (form.On && workflows.Find(id) is { } off && !Covers(context, off))
             {
-                return Results.Json(new { error = AboveWorkflow(off) }, statusCode: StatusCodes.Status403Forbidden);
+                return JobsApi.Forbidden(AboveWorkflow(off));
             }
             if (workflows.Enable(id, form.On) is not { } w)
             {
@@ -710,7 +737,7 @@ public static class DevicesApi
                 return Results.BadRequest(new { error = $"This workflow erases {erased} computers. Type {erased} to confirm.", count = erased });
             }
             return workflows.RunNow(w, ActivityLog.Who(context), Mine) is { } run ? Results.Ok(new { id = run, computers = on.Count })
-                : Results.BadRequest(new { error = "The workflow did not run. No approved computers that your roles work on match it, or one of its scripts or jobs was deleted." });
+                : Results.BadRequest(new { error = "The workflow did not run. No approved computers that your roles work on match it, or one of its jobs was deleted." });
         });
 
         // Throwing a draft away changes nothing computers run.
@@ -755,24 +782,18 @@ public static class DevicesApi
     private static bool Seeing(HttpContext context, params string[] any) => any.Any(p => Access.Can(context, p));
 
     private static string AboveWorkflow(Workflow w) =>
-        $"The workflow {w.Name} runs on computers in groups where your roles cannot run its steps. Someone whose roles can may change it or turn it on.";
+        $"The workflow {w.Name} runs on computers where your roles cannot run every step of its jobs. Someone whose roles can may change it or turn it on.";
 
-    /// <summary>What each step of a workflow takes when it is done by hand: a permission, or for a script step that script at Run (ScriptAccess.Need).</summary>
-    public static List<string> Needs(HttpContext context, IEnumerable<WorkflowStep> steps) =>
-        [.. steps.Where(s => s.Kind != Workflows.RunScript || !string.IsNullOrEmpty(s.Script)).SelectMany(s => s.Kind switch
-        {
-            Workflows.RunScript => [ScriptAccess.Need(s.Script)],
-            Workflows.InstallApp => [Permissions.SeatsInstalls],
-            Workflows.RunJob => [Permissions.JobsManage, .. JobsApi.NeedsOf(context, context.RequestServices.GetRequiredService<Jobs>().Find(s.Job)?.Steps ?? [])],
-            _ => new[] { Permissions.SeatsActions },
-        })];
+    /// <summary>What the steps of a workflow's jobs take when they are done by hand (JobsApi.NeedsOf).</summary>
+    private static List<string> Needs(HttpContext context, IEnumerable<WorkflowStep> steps)
+    {
+        var jobs = context.RequestServices.GetRequiredService<Jobs>();
+        return JobsApi.NeedsOf(context, steps.SelectMany(s => jobs.Find(s.Job)?.Steps ?? []));
+    }
 
     /// <summary>Whether someone may do this by hand anywhere: a permission, or a library script at Run or more. A script that no longer exists is left to saving, which refuses it.</summary>
     public static bool Allows(HttpContext context, string need) => ScriptAccess.NeedOf(need) is not { } id ? Access.Can(context, need)
         : context.RequestServices.GetRequiredService<DeviceScripts>().Find(id) is not { } s || context.RequestServices.GetRequiredService<Roles>().ScriptBest(Who.Of(context.User), s) >= ScriptAccess.Run;
-
-    /// <summary>The groups where someone's roles let them manage workflows and do every one of these steps by hand, and whether that is everywhere, as it is for an administrator.</summary>
-    private static (List<string> On, bool Everywhere) Reach(HttpContext context, IEnumerable<string> needs) => Works(context, needs.Append(Permissions.Workflows));
 
     /// <summary>The groups where one of someone's roles allows each of these at the level it needs, and whether that is everywhere, as it is for an administrator.
     /// A script need works in a group where one of their roles both runs that script and has Run there. A script that no longer exists is left to saving, which refuses it.</summary>
@@ -787,15 +808,12 @@ public static class DevicesApi
         return ([.. groups.All().Where(g => all.All(p => In(p, g.Id))).Select(g => g.Id)], roles.IsAdmin(who));
     }
 
-    /// <summary>Whether someone's roles let them manage workflows and do every step of this one by hand in each of these groups: what it takes to make it run there (DevicePolicies.cs).</summary>
-    public static bool Reaches(HttpContext context, Workflow w, IEnumerable<string> groups) => Reach(context, Needs(context, w.Steps)) is var (on, everywhere) && (everywhere || groups.All(on.Contains));
+    /// <summary>Whether someone's roles let them manage workflows and do every step of this one's jobs by hand in each of these groups: what it takes to make it run there (DevicePolicies.cs).</summary>
+    public static bool Reaches(HttpContext context, Workflow w, IEnumerable<string> groups) =>
+        Works(context, Needs(context, w.Steps).Append(Permissions.Workflows).Where(p => p != Permissions.NetworkScan)) is var (on, everywhere) && (everywhere || groups.All(on.Contains));
 
-    /// <summary>Whether someone's reach takes in every group a workflow runs on.</summary>
-    private static bool Covers(HttpContext context, Workflow w, List<string> on, bool everywhere)
-    {
-        var all = context.RequestServices.GetRequiredService<DeviceGroups>().All().Select(g => g.Id).ToList();
-        return everywhere || (w.Groups ?? all).Where(all.Contains).All(on.Contains);
-    }
+    // Whether their reach takes in every group a workflow runs on.
+    private static bool Covers(HttpContext context, Workflow w) => Reaches(context, w, context.RequestServices.GetRequiredService<Jobs>().Reaches(w));
 
     /// <summary>Whether the caller may see what was run on computers: the jobs, and the tasks in a computer's activity.</summary>
     public static bool SeesJobs(HttpContext context) => Seeing(context, Doing);

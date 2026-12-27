@@ -243,6 +243,19 @@ public sealed class TestApp(string data) : WebApplicationFactory<Program>
         return client;
     }
 
+    /// <summary>A job that runs these steps only when a workflow starts it.</summary>
+    public static async Task<string> Job(HttpClient admin, string name, params object[] steps) => await IdOf(await admin.PostAsJsonAsync("/api/jobs", new { name, steps, when = "hand" }));
+
+    /// <summary>A workflow for every computer, and the job of the same name with these steps that it runs.</summary>
+    public static async Task<string> Flow(HttpClient admin, string name, string when, bool on, params object[] steps) =>
+        await IdOf(await admin.PostAsJsonAsync("/api/devices/workflows", new { name, on, when, below = 10, all = true, jobs = new[] { await Job(admin, name, steps) } }));
+
+    private static async Task<string> IdOf(HttpResponseMessage r)
+    {
+        Assert.True(r.IsSuccessStatusCode, await r.Content.ReadAsStringAsync());
+        return (await r.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("id").GetString()!;
+    }
+
     /// <summary>Confirm it's you, for the next 10 minutes. With MFA on that needs an authenticator code, so the signed-in account's code is sent with the password.</summary>
     public static async Task Confirm(HttpClient page, string password)
     {

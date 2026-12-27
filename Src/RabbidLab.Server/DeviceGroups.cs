@@ -338,7 +338,7 @@ public static class GroupsApi
         });
 
         // Makes a group, or renames one. A group of its own starts with nobody but Administrator in it; one inside another starts with that group's levels.
-        app.MapPost("/api/devices/groups", (DeviceGroupForm form, HttpContext context, DeviceGroups groups, Workflows workflows, ActivityLog log) =>
+        app.MapPost("/api/devices/groups", (DeviceGroupForm form, HttpContext context, DeviceGroups groups, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.SeatsSettings) is { } refused)
             {
@@ -349,10 +349,6 @@ public static class GroupsApi
             if (g is null)
             {
                 return Results.BadRequest(new { error = problem });
-            }
-            if (was is null && g.Parent is { } inside)
-            {
-                workflows.GroupMade(g.Id, inside); // what runs on the group it is inside runs on it too
             }
             log.Record(context, "clients", was is null ? "group.add" : "group.rename", was is null ? $"Made the group {g.Name}" : $"Renamed the group {was} to {g.Name}", "ok",
                 was is not null ? null : g.Parent is { } p ? $"Inside {groups.Find(p)?.Name}" : "A group of its own");

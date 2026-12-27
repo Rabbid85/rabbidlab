@@ -135,7 +135,7 @@ public static class Permissions
             new(SeatsRecovery, "Make and restore the recovery file", "Download a file that holds this server's identity and every computer's uninstall code, encrypted with a passphrase, and restore one into this server. Whoever has the file and its passphrase can stand in for this server to its computers."),
             new(SeatsWatch, "Change watched programs", "Add, change and delete the programs every client looks for, and choose whether a program is ended as it starts. The list is under Devices, Watched programs."),
             new(ScriptsEdit, "Run typed scripts and add categories", "Run a script typed in on the spot, and add script categories. Which library scripts a role runs, views, edits and deletes is set under Scripts it runs. This permission can run any code on every computer."),
-            new(Workflows, "Manage workflows", "Automated steps that run on computers when an event occurs or on a schedule."),
+            new(Workflows, "Manage workflows", "Run jobs on computers by themselves when something happens to one, such as a new computer being approved."),
             new(Processes, "View and end processes", "The Tools tab of a computer: what is running on it now, and End on a process. Each process ended is recorded in the activity log."),
             new(Services, "Manage services", "The Tools tab of a computer: its services, and Start, Stop and Restart. Each change is recorded in the activity log."),
             new(Events, "View the event log", "The Tools tab of a computer: its Windows event logs (System, Application and Security), newest first, to filter and read."),

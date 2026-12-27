@@ -195,20 +195,20 @@ public sealed class PoliciesTests : IDisposable
         var admin = await Admin();
         await Joined("FS01", "Windows Server 2022 Standard");
         var pc = await Joined("SHOP-PC", "Windows 11 Pro");
-        var flow = (await Json(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Restarts", on = true, when = "restart", steps = new object[] { new { kind = "restart" } } }))).GetProperty("id").GetString()!;
+        var flow = await TestApp.Flow(admin, "Restarts", "restart", on: true, new { kind = "restart" });
         async Task<JsonElement> Run() => await Json(await admin.PostAsync($"/api/devices/workflows/{flow}/run", null));
 
-        // A workflow made later is ticked in every policy, and named there with its steps in words.
+        // A workflow made later is ticked in every policy, and named there with its jobs.
         Assert.Equal(2, (await Run()).GetProperty("computers").GetInt32());
         var named = (await Read(admin)).GetProperty("workflows").EnumerateArray().Single();
-        Assert.Equal(("Restarts", "Restart"), (named.GetProperty("name").GetString(), named.GetProperty("steps")[0].GetString()));
+        Assert.Equal(("Restarts", "Restarts"), (named.GetProperty("name").GetString(), named.GetProperty("jobs")[0].GetString()));
 
         // Unticked in Servers, it leaves the server alone, run by hand too.
         (await Change(admin, "servers", new { workflow = flow, runs = false })).EnsureSuccessStatusCode();
         Assert.Equal([flow], Ids((await Policy(admin, "servers")).GetProperty("off")));
         var ran = await Run();
         Assert.Equal(1, ran.GetProperty("computers").GetInt32());
-        Assert.Equal(pc.Id, (await admin.GetFromJsonAsync<JsonElement>($"/api/devices/jobs/{ran.GetProperty("id").GetString()}")).GetProperty("targets")[0].GetProperty("client").GetString());
+        Assert.Equal([pc.Id], app.Services.GetRequiredService<JobHistory>().Find(ran.GetProperty("id").GetString()!)!.Everyone());
 
         // Ticking it makes it run on those computers: that takes Manage workflows, being able to do its steps there by hand, and confirming. Unticking takes none of the last two.
         var desk = await SignedIn(admin, "desk", await Role(admin, "Desk", new() { ["servers"] = 2, ["workstations"] = 2 }, 0, new() { ["servers"] = 1, ["workstations"] = 2 }, "seats.view", "seats.actions", "seats.workflows"));

@@ -332,29 +332,35 @@ public sealed class DevicesTests : IDisposable
     }
 
     [Fact]
-    public async Task A_workflow_runs_its_steps_in_order_when_a_computer_is_approved()
+    public async Task A_workflow_runs_its_jobs_in_order_when_a_computer_is_approved()
     {
         var admin = await Admin(approve: true);
         var script = await Script(admin, "Install Chrome", "winget install Google.Chrome");
-        await Id(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "New computer", on = true, when = "approved", steps = new object[] { new { kind = "script", script }, new { kind = "updates" }, new { kind = "restart-if-needed" } } }));
-        await Id(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Off", on = false, when = "approved", steps = new object[] { new { kind = "restart" } } }));
+        var chrome = await TestApp.Job(admin, "Chrome", new { kind = "script", pick = script });
+        var patch = await TestApp.Job(admin, "Patch", new { kind = "updates" }, new { kind = "restart", pick = "pending" });
+        await Id(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "New computer", on = true, when = "approved", all = true, jobs = new[] { chrome, patch } }));
+        await TestApp.Flow(admin, "Off", "approved", on: false, new { kind = "restart" });
 
         var (id, client) = await Computer();
         Assert.Empty(await Jobs(admin)); // waiting for approval
         (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
 
         var job = Assert.Single(await Jobs(admin));
-        Assert.Equal("workflow", job.GetProperty("kind").GetString());
         Assert.Equal("New computer", job.GetProperty("title").GetString());
         var steps = Assert.Single(await Take(client)).GetProperty("steps").EnumerateArray().ToList();
         Assert.Equal(3, steps.Count);
         Assert.Equal("winget install Google.Chrome\r\n", steps[0].GetProperty("text").GetString());
         Assert.Contains("Microsoft.Update.Session", steps[1].GetProperty("text").GetString());
 
-        // A script a workflow runs can't be deleted from under it.
+        // A script a job runs can't be deleted from under it, and neither can a job a workflow runs.
         var delete = await admin.PostAsync($"/api/devices/scripts/{script}/delete", null);
         Assert.Equal(HttpStatusCode.BadRequest, delete.StatusCode);
-        Assert.Contains("New computer", (await Json(delete)).GetProperty("error").GetString());
+        Assert.Contains("The job Chrome", (await Json(delete)).GetProperty("error").GetString());
+        Assert.Contains("The workflow New computer", (await Json(await admin.PostAsJsonAsync("/api/jobs/delete", new { ids = new[] { chrome } }))).GetProperty("error").GetString());
+        var listed = (await admin.GetFromJsonAsync<JsonElement>("/api/jobs")).GetProperty("jobs").EnumerateArray().Single(j => j.GetProperty("id").GetString() == chrome);
+        Assert.Equal("New computer", Assert.Single(listed.GetProperty("workflows").EnumerateArray()).GetProperty("name").GetString());
+        Assert.Equal("No computers", listed.GetProperty("where").GetString()); // only the workflow runs it
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync($"/api/jobs/{chrome}/run", null)).StatusCode);
     }
 
     [Fact]
@@ -362,16 +368,17 @@ public sealed class DevicesTests : IDisposable
     {
         var admin = await Admin(approve: true);
         var script = await Script(admin, "Install Chrome", "winget install Google.Chrome");
-        var flow = await Id(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "New computer", on = true, when = "approved", publish = true, steps = new object[] { new { kind = "restart" } } }));
-        var change = new { id = flow, name = "New computer", on = true, when = "approved", publish = false, steps = new object[] { new { kind = "script", script }, new { kind = "restart" } } };
+        var (restart, chrome) = (await TestApp.Job(admin, "Restart it", new { kind = "restart", pick = "always" }), await TestApp.Job(admin, "Chrome", new { kind = "script", pick = script }));
+        var flow = await Id(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "New computer", on = true, when = "approved", publish = true, all = true, jobs = new[] { restart } }));
+        var change = new { id = flow, name = "New computer", on = true, when = "approved", publish = false, all = true, jobs = new[] { chrome, restart } };
         Assert.False((await Json(await admin.PostAsJsonAsync("/api/devices/workflows", change))).GetProperty("published").GetBoolean());
 
         var listed = Assert.Single((await Json(await admin.GetAsync("/api/devices/workflows"))).EnumerateArray());
-        Assert.Single(listed.GetProperty("steps").EnumerateArray());
-        Assert.Equal(1, listed.GetProperty("draft").GetProperty("changes").GetInt32()); // one step added
-        Assert.Equal(2, listed.GetProperty("draft").GetProperty("steps").GetArrayLength());
+        Assert.Single(listed.GetProperty("jobs").EnumerateArray());
+        Assert.Equal(1, listed.GetProperty("draft").GetProperty("changes").GetInt32()); // one job added
+        Assert.Equal(2, listed.GetProperty("draft").GetProperty("jobs").GetArrayLength());
 
-        // Computers still get the published steps.
+        // Computers still get the published job.
         var (id, client) = await Computer();
         (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
         Assert.Single(Assert.Single(await Take(client)).GetProperty("steps").EnumerateArray());
@@ -380,9 +387,9 @@ public sealed class DevicesTests : IDisposable
         (await admin.PostAsync($"/api/devices/workflows/{flow}/discard", null)).EnsureSuccessStatusCode();
         Assert.Equal(JsonValueKind.Null, Assert.Single((await Json(await admin.GetAsync("/api/devices/workflows"))).EnumerateArray()).GetProperty("draft").ValueKind);
         await Id(await admin.PostAsJsonAsync("/api/devices/workflows", change));
-        Assert.True((await Json(await admin.PostAsJsonAsync("/api/devices/workflows", new { change.id, change.name, change.on, change.when, change.steps, publish = true }))).GetProperty("published").GetBoolean());
+        Assert.True((await Json(await admin.PostAsJsonAsync("/api/devices/workflows", new { change.id, change.name, change.on, change.when, change.all, change.jobs, publish = true }))).GetProperty("published").GetBoolean());
         var live = Assert.Single((await Json(await admin.GetAsync("/api/devices/workflows"))).EnumerateArray());
-        Assert.Equal(2, live.GetProperty("steps").GetArrayLength());
+        Assert.Equal(2, live.GetProperty("jobs").GetArrayLength());
         Assert.Equal(JsonValueKind.Null, live.GetProperty("draft").ValueKind);
     }
 
@@ -390,41 +397,34 @@ public sealed class DevicesTests : IDisposable
     public async Task A_workflow_never_published_runs_nowhere()
     {
         var admin = await Admin(approve: true);
-        var flow = await Id(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Not yet", on = true, when = "approved", publish = false, steps = new object[] { new { kind = "restart" } } }));
+        var restart = await TestApp.Job(admin, "Restart it", new { kind = "restart" });
+        var flow = await Id(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Not yet", on = true, when = "approved", publish = false, all = true, jobs = new[] { restart } }));
         Assert.True(Assert.Single((await Json(await admin.GetAsync("/api/devices/workflows"))).EnumerateArray()).GetProperty("unpublished").GetBoolean());
 
         var (id, client) = await Computer();
         (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
         Assert.Empty(await Take(client));
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync($"/api/devices/workflows/{flow}/run", null)).StatusCode);
-        var job = await admin.PostAsJsonAsync("/api/jobs", new { name = "Runs it", steps = new object[] { new { kind = "workflow", pick = flow } }, all = true, when = "hand" });
-        Assert.Equal(HttpStatusCode.BadRequest, job.StatusCode);
     }
 
     [Fact]
-    public async Task A_scheduled_workflow_runs_once_at_its_time_on_the_computers_it_fits()
+    public async Task Only_a_workflow_s_own_computers_that_match_start_it()
     {
-        var admin = await Admin();
-        await Computer("SHOP-1");
-        await Computer("OFFICE-1");
-        var at = app.Clock.GetLocalNow().AddMinutes(1);
-        await Id(await admin.PostAsJsonAsync("/api/devices/workflows", new
+        var admin = await Admin(approve: true);
+        var restart = await TestApp.Job(admin, "Restart it", new { kind = "restart" });
+        var nowhere = await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Shops", on = true, when = "approved", jobs = new[] { restart } });
+        Assert.Equal("Add at least one computer or group.", (await Json(nowhere)).GetProperty("error").GetString());
+        var scan = await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Shops", on = true, when = "schedule", all = true, jobs = new[] { restart } });
+        Assert.Equal("Select what starts the workflow.", (await Json(scan)).GetProperty("error").GetString());
+        await Id(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Shops", on = true, when = "approved", groups = new[] { "workstations" }, @if = "name", ifText = "shop-*", jobs = new[] { restart } }));
+        Assert.Equal("Workstations named shop-*", Assert.Single((await Json(await admin.GetAsync("/api/devices/workflows"))).EnumerateArray()).GetProperty("where").GetString());
+
+        foreach (var (name, gets) in new[] { ("SHOP-1", 1), ("OFFICE-1", 0) })
         {
-            name = "Patch night", on = true, when = "schedule", days = new[] { (int) at.DayOfWeek }, time = at.ToString("HH:mm"),
-            @if = "name", ifText = "shop-*", steps = new object[] { new { kind = "updates" }, new { kind = "restart-if-needed" } },
-        }));
-        var workflows = app.Services.GetRequiredService<Workflows>();
-
-        workflows.Tick();
-        Assert.Empty(await Jobs(admin));
-        app.Clock.Advance(TimeSpan.FromMinutes(1));
-        workflows.Tick();
-        workflows.Tick();
-
-        var job = Assert.Single(await Jobs(admin));
-        Assert.Equal(1, job.GetProperty("computers").GetInt32());
-        Assert.Equal("SHOP-1", job.GetProperty("names")[0].GetString());
-        Assert.Equal("Workflow", job.GetProperty("by").GetString());
+            var (id, client) = await Computer(name);
+            (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
+            Assert.Equal(gets, (await Take(client)).Count);
+        }
     }
 
     [Fact]
@@ -432,7 +432,7 @@ public sealed class DevicesTests : IDisposable
     {
         var admin = await Admin();
         var (_, client) = await Computer();
-        await Id(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Clean up", on = true, when = "disk", below = 10, steps = new object[] { new { kind = "script", script = await Script(admin, "Clear temp", "del /q %TEMP%\\*") } } }));
+        await TestApp.Flow(admin, "Clean up", "disk", on: true, new { kind = "script", pick = await Script(admin, "Clear temp", "del /q %TEMP%\\*") });
         static object Disk(long free) => new { disks = new[] { new { name = "C:", total = 100L, free } } };
 
         (await client.PostAsJsonAsync("/api/clients/inventory", Disk(50))).EnsureSuccessStatusCode();
@@ -445,12 +445,14 @@ public sealed class DevicesTests : IDisposable
     }
 
     [Fact]
-    public async Task A_workflow_can_only_hold_steps_its_maker_may_run_by_hand_and_run_now_takes_confirming()
+    public async Task A_workflow_can_only_run_jobs_its_maker_may_run_by_hand_and_run_now_takes_confirming()
     {
         var admin = await Admin();
         var (id, _) = await Computer();
         var script = await Script(admin);
-        var patch = await Id(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Patch", on = false, when = "updates", steps = new object[] { new { kind = "updates" } } }));
+        var patch = await TestApp.Flow(admin, "Patch", "updates", on: false, new { kind = "updates" });
+        var flush = await TestApp.Job(admin, "Flush DNS", new { kind = "script", pick = script });
+        var restart = await TestApp.Job(admin, "Restart it", new { kind = "restart" });
 
         // A role with workflows and restarts, but not scripts.
         var made = await admin.PostAsJsonAsync("/api/roles", new { name = "Patchers", color = "#5FD4A0" });
@@ -462,8 +464,12 @@ public sealed class DevicesTests : IDisposable
         (await pat.PostAsJsonAsync("/api/signin", new { username = "pat", password = "patch password" })).EnsureSuccessStatusCode();
         await TestApp.Confirm(pat, "patch password");
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await pat.PostAsJsonAsync("/api/devices/workflows", new { name = "Sneaky", on = true, when = "online", steps = new object[] { new { kind = "script", script } } })).StatusCode);
-        await Id(await pat.PostAsJsonAsync("/api/devices/workflows", new { name = "Restarts", on = true, when = "restart", steps = new object[] { new { kind = "restart" } } }));
+        Assert.Equal(HttpStatusCode.Forbidden, (await pat.PostAsJsonAsync("/api/devices/workflows", new { name = "Sneaky", on = true, when = "online", all = true, jobs = new[] { flush } })).StatusCode);
+        await Id(await pat.PostAsJsonAsync("/api/devices/workflows", new { name = "Restarts", on = true, when = "restart", all = true, jobs = new[] { restart } }));
+        // The page offers the same person only the jobs whose steps they may run.
+        var offered = (await pat.GetFromJsonAsync<JsonElement>("/api/devices/workflows/catalog")).GetProperty("jobs").EnumerateArray().Select(j => j.GetProperty("name").GetString()).ToList();
+        Assert.Contains("Restart it", offered);
+        Assert.DoesNotContain("Flush DNS", offered);
 
         // Run now starts it on every approved computer it fits, by the person who clicked.
         await Later(admin, 11);
@@ -558,7 +564,7 @@ public sealed class DevicesTests : IDisposable
         await TestApp.Confirm(pat, "patch password");
         Assert.Equal(HttpStatusCode.Forbidden, (await pat.PostAsJsonAsync("/api/devices/run", run)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await pat.PostAsJsonAsync("/api/devices/apps", new { name = "OBS Studio", winget = "OBSProject.OBSStudio" })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await pat.PostAsJsonAsync("/api/devices/workflows", new { name = "Sneaky", on = true, when = "online", steps = new object[] { new { kind = "install", app = "builtin-vscode" } } })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await pat.PostAsJsonAsync("/api/devices/workflows", new { name = "Sneaky", on = true, when = "online", all = true, jobs = new[] { await TestApp.Job(admin, "VS Code", new { kind = "install", pick = "builtin-vscode" }) } })).StatusCode);
 
         (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = "Patchers", color = "#5FD4A0", permissions = new[] { "seats.view", "seats.actions", "seats.workflows", "seats.installs" }, levels = TestApp.Everywhere })).EnsureSuccessStatusCode();
         await Id(await pat.PostAsJsonAsync("/api/devices/run", run));
@@ -588,8 +594,8 @@ public sealed class DevicesTests : IDisposable
         Assert.Contains("$id = 'OBSProject.OBSStudio'", text);
         Assert.Contains("$name = 'Sam''s player'", text);
 
-        // A workflow can install it, and then it can't be deleted from under the workflow.
-        await Id(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "New computer", on = true, when = "approved", steps = new object[] { new { kind = "install", app = mine }, new { kind = "install", app = "builtin-vscode" } } }));
+        // A job can install it, and then it can't be deleted from under the job.
+        await TestApp.Job(admin, "New computer", new { kind = "install", pick = mine }, new { kind = "install", pick = "builtin-vscode" });
         var held = await admin.PostAsync($"/api/devices/apps/{mine}/delete", null);
         Assert.Equal(HttpStatusCode.BadRequest, held.StatusCode);
         Assert.Contains("New computer", (await Json(held)).GetProperty("error").GetString());
@@ -722,8 +728,8 @@ public sealed class DevicesTests : IDisposable
     public async Task A_workflow_installs_apps_when_a_computer_is_approved()
     {
         var admin = await Admin(approve: true);
-        await Id(await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Developer PC", on = true, when = "approved", steps = new object[] { new { kind = "install", app = "builtin-vscode" }, new { kind = "install", app = "builtin-git" } } }));
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Nothing", on = true, when = "approved", steps = new object[] { new { kind = "install", app = "gone" } } })).StatusCode);
+        await TestApp.Flow(admin, "Developer PC", "approved", on: true, new { kind = "install", pick = "builtin-vscode" }, new { kind = "install", pick = "builtin-git" });
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/workflows", new { name = "Nothing", on = true, when = "approved", all = true, jobs = new[] { "gone" } })).StatusCode);
 
         var (id, client) = await Computer();
         (await admin.PostAsync($"/api/clients/{id}/approve", null)).EnsureSuccessStatusCode();
@@ -732,6 +738,6 @@ public sealed class DevicesTests : IDisposable
         Assert.Equal(2, steps.Count);
         Assert.Contains("'Microsoft.VisualStudioCode'", steps[0].GetProperty("text").GetString());
         Assert.Contains("'Git.Git'", steps[1].GetProperty("text").GetString());
-        Assert.Equal("Developer PC", Assert.Single(App(await Apps(admin), "builtin-git").GetProperty("workflows").EnumerateArray()).GetString());
+        Assert.Equal("Developer PC", Assert.Single(App(await Apps(admin), "builtin-git").GetProperty("jobs").EnumerateArray()).GetString());
     }
 }

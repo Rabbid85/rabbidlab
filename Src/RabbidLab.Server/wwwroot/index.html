@@ -89,7 +89,9 @@
 <script src="Assets/users.js" defer></script>
 <script src="Assets/people-flows.js" defer></script>
 <script src="Assets/scriptopts.js" defer></script>
+<script src="Assets/places.js" defer></script>
 <script src="Assets/jobs.js" defer></script>
+<script src="Assets/workflows.js" defer></script>
 <script src="Assets/queue.js" defer></script>
 <script src="Assets/automation.js" defer></script>
 <script src="Assets/apps.js" defer></script>
@@ -1494,29 +1496,32 @@
   </div>
   </section>
 
-  <!-- Workflows under Automation: one list of the ones for computers (devices.js) and for people (people-flows.js), drawn by automation.js. -->
+  <!-- Workflows under Automation: one list of the ones for computers (workflows.js) and for people (people-flows.js), drawn by automation.js. #workflows/new and #workflows/<id> are the page of one for computers. -->
   <section class="page home flows-page" id="page-workflows" data-page="workflows" data-title="Workflows" hidden>
-    <header class="hero" id="pf-hero">
-      <h1 class="hero-title">Workflows</h1>
-      <p class="hero-lead"><b id="wf-state"></b> <span>Steps that run by themselves when something happens to a computer, or by hand for a person.</span></p>
-      <div class="hero-row">
-      <div class="hero-stats">
-        <div><b id="wf-n-computers"><i class="sk sk-num"></i></b><span>For computers</span></div>
-        <div><b id="wf-n-people"><i class="sk sk-num"></i></b><span>For people</span></div>
-        <div><b id="wf-n-on"><i class="sk sk-num"></i></b><span>Enabled</span></div>
+    <div id="wf-list-view">
+      <header class="hero" id="pf-hero">
+        <h1 class="hero-title">Workflows</h1>
+        <p class="hero-lead"><b id="wf-state"></b> <span>Jobs that run by themselves when something happens to a computer, and steps that run for a person.</span></p>
+        <div class="hero-row">
+        <div class="hero-stats">
+          <div><b id="wf-n-computers"><i class="sk sk-num"></i></b><span>For computers</span></div>
+          <div><b id="wf-n-people"><i class="sk sk-num"></i></b><span>For people</span></div>
+          <div><b id="wf-n-on"><i class="sk sk-num"></i></b><span>Enabled</span></div>
+        </div>
+        </div>
+      </header>
+      <div class="pf-page-body">
+        <div id="wf-fbar"></div>
+        <div class="gcard wf-card">
+          <div class="gbar"><button type="button" class="small" id="wf-act" aria-haspopup="menu" disabled data-tip="Select workflows first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+            <div id="wf-tools"></div><span id="wf-rows"></span><span class="grow"></span>
+            <button type="button" class="small primary" id="wf-new" data-can="seats.workflows ad.workflows"><svg><use href="#i-plus"/></svg>New workflow</button></div>
+          <div class="table adt drows" id="wf-table" data-skel="rows:4"></div>
+        </div>
+        <p class="hint problem" id="wf-problem" hidden></p>
       </div>
-      </div>
-    </header>
-    <div class="pf-page-body">
-      <div id="wf-fbar"></div>
-      <div class="gcard wf-card">
-        <div class="gbar"><button type="button" class="small" id="wf-act" aria-haspopup="menu" disabled data-tip="Select workflows first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
-          <div id="wf-tools"></div><span id="wf-rows"></span><span class="grow"></span>
-          <button type="button" class="small primary" id="wf-new" data-can="seats.workflows ad.workflows"><svg><use href="#i-plus"/></svg>New workflow</button></div>
-        <div class="table adt drows" id="wf-table" data-skel="rows:4"></div>
-      </div>
-      <p class="hint problem" id="wf-problem" hidden></p>
     </div>
+    <div class="jb-edit" id="wf-edit" hidden></div>
   </section>
 
   <!-- Queue: every job for computers and people, by status: running, waiting, failed, scheduled and finished (queue.js, Queue.cs). -->
@@ -1643,17 +1648,17 @@
     <div class="jb-edit" id="im-reimage" hidden></div>
   </section>
 
-  <!-- Scripts under Automation: the library that jobs, workflows and people run on computers (devices.js draws it, automation.js keeps the page). -->
+  <!-- Scripts under Automation: the library that jobs and people run on computers (devices.js draws it, automation.js keeps the page). -->
   <section class="page home scripts-page" id="page-scripts" data-page="scripts" data-title="Scripts" hidden>
     <header class="hero" id="sp-hero">
       <h1 class="hero-title">Scripts</h1>
-      <p class="hero-lead"><b id="sp-state"></b> <span>PowerShell and command scripts that jobs, workflows and people run on computers as SYSTEM.</span></p>
+      <p class="hero-lead"><b id="sp-state"></b> <span>PowerShell and command scripts that jobs and people run on computers as SYSTEM.</span></p>
       <div class="hero-row">
       <div class="hero-stats">
         <div><b id="sp-n-all"><i class="sk sk-num"></i></b><span>Scripts</span></div>
         <div><b id="sp-n-mine"><i class="sk sk-num"></i></b><span>Added here</span></div>
         <div><b id="sp-n-built"><i class="sk sk-num"></i></b><span>Built in</span></div>
-        <div><b id="sp-n-used"><i class="sk sk-num"></i></b><span>In a workflow</span></div>
+        <div><b id="sp-n-used"><i class="sk sk-num"></i></b><span>In a job</span></div>
       </div>
       </div>
     </header>
@@ -2912,27 +2917,6 @@
   </div>
   <p class="hint problem" id="sc-problem" role="alert" hidden></p>
   <div class="dialog-foot"><button type="button" id="sc-cancel">Cancel</button><button type="button" class="primary" id="sc-save">Save</button></div>
-</dialog>
-
-<!-- A workflow: what starts it, on which computers, and its steps in order. -->
-<dialog class="dialog wide flow-dialog" id="flow-dialog" aria-labelledby="fl-title">
-  <h2 id="fl-title">New workflow</h2>
-  <p class="dialog-lead">Steps run in order on each computer. The workflow stops at the first step that fails. Save draft keeps your changes off computers, which run what is published until you publish.</p>
-  <div class="form two">
-    <div class="wide"><label for="fl-name">Name</label><input id="fl-name" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Patch night"></div>
-    <div><label for="fl-when">When</label><select id="fl-when"></select></div>
-    <div id="fl-more">
-      <div class="form-in" id="fl-time-row"><label for="fl-hour">At</label><span class="fl-time"><select id="fl-hour" aria-label="Hour"></select><select id="fl-minute" aria-label="Minute"></select></span></div>
-      <div class="form-in" id="fl-below-row"><label for="fl-below">Below</label><span class="sc-min" id="fl-below-box"></span></div>
-    </div>
-    <div class="wide" id="fl-days-row"><p class="form-label">On</p><div class="seg pw-mode" id="fl-days"></div></div>
-    <div><label for="fl-if">Computers</label><select id="fl-if"></select></div>
-    <div id="fl-if-row"><label for="fl-if-text" id="fl-if-label">Name</label><input id="fl-if-text" maxlength="100" autocomplete="off" spellcheck="false"></div>
-    <div class="wide"><p class="form-label">Steps</p><div class="dw-list fl-steps" id="fl-steps"></div><select id="fl-add" aria-label="Add a step"></select><p class="hint" id="fl-note" hidden></p></div>
-  </div>
-  <div class="ticks"><label class="tick"><input type="checkbox" id="fl-on" checked>Enabled</label></div>
-  <p class="hint problem" id="fl-problem" role="alert" hidden></p>
-  <div class="dialog-foot"><button type="button" id="fl-cancel">Cancel</button><button type="button" id="fl-draft">Save draft</button><button type="button" class="primary" id="fl-save">Publish</button></div>
 </dialog>
 
 <!-- Sign out when idle (console.js): a minute's warning, then the sign-in page. -->

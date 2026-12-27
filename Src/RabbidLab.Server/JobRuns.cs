@@ -7,7 +7,7 @@ namespace RabbidLab.Server;
 /// <summary>How one step of a run went. Device is the Devices job its computers ran it in.</summary>
 public sealed class RunStep
 {
-    /// <summary>How many steps it is in the Devices job it was sent with: a workflow or a software group is several.</summary>
+    /// <summary>How many steps it is in the Devices job it was sent with: a software group is several.</summary>
     public int Parts { get; set; }
 
     public string Title { get; set; } = "";
@@ -208,7 +208,7 @@ public sealed class JobHistory(DataFolder folder, TimeProvider clock)
 /// <summary>Runs jobs. A run goes through its steps in order. Steps that run on computers go out together as one Devices job (DeviceJobs), and the run waits until every
 /// computer has run them, failed, or was off for as long as it had to take them. A scan or a wake-up runs on this server. A step that fails stops the run, and a computer
 /// a step failed on gets no more steps.</summary>
-public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scripts, DeviceApps apps, Workflows workflows, DeviceJobs devices, Clients clients, ClientCommands commands,
+public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scripts, DeviceApps apps, DeviceJobs devices, Clients clients, ClientCommands commands,
     NetworkScan network, Waker waker, ActivityLog log, TimeProvider clock, ILogger<JobRunner> logger, SoftwareGroups swgroups, SetupStore setups, Images images, Installs installs, BootMedia media)
 {
     // A run's state, and each step's.
@@ -251,7 +251,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
     /// <summary>Runs a job now, for a person. Returns the run, or why it didn't start.</summary>
     public (JobRun? Run, string? Problem) RunNow(Job job, string by) => Start(job, by, null, 0, null);
 
-    /// <summary>Runs steps that are not a saved job (an Imaging setup, a workflow with a job in it) on these computers, now. Its runs are kept under id, by name.</summary>
+    /// <summary>Runs steps that are not a saved job (an Imaging setup, the jobs of a workflow) on these computers, now. Its runs are kept under id, by name.</summary>
     public (JobRun? Run, string? Problem) RunSteps(string id, string name, List<JobPart> steps, IReadOnlyCollection<string> computers, string by) =>
         Start(new Job { Id = id, Name = name, Steps = steps, When = JobSchedule.Now }, by, null, 0, computers);
 
@@ -434,7 +434,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         {
             run.State = Failed;
             run.Finished = Utc;
-            run.Problem = Jobs.Everywhere(job) ? "No approved computers are in Devices."
+            run.Problem = job.If != RunsOn.Always ? "None of its computers match now." : RunsOn.Everywhere(job) ? "No approved computers are in Devices."
                 : jobs.GroupsOf(job).Count > 0 ? $"No approved computers are in {jobs.Where(job)}." : "None of its computers are in Devices any more.";
         }
         history.Add(run);
@@ -580,20 +580,21 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         }
         history.Save(run);
         var what = end - first == 1 ? run.Steps[first].Title : $"{end - first} steps";
-        log.Record(Scheduler, null, "clients", "jobs.steps", $"The job {name} sent {what} to {Workflows.Computers(computers)}", "ok",
+        log.Record(Scheduler, null, "clients", "jobs.steps", $"The {(run.Job.StartsWith(Workflows.RunPrefix) ? "workflow" : "job")} {name} sent {what} to {Workflows.Computers(computers)}", "ok",
             $"Run {run.Id}, Devices job {sent.Id}, SHA-256 {DeviceActions.Fingerprint(steps)}");
         return false;
     }
 
-    // What a computer runs for a step; null when its script, workflow, app or software group was deleted, or the group has no packages left.
+    /// <summary>How long a step may run on a computer before it is stopped, in minutes. Null when it runs until it is done, or can't run at all.</summary>
+    public int? Minutes(JobPart step) => step.Kind == Jobs.Wake ? 0 : WhatComputersRun(step)?.Sum(s => s.Minutes);
+
+    // What a computer runs for a step; null when its script, app or software group was deleted, or the group has no packages left.
     private List<JobStep>? WhatComputersRun(JobPart step)
     {
         switch (step.Kind)
         {
             case Jobs.RunScript:
                 return scripts.Find(step.Pick) is { } script && ScriptOptions.Problem(script, step.Set) is null ? [ScriptOptions.Step(script, step.Set)] : null;
-            case Jobs.RunWorkflow:
-                return workflows.Live(step.Pick) is { } workflow ? workflows.Steps(workflow) : null; // what is published, never a draft
             case Jobs.Install:
                 return apps.Find(step.Pick) is { } app ? [DeviceApps.Step(app)] : null;
             case Jobs.InstallGroup:
@@ -1011,7 +1012,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
             log.Record(Scheduler, null, "clients", "job.retry", $"The job {job.Name} failed and tries again in {RetryAfter.TotalMinutes:0} minutes", "warning", run.Problem);
             return;
         }
-        log.Record(Scheduler, null, "clients", job.Alert ? "job.failed" : "job.problem", $"The job {job.Name} failed", "failed", run.Problem);
+        log.Record(Scheduler, null, "clients", job.Alert ? "job.failed" : "job.problem", $"The {(job.Id.StartsWith(Workflows.RunPrefix) ? "workflow" : "job")} {job.Name} failed", "failed", run.Problem);
     }
 
     // The schedule passed over a due time because the run before was still going: kept as a skipped run, so the job's runs show it.
@@ -1060,6 +1061,7 @@ public sealed class JobsWorker(JobRunner runner, DeviceJobs devices, NetworkScan
         {
             try
             {
+                devices.Sweep();
                 runner.Tick();
             }
             catch (Exception e) when (e is not OperationCanceledException)

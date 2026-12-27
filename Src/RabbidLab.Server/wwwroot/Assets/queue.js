@@ -220,7 +220,6 @@
       return { run: `/api/queue/run/${key}/stop`, device: `/api/devices/jobs/${key}/cancel`, job: `/api/queue/job/${key}/skip`, planned: `/api/queue/planned/${key}/cancel`, stage: `/api/offboarding/${encodeURIComponent(r.user)}/cancel` }[from];
     }
     if (from === 'job') return a === 'skip' ? `/api/queue/job/${key}/skip` : `/api/jobs/${key}/run`;
-    if (from === 'workflow') return `/api/devices/workflows/${key}/run`;
     if (from === 'stage') return `/api/offboarding/${encodeURIComponent(r.user)}/run`;
     if (from === 'planned' && a !== 'resolve') return `/api/queue/planned/${key}/run`;
     return `/api/queue/${from}/${key}/${a}`;
@@ -300,7 +299,7 @@
     const out = e.target.closest('[data-qu-out]');
     if (doing) act([shown.row], doing.dataset.quDo);
     else if (e.target.closest('[data-qu-job]')) R.jobs.open(shown.row.job);
-    else if (e.target.closest('[data-qu-workflow]')) R.devices.openWorkflow(shown.row.workflow);
+    else if (e.target.closest('[data-qu-workflow]')) R.workflows.show(shown.row.workflow);
     else if (e.target.closest('[data-qu-user]')) R.adOpenUser(shown.row.user);
     else if (out) {
       const key = `${panel.key}:${out.dataset.quOut}`;
