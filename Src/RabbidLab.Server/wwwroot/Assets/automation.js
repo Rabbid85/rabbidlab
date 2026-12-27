@@ -1,5 +1,5 @@
-// Automation's Scripts page (its list is devices.js's, D.home) and Workflows page, one list of what runs on computers (workflows.js) and for people (people-flows.js).
-// Jobs is jobs.js's and the Queue queue.js's. Each page redraws when devices.js, workflows.js or people-flows.js says a list changed (rabbidlab:devlist).
+// Automation's Scripts page (its list is devices.js's, D.home) and Workflows page, one list of what runs on computers (workflows.js) and for people (person-jobs.js).
+// Jobs is jobs.js's and the Queue queue.js's. Each page redraws when devices.js, workflows.js or person-jobs.js says a list changed (rabbidlab:devlist).
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, count, panel, toast, sure, oops } = R;
@@ -91,7 +91,7 @@
       { key: 'category', label: 'Category', w: 110, on: true, filter: true, get: (w) => w.category },
       { key: 'trigger', label: 'Trigger', w: 200, on: true, get: (w) => w.trigger, cell: (w) => `<span class="ell">${esc(w.trigger)}</span>` },
       { key: 'where', label: 'Runs on', w: 180, on: true, get: (w) => w.where, cell: (w) => `<span class="ell">${esc(w.where)}</span>` },
-      { key: 'runs', label: 'What it runs', w: 220, on: true, get: (w) => w.runs.join(', '), cell: (w) => `<span class="ell">${esc(w.runs.join(', '))}</span>` },
+      { key: 'runs', label: 'What it runs', w: 330, on: true, get: (w) => w.runs.join(', '), cell: (w) => `<span class="ell">${esc(w.runs.join(', '))}</span>` },
       { key: 'state', label: 'State', w: 160, on: true, filter: true, get: stateOf, word: stateOf,
         cell: (w) => `<span class="wf-st"><span class="ubadge ${w.on && !w.unpublished ? 'green' : 'grey'}">${stateOf(w)}</span>${w.draft ? `<small class="muted ell">${esc(w.draft)}</small>` : ''}</span>` },
       { key: 'last', label: 'Last run', w: 110, on: true, get: (w) => (w.last ? new Date(w.last).getTime() : 0), text: (w) => (w.last ? R.when(w.last) : 'Never'),
@@ -153,7 +153,7 @@
     else go();
   };
   const deleteFlows = (list) => sure(list.length === 1 ? `Delete ${list[0].name}?` : `Delete ${list.length} workflows?`,
-    list.some((w) => w.category === 'People') ? 'The steps and run history of workflows for people are deleted too. Changes they made stay.' : 'Computers no longer run them. Their jobs stay in Jobs, and what they ran stays in the Queue.', 'Delete',
+    `They no longer run. Their jobs stay in Jobs, and what they ran stays in the Queue.${list.some((w) => w.category === 'People') ? ' What is already scheduled for people still runs.' : ''}`, 'Delete',
     () => each(list, (k, ids) => k.del(ids), list.length === 1 ? 'Workflow deleted.' : `${list.length} workflows deleted.`));
   $('wf-table').addEventListener('click', (e) => {
     const ticked = R.grid.tick(e, $('wf-table'), 'wfTick', pickedFlows);
@@ -183,11 +183,7 @@
       },
     });
   });
-  $('wf-new').addEventListener('click', () => {
-    const make = Object.entries(KINDS).filter(([, k]) => k.can() && k.changes());
-    if (make.length === 1) make[0][1].of().add();
-    else R.actions.open($('wf-new'), { items: make.map(([category, k]) => ({ act: category, label: `For ${category.toLowerCase()}`, icon: k.icon })), pick: (category) => KINDS[category].of().add() });
-  });
+  $('wf-new').addEventListener('click', () => { location.hash = '#workflows/new'; });
 
   // --- When they show, and while they are open ---
   const readWorkflows = () => Promise.all(seenKinds().map((k) => k.of().load().catch(() => {})));

@@ -183,6 +183,13 @@ public sealed class QueueTests : IDisposable
             await Drain(pc);
             Engine.Tick();
         }
+        // The server's own timer can send the last run a moment after the tick above.
+        for (var i = 0; i < 40 && (await Rows(admin)).Any(r => Of(r, "state") is "queued" or "running"); i++)
+        {
+            await Task.Delay(25);
+            await Drain(pc);
+            Engine.Tick();
+        }
 
         var rows = await Rows(admin);
         var done = Assert.Single(rows, r => Of(r, "state") == "done");

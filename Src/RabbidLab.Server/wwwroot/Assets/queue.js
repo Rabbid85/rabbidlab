@@ -14,7 +14,7 @@
   const ORDER = { running: 0, queued: 1, failed: 2, scheduled: 3, done: 4, stopped: 4, retried: 4, skipped: 4 };
   const PEOPLE_ICON = { create: 'user-plus', person: 'user', offboard: 'user-off', delete: 'trash' };
   const ACTS = { now: ['play', 'Run now'], retry: ['restart', 'Retry'], resolve: ['check', 'Mark as resolved'], again: ['restart', 'Run again'], stop: ['x', 'Stop'], skip: ['x', 'Skip this run'], cancel: ['x', 'Cancel'] };
-  const label = (r, a) => (a === 'cancel' && r.id.startsWith('stage:') ? 'Cancel offboarding' : ACTS[a][1]);
+  const label = (r, a) => ACTS[a][1];
   const icon = (r) => (r.person ? PEOPLE_ICON[r.kind] || 'user' : r.kind === 'workflow' ? 'org' : R.jobs.icon(r.kind) || R.devices.jobIcon(r.kind) || 'history');
   const by = (r) => (r.by === 'Try again' ? 'Retry' : r.by);
   // A day and a time: Today, 2:00 AM, Yesterday, Tomorrow, or the date.
@@ -187,10 +187,10 @@
     const scroll = panel.body.scrollTop;
     const r = shown.row;
     const time = { running: 'Started', queued: 'Queued', scheduled: 'Runs' }[r.state] || 'Finished';
-    const job = r.job && (has('jobs.view') || has('jobs.manage'));
+    const job = r.job && (r.person || has('jobs.view') || has('jobs.manage'));
     panel.body.innerHTML = head(icon(r), r.name, status(r))
       + `<div class="dw-bar">${r.can.map((a) => qa(`data-qu-do="${a}"`, ACTS[a][0], label(r, a))).join('')}${job ? qa('data-qu-job', 'history', 'Open job') : ''}`
-      + `${r.workflow && has('seats.workflows') ? qa('data-qu-workflow', 'org', 'Open workflow') : ''}${r.person && r.user ? qa('data-qu-user', 'user', 'Open user') : ''}</div>`
+      + `${r.workflow && (r.person || has('seats.workflows')) ? qa('data-qu-workflow', 'org', 'Open workflow') : ''}${r.person && r.user ? qa('data-qu-user', 'user', 'Open user') : ''}</div>`
       + strip([[r.person ? 'User' : 'Runs on', esc(r.on)], ['Started by', esc(by(r))], [time, esc(stamp(r.at))]])
       + (shown.about ? `<p class="dw-how">${esc(shown.about)}</p>` : '')
       + section('Steps', `<ol class="qu-steps">${stepsOf(r).map((s) => stepLine(s, r)).join('')}</ol>${shown.why && !shown.steps.some((s) => s.note?.includes(shown.why)) ? `<p class="jb-why">${svg('alert')}${esc(shown.why)}</p>` : ''}`)
@@ -216,12 +216,11 @@
 
   const call = (r, a) => {
     const [from, key] = path(r.id);
+    if (r.person) return `/api/people/plans/${key.split('~')[0]}/${a === 'cancel' || a === 'resolve' ? a : 'run'}`;
     if (a === 'cancel' || a === 'stop') {
-      return { run: `/api/queue/run/${key}/stop`, device: `/api/devices/jobs/${key}/cancel`, job: `/api/queue/job/${key}/skip`, planned: `/api/queue/planned/${key}/cancel`, stage: `/api/offboarding/${encodeURIComponent(r.user)}/cancel` }[from];
+      return { run: `/api/queue/run/${key}/stop`, device: `/api/devices/jobs/${key}/cancel`, job: `/api/queue/job/${key}/skip` }[from];
     }
     if (from === 'job') return a === 'skip' ? `/api/queue/job/${key}/skip` : `/api/jobs/${key}/run`;
-    if (from === 'stage') return `/api/offboarding/${encodeURIComponent(r.user)}/run`;
-    if (from === 'planned' && a !== 'resolve') return `/api/queue/planned/${key}/run`;
     return `/api/queue/${from}/${key}/${a}`;
   };
   const TOLD = { now: 'started.', retry: 'started again.', again: 'started again.', resolve: 'marked as resolved.', stop: 'stopped.', cancel: 'cancelled.', skip: 'skips its next run.' };
@@ -248,6 +247,7 @@
       else if (wrong !== null) toast(`${r.name} failed.`, wrong, { tone: 'warn' });
       else toast(`${r.name} ${r.person && ['now', 'retry'].includes(a) ? 'completed.' : TOLD[a]}`, r.person ? r.on : a === 'retry' ? 'Only on what failed.' : r.on);
       if (done.some(([x]) => x.person)) {
+        R.offboard.load();
         R.forget();
         document.dispatchEvent(new CustomEvent('rabbidlab:undone')); // the Users list reads again
       }
@@ -267,8 +267,8 @@
     const people = list.some((r) => r.person);
     if (erases) sure(`Run ${name}?`, `It reimages ${count(erases, 'computer')}, and erases their disks.`, 'Run now', go, { type: erases > BRAKE ? String(erases) : '' });
     else if (a === 'stop') sure(`Stop ${name}?`, 'A computer that has started a step finishes it. No more steps run after that.', 'Stop', go);
-    else if (a === 'cancel' && list.some((r) => r.id.startsWith('stage:'))) sure(one ? `Cancel the offboarding for ${one.on}?` : `Cancel ${name}?`, 'The parts still to run do not. What has already been done stays as it is.', 'Cancel offboarding', go);
-    else if (a === 'cancel') sure(`Cancel ${name}${one?.person ? ` for ${one.on}` : ''}?`, one?.id.startsWith('job:') ? 'The job runs once, so it is turned off. You can turn it on again in Jobs.' : 'It does not run.', one?.person ? 'Cancel run' : 'Cancel job', go);
+    else if (a === 'cancel' && people) sure(`Cancel ${name}${one ? ` for ${one.on}` : ''}?`, `${one ? 'This job and the ones after it do' : 'They and the jobs after them do'} not run. What has already been done stays as it is.`, one ? 'Cancel job' : 'Cancel jobs', go);
+    else if (a === 'cancel') sure(`Cancel ${name}?`, one?.id.startsWith('job:') ? 'The job runs once, so it is turned off. You can turn it on again in Jobs.' : 'It does not run.', 'Cancel job', go);
     else if (people && ['now', 'retry'].includes(a)) sure(`Run ${name} now${one ? ` for ${one.on}` : ''}?`, one ? `It was set for ${stamp(one.at)}. It runs with your permissions.` : 'They run with your permissions.', 'Run now', go);
     else if (a === 'again') sure(`Run ${name} again?`, one ? `On ${one.on}.` : 'Each runs on the same computers.', 'Run again', go, { safe: true });
     else go();
@@ -299,7 +299,7 @@
     const out = e.target.closest('[data-qu-out]');
     if (doing) act([shown.row], doing.dataset.quDo);
     else if (e.target.closest('[data-qu-job]')) R.jobs.open(shown.row.job);
-    else if (e.target.closest('[data-qu-workflow]')) R.workflows.show(shown.row.workflow);
+    else if (e.target.closest('[data-qu-workflow]')) (shown.row.person ? R.flows : R.workflows).show(shown.row.workflow);
     else if (e.target.closest('[data-qu-user]')) R.adOpenUser(shown.row.user);
     else if (out) {
       const key = `${panel.key}:${out.dataset.quOut}`;

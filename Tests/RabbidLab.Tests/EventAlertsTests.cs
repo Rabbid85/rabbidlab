@@ -294,8 +294,9 @@ public sealed class EventAlertsTests : IDisposable
     {
         var page = await SignedIn();
         var alerts = app.Services.GetRequiredService<EventAlerts>();
-        var flows = app.Services.GetRequiredService<PeopleWorkflows>();
-        var flow = flows.Save(new FlowForm(null, "Close account", true, [], [new FlowStep { Kind = "disable" }]), "admin");
+        var flows = app.Services.GetRequiredService<PersonJobs>();
+        var job = flows.SaveJob(new PersonJobForm(null, "Close account", null, [], [new PersonStep { Kind = "disable" }]), "admin").Job!;
+        var flow = flows.SaveFlow(new PersonFlowForm(null, "Close account", null, true, PersonJobs.Hand, [new PersonFlowJob { Job = job.Id }]), "admin").Flow!;
         var r = await page.PostAsJsonAsync("/api/event-alerts/rules", new { @event = "signin.lock", about = "gsutton", aboutName = "Greg Sutton", from = "user", workflow = flow.Id });
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         Assert.Equal(0, await alerts.Handle(new("signin.lock", "lortiz is locked out", "x", "lortiz"), CancellationToken.None));

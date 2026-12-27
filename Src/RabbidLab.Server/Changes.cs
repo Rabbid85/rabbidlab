@@ -217,7 +217,7 @@ public sealed class ChangeJournal(DataFolder folder, TimeProvider clock, ILogger
     /// <summary>Why this person can't undo it now, or null when they can. Their roles' scope is checked when they try.</summary>
     public string? WhyNot(HttpContext context, Change c) =>
         c.UndoneAt is not null ? null
-        : Blocked(c) ?? (Access.Can(context, c.Permission) ? null : $"Undoing this change requires the {PermissionName(c.Permission)} permission.");
+        : Blocked(c) ?? (Access.Can(context, c.Permission) ? null : $"Undoing this change requires the {Permissions.NameOf(c.Permission)} permission.");
 
     public ChangeBrief Brief(HttpContext context, Change c)
     {
@@ -244,7 +244,7 @@ public sealed class ChangeJournal(DataFolder folder, TimeProvider clock, ILogger
     public ChangeView View(HttpContext context, Change c)
     {
         var why = WhyNot(context, c);
-        return new ChangeView(c.Id, c.At, c.By, c.From, c.Permission, PermissionName(c.Permission), c.Confirm, c.Object, c.Title,
+        return new ChangeView(c.Id, c.At, c.By, c.From, c.Permission, Permissions.NameOf(c.Permission), c.Confirm, c.Object, c.Title,
             [.. c.Steps.Select(s => new StepView(s.Label, s.Before, s.After))], c.UndoneAt is null && why is null, why, Undone(c), c.Of);
     }
 
@@ -262,9 +262,6 @@ public sealed class ChangeJournal(DataFolder folder, TimeProvider clock, ILogger
         var reach = context.RequestServices.GetRequiredService<Roles>().Reach(Who.Of(context.User), Permissions.AdView);
         return reach is null || reach.Any(r => Ldap.Under(c.Object.Dn, r));
     }
-
-    public static string PermissionName(string key) =>
-        Permissions.Parts.SelectMany(p => p.Actions).FirstOrDefault(a => a.Key == key)?.Name ?? key;
 
     private static ChangeUndone? Undone(Change c) => c.UndoneAt is { } at ? new(c.UndoneBy ?? "", at, c.UndoneIn) : null;
 

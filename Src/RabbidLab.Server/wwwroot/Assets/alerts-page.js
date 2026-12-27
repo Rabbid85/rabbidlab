@@ -587,11 +587,11 @@
     if (!flow) return;
     R.busy(panel.body, `Running ${flow.name}`, f.subjectName || f.subject);
     try {
-      const run = await send(`/api/ad/workflows/${flow.id}/run`, { user: f.subject || f.subjectName, values: {} });
+      const { plans: [run] } = await send('/api/people/run', { flow: flow.id, users: [f.subject || f.subjectName], values: {}, when: 'now' });
       took(await send(`/api/event-alerts/fired/${f.id}/approval`, { state: 'approved', run: run.id }));
-      const bad = run.steps.find((s) => s.state === 'failed');
-      if (bad) toast(`${flow.name} stopped at ${bad.label}.`, bad.detail, { tone: 'warn' });
-      else toast(`${flow.name} completed.`, `${count(run.steps.length, 'step')} for ${run.userName || f.subject}.`);
+      const bad = run.stages.flatMap((s) => s.steps).find((s) => s.state === 'failed');
+      if (bad) toast(`${flow.name} failed at ${bad.label}.`, bad.detail, { tone: 'warn' });
+      else toast(`${flow.name} completed.`, `For ${run.name}.`);
       document.dispatchEvent(new CustomEvent('rabbidlab:undone'));
     } catch (err) {
       oops(err);

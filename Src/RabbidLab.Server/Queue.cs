@@ -1,8 +1,9 @@
 using System.Globalization;
+using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>A line of the Queue. Id says where it comes from: run (a job run), device (something run on computers by hand), job (what runs next), planned, person and stage (people).</summary>
+/// <summary>A line of the Queue. Id says where it comes from: run (a job run), device (something run on computers by hand), job (what runs next) or person (a job for a person).</summary>
 public sealed record QueueRow
 {
     public required string Id { get; init; }
@@ -67,11 +68,7 @@ public static class QueueApi
     private const string Run = "run";
     private const string Device = "device";
     private const string FromJob = "job";
-    private const string Planned = "planned";
     private const string Person = "person";
-    private const string Stage = "stage";
-
-    private static readonly string[] StageNames = ["Close the account", "Remove access", "Delete the account"];
 
     public static void MapQueueApi(this WebApplication app)
     {
@@ -255,104 +252,9 @@ public static class QueueApi
             log.Record(context, "clients", "job.skip", $"Skipped the next run of the job {job.Name}");
             return Results.Ok();
         });
-
-        app.MapPost("/api/queue/planned/{id}/cancel", (string id, HttpContext context, PeopleWorkflows flows, ActivityLog log) =>
-        {
-            if (Access.RefuseUnless(context, Permissions.AdView) is { } refused)
-            {
-                return refused;
-            }
-            if (flows.Planned().FirstOrDefault(x => x.Id == id) is not { } p)
-            {
-                return Gone();
-            }
-            if (!Mine(context, p))
-            {
-                return NotTheirs(p, "cancel");
-            }
-            if (flows.Cancel(id) is null)
-            {
-                return Results.Conflict(new { error = "This run has already run or was cancelled." });
-            }
-            log.Record(context, "users", "ad.workflow.cancel", $"Cancelled the scheduled workflow {p.FlowName} for {p.Name}");
-            return Results.Ok(new { });
-        });
-
-        // Run now: as the person asking, with each step's permission and Confirm it's you, like a run by hand.
-        app.MapPost("/api/queue/planned/{id}/run", async (string id, HttpContext context, PeopleWorkflows flows, FlowRunner runner) =>
-        {
-            if (flows.Planned().FirstOrDefault(x => x.Id == id) is not { } p)
-            {
-                return Gone();
-            }
-            if (flows.Find(p.Flow) is not { On: true } flow)
-            {
-                return Results.BadRequest(new { error = $"The workflow {p.FlowName} was deleted or disabled." });
-            }
-            var kinds = flow.Steps.Select(s => PeopleWorkflows.KindOf(s.Kind)).ToList();
-            if (kinds.Select(k => k.Permission).Distinct().FirstOrDefault(x => !Access.Can(context, x)) is { } missing)
-            {
-                return Results.Json(new { error = $"Access denied. This workflow requires the {Offboarding.PermissionName(missing)} permission." }, statusCode: StatusCodes.Status403Forbidden);
-            }
-            return await UsersApi.Try(context, Permissions.AdView, async () =>
-            {
-                var mine = flows.Claim(id) ?? throw new ToolProblem("This run has already run or was cancelled.", StatusCodes.Status409Conflict);
-                FlowRun run;
-                try
-                {
-                    run = await runner.Run(context, flow, mine.User, mine.Values, CancellationToken.None);
-                }
-                catch (Exception e) when (e is ToolProblem or DirectoryProblem or LdapRefused)
-                {
-                    // Stopped before its first step: it waits again, failed, with why.
-                    flows.Finish(id, new FlowRun { Id = id, At = DateTime.UtcNow, By = ActivityLog.Who(context), User = mine.User, UserName = mine.Name, State = "failed",
-                        Steps = [new FlowStepResult { Label = "Before the first step", State = "failed", Detail = e.Message }] });
-                    throw;
-                }
-                flows.Finish(id, run);
-                flows.Ran(flow.Id, run);
-                return Results.Ok(run);
-            }, confirm: kinds.Any(k => k.Confirm));
-        });
-
-        app.MapPost("/api/queue/{from:regex(^(planned|person)$)}/{id}/resolve", (string from, string id, HttpContext context, PeopleWorkflows flows, ActivityLog log) =>
-        {
-            if (Access.RefuseUnless(context, Permissions.AdView) is { } refused)
-            {
-                return refused;
-            }
-            var p = from == Planned ? flows.Planned().FirstOrDefault(x => x.Id == id) : null;
-            var run = p?.Run ?? (from == Person ? flows.All().SelectMany(f => f.Runs).FirstOrDefault(r => r.Id == id) : null);
-            if (run is null)
-            {
-                return Gone();
-            }
-            if (p is not null ? !Mine(context, p) : !Mine(context, run))
-            {
-                return Access.NotAllowed();
-            }
-            if (!flows.Resolve(run.Id, ActivityLog.Who(context)))
-            {
-                return Gone();
-            }
-            log.Record(context, "users", "ad.workflow.resolve", $"Marked the workflow for {run.UserName ?? p?.Name ?? "a user"} as resolved");
-            return Results.Ok();
-        });
     }
 
     private static IResult Gone() => Results.NotFound(new { error = "This is no longer in the Queue." });
-
-    private static IResult NotTheirs(PlannedRun p, string what) =>
-        Results.Json(new { error = $"Access denied. Only {p.By.Name}, or someone with the Manage people workflows permission, can {what} this run." }, statusCode: StatusCodes.Status403Forbidden);
-
-    // Whoever saved the run, or anyone who manages workflows.
-    private static bool Mine(HttpContext context, PlannedRun p)
-    {
-        var who = Who.Of(context.User);
-        return Access.Can(context, Permissions.AdWorkflows) || (who.Source == p.By.Source && string.Equals(who.Username, p.By.Username, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private static bool Mine(HttpContext context, FlowRun run) => Access.Can(context, Permissions.AdWorkflows) || run.By == ActivityLog.Who(context);
 
     private static bool Bad(JobTarget t) => t.State is DeviceJobs.Failed or DeviceJobs.Refused or DeviceJobs.NoAnswer;
 
@@ -652,87 +554,52 @@ public static class QueueApi
             Can = Only(MayChange(job) ? "now" : null, Access.Can(context, Permissions.JobsManage) ? JobSchedule.Repeats(job.When) ? "skip" : "cancel" : null),
         };
 
-        // Workflows run for a person, now or on a date, and the stages of each offboarding.
+        // What runs, ran or is scheduled for people: a line for each job.
         private IEnumerable<QueueRow> People()
         {
-            var flows = Get<PeopleWorkflows>();
-            var all = flows.All();
-            var planned = flows.Planned();
-            foreach (var p in planned)
-            {
-                yield return Of(p, all.FirstOrDefault(f => f.Id == p.Flow));
-            }
-            var listed = planned.Select(p => p.Run?.Id).ToHashSet();
-            foreach (var (f, r) in all.SelectMany(f => f.Runs.Where(r => !listed.Contains(r.Id)).Select(r => (f, r))))
-            {
-                yield return Of(f, r);
-            }
             var see = Get<Roles>().Reach(Who.Of(context.User), Permissions.AdView);
-            foreach (var plan in Get<Offboarding>().Read().Plans.Where(p => OffboardingApi.Covers(see, p.Dn)))
+            foreach (var p in Get<PersonPlans>().All().Where(p => PeopleApi.Covers(see, p.Dn)))
             {
-                foreach (var stage in plan.Stages)
+                var next = PeopleApi.MayChange(context, p) ? p.Next() : null;
+                foreach (var s in p.Stages)
                 {
-                    yield return Of(plan, stage);
+                    yield return Of(p, s, next?.N == s.N);
                 }
             }
         }
 
-        private static string KindOf(PeopleFlow? flow) => flow?.Steps.FirstOrDefault()?.Kind == "create" ? "create" : "person";
-
-        private static string How(FlowRun run) => run.State != "failed" ? ""
-            : run.Resolved is { } by ? $"marked as resolved by {by}"
-            : run.Steps.FirstOrDefault(s => s.State == "failed") is { } s ? $"at {s.Label}" : "";
-
-        // What a workflow run for a person failed with.
-        private static List<QueueError> WhyOf(FlowRun run) => run.State == "failed" && run.Resolved is null && run.Steps.FirstOrDefault(s => s.State == "failed")?.Detail is { Length: > 0 } why ? [new QueueError(null, why)] : [];
-
-        private QueueRow Of(PlannedRun p, PeopleFlow? flow)
+        private static string DayOf(PersonPlan p, PlanStage s) => (p.When, s.Days) switch
         {
-            var mine = Mine(context, p);
-            var row = new QueueRow
-            {
-                Id = $"{Planned}:{p.Id}", State = Scheduled, Name = p.FlowName, Kind = KindOf(flow), On = p.Name, By = p.Run?.By is { Length: > 0 } by ? by : p.By.Name, At = p.When, Person = true, User = p.User,
-                Detail = flow is null ? "the workflow was deleted" : "once, on this date",
-            };
-            return p.State switch
-            {
-                "scheduled" => row with { Can = mine ? flow is { On: true } ? ["now", "cancel"] : ["cancel"] : [] },
-                "running" => row with { State = Running, Detail = "" },
-                "cancelled" => row with { State = Stopped, Detail = "cancelled" },
-                "failed" when p.Run is { Resolved: null } run => row with { State = Failed, At = run.At, Detail = How(run), Errors = WhyOf(run), Can = mine ? flow is { On: true } ? ["retry", "resolve"] : ["resolve"] : [] },
-                _ => row with { State = Done, At = p.Run?.At ?? p.When, Detail = p.Run is { } ran ? How(ran) : "" },
-            };
-        }
-
-        private QueueRow Of(PeopleFlow flow, FlowRun run) => new()
-        {
-            Id = $"{Person}:{run.Id}", State = run.State == "failed" && run.Resolved is null ? Failed : Done, Name = flow.Name, Kind = KindOf(flow), On = run.UserName ?? run.User ?? "A new user", By = run.By, At = run.At, Person = true, User = run.User,
-            Detail = How(run), Can = run.State == "failed" && run.Resolved is null && Mine(context, run) ? ["resolve"] : [], Errors = WhyOf(run),
+            (PersonJobs.Last, 0) => "on the last day",
+            (_, 0) => "once, on this date",
+            (PersonJobs.Last, _) => $"{Count(s.Days, "day")} after the last day",
+            (PersonJobs.First, _) => $"{Count(s.Days, "day")} after the start date",
+            _ => $"{Count(s.Days, "day")} later",
         };
 
-        private QueueRow Of(OffboardPlan p, OffboardStage s)
+        // Can: only the next job of a person can be run, retried or cancelled.
+        private static QueueRow Of(PersonPlan p, PlanStage s, bool can)
         {
-            var may = Access.Can(context, Permissions.AdEnable) && OffboardingApi.Covers(Get<Roles>().Reach(Who.Of(context.User), Permissions.AdEnable), p.Dn);
-            var next = may && Offboarding.Next(p)?.N == s.N;
-            var days = s.N == 2 ? p.Days2 : p.Days3;
             var row = new QueueRow
             {
-                Id = $"{Stage}:{p.Username}~{s.N.ToString(CultureInfo.InvariantCulture)}", State = Scheduled, Name = StageNames[Math.Clamp(s.N, 1, StageNames.Length) - 1], Kind = s.N == 3 ? "delete" : "offboard",
-                On = p.Name.Length > 0 ? p.Name : p.Username, By = s.RanBy ?? p.By.Name, At = s.Ran ?? s.At, Person = true, User = p.Username,
-                Detail = s.N == 1 ? "on the last day" : $"{days} days after the last day",
+                Id = $"{Person}:{p.Id}~{s.N.ToString(CultureInfo.InvariantCulture)}", State = Scheduled, Name = s.Name, On = p.Name, By = s.RanBy ?? p.By.Name, At = s.Ran ?? s.At, Person = true, User = p.User, Job = s.Job, Workflow = Words.Blank(p.Flow),
+                Kind = PersonSteps.Makes(s.Steps) ? "create" : s.Steps.Any(x => x is { Kind: "delete", Off: false }) ? "delete" : p.Leaving ? "offboard" : "person", Detail = DayOf(p, s),
             };
-            var wrong = s.Results.FirstOrDefault(r => r.State == Offboarding.Failed);
+            var later = p.Stages.Any(x => x.N > s.N && x.State == PersonPlans.Scheduled);
             return s.State switch
             {
-                Offboarding.Scheduled => row with { Can = next ? ["now", "cancel"] : [] },
-                Offboarding.Running => row with { State = Running, Detail = "" },
-                Offboarding.Failed => row with { State = Failed, Detail = wrong is not null ? $"at {StepLabel(wrong.Key)}" : "", Errors = wrong?.Detail is { Length: > 0 } why ? [new QueueError(null, why)] : [], Can = next ? ["retry", "cancel"] : [] },
-                Offboarding.Cancelled => row with { State = Stopped, Detail = "cancelled" },
+                PersonPlans.Scheduled => row with { Can = can ? ["now", "cancel"] : [] },
+                PersonPlans.Running => row with { State = Running, Detail = "" },
+                PersonPlans.Cancelled => row with { State = Stopped, Detail = "cancelled" },
+                PersonPlans.Failed when s.Resolved is { } who => row with { State = Done, Detail = $"marked as resolved by {who}" },
+                PersonPlans.Failed => row with
+                {
+                    State = Failed, Detail = s.Problem is null && s.Wrong is { } w ? $"at {PersonSteps.Of(w.Kind).Label}" : "", Errors = (s.Problem ?? s.Wrong?.Detail) is { Length: > 0 } why ? [new QueueError(null, why)] : [],
+                    Can = !can ? [] : later ? ["retry", "resolve", "cancel"] : ["retry", "resolve"],
+                },
                 _ => row with { State = Done, Detail = "" },
             };
         }
-
-        private static string StepLabel(string key) => Offboarding.Steps.FirstOrDefault(s => s.Key == key)?.Label ?? key;
 
         // --- One line in full ---
 
@@ -759,34 +626,24 @@ public static class QueueApi
                     };
                 case FromJob when seesJobs && jobs.Find(id) is { } job && Next(job) is { } row:
                     return new { row, steps = job.Steps.Select(s => StepOf(jobs.Title(s), "")).ToList(), computers = Array.Empty<object>() };
-                case Planned when seesPeople && Get<PeopleWorkflows>().Planned().FirstOrDefault(p => p.Id == id) is { } p:
-                    var flow = Get<PeopleWorkflows>().Find(p.Flow);
-                    var values = new Dictionary<string, string>(p.Values, StringComparer.OrdinalIgnoreCase) { ["Logon name"] = p.User ?? "", ["Name"] = p.Name };
+                case Person when seesPeople && id.Split('~') is [var plan, var n] && Get<PersonPlans>().Find(plan) is { } p && PeopleApi.Sees(context, p) && p.Stages.FirstOrDefault(s => s.N.ToString(CultureInfo.InvariantCulture) == n) is { } stage:
+                    var values = Get<PersonPlans>().ValuesOf(p);
                     return new
                     {
-                        row = Of(p, flow),
-                        // How each step went once it ran; until then, what each will do with the values given.
-                        steps = p.Run is { } ran ? Steps(ran) : (flow?.Steps ?? []).Select(s => StepOf(PeopleWorkflows.KindOf(s.Kind).Label, "", PeopleWorkflows.Fill(PeopleWorkflows.Sentence(s), values))).ToList(),
+                        row = Of(p, stage, PeopleApi.MayChange(context, p) && p.Next()?.N == stage.N),
+                        // How each step went once it ran; until then, what each will do.
+                        steps = stage.Steps.Where(s => !s.Off).Select(s => s.State.Length > 0 ? StepOf(PersonSteps.Of(s.Kind).Label, s.State, s.Detail) : StepOf(PersonSteps.Sentence(s, values), "")).ToList(),
                         computers = Array.Empty<object>(),
-                        about = p.State == "scheduled" ? $"Scheduled by {p.By.Name}. It runs with their permissions at that time." : null,
-                    };
-                case Person when seesPeople && Get<PeopleWorkflows>().All().SelectMany(f => f.Runs.Select(r => (Flow: f, Run: r))).FirstOrDefault(x => x.Run.Id == id) is { Run: not null } found:
-                    return new { row = Of(found.Flow, found.Run), steps = Steps(found.Run), computers = Array.Empty<object>() };
-                case Stage when seesPeople && id.LastIndexOf('~') is > 0 and var at && Get<Offboarding>().Find(id[..at]) is { } plan
-                        && OffboardingApi.Covers(Get<Roles>().Reach(Who.Of(context.User), Permissions.AdView), plan.Dn) && plan.Stages.FirstOrDefault(s => s.N.ToString(CultureInfo.InvariantCulture) == id[(at + 1)..]) is { } stage:
-                    return new
-                    {
-                        row = Of(plan, stage),
-                        steps = stage.Steps.Select(k => stage.Results.FirstOrDefault(r => r.Key == k) is { } r ? StepOf(StepLabel(k), r.State, r.Detail) : StepOf(Offboarding.Line(plan, k), "")).ToList(),
-                        computers = Array.Empty<object>(),
-                        about = stage.State == Offboarding.Scheduled ? $"Saved by {plan.By.Name}. It runs with their permissions at that time." : null,
+                        about = string.Join(" ", new[]
+                        {
+                            p.Flow.Length > 0 ? $"Part of {p.FlowName}." : null,
+                            stage.State == PersonPlans.Scheduled ? $"Scheduled by {p.By.Name}. It runs with their permissions at that time." : null,
+                        }.OfType<string>()),
                     };
                 default:
                     return null;
             }
         }
-
-        private static List<object> Steps(FlowRun run) => [.. run.Steps.Select(s => StepOf(s.Label, s.State, s.Detail))];
 
         private object RunDetail(JobRun run)
         {

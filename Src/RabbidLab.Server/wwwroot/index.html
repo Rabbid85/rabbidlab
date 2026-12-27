@@ -28,10 +28,9 @@
 <link rel="stylesheet" href="Assets/tools.css">
 <link rel="stylesheet" href="Assets/sync.css">
 <link rel="stylesheet" href="Assets/report.css">
-<link rel="stylesheet" href="Assets/offboard.css">
 <link rel="stylesheet" href="Assets/dc-settings.css">
 <link rel="stylesheet" href="Assets/printq.css">
-<link rel="stylesheet" href="Assets/people-flows.css">
+<link rel="stylesheet" href="Assets/person.css">
 <link rel="stylesheet" href="Assets/jobs.css">
 <link rel="stylesheet" href="Assets/queue.css">
 <link rel="stylesheet" href="Assets/scriptopts.css">
@@ -83,11 +82,12 @@
 <script src="Assets/myrole.js" defer></script>
 <script src="Assets/picture.js" defer></script>
 <script src="Assets/company.js" defer></script>
-<script src="Assets/offboard.js" defer></script>
+<script src="Assets/findadd.js" defer></script>
+<script src="Assets/person-run.js" defer></script>
 <script src="Assets/given.js" defer></script>
 <script src="Assets/dc-settings.js" defer></script>
 <script src="Assets/users.js" defer></script>
-<script src="Assets/people-flows.js" defer></script>
+<script src="Assets/person-jobs.js" defer></script>
 <script src="Assets/scriptopts.js" defer></script>
 <script src="Assets/places.js" defer></script>
 <script src="Assets/jobs.js" defer></script>
@@ -123,7 +123,6 @@
 <script src="Assets/printers.js" defer></script>
 <script src="Assets/installs.js" defer></script>
 <script src="Assets/package.js" defer></script>
-<script src="Assets/findadd.js" defer></script>
 <script src="Assets/swgroups.js" defer></script>
 <script src="Assets/imaging.js" defer></script>
 <script src="Assets/bootmedia.js" defer></script>
@@ -352,7 +351,7 @@
   <a href="#alerts" data-page="alerts" id="rail-alerts" title="Alerts" data-can="sensors.alerts"><svg><use href="#i-bell"/></svg><span>Alerts</span><small id="rail-alerts-n"></small></a>
   <p class="rail-label" data-can="ad.view jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows">Automation</p>
   <a href="#queue" data-page="queue" title="Queue" data-can="ad.view jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows"><svg><use href="#i-list"/></svg><span>Queue</span><small id="rail-queue"></small></a>
-  <a href="#jobs" data-page="jobs" title="Jobs" data-can="jobs.view jobs.manage"><svg><use href="#i-history"/></svg><span>Jobs</span><small id="rail-jobs"></small></a>
+  <a href="#jobs" data-page="jobs" title="Jobs" data-can="ad.view jobs.view jobs.manage"><svg><use href="#i-history"/></svg><span>Jobs</span><small id="rail-jobs"></small></a>
   <a href="#workflows" data-page="workflows" title="Workflows" data-can="ad.view seats.workflows"><svg><use href="#i-org"/></svg><span>Workflows</span><small id="rail-workflows"></small></a>
   <a href="#scripts" data-page="scripts" title="Scripts" data-can="seats.scripts.run seats.scripts.edit seats.workflows"><svg><use href="#i-code"/></svg><span>Scripts</span><small id="rail-scripts"></small></a>
   <p class="rail-label">Help</p>
@@ -1496,12 +1495,12 @@
   </div>
   </section>
 
-  <!-- Workflows under Automation: one list of the ones for computers (workflows.js) and for people (people-flows.js), drawn by automation.js. #workflows/new and #workflows/<id> are the page of one for computers. -->
+  <!-- Workflows under Automation: one list of the ones for computers (workflows.js) and for people (person-jobs.js), drawn by automation.js. #workflows/new and #workflows/<id> are a workflow's own page (workflows.js). -->
   <section class="page home flows-page" id="page-workflows" data-page="workflows" data-title="Workflows" hidden>
     <div id="wf-list-view">
-      <header class="hero" id="pf-hero">
+      <header class="hero" id="wf-hero">
         <h1 class="hero-title">Workflows</h1>
-        <p class="hero-lead"><b id="wf-state"></b> <span>Jobs that run by themselves when something happens to a computer, and steps that run for a person.</span></p>
+        <p class="hero-lead"><b id="wf-state"></b> <span>Jobs that run when something happens to a computer, or when a person starts or leaves.</span></p>
         <div class="hero-row">
         <div class="hero-stats">
           <div><b id="wf-n-computers"><i class="sk sk-num"></i></b><span>For computers</span></div>
@@ -1510,7 +1509,7 @@
         </div>
         </div>
       </header>
-      <div class="pf-page-body">
+      <div class="pg-body">
         <div id="wf-fbar"></div>
         <div class="gcard wf-card">
           <div class="gbar"><button type="button" class="small" id="wf-act" aria-haspopup="menu" disabled data-tip="Select workflows first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
@@ -1551,12 +1550,12 @@
     </div>
   </section>
 
-  <!-- Jobs: steps that run in order on computers or this server, once or on a schedule (jobs.js). #jobs is the list; #jobs/new and #jobs/<id> are a job's own page. -->
+  <!-- Jobs: steps that run in order on computers, on this server or for a person (jobs.js, person-jobs.js). #jobs is the list; #jobs/new, #jobs/<id> and #jobs/person/<id> are a job's own page. -->
   <section class="page home jobs-page" id="page-jobs" data-page="jobs" data-title="Jobs" hidden>
     <div id="jb-list-view">
       <header class="hero" id="jb-hero">
         <h1 class="hero-title">Jobs</h1>
-        <p class="hero-lead"><b id="jb-state"></b> <span>Steps that run in order on computers or this server, once or on a schedule.</span></p>
+        <p class="hero-lead"><b id="jb-state"></b> <span>Steps that run in order on computers, on this server or for a person.</span></p>
         <div class="hero-row">
         <div class="hero-stats">
           <div><b id="jb-n-all"><i class="sk sk-num"></i></b><span>Jobs</span></div>
@@ -1662,7 +1661,7 @@
       </div>
       </div>
     </header>
-    <div class="pf-page-body">
+    <div class="pg-body">
       <div id="sp-fbar"></div>
       <div class="gcard sp-card">
         <div class="gbar"><button type="button" class="small" id="sp-act" aria-haspopup="menu" disabled data-tip="Select scripts first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
@@ -1691,7 +1690,7 @@
       </div>
       </div>
     </header>
-    <div class="pf-page-body">
+    <div class="pg-body">
       <div class="dbar"><div class="tabs2" id="ap-tabs" role="tablist"><a role="tab" data-ap-tab="apps" aria-current="true"><svg><use href="#i-plug"/></svg>Apps <small id="ap-t-apps"></small></a><a role="tab" data-ap-tab="rules"><svg><use href="#i-link"/></svg>Access rules <small id="ap-t-rules"></small></a></div></div>
       <div class="dbar"><button type="button" class="small primary" id="ap-new" hidden><svg><use href="#i-plus"/></svg>Connect an app</button><button type="button" class="small primary" id="ap-rule" hidden><svg><use href="#i-plus"/></svg>Add a rule</button>
         <button type="button" class="small" id="ap-acts" disabled hidden>Actions<span class="cnt" hidden></span><svg><use href="#i-chevron-down"/></svg></button>
@@ -1716,7 +1715,7 @@
         </div>
         </div>
       </header>
-      <div class="pf-page-body">
+      <div class="pg-body">
         <div id="bt-fbar"></div>
         <div class="gcard">
           <div class="gbar">
@@ -2108,16 +2107,6 @@
   <div class="dialog-foot"><button type="button" id="reset-cancel">Cancel</button><button type="button" class="primary" id="reset-go">Reset password</button></div>
 </dialog>
 
-<!-- Offboarding in three stages counted from the last day (offboard.js). -->
-<dialog class="dialog ob" id="ob-dialog" aria-labelledby="ob-title">
-  <h2 id="ob-title">Offboard</h2>
-  <p class="dialog-lead" id="ob-lead"></p>
-  <div class="ob-ruler" id="ob-ruler"></div>
-  <div class="ob-body" id="ob-body"></div>
-  <p class="hint problem" id="ob-problem" hidden></p>
-  <div class="dialog-foot"><button type="button" id="ob-cancel">Cancel</button><span class="grow"></span><button type="button" id="ob-back">Back</button><button type="button" class="primary" id="ob-next">Next</button></div>
-</dialog>
-
 <!-- New alert: what happens, only when, then; and Alert me about one user (alerts-page.js). -->
 <dialog class="dialog wide ea-dialog ea-build" id="ea-build" aria-labelledby="ea-build-title">
   <h2 id="ea-build-title">New alert</h2>
@@ -2136,21 +2125,12 @@
   <p class="hint problem" id="ea-me-problem" hidden></p>
   <div class="dialog-foot"><button type="button" id="ea-me-cancel">Cancel</button><button type="button" class="primary" id="ea-me-save" disabled>Add alert</button></div>
 </dialog>
-<!-- A people workflow's fields and steps, and running one (people-flows.js). -->
-<dialog class="dialog pf-dialog" id="pf-edit" aria-labelledby="pf-edit-title">
-  <h2 id="pf-edit-title">Edit workflow</h2>
-  <p class="dialog-lead">Steps run in order as the service account, within your roles, and stop at the first failure. Fields are asked for each time the workflow runs.</p>
-  <div class="pf-body" id="pf-edit-body"></div>
-  <p class="hint problem" id="pf-edit-problem" hidden></p>
-  <div class="dialog-foot"><label class="pf-on"><input type="checkbox" id="pf-on" checked>Enabled</label><span class="grow"></span>
-    <button type="button" id="pf-edit-cancel">Cancel</button><button type="button" class="primary" id="pf-edit-save">Save</button></div>
-</dialog>
-<dialog class="dialog pf-dialog" id="pf-run" aria-labelledby="pf-run-title">
-  <h2 id="pf-run-title">Run workflow</h2>
-  <p class="dialog-lead" id="pf-run-lead"></p>
-  <div class="pf-body" id="pf-run-body"></div>
-  <p class="hint problem" id="pf-run-problem" hidden></p>
-  <div class="dialog-foot"><button type="button" id="pf-run-cancel">Cancel</button><button type="button" class="primary" id="pf-run-go">Run</button></div>
+<!-- Runs a job or a workflow on people: Offboard, New user and Run (person-run.js). -->
+<dialog class="dialog pr" id="prun-dialog" aria-labelledby="prun-title">
+  <h2 id="prun-title"></h2>
+  <div class="prun-body" id="prun-body"></div>
+  <p class="hint problem" id="prun-problem" hidden></p>
+  <div class="dialog-foot"><button type="button" id="prun-cancel">Cancel</button><button type="button" class="primary" id="prun-go">Run</button></div>
 </dialog>
 <!-- Bots: kick, time out or ban a member, a new channel, and a new token (bots.js). -->
 <dialog class="dialog" id="bt-act-dialog" aria-labelledby="bt-act-title">

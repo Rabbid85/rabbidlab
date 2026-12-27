@@ -187,7 +187,7 @@ public static class Permissions
             new(AdConnect, "Set up the service account", "Create or remove the service account Rabbid Lab uses to make Active Directory changes."),
             new(AdReadOnly, "View in read-only mode", "Before the service account is set up, view Active Directory and Group Policy as read by this server, when read-only mode is enabled. Users who can set up the service account always can."),
             new(AdAttributes, "Edit attributes", "Change any attribute in the Attribute browser, as ADSI Edit does, within the service account's scope."),
-            new(AdWorkflows, "Manage people workflows", "Create, edit and delete the workflows in Active Directory, Workflows. Running one takes the permission for each of its steps."),
+            new(AdWorkflows, "Manage jobs and workflows for people", "Create, edit and delete them in Automation, and change what anyone scheduled. Running one takes the permission for each of its steps."),
         ]),
         new("gpo", "Group Policy", "policy",
         [
@@ -235,6 +235,9 @@ public static class Permissions
     public static readonly IReadOnlyList<string> Gpo = [GpoView, GpoLink, GpoChange, GpoDelete];
 
     public static readonly IReadOnlySet<string> All = Parts.SelectMany(p => p.Actions).Select(a => a.Key).ToHashSet();
+
+    /// <summary>A permission's name, or its key.</summary>
+    public static string NameOf(string key) => Parts.SelectMany(p => p.Actions).FirstOrDefault(a => a.Key == key)?.Name ?? key;
 
     /// <summary>The permissions with what they need added: Approve new computers brings View new computers with it.</summary>
     public static IReadOnlyList<string> Complete(IEnumerable<string> permissions)

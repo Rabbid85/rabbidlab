@@ -145,7 +145,7 @@
 </article>
 
 <article data-key="workflows" data-group="Computers" data-title="Workflows">
-  <p>A workflow runs jobs on a computer when something happens to it. The steps are in the <a href="#jobs">jobs</a>, and so are schedules: to run something at a set time, make a job. Open <a href="#workflows">Workflows</a> under Automation and select <b>New workflow</b>, <b>For computers</b>. Workflows for people are in the same list; the <b>Category</b> column says which is which.</p>
+  <p>A workflow runs jobs when something happens to a computer, or when a person starts or leaves. The steps are in the <a href="#jobs">jobs</a>, and so are schedules: to run something at a set time, make a job. Open <a href="#workflows">Workflows</a> under Automation and select <b>New workflow</b>. The first job you add decides whether it is for computers or for people, and the <b>Category</b> column says which. The rest of this article is about the ones for computers; see <a href="#wiki/lifecycle">Jobs and workflows for people</a> for the others.</p>
   <ul>
     <li><b>Starts when:</b> a new computer is approved, or a computer comes online, is missing Windows updates, has a restart pending, or is low on space on C:.</li>
     <li><b>Computers:</b> any mix of groups and single computers, or all of them. They are the ones that can start it, and it runs on the computer that started it. <b>Run on</b> narrows them to names that match a pattern such as <code>SHOP-*</code>, an OS name that contains (or does not contain) a word such as Server, or computers with no user signed in.</li>
@@ -158,7 +158,7 @@
 </article>
 
 <article data-key="jobs" data-group="Computers" data-title="Jobs">
-  <p>A job runs steps in order, once or on a schedule, like a scheduled task. Open <a href="#jobs">Jobs</a> under Automation and select <b>New job</b>.</p>
+  <p>A job runs steps in order, once or on a schedule, like a scheduled task. Open <a href="#jobs">Jobs</a> under Automation and select <b>New job</b>, <b>For computers</b>. For the ones that change user accounts, see <a href="#wiki/lifecycle">Jobs and workflows for people</a>.</p>
   <ul>
     <li><b>Steps:</b> run a script from the library, install Windows updates, restart (only if a restart is pending, or always), shut down, install a package from Software, install a software group (its packages in order), refresh Group Policy, or send a message. These run on each computer as Local System. Scan the network and Wake computers up run on this server.</li>
     <li><b>Computers:</b> select <b>Add computers or groups</b> and click each one to add: any mix of groups and single computers, or <b>All computers</b>. A group includes the groups inside it, and a computer added to the group later. A computer that is in twice runs the job once. A job with no schedule can have no computers of its own: a <a href="#workflows">workflow</a> runs it.</li>
@@ -174,7 +174,7 @@
     <li><b>Running:</b> the step a job is on, or how many computers are done and how many are still queued. <b>Stop</b> ends it: a computer that has started a step finishes it, and no more steps run.</li>
     <li><b>Queued:</b> no computer has started it, and Status says why, such as a computer that is offline. It runs when the computer is back online, for up to a day. <b>Cancel</b> takes it back.</li>
     <li><b>Failed:</b> the error is under it, with the first two computers it failed on. Select it for the rest and everything the script wrote. <b>Retry</b> runs it again only on the computers it failed on, and this line becomes Retried. <b>Mark as resolved</b> moves it to Completed.</li>
-    <li><b>Scheduled:</b> the next run of every job with a schedule, workflows saved for a date for a person, and each part of an offboarding. <b>Run now</b> does not wait for the time. <b>Skip this run</b> leaves out the next run of a repeating job and keeps the ones after it.</li>
+    <li><b>Scheduled:</b> the next run of every job with a schedule, and each job scheduled for a person, such as the ones of an offboarding. <b>Run now</b> does not wait for the time. <b>Skip this run</b> leaves out the next run of a repeating job and keeps the ones after it.</li>
     <li><b>Completed, Stopped, Retried and Not run:</b> the newest 500. A job that ran many times in a day is one line with how many times. <b>Run again</b> runs it on the same computers.</li>
   </ul>
   <p>What is running is first, then what is queued, what failed, what runs next and what has finished, nearest to now first. Select a heading to sort another way, or <b>Group by</b> Status or Date. Use the column <b>For</b> to see only computers or only people. You see the jobs, computers and people that your roles cover.</p>
@@ -335,15 +335,17 @@
   <p>The record starts with this version. Changes made earlier are listed under Found.</p>
 </article>
 
-<article data-key="lifecycle" data-group="Active Directory" data-title="Run a workflow on a date">
-  <ol>
-    <li>Select <b>Run</b> on a workflow under <a href="#workflows">Workflows</a>, or <b>Run workflow…</b> in a user's Actions.</li>
-    <li>Fill in the fields.</li>
-    <li>Under <b>When</b>, select <b>On a date</b> and set the date and time.</li>
-    <li>Select <b>Schedule</b>. It is listed under Scheduled in the <a href="#queue">Queue</a>, where <b>Run now</b> runs it early and <b>Cancel</b> removes it.</li>
-  </ol>
-  <p>The run happens at that time with your permissions as they are then. If the workflow was deleted or disabled, or you no longer have a permission one of its steps requires, the run fails and says why. Retry it or mark it as resolved in the Queue.</p>
-  <p>Offboardings are in the Queue too, one line for each part. Accounts that expire are the view <b>Accounts with an expiration date</b> on <a href="#ad/users">Users</a>.</p>
+<article data-key="lifecycle" data-group="Active Directory" data-title="Jobs and workflows for people">
+  <p>A job for a person changes one user account, step by step: create it, add it to groups, disable it, move it and so on. A workflow runs jobs like that when a new user starts, when a user is offboarded, or when someone runs it on a user. <b>Onboard a new user</b> and <b>Offboard a user</b> are there from the start, and you can change both.</p>
+  <ul>
+    <li><b>New job:</b> open <a href="#jobs">Jobs</a> and select <b>New job</b>, <b>For a person</b>. Under <b>Asks for</b>, add what is filled in each time, such as a department. A step uses it by its name in braces: <code>{Department}</code>.</li>
+    <li><b>New workflow:</b> open <a href="#workflows">Workflows</a>, select <b>New workflow</b>, add a job for a person and select what starts it. Each job after the first can run on a later day.</li>
+    <li><b>Offboard a user:</b> select <b>Offboard…</b> in the user's Actions. Set the last day, clear the steps this person does not need, and change the days if you want to. The first job runs on the last day, and the others wait for theirs.</li>
+    <li><b>Run another one:</b> select <b>Run a job or workflow…</b> in the user's Actions, or <b>Run…</b> on the job or the workflow. Up to 50 users at once.</li>
+  </ul>
+  <p>What is scheduled is in the <a href="#queue">Queue</a>, a line for each job. <b>Run now</b> runs it early and <b>Cancel</b> cancels what has not run. An offboarding is also on the <b>Offboarding</b> tab of the user's panel, where <b>Edit</b> changes the day and the steps that have not run.</p>
+  <p>If a step fails, the jobs after it wait. <b>Retry</b> runs only the steps that failed or did not run, and <b>Mark as resolved</b> lets the next job go on. A scheduled job runs with the permissions of the person who scheduled it, as they are at that time. Changing a workflow does not change what is already scheduled.</p>
+  <p>Accounts that expire are the view <b>Accounts with an expiration date</b> on <a href="#ad/users">Users</a>.</p>
 </article>
 
 <article data-key="apps" data-group="Connected apps" data-title="Connect an app and give access">

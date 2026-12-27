@@ -1223,10 +1223,7 @@ public static class EventAlertsApi
         services.AddHostedService<EventAlertWorker>();
     }
 
-    // The workflows an alert can run: enabled, and run on a user rather than making one.
-    private static List<PeopleFlow> Runnable(PeopleWorkflows flows) => [.. flows.All().Where(f => f.On && f.Steps.FirstOrDefault()?.Kind != "create")];
-
-    private static object View(EventAlerts ea, Alerts alerts, PeopleWorkflows flows, SignInLearning learning, AuditCollector audit) => new
+    private static object View(EventAlerts ea, Alerts alerts, PersonJobs flows, SignInLearning learning, AuditCollector audit) => new
     {
         events = AlertEvents.All.Select(e => new { e.Id, e.Area, e.Name, e.Fixed, e.Fields, e.Severity, e.User, e.NotYet, e.Note, e.Times, e.Minutes, e.Per, e.Distinct }),
         rules = ea.Rules(),
@@ -1236,7 +1233,7 @@ public static class EventAlertsApi
         start = alerts.StartType().Id, // the alert type new sensors and links start with
         startTo = alerts.StartType().To, // what a new alert is sent to to start with: that alert type's notifications
         quiet = alerts.Quiet(DateTime.UtcNow),
-        workflows = Runnable(flows).Select(f => new { f.Id, f.Name }),
+        workflows = flows.ForAlerts().Select(f => new { f.Id, f.Name }),
         privileged = AlertEvents.Privileged,
         programs = ea.Programs(),
         learning = learning.View(),
@@ -1245,16 +1242,16 @@ public static class EventAlertsApi
 
     public static void MapEventAlertsApi(this WebApplication app)
     {
-        app.MapGet("/api/event-alerts", (HttpContext context, EventAlerts ea, Alerts alerts, PeopleWorkflows flows, SignInLearning learning, AuditCollector audit) =>
+        app.MapGet("/api/event-alerts", (HttpContext context, EventAlerts ea, Alerts alerts, PersonJobs flows, SignInLearning learning, AuditCollector audit) =>
             !Access.Can(context, Permissions.SensorsAlerts) ? Access.NotAllowed() : Results.Ok(View(ea, alerts, flows, learning, audit)));
 
-        IResult Saved(HttpContext context, string? id, EventRuleForm form, EventAlerts ea, Alerts alerts, PeopleWorkflows flows, ActivityLog log, SignInLearning learning, AuditCollector audit)
+        IResult Saved(HttpContext context, string? id, EventRuleForm form, EventAlerts ea, Alerts alerts, PersonJobs flows, ActivityLog log, SignInLearning learning, AuditCollector audit)
         {
             if (Access.RefuseUnless(context, Permissions.SensorsAlerts) is { } refused)
             {
                 return refused;
             }
-            var (rule, problem) = ea.Save(id, form, ActivityLog.Who(context), alerts.ChannelIds(), [.. Runnable(flows).Select(f => f.Id)]);
+            var (rule, problem) = ea.Save(id, form, ActivityLog.Who(context), alerts.ChannelIds(), [.. flows.ForAlerts().Select(f => f.Id)]);
             if (rule is null)
             {
                 return Results.BadRequest(new { error = problem });
@@ -1262,12 +1259,12 @@ public static class EventAlertsApi
             log.Record(context, "sensors", id is null ? "alerts.event.add" : "alerts.event.change", $"{(id is null ? "Added" : "Changed")} the alert {EventAlerts.NameOf(rule)}{((rule.AboutName ?? rule.About) is { } who ? $" about {who}" : "")}");
             return Results.Ok(new { id = rule.Id, now = View(ea, alerts, flows, learning, audit) });
         }
-        app.MapPost("/api/event-alerts/rules", (EventRuleForm form, HttpContext context, EventAlerts ea, Alerts alerts, PeopleWorkflows flows, ActivityLog log, SignInLearning learning, AuditCollector audit) =>
+        app.MapPost("/api/event-alerts/rules", (EventRuleForm form, HttpContext context, EventAlerts ea, Alerts alerts, PersonJobs flows, ActivityLog log, SignInLearning learning, AuditCollector audit) =>
             Saved(context, null, form, ea, alerts, flows, log, learning, audit));
-        app.MapPost("/api/event-alerts/rules/{id}", (string id, EventRuleForm form, HttpContext context, EventAlerts ea, Alerts alerts, PeopleWorkflows flows, ActivityLog log, SignInLearning learning, AuditCollector audit) =>
+        app.MapPost("/api/event-alerts/rules/{id}", (string id, EventRuleForm form, HttpContext context, EventAlerts ea, Alerts alerts, PersonJobs flows, ActivityLog log, SignInLearning learning, AuditCollector audit) =>
             Saved(context, id, form, ea, alerts, flows, log, learning, audit));
 
-        app.MapPost("/api/event-alerts/rules/{id}/delete", (string id, HttpContext context, EventAlerts ea, Alerts alerts, PeopleWorkflows flows, ActivityLog log, SignInLearning learning, AuditCollector audit) =>
+        app.MapPost("/api/event-alerts/rules/{id}/delete", (string id, HttpContext context, EventAlerts ea, Alerts alerts, PersonJobs flows, ActivityLog log, SignInLearning learning, AuditCollector audit) =>
         {
             if (Access.RefuseUnless(context, Permissions.SensorsAlerts) is { } refused)
             {
@@ -1291,7 +1288,7 @@ public static class EventAlertsApi
             return await ea.Test(id, stop) is { } problem ? Results.BadRequest(new { error = problem }) : Results.Ok(new { sent = true });
         });
 
-        app.MapPost("/api/event-alerts/ack", (AckForm form, HttpContext context, EventAlerts ea, Alerts alerts, PeopleWorkflows flows, ActivityLog log, SignInLearning learning, AuditCollector audit) =>
+        app.MapPost("/api/event-alerts/ack", (AckForm form, HttpContext context, EventAlerts ea, Alerts alerts, PersonJobs flows, ActivityLog log, SignInLearning learning, AuditCollector audit) =>
         {
             if (Access.RefuseUnless(context, Permissions.SensorsAlerts) is { } refused)
             {
@@ -1305,7 +1302,7 @@ public static class EventAlertsApi
             return Results.Ok(new { acknowledged = n, now = View(ea, alerts, flows, learning, audit) });
         });
 
-        app.MapPost("/api/event-alerts/fired/{id}/approval", (string id, ApprovalForm form, HttpContext context, EventAlerts ea, Alerts alerts, PeopleWorkflows flows, ActivityLog log, SignInLearning learning, AuditCollector audit) =>
+        app.MapPost("/api/event-alerts/fired/{id}/approval", (string id, ApprovalForm form, HttpContext context, EventAlerts ea, Alerts alerts, PersonJobs flows, ActivityLog log, SignInLearning learning, AuditCollector audit) =>
         {
             if (Access.RefuseUnless(context, Permissions.SensorsAlerts) is { } refused)
             {
@@ -1320,7 +1317,7 @@ public static class EventAlertsApi
         });
 
         // The learning period for unusual sign-ins: 7, 14 or 30 days.
-        app.MapPost("/api/event-alerts/learning", (LearningForm form, HttpContext context, EventAlerts ea, Alerts alerts, PeopleWorkflows flows, ActivityLog log, SignInLearning learning, AuditCollector audit) =>
+        app.MapPost("/api/event-alerts/learning", (LearningForm form, HttpContext context, EventAlerts ea, Alerts alerts, PersonJobs flows, ActivityLog log, SignInLearning learning, AuditCollector audit) =>
         {
             if (Access.RefuseUnless(context, Permissions.SensorsAlerts) is { } refused)
             {

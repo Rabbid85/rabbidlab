@@ -2,3 +2,5 @@
 .wf-card, .sp-card { margin-top: 0; }
 .wf-card .gbar, .sp-card .gbar { gap: 10px; }
 .wf-st { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* A page under its own banner: the bar, then the list. */
+.pg-body { display: grid; gap: 10px; padding: 16px var(--side) 40px; }

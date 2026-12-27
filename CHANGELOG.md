@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.588 (2026-12-27)
+
+- Workflows for people run jobs too. Offboard a user runs Close the account, Remove access and Delete the account, each on its day. The first job in a new workflow decides whether it is for computers or people.
+- Offboard has a new window: clear the steps the person does not need, and set the day of each job. Your workflows for people are converted by themselves.
+- Fixed: the Queue showed an error instead of the list when a job had a schedule. There is no new client in this version.
+
 ## 1.1.587 (2026-12-27)
 
 - A workflow for computers now runs jobs: it says what starts it, on which computers, and which jobs run. New workflow is a page like New job.

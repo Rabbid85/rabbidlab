@@ -21,7 +21,7 @@
 .ap-body h3 small { color: var(--muted); font-size: 12.5px; font-weight: 500; }
 .ap-kinds { display: grid; gap: 10px; margin-bottom: 14px; }
 .ap-kinds .dset-card { padding: 12px 16px; }
-.ap-body .pf-v textarea { min-height: 88px; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; resize: vertical; }
+.ap-body .ap-v textarea { min-height: 88px; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; resize: vertical; }
 /* Give access: what's picked in each app, in a box that opens the tick list. */
 .ap-pickb { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--title); font: inherit; font-size: 13px; text-align: left; }
 .ap-pickb:hover { border-color: #3A3E55; background: var(--panel); }
@@ -41,3 +41,11 @@
 .ap-ritem .two small { color: var(--muted); font-size: 12px; }
 .ap-dialog .dialog-foot { align-items: center; }
 .ap-dialog .dialog-foot .bar-note { margin-right: auto; }
+
+/* A field of an app's window: its name at the left and its box at the right. */
+.ap-v { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: center; gap: 12px; margin: 0 0 10px; font-size: 13px; }
+.ap-v > span, .ap-when > span { color: var(--muted); }
+.ap-v small { color: #6D7290; }
+.ap-v input, .ap-v select, .ap-v textarea { width: 100%; min-height: 34px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background-color: var(--panel); color: var(--text); font: inherit; font-size: 13px; }
+.ap-when { display: grid; grid-template-columns: 140px auto minmax(0, 1fr); align-items: center; gap: 12px; margin: 0 0 10px; font-size: 13px; }
+@media (max-width: 720px) { .ap-v { grid-template-columns: minmax(0, 1fr); gap: 4px; } }

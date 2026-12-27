@@ -173,9 +173,10 @@ builder.Services.AddHostedService<SensorWorker>();
 // The Activity report by email on a schedule, when it's turned on (Reports.cs).
 builder.Services.AddSingleton<Reports>();
 builder.Services.AddHostedService<ReportWorker>();
-// Offboarding in three stages, run when each is due (Offboarding.cs).
-builder.Services.AddSingleton<Offboarding>();
-builder.Services.AddHostedService<OffboardWorker>();
+// Jobs and workflows for people, and what is scheduled for each person (PersonJobs.cs, PersonPlans.cs).
+builder.Services.AddSingleton<PersonJobs>();
+builder.Services.AddSingleton<PersonPlans>();
+builder.Services.AddHostedService<PersonPlanWorker>();
 // Print queues and the print history (PrintQueues.cs).
 builder.Services.AddPrintQueues();
 builder.Services.AddEventAlerts();
@@ -192,11 +193,6 @@ builder.Services.AddSingleton<UserDashboards>();
 builder.Services.AddSingleton(new WeatherHttp());
 builder.Services.AddSingleton<Weather>();
 builder.Services.AddHostedService<WeatherWorker>();
-// People workflows: steps for AD users, run by hand (PeopleWorkflows.cs).
-builder.Services.AddSingleton<PeopleWorkflows>();
-builder.Services.AddSingleton<FlowRunner>();
-// Workflow runs saved for a date, run when they're due (the Queue lists them).
-builder.Services.AddHostedService<PlannedRunWorker>();
 
 // Console addresses added in Settings: their DNS aliases, and their own certificate served by SNI (ConsoleNames.cs, ConsoleDns.cs).
 builder.Services.AddSingleton<IConsoleDns>(_ => OperatingSystem.IsWindows() && !Product.InContainer ? new WindowsConsoleDns() : new NoConsoleDns());
@@ -355,7 +351,6 @@ app.MapNotesApi();
 app.MapFieldsApi();
 
 app.MapDirectoryActionsApi();
-app.MapOffboardingApi();
 app.MapPrintQueuesApi();
 app.MapEventAlertsApi();
 app.MapWatchingApi();
@@ -368,7 +363,7 @@ app.MapUserKeys();
 app.MapPictures();
 app.MapDashboard();
 app.MapWeather();
-app.MapPeopleWorkflowsApi();
+app.MapPeopleApi();
 app.MapQueueApi();
 app.MapChangesApi();
 app.MapLinksApi();
@@ -396,6 +391,9 @@ app.Services.GetRequiredService<Jobs>().GroupToGroups();
 
 // Workflows had steps and schedules of their own, which are jobs now (1.1.587).
 WorkflowJobs.Convert(app.Services);
+
+// Workflows for people had steps too, and offboarding was a page of its own (1.1.588).
+PeopleStart.Make(app.Services);
 
 // Device policies (1.1.540): the first time, the two starting policies are made as the lab-wide settings were (the uninstall lock, Ask IT for help and its pictures, the time before a quiet computer is alerted on).
 DevicePolicies.FromSettings(app.Services);

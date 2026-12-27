@@ -1,5 +1,10 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.588', [
+    'Workflows for people run jobs too. Offboard a user runs Close the account, Remove access and Delete the account, each on its day. The first job in a new workflow decides whether it is for computers or people.',
+    'Offboard has a new window: clear the steps the person does not need, and set the day of each job. Your workflows for people are converted by themselves.',
+    'Fixed: the Queue showed an error instead of the list when a job had a schedule. There is no new client in this version.',
+  ]],
   ['1.1.587', [
     'A workflow for computers now runs jobs: it says what starts it, on which computers, and which jobs run. New workflow is a page like New job.',
     'Your workflows are converted by themselves. Their steps are jobs, and the ones on a schedule are jobs on that schedule. There is no new client in this version.',
@@ -1927,6 +1932,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.588': ['2026-12-27', 'feature', 'Jobs for people', 'offboard-jobs.jpg'],
   '1.1.587': ['2026-12-27', 'feature', 'Workflows run jobs', 'workflow-jobs.jpg'],
   '1.1.586': ['2026-12-27', 'update', 'One list of workflows', 'one-list.jpg'],
   '1.1.585': ['2026-12-27', 'update', 'A tidier Queue', 'queue-words.jpg'],
@@ -2680,7 +2686,7 @@ const RELEASE_INFO = {
   const allows = (list) => !!shown && list.split(/\s+/).some((p) => shown.has(p));
   const has = (p) => can.has(p);
   const PAGES = { overview: 'overview.view', links: 'links.view', sensors: 'sensors.view', seats: 'seats.view sessions.view', ad: 'ad.view ad.connect',
-    org: 'ad.view', attrs: 'ad.view', sync: 'ad.view', report: 'activity.view', alerts: 'sensors.alerts', network: 'network.view', workflows: 'ad.view seats.workflows', queue: 'ad.view jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows', jobs: 'jobs.view jobs.manage',
+    org: 'ad.view', attrs: 'ad.view', sync: 'ad.view', report: 'activity.view', alerts: 'sensors.alerts', network: 'network.view', workflows: 'ad.view seats.workflows', queue: 'ad.view jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows', jobs: 'ad.view jobs.view jobs.manage',
     scripts: 'seats.scripts.run seats.scripts.edit seats.workflows', apps: 'apps.view', bots: 'bots.view',
     entra: 'cloud.view cloud.connect', exchange: 'cloud.view cloud.connect', m365: 'cloud.view cloud.connect', azure: 'cloud.view cloud.connect' };
   // Settings' pages and what each needs; About is for everyone, Developer for Rabbid Lab Dev only.
@@ -2760,7 +2766,7 @@ const RELEASE_INFO = {
     if (back) {
       backlink.href = back.hash;
       $('backlink-text').textContent = `Back to ${back.name}`;
-      (now.querySelector(':scope > .hero, :scope > .ovb, :scope > .page-head') || now).prepend(backlink);
+      (now.querySelector(':scope > .hero, :scope > div > .hero, :scope > .ovb, :scope > .page-head') || now).prepend(backlink);
     }
     title();
     document.dispatchEvent(new CustomEvent('rabbidlab:show', { detail: where() }));
@@ -4335,7 +4341,7 @@ const RELEASE_INFO = {
   };
   // A toast's Undo for changes undone since, from the log or a History tab, goes.
   document.addEventListener('rabbidlab:undone', (e) => {
-    toastBox?.querySelectorAll('.tst').forEach((el) => { if (el.toastChanges?.every((id) => e.detail.ids.includes(id))) el.querySelector('.tst-acts')?.remove(); });
+    toastBox?.querySelectorAll('.tst').forEach((el) => { if (el.toastChanges?.every((id) => e.detail?.ids?.includes(id))) el.querySelector('.tst-acts')?.remove(); });
   });
   // Toast settings in Settings > Appearance: type, position, duration, errors. Each change shows a sample.
   const toastSettings = () => {

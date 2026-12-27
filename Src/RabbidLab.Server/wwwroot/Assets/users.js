@@ -334,8 +334,8 @@
     // One thing per column: what kind of account it is, apart from its status.
     col('role', 'Role', '150px', (u) => (u.service ? 0 : u.protected ? 1 : 2), { on: true,
       cell: (u) => (u.service ? chip('Service account', 'ember') : u.protected ? badge('Privileged', 'amber') : '<span class="muted">-</span>') }),
-    // Where each person's offboarding is (offboard.js): the next stage and its day, failed, or complete.
-    col('offboarding', 'Offboarding', '160px', (u) => R.offboard?.sortOf(u.username) ?? 0, { on: true,
+    // Where each person's offboarding is (person-run.js): the next job and its day, failed, or complete.
+    col('offboarding', 'Offboarding', '220px', (u) => R.offboard?.sortOf(u.username) ?? 0, { on: true,
       cell: (u) => R.offboard?.cell(u.username) || '<span class="muted">-</span>', text: (u) => R.offboard?.status(u.username) || '' }),
     // The rest of the account, as Active Directory Users and Computers has it: hidden until picked under Columns.
     col('first', 'First name', 'minmax(110px, 1fr)', (u) => u.first),
@@ -969,7 +969,7 @@
     },
     areas: () => [$('dir-table')],
   });
-  // Offboarding: the column and the open panel redraw when someone's stages change, and a stage that ran reloads the list.
+  // Offboarding: the column and the open panel redraw when someone's changes, and a job that ran reloads the list.
   R.offboard?.onChange(() => {
     if (adPage === 'users' && lists.users) drawAd();
     if (R.panel.is('ad') && dw.kind === 'users') drawDrawer();
@@ -1153,9 +1153,9 @@
         ...(k === 'users' ? [mi('rename', 'edit', 'Rename…', { off: n !== 1 })] : []), mi('move', 'move', 'Move…')));
     let changes = '';
     if (change && k === 'users') {
-      // Offboarding first: what most often happens to a person here, in stages (offboard.js).
+      // Offboarding first: what most often happens to a person here (person-run.js).
       const leaving = R.offboard && can('ad.enable') ? part(mi('offboard', 'user-minus', n === 1 ? 'Offboard…' : `Offboard ${n} users…`),
-        ...(R.flows && n === 1 ? [mi('runflow', 'org', 'Run workflow…')] : [])) : '';
+        ...(n === 1 ? [mi('runflow', 'play', 'Run a job or workflow…')] : [])) : '';
       changes = leaving + part(
         fly('user', 'Account', onOff(true),
           part(mi('expiry', 'calendar', n === 1 && xs[0].accountExpires ? 'Change account expiration…' : 'Set account expiration…'),
@@ -1336,7 +1336,7 @@
         break;
       case 'open': openDrawer(k, objs[0]); break;
       case 'offboard': R.offboard?.open(xs.map((u) => u.username)); break;
-      case 'runflow': R.flows?.runFor(xs[0]); break;
+      case 'runflow': R.personRun.runFor(xs[0]); break;
       case 'alertme': R.alerts?.me(xs[0]); break;
       case 'openobj': openChanged(objs[0]); break;
       case 'enable':
@@ -2180,7 +2180,7 @@
     const given = k === 'users' && !!R.given;
     if (given) tabsFor.splice(2, 0, ['given', `Given by ${R.app()}`, R.given.count(x, () => { if (R.panel.is('ad')) drawDrawer(); })]);
     if (dw.tab === 'given' && !given) dw.tab = 'overview';
-    // Offboarding (offboard.js), once someone has one.
+    // Offboarding (person-run.js), once someone has one.
     const leaving = k === 'users' && R.offboard?.has(x.username);
     if (leaving) tabsFor.splice(1, 0, ['offboarding', 'Offboarding']);
     if (dw.tab === 'offboarding' && !leaving) dw.tab = 'overview';

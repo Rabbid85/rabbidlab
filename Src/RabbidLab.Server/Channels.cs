@@ -384,15 +384,21 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
         return null;
     }
 
+    /// <summary>Whether an email notification is set up, so that one person can be emailed.</summary>
+    public bool CanEmail => Sender() is not null;
+
+    private MailSettings? Sender()
+    {
+        lock (file.Gate)
+        {
+            return Read().Channels.Where(c => c.Kind == "email" && c.Mail is not null).Select(c => c.Mail!).FirstOrDefault(Mail.Ready);
+        }
+    }
+
     /// <summary>Emails one person through the first email notification that can send. Returns why it failed, or null.</summary>
     public Task<string?> SendTo(string address, MailNote note, CancellationToken stop)
     {
-        MailSettings? m;
-        lock (file.Gate)
-        {
-            m = Read().Channels.Where(c => c.Kind == "email" && c.Mail is not null).Select(c => c.Mail!).FirstOrDefault(Mail.Ready);
-        }
-        if (m is null)
+        if (Sender() is not { } m)
         {
             return Task.FromResult<string?>("No email notification is set up. Add one in Settings > Notifications.");
         }

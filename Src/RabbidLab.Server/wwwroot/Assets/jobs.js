@@ -1,4 +1,4 @@
-// Jobs (Jobs.cs, JobSchedule.cs, JobRuns.cs), under Automation: every job in the app's own list, grouped by what each does first; a row opens the side panel
+// Jobs (Jobs.cs, JobSchedule.cs, JobRuns.cs), under Automation: every job in the app's own list, grouped by what each does first, the ones for a person too (person-jobs.js); a row opens the side panel
 // with Edit, Run now, Turn on or off, its steps, its runs and what happens when something goes wrong. #jobs/new and #jobs/<id> are a job's own page: five numbered parts,
 // and at the side the computers it runs on and a run step by step. Software's Install on computers… is the same page at #seats/install, with Software in the place of Steps,
 // Scripts' Run scripts is it at #scripts/run, with Scripts in the place of Steps, and Imaging's Reimage computers is it at #imaging/reimage, with a setup.
@@ -31,7 +31,7 @@
   // A job works on computers unless it only scans the network. One with no steps yet shows its computers too.
   const usesComputers = (job) => !job.steps.length || job.steps.some((s) => s.kind !== 'scan');
   // A job with no computers of its own: a workflow runs it, on the computer that started the workflow.
-  const nowhere = (job) => usesComputers(job) && !job.all && !job.groups.length && !job.clients.length;
+  const nowhere = (job) => !job.person && usesComputers(job) && !job.all && !job.groups.length && !job.clients.length;
   const reimageOf = (job) => job.steps.find((s) => s.kind === 'reimage');
 
   const WHEN = [['hand', 'By hand, or when a workflow runs it'], ['now', 'Once, now'], ['once', 'Once, at a set time'], ['m5', 'Every 5 minutes'], ['m15', 'Every 15 minutes'], ['hour', 'Every hour'], ['day', 'Every day'],
@@ -64,7 +64,7 @@
   const whenWords = (j) => {
     const at = timeOf(j.at);
     const words = {
-      hand: j.workflows?.length || nowhere(j) ? 'When a workflow runs it' : 'Only when someone selects Run now', now: 'Once, as it was saved', once: `Once, ${dateOf(j.date)} at ${at}`, m5: 'Every 5 minutes', m15: 'Every 15 minutes', hour: 'Every hour',
+      hand: j.workflows?.length || (j.when === 'hand' && nowhere(j)) ? 'When a workflow runs it' : j.person ? 'Only when someone runs it' : 'Only when someone selects Run now', now: 'Once, as it was saved', once: `Once, ${dateOf(j.date)} at ${at}`, m5: 'Every 5 minutes', m15: 'Every 15 minutes', hour: 'Every hour',
       day: `Every day at ${at}`, weekdays: `Every weekday at ${at}`, week: `Every ${DAYS[j.day]} at ${at}`,
       month: `Every month, on ${wordOf(MONTH_DAYS, j.monthDay).replace('The', 'the')}, at ${at}`,
     }[j.when] || '';
@@ -110,6 +110,14 @@
   const onPage = () => R.where()[0] === 'jobs';
   const jobOf = (id) => data?.jobs.find((j) => j.id === id);
   const may = () => !!data?.canManage;
+  const seesJobs = () => has('jobs.view') || has('jobs.manage');
+  // The ones for a person, in the shape the list takes.
+  const people = () => (R.personJobs.listed() || []).map((j) => ({ ...j, person: true, computers: null, when: 'hand', on: true, canChange: R.personJobs.canManage(), steps: j.steps.map((s) => ({ kind: s.kind, title: s.label })),
+    last: j.last && { ...j.last, started: j.last.at } }));
+  const rows = () => [...(data?.jobs || []), ...people()];
+  const iconOf = (j) => (j.person ? R.personJobs.icon(j.steps[0]?.kind) : KINDS[j.steps[0]?.kind]?.icon) || 'history';
+  const showing = (j) => panel.shows(j.person ? 'pjob' : 'job', j.id);
+  const paging = () => editing || R.personJobs.editing(); // a job's own page is open over the list
 
   // How a job is doing now: [word, badge tone].
   const statusOf = (j) => {
@@ -124,7 +132,7 @@
   // A job that does nothing but scan the network has a window of its own (netjob.js) instead of the job page.
   const onlyScans = (j) => j.steps.length > 0 && j.steps.every((s) => s.kind === 'scan');
   const REPEATS = { hand: 'By hand', now: 'Once', once: 'Once', m5: 'Every few minutes', m15: 'Every few minutes', hour: 'Every hour', day: 'Every day', weekdays: 'Every day', week: 'Every week', month: 'Every month' };
-  const whereWords = (j) => (j.computers === null ? (catalog ? `${catalog.server}, this server` : 'This server') : j.all || j.groups.length ? `${j.where} (${j.computers})` : j.where);
+  const whereWords = (j) => (j.person ? (j.makes ? 'A new user' : 'A user') : j.computers === null ? (catalog ? `${catalog.server}, this server` : 'This server') : j.all || j.groups.length ? `${j.where} (${j.computers})` : j.where);
 
   // A run as a small bar and a few words. A run on computers counts them; one on this server only says how it went.
   const bar = (value, max, cls = '') => `<meter class="jb-bar${cls}" min="0" max="${max}" value="${value}"></meter>`;
@@ -154,8 +162,8 @@
     lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-jb-tick-all aria-label="Select all"></label>', cell: tick },
     cols: [
       { key: 'name', label: 'Name', w: 220, fixed: true, get: (j) => j.name,
-        cell: (j) => `<div class="who"><span class="pic">${svg(KINDS[j.steps[0]?.kind]?.icon || 'history')}</span><b class="ell">${esc(j.name)}</b></div>` },
-      { key: 'kind', label: 'First step', w: 150, get: (j) => KINDS[j.steps[0]?.kind]?.group || '' },
+        cell: (j) => `<div class="who"><span class="pic">${svg(iconOf(j))}</span><b class="ell">${esc(j.name)}</b></div>` },
+      { key: 'kind', label: 'First step', w: 150, get: (j) => (j.person ? 'People' : KINDS[j.steps[0]?.kind]?.group || '') },
       { key: 'steps', label: 'Steps', w: 220, on: true, get: (j) => stepsWords(j), cell: (j) => `<span class="ell">${esc(stepsWords(j))}</span>` },
       { key: 'where', label: 'Runs on', w: 160, on: true, get: (j) => whereWords(j) },
       { key: 'when', label: 'When', w: 190, on: true, get: (j) => whenWords(j), cell: (j) => `<span class="ell">${esc(whenWords(j))}</span>` },
@@ -169,15 +177,15 @@
       { key: 'by', label: 'Changed by', w: 130, get: (j) => j.by || '' },
     ],
     row: (j) => ` data-jb-row="${esc(j.id)}" tabindex="0"`,
-    rowClass: (j) => `${picked.has(j.id) ? 'picked' : ''}${panel.shows('job', j.id) ? ' dw-on' : ''}${j.on ? '' : ' off'}`,
-    empty: () => (!data ? 'Could not load the list.' : data.jobs.length ? 'No jobs match.' : may() ? 'No jobs yet. Select New job to make one.' : 'No jobs yet.'),
+    rowClass: (j) => `${picked.has(j.id) ? 'picked' : ''}${showing(j) ? ' dw-on' : ''}${j.on ? '' : ' off'}`,
+    empty: () => (!data ? 'Could not load the list.' : rows().length ? 'No jobs match.' : may() || R.personJobs.canManage() ? 'No jobs yet. Select New job to make one.' : 'No jobs yet.'),
     loading: () => !data, redraw: () => draw(),
   });
-  const filter = R.filter.bar({ el: $('jb-fbar'), store: 'rabbidlab.jobs', key: 'scheduled', grid: () => grid, noun: 'jobs', rows: () => data?.jobs || [], redraw: () => draw() });
+  const filter = R.filter.bar({ el: $('jb-fbar'), store: 'rabbidlab.jobs', key: 'scheduled', grid: () => grid, noun: 'jobs', rows, redraw: () => draw() });
 
   const drawHero = () => {
     if (!data) return;
-    const jobs = data.jobs;
+    const jobs = rows();
     const failed = jobs.filter((j) => j.on && j.last?.state === 'failed').length;
     const soonest = jobs.filter((j) => j.on && j.next).sort((a, b) => new Date(a.next) - new Date(b.next))[0];
     let state = 'No jobs yet.';
@@ -201,13 +209,15 @@
   };
   const draw = () => {
     drawHero();
-    if (!onPage() || editing) return;
+    if (!onPage() || paging()) return;
+    const all = rows();
     filter.draw();
-    [...picked].forEach((id) => { if (!jobOf(id)) picked.delete(id); });
-    $('jb-new').hidden = !may();
-    $('jb-act').hidden = !may();
+    [...picked].forEach((id) => { if (!all.some((j) => j.id === id)) picked.delete(id); });
+    const makes = may() || R.personJobs.canManage();
+    $('jb-new').hidden = !makes;
+    $('jb-act').hidden = !makes;
     grid.tools($('jb-tools'), $('jb-rows'));
-    grid.draw((data?.jobs || []).filter(filter.test()));
+    grid.draw(all.filter(filter.test()));
     drawTicks();
     if (panel.is('job')) {
       const j = jobOf(panel.key);
@@ -220,7 +230,7 @@
 
   // The jobs, and the open job's runs.
   const read = async () => {
-    const d = await get('/api/jobs');
+    const [d] = await Promise.all([seesJobs() ? get('/api/jobs') : { jobs: [], canManage: false, seesDevices: false }, has('ad.view') ? R.personJobs.load() : null]);
     const open = panel.is('job') ? panel.key : '';
     const runs = open && d.jobs.some((j) => j.id === open) ? await get(`/api/jobs/${open}/runs`) : null;
     return { d, runs: { job: open, runs } };
@@ -231,10 +241,11 @@
     R.say('jb-problem', '');
     draw();
     document.dispatchEvent(new CustomEvent('rabbidlab:jobs')); // Network lists the scan jobs: it reads them again
-    const saved = openNext && jobOf(openNext);
-    if (saved && onPage() && !editing) {
+    const saved = openNext && rows().find((j) => j.id === openNext);
+    if (saved && onPage() && !paging()) {
       openNext = '';
-      showJob(saved);
+      if (saved.person) R.personJobs.open(saved.id); else showJob(saved);
+      markRows();
     }
   };
   const load = async () => {
@@ -246,10 +257,14 @@
     }
   };
   // While the list is open: often while something runs, so its progress shows; less often when nothing does.
-  R.live({ page: () => onPage() && !editing, every: () => (data?.jobs.some((j) => j.going) ? 4000 : 15000), read, now: () => ({ d: data, runs: runsOf }), draw: take, areas: () => [$('jb-table')] });
+  R.live({ page: () => onPage() && !paging(), every: () => (data?.jobs.some((j) => j.going) ? 4000 : 15000), read, now: () => ({ d: data, runs: runsOf }), draw: take, areas: () => [$('jb-table')] });
+
+  document.addEventListener('rabbidlab:devlist', (e) => { if (e.detail === 'people' && data) draw(); }); // the ones for a person were read again
 
   // --- The side panel ---
 
+  const markRows = () => $('jb-table').querySelectorAll('[data-jb-row]').forEach((el) => el.classList.toggle('dw-on', panel.shows('job', el.dataset.jbRow) || panel.shows('pjob', el.dataset.jbRow)));
+  panel.el.addEventListener('close', markRows);
   const stepLine = (s) => `<li>${svg(KINDS[s.kind]?.icon || 'history')}<span>${esc(s.title)}</span></li>`;
   const STEP_STATE = { done: ['online', 'Done'], failed: ['bad', 'Failed'], running: ['run', 'Running'], waiting: ['offline', 'Not started'], skipped: ['offline', 'Not run'] };
   const runOf = (r, i) => {
@@ -297,7 +312,7 @@
     if (runs === null) R.skeleton(panel.body.querySelector('[data-jb-skel]'), 'rows', 3);
     if (again) panel.body.scrollTop = scroll;
     else panel.open('job', j.id);
-    document.querySelectorAll('#jb-table [data-jb-row]').forEach((el) => el.classList.toggle('dw-on', panel.shows('job', el.dataset.jbRow)));
+    markRows();
   };
   const showJob = async (j) => {
     if (runsOf.job !== j.id) runsOf = { job: j.id, runs: null };
@@ -359,7 +374,10 @@
     await load();
   });
   // A copy starts turned off, so it runs only once someone turns it on.
-  const copy = async (jobs) => {
+  const copy = async (all) => {
+    const jobs = all.filter((j) => !j.person);
+    if (jobs.length < all.length) await R.personJobs.copy(all.filter((j) => j.person));
+    if (!jobs.length) { picked.clear(); draw(); return; }
     try {
       for (const j of jobs) {
         let name = `${j.name} (copy)`;
@@ -375,9 +393,11 @@
   };
   const remove = (jobs) => {
     const who = jobs.length === 1 ? jobs[0].name : count(jobs.length, 'job');
-    sure(`Delete ${who}?`, 'A run under way finishes. What has already run stays in the Queue.', 'Delete', async () => {
+    const [pcs, folk] = [jobs.filter((j) => !j.person).map((j) => j.id), jobs.filter((j) => j.person).map((j) => j.id)];
+    sure(`Delete ${who}?`, `${pcs.length ? 'A run under way finishes. ' : ''}${folk.length ? 'What is already scheduled for people still runs. ' : ''}What has already run stays in the Queue.`, 'Delete', async () => {
       try {
-        await send('/api/jobs/delete', { ids: jobs.map((j) => j.id) });
+        if (pcs.length) await send('/api/jobs/delete', { ids: pcs });
+        if (folk.length) await R.personJobs.del(folk);
         if (jobs.some((j) => panel.shows('job', j.id))) panel.close();
         toast(`${who} deleted.`, 'What has already run stays in the Queue.');
       } catch (e) {
@@ -390,7 +410,8 @@
 
   // Edit: a job that only scans the network opens its own window, wherever it was asked for; any other opens the job's page.
   const edit = (j) => {
-    if (onlyScans(j)) R.netjob.open({ job: j, after: load });
+    if (j.person) location.hash = `#jobs/person/${j.id}`;
+    else if (onlyScans(j)) R.netjob.open({ job: j, after: load });
     else location.hash = `#jobs/${j.id}`;
   };
   // A job's side panel from another page (Network's scan jobs): the list is read first if this page hasn't been.
@@ -411,29 +432,41 @@
     if (e.target.closest('input, button, a')) return;
     const row = e.target.closest('[data-jb-row]');
     if (!row) return;
-    if (panel.shows('job', row.dataset.jbRow)) panel.close();
-    else if (jobOf(row.dataset.jbRow)) showJob(jobOf(row.dataset.jbRow));
+    const j = rows().find((x) => x.id === row.dataset.jbRow);
+    if (!j) return;
+    if (showing(j)) panel.close();
+    else if (j.person) R.personJobs.open(j.id);
+    else showJob(j);
+    markRows();
   });
   $('jb-table').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-jb-row]')) e.target.click(); });
   $('jb-act').addEventListener('click', () => {
-    const jobs = () => (data?.jobs || []).filter((j) => picked.has(j.id));
+    const jobs = () => rows().filter((j) => picked.has(j.id));
     const mine = jobs().filter((j) => j.canChange);
-    const able = mine.filter((j) => !nowhere(j));
+    const pcs = mine.filter((j) => !j.person);
+    // One for a person asks who it runs on, so it runs one at a time.
+    const alone = jobs().length === 1 && jobs()[0].person ? jobs()[0] : null;
+    const able = alone ? [alone] : pcs.length === mine.length ? mine.filter((j) => !nowhere(j)) : [];
     R.actions.open($('jb-act'), {
-      items: [{ act: 'run', label: 'Run now', hint: String(able.length), disabled: !able.length }, { act: 'edit', label: 'Edit', disabled: jobs().length !== 1 || !mine.length },
-        { act: 'copy', label: 'Copy' }, { act: 'on', label: 'Turn on', disabled: !mine.some((j) => !j.on) }, { act: 'off', label: 'Turn off', disabled: !jobs().some((j) => j.on) },
-        '-', { act: 'delete', label: 'Delete…', hint: String(jobs().length), danger: true }],
+      items: [{ act: 'run', label: alone ? 'Run…' : 'Run now', hint: String(able.length), disabled: !able.length }, { act: 'edit', label: 'Edit', disabled: jobs().length !== 1 || !mine.length },
+        { act: 'copy', label: 'Copy', disabled: !mine.length }, { act: 'on', label: 'Turn on', disabled: !pcs.some((j) => !j.on) }, { act: 'off', label: 'Turn off', disabled: !pcs.some((j) => j.on) },
+        '-', { act: 'delete', label: 'Delete…', hint: String(mine.length), disabled: !mine.length, danger: true }],
       pick: (act) => {
-        if (act === 'run') runNow(able);
+        if (act === 'run' && alone) R.personRun.open({ job: alone.id });
+        else if (act === 'run') runNow(able);
         else if (act === 'edit') edit(jobs()[0]);
-        else if (act === 'copy') copy(jobs());
-        else if (act === 'on') turnOn(mine.filter((j) => !j.on), true);
-        else if (act === 'off') turnOn(jobs().filter((j) => j.on), false);
-        else remove(jobs());
+        else if (act === 'copy') copy(mine);
+        else if (act === 'on') turnOn(pcs.filter((j) => !j.on), true);
+        else if (act === 'off') turnOn(pcs.filter((j) => j.on), false);
+        else remove(mine);
       },
     });
   });
-  $('jb-new').addEventListener('click', () => { location.hash = '#jobs/new'; });
+  $('jb-new').addEventListener('click', () => {
+    const to = { pc: '#jobs/new', person: '#jobs/person/new' };
+    if (may() && R.personJobs.canManage()) R.actions.open($('jb-new'), { items: [{ act: 'pc', label: 'For computers', icon: 'monitor' }, { act: 'person', label: 'For a person', icon: 'user' }], pick: (act) => { location.hash = to[act]; } });
+    else location.hash = may() ? to.pc : to.person;
+  });
 
   // --- A job's own page ---
 
@@ -1174,6 +1207,7 @@
   const openEditor = async (id) => {
     $('jb-list-view').hidden = true;
     $('jb-edit').hidden = false;
+    R.personJobs.closePage();
     if (editing?.el === $('jb-edit') && !givenFlow && (editing.job.id || 'new') === id) return;
     const flow = givenFlow;
     givenFlow = null;
@@ -1205,8 +1239,16 @@
     if (panel.is('job')) panel.close();
     drawEditor();
   };
+  // A job for a person has its page in the same place (person-jobs.js).
+  const openPerson = (id) => {
+    editing = null;
+    $('jb-list-view').hidden = true;
+    $('jb-edit').hidden = false;
+    R.personJobs.openPage(id);
+  };
   const showList = () => {
     editing = null;
+    R.personJobs.closePage();
     $('jb-edit').hidden = true;
     $('jb-edit').innerHTML = '';
     $('jb-list-view').hidden = false;
@@ -1218,9 +1260,10 @@
   document.addEventListener('rabbidlab:show', (e) => {
     if (e.detail[0] !== 'jobs') return;
     const sub = e.detail[2]?.[0];
-    if (sub) openEditor(sub);
+    if (sub === 'person') openPerson(e.detail[2][1] || 'new');
+    else if (sub) openEditor(sub);
     else showList();
   });
   // The count beside Jobs in the rail, once someone who can see jobs is signed in.
-  document.addEventListener('rabbidlab:me', () => { if ((has('jobs.view') || has('jobs.manage')) && !data) load(); });
+  document.addEventListener('rabbidlab:me', () => { if ((seesJobs() || has('ad.view')) && !data) load(); });
 })();

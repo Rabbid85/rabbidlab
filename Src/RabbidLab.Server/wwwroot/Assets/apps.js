@@ -365,11 +365,11 @@
       const v = draft.settings[x.key] || '';
       const input = x.long ? `<textarea data-ap-f="${esc(x.key)}" rows="4" spellcheck="false" placeholder="${esc(edit && x.secret ? 'Saved. Paste a new one to replace it.' : x.hint)}"></textarea>`
         : `<input data-ap-f="${esc(x.key)}" type="${x.secret ? 'password' : 'text'}" value="${esc(x.secret ? '' : v)}" placeholder="${esc(edit && x.secret ? 'Saved. Enter a new one to replace it.' : x.hint)}" autocomplete="off" spellcheck="false">`;
-      return `<label class="pf-v${x.long ? ' wide' : ''}"><span>${esc(x.label)}</span>${input}</label>`;
+      return `<label class="ap-v${x.long ? ' wide' : ''}"><span>${esc(x.label)}</span>${input}</label>`;
     };
     $('ap-connect-body').innerHTML = (edit ? '' : `<div class="ap-kinds">${data.kinds.map((k) => `<button type="button" class="dset-card" data-ap-kind="${esc(k.kind)}" aria-pressed="${k.kind === draft.kind}"><span><b>${esc(k.name)}</b><span>${esc(k.about)}</span></span></button>`).join('')}</div>`)
-      + (kind ? `<label class="pf-v"><span>Name</span><input data-ap-name value="${esc(draft.name)}" maxlength="60" placeholder="What people call the app" autocomplete="off"></label>${kind.fields.map(field).join('')}`
-        + `<div class="pf-when"><span>Match accounts by</span><div class="seg" role="group" aria-label="Match accounts by">${Object.entries(MATCH).map(([k, l]) => `<button type="button" data-ap-m="${k}" aria-pressed="${draft.match === k}">${l}</button>`).join('')}</div></div>` : '');
+      + (kind ? `<label class="ap-v"><span>Name</span><input data-ap-name value="${esc(draft.name)}" maxlength="60" placeholder="What people call the app" autocomplete="off"></label>${kind.fields.map(field).join('')}`
+        + `<div class="ap-when"><span>Match accounts by</span><div class="seg" role="group" aria-label="Match accounts by">${Object.entries(MATCH).map(([k, l]) => `<button type="button" data-ap-m="${k}" aria-pressed="${draft.match === k}">${l}</button>`).join('')}</div></div>` : '');
     $('ap-connect-go').disabled = !kind;
     $('ap-connect-go').textContent = edit ? 'Save' : 'Connect';
   };
@@ -423,15 +423,15 @@
     const picks = data.apps.map((a) => {
       const set = giving.to.get(a.id) || new Set();
       const names = a.groups.filter((g) => set.has(g.id)).map((g) => g.name);
-      return `<div class="pf-v"><span>${esc(a.name)}</span><button type="button" class="ap-pickb${names.length ? '' : ' none'}" data-ap-roles="${esc(a.id)}"><span class="ell">${esc(names.length ? some(names) : 'Nothing')}</span>${names.length > 1 ? `<small>${names.length}</small>` : ''}${svg('chevron-down')}</button></div>`;
+      return `<div class="ap-v"><span>${esc(a.name)}</span><button type="button" class="ap-pickb${names.length ? '' : ' none'}" data-ap-roles="${esc(a.id)}"><span class="ell">${esc(names.length ? some(names) : 'Nothing')}</span>${names.length > 1 ? `<small>${names.length}</small>` : ''}${svg('chevron-down')}</button></div>`;
     }).join('');
     const p = giving.plan;
     const k = (kind) => (p || []).filter((i) => i.kind === kind).length;
     const sum = !p ? '' : [k('create') && count(k('create'), 'account to make', 'accounts to make'), k('add') && `${k('add')} to give`, k('blocked') && `${k('blocked')} blocked`].filter(Boolean).join(' · ') || 'Nothing changes now';
-    $('ap-give-body').innerHTML = `<label class="pf-v"><span>Members of this Active Directory group</span><select data-ap-ad${giving.id ? ' disabled' : ''}><option value="">Select a group</option>`
+    $('ap-give-body').innerHTML = `<label class="ap-v"><span>Members of this Active Directory group</span><select data-ap-ad${giving.id ? ' disabled' : ''}><option value="">Select a group</option>`
       + `${adGroups.map((g) => `<option value="${esc(g.dn)}"${g.dn.toLowerCase() === giving.ad.toLowerCase() ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>`
       + `<h3>Get these groups and roles</h3>${picks}`
-      + `<div class="pf-when"><span>Members get them</span><div class="seg" role="group" aria-label="Members get them"><button type="button" data-ap-mode="auto" aria-pressed="${giving.mode === 'auto'}">Automatically</button><button type="button" data-ap-mode="hand" aria-pressed="${giving.mode === 'hand'}">After I approve each one</button></div></div>`
+      + `<div class="ap-when"><span>Members get them</span><div class="seg" role="group" aria-label="Members get them"><button type="button" data-ap-mode="auto" aria-pressed="${giving.mode === 'auto'}">Automatically</button><button type="button" data-ap-mode="hand" aria-pressed="${giving.mode === 'hand'}">After I approve each one</button></div></div>`
       + `<h3>What happens <small>${esc(sum)}</small></h3><div class="ap-plan">${!giving.ad || !givingTo().length ? '<p class="muted">Select a group, and at least one group or role to give.</p>'
         : !p ? '<div data-skel="rows:2"></div>' : p.length ? p.map((i) => planRow(i)).join('') : '<p class="muted">Everyone in the group already has these. New members get them when they join.</p>'}</div>`;
     R.skeleton.scan($('ap-give-body'));

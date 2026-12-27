@@ -48,6 +48,8 @@
       + `<span>${esc(x.off || x.sub || '')}</span></button>`).join('') : `<p class="fadd-note">${esc(o.none(typed.trim()))}</p>`)
       + (all.length > SHOW ? `<p class="fadd-note">${all.length - SHOW} more. Keep typing to narrow the list.</p>` : '');
     mark();
+    const host = input.closest('dialog') || document.body; // over a window, only what is in it can be clicked
+    if (drop.parentNode !== host) host.append(drop);
     input.setAttribute('aria-expanded', 'true');
     input.closest('.fadd').classList.add('open');
     place();
