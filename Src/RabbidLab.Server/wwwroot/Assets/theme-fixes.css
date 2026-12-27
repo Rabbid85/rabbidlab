@@ -1,5 +1,6 @@
 /* Manual fixes for what the generated themes (Themes.cs, themes.css) get wrong. Loaded after them. */
 [data-theme="light"] { color-scheme: light; }
+html[data-theme="light"] { --glass-base: #FFFFFF; } /* the sign-in card is white glass here */
 /* Light: Overview's strip is solid, as the picture is dark under it. */
 [data-theme="light"] .ovb-strip { background: #EDEDF4; }
 /* The word beside Links is on the picture: its green, amber and red stay the bright ones. */

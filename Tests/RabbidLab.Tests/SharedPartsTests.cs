@@ -61,9 +61,9 @@ public sealed class SharedPartsTests
     }
 
     [Fact]
-    public void Nothing_blurs_what_is_behind_it()
+    public void Only_the_sign_in_card_blurs_what_is_behind_it()
     {
-        foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.css"))
+        foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.css").Where(f => Path.GetFileName(f) != "signin.css"))
         {
             Assert.DoesNotContain("backdrop-filter", File.ReadAllText(file));
         }

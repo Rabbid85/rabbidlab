@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.584 (2026-12-27)
+
+- The sign-in card is glass again and shows the background through. Everything else stays solid.
+- An update of Rabbid Lab Dev no longer fails when a newer version comes out while it downloads. There is no new client in this version.
+
 ## 1.1.583 (2026-12-27)
 
 - A new page, Queue, lists every job for computers and people in one place: running, queued, failed, scheduled and finished, with how far each one is. It replaces Lifecycle and the Run history tab in Jobs.

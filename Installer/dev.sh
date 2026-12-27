@@ -30,21 +30,28 @@ done
 signature=$(sign_release "$setup" "$version" "Rabbid Lab Dev") \
   || { echo "The dev build could not be signed with the release key, so nothing was uploaded."; exit 1; }
 
-# On GitHub under fixed names, so each upload replaces the last.
+# On GitHub under fixed names, so each upload replaces the last. release.json points at a copy named after its version, so a server that is downloading the last one still gets it.
+named="RabbidLab-Dev-Setup-$version.exe"
 files=$(mktemp -d)
 trap 'rm -rf "$files"' EXIT
 cp "$setup" "$files/RabbidLab-Dev-Setup.exe"
+cp "$setup" "$files/$named"
 cp "$remover" "$files/RabbidLab-Dev-Uninstall.exe"
 cp "$docker" "$files/RabbidLab-Dev-Docker.zip"
-write_manifest "$files/release.json" "Rabbid Lab Dev" "$version" "$setup" "RabbidLab-Dev-Setup.exe" "RabbidLab-Dev-Docker.zip" dev-latest "$signature"
+write_manifest "$files/release.json" "Rabbid Lab Dev" "$version" "$setup" "$named" "RabbidLab-Dev-Docker.zip" dev-latest "$signature"
 commit=$(git rev-parse --short HEAD)
 title="Rabbid Lab Dev $version ($commit)"
 notes="The newest dev build: $(git rev-parse --abbrev-ref HEAD) at $commit. Installs beside Rabbid Lab as Rabbid Lab Dev (port 8421); on Docker, docker compose -f docker-compose.dev.yml up -d."
 
 git tag -f dev-latest >/dev/null
 git push -q -f origin refs/tags/dev-latest
-put_release dev-latest "$title" "$notes" yes "$files/RabbidLab-Dev-Setup.exe" "$files/RabbidLab-Dev-Uninstall.exe" "$files/RabbidLab-Dev-Docker.zip" "$files/release.json"
+put_release dev-latest "$title" "$notes" yes "$files/$named" "$files/RabbidLab-Dev-Setup.exe" "$files/RabbidLab-Dev-Uninstall.exe" "$files/RabbidLab-Dev-Docker.zip" "$files/release.json"
 echo "Rabbid Lab Dev $version ($commit) is on GitHub: $(gh release view dev-latest --json url --jq .url)"
+
+# This version's copy and the one before it stay on GitHub.
+gh release view dev-latest --json assets --jq '.assets[].name' | grep -E '^RabbidLab-Dev-Setup-[0-9.]+\.exe$' | sort -V | head -n -2 | while read -r old; do
+  gh release delete-asset dev-latest "$old" --yes
+done
 
 # Only the newest dev build stays in artifacts\.
 for f in artifacts/RabbidLab-Dev-Setup-[0-9]*.exe; do
