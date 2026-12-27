@@ -1336,7 +1336,7 @@
         break;
       case 'open': openDrawer(k, objs[0]); break;
       case 'offboard': R.offboard?.open(xs.map((u) => u.username)); break;
-      case 'runflow': R.flows?.run(xs[0]); break;
+      case 'runflow': R.flows?.runFor(xs[0]); break;
       case 'alertme': R.alerts?.me(xs[0]); break;
       case 'openobj': openChanged(objs[0]); break;
       case 'enable':

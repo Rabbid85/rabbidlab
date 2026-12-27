@@ -78,6 +78,8 @@
   // --- Lists under Tools ---
   let scripts = null; // /api/devices/scripts
   let flows = null; // /api/devices/workflows
+  let flowsProblem = '';
+  const flowOf = (id) => (flows || []).find((w) => w.id === id);
   const scriptOf = (id) => (scripts || []).find((s) => s.id === id);
   const jobTitle = (j) => (j.kind === 'job' ? `Job: ${j.title}` : j.kind === 'workflow' ? `Workflow: ${j.title}` : j.kind === 'script' ? (j.title === 'A script typed in' ? 'Run an ad hoc script' : `Run script: ${j.title}`) : j.title);
   const JOB_ICON = { job: 'history', script: 'code', restart: 'restart', updates: 'updates', workflow: 'org', printer: 'printer', check: 'refresh', lock: 'lock', signout: 'logout', shutdown: 'power', message: 'message', client: 'download', gpupdate: 'policy', install: 'box' };
@@ -136,23 +138,7 @@
     empty: () => D.home.scripts.empty(), loading: () => !scripts,
     redraw: () => changed('scripts'),
   }));
-  let flowsG = null;
-  const flowsGrid = () => (flowsG ||= R.grid({
-    el: $('dv-workflows'), key: 'workflows',
-    cols: [
-      { key: 'name', label: 'Workflow', w: 200, fixed: true, get: (w) => w.name, cell: (w) => `<b>${esc(w.name)}</b>` },
-      { key: 'when', label: 'Trigger', w: 230, on: true, get: (w) => whenText(w), cell: (w) => `<span class="ell">${esc(whenText(w))}</span>` },
-      { key: 'steps', label: 'Steps', w: 250, on: true, get: (w) => w.steps.map(stepText).join(', '), cell: (w) => `<span class="ell">${esc(w.steps.map(stepText).join(' → '))}</span>` },
-      { key: 'on', label: 'State', w: 80, on: true, get: (w) => (w.on ? 0 : 1), text: (w) => (w.on ? 'Enabled' : 'Disabled'), cell: (w) => pill(w.on ? ['online', 'Enabled'] : ['offline', 'Disabled']) },
-      { key: 'pub', label: 'Published', w: 140, on: true, get: (w) => (w.unpublished ? 2 : w.draft ? 1 : 0), text: (w) => published(w)[1], cell: (w) => pill(published(w)) },
-      { key: 'lastRun', label: 'Last run', w: 130, on: true, get: (w) => ms(w.lastRun), text: (w) => w.lastRun || '', cell: (w) => `<span class="muted">${w.lastRun ? esc(when(w.lastRun)) : 'Never'}</span>` },
-      { key: 'if', label: 'Computers', w: 200, get: (w) => ifText(w) || 'All computers' },
-    ],
-    row: (w) => ` data-row="flow:${esc(w.id)}"`,
-    empty: () => D.home.flows.empty(), loading: () => !flows,
-    redraw: () => changed('flows'),
-  }));
-  // The lists that live under Automation: Scripts and Workflows › For computers. Their pages read them here and redraw when one changes.
+  // What Automation's Scripts and Workflows pages read here; they redraw when one changes.
   const changed = (key) => document.dispatchEvent(new CustomEvent('rabbidlab:devlist', { detail: key }));
   D.home = {
     scripts: { grid: scriptsGrid, rows: () => scripts || [], shown: scriptRows, adds: () => (access?.categories || []).some((c) => c.mine >= 3), can: () => canScripts() || has('seats.workflows'), noun: 'scripts',
@@ -160,11 +146,35 @@
       load: loadScripts,
       empty: () => (!scripts ? 'Could not load the list.' : (access?.categories || []).some((c) => c.mine >= 3) ? 'No scripts yet. Select New script to add one.' : 'No scripts yet.'),
       add: () => openScriptEdit(null) },
-    flows: { grid: flowsGrid, rows: () => flows || [], can: () => has('seats.workflows'), noun: 'workflows',
+    flows: {
+      listed: () => flows && flows.map((w) => ({ id: w.id, name: w.name, trigger: whenText(w), where: ifText(w) || 'All computers', steps: w.steps.map(stepText), on: w.on, unpublished: w.unpublished,
+        draft: w.draft && !w.unpublished ? `Draft: ${changes(w.draft.changes)}` : '', reimages: w.reimages, last: w.lastRun })),
+      problem: () => flowsProblem,
       // A workflow's steps are shown by their script's name, or their app's.
-      load: async () => { [flows] = await Promise.all([get('/api/devices/workflows'), loadScripts(), D.loadApps?.()?.catch(() => {})]); },
-      empty: () => (flows ? 'No workflows for computers yet. Select New workflow to make one.' : 'Could not load the list.'),
-      add: () => openFlowEdit(null) },
+      load: async () => {
+        try {
+          [flows] = await Promise.all([get('/api/devices/workflows'), loadScripts(), D.loadApps?.()?.catch(() => {})]);
+          flowsProblem = '';
+        } catch (e) {
+          flowsProblem = e.message;
+          flows ||= [];
+          throw e;
+        }
+      },
+      shows: (id) => panel.shows('devices', `flow:${id}`), open: (id) => openFlow(flowOf(id)), edit: (id) => openFlowEdit(flowOf(id)), run: (id) => runFlow(flowOf(id)), add: () => openFlowEdit(null),
+      turn: async (ids, on) => {
+        for (const id of ids) await confirmed(() => send(`/api/devices/workflows/${id}/on`, { on }));
+        await readFlows();
+        const seen = ids.find((id) => panel.shows('devices', `flow:${id}`));
+        if (seen) openFlow(flowOf(seen));
+      },
+      del: async (ids) => {
+        for (const id of ids) {
+          await send(`/api/devices/workflows/${id}/delete`);
+          if (panel.shows('devices', `flow:${id}`)) panel.close();
+        }
+        await readFlows();
+      } },
   };
 
   // --- WMI query ---
@@ -1229,7 +1239,7 @@
   }, { type: erased ? String(erased) : '' });
 
   // --- Clicks: the three lists, New, and the side panel -------------------------------------------------------
-  const mark = () => document.querySelectorAll('#page-seats [data-row], #dv-scripts [data-row], #dv-workflows [data-row]').forEach((el) => el.classList.toggle('dw-on', panel.shows('devices', el.dataset.row)));
+  const mark = () => document.querySelectorAll('#page-seats [data-row], #dv-scripts [data-row]').forEach((el) => el.classList.toggle('dw-on', panel.shows('devices', el.dataset.row)));
   panel.el.addEventListener('close', mark);
   const openRow = (key) => {
     if (panel.shows('devices', key)) {
@@ -1238,10 +1248,9 @@
     }
     const [kind, id] = key.split(':');
     if (kind === 'script' && scriptOf(id)) openScript(scriptOf(id));
-    else if (kind === 'flow' && (flows || []).some((w) => w.id === id)) openFlow(flows.find((w) => w.id === id));
     else if (kind === 'wmi') openWmiRow(Number(id));
   };
-  for (const id of ['dv-scripts', 'dv-workflows', 'dv-wmi']) {
+  for (const id of ['dv-scripts', 'dv-wmi']) {
     $(id).addEventListener('click', (e) => {
       if (e.target.closest('.tk')) return;
       const row = e.target.closest('[data-row]');
@@ -1340,10 +1349,7 @@
       else if (on('data-fl-toggle')) {
         const w = shown;
         const turn = async () => {
-          await confirmed(() => send(`/api/devices/workflows/${w.id}/on`, { on: !w.on }));
-          await readFlows();
-          const now = flows.find((x) => x.id === w.id);
-          if (now) openFlow(now);
+          await D.home.flows.turn([w.id], !w.on);
           toast(w.on ? 'Workflow disabled.' : 'Workflow enabled.', w.name);
         };
         if (w.on || !w.reimages) await turn();
@@ -1354,9 +1360,7 @@
         const w = shown;
         sure(`Delete ${w.name}?`, 'The workflow no longer runs. What it ran stays in the Queue.', 'Delete', async () => {
           try {
-            await send(`/api/devices/workflows/${w.id}/delete`);
-            panel.close();
-            await readFlows();
+            await D.home.flows.del([w.id]);
             toast('Workflow deleted.', w.name);
           } catch (err) {
             oops(err);
@@ -1451,7 +1455,7 @@
   D.jobIcon = (kind) => JOB_ICON[kind];
   // From the Queue: a workflow on its own page, open in the panel.
   D.openWorkflow = async (id) => {
-    location.hash = '#workflows/computers';
+    location.hash = '#workflows';
     try {
       await readFlows();
       const w = flows.find((x) => x.id === id);

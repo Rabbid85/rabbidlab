@@ -1,4 +1,4 @@
-// Workflows for people (PeopleWorkflows.cs), the For people tab of Automation › Workflows: the list, a workflow's side panel with recent runs and Undo run, the Edit workflow dialog (fields asked per run, then the steps), and Run. A user's Actions > Run workflow opens Run for that user (users.js).
+// Workflows for people (PeopleWorkflows.cs), listed on Automation › Workflows (automation.js): a workflow's side panel with recent runs and Undo run, the Edit workflow dialog (fields asked per run, then the steps), and Run. A user's Actions > Run workflow opens Run for that user (users.js).
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, panel, toast, sure, get, send, count, section, none, oops, closeX } = R;
@@ -15,109 +15,52 @@
   let data = null; // /api/ad/workflows
   let places = [];
   let groups = [];
-  const picked = new Set();
+  let problem = '';
   const flowOf = (id) => data?.flows.find((f) => f.id === id);
   const makes = (f) => f.steps[0]?.kind === 'create';
+  // The Workflows page and the count in the sidebar redraw when the list changed.
+  const changed = () => {
+    document.dispatchEvent(new CustomEvent('rabbidlab:devlist', { detail: 'people' }));
+    if (!panel.is('pflow')) return;
+    const f = flowOf(panel.key);
+    if (f) openFlow(f, true); else panel.close();
+  };
   const load = async () => {
     try {
       const was = JSON.stringify(data);
       data = await get('/api/ad/workflows');
-      R.say('pf-problem', '');
-      if (JSON.stringify(data) !== was) draw();
+      problem = '';
+      if (JSON.stringify(data) !== was) changed();
     } catch (e) {
-      R.say('pf-problem', e.message);
-      if (!data) { data = { flows: [], kinds: [], fieldKinds: [] }; draw(); }
+      problem = e.message;
+      if (!data) { data = { flows: [], kinds: [], fieldKinds: [] }; changed(); }
     }
   };
 
-  // --- The list ------------------------------------------------------------------------------------------------
-  const lastRun = (f) => f.runs[0];
-  let G = null;
-  const grid = () => (G ||= R.grid({
-    el: $('pf-list'), key: 'pflows', sort: { key: 'name', dir: 1 },
-    lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-pf-tick-all aria-label="Select all"></label>',
-      cell: (f) => `<label class="tk"><input type="checkbox" data-pf-tick="${esc(f.id)}" aria-label="Select ${esc(f.name)}"${picked.has(f.id) ? ' checked' : ''}></label>` },
-    cols: [
-      { key: 'name', label: 'Workflow', w: 230, fixed: true, get: (f) => f.name, cell: (f) => `<div class="who"><span class="pic">${svg('org')}</span><b class="ell">${esc(f.name)}</b></div>` },
-      { key: 'starts', label: 'Runs on', w: 150, on: true, get: (f) => (makes(f) ? 'A new user' : 'A user') },
-      { key: 'asks', label: 'Asks for', w: 220, on: true, get: (f) => f.fields.map((x) => x.label).join(', '), cell: (f) => `<span class="ell">${esc(f.fields.map((x) => x.label).join(', ') || 'Nothing')}</span>` },
-      { key: 'steps', label: 'Steps', w: 300, on: true, get: (f) => f.steps.map((s) => s.label).join(' → '), cell: (f) => `<span class="ell">${esc(f.steps.map((s) => s.label).join(' → '))}</span>` },
-      { key: 'state', label: 'State', w: 100, on: true, get: (f) => (f.on ? 'Enabled' : 'Disabled'), cell: (f) => `<span class="ubadge ${f.on ? 'green' : 'grey'}">${f.on ? 'Enabled' : 'Disabled'}</span>` },
-      { key: 'last', label: 'Last run', w: 140, on: true, get: (f) => (lastRun(f) ? new Date(lastRun(f).at).getTime() : 0), text: (f) => (lastRun(f) ? R.when(lastRun(f).at) : 'Never'),
-        cell: (f) => `<span class="muted">${esc(lastRun(f) ? R.when(lastRun(f).at) : 'Never')}</span>` },
-      { key: 'by', label: 'Changed by', w: 130, get: (f) => f.by || '' },
-    ],
-    row: (f) => ` data-pf-row="${esc(f.id)}"`, empty: () => 'No workflows yet. Select New workflow to make one.', loading: () => !data, redraw: () => draw(),
-  }));
-  // The Workflows page's banner and the count in the sidebar count both kinds (automation.js): it is told when this list changed.
-  const draw = () => {
-    document.dispatchEvent(new CustomEvent('rabbidlab:devlist', { detail: 'people' }));
-    if (R.where()[0] !== 'workflows') return;
-    $('pf-new').hidden = !may();
-    $('pf-acts').hidden = !may();
-    grid().draw(data?.flows || []);
-    $('pf-count').textContent = data ? count(data.flows.length, 'workflow', 'workflows') : '';
-    drawTicks();
-    if (panel.is('pflow')) { const f = flowOf(panel.key); if (f) openFlow(f, true); else panel.close(); }
-  };
-  const drawTicks = () => {
-    [...$('pf-list').querySelectorAll('[data-pf-tick]')].forEach((b) => { b.checked = picked.has(b.dataset.pfTick); b.closest('.tr')?.classList.toggle('picked', b.checked); });
-    const n = picked.size;
-    $('pf-acts').disabled = !n;
-    $('pf-acts').querySelector('.cnt').hidden = !n;
-    $('pf-acts').querySelector('.cnt').textContent = n;
-  };
-  $('pf-list').addEventListener('click', (e) => {
-    const tk = e.target.closest('.tk');
-    if (tk) {
-      const box = tk.querySelector('input');
-      if (e.target !== box) return;
-      if (box.dataset.pfTickAll !== undefined) (data?.flows || []).forEach((f) => (box.checked ? picked.add(f.id) : picked.delete(f.id)));
-      else if (box.checked) picked.add(box.dataset.pfTick);
-      else picked.delete(box.dataset.pfTick);
-      drawTicks();
-      return;
-    }
-    const row = e.target.closest('[data-pf-row]');
-    if (!row) return;
-    if (panel.shows('pflow', row.dataset.pfRow)) panel.close();
-    else if (flowOf(row.dataset.pfRow)) openFlow(flowOf(row.dataset.pfRow));
-  });
-  $('pf-acts').addEventListener('click', () => {
-    const list = () => (data?.flows || []).filter((f) => picked.has(f.id));
-    R.actions.open($('pf-acts'), {
-      items: [{ act: 'on', label: 'Enable' }, { act: 'off', label: 'Disable' }, '-', { act: 'delete', label: 'Delete…', hint: String(list().length), danger: true }],
-      pick: (act) => (act === 'delete' ? remove(list()) : turn(list(), act === 'on')),
-    });
-  });
-  $('pf-new').addEventListener('click', () => openEdit(null));
-  document.addEventListener('rabbidlab:show', (e) => {
-    if (e.detail[0] !== 'workflows') return;
-    if (!data) R.skeleton($('pf-list'), 'grid', 4, { cols: 5 });
-    load();
-  });
-  setInterval(() => { if (R.where()[0] === 'workflows' && document.visibilityState === 'visible') load(); }, 30000);
   // The count in the sidebar from the start, when the page itself hasn't asked already.
   document.addEventListener('rabbidlab:me', () => { if (has('ad.view') && !data) load(); });
 
   const save = (f, over = {}) => send('/api/ad/workflows', { id: f.id, name: f.name, on: f.on, fields: f.fields, steps: f.steps.map((s) => ({ kind: s.kind, values: s.values })), ...over });
   const turn = async (list, on) => {
+    for (const f of list) await save(f, { on });
+    await load();
+  };
+  const del = async (list) => {
+    for (const f of list) await send(`/api/ad/workflows/${f.id}/delete`);
+    await load();
+  };
+  const turnOne = async (f) => {
     try {
-      for (const f of list) await save(f, { on });
-      toast(on ? 'Workflows enabled.' : 'Workflows disabled.', list.map((f) => f.name).join(', '));
-      picked.clear();
-      await load();
+      await turn([f], !f.on);
+      toast(f.on ? 'Workflow disabled.' : 'Workflow enabled.', f.name);
     } catch (e) {
       oops(e);
     }
   };
-  const remove = (list) => sure(list.length === 1 ? `Delete ${list[0].name}?` : `Delete ${list.length} workflows?`, 'Their steps and run history are deleted. Changes they made stay.', 'Delete', async () => {
+  const removeOne = (f) => sure(`Delete ${f.name}?`, 'Its steps and run history are deleted. Changes it made stay.', 'Delete', async () => {
     try {
-      for (const f of list) await send(`/api/ad/workflows/${f.id}/delete`);
-      toast(list.length === 1 ? 'Workflow deleted.' : `${list.length} workflows deleted.`, list.map((f) => f.name).join(', '));
-      picked.clear();
-      if (panel.is('pflow')) panel.close();
-      await load();
+      await del([f]);
+      toast('Workflow deleted.', f.name);
     } catch (e) {
       oops(e);
     }
@@ -153,8 +96,8 @@
     if (e.target.closest('[data-pf-edit]')) openEdit(f);
     else if (e.target.closest('[data-pf-run]')) openRun(f);
     else if (e.target.closest('[data-pf-dup]')) openEdit({ ...JSON.parse(JSON.stringify(f)), id: '', name: `${f.name} (copy)` });
-    else if (e.target.closest('[data-pf-turn]')) turn([f], !f.on);
-    else if (e.target.closest('[data-pf-del]')) remove([f]);
+    else if (e.target.closest('[data-pf-turn]')) turnOne(f);
+    else if (e.target.closest('[data-pf-del]')) removeOne(f);
     else if ((b = e.target.closest('[data-pf-undo]'))) undoRun(f, f.runs.find((r) => r.id === b.dataset.pfUndo));
   });
   // A run undone as one: every change it made, newest first; a run that made the account deletes it instead.
@@ -435,6 +378,11 @@
     }
   });
 
-  // users.js: a user's Actions › Run workflow….
-  R.flows = { run: (user) => openRun(null, user), any: () => has('ad.view'), all: () => data?.flows || null };
+  const few = (ids) => ids.map(flowOf).filter(Boolean);
+  R.flows = {
+    runFor: (user) => openRun(null, user), any: () => has('ad.view'), // users.js: a user's Actions › Run workflow…
+    listed: () => data && data.flows.map((f) => ({ id: f.id, name: f.name, trigger: 'By hand', where: makes(f) ? 'A new user' : 'A user', steps: f.steps.map((s) => s.label), on: f.on, last: f.runs[0]?.at })),
+    problem: () => problem, load, shows: (id) => panel.shows('pflow', id), open: (id) => openFlow(flowOf(id)), edit: (id) => openEdit(flowOf(id)), run: (id) => openRun(flowOf(id)), add: () => openEdit(null),
+    turn: (ids, on) => turn(few(ids), on), del: (ids) => del(few(ids)),
+  };
 })();

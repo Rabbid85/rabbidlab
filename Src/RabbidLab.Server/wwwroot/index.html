@@ -1494,12 +1494,11 @@
   </div>
   </section>
 
-  <!-- Workflows under Automation: for computers, steps that start when something happens to a computer (devices.js), and for people, steps run for a user with fields asked
-       each time (people-flows.js). #workflows/computers and #workflows/people; automation.js keeps the tabs and the banner. -->
+  <!-- Workflows under Automation: one list of the ones for computers (devices.js) and for people (people-flows.js), drawn by automation.js. -->
   <section class="page home flows-page" id="page-workflows" data-page="workflows" data-title="Workflows" hidden>
     <header class="hero" id="pf-hero">
       <h1 class="hero-title">Workflows</h1>
-      <p class="hero-lead"><b id="wf-state"></b> <span>Steps that start by themselves when something happens to a computer, and steps run for a person, such as setting up a new user.</span></p>
+      <p class="hero-lead"><b id="wf-state"></b> <span>Steps that run by themselves when something happens to a computer, or by hand for a person.</span></p>
       <div class="hero-row">
       <div class="hero-stats">
         <div><b id="wf-n-computers"><i class="sk sk-num"></i></b><span>For computers</span></div>
@@ -1509,22 +1508,14 @@
       </div>
     </header>
     <div class="pf-page-body">
-      <div class="dbar"><div class="tabs2" id="wf-tabs" role="tablist"><a role="tab" data-wf-tab="computers" data-can="seats.workflows"><svg><use href="#i-monitor"/></svg>For computers <small id="wf-t-computers"></small></a><a role="tab" data-wf-tab="people" data-can="ad.view"><svg><use href="#i-users"/></svg>For people <small id="wf-t-people"></small></a></div></div>
-      <div class="wf-pane" id="wf-computers" hidden>
-        <div id="wf-fbar"></div>
-        <div class="gcard wf-card">
-          <div class="gbar"><div id="wf-tools"></div><span id="wf-rows"></span><span class="grow"></span>
-            <button type="button" class="small primary" id="wf-new" data-can="seats.workflows"><svg><use href="#i-plus"/></svg>New workflow</button></div>
-          <div class="table adt drows" id="dv-workflows" data-skel="rows:4"></div>
-        </div>
-        <p class="hint problem" id="wf-problem" hidden></p>
+      <div id="wf-fbar"></div>
+      <div class="gcard wf-card">
+        <div class="gbar"><button type="button" class="small" id="wf-act" aria-haspopup="menu" disabled data-tip="Select workflows first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+          <div id="wf-tools"></div><span id="wf-rows"></span><span class="grow"></span>
+          <button type="button" class="small primary" id="wf-new" data-can="seats.workflows ad.workflows"><svg><use href="#i-plus"/></svg>New workflow</button></div>
+        <div class="table adt drows" id="wf-table" data-skel="rows:4"></div>
       </div>
-      <div class="wf-pane" id="wf-people" hidden>
-      <div class="dbar"><button type="button" class="small primary" id="pf-new"><svg><use href="#i-plus"/></svg>New workflow</button>
-        <button type="button" class="small" id="pf-acts" disabled>Actions<span class="cnt" hidden></span><svg><use href="#i-chevron-down"/></svg></button><span class="grow"></span><span class="bar-note" id="pf-count"></span></div>
-      <div class="table adt drows" id="pf-list"></div>
-      <p class="hint problem" id="pf-problem" hidden></p>
-      </div>
+      <p class="hint problem" id="wf-problem" hidden></p>
     </div>
   </section>
 

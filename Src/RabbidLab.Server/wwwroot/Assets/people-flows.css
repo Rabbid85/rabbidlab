@@ -50,7 +50,6 @@ button.pf-tok { cursor: pointer; font-size: 11.5px; }
 .pf-results li.failed > svg { color: var(--red); }
 .pf-results li span { display: grid; gap: 1px; }
 .pf-results li small { color: var(--muted); }
-#pf-acts .cnt { margin-left: 6px; }
 @media (max-width: 720px) {
   .pf-v, .pf-v.wide { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .pf-field { grid-template-columns: minmax(0, 1fr) 110px; }

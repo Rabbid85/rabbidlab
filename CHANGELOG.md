@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.586 (2026-12-27)
+
+- Workflows is one list, with no Computers and People tabs. A Category column says which each one is, and you can filter and group by it.
+- Tick workflows to enable, disable or delete them together, whichever kind they are. There is no new client in this version.
+
 ## 1.1.585 (2026-12-27)
 
 - The Queue has the date and time in one column. Retry and Mark as resolved are words right after the error instead of buttons at the right edge. There is no new client in this version.
