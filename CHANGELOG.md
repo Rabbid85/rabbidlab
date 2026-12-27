@@ -2,6 +2,10 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.594 (2026-12-27)
+
+- Bots has a robot as its icon in the menu and in Search, in place of the message icon. There is no new client in this version.
+
 ## 1.1.593 (2026-12-27)
 
 - You can write the honeypot message yourself, with your own title and text, and see it as you type. It stays when the channel gets a new name. Switch wording asks before it writes over yours.

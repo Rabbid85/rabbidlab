@@ -18,7 +18,7 @@
     { id: 'domain', label: 'Domain health', icon: 'shield', where: 'Directory', key: 'h', hash: '#ad/domain', can: 'ad.view ad.connect' },
     { id: 'sync', label: 'Sync', icon: 'refresh', where: 'Directory', key: 'y', hash: '#sync', can: 'ad.view' },
     { id: 'apps', label: 'Connected apps', icon: 'plug', where: 'Apps', key: '', hash: '#apps', can: 'apps.view' },
-    { id: 'bots', label: 'Bots', icon: 'message', where: 'Apps', key: '', hash: '#bots', can: 'bots.view' },
+    { id: 'bots', label: 'Bots', icon: 'bot', where: 'Apps', key: '', hash: '#bots', can: 'bots.view' },
     { id: 'alerts', label: 'Alerts', icon: 'bell', where: 'Alerts', key: 'a', hash: '#alerts', can: 'sensors.alerts' },
     { id: 'queue', label: 'Queue', icon: 'list', where: 'Automation', key: 'q', hash: '#queue', can: 'ad.view jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows' },
     { id: 'jobs', label: 'Jobs', icon: 'history', where: 'Automation', key: 'j', hash: '#jobs', can: 'jobs.view jobs.manage' },
