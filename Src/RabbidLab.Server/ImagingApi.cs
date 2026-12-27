@@ -69,7 +69,7 @@ public static class ImagingApi
             return Results.Ok(new { id = setup.Id });
         });
 
-        app.MapPost("/api/imaging/setups/{id}/delete", (string id, HttpContext context, Imaging imaging, Jobs jobs, Installs installs, JobHistory history, Confirmations confirm, ActivityLog log) =>
+        app.MapPost("/api/imaging/setups/{id}/delete", (string id, HttpContext context, Imaging imaging, Jobs jobs, Installs installs, Confirmations confirm, ActivityLog log) =>
         {
             if ((Access.RefuseUnless(context, Permissions.JobsManage) ?? confirm.Refuse(context)) is { } refused)
             {
@@ -87,7 +87,6 @@ public static class ImagingApi
             {
                 return Results.NotFound(new { error = "That setup no longer exists." });
             }
-            history.Forget(Imaging.RunPrefix + id);
             log.Record(context, "clients", "setup.delete", $"Deleted the setup {gone.Name}");
             return Results.Ok();
         });
@@ -107,7 +106,7 @@ public static class ImagingApi
             return Results.Ok();
         });
 
-        // Runs a setup on computers, now, as a job run: under Run history, with the steps after a restart waiting for it.
+        // Runs a setup on computers, now, as a job run: in the Queue, with the steps after a restart waiting for it.
         app.MapPost("/api/imaging/setups/{id}/run", (string id, SetupRunForm form, HttpContext context, SetupStore store, Clients clients, JobRunner runner, Confirmations confirm) =>
         {
             if ((Access.RefuseUnless(context, Permissions.JobsManage) ?? confirm.Refuse(context)) is { } refused)

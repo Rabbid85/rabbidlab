@@ -511,6 +511,22 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, DeviceScrip
         }
     }
 
+    /// <summary>When a scheduled workflow runs next, in UTC; null for one that is off, a draft or started by something else.</summary>
+    public DateTime? NextUtc(Workflow w)
+    {
+        if (!w.On || w.Unpublished || w.When != Schedule || !TimeOnly.TryParseExact(w.Time, "HH:mm", out var at))
+        {
+            return null;
+        }
+        var now = clock.GetLocalNow().DateTime;
+        var next = Enumerable.Range(0, 8).Select(d => now.Date.AddDays(d) + at.ToTimeSpan()).FirstOrDefault(t => t > now && w.Days.Contains((int) t.DayOfWeek));
+        if (next == default)
+        {
+            return null;
+        }
+        return TimeZoneInfo.ConvertTimeToUtc(clock.LocalTimeZone.IsInvalidTime(next) ? next.AddHours(1) : next, clock.LocalTimeZone);
+    }
+
     /// <summary>The approved computers it is for now, of the ones someone works on.</summary>
     public IReadOnlyList<Client> For(Workflow w, Func<Client, bool>? mine = null) => [.. clients.All().Where(c => c.Approved is not null && Fits(w, c) && (mine?.Invoke(c) ?? true))];
 

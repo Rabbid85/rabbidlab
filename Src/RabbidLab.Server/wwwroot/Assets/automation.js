@@ -1,5 +1,5 @@
 // Automation's pages that show lists devices.js keeps (D.home): Scripts, and Workflows with its two tabs, For computers (devices.js) and For people (people-flows.js).
-// Jobs and its Run history tab are jobs.js's. Each page redraws when devices.js or people-flows.js says a list changed (rabbidlab:devlist).
+// Jobs is jobs.js's and the Queue queue.js's. Each page redraws when devices.js or people-flows.js says a list changed (rabbidlab:devlist).
 (() => {
   const R = window.RabbidLab;
   const { $, has, count } = R;

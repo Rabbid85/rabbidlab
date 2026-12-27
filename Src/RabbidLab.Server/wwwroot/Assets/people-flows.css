@@ -57,3 +57,9 @@ button.pf-tok { cursor: pointer; font-size: 11.5px; }
 }
 .pf-body button.small { display: inline-flex; align-items: center; gap: 6px; }
 .pf-body button.small svg { width: 14px; height: 14px; }
+
+/* Run workflow: now, or on a date (people-flows.js). */
+.pf-when { display: grid; grid-template-columns: 140px auto minmax(0, 1fr); align-items: center; gap: 12px; margin: 0 0 10px; font-size: 13px; }
+.pf-when > span { color: var(--muted); }
+.pf-when input { min-height: 34px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--title); font: inherit; color-scheme: dark; }
+.pf-when input[hidden] { display: none; }

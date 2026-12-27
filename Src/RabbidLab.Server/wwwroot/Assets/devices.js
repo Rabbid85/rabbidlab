@@ -1,5 +1,5 @@
 // Devices: doing things on computers. Ticks and the Actions menu, WMI query, the script and workflow dialogs, and Confirm it's you. Plugs into console.js through RabbidLab.devices.
-// The script library, Run history and workflows for computers are drawn on their pages under Automation (automation.js, jobs.js) from D.home, and those pages redraw on rabbidlab:devlist.
+// The script library and workflows for computers are drawn on their pages under Automation (automation.js, jobs.js) from D.home, and those pages redraw on rabbidlab:devlist.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -77,25 +77,12 @@
 
   // --- Lists under Tools ---
   let scripts = null; // /api/devices/scripts
-  let jobs = null; // /api/devices/jobs
   let flows = null; // /api/devices/workflows
   const scriptOf = (id) => (scripts || []).find((s) => s.id === id);
   const jobTitle = (j) => (j.kind === 'job' ? `Job: ${j.title}` : j.kind === 'workflow' ? `Workflow: ${j.title}` : j.kind === 'script' ? (j.title === 'A script typed in' ? 'Run an ad hoc script' : `Run script: ${j.title}`) : j.title);
   const JOB_ICON = { job: 'history', script: 'code', restart: 'restart', updates: 'updates', workflow: 'org', printer: 'printer', check: 'refresh', lock: 'lock', signout: 'logout', shutdown: 'power', message: 'message', client: 'download', gpupdate: 'policy', install: 'box' };
   const STATE = { waiting: ['waiting', 'Pending'], running: ['run', 'Running'], done: ['online', 'Completed'], failed: ['bad', 'Failed'], refused: ['bad', 'Rejected'],
     noanswer: ['bad', 'No response'], cancelled: ['offline', 'Cancelled'], expired: ['offline', 'Expired'] };
-  // How a job went across its computers, in a word or two.
-  const result = (j) => {
-    const of = (k) => j.states[k] || 0;
-    const n = j.computers;
-    const bad = of('failed') + of('refused') + of('noanswer');
-    const open = of('waiting') + of('running');
-    if (open) return [of('running') ? 'run' : 'waiting', open === n ? (of('running') ? 'Running' : 'Pending') : `${n - open} of ${n} completed`];
-    if (bad) return ['bad', n === 1 ? STATE[Object.keys(j.states)[0]][1] : `Failed on ${bad} of ${n}`];
-    if (of('done') === n) return ['online', 'Completed'];
-    return of('done') ? ['waiting', `Completed on ${of('done')} of ${n}`] : ['offline', of('expired') ? 'Expired' : 'Cancelled'];
-  };
-  const open = (j) => (j.states.waiting || 0) + (j.states.running || 0) > 0;
   const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const clock = (time) => {
     const [h, m] = (time || '00:00').split(':').map(Number);
@@ -149,20 +136,6 @@
     empty: () => D.home.scripts.empty(), loading: () => !scripts,
     redraw: () => changed('scripts'),
   }));
-  let jobsG = null;
-  const jobsGrid = () => (jobsG ||= R.grid({
-    el: $('dv-jobs'), key: 'jobs', sort: { key: 'at', dir: -1 },
-    cols: [
-      { key: 'title', label: 'Job', w: 270, fixed: true, get: (j) => jobTitle(j), cell: (j) => `<b>${esc(jobTitle(j))}</b>` },
-      { key: 'at', label: 'Started', w: 150, on: true, get: (j) => ms(j.at), text: (j) => j.at, cell: (j) => `<span class="muted">${esc(when(j.at))}</span>` },
-      { key: 'by', label: 'By', w: 110, on: true, get: (j) => j.by },
-      { key: 'on', label: 'Computers', w: 180, on: true, get: (j) => (j.computers <= 3 ? j.names.join(', ') : many(j.computers)), cell: (j) => `<span class="ell">${esc(j.computers <= 3 ? j.names.join(', ') : many(j.computers))}</span>` },
-      { key: 'result', label: 'Result', w: 140, on: true, get: (j) => result(j)[1], cell: (j) => pill(result(j)) },
-    ],
-    row: (j) => ` data-row="job:${esc(j.id)}"`,
-    empty: () => D.home.history.empty(), loading: () => !jobs,
-    redraw: () => changed('history'),
-  }));
   let flowsG = null;
   const flowsGrid = () => (flowsG ||= R.grid({
     el: $('dv-workflows'), key: 'workflows',
@@ -179,7 +152,7 @@
     empty: () => D.home.flows.empty(), loading: () => !flows,
     redraw: () => changed('flows'),
   }));
-  // The lists that live under Automation: Scripts, Jobs › Run history and Workflows › For computers. Their pages read them here and redraw when one changes.
+  // The lists that live under Automation: Scripts and Workflows › For computers. Their pages read them here and redraw when one changes.
   const changed = (key) => document.dispatchEvent(new CustomEvent('rabbidlab:devlist', { detail: key }));
   D.home = {
     scripts: { grid: scriptsGrid, rows: () => scripts || [], shown: scriptRows, adds: () => (access?.categories || []).some((c) => c.mine >= 3), can: () => canScripts() || has('seats.workflows'), noun: 'scripts',
@@ -187,16 +160,12 @@
       load: loadScripts,
       empty: () => (!scripts ? 'Could not load the list.' : (access?.categories || []).some((c) => c.mine >= 3) ? 'No scripts yet. Select New script to add one.' : 'No scripts yet.'),
       add: () => openScriptEdit(null) },
-    history: { grid: jobsGrid, rows: () => jobs || [], can: canJobs, noun: 'runs', running: () => (jobs || []).filter(open).length,
-      load: async () => { jobs = await get('/api/devices/jobs'); },
-      empty: () => (jobs ? 'Nothing has run on a computer yet.' : 'Could not load the list.') },
     flows: { grid: flowsGrid, rows: () => flows || [], can: () => has('seats.workflows'), noun: 'workflows',
       // A workflow's steps are shown by their script's name, or their app's.
       load: async () => { [flows] = await Promise.all([get('/api/devices/workflows'), loadScripts(), D.loadApps?.()?.catch(() => {})]); },
       empty: () => (flows ? 'No workflows for computers yet. Select New workflow to make one.' : 'Could not load the list.'),
       add: () => openFlowEdit(null) },
   };
-  const historyShown = () => R.where()[0] === 'jobs' && R.where()[2]?.[0] === 'history';
 
   // --- WMI query ---
   // Anything in WMI, read on each selected computer as SYSTEM by its client (the client's Wmi.cs). The result is a list like the others: Columns, Export and Filter work on it, and a row opens in the panel.
@@ -592,7 +561,7 @@
   let run = null; // { kind, on, lang } while the window is open
   // Text per kind in the run dialog: title, button, description, the toast once sent, and whether it is for now only (an offline computer gets it within 15 minutes, not a day).
   const KINDS = {
-    script: { title: () => 'Run script', go: 'Run', sent: 'Script sent.', note: 'Runs as SYSTEM. The script, its output and who ran it are recorded under Run history.' },
+    script: { title: () => 'Run script', go: 'Run', sent: 'Script sent.', note: 'Runs as SYSTEM. The script, its output and who ran it are recorded in the Queue.' },
     updates: { title: () => 'Install Windows updates', go: 'Install', sent: 'Update installation started.', note: 'All missing updates are downloaded and installed. Computers are not restarted. Computers that need a restart are listed under Needs restart.' },
     check: { title: () => 'Check for updates', go: 'Check', sent: 'Update check started.', note: 'Each computer scans Windows Update for missing updates. Results appear under Windows updates within a few minutes.' },
     restart: { title: (n) => `Restart ${many(n)}?`, go: 'Restart', sent: 'Restart requested.', timer: 'restart' },
@@ -816,9 +785,8 @@
     try {
       const made = await confirmed(() => send('/api/devices/run', body));
       $('run-dialog').close();
-      toast(kindOf(run.kind).sent, `On ${names(run.on)}. View progress under Run history.`);
+      toast(kindOf(run.kind).sent, `On ${names(run.on)}.`, { action: { label: 'Queue', run: () => R.queue.open(`device:${made.id}`) } });
       await openJob(made.id);
-      if (historyShown()) { await D.home.history.load(); changed('history'); }
     } catch (e) {
       if (!e.cancelled) say('run-problem', e.message);
     }
@@ -870,10 +838,10 @@
     [job, jobSeen] = [got, text];
     return true;
   };
-  // While something is waiting or running, the open job (and the Jobs list if shown) is re-read every 3 seconds. Stops when nothing is pending, when the page is hidden, and after 10 minutes.
+  // While something is waiting or running, the open job is read again every 3 seconds. Stops when nothing is pending, when the page is hidden, and after 10 minutes.
   let watching = null;
   let watched = 0;
-  const busyNow = () => (jobOpen() && job.targets.some((t) => t.state === 'waiting' || t.state === 'running')) || (historyShown() && (jobs || []).some(open));
+  const busyNow = () => jobOpen() && job.targets.some((t) => t.state === 'waiting' || t.state === 'running');
   const watch = () => {
     if (watching || !busyNow()) return;
     watched = 0;
@@ -889,10 +857,6 @@
           drawJob();
           loadOutputs();
         }
-        if (historyShown()) {
-          jobs = await get('/api/devices/jobs');
-          changed('history');
-        }
       } catch {
         // Read again in three seconds.
       }
@@ -902,8 +866,7 @@
   const openJob = async (id) => {
     const here = () => panel.shows('devices', `job:${id}`);
     if (!here()) {
-      const j = (jobs || []).find((x) => x.id === id);
-      panel.body.innerHTML = head(JOB_ICON[j?.kind] || 'code', j ? jobTitle(j) : 'Job', j ? esc(`${when(j.at)} · by ${j.by}`) : '') + '<div data-job-skel></div>';
+      panel.body.innerHTML = head('code', 'Job', '') + '<div data-job-skel></div>';
       R.skeleton(panel.body.querySelector('[data-job-skel]'), 'rows', 4);
       panel.open('devices', `job:${id}`);
       mark();
@@ -1109,7 +1072,7 @@
       + `<div class="dw-bar">${R.editButton('data-fl-edit')}${qa('data-fl-toggle', 'power', w.on ? 'Disable' : 'Enable')}${w.unpublished ? '' : qa('data-fl-run', 'right', 'Run now')}${qa('data-fl-del', 'trash', 'Delete')}</div>`
       + draft
       + section(w.draft ? 'Published steps' : 'Steps', lines(w))
-      + section('Last run', w.lastRun ? facts([['When', when(w.lastRun)]]) + (w.lastJob ? `<div class="seat-acts"><button type="button" class="small" data-job-open="${esc(w.lastJob)}">${svg('history')}Open job</button></div>` : w.lastJobRun ? '<p class="dw-how"><a href="#jobs/history">See it under Run history</a></p>' : '') : none('Not run yet.'))
+      + section('Last run', w.lastRun ? facts([['When', when(w.lastRun)]]) + (w.lastJob ? `<div class="seat-acts"><button type="button" class="small" data-job-open="${esc(w.lastJob)}">${svg('history')}Open job</button></div>` : w.lastJobRun ? `<div class="seat-acts"><button type="button" class="small" data-fl-run-open="${esc(w.lastJobRun)}">${svg('list')}Open in Queue</button></div>` : '') : none('Not run yet.'))
       + section('Modified', facts([['When', when(w.changed)], w.by && ['By', w.by]]));
     panel.open('devices', `flow:${w.id}`);
     mark();
@@ -1254,7 +1217,7 @@
   const runFlow = (w, erased = 0) => sure(`Run ${w.name} now?`, `Runs on all approved computers in scope. ${w.reimages ? `${erased ? `${erased} computers are` : 'They are'} reimaged, and their disks erased. ` : ''}Offline computers run it when back online, within a day.`, 'Run now', async () => {
     try {
       const made = await confirmed(() => send(`/api/devices/workflows/${w.id}/run`, { count: erased || null }));
-      toast('Workflow started.', `On ${many(made.computers)}. View progress under Run history.`);
+      toast('Workflow started.', `On ${many(made.computers)}.`, { action: { label: 'Queue', run: () => { location.hash = '#queue'; } } });
       await readFlows();
       const now = flows.find((x) => x.id === w.id);
       if (now?.lastJob) openJob(now.lastJob);
@@ -1266,7 +1229,7 @@
   }, { type: erased ? String(erased) : '' });
 
   // --- Clicks: the three lists, New, and the side panel -------------------------------------------------------
-  const mark = () => document.querySelectorAll('#page-seats [data-row], #dv-scripts [data-row], #dv-jobs [data-row], #dv-workflows [data-row]').forEach((el) => el.classList.toggle('dw-on', panel.shows('devices', el.dataset.row)));
+  const mark = () => document.querySelectorAll('#page-seats [data-row], #dv-scripts [data-row], #dv-workflows [data-row]').forEach((el) => el.classList.toggle('dw-on', panel.shows('devices', el.dataset.row)));
   panel.el.addEventListener('close', mark);
   const openRow = (key) => {
     if (panel.shows('devices', key)) {
@@ -1274,12 +1237,11 @@
       return;
     }
     const [kind, id] = key.split(':');
-    if (kind === 'job') openJob(id);
-    else if (kind === 'script' && scriptOf(id)) openScript(scriptOf(id));
+    if (kind === 'script' && scriptOf(id)) openScript(scriptOf(id));
     else if (kind === 'flow' && (flows || []).some((w) => w.id === id)) openFlow(flows.find((w) => w.id === id));
     else if (kind === 'wmi') openWmiRow(Number(id));
   };
-  for (const id of ['dv-scripts', 'dv-jobs', 'dv-workflows', 'dv-wmi']) {
+  for (const id of ['dv-scripts', 'dv-workflows', 'dv-wmi']) {
     $(id).addEventListener('click', (e) => {
       if (e.target.closest('.tk')) return;
       const row = e.target.closest('[data-row]');
@@ -1308,6 +1270,11 @@
       if (c) openActs(actsButton, [c], true);
       return;
     }
+    const inQueue = on('data-fl-run-open');
+    if (inQueue) {
+      R.queue.open(`run:${inQueue.dataset.flRunOpen}`);
+      return;
+    }
     const jobLink = on('data-job-open');
     if (jobLink) {
       openJob(jobLink.dataset.jobOpen);
@@ -1321,7 +1288,6 @@
       } else if (on('data-job-cancel') && job) {
         await send(`/api/devices/jobs/${job.id}/cancel`);
         await openJob(job.id);
-        if (historyShown()) { await D.home.history.load(); changed('history'); }
       } else if (on('data-sc-run')) runScripts([shown.id]);
       else if (on('data-sc-cats')) {
         // Its categories: a list you tick. The last one left can't be taken away, and only where their roles edit scripts can one be put in or taken out.
@@ -1386,7 +1352,7 @@
         runFlow(shown);
       } else if (on('data-fl-del')) {
         const w = shown;
-        sure(`Delete ${w.name}?`, 'The workflow no longer runs. What it ran stays under Run history.', 'Delete', async () => {
+        sure(`Delete ${w.name}?`, 'The workflow no longer runs. What it ran stays in the Queue.', 'Delete', async () => {
           try {
             await send(`/api/devices/workflows/${w.id}/delete`);
             panel.close();
@@ -1482,5 +1448,17 @@
   D.whenText = whenText; // a workflow's trigger in words, for the device policies that tick it (policies.js)
   D.drawPicked = drawPicked;
   D.openJob = (id) => openJob(id);
+  D.jobIcon = (kind) => JOB_ICON[kind];
+  // From the Queue: a workflow on its own page, open in the panel.
+  D.openWorkflow = async (id) => {
+    location.hash = '#workflows/computers';
+    try {
+      await readFlows();
+      const w = flows.find((x) => x.id === id);
+      if (w) openFlow(w);
+    } catch (e) {
+      oops(e);
+    }
+  };
   D.run = (kind, on) => openRun(kind, on);
 })();

@@ -728,7 +728,7 @@ public static class DevicesApi
             return Results.Ok();
         });
 
-        app.MapPost("/api/devices/workflows/{id}/delete", (string id, HttpContext context, Workflows workflows, DevicePolicies policies, JobHistory history, ActivityLog log) =>
+        app.MapPost("/api/devices/workflows/{id}/delete", (string id, HttpContext context, Workflows workflows, DevicePolicies policies, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.Workflows) is { } refused)
             {
@@ -739,7 +739,6 @@ public static class DevicesApi
                 return Results.NotFound(new { error = "That workflow no longer exists." });
             }
             policies.ForgetWorkflow(id);
-            history.Forget(Workflows.RunPrefix + id);
             log.Record(context, "clients", "workflow.delete", $"Deleted the workflow {gone.Name}");
             return Results.Ok();
         });

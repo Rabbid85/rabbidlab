@@ -89,7 +89,7 @@
     else if (r) {
       const name = r.dataset.prRemove;
       sure(`Remove ${name}?`, `The printer is removed from ${c.computer} for all users.`, 'Remove', () => runPrinter([c], { action: 'remove', name })
-        .then(() => toast('Printer removal requested.', `${name} on ${c.computer}. View progress under Run history.`)).catch(oops));
+        .then(() => toast('Printer removal requested.', `${name} on ${c.computer}.`)).catch(oops));
     }
   });
 
@@ -153,7 +153,7 @@
     try {
       await runPrinter(adding.on, printer, adding.on.length > BRAKE ? Number(v('pr-count')) || 0 : 0);
       $('pr-dialog').close();
-      toast('Printer installation requested.', `${way === 'share' ? printer.share : printer.name} on ${names(adding.on)}. View progress under Run history.`);
+      toast('Printer installation requested.', `${way === 'share' ? printer.share : printer.name} on ${names(adding.on)}.`);
     } catch (e) {
       if (!e.cancelled) say('pr-problem', e.message);
     }
@@ -417,7 +417,7 @@
     panel.body.querySelector('[data-prl-remove]')?.addEventListener('click', () => sure(`Remove ${p.name} from ${many(pcs.length)}?`, `${names(pcs)}. The printer is removed for all users on each computer.`, 'Remove', async () => {
       try {
         for (const [name, on] of named) await runPrinter(on, { action: 'remove', name }, on.length > BRAKE ? on.length : 0);
-        toast('Printer removal requested.', `${p.name} on ${names(pcs)}. View progress under Run history.`);
+        toast('Printer removal requested.', `${p.name} on ${names(pcs)}.`);
       } catch (e) {
         oops(e);
       }

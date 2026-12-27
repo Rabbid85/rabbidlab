@@ -42,6 +42,9 @@ public sealed class FlowRun
     public bool Created { get; set; }
     public List<FlowStepResult> Steps { get; set; } = [];
     public List<string> Changes { get; set; } = [];
+
+    /// <summary>Who marked it as resolved, when it failed.</summary>
+    public string? Resolved { get; set; }
 }
 
 /// <summary>A people workflow: its run-time fields and its steps, run by hand on a person (or making one).</summary>
@@ -232,12 +235,28 @@ public sealed partial class PeopleWorkflows(DataFolder folder, TimeProvider cloc
         }
     }
 
+    /// <summary>Marks a failed run as resolved, one of a workflow's or a scheduled one. False when there is none.</summary>
+    public bool Resolve(string run, string by)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            List<FlowRun> found = [.. f.Flows.SelectMany(x => x.Runs).Concat(f.Planned.Where(p => p.State == "failed").Select(p => p.Run).OfType<FlowRun>()).Where(r => r.Id == run && r.State == "failed")];
+            found.ForEach(r => r.Resolved = by);
+            if (found.Count > 0)
+            {
+                file.Save(f);
+            }
+            return found.Count > 0;
+        }
+    }
+
     // --- Scheduled runs ---
 
     /// <summary>The most runs that can wait at once.</summary>
     public const int MostPlanned = 200;
 
-    /// <summary>How long a run that finished or was cancelled stays on the Lifecycle page.</summary>
+    /// <summary>How long a run that finished or was cancelled stays in the Queue.</summary>
     public static readonly TimeSpan KeepPlanned = TimeSpan.FromDays(30);
 
     private static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.SerializeToUtf8Bytes(value, Json), Json)!;
@@ -654,7 +673,7 @@ public static class PeopleWorkflowsApi
             return Results.Ok(new { });
         });
 
-        // Run a workflow: check each step's permission, Confirm it's you if a step needs it, then run the steps in order. With a future time it is scheduled instead (shown on the Lifecycle page).
+        // Run a workflow: check each step's permission, Confirm it's you if a step needs it, then run the steps in order. With a future time it is scheduled instead (shown in the Queue).
         app.MapPost("/api/ad/workflows/{id}/run", async (string id, FlowRunForm form, HttpContext context, PeopleWorkflows flows, FlowRunner runner, IDirectoryTools tools,
             ActivityLog log, TimeProvider clock) =>
         {

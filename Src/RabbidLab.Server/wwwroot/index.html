@@ -32,8 +32,8 @@
 <link rel="stylesheet" href="Assets/dc-settings.css">
 <link rel="stylesheet" href="Assets/printq.css">
 <link rel="stylesheet" href="Assets/people-flows.css">
-<link rel="stylesheet" href="Assets/lifecycle.css">
 <link rel="stylesheet" href="Assets/jobs.css">
+<link rel="stylesheet" href="Assets/queue.css">
 <link rel="stylesheet" href="Assets/scriptopts.css">
 <link rel="stylesheet" href="Assets/package.css">
 <link rel="stylesheet" href="Assets/findadd.css">
@@ -88,9 +88,9 @@
 <script src="Assets/dc-settings.js" defer></script>
 <script src="Assets/users.js" defer></script>
 <script src="Assets/people-flows.js" defer></script>
-<script src="Assets/lifecycle.js" defer></script>
 <script src="Assets/scriptopts.js" defer></script>
 <script src="Assets/jobs.js" defer></script>
+<script src="Assets/queue.js" defer></script>
 <script src="Assets/automation.js" defer></script>
 <script src="Assets/apps.js" defer></script>
 <script src="Assets/bots.js" defer></script>
@@ -349,10 +349,10 @@
   <p class="rail-label" data-can="sensors.alerts">Alerts</p>
   <a href="#alerts" data-page="alerts" id="rail-alerts" title="Alerts" data-can="sensors.alerts"><svg><use href="#i-bell"/></svg><span>Alerts</span><small id="rail-alerts-n"></small></a>
   <p class="rail-label" data-can="ad.view jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows">Automation</p>
-  <a href="#jobs" data-page="jobs" title="Jobs" data-can="jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows"><svg><use href="#i-history"/></svg><span>Jobs</span><small id="rail-jobs"></small></a>
+  <a href="#queue" data-page="queue" title="Queue" data-can="ad.view jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows"><svg><use href="#i-list"/></svg><span>Queue</span><small id="rail-queue"></small></a>
+  <a href="#jobs" data-page="jobs" title="Jobs" data-can="jobs.view jobs.manage"><svg><use href="#i-history"/></svg><span>Jobs</span><small id="rail-jobs"></small></a>
   <a href="#workflows" data-page="workflows" title="Workflows" data-can="ad.view seats.workflows"><svg><use href="#i-org"/></svg><span>Workflows</span><small id="rail-workflows"></small></a>
   <a href="#scripts" data-page="scripts" title="Scripts" data-can="seats.scripts.run seats.scripts.edit seats.workflows"><svg><use href="#i-code"/></svg><span>Scripts</span><small id="rail-scripts"></small></a>
-  <a href="#lifecycle" data-page="lifecycle" title="Lifecycle" data-can="ad.view"><svg><use href="#i-calendar"/></svg><span>Lifecycle</span><small id="rail-lifecycle"></small></a>
   <p class="rail-label">Help</p>
   <a href="#wiki" data-page="wiki" title="Wiki"><svg><use href="#i-book"/></svg><span>Wiki</span></a>
   <a href="#settings" data-page="settings" class="rail-settings" id="rail-settings" title="Settings"><svg><use href="#i-gear"/></svg><span>Settings</span><i class="rail-dot" id="rail-dot" data-can="updates.install" hidden></i></a>
@@ -1528,25 +1528,30 @@
     </div>
   </section>
 
-  <!-- Lifecycle: what is scheduled. Workflow runs saved for a date, offboardings with their stages, and accounts about to expire (lifecycle.js). -->
-  <section class="page home lc-page" id="page-lifecycle" data-page="lifecycle" data-title="Lifecycle" hidden>
-    <header class="hero" id="lc-hero">
-      <h1 class="hero-title">Lifecycle</h1>
-      <p class="hero-lead"><b id="lc-state"></b> <span>New users set up for their start date, offboardings and their stages, and accounts about to expire.</span></p>
+  <!-- Queue: every job for computers and people, by status: running, waiting, failed, scheduled and finished (queue.js, Queue.cs). -->
+  <section class="page home queue-page" id="page-queue" data-page="queue" data-title="Queue" hidden>
+    <header class="hero" id="qu-hero">
+      <h1 class="hero-title">Queue</h1>
+      <p class="hero-lead"><b id="qu-state"></b> <span>Every job for computers and people: what is running, what runs next and what has finished.</span></p>
       <div class="hero-row">
       <div class="hero-stats">
-        <div><b id="lc-n-new"><i class="sk sk-num"></i></b><span>New users</span></div>
-        <div><b id="lc-n-off"><i class="sk sk-num"></i></b><span>Offboarding</span></div>
-        <div><b id="lc-n-exp"><i class="sk sk-num"></i></b><span>Accounts expiring</span></div>
-        <div><b id="lc-n-tasks"><i class="sk sk-num"></i></b><span>Tasks scheduled</span></div>
+        <div><b id="qu-n-running"><i class="sk sk-num"></i></b><span>Running</span></div>
+        <div><b id="qu-n-queued"><i class="sk sk-num"></i></b><span>Queued</span></div>
+        <div><b id="qu-n-scheduled"><i class="sk sk-num"></i></b><span>Scheduled</span></div>
+        <div><b id="qu-n-failed"><i class="sk sk-num"></i></b><span>Failed today</span></div>
       </div>
       </div>
     </header>
-    <div class="pf-page-body">
-      <div class="dbar"><button type="button" class="small primary" id="lc-new"><svg><use href="#i-user-plus"/></svg>New user</button>
-        <button type="button" class="small" id="lc-off" data-can="ad.enable"><svg><use href="#i-user-off"/></svg>Offboard…</button><span class="grow"></span><span class="bar-note" id="lc-count"></span></div>
-      <div class="lc-list" id="lc-list"></div>
-      <p class="hint problem" id="lc-problem" hidden></p>
+    <div class="jb-body">
+      <div id="qu-fbar"></div>
+      <div class="gcard jb-card">
+        <div class="gbar">
+          <button type="button" class="small" id="qu-act" aria-haspopup="menu" disabled data-tip="Select entries first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+          <div id="qu-tools"></div><span id="qu-rows"></span>
+        </div>
+        <div class="table adt drows" id="qu-table" data-skel="rows:8"></div>
+      </div>
+      <p class="hint problem" id="qu-problem" hidden></p>
     </div>
   </section>
 
@@ -1566,20 +1571,14 @@
         </div>
       </header>
       <div class="jb-body">
-        <div class="dbar"><div class="tabs2" id="jb-tabs" role="tablist"><a role="tab" data-jb-tab="scheduled" data-can="jobs.view jobs.manage"><svg><use href="#i-calendar"/></svg>Scheduled <small id="jb-t-scheduled"></small></a><a role="tab" data-jb-tab="history" data-can="seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows"><svg><use href="#i-history"/></svg>Run history <small id="jb-t-history"></small></a></div></div>
         <div id="jb-fbar"></div>
-        <div class="gcard jb-card" id="jb-scheduled">
+        <div class="gcard jb-card">
           <div class="gbar">
             <button type="button" class="small" id="jb-act" aria-haspopup="menu" disabled data-tip="Select jobs first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
             <div id="jb-tools"></div><span id="jb-rows"></span><span class="grow"></span>
             <button type="button" class="small primary" id="jb-new" hidden><svg><use href="#i-plus"/></svg>New job</button>
           </div>
           <div class="table adt drows" id="jb-table" data-skel="rows:6"></div>
-        </div>
-        <!-- Run history: everything run on computers, by hand, by a workflow or by a job (devices.js draws it). -->
-        <div class="gcard jb-card" id="jb-history" hidden>
-          <div class="gbar"><div id="jb-htools"></div><span id="jb-hrows"></span></div>
-          <div class="table adt drows" id="dv-jobs" data-skel="rows:6"></div>
         </div>
         <p class="hint problem" id="jb-problem" hidden></p>
       </div>
@@ -2202,13 +2201,6 @@
   <div class="ap-body" id="ap-review-body"></div>
   <p class="hint problem" id="ap-review-problem" hidden></p>
   <div class="dialog-foot"><span class="bar-note" id="ap-review-sum"></span><button type="button" id="ap-review-cancel">Cancel</button><button type="button" class="primary" id="ap-review-go">Apply</button></div>
-</dialog>
-<!-- Lifecycle, Offboard…: who, before the Offboard window opens for them (lifecycle.js). -->
-<dialog class="dialog" id="lc-pick" aria-labelledby="lc-pick-title">
-  <h2 id="lc-pick-title">Offboard a user</h2>
-  <p class="dialog-lead">Select the user to offboard. The next window sets what happens and when.</p>
-  <label class="pf-v"><span>User</span><select id="lc-pick-user"></select></label>
-  <div class="dialog-foot"><button type="button" id="lc-pick-cancel">Cancel</button><button type="button" class="primary" id="lc-pick-go">Next</button></div>
 </dialog>
 
 <!-- A password Rabbid Lab made, shown this once. -->

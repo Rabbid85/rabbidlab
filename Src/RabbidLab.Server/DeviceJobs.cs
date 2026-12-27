@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -373,6 +374,12 @@ public sealed class DeviceJob
 
     public List<JobStep> Steps { get; set; } = [];
     public List<JobTarget> Targets { get; set; } = [];
+
+    /// <summary>Who marked it as resolved, when it failed.</summary>
+    public string? Resolved { get; set; }
+
+    /// <summary>Who ran it again, when it failed.</summary>
+    public string? Retried { get; set; }
 }
 
 /// <summary>What a client is handed: the job's id and its steps.</summary>
@@ -572,8 +579,45 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
         }
     }
 
+    /// <summary>What went wrong on one computer, in a line: what the step that failed wrote, or how it failed when it wrote nothing.</summary>
+    public string Wrong(string job, JobTarget target)
+    {
+        var bad = target.Steps.FindIndex(s => s.TimedOut || s.Exit != 0);
+        var said = bad < 0 ? "" : wrote.GetOrAdd($"{job}:{target.Client}", _ => LineOf(Output(job, target.Client)?.ElementAtOrDefault(bad)));
+        return said.Length > 0 ? said : target.Problem ?? "It failed.";
+    }
+
+    // What each computer wrote doesn't change once it has answered, so its file is read once.
+    private readonly ConcurrentDictionary<string, string> wrote = new();
+
+    /// <summary>The line of a script's output that says what went wrong: the last one, or the error itself when PowerShell adds where it happened below it.</summary>
+    public static string LineOf(string? output)
+    {
+        var lines = (output ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        var where = Array.FindIndex(lines, l => l.StartsWith("At ", StringComparison.Ordinal) && l.Contains(" char:", StringComparison.Ordinal));
+        return Cut(where > 0 ? lines[where - 1] : lines.LastOrDefault(), 300) ?? "";
+    }
+
     /// <summary>Takes a job back from the computers that haven't taken it yet: how many.</summary>
     public int Cancel(string id) => Close(t => true, j => j.Id == id, Cancelled, null);
+
+    /// <summary>Marks a job that failed as resolved.</summary>
+    public void Resolve(string id, string by) => Mark(id, job => job.Resolved = by);
+
+    /// <summary>Marks a job that failed as run again.</summary>
+    public void Retried(string id, string by) => Mark(id, job => job.Retried = by);
+
+    private void Mark(string id, Action<DeviceJob> how)
+    {
+        lock (gate)
+        {
+            if (Loaded().FirstOrDefault(j => j.Id == id) is { } job)
+            {
+                how(job);
+                Save(job);
+            }
+        }
+    }
 
     /// <summary>A computer was removed from Devices: nothing waits for it any more.</summary>
     public void Forget(string client) => Close(t => t.Client == client, j => true, Cancelled, "The computer was removed from Devices.", say: false);

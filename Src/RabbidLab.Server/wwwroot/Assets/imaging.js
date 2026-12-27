@@ -144,7 +144,7 @@
           + `<ol class="im-psteps">${(b?.steps || []).map((x) => `<li>${esc(x.title)}</li>`).join('')}</ol></div>`;
       }).join(''))
       + section('Last run', !run ? none('Not run yet.') : `<p class="dw-how">${esc(`${s.going ? 'Started' : s.last.state === 'failed' ? 'Failed' : 'Finished'} ${pastWords(run.started)}, by ${run.by}, on ${count(run.of, 'computer')}.`)}</p>`
-        + `${run.problem ? `<p class="dw-how">${esc(run.problem)}</p>` : ''}<p class="dw-how"><a href="#jobs/history">See it under Run history</a></p>`)
+        + `${run.problem ? `<p class="dw-how">${esc(run.problem)}</p>` : ''}<p class="dw-how"><a href="#queue">See it in the Queue</a></p>`)
       + `<p class="dw-how">${esc(`Saved by ${s.by || 'someone'} ${pastWords(s.changed)}. ${imageOf(s) ? 'A new or reimaged computer gets the image first, then the blocks.' : 'It has no image, so it only runs on computers that have Windows and the Rabbid Lab client.'}`)}</p>`;
     panel.open('setup', s.id);
     document.querySelectorAll('#im-table [data-im-row]').forEach((el) => el.classList.toggle('dw-on', panel.shows('setup', el.dataset.imRow)));
@@ -195,7 +195,7 @@
     $('im-run-count-label').textContent = `This affects ${n} computers. Type ${n} to confirm`;
     $('im-run-go').disabled = !n;
     const off = on.filter((c) => !c.online).length;
-    $('im-run-note').textContent = 'Each computer runs the steps in order, as Local System. After a restart, the steps that follow wait for the computer to start again. Progress is under Run history.'
+    $('im-run-note').textContent = 'Each computer runs the steps in order, as Local System. After a restart, the steps that follow wait for the computer to start again. Follow it in the Queue.'
       + (off ? ` ${count(off, 'computer is', 'computers are')} off and ${off === 1 ? 'runs' : 'run'} it when back online, within a day.` : '');
   };
   const openRun = async (s) => {
@@ -230,7 +230,7 @@
       const r = await R.devices.confirmed(() => send(`/api/imaging/setups/${encodeURIComponent(running.id)}/run`, body));
       $('im-run-dialog').close();
       if (r.problem) toast(`${running.name} did not run.`, r.problem, { tone: 'warn' });
-      else toast(`${running.name} started.`, `On ${R.names(on)}. Progress is under Run history.`);
+      else toast(`${running.name} started.`, `On ${R.names(on)}. `);
       await load().catch(() => {});
       draw();
       if (panel.shows('setup', running.id) && setupOf(running.id)) openSetup(setupOf(running.id));

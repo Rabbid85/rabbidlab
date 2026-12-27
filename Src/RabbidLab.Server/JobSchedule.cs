@@ -95,10 +95,21 @@ public static class JobSchedule
         return null;
     }
 
+    /// <summary>Like Next, past the due times someone chose to skip.</summary>
+    public static DateTime? NextSlot(Job job, DateTime after)
+    {
+        var next = Next(job, after);
+        while (next is { } at && job.Skips.Contains(Slot(at)))
+        {
+            next = Next(job, at);
+        }
+        return next;
+    }
+
     /// <summary>When a turned-on job runs next, in UTC; null when it doesn't.</summary>
     public static DateTime? NextUtc(Job job, TimeProvider clock)
     {
-        if (!job.On || Next(job, clock.GetLocalNow().DateTime) is not { } next)
+        if (!job.On || NextSlot(job, clock.GetLocalNow().DateTime) is not { } next)
         {
             return null;
         }

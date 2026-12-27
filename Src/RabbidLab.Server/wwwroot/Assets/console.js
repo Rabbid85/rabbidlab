@@ -1,5 +1,10 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.583', [
+    'A new page, Queue, lists every job for computers and people in one place: running, queued, failed, scheduled and finished, with how far each one is. It replaces Lifecycle and the Run history tab in Jobs.',
+    'A job that failed shows its error in the list, with Retry and Mark as resolved beside it. Retry only runs on the computers it failed on.',
+    'You can stop a running job, cancel a queued one, skip the next run of a schedule, or run a finished one again. There is no new client in this version.',
+  ]],
   ['1.1.582', [
     'Nothing in the console is glass any more. Windows, search, menus, the side panel, toasts, the opening screen and the sign-in card are one solid colour, dark blue in the Dark theme, with a thin edge in your accent colour.',
     'Nothing blurs the page behind it now. The connection lost and update screens cover the whole page instead of showing it through.',
@@ -1907,6 +1912,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.583': ['2026-12-27', 'feature', 'The Queue: every job in one list', 'queue.jpg'],
   '1.1.582': ['2026-12-27', 'update', 'Solid windows, no more glass', 'solid.jpg'],
   '1.1.581': ['2026-12-26', 'feature', 'Jobs on any mix of groups and computers', 'jobplaces.jpg'],
   '1.1.580': ['2026-12-26', 'update', 'Microsoft cloud before it is connected', 'cloudbanner.jpg'],
@@ -2655,7 +2661,7 @@ const RELEASE_INFO = {
   const allows = (list) => !!shown && list.split(/\s+/).some((p) => shown.has(p));
   const has = (p) => can.has(p);
   const PAGES = { overview: 'overview.view', links: 'links.view', sensors: 'sensors.view', seats: 'seats.view sessions.view', ad: 'ad.view ad.connect',
-    org: 'ad.view', attrs: 'ad.view', sync: 'ad.view', report: 'activity.view', alerts: 'sensors.alerts', network: 'network.view', workflows: 'ad.view seats.workflows', lifecycle: 'ad.view', jobs: 'jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows',
+    org: 'ad.view', attrs: 'ad.view', sync: 'ad.view', report: 'activity.view', alerts: 'sensors.alerts', network: 'network.view', workflows: 'ad.view seats.workflows', queue: 'ad.view jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows', jobs: 'jobs.view jobs.manage',
     scripts: 'seats.scripts.run seats.scripts.edit seats.workflows', apps: 'apps.view', bots: 'bots.view',
     entra: 'cloud.view cloud.connect', exchange: 'cloud.view cloud.connect', m365: 'cloud.view cloud.connect', azure: 'cloud.view cloud.connect' };
   // Settings' pages and what each needs; About is for everyone, Developer for Rabbid Lab Dev only.
@@ -2674,9 +2680,9 @@ const RELEASE_INFO = {
     if (h === 'people') return ['settings', 'people', rest];
     if (h === 'role') return ['settings', 'people', ['role', ...rest]];
     if (h === 'local') return ['seats', 'seats', ['admins']]; // Local accounts moved to Devices in 1.1.183
-    // Scripts, Run history and workflows for computers moved from Devices to Automation in 1.1.546.
+    // Scripts and workflows for computers moved from Devices to Automation in 1.1.546. Run history and Lifecycle became the Queue in 1.1.583.
     if (h === 'seats' && rest[0] === 'scripts') return ['scripts', 'scripts', []];
-    if (h === 'seats' && rest[0] === 'jobs') return ['jobs', 'jobs', ['history']];
+    if (h === 'lifecycle' || (h === 'seats' && rest[0] === 'jobs') || (h === 'jobs' && rest[0] === 'history')) return ['queue', 'queue', []];
     if (h === 'seats' && rest[0] === 'workflows') return ['workflows', 'workflows', ['computers']];
     return [h || home(), h, rest];
   };

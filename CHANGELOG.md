@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.583 (2026-12-27)
+
+- A new page, Queue, lists every job for computers and people in one place: running, queued, failed, scheduled and finished, with how far each one is. It replaces Lifecycle and the Run history tab in Jobs.
+- A job that failed shows its error in the list, with Retry and Mark as resolved beside it. Retry only runs on the computers it failed on.
+- You can stop a running job, cancel a queued one, skip the next run of a schedule, or run a finished one again. There is no new client in this version.
+
 ## 1.1.582 (2026-12-27)
 
 - Nothing in the console is glass any more. Windows, search, menus, the side panel, toasts, the opening screen and the sign-in card are one solid colour, dark blue in the Dark theme, with a thin edge in your accent colour.

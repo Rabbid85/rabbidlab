@@ -612,7 +612,7 @@
     wasScan = data.scan;
     soon();
     if (r) toast('Scan started.', `${count(r.size, 'address', 'addresses')} in ${r.name}.`);
-    else toast('Scan started.', 'Every scan job that is turned on runs, one after another. Their runs are in Jobs, Run history.');
+    else toast('Scan started.', 'Every scan job that is turned on runs, one after another. Follow them in the Queue.');
   };
   const again = async (list) => {
     const one = list.length === 1;

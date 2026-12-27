@@ -115,7 +115,7 @@
     <li><b>Packages</b> are winget packages, and MSI, EXE and PowerShell script packages on a file share. Select <b>New software</b> to add one. Each installs for all users as Local System.</li>
     <li><b>Software groups</b> are packages that install together, such as Help desk software. Select <b>New software group</b>, enter a name, then type a package's name or publisher in <b>Search packages to add</b> and pick it from the list. Up to 20 packages, and a package can be in more than one group.</li>
     <li>Packages install in the group's order, one at a time. Use the arrows on a line, or tick lines and use <b>Actions</b>, to change the order. If one fails, the packages after it do not install.</li>
-    <li>To install, select a package or a group and then <b>Install on computers</b>, or tick packages and use <b>Actions</b>. The <b>Install software</b> page is laid out like a new job: <b>General</b> (the name), <b>Software</b> (groups and packages in order; <b>Add software</b> finds more by name or publisher), <b>Computers</b>, <b>Schedule</b> (once now, or once at a set time) and <b>Settings</b>. A computer where a package is already found is skipped, and winget packages are updated. <b>Install</b> saves it as a job: one that runs now opens Run history, and one for later waits in Jobs. People whose roles cannot manage jobs install from a window instead.</li>
+    <li>To install, select a package or a group and then <b>Install on computers</b>, or tick packages and use <b>Actions</b>. The <b>Install software</b> page is laid out like a new job: <b>General</b> (the name), <b>Software</b> (groups and packages in order; <b>Add software</b> finds more by name or publisher), <b>Computers</b>, <b>Schedule</b> (once now, or once at a set time) and <b>Settings</b>. A computer where a package is already found is skipped, and winget packages are updated. <b>Install</b> saves it as a job: one that runs now opens in the Queue, and one for later waits in Jobs. People whose roles cannot manage jobs install from a window instead.</li>
     <li>Deleting a package removes it from its software groups. Deleting a group leaves its packages in Software, and nothing is uninstalled from any computer.</li>
   </ul>
 </article>
@@ -129,7 +129,7 @@
     <li><b>Run scripts:</b> tick scripts in the library and select <b>Run scripts</b>. The page has the scripts in the order they run, the computers, the schedule and what happens when a script fails: <b>Run the rest</b> or <b>Stop there</b>. A client older than 1.1.568 stops at the first script that fails. <b>Add scripts</b> adds more from the library.</li>
     <li><b>Options:</b> some built-in scripts ask for something before they run, such as an action, an address or a number of days. <b>Restart, start or stop services</b> lists the services on the computers it runs on, with where they are stopped. Tick the ones you want, or type a service name that is not listed. The list needs the Services permission. Without it, or when no computer is online, common services are listed. Jobs, workflows and imaging setups ask for the same options.</li>
     <li>The built-in domain scripts are read-only: <b>Domain trust (secure channel)</b>, <b>Domain controller in use</b>, <b>List domain controllers</b>, <b>Domain trusts</b>, <b>Script run-as account</b>, and <b>Domain report</b>, which runs all of them. Domain trust fails the job when the computer's secure channel with the domain is broken.</li>
-    <li><a href="#jobs/history">Run history</a>, a tab of Jobs under Automation, lists every run, by hand, by a workflow or by a job. Select a run to view each computer, its exit code, the script output and the exact script that ran.</li>
+    <li>The <a href="#queue">Queue</a>, under Automation, lists every run, by hand, by a workflow or by a job. Select one to view each computer, its exit code, the script output and the exact script that ran.</li>
     <li><b>Lock</b> returns signed-in users to the sign-in screen with their apps still open. <b>Sign out all users</b> signs them out immediately. <b>Send a message</b> shows a message to signed-in users. <b>Shut down</b> has a timer you pick, like Restart. These actions are for now: a computer that is offline for more than 15 minutes does not receive them later.</li>
     <li><b>Restart</b> and <b>Shut down</b> run immediately or on a timer you pick, up to 8 hours. Signed-in users are warned as soon as the timer starts. To change a timer that is counting down, run the action again with a new time. <b>Windows updates</b> installs missing updates but does not restart: computers that need a restart are listed under Needs restart.</li>
     <li>An offline computer receives a job when it is back online, for up to one day. After that, the job status is Expired.</li>
@@ -153,7 +153,7 @@
     <li><b>Run now</b> starts the workflow on every approved computer it applies to. <b>Disable</b> keeps the workflow without running it.</li>
     <li><b>Save draft and Publish:</b> changes you save as a draft do not reach computers; they keep running the published workflow until you select <b>Publish</b>. The side panel shows the draft and how many things it changes, with <b>Publish</b> and <b>Discard the draft</b>. A new workflow saved as a draft runs nowhere, not even with Run now or from a job, until it is published.</li>
   </ul>
-  <p>Each run is listed under Jobs, Run history as a workflow. A scheduled run reaches a computer that was offline if the computer comes back online within four hours. A workflow can contain only steps that its creator has permission to run.</p>
+  <p>Each run is listed in the <a href="#queue">Queue</a>. A scheduled run reaches a computer that was offline if the computer comes back online within four hours. A workflow can contain only steps that its creator has permission to run.</p>
   <p>A workflow runs on a computer only while its group's <a href="#seats/policies">device policy</a> has it ticked. A new workflow is ticked in every policy until someone unticks it.</p>
 </article>
 
@@ -165,9 +165,21 @@
     <li><b>Schedule:</b> only when someone selects Run now, once now, once at a set time, every 5 or 15 minutes, every hour, every day, every weekday, every week, or every month on a day you choose (the second Tuesday too). A repeating job can stop on a date or after a number of runs. Times are this server's.</li>
     <li><b>Settings:</b> what happens when the run before is still going, whether a failed run is tried again on the computers it failed on, whether a computer that is off runs it when it comes back online, and whether a failure sends the alert <b>A job fails</b>.</li>
   </ul>
-  <p>If a step fails on a computer, that computer gets no more of the job's steps. Each job keeps its newest 100 runs for up to 90 days; select a job to see them, and <b>Each computer</b> to see a step's output on each one under Run history.</p>
+  <p>If a step fails on a computer, that computer gets no more of the job's steps. Each job keeps its newest 100 runs for up to 90 days; select a job to see them, and <b>Each computer</b> to see a step's output on each one. Every job's runs together are in the <a href="#queue">Queue</a>.</p>
   <p>A job can contain only steps the person saving it may run by hand, on computers their roles reach. Saving or running one asks you to verify your identity. Two permissions under Jobs in <a href="#settings/people">Roles and people</a> control this: View jobs and Manage jobs.</p>
 </article>
+<article data-key="queue" data-group="Computers" data-title="The Queue">
+  <p>The <a href="#queue">Queue</a>, under Automation, lists every job for computers and people in one list. <b>Status</b> says where each one is and how far. The number beside it in the sidebar is how many are running or queued.</p>
+  <ul>
+    <li><b>Running:</b> the step a job is on, or how many computers are done and how many are still queued. <b>Stop</b> ends it: a computer that has started a step finishes it, and no more steps run.</li>
+    <li><b>Queued:</b> no computer has started it, and Status says why, such as a computer that is offline. It runs when the computer is back online, for up to a day. <b>Cancel</b> takes it back.</li>
+    <li><b>Failed:</b> the error is under it, with the first two computers it failed on. Select it for the rest and everything the script wrote. <b>Retry</b> runs it again only on the computers it failed on, and this line becomes Retried. <b>Mark as resolved</b> moves it to Completed.</li>
+    <li><b>Scheduled:</b> the next run of every job and workflow with a schedule, workflows saved for a date for a person, and each part of an offboarding. <b>Run now</b> does not wait for the time. <b>Skip this run</b> leaves out the next run of a repeating job and keeps the ones after it.</li>
+    <li><b>Completed, Stopped, Retried and Not run:</b> the newest 500. A job that ran many times in a day is one line with how many times. <b>Run again</b> runs it on the same computers.</li>
+  </ul>
+  <p>What is running is first, then what is queued, what failed, what runs next and what has finished, nearest to now first. Select a heading to sort another way, or <b>Group by</b> Status or Date. Use the column <b>For</b> to see only computers or only people. You see the jobs, computers and people that your roles cover.</p>
+</article>
+
 <article data-key="client" data-group="Computers" data-title="The Rabbid Lab client">
   <p>The client is a Windows service with a tray icon. It checks in every 5 minutes, and keeps a connection open in between so it shows online and jobs start at once. It reports the signed-in user, updates itself when the server has a newer client, and makes the local account changes you request on a computer's Accounts tab in <a href="#seats">Devices</a>.</p>
   <ul>
@@ -323,21 +335,15 @@
   <p>The record starts with this version. Changes made earlier are listed under Found.</p>
 </article>
 
-<article data-key="lifecycle" data-group="Active Directory" data-title="Lifecycle: run on a date">
-  <p><a href="#lifecycle">Lifecycle</a>, under Automation, lists what is dated, soonest first:</p>
-  <ul>
-    <li><b>New users and other workflow runs</b> saved for a date, with each step. <b>Run now</b> runs one early and <b>Cancel</b> removes it.</li>
-    <li><b>Offboardings</b> with their stages. Select one to open the user's Offboarding tab.</li>
-    <li><b>Accounts that expire</b> in the next 14 days with no offboarding scheduled. <b>Offboard…</b> schedules one.</li>
-  </ul>
-  <h3>Run a workflow on a date</h3>
+<article data-key="lifecycle" data-group="Active Directory" data-title="Run a workflow on a date">
   <ol>
-    <li>Select <b>New user</b> on the Lifecycle page, or <b>Run</b> on a workflow under <a href="#workflows">Workflows</a>.</li>
+    <li>Select <b>Run</b> on a workflow under <a href="#workflows/people">Workflows, For people</a>, or <b>Run workflow…</b> in a user's Actions.</li>
     <li>Fill in the fields.</li>
     <li>Under <b>When</b>, select <b>On a date</b> and set the date and time.</li>
-    <li>Select <b>Schedule</b>.</li>
+    <li>Select <b>Schedule</b>. It is listed under Scheduled in the <a href="#queue">Queue</a>, where <b>Run now</b> runs it early and <b>Cancel</b> removes it.</li>
   </ol>
-  <p>The run happens at that time with your permissions as they are then. If the workflow was deleted or disabled, or you no longer have a permission one of its steps requires, the run fails and says why. Run it again or cancel it from the Lifecycle page.</p>
+  <p>The run happens at that time with your permissions as they are then. If the workflow was deleted or disabled, or you no longer have a permission one of its steps requires, the run fails and says why. Retry it or mark it as resolved in the Queue.</p>
+  <p>Offboardings are in the Queue too, one line for each part. Accounts that expire are the view <b>Accounts with an expiration date</b> on <a href="#ad/users">Users</a>.</p>
 </article>
 
 <article data-key="apps" data-group="Connected apps" data-title="Connect an app and give access">
@@ -822,7 +828,7 @@
   </ol>
   <h3>Scan jobs</h3>
   <ul>
-    <li>A scan job is a job like any other, listed in <a href="#jobs">Jobs</a> under Automation with its runs in Run history. Network lists the ones that scan it under <b>Scanned by</b>, with <b>New scan job</b>.</li>
+    <li>A scan job is a job like any other, listed in <a href="#jobs">Jobs</a> under Automation with its runs in the <a href="#queue">Queue</a>. Network lists the ones that scan it under <b>Scanned by</b>, with <b>New scan job</b>.</li>
     <li>Its window lists every range Rabbid Lab knows, grouped by site: this server's own networks, each site's subnets from Active Directory Sites and Services, and ranges typed into scan jobs before. Tick ranges or a whole site, or type ranges into <b>Targets</b>, separated by commas. Ranges are IPv4 from /20 (4,094 addresses) to /30; a job takes up to 128 of them and 65,536 addresses.</li>
     <li>A VPN connection on this server is listed but never chosen by a site's tick or Choose every range: other people's computers are on the network behind it, so tick it only if you are allowed to scan them.</li>
     <li><b>Scan on its own:</b> only when someone selects Run now (or Scan now on Network), or every hour, day, week or month at 6:00 AM. Several scan jobs due at once run one after another.</li>

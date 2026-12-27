@@ -199,7 +199,7 @@ builder.Services.AddHostedService<WeatherWorker>();
 // People workflows: steps for AD users, run by hand (PeopleWorkflows.cs).
 builder.Services.AddSingleton<PeopleWorkflows>();
 builder.Services.AddSingleton<FlowRunner>();
-// Workflow runs saved for a date, run when they're due (the Lifecycle page lists them).
+// Workflow runs saved for a date, run when they're due (the Queue lists them).
 builder.Services.AddHostedService<PlannedRunWorker>();
 
 // Console addresses added in Settings: their DNS aliases, and their own certificate served by SNI (ConsoleNames.cs, ConsoleDns.cs).
@@ -373,7 +373,7 @@ app.MapPictures();
 app.MapDashboard();
 app.MapWeather();
 app.MapPeopleWorkflowsApi();
-app.MapLifecycleApi();
+app.MapQueueApi();
 app.MapChangesApi();
 app.MapLinksApi();
 app.MapCloudApi();

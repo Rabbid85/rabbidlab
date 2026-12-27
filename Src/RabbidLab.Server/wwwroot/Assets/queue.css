@@ -1,0 +1,61 @@
+/* The Queue (queue.js): the list, and a line's steps and computers in the side panel. */
+.queue-page .tk { display: grid; place-items: center; align-self: stretch; cursor: pointer; }
+.queue-page .tk input { margin: 0; accent-color: var(--accent); }
+
+/* The list: a mark, the status in colour and how far it is. Nothing is cut: a long name takes a second line. */
+.qu-w, .qu-st, .queue-page .qu-name b, .qu-under { font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.queue-page .tr :is(.qu-name, .qu-st, .qu-under) b { display: inline; overflow: visible; white-space: normal; }
+.qu-name { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.qu-sign { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 16px; height: 16px; border: 2px solid var(--line-strong); border-radius: 50%; }
+.qu-sign svg { width: 10px; height: 10px; stroke-width: 3.2; }
+.qu-sign.done { border: 0; background: var(--ok); color: var(--night); }
+.qu-sign.failed { border: 0; background: var(--red); color: var(--night); }
+.qu-sign:is(.stopped, .retried) { border: 0; background: var(--muted); color: var(--night); }
+.qu-sign.queued { border-color: var(--amber); }
+.qu-sign.running { border-color: var(--accent-soft); border-right-color: transparent; animation: qu-turn .9s linear infinite; }
+@keyframes qu-turn { to { transform: rotate(360deg); } }
+.qu-st { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: center; gap: 8px; }
+.queue-page .qu-st b { color: var(--muted); }
+.queue-page .qu-st.running b { color: color-mix(in srgb, var(--accent-soft) 58%, var(--title)); }
+.queue-page .qu-st.queued b { color: var(--amber); }
+.queue-page .qu-st.failed b { color: var(--red); }
+.queue-page .qu-st.done b { color: var(--ok); }
+
+/* Under one that failed, close to its name: the error, and its buttons on the same line, never past what shows of the list. */
+.queue-page #qu-table { container-type: inline-size; }
+.queue-page .dgrid .tr.err { row-gap: 5px; padding-top: 10px; padding-bottom: 12px; }
+.queue-page .dgrid .tr.err > .tr-tail { grid-column: 2 / -1; grid-row: 2; justify-content: stretch; max-width: calc(100cqi - 70px); overflow: visible; padding-left: 27px; }
+.qu-under { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); }
+.qu-under > div:first-child { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.queue-page .tr .qu-under b { margin-right: 8px; }
+.qu-do { flex: none; display: flex; gap: 8px; margin: -4px 0; }
+.queue-page .tr .qu-under .small { min-height: 0; height: 26px; padding: 0 10px; font-size: 12px; }
+
+/* The steps in order: a mark, the step and what it said, and how it went. */
+.qu-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.qu-steps li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: start; gap: 10px; color: var(--text); font-size: 13px; line-height: 18px; }
+.qu-steps li > small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.qu-steps li > i { display: grid; place-items: center; box-sizing: border-box; width: 14px; height: 14px; margin-top: 2px; border: 2px solid var(--line-strong); border-radius: 50%; }
+.qu-steps li > i svg { width: 10px; height: 10px; stroke-width: 3; }
+.qu-steps .done > i { border: 0; background: var(--ok); color: var(--night); }
+.qu-steps .failed > i { border: 0; background: var(--red); color: var(--night); }
+.qu-steps .running > i { border-color: var(--accent-soft); animation: jb-blink .8s ease-in-out infinite alternate; }
+.qu-steps .two { display: grid; gap: 2px; min-width: 0; }
+.qu-steps .two b { color: var(--title); font-weight: 500; }
+.qu-steps .running .two b { font-weight: 600; }
+.qu-steps :is(.waiting, .queued, .skipped) .two b { color: var(--muted); }
+.qu-steps .two small { color: var(--muted); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.qu-steps + .jb-why { margin: 12px 0 0; }
+.qu-what > summary { width: fit-content; color: var(--muted); font-size: 12px; cursor: pointer; }
+.qu-what > summary:hover { color: var(--title); }
+.qu-what .code-box { margin: 6px 0 4px; }
+
+/* Each computer: how it went there, and what its steps wrote. */
+.qu-pcs { display: grid; }
+.qu-pc { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; min-height: 28px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.qu-pc:first-child { border-top: 0; }
+.qu-pc > b { color: var(--title); font-weight: 600; overflow-wrap: anywhere; }
+.qu-pc > span { color: var(--muted); }
+.qu-pc.bad > span { color: var(--red); }
+.qu-pc > div { grid-column: 1 / -1; }
+.qu-pc .code-box { margin: 4px 0 6px; }

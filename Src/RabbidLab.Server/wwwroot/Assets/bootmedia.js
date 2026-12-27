@@ -314,7 +314,7 @@
       if (t.state === 'waiting' || t.state === 'running') continue;
       if (t.state === 'done') { toast('The USB drive is ready.', 'Start a new computer from it, from its boot menu (F12 on a Dell).'); return; }
       const out = await get(`/api/devices/jobs/${encodeURIComponent(job)}/output/${encodeURIComponent(t.client)}`).catch(() => null);
-      toast('Could not make the USB drive.', t.problem || (out?.output?.[0] || '').trim().split('\n').pop() || 'See the job under Run history.', { tone: 'warn' });
+      toast('Could not make the USB drive.', t.problem || (out?.output?.[0] || '').trim().split('\n').pop() || 'See it in the Queue.', { tone: 'warn' });
       return;
     }
   };

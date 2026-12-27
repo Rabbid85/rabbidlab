@@ -173,7 +173,7 @@ public static class JobsApi
             return Results.Ok();
         });
 
-        app.MapPost("/api/jobs/delete", (JobIdsForm form, HttpContext context, Jobs jobs, Workflows workflows, JobHistory history, ActivityLog log) =>
+        app.MapPost("/api/jobs/delete", (JobIdsForm form, HttpContext context, Jobs jobs, Workflows workflows, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.JobsManage) is { } refused)
             {
@@ -191,7 +191,6 @@ public static class JobsApi
             {
                 if (jobs.Delete(id) is { } job)
                 {
-                    history.Forget(id);
                     log.Record(context, "clients", "job.delete", $"Deleted the job {job.Name}");
                     deleted++;
                 }
@@ -250,7 +249,7 @@ public static class JobsApi
         };
     }
 
-    private static IResult Forbidden(string error) => Results.Json(new { error }, statusCode: StatusCodes.Status403Forbidden);
+    public static IResult Forbidden(string error) => Results.Json(new { error }, statusCode: StatusCodes.Status403Forbidden);
 
     // A run in brief: when, who started it, the step it is on, and how it went on its computers.
     private static object Brief(JobRunner runner, JobRun run)
@@ -290,7 +289,7 @@ public static class JobsApi
     }
 
     // Reimaging more than a few computers takes typing how many, as running anything else on that many does.
-    private static IResult? Brake(Jobs jobs, Job job, int? typed) => jobs.Erases(job) is var on && on > DevicesApi.Brake && typed != on
+    public static IResult? Brake(Jobs jobs, Job job, int? typed) => jobs.Erases(job) is var on && on > DevicesApi.Brake && typed != on
         ? Results.BadRequest(new { error = $"This job erases {on} computers. Type {on} to confirm.", count = on }) : null;
 
     /// <summary>The permissions these steps take when they are done by hand: what Imaging asks of a setup too.</summary>
@@ -320,7 +319,7 @@ public static class JobsApi
     }
 
     // Why someone can't make this job, or null when they can: a step their roles don't allow, or computers it runs on where their roles can't do its steps.
-    private static string? WhyNot(HttpContext context, Jobs jobs, Job job)
+    public static string? WhyNot(HttpContext context, Jobs jobs, Job job)
     {
         var needs = NeedsOf(context, job.Steps);
         if (needs.Any(p => !DevicesApi.Allows(context, p)))
@@ -359,9 +358,9 @@ public static class JobsApi
     }
 
     /// <summary>Whether someone may change, run or turn on a job: they could have made it as it is.</summary>
-    private static bool MayChange(HttpContext context, Jobs jobs, Job job) => Access.Can(context, Permissions.JobsManage) && WhyNot(context, jobs, job) is null;
+    public static bool MayChange(HttpContext context, Jobs jobs, Job job) => Access.Can(context, Permissions.JobsManage) && WhyNot(context, jobs, job) is null;
 
-    private static string Above(Job job) =>
+    public static string Above(Job job) =>
         $"The job {job.Name} does something your roles cannot do, or runs on computers where they cannot. Someone whose roles can may change it, run it or turn it on.";
 }
 

@@ -54,6 +54,18 @@ public sealed class JobRun
 
     /// <summary>When a failed run with a try left is tried again.</summary>
     public DateTime? Again { get; set; }
+
+    /// <summary>How many times the job has ended this way that day, this run included. Only the newest runs are kept.</summary>
+    public int Times { get; set; }
+
+    /// <summary>Who marked this failed run as resolved.</summary>
+    public string? Resolved { get; set; }
+
+    /// <summary>Who ran this failed run again. The new run says how it went.</summary>
+    public string? Retried { get; set; }
+
+    /// <summary>Every computer it went to.</summary>
+    public IEnumerable<string> Everyone() => Clients.Union(FailedOn).Union(OffOn);
 }
 
 /// <summary>Each job's runs, newest first, kept in JobRuns\(job id).json: the newest 100, for up to 90 days.</summary>
@@ -80,6 +92,15 @@ public sealed class JobHistory(DataFolder folder, TimeProvider clock)
         lock (gate)
         {
             return Loaded().Values.SelectMany(runs => runs).FirstOrDefault(r => r.Id == run);
+        }
+    }
+
+    /// <summary>Every job's runs, each newest first.</summary>
+    public IReadOnlyList<JobRun> All()
+    {
+        lock (gate)
+        {
+            return [.. Loaded().Values.SelectMany(runs => runs)];
         }
     }
 
@@ -138,23 +159,6 @@ public sealed class JobHistory(DataFolder folder, TimeProvider clock)
         }
     }
 
-    /// <summary>A deleted job's runs go with it. They stay in the activity log and in Devices, Run history.</summary>
-    public void Forget(string job)
-    {
-        lock (gate)
-        {
-            Loaded().Remove(job);
-            try
-            {
-                File.Delete(FileOf(job));
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // Left behind; nothing reads it.
-            }
-        }
-    }
-
     private Dictionary<string, List<JobRun>> Loaded()
     {
         if (byJob is not null)
@@ -166,12 +170,19 @@ public sealed class JobHistory(DataFolder folder, TimeProvider clock)
         {
             return byJob;
         }
+        var tooOld = clock.GetUtcNow().UtcDateTime - KeepFor;
         foreach (var path in Directory.GetFiles(dir, "*.json"))
         {
             try
             {
                 if (JsonSerializer.Deserialize<List<JobRun>>(File.ReadAllBytes(path), Json) is { } runs)
                 {
+                    // A deleted job gets no new runs to push its old ones out, so its file goes once they are all too old.
+                    if (runs.All(r => r.Started < tooOld))
+                    {
+                        File.Delete(path);
+                        continue;
+                    }
                     byJob[Path.GetFileNameWithoutExtension(path)] = [.. runs.OrderByDescending(r => r.Started)];
                 }
             }
@@ -206,6 +217,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
     public const string Done = "done";
     public const string Failed = "failed";
     public const string Skipped = "skipped";
+    public const string Stopped = "stopped"; // a run someone stopped
 
     // Who started a run, when no person did. A person's run carries their name.
     public const string BySchedule = "Schedule";
@@ -242,6 +254,69 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
     /// <summary>Runs steps that are not a saved job (an Imaging setup, a workflow with a job in it) on these computers, now. Its runs are kept under id, by name.</summary>
     public (JobRun? Run, string? Problem) RunSteps(string id, string name, List<JobPart> steps, IReadOnlyCollection<string> computers, string by) =>
         Start(new Job { Id = id, Name = name, Steps = steps, When = JobSchedule.Now }, by, null, 0, computers);
+
+    /// <summary>Runs a finished run again, for a person: the job as it is now, or the same steps when it isn't a saved job. On these computers only, or on all of its own.</summary>
+    public (JobRun? Run, string? Problem) RunAgain(JobRun run, IReadOnlyCollection<string>? only, string by)
+    {
+        if (run.Again is not null)
+        {
+            run.Again = null;
+            history.Save(run);
+        }
+        return jobs.Find(run.Job) is { } job ? Start(job, by, null, 0, only) : RunSteps(run.Job, run.Name ?? "Job", run.Parts, [.. only ?? run.Everyone()], by);
+    }
+
+    /// <summary>Marks a failed run as run again.</summary>
+    public void Retried(JobRun run, string by)
+    {
+        run.Retried = by;
+        run.Again = null;
+        history.Save(run);
+    }
+
+    /// <summary>Marks a failed run as resolved. It isn't tried again.</summary>
+    public void Resolve(JobRun run, string by)
+    {
+        run.Resolved = by;
+        run.Again = null;
+        history.Save(run);
+    }
+
+    /// <summary>Ends a run for a person: no more steps go out, and computers that have not started the step it is on don't. Why it can't be stopped, or null when it was.</summary>
+    public string? Stop(string runId, string by)
+    {
+        lock (moving)
+        {
+            if (history.Find(runId) is not { State: Running } run)
+            {
+                return "This run has already finished.";
+            }
+            if (installs.Of(run.Id).FirstOrDefault(i => Installs.Going(i) && i.State != Installs.Waiting) is { } busy)
+            {
+                return $"Windows is being installed on {busy.Computer}, so this run cannot be stopped.";
+            }
+            var device = run.At < run.Steps.Count ? run.Steps[run.At].Device : null;
+            var notStarted = device is null ? [] : devices.Read(all => all.FirstOrDefault(d => d.Id == device)?.Targets.Where(t => t.State == DeviceJobs.Waiting).Select(t => t.Client).ToList()) ?? [];
+            foreach (var step in run.Steps.Where(s => s.State is Waiting or Running))
+            {
+                (step.State, step.Finished, step.Note) = (Skipped, Utc, $"Stopped by {by}.");
+            }
+            (run.State, run.Finished, run.Problem, run.At) = (Stopped, Utc, $"Stopped by {by}.", run.Steps.Count);
+            run.OffOn = [.. run.OffOn.Union(notStarted)];
+            run.Clients = [.. run.Clients.Except(notStarted)];
+            lives.TryRemove(run.Id, out _);
+            history.Save(run);
+            if (device is not null)
+            {
+                devices.Cancel(device);
+            }
+            foreach (var i in installs.Of(run.Id).Where(Installs.Going))
+            {
+                installs.Leave(i.Id, "It was cancelled.");
+            }
+            return null;
+        }
+    }
 
     /// <summary>Every half minute: runs under way go on, jobs whose time has come start, and failed runs due to be tried again are.</summary>
     public void Tick()
@@ -302,6 +377,11 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
             {
                 continue;
             }
+            if (job.Skips.Contains(JobSchedule.Slot(due)))
+            {
+                jobs.Passed(job.Id, JobSchedule.Slot(due));
+                continue;
+            }
             if (job.Busy == Jobs.Skip && IsGoing(job))
             {
                 jobs.Passed(job.Id, JobSchedule.Slot(due));
@@ -322,7 +402,10 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
             if (jobs.Find(failed.Job) is { On: true } job)
             {
                 var only = failed.FailedOn.Count > 0 ? failed.FailedOn : null;
-                Start(job, ByRetry, null, failed.Try + 1, only);
+                if (Start(job, ByRetry, null, failed.Try + 1, only).Run is not null)
+                {
+                    Retried(failed, ByRetry);
+                }
             }
         }
     }
@@ -733,7 +816,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
 
     // --- Steps on this server ---
 
-    private const string WaitingForScan = "Waiting for the scan running now to finish.";
+    internal const string WaitingForScan = "Waiting for the scan running now to finish.";
 
     // A scan or a wake-up. True when the run can go on to its next step. A scan waits its turn while another one runs.
     private bool StepOnServer(JobRun run)
@@ -893,6 +976,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         run.State = failed ? Failed : Done;
         run.Finished = Utc;
         run.Problem ??= run.Steps.FirstOrDefault(s => s.State == Failed)?.Note;
+        run.Times = 1 + (history.Of(run.Job).FirstOrDefault(r => r.Id != run.Id && r.State == run.State && r.By == run.By && DayOf(r) == DayOf(run))?.Times ?? 0);
         lives.TryRemove(run.Id, out _);
         history.Save(run);
         if (jobs.Find(run.Job) is { } job)
@@ -909,6 +993,9 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
             Ended?.Invoke(run, name);
         }
     }
+
+    /// <summary>The day a run ended, or started when it hasn't, on this server's clock.</summary>
+    public DateTime DayOf(JobRun run) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(run.Finished ?? run.Started, DateTimeKind.Utc), clock.LocalTimeZone).Date;
 
     // A failed run is tried again when it has a try left. When it hasn't, the failure goes in the activity log, which sends the alert A job fails if the job says to.
     private void AfterEnd(Job job, JobRun run)
@@ -934,6 +1021,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         {
             Id = NewId(),
             Job = job.Id,
+            Name = job.Name,
             By = BySchedule,
             Started = Utc,
             Finished = Utc,

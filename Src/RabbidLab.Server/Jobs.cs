@@ -66,6 +66,9 @@ public sealed class Job
 
     /// <summary>The due time it last ran for, so the same time never runs twice.</summary>
     public string? LastSlot { get; set; }
+
+    /// <summary>Due times to come that someone chose to skip.</summary>
+    public List<string> Skips { get; set; } = [];
 }
 
 public sealed class JobsFile
@@ -378,6 +381,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         {
             job.Runs = 0;
             job.LastSlot = null;
+            job.Skips = [];
         }
 
         job.Name = form.Name!.Trim();
@@ -465,8 +469,28 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         job.Runs++;
     });
 
-    /// <summary>The schedule passed over this due time, because the run before was still going.</summary>
-    public void Passed(string id, string slot) => Change(id, job => job.LastSlot = slot);
+    /// <summary>The schedule passed over this due time: the run before was still going, or someone chose to skip it.</summary>
+    public void Passed(string id, string slot) => Change(id, job =>
+    {
+        job.LastSlot = slot;
+        job.Skips.Remove(slot);
+    });
+
+    /// <summary>The next run doesn't happen; the ones after it do. False when it has none.</summary>
+    public bool SkipNext(string id)
+    {
+        var skipped = false;
+        Change(id, job =>
+        {
+            if (job.On && JobSchedule.NextSlot(job, clock.GetLocalNow().DateTime) is { } next)
+            {
+                var past = JobSchedule.Slot(clock.GetLocalNow().DateTime.AddDays(-1));
+                job.Skips = [.. job.Skips.Where(s => string.CompareOrdinal(s, past) > 0), JobSchedule.Slot(next)];
+                skipped = true;
+            }
+        });
+        return skipped;
+    }
 
     public Job? Delete(string id)
     {

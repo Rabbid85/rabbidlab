@@ -373,8 +373,8 @@
     $('pf-run-go').disabled = !flow;
     $('pf-run-go').textContent = later ? 'Schedule' : 'Run';
   };
-  const openRun = async (flow, user = null, make = !!flow && makes(flow)) => {
-    running = { flow, user, make, when: 'now', at: tomorrow() };
+  const openRun = async (flow, user = null) => {
+    running = { flow, user, make: !!flow && makes(flow), when: 'now', at: tomorrow() };
     R.say('pf-run-problem', '');
     R.skeleton($('pf-run-body'), 'form', 3);
     $('pf-run').showModal();
@@ -419,8 +419,8 @@
       const run = await send(`/api/ad/workflows/${flow.id}/run`, { user, values, when: at ? at.toISOString() : null });
       $('pf-run').close();
       if (run.planned) {
-        toast(`${flow.name} scheduled.`, `For ${run.name}, ${R.when(run.when)}.`, R.where()[0] === 'lifecycle' ? {} : { action: { label: 'Lifecycle', run: () => { location.hash = '#lifecycle'; } } });
-        document.dispatchEvent(new CustomEvent('rabbidlab:lifecycle'));
+        toast(`${flow.name} scheduled.`, `For ${run.name}, ${R.when(run.when)}.`, { action: { label: 'Queue', run: () => R.queue.open(`planned:${run.planned}`) } });
+        document.dispatchEvent(new CustomEvent('rabbidlab:queue'));
         return;
       }
       const bad = run.steps.find((s) => s.state === 'failed');
@@ -435,19 +435,6 @@
     }
   });
 
-  // Lifecycle > New user: the workflow that creates a user, or a choice of them. With none yet, says where to make one.
-  const openCreate = async () => {
-    try {
-      if (!data) data = await get('/api/ad/workflows');
-    } catch (e) {
-      oops(e);
-      return;
-    }
-    const list = data.flows.filter((f) => f.on && makes(f));
-    if (list.length) openRun(list.length === 1 ? list[0] : null, null, true);
-    else toast('No workflow creates a user yet.', 'Make one under Workflows. Its first step is Create user.', { tone: 'warn', action: { label: 'Workflows', run: () => { location.hash = '#workflows'; } } });
-  };
-
-  // users.js: a user's Actions › Run workflow…; lifecycle.js: New user.
-  R.flows = { run: (user) => openRun(null, user), create: openCreate, any: () => has('ad.view'), all: () => data?.flows || null };
+  // users.js: a user's Actions › Run workflow….
+  R.flows = { run: (user) => openRun(null, user), any: () => has('ad.view'), all: () => data?.flows || null };
 })();

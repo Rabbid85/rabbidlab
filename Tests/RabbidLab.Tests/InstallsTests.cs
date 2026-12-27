@@ -377,8 +377,8 @@ public sealed class InstallsTests : IDisposable
         var admin = await Admin();
         var setup = await Setup(admin);
         var (one, pc) = await Computer("PC-0001");
-        var plain = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Get it ready", steps = new object[] { new { kind = "message", pick = "First" }, new { kind = "restart", pick = "always" }, new { kind = "message", pick = "Second" } }, all = true, when = "day", at = "02:00" }));
-        var erase = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Start over", steps = new[] { Reimage(setup) }, clients = new[] { one }, when = "day", at = "03:00" }));
+        var plain = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Get it ready", steps = new object[] { new { kind = "message", pick = "First" }, new { kind = "restart", pick = "always" }, new { kind = "message", pick = "Second" } }, all = true, when = "hand" }));
+        var erase = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Start over", steps = new[] { Reimage(setup) }, clients = new[] { one }, when = "hand" }));
         Task<HttpResponseMessage> Flow(string name, string job, string when, string? @if = null, string? id = null) => admin.PostAsJsonAsync("/api/devices/workflows",
             new { id, name, on = true, when, days = new[] { 0 }, time = "02:00", @if, ifText = "PC-*", publish = true, steps = new[] { new { kind = "job", job } } });
 

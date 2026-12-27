@@ -1,6 +1,6 @@
 // Software on Devices: packages installed machine-wide as SYSTEM, either winget packages or MSI, EXE and PowerShell script packages on a file share (DeviceApps.cs, PackageScripts.cs).
 // The list with the computers that have each, a package's side panel, and Install (a normal job). New software and Edit open the package's own page (package.js). Install on
-// computers… opens the install page (jobs.js, #seats/install); from Computers' Actions it is a window. Installing needs Confirm it's you and shows under Run history.
+// computers… opens the install page (jobs.js, #seats/install); from Computers' Actions it is a window. Installing needs Confirm it's you and shows in the Queue.
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
@@ -216,7 +216,7 @@
         : `${list.length > 1 ? 'They install' : 'It installs'} for all users as Local System, from the file share. A computer where it is already detected is skipped.`;
     $('ins-note').textContent = `${how}${extras}`
       + (!off ? '' : off < n ? ` ${off} ${off === 1 ? 'is offline and receives' : 'are offline and receive'} the job when back online, within a day.` : n === 1 ? ' The computer is offline. The job runs when it is back online, within a day.' : ' The computers are offline. The job runs when they are back online, within a day.')
-      + ' The output and who ran it are recorded under Run history.';
+      + ' The output and who ran it are recorded in the Queue.';
   };
   // name: a software group's, when its packages are the ones given.
   const openInstall = async ({ apps: given = null, on = null, name = '' }) => {
@@ -271,7 +271,7 @@
       $('ins-dialog').close();
       picked.clear();
       drawTicks();
-      toast('Installation requested.', `${ins.name || appNames(list)} on ${names(on)}. View progress under Run history.`);
+      toast('Installation requested.', `${ins.name || appNames(list)} on ${names(on)}.`);
       D.openJob(made.id);
       if (D.at() === 'jobs') D.reload();
     } catch (e) {
