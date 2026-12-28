@@ -1,5 +1,9 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.613', [
+    'The background stays behind the update screen from the download until the console opens again. Before, it went away while an update downloaded and installed, and came back after the reload.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.612', [
     'Overview can have more than one dashboard. Give each one a name, and tick Everyone can use it to share it. Only the person who made it can change it, and anyone can make a copy.',
     'Preview as, on Overview, shows the console exactly as a role or a person has it: the same pages, computers and buttons. Stop in the bar at the top ends it.',
@@ -2073,6 +2077,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.613': ['2026-12-28', 'fix', 'The background stays during an update', 'update-background.jpg'],
   '1.1.612': ['2026-12-28', 'feature', 'Named dashboards, and a real preview', 'overview-dashboards.jpg'],
   '1.1.611': ['2026-12-28', 'fix', 'One Actions button on Overview', 'overview-actions.jpg'],
   '1.1.610': ['2026-12-28', 'feature', 'An Overview you arrange yourself', 'your-overview.jpg'],
@@ -3265,6 +3270,19 @@ const RELEASE_INFO = {
   // The lab's icon as the top bar has it: its own picture, or the mark.
   const labIcon = () => (brand.icon ? `<img class="mark" alt="" src="${esc(brand.icon)}">`
     : document.querySelector('.brand svg.mark').outerHTML.replace(/class="[^"]*"/, 'class="mark"').replace(' data-brand-mark', ''));
+  // The sign-in background behind a full screen, as the sign-in page has it: this browser's pick, else the lab's. It fades out around the parts named. Returns its stop.
+  const signInBackground = (host, around) => {
+    host.insertAdjacentHTML('afterbegin', '<canvas class="boot-bg" aria-hidden="true"></canvas>');
+    let mine = '';
+    try { mine = localStorage.getItem('rabbidlab.backdrop') || ''; } catch { /* the lab's */ }
+    const clear = () => {
+      const parts = [...host.querySelectorAll(around)].map((x) => x.getBoundingClientRect());
+      const far = (side, of) => of(...parts.map((r) => r[side]));
+      return parts.length ? { left: far('left', Math.min) - 110, top: far('top', Math.min) - 110, right: far('right', Math.max) + 110, bottom: far('bottom', Math.max) + 110 } : null;
+    };
+    return window.RabbidLabBackdrop.run(host.querySelector('.boot-bg'), mine || brand.background || 'squares', { fit: true, clear });
+  };
+  let stopUpdateBg = null; // the background behind the update screen
   const bar = (phase, pct, version, line) => {
     const on = phase != null;
     $('upd-installing').hidden = !on;
@@ -3276,6 +3294,9 @@ const RELEASE_INFO = {
       began = 0;
       dl = null;
       if ($('update-dialog').open) $('update-dialog').close();
+      stopUpdateBg?.();
+      stopUpdateBg = null;
+      $('update-dialog').querySelector('.boot-bg')?.remove();
       return;
     }
     const done = phase === 'done';
@@ -3293,6 +3314,7 @@ const RELEASE_INFO = {
     if (!$('update-dialog').open) {
       $('updlg-icon').innerHTML = labIcon();
       $('update-dialog').showModal();
+      stopUpdateBg = signInBackground($('update-dialog'), ':scope > :not(.boot-bg)');
     }
     $('inst-fill').style.width = `${Math.round(n)}%`;
     $('inst-pct').textContent = `${Math.round(n)}%`;
@@ -3326,7 +3348,10 @@ const RELEASE_INFO = {
       // Stagger reloads after an update: 40 ms per signed-in session, 30 s max, so the server isn't hit by every page at once.
       const apart = Math.random() * Math.min(30000, (u.sessions || 1) * 40);
       // A page that never showed the update under way loads the new version without a screen that flashes Updated.
-      if (began) bar('done', 100, u.version, `From ${last.version}`);
+      if (began) {
+        bar('done', 100, u.version, `From ${last.version}`);
+        try { sessionStorage.setItem('rabbidlab.updated', '1'); } catch { /* it opens without the background at first */ }
+      }
       setTimeout(() => location.reload(), (began ? 1500 : 0) + apart);
       return;
     }
@@ -4058,20 +4083,8 @@ const RELEASE_INFO = {
       const first = RELEASE_NOTES.find(([x]) => x === v)?.[1]?.[0];
       return openingPrefs().note === 'note' && first ? `<p class="${cls}"><b>New in ${esc(v)}:</b> ${esc(first)}</p>` : `<p class="${cls}"><b>Version ${esc(v)}</b> is installed.</p>`;
     };
-    // The sign-in background behind a window, as the sign-in page had it: this browser's pick, else the lab's.
-    let bgOnly = null; // the background up on its own, just after signing in, until the window comes
-    const background = (host) => {
-      host.insertAdjacentHTML('afterbegin', '<canvas class="boot-bg" aria-hidden="true"></canvas>');
-      let mine = '';
-      try { mine = localStorage.getItem('rabbidlab.backdrop') || ''; } catch { /* the lab's */ }
-      // The icon, its line and the note, with room around them: the background fades out there.
-      const clear = () => {
-        const parts = [...host.querySelectorAll('.boot-solo, .boot-solo .boot-note')].map((x) => x.getBoundingClientRect());
-        const far = (side, of) => of(...parts.map((r) => r[side]));
-        return parts.length ? { left: far('left', Math.min) - 110, top: far('top', Math.min) - 110, right: far('right', Math.max) + 110, bottom: far('bottom', Math.max) + 110 } : null;
-      };
-      stopBg = window.RabbidLabBackdrop.run(host.querySelector('.boot-bg'), mine || brand.background || 'squares', { fit: true, clear });
-    };
+    let bgOnly = null; // the background up on its own, just after signing in or an update, until the window comes
+    const background = (host) => { stopBg = signInBackground(host, '.boot-solo, .boot-solo .boot-note'); };
     // The background on its own goes when the window won't come after all; it fades into the console.
     const unBackground = () => {
       if (!bgOnly) return;
@@ -4126,27 +4139,30 @@ const RELEASE_INFO = {
       signedIn(s) {
         steps = BOOT.filter((x) => !x.can || can.has(x.can));
         let seen = null;
+        let updated = false; // this page showed the update that just finished
         try {
           seen = localStorage.getItem(SEEN);
           localStorage.setItem(SEEN, s.version);
           signing = sessionStorage.getItem('rabbidlab.signedin') === '1';
           sessionStorage.removeItem('rabbidlab.signedin');
+          updated = sessionStorage.getItem('rabbidlab.updated') === '1';
+          sessionStorage.removeItem('rabbidlab.updated');
         } catch {
           // Not kept: no note, and a refresh is all it can be.
         }
-        if (seen && seen !== s.version) news = { version: s.version };
+        if (updated || (seen && seen !== s.version)) news = { version: s.version };
         if ((signing && openingPrefs().when === 'both') || news) {
           playing = true;
           this.show();
         } else unBackground();
         draw();
       },
-      // Just signed in (the sign-in page says so): show the sign-in background at once, before sign-in answers, so the card fading out leads straight into the window rising on the same background.
+      // Just signed in, or just updated: show the sign-in background at once, before sign-in answers, so the screen before leads straight into the window rising on the same background.
       early() {
-        let fresh = false;
-        try { fresh = sessionStorage.getItem('rabbidlab.signedin') === '1'; } catch { /* no */ }
         const p = openingPrefs();
-        if (!fresh || p.when !== 'both' || p.kind === 'full' || !window.RabbidLabBackdrop) return;
+        let fresh = false;
+        try { fresh = sessionStorage.getItem('rabbidlab.updated') === '1' || (p.when === 'both' && sessionStorage.getItem('rabbidlab.signedin') === '1'); } catch { /* no */ }
+        if (!fresh || p.kind === 'full' || !window.RabbidLabBackdrop) return;
         bgOnly = document.createElement('div');
         bgOnly.className = `boot win ${p.kind}`;
         bgOnly.setAttribute('aria-hidden', 'true');

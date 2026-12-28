@@ -370,6 +370,7 @@ dialog.busy-host { position: fixed; } /* a dialog stays where it is under its co
 .update-screen[open] { display: grid; justify-items: center; }
 .update-screen::backdrop { background: var(--night); }
 .update-screen:focus-visible { outline: none; }
+.update-screen .boot-bg { position: fixed !important; z-index: -1; }
 .updlg-icon { display: grid; }
 .update-screen .boot-line i { transition: transform .3s linear; }
 :is(.update-screen, .boot.lost) h2 { min-height: 22px; margin: 14px 0 0; color: #E8E9F2; font-size: 14px; font-weight: 600; line-height: 22px; }

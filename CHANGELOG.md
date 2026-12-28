@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.613 (2026-12-28)
+
+- The background stays behind the update screen from the download until the console opens again. Before, it went away while an update downloaded and installed, and came back after the reload.
+- There is no new client in this version.
+
 ## 1.1.612 (2026-12-28)
 
 - Overview can have more than one dashboard. Give each one a name, and tick Everyone can use it to share it. Only the person who made it can change it, and anyone can make a copy.
