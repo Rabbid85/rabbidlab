@@ -136,7 +136,7 @@
     const scan = o.job ? o.job.steps.find((s) => s.kind === 'scan')?.scan : o.scan;
     const given = scan?.targets || [];
     const when = o.job ? (WHENS.some(([k]) => k === o.job.when) ? o.job.when : 'keep') : o.when || 'hand';
-    st = { job: o.job || null, done: o.done || null, now: o.go || null, after: o.after || null, ranges: [], picked: new Set(given.map((t) => t.cidr)), find: '', problem: '',
+    st = { job: o.job || null, done: o.done || null, now: o.go || null, after: o.after || null, back: o.back || null, ranges: [], picked: new Set(given.map((t) => t.cidr)), find: '', problem: '',
       named: !!o.job, when, on: o.job ? o.job.on : true, watch: !!scan?.watch, deep: !!scan?.deep, timeout: scan?.timeout ?? 1000, pings: scan?.pings ?? 1, gap: scan?.gap ?? 0 };
     const own = !st.done && !st.now; // a job of its own: a name, a schedule and Turned on
     $('nj-title-text').textContent = st.now ? 'Scan now' : st.done ? 'Choose ranges' : o.job ? `Edit ${o.job.name}` : 'New scan job';
@@ -145,6 +145,7 @@
     $('nj-save').hidden = st.now ? !st.after : !own;
     $('nj-save').textContent = st.now ? 'Make a scan job' : 'Save';
     $('nj-run').textContent = st.now ? 'Scan' : st.done ? 'Done' : 'Save and run';
+    R.wayBack($('nj-cancel'), st.back && 'Scan now');
     $('nj-name').value = o.job?.name || '';
     $('nj-when').innerHTML = whenOptions();
     $('nj-on').checked = st.on;
@@ -244,7 +245,9 @@
     if (limits) st[limits[0]] = Math.min(limits[2], Math.max(limits[1], Number(t.value) || limits[1]));
   });
   $('nj-close').addEventListener('click', close);
-  $('nj-cancel').addEventListener('click', close);
+  const cancel = () => { if (st.back) show({ scan: scanOf(), go: st.back, after: st.after }).catch(oops); else close(); };
+  $('nj-cancel').addEventListener('click', cancel);
+  win.addEventListener('cancel', (e) => { if (e.target === win && st?.back) { e.preventDefault(); cancel(); } });
   const scanOnce = async () => {
     $('nj-save').disabled = true;
     $('nj-run').disabled = true;
@@ -257,7 +260,7 @@
     }
   };
   // Make a scan job, in Scan now: the same window as New scan job, with the ranges and settings kept, and a schedule.
-  $('nj-save').addEventListener('click', () => { if (st.now) show({ scan: scanOf(), after: st.after, when: 'day' }).catch(oops); else save(false); });
+  $('nj-save').addEventListener('click', () => { if (st.now) show({ scan: scanOf(), after: st.after, when: 'day', back: st.now }).catch(oops); else save(false); });
   $('nj-run').addEventListener('click', () => {
     if (st.now) { scanOnce(); return; }
     if (!st.done) { save(true); return; }

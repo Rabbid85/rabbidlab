@@ -70,7 +70,6 @@
     n.parentElement.dataset.tip = kind === 'connect' ? `Entra Connect on ${data.entra.server}${data.entra.tenant ? `, to ${data.entra.tenant}` : ''}.`
       : kind === 'cloud' ? 'The service account of Entra Cloud Sync was found in this domain. It syncs by itself, about every 2 minutes.'
         : 'Checked this domain for Entra Connect (its MSOL_ account) and Entra Cloud Sync (its service account). Neither was found.';
-    $('rail-sync-dot').hidden = !data.dcs.some((d) => d.s === 'bad');
   };
 
   const actions = () => {

@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.605', [
+    'See alerts, See checks and See devices on Overview open a window with the full list. Filter and sort it, tick the alerts you want and acknowledge them together. What to do on each line fixes the problem or opens the details.',
+    'Everything you open from that window has a Back button, and the list is as you left it. New scan job has one too when you open it from Scan now.',
+    'The colored dots in the sidebar are gone.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.604', [
     'Restart, Install updates and Turn on BitLocker open a bigger window with every computer in a list, from Overview and from Devices. Filter, sort and group the list, and clear the tick of any computer you want to leave out.',
     'The window says how many people are signed in, how many updates will be installed and how many computers are offline. For one computer it is a small window without the list.',
@@ -2015,6 +2021,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.605': ['2026-12-28', 'update', 'Every alert in one list, with what to do', 'alerts-list.jpg'],
   '1.1.604': ['2026-12-28', 'update', 'See every computer before you restart', 'fix-window.jpg'],
   '1.1.603': ['2026-12-28', 'update', 'Windows in the gray of your lists', 'window-color.jpg'],
   '1.1.602': ['2026-12-28', 'feature', 'Alerts by day, beside Overview', 'overview-byday.jpg'],
@@ -3254,11 +3261,6 @@ const RELEASE_INFO = {
     }
     last = u;
     window.RabbidLab?.needs?.look(); // an update ready to install is among what needs you (needs.js)
-    // A dot on Settings, and on Updates inside it, while there is something to see (for people who can install: index.html).
-    for (const id of ['rail-dot', 'srail-dot']) {
-      $(id).hidden = !['available', 'downloading', 'installing', 'failed'].includes(u.status);
-      $(id).classList.toggle('bad', u.status === 'failed');
-    }
     // Updates in the top bar: a version on its way says which, as a pill in the accent (red when it didn't install).
     const TOP = { available: `Update to ${u.available}`, waiting: `${u.available} pending`, downloading: `Downloading ${u.available}`,
       installing: `Installing ${u.available}`, failed: `${u.available} failed to install` };
@@ -3317,7 +3319,6 @@ const RELEASE_INFO = {
       const down = Date.now() - (failing ||= Date.now());
       // Setup stops Rabbid Lab to install, sometimes before this page saw the download finish. Poll every second so every page finds the new version at about the same time.
       if (underWay()) {
-        $('rail-dot').hidden = false;
         installing(last.available);
         schedule(down < 120000 ? 1000 : 3000);
       } else {
@@ -3418,7 +3419,7 @@ const RELEASE_INFO = {
     return (!!f && el.contains(f) && f.matches(TYPED))
       || [...el.querySelectorAll('textarea:not([readonly], [disabled]), [contenteditable="true"]')].some((x) => (x.value ?? x.textContent).trim());
   };
-  const inTheWay = (areas) => pressed || lifted || !!document.querySelector('dialog[open]:modal, :popover-open:not(.tipbox)')
+  const inTheWay = (areas) => pressed || lifted || !!document.querySelector('dialog[open]:modal:not([data-live]), :popover-open:not(.tipbox)') // data-live: a window that follows what the page reads
     || document.body.matches('.col-dragging, .col-moving, .dw-sizing')
     || [...document.querySelectorAll('[data-drop]:not([hidden]), .busy-cover')].some(showing) || areas.some(typedIn);
   // Tables scrolled sideways or down inside els, put back where they were once they're drawn again.
@@ -4642,11 +4643,10 @@ const RELEASE_INFO = {
     const view = DV_VIEWS.find((v) => v && v[0] === dvView) || DV_VIEWS[0];
     return dvMore[at] ? dvMore[at].rows() : { computers: dvAll().filter(view[2]), sessions: sessionsNow }[at];
   };
-  // The count of computers online and the waiting dot beside Devices in the rail.
+  // The count of computers online beside Devices in the rail.
   const seatRail = () => {
     document.dispatchEvent(new CustomEvent('rabbidlab:computers'));
     $('rail-seats').textContent = dvAll().filter((c) => stateOf(c) === 'online').length || '';
-    $('seats-dot').hidden = !dvAll().some((c) => stateOf(c) === 'waiting');
     window.RabbidLab?.needs?.look(); // computers waiting for approval are among what needs you (needs.js)
   };
   // A client update that went wrong somewhere, over Computers: which computer, and what the others do (ClientRollout.cs).
@@ -4687,7 +4687,6 @@ const RELEASE_INFO = {
       const count = computersRead ? n(v[2]) : '';
       return `<a href="#seats/computers/${v[0]}"${v[0] === view[0] ? ' aria-current="page"' : ''}><span class="nm">${esc(v[1])}</span><small class="${count && v[3] ? `tone ${v[3]}` : ''}">${count}</small></a>`;
     }).join('');
-    $('dv-dot').hidden = !n((c) => stateOf(c) === 'waiting');
     $('dv-n-computers').textContent = dvAll().length || '';
     $('dv-n-sessions').textContent = sessionsNow.length || '';
     for (const [k, more] of Object.entries(dvMore)) if ($(`dv-n-${k}`)) $(`dv-n-${k}`).textContent = more.count?.() || '';
@@ -6357,6 +6356,10 @@ const RELEASE_INFO = {
     tucked: false,
     // key: what's shown (a row's own key); shows() says whether it's that one, so clicking its row again closes it.
     open: (owner, key = '') => {
+      if (!panel.shows(owner, key)) {
+        fromHere(next);
+        next = null;
+      }
       panel.key = key;
       panel.owner = owner;
       panel.page = where()[0];
@@ -6369,6 +6372,14 @@ const RELEASE_INFO = {
     close: () => { if (panel.el.open) panel.el.close(); },
     is: (owner) => panel.el.open && panel.owner === owner,
     shows: (owner, key) => panel.is(owner) && panel.key === key,
+    // The next thing to open gets a line at its top that closes the panel and leads back.
+    backTo: (label, run) => { next = { label, run }; },
+  };
+  let next = null;
+  const fromHere = (back) => {
+    $('dw-from').hidden = !back;
+    $('dw-from').lastElementChild.textContent = back?.label || '';
+    $('dw-from').onclick = back && (() => { panel.close(); back.run(); });
   };
   const tuck = (on) => {
     panel.tucked = on && panel.el.open;
@@ -6385,7 +6396,7 @@ const RELEASE_INFO = {
     else if (panel.tucked) tuck(false);
     else if (e.target.closest('[data-dw-close]')) panel.close();
   });
-  panel.el.addEventListener('close', () => tuck(false));
+  panel.el.addEventListener('close', () => { tuck(false); fromHere(null); });
   // A press that starts outside the panel never leaves its text selected (a list redrawn under the pointer, or a fast double click on a row, could select the whole panel).
   const unselect = () => {
     const s = getSelection();
@@ -6590,7 +6601,12 @@ const RELEASE_INFO = {
     : `<button type="button" class="primary dw-edit" ${attrs}>${svg('edit')}<span>Edit</span></button>`);
 
   // What the other scripts use. Hints are tips.js and data grids are grid.js.
-  window.RabbidLab = { app: () => product, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, howLong, ymd, fld, send, get, keep, forget, has, paint, where, viewAs, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
+  // A window's Close or Cancel, which says Back to the window it was opened from (to) when there is one.
+  const wayBack = (button, to, own = 'Cancel') => {
+    button.innerHTML = to ? `${svg('right')}Back to ${esc(to)}` : own;
+    button.classList.toggle('way-back', !!to);
+  };
+  window.RabbidLab = { app: () => product, wayBack, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, howLong, ymd, fld, send, get, keep, forget, has, paint, where, viewAs, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
     palette: window.RabbidLabColours.roles, me: () => meInfo,
     // For what needs you (needs.js): the version this person may install now, or null, and installing it.
     updateReady: () => (last?.status === 'available' && mayInstall(last) ? last.available : null), installUpdate: () => post('/api/update/install'),

@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.605 (2026-12-28)
+
+- See alerts, See checks and See devices on Overview open a window with the full list. Filter and sort it, tick the alerts you want and acknowledge them together. What to do on each line fixes the problem or opens the details.
+- Everything you open from that window has a Back button, and the list is as you left it. New scan job has one too when you open it from Scan now.
+- The colored dots in the sidebar are gone.
+- There is no new client in this version.
+
 ## 1.1.604 (2026-12-28)
 
 - Restart, Install updates and Turn on BitLocker open a bigger window with every computer in a list, from Overview and from Devices. Filter, sort and group the list, and clear the tick of any computer you want to leave out.

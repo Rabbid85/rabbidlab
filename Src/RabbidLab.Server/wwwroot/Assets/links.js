@@ -260,10 +260,9 @@
     tints.get(l.icon).then((c) => { if (c) el.style.setProperty('--brand', c); });
   });
 
-  // The count and the down dot beside Links in the rail.
+  // The count beside Links in the rail.
   const rail = () => {
     $('rail-links').textContent = shownNow().length || '';
-    $('links-dot').hidden = !shownNow().some((l) => states[l.id] && states[l.id].down);
   };
   // The filter bar above the links (filter.js): search, a chip per filterable column (groups too), saved filters, and the conditions dialog. Links aren't a table, so these columns exist only for the bar. It filters every view.
   const stateOf = (l) => (!checked(l) ? [4, 'Not checked'] : !states[l.id] ? [3, 'Checking'] : states[l.id].up ? [2, 'Up'] : states[l.id].down ? [0, 'Down'] : [1, 'Not responding']);

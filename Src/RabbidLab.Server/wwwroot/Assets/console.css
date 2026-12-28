@@ -57,16 +57,13 @@ body.app.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 .rail a[aria-current="page"] > svg:first-child { color: var(--accent-soft); }
 .rail small { margin-left: auto; color: #5E6380; font-size: 11px; font-weight: 600; }
 .rail .out { width: 13px; height: 13px; margin-left: auto; color: #5E6380; }
-.rail-dot { width: 7px; height: 7px; margin-left: auto; border-radius: 50%; background: var(--accent-line); }
-.rail-dot.bad { background: var(--red); }
 .rail-collapse { width: 100%; font-family: inherit; }
 .rail .rail-settings { margin-top: auto; }
 .rail-small .rail { padding-left: 8px; padding-right: 8px; }
 .rail-small .rail .rail-label { height: 1px; margin: 10px 6px; overflow: hidden; color: transparent; background: var(--line); }
 .rail-small .rail a, .rail-small .rail-collapse { justify-content: center; padding: 0; }
-.rail-small .rail a > :not(svg:first-child):not(.rail-dot), .rail-small .rail-collapse span { display: none; }
+.rail-small .rail a > :not(svg:first-child), .rail-small .rail-collapse span { display: none; }
 .rail-small .rail a[aria-current="page"]::before { left: -8px; }
-.rail-small .rail-dot { position: absolute; top: 7px; right: 10px; }
 
 /* A page: its title and what it's for, then its cards. */
 .main { grid-area: main; display: flex; flex-direction: column; min-height: 0; overflow-x: hidden; overflow-y: auto; }
@@ -675,6 +672,9 @@ a.button:hover, label.button:hover { background: #222536; text-decoration: none;
 button { font: inherit; font-size: 14px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line-strong); background: #1A1C28; color: var(--text); cursor: pointer; }
 button:hover { background: #222536; }
 button:disabled { opacity: .5; cursor: default; }
+/* A window's Cancel when it was opened from another window: Back to that one. */
+.way-back { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.way-back svg { flex: none; width: 14px; height: 14px; rotate: 180deg; }
 /* A button while its work runs: a ring, then what it is doing. Its own label waits out of sight. */
 .btn-own { display: none !important; }
 .btn-doing { display: inline-flex; align-items: center; gap: 9px; }
@@ -834,7 +834,6 @@ section.page.home.dir-top { max-width: none; padding: 0; gap: 0; }
 .dnav a:hover { color: #fff; text-decoration: none; }
 .dnav a > svg { flex: none; width: 16px; height: 16px; color: #8B90A5; }
 .dnav a small { margin-left: auto; color: #6D7290; font-size: 12px; font-weight: 600; }
-.dnav a .rail-dot + small { margin-left: 8px; }
 /* The open entry: a bar down its edge and white words, no box. */
 .dnav a[aria-current] { color: #fff; font-weight: 700; }
 .dnav a[aria-current]::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 3px; border-radius: 2px; background: var(--accent-soft); }

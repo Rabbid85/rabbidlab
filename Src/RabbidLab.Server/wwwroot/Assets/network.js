@@ -129,7 +129,6 @@
   const drawRail = () => {
     const n = data ? nums() : null;
     $('rail-network').textContent = n?.all ? n.all.toLocaleString() : '';
-    $('network-dot').hidden = !n?.new;
     document.dispatchEvent(new CustomEvent('rabbidlab:network'));
   };
   const scanText = () => {

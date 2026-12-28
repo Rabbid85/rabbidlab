@@ -120,7 +120,6 @@
     const week = sensors.map((s) => s.up7).filter((p) => p != null);
     $('sn-week').textContent = week.length ? percent(Math.round(week.reduce((a, b) => a + b, 0) / week.length * 100) / 100) : '…';
     $('sn-last').textContent = lastCheck ? `${short(lastCheck)} ago` : '…';
-    $('sensors-dot').hidden = !down.length;
   };
 
   // --- The Rows view's cells, one per column (columns are grid.js's) ---

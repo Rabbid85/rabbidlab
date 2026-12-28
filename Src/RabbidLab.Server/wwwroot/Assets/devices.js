@@ -756,7 +756,7 @@
       const made = await confirmed(() => send('/api/devices/run', body));
       $('run-dialog').close();
       toast(kindOf(run.kind).sent, `On ${names(run.on)}.`, { action: { label: 'Queue', run: () => R.queue.open(`device:${made.id}`) } });
-      await openJob(made.id);
+      if (!R.waiting.on()) await openJob(made.id);
     } catch (e) {
       if (!e.cancelled) say('run-problem', e.message);
     }

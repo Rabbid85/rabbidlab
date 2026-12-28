@@ -18,7 +18,7 @@
     const made = await send('/api/devices/run', { kind, clients: on.map((c) => c.id), count: on.length, ...(kind === 'restart' ? { timer: Number($('fix-when').value) } : {}) });
     return () => {
       toast(sent, `On ${names(on)}.`, { action: { label: 'Queue', run: () => R.queue.open(`device:${made.id}`) } });
-      return D.openJob(made.id);
+      return R.waiting.on() ? null : D.openJob(made.id);
     };
   };
   const KINDS = {

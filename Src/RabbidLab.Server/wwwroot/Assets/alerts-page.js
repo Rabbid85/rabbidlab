@@ -786,9 +786,10 @@
   // For Overview: the alerts nobody has acknowledged, once they are read, each with its kind: the rule's own name or a short one, its icon, and the problem on Overview that fixes it.
   const SHORT = { 'dev.updates': ['Updates missing', 'download', 'updates'], 'dev.disk': ['Disks almost full', 'disk', 'disk'], 'dev.offline': ['Stopped checking in', 'power', 'down'], 'net.new': ['New devices', 'radar'] };
   const kindOf = (f) => {
-    const [name, icon, fix = ''] = SHORT[f.event] || [ev(f.event)?.name || f.event, AREA_ICON[ev(f.event)?.area] || 'bell'];
+    const area = ev(f.event)?.area || '';
+    const [name, icon, fix = ''] = SHORT[f.event] || [ev(f.event)?.name || f.event, AREA_ICON[area] || 'bell'];
     const own = ruleOf(f.rule)?.name;
-    return { id: own ? f.rule : f.event, name: own || name, icon, fix };
+    return { id: own ? f.rule : f.event, name: own || name, icon, fix, area };
   };
   const waiting = () => data?.fired.filter((f) => f.state === 'new').map((f) => ({ ...f, kind: kindOf(f) }));
   R.alerts = { waiting, ack, openFired: (id) => openFired(firedOf(id)), seeFired: () => { tab = 'fired'; picked.clear(); location.hash = '#alerts'; }, can: may, me: openMe, about, pane, edit: async (id) => { if (!data) await load(); if (ruleOf(id)) openBuild(ruleOf(id)); } };

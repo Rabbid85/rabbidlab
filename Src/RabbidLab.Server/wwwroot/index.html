@@ -52,7 +52,7 @@
 <link rel="stylesheet" href="Assets/overview.css">
 <link rel="stylesheet" href="Assets/home.css">
 <link rel="stylesheet" href="Assets/fix.css">
-<link rel="stylesheet" href="Assets/byday.css">
+<link rel="stylesheet" href="Assets/waiting.css">
 <link rel="stylesheet" href="Assets/news.css">
 <link rel="stylesheet" href="Assets/help.css">
 <link rel="stylesheet" href="Assets/myrole.css">
@@ -149,7 +149,7 @@
 <script src="Assets/screen.js" defer></script>
 <script src="Assets/deploy.js" defer></script>
 <script src="Assets/dock.js" defer></script>
-<script src="Assets/byday.js" defer></script>
+<script src="Assets/waiting.js" defer></script>
 <script src="Assets/fix.js" defer></script>
 <script src="Assets/home.js" defer></script>
 <script src="Assets/ovinfo.js" defer></script>
@@ -336,16 +336,16 @@
 <nav class="rail" aria-label="Pages">
   <p class="rail-label">Lab</p>
   <a href="#overview" data-page="overview" title="Overview" data-can="overview.view"><svg><use href="#i-overview"/></svg><span>Overview</span></a>
-  <a href="#links" data-page="links" title="Links" data-can="links.view"><svg><use href="#i-link"/></svg><span>Links</span><small id="rail-links"></small><i class="rail-dot bad" id="links-dot" hidden></i></a>
-  <a href="#sensors" data-page="sensors" title="Sensors" data-can="sensors.view"><svg><use href="#i-activity"/></svg><span>Sensors</span><i class="rail-dot bad" id="sensors-dot" hidden></i></a>
-  <a href="#seats" data-page="seats" title="Devices" data-can="seats.view sessions.view"><svg><use href="#i-monitor"/></svg><span>Devices</span><small id="rail-seats"></small><i class="rail-dot" id="seats-dot" hidden></i></a>
+  <a href="#links" data-page="links" title="Links" data-can="links.view"><svg><use href="#i-link"/></svg><span>Links</span><small id="rail-links"></small></a>
+  <a href="#sensors" data-page="sensors" title="Sensors" data-can="sensors.view"><svg><use href="#i-activity"/></svg><span>Sensors</span></a>
+  <a href="#seats" data-page="seats" title="Devices" data-can="seats.view sessions.view"><svg><use href="#i-monitor"/></svg><span>Devices</span><small id="rail-seats"></small></a>
   <a href="#imaging" data-page="imaging" title="Imaging" data-can="jobs.view jobs.manage"><svg><use href="#i-disk"/></svg><span>Imaging</span><small id="rail-imaging"></small></a>
-  <a href="#network" data-page="network" title="Network" data-can="network.view"><svg><use href="#i-radar"/></svg><span>Network</span><small id="rail-network"></small><i class="rail-dot" id="network-dot" hidden></i></a>
+  <a href="#network" data-page="network" title="Network" data-can="network.view"><svg><use href="#i-radar"/></svg><span>Network</span><small id="rail-network"></small></a>
   <p class="rail-label" data-can="ad.view ad.connect">Directory</p>
-  <a href="#ad/users" data-page="ad" id="rail-dir" title="Active Directory" data-can="ad.view ad.connect"><svg><use href="#i-users"/></svg><span>Active Directory</span><i class="rail-dot bad" id="rail-dir-dot" hidden></i></a>
+  <a href="#ad/users" data-page="ad" id="rail-dir" title="Active Directory" data-can="ad.view ad.connect"><svg><use href="#i-users"/></svg><span>Active Directory</span></a>
   <a href="#gpo" data-page="gpo" id="rail-gpo" title="Group Policy" data-can="gpo.view"><svg><use href="#i-policy"/></svg><span>Group Policy</span></a>
-  <a href="#ad/domain" data-page="domain" id="rail-domain" title="Domain health" data-can="ad.view ad.connect" data-whole><svg><use href="#i-shield"/></svg><span>Domain health</span><i class="rail-dot bad" id="rail-domain-dot" hidden></i></a>
-  <a href="#sync" data-page="sync" id="rail-sync" title="Sync" data-can="ad.view" data-whole><svg><use href="#i-refresh"/></svg><span>Sync</span><i class="rail-dot bad" id="rail-sync-dot" hidden></i></a>
+  <a href="#ad/domain" data-page="domain" id="rail-domain" title="Domain health" data-can="ad.view ad.connect" data-whole><svg><use href="#i-shield"/></svg><span>Domain health</span></a>
+  <a href="#sync" data-page="sync" id="rail-sync" title="Sync" data-can="ad.view" data-whole><svg><use href="#i-refresh"/></svg><span>Sync</span></a>
   <p class="rail-label" data-can="cloud.view cloud.connect">Microsoft cloud</p>
   <a href="#entra" data-page="entra" title="Entra ID" data-can="cloud.view cloud.connect"><svg><use href="#i-user-check"/></svg><span>Entra ID</span></a>
   <a href="#exchange" data-page="exchange" title="Exchange" data-can="cloud.view cloud.connect"><svg><use href="#i-mail"/></svg><span>Exchange</span></a>
@@ -363,7 +363,7 @@
   <a href="#scripts" data-page="scripts" title="Scripts" data-can="seats.scripts.run seats.scripts.edit seats.workflows"><svg><use href="#i-code"/></svg><span>Scripts</span><small id="rail-scripts"></small></a>
   <p class="rail-label">Help</p>
   <a href="#wiki" data-page="wiki" title="Wiki"><svg><use href="#i-book"/></svg><span>Wiki</span></a>
-  <a href="#settings" data-page="settings" class="rail-settings" id="rail-settings" title="Settings"><svg><use href="#i-gear"/></svg><span>Settings</span><i class="rail-dot" id="rail-dot" data-can="updates.install" hidden></i></a>
+  <a href="#settings" data-page="settings" class="rail-settings" id="rail-settings" title="Settings"><svg><use href="#i-gear"/></svg><span>Settings</span></a>
   <button type="button" class="rail-collapse" id="rail-collapse" aria-expanded="true"><svg><use href="#i-rail"/></svg><span id="rail-collapse-text">Collapse</span></button>
 </nav>
 
@@ -407,7 +407,7 @@
       <a href="#settings/viewas" data-sub="viewas" data-can="access.view"><svg><use href="#i-eye"/></svg><span>Role preview</span></a>
       <p class="rail-label">Server</p>
       <a href="#settings/address" data-sub="address"><svg><use href="#i-browser"/></svg><span>Console address</span></a>
-      <a href="#settings/updates" data-sub="updates" data-can="updates.install"><svg><use href="#i-updates"/></svg><span>Updates</span><i class="rail-dot" id="srail-dot" data-can="updates.install" hidden></i></a>
+      <a href="#settings/updates" data-sub="updates" data-can="updates.install"><svg><use href="#i-updates"/></svg><span>Updates</span></a>
       <a href="#settings/people" data-sub="people" data-can="access.view"><svg><use href="#i-shield"/></svg><span>Roles and people</span><small id="rail-roles"></small></a>
       <a href="#settings/signin" data-sub="signin" data-can="access.roles access.unlock"><svg><use href="#i-lock"/></svg><span>Sign-in</span></a>
       <a href="#settings/templates" data-sub="templates" data-can="templates.manage"><svg><use href="#i-save"/></svg><span>Company templates</span></a>
@@ -1077,7 +1077,7 @@
       <!-- The Devices lists down the left. Computers has its own views under it (console.js) and Local admins as a tab next to it (accounts.js). -->
       <nav class="dnav lists" id="dv-rail" aria-label="Devices">
         <p class="rail-label" data-can="seats.view">Browse</p>
-        <a href="#seats" data-dv="computers" data-can="seats.view"><svg><use href="#i-monitor"/></svg><span>Computers</span><i class="rail-dot" id="dv-dot" hidden></i><small id="dv-n-computers"></small></a>
+        <a href="#seats" data-dv="computers" data-can="seats.view"><svg><use href="#i-monitor"/></svg><span>Computers</span><small id="dv-n-computers"></small></a>
         <div class="dkids" id="dv-views"></div>
         <!-- Device policies: what reaches the computers of each group (policies.js, DevicePolicies.cs). -->
         <a href="#seats/policies" data-dv="policies" data-can="seats.view"><svg><use href="#i-policy"/></svg><span>Device policies</span><small id="dv-n-policies"></small></a>
@@ -1378,10 +1378,10 @@
       <!-- Who matches what's typed in the org chart's Find; picking one goes to them on the chart (directory.js). -->
       <div class="org-matches rail-own" data-on="org" id="org-matches" hidden></div>
       <p class="rail-label">Browse</p>
-      <a href="#ad/users" data-adpage="users" data-can="ad.view ad.connect"><svg><use href="#i-user"/></svg><span>Users</span><i class="rail-dot bad" id="dir-locked-dot" hidden></i><small data-n="users"></small></a>
+      <a href="#ad/users" data-adpage="users" data-can="ad.view ad.connect"><svg><use href="#i-user"/></svg><span>Users</span><small data-n="users"></small></a>
       <a href="#ad/groups" data-adpage="groups" data-can="ad.view ad.connect"><svg><use href="#i-users"/></svg><span>Groups</span><small data-n="groups"></small></a>
       <a href="#ad/computers" data-adpage="computers" data-can="ad.view ad.connect"><svg><use href="#i-laptop"/></svg><span>Computers</span><small data-n="computers"></small></a>
-      <a href="#ad/domain" data-adpage="domain" data-can="ad.view ad.connect" data-whole><svg><use href="#i-shield"/></svg><span>Domain health</span><i class="rail-dot bad" id="dir-domain-dot" hidden></i></a>
+      <a href="#ad/domain" data-adpage="domain" data-can="ad.view ad.connect" data-whole><svg><use href="#i-shield"/></svg><span>Domain health</span></a>
       <p class="rail-label" data-can="ad.view ad.connect">Tools</p>
       <a href="#org" data-adpage="org" data-can="ad.view"><svg><use href="#i-org"/></svg><span>Org chart</span></a>
       <a href="#attrs" data-adpage="attrs" data-can="ad.view" data-whole><svg><use href="#i-list"/></svg><span>Attribute browser</span></a>
@@ -2528,7 +2528,7 @@
 
 <!-- A user's menu (row ⋯, right-click, or Actions over ticked users): categories that open to the side. -->
 <!-- One user, group or computer, in a panel from the right (users.js draws it). -->
-<dialog class="drawer" id="side-panel" aria-labelledby="dw-title"><div class="dw-body" id="dw-body"></div><div class="dw-grip" role="separator" aria-orientation="vertical" aria-label="Panel width" tabindex="0" data-tip="Drag to resize"></div><button type="button" class="dw-hide" aria-label="Hide panel" data-tip="Hide panel"><svg><use href="#i-right"/></svg></button><span class="dw-tab" aria-hidden="true"></span></dialog>
+<dialog class="drawer" id="side-panel" aria-labelledby="dw-title"><button type="button" class="dw-from" id="dw-from" hidden><svg><use href="#i-right"/></svg><span></span></button><div class="dw-body" id="dw-body"></div><div class="dw-grip" role="separator" aria-orientation="vertical" aria-label="Panel width" tabindex="0" data-tip="Drag to resize"></div><button type="button" class="dw-hide" aria-label="Hide panel" data-tip="Hide panel"><svg><use href="#i-right"/></svg></button><span class="dw-tab" aria-hidden="true"></span></dialog>
 <div class="gear-menu cmd-menu" id="cmd-menu" popover role="menu"></div>
 <!-- Columns: which ones the list shows; Users, Groups and Computers each keep their own. -->
 
@@ -2645,6 +2645,15 @@
     </div>
   </div>
   <div class="dialog-foot"><span class="bar-note" id="wqc-count"></span><button type="button" id="wqc-cancel">Close</button></div>
+</dialog>
+
+<!-- See alerts, See checks and See devices on Overview (waiting.js). -->
+<dialog class="dialog fx-win wt-win" id="wait-dialog" aria-labelledby="wait-title" tabindex="-1" data-live>
+  <h2 id="wait-title"></h2>
+  <p class="fx-says" id="wait-sub"></p>
+  <div id="wait-fbar"></div>
+  <div class="gcard"><div class="gbar"><div id="wait-tools"></div><span id="wait-rows"></span></div><div class="table adt drows" id="wait-table"></div></div>
+  <div class="fx-foot"><button type="button" class="wt-page" id="wait-page"><span></span><svg><use href="#i-right"/></svg></button><span class="grow"></span><button type="button" id="wait-close">Close</button><button type="button" class="primary" id="wait-go"></button></div>
 </dialog>
 
 <!-- Restart, Install updates and Turn on BitLocker (fix.js): the computers in a list, or only the question for one. -->
