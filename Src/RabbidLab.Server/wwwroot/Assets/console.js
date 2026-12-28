@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.608', [
+    'Admin portals: select a portal and it opens in a new tab. The side panel is gone. A new column says whether the portal is in your links.',
+    'Links has a new view, List: a row for each link, with its state, description, address, group, whether it is watched and its response time. Select a row to open the link.',
+    'In the list, tick links and select Actions to open, move, watch, hide or delete several at once.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.607', [
     'The banners are gone from every page. A page now starts with its name, how it is doing and its numbers on one line, with its buttons at the right.',
     'The date, the time and the weather are on Overview only. Turn the weather off or set the ZIP code under Settings, Appearance.',
@@ -2033,6 +2039,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.608': ['2026-12-28', 'update', 'Links in a list, and portals that open with a click', 'links-list.jpg'],
   '1.1.607': ['2026-12-28', 'update', 'No more banners', 'no-banners.jpg'],
   '1.1.606': ['2026-12-28', 'update', 'No more colored dots', 'no-dots.jpg'],
   '1.1.605': ['2026-12-28', 'update', 'Every alert in one list, with what to do', 'alerts-list.jpg'],

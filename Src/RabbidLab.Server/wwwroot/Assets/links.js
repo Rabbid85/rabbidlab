@@ -20,7 +20,7 @@
   let ip = ''; // the IP shown on the tile: looked up from the address, never typed
   let lookRun = 0; // the newest read: an older one's answer is dropped
   let timer = null;
-  // The six views, each person's own and kept on the server so it follows them: [key, name, icon, what it is].
+  // The seven views, each person's own and kept on the server so it follows them: [key, name, icon, what it is].
   const VIEWS = [
     ['panels', 'Panels', 'view-tiles', 'Each group a panel, its links as tiles.'],
     ['plain', 'No boxes', 'view-list', 'No boxes: the logo, the name and the address.'],
@@ -28,6 +28,7 @@
     ['pictures', 'Pictures', 'browser', 'A picture of each page.'],
     ['board', 'Board', 'columns', 'Small, wide and big, as you arrange them.'],
     ['folders', 'Folders', 'box', 'A folder for each group.'],
+    ['list', 'List', 'list', 'A row for each link, with columns.'],
   ];
   const viewOf = (k) => VIEWS.find(([v]) => v === k) || VIEWS[0];
   let view = 'panels';
@@ -138,7 +139,7 @@
   // Dragged to another place or group, for people who may change links.
   const drag = (l) => (can('links.edit') ? ` draggable="true" data-drag="${esc(l.id)}"` : '');
 
-  // --- The six views ---
+  // --- The seven views ---
 
   // A group's icon, from what its name says it holds.
   const GICONS = [[/stream|media|movie|\btv\b|video|music/i, 'monitor'], [/idrac|\bilo\b|ipmi|\bbmc\b/i, 'server'], [/network|wi-?fi|router|switch|firewall|unifi/i, 'org'],
@@ -268,18 +269,28 @@
   // The filter bar above the links (filter.js): search, a chip per filterable column (groups too), saved filters, and the conditions dialog. Links aren't a table, so these columns exist only for the bar. It filters every view.
   const stateOf = (l) => (!checked(l) ? [4, 'Not checked'] : !states[l.id] ? [3, 'Checking'] : states[l.id].up ? [2, 'Up'] : states[l.id].down ? [0, 'Down'] : [1, 'Not responding']);
   const protocol = (l) => (/^([a-z][a-z0-9+.-]*):/i.exec(l.url) || ['', ''])[1].toUpperCase();
-  const COLS = R.grid.columns([
-    { key: 'name', label: 'Link', get: (l) => l.name },
-    { key: 'state', label: 'State', filter: true, get: (l) => stateOf(l)[0], word: (l) => stateOf(l)[1] },
+  const mono = (v) => (v ? `<span class="mono ell">${esc(v)}</span>` : '<span class="muted">-</span>');
+  const LIST = [
+    { key: 'name', label: 'Link', w: 185, fixed: true, get: (l) => l.name, word: (l) => l.name,
+      cell: (l) => `<div class="who">${face(l, 'lx-ic')}<a class="lv-go ell" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" tabindex="-1" draggable="false">${esc(l.name)}</a></div>` },
+    { key: 'state', label: 'State', w: 110, on: true, filter: true, get: (l) => stateOf(l)[0], word: (l) => stateOf(l)[1], cell: (l) => {
+      const [, , tone, tip] = figure('answer', l);
+      return `<span class="ln-st ${tone}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${toneOf(l) === 'down' ? downFor(l) : stateOf(l)[1]}</span>`;
+    } },
+    { key: 'about', label: 'Description', w: 185, on: true, nofilter: true, get: (l) => l.description || '' },
+    { key: 'host', label: 'Address', w: 160, on: true, get: (l) => host(l.url), cell: (l) => mono(host(l.url)) },
     // The chip lists the groups in the page's order, No group last.
-    { key: 'group', label: 'Group', filter: true, get: (l) => (l.group ? groups.indexOf(l.group) : groups.length), word: (l) => l.group || NO_GROUP },
-    { key: 'about', label: 'Detail', nofilter: true, get: (l) => l.description || '' },
-    { key: 'host', label: 'Address', get: (l) => host(l.url) },
-    { key: 'ip', label: 'IP', get: (l) => l.address || '' },
-    { key: 'watched', label: 'Watched', get: (l) => (l.sensor ? 'Yes' : 'No') },
-    { key: 'protocol', label: 'Protocol', get: (l) => protocol(l) },
-    { key: 'who', label: 'Visible to', filter: true, get: (l) => whoWords(l) },
-  ]);
+    { key: 'group', label: 'Group', w: 110, on: true, filter: true, get: (l) => (l.group ? groups.indexOf(l.group) : groups.length), word: (l) => l.group || NO_GROUP, cell: (l) => `<span class="ell">${esc(l.group || NO_GROUP)}</span>` },
+    { key: 'watched', label: 'Watched', w: 80, on: true, get: (l) => (l.sensor ? 'Yes' : 'No') },
+    { key: 'answer', label: 'Response', w: 85, on: true, nofilter: true, nogroup: true, get: (l) => (states[l.id]?.up ? states[l.id].ms : ''), word: (l) => (states[l.id]?.up ? `${states[l.id].ms} ms` : ''),
+      cell: (l) => (states[l.id]?.up ? `${states[l.id].ms} ms` : '<span class="muted">-</span>') },
+    { key: 'opened', label: 'Last opened', w: 120, nofilter: true, nogroup: true, get: (l) => (opened[l.id] ? Date.parse(opened[l.id].last) : ''), word: (l) => (opened[l.id] ? ago(opened[l.id].last) : 'Never'),
+      cell: (l) => (opened[l.id] ? ago(opened[l.id].last) : '<span class="muted">Never</span>') },
+    { key: 'ip', label: 'IP', w: 130, get: (l) => l.address || '', cell: (l) => mono(l.address) },
+    { key: 'protocol', label: 'Protocol', w: 90, get: (l) => protocol(l) },
+    { key: 'who', label: 'Visible to', w: 150, filter: true, get: (l) => whoWords(l) },
+  ];
+  const COLS = R.grid.columns(LIST);
   const FIELDS = [['Link', [
     { key: 'name', label: 'Name', type: 'text', get: (l) => l.name },
     { key: 'state', label: 'State', type: 'choice', get: (l) => stateOf(l)[1] },
@@ -301,6 +312,36 @@
     return picked.length === 1 && picked[0] !== NO_GROUP ? picked[0] : '';
   };
   const shownList = () => links.filter(bar().test()).filter((l) => showHidden || !hidden.has(l.id));
+  // The List view: every link a row. The ticks are Select's picks, and Actions does what Select's bar does.
+  const asList = () => view === 'list' && !ticking() && links.length > 0;
+  const grid = R.grid({
+    el: $('ln-table'), key: 'links', cols: LIST, sort: { key: 'name', dir: 1 },
+    lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-ln-all aria-label="Select all"></label>',
+      cell: (l) => `<label class="tk"><input type="checkbox" data-ln-tick="${esc(l.id)}" aria-label="${esc(`Select ${l.name}`)}"${picks.has(l.id) ? ' checked' : ''}></label>` },
+    tail: { w: 58, cell: (l) => toolsOf(l) },
+    row: (l) => ` data-id="${esc(l.id)}" tabindex="0"`, rowClass: (l) => `${picks.has(l.id) ? 'picked' : ''}${hidden.has(l.id) ? ' lhidden' : ''}`,
+    empty: 'No links match the filter.', redraw: () => draw(), picked: () => picks.size,
+  });
+  const drawTicks = () => {
+    const boxes = [...$('ln-table').querySelectorAll('[data-ln-tick]')];
+    boxes.forEach((b) => { b.checked = picks.has(b.dataset.lnTick); b.closest('.tr').classList.toggle('picked', b.checked); });
+    const all = $('ln-table').querySelector('[data-ln-all]');
+    if (all) all.checked = boxes.length > 0 && boxes.every((b) => b.checked);
+    const act = $('ln-act');
+    act.disabled = !picks.size;
+    act.querySelector('.cnt').hidden = !picks.size;
+    act.querySelector('.cnt').textContent = picks.size;
+    if (picks.size) delete act.dataset.tip;
+    else act.dataset.tip = 'Select links first';
+    grid.recount();
+  };
+  const drawList = (list) => {
+    picks = new Set([...picks].filter((id) => list.some((l) => l.id === id)));
+    grid.draw(list);
+    grid.tools($('ln-gtools'), $('ln-grows'));
+    R.paint($('ln-table'));
+    drawTicks();
+  };
   const draw = () => {
     $('ln-fbar').hidden = !links.length;
     const find = bar().any(); // the filter bar narrows the page
@@ -328,13 +369,17 @@
     const fold = view === 'folders' && !ticking();
     list.classList.remove(...VIEWS.map(([k]) => `lv-${k}`));
     if (!ticking()) list.classList.add(`lv-${view}`);
-    list.innerHTML = (fold ? (by.some(([, l]) => l.length) ? folders(by) : '')
+    list.hidden = asList();
+    $('ln-card').hidden = !asList();
+    $('ln-select').hidden = view === 'list'; // its rows have ticks already
+    if (asList()) drawList(shown);
+    list.innerHTML = asList() ? '' : (fold ? (by.some(([, l]) => l.length) ? folders(by) : '')
       : by.map(([g, ls]) => `<section class="lgroup" data-name="${esc(g)}">${groups.length ? headOf(g, ls.length) : ''}`
         + (ls.length ? body(ls)
           : `<p class="hint lnone">No links in this group yet.${can('links.edit') ? ` <button type="button" class="link" data-addto="${esc(g)}">Add a link</button>` : ''}</p>`)
         + '</section>').join(''))
       || (links.length ? '<p class="hint">No links match the filter.</p>' : '');
-    if (!find && !fold) list.insertAdjacentHTML('beforeend', tools.out(by.some(([g]) => !g)));
+    if (!find && !fold && !asList()) list.insertAdjacentHTML('beforeend', tools.out(by.some(([g]) => !g)));
     if (view === 'logos' && !ticking() && !find) list.insertAdjacentHTML('afterbegin', recent(shown));
     // Big logos with a search typed: the first link it leaves is lit, and Enter opens it.
     if (view === 'logos' && !ticking() && searchText()) list.querySelector('.lv-app')?.classList.add('first');
@@ -456,7 +501,7 @@
       }
       draw();
     },
-    areas: () => [$('ln-list')],
+    areas: () => [$('ln-list'), $('ln-table')],
   });
   const statesNow = () => (R.where()[0] === 'links' ? liveLinks.now() : check());
   // What the server answers to a read or a change: the links and the groups, both in order, and the check times.
@@ -512,16 +557,16 @@
     }
     draw();
   };
-  $('ln-list').addEventListener('click', (e) => {
+  [$('ln-list'), $('ln-table')].forEach((el) => el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-hide]');
     if (b) hide(b.dataset.hide, !hidden.has(b.dataset.hide));
-  });
+  }));
   $('ln-hidden').addEventListener('click', () => {
     showHidden = !showHidden;
     draw();
   });
 
-  // --- The view: one button on the tab line, opening the six, each with a small picture of your own links that way ---
+  // --- The view: one button on the tab line, opening the seven, each with a small picture of your own links that way ---
 
   // One of your groups drawn in a view, then made small: the one with the most links, or for Folders the first four.
   const mini = (k) => {
@@ -529,6 +574,7 @@
     const by = [...groups, ''].map((g) => [g, mine.filter((l) => (l.group || '') === g)]).filter(([, ls]) => ls.length);
     const [g, ls] = by.reduce((a, b) => (b[1].length > a[1].length ? b : a), ['', []]);
     const inner = k === 'folders' ? folders(by.slice(0, 4))
+      : k === 'list' ? `<div class="lv-mlist">${mine.slice(0, 9).map((l) => `<div>${face(l, 'lx-ic')}<b>${esc(l.name)}</b><span>${esc(l.description || '')}</span><code>${esc(host(l.url))}</code></div>`).join('')}</div>`
       : `<section class="lgroup"><div class="lhead"><h2>${svg(gicon(g))}${esc(g || NO_GROUP)}<small>${ls.length}</small></h2></div><div class="lv-cards">${ls.slice(0, 8).map(CARDS[k]).join('')}</div></section>`;
     return `<div class="lv-scale lv-${k}">${inner}</div>`;
   };
@@ -555,6 +601,7 @@
     view = k;
     arranging = null;
     folder = null;
+    picks.clear();
     draw();
     R.toast(`${viewOf(k)[1]}.`, 'Your links show this way, kept for you wherever you sign in.');
     keepLook({ view: k });
@@ -718,7 +765,7 @@
   const linkOfUrl = (url) => links.find((l) => { try { return new URL(l.url).href === url; } catch { return false; } });
   // The group's links as the page shows them, as the browser writes their addresses.
   const hrefsOf = (g) => shownList().filter((l) => (l.group || '') === g).map((l) => { try { return new URL(l.url).href; } catch { return l.url; } });
-  [$('ln-list'), fwin].forEach((el) => {
+  [$('ln-list'), $('ln-table'), fwin].forEach((el) => {
     ['click', 'auxclick'].forEach((type) => el.addEventListener(type, (e) => {
       const a = e.target.closest('a.lgo, a.lv-go');
       if (a && (type === 'click' || e.button === 1) && !ticking()) noteOpen(links.find((l) => l.id === a.closest('[data-id]')?.dataset.id) || linkOfUrl(a.href));
@@ -863,7 +910,7 @@
     const f = $('ln-import-file').files[0];
     $('ln-import-file').value = '';
     if (!f) return;
-    const form = $('ln-list');
+    const form = asList() ? $('ln-card') : $('ln-list');
     R.busy(form, `Importing ${f.name}…`);
     try {
       let data = null;
@@ -1312,10 +1359,10 @@
   };
   $('ln-group').addEventListener('change', () => pickGroup('ln-group'));
   $('ln-many-group').addEventListener('change', () => pickGroup('ln-many-group'));
-  $('ln-list').addEventListener('click', (e) => {
+  [$('ln-list'), $('ln-table')].forEach((el) => el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-edit]');
     if (b) open(links.find((l) => l.id === b.dataset.edit));
-  });
+  }));
   $('ln-url').addEventListener('change', () => look(false));
   $('ln-url').addEventListener('paste', () => setTimeout(() => { if (!many) look(false); }, 0));
   $('ln-looking').addEventListener('click', (e) => { if (e.target.closest('[data-again]')) look(true); });
@@ -1766,9 +1813,9 @@
     if (!lost) return changeWho('me');
     return R.sure(`Make ${nLinks(list.length)} only yours?`, `${lost === 1 ? 'One of them is watched. Its sensor is' : `${lost} of them are watched. Their sensors are`} deleted, because sensors are shared.`, 'Change', () => changeWho('me'));
   };
-  const pickRoles = () => {
+  const pickRoles = (button, right) => {
     const set = new Set();
-    R.picker.open($('lb-who'), { key: 'lb-roles', right: true, stars: false, clear: false, items: roleList.map((r) => ({ key: r.id, label: r.name })), picked: set, change: () => {},
+    R.picker.open(button, { key: 'lb-roles', right, stars: false, clear: false, items: roleList.map((r) => ({ key: r.id, label: r.name })), picked: set, change: () => {},
       foot: [{ label: 'Show to these roles', icon: 'check', run: () => (set.size ? changeWho('roles', [...set]) : R.toast('No role was ticked.', 'Tick at least one role.')) }] });
   };
   // Move to a group: they join the end of it, in one request. Undo puts every group they came from back as it was.
@@ -1844,7 +1891,7 @@
   $('lb-done').addEventListener('click', () => setPicking(false));
   $('lb-who').addEventListener('click', () => R.picker.menu($('lb-who'), [{ head: 'Visible to' },
     { label: 'Everyone', icon: 'users', off: !can('links.edit'), run: () => changeWho('all') },
-    { label: 'People with a role…', icon: 'shield', off: !can('links.edit') || !roleList.length, run: pickRoles },
+    { label: 'People with a role…', icon: 'shield', off: !can('links.edit') || !roleList.length, run: () => pickRoles($('lb-who'), true) },
     { label: 'Only you', icon: 'user', off: !can('links.own') || (!can('links.edit') && chosen().some((l) => !l.owner)), run: onlyYou }], { key: 'lb-who', right: true }));
   $('lb-move').addEventListener('click', () => R.picker.menu($('lb-move'), [{ head: 'Move to' }, ...groups.map((g) => ({ label: g, icon: 'folder', run: () => moveTo(g) })),
     '-', { label: NO_GROUP, run: () => moveTo('') }], { key: 'lb-move', right: true }));
@@ -1852,6 +1899,40 @@
     { label: 'Stop watching', icon: 'eye-off', run: () => watchThem(false) }], { key: 'lb-watch', right: true }));
   $('lb-hide').addEventListener('click', () => hideThem(true));
   $('lb-delete').addEventListener('click', deleteThem);
+  // The List view: a click on a row opens its link, its ticks pick links, and Actions changes the ones picked.
+  R.grid.opens($('ln-table'), 'a.lv-go');
+  $('ln-table').addEventListener('change', (e) => {
+    const t = e.target.closest('[data-ln-tick]');
+    if (t) picks[t.checked ? 'add' : 'delete'](t.dataset.lnTick);
+    else if (e.target.closest('[data-ln-all]')) picks = new Set(e.target.checked ? shownList().map((l) => l.id) : []);
+    else return;
+    drawTicks();
+  });
+  $('ln-act').addEventListener('click', () => {
+    const list = chosen();
+    const one = list.length === 1;
+    const mine = list.every(changes);
+    const manage = can('links.edit');
+    const does = {
+      open: () => openAll(list.map((l) => l.url), list.length),
+      copy: () => navigator.clipboard?.writeText(list.map((l) => l.url).join('\n')).then(() => R.toast(one ? 'Link copied.' : `${list.length} links copied.`, ''), () => R.toast('Could not copy the links.', '', { tone: 'warn' })),
+      edit: () => open(list[0]),
+      all: () => changeWho('all'), roles: () => pickRoles($('ln-act'), false), me: onlyYou,
+      watch: () => watchThem(true), unwatch: () => watchThem(false),
+      hide: () => hideThem(true), delete: deleteThem,
+      clear: () => { picks.clear(); draw(); },
+    };
+    R.actions.open($('ln-act'), {
+      items: [{ act: 'open', label: one ? 'Open in a new tab' : `Open ${list.length} in new tabs` }, { act: 'copy', label: one ? 'Copy link' : `Copy ${list.length} links` }, '-',
+        ...(manage || can('links.own') ? [{ act: 'edit', label: 'Edit…', disabled: !one || !mine }] : []),
+        ...(manage ? [{ label: 'Visible to', disabled: !mine, sub: [{ act: 'all', label: 'Everyone' }, { act: 'roles', label: 'People with a role…', disabled: !roleList.length }, { act: 'me', label: 'Only you', disabled: !can('links.own') }] }] : []),
+        ...(manage || can('links.own') ? [{ label: 'Move to', disabled: !mine, sub: [...groups, ''].map((g) => ({ act: 'move', to: g, label: g || NO_GROUP })) }] : []),
+        ...(manage && can('sensors.edit') ? [{ label: 'Watching', sub: [{ act: 'watch', label: 'Watch' }, { act: 'unwatch', label: 'Stop watching' }] }] : []),
+        { act: 'hide', label: 'Hide from your links', disabled: list.every((l) => hidden.has(l.id)) }, { act: 'clear', label: 'Clear selection' }, '-',
+        ...(manage || can('links.own') ? [{ act: 'delete', label: 'Delete…', danger: true, disabled: !mine }] : [])],
+      pick: (act, item) => (act === 'move' ? moveTo(item.to) : does[act]()),
+    });
+  });
   // The groups down the left: picking one sets the filter bar's Group chip, so there is one filter, not two.
   $('ln-nav').addEventListener('click', async (e) => {
     // Check now: every link at once, and the page shows what came back.

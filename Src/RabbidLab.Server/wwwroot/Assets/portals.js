@@ -1,7 +1,7 @@
 // Links > Admin portals (#links/portals): the catalogue (portal-catalog.js) with groups down the left and portals in a grid. Also Add from the catalogue, the dialog behind Add a link's arrow. links.js shares R.links.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, say, has: can, colour, letter, count: plural, section: sec, strip, closeX } = R;
+  const { $, esc, svg, say, has: can, colour, letter, count: plural } = R;
   const CAT = R.portalCatalog || [];
   const ALL = CAT.flatMap((g) => g.portals);
   const NEW = ' new'; // Add to: a new Admin portals group
@@ -12,9 +12,9 @@
   // A portal's face: its site's own icon if it has one (PortalIcons.cs), else its first letter on a colour.
   let icons = {}; // by host: the stamp of the site's icon, which its address carries so the browser keeps it
   const letterFace = (p) => `<b>${letter(p.name)}</b>`;
-  const face = (p, cls = 'lx-ic') => (icons[host(p.url)]
-    ? `<span class="${cls} lp-own"><img src="/api/links/portals/icons/${encodeURIComponent(host(p.url))}?v=${encodeURIComponent(icons[host(p.url)])}" alt="" loading="lazy" decoding="async" data-lp-icon="${esc(p.key)}"></span>`
-    : `<span class="${cls} letter" data-color="${colour(p.name)}">${letterFace(p)}</span>`);
+  const face = (p) => (icons[host(p.url)]
+    ? `<span class="lx-ic lp-own"><img src="/api/links/portals/icons/${encodeURIComponent(host(p.url))}?v=${encodeURIComponent(icons[host(p.url)])}" alt="" loading="lazy" decoding="async" data-lp-icon="${esc(p.key)}"></span>`
+    : `<span class="lx-ic letter" data-color="${colour(p.name)}">${letterFace(p)}</span>`);
   const now = () => R.links?.now() || { links: [], groups: [], roles: [] };
   // The link a portal is in Links as, for this person: theirs, or one for everyone or a role they see.
   const linkOf = (p) => now().links.find((l) => l.catalog === p.key) || null;
@@ -35,13 +35,15 @@
     lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-lp-all aria-label="Select all"></label>',
       cell: (p) => `<label class="tk"><input type="checkbox" data-lp-tick="${esc(p.key)}" aria-label="${esc(`Select ${p.name}`)}"${picked.has(p.key) ? ' checked' : ''}></label>` },
     cols: [
-      { key: 'name', label: 'Portal', w: 280, fixed: true, get: (p) => p.name, cell: (p) => `<div class="who">${face(p)}<b class="ell">${esc(p.name)}</b></div>` },
-      { key: 'what', label: 'Description', w: 380, on: true, get: (p) => p.what },
-      { key: 'host', label: 'Address', w: 230, on: true, get: (p) => host(p.url), cell: (p) => `<span class="mono ell">${esc(host(p.url))}</span>` },
-      { key: 'group', label: 'Group', w: 180, on: true, get: (p) => CAT.findIndex((x) => x.id === p.group), text: (p) => groupName(p.group), cell: (p) => `<span class="ell">${esc(groupName(p.group))}</span>` },
-      { key: 'maker', label: 'Publisher', w: 120, on: true, get: maker },
+      { key: 'name', label: 'Portal', w: 225, fixed: true, get: (p) => p.name, word: (p) => p.name,
+        cell: (p) => `<div class="who">${face(p)}<a class="lp-go ell" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" tabindex="-1" draggable="false">${esc(p.name)}</a></div>` },
+      { key: 'what', label: 'Description', w: 230, on: true, get: (p) => p.what },
+      { key: 'host', label: 'Address', w: 200, on: true, get: (p) => host(p.url), cell: (p) => `<span class="mono ell">${esc(host(p.url))}</span>` },
+      { key: 'group', label: 'Group', w: 150, on: true, get: (p) => CAT.findIndex((x) => x.id === p.group), text: (p) => groupName(p.group), cell: (p) => `<span class="ell">${esc(groupName(p.group))}</span>` },
+      { key: 'had', label: 'In Links', w: 70, on: true, get: (p) => (linkOf(p) ? 'Yes' : 'No') },
+      { key: 'maker', label: 'Publisher', w: 85, on: true, get: maker },
     ],
-    row: (p) => ` data-lp-row="${esc(p.key)}" tabindex="0"`, rowClass: (p) => `${picked.has(p.key) ? 'picked' : ''}${R.panel.shows('portal', p.key) ? ' dw-on' : ''}`,
+    row: (p) => ` data-lp-row="${esc(p.key)}" tabindex="0"`, rowClass: (p) => (picked.has(p.key) ? 'picked' : ''),
     empty: () => 'No portals match.', redraw: () => drawList(), picked: () => picked.size,
   });
   const drawNav = () => {
@@ -74,7 +76,6 @@
     $('lp-maker-v').textContent = makerF;
     drawNav();
     drawList();
-    if (R.panel.is('portal')) openPortal(ALL.find((p) => p.key === R.panel.key), true);
   };
 
   // Adding portals as links: one by one, so a refusal names the one it was. Who: 'all', 'me', or a role's id.
@@ -87,33 +88,6 @@
     }
     return done;
   };
-
-  // --- A portal in the side panel ---
-
-  const openPortal = (p, again = false) => {
-    if (!p) { R.panel.close(); return; }
-    const l = linkOf(p);
-    R.panel.body.innerHTML = `<div class="dw-head">${face(p, 'pic dw-pic lp-pic')}<div class="dw-name"><h2 id="dw-title">${esc(p.name)}</h2><p>${esc(host(p.url))}</p></div>`
-      + `${closeX}</div>`
-      + `<div class="dw-bar"><a class="dw-qa" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${svg('out')}<span>Open</span></a>`
-      + (!l && (can('links.own') || can('links.edit')) ? `<button type="button" class="dw-qa" data-lp-add="${esc(p.key)}">${svg('plus')}<span>Add from the catalogue</span></button>` : '')
-      + `<button type="button" class="dw-qa" data-lp-copy="${esc(p.url)}">${svg('copy')}<span>Copy link</span></button></div>`
-      + strip([['Group', esc(groupName(p.group))], ['Publisher', esc(maker(p))], ['In Links', l ? (l.owner ? 'Yes, only you' : 'Yes') : 'No']])
-      + sec('Description', `<p class="dw-how">${esc(p.what)}</p>`)
-      + sec('Address', `<p class="dw-how"><span class="mono">${esc(p.url)}</span></p>`)
-      + sec('Checks', `<p class="dw-how">${esc(l ? 'Checked every minute like any other link, while you have it showing.' : 'Not checked. Once it is in your links, it is checked like any other link.')}</p>`);
-    R.paint(R.panel.body);
-    if (!again) R.panel.open('portal', p.key);
-    $('lp-table').querySelectorAll('[data-lp-row]').forEach((el) => el.classList.toggle('dw-on', R.panel.shows('portal', el.dataset.lpRow)));
-  };
-  R.panel.el.addEventListener('close', () => $('lp-table').querySelectorAll('.dw-on').forEach((el) => el.classList.remove('dw-on')));
-  R.panel.el.addEventListener('click', (e) => {
-    if (!R.panel.is('portal')) return;
-    const add = e.target.closest('[data-lp-add]');
-    if (add) { openCatalogue([add.dataset.lpAdd]); return; }
-    const c = e.target.closest('[data-lp-copy]');
-    if (c) navigator.clipboard?.writeText(c.dataset.lpCopy).then(() => R.toast('Link copied.', ''), () => R.toast('Could not copy the link.', '', { tone: 'warn' }));
-  });
 
   // --- Tab clicks ---
 
@@ -133,16 +107,7 @@
       pick: (act) => { makerF = act; drawAll(); },
     });
   });
-  $('lp-table').addEventListener('click', (e) => {
-    if (e.target.closest('.tk, button, a, input')) return;
-    const row = e.target.closest('[data-lp-row]');
-    if (!row) return;
-    if (R.panel.shows('portal', row.dataset.lpRow)) R.panel.close();
-    else openPortal(ALL.find((p) => p.key === row.dataset.lpRow));
-  });
-  $('lp-table').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.matches('[data-lp-row]')) openPortal(ALL.find((p) => p.key === e.target.dataset.lpRow));
-  });
+  R.grid.opens($('lp-table'), 'a.lp-go'); // a click on a row opens the portal
   $('lp-table').addEventListener('change', (e) => {
     const t = e.target.closest('[data-lp-tick]');
     if (t) { if (t.checked) picked.add(t.dataset.lpTick); else picked.delete(t.dataset.lpTick); drawTicks(); return; }
@@ -261,7 +226,7 @@
 
   // --- Which tab shows ---
 
-  // The links read again (here or by anyone): an open portal says whether it is in Links.
+  // The links read again (here or by anyone): In Links keeps up.
   document.addEventListener('rabbidlab:links', () => { if (!$('ln-portals').hidden) drawAll(); });
 
   // Site icons. The server fetches them the first time someone opens this tab and caches them (PortalIcons.cs), so this asks which sites have one: when the tab shows, and every few seconds while more are coming. An image that fails to load falls back to the letter.
@@ -301,7 +266,6 @@
     $('ln-portals').hidden = tab !== 'portals';
     $('ln-tools').hidden = tab !== 'yours'; // Your links' commands, at the end of the tabs' line
     $('ln-tabs').querySelectorAll('[data-ltab]').forEach((a) => (a.dataset.ltab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-    if (tab !== 'portals' && R.panel.is('portal')) R.panel.close();
     $('ln-tab-portals').textContent = ALL.length;
     if (tab === 'portals') { drawAll(); loadIcons(); }
   });

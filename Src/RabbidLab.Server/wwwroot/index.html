@@ -1206,7 +1206,7 @@
         <button type="button" class="cmd tl-quiet" id="ln-select" data-can="links.edit links.own" data-tip="Change several links" aria-label="Select links to change"><svg><use href="#i-check"/></svg><span>Select</span></button>
         <!-- The links someone hid from their own page: pressed, they show faint, each with its eye to bring it back. -->
         <button type="button" class="cmd tl-quiet" id="ln-hidden" aria-pressed="false" data-tip="Show the links you hid" aria-label="Show the links you hid" hidden><svg><use href="#i-eye-off"/></svg><span>Hidden</span><small id="ln-hidden-n"></small></button>
-        <!-- The view: one button, the view you're on; it opens the six, each with a small picture of your own links that way (links.js). -->
+        <!-- The view: one button, the view you're on; it opens the seven, each with a small picture of your own links that way (links.js). -->
         <button type="button" class="cmd vm-pick" id="ln-view" popovertarget="ln-view-menu" aria-haspopup="listbox" aria-expanded="false" aria-label="View: Panels"><svg><use href="#i-view-tiles"/></svg><span>Panels</span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
         <div class="gear-menu vm-menu" id="ln-view-menu" popover></div>
         <button type="button" class="cmd-gear" id="ln-checks" data-can="links.edit" data-tip="Settings and more" aria-label="Links settings, icons, export and import" popovertarget="ln-gear-menu"><svg><use href="#i-gear"/></svg></button>
@@ -1237,13 +1237,21 @@
     <div class="lp-main">
     <p class="hint note ln-done" id="ln-done" role="status" hidden></p>
     <div id="ln-list" data-skel="tiles:8"></div>
+    <!-- The List view: every link a row, a click opens it (links.js). -->
+    <div class="gcard" id="ln-card" hidden>
+      <div class="gbar">
+        <button type="button" class="small" id="ln-act" aria-haspopup="menu" disabled data-tip="Select links first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+        <div id="ln-gtools"></div><span id="ln-grows"></span>
+      </div>
+      <div class="table adt drows" id="ln-table"></div>
+    </div>
     <div class="ln-empty" id="ln-empty" hidden><span class="big-ic ember"><svg><use href="#i-link"/></svg></span>
       <div><b>No links yet</b><span id="ln-empty-text">Add the sites you sign in to every day, such as your router, NAS or iDRACs. Paste an address and <span data-app>Rabbid Lab</span> fills in the name, icon and IP address.</span></div>
       <button type="button" class="primary" id="ln-add-first" data-can="links.edit links.own"><svg><use href="#i-plus"/></svg>Add a link</button></div>
     </div>
     </div>
     </div>
-    <!-- Admin portals: the catalogue's groups down the left and its portals in a list. The star adds one for you (portals.js). -->
+    <!-- Admin portals: the catalogue's groups down the left and its portals in a list; a click opens one (portals.js). -->
     <div class="lp-dir" id="ln-portals" hidden>
       <nav class="dnav lists lp-nav" id="lp-nav" aria-label="Admin portals"></nav>
       <div class="lp-main">

@@ -187,7 +187,7 @@ public sealed record LinkLayoutForm(string? View, string? Id, string? Size);
 public sealed class LinkLayouts(DataFolder folder)
 {
     public const string Start = "panels";
-    public static readonly IReadOnlySet<string> Views = new HashSet<string> { "panels", "plain", "logos", "pictures", "board", "folders" };
+    public static readonly IReadOnlySet<string> Views = new HashSet<string> { "panels", "plain", "logos", "pictures", "board", "folders", "list" };
     private static readonly IReadOnlySet<string> Sizes = new HashSet<string> { "s", "w", "b" };
     private readonly JsonFile<LinkLayoutsFile> file = folder.Json<LinkLayoutsFile>("link-layouts.json", new(JsonSerializerDefaults.Web));
 

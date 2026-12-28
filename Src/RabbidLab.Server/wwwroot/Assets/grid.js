@@ -572,6 +572,14 @@
   // A list that isn't a table (Links' tiles) still has columns to filter by: the cols() and text() a grid gives.
   grid.columns = (cols) => ({ cols: () => of(cols) || [], text });
 
+  // A list whose rows go somewhere: a click on a row, or Enter on it, follows the link in it (link: its selector). Text being selected in a row isn't a click.
+  grid.opens = (table, link) => {
+    table.addEventListener('click', (e) => {
+      if (!e.target.closest('a, button, input, label') && !String(getSelection())) e.target.closest('.tr')?.querySelector(link)?.click();
+    });
+    table.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.tr')) e.target.querySelector(link)?.click(); });
+  };
+
   // Row-arrive animation for every list: the row's space opens so rows below glide down, its cells slide in, the glow fades and its chip pops (.tr.arrive, grid.css). since: when it arrived, so a redraw continues the glow without reopening the space.
   const EASE = 'cubic-bezier(.22, 1, .36, 1)';
   const GLOW = 2800;

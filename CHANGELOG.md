@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.608 (2026-12-28)
+
+- Admin portals: select a portal and it opens in a new tab. The side panel is gone. A new column says whether the portal is in your links.
+- Links has a new view, List: a row for each link, with its state, description, address, group, whether it is watched and its response time. Select a row to open the link.
+- In the list, tick links and select Actions to open, move, watch, hide or delete several at once.
+- There is no new client in this version.
+
 ## 1.1.607 (2026-12-28)
 
 - The banners are gone from every page. A page now starts with its name, how it is doing and its numbers on one line, with its buttons at the right.

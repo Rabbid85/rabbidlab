@@ -359,6 +359,8 @@ public sealed class LinksTests : IDisposable
         (await admin.PostAsJsonAsync("/api/links/layout", new { view = "board" })).EnsureSuccessStatusCode();
         (await admin.PostAsJsonAsync("/api/links/layout", new { id = nas, size = "b" })).EnsureSuccessStatusCode();
         (await admin.PostAsJsonAsync("/api/links/layout", new { id = router, size = "w" })).EnsureSuccessStatusCode();
+        var list = await admin.PostAsJsonAsync("/api/links/layout", new { view = "list" });
+        (await admin.PostAsJsonAsync("/api/links/layout", new { view = "board" })).EnsureSuccessStatusCode();
         var noView = await admin.PostAsJsonAsync("/api/links/layout", new { view = "rows" });
         var noSize = await admin.PostAsJsonAsync("/api/links/layout", new { id = nas, size = "huge" });
         var noLink = await admin.PostAsJsonAsync("/api/links/layout", new { id = "nothing", size = "w" });
@@ -373,6 +375,7 @@ public sealed class LinksTests : IDisposable
         Assert.Equal("b", mine.GetProperty("layout").GetProperty("sizes").GetProperty(nas!).GetString());
         Assert.False(mine.GetProperty("layout").GetProperty("sizes").TryGetProperty(router!, out _)); // small isn't kept
         Assert.Equal(revision, mine.GetProperty("revision").GetInt32()); // a layout is no change to the links
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, noView.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, noSize.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, noLink.StatusCode);
