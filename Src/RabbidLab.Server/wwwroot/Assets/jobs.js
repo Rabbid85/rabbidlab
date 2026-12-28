@@ -122,7 +122,7 @@
   // How a job is doing now: [word, badge tone].
   const statusOf = (j) => {
     if (!j.on) return ['Off', 'grey'];
-    if (j.going) return j.going.doing || !j.going.waiting ? ['Running', 'amber jb-running'] : ['Waiting', 'amber'];
+    if (j.going) return j.going.doing || !j.going.waiting ? ['Running', 'amber'] : ['Waiting', 'amber'];
     if (!j.next && j.when !== 'hand') return ['Finished', 'grey'];
     return ['On', 'green'];
   };

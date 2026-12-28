@@ -2115,7 +2115,7 @@
         if (b?.undone) return `<span class="muted">Undone by ${esc(b.undone.by)}</span>`;
         return b?.undo ? `<button type="button" class="dw-link" data-dwh-undo="${esc(id)}">${svg('restart')}Undo</button>` : '';
       }).join('') : '';
-      return `${heading}<div class="dir-tl-ev${c.event ? '' : ' unknown'}"><div class="dir-tl-head"><b>${esc(clock(c.at))}</b>`
+      return `${heading}<div class="dir-tl-ev"><div class="dir-tl-head"><b>${esc(clock(c.at))}</b>`
         + `<span class="ell">${c.by ? esc(c.by) : '<span class="muted">Unknown</span>'}</span>${c.dc ? `<span class="muted">${esc(c.dc)}</span>` : ''}<span class="grow"></span>${badge(WHAT_WORD[what], WHAT[what])}</div>`
         + `<div class="dir-tl-rows">${xs.map((r) => `<span class="a ell">${esc(r.label)}</span><span class="o">${auditVals(r.old, 'Not recorded')}</span>${svg('arrow')}<span class="n">${auditVals(r.new, 'Not read')}</span>`).join('')}</div>`
         + (c.event ? '' : `<p class="dir-tl-why">${esc(unrecorded(c))}</p>`)

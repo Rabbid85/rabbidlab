@@ -80,7 +80,7 @@
   }
   const mount = (pane) => {
     pane.innerHTML = `<div class="fbar tools-bar"><span class="tools-as">Drives, disks and BitLocker, read as SYSTEM.</span><button type="button" class="small tools-acts" id="drv-acts" aria-haspopup="menu" disabled data-tip="Select drives first">Actions<b class="cnt" hidden></b>${svg('chevron-down', 'chev')}</button>`
-      + '<span class="tools-live"><i></i>Live</span></div><div id="drv-list"></div><p class="tools-foot">Free up space, Check for errors and Eject run as jobs, so their output is in the Jobs tab. Every change is recorded in the activity log.</p>';
+      + '<span class="tools-live">Live</span></div><div id="drv-list"></div><p class="tools-foot">Free up space, Check for errors and Eject run as jobs, so their output is in the Jobs tab. Every change is recorded in the activity log.</p>';
     draw();
     read();
   };

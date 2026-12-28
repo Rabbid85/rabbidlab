@@ -70,6 +70,17 @@ public sealed class SharedPartsTests
     }
 
     [Fact]
+    public void Nothing_marks_a_state_with_a_small_dot()
+    {
+        var small = new System.Text.RegularExpressions.Regex(@"(?<![\w-])width:\s*(\d+)px");
+        foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.css"))
+        {
+            var dots = File.ReadAllLines(file).Where(l => l.Contains("border-radius: 50%", StringComparison.Ordinal) && small.Match(l) is { Success: true } m && int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) <= 14);
+            Assert.Empty(dots);
+        }
+    }
+
+    [Fact]
     public void Nothing_has_a_dotted_background()
     {
         foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.css"))

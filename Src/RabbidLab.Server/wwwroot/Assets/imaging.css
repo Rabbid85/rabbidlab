@@ -21,8 +21,7 @@
 
 /* At the side: a computer set up with it, step by step, then how long it takes at the most. */
 .im-tl { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.im-tl li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding-left: 16px; position: relative; color: var(--title); font-size: 13px; }
-.im-tl li::before { content: ""; position: absolute; top: 6px; left: 0; width: 7px; height: 7px; border: 2px solid var(--accent-soft); border-radius: 50%; }
+.im-tl li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 10px; color: var(--title); font-size: 13px; }
 .im-tl b { overflow: hidden; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
 .im-tl small { color: var(--muted); font-size: 12px; }
 .im-done { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--title); font-size: 13px; font-weight: 600; }

@@ -30,7 +30,7 @@
   const means = (g) => (!g?.roles ? 'What each role may do there is set on the role, in Roles and people.'
     : `${runs(g).length ? `${listed(['Administrator', ...runs(g).map((r) => r.name)])} work on it.` : 'Only Administrator works on it.'}${looks(g).length ? ` ${listed(looks(g).map((r) => r.name))} can view it.` : ''}`);
   const rolesList = (g) => (!g?.roles ? `<p class="dw-how">${esc(means(g))}</p>`
-    : `<ul class="does wide grp-does">${g.roles.map((r) => `<li><b><i class="grp-dot" data-color="${esc(r.color)}"></i>${esc(r.name)}</b><span>${esc(r.id === 'admin' ? 'Everything' : level(r.level))}`
+    : `<ul class="does wide grp-does">${g.roles.map((r) => `<li><b class="role-name" data-color="${esc(r.color)}">${esc(r.name)}</b><span>${esc(r.id === 'admin' ? 'Everything' : level(r.level))}`
       + `${r.id !== 'admin' && !r.own && g.parent ? `, the same as ${esc(name(g.parent))}` : ''}</span></li>`).join('')}</ul>`);
 
   // Whether one of this person's device permissions works in a group, as the server says now. A computer is moved where Change computer groups does.

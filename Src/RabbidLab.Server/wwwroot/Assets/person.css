@@ -30,21 +30,14 @@ button.pj-tok:hover { background: color-mix(in srgb, var(--accent) 34%, transpar
 /* The jobs of a workflow: their steps on as many lines as they take. */
 .wf-jobs .two small { overflow: visible; line-height: 17px; white-space: normal; }
 
-/* A run, day by day: a dot for each job on a line, its day, and what its steps did. */
-.prun-tl { display: grid; gap: 18px; margin: 2px 0 0; padding: 0 0 0 20px; list-style: none; }
-.prun-tl > li { position: relative; }
-.prun-tl > li::before { content: ""; position: absolute; top: 5px; left: -20px; width: 9px; height: 9px; box-sizing: border-box; border: 2px solid var(--muted); border-radius: 50%; background: var(--win); }
-.prun-tl > li:not(:last-child)::after { content: ""; position: absolute; top: 18px; bottom: -19px; left: -16px; width: 1px; background: var(--line-strong); }
-.prun-tl > li.next::before { border-color: var(--accent-soft); }
-.prun-tl > li.done::before { border-color: var(--ok); background: var(--ok); }
-.prun-tl > li.failed::before { border-color: var(--red); background: var(--red); }
+/* A run, day by day: each job, its day, and what its steps did. */
+.prun-tl { display: grid; gap: 18px; margin: 2px 0 0; padding: 0; list-style: none; }
 .prun-tl p { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--title); font-size: 13.5px; }
 .prun-tl small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 16px; }
 .prun-tl small.bad { color: var(--red); }
 .prun-tl ul { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
 .prun-tl ul li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 8px; font-size: 13px; }
 .prun-tl ul li > svg { width: 13px; height: 13px; margin-top: 2px; color: var(--muted); }
-.prun-tl ul li > i { width: 5px; height: 5px; margin: 7px 0 0 4px; border-radius: 50%; background: var(--muted); }
 .prun-tl ul li.done > svg { color: var(--ok); }
 .prun-tl ul li.failed > svg, .prun-tl ul li.failed small { color: var(--red); }
 .prun-tl ul b { font-weight: 500; }

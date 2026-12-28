@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.606 (2026-12-28)
+
+- The small colored dots are gone from the whole app. A status is now shown by the color of the word or the value itself, such as Pending or Critical, and a role by the color of its name.
+- On Links, a link with an alarm has a shield, red while it is alerting. A link that does not respond says so in words.
+- On the Network map, a new device has an orange outline.
+- There is no new client in this version.
+
 ## 1.1.605 (2026-12-28)
 
 - See alerts, See checks and See devices on Overview open a window with the full list. Filter and sort it, tick the alerts you want and acknowledge them together. What to do on each line fixes the problem or opens the details.

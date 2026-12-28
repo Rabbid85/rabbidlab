@@ -41,7 +41,7 @@
   };
   const current = (el, on) => (on ? el.setAttribute('aria-current', 'page') : el.removeAttribute('aria-current'));
   const ell = (text) => `<span class="ell">${esc(text)}</span>`;
-  const dot = (r) => `<span class="pp-role" data-color="${esc(r.color)}"><i class="dot"></i><span class="ell">${esc(r.name)}</span></span>`;
+  const named = (r) => `<span class="pp-role" data-color="${esc(r.color)}"><span class="ell">${esc(r.name)}</span></span>`;
 
   // --- Every assignment ---
 
@@ -141,7 +141,7 @@
     cols: [
       { key: 'who', label: 'Person or group', w: 240, fixed: true, get: whoOf, cell: (x) => `<div class="who">${pic(x)}<b class="ell">${esc(whoOf(x))}</b></div>` },
       { key: 'type', label: 'Type', w: 110, on: true, get: typeOf },
-      { key: 'role', label: 'Role', w: 170, on: true, get: (x) => data.roles.indexOf(x.r), text: (x) => x.r.name, cell: (x) => dot(x.r) },
+      { key: 'role', label: 'Role', w: 170, on: true, get: (x) => data.roles.indexOf(x.r), text: (x) => x.r.name, cell: (x) => named(x.r) },
       { key: 'tier', label: 'Tier', w: 70, on: true, get: (x) => x.r.tier, text: (x) => tierName(x.r.tier), cell: (x) => ell(tierName(x.r.tier)) },
       { key: 'where', label: 'Where', w: 210, on: true, get: whereText, cell: (x) => (whereText(x) ? ell(whereText(x)) : muted('-')) },
       { key: 'ends', label: 'Ends', w: 160, on: true, get: (x) => (x.m?.ends ? +new Date(x.m.ends) : 9e15), text: (x) => (x.m?.ends ? day(x.m.ends) : 'Never'), cell: (x) => endsCell(x.m) },
@@ -683,7 +683,7 @@
       + strip([['Account type', local ? 'Local account' : x.source === 'windows' ? 'Windows' : 'Active Directory'], ['Highest tier', esc(tierName(x.top))], ['Roles', String(x.got.length)],
         ['Can', `${x.can.size} of ${allParts().length}`], ['MFA', mfaCell(x)], ['Last sign-in', esc(since(x.p?.lastSignIn))]])
       + sec(`Roles <small>${x.got.length}</small>`, `<div class="dw-list">${x.got.map((g) => `<div class="mrow pp-mrow"${g.m ? ` data-pp-assign="${esc(aid(g.r, g.m))}" tabindex="0"` : ''}>`
-        + `<span class="pp-two">${dot(g.r)}<small>${esc(`${tierName(g.r.tier)} · ${g.how}`)}</small></span>`
+        + `<span class="pp-two">${named(g.r)}<small>${esc(`${tierName(g.r.tier)} · ${g.how}`)}</small></span>`
         + `<span class="pp-two pp-end">${scoped(g.r) ? ell(whereText({ r: g.r, m: g.m })) : ''}<small>${g.m?.ends ? `Until ${esc(day(g.m.ends))}` : 'No end date'}</small></span></div>`).join('')}</div>`)
       + (data.company && x.p?.signIn ? sec('Sign-in', R.signWith.section(data.company, x)) : '')
       + sec('MFA', `<p class="dw-how">${esc(x.p?.mfa ? `Set up since ${R.when(x.p.mfa)}.` : 'Not set up. Setup is required at the next sign-in.')}</p>`)
@@ -1126,7 +1126,7 @@
       const off = whyRole(r);
       if (off && gv.role === r.id && !gv.edit) gv.role = '';
       return `<label class="pp-ropt${off ? ' off' : ''}"${off ? ` data-tip="${esc(off)}"` : ''} data-color="${esc(r.color)}"><input type="radio" name="gv-role" value="${esc(r.id)}"${gv.role === r.id ? ' checked' : ''}${off ? ' disabled' : ''}>`
-        + `<i class="dot"></i><b>${esc(r.name)}</b><span class="pp-rtier">${esc(tierName(r.tier))}</span><span class="pp-rn">${r.id === 'admin' ? 'Every permission' : plural(r.permissions.length, 'permission', 'permissions')}</span></label>`;
+        + `<b>${esc(r.name)}</b><span class="pp-rtier">${esc(tierName(r.tier))}</span><span class="pp-rn">${r.id === 'admin' ? 'Every permission' : plural(r.permissions.length, 'permission', 'permissions')}</span></label>`;
     }).join('')).join('');
     const r = gv.role ? role(gv.role) : null;
     const left = (ous?.list || []).filter((p) => !gv.ous.some((dn) => same(dn, p.dn)));

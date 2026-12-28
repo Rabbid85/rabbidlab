@@ -52,7 +52,6 @@
   const percent = (p) => (p == null ? '' : `${p === 100 ? 100 : p.toFixed(p > 99.9 ? 2 : 1)}%`);
   const paint = (root) => {
     R.paint(root);
-    root.querySelectorAll('[data-top]').forEach((el) => { el.style.top = `${el.dataset.top}%`; });
     root.querySelectorAll('[data-pct]').forEach((el) => { el.style.width = `${el.dataset.pct}%`; });
     root.querySelectorAll('[data-heat]').forEach((el) => el.style.setProperty('--heat', el.dataset.heat));
   };
@@ -93,9 +92,8 @@
       d += `${open ? 'L' : 'M'}${(i * step).toFixed(1)} ${y(n).toFixed(1)}`;
       open = true;
     });
-    const end = recent[recent.length - 1];
     const hue = status === 'down' || status === 'wait' ? 'up' : status;
-    return `<div class="sn-chart s-${hue}">${box(`<path d="${d}"/>`)}${end >= 0 ? `<i data-top="${(y(end) / 40 * 100).toFixed(1)}"></i>` : ''}</div>`;
+    return `<div class="sn-chart s-${hue}">${box(`<path d="${d}"/>`)}</div>`;
   };
 
   // --- The hero: overall status ---
@@ -329,7 +327,7 @@
   // For a view's picture in the View drop-down: the group with the most sensors drawn that way, then made small. Rows are sketched, so the real grid is left alone.
   const mini = (k) => {
     const list = [...groups, ''].map((g) => sensors.filter((s) => (s.group || '') === g)).reduce((a, b) => (b.length > a.length ? b : a), []).slice(0, k === 'charts' ? 4 : 8);
-    return `<div class="sn-scale">${k !== 'grid' ? inView(k, list) : `<div class="sn-minirows">${list.map((s) => `<div class="s-${s.status}"><i></i><b>${esc(s.name)}</b><span>${esc(check(s))}</span><span>${esc(WORD[s.status])}</span></div>`).join('')}</div>`}</div>`;
+    return `<div class="sn-scale">${k !== 'grid' ? inView(k, list) : `<div class="sn-minirows">${list.map((s) => `<div class="s-${s.status}"><b>${esc(s.name)}</b><span>${esc(check(s))}</span><span>${esc(WORD[s.status])}</span></div>`).join('')}</div>`}</div>`;
   };
 
   // Down the left as Devices has it: Sensors with its views set in under it (every one, each state, each kind it has), then the gear's tools. A view is the filter bar's State or Sensor type chip.
@@ -522,7 +520,7 @@
       + `<div class="sv-now s-${esc(s.status)}"><span class="big-ic">${svg('activity')}</span><div><b>${esc(state)}</b><span>${esc(note)}</span></div></div>`
       + `<div class="sv-stats"><div><b>${esc(took)}</b><span>Response time</span></div><div><b>${esc(percent(d.up24) || '-')}</b><span>Uptime (24 hours)</span></div><div><b>${esc(percent(d.up7) || '-')}</b><span>Uptime (7 days)</span></div></div>`
       + `<div class="sv-chart"><h3>Response time (last hour)</h3>${line(s.recent, s.status)}</div>`
-      + (d.events.length ? `<div class="rows sv-events">${d.events.slice(0, 40).map((e) => `<div class="row still ${(EVENT[e.what] || ['', ''])[1]}"><i></i><time>${esc(R.when(e.at))}</time>`
+      + (d.events.length ? `<div class="rows sv-events">${d.events.slice(0, 40).map((e) => `<div class="row still ${(EVENT[e.what] || ['', ''])[1]}"><time>${esc(R.when(e.at))}</time>`
         + `<span class="t"><b>${esc((EVENT[e.what] || [e.what])[0])}</b><span>${esc(e.text)}</span></span></div>`).join('')}</div>` : '');
   };
   const svAbout = (s) => {
@@ -557,7 +555,7 @@
     const was = $('sv-pane').dataset.tab;
     if (!parts.some(([k]) => k === svTab)) [[svTab]] = parts;
     $('sv-title').textContent = s.name;
-    $('sv-what').innerHTML = `<i class="sv-dot s-${esc(s.status)}"></i><span>${esc([WORD[s.status] || s.status, check(s), where(s), s.checked ? `Checked ${short(s.checked)} ago` : ''].filter(Boolean).join(' · '))}</span>`;
+    $('sv-what').innerHTML = `<b class="s-${esc(s.status)}">${esc(WORD[s.status] || s.status)}</b><span>${esc([check(s), where(s), s.checked ? `Checked ${short(s.checked)} ago` : ''].filter(Boolean).join(' · '))}</span>`;
     $('sv-nav').innerHTML = parts.map(([k, ic, label, n, tone]) => `<button type="button" data-sv-tab="${k}" aria-current="${k === svTab}">${svg(ic)}<span>${esc(label)}</span>`
       + `${n === '' ? '' : `<small${tone ? ` class="tone ${tone}"` : ''}>${esc(String(n))}</small>`}</button>`).join('');
     const top = was === svTab ? $('sv-pane').scrollTop : 0;

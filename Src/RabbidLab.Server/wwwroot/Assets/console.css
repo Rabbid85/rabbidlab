@@ -270,11 +270,11 @@ body.app.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 .ubar i { display: block; width: 0; height: 100%; border-radius: 8px; background: var(--ember); transition: width .6s ease; }
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .steps span { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); font-size: 12.5px; color: var(--muted); }
-.steps span::before { content: ""; flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #3A3E55; }
+.steps span::before { content: ""; flex: none; box-sizing: border-box; width: 12px; height: 12px; }
 .steps .done { color: var(--text); }
-.steps .done::before { border-color: var(--ok); background: var(--ok); box-shadow: inset 0 0 0 2px var(--field); }
+.steps .done::before { width: 7px; margin: 0 3px 3px 2px; border: solid var(--ok); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .steps .now { color: #fff; border-color: color-mix(in srgb, var(--accent-line) 50%, transparent); }
-.steps .now::before { border-color: var(--accent-soft); border-top-color: transparent; animation: spin .9s linear infinite; }
+.steps .now::before { border: 2px solid var(--accent-soft); border-top-color: transparent; border-radius: 50%; animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* The flask that foams while something loads, and the cover that holds it over a form. */
@@ -314,9 +314,6 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 .boot-step { min-height: 20px; margin: 8px 0 0; color: var(--text); font-size: 13.5px; }
 .boot-step b { font-weight: 650; color: var(--title); }
 .boot-step span { color: var(--muted); }
-.boot-dots { display: flex; gap: 6px; margin-top: 12px; }
-.boot-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); transition: background .3s ease, box-shadow .3s ease; }
-.boot-dots i.on { background: var(--accent-line); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 70%, transparent); }
 /* Opening screen over the sign-in background or the plain page (Settings > Appearance > Opening screen: Icon and a line, or Small window). The small window wears the style engine's boot part. Pops in and fades out like the sign-in page's windows. */
 .boot.win { background: var(--night); }
 .boot.win::before { display: none; }

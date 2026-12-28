@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.606', [
+    'The small colored dots are gone from the whole app. A status is now shown by the color of the word or the value itself, such as Pending or Critical, and a role by the color of its name.',
+    'On Links, a link with an alarm has a shield, red while it is alerting. A link that does not respond says so in words.',
+    'On the Network map, a new device has an orange outline.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.605', [
     'See alerts, See checks and See devices on Overview open a window with the full list. Filter and sort it, tick the alerts you want and acknowledge them together. What to do on each line fixes the problem or opens the details.',
     'Everything you open from that window has a Back button, and the list is as you left it. New scan job has one too when you open it from Scan now.',
@@ -2021,6 +2027,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.606': ['2026-12-28', 'update', 'No more colored dots', 'no-dots.jpg'],
   '1.1.605': ['2026-12-28', 'update', 'Every alert in one list, with what to do', 'alerts-list.jpg'],
   '1.1.604': ['2026-12-28', 'update', 'See every computer before you restart', 'fix-window.jpg'],
   '1.1.603': ['2026-12-28', 'update', 'Windows in the gray of your lists', 'window-color.jpg'],
@@ -2888,7 +2895,7 @@ const RELEASE_INFO = {
   };
   // Role colours come from data-color: the page's rules allow no style attributes.
   const paint = (root) => root.querySelectorAll('[data-color]').forEach((el) => el.style.setProperty('--c', el.dataset.color));
-  const chip = (r) => `<span class="rchip" data-color="${esc(r.color)}"><i class="dot"></i>${esc(r.name)}</span>`;
+  const chip = (r) => `<span class="rchip" data-color="${esc(r.color)}">${esc(r.name)}</span>`;
   // Role preview: what a role allows (with User's), until Stop.
   const viewAs = (role, permissions) => {
     shown = role ? new Set(permissions) : can;
@@ -3931,7 +3938,6 @@ const RELEASE_INFO = {
       const next = steps[landed];
       const last = steps[landed - 1];
       el.querySelector('.boot-level').style.transform = `translateY(${LEVEL(landed / steps.length)}px)`;
-      el.querySelector('.boot-dots').innerHTML = steps.map((_, k) => `<i${k < landed ? ' class="on"' : ''}></i>`).join('');
       // All in and the page not quite ready: the last one stays, with what it found, so the line is never blank.
       el.querySelector('.boot-step').innerHTML = next ? `<b>${esc(doing(next))}…</b>${last && got[last.path] ? `<span> · ${esc(got[last.path])}</span>` : ''}`
         : last ? `<b>${esc(doing(last))}</b>${got[last.path] ? `<span> · ${esc(got[last.path])}</span>` : ''}` : '';
@@ -4027,7 +4033,7 @@ const RELEASE_INFO = {
       let body;
       if (kind === 'iconline') body = iconLine();
       else {
-        const inner = `${flask}${name}<p class="boot-step"></p><div class="boot-dots"></div>${news ? note(news.version, 'boot-note') : ''}`;
+        const inner = `${flask}${name}<p class="boot-step"></p>${news ? note(news.version, 'boot-note') : ''}`;
         body = kind === 'small' ? `<div class="boot-box">${inner}</div>` : inner;
       }
       if (had) el.insertAdjacentHTML('beforeend', body);
@@ -4940,7 +4946,7 @@ const RELEASE_INFO = {
   const changes = (n) => `${n} change${n === 1 ? '' : 's'}`;
   const notes = () => {
     const all = RELEASE_NOTES.map(release);
-    $('notes').innerHTML = all.map((x, i) => `<div class="nw-tli"><div class="nw-tlw"><i class="nw-dot${i === 0 ? ' now' : ''}"></i><b>${esc(relDate(x.d))}</b>`
+    $('notes').innerHTML = all.map((x, i) => `<div class="nw-tli"><div class="nw-tlw"><b>${esc(relDate(x.d))}</b>`
       + `<small>${changes(x.items.length)}</small></div><article class="nw-card nw-tlc" id="wn-${esc(x.v)}"><div class="nw-tlh">${relTag(x.k)}<h2>${esc(relTitle(x))}</h2></div>`
       + `<ul class="nw-ul">${x.items.map((n) => `<li>${esc(n)}</li>`).join('')}</ul><div class="nw-foot">${relBy()}</div></article></div>`).join('');
     // Settings, Updates: the newest version's first note.
@@ -5071,7 +5077,7 @@ const RELEASE_INFO = {
       $('avatar').textContent = letters;
       $('avatar-big').textContent = letters;
       // Each chip opens that role, with nothing to change (myrole.js).
-      $('menu-roles').innerHTML = (top.length ? top : u.roles || []).map((r) => `<button type="button" class="rchip" data-my-role="${esc(r.id)}" data-color="${esc(r.color)}"><i class="dot"></i>${esc(r.name)}</button>`).join('');
+      $('menu-roles').innerHTML = (top.length ? top : u.roles || []).map((r) => `<button type="button" class="rchip" data-my-role="${esc(r.id)}" data-color="${esc(r.color)}">${esc(r.name)}</button>`).join('');
       paint($('menu-roles'));
       const [howIcon, how, where2] = u.source === 'ad' ? ['globe', 'Signed in with Active Directory', dc ? `${domain} · via ${dc.split('.')[0].toUpperCase()}` : domain]
         : u.source === 'windows' ? ['monitor', 'Signed in with a Windows account', `On ${u.domain}`] : ['server', 'Signed in with a local account', 'Stored on this server'];

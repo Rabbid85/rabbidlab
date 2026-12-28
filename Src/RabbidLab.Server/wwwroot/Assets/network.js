@@ -222,7 +222,7 @@
       want.set(r.id, Array.from({ length: ticks }, (_, i) => tick(s, i, byIp, inList)));
       return `<div class="net-srow${one ? ' alone' : ''}" data-net-range="${esc(r.id)}"><div class="net-slabel"><b>${esc(r.name)}</b><span class="mono">${esc(r.cidr)}</span></div>`
         + `<div class="net-strip${ticks > 254 ? ' fine' : ''}" data-ticks="${ticks}"></div><div class="net-sside"><small></small><span class="net-sprog"></span></div>`
-        + (one ? `<span class="net-pips" aria-hidden="true">${order.map((x, k) => `<i${k < order.indexOf(one) ? ' class="done"' : x === one ? ' class="now"' : ''}></i>`).join('')}</span>`
+        + (one ? `<span class="net-nth">${order.length > 1 ? `Range ${order.indexOf(one) + 1} of ${order.length}` : ''}</span>`
           : may() ? `<button type="button" class="gcols" data-net-scanone="${esc(r.id)}" data-tip="Scan ${esc(r.name)}" aria-label="Scan ${esc(r.name)}">${svg('refresh')}</button>` : '<span></span>')
         + '</div>';
     }).join('');

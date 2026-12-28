@@ -220,7 +220,7 @@
     scene.links.forEach((l) => {
       const on = chain.has(l.to) || (l.team && chain.has(l.team) && scene.nodes.some((n) => n.boss === l.team && n.key === org.selected));
       const line = `<polyline class="org-link${on ? ' is-chain' : ''}" points="${pts(l.pts)}"/>`;
-      if (on) lit.push(line + l.pts.slice(1, -1).map(([x, y]) => `<circle class="org-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"/>`).join(''));
+      if (on) lit.push(line);
       else out.push(line);
     });
     out.push(...lit);

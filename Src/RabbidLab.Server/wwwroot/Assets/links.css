@@ -181,7 +181,6 @@
 .ld-who .ld-seg button:disabled { opacity: .45; }
 .ld-who .role-picks { margin-top: 10px; }
 .ld-who .role-pick { margin: 0; color: var(--text); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
-.ld-who .role-pick .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--muted)); }
 #ln-hidden[aria-pressed="true"] { background: #1A1D2B; }
 .ld-who-hint { margin: 8px 0 0; }
 #link-dialog.ld-mine #ln-alerts { display: none; }
@@ -372,11 +371,10 @@
 /* Under the groups: how many are up, the time to the next check (pressed, it checks now), and the last check. */
 .ln-when { display: grid; flex: none; gap: 9px; margin-top: 14px; padding: 14px 10px 0; border-top: 1px solid var(--line); }
 .ln-wstate { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 8px; color: var(--title); font-size: 13px; font-weight: 600; }
-.ln-wstate > i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
-.ln-wstate.warn > i { background: var(--amber); }
-.ln-wstate.bad > i { background: var(--red); }
+.ln-wstate > b { color: var(--ok); }
+.ln-wstate.warn > b { color: var(--amber); }
 .ln-wstate.bad > b { color: var(--red); }
-.ln-wstate > em { flex-basis: 100%; padding-left: 16px; color: var(--muted); font-size: 12px; font-style: normal; font-weight: 500; }
+.ln-wstate > em { flex-basis: 100%; color: var(--muted); font-size: 12px; font-style: normal; font-weight: 500; }
 .ln-wbtn { position: relative; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
   transition: border-color .15s, background .15s; }
 .ln-wbtn:hover, .ln-wbtn:focus-visible { border-color: var(--accent-line); background: color-mix(in srgb, var(--accent) 20%, transparent); }
@@ -485,14 +483,11 @@ button.le-chip:disabled:hover { background: var(--le-fill); }
 .lv-ico img { width: 70%; height: 70%; object-fit: contain; }
 .lv-ico.letter, .lv-mini.letter, .lv-slogo.letter { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
 .lv-ico.letter b { font: 700 15px/1 var(--lv-sans); }
-.lv-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #3A3E55; }
-.lv-dot.up { background: var(--ok); }
-.lv-dot.late { background: var(--amber); }
-.lv-dot.down { background: var(--red); }
-.lv-lamp { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
-.lv-lamp.ringing { background: var(--red); animation: lv-ring 1s ease-in-out infinite; }
-@keyframes lv-ring { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .lv-lamp.ringing { animation: none; } }
+.lv-say { flex: none; color: var(--amber); font: 600 11px/16px var(--lv-sans); font-style: normal; }
+.down .lv-say { color: var(--red); }
+.lv-guard { display: grid; flex: none; color: var(--amber); }
+.lv-guard svg { width: 14px; height: 14px; }
+.down .lv-guard { color: var(--red); }
 .lv-tools { position: absolute; top: 6px; right: 6px; z-index: 2; display: flex; gap: 3px; opacity: 0; transition: opacity .12s; }
 .lv-tools button { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--night); color: var(--text); font: 600 11.5px/1 var(--lv-sans); cursor: pointer; }
 .lv-tools button:hover { border-color: var(--accent); background: var(--night); color: var(--title); }
@@ -523,13 +518,14 @@ button.le-chip:disabled:hover { background: var(--le-fill); }
 .lv-tile .lv-ico.letter b { font-size: 20px; }
 .lv-tile b { max-width: 100%; overflow: hidden; font: 600 13.5px/18px var(--lv-sans); white-space: nowrap; text-overflow: ellipsis; }
 .lv-tile small { max-width: 100%; overflow: hidden; color: var(--muted); font: 500 11px/15px var(--lv-mono); white-space: nowrap; text-overflow: ellipsis; }
-.lv-tile .lv-dot { position: absolute; top: 10px; left: 10px; }
-.lv-tile .lv-lamp { position: absolute; top: 10px; left: 23px; }
+.lv-tile .lv-guard { position: absolute; top: 9px; left: 9px; }
 .lv-tile:hover { border-color: var(--accent-line); background: rgb(255 255 255 / .05); }
 .lv-tile.down { border-color: color-mix(in srgb, var(--red) 55%, transparent); }
 .lv-tile.down small { color: var(--red); font-family: var(--lv-sans); }
+:is(.lv-tile, .lv-pic, .lv-bento).late { border-color: color-mix(in srgb, var(--amber) 50%, transparent); }
+:is(.lv-tile.late small, .lv-free.late code, .lv-pic.late .lv-pinfo code, .lv-bento.late code) { color: var(--amber); font-family: var(--lv-sans); }
 
-/* No boxes, like Mafl: the logo in its own rounded square, the name and its light, what it is, the address in the accent colour. */
+/* No boxes, like Mafl: the logo in its own rounded square, the name, what it is, the address in the accent colour. */
 .lv-plain .lgroup { margin-bottom: 30px; }
 :is(#ln-list, .lv-scale).lv-plain .lgroup h2 { color: var(--title); font: 650 19px/26px var(--lv-sans); letter-spacing: 0; text-transform: none; }
 :is(#ln-list, .lv-scale).lv-plain .lgroup h2 svg { width: 18px; height: 18px; }
@@ -565,8 +561,8 @@ button.le-chip:disabled:hover { background: var(--le-fill); }
 .lv-big { position: relative; display: grid; place-items: center; }
 .lv-app .lv-ico { width: 64px; height: 64px; border-radius: 16px; background: rgb(255 255 255 / .06); }
 .lv-app .lv-ico.letter b { font-size: 28px; }
-.lv-app .lv-dot { position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border: 2px solid var(--night); }
-.lv-app .lv-lamp { position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border: 2px solid var(--night); }
+.lv-app .lv-say { position: absolute; right: 0; bottom: 0; left: 0; text-align: center; }
+.lv-app .lv-guard { position: absolute; top: -6px; right: -6px; padding: 3px; border-radius: 6px; background: var(--night); }
 .lv-app b { max-width: 100%; overflow: hidden; font: 600 13px/17px var(--lv-sans); white-space: nowrap; text-overflow: ellipsis; }
 .lv-app:hover { background: var(--lv-hover); }
 .lv-app.first { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
@@ -603,7 +599,7 @@ button.le-chip:disabled:hover { background: var(--le-fill); }
 .lv-bento.b { grid-column: span 2; grid-row: span 2; }
 .lv-bento > .lv-go, .lv-bgo, .lv-bgo:hover { box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; width: 100%; height: 100%; min-width: 0; padding: 12px 14px; border: 0; border-radius: inherit; background: none; color: var(--title); font: inherit; text-align: left; cursor: pointer; }
 .lv-bhead { display: flex; align-items: center; gap: 7px; margin-bottom: auto; }
-.lv-bhead .lv-dot { margin-left: auto; }
+.lv-bhead .lv-ico { margin-right: auto; }
 .lv-bento b { overflow: hidden; font: 600 13.5px/18px var(--lv-sans); white-space: nowrap; text-overflow: ellipsis; }
 .lv-bento small { overflow: hidden; color: var(--muted); font-size: 12px; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
 .lv-bento code { overflow: hidden; padding: 0; background: none; color: var(--lv-soft); font: 500 11px/16px var(--lv-mono); white-space: nowrap; text-overflow: ellipsis; }
@@ -617,7 +613,7 @@ button.le-chip:disabled:hover { background: var(--le-fill); }
 .lv-bento:hover { border-color: var(--accent-line); }
 .lv-bento.down { border-color: color-mix(in srgb, var(--red) 55%, transparent); }
 .lv-bento.arr { border: 1px dashed var(--accent); }
-.lv-bento.arr :is(.lv-bhead .lv-dot, .lv-bhead .lv-lamp) { visibility: hidden; }
+.lv-bento.arr .lv-bhead :is(.lv-say, .lv-guard) { visibility: hidden; }
 .lv-zchip { position: absolute; top: 12px; right: 12px; padding: 2px 7px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--lv-soft); font: 600 11px/15px var(--lv-sans); }
 
 /* Folders, like an iPhone's: a folder for each group with its first nine logos; pressed, it opens over the page as a window of big logos. */
@@ -643,7 +639,6 @@ button.le-chip:disabled:hover { background: var(--le-fill); }
 .lv-fhead p { flex: 1; margin: 2px 0 0 6px; color: var(--muted); font-size: 13px; }
 .lv-fhead .lopen { padding: 2px 6px; color: var(--muted); font-size: 12px; }
 .lv-fhead .lopen:hover { color: var(--title); }
-.lv-fwin .lv-app .lv-dot, .lv-fwin .lv-app .lv-lamp { border-color: #11131D; }
 
 /* The view button on the tab line is the shared View drop-down (viewmenu.css). Its list opens under the button, and each picture is a group of your own links drawn that way and made small. */
 @supports (anchor-name: --a) {

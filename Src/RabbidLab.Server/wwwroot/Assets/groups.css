@@ -10,8 +10,6 @@
 .grp-hand svg { width: 13px; height: 13px; }
 .dw-do > .seat-lock { height: 32px; padding: 0 14px; font-size: 13px; }
 
-/* Each role and its level in a group: the role's colour as a dot before its name. */
-.grp-dot { display: inline-block; flex: none; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--c, var(--muted)); vertical-align: 1px; }
 .grp-does { margin: 0 0 10px; }
 .grp-acts { margin: 4px 0 2px; }
 .grp-acts .small svg { width: 13px; height: 13px; }

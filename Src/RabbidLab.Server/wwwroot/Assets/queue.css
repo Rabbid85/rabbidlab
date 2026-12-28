@@ -35,11 +35,11 @@
 .qu-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .qu-steps li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: start; gap: 10px; color: var(--text); font-size: 13px; line-height: 18px; }
 .qu-steps li > small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.qu-steps li > i { display: grid; place-items: center; box-sizing: border-box; width: 14px; height: 14px; margin-top: 2px; border: 2px solid var(--line-strong); border-radius: 50%; }
-.qu-steps li > i svg { width: 10px; height: 10px; stroke-width: 3; }
-.qu-steps .done > i { border: 0; background: var(--ok); color: var(--night); }
-.qu-steps .failed > i { border: 0; background: var(--red); color: var(--night); }
-.qu-steps .running > i { border-color: var(--accent-soft); animation: jb-blink .8s ease-in-out infinite alternate; }
+.qu-steps li > i { display: grid; place-items: center; box-sizing: border-box; width: 14px; height: 14px; margin-top: 2px; }
+.qu-steps li > i svg { width: 14px; height: 14px; stroke-width: 3; }
+.qu-steps .done > i { color: var(--ok); }
+.qu-steps .failed > i { color: var(--red); }
+.qu-steps .running > i { border: 2px solid var(--accent-soft); border-top-color: transparent; border-radius: 50%; animation: spin .9s linear infinite; }
 .qu-steps .two { display: grid; gap: 2px; min-width: 0; }
 .qu-steps .two b { color: var(--title); font-weight: 500; }
 .qu-steps .running .two b { font-weight: 600; }

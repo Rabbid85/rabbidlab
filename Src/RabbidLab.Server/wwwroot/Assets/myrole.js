@@ -64,7 +64,7 @@
   const drawPage = () => {
     skeleton($('my-roles'), '');
     skeleton($('my-can'), '');
-    $('my-roles').innerHTML = mine.roles.map((r) => `<div class="ds-row my-role"><div class="ds-l"><button type="button" class="rchip" data-my-role="${esc(r.id)}" data-color="${esc(r.color)}"><i class="dot"></i>${esc(r.name)}</button><span>${esc(how(r))}</span></div>`
+    $('my-roles').innerHTML = mine.roles.map((r) => `<div class="ds-row my-role"><div class="ds-l"><button type="button" class="rchip" data-my-role="${esc(r.id)}" data-color="${esc(r.color)}">${esc(r.name)}</button><span>${esc(how(r))}</span></div>`
       + `<div class="ds-r my-facts"><span><small>Counts for</small>${esc(where(r))}</span><span><small>Until</small>${esc(until(r))}</span></div></div>`).join('');
     const has = all();
     const total = mine.catalog.reduce((n, p) => n + p.actions.length, 0);

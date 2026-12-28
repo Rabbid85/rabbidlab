@@ -96,7 +96,7 @@
       card: (list) => {
         const off = list.filter((c) => !c.online).length;
         return `<p class="jb-wsum"><b>${esc(count(list.length, 'computer'))}</b><span>${list.length - off} online · ${off} off</span></p>`
-          + (list.length ? `<div class="jb-pcs">${list.slice(0, 7).map((c) => `<div class="jb-pc"><i class="${c.online ? 'on' : 'off'}"></i><b class="ell">${esc(c.computer)}</b>`
+          + (list.length ? `<div class="jb-pcs">${list.slice(0, 7).map((c) => `<div class="jb-pc"><b class="ell">${esc(c.computer)}</b>`
             + `<span class="ell">${esc(!c.online ? 'Off' : c.user ? `${c.user} is signed in` : 'Online')}</span></div>`).join('')}</div>` : '')
           + (list.length > 7 ? `<p class="jb-more">and ${list.length - 7} more</p>` : '');
       },

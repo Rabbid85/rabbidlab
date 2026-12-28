@@ -134,7 +134,7 @@
       + (figures.length ? `<span class="lfigs" data-n="${figures.length}">${figCells(l, figures)}</span>` : '') + '</a>'
       + `${hideBtn(l)}${changes(l) && !ticking() ? `<button type="button" class="icon ledit" data-edit="${esc(l.id)}" aria-label="Edit ${esc(l.name)}">${svg('edit')}</button>` : ''}</div>`;
   };
-  const face = (l, cls) => `<span class="${cls}${l.icon && l.icon !== NO_ICON ? '' : ' letter'}" data-color="${colour(l.name)}">${l.icon === NO_ICON ? '' : pic(l)}</span>`;
+  const face = (l, cls, tip = '') => `<span class="${cls}${l.icon && l.icon !== NO_ICON ? '' : ' letter'}"${tip ? ` data-tip="${esc(tip)}"` : ''} data-color="${colour(l.name)}">${l.icon === NO_ICON ? '' : pic(l)}</span>`;
   // Dragged to another place or group, for people who may change links.
   const drag = (l) => (can('links.edit') ? ` draggable="true" data-drag="${esc(l.id)}"` : '');
 
@@ -144,22 +144,23 @@
   const GICONS = [[/stream|media|movie|\btv\b|video|music/i, 'monitor'], [/idrac|\bilo\b|ipmi|\bbmc\b/i, 'server'], [/network|wi-?fi|router|switch|firewall|unifi/i, 'org'],
     [/server|storage|\bnas\b|backup|host/i, 'disk'], [/home|smart|\biot\b|camera/i, 'plug'], [/tool|util/i, 'wrench']];
   const gicon = (g) => GICONS.find(([re]) => re.test(g))?.[1] || 'link';
-  // A link's light: up, not responding, down or still checking; none for an address that isn't checked. Its hint says it in words.
   const toneOf = (l) => (!checked(l) ? 'none' : !states[l.id] ? 'wait' : states[l.id].up ? 'up' : states[l.id].down ? 'down' : 'late');
-  const light = (l) => {
-    if (toneOf(l) === 'none') return '';
+  // The logo, with how it answers as its hint.
+  const mark = (l) => {
     const [said, , , tip] = figure('answer', l);
-    return `<i class="lv-dot ${toneOf(l)}" data-tip="${esc(tip || said)}"></i>`;
+    return face(l, 'lv-ico', toneOf(l) === 'none' ? '' : tip || said);
   };
-  // A watched link's alarm: amber while on, red and blinking once it went off.
-  const lamp = (l) => (!l.sensor ? '' : states[l.id]?.down ? '<i class="lv-lamp ringing" data-tip="Alerting"></i>' : '<i class="lv-lamp" data-tip="Alarm on"></i>');
-  // Under a name: the address, or how long it has been down.
+  // Where a view has no address to say it in: a word, only while something is wrong.
+  const trouble = (l) => (['down', 'late'].includes(toneOf(l)) ? `<em class="lv-say">${figure('answer', l)[0]}</em>` : '');
+  // A watched link's shield: amber, and red once its alert went off.
+  const guard = (l) => (l.sensor ? `<span class="lv-guard" data-tip="${states[l.id]?.down ? 'Alerting' : 'Alarm on'}">${svg('shield')}</span>` : '');
+  // Under a name: the address, or what is wrong and for how long.
   const downFor = (l) => {
     const since = states[l.id]?.since;
     const m = since ? Math.max(1, Math.round((Date.now() - Date.parse(since)) / 60000)) : 0;
     return m >= 120 ? `Down ${Math.floor(m / 60)} h` : m ? `Down ${m} min` : 'Down';
   };
-  const addr = (l) => (states[l.id]?.down ? downFor(l) : host(l.url));
+  const addr = (l) => (toneOf(l) === 'down' ? downFor(l) : toneOf(l) === 'late' ? 'Not responding' : host(l.url));
   // When this person last opened it from here.
   const openedWhen = (l) => {
     const o = opened[l.id];
@@ -190,18 +191,18 @@
   const SIZE = { s: 'Small', w: 'Wide', b: 'Big' };
   const CARDS = {
     // Panels, like Dashy: each group a panel, its links tiles in it, the logo over the name and the address.
-    panels: (l) => shell(l, 'lv-tile', go(l, `${light(l)}${lamp(l)}${face(l, 'lv-ico')}<b>${esc(l.name)}</b><small>${esc(addr(l))}</small>`) + toolsOf(l)),
-    // No boxes, like Mafl: the logo in its own square, the name with its light, what it is, and the address in the accent colour.
-    plain: (l) => shell(l, 'lv-free', go(l, `${face(l, 'lv-ico')}<span class="lv-txt"><b><span>${esc(l.name)}</span>${light(l)}${l.sensor ? `<em class="lv-tag">${toneOf(l) === 'down' ? 'Alerting' : 'Alarm on'}</em>` : ''}${whoChip(l)}</b>`
+    panels: (l) => shell(l, 'lv-tile', go(l, `${guard(l)}${mark(l)}<b>${esc(l.name)}</b><small>${esc(addr(l))}</small>`) + toolsOf(l)),
+    // No boxes, like Mafl: the logo in its own square, the name, what it is, and the address in the accent colour.
+    plain: (l) => shell(l, 'lv-free', go(l, `${mark(l)}<span class="lv-txt"><b><span>${esc(l.name)}</span>${l.sensor ? `<em class="lv-tag">${toneOf(l) === 'down' ? 'Alerting' : 'Alarm on'}</em>` : ''}${whoChip(l)}</b>`
       + `${l.description ? `<small>${esc(l.description)}</small>` : ''}<code>${esc(addr(l))}</code></span>`) + toolsOf(l, true)),
-    // Big logos, like My Apps: the logo with its light on the corner, the name under it.
-    logos: (l) => shell(l, 'lv-app', go(l, `<span class="lv-big">${face(l, 'lv-ico')}${light(l)}${lamp(l)}</span><b>${esc(l.name)}</b>`) + toolsOf(l)),
+    // Big logos, like My Apps: the logo, the name under it.
+    logos: (l) => shell(l, 'lv-app', go(l, `<span class="lv-big">${mark(l)}${guard(l)}</span><b>${esc(l.name)}</b>${trouble(l)}`) + toolsOf(l)),
     // Pictures, like Linkwarden: a picture of the page over its name, its address and when you last opened it.
-    pictures: (l) => shell(l, 'lv-pic', go(l, `${shot(l)}<span class="lv-pinfo"><span class="lv-ptop"><b>${esc(l.name)}</b>${light(l)}${lamp(l)}</span><code>${esc(addr(l))}</code><small>${openedWords(l)}</small></span>`) + toolsOf(l)),
+    pictures: (l) => shell(l, 'lv-pic', go(l, `${shot(l)}<span class="lv-pinfo"><span class="lv-ptop"><b>${esc(l.name)}</b>${guard(l)}</span><code>${esc(addr(l))}</code><small>${openedWords(l)}</small></span>`) + toolsOf(l)),
     // The board, like Homarr: small is the logo and name, wide adds what it is and the address, big adds the card's figures. While its group is arranged, a press changes its size.
     board: (l) => {
       const z = sizes[l.id] || 's';
-      const inner = `<span class="lv-bhead">${face(l, 'lv-ico')}${light(l)}${lamp(l)}</span><b>${esc(l.name)}</b>`
+      const inner = `<span class="lv-bhead">${mark(l)}${z === 's' ? trouble(l) : ''}${guard(l)}</span><b>${esc(l.name)}</b>`
         + (z === 's' ? '' : `${l.description ? `<small>${esc(l.description)}</small>` : ''}<code>${esc(addr(l))}</code>`)
         + (z === 'b' && figures.length ? `<span class="lfigs" data-n="${figures.length}">${figCells(l, figures)}</span>` : '');
       return arranging === (l.group || '')
@@ -387,7 +388,7 @@
     if (!web.length) return '';
     const wrong = down.length ? down : late;
     const head = wrong.length ? `${names(wrong)} ${are(wrong)} ${down.length ? 'down' : 'not responding'}` : `${up.length} of ${web.length} up`;
-    return `<div class="ln-when"><span class="ln-wstate${down.length ? ' bad' : late.length ? ' warn' : ''}"><i></i><b>${esc(head)}</b>${wrong.length ? `<em>${up.length} of ${web.length} up</em>` : ''}</span>`
+    return `<div class="ln-when"><span class="ln-wstate${down.length ? ' bad' : late.length ? ' warn' : ''}"><b>${esc(head)}</b>${wrong.length ? `<em>${up.length} of ${web.length} up</em>` : ''}</span>`
       + `<button type="button" class="ln-wbtn${checking ? ' busy' : ''}" id="ln-check"${checking ? ' aria-disabled="true"' : ''}>`
       + `<svg class="ln-ring" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><circle class="v" cx="10" cy="10" r="8" stroke-dasharray="${RING.toFixed(2)}" stroke-dashoffset="0"/></svg>`
       + `<span class="ln-wleft">${checking ? `Checking ${web.length} ${web.length === 1 ? 'link' : 'links'}` : 'Next check in <b data-ln-left></b>'}</span><span class="ln-wgo">Check now</span></button>`
@@ -977,7 +978,7 @@
       else b.dataset.tip = whyNotWho(b.dataset.who);
     });
     $('ln-roles').hidden = who !== 'roles';
-    $('ln-roles').innerHTML = roleList.map((r) => `<label class="role-pick" data-color="${esc(r.color)}"><input type="checkbox" value="${esc(r.id)}"${whoRoles.has(r.id) ? ' checked' : ''}><i class="dot"></i>${esc(r.name)}</label>`).join('');
+    $('ln-roles').innerHTML = roleList.map((r) => `<label class="role-pick" data-color="${esc(r.color)}"><input type="checkbox" value="${esc(r.id)}"${whoRoles.has(r.id) ? ' checked' : ''}><span>${esc(r.name)}</span></label>`).join('');
     $('ln-who-hint').textContent = WHO_HINT[who];
     $('link-dialog').classList.toggle('ld-mine', who === 'me'); // a link only you see has no sensor, so no alerts
     R.paint($('ln-roles'));

@@ -48,13 +48,9 @@
 .net-fold[hidden] { display: none; }
 .net-fold .chev { width: 13px; height: 13px; transition: transform .15s; }
 .net-fold[aria-expanded="true"] .chev { transform: rotate(180deg); }
-/* The range being pinged, by itself: a dot for each range of the scan where its scan button would be. */
+/* The range being pinged, by itself: which range of the scan it is where its scan button would be. */
 .net-srow.alone { grid-template-columns: 190px minmax(0, 1fr) 160px auto; }
-.net-pips { display: inline-flex; gap: 4px; }
-.net-pips i { width: 8px; height: 8px; border-radius: 2px; background: var(--line-strong); }
-.net-pips i.done { background: var(--ok); }
-.net-pips i.now { background: var(--accent-soft); animation: net-pip 1s ease-in-out infinite; }
-@keyframes net-pip { 50% { opacity: .35; } }
+.net-nth { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .net-none { margin: 10px 0; color: var(--muted); }
 .net-srow { display: grid; grid-template-columns: 190px minmax(0, 1fr) 160px 32px; align-items: center; gap: 14px; min-height: 46px; }
 .net-srow + .net-srow { border-top: 1px solid #171A27; }
@@ -145,7 +141,7 @@
 .net-k2 { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; color: #8B90A5; font-size: 12px; }
 .net-k2 i { width: 14px; height: 10px; border-radius: 3px; }
 .net-k2 i.off { box-shadow: inset 0 0 0 1.5px #8B90A5; }
-.net-k2 i.new { width: 7px; height: 7px; border-radius: 50%; background: #FF8A3D; }
+.net-k2 i.new { box-shadow: inset 0 0 0 2px #FF8A3D; }
 .net-range { display: grid; gap: 8px; }
 .net-rhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .net-rhead b { color: var(--title); font-size: 13.5px; font-weight: 650; }
@@ -158,7 +154,7 @@
   color: #0B0D14; font: 700 10.5px Consolas, "Cascadia Mono", monospace; font-variant-numeric: tabular-nums; cursor: pointer; transition: opacity .2s; }
 .net-n.free { background: transparent; color: #5C6380; font-weight: 500; cursor: default; }
 .net-n.off { background: transparent; color: var(--t); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--t) 75%, transparent); }
-.net-n.new::after { content: ""; position: absolute; top: -2px; right: -2px; width: 7px; height: 7px; border-radius: 50%; background: #FF8A3D; box-shadow: 0 0 0 2px var(--panel); }
+.net-n.new { box-shadow: 0 0 0 2px #FF8A3D; }
 .net-n.dim { opacity: .18; }
 .net-n:not(.free):hover { background: color-mix(in srgb, var(--t) 88%, #000); filter: brightness(1.25); }
 .net-n.off:hover { background: transparent; }

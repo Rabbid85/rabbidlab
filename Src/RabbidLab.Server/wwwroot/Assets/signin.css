@@ -44,10 +44,7 @@ html { --glass-base: #000; --glass: color-mix(in srgb, var(--glass-base) 52%, tr
 /* AD sign-in: where it signs in, as a line under the button. Change opens the Where you sign in window. */
 .context { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 18px 0 0; color: #8E92A8; font-size: 13px; }
 .context[hidden] { display: none; }
-.context-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
-.context:has(.dc.off) .context-dot { background: var(--red); }
-.context:has(.dc.unknown) .context-dot { background: #3A3E55; }
-.context-dot.local { background: var(--accent-soft); }
+.context .dc.off { color: var(--red); }
 .context b { color: var(--title); font-weight: 600; }
 .context .sep { color: #3A3E55; }
 .context .change { padding: 0; border: 0; background: transparent; color: var(--accent-soft); font-size: 13px; font-weight: 600; }
@@ -85,10 +82,9 @@ html { --glass-base: #000; --glass: color-mix(in srgb, var(--glass-base) 52%, tr
 /* The domain controller box: picked from the list only, with which one Automatic uses now on the right. */
 .input.server input { padding-right: 140px; cursor: pointer; caret-color: transparent; }
 .input .now { position: absolute; right: 44px; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; color: var(--ok); pointer-events: none; }
-.input .now::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .input .now.off { color: var(--red); }
 
-/* The lists under Domain and Domain controller: a separate dark panel under the input. One line per row: a status dot, the name, how it answers, and a tick on the one in use. */
+/* The lists under Domain and Domain controller: a separate dark panel under the input. One line per row: the name, how it answers, and a tick on the one in use. */
 .signin-card { --box-edge: color-mix(in srgb, var(--win-edge), rgb(255 255 255 / .18)); }
 .combo { position: relative; }
 .combo-list { position: absolute; z-index: 5; left: 0; right: 0; top: 50px; max-height: 210px; overflow-y: auto; margin: 0; padding: 4px; list-style: none;
@@ -97,9 +93,6 @@ html { --glass-base: #000; --glass: color-mix(in srgb, var(--glass-base) 52%, tr
 .combo-list.fresh li { animation: list-row .11s ease-out backwards; animation-delay: calc(var(--i, 0) * 14ms); }
 @keyframes list-in { from { opacity: 0; transform: scale(.98) translateY(-3px); } }
 @keyframes list-row { from { opacity: 0; transform: translateY(-3px); } }
-.combo-list li i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #5E6380; }
-.combo-list li i.ok { background: var(--ok); }
-.combo-list li i.bad { background: var(--red); }
 .combo-list li b { flex: 1; min-width: 0; overflow: hidden; color: var(--title); font-weight: 600; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
 .combo-list li small { flex: none; color: #8E92A8; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .combo-list li small.ok { color: var(--ok); }
@@ -168,11 +161,10 @@ form:not([hidden]):has(.context:not([hidden])) ~ .other-kind { margin-top: 2px; 
 .foot-pill { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 3px 12px; border: 1px solid var(--box-edge); border-radius: 6px; background: rgb(0 0 0 / .28); }
 .foot-pill:not(:has(.update:not([hidden]))) { display: none; }
 .card-foot .where { margin: 0; color: #5E6380; font-size: 12px; white-space: nowrap; }
-.update { --tone: #5E6380; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0; padding: 3px 4px 3px 0; color: var(--muted); font-size: 13px; }
-.update::before { content: ""; flex: none; width: 7px; height: 7px; margin-right: 1px; border-radius: 50%; background: var(--tone); }
-.update.ok { --tone: var(--ok); }
-.update.busy { --tone: var(--accent-soft); color: var(--text); }
-.update.bad { --tone: var(--red); }
+.update { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0; padding: 3px 4px 3px 0; color: var(--muted); font-size: 13px; }
+.update.ok { color: var(--ok); }
+.update.busy { color: var(--text); }
+.update.bad { color: var(--red); }
 .update button { padding: 0; border: 0; background: transparent; color: var(--accent-soft); font-size: 13.5px; font-weight: 600; }
 .update button:hover { background: transparent; text-decoration: underline; text-underline-offset: 3px; }
 /* While an update downloads or installs, its bar is the foot's top edge. */

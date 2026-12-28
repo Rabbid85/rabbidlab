@@ -164,7 +164,6 @@ button.danger.solid:hover { background: #DB4860; }
 .org-node.is-chain .org-sign-text { fill: #fff; }
 .org-link { fill: none; stroke: #3A3E55; stroke-width: 1.5; stroke-dasharray: 5 5; }
 .org-link.is-chain { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: none; }
-.org-dot { fill: var(--accent); }
 /* Names, with a halo of the stage's colour so they read over anything behind them. */
 .org-label { cursor: pointer; }
 .org-name, .org-title, .org-dept { paint-order: stroke; stroke: #0D0F18; stroke-width: 4px; stroke-linejoin: round; }
@@ -763,12 +762,9 @@ button.primary.dw-edit[aria-disabled="true"], button.primary.dw-edit[aria-disabl
 .dir-mini-r .dir-old { color: #9DA1B3; }
 /* History: a timeline of the object's operations, by day, each with its old and new values. */
 .dir-tl-lead { margin: -4px 0 4px; }
-.dir-tl { position: relative; margin: 0 0 4px; padding-left: 22px; }
-.dir-tl::before { content: ""; position: absolute; top: 34px; bottom: 14px; left: 6px; width: 2px; border-radius: 1px; background: var(--line-strong); }
-.dir-tl-day { margin: 16px 0 6px -22px; padding-left: 22px; color: #9DA1B3; font-size: 12.5px; font-weight: 650; }
-.dir-tl-ev { position: relative; margin-bottom: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); }
-.dir-tl-ev::before { content: ""; position: absolute; top: 15px; left: -21px; width: 10px; height: 10px; border: 2px solid #0F111A; border-radius: 50%; background: var(--accent-soft); }
-.dir-tl-ev.unknown::before { background: var(--amber); }
+.dir-tl { margin: 0 0 4px; }
+.dir-tl-day { margin: 16px 0 6px; color: #9DA1B3; font-size: 12.5px; font-weight: 650; }
+.dir-tl-ev { margin-bottom: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); }
 .dir-tl-head { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13.5px; }
 .dir-tl-head b { flex: none; color: var(--title); }
 .dir-tl-head .grow { flex: 1; }

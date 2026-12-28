@@ -84,7 +84,7 @@
         <div class="input" id="local-code-box" hidden><input id="local-code" inputmode="numeric" maxlength="7" placeholder=" " autocomplete="one-time-code" spellcheck="false"><label class="fld" for="local-code">6-digit code</label></div>
         <button class="go" type="submit" id="local-go">Sign in</button>
         <!-- Local account sign-in where a domain is also configured: stated under the button, where the domain line normally sits. -->
-        <p class="context" id="local-context" hidden><span class="context-dot local" aria-hidden="true"></span><span>Signing in to <b id="local-context-name"></b> with a local account</span></p>
+        <p class="context" id="local-context" hidden><span>Signing in to <b id="local-context-name"></b> with a local account</span></p>
       </form>
 
       <form id="ad-form" novalidate hidden>
@@ -104,7 +104,7 @@
         <div class="input" id="ad-code-box" hidden><input id="ad-code" inputmode="numeric" maxlength="7" placeholder=" " autocomplete="one-time-code" spellcheck="false"><label class="fld" for="ad-code">6-digit code</label></div>
         <button class="go" type="submit" id="ad-go">Sign in</button>
         <!-- Signing in: where it signs in, under the button; Change opens the Where you sign in window. -->
-        <p class="context" id="ad-context" hidden><span class="context-dot" aria-hidden="true"></span><span>Signing in to <b id="ad-context-domain"></b> through <span class="dc unknown" id="ad-context-dc">Automatic</span></span><span class="sep">·</span><button type="button" class="change" id="ad-change" aria-controls="where-win" aria-haspopup="dialog" aria-expanded="false">Change</button></p>
+        <p class="context" id="ad-context" hidden><span>Signing in to <b id="ad-context-domain"></b> through <span class="dc unknown" id="ad-context-dc">Automatic</span></span><span class="sep">·</span><button type="button" class="change" id="ad-change" aria-controls="where-win" aria-haspopup="dialog" aria-expanded="false">Change</button></p>
       </form>
 
       <!-- After a correct password: the authenticator code. An account without MFA enrols here first, from the QR code. -->

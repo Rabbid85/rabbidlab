@@ -536,8 +536,8 @@
     $(id).addEventListener('blur', () => { warn.hidden = true; });
   });
 
-  // A combo box: typing filters the list (when typing is allowed), arrow keys move, Enter picks. A row is one line: a status dot (dots), its name, a short note (brief), and a tick on the one in use.
-  const combo = ({ input, list, toggle, items, label, brief = () => '', tone = () => '', dots = false, empty, typing = true, pick }) => {
+  // A combo box: typing filters the list (when typing is allowed), arrow keys move, Enter picks. A row is one line: its name, a short note (brief), and a tick on the one in use.
+  const combo = ({ input, list, toggle, items, label, brief = () => '', tone = () => '', empty, typing = true, pick }) => {
     let shown = [];
     let active = -1;
     let closing = 0; // the close that waits a moment after the box loses focus
@@ -560,7 +560,6 @@
         li.setAttribute('aria-selected', String(label(x).toLowerCase() === inUse));
         li.classList.toggle('active', i === active);
         li.style.setProperty('--i', String(Math.min(i, 9))); // its turn to come in
-        if (dots) li.append(Object.assign(document.createElement('i'), { className: tone(x) }));
         li.append(Object.assign(document.createElement('b'), { textContent: label(x) }));
         const about = brief(x);
         if (about) li.append(Object.assign(document.createElement('small'), { textContent: about, className: tone(x) }));
@@ -880,7 +879,6 @@
         return c.online ? `${c.ms} ms` : 'Unreachable';
       },
       tone: (c) => (c.auto ? '' : c.online ? 'ok' : 'bad'),
-      dots: true,
       empty: () => 'Enter the domain first.',
       pick: (c) => {
         home = null;

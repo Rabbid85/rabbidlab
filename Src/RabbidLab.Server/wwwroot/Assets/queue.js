@@ -9,7 +9,7 @@
 
   // --- Words ---
 
-  const STATE = { running: ['Running', 'amber jb-running'], queued: ['Queued', 'amber'], failed: ['Failed', 'red'], scheduled: ['Scheduled', 'grey'], done: ['Completed', 'green'], stopped: ['Stopped', 'grey'], retried: ['Retried', 'grey'], skipped: ['Not run', 'grey'] };
+  const STATE = { running: ['Running', 'amber'], queued: ['Queued', 'amber'], failed: ['Failed', 'red'], scheduled: ['Scheduled', 'grey'], done: ['Completed', 'green'], stopped: ['Stopped', 'grey'], retried: ['Retried', 'grey'], skipped: ['Not run', 'grey'] };
   // What is under way first, then what failed, what runs next, and what has finished.
   const ORDER = { running: 0, queued: 1, failed: 2, scheduled: 3, done: 4, stopped: 4, retried: 4, skipped: 4 };
   const PEOPLE_ICON = { create: 'user-plus', person: 'user', offboard: 'user-off', delete: 'trash' };

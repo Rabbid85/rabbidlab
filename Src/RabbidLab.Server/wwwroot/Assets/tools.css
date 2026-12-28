@@ -11,9 +11,6 @@
 .tools-bar .fcombo { flex: 1 1 200px; min-width: 160px; max-width: 320px; }
 .tools-live { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
 .tools-live[hidden] { display: none; }
-.tools-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); animation: tools-live 1.6s ease-in-out infinite; }
-@keyframes tools-live { 50% { opacity: .3; } }
-@media (prefers-reduced-motion: reduce) { .tools-live i { animation: none; } }
 .tools-num { font-variant-numeric: tabular-nums; }
 .tools-num.hot { color: var(--amber); font-weight: 600; }
 .tools-pane .acts { display: inline-flex; justify-content: flex-end; gap: 6px; }

@@ -601,7 +601,7 @@
       { key: 'sev', label: 'Severity', w: 100, on: true, get: (it) => Object.keys(SEV).indexOf(it.sev), text: (it) => SEV[it.sev], cell: (it) => sevBadge(it.sev) },
       { key: 'type', label: 'Alert type', w: 190, on: true, get: typeWord, cell: typeSel },
       { key: 'state', label: 'Today', w: 130, on: true, get: (it) => Object.keys(STATE).indexOf(it.state), text: (it) => STATE[it.state],
-        cell: (it) => `<span class="ar-st"><i class="ar-dot ${it.state}"></i>${STATE[it.state]}</span>` },
+        cell: (it) => `<span class="ar-st ${it.state}">${STATE[it.state]}</span>` },
       { key: 'to', label: 'Sends to', w: 200, on: true, get: sends, cell: (it) => `<span class="ell${it.type === 'none' || !sends(it) ? ' muted' : ''}">${esc(sends(it) || '-')}</span>` },
       { key: 'when', label: 'Trigger', w: 360, get: (it) => it.trigger, cell: (it) => `<span class="ell">${esc(it.trigger)}</span>` },
     ],

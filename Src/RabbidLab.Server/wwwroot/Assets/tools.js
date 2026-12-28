@@ -214,7 +214,7 @@
     const name = TOOLS.find((t) => t[0] === st.tool)[1].toLowerCase();
     pane.innerHTML = `<div class="fbar tools-bar"><span class="fcombo"><input type="search" id="tools-find" autocomplete="off" spellcheck="false" placeholder="Filter ${name}" aria-label="Filter ${name}" value="${esc(st.find)}"></span>`
       + `<button type="button" class="small tools-acts" id="tools-acts" aria-haspopup="menu" disabled data-tip="Select rows first">Actions<b class="cnt" hidden></b>${svg('chevron-down', 'chev')}</button>`
-      + '<span class="tools-live" id="tools-live"><i></i>Live</span></div>'
+      + '<span class="tools-live" id="tools-live">Live</span></div>'
       + (st.rows[st.tool] ? '<div class="table" id="tools-grid"></div>' : st.error ? none(st.error) : '<div id="tools-wait"></div>');
     const wait = pane.querySelector('#tools-wait');
     if (wait) R.skeleton(wait, 'rows', 6);
@@ -323,7 +323,7 @@
     }
     const rows = seen();
     body.innerHTML = `<div class="tools-count"><span>${count(rows.length, 'event', 'events')}, newest first.${st.ev.more ? ' These are the newest only: narrow the level or the time to see the rest.' : ''}${st.ev.warning ? ` ${esc(st.ev.warning)}` : ''}</span>`
-      + '<span class="tools-live"><i></i>Live</span></div><div class="tools-evs"><div class="tools-ev tools-ev-th"><span>Level</span><span>Logged</span><span>Source</span><span>ID</span><span>Event</span></div>'
+      + '<span class="tools-live">Live</span></div><div class="tools-evs"><div class="tools-ev tools-ev-th"><span>Level</span><span>Logged</span><span>Source</span><span>ID</span><span>Event</span></div>'
       + (rows.map((e) => `<div class="tools-ev${st.ev.open === e.i ? ' on' : ''}" data-tools-ev="${e.i}" role="button" tabindex="0" aria-expanded="${st.ev.open === e.i}"><span class="ubadge ${TONE[e.level] || 'grey'}">${esc(e.level)}</span>`
         + `<span>${esc(logged(e.at))}</span><span>${esc(e.source)}</span><span class="tools-ev-id">${e.id}</span><span>${esc(e.text)}</span></div>${st.ev.open === e.i ? more(e) : ''}`).join('')
         || `<p class="tools-ev-none">${st.rows.events.length ? 'No events match this filter.' : 'No events of these levels in this time.'}</p>`) + '</div>';
