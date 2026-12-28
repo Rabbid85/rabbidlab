@@ -101,7 +101,7 @@ public sealed class Imaging(SetupStore store, TimeProvider clock, Jobs jobs, Ima
     public static List<JobPart> StepsOf(ImagingSetupForm form) => [.. (form.Blocks ?? []).SelectMany(b => b.Steps ?? [])];
 
     /// <summary>Adds a setup, or changes the one with this id, and its blocks: new ones are made, the ones it has are changed. Returns the setup, or why it can't be saved.</summary>
-    public (Setup? Setup, string? Problem) Save(ImagingSetupForm form, string by)
+    public (Setup? Setup, string? Problem) Save(ImagingSetupForm form, string by, string? make = null)
     {
         var name = form.Name?.Trim() ?? "";
         if (name.Length == 0)
@@ -193,7 +193,7 @@ public sealed class Imaging(SetupStore store, TimeProvider clock, Jobs jobs, Ima
             }
             if (setup is null)
             {
-                setup = new Setup { Id = NewId() };
+                setup = new Setup { Id = make ?? NewId() };
                 f.Setups.Add(setup);
             }
             var about = form.About?.Trim();

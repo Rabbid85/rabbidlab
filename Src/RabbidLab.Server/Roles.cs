@@ -644,7 +644,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     }
 
     /// <summary>Creates a role in a tier below its creator's (tier 1 by default for an administrator), copying another role's permissions (only what the creator may grant) or none.</summary>
-    public (Role? Role, string? Problem) Create(string? name, string? about, string? color, string? copy, Who by, int? tier = null)
+    public (Role? Role, string? Problem) Create(string? name, string? about, string? color, string? copy, Who by, int? tier = null, string? make = null)
     {
         lock (gate)
         {
@@ -663,7 +663,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
             {
                 return (null, mine == 0 ? "A new role goes in tier 1 or tier 2. Administrator is the only tier 0 role." : "You can create roles only in a lower tier than your own.");
             }
-            var role = new Role { Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(5)).ToLowerInvariant(), Color = "#6FA8FF", Tier = t };
+            var role = new Role { Id = make ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(5)).ToLowerInvariant(), Color = "#6FA8FF", Tier = t };
             if (Describe(f, role, name, about, color) is { } problem)
             {
                 return (null, problem);

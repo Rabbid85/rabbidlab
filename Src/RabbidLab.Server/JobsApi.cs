@@ -172,6 +172,10 @@ public static class JobsApi
             {
                 return Forbidden(Above(off));
             }
+            if (form.On && jobs.Find(id) is { } none && none.When != JobSchedule.Manual && Jobs.UsesComputers(none) && Jobs.Nowhere(none))
+            {
+                return Results.BadRequest(new { error = $"{none.Name} has no computers. Add some before you enable it." });
+            }
             if (form.On && jobs.Find(id) is { } erases && Brake(jobs, erases, form.Count) is { } brake)
             {
                 return brake;

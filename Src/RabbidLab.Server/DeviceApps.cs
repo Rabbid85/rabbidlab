@@ -150,7 +150,7 @@ public sealed partial class DeviceApps(DataFolder folder, TimeProvider clock)
         : null;
 
     /// <summary>Adds an app, or changes the one with this id.</summary>
-    public (DeviceApp? App, string? Problem) Save(AppForm form, string by)
+    public (DeviceApp? App, string? Problem) Save(AppForm form, string by, string? make = null)
     {
         if (BuiltInApps.Is(form.Id))
         {
@@ -208,7 +208,7 @@ public sealed partial class DeviceApps(DataFolder folder, TimeProvider clock)
                 {
                     return (null, $"You can add up to {MaxApps} custom apps.");
                 }
-                app = new DeviceApp { Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant() };
+                app = new DeviceApp { Id = make ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant() };
                 f.Apps.Add(app);
             }
             (app.Name, app.Type, app.Winget, app.Category) = (name, type, winget, category);

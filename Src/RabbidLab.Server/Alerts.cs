@@ -244,7 +244,7 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
     public static AlertRule TimesOf(AlertType t) => new() { Id = t.Id, Name = t.Name, Color = "#8A8FA8", After = t.After, Again = t.Again, Back = t.Back };
 
     /// <summary>Adds an alert type (id null) or changes one; the type, or why not.</summary>
-    public (AlertType? Type, string? Problem) SaveType(string? id, AlertTypeForm form)
+    public (AlertType? Type, string? Problem) SaveType(string? id, AlertTypeForm form, string? make = null)
     {
         var name = form.Name?.Trim() ?? "";
         if (name.Length == 0)
@@ -267,7 +267,7 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
             {
                 return (null, $"An alert type named {name} already exists. Enter a different name.");
             }
-            var t = id is null ? new AlertType { Id = NewId() } : f.Types.FirstOrDefault(x => x.Id == id);
+            var t = id is null ? new AlertType { Id = make ?? NewId() } : f.Types.FirstOrDefault(x => x.Id == id);
             if (t is null)
             {
                 return (null, "Alert type not found. It may have been deleted.");

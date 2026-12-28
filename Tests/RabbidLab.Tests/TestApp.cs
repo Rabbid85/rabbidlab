@@ -681,13 +681,14 @@ public sealed class FakeDirectoryTools : IDirectoryTools
 
     public Task SetNewUsers(string dn, CancellationToken stop) => Task.CompletedTask;
 
-    public Task SetNewPlace(string kind, string dn, CancellationToken stop) => Task.CompletedTask;
+    /// <summary>What was set in Settings, Active Directory, by its kind.</summary>
+    public Dictionary<string, string> Settings { get; } = [];
 
-    public Task SetNewUserGroups(IReadOnlyList<string> groups, CancellationToken stop) => Task.CompletedTask;
+    public Task SetNewPlace(string kind, string dn, CancellationToken stop) => Task.FromResult(Settings[kind] = dn);
 
-    public void SetArchiveShare(string share)
-    {
-    }
+    public Task SetNewUserGroups(IReadOnlyList<string> groups, CancellationToken stop) => Task.FromResult(Settings["groups every new user joins"] = string.Join(";", groups));
+
+    public void SetArchiveShare(string share) => Settings["archive"] = share;
 
     public Task<List<AdOu>> Places(CancellationToken stop) => Task.FromResult<List<AdOu>>([new("CN=Users,DC=amw,DC=com", "Users", "Users")]);
 

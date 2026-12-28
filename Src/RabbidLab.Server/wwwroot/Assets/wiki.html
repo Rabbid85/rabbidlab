@@ -867,8 +867,14 @@
   <p>The file ends in <code>.rabbidlab</code>. A template follows your changes: it is written from what is here when you export it.</p>
   <h3>What is not in the file</h3>
   <p>Passwords, users, computers and your domain are never in it. OUs, groups, shares, network ranges and the people who get alerts are left open, and <b>Filled in at each company</b> lists them. Scripts, messages and command lines are saved exactly as they were typed, so check them for names and passwords.</p>
-  <p><span data-app>Rabbid Lab</span> cannot import the file yet. That comes in a later version.</p>
-  <p>The <b>Manage company templates</b> permission shows the page. An exported file can hold scripts and roles that a person cannot open here, so give it only to people who may see all of them. Exporting asks you to verify your identity and is recorded in the activity log.</p>
+  <h3>Import a file</h3>
+  <ol>
+    <li>At the next company, select <b>Import</b> and choose the file. Nothing is imported yet: the page lists what is in the file, and the <b>Here</b> column says whether it is new, different here or already here.</li>
+    <li>What is new is selected at first. Select a row to see what it does, and to compare it when it is different here. The one here stays unless you select <b>Use the one in the file</b>.</li>
+    <li>Select <b>Import selected</b>. <span data-app>Rabbid Lab</span> asks for the OUs, groups, shares and network ranges that the selected items need here, then imports them. What this company has filled in before is not asked again.</li>
+  </ol>
+  <p>Jobs and workflows are off until you enable them, also one that replaces a job here. Installers in the file are copied to a folder for each package on the share you enter, and never replace a different file. Something that could not be imported says why in the list. Add what is missing and import it again.</p>
+  <p>The <b>Manage company templates</b> permission shows the page. An exported file can hold scripts and roles that a person cannot open here, so give it only to people who may see all of them. Only administrators can import a file. Exporting and importing ask you to verify your identity and are recorded in the activity log.</p>
 </article>
 
 <article data-key="support-info" data-group="Maintenance" data-title="Support info">

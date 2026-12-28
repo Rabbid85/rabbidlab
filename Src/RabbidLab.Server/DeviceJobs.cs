@@ -254,7 +254,7 @@ public sealed class DeviceScripts(DataFolder folder, TimeProvider clock)
     public static int Minutes(int? minutes) => Math.Clamp(minutes ?? UsualMinutes, 1, MaxMinutes);
 
     /// <summary>Adds a script, or changes the one with this id. categories: where it goes; left out, a new one goes into Software and settings and a changed one stays where it is.</summary>
-    public (DeviceScript? Script, string? Problem) Save(string? id, string? name, string? about, string? language, string? text, int? minutes, string by, IReadOnlyCollection<string>? categories = null)
+    public (DeviceScript? Script, string? Problem) Save(string? id, string? name, string? about, string? language, string? text, int? minutes, string by, IReadOnlyCollection<string>? categories = null, string? make = null)
     {
         if (BuiltInScripts.Is(id))
         {
@@ -292,7 +292,7 @@ public sealed class DeviceScripts(DataFolder folder, TimeProvider clock)
                 {
                     return (null, $"The script library is limited to {MaxScripts} scripts.");
                 }
-                script = new DeviceScript { Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant() };
+                script = new DeviceScript { Id = make ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant() };
                 f.Scripts.Add(script);
             }
             var note = about?.Trim() ?? "";

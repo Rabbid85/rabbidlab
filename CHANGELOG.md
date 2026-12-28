@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.596 (2026-12-27)
+
+- Company templates has Import. Choose a file you exported at another company, and the page shows what is new, what is different here and what is already here.
+- Only what you select is imported. Open something that is different to see the version here next to the one in the file. It is not replaced unless you select it.
+- Before the import, Rabbid Lab asks for what is different at every company, such as OUs, groups, shares and network ranges. A later file from the same template does not ask again.
+- Jobs and workflows arrive disabled. Only administrators can import, and it asks you to verify your identity. There is no new client in this version.
+
 ## 1.1.595 (2026-12-27)
 
 - The Honeypot page is laid out in three parts: the channel, the message and the channel name. The message and the name each have their own schedule, with a day and a time, and Change now.

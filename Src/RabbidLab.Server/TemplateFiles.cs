@@ -53,82 +53,94 @@ public sealed partial class TemplateFiles(Jobs jobs, Workflows workflows, Person
     [GeneratedRegex(@"^\{[^{}]+\}$")]
     private static partial Regex OnlyAField();
 
-    private static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.SerializeToUtf8Bytes(value, Json), Json)!;
+    internal static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.SerializeToUtf8Bytes(value, Json), Json)!;
 
     private static bool Four(string group) => DeviceGroups.Rule(group) is not null;
+
+    public static string StartOf(string when, int below) => when == Workflows.LowDisk ? $"When free space on C: is below {below}%" : Starts.GetValueOrDefault(when, "");
+
+    public static string Later(int days) => days == 0 ? "" : days == 1 ? " a day later" : $" {days} days later";
+
+    public static string TypeOf(DeviceApp a) => a.Type switch { DeviceApps.Msi => "MSI", DeviceApps.Exe => "EXE", DeviceApps.Script => "PowerShell script", _ => $"winget package {a.Winget}" };
+
+    public static IReadOnlyList<string> TimesOf(AlertType t) =>
+        [t.After == 0 ? "Right away" : $"After {t.After} minutes", t.Again == 0 ? "Not sent again" : $"Again every {(t.Again >= 1440 ? "day" : t.Again == 60 ? "hour" : $"{t.Again / 60} hours")}"];
+
+    // Everything made here as it is, with nothing taken out: what needs what is read from it.
+    private TemplateContents Raw() => new()
+    {
+        Jobs = [.. jobs.All()], PersonJobs = people.Jobs(), Workflows = [.. workflows.All()], PersonWorkflows = people.Flows(), Scripts = [.. scripts.All().Where(s => !s.BuiltIn)], Packages = [.. apps.All().Where(a => !a.BuiltIn)],
+        SoftwareGroups = [.. swgroups.All()], Blocks = [.. setups.Blocks()], Setups = [.. setups.All()], Policies = [.. policies.All()], Groups = [.. groups.All().Where(g => !Four(g.Id))], GroupPolicies = new(policies.Uses()),
+        Roles = [.. roles.Made()], AlertTypes = alerts.Types(),
+    };
 
     /// <summary>Everything made here that a template can hold. What Rabbid Lab comes with is at every company already.</summary>
     public IReadOnlyList<TemplateThing> Things()
     {
         List<TemplateThing> all = [];
         var c = new TemplateContents();
-        void Add(string kind, string key, string name, IEnumerable<string> lines, IEnumerable<string?> uses, string? by, DateTime? changed) =>
-            all.Add(new TemplateThing(key, kind, name, [.. lines], [.. uses.OfType<string>().Distinct()], [.. Asks.Keys.Where(a => c.Asks.Any(q => q.Key == a && q.For.Any(p => p.Of == key)))], by, changed));
+        var raw = Raw();
+        void Add(string kind, string key, string name, IEnumerable<string> lines, object item, string? by, DateTime? changed) =>
+            all.Add(new TemplateThing(key, kind, name, [.. lines], TemplateView.Needs(raw, item), [.. Asks.Keys.Where(a => c.Asks.Any(q => q.Key == a && q.For.Any(p => p.Of == key)))], by, changed));
 
         foreach (var j in jobs.All())
         {
             Take(c, j);
-            Add("job", $"job:{j.Id}", j.Name, j.Steps.Select(jobs.Title), [.. j.Steps.SelectMany(Uses), .. GroupsOf(j)], j.By, j.Changed);
+            Add("job", $"job:{j.Id}", j.Name, j.Steps.Select(jobs.Title), j, j.By, j.Changed);
         }
         foreach (var j in people.Jobs())
         {
             Take(c, j);
-            Add("job", $"pjob:{j.Id}", j.Name, j.Steps.Select(s => PersonSteps.Sentence(s)), [], j.By, j.Changed);
+            Add("job", $"pjob:{j.Id}", j.Name, j.Steps.Select(s => PersonSteps.Sentence(s)), j, j.By, j.Changed);
         }
         foreach (var w in workflows.All())
         {
             Take(c, w);
-            Add("flow", $"flow:{w.Id}", w.Name, [w.When == Workflows.LowDisk ? $"When free space on C: is below {w.Below}%" : Starts.GetValueOrDefault(w.When, ""), .. workflows.JobNames(w.Steps).Select(n => $"Runs {n}")],
-                [.. w.Steps.Select(s => jobs.Find(s.Job) is null ? null : $"job:{s.Job}"), .. GroupsOf(w)], w.By, w.Changed);
+            Add("flow", $"flow:{w.Id}", w.Name, [StartOf(w.When, w.Below), .. workflows.JobNames(w.Steps).Select(n => $"Runs {n}")], w, w.By, w.Changed);
         }
         var personJobs = people.Jobs();
         foreach (var w in people.Flows())
         {
             var its = w.Jobs.Select(j => (j.Days, Job: personJobs.FirstOrDefault(x => x.Id == j.Job))).Where(j => j.Job is not null).ToList();
-            Add("flow", $"pflow:{w.Id}", w.Name, [Starts.GetValueOrDefault(w.When, ""), .. its.Select(j => $"Runs {j.Job!.Name}{(j.Days == 0 ? "" : j.Days == 1 ? " a day later" : $" {j.Days} days later")}")],
-                its.Select(j => $"pjob:{j.Job!.Id}"), w.By, w.Changed);
+            Add("flow", $"pflow:{w.Id}", w.Name, [StartOf(w.When, 0), .. its.Select(j => $"Runs {j.Job!.Name}{Later(j.Days)}")], w, w.By, w.Changed);
         }
         foreach (var s in scripts.All().Where(s => !s.BuiltIn))
         {
-            Add("script", $"script:{s.Id}", s.Name, [s.Language == DeviceScripts.Command ? "Command" : "PowerShell", .. s.About is null ? Array.Empty<string>() : [s.About]], [], s.By, s.Changed);
+            Add("script", $"script:{s.Id}", s.Name, [s.Language == DeviceScripts.Command ? "Command" : "PowerShell", .. s.About is null ? Array.Empty<string>() : [s.About]], s, s.By, s.Changed);
         }
         foreach (var a in apps.All().Where(a => !a.BuiltIn))
         {
             Take(c, a, false);
-            Add("app", $"app:{a.Id}", a.Name, [a.Type switch { DeviceApps.Msi => "MSI", DeviceApps.Exe => "EXE", DeviceApps.Script => "PowerShell script", _ => $"winget package {a.Winget}" }, .. a.About is null ? Array.Empty<string>() : [a.About]], [], a.By, a.Changed);
+            Add("app", $"app:{a.Id}", a.Name, [TypeOf(a), .. a.About is null ? Array.Empty<string>() : [a.About]], a, a.By, a.Changed);
         }
         foreach (var g in swgroups.All())
         {
-            Add("swgroup", $"swgroup:{g.Id}", g.Name, g.Apps.Select(id => apps.Find(id)?.Name).OfType<string>(), g.Apps.Select(App), g.By, g.Changed);
+            Add("swgroup", $"swgroup:{g.Id}", g.Name, g.Apps.Select(id => apps.Find(id)?.Name).OfType<string>(), g, g.By, g.Changed);
         }
         foreach (var s in setups.All())
         {
             Take(c, s);
-            var steps = setups.Steps(s);
-            Add("setup", $"setup:{s.Id}", s.Name, steps.Select(jobs.Title), steps.SelectMany(Uses), s.By, s.Changed);
+            Add("setup", $"setup:{s.Id}", s.Name, setups.Steps(s).Select(jobs.Title), s, s.By, s.Changed);
         }
         foreach (var p in policies.All())
         {
             Add("policy", $"policy:{p.Id}", p.Name, [p.Offline == 0 ? "No alert when a computer stops checking in" : $"Alert when a computer has not checked in for {p.Offline} minutes",
                 p.Watch switch { DevicePolicies.WatchEnd => "Watched programs are ended", DevicePolicies.WatchReport => "Watched programs are reported", _ => "Watched programs are not looked for" },
-                p.Help ? "Shows Ask IT for help" : "Does not show Ask IT for help"], [], p.By, p.Changed);
+                p.Help ? "Shows Ask IT for help" : "Does not show Ask IT for help"], p, p.By, p.Changed);
         }
-        var uses = policies.Uses();
         foreach (var g in groups.All().Where(g => !Four(g.Id)))
         {
-            var policy = uses.GetValueOrDefault(g.Id);
-            Add("group", $"group:{g.Id}", g.Name, [groups.Find(g.Parent) is { } up ? $"Inside {up.Name}" : "Not inside another group", .. policies.Find(policy) is { } p ? [$"Uses the device policy {p.Name}"] : Array.Empty<string>()],
-                [Group(g.Parent), policies.Find(policy) is null ? null : $"policy:{policy}"], g.By, g.Made);
+            Add("group", $"group:{g.Id}", g.Name, [groups.Find(g.Parent) is { } up ? $"Inside {up.Name}" : "Not inside another group", .. policies.Find(raw.GroupPolicies.GetValueOrDefault(g.Id)) is { } p ? [$"Uses the device policy {p.Name}"] : Array.Empty<string>()], g, g.By, g.Made);
         }
         foreach (var r in roles.Made())
         {
             Take(c, r);
-            Add("role", $"role:{r.Id}", r.Name, [.. r.About.Length == 0 ? Array.Empty<string>() : [r.About], .. Permissions.Parts.Where(p => p.Actions.Any(a => r.Permissions.Contains(a.Key))).Select(p => p.Name)], [], null, null);
+            Add("role", $"role:{r.Id}", r.Name, [.. r.About.Length == 0 ? Array.Empty<string>() : [r.About], .. Permissions.Parts.Where(p => p.Actions.Any(a => r.Permissions.Contains(a.Key))).Select(p => p.Name)], r, null, null);
         }
         foreach (var t in alerts.Types())
         {
             Take(c, t);
-            Add("alert", $"alert:{t.Id}", t.Name, [t.After == 0 ? "Right away" : $"After {t.After} minutes", t.Again == 0 ? "Not sent again" : $"Again every {(t.Again >= 1440 ? "day" : t.Again == 60 ? "hour" : $"{t.Again / 60} hours")}"], [], null, null);
+            Add("alert", $"alert:{t.Id}", t.Name, TimesOf(t), t, null, null);
         }
         return all;
     }
@@ -155,9 +167,16 @@ public sealed partial class TemplateFiles(Jobs jobs, Workflows workflows, Person
     /// <summary>setup.json for these keys. installers: whether the packages' files go in the zip.</summary>
     public TemplateContents Make(CompanyTemplate template, bool installers)
     {
-        var keys = With(template.Picks, Things());
+        var c = Of(With(template.Picks, Things()), installers);
+        (c.Name, c.About) = (template.Name, template.About);
+        return c;
+    }
+
+    /// <summary>These things as a file has them: without who made them, and without what is this company's.</summary>
+    public TemplateContents Of(IReadOnlySet<string> keys, bool installers)
+    {
         bool In(string kind, string id) => keys.Contains($"{kind}:{id}");
-        var c = new TemplateContents { Version = Product.Version, Name = template.Name, About = template.About, Made = clock.GetUtcNow().UtcDateTime };
+        var c = new TemplateContents { Version = Product.Version, Made = clock.GetUtcNow().UtcDateTime };
         foreach (var j in jobs.All().Where(j => In("job", j.Id)))
         {
             c.Jobs.Add(Take(c, j));
@@ -226,23 +245,6 @@ public sealed partial class TemplateFiles(Jobs jobs, Workflows workflows, Person
         c.Asks = [.. c.Asks.OrderBy(a => order.IndexOf(a.Key))];
         return c;
     }
-
-    // --- What each thing needs ---
-
-    private string? App(string? id) => apps.Find(id) is { BuiltIn: false } ? $"app:{id}" : null;
-
-    private string? Group(string? id) => groups.Find(id) is { } g && !Four(g.Id) ? $"group:{id}" : null;
-
-    private IEnumerable<string?> GroupsOf(IRunsOn on) => (on.Groups ?? []).Select(Group);
-
-    private IEnumerable<string?> Uses(JobPart s) => s.Kind switch
-    {
-        Jobs.RunScript => [scripts.Find(s.Pick) is { BuiltIn: false } ? $"script:{s.Pick}" : null],
-        Jobs.Install => [App(s.Pick)],
-        Jobs.InstallGroup => [swgroups.Find(s.Pick) is null ? null : $"swgroup:{s.Pick}"],
-        Jobs.Reimage => [setups.Find(s.Pick) is null ? null : $"setup:{s.Pick}"],
-        _ => [],
-    };
 
     // --- Taking out what is this company's ---
 
@@ -347,7 +349,31 @@ public sealed partial class TemplateFiles(Jobs jobs, Workflows workflows, Person
         return j;
     }
 
-    private static bool Domain(string text) => PersonSteps.IsDn(text) || text.TrimStart().StartsWith(@"\\", StringComparison.Ordinal);
+    /// <summary>Whether a line is only a {Field}, which is filled in for each person and so stays in the file.</summary>
+    internal static bool OnlyField(string line) => OnlyAField().IsMatch(line);
+
+    /// <summary>Whether a value of a step holds one line for each group.</summary>
+    internal static bool TakesMany(string value) => value is "groups" or "keep";
+
+    /// <summary>Whether a question from a file is about a place that is in it.</summary>
+    internal static bool Fits(TemplateContents c, string ask, TemplatePlace p)
+    {
+        var item = TemplateView.Items(c).FirstOrDefault(i => i.Key == p.Of).Item;
+        return item switch
+        {
+            PersonJob j when ask == "choices" => j.Fields.Count(f => f.Label == p.Name) == 1,
+            PersonJob j => p.Step is { } at && at >= 0 && at < j.Steps.Count && (p.Value is null ? ask is "newou" or "member" or "leavers" or "archive" : Ours.GetValueOrDefault($"{j.Steps[at].Kind}.{p.Value}") == ask),
+            Job j when ask == "ranges" => p.Step is { } at && at >= 0 && at < j.Steps.Count && j.Steps[at].Scan is not null,
+            Job or Workflow => ask == "computers",
+            DeviceApp => ask == "share",
+            Setup => ask == "image",
+            Role => ask == "scope",
+            AlertType => ask == "alerts",
+            _ => false,
+        };
+    }
+
+    internal static bool Domain(string text) => PersonSteps.IsDn(text) || text.TrimStart().StartsWith(@"\\", StringComparison.Ordinal);
 
     private static DeviceApp Take(TemplateContents c, DeviceApp from, bool installers)
     {

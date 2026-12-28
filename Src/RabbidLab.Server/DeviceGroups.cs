@@ -118,7 +118,7 @@ public sealed class DeviceGroups(DataFolder folder, TimeProvider clock)
     public bool Holds(string id, Client c) => Chain(c).Contains(id);
 
     /// <summary>Makes a group, or with an id renames one. Why not, or null with the group.</summary>
-    public (DeviceGroup? Group, string? Problem) Save(string? id, string? name, string? parent, string by)
+    public (DeviceGroup? Group, string? Problem) Save(string? id, string? name, string? parent, string by, string? make = null)
     {
         var n = name?.Trim() ?? "";
         if (n.Length is 0 or > MostName || n.Any(char.IsControl))
@@ -155,7 +155,7 @@ public sealed class DeviceGroups(DataFolder folder, TimeProvider clock)
             {
                 return (null, $"{inside.Name} is inside another group, so a group cannot go inside it.");
             }
-            var made = new DeviceGroup { Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant(), Name = n, Parent = inside?.Id, By = by, Made = clock.GetUtcNow().UtcDateTime };
+            var made = new DeviceGroup { Id = make ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant(), Name = n, Parent = inside?.Id, By = by, Made = clock.GetUtcNow().UtcDateTime };
             f.Groups.Add(made);
             file.Save(f);
             return (made, null);

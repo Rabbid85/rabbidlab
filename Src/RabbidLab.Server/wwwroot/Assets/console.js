@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.596', [
+    'Company templates has Import. Choose a file you exported at another company, and the page shows what is new, what is different here and what is already here.',
+    'Only what you select is imported. Open something that is different to see the version here next to the one in the file. It is not replaced unless you select it.',
+    'Before the import, Rabbid Lab asks for what is different at every company, such as OUs, groups, shares and network ranges. A later file from the same template does not ask again.',
+    'Jobs and workflows arrive disabled. Only administrators can import, and it asks you to verify your identity. There is no new client in this version.',
+  ]],
   ['1.1.595', [
     'The Honeypot page is laid out in three parts: the channel, the message and the channel name. The message and the name each have their own schedule, with a day and a time, and Change now.',
     'You can write the message or pick the channel name yourself. The text shows its formatting as you type: bold, italic, underline, strikethrough, headings, small text, lists, quotes, links, code and spoilers.',
@@ -1963,6 +1969,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.596': ['2026-12-27', 'feature', 'Import a company template', 'template-import.jpg'],
   '1.1.595': ['2026-12-27', 'feature', 'Write the honeypot message your way', 'honeypot-message.jpg'],
   '1.1.594': ['2026-12-27', 'update', 'A robot for Bots', 'bots-icon.jpg'],
   '1.1.593': ['2026-12-27', 'feature', 'A template for each kind of company', 'company-templates.jpg'],
@@ -3725,7 +3732,7 @@ const RELEASE_INFO = {
   const get = async (path) => {
     const r = await fetch(path, { headers: { Accept: 'application/json' } });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || r.statusText || `Server returned HTTP ${r.status}.`);
+    if (!r.ok) throw Object.assign(new Error(j.error || r.statusText || `Server returned HTTP ${r.status}.`), { answer: j });
     // A plain list that Active Directory cut short says so in a header.
     if (Array.isArray(j)) j.more = r.headers.get('X-More') === 'true';
     return j;

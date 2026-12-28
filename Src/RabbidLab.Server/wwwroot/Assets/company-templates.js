@@ -76,6 +76,7 @@
   };
   const load = async () => {
     data = await get('/api/templates');
+    $('ct-import').hidden = !data.canImport;
     say('ct-problem', '');
   };
 
@@ -122,6 +123,7 @@
     else if (act === 'clear') { picked.clear(); drawTicks(); }
   };
   $('ct-new').addEventListener('click', () => go('/new'));
+  $('ct-import').addEventListener('click', () => go('/import'));
   $('ct-table').addEventListener('click', (e) => {
     const ticked = R.grid.tick(e, $('ct-table'), 'ctTick', picked);
     if (ticked !== null) { if (ticked) drawTicks(); return; }
@@ -297,6 +299,14 @@
       return;
     }
     const [id, what] = at()[2];
+    if (id === 'import') { // template-import.js
+      ed = out = null;
+      page.hidden = true;
+      page.innerHTML = '';
+      $('ct-list').hidden = true;
+      shut();
+      return;
+    }
     if (!id) showList();
     else {
       shut();
@@ -328,6 +338,6 @@
     }
     window.scrollTo(0, 0);
   });
-  R.live({ page: () => onPage() && !out, every: 15000, read: () => get('/api/templates'), now: () => data, areas: () => [ed ? $('ct-things') : $('ct-table')],
+  R.live({ page: () => onPage() && !out && at()[2][0] !== 'import', every: 15000, read: () => get('/api/templates'), now: () => data, areas: () => [ed ? $('ct-things') : $('ct-table')],
     draw: (got) => { data = got; if (ed) fill(); else { drawList(); const t = panel.is('templates') && find(panel.key); if (t) openOne(t); } } });
 })();

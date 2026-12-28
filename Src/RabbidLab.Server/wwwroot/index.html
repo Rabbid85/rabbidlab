@@ -43,6 +43,7 @@
 <link rel="stylesheet" href="Assets/chattext.css">
 <link rel="stylesheet" href="Assets/bots.css">
 <link rel="stylesheet" href="Assets/company-templates.css">
+<link rel="stylesheet" href="Assets/template-import.css">
 <link rel="stylesheet" href="Assets/alerts-page.css">
 <link rel="stylesheet" href="Assets/network.css">
 <link rel="stylesheet" href="Assets/netjob.css">
@@ -100,6 +101,7 @@
 <script src="Assets/chattext.js" defer></script>
 <script src="Assets/bots.js" defer></script>
 <script src="Assets/company-templates.js" defer></script>
+<script src="Assets/template-import.js" defer></script>
 <script src="Assets/alerts-page.js" defer></script>
 <script src="Assets/alerts.js" defer></script>
 <script src="Assets/alarm.js" defer></script>
@@ -740,16 +742,18 @@
     <!-- Company templates: what each kind of company gets, exported to a file (company-templates.js). -->
     <section class="sub ct-sub" data-sub="templates" data-title="Company templates" hidden>
       <div id="ct-list">
-        <header class="sub-head"><h2>Company templates</h2><p>One for each kind of company you look after, with the jobs, scripts, software and roles it gets. Export one to a file and take it with you.</p></header>
+        <header class="sub-head"><h2>Company templates</h2><p>One for each kind of company you look after, with the jobs, scripts, software and roles it gets. Export one to a file, and import it at the next company.</p></header>
         <div id="ct-fbar"></div>
         <div class="gcard">
           <div class="gbar"><button type="button" class="small" id="ct-act" aria-haspopup="menu" disabled data-tip="Select templates first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
-            <div id="ct-tools"></div><span id="ct-rows"></span><span class="grow"></span><button type="button" class="small primary" id="ct-new"><svg><use href="#i-plus"/></svg>New template</button></div>
+            <div id="ct-tools"></div><span id="ct-rows"></span><span class="grow"></span><button type="button" class="small" id="ct-import" hidden><svg><use href="#i-upload"/></svg>Import</button><button type="button" class="small primary" id="ct-new"><svg><use href="#i-plus"/></svg>New template</button></div>
           <div class="table adt drows" id="ct-table" data-skel="rows:3"></div>
         </div>
         <p class="hint problem" id="ct-problem" hidden></p>
       </div>
       <div class="jb-edit ct-edit" id="ct-edit" hidden></div>
+      <!-- Import: a file next to what is here (template-import.js). -->
+      <div class="jb-edit ti-page" id="ti-page" hidden></div>
     </section>
     <!-- Alert rules: every kind of alert, when it fires and where it goes, then gathering and quiet hours (alerts.js). -->
     <section class="sub" data-sub="alerts" data-title="Alert rules" hidden>

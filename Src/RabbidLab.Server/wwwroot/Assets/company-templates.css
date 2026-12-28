@@ -2,7 +2,7 @@
 .set-area .sub.ct-sub { max-width: none; min-width: 0; }
 .ct-sub .tk { display: grid; place-items: center; align-self: stretch; cursor: pointer; }
 .ct-sub .tk input { margin: 0; accent-color: var(--accent); }
-.ct-sub .gbar .primary { display: inline-flex; align-items: center; gap: 7px; }
+.ct-sub .gbar :is(.primary, #ct-import):not([hidden]) { display: inline-flex; align-items: center; gap: 7px; }
 .ct-sub .gbar .grow { flex: 1; }
 .ct-edit .hint.problem { margin: 0 0 14px; }
 .ct-card { min-width: 0; margin-top: 2px; }

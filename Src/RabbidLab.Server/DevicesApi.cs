@@ -706,6 +706,10 @@ public static class DevicesApi
             {
                 return JobsApi.Forbidden(AboveWorkflow(off));
             }
+            if (form.On && workflows.Find(id) is { } none && Jobs.Nowhere(none))
+            {
+                return Results.BadRequest(new { error = $"{none.Name} has no computers. Add some before you enable it." });
+            }
             if (workflows.Enable(id, form.On) is not { } w)
             {
                 return Results.NotFound(new { error = "That workflow no longer exists." });

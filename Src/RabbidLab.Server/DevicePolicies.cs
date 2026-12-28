@@ -58,6 +58,7 @@ public sealed class DevicePolicies(DataFolder folder, TimeProvider clock, Device
     public const int Delete = 3;
     public const int Most = 40;
     public const int MostName = 40;
+    public const int MostUnlock = 3650;
 
     public static readonly IReadOnlyList<string> LevelNames = ["No access", "View", "View and edit", "View, edit and delete"];
 
@@ -149,7 +150,7 @@ public sealed class DevicePolicies(DataFolder folder, TimeProvider clock, Device
     }
 
     /// <summary>Makes a policy as a copy of another. No group uses it until it is given to one.</summary>
-    public (DevicePolicy? Policy, string? Problem) Create(string? name, string? from, string by)
+    public (DevicePolicy? Policy, string? Problem) Create(string? name, string? from, string by, string? make = null)
     {
         lock (file.Gate)
         {
@@ -167,7 +168,7 @@ public sealed class DevicePolicies(DataFolder folder, TimeProvider clock, Device
                 return (null, "The policy to copy no longer exists.");
             }
             var made = Copy(source);
-            (made.Id, made.Name, made.By, made.Changed) = (NewId(), name!.Trim(), by, Now);
+            (made.Id, made.Name, made.By, made.Changed) = (make ?? NewId(), name!.Trim(), by, Now);
             f.Policies.Add(made);
             file.Save(f);
             return (Copy(made), null);
@@ -497,7 +498,7 @@ public static class PoliciesApi
                 {
                     return "Pictures of the screens is all, ask or never.";
                 }
-                if (form.Unlock is < 0 or > 3650)
+                if (form.Unlock is < 0 or > DevicePolicies.MostUnlock)
                 {
                     return "The uninstall lock is released after 1 to 3650 days offline, or never.";
                 }

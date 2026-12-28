@@ -197,6 +197,36 @@ public partial class InstallerShare
         }
     }
 
+    /// <summary>Why installers can't be copied to this folder, or null.</summary>
+    public string? FolderProblem(string path)
+    {
+        var parts = path.TrimEnd('\\').Split('\\');
+        return !path.StartsWith(@"\\", StringComparison.Ordinal) || parts.Length < 4 || path.Length > 180 || !parts.Skip(2).All(Folders.IsName) ? @"Enter the share for the installers as a path, such as \\FS01\Software."
+            : Administrative().IsMatch(path) ? "Installers cannot go on an administrative share. Enter a file share." : null;
+    }
+
+    public virtual bool Has(string path) => File.Exists(path);
+
+    /// <summary>Writes a file that is not there yet, under its own name only once all of it is there.</summary>
+    public virtual async Task Put(string path, Func<Stream, Task> write)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var part = path + ".part";
+        try
+        {
+            await using (var to = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 128 * 1024, FileOptions.Asynchronous))
+            {
+                await write(to);
+            }
+            File.Move(part, path);
+        }
+        catch
+        {
+            File.Delete(part);
+            throw;
+        }
+    }
+
     // Opened, not only looked up: the folder can list a file the server may not read.
     protected virtual long SizeOf(string path)
     {

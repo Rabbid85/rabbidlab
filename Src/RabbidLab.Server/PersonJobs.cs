@@ -105,7 +105,7 @@ public sealed class PersonJobs(DataFolder folder, TimeProvider clock)
         }
     }
 
-    public (PersonJob? Job, string? Problem) SaveJob(PersonJobForm form, string by)
+    public (PersonJob? Job, string? Problem) SaveJob(PersonJobForm form, string by, string? make = null)
     {
         if (Words.Blank(form.Name) is not { Length: <= 80 } name)
         {
@@ -128,7 +128,7 @@ public sealed class PersonJobs(DataFolder folder, TimeProvider clock)
             {
                 return (null, makes ? $"The workflow {user.Name} runs this job on a user who already exists, so it cannot create one." : $"The workflow {user.Name} needs this job to create the user.");
             }
-            var job = old ?? new PersonJob { Id = NewId() };
+            var job = old ?? new PersonJob { Id = make ?? NewId() };
             (job.Name, job.About, job.Goon, job.By, job.Changed) = (name, Words.Blank(form.About), form.Goon, by, Now);
             job.Fields = [.. fields.Select(x => new PersonField { Label = x.Label.Trim(), Kind = x.Kind, Required = x.Required, Choices = x.Kind == "choice" ? [.. x.Choices.Select(c => c.Trim()).Where(c => c.Length > 0)] : [] })];
             job.Steps = [.. steps.Select(s => new PersonStep { Kind = s.Kind, Values = s.Values.Where(v => PersonSteps.Of(s.Kind).Values.Contains(v.Key) && !string.IsNullOrWhiteSpace(v.Value)).ToDictionary(v => v.Key, v => v.Value.Trim()) })];
@@ -154,7 +154,7 @@ public sealed class PersonJobs(DataFolder folder, TimeProvider clock)
         return (job, null);
     });
 
-    public (PersonFlow? Flow, string? Problem) SaveFlow(PersonFlowForm form, string by) => Change<PersonFlow>(f =>
+    public (PersonFlow? Flow, string? Problem) SaveFlow(PersonFlowForm form, string by, string? make = null) => Change<PersonFlow>(f =>
     {
         if (Words.Blank(form.Name) is not { Length: <= 80 } name)
         {
@@ -192,7 +192,7 @@ public sealed class PersonJobs(DataFolder folder, TimeProvider clock)
         {
             return (null, "The workflow no longer exists.");
         }
-        var flow = old ?? new PersonFlow { Id = NewId() };
+        var flow = old ?? new PersonFlow { Id = make ?? NewId() };
         (flow.Name, flow.About, flow.On, flow.When, flow.Jobs, flow.By, flow.Changed) = (name, Words.Blank(form.About), form.On, form.When, jobs, by, Now);
         if (old is null)
         {

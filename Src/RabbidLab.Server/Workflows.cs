@@ -169,8 +169,8 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, Jobs jobs, 
         return erasing.Count == 1 && form.When != Approved ? $"The job {erasing[0]!.Name} reimages computers. A workflow that runs it can only start when a computer is approved." : null;
     }
 
-    /// <summary>Adds a workflow, or changes the one with this id.</summary>
-    public (Workflow? Workflow, string? Problem) Save(WorkflowForm form, string by)
+    /// <summary>Adds a workflow, or changes the one with this id. make: the id a new one gets, from an import. A disabled one can wait for its computers.</summary>
+    public (Workflow? Workflow, string? Problem) Save(WorkflowForm form, string by, string? make = null)
     {
         var name = form.Name?.Trim() ?? "";
         if (name.Length is 0 or > Jobs.MaxName)
@@ -187,7 +187,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, Jobs jobs, 
             return (null, "Select what starts the workflow.");
         }
         var (inGroups, single) = jobs.On(form.All, form.Groups, form.Clients);
-        if (!form.All && inGroups!.Count + single!.Count == 0)
+        if (form.On && !form.All && inGroups!.Count + single!.Count == 0)
         {
             return (null, "Add at least one computer or group.");
         }
@@ -217,7 +217,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, Jobs jobs, 
                 {
                     return (null, $"You can have up to {MaxWorkflows} workflows.");
                 }
-                w = new Workflow { Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(), Unpublished = true };
+                w = new Workflow { Id = make ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(), Unpublished = true };
                 f.Workflows.Add(w);
             }
             var draft = new WorkflowDraft

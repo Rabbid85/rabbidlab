@@ -54,7 +54,7 @@ public sealed class SoftwareGroups(DataFolder folder, DeviceApps apps, TimeProvi
     }
 
     /// <summary>Adds a group, or changes the one with this id.</summary>
-    public (SoftwareGroup? Group, string? Problem) Save(SoftwareGroupForm form, string by)
+    public (SoftwareGroup? Group, string? Problem) Save(SoftwareGroupForm form, string by, string? make = null)
     {
         var name = form.Name?.Trim() ?? "";
         if (name.Length is 0 or > MaxName || name.Any(char.IsControl))
@@ -93,7 +93,7 @@ public sealed class SoftwareGroups(DataFolder folder, DeviceApps apps, TimeProvi
                 {
                     return (null, $"You can have up to {MaxGroups} software groups.");
                 }
-                group = new SoftwareGroup { Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant() };
+                group = new SoftwareGroup { Id = make ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant() };
                 f.Groups.Add(group);
             }
             (group.Name, group.About, group.Apps) = (name, about.Length == 0 ? null : about.Length > MaxAbout ? about[..MaxAbout] : about, ids);

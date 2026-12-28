@@ -174,8 +174,8 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         }
     }
 
-    /// <summary>Adds a job, or changes the one with this id. Returns the job, or why it can't be saved.</summary>
-    public (Job? Job, string? Problem) Save(JobForm form, string by)
+    /// <summary>Adds a job, or changes the one with this id. make: the id a new one gets, from an import. Returns the job, or why it can't be saved.</summary>
+    public (Job? Job, string? Problem) Save(JobForm form, string by, string? make = null)
     {
         if (Problem(form) is { } problem)
         {
@@ -200,7 +200,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
             }
             if (job is null)
             {
-                job = new Job { Id = NewId(), Made = clock.GetUtcNow().UtcDateTime };
+                job = new Job { Id = make ?? NewId(), Made = clock.GetUtcNow().UtcDateTime };
                 f.Jobs.Add(job);
             }
             Fill(job, form);
@@ -254,7 +254,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
             {
                 return $"You can add up to {MaxPicked} computers one by one. Add a group for more.";
             }
-            if (inGroups!.Count + single.Count == 0 && form.When != JobSchedule.Manual)
+            if (inGroups!.Count + single.Count == 0 && form.When != JobSchedule.Manual && form.On != false)
             {
                 return "Add at least one computer or group.";
             }
@@ -515,11 +515,13 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
     }
 
     /// <summary>A step in words, as the lists and the side panel show it.</summary>
-    public string Title(JobPart step) => step.Kind switch
+    public string Title(JobPart step) => Title(step, scripts.Find, id => apps.Find(id)?.Name, swgroups.Find, id => setups.Find(id)?.Name);
+
+    public static string Title(JobPart step, Func<string?, DeviceScript?> script, Func<string?, string?> app, Func<string?, SoftwareGroup?> group, Func<string?, string?> setup) => step.Kind switch
     {
-        RunScript => scripts.Find(step.Pick) is { } script ? ScriptOptions.Title(script, step.Set) : "(deleted script)",
-        Install => $"Install {apps.Find(step.Pick)?.Name ?? "(deleted app)"}",
-        InstallGroup => swgroups.Find(step.Pick) is { } g ? $"Install {g.Name} ({g.Apps.Count} package{(g.Apps.Count == 1 ? "" : "s")})" : "Install (deleted software group)",
+        RunScript => script(step.Pick) is { } s ? ScriptOptions.Title(s, step.Set) : "(deleted script)",
+        Install => $"Install {app(step.Pick) ?? "(deleted app)"}",
+        InstallGroup => group(step.Pick) is { } g ? $"Install {g.Name} ({g.Apps.Count} package{(g.Apps.Count == 1 ? "" : "s")})" : "Install (deleted software group)",
         Message => "Send a message",
         Restart when step.Pick == Always => "Restart",
         Restart => "Restart if a restart is pending",
@@ -530,7 +532,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         BitLocker => "Turn on BitLocker",
         PowerPlan => step.Pick == "high" ? "Set the power plan to High performance" : "Set the power plan to Balanced, never sleep on power",
         RemoveApps => step.Pick == "all" ? "Remove built-in apps, all but the Store and system apps" : "Remove built-in games and consumer apps",
-        Reimage => $"Reimage with {setups.Find(step.Pick)?.Name ?? "(deleted setup)"}",
+        Reimage => $"Reimage with {setup(step.Pick) ?? "(deleted setup)"}",
         Wake => "Wake computers up",
         _ => "(deleted step)",
     };

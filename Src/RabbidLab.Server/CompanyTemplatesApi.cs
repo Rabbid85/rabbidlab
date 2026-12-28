@@ -37,6 +37,7 @@ public static class CompanyTemplatesApi
         services.AddSingleton<InstallerShare>();
         services.AddSingleton<TemplateFiles>();
         services.AddSingleton<TemplateTickets>();
+        services.AddSingleton<TemplateImports>();
     }
 
     public static void MapCompanyTemplatesApi(this WebApplication app)
@@ -48,6 +49,7 @@ public static class CompanyTemplatesApi
                 templates = templates.All().Select(t => new { id = t.Id, name = t.Name, about = t.About, picks = t.Picks, by = t.By, changed = t.Changed }),
                 things = files.Things().Select(t => new { key = t.Key, kind = t.Kind, name = t.Name, lines = t.Lines, uses = t.Uses, asks = t.Asks, by = t.By, changed = t.Changed }),
                 asks = TemplateFiles.Asks.Select(a => new { key = a.Key, label = a.Value }),
+                canImport = MayImport(context),
             }));
 
         app.MapPost("/api/templates", (CompanyTemplateForm form, HttpContext context, CompanyTemplates templates, TemplateFiles files, ActivityLog log) =>
@@ -160,5 +162,74 @@ public static class CompanyTemplatesApi
             log.Record(context, "admin", "template.export", $"Exported the company template {template.Name}", "ok", $"{t.File}, {(contents.Installers.Any(i => i.Entry is not null) ? "with" : "without")} installers");
             return Results.Empty;
         });
+
+        // --- Import ---
+
+        // The file as the request body. Nothing in it is used yet: it is read and shown next to what is here.
+        app.MapPost("/api/templates/import", async (HttpContext context, TemplateImports imports) =>
+        {
+            if (Refused(context) is { } refused)
+            {
+                return refused;
+            }
+            if (context.Request.ContentLength is not (> 0 and <= TemplateImports.MostUpload))
+            {
+                return Results.BadRequest(new { error = $"Files of up to {TemplateImports.MostUpload / 1073741824} GB can be imported." });
+            }
+            if (context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+            {
+                limit.MaxRequestBodySize = TemplateImports.MostUpload;
+            }
+            try
+            {
+                var (import, problem) = await imports.Add(context.Request.Body, context.Request.ContentLength.Value, ActivityLog.Who(context), context.RequestAborted);
+                return import is null ? Results.BadRequest(new { error = problem }) : Results.Ok(new { id = import.Id });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return Results.BadRequest(new { error = $"The file could not be saved on the server. {e.Message}" });
+            }
+        });
+
+        app.MapGet("/api/templates/import/{id}", (string id, HttpContext context, TemplateImports imports) =>
+            Refused(context, change: false) ?? (imports.Find(id, ActivityLog.Who(context)) is { } import ? Results.Ok(imports.View(import)) : Closed()));
+
+        app.MapGet("/api/templates/import/{id}/item", (string id, string key, HttpContext context, TemplateImports imports) =>
+            Refused(context, change: false) ?? (imports.Find(id, ActivityLog.Who(context)) is { } import && imports.Item(import, key) is { } item ? Results.Ok(item) : Closed()));
+
+        // Scripts in the file run as SYSTEM and its roles give access, so it takes Verify your identity.
+        app.MapPost("/api/templates/import/{id}/run", (string id, TemplateImportForm form, HttpContext context, TemplateImports imports, Confirmations confirm) =>
+        {
+            if ((Refused(context) ?? confirm.Refuse(context)) is { } refused)
+            {
+                return refused;
+            }
+            if (imports.Find(id, ActivityLog.Who(context)) is not { } import)
+            {
+                return Closed();
+            }
+            return imports.Start(import, form, Who.Of(context.User), ActivityLog.Address(context)) is { } problem ? Results.BadRequest(new { error = problem }) : Results.Ok();
+        });
+
+        app.MapPost("/api/templates/import/{id}/close", (string id, HttpContext context, TemplateImports imports) =>
+        {
+            if (Refused(context) is { } refused)
+            {
+                return refused;
+            }
+            if (imports.Find(id, ActivityLog.Who(context)) is { } import)
+            {
+                imports.Close(import);
+            }
+            return Results.Ok();
+        });
     }
+
+    // A file can hold scripts, roles and settings of every kind, so only administrators import one.
+    private static bool MayImport(HttpContext context) => Access.Can(context, Permissions.TemplatesManage) && context.RequestServices.GetRequiredService<Roles>().IsAdmin(Who.Of(context.User));
+
+    private static IResult? Refused(HttpContext context, bool change = true) =>
+        (change ? Access.RefuseUnless(context, Permissions.TemplatesManage) : null) ?? (MayImport(context) ? null : JobsApi.Forbidden("Only administrators can import a file."));
+
+    private static IResult Closed() => Results.NotFound(new { error = "The file is no longer open. Choose it again.", closed = true });
 }
