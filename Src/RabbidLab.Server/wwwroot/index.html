@@ -1159,7 +1159,7 @@
       </div>
       </div>
     </header>
-    <!-- While nothing scans and nothing has been found, the page waits under this box (network.js). -->
+    <!-- Until the first scan or scan job, the page waits under this box (network.js). -->
     <div class="dgate" id="net-gate" hidden></div>
     <div class="net-body">
       <!-- Scanned by: the jobs that scan the network (Automation, Jobs), in the app's grid with Actions, All jobs and New scan job. -->
@@ -2424,7 +2424,7 @@
 </dialog>
 
 
-<!-- A scan job, as NinjaOne makes a discovery job (netjob.js): every range at the left with Targets under it, the job at the right, Turned on, Save or Save and run. -->
+<!-- A scan, once or as a job (netjob.js): every range at the left with Targets under it, the settings at the right. -->
 <dialog class="dialog nj-win" id="netjob-dialog" aria-labelledby="nj-title">
   <header class="nj-top"><h2 id="nj-title"><svg><use href="#i-radar"/></svg><span id="nj-title-text">New scan job</span></h2>
     <button type="button" class="icon" id="nj-close" aria-label="Close" data-tip="Close"><svg><use href="#i-x"/></svg></button></header>
@@ -2434,7 +2434,7 @@
         <span class="grow"></span><span class="nj-count" id="nj-count"></span></div>
       <div class="table adt nj-grid" id="nj-grid"></div>
       <p class="nj-note" id="nj-sites" hidden></p>
-      <label class="nj-fld nj-tfld" for="nj-targets"><b>Targets</b><span>The ranges this job scans, separated by commas. Tick them above or type them in.</span></label>
+      <label class="nj-fld nj-tfld" for="nj-targets"><b>Targets</b><span>The ranges to scan, separated by commas. Tick them above or type them in.</span></label>
       <textarea class="ds-input mono nj-targets" id="nj-targets" rows="2" spellcheck="false" placeholder="10.10.1.0/24, 10.10.2.0/24" data-1p-ignore data-lpignore="true" data-bwignore></textarea>
       <p class="hint problem" id="nj-terr" hidden></p>
     </section>
@@ -2446,7 +2446,7 @@
       <div class="nj-rows">
         <div class="nj-row" id="nj-whenrow"><div class="nj-l"><b>Scan on its own</b><span>How often the chosen ranges are scanned without anyone selecting Run now. Times are by the server’s clock.</span></div>
           <select id="nj-when" aria-label="Scan on its own"></select></div>
-        <div class="nj-row sw"><div class="nj-l"><b>Watch found devices</b><span>Every 15 minutes between runs, checks that each device found still answers, and reads printers’ toner.</span></div>
+        <div class="nj-row sw" id="nj-watchrow"><div class="nj-l"><b>Watch found devices</b><span>Every 15 minutes between runs, checks that each device found still answers, and reads printers’ toner.</span></div>
           <input type="checkbox" class="switch" id="nj-watch" aria-label="Watch found devices"></div>
         <div class="nj-row sw"><div class="nj-l"><b>Read web pages, certificates and SSH banners</b><span>Tells similar devices apart by what they say about themselves. More is asked of each device, so it is off until turned on.</span></div>
           <input type="checkbox" class="switch" id="nj-deep" aria-label="Read web pages, certificates and SSH banners"></div>

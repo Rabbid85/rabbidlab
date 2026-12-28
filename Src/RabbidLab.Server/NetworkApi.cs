@@ -69,47 +69,50 @@ public static class NetworkApi
             });
     }
 
+    // What the scan jobs scan, and what Scan now scanned last.
+    private static IEnumerable<ScanStep> Steps(Jobs jobs, NetworkScan scan) => ScanSteps.Of(jobs.Scanning()).Concat(scan.Chosen is { } chosen ? [chosen] : []);
+
     public static void MapNetworkApi(this WebApplication app)
     {
         // Everything found on the network, the ranges the scan jobs cover, how a scan is going, and the scan jobs.
         app.MapGet("/api/network", (HttpContext context) => Access.Can(context, Permissions.NetworkView) ? Results.Ok(Page(context)) : Access.NotAllowed());
 
-        // Scan now runs every turned-on job that only scans the network, one after another. A range's own button scans that range now, as the job that covers it would.
-        app.MapPost("/api/network/scan", (NetScanForm? form, HttpContext context, NetworkScan scan, Jobs jobs, JobRunner runner, ActivityLog log) =>
+        // Scan now scans the ranges chosen for it, once and without a job. A range's own button scans that range now, with the settings it was last chosen with.
+        app.MapPost("/api/network/scan", (NetScanForm form, HttpContext context, NetworkScan scan, Jobs jobs, ActivityLog log) =>
         {
             if (Access.RefuseUnless(context, Permissions.NetworkScan) is { } refused)
             {
                 return refused;
             }
-            var who = ActivityLog.Who(context);
-            if (!string.IsNullOrWhiteSpace(form?.Range))
+            var one = !string.IsNullOrWhiteSpace(form.Range);
+            if (!one && (form.Scan is null || form.Scan.Targets.Count == 0))
             {
-                var step = ScanSteps.Of(jobs.Scanning()).FirstOrDefault(s => s.Targets.Any(t => t.Cidr == form.Range));
-                if (step is null)
-                {
-                    return Results.BadRequest(new { error = "No scan job scans that range." });
-                }
-                if (!scan.Start(who, ScanSteps.Ranges(step).Where(r => r.Cidr == form.Range).ToList(), ScanSteps.Options(step)))
-                {
-                    return Results.Conflict(new { error = "A scan is already running." });
-                }
-                log.Record(context, "network", "network.scan", $"Scanned {form.Range}");
-                return Results.Ok(Page(context));
+                return Results.BadRequest(new { error = "Choose the ranges to scan." });
             }
-            var ready = jobs.Scanning().Where(j => j.On && Jobs.OnlyScans(j)).ToList();
-            if (ready.Count == 0)
+            if (!one && ScanSteps.Problem(form.Scan) is { } problem)
             {
-                return Results.Conflict(new { error = jobs.Scanning().Count == 0 ? "No job scans the network yet. Select New scan job to make one." : "Every scan job is turned off." });
+                return Results.BadRequest(new { error = problem });
             }
-            foreach (var job in ready)
+            var step = one ? Steps(jobs, scan).FirstOrDefault(s => s.Targets.Any(t => t.Cidr == form.Range)) : ScanSteps.Kept(form.Scan!);
+            if (step is null)
             {
-                runner.RunNow(job, who);
+                return Results.BadRequest(new { error = "That range is no longer scanned. Select Scan now to choose it." });
             }
+            if (!scan.Start(ActivityLog.Who(context), ScanSteps.Ranges(step).Where(r => !one || r.Cidr == form.Range).ToList(), ScanSteps.Options(step)))
+            {
+                return Results.Conflict(new { error = "A scan is already running." });
+            }
+            if (!one)
+            {
+                step.Watch = false; // only a job watches between its runs
+                scan.Choose(step);
+            }
+            log.Record(context, "network", "network.scan", $"Scanned {(one ? form.Range : ScanSteps.Label(step.Targets))}");
             return Results.Ok(Page(context));
         });
 
-        // The ranges a scan job can choose from: this server's own networks (a VPN connection marked), each Active Directory site's subnets, and ranges typed into scan jobs before.
-        app.MapGet("/api/network/offer", async (HttpContext context, INetProbe probe, DirectoryTools directory, Jobs jobs, CancellationToken stop) =>
+        // The ranges a scan can choose from: this server's own networks (a VPN connection marked), each Active Directory site's subnets, and ranges typed in before.
+        app.MapGet("/api/network/offer", async (HttpContext context, INetProbe probe, DirectoryTools directory, NetworkScan scan, Jobs jobs, CancellationToken stop) =>
         {
             if (!Access.Can(context, Permissions.NetworkScan))
             {
@@ -125,14 +128,14 @@ public static class NetworkApi
             {
                 siteProblem = e.Message;
             }
-            var typed = ScanSteps.Of(jobs.Scanning()).SelectMany(s => s.Targets).Where(t => t.Site is null).DistinctBy(t => t.Cidr).ToList();
+            var typed = Steps(jobs, scan).SelectMany(s => s.Targets).Where(t => t.Site is null).DistinctBy(t => t.Cidr).ToList();
             object Range(string cidr, string name, string? from, bool vpn = false) => new { cidr = NetworkScan.Normal(cidr) ?? cidr, name, size = NetworkScan.Size(cidr), from, vpn, scannable = NetworkScan.Normal(cidr) is not null };
             return Results.Ok(new
             {
                 server = Environment.MachineName,
                 groups = new[] { new { key = "This server", about = $"{Environment.MachineName}'s own networks", ranges = probe.LocalNetworks().Select(n => Range(n.Cidr, n.Name, n.From, n.Vpn)).ToList() } }
                     .Concat(sites.Select(s => new { key = s.Name, about = s.About ?? "Active Directory site", ranges = s.Subnets.Select(n => Range(n.Cidr, n.About ?? n.Cidr, $"Active Directory site {s.Name}")).ToList() }))
-                    .Concat(typed.Count == 0 ? [] : [new { key = ScanSteps.TypedGroup, about = "Typed into scan jobs", ranges = typed.Select(t => Range(t.Cidr, t.Name, "Typed into a scan job")).ToList() }]),
+                    .Concat(typed.Count == 0 ? [] : [new { key = ScanSteps.TypedGroup, about = "Typed in by hand", ranges = typed.Select(t => Range(t.Cidr, t.Name, "Typed in")).ToList() }]),
                 siteProblem,
             });
         });

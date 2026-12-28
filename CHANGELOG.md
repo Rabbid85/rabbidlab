@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.598 (2026-12-27)
+
+- You can scan the network without a scan job. On Network, select Scan now, choose the ranges and select Scan. The next time, the ranges you scanned last are already selected.
+- To scan on a schedule, select Make a scan job in the same window. It keeps the ranges you chose. The scan jobs you already have, and the Scan the network step in a job, work as before.
+- There is no new client in this version.
+
 ## 1.1.597 (2026-12-27)
 
 - Overview is new. Device health sorts every computer into Problem, Needs attention, Healthy or Offline, and under it you see what is wrong, such as a disk that is almost full, missing updates or a failed job. Select a colour or a problem to list only those computers.

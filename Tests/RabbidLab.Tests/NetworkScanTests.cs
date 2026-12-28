@@ -322,6 +322,45 @@ public sealed class NetworkScanTests : IDisposable
     }
 
     [Fact]
+    public async Task Scan_now_scans_once_without_a_job_and_keeps_what_was_chosen()
+    {
+        using var app = new TestApp(data);
+        app.Net.Hosts["10.10.1.1"] = new(true, 1, 64, [22, 53, 443], "74:AC:B9:1E:22:01", null, null, null);
+        var admin = await app.SignedIn();
+        var scan = app.Services.GetRequiredService<NetworkScan>();
+        async Task<JsonElement> Page() => await admin.GetFromJsonAsync<JsonElement>("/api/network");
+        async Task Done()
+        {
+            while (scan.Busy)
+            {
+                await Task.Delay(20);
+            }
+        }
+        object Of(params string[] cidrs) => new { scan = new { targets = cidrs.Select(c => new { cidr = c, name = c }), pings = 2, watch = true } };
+
+        var wrong = await admin.PostAsJsonAsync("/api/network/scan", Of("10.0.0.0/8"));
+        var gone = await admin.PostAsJsonAsync("/api/network/scan", new { range = "10.10.1.0/30" });
+        (await admin.PostAsJsonAsync("/api/network/scan", Of("10.10.1.0/30", "10.10.2.0/30"))).EnsureSuccessStatusCode();
+        await Done();
+        var page = await Page();
+        (await admin.PostAsJsonAsync("/api/network/scan", new { range = "10.10.2.0/30" })).EnsureSuccessStatusCode();
+        await Done();
+        var offer = await admin.GetFromJsonAsync<JsonElement>("/api/network/offer");
+
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, gone.StatusCode);
+        Assert.Equal("10.10.1.1", Assert.Single(page.GetProperty("devices").EnumerateArray()).GetProperty("ip").GetString());
+        Assert.False(page.GetProperty("jobs").GetProperty("any").GetBoolean()); // no job was made
+        Assert.Equal(["10.10.1.0/30", "10.10.2.0/30"], page.GetProperty("ranges").EnumerateArray().Select(r => r.GetProperty("cidr").GetString()));
+        Assert.Equal(2, page.GetProperty("chosen").GetProperty("pings").GetInt32());
+        Assert.False(page.GetProperty("chosen").GetProperty("watch").GetBoolean()); // only a job watches
+        Assert.Equal(2, (await Page()).GetProperty("chosen").GetProperty("targets").GetArrayLength()); // one range scanned again leaves the choice alone
+        Assert.Contains(offer.GetProperty("groups").EnumerateArray(), g => g.GetProperty("key").GetString() == ScanSteps.TypedGroup);
+        scan.Reset();
+        Assert.Empty((await Page()).GetProperty("ranges").EnumerateArray());
+    }
+
+    [Fact]
     public async Task Scanning_and_settings_take_their_own_permissions()
     {
         using var app = new TestApp(data);
@@ -347,8 +386,8 @@ public sealed class NetworkScanTests : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, noOffer.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, noReset.StatusCode);
         Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, nothing.StatusCode); // nothing scans until there is a scan job
-        Assert.Equal("No job scans the network yet. Select New scan job to make one.", (await nothing.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, nothing.StatusCode); // nothing is scanned until someone chooses what
+        Assert.Equal("Choose the ranges to scan.", (await nothing.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
         Assert.Equal("lab-read", (await community.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("community").GetString());
         var server = offer.GetProperty("groups")[0];
         Assert.Equal("This server", server.GetProperty("key").GetString());

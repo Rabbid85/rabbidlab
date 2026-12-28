@@ -495,20 +495,20 @@ public sealed class JobsTests : IDisposable
     }
 
     [Fact]
-    public async Task Network_lists_its_scan_jobs_and_scan_now_runs_them()
+    public async Task Network_lists_its_scan_jobs_and_a_range_of_one_scans_without_running_it()
     {
         var admin = await Admin();
         var scanJob = await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Scan HQ", steps = new[] { ScanOf("HQ-ATL", "10.9.8.0/30") }, when = "hand" }));
         await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Not a scan", steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "hand" }));
 
         var page = await admin.GetFromJsonAsync<JsonElement>("/api/network");
-        var scanNow = await admin.PostAsJsonAsync("/api/network/scan", new { });
+        var scanNow = await admin.PostAsJsonAsync("/api/network/scan", new { range = "10.9.8.0/30" });
 
         Assert.Equal(["Scan HQ"], page.GetProperty("jobs").GetProperty("list").EnumerateArray().Select(j => j.GetProperty("name").GetString()));
         Assert.True(page.GetProperty("jobs").GetProperty("canMake").GetBoolean());
         Assert.Equal("10.9.8.0/30", page.GetProperty("ranges")[0].GetProperty("cidr").GetString()); // the ranges its scan jobs cover
         Assert.Equal(HttpStatusCode.OK, scanNow.StatusCode);
-        Assert.Single(await Runs(admin, scanJob));
+        Assert.Empty(await Runs(admin, scanJob));
     }
 
     [Fact]

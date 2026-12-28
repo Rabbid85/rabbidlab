@@ -1,5 +1,10 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.598', [
+    'You can scan the network without a scan job. On Network, select Scan now, choose the ranges and select Scan. The next time, the ranges you scanned last are already selected.',
+    'To scan on a schedule, select Make a scan job in the same window. It keeps the ranges you chose. The scan jobs you already have, and the Scan the network step in a job, work as before.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.597', [
     'Overview is new. Device health sorts every computer into Problem, Needs attention, Healthy or Offline, and under it you see what is wrong, such as a disk that is almost full, missing updates or a failed job. Select a colour or a problem to list only those computers.',
     'Next to the list, Running now shows how far each running job is, and Recent activity shows what was changed last. The picture on Overview, with its quote and monsters, and the dashboard cards are gone, along with their settings.',
@@ -1976,6 +1981,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.598': ['2026-12-27', 'feature', 'Scan the network without a job', 'scan-now.jpg'],
   '1.1.597': ['2026-12-27', 'feature', 'A new Overview', 'overview.jpg'],
   '1.1.596': ['2026-12-27', 'feature', 'Import a company template', 'template-import.jpg'],
   '1.1.595': ['2026-12-27', 'feature', 'Write the honeypot message your way', 'honeypot-message.jpg'],

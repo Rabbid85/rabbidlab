@@ -1,4 +1,4 @@
-// A scan job's own window, as NinjaOne makes a discovery job: Network's Set up network scanning and New scan job, and Edit for a job that does nothing but scan.
+// The scan window, as NinjaOne makes a discovery job: Network's Scan now (once, without a job) and New scan job, and Edit for a job that does nothing but scan.
 // At the left every range Rabbid Lab knows, in the app's grid grouped by site (this server's networks, each Active Directory site's subnets, ranges typed into scan
 // jobs before), with find, a tick for a range or a whole site, and Targets under it to type ranges into. At the right the job: its name, what will run, when it scans
 // on its own, watching, what devices are asked, and the ping settings. The job page's Scan the network step chooses its ranges in the same window, with Done.
@@ -38,7 +38,7 @@
   };
 
   let offer = null; // /api/network/offer
-  // The window open: the job being changed (or null), done for a step, after for a saved job, every range listed, the ticked ones by CIDR, and the job's settings.
+  // The window open: the job being changed (or null), done for a step, now for a scan without a job, after for a saved job, every range listed, the ticked ones by CIDR, and the job's settings.
   let st = null;
   const groupOrder = () => [...new Set(st.ranges.map((r) => r.site))];
   const pickedRanges = () => st.ranges.filter((r) => st.picked.has(r.cidr));
@@ -105,17 +105,18 @@
     if (!keepText) $('nj-targets').value = pickedRanges().map((r) => r.cidr).join(', ');
     drawSide();
   };
+  const namesOf = (list) => (list.length > 2 ? count(list.length, 'range') : list.map((r) => r.name).join(' and '));
   const drawSide = () => {
     if (!st.named) $('nj-name').value = autoName();
     const list = pickedRanges();
-    const names = list.length > 2 ? count(list.length, 'range') : list.map((r) => r.name).join(' and ');
+    const names = namesOf(list);
     const when = st.done ? 'each time the job runs' : whenWord().replace(/^Only /, '').replace(/^E/, 'e');
     $('nj-says').innerHTML = list.length
-      ? esc(`Scans ${names}, ${addresses().toLocaleString()} addresses, in ${label(targets())}, ${when}. `
+      ? esc(st.now ? `Scans ${names}, ${addresses().toLocaleString()} addresses, once. No job is made.` : `Scans ${names}, ${addresses().toLocaleString()} addresses, in ${label(targets())}, ${when}. `
         + (st.watch ? 'Between runs, each device found is checked every 15 minutes.' : 'Nothing is checked between runs.'))
         + (list.some((r) => r.vpn) ? `<span class="nj-warn">${svg('alert')}${esc(VPN_WARN)}</span>` : '')
-      : esc('Tick the ranges this job scans, or type them into Targets.');
-    const ready = list.length > 0 && (st.done || $('nj-name').value.trim().length > 0);
+      : esc(`Tick the ranges ${st.now ? 'to scan' : 'this job scans'}, or type them into Targets.`);
+    const ready = list.length > 0 && (st.done || st.now || $('nj-name').value.trim().length > 0);
     $('nj-save').disabled = !ready;
     $('nj-run').disabled = !ready;
   };
@@ -127,20 +128,23 @@
   // Every range from the server's answer, then any of the job's own the answer no longer has (a subnet taken out of Active Directory), under their sites.
   const rangesOf = (given) => {
     const list = offer.groups.flatMap((g) => g.ranges.map((r) => ({ ...r, site: g.key, about: g.about })));
-    given.filter((t) => !list.some((r) => r.cidr === t.cidr)).forEach((t) => list.push({ cidr: t.cidr, name: t.name, size: sizeOf(t.cidr), from: 'In this job',
+    given.filter((t) => !list.some((r) => r.cidr === t.cidr)).forEach((t) => list.push({ cidr: t.cidr, name: t.name, size: sizeOf(t.cidr), from: st.now ? 'Scanned before' : 'In this job',
       vpn: false, scannable: true, site: t.site || TYPED, about: t.site ? 'Not listed in Active Directory now' : 'Typed in by hand' }));
     return list;
   };
   const show = async (o) => {
     const scan = o.job ? o.job.steps.find((s) => s.kind === 'scan')?.scan : o.scan;
     const given = scan?.targets || [];
-    const when = o.job ? (WHENS.some(([k]) => k === o.job.when) ? o.job.when : 'keep') : 'hand';
-    st = { job: o.job || null, done: o.done || null, after: o.after || null, ranges: [], picked: new Set(given.map((t) => t.cidr)), find: '', problem: '',
+    const when = o.job ? (WHENS.some(([k]) => k === o.job.when) ? o.job.when : 'keep') : o.when || 'hand';
+    st = { job: o.job || null, done: o.done || null, now: o.go || null, after: o.after || null, ranges: [], picked: new Set(given.map((t) => t.cidr)), find: '', problem: '',
       named: !!o.job, when, on: o.job ? o.job.on : true, watch: !!scan?.watch, deep: !!scan?.deep, timeout: scan?.timeout ?? 1000, pings: scan?.pings ?? 1, gap: scan?.gap ?? 0 };
-    const stepMode = !!st.done;
-    $('nj-title-text').textContent = stepMode ? 'Choose ranges' : o.job ? `Edit ${o.job.name}` : 'New scan job';
-    ['nj-namef', 'nj-whenrow', 'nj-onf', 'nj-save'].forEach((id) => { $(id).hidden = stepMode; });
-    $('nj-run').textContent = stepMode ? 'Done' : 'Save and run';
+    const own = !st.done && !st.now; // a job of its own: a name, a schedule and Turned on
+    $('nj-title-text').textContent = st.now ? 'Scan now' : st.done ? 'Choose ranges' : o.job ? `Edit ${o.job.name}` : 'New scan job';
+    ['nj-namef', 'nj-whenrow', 'nj-onf'].forEach((id) => { $(id).hidden = !own; });
+    $('nj-watchrow').hidden = !!st.now;
+    $('nj-save').hidden = st.now ? !st.after : !own;
+    $('nj-save').textContent = st.now ? 'Make a scan job' : 'Save';
+    $('nj-run').textContent = st.now ? 'Scan' : st.done ? 'Done' : 'Save and run';
     $('nj-name').value = o.job?.name || '';
     $('nj-when').innerHTML = whenOptions();
     $('nj-on').checked = st.on;
@@ -153,7 +157,7 @@
     R.say('nj-problem', '');
     offer = null;
     drawList();
-    $('netjob-dialog').showModal();
+    if (!$('netjob-dialog').open) $('netjob-dialog').showModal();
     try {
       offer = await get('/api/network/offer');
     } catch (e) {
@@ -163,9 +167,12 @@
     $('nj-sites').hidden = !offer.siteProblem;
     $('nj-sites').textContent = offer.siteProblem ? `Active Directory sites are not listed: ${offer.siteProblem}` : '';
     st.ranges = rangesOf(given);
+    // The first Scan now starts with this server's own networks chosen.
+    if (st.now && !given.length) inSite('This server').filter(choosable).forEach((r) => st.picked.add(r.cidr));
     // Open: this server's networks, ranges typed in, and the sites with ranges chosen. The rest start closed, so many sites fit on one page.
     groupOrder().forEach((site) => grid.fold(`netjob/${site}`, !(site === 'This server' || site === TYPED || st.ranges.some((r) => r.site === site && st.picked.has(r.cidr)))));
     drawList();
+    if (st.now) $('nj-run').focus(); // Enter scans what was scanned last
   };
 
   // --- What the window does ---
@@ -238,8 +245,21 @@
   });
   $('nj-close').addEventListener('click', close);
   $('nj-cancel').addEventListener('click', close);
-  $('nj-save').addEventListener('click', () => save(false));
+  const scanOnce = async () => {
+    $('nj-save').disabled = true;
+    $('nj-run').disabled = true;
+    try {
+      await st.now(scanOf(), `${count(addresses(), 'address', 'addresses')} in ${namesOf(pickedRanges())}.`);
+      close();
+    } catch (e) {
+      R.say('nj-problem', e.message);
+      drawSide();
+    }
+  };
+  // Make a scan job, in Scan now: the same window as New scan job, with the ranges and settings kept, and a schedule.
+  $('nj-save').addEventListener('click', () => { if (st.now) show({ scan: scanOf(), after: st.after, when: 'day' }).catch(oops); else save(false); });
   $('nj-run').addEventListener('click', () => {
+    if (st.now) { scanOnce(); return; }
     if (!st.done) { save(true); return; }
     const done = st.done;
     const scan = scanOf();
@@ -251,6 +271,8 @@
   R.netjob = {
     // A scan job: a new one (job null) or one that only scans. after(id) follows a save.
     open: ({ job = null, after = null } = {}) => show({ job, after }).catch(oops),
+    // Scan now: go(scan, words) starts it, and the window stays with the reason if it can't. job(id) follows a job made from it; without job there is no Make a scan job.
+    now: ({ scan, go, job }) => show({ scan, go, after: job }).catch(oops),
     // A Scan the network step of a bigger job: done(scan) gets its ranges and settings.
     step: ({ scan, done }) => show({ scan, done }).catch(oops),
     blank,

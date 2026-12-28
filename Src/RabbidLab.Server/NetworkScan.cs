@@ -68,12 +68,15 @@ public sealed class NetworkFile
 
     /// <summary>Before 1.1.547 the ranges were kept here and each device named its range by id. Read once to move devices onto their range's CIDR, then dropped.</summary>
     public List<NetRange>? Ranges { get; set; }
+
+    /// <summary>What Scan now scanned last, chosen again the next time. No job is made for it.</summary>
+    public ScanStep? Chosen { get; set; }
 }
 
 public sealed record NetSettingsForm(string? Community);
 public sealed record NetEditForm(string? Name, string? Kind);
 public sealed record NetIdsForm(List<string>? Ids);
-public sealed record NetScanForm(string? Range);
+public sealed record NetScanForm(string? Range, ScanStep? Scan = null);
 
 /// <summary>What one address said: whether it answered, how fast, its TTL, MAC, names, open ports and SNMP, and when asked, its web page, certificate and SSH banner.</summary>
 public sealed record NetFacts(string Ip, bool Alive, int? Ping, int? Ttl, string? Mac, string? Dns, string? NetBios, List<int> Ports, string? SnmpDescr, string? SnmpName,
@@ -768,7 +771,7 @@ public sealed partial class NetworkScan(DataFolder folder, INetProbe probe, Clie
 
     // --- What the page reads and changes ---
 
-    /// <summary>What the Network page shows: every device, the ranges the turned-on scan jobs cover (and any a scan running now covers), how a scan is going, and the scan jobs as given.</summary>
+    /// <summary>What the Network page shows: every device, the ranges the turned-on scan jobs and the last Scan now cover (and any a scan running now covers), how a scan is going, and the scan jobs as given.</summary>
     public object View(bool settings, IReadOnlyList<NetRange> covered, object? jobs = null)
     {
         var f = Loaded();
@@ -776,7 +779,7 @@ public sealed partial class NetworkScan(DataFolder folder, INetProbe probe, Clie
         // A device is managed when an approved client has its name; the page opens that computer in Devices.
         var managed = clients.All().Where(c => c.Approved is not null).GroupBy(c => c.Computer.ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First().Id);
         string? ClientOf(NetDevice d) => (d.Custom ?? d.Name) is { } n ? managed.GetValueOrDefault(n.ToUpperInvariant()) : null;
-        var ranges = covered.Concat(run?.Ranges ?? []).DistinctBy(r => r.Cidr);
+        var ranges = covered.Concat(f.Chosen is null ? [] : ScanSteps.Ranges(f.Chosen)).Concat(run?.Ranges ?? []).DistinctBy(r => r.Cidr);
         return new
         {
             devices = f.Devices.OrderBy(d => IpOrder(d.Ip)).Select(d =>
@@ -798,6 +801,7 @@ public sealed partial class NetworkScan(DataFolder folder, INetProbe probe, Clie
                 run.By, run.Started, ranges = run.Ranges.Select(r => r.Cidr), run.Found, asked = run.Asked, run.Identifying, busy = run.Busy.Keys.ToList(), up = run.Up.Keys.ToList(),
             },
             lastScan = f.LastScan,
+            chosen = f.Chosen,
             community = settings ? f.Community : null,
             jobs,
         };
@@ -847,6 +851,19 @@ public sealed partial class NetworkScan(DataFolder folder, INetProbe probe, Clie
         }
     }
 
+    /// <summary>What Scan now scanned last, or null.</summary>
+    public ScanStep? Chosen => Loaded().Chosen;
+
+    public void Choose(ScanStep scan)
+    {
+        lock (file.Gate)
+        {
+            var f = Copy(Loaded());
+            f.Chosen = scan;
+            file.Save(f);
+        }
+    }
+
     /// <summary>Resets to never scanned: every discovered device goes, with hand-set names and types, and the next scan marks nothing new. Scan jobs and the community stay. Null while a scan runs; otherwise how many were removed.</summary>
     public int? Reset()
     {
@@ -862,6 +879,7 @@ public sealed partial class NetworkScan(DataFolder folder, INetProbe probe, Clie
                 var removed = f.Devices.Count;
                 f.Devices.Clear();
                 f.LastScan = null;
+                f.Chosen = null;
                 f.Scanned.Clear();
                 file.Save(f);
                 return removed;

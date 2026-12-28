@@ -99,8 +99,7 @@
       cell: (d) => `<label class="tk"><input type="checkbox" data-net-tick="${esc(d.id)}" aria-label="Select ${esc(nameOf(d))}"${picked.has(d.id) ? ' checked' : ''}></label>` },
     tail: { w: 30, cell: (d) => `<button type="button" class="at-more" data-net-more="${esc(d.id)}" data-tip="Actions" aria-label="${esc(`Actions for ${nameOf(d)}`)}">${svg('dots')}</button>` },
     row: (d) => ` data-net-row="${esc(d.id)}"`, rowClass: (d) => `${d.online ? '' : 'off'}${picked.has(d.id) ? ' picked' : ''}`,
-    empty: () => (problem ? 'Could not read the network list.' : !data ? '' : !data.jobs.any ? 'No job scans the network yet. Select New scan job to make one.'
-      : !data.ranges.length ? 'Every scan job is turned off.' : !data.lastScan && !data.scan ? 'Nothing found yet. Select Scan now.'
+    empty: () => (problem ? 'Could not read the network list.' : !data ? '' : !data.lastScan && !data.scan ? 'Nothing found yet. Select Scan now.'
         : data.devices.length ? 'No devices match this filter.' : 'Nothing answered on the ranges.'),
     loading: () => !data && !problem, redraw: () => draw(), picked: () => picked.size,
   });
@@ -115,8 +114,7 @@
   };
   const drawHero = () => {
     const n = nums();
-    $('net-state').textContent = !data ? '' : data.scan ? 'Scanning the network.' : n.all ? `${count(n.all, 'device')} discovered.`
-      : data.jobs.any ? 'Nothing discovered yet.' : 'Network scanning is off.';
+    $('net-state').textContent = !data ? '' : data.scan ? 'Scanning the network.' : n.all ? `${count(n.all, 'device')} discovered.` : 'Nothing discovered yet.';
     for (const [k, id] of [['all', 'net-n-all'], ['new', 'net-n-new'], ['unmanaged', 'net-n-unmanaged'], ['noclient', 'net-n-noclient']]) {
       const el = $(id);
       const now = data ? String(n[k]) : problem ? '—' : null;
@@ -142,22 +140,15 @@
       return sc.identifying ? `${stillAsking()} · ${sc.asked} of ${count(sc.found, 'device')} identified`
         : `Scanning: ${done.toLocaleString()} of ${total.toLocaleString()} addresses${sc.found ? ` · ${sc.asked} of ${count(sc.found, 'device')} identified` : ''}`;
     }
-    if (!data.jobs.any) return 'No job scans the network yet.';
-    if (!data.ranges.length) return 'Every scan job is turned off.';
     return data.lastScan ? `Last scan: ${ago(data.lastScan).replace(/^J/, 'j')}.` : 'Not scanned yet.';
   };
-  // Why there are no ranges to show: no scan job yet, or every one turned off.
-  const noRanges = () => (data.jobs.any ? 'Every scan job is turned off, so no range is scanned.' : 'No job scans the network yet. Select New scan job to make one.');
-  // Scan now runs the scan jobs that are turned on and do nothing but scan.
-  const scanJobs = () => data?.jobs.list || [];
-  const canScanNow = () => (data?.jobs.list ? scanJobs().some((j) => j.on && R.jobs.onlyScans(j)) : !!data?.ranges.length);
+  const noRanges = () => `No ranges are chosen.${may() ? ' Select Scan now to choose what to scan.' : ''}`;
   const drawBar = () => {
     const b = $('net-scan');
     const going = !!data?.scan;
-    b.disabled = !data || going || acting > 0 || !canScanNow();
+    b.disabled = !data || going || acting > 0;
     b.classList.toggle('turning', going);
     b.querySelector('span').textContent = going ? 'Scanning' : 'Scan now';
-    b.dataset.tip = !data || going || canScanNow() ? '' : data.jobs.any ? 'Every scan job is turned off.' : 'New scan job makes the first.';
     $('net-when').textContent = data ? scanText() : '';
     document.querySelectorAll('[data-net-view]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.netView === view)));
   };
@@ -605,14 +596,25 @@
       if (panel.is('network')) { const d = devOf(panel.key); if (d) openDevice(d, true); else panel.close(); }
     }
   };
-  // Scan now runs every scan job that is turned on, one after another; ↻ on a range's strip scans that range now, as its job would.
-  const scan = async (range = '') => {
-    const r = data?.ranges.find((x) => x.id === range);
-    if (!await act(() => send('/api/network/scan', range ? { range } : {}))) return;
+  const started = (text) => {
     wasScan = data.scan;
     soon();
-    if (r) toast('Scan started.', `${count(r.size, 'address', 'addresses')} in ${r.name}.`);
-    else toast('Scan started.', 'Every scan job that is turned on runs, one after another. Follow them in the Queue.');
+    toast('Scan started.', text);
+  };
+  // Scan now asks what to scan, with what it scanned last chosen, or else what the scan jobs cover. It runs once, without a job.
+  const scanNow = () => R.netjob.now({
+    scan: data.chosen || { ...R.netjob.blank(), targets: data.ranges.map((r) => ({ cidr: r.cidr, name: r.name })) },
+    go: async (scan, words) => {
+      took(await send('/api/network/scan', { scan }));
+      draw();
+      started(words);
+    },
+    job: data.jobs.canMake ? () => load() : null,
+  });
+  // ↻ on a range's strip scans that range now.
+  const scanOne = async (range) => {
+    const r = data.ranges.find((x) => x.id === range);
+    if (await act(() => send('/api/network/scan', { range }))) started(`${count(r.size, 'address', 'addresses')} in ${r.name}.`);
   };
   const again = async (list) => {
     const one = list.length === 1;
@@ -684,7 +686,7 @@
         ['IP address', `<span class="mono">${esc(d.ip)}</span>`], ['MAC address', d.mac ? `<span class="mono">${esc(d.mac)}</span>` : 'Not found'], ['Vendor', esc(d.vendor || 'Unknown')], ['Type', esc(k[0])],
         ['Ping', esc(pingText(d))], d.ttl ? ['TTL', `${d.ttl} <span class="muted">(${esc(ttlWords(d.ttl))})</span>`] : null, d.os ? ['Operating system', esc(d.os)] : null,
         d.snmp ? ['SNMP', esc(d.snmp)] : null,
-        ['Range', r ? `${esc(r.name)} <span class="muted mono">${esc(r.cidr)}</span>` : `<span class="mono">${esc(d.range)}</span> <span class="muted">No scan job scans it now</span>`],
+        ['Range', r ? `${esc(r.name)} <span class="muted mono">${esc(r.cidr)}</span>` : `<span class="mono">${esc(d.range)}</span> <span class="muted">Not scanned now</span>`],
         ['First seen', esc(day(d.first))], ['Last seen', esc(day(d.last))]])
         + `<p class="dw-how">${esc(why)} The vendor comes from the first half of the MAC address.</p>`)
       // What it said when a scan job asked: its product, web page, certificate and SSH banner; and a watched printer's supplies.
@@ -789,7 +791,7 @@
       },
     });
   });
-  $('net-scan').addEventListener('click', () => { if (!$('net-scan').disabled) scan(); });
+  $('net-scan').addEventListener('click', () => { if (!$('net-scan').disabled) scanNow(); });
   $('net-fold').addEventListener('click', () => {
     stripsOpen = !stripsOpen;
     keep('rabbidlab.network.strips', stripsOpen ? 'open' : 'shut');
@@ -797,7 +799,7 @@
   });
   $('net-strips').addEventListener('click', (e) => {
     const one = e.target.closest('[data-net-scanone]');
-    if (one) { if (!one.disabled) scan(one.dataset.netScanone); return; }
+    if (one) { if (!one.disabled) scanOne(one.dataset.netScanone); return; }
     const c = e.target.closest('[data-net-cell]');
     if (c) rowClick(c.dataset.netCell);
   });
@@ -820,9 +822,9 @@
     if (c) rowClick(c.dataset.netCell);
   });
 
-  // --- Scanned by: the jobs that scan the network, and the box over the page while nothing does ---
-  // The scan jobs (Jobs.cs) in the app's grid with ticks and Actions, as Jobs lists them; a row opens the job's side panel (jobs.js). New scan job, Set up network scanning
-  // and Edit open the scan window (netjob.js).
+  // --- Scanned by: the jobs that scan the network, and the box over the page until the first scan ---
+  // The scan jobs (Jobs.cs) in the app's grid with ticks and Actions, as Jobs lists them; a row opens the job's side panel (jobs.js). New scan job and Edit
+  // open the scan window (netjob.js).
   const jpicked = new Set();
   const scanWords = (s) => (s.kind === 'scan' && s.scan ? `${R.netjob.label(s.scan.targets)} · ${count(s.scan.targets.length, 'range')}` : s.title);
   const jobGrid = R.grid({
@@ -839,18 +841,17 @@
       { key: 'status', label: 'Status', w: 100, on: true, get: (j) => R.jobs.statusOf(j)[0], cell: (j) => badge(...R.jobs.statusOf(j)) },
     ],
     row: (j) => ` data-net-job="${esc(j.id)}" tabindex="0"`, rowClass: (j) => `${jpicked.has(j.id) ? 'picked' : ''}${panel.shows('job', j.id) ? ' dw-on' : ''}${j.on ? '' : ' off'}`,
-    empty: () => 'No job scans the network yet. Select New scan job to make one.', loading: () => !data, redraw: () => drawJobs(), picked: () => jpicked.size,
+    empty: () => 'No scan jobs yet. Make one to scan on a schedule.', loading: () => !data, redraw: () => drawJobs(), picked: () => jpicked.size,
   });
-  // Nothing scans and nothing has been found: the page waits under a box, as Active Directory does until it is set up.
-  const gated = () => !!data && !data.jobs.any && !data.devices.length;
+  // Never scanned, and no job to do it: the page waits under a box, as Active Directory does until it is set up.
+  const gated = () => !!data && !data.jobs.any && !data.devices.length && !data.lastScan && !data.scan;
   const drawGate = () => {
     const el = $('net-gate');
     if (!gated()) { el.hidden = true; return; }
-    const may = data.jobs.canMake;
-    el.innerHTML = `<div class="dgate-card"><span class="big-ic">${svg('radar')}</span><div class="ustatus-text"><b>Network scanning is off</b><span>${esc(may
-      ? 'Rabbid Lab does not ping or probe any address until someone chooses what to scan. What you choose becomes a scan job, in Automation, Jobs.'
-      : 'Rabbid Lab does not ping or probe any address until someone who can manage jobs and scan the network sets it up.')}</span></div>`
-      + `<div class="dgate-acts">${may ? '<button type="button" class="primary" data-net-setup>Set up network scanning</button>' : ''}</div></div>`;
+    el.innerHTML = `<div class="dgate-card"><span class="big-ic">${svg('radar')}</span><div class="ustatus-text"><b>The network has not been scanned</b><span>${esc(may()
+      ? 'Rabbid Lab does not ping or probe any address until you choose what to scan. Scan now runs once. A scan job repeats on a schedule.'
+      : 'Rabbid Lab does not ping or probe any address until someone who can scan the network does.')}</span></div>`
+      + `<div class="dgate-acts">${may() ? '<button type="button" class="primary" data-net-first>Scan now</button>' : ''}${data.jobs.canMake ? '<button type="button" data-net-setup>New scan job</button>' : ''}</div></div>`;
     el.hidden = false;
   };
   const drawJobs = () => {
@@ -873,7 +874,10 @@
     jobGrid.recount();
   };
   const newScanJob = () => R.netjob.open({ after: () => load() });
-  $('net-gate').addEventListener('click', (e) => { if (e.target.closest('[data-net-setup]')) newScanJob(); });
+  $('net-gate').addEventListener('click', (e) => {
+    if (e.target.closest('[data-net-setup]')) newScanJob();
+    else if (e.target.closest('[data-net-first]')) scanNow();
+  });
   $('net-newjob').addEventListener('click', newScanJob);
   $('net-alljobs').addEventListener('click', () => { location.hash = '#jobs'; });
   $('net-jobs').addEventListener('click', (e) => {
@@ -907,12 +911,12 @@
   document.addEventListener('rabbidlab:jobs', () => { if (R.where()[0] === 'network' && has('network.view')) live.now(); });
 
   // --- Settings > Lab > Network ---
-  // Which ranges are scanned, and when, is up to the scan jobs (Automation, Jobs); here are the SNMP community and Reset. A change saves at once.
+  // What is scanned on a schedule is up to the scan jobs (Automation, Jobs); here are the SNMP community and Reset. A change saves at once.
   const drawSettings = () => {
     if (R.where()[0] !== 'settings' || R.where()[1] !== 'network' || !data) return;
     const n = data.jobs.list?.length;
-    $('ns-jobs').textContent = !data.jobs.any ? 'No job scans the network yet, so nothing is pinged or probed. Network has New scan job.'
-      : `${n === undefined ? 'Scan jobs decide' : n === 1 ? '1 scan job decides' : `${n} scan jobs decide`} which ranges are scanned, when, and how. Each is changed in Automation, Jobs.`;
+    $('ns-jobs').textContent = !data.jobs.any ? 'There are no scan jobs, so the network is scanned only when someone selects Scan now on Network.'
+      : `${n === undefined ? 'Scan jobs decide' : n === 1 ? '1 scan job decides' : `${n} scan jobs decide`} which ranges are scanned on a schedule, and how. Each is changed in Automation, Jobs.`;
     if (document.activeElement !== $('ns-community')) $('ns-community').value = data.community || 'public';
     $('ns-reset').disabled = !!data.scan;
     $('ns-reset').dataset.tip = data.scan ? 'A scan is running' : '';
@@ -943,7 +947,7 @@
       picked.clear();
       if (panel.is('network')) panel.close();
       drawSettings();
-      toast('Network reset.', 'Its scan jobs find the devices again the next time they run.');
+      toast('Network reset.', 'The next scan finds the devices again.');
     });
   });
 })();

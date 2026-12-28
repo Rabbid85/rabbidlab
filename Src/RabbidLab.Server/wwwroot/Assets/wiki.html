@@ -832,19 +832,26 @@
 </article>
 
 <article data-key="network" data-group="Network" data-title="How a network scan works">
-  <p><b>Network</b> lists every device that answers on the ranges its scan jobs scan. Nothing is pinged or probed until someone makes a scan job: until then, Network is covered by a box with <b>Set up network scanning</b>. A scan only reads the network: nothing on a device is changed.</p>
+  <p><b>Network</b> lists every device that answers on the ranges you scan. Nothing is pinged or probed until someone selects <b>Scan now</b> or makes a scan job. A scan only reads the network: nothing on a device is changed.</p>
   <ol>
     <li><b>Ping.</b> Each address in a range gets its turn, one after another at a steady pace. A device that answers is found at once.</li>
     <li><b>Common ports.</b> An address that does not answer ping is tried on ports 445, 3389, 135, 22, 80 and 443, so a device that blocks ping is still found.</li>
     <li><b>The ARP table.</b> A device on this server's own network that blocks ping and every port still shows in the server's ARP table, and is added from there.</li>
     <li><b>Identification.</b> Each device that answered is asked what it is: its open ports from a list of common ones, its DNS and NetBIOS names, the vendor of its MAC address, and SNMP with the community in Settings, Network. The answers decide its type, such as Router, Switch, Server, PC, Printer or Camera. Select a device and use <b>Edit</b> to set its name or type yourself.</li>
   </ol>
+  <h3>Scan now</h3>
+  <ul>
+    <li><b>Scan now</b> asks what to scan and scans it once. No job is made. What you scanned last is chosen the next time.</li>
+    <li><b>Make a scan job</b> in the same window keeps the ranges you chose and adds a name and a schedule.</li>
+    <li>The button at the end of a range's strip scans that range again.</li>
+  </ul>
   <h3>Scan jobs</h3>
   <ul>
+    <li>A scan job scans on a schedule. A job with other steps can scan too, with a <b>Scan the network</b> step.</li>
     <li>A scan job is a job like any other, listed in <a href="#jobs">Jobs</a> under Automation with its runs in the <a href="#queue">Queue</a>. Network lists the ones that scan it under <b>Scanned by</b>, with <b>New scan job</b>.</li>
-    <li>Its window lists every range Rabbid Lab knows, grouped by site: this server's own networks, each site's subnets from Active Directory Sites and Services, and ranges typed into scan jobs before. Tick ranges or a whole site, or type ranges into <b>Targets</b>, separated by commas. Ranges are IPv4 from /20 (4,094 addresses) to /30; a job takes up to 128 of them and 65,536 addresses.</li>
+    <li>Its window lists every range Rabbid Lab knows, grouped by site: this server's own networks, each site's subnets from Active Directory Sites and Services, and ranges typed in before. Tick ranges or a whole site, or type ranges into <b>Targets</b>, separated by commas. Ranges are IPv4 from /20 (4,094 addresses) to /30; a job takes up to 128 of them and 65,536 addresses.</li>
     <li>A VPN connection on this server is listed but never chosen by a site's tick or Choose every range: other people's computers are on the network behind it, so tick it only if you are allowed to scan them.</li>
-    <li><b>Scan on its own:</b> only when someone selects Run now (or Scan now on Network), or every hour, day, week or month at 6:00 AM. Several scan jobs due at once run one after another.</li>
+    <li><b>Scan on its own:</b> only when someone selects Run now, or every hour, day, week or month at 6:00 AM. Several scan jobs due at once run one after another.</li>
     <li><b>Watch found devices:</b> every 15 minutes between runs, each device the job found is checked to see that it still answers, and printers are asked about their toner.</li>
     <li><b>Read web pages, certificates and SSH banners:</b> each device is also asked for its web page's title, its certificate and its SSH greeting, which tell similar devices apart. It is off until turned on, as it asks more of each device.</li>
     <li><b>Ping settings:</b> how long each ping waits, how many pings an address gets, and the delay between them. Raise the timeout for a site behind a VPN or a slow link.</li>
@@ -853,7 +860,7 @@
     <li>The strip on Network shows the scan as it runs: the beam is at the address being pinged, a device lights in its colour as it answers, and it joins the list as soon as it is identified.</li>
     <li>After the first scan, a device that answers for the first time is marked <b>New</b>. The alert <b>A new device joins the network</b> can tell you; set it up in Alerts, under Network. The first scan marks nothing as new.</li>
     <li>A device that stops answering stays in the list as Offline until you remove it.</li>
-    <li><b>Reset Network</b>, in the Danger zone of Settings, Network, removes every discovered device so the next scan starts from nothing. The scan jobs stay.</li>
+    <li><b>Reset Network</b>, in the Danger zone of Settings, Network, removes every discovered device so the next scan starts from nothing. What Scan now scanned last is forgotten too. The scan jobs stay.</li>
   </ul>
 </article>
 
