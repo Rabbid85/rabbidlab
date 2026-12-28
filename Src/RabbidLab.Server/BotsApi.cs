@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Threading.Channels;
 
 namespace RabbidLab.Server;
@@ -14,9 +15,14 @@ public sealed record BotFeatureForm(string? Feature, bool On);
 
 public sealed record BotRulesForm(string? Channel, string? Text, bool Agree);
 
-public sealed record BotWordingForm(string? Act);
+public sealed record BotTrapForm(string? Channel, string? Act, int Hours);
 
-public sealed record BotTrapForm(string? Channel, string? Act, int Hours, int Days = 0, string? Title = null, string? Text = null);
+/// <summary>When the bot changes the honeypot's message or name, and with own, the words or the name in place of its own.</summary>
+public sealed record BotTurnForm(bool Own, string? Often = null, int On = 1, int Date = 1, string? At = null, string? Title = null, string? Text = null, string? Name = null);
+
+public sealed record BotChangeForm(string? What);
+
+public sealed record BotSparedForm(IReadOnlyList<BotSpared>? Spared);
 
 public sealed record BotTellForm(string? Event, string? Channel);
 
@@ -29,7 +35,7 @@ public sealed record BotChannelForm(string? Name);
 public sealed record BotActForm(string? What, string? Reason, int Minutes, int Hours);
 
 /// <summary>Bots API. Viewing needs View bots, changes need Manage bots, and Confirm it's you for a token and for removing a bot.</summary>
-public static class BotsApi
+public static partial class BotsApi
 {
     public static void AddBots(this IServiceCollection services)
     {
@@ -71,9 +77,24 @@ public static class BotsApi
             b.Id, b.Platform, platformName = bots.Platform(b.Platform).Name, can = bots.Platform(b.Platform).Can, b.Name, b.ServerName, state, problem, features = Bots.Features.Where(b.Features.Contains), last = b.Log.FirstOrDefault(), b.By, b.Added,
             icon = whole ? b.Icon : null, channels = whole ? line?.Channels() : null,
             rules = whole ? new { b.Rules.Channel, b.Rules.Text, b.Rules.Agree, posted = b.Rules.Post is not null } : null,
-            trap = whole ? b.Trap : null, tell = whole ? b.Tell : null, posts = whole ? b.Posts : null, log = whole ? b.Log : null,
+            trap = whole ? new { b.Trap.Channel, b.Trap.Act, b.Trap.Hours, b.Trap.Caught, b.Trap.Title, b.Trap.Text, b.Trap.Spared, words = Turn(bots, b.Trap.Words), name = Turn(bots, b.Trap.Name) } : null,
+            tell = whole ? b.Tell : null, posts = whole ? b.Posts : null, log = whole ? b.Log : null,
             commands = whole && b.Platform == Bots.Discord ? DiscordPlatform.Commands.Select(c => new { c.Name, c.About, c.Who, on = !b.CommandsOff.Contains(c.Name) }) : null,
         };
+    }
+
+    private static object Turn(Bots bots, TrapTurn t) => new { t.Own, t.Often, on = (int) t.On, t.Date, t.At, next = bots.NextOf(t) };
+
+    // The activity log line of a change to the honeypot.
+    private static void Honeypot(HttpContext context, Bots bots, ActivityLog log, string id, string did) => log.Record(context, "bots", "bots.honeypot", $"{did} the honeypot of the bot {bots.Get(id).Name}");
+
+    [GeneratedRegex(@"^[\p{L}\p{N}_-]{1,100}$")]
+    private static partial Regex ChannelName();
+
+    private static TrapTurn Turn(BotTurnForm form)
+    {
+        var turn = new TrapTurn { Own = form.Own, Often = form.Often ?? "", On = (DayOfWeek) form.On, Date = form.Date, At = form.At ?? "" };
+        return turn.Fits ? turn : throw new BotProblem("Select how often it changes, and at what time.");
     }
 
     public static void MapBotsApi(this WebApplication app)
@@ -96,7 +117,8 @@ public static class BotsApi
             }
             try
             {
-                return Results.Ok(new { members = await bots.Line(id).Members() });
+                var line = bots.Line(id);
+                return Results.Ok(new { members = await line.Members(), roles = line.Roles() });
             }
             catch (BotProblem e)
             {
@@ -180,10 +202,34 @@ public static class BotsApi
 
         app.MapPost("/api/bots/{id}/trap", (string id, BotTrapForm form, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: false, async by =>
         {
-            if (form.Act is not (BotTrap.Ban or BotTrap.Kick) || form.Hours is not (1 or 24 or 168) || form.Days is not (0 or 1 or 7))
+            if (form.Act is not (BotTrap.Ban or BotTrap.Kick) || form.Hours is not (1 or 24 or 168))
             {
                 throw new BotProblem("Select what happens to whoever posts there.");
             }
+            var channel = string.IsNullOrEmpty(form.Channel) ? null : form.Channel;
+            if (channel is not null && bots.Get(id).Rules.Channel == channel)
+            {
+                throw new BotProblem("The rules are in that channel. Select another one.");
+            }
+            await bots.SetTrap(id, channel, form.Act, form.Hours, by);
+            Honeypot(context, bots, log, id, "Changed");
+            return new { };
+        }));
+
+        app.MapPost("/api/bots/{id}/trap/spared", (string id, BotSparedForm form, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: false, by =>
+        {
+            var all = form.Spared ?? [];
+            if (all.Count > 200 || all.Any(s => !ulong.TryParse(s.Id, out _) || s.Name is not { Length: > 0 and <= 100 }))
+            {
+                throw new BotProblem("Select a member or a role of the server.");
+            }
+            bots.Spare(id, all, by);
+            log.Record(context, "bots", "bots.honeypot", $"Changed who the honeypot of the bot {bots.Get(id).Name} leaves alone", detail: all.Count == 0 ? "Only staff." : $"Staff, {string.Join(", ", all.Select(s => s.Name))}.");
+            return Task.FromResult<object>(new { });
+        }));
+
+        app.MapPost("/api/bots/{id}/trap/words", (string id, BotTurnForm form, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: false, async by =>
+        {
             var (title, text) = (form.Title?.Trim(), form.Text?.Trim().Replace("\r\n", "\n"));
             if (title is "" || text is "")
             {
@@ -191,30 +237,29 @@ public static class BotsApi
             }
             if (title?.Length > 200 || text?.Length > 2000)
             {
-                throw new BotProblem("The title can have 200 characters, and the text 2,000.");
+                throw new BotProblem("The title can have 200 characters, and the text 2,000 with its formatting.");
             }
-            // No channel: the bot makes one.
-            var channel = string.IsNullOrEmpty(form.Channel) ? null : form.Channel;
-            if (channel is not null && bots.Get(id).Rules.Channel == channel)
+            await bots.SetTrapWords(id, Turn(form), title, text, by);
+            Honeypot(context, bots, log, id, "Changed the message of");
+            return new { };
+        }));
+
+        app.MapPost("/api/bots/{id}/trap/name", (string id, BotTurnForm form, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: false, async by =>
+        {
+            if (form.Name is not null && !ChannelName().IsMatch(form.Name))
             {
-                throw new BotProblem("The rules are in that channel. Select another one.");
+                throw new BotProblem("A channel name has small letters, numbers and dashes, up to 100 characters.");
             }
-            await bots.SetTrap(id, channel, form.Act, form.Hours, form.Days, title, text, by);
-            log.Record(context, "bots", "bots.honeypot", $"Changed the honeypot of the bot {bots.Get(id).Name}");
+            await bots.SetTrapName(id, Turn(form), form.Name, by);
+            Honeypot(context, bots, log, id, form.Name is null ? "Changed" : "Renamed");
             return new { };
         }));
 
-        app.MapPost("/api/bots/{id}/trap/change", (string id, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: false, async by =>
+        app.MapPost("/api/bots/{id}/trap/change", (string id, BotChangeForm form, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: false, async by =>
         {
-            await bots.ChangeTrap(id, false, by);
-            log.Record(context, "bots", "bots.honeypot", $"Renamed the honeypot of the bot {bots.Get(id).Name}");
+            await bots.ChangeTrap(id, form.What == "words", form.What == "name", by);
+            Honeypot(context, bots, log, id, form.What == "name" ? "Renamed" : "Changed the message of");
             return new { };
-        }));
-
-        app.MapPost("/api/bots/{id}/trap/wording", (string id, BotWordingForm form, HttpContext context, Bots bots) => Changing(context, confirm: false, async by =>
-        {
-            var trap = await bots.SwitchWording(id, form.Act == BotTrap.Kick ? BotTrap.Kick : BotTrap.Ban, by);
-            return new { title = trap.Title, text = trap.Text };
         }));
 
         app.MapPost("/api/bots/{id}/tell", (string id, BotTellForm form, HttpContext context, Bots bots) => Changing(context, confirm: false, by =>

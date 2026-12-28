@@ -62,9 +62,11 @@ public sealed class FakeBotLine(string token, string? refuses) : IBotLine
         return refuses is null ? Task.CompletedTask : throw new BotProblem(refuses);
     }
 
-    public IReadOnlyList<BotChannel> Channels() => [new("10", "general", "", "everyone", null), new("11", "alerts", "", "everyone", null), new("12", "staff", "", "some", "The bot cannot post there.")];
+    public IReadOnlyList<BotChannel> Channels() => [new("10", "general", "", "everyone", null), new("11", "alerts", "", "everyone", null), new("12", "staff", "", "some", "The bot cannot post there."), .. Names.LastOrDefault(n => n is not null) is { } name ? new BotChannel[] { new("13", name, "", "everyone", null) } : []];
 
     public Task<IReadOnlyList<BotMember>> Members() => Task.FromResult<IReadOnlyList<BotMember>>([new("5", "Alex", "alex", ["Member"], null, false, null, null)]);
+
+    public IReadOnlyList<BotRole> Roles() => [new("70", "Officers"), new("71", "Member")];
 
     public Task<string> Post(string channel, BotMessage message)
     {
@@ -361,100 +363,150 @@ public sealed class BotsTests : IDisposable
     }
 
     [Fact]
-    public async Task The_honeypot_gets_its_own_channel_and_a_new_name_and_warning_every_day()
+    public async Task The_honeypot_gets_its_own_channel_and_changes_its_message_and_its_name_when_each_is_due()
     {
         var admin = await app.SignedIn();
         var id = await Add(admin);
-        await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/trap/change", new { }), "Set up the honeypot first");
+        await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/trap/change", new { what = "name" }), "Select a channel for the honeypot first");
         await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/feature", new { feature = Bots.TrapFeature, on = true }));
-        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "", act = "ban", hours = 24, days = 1 }));
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "new", act = "ban", hours = 24 }));
+        var line = app.BotPlatform.Line;
         var first = Store.Get(id).Trap;
-        Assert.Equal(("13", 1), (first.Channel, first.Days));
+        Assert.Equal("13", first.Channel);
         Assert.NotNull(first.Post);
-        Assert.Contains(app.BotPlatform.Line.Names[0], TrapWords.Names);
+        Assert.Contains(line.Names[0], TrapWords.Names);
 
-        // Not before its day.
+        // The message every day and the name every week, neither before its time.
         await Store.ChangeTraps();
-        Assert.Equal(["trap new ban named"], app.BotPlatform.Line.Did);
-        Store.Change(id, b => b.Trap.Changed = b.Trap.Changed.AddDays(-1));
+        Assert.Equal(["trap new ban named"], line.Did);
+        Store.Change(id, b => b.Trap.Words.Since = b.Trap.Words.Since.AddDays(-1));
         await Store.ChangeTraps();
         await Store.ChangeTraps();
-        var next = Store.Get(id).Trap;
-        Assert.Equal(["trap new ban named", "trap 13 ban named"], app.BotPlatform.Line.Did);
-        Assert.Equal((first.Channel, first.Post), (next.Channel, next.Post));
-        Assert.NotEqual(first.Title, next.Title);
+        Assert.Equal("trap 13 ban", line.Did[1]);
+        Assert.Equal(2, line.Did.Count);
+        Assert.NotEqual(first.Title, Store.Get(id).Trap.Title);
+        Store.Change(id, b => b.Trap.Name.Since = b.Trap.Name.Since.AddDays(-7));
+        await Store.ChangeTraps();
+        Assert.Equal("trap 13 ban named", line.Did[2]);
+        Assert.NotEqual(line.Names[0], line.Names[2]);
+        Assert.Equal((first.Channel, first.Post), (Store.Get(id).Trap.Channel, Store.Get(id).Trap.Post));
 
         // Moved to a channel that exists: it keeps its name, and the old warning goes.
-        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "11", act = "ban", hours = 24, days = 0 }));
-        Assert.Equal(["trap 11 ban", $"delete 13/{first.Post}"], app.BotPlatform.Line.Did[2..]);
-        Store.Change(id, b => b.Trap.Changed = b.Trap.Changed.AddDays(-30));
-        await Store.ChangeTraps();
-        Assert.Equal(4, app.BotPlatform.Line.Did.Count);
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "11", act = "ban", hours = 24 }));
+        Assert.Equal(["trap 11 ban", $"delete 13/{first.Post}"], line.Did[3..]);
+
+        // How long back messages are deleted says nothing in Discord.
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "", act = "ban", hours = 168 }));
+        Assert.Equal(("11", 168, 5), (Store.Get(id).Trap.Channel, Store.Get(id).Trap.Hours, line.Did.Count));
     }
 
     [Fact]
-    public async Task The_wording_of_a_honeypot_is_switched_before_and_after_it_is_set_up()
+    public async Task Your_own_honeypot_message_and_name_stay_until_the_bot_has_them_again()
     {
         var admin = await app.SignedIn();
         var id = await Add(admin);
         await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/feature", new { feature = Bots.TrapFeature, on = true }));
-        Assert.Equal((TrapWords.Title, TrapWords.Text), (Store.Get(id).Trap.Title, Store.Get(id).Trap.Text));
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "new", act = "ban", hours = 24 }));
+        var line = app.BotPlatform.Line;
+        Task<HttpResponseMessage> Words(string? title, string? text, bool own = true, string at = "03:00") => admin.PostAsJsonAsync($"/api/bots/{id}/trap/words", new { own, often = "day", at, title, text });
+        Task<HttpResponseMessage> Name(string? name, bool own = true) => admin.PostAsJsonAsync($"/api/bots/{id}/trap/name", new { own, often = "month", date = 15, at = "18:30", name });
 
-        // Before: only kept, and what it is set up with is what the page showed.
-        var shown = await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap/wording", new { act = "kick" }));
-        Assert.Contains("kick", shown.GetProperty("text").GetString());
-        Assert.Empty(app.BotPlatform.Line.Did);
-        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "", act = "ban", hours = 24, days = 1 }));
-        var first = Store.Get(id).Trap;
-        Assert.Equal((TrapWords.For("ban", shown.GetProperty("title").GetString()!), TrapWords.For("ban", shown.GetProperty("text").GetString()!)), (first.Title, first.Text));
-        Assert.DoesNotContain("kick", first.Text);
+        // You, before anything is typed: what is in Discord stays.
+        var shown = Store.Get(id).Trap;
+        await Json(await Words(null, null));
+        await Json(await Name(null));
+        Assert.Equal((true, true, shown.Title), (Store.Get(id).Trap.Words.Own, Store.Get(id).Trap.Name.Own, Store.Get(id).Trap.Title));
+        Assert.Single(line.Did);
 
-        // After: the channel keeps its name and its day, and Switch name keeps the wording.
-        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap/wording", new { act = "ban" }));
-        var next = Store.Get(id).Trap;
-        Assert.NotEqual(first.Title, next.Title);
-        Assert.Equal((first.Post, first.Changed), (next.Post, next.Changed));
-        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap/change", new { }));
-        Assert.Equal((next.Title, next.Text), (Store.Get(id).Trap.Title, Store.Get(id).Trap.Text));
-        Assert.Equal(["trap new ban named", "trap 13 ban", "trap 13 ban named"], app.BotPlatform.Line.Did);
+        await Refused(await Words(" ", "Text"), "Write a title and a text");
+        await Refused(await Words("Title", new string('x', 2001)), "200 characters");
+        await Refused(await Words("Title", "Text", at: "25:00"), "Select how often");
+        await Refused(await Name("Two words"), "small letters");
+        await Json(await Words("Not here", "You get **banned**.\r\n*Really.*"));
+        await Json(await Name("nope"));
+        var mine = Store.Get(id).Trap;
+        Assert.Equal(("Not here", "You get **banned**.\n*Really.*"), (mine.Title, mine.Text));
+        Assert.Equal(["trap new ban named", "trap 13 ban", "trap 13 ban named"], line.Did);
+        Assert.Equal("nope", line.Names[^1]);
 
-        // One posted by an older version is posted again, once.
+        // Neither time nor a kick changes a word of it, and a new channel gets the same name.
+        Store.Change(id, b => b.Trap.Words.Since = b.Trap.Name.Since = b.Trap.Name.Since.AddDays(-40));
+        await Store.ChangeTraps();
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "", act = "kick", hours = 24 }));
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "new", act = "kick", hours = 24 }));
+        Assert.Equal((mine.Title, mine.Text), (Store.Get(id).Trap.Title, Store.Get(id).Trap.Text));
+        Assert.Equal(["trap 13 kick", "trap new kick named"], line.Did[3..5]);
+        Assert.Equal("nope", line.Names[^1]);
+
+        await Json(await Words(null, null, own: false));
+        Assert.Equal(mine.Title, Store.Get(id).Trap.Title);
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap/change", new { what = "words" }));
+        Assert.NotEqual(mine.Text, Store.Get(id).Trap.Text);
+        Assert.DoesNotContain("banned", Store.Get(id).Trap.Text);
+    }
+
+    [Fact]
+    public async Task A_honeypot_warning_from_an_older_version_is_posted_again_once()
+    {
+        var admin = await app.SignedIn();
+        var id = await Add(admin);
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/feature", new { feature = Bots.TrapFeature, on = true }));
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = "11", act = "ban", hours = 24 }));
         Store.Change(id, b => b.Trap.Look = 0);
         await Store.ChangeTraps();
         await Store.ChangeTraps();
-        Assert.Equal("trap 13 ban", app.BotPlatform.Line.Did[3]);
-        Assert.Equal(4, app.BotPlatform.Line.Did.Count);
+        Assert.Equal(["trap 11 ban", "trap 11 ban"], app.BotPlatform.Line.Did);
+    }
+
+    [Theory]
+    [InlineData(1, false, "day", false, false)]
+    [InlineData(7, true, "week", true, false)]
+    [InlineData(0, false, "day", true, true)]
+    public void A_honeypot_from_before_two_schedules_keeps_its_days_and_its_own_message(int days, bool own, string often, bool wordsOwn, bool nameOwn)
+    {
+        var since = new DateTime(2026, 12, 23, 14, 47, 0, DateTimeKind.Utc);
+        var saved = $$"""{"channel":"13","act":"kick","title":"Mine","text":"Words","own":{{(own ? "true" : "false")}},"days":{{days}},"changed":"{{since:O}}"}""";
+        var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var trap = JsonSerializer.Deserialize<BotTrap>(saved, web)!;
+
+        Assert.Equal((wordsOwn, nameOwn, "Mine", "kick"), (trap.Words.Own, trap.Name.Own, trap.Title, trap.Act));
+        Assert.Equal((often, often), (trap.Words.Often, trap.Name.Often));
+        // Due when it would have been: that many days later, to the half hour.
+        Assert.Equal(days == 0 ? 1 : days, (int) Math.Round((trap.Name.Next(since, TimeZoneInfo.Local) - since).TotalDays));
+
+        var kept = JsonSerializer.Serialize(trap, web);
+        Assert.DoesNotContain("\"days\"", kept);
+        Assert.Equal(kept, JsonSerializer.Serialize(JsonSerializer.Deserialize<BotTrap>(kept, web), web));
+    }
+
+    [Theory]
+    [InlineData("day", "2026-12-27T02:59", "2026-12-27T03:00")]
+    [InlineData("day", "2026-12-27T03:00", "2026-12-28T03:00")]
+    [InlineData("week", "2026-12-27T12:00", "2026-12-30T03:00")]
+    [InlineData("month", "2026-12-27T12:00", "2027-01-15T03:00")]
+    public void The_honeypots_next_change_is_the_first_after_now(string often, string after, string next)
+    {
+        var turn = new TrapTurn { Often = often, On = DayOfWeek.Wednesday, Date = 15 };
+        var zone = TimeZoneInfo.CreateCustomTimeZone("east", TimeSpan.FromHours(-5), "east", "east");
+        DateTime Utc(string local) => TimeZoneInfo.ConvertTimeToUtc(DateTime.Parse(local, System.Globalization.CultureInfo.InvariantCulture), zone);
+        Assert.Equal(Utc(next), turn.Next(Utc(after), zone));
     }
 
     [Fact]
-    public async Task Your_own_honeypot_message_stays_until_the_wording_is_switched()
+    public async Task Members_and_roles_on_the_list_are_left_alone()
     {
         var admin = await app.SignedIn();
         var id = await Add(admin);
-        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/feature", new { feature = Bots.TrapFeature, on = true }));
-        Task<HttpResponseMessage> Save(string act, string title, string text) => admin.PostAsJsonAsync($"/api/bots/{id}/trap", new { channel = Store.Get(id).Trap.Channel ?? "", act, hours = 24, days = 1, title, text });
+        var read = await Json(await admin.GetAsync($"/api/bots/{id}/members"));
+        Assert.Equal("Officers", read.GetProperty("roles")[0].GetProperty("name").GetString());
+        await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/trap/spared", new { spared = new[] { new { id = "everyone", name = "Everyone", role = true } } }), "Select a member or a role");
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap/spared", new { spared = new[] { new { id = "70", name = "Officers", role = true }, new { id = "5", name = "Alex", role = false } } }));
 
-        // Saved as the page showed it, it is still Rabbid Lab's own.
-        await Json(await Save("ban", TrapWords.Title, TrapWords.Text));
-        Assert.False(Store.Get(id).Trap.Own);
-
-        await Refused(await Save("ban", " ", "Text"), "Write a title and a text");
-        await Refused(await Save("ban", "Title", new string('x', 2001)), "200 characters");
-        await Json(await Save("ban", "Not here", "You get banned.\r\nReally."));
-        var mine = Store.Get(id).Trap;
-        Assert.Equal((true, "Not here", "You get banned.\nReally."), (mine.Own, mine.Title, mine.Text));
-        Assert.Equal(["trap new ban named", "trap 13 ban"], app.BotPlatform.Line.Did);
-
-        // Neither the new name every day nor a kick changes a word of it.
-        Store.Change(id, b => b.Trap.Changed = b.Trap.Changed.AddDays(-1));
-        await Store.ChangeTraps();
-        await Json(await Save("kick", mine.Title, mine.Text));
-        Assert.Equal((mine.Title, mine.Text), (Store.Get(id).Trap.Title, Store.Get(id).Trap.Text));
-        Assert.Equal(["trap 13 ban named", "trap 13 kick"], app.BotPlatform.Line.Did[2..]);
-
-        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/trap/wording", new { act = "kick" }));
-        Assert.False(Store.Get(id).Trap.Own);
-        Assert.NotEqual(mine.Text, Store.Get(id).Trap.Text);
+        var trap = Store.Get(id).Trap;
+        Assert.True(DiscordLine.IsSpared(trap, 5, []));
+        Assert.True(DiscordLine.IsSpared(trap, 6, [71, 70]));
+        Assert.False(DiscordLine.IsSpared(trap, 6, [71]));
+        Assert.False(DiscordLine.IsSpared(trap, 70, [5])); // a role's number is not a member's
     }
 
     [Fact]

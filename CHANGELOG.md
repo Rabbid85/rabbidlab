@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.595 (2026-12-27)
+
+- The Honeypot page is laid out in three parts: the channel, the message and the channel name. The message and the name each have their own schedule, with a day and a time, and Change now.
+- You can write the message or pick the channel name yourself. The text shows its formatting as you type: bold, italic, underline, strikethrough, headings, small text, lists, quotes, links, code and spoilers.
+- Never banned or kicked: add members or whole roles that the honeypot leaves alone, besides the staff it already does.
+- In Discord, the answer to the Bans button deletes itself after 10 seconds. There is no new client in this version.
+
 ## 1.1.594 (2026-12-27)
 
 - Bots has a robot as its icon in the menu and in Search, in place of the message icon. There is no new client in this version.

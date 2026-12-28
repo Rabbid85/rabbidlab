@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace RabbidLab.Server;
 
@@ -33,7 +34,7 @@ public sealed class BotRulesPost
 }
 
 /// <summary>The honeypot: a channel nobody should post in, and what happens to whoever does.</summary>
-public sealed class BotTrap
+public sealed class BotTrap : IJsonOnDeserialized
 {
     public string? Channel { get; set; }
     public string Act { get; set; } = Ban;
@@ -47,20 +48,50 @@ public sealed class BotTrap
     public string Title { get; set => field = value.Length > 0 ? value : TrapWords.Title; } = TrapWords.Title;
     public string Text { get; set => field = value.Length > 0 ? value : TrapWords.Text; } = TrapWords.Text;
 
-    /// <summary>Whether someone wrote the warning. Only Switch wording replaces it then.</summary>
-    public bool Own { get; set; }
-
     /// <summary>Which look the warning in the channel has. One with an older look is posted again (Bots.ChangeTraps).</summary>
     public int Look { get; set; }
 
-    /// <summary>How often the channel gets a new name and warning, in days. 0 is never.</summary>
-    public int Days { get; set; }
-    public DateTime Changed { get; set; }
+    public TrapTurn Words { get; set; } = new();
+    public TrapTurn Name { get; set; } = new() { Often = TrapTurn.Week };
+
+    /// <summary>Who is never banned or kicked, besides staff.</summary>
+    public List<BotSpared> Spared { get; set; } = [];
+
+    // From before 1.1.595: one schedule in days for both, where 0 was never, and whether someone wrote the warning.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Days { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? Changed { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Own { get; set; }
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        if (Days is not { } days)
+        {
+            return;
+        }
+        if (Channel is not null)
+        {
+            var since = Changed ?? default;
+            var local = since.ToLocalTime();
+            TrapTurn Turn(bool own) => new() { Own = own, Often = days == 7 ? TrapTurn.Week : TrapTurn.Day, On = local.DayOfWeek, At = $"{local.Hour:00}:{local.Minute / 30 * 30:00}", Since = since };
+            (Words, Name) = (Turn(days == 0 || Own == true), Turn(days == 0));
+        }
+        else
+        {
+            Words.Own = Own == true;
+        }
+        (Days, Changed, Own) = (null, null, null);
+    }
 
     public const int LookNow = 2;
     public const string Ban = "ban";
     public const string Kick = "kick";
 }
+
+/// <summary>A member or a role the honeypot leaves alone. The name is what it was called when it was added.</summary>
+public sealed record BotSpared(string Id, string Name, bool Role);
 
 public sealed record BotLogLine(DateTime At, string By, string Text, string Result = "ok");
 
@@ -121,6 +152,8 @@ public sealed record BotChannel(string Id, string Name, string Category, string 
 /// <summary>A member of the bot's server. Why: why the bot cannot remove them, or null when it can.</summary>
 public sealed record BotMember(string Id, string Name, string Username, IReadOnlyList<string> Roles, DateTime? Joined, bool IsBot, DateTime? TimedOut, string? Why);
 
+public sealed record BotRole(string Id, string Name);
+
 /// <summary>What a bot writes. Tone colours its edge: ok, bad, warn, or empty for a normal post.</summary>
 public sealed record BotMessage(string Title, string Text, string Tone = "");
 
@@ -148,6 +181,9 @@ public interface IBotLine : IAsyncDisposable
     Task Start(CancellationToken stop);
     IReadOnlyList<BotChannel> Channels();
     Task<IReadOnlyList<BotMember>> Members() => throw OnlyDiscord();
+
+    /// <summary>The server's roles, highest first, without @everyone.</summary>
+    IReadOnlyList<BotRole> Roles() => throw OnlyDiscord();
     Task<string> Post(string channel, BotMessage message);
     Task Edit(string channel, string post, BotMessage message);
     Task Delete(string channel, string post);
@@ -178,6 +214,8 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IEnumerable<I
     public const string Teams = "teams";
     public const string Notify = "notify";
     public const string RulesFeature = "rules";
+    /// <summary>In place of the honeypot's channel: the bot makes one.</summary>
+    public const string NewChannel = "new";
     public const string TrapFeature = "honeypot";
     public const string PostsFeature = "posts";
     public const string CommandsFeature = "commands";
@@ -524,20 +562,32 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IEnumerable<I
         Wrote(id, by, $"{Name(feature)} turned {(on ? "on" : "off")}");
     }
 
-    /// <summary>Saves the honeypot. With no channel, the bot makes one with a random name.</summary>
-    public async Task SetTrap(string id, string? channel, string act, int hours, int days, string? title, string? text, string by)
+    /// <summary>Saves where the honeypot is and what happens there. NewChannel makes a channel, and no channel leaves it where it is.</summary>
+    public async Task SetTrap(string id, string? channel, string act, int hours, string by)
     {
-        var was = Get(id).Trap;
-        var written = title is not null && text is not null && (title, text) != (was.Title, was.Text);
-        if (channel is null || was.Channel != channel || was.Act != act || was.Post is null || written)
+        var trap = Get(id).Trap;
+        var (old, post) = (trap.Channel, trap.Post);
+        var made = channel == NewChannel;
+        var moved = made || (channel is not null && channel != old);
+        if (moved || (old is not null && trap.Act != act))
         {
             var line = Line(id);
-            var name = channel is null ? TrapWords.Name(line.Channels().Select(c => c.Name)) : null;
-            var next = new BotTrap { Channel = channel, Act = act, Caught = was.Caught, Post = channel == was.Channel ? was.Post : null, Own = written || was.Own };
-            (next.Title, next.Text) = written ? (title!, text!) : was.Own ? (was.Title, was.Text) : (TrapWords.For(act, was.Title), TrapWords.For(act, was.Text));
-            await Show(id, line, next, name, by);
-            Change(id, b => b.Trap.Changed = Now);
-            if (was is { Channel: { } old, Post: { } post } && old != channel)
+            var name = !made ? null : trap.Name.Own && NameOf(line, old) is { } own ? own : TrapWords.Name(line.Channels().Select(c => c.Name));
+            if (moved)
+            {
+                (trap.Channel, trap.Post) = (made ? null : channel, null);
+            }
+            if (!trap.Words.Own)
+            {
+                (trap.Title, trap.Text) = (TrapWords.For(act, trap.Title), TrapWords.For(act, trap.Text));
+            }
+            trap.Act = act;
+            await Show(id, line, trap, name, by);
+            if (moved)
+            {
+                Change(id, b => b.Trap.Words.Since = b.Trap.Name.Since = Now);
+            }
+            if (moved && old is not null && post is not null)
             {
                 try
                 {
@@ -549,53 +599,77 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IEnumerable<I
                 }
             }
         }
-        Change(id, b => (b.Trap.Act, b.Trap.Hours, b.Trap.Days) = (act, hours, days));
-        Wrote(id, by, channel is null ? "Honeypot set up in a new channel" : "Honeypot changed");
+        Change(id, b => (b.Trap.Act, b.Trap.Hours) = (act, hours));
+        Wrote(id, by, made ? "Honeypot set up in a new channel" : "Honeypot changed");
     }
 
-    /// <summary>Gives the honeypot's channel another name, and another wording with words.</summary>
-    public async Task ChangeTrap(string id, bool words, string by)
+    /// <summary>Who the honeypot leaves alone, besides staff.</summary>
+    public void Spare(string id, IReadOnlyList<BotSpared> all, string by)
     {
-        var trap = Get(id).Trap;
-        if (trap.Channel is null)
+        Change(id, b => b.Trap.Spared = [.. all.DistinctBy(s => s.Id)]);
+        Wrote(id, by, "Changed who the honeypot leaves alone");
+    }
+
+    /// <summary>Saves who words the warning and when, and with a title and a text, puts those in the channel.</summary>
+    public async Task SetTrapWords(string id, TrapTurn turn, string? title, string? text, string by)
+    {
+        var trap = Placed(id);
+        if (turn.Own && title is not null && text is not null && (title, text) != (trap.Title, trap.Text))
         {
-            throw new BotProblem("Set up the honeypot first.");
+            (trap.Title, trap.Text) = (title, text);
+            await Show(id, Line(id), trap, null, by);
         }
+        turn.Since = Now;
+        Change(id, b => b.Trap.Words = turn);
+        Wrote(id, by, title is null ? "Honeypot message schedule changed" : "Honeypot message changed");
+    }
+
+    /// <summary>Saves who picks the channel's name and when, and with a name, renames the channel.</summary>
+    public async Task SetTrapName(string id, TrapTurn turn, string? name, string by)
+    {
+        var trap = Placed(id);
+        if (turn.Own && name is not null && Line(id) is var line && name != NameOf(line, trap.Channel))
+        {
+            await Show(id, line, trap, name, by);
+        }
+        turn.Since = Now;
+        Change(id, b => b.Trap.Name = turn);
+        Wrote(id, by, turn.Own && name is not null ? $"Honeypot renamed to #{name}" : "Honeypot name schedule changed");
+    }
+
+    /// <summary>Words the warning another way, gives its channel another name, or both.</summary>
+    public async Task ChangeTrap(string id, bool words, bool name, string by)
+    {
+        var trap = Placed(id);
         var line = Line(id);
-        var name = TrapWords.Name(line.Channels().Select(c => c.Name));
-        words &= !trap.Own;
+        var called = name ? TrapWords.Name(line.Channels().Select(c => c.Name)) : null;
         if (words)
         {
             (trap.Title, trap.Text) = TrapWords.Warning(trap.Act, trap.Title);
         }
-        await Show(id, line, trap, name, by);
-        Change(id, b => b.Trap.Changed = Now);
-        Wrote(id, by, $"Honeypot renamed to #{name}{(words ? ", with a new warning" : "")}");
+        await Show(id, line, trap, called, by);
+        Changed(id, words, name);
+        Wrote(id, by, $"Honeypot {(called is null ? "warning worded another way" : $"renamed to #{called}{(words ? ", with a new warning" : "")}")}");
     }
 
-    /// <summary>Words the warning another way: in its channel, or before there is one, for when it is set up.</summary>
-    public async Task<BotTrap> SwitchWording(string id, string act, string by)
+    private BotTrap Placed(string id) => Get(id).Trap is { Channel: not null } trap ? trap : throw new BotProblem("Select a channel for the honeypot first.");
+
+    private static string? NameOf(IBotLine line, string? channel) => line.Channels().FirstOrDefault(c => c.Id == channel)?.Name;
+
+    // Counts the next change from now.
+    private void Changed(string id, bool words, bool name) => Change(id, b =>
     {
-        var trap = Get(id).Trap;
-        (trap.Title, trap.Text) = TrapWords.Warning(trap.Channel is null ? act : trap.Act, trap.Title);
-        trap.Own = false;
-        if (trap.Channel is null)
-        {
-            Change(id, b => (b.Trap.Title, b.Trap.Text, b.Trap.Own) = (trap.Title, trap.Text, false));
-            return trap;
-        }
-        await Show(id, Line(id), trap, null, by);
-        Wrote(id, by, "Honeypot warning worded another way");
-        return trap;
-    }
+        b.Trap.Words.Since = words ? Now : b.Trap.Words.Since;
+        b.Trap.Name.Since = name ? Now : b.Trap.Name.Since;
+    });
 
     private async Task Show(string id, IBotLine line, BotTrap trap, string? name, string by)
     {
         var (channel, post) = await line.ShowTrap(trap, name, by);
-        Change(id, b => (b.Trap.Channel, b.Trap.Post, b.Trap.Title, b.Trap.Text, b.Trap.Own, b.Trap.Look) = (channel, post, trap.Title, trap.Text, trap.Own, BotTrap.LookNow));
+        Change(id, b => (b.Trap.Channel, b.Trap.Post, b.Trap.Title, b.Trap.Text, b.Trap.Look) = (channel, post, trap.Title, trap.Text, BotTrap.LookNow));
     }
 
-    /// <summary>Changes every honeypot whose day has come, and posts a warning with an older look again.</summary>
+    /// <summary>Changes every honeypot whose time has come, and posts a warning with an older look again.</summary>
     public async Task ChangeTraps()
     {
         foreach (var b in All().Where(b => b.Features.Contains(TrapFeature) && b.Trap is { Post: not null, Look: < BotTrap.LookNow } && StateOf(b).State == "online"))
@@ -610,20 +684,28 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IEnumerable<I
                 Wrote(b.Id, Product.Title, $"The honeypot warning could not be posted again. {e.Message}", "failed");
             }
         }
-        foreach (var b in All().Where(b => b.Features.Contains(TrapFeature) && b.Trap is { Channel: not null, Days: > 0 } && Now - b.Trap.Changed >= TimeSpan.FromDays(b.Trap.Days) && StateOf(b).State == "online"))
+        foreach (var b in All().Where(b => b.Features.Contains(TrapFeature) && b.Trap.Channel is not null && StateOf(b).State == "online"))
         {
+            var (words, name) = (b.Trap.Words.IsDue(Now, clock.LocalTimeZone), b.Trap.Name.IsDue(Now, clock.LocalTimeZone));
+            if (!words && !name)
+            {
+                continue;
+            }
             try
             {
-                await ChangeTrap(b.Id, true, Product.Title);
+                await ChangeTrap(b.Id, words, name, Product.Title);
             }
             catch (BotProblem e)
             {
                 // Tried again next time, not every 30 seconds.
-                Change(b.Id, x => x.Trap.Changed = Now);
+                Changed(b.Id, words, name);
                 Wrote(b.Id, Product.Title, $"The honeypot could not be changed. {e.Message}", "failed");
             }
         }
     }
+
+    /// <summary>When the bot changes it next.</summary>
+    public DateTime NextOf(TrapTurn turn) => turn.Next(Now, clock.LocalTimeZone);
 
     public async Task SetCommand(string id, string command, bool on, string by)
     {

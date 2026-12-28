@@ -218,6 +218,8 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
             m.JoinedAt?.UtcDateTime, m.IsBot, m.TimedOutUntil is { } until && until > clock.GetUtcNow() ? until.UtcDateTime : null, Untouchable(m)))];
     });
 
+    public IReadOnlyList<BotRole> Roles() => [.. There.Roles.Where(r => !r.IsEveryone).OrderByDescending(r => r.Position).Select(r => new BotRole(Text(r.Id), r.Name))];
+
     // --- Posts ---
 
     private SocketTextChannel Channel(string channel)
@@ -450,7 +452,8 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
     {
         if (button.Data.CustomId == TrapCount && bots.Find(id)?.Trap is { } trap)
         {
-            await button.RespondAsync($"Spam bots caught by this channel: {trap.Caught}. Do not send a message here.", ephemeral: true);
+            await button.DeferAsync(ephemeral: true);
+            await Answer(button, $"Spam bots caught by this channel: {trap.Caught}. Do not send a message here.");
             return;
         }
         if (button.Data.CustomId != AgreeButton || button.User is not SocketGuildUser member || !Mine(member.Guild))
@@ -464,7 +467,12 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
             await button.FollowupAsync(text, ephemeral: true);
             return;
         }
-        // Discord counts the time down by itself.
+        await Answer(button, text);
+    }
+
+    // Only whoever selected the button sees it, and it deletes itself. Discord counts the time down.
+    private async Task Answer(SocketMessageComponent button, string text)
+    {
         var answer = await button.FollowupAsync($"{text}\n-# Deletes {TimestampTag.FormatFromDateTimeOffset(clock.GetUtcNow() + AnswerShown, TimestampTagStyles.Relative)}", ephemeral: true, allowedMentions: AllowedMentions.None);
         await Task.Delay(AnswerShown);
         try
@@ -592,6 +600,9 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
 
     public static bool IsTrapped(Bot bot, ulong channel, ulong? parent) => bot.Features.Contains(Bots.TrapFeature) && ulong.TryParse(bot.Trap.Channel, out var trap) && (channel == trap || parent == trap);
 
+    /// <summary>Whether the Never banned list has this member, or a role they have.</summary>
+    public static bool IsSpared(BotTrap trap, ulong member, IEnumerable<ulong> roles) => trap.Spared.Any(s => ulong.TryParse(s.Id, out var on) && (s.Role ? roles.Contains(on) : on == member));
+
     private Task OnMessage(SocketMessage message) => message is SocketUserMessage { Source: MessageSource.User, Author: SocketGuildUser member } post && Mine(member.Guild)
         && bots.Find(id) is { } bot && IsTrapped(bot, post.Channel.Id, (post.Channel as SocketThreadChannel)?.ParentChannel.Id) ? Apart(() => Catch(bot, member, post)) : Task.CompletedTask;
 
@@ -609,6 +620,11 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
         if (member.Id == member.Guild.OwnerId || IsStaff(member.GuildPermissions))
         {
             bots.Wrote(id, member.DisplayName, "Posted in the honeypot, and was left alone as staff");
+            return;
+        }
+        if (IsSpared(bot.Trap, member.Id, member.Roles.Select(r => r.Id)))
+        {
+            bots.Wrote(id, member.DisplayName, "Posted in the honeypot, and was left alone because of the Never banned list");
             return;
         }
         var reason = new RequestOptions { AuditLogReason = "Posted in the honeypot channel" };

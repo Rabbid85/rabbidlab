@@ -1,0 +1,30 @@
+/* Text with a chat's formatting (chattext.js): the box, and under it what a line can be, the marks and Save. */
+.cht { display: grid; gap: 8px; width: 100%; min-width: 0; }
+.cht-box { box-sizing: border-box; min-height: 86px; max-height: 360px; overflow-y: auto; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 6px; outline: 0; background: var(--field);
+  color: var(--text); font-size: 13.5px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.cht-box:focus { border-color: var(--accent); }
+.cht-box[contenteditable="false"] { color: var(--muted); cursor: default; }
+.cht-box :is(div, p, h1, h2, h3, h6, ul, ol, blockquote) { margin: 0; padding: 0; }
+.cht-box :is(h1, h2, h3) { color: var(--title); font-weight: 700; }
+.cht-box h1 { font-size: 20px; line-height: 28px; }
+.cht-box h2 { font-size: 17px; line-height: 25px; }
+.cht-box h3 { font-size: 15px; line-height: 22px; }
+.cht-box h6 { color: var(--muted); font-size: 11.5px; font-weight: 400; line-height: 18px; }
+.cht-box :is(ul, ol) { padding-left: 24px; }
+.cht-box blockquote { padding-left: 10px; border-left: 3px solid var(--line-strong); }
+.cht-box :is(b, strong) { color: var(--title); font-weight: 700; }
+.cht-box a { color: color-mix(in srgb, var(--accent) 60%, var(--title)); text-decoration: underline; }
+/* The browser knows a sub or a sup by its vertical-align, so that stays and they are moved back onto the line. */
+.cht-box :is(sub, sup) { position: relative; padding: 1px 4px; border-radius: 4px; background: var(--line-strong); font-size: 13.5px; line-height: 0; }
+.cht-box sub { bottom: calc(.2em + 1px); }
+.cht-box sup { top: calc(.334em + 1px); font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+.cht-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cht-bar, .cht-link { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; margin: 0; }
+:is(.cht-bar, .cht-link)[hidden] { display: none; }
+.cht-link { flex: 1; }
+.cht-bar select { width: 132px; }
+.cht-bar button.small { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 9px; border-radius: 6px; }
+.cht-bar button svg { width: 14px; height: 14px; }
+.cht-bar button[aria-pressed="true"] { border-color: var(--accent); color: var(--title); }
+.cht-link input { flex: 0 1 380px; min-width: 0; }
+.cht-foot > button { flex: none; }

@@ -22,7 +22,8 @@
   let bot = null; // /api/bots/<id>, the one that is open
   let members = null;
   let draft = null; // what is being typed: the rules, or a post
-  let edited = false; // the honeypot's boxes hold something that is not saved
+  let roles = null; // the server's roles, read with the members
+  let unsaved = {}; // the honeypot's title, text and name, while they are not saved
   let made = null; // the bot that is being added
   const picked = new Set();
   const at = () => R.where();
@@ -43,7 +44,7 @@
   const row = (name, about, right) => `<div class="ds-row"><div class="ds-l"><b>${name}</b><span>${about}</span></div><div class="ds-r">${right}</div></div>`;
   const channelName = (id) => bot.channels?.find((c) => c.id === id)?.name;
   const mark = () => ((bot && open() === bot.id ? bot.platform : at()[2][1]) === 'teams' ? '' : '#');
-  const channelPick = (attr, value, none, from = bot.channels) => `<select ${attr}${lock()}>${none ? `<option value="">${none}</option>` : value ? '' : '<option value="">Select a channel</option>'}`
+  const channelPick = (attr, value, none, from = bot.channels, extra = '') => `<select ${attr}${lock()}>${none ? `<option value="">${none}</option>` : value ? '' : '<option value="">Select a channel</option>'}${extra}`
     + `${value && !from?.some((c) => c.id === value) ? `<option value="${esc(value)}" selected>${from ? 'Deleted channel' : 'Not connected'}</option>` : ''}${(from || []).map((c) => `<option value="${esc(c.id)}"${c.id === value ? ' selected' : c.why ? ' disabled' : ''}>${mark()}${esc(c.name)}${c.why ? ' (bot not invited)' : ''}</option>`).join('')}</select>`;
   // Everything a bot can post by itself, with a channel beside each: on New bot, and on the bot's own page.
   const EVENT_ICON = { Jobs: 'history', Workflows: 'org', Alerts: 'alert', Devices: 'devices' };
@@ -167,9 +168,6 @@
   // The post as Discord shows it.
   const preview = (title, inner, under = '') => `<div class="bt-msg">${face()}<div><p class="bt-by"><b>${esc(bot.name)}</b><i>APP</i></p><div class="bt-embed">${title ? `<h4>${esc(title)}</h4>` : ''}${inner}</div>${under}</div></div>`;
   const lines = (t) => esc(t).replace(/\n/g, '<br>');
-  // The honeypot's warning as Discord shows it: the text, the bot's picture at the right, and the count.
-  const trapCard = (title = bot.trap.title, text = bot.trap.text) => `<div class="bt-msg">${face()}<div><p class="bt-by"><b>${esc(bot.name)}</b><i>APP</i></p><div class="bt-pot"><div><h4>${esc(title)}</h4><p>${lines(text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p></div>`
-    + `${face()}<span class="bt-count">${bot.trap.act === 'kick' ? 'Kicks' : 'Bans'}: ${bot.trap.caught}</span></div></div></div>`;
   const drawPreview = () => {
     const el = $('bt-preview');
     if (!el || !draft) return;
@@ -189,24 +187,44 @@
   const postForm = () => editor(draft.id ? 'Edit post' : 'New post', (draft.id ? '' : field('Channel', channelPick('data-bt-d="channel"', draft.channel))) + field('Title (optional)', `<input maxlength="256" data-bt-d="title" value="${esc(draft.title)}" autocomplete="off">`)
     + field('Text', `<textarea rows="10" maxlength="4000" data-bt-d="text">${esc(draft.text)}</textarea>`) + `<div class="bt-foot">${button('data-bt-cancel', '', 'Cancel')}${button('data-bt-send', '', draft.id ? 'Save' : 'Post', true)}</div>`);
 
+  // --- The honeypot's page ---
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const WHEN = [['day', 'Every day'], ...[1, 2, 3, 4, 5, 6, 0].map((d) => [`week:${d}`, `Every ${DAYS[d]}`]), ['month:1', 'Monthly, 1st'], ['month:15', 'Monthly, 15th']];
+  const whenOf = (t) => (t.often === 'week' ? `week:${t.on}` : t.often === 'month' ? `month:${t.date}` : 'day');
+  const nextOf = (k) => new Date(bot.trap[k].next).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const select = (attr, value, items, name) => `<select ${attr}${lock()} aria-label="${name}">${items.map(([v, t]) => `<option value="${v}"${String(v) === String(value) ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+  const cell = (label, inner, cls = '') => `<div class="bt-f ${cls}"><span>${label}</span><div>${inner}</div></div>`;
+  const saved = (k) => (k === 'name' ? channelName(bot.trap.channel) || '' : bot.trap[k]);
+  const shown = (k) => unsaved[k] ?? saved(k);
+  const canSave = (k) => (k === 'words' ? ('title' in unsaved || 'text' in unsaved) && shown('title').trim() && shown('text').trim() : 'name' in unsaved && shown('name'));
+  const saveButton = (k) => (may() ? `<button type="button" class="small primary" data-bt-save-trap="${k}"${canSave(k) ? '' : ' disabled'}>Save</button>` : '');
+  const trapPart = (k, name, who, label, mine) => {
+    const t = bot.trap[k];
+    return `<section><h4>${name}</h4><div class="bt-cells">${cell(who, select(`data-bt-who="${k}"`, t.own ? 'you' : 'bot', [['bot', 'The bot'], ['you', 'You']], label))}`
+      + `${t.own ? mine() : cell('Changes', select(`data-bt-when="${k}"`, whenOf(t), WHEN, 'How often') + select(`data-bt-at="${k}"`, t.at, R.halves, 'Time')) + cell('Next change', `<b class="bt-next">${nextOf(k)}</b>${may() ? button(`data-bt-change-trap="${k}"`, 'refresh', 'Change now') : ''}`)}</div></section>`;
+  };
+  const sparedPart = () => cell('Never banned or kicked', `${may() ? R.findadd.box('data-bt-spare', 'Add a member or a role') : ''}${bot.trap.spared.map((s) => `<span class="np-chip addr">${svg(s.role ? 'users' : 'user')}${esc(s.name)}${may() ? `<button type="button" class="np-x" data-bt-unspare="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">${svg('x')}</button>` : ''}</span>`).join('')}`, 'bt-wide bt-spared')
+    .replace(/<\/div>$/, '<small>Staff who can ban, manage messages or manage the server are always left alone.</small></div>');
+
   const BODY = {
     notify: () => `<section class="ds-sec">${tellList(bot.tell, bot.channels)}</section>`
       + '<p class="bt-say">Alerts follow the same rules and quiet hours as everywhere else in Rabbid Lab.</p>',
     rules: rulesForm,
-    honeypot: () => `<section class="ds-sec">${row('Channel', 'The bot can make one with a random name, at the top of the server, or use one that nobody posts in.', channelPick('data-bt-trap="channel"', bot.trap.channel, 'New channel, random name'))}`
-      + `${row('New name and message', bot.trap.own ? 'The channel gets another random name. The message stays the one you wrote.' : 'The channel gets another random name, and the message is worded another way.', `<select data-bt-trap="days"${lock()}>${[[1, 'Every day'], [7, 'Every week'], [0, 'Never']].map(([v, t]) => `<option value="${v}"${(bot.trap.channel ? bot.trap.days : 1) === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`)}`
-      + `${row('Whoever posts there', 'Staff who can ban, manage messages or manage the server are left alone.', `<select data-bt-trap="act"${lock()}><option value="ban">Is banned</option><option value="kick"${bot.trap.act === 'kick' ? ' selected' : ''}>Is kicked</option></select>`)}`
-      + `${row('Delete their messages', 'Across the whole server.', `<select data-bt-trap="hours"${lock()}>${[[1, 'Last hour'], [24, 'Last 24 hours'], [168, 'Last 7 days']].map(([v, t]) => `<option value="${v}"${bot.trap.hours === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`)}`
-      + `${row('Caught', 'Accounts removed by the honeypot.', `<b class="num">${bot.trap.caught}</b>`)}</section>`
-      + `<section class="ds-sec"><div class="bt-ph"><h4 class="bt-mh">Message</h4>${may() ? button('data-bt-wording', 'refresh', 'Switch wording') : ''}</div><div class="bt-words jb-edit">${field('Title', `<input maxlength="200" data-bt-trap="title" value="${esc(bot.trap.title)}" autocomplete="off"${lock()}>`)}${field('Text', `<textarea rows="3" maxlength="2000" data-bt-trap="text"${lock()}>${esc(bot.trap.text)}</textarea>`, 'Put ** before and after words to make them bold.')}</div><p class="jb-ch" id="bt-trap-where">${bot.trap.post ? `In ${bot.platformName} now${channelName(bot.trap.channel) ? `: #${esc(channelName(bot.trap.channel))}` : ''}` : 'What the channel will say'}</p><div id="bt-trap-card">${trapCard()}</div></section>`
-      + (may() ? `<div class="bt-foot">${bot.trap.post ? button('data-bt-change-trap', 'refresh', 'Switch name') : ''}${button('data-bt-save-trap', '', bot.trap.channel ? 'Save' : 'Set up', true)}</div>` : ''),
+    honeypot: () => {
+      const t = bot.trap;
+      return `<div class="bt-trap jb-edit"><section><div class="bt-cells">${cell('Channel', channelPick('data-bt-trap="channel" aria-label="Channel"', t.channel, '', bot.channels, '<option value="new">New channel</option>'))}`
+        + `${cell('Whoever posts there', select('data-bt-trap="act"', t.act, [['ban', 'Is banned'], ['kick', 'Is kicked']], 'Whoever posts there'))}${cell('Delete their messages', select('data-bt-trap="hours"', t.hours, [[1, 'Last hour'], [24, 'Last 24 hours'], [168, 'Last 7 days']], 'Delete their messages'))}${sparedPart()}</div></section>`
+        + (!t.channel ? '' : trapPart('words', 'Message', 'Written by', 'Who writes the message', () => cell('Title', `<input maxlength="200" data-bt-typed="title" value="${esc(shown('title'))}" autocomplete="off" aria-label="Title"${lock()}>`, 'bt-two')
+          + cell('Text', `<div class="bt-words" data-bt-typed="text">${R.chattext.box(shown('text'), 'Text', !may(), saveButton('words'))}</div>`, 'bt-wide'))
+          + trapPart('name', 'Channel name', 'Chosen by', 'Who chooses the channel name', () => cell('Name', `<label class="bt-hash"><i>#</i><input maxlength="100" data-bt-typed="name" value="${esc(shown('name'))}" autocomplete="off" spellcheck="false" aria-label="Channel name"${lock()}></label>${saveButton('name')}`, 'bt-two')))
+        + '</div>';
+    },
     settings: () => `<section class="ds-sec">${bot.platform === 'teams' ? '' : row('Bot token', bot.problem ? esc(bot.problem) : 'Saved encrypted on this server. It is never shown again.', may() ? button('data-bt-token', '', 'Replace…') : '')}${row(bot.platform === 'teams' ? 'Posts in' : 'Connected to', PLATFORM[bot.platform][3], `<b>${esc(bot.serverName)}</b>`)}`
       + `${row('Added by', esc(R.when(bot.added)), `<b>${esc(bot.by)}</b>`)}`
       + `${may() ? row('Remove this bot', 'Its posts stay. What signs it in is deleted from this server.', button('data-bt-remove', '', 'Remove…')) : ''}</section>`,
   };
   const drawBot = () => {
     if (!onPage() || !bot || open() !== bot.id) return;
-    edited = false;
     const key = part();
     $('bt-title').innerHTML = `<button type="button" class="jb-back" data-bt-back>${svg('back')}Bots</button><div class="bt-h1">${pic(bot.platform)}<h1>${esc(bot.name)}</h1>${badge(bot)}<span>${bot.platformName} · ${esc(bot.serverName)}</span></div>`;
     $('bt-restart').hidden = !may() || bot.state === 'off';
@@ -222,13 +240,13 @@
     if (draft) draft.bot = bot.id;
     drawPreview();
     if (on && LISTS[key]) drawItems(key);
-    if (key === 'members' && !members) loadMembers();
+    if ((key === 'members' || (key === 'honeypot' && on && may() && bot.state === 'online')) && !members) loadMembers();
   };
   const loadMembers = async () => {
     const id = bot.id;
     try {
       const got = await get(path('/members'));
-      if (bot?.id === id) members = got.members;
+      if (bot?.id === id) ({ members, roles } = got);
     } catch (e) {
       members = [];
       toast('The members could not be read.', e.message, { tone: 'warn' });
@@ -483,17 +501,9 @@
       return;
     }
     if (hit('save-rules')) saveRules();
-    if (hit('save-trap')) {
-      const v = trapField;
-      const channel = v('channel');
-      saveTrap('/trap', { channel, act: v('act'), hours: Number(v('hours')), days: Number(v('days')), title: v('title'), text: v('text') }, channel ? 'Saving the honeypot' : 'Making the channel', channel ? 'Honeypot saved.' : 'The honeypot is set up.');
-    }
-    if (hit('change-trap')) saveTrap('/trap/change', {}, 'Changing the name', 'Name changed.');
-    if (hit('wording')) {
-      const b = e.target.closest('button');
-      if (bot.trap.own || reworded()) sure('Replace your message?', 'Switch wording writes another message over the one you wrote.', 'Replace', () => switchWording(b));
-      else switchWording(b);
-    }
+    if (hit('save-trap')) saveTrap(hit('save-trap').dataset.btSaveTrap);
+    if (hit('change-trap')) changeTrap(hit('change-trap').dataset.btChangeTrap);
+    if (hit('unspare')) setSpared(bot.trap.spared.filter((s) => s.id !== hit('unspare').dataset.btUnspare));
     if (hit('post')) { draft = { kind: 'post', bot: bot.id, id: '', channel: '', title: '', text: '' }; drawBot(); }
     if (hit('cancel')) { draft = null; drawBot(); }
     if (hit('send')) sendPost();
@@ -536,29 +546,81 @@
   };
   $('bt-power').addEventListener('click', () => (bot.state === 'off' ? power('/power', { on: true }, 'Starting', 'started') : power('/power', { on: false }, 'Stopping', 'stopped')));
   $('bt-restart').addEventListener('click', () => power('/restart', {}, 'Restarting', 'restarted'));
-  const saveTrap = async (rest, body, doing, done) => {
+  // --- The honeypot: a drop-down is saved when it changes, and what is typed waits for Save ---
+  const THING = { words: 'message', name: 'name' };
+  const sayNow = (k, done) => toast(done, k === 'words' ? `It now says “${bot.trap.title}”.` : `The channel is now #${channelName(bot.trap.channel)}.`);
+  const sayNext = (k) => toast('Saved.', `The next ${THING[k]} comes ${nextOf(k)}.`);
+  // What takes Discord a moment: the page waits, reads the bot again, then says what changed.
+  const trapWork = async (rest, body, doing, done) => {
     R.busy($('bt-body'), doing, '');
     try {
       await send(path(rest), body);
       await reload();
-      toast(done, channelName(bot.trap.channel) ? `It is in #${channelName(bot.trap.channel)}.` : '');
-    } catch (e) { toast('That did not work.', e.message, { tone: 'warn' }); } finally { R.busy($('bt-body'), ''); }
+      done();
+    } catch (e) {
+      toast('That did not work.', e.message, { tone: 'warn' });
+      await reload().catch(() => {});
+    } finally { R.busy($('bt-body'), ''); }
   };
-  const trapField = (k) => page.querySelector(`[data-bt-trap="${k}"]`).value;
-  const reworded = () => trapField('title') !== bot.trap.title || trapField('text') !== bot.trap.text;
-  // Only the message is drawn again, so what is picked above and not saved yet stays.
-  const switchWording = async (b) => {
-    const mine = bot;
-    b.disabled = true;
+  const turnOf = (k) => { const { own, often, on, date, at: time } = bot.trap[k]; return { own, often, on, date, at: time }; };
+  const setTrap = (k, value) => {
+    const body = { channel: k === 'channel' ? value : '', act: k === 'act' ? value : bot.trap.act, hours: k === 'hours' ? Number(value) : bot.trap.hours };
+    if (k === 'hours') change('/trap', body, 'Saved.');
+    else trapWork('/trap', body, value === 'new' ? 'Making the channel' : 'Saving the honeypot', () => (value === 'new' ? toast('Channel made.', `The bot made #${channelName(bot.trap.channel)} at the top of the server.`) : toast('Saved.', k === 'channel' ? `It is in #${channelName(value)}.` : '')));
+  };
+  const setTurn = async (k, turn, after = () => sayNext(k)) => {
     try {
-      const made = await send(path('/trap/wording'), { act: trapField('act') });
-      Object.assign(mine.trap, made, { own: false });
-      if (bot === mine && $('bt-trap-card')) {
-        for (const k of ['title', 'text']) page.querySelector(`[data-bt-trap="${k}"]`).value = made[k];
-        $('bt-trap-card').innerHTML = trapCard();
-      }
-    } catch (e) { toast('The wording was not switched.', e.message, { tone: 'warn' }); } finally { b.disabled = false; }
+      await send(path(`/trap/${k}`), { ...turnOf(k), ...turn });
+      await reload();
+      after();
+    } catch (e) {
+      toast('That did not work.', e.message, { tone: 'warn' });
+      await reload().catch(() => {});
+    }
   };
+  const setWhen = (k, value) => {
+    const [often, n] = value.split(':');
+    setTurn(k, { often, ...(often === 'week' ? { on: Number(n) } : often === 'month' ? { date: Number(n) } : {}) });
+  };
+  // You starts from what is in Discord now, which stays until something else is saved.
+  const setWho = (k, own) => {
+    (k === 'words' ? ['title', 'text'] : ['name']).forEach((x) => delete unsaved[x]);
+    setTurn(k, { own }, () => {
+      if (!own) { sayNext(k); return; }
+      const first = page.querySelector(`[data-bt-typed="${k === 'words' ? 'title' : 'name'}"]`);
+      first?.focus({ preventScroll: true });
+      first?.select();
+    });
+  };
+  const write = (k, el) => {
+    if (k === 'name') {
+      const at = el.selectionStart;
+      const name = el.value.toLowerCase().replace(/[^\p{L}\p{N}_]+/gu, '-').replace(/^-/, '');
+      if (name !== el.value) { el.value = name; el.setSelectionRange(at, at); }
+    } else if (k === 'text' && !el.closest('.cht-box')) return;
+    unsaved[k] = k === 'text' ? R.chattext.read(el.closest('.cht')) : el.value;
+    const save = k === 'name' ? 'name' : 'words';
+    page.querySelector(`[data-bt-save-trap="${save}"]`).disabled = !canSave(save);
+  };
+  const saveTrap = (k) => {
+    const body = k === 'words' ? { title: shown('title'), text: shown('text') } : { name: shown('name').replace(/-$/, '') };
+    trapWork(`/trap/${k}`, { ...turnOf(k), ...body }, k === 'words' ? 'Saving the message' : 'Changing the name', () => {
+      Object.keys(body).forEach((x) => delete unsaved[x]);
+      drawBot();
+      sayNow(k, k === 'words' ? 'Message saved.' : 'Channel name saved.');
+    });
+  };
+  const changeTrap = (k) => trapWork('/trap/change', { what: k }, k === 'words' ? 'Changing the message' : 'Changing the name', () => sayNow(k, k === 'words' ? 'Message changed.' : 'Name changed.'));
+  const setSpared = (spared) => change('/trap/spared', { spared }, 'Saved.');
+  const spare = (role) => (x) => ({ id: x.id, name: x.name, role, icon: role ? 'users' : 'user', sub: role ? 'Role' : x.username, also: x.username, off: bot.trap.spared.some((s) => s.id === x.id) ? 'On the list' : '' });
+  R.findadd.on(page, '[data-bt-spare]', {
+    items: () => [...(roles || []).map(spare(true)), ...(members || []).map(spare(false))],
+    pick: async ({ id, name, role }) => {
+      await setSpared([...bot.trap.spared, { id, name, role }]);
+      page.querySelector('[data-bt-spare]')?.focus();
+    },
+    none: (q) => (members ? `No member or role is called ${q}.` : 'The members are still being read from Discord.'),
+  });
   const saveRules = async () => {
     const { channel, text, agree } = draft;
     const go = async () => {
@@ -583,18 +645,18 @@
   };
   page.addEventListener('input', (e) => {
     const k = e.target.dataset.btD;
-    if (['title', 'text'].includes(e.target.dataset.btTrap)) {
-      edited = true;
-      $('bt-trap-where').textContent = 'What the channel will say';
-      $('bt-trap-card').innerHTML = trapCard(trapField('title'), trapField('text'));
-    }
+    const written = e.target.closest('[data-bt-typed]')?.dataset.btTyped;
+    if (written) { write(written, e.target); return; }
     if (!k || !draft) return;
     draft[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     drawPreview();
   });
   page.addEventListener('change', (e) => {
     const d = e.target.dataset;
-    if (d.btTrap) edited = true;
+    if (d.btTrap) setTrap(d.btTrap, e.target.value);
+    if (d.btWho) setWho(d.btWho, e.target.value === 'you');
+    if (d.btWhen) setWhen(d.btWhen, e.target.value);
+    if (d.btAt) setTurn(d.btAt, { at: e.target.value });
     if (d.btFeature) change('/feature', { feature: d.btFeature, on: e.target.checked }, `${FEATURE[d.btFeature][1]} turned ${e.target.checked ? 'on' : 'off'}.`);
     if (d.btTell && e.target.closest('#bt-body')) change('/tell', { event: d.btTell, channel: e.target.value }, 'Saved.', e.target.value ? `It is posted in ${e.target.selectedOptions[0].textContent}.` : 'It is not sent.');
   });
@@ -642,6 +704,7 @@
     $('bt-one').hidden = !id || id === 'new';
     picked.clear();
     if (panel.owner.startsWith('bot-')) panel.close();
+    unsaved = {};
     if (id === 'new') {
       if (!data) await load();
       if (!may()) { location.hash = '#bots'; return; }
@@ -650,7 +713,7 @@
     }
     if (!id) { if (data) drawList(); load(); return; }
     if (bot?.id === id) { drawBot(); return; }
-    bot = members = draft = null;
+    bot = members = roles = draft = null;
     $('bt-title').innerHTML = $('bt-nav').innerHTML = '';
     R.skeleton($('bt-body'), 'rows', 6);
     try {
@@ -666,6 +729,6 @@
   });
   R.live({ page: () => onPage() && !open(), every: 15000, read: () => get('/api/bots'), now: () => data, draw: (got) => { data = got; drawList(); }, areas: () => [$('bt-table')] });
   // While something is being written, nothing is drawn over it.
-  R.live({ page: () => onPage() && !!bot && open() === bot.id, every: 10000, read: () => get(path()), now: () => bot, draw: (got) => { bot = got; drawBot(); }, hold: () => !!draft || edited, areas: () => [$('bt-body')] });
+  R.live({ page: () => onPage() && !!bot && open() === bot.id, every: 10000, read: () => get(path()), now: () => bot, draw: (got) => { bot = got; drawBot(); }, hold: () => !!draft || Object.keys(unsaved).length > 0 || !!document.activeElement?.closest('.bt-trap [data-bt-typed]'), areas: () => [$('bt-body')] });
   document.addEventListener('rabbidlab:me', () => { if (has('bots.view') && !data) load(); });
 })();

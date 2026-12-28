@@ -832,7 +832,7 @@
     }
   };
   // The times as the clock says them, every half hour.
-  const halves = [...Array(48).keys()].map((i) => {
+  const halves = R.halves = [...Array(48).keys()].map((i) => {
     const hh = String(Math.floor(i / 2)).padStart(2, '0');
     const mm = i % 2 ? '30' : '00';
     return [`${hh}:${mm}`, new Date(2000, 0, 1, Math.floor(i / 2), i % 2 ? 30 : 0).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })];

@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.595', [
+    'The Honeypot page is laid out in three parts: the channel, the message and the channel name. The message and the name each have their own schedule, with a day and a time, and Change now.',
+    'You can write the message or pick the channel name yourself. The text shows its formatting as you type: bold, italic, underline, strikethrough, headings, small text, lists, quotes, links, code and spoilers.',
+    'Never banned or kicked: add members or whole roles that the honeypot leaves alone, besides the staff it already does.',
+    'In Discord, the answer to the Bans button deletes itself after 10 seconds. There is no new client in this version.',
+  ]],
   ['1.1.594', [
     'Bots has a robot as its icon in the menu and in Search, in place of the message icon. There is no new client in this version.',
   ]],
@@ -1957,6 +1963,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.595': ['2026-12-27', 'feature', 'Write the honeypot message your way', 'honeypot-message.jpg'],
   '1.1.594': ['2026-12-27', 'update', 'A robot for Bots', 'bots-icon.jpg'],
   '1.1.593': ['2026-12-27', 'feature', 'A template for each kind of company', 'company-templates.jpg'],
   '1.1.592': ['2026-12-27', 'update', 'No more rings on the loading screen', 'loading-rings.jpg'],
