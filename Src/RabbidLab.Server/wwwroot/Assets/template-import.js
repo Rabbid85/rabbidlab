@@ -54,7 +54,7 @@
     return im.asks.map((a) => ({ ...a, for: a.for.filter((k) => keys.has(k)), must: a.must.filter((k) => keys.has(k)) })).filter((a) => a.for.length);
   };
 
-  const head = (title, back, buttons) => `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-ti-back>${svg('back')}${esc(back)}</button><h1>${esc(title)}</h1></div>`
+  const head = (title, back, buttons) => `<header class="jb-ehead"><div class="jb-etitle">${R.backLink(back, 'data-ti-back')}<h1>${esc(title)}</h1></div>`
     + `<div class="jb-ebtns">${buttons}</div></header><p class="hint problem" id="ti-problem" role="alert" hidden></p>`;
   const problem = (text) => {
     say('ti-problem', text);

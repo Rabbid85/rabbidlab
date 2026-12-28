@@ -80,8 +80,8 @@ public sealed class LinksFile
 /// <summary>What a site says about itself, for filling in a new link.</summary>
 public sealed record LinkLook(string? Name, string? Description, string? Address, string? Icon, string? Problem, string? IconFrom = null, bool Served = false);
 
-/// <summary>Whether the link's site answered its last check (At). Down only after it has failed since Since for the configured time. Week is the share of the last 7 days it answered, for a watched link; Cert is its site's certificate as last seen.</summary>
-public sealed record LinkState(bool Up, bool Down, int? Ms, int? Code, DateTime? Since, DateTime? At, string? Why = null, double? Week = null, LinkCert? Cert = null);
+/// <summary>Whether the link's site answered its last check (At). Down only after it has failed since Since for the configured time. Week is the share of the last 7 days it answered, for a watched link; Cert is its site's certificate as last seen; Alert names the alert type its sensor uses, empty while it sends none.</summary>
+public sealed record LinkState(bool Up, bool Down, int? Ms, int? Code, DateTime? Since, DateTime? At, string? Why = null, double? Week = null, LinkCert? Cert = null, string? Alert = null);
 
 /// <summary>A site's certificate: days until it runs out (below 0 once it has), and whether it signed itself.</summary>
 public sealed record LinkCert(int Days, bool Self);
@@ -1908,7 +1908,7 @@ public static class LinksApi
             }
             if (watched + stopped > 0)
             {
-                log.Record(context, "links", "link.watch", string.Join(", ", new[] { watched > 0 ? $"Watched {watched} link{(watched == 1 ? "" : "s")}" : "", stopped > 0 ? $"stopped watching {stopped}" : "" }.Where(s => s.Length > 0)));
+                log.Record(context, "links", "link.watch", string.Join(", ", new[] { watched > 0 ? $"Turned alerts on for {watched} link{(watched == 1 ? "" : "s")}" : "", stopped > 0 ? $"{(watched > 0 ? "off for" : "Turned alerts off for")} {stopped}" : "" }.Where(s => s.Length > 0)));
             }
             return Results.Ok(new { watched, stopped, skipped });
         });
@@ -1966,9 +1966,9 @@ public static class LinksApi
                 now.States.Remove(l.Id); // someone else's own link, or a role's they don't have
                 continue;
             }
-            if (l.Sensor is { } id && sensors.AsLink(id) is { } state)
+            if (l.Sensor is { } id && (sensors.AsLink(id) ?? now.States.GetValueOrDefault(l.Id)) is { } state)
             {
-                now.States[l.Id] = state;
+                now.States[l.Id] = state with { Alert = sensors.AlertOf(id) };
             }
             if (now.States.TryGetValue(l.Id, out var s) && SiteCerts.Of(l.Url, at) is { } cert)
             {
@@ -2082,7 +2082,7 @@ public static class LinksApi
         {
             if (sensors.Delete(watcher) is { } gone)
             {
-                log.Record(context, "sensors", "sensor.delete", $"Deleted the sensor {gone.Name}. The link is no longer watched");
+                log.Record(context, "sensors", "sensor.delete", $"Deleted the sensor {gone.Name}. The alerts of its link are off");
             }
             link = links.SetSensor(link.Id, null) ?? link;
         }

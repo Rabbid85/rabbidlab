@@ -1,5 +1,13 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.609', [
+    'Links, Panels: each link is a card with its response time, when you last opened it and whether its alerts are on.',
+    'The window that edits a link is a plain list of fields. Alerts is Off, or On with an alert type, and a line under it says what happens when the link goes down.',
+    'New alert type in that list opens beside the link. Save makes the alert type and the link uses it.',
+    'Every way back looks the same now: an arrow and Back to, above the name of the page, window or panel.',
+    'Watching a link is called Alerts everywhere on Links.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.608', [
     'Admin portals: select a portal and it opens in a new tab. The side panel is gone. A new column says whether the portal is in your links.',
     'Links has a new view, List: a row for each link, with its state, description, address, group, whether it is watched and its response time. Select a row to open the link.',
@@ -2039,6 +2047,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.609': ['2026-12-28', 'update', 'New link cards, and an alert type made beside the link', 'links-alert.jpg'],
   '1.1.608': ['2026-12-28', 'update', 'Links in a list, and portals that open with a click', 'links-list.jpg'],
   '1.1.607': ['2026-12-28', 'update', 'No more banners', 'no-banners.jpg'],
   '1.1.606': ['2026-12-28', 'update', 'No more colored dots', 'no-dots.jpg'],
@@ -2889,10 +2898,11 @@ const RELEASE_INFO = {
     }
     // Back to where you jumped from, over its name.
     const backlink = $('backlink');
-    backlink.hidden = !back;
-    if (back) {
-      backlink.href = back.hash;
-      $('backlink-text').textContent = `Back to ${back.name}`;
+    const to = back || (sub?.dataset.sub === 'people' && now.id === 'page-settings' ? { hash: '#settings/account', name: 'Settings' } : null); // Roles and people has no Settings list
+    backlink.hidden = !to;
+    if (to) {
+      backlink.href = to.hash;
+      $('backlink-text').textContent = `Back to ${to.name}`;
       (now.querySelector(':scope > .page-head') || now).prepend(backlink);
     }
     title();
@@ -6632,12 +6642,17 @@ const RELEASE_INFO = {
     : `<button type="button" class="primary dw-edit" ${attrs}>${svg('edit')}<span>Edit</span></button>`);
 
   // What the other scripts use. Hints are tips.js and data grids are grid.js.
-  // A window's Close or Cancel, which says Back to the window it was opened from (to) when there is one.
-  const wayBack = (button, to, own = 'Cancel') => {
-    button.innerHTML = to ? `${svg('right')}Back to ${esc(to)}` : own;
-    button.classList.toggle('way-back', !!to);
+  // The way back, over the name of what was opened from somewhere: every page, window and panel wears this one.
+  const backLink = (to, attrs = '') => `<button type="button" class="backlink" ${attrs}>${svg('back')}<span>Back to ${esc(to)}</span></button>`;
+  // A window (id) opened from another one (to) gets it at its top; run leads back. Without to there is none.
+  const wayBack = (id, to, run) => {
+    const box = $(id);
+    box.querySelector(':scope > .backlink')?.remove();
+    if (!to) return;
+    box.insertAdjacentHTML('afterbegin', backLink(to));
+    box.firstElementChild.addEventListener('click', run);
   };
-  window.RabbidLab = { app: () => product, wayBack, topState, num, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, howLong, ymd, fld, send, get, keep, forget, has, paint, where, viewAs, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
+  window.RabbidLab = { app: () => product, backLink, wayBack, topState, num, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, howLong, ymd, fld, send, get, keep, forget, has, paint, where, viewAs, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
     palette: window.RabbidLabColours.roles, me: () => meInfo,
     // For what needs you (needs.js): the version this person may install now, or null, and installing it.
     updateReady: () => (last?.status === 'available' && mayInstall(last) ? last.available : null), installUpdate: () => post('/api/update/install'),

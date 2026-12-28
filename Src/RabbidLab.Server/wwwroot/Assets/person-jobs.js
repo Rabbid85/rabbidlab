@@ -350,7 +350,7 @@
   const part = (n, title, body, about = '', right = '') => `<section class="jb-part"><div class="jb-ph"><h3><i>${n}</i>${title}</h3>${right}</div>${about ? `<p class="jb-about">${about}</p>` : ''}${body}</section>`;
   const drawPage = () => {
     const { job, flow } = ed;
-    page.innerHTML = `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-pj-leave>${svg('back')}${esc(flow ? flow.name : 'Jobs')}</button><h1>${esc(job.id ? `Edit ${ed.was}` : 'New job for a person')}</h1></div>`
+    page.innerHTML = `<header class="jb-ehead"><div class="jb-etitle">${R.backLink(flow ? flow.name : 'Jobs', 'data-pj-leave')}<h1>${esc(job.id ? `Edit ${ed.was}` : 'New job for a person')}</h1></div>`
       + `<div class="jb-ebtns"><span class="so-need" data-pj-slot="need"></span><button type="button" data-pj-leave>Cancel</button>${flow ? '<button type="button" class="primary" data-pj-save>Save job</button>' : '<button type="button" data-pj-save>Save</button><button type="button" class="primary" data-pj-save="run">Save and run…</button>'}</div></header>`
       + '<div class="jb-epage"><div class="jb-emain">'
       + part(1, 'General', `<div class="jb-name"><input data-pj-name value="${esc(job.name)}" maxlength="80" placeholder="Name (the step names if left empty)" autocomplete="off" spellcheck="false" aria-label="Name"><textarea data-pj-about rows="2" maxlength="200" placeholder="Description (optional)" aria-label="Description">${esc(job.about)}</textarea></div>`)

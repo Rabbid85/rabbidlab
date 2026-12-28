@@ -800,15 +800,15 @@
     const { run, reimage, flow } = editing;
     const need = '<span class="so-need" data-jb-slot="need"></span>';
     const head = reimage
-      ? `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-jb-leave>${svg('back')}Imaging</button><h1>Reimage computers</h1></div>`
+      ? `<header class="jb-ehead"><div class="jb-etitle">${R.backLink('Imaging', 'data-jb-leave')}<h1>Reimage computers</h1></div>`
         + `<div class="jb-ebtns">${need}<button type="button" data-jb-leave>Cancel</button><button type="button" class="primary" data-jb-save="reimage">Reimage</button></div></header>`
       : run
-      ? `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-jb-leave>${svg('back')}Scripts</button><h1>Run scripts</h1></div>`
+      ? `<header class="jb-ehead"><div class="jb-etitle">${R.backLink('Scripts', 'data-jb-leave')}<h1>Run scripts</h1></div>`
         + `<div class="jb-ebtns">${need}<button type="button" data-jb-leave>Cancel</button><button type="button" class="primary" data-jb-save="script">Run</button></div></header>`
       : sw
-      ? `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-jb-leave>${svg('back')}Software</button><h1>Install software</h1></div>`
+      ? `<header class="jb-ehead"><div class="jb-etitle">${R.backLink('Software', 'data-jb-leave')}<h1>Install software</h1></div>`
         + '<div class="jb-ebtns"><button type="button" data-jb-leave>Cancel</button><button type="button" class="primary" data-jb-save="install">Install</button></div></header>'
-      : `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-jb-leave>${svg('back')}${esc(flow ? flow.name : 'Jobs')}</button><h1>${esc(job.id ? `Edit ${editing.was}` : 'New job')}</h1></div>`
+      : `<header class="jb-ehead"><div class="jb-etitle">${R.backLink(flow ? flow.name : 'Jobs', 'data-jb-leave')}<h1>${esc(job.id ? `Edit ${editing.was}` : 'New job')}</h1></div>`
         + `<div class="jb-ebtns">${need}<label class="jb-on"><input type="checkbox" data-jb-f="on"${job.on ? ' checked' : ''} aria-label="Turned on">Turned on</label>`
         + `<button type="button" data-jb-leave>Cancel</button>${flow ? '<button type="button" class="primary" data-jb-save>Save job</button>' : '<button type="button" data-jb-save>Save</button><button type="button" class="primary" data-jb-save="run">Save and run</button>'}</div></header>`;
     host().innerHTML = head

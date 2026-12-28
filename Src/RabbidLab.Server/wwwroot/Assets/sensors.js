@@ -895,13 +895,16 @@
   let types = [];
   let startType = '';
   const typeOf = (id) => types.find((t) => t.id === id);
-  // An alert type in words: After 5 minutes down, once, and an all-clear when it's back, to Rabbid Lab Links.
+  // An alert type in words: when it alerts, where that goes, and what follows.
   const typeWords = (id) => {
     const t = typeOf(id);
-    if (!t) return 'No alerts. Status is shown on this page only.';
+    return t ? alertWords(t) : 'No alerts. Status is shown on this page only.';
+  };
+  const alertWords = (t) => {
+    if (!t.to.length) return 'No notification channels are set, so nobody is told when it goes down.';
     const to = can('sensors.alerts') && R.notes.list() ? R.notes.words(t.to) : '';
-    return `${t.after ? `After ${mins(t.after)} down` : 'Immediately when down'}, ${t.again ? `repeated every ${{ 60: 'hour', 360: '6 hours', 1440: 'day' }[t.again]} while down` : 'once'}`
-      + `${t.back ? ', with a recovery alert when back up' : ''}${to ? `, to ${to}` : ''}.${t.to.length ? '' : ' No notification channels are set.'}`;
+    return `${t.after ? `After ${mins(t.after)} down` : 'As soon as it is down'}, an alert ${to ? `goes to ${to}` : 'is sent'}${t.again ? `, and again every ${{ 60: 'hour', 360: '6 hours', 1440: 'day' }[t.again]} until it is back up` : ''}.`
+      + `${t.back ? ' Another is sent when it is back up.' : ''}`;
   };
   const alRow = (name, about, right) => `<div class="ds-row"><div class="ds-l"><b>${name}</b><span>${about}</span></div><div class="ds-r">${right}</div></div>`;
   const NEW_TYPE = ' new';
@@ -1178,6 +1181,7 @@
     watching = watchOf(link);
     return watching;
   };
+  const again = async () => { if (can('sensors.view')) take(await R.get('/api/sensors')); };
   R.watchLink = {
     // The Alerts part of the Add a link dialog.
     open: async () => {
@@ -1186,12 +1190,13 @@
       $('ln-alerts').hidden = false;
       drawWatch();
     },
-    // For the Edit link dialog (links.js): reload the link's alert to edit in place, what is known before that returns, whether an address can be checked, an alert type in words, and creating a new alert type and selecting it.
+    // For the Edit link dialog (links.js): reload the link's alert to edit in place, what is known before that returns, whether an address can be checked, and an alert type in words.
     read: readWatch,
     known: (link) => (can('sensors.edit') ? watchOf(link) : null),
     web: webAddress,
     words: typeWords,
-    add: newType,
+    says: alertWords, // an alert type that is not made yet, in the same words
+    again, // the alert types, read again after one was made
     // What to send with the link: whether it's watched and by which alert type, or null to leave it as it is.
     form: () => (!watching ? null : { on: watching.on, type: watching.type }),
     // For the bar on Links: the alert types to pick for the links ticked, and the usual one.

@@ -72,7 +72,9 @@ body.app.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
   letter-spacing: -.01em; color: var(--title); }
 .page-head p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
 /* Back to the page you came from, over the title: an arrow and its name. */
-.backlink { display: flex; align-items: center; gap: 10px; width: fit-content; margin: 0 0 18px; color: #fff; font-size: 15px; font-weight: 700; }
+.backlink { display: flex; align-items: center; gap: 10px; width: fit-content; margin: 0 0 18px; color: var(--title); font-size: 15px; font-weight: 700; }
+button.backlink, button.backlink:hover { padding: 0; border: 0; border-radius: 4px; background: none; line-height: 22px; text-align: left; }
+.backlink[hidden] { display: none; }
 .backlink svg { flex: none; width: 18px; height: 18px; }
 .backlink:hover { text-decoration: none; }
 .backlink:hover span { text-decoration: underline; text-underline-offset: 4px; }
@@ -664,9 +666,6 @@ a.button:hover, label.button:hover { background: #222536; text-decoration: none;
 button { font: inherit; font-size: 14px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line-strong); background: #1A1C28; color: var(--text); cursor: pointer; }
 button:hover { background: #222536; }
 button:disabled { opacity: .5; cursor: default; }
-/* A window's Cancel when it was opened from another window: Back to that one. */
-.way-back { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
-.way-back svg { flex: none; width: 14px; height: 14px; rotate: 180deg; }
 /* A button while its work runs: a ring, then what it is doing. Its own label waits out of sight. */
 .btn-own { display: none !important; }
 .btn-doing { display: inline-flex; align-items: center; gap: 9px; }

@@ -132,6 +132,7 @@
       vpn: false, scannable: true, site: t.site || TYPED, about: t.site ? 'Not listed in Active Directory now' : 'Typed in by hand' }));
     return list;
   };
+  const toScan = () => show({ scan: scanOf(), go: st.back, after: st.after }).catch(oops);
   const show = async (o) => {
     const scan = o.job ? o.job.steps.find((s) => s.kind === 'scan')?.scan : o.scan;
     const given = scan?.targets || [];
@@ -145,7 +146,7 @@
     $('nj-save').hidden = st.now ? !st.after : !own;
     $('nj-save').textContent = st.now ? 'Make a scan job' : 'Save';
     $('nj-run').textContent = st.now ? 'Scan' : st.done ? 'Done' : 'Save and run';
-    R.wayBack($('nj-cancel'), st.back && 'Scan now');
+    R.wayBack('netjob-dialog', st.back && 'Scan now', toScan);
     $('nj-name').value = o.job?.name || '';
     $('nj-when').innerHTML = whenOptions();
     $('nj-on').checked = st.on;
@@ -245,9 +246,8 @@
     if (limits) st[limits[0]] = Math.min(limits[2], Math.max(limits[1], Number(t.value) || limits[1]));
   });
   $('nj-close').addEventListener('click', close);
-  const cancel = () => { if (st.back) show({ scan: scanOf(), go: st.back, after: st.after }).catch(oops); else close(); };
-  $('nj-cancel').addEventListener('click', cancel);
-  win.addEventListener('cancel', (e) => { if (e.target === win && st?.back) { e.preventDefault(); cancel(); } });
+  $('nj-cancel').addEventListener('click', close);
+  win.addEventListener('cancel', (e) => { if (e.target === win && st?.back) { e.preventDefault(); toScan(); } });
   const scanOnce = async () => {
     $('nj-save').disabled = true;
     $('nj-run').disabled = true;

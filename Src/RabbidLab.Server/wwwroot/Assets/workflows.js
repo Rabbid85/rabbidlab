@@ -238,7 +238,7 @@
   const drawPage = () => {
     const f = ed.flow;
     ed.drawn = people();
-    page.innerHTML = `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-wp-leave>${svg('back')}Workflows</button><h1>${esc(f.id ? `Edit ${ed.was}` : 'New workflow')}</h1></div>`
+    page.innerHTML = `<header class="jb-ehead"><div class="jb-etitle">${R.backLink('Workflows', 'data-wp-leave')}<h1>${esc(f.id ? `Edit ${ed.was}` : 'New workflow')}</h1></div>`
       + `<div class="jb-ebtns"><span class="so-need" data-wp-slot="need"></span><label class="jb-on"><input type="checkbox" data-wp-f="on"${f.on ? ' checked' : ''}>Enabled</label><button type="button" data-wp-leave>Cancel</button>`
       + `${people() ? '<button type="button" class="primary" data-wp-save="publish">Save</button>' : '<button type="button" data-wp-save="draft">Save draft</button><button type="button" class="primary" data-wp-save="publish">Publish</button>'}</div></header>`
       + '<div class="jb-epage"><div class="jb-emain">'

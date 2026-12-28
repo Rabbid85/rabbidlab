@@ -22,7 +22,7 @@
   let timer = null;
   // The seven views, each person's own and kept on the server so it follows them: [key, name, icon, what it is].
   const VIEWS = [
-    ['panels', 'Panels', 'view-tiles', 'Each group a panel, its links as tiles.'],
+    ['panels', 'Panels', 'view-tiles', 'Each group a panel, its links as cards.'],
     ['plain', 'No boxes', 'view-list', 'No boxes: the logo, the name and the address.'],
     ['logos', 'Big logos', 'view-icons', 'Big logos, the ones you opened lately first.'],
     ['pictures', 'Pictures', 'browser', 'A picture of each page.'],
@@ -107,7 +107,7 @@
       case 'times': return !o?.week ? ['None', 'Opened this week', 'quiet'] : [o.week === 1 ? 'Once' : `${o.week} times`, 'Opened this week', '', 'By you, from here, in the last 7 days.'];
       case 'who': return [who ?? whoWords(l), 'Visible to', (who ? who === 'Everyone' : whoOf(l) === 'all') ? 'quiet' : ''];
       case 'where': return inLab(l) ? ['In the lab', 'Where', ''] : ['Internet', 'Where', 'quiet'];
-      case 'week': return s?.week == null ? (l.sensor ? ['Not yet', 'This week', 'quiet', 'Its first checks are on the way.'] : ['Not watched', 'This week', 'quiet', 'Only a watched link keeps its week.'])
+      case 'week': return s?.week == null ? (l.sensor ? ['Not yet', 'This week', 'quiet', 'Its first checks are on the way.'] : ['Alerts off', 'This week', 'quiet', 'Only a link with alerts on keeps its week.'])
         : [`${s.week >= 100 ? 100 : Math.floor(s.week * 10) / 10}%`, 'This week', s.week < 99 ? 'bad' : s.week < 100 ? 'warn' : '', 'How much of the last 7 days it answered.'];
       case 'cert': {
         if (!/^https:/i.test(l.url)) return ['None', 'Certificate', 'quiet', 'Not an https address.'];
@@ -124,13 +124,13 @@
     const [v, label, tone, tip] = figure(k, l);
     return `<span class="lfig${tone ? ` ${tone}` : ''}"${tip ? ` data-tip="${esc(tip)}"` : ''}><b>${esc(v)}</b><small>${label}</small></span>`;
   }).join('');
-  // While ticking links (Select, Watch): a card per link. Logo, name with Watched beside it, address under it (the description when you point at the name); then its figures, split by thin lines.
+  // While ticking links (Select, Alerts): a card per link. Logo, name, address under it (the description when you point at the name); then its figures, split by thin lines.
   const card = (l) => {
     const s = states[l.id];
     return `<div class="ltile lcard${s?.down ? ' down' : s && !s.up && checked(l) ? ' late' : ''}${hidden.has(l.id) ? ' lhidden' : ''}${tickClass(l)}" data-id="${esc(l.id)}"${can('links.edit') && !ticking() ? ` draggable="true" data-drag="${esc(l.id)}"` : ''}>${tick(l)}`
       + `<a class="lgo${l.icon === NO_ICON ? ' bare' : ''}" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" draggable="false">`
       + (l.icon === NO_ICON ? '' : `<span class="lic${l.icon ? '' : ' letter'}" data-color="${colour(l.name)}">${pic(l)}</span>`)
-      + `<span class="lt"><b${l.description ? ` data-tip="${esc(l.description)}"` : ''}><span class="lnm">${esc(l.name)}</span>${l.sensor && !ticking() ? `<i class="lwatched" data-tip="Sends an alert when down">${svg('shield')}Watched</i>` : ''}${figures.includes('who') ? '' : whoChip(l)}</b>`
+      + `<span class="lt"><b${l.description ? ` data-tip="${esc(l.description)}"` : ''}><span class="lnm">${esc(l.name)}</span>${figures.includes('who') ? '' : whoChip(l)}</b>`
       + `<code>${esc(l.address && l.address !== host(l.url) ? `${l.address} · ${host(l.url)}` : host(l.url))}</code></span>`
       + (figures.length ? `<span class="lfigs" data-n="${figures.length}">${figCells(l, figures)}</span>` : '') + '</a>'
       + `${hideBtn(l)}${changes(l) && !ticking() ? `<button type="button" class="icon ledit" data-edit="${esc(l.id)}" aria-label="Edit ${esc(l.name)}">${svg('edit')}</button>` : ''}</div>`;
@@ -153,8 +153,13 @@
   };
   // Where a view has no address to say it in: a word, only while something is wrong.
   const trouble = (l) => (['down', 'late'].includes(toneOf(l)) ? `<em class="lv-say">${figure('answer', l)[0]}</em>` : '');
-  // A watched link's shield: amber, and red once its alert went off.
-  const guard = (l) => (l.sensor ? `<span class="lv-guard" data-tip="${states[l.id]?.down ? 'Alerting' : 'Alarm on'}">${svg('shield')}</span>` : '');
+  // A link's alerts: Off, or On with its alert type once that is known.
+  const alertOf = (l) => {
+    const type = states[l.id]?.alert;
+    return !l.sensor || type === '' ? 'Off' : type ? `On, ${type}` : 'On';
+  };
+  // The shield of a link with alerts on: amber, and red once its alert went off.
+  const guard = (l) => (alertOf(l) !== 'Off' ? `<span class="lv-guard" data-tip="${states[l.id]?.down ? 'Alerting' : 'Alerts on'}">${svg('shield')}</span>` : '');
   // Under a name: the address, or what is wrong and for how long.
   const downFor = (l) => {
     const since = states[l.id]?.since;
@@ -169,6 +174,13 @@
     const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(o.last).setHours(0, 0, 0, 0)) / 864e5);
     return days <= 0 ? `today, ${at(o.last)}` : days === 1 ? 'yesterday' : days < 7 ? `${days} days ago` : days < 14 ? 'last week'
       : new Date(o.last).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  };
+  // Panels: response, last opened and alerts, each with its label. A word that is cut has the whole of it as its hint.
+  const facts = (l) => {
+    const [said, , , why] = figure('answer', l);
+    const when = openedWhen(l).replace(/^./, (c) => c.toUpperCase()) || 'Never';
+    const one = (label, text, cls = '', tip = text) => `<span class="${cls}"><b data-tip="${esc(tip)}">${esc(text)}</b><small>${label}</small></span>`;
+    return `<span class="lv-facts">${one('Response', ['down', 'late'].includes(toneOf(l)) ? addr(l) : said, toneOf(l), why || said)}${one('Last opened', when, when === 'Never' ? 'none' : '')}${one('Alerts', alertOf(l), alertOf(l) === 'Off' ? 'none' : '')}</span>`;
   };
   const openedWords = (l) => (opened[l.id] ? `Opened ${openedWhen(l)}` : 'Never opened');
   // Hide and Edit at the top right of a link when it's pointed at; words where there is room.
@@ -191,10 +203,10 @@
   };
   const SIZE = { s: 'Small', w: 'Wide', b: 'Big' };
   const CARDS = {
-    // Panels, like Dashy: each group a panel, its links tiles in it, the logo over the name and the address.
-    panels: (l) => shell(l, 'lv-tile', go(l, `${guard(l)}${mark(l)}<b>${esc(l.name)}</b><small>${esc(addr(l))}</small>`) + toolsOf(l)),
+    // Panels: each group a panel, its links cards in it: the logo, the name, what it is, and three facts under them.
+    panels: (l) => shell(l, 'lv-tile', go(l, `${mark(l)}<span class="lv-txt"><b>${esc(l.name)}</b><small>${esc(l.description || host(l.url))}</small></span>${facts(l)}`) + toolsOf(l)),
     // No boxes, like Mafl: the logo in its own square, the name, what it is, and the address in the accent colour.
-    plain: (l) => shell(l, 'lv-free', go(l, `${mark(l)}<span class="lv-txt"><b><span>${esc(l.name)}</span>${l.sensor ? `<em class="lv-tag">${toneOf(l) === 'down' ? 'Alerting' : 'Alarm on'}</em>` : ''}${whoChip(l)}</b>`
+    plain: (l) => shell(l, 'lv-free', go(l, `${mark(l)}<span class="lv-txt"><b><span>${esc(l.name)}</span>${alertOf(l) !== 'Off' ? `<em class="lv-tag">${toneOf(l) === 'down' ? 'Alerting' : 'Alerts on'}</em>` : ''}${whoChip(l)}</b>`
       + `${l.description ? `<small>${esc(l.description)}</small>` : ''}<code>${esc(addr(l))}</code></span>`) + toolsOf(l, true)),
     // Big logos, like My Apps: the logo, the name under it.
     logos: (l) => shell(l, 'lv-app', go(l, `<span class="lv-big">${mark(l)}${guard(l)}</span><b>${esc(l.name)}</b>${trouble(l)}`) + toolsOf(l)),
@@ -281,7 +293,7 @@
     { key: 'host', label: 'Address', w: 160, on: true, get: (l) => host(l.url), cell: (l) => mono(host(l.url)) },
     // The chip lists the groups in the page's order, No group last.
     { key: 'group', label: 'Group', w: 110, on: true, filter: true, get: (l) => (l.group ? groups.indexOf(l.group) : groups.length), word: (l) => l.group || NO_GROUP, cell: (l) => `<span class="ell">${esc(l.group || NO_GROUP)}</span>` },
-    { key: 'watched', label: 'Watched', w: 80, on: true, get: (l) => (l.sensor ? 'Yes' : 'No') },
+    { key: 'watched', label: 'Alerts', w: 100, on: true, get: alertOf },
     { key: 'answer', label: 'Response', w: 85, on: true, nofilter: true, nogroup: true, get: (l) => (states[l.id]?.up ? states[l.id].ms : ''), word: (l) => (states[l.id]?.up ? `${states[l.id].ms} ms` : ''),
       cell: (l) => (states[l.id]?.up ? `${states[l.id].ms} ms` : '<span class="muted">-</span>') },
     { key: 'opened', label: 'Last opened', w: 120, nofilter: true, nogroup: true, get: (l) => (opened[l.id] ? Date.parse(opened[l.id].last) : ''), word: (l) => (opened[l.id] ? ago(opened[l.id].last) : 'Never'),
@@ -298,7 +310,7 @@
     { key: 'about', label: 'Detail', type: 'text', get: (l) => l.description || '' },
     { key: 'url', label: 'Address', type: 'text', get: (l) => l.url },
     { key: 'ip', label: 'IP', type: 'text', get: (l) => l.address || '' },
-    { key: 'watched', label: 'Watched', type: 'yes', get: (l) => !!l.sensor },
+    { key: 'watched', label: 'Alerts on', type: 'yes', get: (l) => alertOf(l) !== 'Off' },
     { key: 'protocol', label: 'Protocol', type: 'choice', get: (l) => protocol(l) },
     { key: 'icon', label: 'Has an icon', type: 'yes', get: (l) => own(l) },
     { key: 'who', label: 'Visible to', type: 'choice', get: (l) => whoWords(l) },
@@ -387,6 +399,7 @@
     drawPick();
     tint(list);
     drawFolder();
+    drawUp();
     $('ln-empty').hidden = links.length > 0 || groups.length > 0;
     $('ln-empty-text').textContent = can('links.edit')
       ? `Add the devices and sites you sign in to every day, such as your router, NAS or iDRACs. Paste an address and ${R.app()} fills in the name, icon and IP address.`
@@ -758,7 +771,7 @@
     if (!l) return;
     opened[l.id] = { last: new Date().toISOString(), week: (opened[l.id]?.week || 0) + 1 };
     R.send(`/api/links/${encodeURIComponent(l.id)}/opened`, {}).then((got) => { opened[l.id] = got; }, () => { /* the next read has it right */ });
-    if (view === 'panels' || view === 'plain' || view === 'folders') return; // they don't say when
+    if (view === 'plain' || view === 'folders') return; // they don't say when
     clearTimeout(openSoon);
     openSoon = setTimeout(draw, 300);
   };
@@ -998,7 +1011,7 @@
   const ADD = { dialog: 'link-dialog', url: 'ln-url', name: 'ln-name', about: 'ln-about', save: 'ln-save', problem: 'ln-dproblem',
     area: () => $('link-dialog').querySelector(many ? '.ld-list' : '.ld-grid'), draw: () => drawIcon(), found: (ok, text) => foundLine(ok, text), group: () => groupOf('ln-group') };
   const EDIT = { dialog: 'ledit-dialog', url: 'le-url', name: 'le-name', about: 'le-about', save: 'le-save', problem: 'le-problem',
-    area: () => $('le-card'), draw: () => drawEdit(), found: (ok, text) => say('le-problem', ok ? '' : text), group: () => newGroup ?? editGroup };
+    area: () => $('le-grid'), draw: () => drawEdit(), found: (ok, text) => say('le-problem', ok ? '' : text), group: () => newGroup ?? editGroup };
   const win = () => (editing ? EDIT : ADD);
 
   // Visible to: Everyone and a role's take Manage links; Only you takes Add links only you see.
@@ -1425,9 +1438,22 @@
   // One link saved, from either window: a new one, or the one being changed.
   const saveOne = async () => {
     const f = win();
+    let made = false;
+    R.doing($(f.save), 'Saving');
+    // A new alert type beside the link is made first; the link then uses it.
+    if (making) {
+      say('le-make-problem', '');
+      try {
+        Object.assign(watch, { on: true, type: await R.alertTypes.make(making) });
+        made = true;
+      } catch (err) {
+        say('le-make-problem', err.message);
+        $('le-make-name').focus();
+        return R.doing($(f.save));
+      }
+    }
     const body = { url: $(f.url).value, name: $(f.name).value, group: f.group(), description: $(f.about).value, address: ip, icon,
       iconFrom: uploaded ? 'own' : icon && icon !== NO_ICON && icon === siteIcon ? siteFrom : null, watch: who === 'me' ? undefined : R.watchLink?.form() ?? undefined, ...whoBody() };
-    R.doing($(f.save), 'Saving');
     try {
       await R.send(editing ? `/api/links/${encodeURIComponent(editing.id)}` : '/api/links', body);
       if (editing) keepFigs(figDraft); // the figures on the card in Edit are every card's
@@ -1435,20 +1461,23 @@
       refresh();
     } catch (err) {
       say(f.problem, err.message);
+      if (made) await R.watchLink.again().catch(() => {}).then(closeMake);
     } finally {
       R.doing($(f.save));
     }
+    return null;
   };
   $('ln-save').addEventListener('click', () => (!many ? saveOne() : rows ? addMany() : readMany()));
 
-  // --- Edit: the link's card. Name, description and address are inputs; the picture opens the icon picker. Group, Visible to and Alert when down are chips, each with its list (R.picker.choose) ---
+  // --- Edit: the icon opens its list; Group, Visible to and Alerts are drop-downs (R.picker.choose), and New alert type… opens beside the link ---
 
-  let editGroup = ''; // the group picked for the link in the card
-  let newGroup = null; // the name typed once New group… is picked and the Group chip is its box; null while it is the chip
-  let watch = null; // the link's alert, { on, type }: what was known as the card opened, then as read. Null when this person can't watch links
+  let editGroup = ''; // the group picked for the link
+  let newGroup = null; // the name typed once New group… is picked and Group is its box; null while it is the list
+  let watch = null; // the link's alert, { on, type }: what was known as the window opened, then as read. Null when this person can't watch links
   let watchRead = ''; // 'yes' once it is read again, so it can be changed and is sent; 'no' when that read failed
-  let faceNow = ''; // what the card's picture shows, so typing a name doesn't draw a picture again
-  let figDraft = []; // the figures under the card's address as changed here: every card's once saved
+  let making = null; // the new alert type being filled in beside the link, or null
+  let faceNow = ''; // what the icon shows, so typing a name doesn't draw a picture again
+  let figDraft = []; // the figures on big links as changed here: every big link's once saved
   let figAt = null; // the figure whose list is open: its place, or 'add'
   let figsNow = ''; // what the figures show, so they're drawn again only when that changes and an open list keeps its box
   // The card's figures, as the page will show them: each a button for its list, and Add a figure while there are fewer than four.
@@ -1465,11 +1494,18 @@
   const NO_ALERT = 'none';
   const NEW_TYPE = ' new'; // the alert list's first line: no alert type's id starts with a space
   const typeName = (id) => R.watchLink.types().find((t) => t.id === id)?.name || '';
-  const chip = (key, label) => `<button type="button" class="le-chip" data-le="${key}" aria-haspopup="listbox" aria-expanded="false"><span>${label}</span><b></b>${svg('chevron-down')}</button>`;
-  const groupChip = () => (newGroup === null ? chip('group', 'Group')
-    : '<div class="le-chip le-chip-new" data-le="group"><span>New group</span><input id="le-group-new" maxlength="40" placeholder="Group name" aria-label="Name of the new group" autocomplete="off">'
-      + `<button type="button" class="le-back" data-le-back aria-label="Back to the groups" data-tip="Back to the groups">${svg('x')}</button></div>`);
-  // What the card and its chips say now. A chip is changed in place, so a list that is open keeps its box.
+  const groupField = () => (newGroup === null ? `<span id="le-group-l">Group</span><button type="button" class="le-pick" data-le="group" aria-labelledby="le-group-l le-group-v" aria-haspopup="listbox" aria-expanded="false"><b id="le-group-v"></b>${svg('chevron-down')}</button>`
+    : '<label for="le-group-new">New group</label><div class="le-with"><input id="le-group-new" maxlength="40" placeholder="Group name" autocomplete="off">'
+      + `<button type="button" class="le-ib" data-le-back aria-label="Choose a group instead" data-tip="Choose a group instead">${svg('x')}</button></div>`);
+  // How the link is, under its name: kept up while the window is open.
+  const drawUp = () => {
+    if (!editing || !$('ledit-dialog').open) return;
+    const s = states[editing.id];
+    const tone = toneOf(editing);
+    write($('le-state'), tone === 'up' ? `Up, answered in ${s.ms} ms` : tone === 'none' ? 'Not checked' : tone === 'wait' ? 'Checking…' : addr(editing));
+    $('le-state').classList.toggle('bad', tone === 'down');
+  };
+  // What the window says now. A drop-down is changed in place, so a list that is open keeps its box.
   const drawEdit = () => {
     const url = $('le-url').value.trim();
     const name = $('le-name').value.trim();
@@ -1483,14 +1519,14 @@
       R.paint($('le-face'));
     }
     const put = (key, said, off = false, tip = '') => {
-      const b = $('le-chips').querySelector(`button[data-le="${key}"]`);
+      const b = $('le-grid').querySelector(`button[data-le="${key}"]`);
       if (!b) return;
       b.querySelector('b').textContent = said;
       b.disabled = off;
       if (tip) b.dataset.tip = tip;
       else delete b.dataset.tip;
     };
-    // A long group name or several roles are truncated on the chip; the hint has the full text (tips.js shows it only then).
+    // A long group name or several roles are truncated; the hint has the full text (tips.js shows it only then).
     const seeing = who === 'roles' ? [...whoRoles].map(roleName).join(', ') : who === 'me' ? 'Only you' : 'Everyone';
     put('group', editGroup || 'No group', false, editGroup);
     put('who', seeing, false, seeing);
@@ -1501,17 +1537,53 @@
     const mine = who === 'me';
     const web = R.watchLink.web(url);
     if (watchRead === 'yes' && !web) watch.on = false;
+    if (making && (mine || !web)) closeMake();
     const type = !mine && web && watch.on ? typeName(watch.type) : '';
-    const why = mine ? 'A link only you see has no sensor.' : !web ? 'Only web addresses (http:// or https://) can be checked.' : watchRead === 'no' ? 'The sensors could not be read. The alert stays as it is.' : '';
-    put('type', type || 'No alert', mine || !web || watchRead !== 'yes', why);
-    $('le-said').innerHTML = type ? `<b>${esc(type)}:</b> ${esc(R.watchLink.words(watch.type).replace(/^./, (c) => c.toLowerCase()))}`
-      : mine ? `No alerts. ${why}` : !web ? why : esc(R.watchLink.words(NO_ALERT));
+    const why = mine ? 'A link only you see cannot have alerts, because alerts are shared.' : !web ? 'Only web addresses (http:// or https://) can be checked.' : watchRead === 'no' ? 'The sensors could not be read. The alerts stay as they are.' : '';
+    put('type', making ? 'New alert type' : type ? `On, ${type}` : 'Off', mine || !web || watchRead !== 'yes', type && !making ? `On, ${type}` : '');
+    $('le-said').textContent = why || (making ? 'Checked every minute, with the new alert type.' : type ? `Checked every minute. ${R.watchLink.words(watch.type)}`
+      : 'Nobody is told when it goes down. Links still shows whether it is up.');
   };
-  // The Group chip and the box for a new group's name take each other's place.
+  // The groups and the box for a new group's name take each other's place.
   const drawGroup = () => {
-    $('le-chips').querySelector('[data-le="group"]').outerHTML = groupChip();
+    $('le-group-at').innerHTML = groupField();
     drawEdit();
-    $('le-chips').querySelector(newGroup === null ? '[data-le="group"]' : '#le-group-new').focus();
+    $('le-group-at').querySelector(newGroup === null ? '[data-le]' : 'input').focus();
+  };
+  // A new alert type, beside the link in the same window: Save makes it and the link uses it.
+  const openMake = () => {
+    const usual = R.watchLink.types().find((t) => t.id === R.watchLink.start());
+    making = { name: '', after: 5, again: 0, back: true, to: [...(usual?.to || [])] };
+    const side = $('le-side');
+    const list = (key, label, lines) => `<label class="le-f"><span>${label}</span><select data-make="${key}">${lines.map(([v, t]) => `<option value="${v}"${v === Number(making[key]) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
+    side.innerHTML = `${R.backLink('the link', 'data-le-unmake')}<h3>New alert type</h3>`
+      + '<label class="le-f"><span>Name</span><input id="le-make-name" data-make="name" maxlength="40" placeholder="Such as Critical or Office hours" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore></label>'
+      + list('after', 'Alert after down for', R.alertTypes.after) + list('again', 'Reminders', R.alertTypes.again)
+      + `<div class="le-f"><span>Send to</span><div class="np" id="le-make-to"></div></div>${list('back', 'Recovery alert', [[1, 'Yes, when it is back up'], [0, 'No']])}`
+      + '<p class="le-said" id="le-make-said"></p><p class="hint problem" id="le-make-problem" role="alert" hidden></p>';
+    const said = () => { $('le-make-said').textContent = R.watchLink.says(making); };
+    R.notes.pick($('le-make-to'), making.to, said);
+    side.oninput = (e) => {
+      const key = e.target.dataset.make;
+      if (!key) return;
+      making[key] = key === 'name' ? e.target.value : key === 'back' ? e.target.value === '1' : Number(e.target.value);
+      if (key === 'name') say('le-make-problem', '');
+      said();
+    };
+    said();
+    side.hidden = false;
+    $('ledit-dialog').classList.add('le-making');
+    drawEdit();
+    $('le-make-name').focus();
+  };
+  // Back to the link: the alert chosen before is still chosen.
+  const closeMake = () => {
+    if (!making) return;
+    making = null;
+    $('le-side').hidden = true;
+    $('le-side').innerHTML = '';
+    $('ledit-dialog').classList.remove('le-making');
+    drawEdit();
   };
   // The lists. Visible to is one list: Everyone, Only you, then roles to tick. Ticking a role makes it "people with a role".
   const LISTS = {
@@ -1569,20 +1641,14 @@
     },
     type: {
       items: () => {
-        const now = watch.on && typeName(watch.type) ? watch.type : NO_ALERT;
-        return [...(can('sensors.alerts') ? [{ key: NEW_TYPE, add: 'New alert type…' }] : []), ...R.watchLink.types().map((t) => ({ key: t.id, label: t.name, on: t.id === now })), { key: NO_ALERT, label: 'No alert', on: now === NO_ALERT }];
+        const now = making ? NEW_TYPE : watch.on && typeName(watch.type) ? watch.type : NO_ALERT;
+        return [...(can('sensors.alerts') ? [{ key: NEW_TYPE, add: 'New alert type…' }] : []), { key: NO_ALERT, label: 'Off', on: now === NO_ALERT }, ...R.watchLink.types().map((t) => ({ key: t.id, label: `On, ${t.name}`, on: t.id === now }))];
       },
-      // New alert type opens its dialog; once added it becomes the selection. Picking the current line changes nothing.
       pick: (k) => {
-        const set = (id) => {
-          if (!id) return;
-          watch.on = id !== NO_ALERT;
-          if (watch.on) watch.type = id;
-          drawEdit();
-        };
-        if (k === NEW_TYPE) return R.watchLink.add(set);
-        if (k === NO_ALERT ? !watch.on || !typeName(watch.type) : watch.on && k === watch.type) return null;
-        return set(k);
+        if (k === NEW_TYPE) return making ? $('le-make-name').focus() : openMake();
+        watch.on = k !== NO_ALERT;
+        if (watch.on) watch.type = k;
+        return making ? closeMake() : drawEdit();
       },
     },
   };
@@ -1598,11 +1664,14 @@
     faceNow = '';
     figDraft = [...figures];
     figsNow = '';
-    $('le-chips').innerHTML = groupChip() + chip('who', 'Visible to') + (watch ? chip('type', 'Alert when down') : '');
+    $('le-group-at').innerHTML = groupField();
+    $('le-type-at').hidden = !watch;
+    $('le-figs-at').hidden = !(view === 'board' && sizes[l.id] === 'b'); // only a big link shows them
     $('le-delete').hidden = !(changes(l) || l.owner);
     say('le-problem', '');
     drawEdit();
     $('ledit-dialog').showModal();
+    drawUp();
     $('le-name').focus();
     // Its alert is read again before it can be changed: what was known shows until then.
     R.watchLink?.read(l).then((w) => {
@@ -1615,9 +1684,21 @@
   $('ledit-dialog').addEventListener('close', () => {
     lookRun++;
     R.picker.close();
+    closeMake();
   });
+  // Escape goes back from the new alert type first.
+  $('ledit-dialog').addEventListener('cancel', (e) => {
+    if (!making || e.target !== $('ledit-dialog')) return;
+    e.preventDefault();
+    leaveMake();
+  });
+  const leaveMake = () => {
+    closeMake();
+    $('le-grid').querySelector('[data-le="type"]').focus();
+  };
+  $('le-side').addEventListener('click', (e) => { if (e.target.closest('[data-le-unmake]')) leaveMake(); });
   $('le-face').addEventListener('click', () => R.picker.choose($('le-face'), { key: 'le-icon', ...LISTS.icon }));
-  $('le-chips').addEventListener('click', (e) => {
+  $('le-grid').addEventListener('click', (e) => {
     if (e.target.closest('[data-le-back]')) {
       newGroup = null;
       return drawGroup();
@@ -1631,9 +1712,9 @@
     figAt = b.dataset.leFig === 'add' ? 'add' : Number(b.dataset.leFig);
     R.picker.choose(b, { key: `le-fig-${figAt}`, ...LISTS.fig });
   });
-  $('le-chips').addEventListener('input', (e) => { if (e.target.id === 'le-group-new') newGroup = e.target.value; });
+  $('le-grid').addEventListener('input', (e) => { if (e.target.id === 'le-group-new') newGroup = e.target.value; });
   // Escape in the new group's box goes back to the groups, not out of the window.
-  $('le-chips').addEventListener('keydown', (e) => {
+  $('le-grid').addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.target.id !== 'le-group-new') return;
     e.preventDefault();
     newGroup = null;
@@ -1647,7 +1728,7 @@
     look(false);
   });
   $('le-again').addEventListener('click', () => look(true));
-  $('le-close').addEventListener('click', () => $('ledit-dialog').close());
+
   $('le-cancel').addEventListener('click', () => $('ledit-dialog').close());
   $('le-save').addEventListener('click', saveOne);
   $('le-delete').addEventListener('click', () => {
@@ -1663,8 +1744,8 @@
     });
   });
 
-  // --- Watch links: tick links to watch, pick when and where to alert, and each gets a sensor ---
-  // Already-watched links start ticked; unticking one stops watching it.
+  // --- Alerts for many links: tick them and pick the alert type, and each gets a sensor ---
+  // Links with alerts on start ticked; unticking one turns its alerts off.
 
   let watching = false;
   let ticked = new Set();
@@ -1684,8 +1765,8 @@
     const adds = [...ticked].filter((id) => !was.has(id)).length;
     const stops = [...was].filter((id) => !ticked.has(id)).length;
     $('lw-n').textContent = ticked.size;
-    $('lw-more').textContent = adds && stops ? `${adds} to watch · ${stops} to stop watching` : adds ? `${adds} new${was.size ? ` · ${was.size} already watched` : ''}` : stops ? `${stops} to stop watching` : 'No changes';
-    $('lw-go-text').textContent = adds && stops ? `Watch ${adds} · Stop ${stops}` : adds ? `Watch ${adds} link${adds === 1 ? '' : 's'}` : stops ? `Stop watching ${stops}` : 'Watch';
+    $('lw-more').textContent = adds && stops ? `${adds} to turn on · ${stops} to turn off` : adds ? `${adds} to turn on${was.size ? ` · ${was.size} already on` : ''}` : stops ? `${stops} to turn off` : 'No changes';
+    $('lw-go-text').textContent = adds && stops ? 'Save' : stops ? 'Turn alerts off' : 'Turn alerts on';
     $('lw-go').disabled = !adds && !stops;
   };
   const setWatching = async (on) => {
@@ -1698,8 +1779,7 @@
       // The links ticked get the alert type picked here, the usual one to begin with.
       await R.watchLink.read(null);
       const start = R.watchLink.start();
-      $('lw-type').innerHTML = R.watchLink.types().map((t) => `<option value="${esc(t.id)}"${t.id === start ? ' selected' : ''}>${esc(t.name)}</option>`).join('')
-        + '<option value="none">No alert</option>';
+      $('lw-type').innerHTML = R.watchLink.types().map((t) => `<option value="${esc(t.id)}"${t.id === start ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
       drawBar();
     }
     draw();
@@ -1738,13 +1818,13 @@
     try {
       const r = await R.send('/api/links/watch', { watch, unwatch, type: $('lw-type').value || null });
       R.doing($('lw-go'));
-      const said = [r.watched ? `Started watching ${r.watched} link${r.watched === 1 ? '' : 's'}.` : '', r.stopped ? `Stopped watching ${r.stopped}.` : ''].filter(Boolean).join(' ');
+      const said = [r.watched ? `Alerts are on for ${nLinks(r.watched)}.` : '', r.stopped ? `Alerts are off for ${nLinks(r.stopped)}.` : ''].filter(Boolean).join(' ');
       if (r.skipped.length) R.toast(said || 'No changes made.', `Skipped: ${r.skipped.join('; ')}`, { tone: 'warn' });
       else R.toast(said, r.watched ? 'Their sensors are listed under Sensors.' : '', r.watched ? { action: { href: '#sensors', label: 'Open Sensors' } } : {});
       await setWatching(false);
       refresh();
     } catch (err) {
-      R.toast('Could not update watched links.', err.message, { tone: 'warn' });
+      R.toast('The alerts were not changed.', err.message, { tone: 'warn' });
       R.doing($('lw-go'));
     }
   });
@@ -1752,7 +1832,7 @@
   // --- Showing the page ---
 
   // --- Select: tick links, then change them all from the bar at the end of the tab line ---
-  // Visible to, group, watching, hide, delete. Only links this person can change can be ticked.
+  // Visible to, group, alerts, hide, delete. Only links this person can change can be ticked.
   const chosen = () => links.filter((l) => picks.has(l.id));
   const nLinks = (n) => `${n} link${n === 1 ? '' : 's'}`;
   const drawPicks = () => {
@@ -1760,7 +1840,7 @@
     const n = picks.size;
     $('lb-n').textContent = n ? `${n} selected` : 'Select the links to change';
     ['lb-who', 'lb-move', 'lb-watch', 'lb-hide', 'lb-delete'].forEach((id) => { $(id).disabled = !n; });
-    // Who sees a link and whether it is watched need the manage-links permission. Your own link can still be moved.
+    // Who sees a link and its alerts need the manage-links permission. Your own link can still be moved.
     $('lb-who').hidden = !can('links.edit');
     $('lb-watch').hidden = !(can('links.edit') && can('sensors.edit'));
   };
@@ -1811,7 +1891,7 @@
     const list = chosen();
     const lost = list.filter((l) => l.sensor).length;
     if (!lost) return changeWho('me');
-    return R.sure(`Make ${nLinks(list.length)} only yours?`, `${lost === 1 ? 'One of them is watched. Its sensor is' : `${lost} of them are watched. Their sensors are`} deleted, because sensors are shared.`, 'Change', () => changeWho('me'));
+    return R.sure(`Make ${nLinks(list.length)} only yours?`, `${lost === 1 ? 'One of them has alerts on. Its sensor is' : `${lost} of them have alerts on. Their sensors are`} deleted, because sensors are shared.`, 'Change', () => changeWho('me'));
   };
   const pickRoles = (button, right) => {
     const set = new Set();
@@ -1850,16 +1930,16 @@
       drawPicks();
     } } });
   };
-  // Watch or unwatch: the ones that can be watched and aren't, or the ones that are, via the Watch links request.
+  // Alerts on or off: the ones that can have them and don't, or the ones that do.
   const watchThem = async (on) => {
     const ids = chosen().filter((l) => checked(l) && !l.owner && !!l.sensor !== on).map((l) => l.id);
-    if (!ids.length) return R.toast(on ? 'None of them can be watched, or they are watched already.' : 'None of them is watched.');
+    if (!ids.length) return R.toast(on ? 'None of them can have alerts, or their alerts are on already.' : 'None of them has alerts on.');
     try {
       await R.send('/api/links/watch', on ? { watch: ids, unwatch: [], type: null } : { watch: [], unwatch: ids });
     } catch (err) {
-      return R.toast('Watching was not changed.', err.message, { tone: 'warn' });
+      return R.toast('The alerts were not changed.', err.message, { tone: 'warn' });
     }
-    return told(on ? `Started watching ${nLinks(ids.length)}.` : `Stopped watching ${nLinks(ids.length)}.`, on ? 'An alert is sent when one stops responding.' : '', []);
+    return told(`Alerts are ${on ? 'on' : 'off'} for ${nLinks(ids.length)}.`, on ? 'An alert is sent when one stops responding.' : '', []);
   };
   const hideThem = async (on) => {
     const list = chosen().filter((l) => hidden.has(l.id) !== on);
@@ -1895,8 +1975,8 @@
     { label: 'Only you', icon: 'user', off: !can('links.own') || (!can('links.edit') && chosen().some((l) => !l.owner)), run: onlyYou }], { key: 'lb-who', right: true }));
   $('lb-move').addEventListener('click', () => R.picker.menu($('lb-move'), [{ head: 'Move to' }, ...groups.map((g) => ({ label: g, icon: 'folder', run: () => moveTo(g) })),
     '-', { label: NO_GROUP, run: () => moveTo('') }], { key: 'lb-move', right: true }));
-  $('lb-watch').addEventListener('click', () => R.picker.menu($('lb-watch'), [{ label: 'Watch', icon: 'eye', run: () => watchThem(true) },
-    { label: 'Stop watching', icon: 'eye-off', run: () => watchThem(false) }], { key: 'lb-watch', right: true }));
+  $('lb-watch').addEventListener('click', () => R.picker.menu($('lb-watch'), [{ label: 'Turn on', icon: 'shield', run: () => watchThem(true) },
+    { label: 'Turn off', icon: 'x', run: () => watchThem(false) }], { key: 'lb-watch', right: true }));
   $('lb-hide').addEventListener('click', () => hideThem(true));
   $('lb-delete').addEventListener('click', deleteThem);
   // The List view: a click on a row opens its link, its ticks pick links, and Actions changes the ones picked.
@@ -1927,7 +2007,7 @@
         ...(manage || can('links.own') ? [{ act: 'edit', label: 'Edit…', disabled: !one || !mine }] : []),
         ...(manage ? [{ label: 'Visible to', disabled: !mine, sub: [{ act: 'all', label: 'Everyone' }, { act: 'roles', label: 'People with a role…', disabled: !roleList.length }, { act: 'me', label: 'Only you', disabled: !can('links.own') }] }] : []),
         ...(manage || can('links.own') ? [{ label: 'Move to', disabled: !mine, sub: [...groups, ''].map((g) => ({ act: 'move', to: g, label: g || NO_GROUP })) }] : []),
-        ...(manage && can('sensors.edit') ? [{ label: 'Watching', sub: [{ act: 'watch', label: 'Watch' }, { act: 'unwatch', label: 'Stop watching' }] }] : []),
+        ...(manage && can('sensors.edit') ? [{ label: 'Alerts', sub: [{ act: 'watch', label: 'Turn on' }, { act: 'unwatch', label: 'Turn off' }] }] : []),
         { act: 'hide', label: 'Hide from your links', disabled: list.every((l) => hidden.has(l.id)) }, { act: 'clear', label: 'Clear selection' }, '-',
         ...(manage || can('links.own') ? [{ act: 'delete', label: 'Delete…', danger: true, disabled: !mine }] : [])],
       pick: (act, item) => (act === 'move' ? moveTo(item.to) : does[act]()),

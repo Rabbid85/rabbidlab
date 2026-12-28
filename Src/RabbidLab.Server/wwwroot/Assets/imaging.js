@@ -311,7 +311,7 @@
   };
   const imageWords = () => { const i = imageOf(ed.setup); return i ? `<span class="muted">${esc([i.os, `${(i.size / 1073741824).toFixed(1)} GB`].filter(Boolean).join(', '))}</span>` : ''; };
   const drawEditor = () => {
-    $('im-edit').innerHTML = `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-im-leave>${svg('back')}Imaging</button><h1>${esc(ed.was || 'New setup')}</h1></div>`
+    $('im-edit').innerHTML = `<header class="jb-ehead"><div class="jb-etitle">${R.backLink('Imaging', 'data-im-leave')}<h1>${esc(ed.was || 'New setup')}</h1></div>`
       + '<div class="jb-ebtns"><button type="button" data-im-leave>Cancel</button><button type="button" class="primary" data-im-save>Save</button></div></header>'
       + '<p class="hint problem" id="im-edit-problem" role="alert" hidden></p>'
       + '<div class="jb-epage"><div class="jb-emain">'

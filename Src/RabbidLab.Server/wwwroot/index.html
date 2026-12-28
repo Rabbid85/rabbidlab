@@ -460,7 +460,6 @@
     </nav>
     <!-- Roles and people has the page to itself (people.js): its four lists and their views down the left, in place of the Settings list. -->
     <nav class="dnav lists pp-nav" id="pp-nav" aria-label="Roles and people" hidden>
-      <a href="#settings/account" class="pp-back"><svg><use href="#i-back"/></svg><span>Settings</span></a>
       <p class="rail-label">Browse</p>
       <a href="#settings/people" data-pptab="roles"><svg><use href="#i-shield"/></svg><span>Roles</span><small id="pp-n-roles"></small></a>
       <div class="dkids" data-ppkids="roles"></div>
@@ -857,7 +856,7 @@
         <section class="ds-sec" data-sec="checks"><h3 class="ds-h">Heartbeat</h3>
           <div class="ds-row"><div class="ds-l"><b>Heartbeat interval</b><span>How often <span data-app>Rabbid Lab</span> checks that each link responds while the Links page is open.</span></div><div class="ds-r"><div class="seg sn-seg" id="lc-every"></div></div></div>
           <div class="ds-row"><div class="ds-l"><b>Show a link as down after</b><span id="lc-note"></span></div><div class="ds-r"><div class="seg sn-seg" id="lc-after"></div></div></div>
-          <div class="ds-row" data-can="sensors.edit"><div class="ds-l"><b>Watch links</b><span>Select links for a sensor to check around the clock and alert when one goes down. Watched links also appear on Sensors.</span></div>
+          <div class="ds-row" data-can="sensors.edit"><div class="ds-l"><b>Link alerts</b><span>Select links for a sensor to check around the clock and alert when one goes down. They also appear on Sensors.</span></div>
             <div class="ds-r"><a class="ds-btn" href="#links/watch">Select links</a></div></div>
         </section>
         <section class="ds-sec" data-sec="descriptions"><h3 class="ds-h">Icons and descriptions</h3>
@@ -1221,7 +1220,7 @@
         <b class="lb-n" id="lb-n"></b>
         <button type="button" class="cmd tl-plain" id="lb-who" aria-haspopup="menu"><span>Who sees them</span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
         <button type="button" class="cmd tl-plain" id="lb-move" aria-haspopup="menu"><span>Move to</span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
-        <button type="button" class="cmd tl-plain" id="lb-watch" aria-haspopup="menu"><span>Watching</span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+        <button type="button" class="cmd tl-plain" id="lb-watch" aria-haspopup="menu"><span>Alerts</span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
         <button type="button" class="cmd tl-plain" id="lb-hide"><span>Hide</span></button>
         <button type="button" class="cmd tl-plain lb-danger" id="lb-delete"><span>Delete</span></button>
         <i class="tl-sep"></i>
@@ -1267,11 +1266,11 @@
       </div>
     </div>
     <p class="hint problem" id="ln-problem" hidden></p>
-    <!-- Watch links: the bar along the bottom while links are being ticked (links.js). -->
-    <div class="lw-bar" id="lw-bar" role="toolbar" aria-label="Watch links" hidden>
+    <!-- Alerts for many links: the bar along the bottom while links are being ticked (links.js). -->
+    <div class="lw-bar" id="lw-bar" role="toolbar" aria-label="Link alerts" hidden>
       <span class="lw-count"><b id="lw-n">0</b> selected<small id="lw-more"></small></span><span class="lw-sep"></span>
       <label class="lw-f"><span>Alert type</span><select id="lw-type"></select></label><span class="lw-sep"></span>
-      <button type="button" class="link" id="lw-cancel">Cancel</button><button type="button" class="primary" id="lw-go"><svg><use href="#i-eye"/></svg><span id="lw-go-text">Watch</span></button>
+      <button type="button" class="link" id="lw-cancel">Cancel</button><button type="button" class="primary" id="lw-go"><svg><use href="#i-shield"/></svg><span id="lw-go-text">Turn alerts on</span></button>
     </div>
     </section>
   </section>
@@ -1744,7 +1743,7 @@
             <div class="dbar ea-sec-h"><h3>Notification channels</h3><button type="button" class="small" id="ea-chan-new"><svg><use href="#i-plus"/></svg>Add a notification channel</button></div>
             <div class="table adt drows" id="ea-chans"></div>
           </div>
-          <div class="dbar ea-sec-h" id="ea-types-h" hidden><h3>Alert types</h3><span class="muted">How long to wait, reminders and where it is sent, for sensors and watched links.</span><button type="button" class="small" id="ea-type-new"><svg><use href="#i-plus"/></svg>New alert type</button></div>
+          <div class="dbar ea-sec-h" id="ea-types-h" hidden><h3>Alert types</h3><span class="muted">How long to wait, reminders and where it is sent, for sensors and links.</span><button type="button" class="small" id="ea-type-new"><svg><use href="#i-plus"/></svg>New alert type</button></div>
           <div id="ea-fbar"></div>
           <div class="table adt drows" id="ea-list"></div></div></div>
       <p class="hint problem" id="ea-problem" hidden></p>
@@ -2209,25 +2208,27 @@
   <div class="dialog-foot"><button type="button" id="ln-cancel">Cancel</button><button type="button" class="primary" id="ln-save">Add link</button></div>
 </dialog>
 
-<!-- Edit a link: the link's card, where name, description and address are inputs and the picture opens the icon picker. Below it Group, Who sees it and Alert when down, each with its list (filled by links.js, opened by picker.js). -->
+<!-- Edit a link: its icon, name and state at the top, then plain fields. Group, Visible to and Alerts are drop-downs (filled by links.js, opened by picker.js); a new alert type opens beside them. -->
 <dialog class="dialog le-dialog" id="ledit-dialog" aria-labelledby="le-title">
-  <header class="le-head"><h2 id="le-title">Edit link</h2><button type="button" class="le-x" id="le-close" aria-label="Close" data-tip="Close"><svg><use href="#i-x"/></svg></button></header>
-  <div class="le-body">
-    <div class="le-card" id="le-card">
-      <button type="button" class="le-face" id="le-face" aria-label="Change the icon" data-tip="Change the icon" aria-haspopup="listbox" aria-expanded="false"></button>
-      <div class="le-main"><input class="le-in le-name" id="le-name" maxlength="60" placeholder="Name" aria-label="Name" autocomplete="off">
-        <input class="le-in le-about" id="le-about" maxlength="200" placeholder="What this link is for" aria-label="Description" autocomplete="off"></div>
-      <div class="le-addr"><svg><use href="#i-link"/></svg><input class="le-in le-url" id="le-url" placeholder="Address" aria-label="Address" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
-        <button type="button" class="le-ib" id="le-again" aria-label="Refresh from the site" data-tip="Refresh from the site"><svg><use href="#i-refresh"/></svg></button></div>
-      <div class="le-figs" id="le-figs"></div>
-    </div>
-    <div class="le-chips" id="le-chips"></div>
-    <p class="le-said" id="le-said"></p>
-    <input type="file" id="le-icon-file" accept="image/*" hidden>
-    <p class="hint problem" id="le-problem" hidden></p>
+  <header class="le-head"><button type="button" class="le-face" id="le-face" aria-label="Change the icon" data-tip="Change the icon" aria-haspopup="listbox" aria-expanded="false"></button>
+    <div><h2 id="le-title">Edit link</h2><p id="le-state"></p></div></header>
+  <div class="le-grid" id="le-grid">
+    <label class="le-f"><span>Name</span><input id="le-name" maxlength="60" autocomplete="off"></label>
+    <div class="le-f" id="le-group-at"></div>
+    <div class="le-f le-wide"><label for="le-url">Address</label><div class="le-with"><input id="le-url" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
+      <button type="button" class="le-ib" id="le-again" aria-label="Refresh from the site" data-tip="Refresh from the site"><svg><use href="#i-refresh"/></svg></button></div></div>
+    <label class="le-f le-wide"><span>Description</span><input id="le-about" maxlength="200" placeholder="What this link is for" autocomplete="off"></label>
+    <div class="le-f le-wide" id="le-figs-at" hidden><span>Figures on big links</span><div class="le-figs" id="le-figs"></div></div>
+    <hr class="le-line">
+    <div class="le-f"><span id="le-who-l">Visible to</span><button type="button" class="le-pick" data-le="who" aria-labelledby="le-who-l le-who-v" aria-haspopup="listbox" aria-expanded="false"><b id="le-who-v"></b><svg><use href="#i-chevron-down"/></svg></button></div>
+    <div class="le-f" id="le-type-at"><span id="le-type-l">Alerts</span><button type="button" class="le-pick" data-le="type" aria-labelledby="le-type-l le-type-v" aria-haspopup="listbox" aria-expanded="false"><b id="le-type-v"></b><svg><use href="#i-chevron-down"/></svg></button></div>
+    <p class="le-said le-wide" id="le-said"></p>
+    <p class="hint problem le-wide" id="le-problem" hidden></p>
   </div>
-  <footer class="le-foot"><button type="button" class="le-btn le-del" id="le-delete"><svg><use href="#i-trash"/></svg>Delete</button><span class="grow"></span>
-    <button type="button" class="le-btn" id="le-cancel">Cancel</button><button type="button" class="le-btn le-go" id="le-save">Save</button></footer>
+  <section class="le-side" id="le-side" aria-label="New alert type" hidden></section>
+  <input type="file" id="le-icon-file" accept="image/*" hidden>
+  <footer class="le-foot"><button type="button" class="danger" id="le-delete"><svg><use href="#i-trash"/></svg>Delete</button><span class="grow"></span>
+    <button type="button" id="le-cancel">Cancel</button><button type="button" class="primary" id="le-save">Save</button></footer>
 </dialog>
 
 <!-- Add from the catalogue: groups down the left, search and ticks on the right, then the target group and who sees them (portals.js). -->
@@ -2346,7 +2347,7 @@
 <!-- An alert type: the name sensors and links pick it by, the delay before alerting, reminders, the all-clear and destinations (alerts.js). -->
 <dialog class="dialog wide" id="type-dialog" aria-labelledby="ty-title">
   <h2 id="ty-title">New alert type</h2>
-  <p class="dialog-lead">Alert settings that sensors and watched links select by name.</p>
+  <p class="dialog-lead">Alert settings that sensors and links select by name.</p>
   <div class="form sd-form ty-name"><label for="ty-name">Name</label><input id="ty-name" maxlength="40" placeholder="Such as Critical, Normal or Office hours" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore></div>
   <div class="al-rows rl-rows" id="ty-rows"></div>
   <p class="hint problem" id="ty-problem" hidden></p>
@@ -2467,7 +2468,7 @@
 
 <!-- A user's menu (row ⋯, right-click, or Actions over ticked users): categories that open to the side. -->
 <!-- One user, group or computer, in a panel from the right (users.js draws it). -->
-<dialog class="drawer" id="side-panel" aria-labelledby="dw-title"><button type="button" class="dw-from" id="dw-from" hidden><svg><use href="#i-right"/></svg><span></span></button><div class="dw-body" id="dw-body"></div><div class="dw-grip" role="separator" aria-orientation="vertical" aria-label="Panel width" tabindex="0" data-tip="Drag to resize"></div><button type="button" class="dw-hide" aria-label="Hide panel" data-tip="Hide panel"><svg><use href="#i-right"/></svg></button><span class="dw-tab" aria-hidden="true"></span></dialog>
+<dialog class="drawer" id="side-panel" aria-labelledby="dw-title"><button type="button" class="backlink dw-from" id="dw-from" hidden><svg><use href="#i-back"/></svg><span></span></button><div class="dw-body" id="dw-body"></div><div class="dw-grip" role="separator" aria-orientation="vertical" aria-label="Panel width" tabindex="0" data-tip="Drag to resize"></div><button type="button" class="dw-hide" aria-label="Hide panel" data-tip="Hide panel"><svg><use href="#i-right"/></svg></button><span class="dw-tab" aria-hidden="true"></span></dialog>
 <div class="gear-menu cmd-menu" id="cmd-menu" popover role="menu"></div>
 <!-- Columns: which ones the list shows; Users, Groups and Computers each keep their own. -->
 

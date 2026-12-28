@@ -179,6 +179,7 @@ public sealed class AlertsTests : IDisposable
         Assert.Equal(("web", "Monitoring", true), (sensor.Kind, sensor.Group, sensor.Link));
         Assert.Equal(app.Services.GetRequiredService<Alerts>().StartType().Id, sensor.Rule); // the usual alert type
         Assert.True(states.GetProperty("states").GetProperty(id!).GetProperty("down").GetBoolean());
+        Assert.Equal(app.Services.GetRequiredService<Alerts>().StartType().Name, states.GetProperty("states").GetProperty(id!).GetProperty("alert").GetString());
         Assert.Contains(app.Mail.Sent, m => m.Subject == "Grafana is down");
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
 

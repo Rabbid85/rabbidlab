@@ -21,8 +21,6 @@
 .acc-right .seg { margin: 0; }
 .acc-lead { margin: -2px 0 10px; color: var(--muted); font-size: 13px; }
 .acc-add { margin: 0 0 10px; }
-.acc-back { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 14px; }
-.acc-back svg { width: 15px; height: 15px; }
 .acc-head { display: flex; align-items: center; gap: 12px; }
 .acc-head h3 { margin: 0; font-size: 17px; }
 .acc-head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }

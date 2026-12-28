@@ -1296,12 +1296,21 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
         }
     }
 
+    /// <summary>The name of the alert type a link's sensor uses, or empty while it sends none. Null if the sensor is gone.</summary>
+    public string? AlertOf(string id)
+    {
+        lock (gate)
+        {
+            return file.Read().Sensors.FirstOrDefault(s => s.Id == id) is { } s ? (s.Paused ? null : alerts.Type(s.Rule)?.Name) ?? "" : null;
+        }
+    }
+
     /// <summary>Why a link can't be watched, or null: it has to be a web address, and there has to be room.</summary>
     public string? CanWatch(string? sensor, string? url)
     {
         if (url is null || !url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
-            return "Only http:// and https:// addresses can be watched.";
+            return "Only http:// and https:// addresses can have alerts.";
         }
         lock (gate)
         {

@@ -484,7 +484,7 @@
   const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
   const RULES = [
     { key: 'sensor.down', area: 'Sensors and links', ic: 'down', title: 'Sensor down', kind: 'times', sev: 'critical', each: 'sensor' },
-    { key: 'link.down', area: 'Sensors and links', ic: 'link', title: 'Watched link down', kind: 'times', sev: 'warning', each: 'link' },
+    { key: 'link.down', area: 'Sensors and links', ic: 'link', title: 'Link down', kind: 'times', sev: 'warning', each: 'link' },
     { key: 'sensor.cert', area: 'Sensors and links', ic: 'cert', title: 'Certificate expiring soon', kind: 'cert', sev: 'warning' },
     { key: 'sensor.space', area: 'Sensors and links', ic: 'space', title: 'Low free space on a pool or drive', kind: 'space', sev: 'warning' },
     { key: 'sensor.hardware', area: 'Sensors and links', ic: 'hw', title: 'Hardware fault (fan, power supply or disk)', kind: 'hw', sev: 'critical' },
@@ -537,7 +537,7 @@
     RULES.forEach((x) => {
       if (x.each) {
         out.push({ id: `r:${x.key}`, src: 'rule', key: x.key, area: x.area, ic: x.ic, name: x.title, sev: x.sev, type: 'each', state: 'on',
-          trigger: x.each === 'sensor' ? 'Set by each sensor’s alert type: how long it is down first, reminders and the recovery alert.' : 'Set by each watched link’s alert type.' });
+          trigger: x.each === 'sensor' ? 'Set by each sensor’s alert type: how long it is down first, reminders and the recovery alert.' : 'Set by each link’s alert type.' });
         return;
       }
       const s = rules.now.rules[x.key];
@@ -974,7 +974,13 @@
       }
     });
   });
-  R.alertTypes = { open: (t, then) => openType(t, then) };
+  // make: for the Edit link window, which has the fields in itself (links.js). Gives the new type's id.
+  const makeType = async (vals) => {
+    rules = await R.send('/api/alerts/types', vals);
+    drawRules();
+    return rules.id;
+  };
+  R.alertTypes = { open: (t, then) => openType(t, then), make: makeType, after: AFTER, again: AGAIN };
 
   // --- Settings > Alert history: every alert, where it went, and whether it arrived ---
 

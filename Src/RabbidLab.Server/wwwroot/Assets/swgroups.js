@@ -198,7 +198,7 @@
     if (text) $('sg-problem').scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
   const drawPage = () => {
-    $('sg-edit').innerHTML = `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-sg-leave>${svg('back')}Software</button><h1>${esc(ed.was ? `Edit ${ed.was}` : 'New software group')}</h1></div>`
+    $('sg-edit').innerHTML = `<header class="jb-ehead"><div class="jb-etitle">${R.backLink('Software', 'data-sg-leave')}<h1>${esc(ed.was ? `Edit ${ed.was}` : 'New software group')}</h1></div>`
       + `<div class="jb-ebtns"><button type="button" data-sg-leave>Cancel</button><button type="button" class="primary" data-sg-save>${ed.was ? 'Save' : 'Create group'}</button></div></header>`
       + '<p class="hint problem" id="sg-problem" role="alert" hidden></p>'
       + '<div class="sg-page">'

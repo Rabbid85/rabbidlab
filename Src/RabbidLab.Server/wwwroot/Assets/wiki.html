@@ -742,7 +742,7 @@
   <h3>Change several links at once</h3>
   <ul>
     <li>Select <b>Select</b> at the end of the tabs' line, then tick the links. <b>Select all</b> on a group ticks the whole group.</li>
-    <li>The bar that takes the buttons' place changes every ticked link: <b>Visible to</b>, <b>Move to</b> a group, <b>Watching</b>, <b>Hide</b> and <b>Delete</b>. <b>Done</b> leaves it.</li>
+    <li>The bar that takes the buttons' place changes every ticked link: <b>Visible to</b>, <b>Move to</b> a group, <b>Alerts</b> on or off, <b>Hide</b> and <b>Delete</b>. <b>Done</b> leaves it.</li>
     <li>The groups are listed down the left. Select one to show only its links. It is the same filter as the <b>Group</b> chip.</li>
   </ul>
   <h3>Hide a link</h3>
@@ -765,7 +765,7 @@
     <li><b>Heartbeat interval</b>: 15 seconds to 5 minutes. The default is 1 minute.</li>
     <li><b>Show a link as down after</b>: immediately, or 15 seconds to 5 minutes. The default is 30 seconds, so one slow response does not mark a link as down.</li>
   </ul>
-  <p>Links are checked only while the Links page is open in the console. For checks around the clock, with alerts when a site goes down, add a <a href="#sensors">sensor</a> or watch the link.</p>
+  <p>Links are checked only while the Links page is open in the console. For checks around the clock, with alerts when a site goes down, add a <a href="#sensors">sensor</a> or turn the link's alerts on.</p>
   <p>The same gear menu has <b>Export links</b> and <b>Import links</b>. Export saves every link with its icon, the groups in their order and these settings in one file. Import adds the groups, links and settings from such a file to the existing ones. A link whose address is already on Links is not changed, so importing the same file twice adds nothing.</p>
 </article>
 
@@ -777,10 +777,10 @@
     <li>To move a link to another group, hover over it, select the pencil and select the group.</li>
     <li>Drag a link onto another group to move it there, or onto another link to place it beside that link: a line shows which side it will be placed on. To remove a link from its group, drop it on <b>No group</b>, which appears at the bottom while you drag.</li>
     <li><b>Open all</b>, beside a group's name when you hover over it, opens every link in the group in its own tab. Your browser blocks all but the first until you allow pop-ups for the console.</li>
-    <li>The view button at the right end of the tabs' line says the view you are on. It opens the seven views, each with a small picture of your own links that way: <b>Panels</b> (a panel per group, its links as tiles), <b>No boxes</b> (the logo, the name and the address), <b>Big logos</b> (the links you opened lately first; with a search typed, Enter opens the first link it leaves), <b>Pictures</b> (a picture of each page, drawn in its site's colour, with when you last opened it), <b>Board</b>, <b>Folders</b> and <b>List</b>. Your view is kept with your account, so it follows you to any browser.</li>
+    <li>The view button at the right end of the tabs' line says the view you are on. It opens the seven views, each with a small picture of your own links that way: <b>Panels</b> (a panel per group, its links as cards with their response time, when you last opened them and whether alerts are on), <b>No boxes</b> (the logo, the name and the address), <b>Big logos</b> (the links you opened lately first; with a search typed, Enter opens the first link it leaves), <b>Pictures</b> (a picture of each page, drawn in its site's colour, with when you last opened it), <b>Board</b>, <b>Folders</b> and <b>List</b>. Your view is kept with your account, so it follows you to any browser.</li>
     <li>On the <b>Board</b>, select <b>Arrange</b> beside a group's name, then select a link to change its size: small (the logo and the name), wide (what it is and the address too) or big (its figures too, as picked in Edit). Select <b>Done</b> when it is right. Sizes are kept for you alone.</li>
     <li>In <b>Folders</b> each group is a folder showing its first nine logos, with a red count when links in it are down. Select a folder to open it over the page; select outside it, its cross or press Escape to close it.</li>
-    <li>In <b>List</b> every link is a row with its state, description, address, group, whether it is watched and its response time; <b>Columns</b> adds when you last opened it and more. Select a row to open the link in a new tab. Tick rows and select <b>Actions</b> to change several at once. Sort, resize and choose the columns as in any other list.</li>
+    <li>In <b>List</b> every link is a row with its state, description, address, group, alerts and response time; <b>Columns</b> adds when you last opened it and more. Select a row to open the link in a new tab. Tick rows and select <b>Actions</b> to change several at once. Sort, resize and choose the columns as in any other list.</li>
     <li>The <b>Group</b> chip in the filter bar shows only the groups you tick.</li>
   </ul>
 </article>
@@ -819,11 +819,11 @@
     <li><b>Reminders</b>: alert once, or repeat every hour, 6 hours or day while the sensor is down.</li>
     <li><b>Recovery alert</b>: sent when the sensor is back up, only after a down alert was sent.</li>
     <li><b>Send to</b>: the notification channels set up in Settings &gt; Notifications.</li>
-    <li><b>Default for new sensors and links</b>: new sensors and watched links start with this alert type.</li>
+    <li><b>Default for new sensors and links</b>: new sensors and links start with this alert type.</li>
   </ul>
   <p>Changing an alert type applies to every sensor and link that uses it. <b>Depends on</b>, also under Alerts on a sensor, selects another sensor: while that sensor is down, this one shows as Unreachable and does not alert. If it is still down after the other sensor is back up, it alerts then. A sensor that is back up before its alert delay ends sends no alert.</p>
   <p>On a sensor, <b>Send a test alert</b> sends its alert, marked as a test, to its channels. <b>Pause</b> stops checks and alerts for 15 minutes, 1 hour, 4 hours, until 8:00 AM tomorrow or until resumed, and can also pause dependent sensors. <b>Group alerts</b>, in Settings &gt; Alert rules, sends one alert when several sensors or links go down within a short time. Credentials that sensors use to sign in are in <a href="#settings/sensors">Settings &gt; Sensors</a>.</p>
-  <p>On Links, <b>Alert when down</b> in a link's dialog adds a sensor that checks the link every minute and alerts the same way. The link's dot then comes from that sensor, and a small eye shows that the link is watched. To watch many links at once, select <b>Select links</b> under <b>Watch links</b> in Settings &gt; Links: tick the links (or <b>Select all</b> in a group), select an alert type, and select <b>Watch</b>. Clear a link's tick to stop watching it.</p>
+  <p>On Links, <b>Alerts</b> in a link's Edit window is <b>Off</b>, or <b>On</b> with an alert type. On adds a sensor that checks the link every minute and alerts when it goes down. <b>New alert type…</b>, first in that list, opens one beside the link: fill it in, and <b>Save</b> makes it and the link uses it. To turn alerts on for many links at once, select <b>Select links</b> beside <b>Link alerts</b> in Settings &gt; Links: tick the links (or <b>Select all</b> in a group), select an alert type, and select <b>Turn alerts on</b>. Clear a link's tick to turn its alerts off.</p>
   <p>To set up email, open <a href="#settings/notifications">Settings &gt; Notifications</a>, select <b>Add channel</b>, select <b>Email</b>, then select how to send it:</p>
   <ul>
     <li><b>Gmail</b>: your address and an app password (Google Account &gt; Security &gt; 2-Step Verification &gt; App passwords).</li>

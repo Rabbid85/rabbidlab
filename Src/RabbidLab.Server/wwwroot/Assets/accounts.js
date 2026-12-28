@@ -156,7 +156,7 @@
     return section(`Administrators <small>${view === 'members' ? admins.length : people.length}</small>`, `<p class="dw-how acc-lead">${esc(lead)}</p>${add}<div class="dw-list">${rows || none('No members.')}</div>`, right);
   };
 
-  const back = `<button type="button" class="linkish acc-back" data-acc-back>${svg('back')}All accounts</button>`;
+  const back = R.backLink('all accounts', 'data-acc-back');
   const detail = (c, l) => {
     if (open.kind === 'local') {
       const a = (l.accounts || []).find((y) => y.name.toUpperCase() === open.name.toUpperCase());

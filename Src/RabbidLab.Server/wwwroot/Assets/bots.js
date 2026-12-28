@@ -265,7 +265,7 @@
   const drawBot = () => {
     if (!onPage() || !bot || open() !== bot.id) return;
     const key = part();
-    $('bt-title').innerHTML = `<button type="button" class="jb-back" data-bt-back>${svg('back')}Bots</button><div class="bt-h1">${pic(bot.platform)}<h1>${esc(bot.name)}</h1>${badge(bot)}<span>${bot.platformName} · ${esc(bot.serverName)}</span></div>`;
+    $('bt-title').innerHTML = `${R.backLink('Bots', 'data-bt-back')}<div class="bt-h1">${pic(bot.platform)}<h1>${esc(bot.name)}</h1>${badge(bot)}<span>${bot.platformName} · ${esc(bot.serverName)}</span></div>`;
     $('bt-restart').hidden = !may() || bot.state === 'off';
     $('bt-power').hidden = !may();
     $('bt-power').innerHTML = `${svg(bot.state === 'off' ? 'play' : 'power')}${bot.state === 'off' ? 'Start' : 'Stop'}`;
@@ -380,7 +380,7 @@
     + (made.platform !== 'discord' ? '' : `<div>${row(f.servers.length ? 'Use a different server' : 'Add it to your server', `${f.servers.length ? 'A bot works in one server here. ' : ''}Discord opens in a new tab. Select the server, then Authorize. You need the Manage Server permission there.`, linkButton(f.invite, 'Add to a server', !f.servers.length, 'data-bt-invite'))}</div>`)
     + (made.waiting ? `<p class="bt-say bt-wait">Waiting for ${esc(f.name)} to join. This page continues by itself.</p>` : '');
   const drawNew = () => {
-    const head = (back, title, add = '') => `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-bt-back="${back[0]}">${svg('back')}${back[1]}</button>${title}</div><div class="jb-ebtns"><button type="button" data-bt-back>Cancel</button>${add}</div></header>`;
+    const head = (back, title, add = '') => `<header class="jb-ehead"><div class="jb-etitle">${R.backLink(back[1], `data-bt-back="${back[0]}"`)}${title}</div><div class="jb-ebtns"><button type="button" data-bt-back>Cancel</button>${add}</div></header>`;
     if (!made) {
       $('bt-make').innerHTML = `${head(['#bots', 'Bots'], '<h1>Add bot</h1>')}<section class="jb-part"><div class="jb-ph"><h3>Which bot</h3></div><div class="bt-which">${Object.entries(PLATFORM).map(([k, [name, about]]) => `<a href="#bots/new/${k}">${pic(k)}<span><b>${name}</b><small>${about}</small></span>${svg('chevron-down')}</a>`).join('')}</div></section>`;
       return;

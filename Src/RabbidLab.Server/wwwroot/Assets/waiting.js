@@ -147,9 +147,9 @@
     $('wait-sub').textContent = list().sub;
     $('wait-page').firstElementChild.textContent = list().page[0];
     $('wait-go').hidden = st.id === 'network' && !list().ticks();
-    R.wayBack($('wait-close'), st.up && NAMES[st.up.id], 'Close');
+    R.wayBack('wait-dialog', st.up && NAMES[st.up.id], back);
     // The windows that open over this one lead back to it.
-    for (const id of ['fix-cancel', 'run-cancel']) R.wayBack($(id), NAMES[st.id]);
+    for (const id of ['fix-dialog', 'run-dialog']) R.wayBack(id, NAMES[st.id], () => $(id).close());
     if (!box.open) box.showModal();
     if (fresh) { filter.clear(); grid.turn(0); }
     draw(true);
@@ -192,12 +192,12 @@
     list().run(on.length ? on : shown);
   });
   $('wait-page').addEventListener('click', () => { const [, go] = list().page; box.close(); go(); });
-  $('wait-close').addEventListener('click', () => (st.up ? back() : box.close()));
+  $('wait-close').addEventListener('click', () => box.close());
   box.addEventListener('cancel', (e) => { if (e.target === box && st?.up) { e.preventDefault(); back(); } });
   box.addEventListener('close', () => {
     st = null;
     seen = '';
-    for (const id of ['fix-cancel', 'run-cancel']) R.wayBack($(id));
+    for (const id of ['fix-dialog', 'run-dialog']) R.wayBack(id);
   });
   addEventListener('resize', () => { if (st) size(); });
   addEventListener('hashchange', () => { if (st && R.where()[0] !== 'overview') box.close(); });

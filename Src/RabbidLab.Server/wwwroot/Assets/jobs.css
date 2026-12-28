@@ -49,9 +49,6 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
   border-bottom: 1px solid var(--line); background: var(--night); }
 .jb-etitle { display: grid; justify-items: start; gap: 6px; min-width: 0; }
 .jb-etitle h1 { overflow: hidden; margin: 0; color: var(--title); font-size: 26px; line-height: 32px; white-space: nowrap; text-overflow: ellipsis; }
-.jb-back { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.jb-back:hover { color: var(--title); }
-.jb-back svg { width: 14px; height: 14px; }
 .jb-ebtns { display: flex; flex: none; align-items: center; gap: 8px; }
 .jb-on { display: inline-flex; align-items: center; gap: 10px; margin-right: 10px; color: var(--title); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 

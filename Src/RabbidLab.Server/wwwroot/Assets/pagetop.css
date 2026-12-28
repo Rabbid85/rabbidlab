@@ -2,6 +2,8 @@
 .ptop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 34px; margin: 18px var(--side) 0; }
 .ptop h1 { flex: none; margin: 0; color: var(--title); font-size: 22px; line-height: 30px; font-weight: 700; }
 .home > .backlink { margin: 18px var(--side) -6px; }
+/* Where a page being edited or one bot has its own way back, that is the only one. */
+.page:has(.jb-edit:not([hidden]) .jb-etitle > .backlink, #bt-one:not([hidden])) #backlink { display: none; }
 .ptop-state { position: relative; top: 2px; flex: none; color: var(--muted); font-size: 14px; line-height: 20px; font-style: normal; font-weight: 650; white-space: nowrap; }
 .ptop-state[hidden] { display: none; }
 .ptop-state.ok { color: var(--ok); }

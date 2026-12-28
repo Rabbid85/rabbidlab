@@ -1,5 +1,6 @@
 /* A scan job's own window (netjob.js): the ranges in the app's grid at the left with Targets under them, the job at the right, Turned on and the buttons along the foot. */
 .dialog.nj-win { width: min(1120px, calc(100vw - 32px)); padding: 0; }
+.nj-win > .backlink { margin: 20px 24px 0; }
 .nj-top { display: flex; align-items: center; gap: 12px; padding: 16px 18px 14px 24px; border-bottom: 1px solid var(--line); }
 .nj-top h2 { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; font-size: 19px; }
 .nj-top h2 svg { flex: none; width: 18px; height: 18px; color: var(--accent-soft); }

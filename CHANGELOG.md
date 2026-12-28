@@ -2,6 +2,15 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.609 (2026-12-28)
+
+- Links, Panels: each link is a card with its response time, when you last opened it and whether its alerts are on.
+- The window that edits a link is a plain list of fields. Alerts is Off, or On with an alert type, and a line under it says what happens when the link goes down.
+- New alert type in that list opens beside the link. Save makes the alert type and the link uses it.
+- Every way back looks the same now: an arrow and Back to, above the name of the page, window or panel.
+- Watching a link is called Alerts everywhere on Links.
+- There is no new client in this version.
+
 ## 1.1.608 (2026-12-28)
 
 - Admin portals: select a portal and it opens in a new tab. The side panel is gone. A new column says whether the portal is in your links.

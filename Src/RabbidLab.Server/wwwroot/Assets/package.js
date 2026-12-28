@@ -153,7 +153,7 @@
     return parts + (MAYBE[p.type].length ? part(0, 'Optional settings', MAYBE[p.type].map((k) => line(`data-pk-on="${k}"`, ed.on.has(k), OPT[k][0], OPT[k][1], OPT[k][2])).join(''), 'Tick the ones this package needs. Each adds its section above.') : '');
   };
   const draw = () => {
-    $('pk-edit').innerHTML = `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-pk-leave>${svg('back')}Software</button><h1>${esc(ed.was ? `Edit ${ed.was}` : 'New software')}</h1></div>`
+    $('pk-edit').innerHTML = `<header class="jb-ehead"><div class="jb-etitle">${R.backLink('Software', 'data-pk-leave')}<h1>${esc(ed.was ? `Edit ${ed.was}` : 'New software')}</h1></div>`
       + '<div class="jb-ebtns"><button type="button" data-pk-leave>Cancel</button><button type="button" class="primary" data-pk-save>Save</button></div></header>'
       + '<p class="hint problem" id="pk-problem" role="alert" hidden></p>'
       + `<div class="pk-page"><nav class="pk-menu" aria-label="Installer type"><p class="pk-mh">Installer type</p>${KINDS.map(kindLine).join('')}</nav><div class="pk-col" id="pk-col">${column()}</div></div>`;

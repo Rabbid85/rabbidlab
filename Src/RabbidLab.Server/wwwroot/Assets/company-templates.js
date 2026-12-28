@@ -149,7 +149,7 @@
 
   // --- New template and Edit ---
   const page = $('ct-edit');
-  const head = (title, attr, label, off = false) => `<header class="jb-ehead"><div class="jb-etitle"><button type="button" class="jb-back" data-ct-leave>${svg('back')}Company templates</button><h1>${esc(title)}</h1></div>`
+  const head = (title, attr, label, off = false) => `<header class="jb-ehead"><div class="jb-etitle">${R.backLink('Company templates', 'data-ct-leave')}<h1>${esc(title)}</h1></div>`
     + `<div class="jb-ebtns"><button type="button" data-ct-leave>Cancel</button><button type="button" class="primary" ${attr}${off ? ' disabled' : ''}>${label}</button></div></header><p class="hint problem" id="ct-e-problem" role="alert" hidden></p>`;
   const part = (n, title, body, about = '') => `<section class="jb-part"><div class="jb-ph"><h3><i>${n}</i>${title}</h3></div>${about ? `<p class="jb-about">${about}</p>` : ''}${body}</section>`;
   const card = (title, body, id = '') => `<div class="jb-card"><p class="jb-ch">${title}</p><div${id ? ` id="${id}"` : ''}>${body}</div></div>`;
