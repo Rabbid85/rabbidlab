@@ -117,7 +117,9 @@ public sealed class PreviewTests : IDisposable
         }
         As(admin, $"role:{role}");
         var list = await Read(admin, "/api/preview"); // still answered, to go from one to another
-        Assert.Equal(["desk"], list.GetProperty("people").EnumerateArray().Select(p => p.GetProperty("name").GetString()));
+        var person = Assert.Single(list.GetProperty("people").EnumerateArray());
+        Assert.Equal(("desk", "desk"), (person.GetProperty("name").GetString(), person.GetProperty("username").GetString()));
+        Assert.Contains($"role:{role}", person.GetProperty("roles").EnumerateArray().Select(r => r.GetString()));
         Assert.Contains($"role:{role}", list.GetProperty("roles").ToString());
     }
 

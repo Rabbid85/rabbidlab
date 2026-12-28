@@ -380,6 +380,18 @@ body.col-moving, body.col-moving * { cursor: grabbing !important; user-select: n
 .xfind-row small { color: var(--muted); font-size: 12.5px; line-height: 17px; overflow-wrap: anywhere; }
 .xfind-row svg { flex: none; width: 15px; height: 15px; color: var(--accent-soft); }
 .xfind-row.xfind-add { min-height: 38px; }
+/* Groups at the left, what is in the one chosen at the right (R.picker.sides). */
+.gear-menu.xpick-sides { display: none; width: min(640px, calc(100vw - 16px)); max-height: none; padding: 6px 6px 0; overflow: hidden; }
+.gear-menu.xpick-sides:popover-open { display: block; }
+.xsides { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); height: clamp(200px, var(--room), 470px); margin: 0 -6px; border-top: 1px solid var(--line-strong); }
+.xsides-groups { padding: 6px; overflow-y: auto; border-right: 1px solid var(--line-strong); }
+.xsides-groups .xfind-row { min-height: 40px; }
+.xsides-groups b { flex: 1; min-width: 0; }
+.xsides-groups small { flex: none; font-variant-numeric: tabular-nums; }
+.xsides-groups svg { width: 13px; height: 13px; color: var(--muted); }
+.xsides-groups .xfind-row[aria-pressed="true"] { background: var(--win-on); }
+.xsides-items { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 6px 6px 0; }
+.xsides-items .xfind-rows { flex: 1; min-height: 0; max-height: none; padding-bottom: 6px; }
 .xfind-of { margin: 0; padding: 10px 12px 4px; color: var(--muted); font-size: 12.5px; line-height: 17px; font-weight: 600; }
 .xfind-row + .xfind-of { margin-top: 6px; border-top: 1px solid var(--line-strong); }
 .xfind-box { display: flex; align-items: center; gap: 10px; height: 36px; margin: 0 0 6px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); }

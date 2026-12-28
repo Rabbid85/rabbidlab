@@ -144,26 +144,27 @@ public sealed class LinksTests : IDisposable
     [Fact]
     public async Task One_missed_check_is_never_down_however_late_the_page_asks_again()
     {
-        // A port nothing listens on, then a site on it.
-        var held = new TcpListener(IPAddress.Loopback, 0);
-        held.Start();
-        var port = ((IPEndPoint) held.LocalEndpoint).Port;
-        held.Stop();
+        // A port held from the start, so nothing else takes it. It refuses until a site listens on it.
+        using var site = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        site.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        var port = ((IPEndPoint) site.LocalEndPoint!).Port;
         var admin = await app.SignedIn();
         var id = (await Json(await admin.PostAsJsonAsync("/api/links", new { url = $"http://127.0.0.1:{port}", name = "Slow" }))).GetProperty("id").GetString()!;
 
         var missed = await Json(await admin.GetAsync("/api/links/states"));
-        var back = new TcpListener(IPAddress.Loopback, port);
-        back.Start();
+        site.Listen();
         _ = Task.Run(async () =>
         {
-            using var client = await back.AcceptTcpClientAsync();
-            await client.GetStream().ReadAsync(new byte[4096]);
-            await client.GetStream().WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"u8.ToArray());
+            while (true)
+            {
+                using var client = await site.AcceptAsync();
+                await client.ReceiveAsync(new byte[4096]);
+                await client.SendAsync("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"u8.ToArray());
+                client.Shutdown(SocketShutdown.Send);
+            }
         });
         app.Clock.Advance(TimeSpan.FromSeconds(45)); // past the 30 seconds, and before the next check a minute on
         var late = await Json(await admin.GetAsync("/api/links/states"));
-        back.Stop();
 
         Assert.False(missed.GetProperty("states").GetProperty(id).GetProperty("up").GetBoolean());
         Assert.False(missed.GetProperty("states").GetProperty(id).GetProperty("down").GetBoolean());

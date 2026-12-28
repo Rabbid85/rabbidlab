@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.614 (2026-12-28)
+
+- Preview as has the roles at the left and the people with that role at the right, so it works with 90 people or 900. The first line at the right is the role itself.
+- Type a name or a username in the box at the top to find a person in any role. Someone with more than one role is under each of them.
+- There is no new client in this version.
+
 ## 1.1.613 (2026-12-28)
 
 - The background stays behind the update screen from the download until the console opens again. Before, it went away while an update downloaded and installed, and came back after the reload.

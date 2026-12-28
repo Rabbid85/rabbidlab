@@ -650,11 +650,11 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
             people.AddRange(local.Where(u => !f.People.Any(p => p.Source == SignIn.Local && Same(p.Username, u))).Select(u => (new Who(SignIn.Local, u, null, []), u)));
             return new
             {
-                roles = f.Roles.Select(r => new { id = $"role:{r.Id}", name = r.Name, about = r.About }),
+                roles = f.Roles.Select(r => new { id = $"role:{r.Id}", name = r.Name }).ToList(),
                 people = people.Where(p => p.Who.Source != me.Source || !Same(p.Who.Username, me.Username)).Select(p => new
                 {
-                    id = $"person:{p.Who.Source}:{p.Who.Username}", name = p.Name.Length > 0 ? p.Name : p.Who.Username, role = Mine(f, p.Who)[0].Name,
-                }).OrderBy(p => p.name, StringComparer.OrdinalIgnoreCase),
+                    id = $"person:{p.Who.Source}:{p.Who.Username}", name = p.Name.Length > 0 ? p.Name : p.Who.Username, username = p.Who.Username, roles = Mine(f, p.Who).Select(r => $"role:{r.Id}").ToList(),
+                }).OrderBy(p => p.name, StringComparer.OrdinalIgnoreCase).ToList(),
             };
         }
     }

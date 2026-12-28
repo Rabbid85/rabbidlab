@@ -1,4 +1,4 @@
-// Pickers and small menus for every list. R.picker.open: items to tick with a find box. R.picker.menu: a plain menu. R.picker.range: a time span. R.picker.choose: a drop-down's list. R.picker.find: one of a list with a line under each name. One box, opened under the button that asked.
+// Pickers and small menus for every list. R.picker.open: items to tick with a find box. R.picker.menu: a plain menu. R.picker.range: a time span. R.picker.choose: a drop-down's list. R.picker.find: one of a list with a line under each name. R.picker.sides: groups at the left, what is in one at the right. One box, opened under the button that asked.
 (() => {
   const R = window.RabbidLab;
   const { esc, svg, saved: read, save: keep } = R;
@@ -204,13 +204,22 @@
     (box.querySelector('.xch[aria-selected="true"]:not(:disabled)') || lines()[0])?.focus();
   };
 
+  // The parts find and sides share: a line with a name, the find box, and the arrow keys. Enter in the find box takes the first line.
+  const named = (it) => `<button type="button" class="xfind-row" role="option" aria-selected="${!!it.on}" data-find="${esc(it.key)}"><span><b>${esc(it.name)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>${it.on ? svg('check') : ''}</button>`;
+  const finder = (hint, label = hint) => `<label class="xfind-box">${svg('search')}<input type="search" placeholder="${esc(hint)}" aria-label="${esc(label)}" autocomplete="off" spellcheck="false"></label>`;
+  const walk = (e, input, all, first) => {
+    if (e.key === 'Enter' && e.target === input) { e.preventDefault(); first?.click(); }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    all[(all.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : all.length - (document.activeElement === input ? 0 : 1))) % all.length]?.focus();
+  };
+
   // One to pick from a list with a name and a line under it; a find box once it is long. o: { key, top: [{ key, add: label }], items: [{ key, name, sub, on, of (its heading) }], what (what they are, for the find box), pick(key) }.
   const find = (anchor, o) => {
     if (!start(o.key)) return;
-    const line = (it) => (it.add ? `<button type="button" class="xfind-row xfind-add" data-find="${esc(it.key)}">${svg('plus')}<b>${esc(it.add)}</b></button>`
-      : `<button type="button" class="xfind-row" role="option" aria-selected="${!!it.on}" data-find="${esc(it.key)}"><span><b>${esc(it.name)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>${it.on ? svg('check') : ''}</button>`);
+    const line = (it) => (it.add ? `<button type="button" class="xfind-row xfind-add" data-find="${esc(it.key)}">${svg('plus')}<b>${esc(it.add)}</b></button>` : named(it));
     box.className = 'gear-menu xpick xpick-find-one';
-    box.innerHTML = `${o.top?.length ? `<div class="xfind-top">${o.top.map(line).join('')}</div>` : ''}${o.items.length > 8 ? `<label class="xfind-box">${svg('search')}<input type="search" placeholder="Search" aria-label="Search ${esc(o.what)}" autocomplete="off" spellcheck="false"></label>` : ''}<div class="xfind-rows" role="listbox"></div>`;
+    box.innerHTML = `${o.top?.length ? `<div class="xfind-top">${o.top.map(line).join('')}</div>` : ''}${o.items.length > 8 ? finder('Search', `Search ${o.what}`) : ''}<div class="xfind-rows" role="listbox"></div>`;
     const input = box.querySelector('input');
     const draw = () => {
       const q = (input?.value || '').trim().toLowerCase();
@@ -221,13 +230,7 @@
       key: o.key,
       input: draw,
       click: (e) => { const b = e.target.closest('[data-find]'); if (b) { box.hidePopover(); o.pick(b.dataset.find); } },
-      keydown: (e) => {
-        const all = [...box.querySelectorAll('.xfind-row')];
-        if (e.key === 'Enter' && e.target === input) { e.preventDefault(); box.querySelector('.xfind-rows .xfind-row')?.click(); }
-        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-        e.preventDefault();
-        all[(all.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : all.length - (document.activeElement === input ? 0 : 1))) % all.length]?.focus();
-      },
+      keydown: (e) => walk(e, input, [...box.querySelectorAll('.xfind-row')], box.querySelector('.xfind-rows .xfind-row')),
       shut: () => anchor.setAttribute('aria-expanded', 'false'),
     };
     draw();
@@ -237,5 +240,44 @@
     box.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   };
 
-  R.picker = { open, menu, range, choose, find, days, close: () => { if (box.matches(':popover-open')) box.hidePopover(); } };
+  // Groups at the left, each with how many are in it; the one chosen shows its items at the right, with the group itself first. The find box looks through every group.
+  // o: { key, hint (in the find box), groups: [{ key, name, on }], itself (the line under a group's own name), items: [{ key, name, sub, found (the line under it when searching), also (searched too), in: [group keys], on }], none (nothing in a group), pick(key) }.
+  const sides = (anchor, o) => {
+    if (!start(o.key)) return;
+    let at = o.groups.find((g) => g.on) || o.groups.find((g) => o.items.some((it) => it.on && it.in.includes(g.key))) || o.groups[0];
+    box.className = 'gear-menu xpick xpick-sides';
+    box.innerHTML = `${finder(o.hint)}<div class="xsides"><div class="xsides-groups">${o.groups.map((g, i) => `<button type="button" class="xfind-row" data-side="${i}"><b>${esc(g.name)}</b><small>${o.items.filter((it) => it.in.includes(g.key)).length.toLocaleString()}</small>${svg('right')}</button>`).join('')}</div><div class="xsides-items" role="listbox"></div></div>`;
+    const input = box.querySelector('input');
+    const draw = () => {
+      const q = input.value.trim().toLowerCase();
+      const got = o.items.filter((it) => (q ? `${it.name}\n${it.also || ''}`.toLowerCase().includes(q) : it.in.includes(at.key)));
+      box.querySelectorAll('[data-side]').forEach((b, i) => b.setAttribute('aria-pressed', !q && o.groups[i] === at));
+      box.querySelector('.xsides-items').innerHTML = `${q ? '' : `<div class="xfind-top">${named({ ...at, sub: o.itself })}</div>`}<div class="xfind-rows">${got.map((it) => named(q ? { ...it, sub: it.found } : it)).join('') || `<p class="xpick-none">${q ? 'No matches.' : esc(o.none)}</p>`}</div>`;
+    };
+    now = {
+      key: o.key,
+      input: draw,
+      click: (e) => {
+        const side = e.target.closest('[data-side]');
+        const b = e.target.closest('[data-find]');
+        if (side) {
+          at = o.groups[side.dataset.side];
+          input.value = '';
+          draw();
+        } else if (b) { box.hidePopover(); o.pick(b.dataset.find); }
+      },
+      keydown: (e) => walk(e, input, [...box.querySelectorAll('.xsides-items .xfind-row')], box.querySelector('.xsides-items .xfind-row')),
+      shut: () => anchor.setAttribute('aria-expanded', 'false'),
+    };
+    draw();
+    // As tall as the room under the button, or over it, allows.
+    const r = anchor.getBoundingClientRect();
+    box.querySelector('.xsides').style.setProperty('--room', `${Math.max(innerHeight - r.bottom, r.top) - 70}px`);
+    place(anchor, true);
+    anchor.setAttribute('aria-expanded', 'true');
+    input.focus();
+    box.querySelectorAll('[aria-pressed="true"], [aria-selected="true"]').forEach((b) => b.scrollIntoView({ block: 'nearest' }));
+  };
+
+  R.picker = { open, menu, range, choose, find, sides, days, close: () => { if (box.matches(':popover-open')) box.hidePopover(); } };
 })();

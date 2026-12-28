@@ -1,5 +1,10 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.614', [
+    'Preview as has the roles at the left and the people with that role at the right, so it works with 90 people or 900. The first line at the right is the role itself.',
+    'Type a name or a username in the box at the top to find a person in any role. Someone with more than one role is under each of them.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.613', [
     'The background stays behind the update screen from the download until the console opens again. Before, it went away while an update downloaded and installed, and came back after the reload.',
     'There is no new client in this version.',
@@ -2077,6 +2082,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.614': ['2026-12-28', 'update', 'Preview as: the role, then the person', 'preview-roles.jpg'],
   '1.1.613': ['2026-12-28', 'fix', 'The background stays during an update', 'update-background.jpg'],
   '1.1.612': ['2026-12-28', 'feature', 'Named dashboards, and a real preview', 'overview-dashboards.jpg'],
   '1.1.611': ['2026-12-28', 'fix', 'One Actions button on Overview', 'overview-actions.jpg'],

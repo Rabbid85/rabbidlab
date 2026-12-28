@@ -11,8 +11,10 @@
       return;
     }
     const on = (x) => x.id === R.previewing;
-    R.picker.find(anchor, { key: 'preview', what: 'roles or people',
-      items: [...got.roles.map((r) => ({ key: r.id, name: r.name, sub: r.about, of: 'Roles', on: on(r) })), ...got.people.map((p) => ({ key: p.id, name: p.name, sub: p.role, of: 'People', on: on(p) }))],
+    const called = Object.fromEntries(got.roles.map((r) => [r.id, r.name]));
+    R.picker.sides(anchor, { key: 'preview', hint: 'Find a person', itself: 'The role itself', none: 'Nobody else with this role has signed in yet.',
+      groups: got.roles.map((r) => ({ key: r.id, name: r.name, on: on(r) })),
+      items: got.people.map((p) => ({ key: p.id, name: p.name, sub: p.username === p.name ? '' : p.username, found: p.roles.map((r) => called[r]).join(', '), also: p.username, in: p.roles, on: on(p) })),
       pick: (id) => { if (id !== R.previewing) R.previewAs(id, hash); } });
   };
   R.preview = { choose };
