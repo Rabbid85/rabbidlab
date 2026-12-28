@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.600 (2026-12-28)
+
+- The Honeypot page is easier to follow. Each part says what it is for at the left, with its boxes at the right: the trap channel, who is never banned, the message and the channel name.
+- Who is never banned has a part of its own, and the next message and channel name are shown under when they change.
+- There is no new client in this version.
+
 ## 1.1.599 (2026-12-27)
 
 - On the Rules and Posts pages of a bot, you write at the left and see the post at the right, half each.

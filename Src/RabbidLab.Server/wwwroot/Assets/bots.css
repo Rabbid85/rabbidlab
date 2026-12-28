@@ -107,11 +107,12 @@ button:is(.bt-acts *, .bt-foot *) { display: inline-flex; align-items: center; g
 .bt-x:hover { color: var(--title); }
 .bt-x svg { width: 14px; height: 14px; }
 
-/* The honeypot: three parts in one card, on the same three columns */
+/* The honeypot: a card of parts, each with what it is for at the left and its boxes at the right */
 .bt-trap.jb-edit { max-width: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-.bt-trap section { padding: 16px 18px 18px; }
+.bt-trap section { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); align-items: center; gap: 14px 36px; padding: 20px; }
 .bt-trap section + section { border-top: 1px solid var(--line); }
-.bt-trap h4 { margin: 0 0 12px; color: var(--title); font-size: 14.5px; font-weight: 600; }
+.bt-trap h4 { margin: 0 0 4px; color: var(--title); font-size: 14.5px; font-weight: 600; line-height: 20px; }
+.bt-trap section > div > p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 18px; }
 .bt-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 14px 18px; }
 .bt-cells .bt-f { justify-items: stretch; min-width: 0; }
 .bt-cells .bt-f > div { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; }
@@ -123,8 +124,7 @@ button:is(.bt-acts *, .bt-foot *) { display: inline-flex; align-items: center; g
 .bt-cells .bt-two { grid-column: span 2; }
 .bt-cells .bt-wide { grid-column: 1 / -1; }
 .bt-words { flex: 1; min-width: 0; }
-.bt-next { flex: 1; min-width: 0; color: var(--title); font-size: 13.5px; font-weight: 500; white-space: nowrap; }
-.bt-spared > div { flex-wrap: wrap; }
+.bt-spared { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 32px; }
 .bt-spared .fadd { flex: 0 0 300px; }
 .bt-spared .np-chip { padding-left: 8px; }
 .bt-spared .np-chip > svg { width: 13px; height: 13px; color: var(--muted); }
@@ -132,4 +132,4 @@ button:is(.bt-acts *, .bt-foot *) { display: inline-flex; align-items: center; g
 .bt-hash:focus-within { border-color: var(--accent); }
 .bt-hash i { color: var(--muted); font-style: normal; }
 .bt-hash input:not([type="checkbox"]) { flex: 1; min-width: 0; height: 30px; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; }
-@media (max-width: 1300px) { .bt-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1300px) { .bt-trap section { grid-template-columns: minmax(0, 1fr); } .bt-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

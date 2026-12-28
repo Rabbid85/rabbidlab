@@ -1,5 +1,10 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.600', [
+    'The Honeypot page is easier to follow. Each part says what it is for at the left, with its boxes at the right: the trap channel, who is never banned, the message and the channel name.',
+    'Who is never banned has a part of its own, and the next message and channel name are shown under when they change.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.599', [
     'On the Rules and Posts pages of a bot, you write at the left and see the post at the right, half each.',
     'The box for a Discord bot formats as you type. A star and a space starts a list, and **words** turn bold. Every format also has a button above the box, and Discord text you paste comes in formatted. The message you write for the honeypot works the same way.',
@@ -1987,6 +1992,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.600': ['2026-12-28', 'feature', 'An easier Honeypot page', 'honeypot-page.jpg'],
   '1.1.599': ['2026-12-27', 'feature', 'A Discord editor for rules and posts', 'discord-editor.jpg'],
   '1.1.598': ['2026-12-27', 'feature', 'Scan the network without a job', 'scan-now.jpg'],
   '1.1.597': ['2026-12-27', 'feature', 'A new Overview', 'overview.jpg'],

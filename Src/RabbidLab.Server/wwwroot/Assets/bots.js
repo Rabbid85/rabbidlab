@@ -234,13 +234,16 @@
   const shown = (k) => unsaved[k] ?? saved(k);
   const canSave = (k) => (k === 'words' ? ('title' in unsaved || 'text' in unsaved) && shown('title').trim() && shown('text').trim() : 'name' in unsaved && shown('name'));
   const saveButton = (k) => (may() ? `<button type="button" class="small primary" data-bt-save-trap="${k}"${canSave(k) ? '' : ' disabled'}>Save</button>` : '');
-  const trapPart = (k, name, who, label, mine) => {
+  const trapPart = (name, why, inner) => `<section><div><h4>${name}</h4><p>${why}</p></div><div class="bt-cells">${inner}</div></section>`;
+  // Who writes it, and then either when the bot does or the boxes for your own.
+  const turnPart = (k, name, why, who, label, mine) => {
     const t = bot.trap[k];
-    return `<section><h4>${name}</h4><div class="bt-cells">${cell(who, select(`data-bt-who="${k}"`, t.own ? 'you' : 'bot', [['bot', 'The bot'], ['you', 'You']], label))}`
-      + `${t.own ? mine() : cell('Changes', select(`data-bt-when="${k}"`, whenOf(t), WHEN, 'How often') + select(`data-bt-at="${k}"`, t.at, R.halves, 'Time')) + cell('Next change', `<b class="bt-next">${nextOf(k)}</b>${may() ? button(`data-bt-change-trap="${k}"`, 'refresh', 'Change now') : ''}`)}</div></section>`;
+    return trapPart(name, why, cell(who, select(`data-bt-who="${k}"`, t.own ? 'you' : 'bot', [['bot', 'The bot'], ['you', 'You']], label))
+      + (t.own ? mine() : `<div class="bt-f bt-two"><span>${k === 'words' ? 'New message' : 'New name'}</span><div>${select(`data-bt-when="${k}"`, whenOf(t), WHEN, 'How often')}${select(`data-bt-at="${k}"`, t.at, R.halves, 'Time')}`
+        + `${may() ? button(`data-bt-change-trap="${k}"`, 'refresh', 'Change now') : ''}</div><small>Next one: ${nextOf(k)}</small></div>`));
   };
-  const sparedPart = () => cell('Never banned or kicked', `${may() ? R.findadd.box('data-bt-spare', 'Add a member or a role') : ''}${bot.trap.spared.map((s) => `<span class="np-chip addr">${svg(s.role ? 'users' : 'user')}${esc(s.name)}${may() ? `<button type="button" class="np-x" data-bt-unspare="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">${svg('x')}</button>` : ''}</span>`).join('')}`, 'bt-wide bt-spared')
-    .replace(/<\/div>$/, '<small>Staff who can ban, manage messages or manage the server are always left alone.</small></div>');
+  const spared = () => `<div class="bt-wide bt-spared">${may() ? R.findadd.box('data-bt-spare', 'Add a member or a role') : ''}${bot.trap.spared.map((s) => `<span class="np-chip addr">${svg(s.role ? 'users' : 'user')}${esc(s.name)}`
+    + `${may() ? `<button type="button" class="np-x" data-bt-unspare="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">${svg('x')}</button>` : ''}</span>`).join('')}</div>`;
 
   const BODY = {
     notify: () => `<section class="ds-sec">${tellList(bot.tell, bot.channels)}</section>`
@@ -248,11 +251,12 @@
     rules: rulesForm,
     honeypot: () => {
       const t = bot.trap;
-      return `<div class="bt-trap jb-edit"><section><div class="bt-cells">${cell('Channel', channelPick('data-bt-trap="channel" aria-label="Channel"', t.channel, '', bot.channels, '<option value="new">New channel</option>'))}`
-        + `${cell('Whoever posts there', select('data-bt-trap="act"', t.act, [['ban', 'Is banned'], ['kick', 'Is kicked']], 'Whoever posts there'))}${cell('Delete their messages', select('data-bt-trap="hours"', t.hours, [[1, 'Last hour'], [24, 'Last 24 hours'], [168, 'Last 7 days']], 'Delete their messages'))}${sparedPart()}</div></section>`
-        + (!t.channel ? '' : trapPart('words', 'Message', 'Written by', 'Who writes the message', () => cell('Title', `<input maxlength="200" data-bt-typed="title" value="${esc(shown('title'))}" autocomplete="off" aria-label="Title"${lock()}>`, 'bt-two')
+      return `<div class="bt-trap jb-edit">${trapPart('Trap channel', 'Spam bots post in every channel they can see. Nobody else posts in this one, so whoever does is removed.', cell('Channel', channelPick('data-bt-trap="channel" aria-label="Channel"', t.channel, '', bot.channels, '<option value="new">New channel</option>'))
+          + cell('Whoever posts there', select('data-bt-trap="act"', t.act, [['ban', 'Is banned'], ['kick', 'Is kicked']], 'Whoever posts there')) + cell('Delete their messages', select('data-bt-trap="hours"', t.hours, [[1, 'Last hour'], [24, 'Last 24 hours'], [168, 'Last 7 days']], 'Delete their messages')))}`
+        + trapPart(`Never ${t.act === 'ban' ? 'banned' : 'kicked'}`, `Staff who can ban, manage messages or manage the server are always left alone.${may() ? ' Add anyone else here.' : ''}`, spared())
+        + (!t.channel ? '' : turnPart('words', 'Message', 'It is in the channel and tells real people not to post there.', 'Written by', 'Who writes the message', () => cell('Title', `<input maxlength="200" data-bt-typed="title" value="${esc(shown('title'))}" autocomplete="off" aria-label="Title"${lock()}>`, 'bt-two')
           + cell('Text', `<div class="bt-words" data-bt-typed="text">${R.chattext.box(shown('text'), 'Text', !may(), saveButton('words'))}</div>`, 'bt-wide'))
-          + trapPart('name', 'Channel name', 'Chosen by', 'Who chooses the channel name', () => cell('Name', `<label class="bt-hash"><i>#</i><input maxlength="100" data-bt-typed="name" value="${esc(shown('name'))}" autocomplete="off" spellcheck="false" aria-label="Channel name"${lock()}></label>${saveButton('name')}`, 'bt-two')))
+          + turnPart('name', 'Channel name', 'A new name now and then makes the channel harder for spam bots to skip.', 'Chosen by', 'Who chooses the channel name', () => cell('Name', `<label class="bt-hash"><i>#</i><input maxlength="100" data-bt-typed="name" value="${esc(shown('name'))}" autocomplete="off" spellcheck="false" aria-label="Channel name"${lock()}></label>${saveButton('name')}`, 'bt-two')))
         + '</div>';
     },
     settings: () => `<section class="ds-sec">${bot.platform === 'teams' ? '' : row('Bot token', bot.problem ? esc(bot.problem) : 'Saved encrypted on this server. It is never shown again.', may() ? button('data-bt-token', '', 'Replace…') : '')}${row(bot.platform === 'teams' ? 'Posts in' : 'Connected to', PLATFORM[bot.platform][3], `<b>${esc(bot.serverName)}</b>`)}`
