@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.603 (2026-12-28)
+
+- Windows, menus, the side panel and pop-up messages have a new color: the same dark gray as the lists on your pages, instead of dark blue with a purple edge.
+- In a list inside a window, a ticked row shows only its tick and is no longer filled in.
+- On Overview, a count of 100 or more no longer runs into the name beside it.
+- There is no new client in this version.
+
 ## 1.1.602 (2026-12-28)
 
 - On Overview, See alerts, See checks and See devices open at the side instead of taking you to another page. Alerts and new devices are listed by day, newest first, and a click opens one where it is, with the buttons that deal with it.

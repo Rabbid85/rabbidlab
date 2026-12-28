@@ -4,15 +4,14 @@
   --text: #E6E8F2; --title: #F2F3FA; --muted: #8A8FA8;
   --accent: #E8542F; --accent-line: #FF6A45; --accent-hover: #FF7452; --accent-soft: #FF8A3D;
   --ok: #5FD4A0; --red: #FF6B7D; --amber: #F2BE6B;
-  /* Windows, menus, the side panel and toasts: one solid navy with an edge in the accent. --field: the boxes you type in. */
-  --win: #0E1020; --win-edge: color-mix(in srgb, var(--accent-soft) 24%, var(--win)); --win-on: #1B1E33; --win-field: #090A14; --field: #0C0E17;
+  /* Windows, menus, the side panel and toasts have the colours of a list on a page. --field: the boxes you type in. */
+  --win: var(--panel); --win-edge: var(--line-strong); --win-on: #1A1D2B; --field: #0C0E17;
   --ember: linear-gradient(90deg, #FF8A3D, #E8542F); /* primary buttons, progress bars */
   /* Banner squares and second glow, derived from the accent. With Ember they are the original orange, amber, purple and green. */
   --tile-a: var(--accent); --tile-b: var(--accent-soft); --tile-c: hsl(from var(--accent-soft) calc(h + 15) s l);
   --tile-d: hsl(from var(--accent) calc(h + 270) s l); --tile-e: hsl(from var(--accent) calc(h + 140) calc(s * .7) l);
 }
 * { box-sizing: border-box; }
-:is(.dialog, .drawer, .dgate-card, .search-win, .signin-card, .rn, .gear-menu) { --field: var(--win-field); }
 html, body { margin: 0; min-height: 100%; }
 /* The window never scrolls: the top bar and rail stay put and only .main scrolls, so nothing changes width when a scroll bar appears and short pages have no empty strip on the right. */
 body { background: var(--night); color: var(--text); font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; position: relative; }

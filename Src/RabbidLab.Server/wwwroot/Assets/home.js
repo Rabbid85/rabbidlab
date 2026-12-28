@@ -182,6 +182,7 @@
     // Whoever is on a line with the keyboard stays on it.
     const at = [...el.querySelectorAll('button')].indexOf(document.activeElement);
     el.innerHTML = html;
+    el.classList.toggle('big', [...el.querySelectorAll('.hm-line > b')].some((b) => b.textContent.length > 2));
     if (at >= 0) el.querySelectorAll('button')[at]?.focus();
   };
 

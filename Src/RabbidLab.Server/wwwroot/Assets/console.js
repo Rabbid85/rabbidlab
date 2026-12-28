@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.603', [
+    'Windows, menus, the side panel and pop-up messages have a new color: the same dark gray as the lists on your pages, instead of dark blue with a purple edge.',
+    'In a list inside a window, a ticked row shows only its tick and is no longer filled in.',
+    'On Overview, a count of 100 or more no longer runs into the name beside it.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.602', [
     'On Overview, See alerts, See checks and See devices open at the side instead of taking you to another page. Alerts and new devices are listed by day, newest first, and a click opens one where it is, with the buttons that deal with it.',
     'The same alert on several computers is one line, so you can install updates on all of them or acknowledge them together.',
@@ -2002,6 +2008,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.603': ['2026-12-28', 'update', 'Windows in the gray of your lists', 'window-color.jpg'],
   '1.1.602': ['2026-12-28', 'feature', 'Alerts by day, beside Overview', 'overview-byday.jpg'],
   '1.1.601': ['2026-12-28', 'feature', 'Overview shows what needs you', 'overview-needs.jpg'],
   '1.1.600': ['2026-12-28', 'feature', 'An easier Honeypot page', 'honeypot-page.jpg'],

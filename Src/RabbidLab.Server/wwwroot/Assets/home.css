@@ -55,6 +55,7 @@
 .hm-row:has(.hm-line:hover) { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .hm-row.on { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .hm .hm-line { display: grid; grid-template-columns: 18px 22px 270px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 56px; padding: 8px 0 8px 12px; border: 0; border-radius: 0; background: none; color: var(--text); text-align: left; }
+.hm .big .hm-line { column-gap: 10px; grid-template-columns: 18px 34px 262px minmax(0, 1fr); }
 .hm-row i { display: grid; place-items: center; }
 .hm-row i svg { width: 18px; height: 18px; }
 .hm-row i.bad { color: var(--red); }
@@ -125,6 +126,7 @@
 }
 @container hm (max-width: 760px) {
   .hm .hm-line { grid-template-columns: 18px 22px minmax(0, 1fr); }
+  .hm .big .hm-line { grid-template-columns: 18px 34px minmax(0, 1fr); }
   .hm-line em { grid-column: 3; margin-top: -8px; }
   .hm-area { grid-template-columns: minmax(0, 1fr); }
   .hm-area h3 { padding-top: 12px; }
