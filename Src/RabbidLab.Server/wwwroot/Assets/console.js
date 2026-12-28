@@ -1,5 +1,12 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.604', [
+    'Restart, Install updates and Turn on BitLocker open a bigger window with every computer in a list, from Overview and from Devices. Filter, sort and group the list, and clear the tick of any computer you want to leave out.',
+    'The window says how many people are signed in, how many updates will be installed and how many computers are offline. For one computer it is a small window without the list.',
+    'Restart starts on Now when nobody is signed in and every computer is online. Otherwise it starts on 5 minutes, so people get a warning.',
+    'The Rows per page box under a list has the same border as the other boxes.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.603', [
     'Windows, menus, the side panel and pop-up messages have a new color: the same dark gray as the lists on your pages, instead of dark blue with a purple edge.',
     'In a list inside a window, a ticked row shows only its tick and is no longer filled in.',
@@ -2008,6 +2015,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.604': ['2026-12-28', 'update', 'See every computer before you restart', 'fix-window.jpg'],
   '1.1.603': ['2026-12-28', 'update', 'Windows in the gray of your lists', 'window-color.jpg'],
   '1.1.602': ['2026-12-28', 'feature', 'Alerts by day, beside Overview', 'overview-byday.jpg'],
   '1.1.601': ['2026-12-28', 'feature', 'Overview shows what needs you', 'overview-needs.jpg'],
@@ -6582,7 +6590,7 @@ const RELEASE_INFO = {
     : `<button type="button" class="primary dw-edit" ${attrs}>${svg('edit')}<span>Edit</span></button>`);
 
   // What the other scripts use. Hints are tips.js and data grids are grid.js.
-  window.RabbidLab = { app: () => product, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, ymd, fld, send, get, keep, forget, has, paint, where, viewAs, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
+  window.RabbidLab = { app: () => product, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, howLong, ymd, fld, send, get, keep, forget, has, paint, where, viewAs, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
     palette: window.RabbidLabColours.roles, me: () => meInfo,
     // For what needs you (needs.js): the version this person may install now, or null, and installing it.
     updateReady: () => (last?.status === 'available' && mayInstall(last) ? last.available : null), installUpdate: () => post('/api/update/install'),

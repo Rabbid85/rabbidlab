@@ -527,9 +527,7 @@
   // Text per kind in the run dialog: title, button, description, the toast once sent, and whether it is for now only (an offline computer gets it within 15 minutes, not a day).
   const KINDS = {
     script: { title: () => 'Run script', go: 'Run', sent: 'Script sent.', note: 'Runs as SYSTEM. The script, its output and who ran it are recorded in the Queue.' },
-    updates: { title: () => 'Install Windows updates', go: 'Install', sent: 'Update installation started.', note: 'All missing updates are downloaded and installed. Computers are not restarted. Computers that need a restart are listed under Needs restart.' },
     check: { title: () => 'Check for updates', go: 'Check', sent: 'Update check started.', note: 'Each computer scans Windows Update for missing updates. Results appear under Windows updates within a few minutes.' },
-    restart: { title: (n) => `Restart ${many(n)}?`, go: 'Restart', sent: 'Restart requested.', timer: 'restart' },
     shutdown: { title: (n) => `Shut down ${many(n)}?`, go: 'Shut down', sent: 'Shutdown requested.', now: true, timer: 'shutdown' },
     lock: { title: (n) => `Lock ${many(n)}?`, go: 'Lock', sent: 'Lock requested.', now: true, note: 'Signed-in users are returned to the sign-in screen. Their apps keep running, and they need their password to unlock.' },
     signout: { title: (n) => `Sign out all users on ${many(n)}?`, go: 'Sign out', sent: 'Sign-out requested.', now: true, note: 'All users are signed out immediately. Unsaved work is lost.' },
@@ -538,19 +536,22 @@
     gpupdate: { title: (n) => `Run gpupdate on ${many(n)}?`, go: 'Run gpupdate', sent: 'gpupdate requested.', now: true, note: 'Computer policy is reapplied now, and user policy for signed-in users. The Group Policy tabs refresh their results a minute or two later.' },
   };
   const kindOf = (kind) => KINDS[kind] || KINDS.script;
+  // What the note adds for computers that get the job later: offline ones, and ones with a client that must update first.
+  const later = (on, within) => {
+    const all = on.length;
+    const off = on.filter((c) => D.stateOf(c) === 'offline').length;
+    const old = on.filter(older).length;
+    return (!off ? '' : off < all ? ` ${off} ${off === 1 ? 'is offline and receives' : 'are offline and receive'} the job when back online, ${within}.`
+      : all === 1 ? ` The computer is offline. The job runs when it is back online, ${within}.` : ` The computers are offline. The job runs when they are back online, ${within}.`)
+      + (!old ? '' : old === all && all === 1 ? ` The client is older than ${NEEDS}. The job runs after the client updates.`
+        : ` ${old} ${old === 1 ? 'has' : 'have'} a client older than ${NEEDS} and ${old === 1 ? 'receives' : 'receive'} the job after updating.`);
+  };
   const runNote = () => {
-    const off = run.on.filter((c) => D.stateOf(c) === 'offline').length;
-    const old = run.on.filter(older).length;
     const { note, timer, now } = kindOf(run.kind);
     const atOnce = timer && $('run-timer').value === '0';
     const base = !timer ? note : atOnce ? 'Signed-in users get no warning. Open apps are closed and unsaved work is lost.'
       : `Signed-in users are warned ${$('run-timer').selectedOptions[0].textContent} before the ${timer}. Work they have not saved by then is lost.`;
-    const within = now || atOnce ? 'within 15 minutes' : 'within a day';
-    const all = run.on.length;
-    return base + (!off ? '' : off < all ? ` ${off} ${off === 1 ? 'is offline and receives' : 'are offline and receive'} the job when back online, ${within}.`
-      : all === 1 ? ` The computer is offline. The job runs when it is back online, ${within}.` : ` The computers are offline. The job runs when they are back online, ${within}.`)
-      + (!old ? '' : old === all && all === 1 ? ` The client is older than ${NEEDS}. The job runs after the client updates.`
-        : ` ${old} ${old === 1 ? 'has' : 'have'} a client older than ${NEEDS} and ${old === 1 ? 'receives' : 'receive'} the job after updating.`);
+    return base + later(run.on, now || atOnce ? 'within 15 minutes' : 'within a day');
   };
   // Someone who makes jobs gets the Run scripts page, with computers and a schedule; anyone else the window, for every approved computer.
   const runScripts = (ids) => {
@@ -605,6 +606,10 @@
     const list = on.filter((c) => c.approved);
     if (!list.length) {
       toast('No computers selected.', 'Select approved computers.', { tone: 'warn' });
+      return;
+    }
+    if (R.fix.does(kind)) {
+      R.fix.open(kind, list);
       return;
     }
     if (kind === 'script') {
@@ -1197,6 +1202,7 @@
   D.openJob = (id) => openJob(id);
   D.jobIcon = (kind) => JOB_ICON[kind];
   D.run = (kind, on, script) => openRun(kind, on, script);
+  D.later = later;
   D.wake = wake;
   D.approve = approve;
 })();

@@ -13,7 +13,7 @@
 .gpager[hidden], .table[hidden] + .gpager { display: none; }
 .gpager .grow { flex: 1; }
 .gp-per { display: inline-flex; align-items: center; gap: 8px; }
-.gp-per select { width: auto; height: 30px; padding-block: 0; font-size: 12.5px; }
+.gp-per select { width: auto; height: 30px; padding-block: 0; border: 1px solid var(--line-strong); border-radius: 7px; background-color: var(--field); color: var(--text); font-size: 12.5px; }
 .gp-pages { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .gp-pages button { min-width: 30px; height: 30px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: none; color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .gp-pages button:hover:not(:disabled, [aria-current]) { background: color-mix(in srgb, var(--text) 8%, transparent); }

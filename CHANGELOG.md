@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.604 (2026-12-28)
+
+- Restart, Install updates and Turn on BitLocker open a bigger window with every computer in a list, from Overview and from Devices. Filter, sort and group the list, and clear the tick of any computer you want to leave out.
+- The window says how many people are signed in, how many updates will be installed and how many computers are offline. For one computer it is a small window without the list.
+- Restart starts on Now when nobody is signed in and every computer is online. Otherwise it starts on 5 minutes, so people get a warning.
+- The Rows per page box under a list has the same border as the other boxes.
+- There is no new client in this version.
+
 ## 1.1.603 (2026-12-28)
 
 - Windows, menus, the side panel and pop-up messages have a new color: the same dark gray as the lists on your pages, instead of dark blue with a purple edge.

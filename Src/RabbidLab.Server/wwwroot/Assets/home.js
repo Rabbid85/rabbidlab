@@ -1,7 +1,7 @@
 // Overview: how the computers stand in one bar, what in the lab is waiting for someone with a button for each, the computers themselves, the jobs running now (Queue.cs) and what was done last. The bar's colours and the problems filter the list.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, get, send, live, since, many, panel, sure, toast, oops } = R;
+  const { $, esc, svg, has, get, live, since, many, panel, sure } = R;
   const D = R.devices;
   const box = $('hm');
   const onPage = () => R.where()[0] === 'overview';
@@ -26,7 +26,7 @@
     restart: { tone: 'warn', icon: 'restart', name: 'Restart needed', about: 'An installation finishes after a restart', none: 'computers that need a restart', has: restart,
       fix: { label: 'Restart…', perm: 'seats.actions', run: (on) => D.run('restart', on), kind: 'restart' } },
     bitlocker: { tone: 'warn', icon: 'lock', name: 'BitLocker off', about: 'The Windows drive is not encrypted', none: 'computers with BitLocker off', has: (c) => !c.winServer && c.inventory?.bitLocker === false,
-      fix: { label: 'Turn on BitLocker…', perm: 'seats.actions', also: 'jobs.manage', run: (on) => encrypt(on), kind: 'bitlocker' } },
+      fix: { label: 'Turn on BitLocker…', perm: 'seats.actions', also: 'jobs.manage', run: (on) => D.run('bitlocker', on), kind: 'bitlocker' } },
     waiting: { tone: 'warn', icon: 'user-check', name: 'Waiting for approval', about: 'The client is installed but not approved yet', none: 'computers waiting for approval', has: (c) => D.stateOf(c) === 'waiting',
       fix: { label: 'Approve…', perm: 'seats.approve', run: (on) => approve(on) } },
   };
@@ -46,18 +46,6 @@
   const names = (xs) => (xs.length > 4 ? `${xs.slice(0, 3).join(', ')} and ${xs.length - 3} more` : list(xs));
   const called = (on) => (on.length === 1 ? on[0].computer : `${on.length} computers`);
   const approve = (on) => sure(`Approve ${called(on)}?`, `${on.length === 1 ? '' : `${names(on.map((c) => c.computer))}. `}Approve only computers you recognize. Rabbid Lab can run jobs on ${on.length === 1 ? 'it' : 'them'} from then on.`, 'Approve', () => D.approve(on), { safe: true });
-  // A job of its own, run once: its name has the time, as two jobs can't have the same one.
-  const encrypt = (on) => sure(`Turn on BitLocker on ${called(on)}?`, `${on.length === 1 ? '' : `${names(on.map((c) => c.computer))}. `}The Windows drive is encrypted with the computer's TPM. The recovery key is saved in Active Directory.`, 'Turn on BitLocker', async () => {
-    const time = new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    try {
-      const r = await D.confirmed(() => send('/api/jobs', { name: `Turn on BitLocker on ${called(on)}, ${time}`, on: true, steps: [{ kind: 'bitlocker' }], clients: on.map((c) => c.id), when: 'now', offline: 'wait', fails: 'stop', alert: true }));
-      if (r.problem) toast('BitLocker was not turned on.', r.problem, { tone: 'warn' });
-      else toast(`Turning on BitLocker on ${called(on)}.`);
-      again();
-    } catch (e) {
-      oops(e);
-    }
-  }, { safe: true, type: on.length > R.BRAKE ? String(on.length) : '' });
   // The computers a problem's button is for: those this person's roles reach.
   const mine = (k, on) => { const { fix } = ISSUES[k]; return !fix || (fix.also && !has(fix.also)) ? [] : on.filter((c) => !c.server && (k === 'waiting' ? has(fix.perm) : D.reaches(fix.perm, c))); };
 
@@ -238,7 +226,7 @@
   const gotJobs = (got) => { jobs = got; drawJobs(); drawComputers(); };
   const again = () => readJobs().then(gotJobs, () => {});
   // What was just sent shows on its button right away.
-  $('run-dialog').addEventListener('close', () => { if (onPage() && seesJobs()) again(); });
+  for (const id of ['run-dialog', 'fix-dialog']) $(id).addEventListener('close', () => { if (onPage() && seesJobs()) again(); });
   const gotNews = (got) => { news = got; drawNews(); };
   live({ page: () => onPage() && seesJobs(), every: () => (jobs.running.length ? 4000 : 15000), read: readJobs, now: () => jobs, draw: gotJobs });
   live({ page: () => onPage() && has('activity.view'), every: 30000, read: readNews, now: () => news, draw: gotNews });

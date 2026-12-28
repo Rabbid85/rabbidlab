@@ -51,6 +51,7 @@
 <link rel="stylesheet" href="Assets/search.css">
 <link rel="stylesheet" href="Assets/overview.css">
 <link rel="stylesheet" href="Assets/home.css">
+<link rel="stylesheet" href="Assets/fix.css">
 <link rel="stylesheet" href="Assets/byday.css">
 <link rel="stylesheet" href="Assets/news.css">
 <link rel="stylesheet" href="Assets/help.css">
@@ -149,6 +150,7 @@
 <script src="Assets/deploy.js" defer></script>
 <script src="Assets/dock.js" defer></script>
 <script src="Assets/byday.js" defer></script>
+<script src="Assets/fix.js" defer></script>
 <script src="Assets/home.js" defer></script>
 <script src="Assets/ovinfo.js" defer></script>
 </head>
@@ -2645,7 +2647,18 @@
   <div class="dialog-foot"><span class="bar-note" id="wqc-count"></span><button type="button" id="wqc-cancel">Close</button></div>
 </dialog>
 
-<!-- Running a script, a restart or Windows updates on computers. -->
+<!-- Restart, Install updates and Turn on BitLocker (fix.js): the computers in a list, or only the question for one. -->
+<dialog class="dialog fx-win" id="fix-dialog" aria-labelledby="fix-title" tabindex="-1">
+  <h2 id="fix-title"></h2>
+  <p class="fx-says" id="fix-says"></p>
+  <div id="fix-fbar"></div>
+  <div class="gcard" id="fix-list"><div class="gbar"><div id="fix-tools"></div><span id="fix-rows"></span></div><div class="table adt drows" id="fix-table"></div></div>
+  <p class="hint problem" id="fix-problem" role="alert" hidden></p>
+  <div class="fx-foot"><select id="fix-when" aria-label="When"></select><label id="fix-type"><span id="fix-ask"></span><input id="fix-typed" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="The number of computers"></label>
+    <span class="grow"></span><button type="button" id="fix-cancel">Cancel</button><button type="button" class="primary" id="fix-go"></button></div>
+</dialog>
+
+<!-- Running a script, a message or a shutdown on computers. -->
 <dialog class="dialog wide" id="run-dialog" aria-labelledby="run-title">
   <h2 id="run-title">Run a script</h2>
   <p class="dialog-lead" id="run-lead"></p>
