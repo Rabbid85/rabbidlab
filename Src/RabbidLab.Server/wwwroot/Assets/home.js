@@ -129,29 +129,30 @@
 
   // --- What needs you: a line for each thing that is wrong or waiting, by the part of the lab it is in ---
   const AREAS = {
-    alerts: { name: 'Alerts', icon: 'bell', tone: 'bad', title: 'Not acknowledged', about: 'Nobody has said they are on these yet', see: 'See alerts', can: () => R.alerts.can(), read: () => R.alerts.waiting()?.map((f) => f.title), open: () => R.alerts.seeFired() },
-    domain: { name: 'Domain health', icon: 'shield', tone: 'bad', title: 'Checks failed', about: 'Settings that leave the domain open to attack', see: 'See checks', can: () => has('ad.view'), read: () => { const xs = R.failedChecks(); return xs && xs.map((s) => s.name); }, open: () => { location.hash = '#ad/domain'; } },
+    alerts: { name: 'Alerts', icon: 'bell', tone: 'bad', title: 'Not acknowledged', about: 'Nobody has said they are on these yet', see: 'See alerts', can: () => R.alerts.can(), read: () => R.alerts.waiting()?.map((f) => f.kind.name) },
+    domain: { name: 'Domain health', icon: 'shield', tone: 'bad', title: 'Checks failed', about: 'Settings that leave the domain open to attack', see: 'See checks', can: () => has('ad.view'), read: () => { const xs = R.failedChecks(); return xs && xs.map((s) => s.name); } },
     network: { name: 'Network', icon: 'radar', tone: 'warn', title: 'New devices', about: 'On your network for the first time', see: 'See devices', can: () => has('network.view'),
-      read: () => { const n = R.networkNow(); return n && (n.devices.length ? n.devices.filter((d) => d.isNew).map(R.networkName) : null); }, open: () => { location.hash = '#network'; } },
+      read: () => { const n = R.networkNow(); return n && (n.devices.length ? n.devices.filter((d) => d.isNew).map(R.networkParts.name) : null); } },
   };
   const seesAny = () => has('seats.view') || Object.values(AREAS).some((a) => a.can());
   let told = ''; // the lines as they were last drawn
   const line = (o) => `<div class="hm-row${o.on ? ' on' : ''}"><button type="button" class="hm-line" ${o.attr}><i class="${o.tone}">${svg(o.icon)}</i><b>${o.n}</b><span><b>${o.title}</b><small>${o.about}</small></span><em>${esc(o.who)}</em></button>${o.button}</div>`;
   const fine = (text) => `<p class="hm-fine"><i>${svg('check')}</i><span>${text}</span></p>`;
-  const button = (k, on) => {
+  // The button that fixes a problem on these computers; none when this person can't.
+  const fixButton = (k, on, main = '') => {
     const { fix } = ISSUES[k];
-    if (k === 'failed') return '<button type="button" class="small" data-hm-queue>See jobs</button>';
     const can = mine(k, on);
-    if (!can.length) return `<button type="button" class="small" data-hm-see="${k}">See computers</button>`;
+    if (!can.length) return '';
     // While its job runs, the button says how far it is.
     const busy = fix.kind ? jobs.work.filter((w) => w.kind === fix.kind && (!fix.pick || w.pick === fix.pick)) : [];
     const left = can.filter((c) => !busy.some((w) => w.left.includes(c.id)) && !(k === 'down' && D.hooks.waking(c)));
-    if (left.length) return `<button type="button" class="small" data-hm-fix="${k}">${fix.label}</button>`;
+    if (left.length) return `<button type="button" class="small${main}" data-hm-fix="${k}" data-on="${esc(left.map((c) => c.id).join())}">${fix.label}</button>`;
     const of = busy.filter((w) => can.some((c) => w.left.includes(c.id)));
     const [done, all] = ['done', 'of'].map((x) => of.reduce((n, w) => n + w[x], 0));
     const runs = k === 'down' || of.some((w) => w.running);
     return `<button type="button" class="small" disabled>${runs ? '<i class="hm-spin"></i>' : ''}${k === 'down' ? 'Waking' : runs || done ? `${done} of ${all} done` : 'Queued'}</button>`;
   };
+  const button = (k, on) => (k === 'failed' ? '<button type="button" class="small" data-hm-queue>See jobs</button>' : fixButton(k, on) || `<button type="button" class="small" data-hm-see="${k}">See computers</button>`);
   const having = (k) => pcs.filter((x) => x.wrong.includes(k)).map((x) => x.c);
   const wrongLines = () => {
     if (D.reading()) return '<p class="hm-fine"><i class="sk"></i><span class="sk"></span></p>';
@@ -167,9 +168,10 @@
     const a = AREAS[id];
     const xs = a.read();
     if (!xs) return '<p class="hm-fine"><i class="sk"></i><span class="sk"></span></p>';
-    return xs.length ? line({ ...a, n: xs.length, who: names([...new Set(xs)]), attr: `data-hm-area="${id}"`, button: `<button type="button" class="small" data-hm-area="${id}">${a.see}</button>` }) : fine('Nothing is waiting.');
+    return xs.length ? line({ ...a, n: xs.length, who: names([...new Set(xs)]), attr: `data-hm-area="${id}"`, on: panel.shows('byday', id), button: `<button type="button" class="small" data-hm-area="${id}">${a.see}</button>` }) : fine('Nothing is waiting.');
   };
   const drawNeeds = () => {
+    R.byday.draw();
     const el = part('needs');
     if (!el) return;
     const area = (name, html) => `<div class="hm-area"><h3>${name}</h3><div>${html}</div></div>`;
@@ -183,9 +185,8 @@
     if (at >= 0) el.querySelectorAll('button')[at]?.focus();
   };
 
-  const mark = () =>
- $('hm-table')?.querySelectorAll('[data-hm-pc]').forEach((el) => el.classList.toggle('dw-on', panel.shows('seats', el.dataset.hmPc)));
-  panel.el.addEventListener('close', mark);
+  const mark = () => $('hm-table')?.querySelectorAll('[data-hm-pc]').forEach((el) => el.classList.toggle('dw-on', panel.shows('seats', el.dataset.hmPc)));
+  panel.el.addEventListener('close', () => { mark(); if (onPage()) drawNeeds(); });
   const open = (id) => { D.open(id); mark(); };
 
   // --- Running now: the ring over every computer of the running jobs, and each job ---
@@ -254,14 +255,18 @@
   };
   document.addEventListener('rabbidlab:show', show);
 
+  const runFix = (b) => { const [k, ids] = [b.dataset.hmFix, b.dataset.on.split(',')]; ISSUES[k].fix.run(mine(k, having(k).filter((c) => ids.includes(c.id)))); };
+  // For what opens from the side (byday.js): the computer an alert's title names, and the button that fixes a problem on the ones that still have it.
+  R.overview = { draw: drawNeeds, computerOf: (f) => { const said = f.title.split(' '); return D.computers().find((c) => said.includes(c.computer)); }, fix: (k, on) => fixButton(k, having(k).filter((c) => on.includes(c)), ' primary') };
+  panel.el.addEventListener('click', (e) => { const b = panel.is('byday') && e.target.closest('[data-hm-fix]'); if (b) runFix(b); });
   box.addEventListener('click', (e) => {
     const on = (name) => e.target.closest(`[data-hm-${name}]`);
     const pick = on('pick')?.dataset.hmPick;
     if (pick) { picked = picked === pick ? '' : pick; drawComputers(); return; }
     if (on('see')) { picked = on('see').dataset.hmSee; drawComputers(); $('hm-fbar').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
-    if (on('fix')) { const k = on('fix').dataset.hmFix; ISSUES[k].fix.run(mine(k, having(k))); return; }
+    if (on('fix')) { runFix(on('fix')); return; }
     if (on('queue')) { location.hash = '#queue'; return; }
-    if (on('area')) { AREAS[on('area').dataset.hmArea].open(); return; }
+    if (on('area')) { R.byday.toggle(on('area').dataset.hmArea); return; }
     if (on('job')) { R.queue.open(on('job').dataset.hmJob); return; }
     if (on('pc')) open(on('pc').dataset.hmPc);
   });

@@ -206,7 +206,13 @@
     const n = (a) => (tab === 'rules' ? data.rules.filter((r) => r.on && areaOf(r) === a).length : data.events.filter((e) => e.area === a && !e.notYet).length);
     nav.innerHTML = sections().map(([s, as]) => `<p>${esc(s)}</p>${as.map((a) => `<button type="button" data-ea-area="${esc(a)}" aria-current="${a === area}">${svg(AREA_ICON[a] || 'bell')}<span>${esc(a)}</span><small>${n(a) || ''}</small></button>`).join('')}`).join('');
   };
+  // What the side panel shows of an alert, again: it can be open on Overview too.
+  const drawPanel = () => {
+    if (panel.is('earule')) { if (ruleOf(panel.key)) openRule(ruleOf(panel.key), true); else panel.close(); }
+    if (panel.is('eafired')) { if (firedOf(panel.key)) openFired(firedOf(panel.key), true); else panel.close(); }
+  };
   const draw = () => {
+    drawPanel();
     if (R.where()[0] !== 'alerts') return;
     const rules = data?.rules || [];
     $('ea-state').textContent = !data ? '' : fresh() ? `${count(fresh(), 'alert needs', 'alerts need')} a look.` : `${count(rules.filter((r) => r.on).length, 'alert is', 'alerts are')} on.`;
@@ -232,8 +238,6 @@
     bar.draw();
     $('ea-count').textContent = data && tab !== 'types' ? count(rows.length, tab === 'catalog' ? 'thing' : 'alert') : '';
     drawTicks();
-    if (panel.is('earule')) { if (ruleOf(panel.key)) openRule(ruleOf(panel.key), true); else panel.close(); }
-    if (panel.is('eafired')) { if (firedOf(panel.key)) openFired(firedOf(panel.key), true); else panel.close(); }
   };
   const drawTicks = () => {
     [...$('ea-list').querySelectorAll('[data-ea-tick]')].forEach((b) => { b.checked = picked.has(b.dataset.eaTick); b.closest('.tr')?.classList.toggle('picked', b.checked); });
@@ -779,6 +783,13 @@
   });
 
   // edit: an alert's Edit window from anywhere, such as Settings, Alert rules; a save there says rabbidlab:alerts.
-  // waiting: the alerts nobody has acknowledged, once they are read. seeFired: this page on what fired.
-  R.alerts = { waiting: () => data?.fired.filter((f) => f.state === 'new'), seeFired: () => { tab = 'fired'; picked.clear(); location.hash = '#alerts'; }, can: may, me: openMe, about, pane, edit: async (id) => { if (!data) await load(); if (ruleOf(id)) openBuild(ruleOf(id)); } };
+  // For Overview: the alerts nobody has acknowledged, once they are read, each with its kind: the rule's own name or a short one, its icon, and the problem on Overview that fixes it.
+  const SHORT = { 'dev.updates': ['Updates missing', 'download', 'updates'], 'dev.disk': ['Disks almost full', 'disk', 'disk'], 'dev.offline': ['Stopped checking in', 'power', 'down'], 'net.new': ['New devices', 'radar'] };
+  const kindOf = (f) => {
+    const [name, icon, fix = ''] = SHORT[f.event] || [ev(f.event)?.name || f.event, AREA_ICON[ev(f.event)?.area] || 'bell'];
+    const own = ruleOf(f.rule)?.name;
+    return { id: own ? f.rule : f.event, name: own || name, icon, fix };
+  };
+  const waiting = () => data?.fired.filter((f) => f.state === 'new').map((f) => ({ ...f, kind: kindOf(f) }));
+  R.alerts = { waiting, ack, openFired: (id) => openFired(firedOf(id)), seeFired: () => { tab = 'fired'; picked.clear(); location.hash = '#alerts'; }, can: may, me: openMe, about, pane, edit: async (id) => { if (!data) await load(); if (ruleOf(id)) openBuild(ruleOf(id)); } };
 })();

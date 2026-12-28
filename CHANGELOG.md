@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.602 (2026-12-28)
+
+- On Overview, See alerts, See checks and See devices open at the side instead of taking you to another page. Alerts and new devices are listed by day, newest first, and a click opens one where it is, with the buttons that deal with it.
+- The same alert on several computers is one line, so you can install updates on all of them or acknowledge them together.
+- There is no new client in this version.
+
 ## 1.1.601 (2026-12-28)
 
 - Overview has a new part, What needs you. It has a line for each thing that is wrong on your computers, with what it means, which computers have it and a button to fix it. Alerts nobody has acknowledged, failed domain checks and new network devices are listed under them.

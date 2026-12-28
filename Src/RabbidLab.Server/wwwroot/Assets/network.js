@@ -472,7 +472,7 @@
   // --- Drawing the page ---
   const done = new WeakSet(); // rows already brought in
   const draw = () => {
-    if (R.where()[0] !== 'network') return;
+    if (R.where()[0] !== 'network') { drawRail(); return; }
     drawHero();
     bar.draw();
     grid.tools($('net-tools'), $('net-rows'));
@@ -557,7 +557,7 @@
     else { wanted = id; location.hash = '#network'; }
   };
   R.networkNow = () => data;
-  R.networkName = nameOf;
+  R.networkParts = { name: nameOf, kind: kindOf, may, known: (list) => known(list), open: (d) => openDevice(d) }; // for Overview
   // Poll every second during a scan, so the sweep and each device show live; every 15 seconds otherwise. soon(): a scan just started (here or found running), so look again in a second.
   const soon = () => setTimeout(() => live.now(), 900);
   const live = R.live({

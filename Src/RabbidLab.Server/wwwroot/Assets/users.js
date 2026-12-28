@@ -992,6 +992,11 @@
   // The domain checks that failed, for the dots and Overview: undefined until they are read, null when they can't be.
   let failedChecks;
   R.failedChecks = () => failedChecks;
+  R.checkDomain = async () => {
+    lists.domain = await R.get('/api/ad/domain');
+    drawDomainDot();
+    return lists.domain;
+  };
   const drawDomainDot = () => {
     failedChecks = lists.domain.filter((s) => s.tone === 'bad');
     $('dir-domain-dot').hidden = !failedChecks.length;
