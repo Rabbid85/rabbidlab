@@ -6,7 +6,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>1.1.611</Version>
+    <Version>1.1.612</Version>
     <!-- The client's own version: the release it last changed in. Raise it to Version only when the client changes, so computers don't reinstall it for nothing. Installer\build.ps1 checks. -->
     <ClientVersion>1.1.597</ClientVersion>
     <Product>Rabbid Lab</Product>
@@ -72,9 +72,6 @@
     <!-- The IEEE's list of MAC address prefixes and who they belong to, for Network's Vendor column (NetworkScan.Vendor). -->
     <None Remove="oui.tsv.gz" />
     <EmbeddedResource Include="oui.tsv.gz" LogicalName="oui.tsv.gz" />
-    <!-- The middle of every US ZIP code area, from the Census Bureau's gazetteer, for the banner weather (Weather.cs). -->
-    <None Remove="zips.tsv.gz" />
-    <EmbeddedResource Include="zips.tsv.gz" LogicalName="zips.tsv.gz" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,73 +1,193 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
+using System.Security.Cryptography;
 using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>What someone has on Overview and where: the parts at the left, in the middle and at the right, by name from the top down, and their note.</summary>
-public sealed class Dashboard
+/// <summary>The parts on an Overview and where: at the left, in the middle and at the right, by name from the top down. None of the three is the page's own layout.</summary>
+public class DashboardLayout
 {
     public List<string>? Left { get; set; }
     public List<string>? Mid { get; set; }
     public List<string>? Right { get; set; }
+}
+
+/// <summary>Someone's own Overview, their note, and the dashboard they chose to see.</summary>
+public sealed class Dashboard : DashboardLayout
+{
     public string? Note { get; set; }
+    public string? Shown { get; set; }
+}
+
+/// <summary>A dashboard with a name. Only the person who made it changes it; the others can choose it when it is open to everyone.</summary>
+public sealed class NamedDashboard : DashboardLayout
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Owner { get; set; } = "";
+    public string By { get; set; } = "";
+    public bool Open { get; set; }
 }
 
 public sealed class DashboardsFile
 {
-    /// <summary>By person (UserKeys.PersonOf).</summary>
+    /// <summary>By person, and by role for the one an administrator made for it (UserKeys.PersonOf).</summary>
     public Dictionary<string, Dashboard> People { get; set; } = [];
+    public List<NamedDashboard> Named { get; set; } = [];
 }
 
-public sealed record DashboardForm(List<string>? Left, List<string>? Mid, List<string>? Right);
+/// <summary>Id: which one is saved. None is your own, "new" makes one with a name.</summary>
+public sealed record DashboardForm(List<string>? Left, List<string>? Mid, List<string>? Right, string? Id = null, string? Name = null, bool Open = false, string? Shown = null);
 
 public sealed record DashboardNoteForm(string? Text);
 
-/// <summary>Each person's own Overview (dashboards.json), so it follows them to any browser. None stored = the page's own layout. The page knows what each part shows.</summary>
-public sealed class Dashboards(DataFolder folder)
+public sealed record DashboardShownForm(string? Id);
+
+/// <summary>Whose dashboards are asked for: their key and name, their roles from the highest down, and whether it is a preview.</summary>
+public sealed record DashboardViewer(string Key, string Name, IReadOnlyList<(string Id, string Name)> Roles, bool Preview)
+{
+    public bool IsRole => Key.StartsWith("role:", StringComparison.Ordinal);
+}
+
+/// <summary>The dashboards of Overview (dashboards.json): each person's own, the ones with a name, and the ones made for a role. The page knows what each part shows.</summary>
+public sealed class Dashboards(DataFolder folder, Roles roles)
 {
     public static readonly IReadOnlySet<string> Parts = new HashSet<string> { "pcs", "needs", "run", "news", "servers", "next", "people", "links", "certs", "note" };
     public const int LongestNote = 5000;
+    public const int LongestName = 40;
+    public const int MostNamed = 20;
+    private const string Own = "me";
+    private const string New = "new";
+    private const string Missing = "Dashboard not found. It may have been deleted.";
     private readonly JsonFile<DashboardsFile> file = folder.Json<DashboardsFile>("dashboards.json", new(System.Text.Json.JsonSerializerDefaults.Web));
 
-    public object Of(string person)
+    /// <summary>Every dashboard this person can choose, and which one Overview shows: the one they chose, else their own once they arranged it, else the one made for their role.</summary>
+    public object Of(DashboardViewer who)
     {
         lock (file.Gate)
         {
-            return Said(file.Read().People.GetValueOrDefault(person));
+            var f = file.Read();
+            var mine = f.People.GetValueOrDefault(who.Key);
+            var known = roles.Known();
+            // The one an administrator made for each of their roles. A role's own preview has it as the one to change.
+            var made = who.IsRole ? [] : who.Roles.Select(r => (r.Name, Key: $"role:{r.Id}", Board: f.People.GetValueOrDefault($"role:{r.Id}"))).Where(r => r.Board?.Mid is not null).ToList();
+            List<object> boards = [new { id = Own, name = who.IsRole ? who.Name : null, kind = who.IsRole ? "role" : "own", edit = true, layout = Said(mine) }];
+            boards.AddRange(made.Select(r => new { id = r.Key, name = r.Name, kind = "role", edit = false, layout = Said(r.Board) }));
+            var named = f.Named.Where(d => d.Owner == who.Key || (d.Open && known.Contains(d.Owner))).OrderBy(d => d.Owner != who.Key).ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            boards.AddRange(named.Select(d => new { id = d.Id, name = d.Name, kind = "named", edit = d.Owner == who.Key, by = d.By, open = d.Open, layout = Said(d) }));
+            var chosen = mine?.Shown is { } s && (s == Own || made.Any(r => r.Key == s) || named.Any(d => d.Id == s)) ? s : null;
+            return new { boards, shown = chosen ?? (mine?.Mid is null && made.Count > 0 ? made[0].Key : Own), note = who.Preview ? null : mine?.Note ?? "" };
         }
     }
 
-    /// <summary>Keeps where each part is. A part can be in one place only.</summary>
-    public object Arrange(string person, DashboardForm form)
+    /// <summary>Saves where each part is on their own dashboard or on one they made, or makes a new one. Returns its id.</summary>
+    public string Save(DashboardViewer who, DashboardForm form)
     {
         List<string> all = [.. form.Left ?? [], .. form.Mid ?? [], .. form.Right ?? []];
         if (all.Any(p => p is null || !Parts.Contains(p)) || all.Distinct().Count() != all.Count)
         {
             throw new ToolProblem("Overview cannot be arranged that way. Refresh the page and try again.");
         }
-        return Change(person, d => (d.Left, d.Mid, d.Right) = (form.Left ?? [], form.Mid ?? [], form.Right ?? []));
+        if (form.Id is null or Own)
+        {
+            Change(who.Key, d => Put(d, form));
+            return Own;
+        }
+        var name = form.Name?.Trim() ?? "";
+        if (name.Length is 0 or > LongestName || name.Any(char.IsControl))
+        {
+            throw new ToolProblem($"Enter a name of up to {LongestName} characters.");
+        }
+        return Named(f =>
+        {
+            var mine = f.Named.Where(d => d.Owner == who.Key).ToList();
+            if (mine.Any(d => d.Id != form.Id && d.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new ToolProblem($"A dashboard named {name} already exists.");
+            }
+            NamedDashboard next = new() { Id = form.Id, Name = name, Owner = who.Key, By = who.Name, Open = form.Open };
+            if (form.Id != New)
+            {
+                if (mine.All(d => d.Id != form.Id))
+                {
+                    throw new ToolProblem(Missing);
+                }
+            }
+            else if (who.IsRole || mine.Count >= MostNamed)
+            {
+                throw new ToolProblem(who.IsRole ? "A role has one dashboard." : $"You can have up to {MostNamed} dashboards.");
+            }
+            else
+            {
+                next.Id = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+            }
+            Put(next, form);
+            f.Named = [.. f.Named.Where(d => d.Id != next.Id), next];
+            return next.Id;
+        });
     }
 
-    public object Write(string person, string? note) => (note ?? "").Length > LongestNote ? throw new ToolProblem($"A note can have up to {LongestNote} characters.")
-        : Change(person, d => d.Note = Words.Blank(note));
+    /// <summary>Deletes one they made. Whoever had chosen it is back on their own.</summary>
+    public string Delete(DashboardViewer who, string id) => Named(f =>
+    {
+        var gone = f.Named.FirstOrDefault(d => d.Id == id && d.Owner == who.Key) ?? throw new ToolProblem(Missing);
+        f.Named = [.. f.Named.Where(d => d != gone)];
+        return gone.Name;
+    });
 
-    private object Change(string person, Action<Dashboard> change)
+    public void Choose(string person, string? id) => Change(person, d => d.Shown = id is { Length: > 0 and <= 80 } ? id : null);
+
+    /// <summary>Puts a layout on someone's own dashboard and shows them that one. Returns what they had, to put back.</summary>
+    public object Copy(DashboardViewer me, DashboardForm form)
+    {
+        lock (file.Gate)
+        {
+            var had = file.Read().People.GetValueOrDefault(me.Key);
+            Save(me, form with { Id = null });
+            Choose(me.Key, form.Shown ?? Own);
+            return new { left = had?.Left, mid = had?.Mid, right = had?.Right, shown = had?.Shown ?? "" };
+        }
+    }
+
+    public void Write(string person, string? note)
+    {
+        if ((note ?? "").Length > LongestNote)
+        {
+            throw new ToolProblem($"A note can have up to {LongestNote} characters.");
+        }
+        Change(person, d => d.Note = Words.Blank(note));
+    }
+
+    private static void Put(DashboardLayout d, DashboardForm form) =>
+        (d.Left, d.Mid, d.Right) = form is { Left: null, Mid: null, Right: null } ? (null, null, null) : (form.Left ?? [], form.Mid ?? [], form.Right ?? []);
+
+    private void Change(string person, Action<Dashboard> change)
     {
         lock (file.Gate)
         {
             var f = file.Read();
             var had = f.People.GetValueOrDefault(person);
-            var mine = new Dashboard { Left = had?.Left, Mid = had?.Mid, Right = had?.Right, Note = had?.Note };
+            var mine = new Dashboard { Left = had?.Left, Mid = had?.Mid, Right = had?.Right, Note = had?.Note, Shown = had?.Shown };
             change(mine);
-            f.People = new(f.People) { [person] = mine };
-            file.Save(f);
-            return Said(mine);
+            file.Save(new() { People = new(f.People) { [person] = mine }, Named = f.Named });
         }
     }
 
-    private static object Said(Dashboard? d) => new { layout = d?.Mid is null ? null : new { left = d.Left ?? [], mid = d.Mid, right = d.Right ?? [] }, note = d?.Note ?? "" };
+    private string Named(Func<DashboardsFile, string> change)
+    {
+        lock (file.Gate)
+        {
+            var f = file.Read();
+            DashboardsFile next = new() { People = f.People, Named = f.Named };
+            var said = change(next);
+            file.Save(next);
+            return said;
+        }
+    }
+
+    private static object? Said(DashboardLayout? d) => d?.Mid is null ? null : new { left = d.Left ?? [], mid = d.Mid, right = d.Right ?? [] };
 }
 
 /// <summary>How busy a server is, in percent. Null when it hasn't said.</summary>
@@ -165,12 +285,46 @@ public static class DashboardApi
 
     public static void MapDashboardApi(this WebApplication app)
     {
-        // Your own Overview: what is on it, where, and your note. Only for you, and not logged.
-        app.MapGet("/api/me/dashboard", (HttpContext context, Dashboards boards) => Results.Ok(boards.Of(Person(context))));
+        // The dashboards Overview can show, which one it shows, and your note.
+        app.MapGet("/api/me/dashboard", (HttpContext context, Dashboards boards) => Results.Ok(boards.Of(Viewer(context))));
 
-        app.MapPost("/api/me/dashboard", (DashboardForm form, HttpContext context, Dashboards boards) => Change(context, () => boards.Arrange(Person(context), form)));
+        // Saves yours. In a preview it is the role's or the person's, which goes in the Activity log.
+        app.MapPost("/api/me/dashboard", (DashboardForm form, HttpContext context, Dashboards boards, ActivityLog log) => Change(context, () =>
+        {
+            var who = Viewer(context);
+            var id = boards.Save(who, form);
+            if (who.Preview)
+            {
+                log.Record(context, "access", "dashboard.change", who.IsRole ? $"Changed the dashboard of the role {who.Name}" : $"Changed a dashboard of {who.Name}");
+            }
+            return new { id };
+        }));
 
-        app.MapPost("/api/me/dashboard/note", (DashboardNoteForm form, HttpContext context, Dashboards boards) => Change(context, () => boards.Write(Person(context), form.Text)));
+        app.MapPost("/api/me/dashboard/shown", (DashboardShownForm form, HttpContext context, Dashboards boards) => Change(context, () =>
+        {
+            boards.Choose(Viewer(context).Key, form.Id);
+            return new { };
+        }));
+
+        app.MapPost("/api/me/dashboard/{id}/delete", (string id, HttpContext context, Dashboards boards, ActivityLog log) => Change(context, () =>
+        {
+            var who = Viewer(context);
+            var name = boards.Delete(who, id);
+            if (who.Preview)
+            {
+                log.Record(context, "access", "dashboard.delete", $"Deleted the dashboard {name} of {who.Name}");
+            }
+            return new { };
+        }));
+
+        // What a preview shows, copied to the dashboard of the administrator who looks at it.
+        app.MapPost("/api/me/dashboard/copy", (DashboardForm form, HttpContext context, Dashboards boards) => Change(context, () => boards.Copy(Me(context), form)));
+
+        app.MapPost("/api/me/dashboard/note", (DashboardNoteForm form, HttpContext context, Dashboards boards) => Change(context, () =>
+        {
+            boards.Write(Viewer(context).Key, form.Text);
+            return new { };
+        }));
 
         // The processor and memory of the servers this person sees.
         app.MapGet("/api/dashboard/servers", async (HttpContext context, Clients clients, ServerLoads loads) =>
@@ -211,7 +365,20 @@ public static class DashboardApi
 
     private static string Host(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Authority : url;
 
-    private static string Person(HttpContext context) => UserKeys.PersonOf(Who.Of(context.User));
+    // Whose Overview this is: the person asking, or whom they preview as.
+    private static DashboardViewer Viewer(HttpContext context)
+    {
+        var (who, roles) = (Who.Of(context.User), context.RequestServices.GetRequiredService<Roles>());
+        return who.As is { } seen ? new(UserKeys.PersonOf(who), roles.NameOf(seen).Name, Of(roles, who), true) : Me(context);
+    }
+
+    private static DashboardViewer Me(HttpContext context)
+    {
+        var me = Who.Self(context.User);
+        return new(UserKeys.PersonOf(me), context.User.FindFirst("name")?.Value is { Length: > 0 } name ? name : me.Username, Of(context.RequestServices.GetRequiredService<Roles>(), me), false);
+    }
+
+    private static List<(string, string)> Of(Roles roles, Who who) => [.. roles.Of(who).Select(r => (r.Id, r.Name))];
 
     private static IResult Change(HttpContext context, Func<object> work)
     {

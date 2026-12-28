@@ -1,4 +1,4 @@
-/* The top of a page: its name, how it is doing in a word (R.topState), its numbers, and its commands at the right end (.cmdbar). Overview has the date, the time and the weather there (ovinfo.js). */
+/* The top of a page: its name, how it is doing in a word (R.topState), its numbers, and its commands at the right end (.cmdbar). Overview has the date and the time there (ovinfo.js). */
 .ptop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 34px; margin: 18px var(--side) 0; }
 .ptop h1 { flex: none; margin: 0; color: var(--title); font-size: 22px; line-height: 30px; font-weight: 700; }
 .home > .backlink { margin: 18px var(--side) -6px; }
@@ -23,29 +23,9 @@
 .golink:hover { color: var(--title); text-decoration-thickness: 2px; }
 .golink svg { flex: none; width: 13px; height: 13px; }
 
-/* The date, the time and the weather */
-.ovw-end { position: relative; display: flex; flex: none; align-items: center; gap: 18px; margin-left: auto; color: var(--muted); font-size: 14px; font-weight: 500; white-space: nowrap; }
+/* The date and the time */
+.ovw-end { display: flex; flex: none; align-items: center; gap: 18px; margin-left: auto; color: var(--muted); font-size: 14px; font-weight: 500; white-space: nowrap; }
 .ovw-end > b { color: var(--title); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ovw-wx, .ovw-wx:hover { display: inline-flex; align-items: center; gap: 7px; height: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.ovw-wx[hidden] { display: none; }
-.ovw-wx:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 6px; border-radius: 8px; }
-.ovw-wx b { color: var(--title); font-weight: 700; font-variant-numeric: tabular-nums; }
-.ovw-icon { display: inline-flex; }
-.ovw-ic { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.ovw-wx .chev { width: 13px; height: 13px; transition: transform .2s ease; }
-.ovw-wx[aria-expanded="true"] .chev { transform: rotate(180deg); }
-/* Hourly forecast, popping in under the weather. */
-.ovw-pop { position: absolute; right: 0; top: calc(100% + 16px); z-index: 4; width: 300px; padding: 16px 18px; border: 1px solid var(--win-edge); border-radius: 14px; background: var(--win); color: var(--title);
-  white-space: normal; transform-origin: 100% 0; animation: ovw-pop .22s ease backwards; }
-.ovw-pop[hidden] { display: none; }
-@keyframes ovw-pop { from { opacity: 0; transform: scale(.96); } }
-.ovw-pop > p { margin: 0 0 10px; color: var(--muted); font-size: 13px; font-weight: 600; }
-.ovw-pop > p[hidden] { display: none; }
-.ovw-rows > div { display: grid; grid-template-columns: 54px 22px 1fr auto; align-items: center; gap: 10px; height: 36px; border-top: 1px solid var(--line); font-size: 14px; }
-.ovw-rows small { color: var(--muted); font-size: 13px; font-weight: 600; }
-.ovw-rows .ovw-ic { width: 20px; height: 20px; }
-.ovw-rows b { font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (max-width: 700px) {
   .ptop > .cmdbar, .ovw-end { flex-wrap: wrap; margin-left: 0; }
-  .ovw-pop { right: auto; left: 0; }
 }

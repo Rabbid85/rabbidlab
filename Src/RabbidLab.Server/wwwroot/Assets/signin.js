@@ -8,6 +8,7 @@
     setTimeout(() => location.replace('/#settings/signin'), 300);
     return;
   }
+  sessionStorage.removeItem('rabbidlab.preview'); // whoever signs in starts as themselves
   const $ = (id) => document.getElementById(id);
   const headers = { 'X-Rabbid-Lab': '1', 'Content-Type': 'application/json', Accept: 'application/json' };
   const KIND = 'rabbidlab-signin-kind'; // which way this browser signed in last

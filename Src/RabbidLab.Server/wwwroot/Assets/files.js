@@ -194,6 +194,7 @@
     x.open('POST', T.url(`files/upload?folder=${encodeURIComponent(dir)}&name=${encodeURIComponent(file.name)}${replace ? '&replace=true' : ''}`));
     x.setRequestHeader('X-Rabbid-Lab', '1');
     x.setRequestHeader('Content-Type', 'application/octet-stream');
+    for (const [k, v] of Object.entries(R.previewHeaders)) x.setRequestHeader(k, v);
     x.upload.onprogress = (e) => {
       if (!e.lengthComputable) return;
       st.moving[file.name] = Math.min(99, Math.floor((e.loaded * 100) / e.total));

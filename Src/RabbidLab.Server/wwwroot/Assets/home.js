@@ -86,10 +86,11 @@
       + `<section class="hm-sec" data-hm="few" hidden><header><h2>Computers</h2>${link(['Devices', '#seats', 'seats.view'])}</header><div data-hm="few-rows"></div></section></div>`,
     run: () => sec(PARTS.run.title, '<div data-hm="run"></div>', '<span class="grow"></span><span class="hm-says" data-hm="run-says"></span>'),
   };
+  const boards = R.dashboards({ board: () => board, onPage, note: more.setNote });
   const board = R.board({
     el: box, top: box.parentElement.querySelector('.ptop'), edit: $('hm-edit'), acts: $('hm-acts'), shelf: $('hm-shelf'), parts: PARTS, start: startOf,
     html: (id) => (HTML[id] ? HTML[id]() : sec(PARTS[id].title, `<div data-hm="${id}"></div>`, PARTS[id].open ? link(PARTS[id].open) : '')),
-    changed: () => { drawAll(); readNew(); }, save: (layout) => R.send('/api/me/dashboard', layout),
+    changed: () => { drawAll(); readNew(); }, editing: boards.editing, cancelled: boards.cancelled, save: boards.saved,
   });
 
   const shown = () => pcs.filter((x) => !picked || x.tone === picked || x.wrong.includes(picked));
@@ -356,8 +357,8 @@
     const mineNow = await get('/api/me/dashboard').catch(() => null); // without an answer: as it was, or as everyone starts
     if (!onPage() || board.on()) return;
     const roles = Object.keys(PARTS).filter((id) => PARTS[id].can()).join() + ['sensors.view', 'jobs.view', 'ad.password'].map(has);
-    if (built !== roles || (mineNow && !board.is(mineNow.layout))) { build(mineNow?.layout); built = roles; } else { drawAll(); readNew(); }
-    if (mineNow) more.setNote(mineNow.note);
+    const layout = mineNow && boards.take(mineNow);
+    if (built !== roles || (mineNow && !board.is(layout))) { build(layout); built = roles; } else { drawAll(); readNew(); }
     if (has('seats.view') && !R.groups.list().length) R.groups.load().then(drawComputers, () => {});
     if (seesJobs()) again();
     if (has('activity.view')) readNews().then(gotNews, () => {});

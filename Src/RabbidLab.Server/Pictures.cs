@@ -146,7 +146,7 @@ public static class PicturesApi
         };
 
         // Your own picture and where it comes from, for anyone signed in. Nobody reads another person's.
-        app.MapGet("/api/me/picture", async (HttpContext context, Pictures pictures, MicrosoftCloud cloud) => Results.Ok(await Read(pictures, Who.Of(context.User), cloud)));
+        app.MapGet("/api/me/picture", async (HttpContext context, Pictures pictures, MicrosoftCloud cloud) => Results.Ok(await Read(pictures, Who.Self(context.User), cloud)));
 
         app.MapPost("/api/me/picture", async (PictureForm form, HttpContext context, Pictures pictures, MicrosoftCloud cloud) =>
         {

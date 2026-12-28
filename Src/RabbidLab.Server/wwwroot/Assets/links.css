@@ -19,7 +19,7 @@
 .lrename { width: 220px; height: 30px; padding: 0 9px; border: 1px solid var(--accent-line); border-radius: 7px; outline: 0; background: var(--field); color: var(--title); font: inherit; font-size: 13px; }
 .lhead .small { padding: 5px 11px; }
 .lnone { margin: 0; padding: 14px 16px; border: 1px dashed var(--line); border-radius: 12px; }
-.lnone .link { padding: 0 4px; color: var(--accent-soft); }
+.lnone .link { padding: 0 4px; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .lgroup h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .lgroup h2 small { color: #5E6380; font-size: 11px; letter-spacing: 0; }
 .ltiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
@@ -67,7 +67,7 @@
 .ltile.drop-before::before { left: -7px; }
 .ltile.drop-after::after { right: -7px; }
 /* Open all, beside a group's name: there on hover, like its tools. */
-.lhead .lopen { padding: 2px 6px; opacity: 0; color: var(--accent-soft); font-size: 12px; transition: opacity .12s; }
+.lhead .lopen { padding: 2px 6px; opacity: 0; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; font-size: 12px; transition: opacity .12s; }
 .lgroup:hover .lopen, .lopen:focus-visible, .lgroup.hot .lopen { opacity: 1; }
 @media (hover: none) { .lhead .lopen { opacity: 1; } }
 /* Open all, when the browser stopped tabs: the steps to allow them. */
@@ -83,7 +83,7 @@
 .ld-found, .form.two > .ld-found { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
 .ld-found svg { flex: none; width: 14px; height: 14px; color: var(--ok); }
 .ld-found.warn svg { color: var(--amber); }
-.ld-found .link { padding: 0 4px; color: var(--accent-soft); font-size: 12.5px; }
+.ld-found .link { padding: 0 4px; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; font-size: 12.5px; }
 #ln-preview .ltile { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 #ln-preview .ltile:hover { transform: none; }
 #ln-preview .lgo { min-height: 78px; }
@@ -145,7 +145,7 @@
 .lw-tick svg { width: 11px; height: 11px; }
 .lw-on .lw-tick { border-color: var(--accent); background: var(--accent); color: #fff; }
 .lw-was .lw-tick { border-color: #6D7290; background: #2A2D3E; color: #C9CCDA; }
-.lw-all { margin-left: 10px; color: var(--accent-soft); font-size: 12.5px; }
+.lw-all { margin-left: 10px; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; font-size: 12.5px; }
 .lw-bar { position: fixed; bottom: 22px; left: 50%; z-index: 60; display: flex; align-items: center; gap: 16px; padding: 10px 12px 10px 18px; transform: translateX(-50%);
   border: 1px solid var(--accent-line); border-radius: 16px; background: #141725; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); white-space: nowrap; }
 .lw-bar[hidden] { display: none; }

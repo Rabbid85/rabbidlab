@@ -2,6 +2,16 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.612 (2026-12-28)
+
+- Overview can have more than one dashboard. Give each one a name, and tick Everyone can use it to share it. Only the person who made it can change it, and anyone can make a copy.
+- Preview as, on Overview, shows the console exactly as a role or a person has it: the same pages, computers and buttons. Stop in the bar at the top ends it.
+- In a preview, an administrator can arrange the dashboard of that role or person, or copy it to their own Overview.
+- Only administrators can preview now. Changes made in a preview are real, and logged under the name of the administrator.
+- The weather is gone from Overview, with its settings and the last of the old banner pictures. The server no longer asks the National Weather Service for anything.
+- The buttons in windows are smaller, and words you click are white and underlined instead of purple.
+- There is no new client in this version.
+
 ## 1.1.611 (2026-12-28)
 
 - Overview has the same Actions button as every other list, beside Group by. Tick computers, select Actions, and choose what to do.

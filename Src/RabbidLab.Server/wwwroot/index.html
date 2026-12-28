@@ -69,12 +69,12 @@
 <script src="Assets/palette.js" defer></script>
 <script src="Assets/backdrop.js" defer></script>
 <script src="Assets/skeleton.js" defer></script>
-<script src="Assets/weather.js" defer></script>
 <script src="Assets/console.js" defer></script>
 <script src="Assets/parts.js" defer></script>
 <script src="Assets/scroll.js" defer></script>
 <script src="Assets/tips.js" defer></script>
 <script src="Assets/picker.js" defer></script>
+<script src="Assets/preview.js" defer></script>
 <script src="Assets/actions.js" defer></script>
 <script src="Assets/reveal.js" defer></script>
 <script src="Assets/grid.js" defer></script>
@@ -151,6 +151,7 @@
 <script src="Assets/fix.js" defer></script>
 <script src="Assets/board.js" defer></script>
 <script src="Assets/home-parts.js" defer></script>
+<script src="Assets/dashboards.js" defer></script>
 <script src="Assets/home.js" defer></script>
 <script src="Assets/ovinfo.js" defer></script>
 </head>
@@ -293,7 +294,7 @@
     <a class="top-updates" id="top-updates" href="#settings/updates" data-can="updates.install"><svg><use href="#i-updates"/></svg><span id="top-updates-text">Updates</span></a>
     <a href="#settings/activity" data-can="activity.view"><svg><use href="#i-activity"/></svg><span>Activity</span></a>
     <a href="#whats-new"><svg><use href="#i-new"/></svg><span>What's new</span></a>
-    <a class="gh" href="https://github.com/Rabbid85/rabbidlab" id="top-repo" target="_blank" rel="noopener"><svg><use href="#i-code"/></svg><span>GitHub</span></a>
+    <a href="https://github.com/Rabbid85/rabbidlab" id="top-repo" target="_blank" rel="noopener"><svg><use href="#i-code"/></svg><span>GitHub</span></a>
   </nav>
   <!-- Support info: this Rabbid Lab described as text to copy into a message when asking for help. -->
   <button type="button" class="icon top-info" id="about-open" title="Support info" aria-label="Support info"><svg><use href="#i-info"/></svg></button>
@@ -370,8 +371,8 @@
 <main class="main">
   <!-- Back link to the page you came from, when you got here from a link in it and not the sidebar (console.js moves it into the page). -->
   <a class="backlink" id="backlink" hidden><svg><use href="#i-back"/></svg><span id="backlink-text"></span></a>
-  <!-- Role preview: the console as a role sees it, until Stop. -->
-  <div class="viewas" id="viewas" hidden><svg><use href="#i-eye"/></svg><span>Previewing as <b id="viewas-name"></b>. Only the view changes. Your own permissions still apply.</span><button type="button" id="viewas-stop">Stop</button></div>
+  <!-- Role preview (Previews.cs): the console as a role or a person has it, until Stop. -->
+  <div class="viewas" id="viewas" hidden><svg><use href="#i-eye"/></svg><span>Previewing as <b id="viewas-name"></b><span id="viewas-what"></span>. You see what they see. Changes you make are real, and logged under your name.</span><button type="button" id="viewas-stop">Stop</button></div>
   <!-- This computer isn't in Devices yet: offer the client download. The file name already carries this server (ClientFiles.DownloadName), so nothing is clicked afterwards. -->
   <div class="herebar" id="herebar" hidden><svg><use href="#i-monitor"/></svg>
     <span id="here-text">This computer is not connected. Download the client and run it. It already knows this server.</span>
@@ -380,18 +381,18 @@
   <!-- Overview (home.js, home-parts.js): what each person put on it. Edit dashboard, the shelf and dragging are board.js. -->
   <section class="page home" id="page-overview" data-page="overview" data-title="Overview" hidden>
     <header class="ptop"><h1>Overview</h1>
-      <!-- The date, the time and the local weather (ovinfo.js). The weather opens the hourly forecast. -->
+      <!-- The date and the time (ovinfo.js). -->
       <div class="ovw-end" data-ovw-end>
         <span class="ovw-date" data-ovw="date"></span>
         <b data-ovw="time"></b>
-        <button type="button" class="ovw-wx" data-ovw="wx" aria-expanded="false" aria-controls="ovw-pop" data-tip="Next hours" hidden><span class="ovw-icon" data-ovw="icon"></span><b data-ovw="temp"></b><span data-ovw="says"></span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
-        <div class="ovw-pop" id="ovw-pop" data-ovw="pop" hidden>
-          <p data-ovw="more"></p>
-          <div class="ovw-rows" data-ovw="hours"></div>
-        </div>
       </div>
+      <!-- Which dashboard is shown, previewing someone else's, and the name of one while it is edited (dashboards.js). -->
+      <div class="bd-name" id="hm-name" hidden><label>Name<input type="text" class="ds-input" id="hm-called" maxlength="40" autocomplete="off" spellcheck="false"></label><label><input type="checkbox" id="hm-open">Everyone can use it</label></div>
+      <button type="button" class="bd-btn bd-which" id="hm-which" aria-haspopup="listbox" aria-label="Dashboard" hidden><span></span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+      <button type="button" class="bd-btn" id="hm-preview" aria-haspopup="listbox" hidden><svg><use href="#i-eye"/></svg>Preview as<svg class="chev"><use href="#i-chevron-down"/></svg></button>
       <button type="button" class="bd-btn" id="hm-edit" hidden><svg><use href="#i-edit"/></svg>Edit dashboard</button>
-      <div class="bd-acts" id="hm-acts" hidden><button type="button" class="bd-word" data-bd-reset>Start over</button><button type="button" class="bd-btn" data-bd-cancel>Cancel</button><button type="button" class="primary bd-btn" data-bd-save>Save</button></div>
+      <button type="button" class="bd-btn" id="hm-copy" hidden><svg><use href="#i-copy"/></svg><span></span></button>
+      <div class="bd-acts" id="hm-acts" hidden><button type="button" class="bd-word" id="hm-delete" hidden>Delete</button><button type="button" class="bd-word" data-bd-reset>Start over</button><button type="button" class="bd-btn" data-bd-cancel>Cancel</button><button type="button" class="primary bd-btn" data-bd-save>Save</button></div>
     </header>
     <section class="bd-shelf" id="hm-shelf" hidden><header><h2>Not on your dashboard</h2><p></p></header><div></div></section>
     <div class="hm" id="hm"></div>
@@ -406,7 +407,7 @@
       <a href="#settings/account" data-sub="account"><svg><use href="#i-user"/></svg><span>Account</span></a>
       <a href="#settings/appearance" data-sub="appearance"><svg><use href="#i-brush"/></svg><span>Appearance</span></a>
       <a href="#settings/keys" data-sub="keys"><svg><use href="#i-grip"/></svg><span>Keyboard shortcuts</span></a>
-      <a href="#settings/viewas" data-sub="viewas" data-can="access.view"><svg><use href="#i-eye"/></svg><span>Role preview</span></a>
+      <a href="#settings/viewas" data-sub="viewas" data-can="access.view" data-previews><svg><use href="#i-eye"/></svg><span>Role preview</span></a>
       <p class="rail-label">Server</p>
       <a href="#settings/address" data-sub="address"><svg><use href="#i-browser"/></svg><span>Console address</span></a>
       <a href="#settings/updates" data-sub="updates" data-can="updates.install"><svg><use href="#i-updates"/></svg><span>Updates</span></a>
@@ -513,7 +514,7 @@
 
     <!-- Appearance: the lab's name, icon and accent for everyone; Layout and Sidebar for this person, in this browser. -->
     <section class="sub ap-rows" data-sub="appearance" data-title="Appearance" hidden>
-      <header class="sub-head"><h2>Appearance</h2><p>How <span data-app>Rabbid Lab</span> looks. Your lab settings apply to everyone. Theme, Layout, Weather, Opening screen and Toasts apply only to you, in this browser, unless you pick System.</p></header>
+      <header class="sub-head"><h2>Appearance</h2><p>How <span data-app>Rabbid Lab</span> looks. Your lab settings apply to everyone. Theme, Layout, Opening screen and Toasts apply only to you, in this browser, unless you pick System.</p></header>
       <section class="ds-sec" data-sec="lab"><h3 class="ds-h">Your lab <small class="ds-scope">Everyone</small></h3>
         <div class="ds-row"><div class="ds-l"><b>Name</b><span>Shown in the top bar and the browser tab. Leave blank to use Rabbid Lab.</span></div>
           <div class="ds-r"><input class="ds-input" id="br-name" maxlength="40" placeholder="Rabbid Lab" autocomplete="off" spellcheck="false" aria-label="Lab name"><button type="button" class="ds-btn br-edit" id="br-name-reset">Reset</button></div></div>
@@ -559,12 +560,6 @@
         <div class="ds-row"><div class="ds-l"><b>Page width</b><span>Full width uses the whole window to show more of each list. Centered keeps pages in a column in the middle.</span></div>
           <div class="ds-r"><select id="set-layout" aria-label="Page width"><option value="wide">Full width</option><option value="centered">Centered</option></select></div></div>
       </section>
-      <section class="ds-sec" data-sec="weather"><h3 class="ds-h">Weather</h3>
-        <div class="ds-row"><div class="ds-l"><b>Show the weather <small class="ds-scope">Just you</small></b><span>The weather at your lab, at the top right of Overview. From the US National Weather Service, for the United States only.</span></div>
-          <div class="ds-r"><input type="checkbox" class="switch" role="switch" id="wx-on" aria-label="Show the weather"></div></div>
-        <div class="ds-row" id="wx-place" hidden><div class="ds-l"><b>Lab ZIP code <small class="ds-scope">Everyone</small></b><span id="wx-note"></span></div>
-          <div class="ds-r"><input class="ds-input" id="wx-zip" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false" placeholder="60601" aria-label="Lab ZIP code"><button type="button" class="ds-btn" id="wx-save">Save</button></div></div>
-      </section>
       <section class="ds-sec" data-sec="opening"><h3 class="ds-h has-reset">Opening screen <small class="ds-scope">Just you</small><span class="ds-pair"><button type="button" class="ds-btn ds-ibtn" id="open-test" data-tip="Show it" aria-label="Show the opening screen"><svg><use href="#i-eye"/></svg></button><button type="button" class="ds-btn" id="open-reset">Reset</button></span></h3>
         <p class="sq-lead">The screen that plays as the console opens, just after you sign in or after an update.</p>
         <div class="ds-row"><div class="ds-l"><b>Window</b><span>Icon and a line is the lab's icon with a line under it that fills as the console opens, and what it is reading under that. Small window has the flask, the name and a line. Full screen is the flask over the whole window.</span></div>
@@ -588,14 +583,13 @@
       </section>
     </section>
 
-    <!-- Role preview: the console as someone in a role sees it, until Stop in the bar at the top. -->
+    <!-- Role preview: the console as a role or a person has it, until Stop in the bar at the top. -->
     <section class="sub" data-sub="viewas" data-title="Role preview" hidden>
-      <header class="sub-head"><h2>Role preview</h2><p>Shows the console as members of a role see it. Only the view changes. Your own permissions still apply.</p></header>
+      <header class="sub-head"><h2>Role preview</h2><p>Shows the console as a role or a person has it: the same pages, computers and buttons. Changes you make are real, and logged under your name.</p></header>
       <section class="ds-sec" data-sec="viewas">
         <div class="ds-row"><div class="ds-l"><b>Preview as</b><span>To end the preview, click Stop in the bar at the top of the page.</span></div>
-          <div class="ds-r"><select id="va-role" aria-label="Role" disabled></select><button type="button" class="ds-btn" id="va-start" disabled>Start</button></div></div>
+          <div class="ds-r"><button type="button" class="ds-btn" id="va-start" aria-haspopup="listbox"><svg><use href="#i-eye"/></svg>Preview as<svg class="chev"><use href="#i-chevron-down"/></svg></button></div></div>
       </section>
-      <p class="hint problem" id="va-problem" hidden></p>
     </section>
 
     <section class="sub" data-sub="updates" data-title="Updates" hidden>
@@ -635,7 +629,7 @@
         <button type="button" class="primary" id="ppl-give" data-can="access.members"><svg><use href="#i-user-plus"/></svg>Give a role</button>
         <button type="button" id="role-new" data-can="access.roles"><svg><use href="#i-plus"/></svg>New role</button>
         <button type="button" id="ppl-local" data-can="access.local"><svg><use href="#i-key"/></svg>New local account</button>
-        <button type="button" id="ppl-preview" aria-haspopup="menu"><svg><use href="#i-eye"/></svg>Preview as<svg class="chev"><use href="#i-chevron-down"/></svg></button>
+        <button type="button" id="ppl-preview" aria-haspopup="listbox" data-previews><svg><use href="#i-eye"/></svg>Preview as<svg class="chev"><use href="#i-chevron-down"/></svg></button>
       </div>
       <p class="pp-rule"><svg><use href="#i-shield"/></svg><span id="pp-rule">A role can be changed only by someone in a higher tier. The same goes for giving the role to someone, and for resetting the passwords and MFA of the people who have it.</span></p>
 

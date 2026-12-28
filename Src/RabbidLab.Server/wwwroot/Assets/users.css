@@ -294,7 +294,7 @@ a.ds-btn { text-decoration: none; }
 /* Active Directory while the service account can't sign in: why it's read-only, and where to fix it. */
 .dir-broken { display: flex; align-items: center; gap: 12px; }
 .dir-broken[hidden] { display: none; }
-.dir-broken a { display: inline-flex; flex: none; align-items: center; gap: 3px; margin-left: auto; color: var(--accent-soft); font-weight: 600; white-space: nowrap; }
+.dir-broken a { display: inline-flex; flex: none; align-items: center; gap: 3px; margin-left: auto; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; font-weight: 600; white-space: nowrap; }
 .dir-broken a svg { width: 14px; height: 14px; transition: translate .15s ease; }
 .dir-broken a:hover svg, .dir-broken a:focus-visible svg { translate: 3px 0; }
 
@@ -487,7 +487,7 @@ dialog.drawer:not(:modal) { z-index: 60; }
 .adt .tr.dw-on { background: #171B2C; }
 /* A section's own actions, beside its heading. */
 .dw-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; }
-.dw-link { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--accent-soft); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.dw-link { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .dw-link:hover { background: #1A1D2B; color: #fff; }
 .dw-link svg { width: 14px; height: 14px; }
 /* Settings that are on or off, each with the Off and On box. */

@@ -42,7 +42,11 @@ public sealed class DashboardTests : IDisposable
         return await r.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    private static string Names(JsonElement dashboard, string column) => string.Join(" ", dashboard.GetProperty("layout").GetProperty(column).EnumerateArray().Select(x => x.GetString()));
+    private static JsonElement Board(JsonElement all, string id = "me") => all.GetProperty("boards").EnumerateArray().Single(b => b.GetProperty("id").GetString() == id);
+
+    private static string Names(JsonElement all, string column, string id = "me") => string.Join(" ", Board(all, id).GetProperty("layout").GetProperty(column).EnumerateArray().Select(x => x.GetString()));
+
+    private static async Task<JsonElement> Overview(HttpClient who) => await who.GetFromJsonAsync<JsonElement>("/api/me/dashboard");
 
     private async Task<HttpClient> Admin()
     {
@@ -65,21 +69,21 @@ public sealed class DashboardTests : IDisposable
     {
         var admin = await Admin();
         var other = await With(admin, "helpdesk", "ad.view");
-        Assert.Equal(JsonValueKind.Null, (await admin.GetFromJsonAsync<JsonElement>("/api/me/dashboard")).GetProperty("layout").ValueKind);
+        Assert.Equal(JsonValueKind.Null, Board(await Overview(admin)).GetProperty("layout").ValueKind);
 
-        var saved = await Json(await admin.PostAsJsonAsync("/api/me/dashboard", new { left = new[] { "links", "run" }, mid = new[] { "pcs" }, right = Array.Empty<string>() }));
+        await Json(await admin.PostAsJsonAsync("/api/me/dashboard", new { left = new[] { "links", "run" }, mid = new[] { "pcs" }, right = Array.Empty<string>() }));
         await Json(await admin.PostAsJsonAsync("/api/me/dashboard/note", new { text = "Call the ISP" }));
         var kept = await admin.GetFromJsonAsync<JsonElement>("/api/me/dashboard");
         var theirs = await other.GetFromJsonAsync<JsonElement>("/api/me/dashboard");
 
-        Assert.Equal("links run", Names(saved, "left"));
         Assert.Equal(("links run", "pcs", ""), (Names(kept, "left"), Names(kept, "mid"), Names(kept, "right")));
         Assert.Equal("Call the ISP", kept.GetProperty("note").GetString());
-        Assert.Equal(JsonValueKind.Null, theirs.GetProperty("layout").ValueKind);
+        Assert.Equal(JsonValueKind.Null, Board(theirs).GetProperty("layout").ValueKind);
         Assert.Equal("", theirs.GetProperty("note").GetString());
 
         // Moving parts leaves the note alone, and everything can be taken off.
-        var empty = await Json(await admin.PostAsJsonAsync("/api/me/dashboard", new { left = Array.Empty<string>(), mid = Array.Empty<string>(), right = Array.Empty<string>() }));
+        await Json(await admin.PostAsJsonAsync("/api/me/dashboard", new { left = Array.Empty<string>(), mid = Array.Empty<string>(), right = Array.Empty<string>() }));
+        var empty = await Overview(admin);
         Assert.Equal(("", "Call the ISP"), (Names(empty, "mid"), empty.GetProperty("note").GetString()));
     }
 
@@ -94,7 +98,36 @@ public sealed class DashboardTests : IDisposable
 
         Assert.All([unknown, twice, nothing, note], r => Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode));
         Assert.Contains("5000 characters", await note.Content.ReadAsStringAsync());
-        Assert.Equal(JsonValueKind.Null, (await admin.GetFromJsonAsync<JsonElement>("/api/me/dashboard")).GetProperty("layout").ValueKind);
+        Assert.Equal(JsonValueKind.Null, Board(await Overview(admin)).GetProperty("layout").ValueKind);
+    }
+
+    [Fact]
+    public async Task A_named_dashboard_can_be_shared_and_only_the_person_who_made_it_changes_it()
+    {
+        var admin = await Admin();
+        var maker = await With(admin, "maker", "ad.view");
+        var other = await With(admin, "other", "ad.view");
+        string[] none = [];
+        var id = (await Json(await maker.PostAsJsonAsync("/api/me/dashboard", new { id = "new", name = "Servers", left = none, mid = new[] { "links" }, right = none }))).GetProperty("id").GetString()!;
+        Assert.DoesNotContain(id, (await Overview(other)).ToString()); // not shared yet
+
+        await Json(await maker.PostAsJsonAsync("/api/me/dashboard", new { id, name = "Servers", open = true, mid = new[] { "links", "note" } }));
+        await Json(await other.PostAsJsonAsync("/api/me/dashboard/shown", new { id }));
+        var seen = await Overview(other);
+        Assert.Equal(("links note", "maker", false, id), (Names(seen, "mid", id), Board(seen, id).GetProperty("by").GetString(), Board(seen, id).GetProperty("edit").GetBoolean(), seen.GetProperty("shown").GetString()));
+
+        // Not by someone else, an administrator included, and not twice under one name.
+        foreach (var who in new[] { other, admin })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await who.PostAsJsonAsync("/api/me/dashboard", new { id, name = "Mine now", mid = none })).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await who.PostAsJsonAsync($"/api/me/dashboard/{id}/delete", new { })).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await maker.PostAsJsonAsync("/api/me/dashboard", new { id = "new", name = "servers", mid = none })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await maker.PostAsJsonAsync("/api/me/dashboard", new { id = "new", name = " ", mid = none })).StatusCode);
+
+        // Deleted: whoever used it is back on their own.
+        await Json(await maker.PostAsJsonAsync($"/api/me/dashboard/{id}/delete", new { }));
+        Assert.Equal("me", (await Overview(other)).GetProperty("shown").GetString());
     }
 
     [Fact]

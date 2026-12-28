@@ -40,7 +40,7 @@ html[data-theme="light"] .hm header .gbar :is(.small, .gby:not(:has(:checked))) 
 .bd-mid > .bd-part:has(~ .bd-part) [data-hm="pcs"] .gcard > .table.adt { max-height: 470px; overflow: auto; }
 
 /* What to do about an account, in words */
-.hm .hm-do { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; height: 30px; margin: 0; padding: 0; border: 0; background: none; color: var(--accent-soft); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.hm .hm-do { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; height: 30px; margin: 0; padding: 0; border: 0; background: none; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .hm .hm-do:not(:disabled):hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
 .hm .hm-do:disabled { opacity: 1; color: var(--text); }
 /* The button of a list's heading reads the same while its work runs */

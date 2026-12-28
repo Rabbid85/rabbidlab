@@ -935,6 +935,9 @@ public static class SignIn
             domain = p.FindFirstValue("domain"),
             server = p.FindFirstValue("server"),
             roles = Roles.Brief(roles.Of(who)),
+            // Whom this page shows the console as, and whether it can start a preview (Previews.cs).
+            preview = who.As is { } seen ? new { role = seen.Role, name = roles.NameOf(seen).Name, title = roles.NameOf(seen).Role } : null,
+            previews = roles.IsAdmin(who),
             can = can.Order(),
             // Their roles show only part of Active Directory, so the pages about the whole domain aren't theirs.
             adScoped = can.Contains(Permissions.AdView) && roles.Reach(who, Permissions.AdView) is not null,

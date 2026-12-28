@@ -22,7 +22,8 @@ public sealed partial class UserKeys(DataFolder folder)
     private static partial Regex PageKey();
 
     // A local account and a domain account can share a name, so each is kept under where it signs in from too.
-    public static string PersonOf(Who who) => $"{who.Source}:{who.Username}".ToLowerInvariant();
+    // In a preview it is the other person, or the role.
+    public static string PersonOf(Who who) => who.As is { } seen ? seen.Person is { } person ? PersonOf(person) : $"role:{seen.Role}" : $"{who.Source}:{who.Username}".ToLowerInvariant();
 
     public Dictionary<string, string> Of(string person)
     {

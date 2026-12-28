@@ -322,7 +322,7 @@ body.col-moving, body.col-moving * { cursor: grabbing !important; user-select: n
 .xpick-find svg { flex: none; width: 15px; height: 15px; }
 .xpick-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--title); font: inherit; font-size: 13px; }
 .xpick-find input::placeholder { color: #6D7290; }
-.xpick-clear { display: block; margin: 7px 14px 2px auto; padding: 0; border: 0; background: none; color: var(--accent-soft); font-size: 12px; font-weight: 600; }
+.xpick-clear { display: block; margin: 7px 14px 2px auto; padding: 0; border: 0; background: none; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; font-size: 12px; font-weight: 600; }
 .xpick-clear:hover { background: none; text-decoration: underline; }
 .xpick-rows { padding: 2px 6px 6px; }
 /* A span of time (R.picker.range): the ready-made ones as a menu, then a number of days to type and two dates. */
@@ -343,7 +343,7 @@ body.col-moving, body.col-moving * { cursor: grabbing !important; user-select: n
 .xch:hover:not(:disabled), .xch:focus-visible, .xch:is([aria-selected="true"], [aria-checked="true"]) { outline: 0; background: color-mix(in srgb, var(--text) 9%, transparent); }
 .xch:is([aria-selected="true"], [aria-checked="true"]) > svg { visibility: visible; }
 .xch:disabled { background: none; opacity: .45; }
-.xch-add { margin-bottom: 9px; color: color-mix(in srgb, var(--accent) 55%, #fff); }
+.xch-add { margin-bottom: 9px; color: var(--title); }
 .xch-add > svg { order: -1; width: 14px; height: 14px; visibility: visible; }
 .xch-add::after { content: ""; position: absolute; right: -4px; bottom: -5px; left: -4px; border-bottom: 1px solid var(--line-strong); pointer-events: none; }
 .xch-head { margin: 4px 0 0; padding: 8px 8px 4px; border-top: 1px solid var(--line-strong); color: var(--muted); font: 600 11px/16.5px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; letter-spacing: .55px; text-transform: uppercase; }
@@ -367,3 +367,22 @@ body.col-moving, body.col-moving * { cursor: grabbing !important; user-select: n
 .xpick-item .xpick-x + .xpick-x { margin-left: -2px; }
 .xpick-item .xpick-x:hover { opacity: 1; }
 .gear-menu.xpick .cmd-head { padding: 8px 12px 4px; color: #5E6380; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+
+/* One of a list with a line under each name (R.picker.find): what makes a new one first, a find box once it is long, a check at the right of the one that is on. */
+.gear-menu.xpick-find-one { display: none; width: min(372px, calc(100vw - 16px)); max-height: none; padding: 6px; overflow: hidden; }
+.gear-menu.xpick-find-one:popover-open { display: block; }
+.xfind-top { margin: 0 -6px 6px; padding: 0 6px 6px; border-bottom: 1px solid var(--line-strong); }
+.xfind-rows { max-height: min(420px, 50vh); overflow-y: auto; }
+.xfind-row, .xfind-row:hover { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin: 0; padding: 5px 12px; border: 0; border-radius: 6px; background: none; color: var(--title); font: inherit; text-align: left; }
+.xfind-row:is(:hover, :focus-visible) { outline: 0; background: var(--win-on); }
+.xfind-row span { display: grid; flex: 1; min-width: 0; }
+.xfind-row b { font-size: 13.5px; line-height: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.xfind-row small { color: var(--muted); font-size: 12.5px; line-height: 17px; overflow-wrap: anywhere; }
+.xfind-row svg { flex: none; width: 15px; height: 15px; color: var(--accent-soft); }
+.xfind-row.xfind-add { min-height: 38px; }
+.xfind-of { margin: 0; padding: 10px 12px 4px; color: var(--muted); font-size: 12.5px; line-height: 17px; font-weight: 600; }
+.xfind-row + .xfind-of { margin-top: 6px; border-top: 1px solid var(--line-strong); }
+.xfind-box { display: flex; align-items: center; gap: 10px; height: 36px; margin: 0 0 6px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); }
+.xfind-box:focus-within { border-color: var(--accent-line); }
+.xfind-box svg { flex: none; width: 15px; height: 15px; color: var(--muted); }
+.xfind-box input, .xfind-box input:focus { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: var(--title); font: inherit; font-size: 13.5px; }

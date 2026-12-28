@@ -120,10 +120,14 @@ button.link:hover { background: none; color: var(--title); }
 .unsaved .go:hover { background: #35B07B; }
 
 /* Seeing Rabbid Lab as a role. */
-.viewas { position: sticky; top: 0; z-index: 9; display: flex; align-items: center; gap: 12px; padding: 10px 36px; border-bottom: 1px solid rgba(158, 89, 207, .45);
-  background: #1A1530; color: #D9C6F0; font-size: 13.5px; }
+.main:has(> .viewas:not([hidden])) { --bar-h: 48px; }
+body:not(.previews) [data-previews] { display: none; }
+.viewas { flex: none; position: sticky; top: 0; z-index: 9; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 48px; padding: 0 36px; border-bottom: 1px solid rgba(158, 89, 207, .45);
+  background: #1A1530; color: var(--text); font-size: 13.5px; }
 .viewas svg { flex: none; width: 17px; height: 17px; }
-.viewas span { flex: 1; }
+.viewas > span { flex: 1; }
+/* Stopping starts the page again, so not while a dashboard is being edited */
+.main:has(.bd-top) > .viewas button { visibility: hidden; }
 .viewas b { color: #fff; }
 .viewas button { padding: 5px 14px; font-size: 13px; }
 

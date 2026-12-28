@@ -100,7 +100,7 @@
     };
   };
 
-  // o: { el (the page's body), top (its heading), edit, acts, shelf (their elements), parts: { id: { title, icon, about, can() } }, start() (the layout nobody changed), html(id), changed() after parts moved, save(layout) }
+  // o: { el (the page's body), top (its heading), edit, acts, shelf (their elements), parts: { id: { title, icon, about, can() } }, start() (the layout nobody changed), html(id), changed() after parts moved, editing(on), cancelled(), save(layout) which also says so }
   R.board = (o) => {
     let saved = {}; // as the server has it, with what this person's roles don't show
     let was = null; // the layout when editing started
@@ -154,9 +154,11 @@
       o.el.innerHTML = `<div class="bd-lay">${COLS.map((c) => `<div class="bd-${c}" data-bd-col="${c}"></div>`).join('')}</div>`
         + `<div data-bd-col="off" hidden>${ids().map((id) => `<div class="bd-part" data-bd-part="${id}">${o.html(id)}</div>`).join('')}</div>`;
       arrange(saved);
-      o.edit.hidden = !ids().length;
     };
     b.settle = settle;
+    // Another dashboard on the same page.
+    b.show = (lay) => change(() => { saved = lay || o.start(); arrange(saved); });
+    b.layout = () => saved;
     b.is = (lay) => JSON.stringify(COLS.map((c) => saved[c])) === JSON.stringify(COLS.map((c) => (lay || o.start())[c]));
 
     const editing = (on, back = null) => change(() => {
@@ -165,7 +167,6 @@
       o.el.classList.toggle('bd-on', on);
       o.top.classList.toggle('bd-top', on);
       o.acts.hidden = !on;
-      o.edit.hidden = on;
       o.shelf.hidden = !on;
       o.el.querySelectorAll('.bd-x, .bd-foot').forEach((x) => x.remove());
       if (on) for (const c of COLS) col(c).insertAdjacentHTML('beforeend', '<p class="bd-foot">Nothing here. Drag something in.</p>');
@@ -182,7 +183,10 @@
         p.tabIndex = 0;
         p.setAttribute('aria-label', `${title}. The arrow keys move it, Delete takes it off.`);
       });
+      o.editing(on);
     });
+    b.edit = () => { R.panel.close(); editing(true); main().scrollTo({ top: 0 }); };
+    b.cancel = () => { editing(false, was); o.cancelled(); };
     // What the page holds now, with what this person's roles don't show left where it was.
     const whole = () => {
       const now = layout();
@@ -200,7 +204,6 @@
         await o.save(lay);
         saved = lay;
         editing(false);
-        R.toast('Dashboard saved.', 'Only yours changed.');
       } catch (e) {
         R.toast('The dashboard was not saved.', e.message, { tone: 'warn' });
       } finally {
@@ -208,10 +211,10 @@
       }
     };
 
-    o.edit.addEventListener('click', () => { R.panel.close(); editing(true); main().scrollTo({ top: 0 }); });
+    o.edit.addEventListener('click', b.edit);
     o.acts.addEventListener('click', (e) => {
       if (e.target.closest('[data-bd-save]')) save();
-      else if (e.target.closest('[data-bd-cancel]')) editing(false, was);
+      else if (e.target.closest('[data-bd-cancel]')) b.cancel();
       else if (e.target.closest('[data-bd-reset]')) change(() => arrange(o.start()));
     });
     const press = dragger({ cols: () => COLS.map(col), items, shelf: o.shelf, idOf: (x) => x.dataset.bdPart || x.dataset.bdAdd, face, drop: (id, c, before) => change(() => put(id, c === o.shelf ? col('off') : c, before)) });

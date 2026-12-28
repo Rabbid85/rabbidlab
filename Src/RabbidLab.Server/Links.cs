@@ -1957,16 +1957,17 @@ public static class LinksApi
     }
 
     // Who is asking: the person, their current roles, and whether they manage links (and so see every role's links).
-    private sealed record Viewer(string Person, IReadOnlySet<string> Roles, bool Manages)
+    private sealed record Viewer(string Person, IReadOnlySet<string> Roles, bool Manages, bool Preview)
     {
-        public bool Sees(Link l) => Links.Sees(l, Person, Roles, Manages);
+        // A link only its person sees stays that way in a preview of them.
+        public bool Sees(Link l) => !(Preview && l.Owner is not null) && Links.Sees(l, Person, Roles, Manages);
     }
 
     private static Viewer ViewerOf(HttpContext context)
     {
         var who = Who.Of(context.User);
         var roles = context.RequestServices.GetRequiredService<Roles>().Of(who).Select(r => r.Id).ToHashSet();
-        return new(UserKeys.PersonOf(who), roles, Access.Can(context, Permissions.LinksEdit));
+        return new(UserKeys.PersonOf(who), roles, Access.Can(context, Permissions.LinksEdit), who.As is not null);
     }
 
     /// <summary>The links this person has on their Links page: what they may see, without the ones they hid.</summary>
@@ -2039,6 +2040,10 @@ public static class LinksApi
         }
         // A private link needs Add links only you see. One for everyone or for roles needs Manage links, and so does making a shared link private.
         var mine = form.Who == "me";
+        if (mine && v.Preview)
+        {
+            return Previews.Refused();
+        }
         if (mine && old is { Owner: { } owner } && owner != v.Person)
         {
             return Results.NotFound(new { error = "Link not found. It may have been deleted." });

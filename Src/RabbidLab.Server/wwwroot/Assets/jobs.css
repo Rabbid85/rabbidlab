@@ -100,7 +100,7 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
 /* Add a step: at the right of the part's heading, its list opening under it. */
 .jb-addw { position: relative; }
 .jb-add { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 1px dashed color-mix(in srgb, var(--accent-soft) 60%, transparent); border-radius: 6px;
-  background: none; color: var(--accent-soft); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  background: none; color: var(--title); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .jb-add:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .jb-add svg { width: 14px; height: 14px; }
 .jb-menu { position: absolute; top: 38px; right: 0; z-index: 6; display: grid; gap: 4px; width: 420px; padding: 6px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); }

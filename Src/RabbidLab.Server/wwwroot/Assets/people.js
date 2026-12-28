@@ -605,7 +605,7 @@
     R.panel.body.innerHTML = `<div class="dw-head"><span class="pic dw-pic pp-rpic" data-color="${esc(r.color)}">${svg('shield')}</span><div class="dw-name"><h2 id="dw-title">${esc(r.name)}</h2>`
       + `<p>${esc(r.about || `${tierName(r.tier)}. ${TIER_SHORT[r.tier]}`)}</p></div>${closeX}</div>`
       + `<div class="dw-bar">${r.manage && mine('access.members') ? qa('data-pp-rgive', 'user-plus', 'Give this role') : ''}`
-      + `${r.id === 'admin' ? '' : qa('data-pp-rpreview', 'eye', 'Preview as')}</div>`
+      + `${R.me().previews ? qa('data-pp-rpreview', 'eye', 'Preview as') : ''}</div>`
       + strip([['Tier', esc(tierName(r.tier))], ['Can', `${can} of ${total}`], ['Can\'t', String(total - can)], ['Assignments', String(as.length)], ['People', r.id === 'user' ? 'Everyone' : String(peopleIn(r))]])
       + `<div class="tabs2 dw-tabs" role="tablist">${[['can', 'Permissions'], ['who', 'Assignments', as.length], ['name', 'Name and tier']].map(([k, l, n]) => `<a role="tab" data-pp-rtab="${k}"${rp.tab === k ? ' aria-current="true"' : ''}>${esc(l)}${n == null ? '' : `<small>${n}</small>`}</a>`).join('')}</div>`
       + `<div class="dw-panel">${rp.tab === 'who' ? whoTab(r, as) : rp.tab === 'name' ? nameTab(r) : canTab(r)}</div>`;
@@ -944,8 +944,7 @@
       }
       if (on('data-pp-rgive')) { openGive({ role: r.id }); return; }
       if (on('data-pp-rpreview')) {
-        R.viewAs({ name: r.name }, [...new Set([...role('user').permissions, ...r.permissions])]);
-        location.hash = '#overview';
+        R.previewAs(`role:${r.id}`, '#overview');
         return;
       }
       const tier = on('data-pp-tier');
@@ -1432,17 +1431,7 @@
       R.doing($('nr-create'));
     }
   });
-  $('ppl-preview').addEventListener('click', () => {
-    if (!data) return;
-    R.actions.open($('ppl-preview'), {
-      items: data.roles.filter((r) => r.id !== 'admin').map((r) => ({ act: r.id, label: r.name, hint: tierName(r.tier) })),
-      pick: (id) => {
-        const r = role(id);
-        R.viewAs({ name: r.name }, [...new Set([...role('user').permissions, ...r.permissions])]);
-        location.hash = '#overview';
-      },
-    });
-  });
+  $('ppl-preview').addEventListener('click', () => R.preview.choose($('ppl-preview'), '#overview'));
 
   // --- Showing the page ---
 

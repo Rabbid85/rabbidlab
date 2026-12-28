@@ -200,6 +200,8 @@
     const drawNote = () => {
       const p = at('note');
       if (!p) return;
+      const seen = R.me().preview;
+      if (seen) { put(p.el, none(seen.role ? 'Everyone writes their own note here.' : `Only ${seen.name} can read this note.`)); return; }
       if (!p.el.firstChild) {
         p.el.innerHTML = '<textarea class="hm-note" rows="4" maxlength="5000" aria-label="Note" placeholder="Only you see what you write here."></textarea>';
         p.el.firstChild.addEventListener('input', (e) => { note = e.target.value; clearTimeout(timer); timer = setTimeout(keep, 900); });

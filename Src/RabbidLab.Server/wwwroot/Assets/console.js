@@ -1,5 +1,14 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.612', [
+    'Overview can have more than one dashboard. Give each one a name, and tick Everyone can use it to share it. Only the person who made it can change it, and anyone can make a copy.',
+    'Preview as, on Overview, shows the console exactly as a role or a person has it: the same pages, computers and buttons. Stop in the bar at the top ends it.',
+    'In a preview, an administrator can arrange the dashboard of that role or person, or copy it to their own Overview.',
+    'Only administrators can preview now. Changes made in a preview are real, and logged under the name of the administrator.',
+    'The weather is gone from Overview, with its settings and the last of the old banner pictures. The server no longer asks the National Weather Service for anything.',
+    'The buttons in windows are smaller, and words you click are white and underlined instead of purple.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.611', [
     'Overview has the same Actions button as every other list, beside Group by. Tick computers, select Actions, and choose what to do.',
     'When something in the menu is not for every computer you ticked, it says how many it is for, such as 2 of 3.',
@@ -2064,6 +2073,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.612': ['2026-12-28', 'feature', 'Named dashboards, and a real preview', 'overview-dashboards.jpg'],
   '1.1.611': ['2026-12-28', 'fix', 'One Actions button on Overview', 'overview-actions.jpg'],
   '1.1.610': ['2026-12-28', 'feature', 'An Overview you arrange yourself', 'your-overview.jpg'],
   '1.1.609': ['2026-12-28', 'update', 'New link cards, and an alert type made beside the link', 'links-alert.jpg'],
@@ -2089,17 +2099,17 @@ const RELEASE_INFO = {
   '1.1.589': ['2026-12-27', 'feature', 'A honeypot that changes every day', 'honeypot.jpg'],
   '1.1.588': ['2026-12-27', 'feature', 'Jobs for people', 'offboard-jobs.jpg'],
   '1.1.587': ['2026-12-27', 'feature', 'Workflows run jobs', 'workflow-jobs.jpg'],
-  '1.1.586': ['2026-12-27', 'update', 'One list of workflows', 'one-list.jpg'],
+  '1.1.586': ['2026-12-27', 'update', 'One list of workflows'],
   '1.1.585': ['2026-12-27', 'update', 'A tidier Queue', 'queue-words.jpg'],
   '1.1.584': ['2026-12-27', 'update', 'The sign-in card is glass again', 'signin-glass.jpg'],
   '1.1.583': ['2026-12-27', 'feature', 'The Queue: every job in one list', 'queue.jpg'],
   '1.1.582': ['2026-12-27', 'update', 'Solid windows, no more glass', 'solid.jpg'],
   '1.1.581': ['2026-12-26', 'feature', 'Jobs on any mix of groups and computers', 'jobplaces.jpg'],
-  '1.1.580': ['2026-12-26', 'update', 'Microsoft cloud before it is connected', 'cloudbanner.jpg'],
+  '1.1.580': ['2026-12-26', 'update', 'Microsoft cloud before it is connected'],
   '1.1.579': ['2026-12-26', 'update', 'A larger ring in the client window', 'clientring.jpg'],
   '1.1.578': ['2026-12-26', 'fix', 'Change group closes and moves', 'changegroup.jpg'],
   '1.1.577': ['2026-12-26', 'feature', 'Imaging installs Windows', 'reimage.jpg'],
-  '1.1.576': ['2026-12-26', 'fix', 'The Light theme can be read again', 'lighttheme.jpg'],
+  '1.1.576': ['2026-12-26', 'fix', 'The Light theme can be read again'],
   '1.1.575': ['2026-12-26', 'update', 'A countdown to the next attempt', 'countdown.jpg'],
   '1.1.574': ['2026-12-26', 'fix', 'One row for each computer', 'onerow.jpg'],
   '1.1.573': ['2026-12-25', 'feature', 'Three computers first', 'clientstages.jpg'],
@@ -2156,7 +2166,7 @@ const RELEASE_INFO = {
   '1.1.520': ['2026-12-08', 'update', 'Links: a new banner, checks under the groups'],
   '1.1.519': ['2026-12-08', 'update', 'Sign-in: no line under the name'],
   '1.1.518': ['2026-12-07', 'feature', 'Link cards with the figures you pick', 'linkcards.jpg'],
-  '1.1.517': ['2026-12-07', 'feature', 'What needs you, by your name', 'needs.jpg'],
+  '1.1.517': ['2026-12-07', 'feature', 'What needs you, by your name'],
   '1.1.516': ['2026-12-07', 'fix', 'Banner: Christmas snow follows the weather'],
   '1.1.515': ['2026-12-07', 'update', 'Top bar: Lab console in plain words'],
   '1.1.514': ['2026-12-07', 'feature', 'Panic mode', 'panic.jpg'],
@@ -2248,10 +2258,10 @@ const RELEASE_INFO = {
   '1.1.427': ['2026-11-27', 'fix', 'Christmas waits for December'],
   '1.1.426': ['2026-11-26', 'fix', 'A lighter banner'],
   '1.1.425': ['2026-11-25', 'fix', 'The client window keeps its place'],
-  '1.1.424': ['2026-11-25', 'feature', 'Sunrise, colours and wind', 'sunrise.jpg'],
-  '1.1.423': ['2026-11-25', 'feature', 'Weather on the banner', 'weather.jpg'],
+  '1.1.424': ['2026-11-25', 'feature', 'Sunrise, colours and wind'],
+  '1.1.423': ['2026-11-25', 'feature', 'Weather on the banner'],
   '1.1.422': ['2026-11-25', 'fix', 'The banner sky window closes'],
-  '1.1.421': ['2026-11-25', 'feature', 'Set the banner sky', 'sky.jpg'],
+  '1.1.421': ['2026-11-25', 'feature', 'Set the banner sky'],
   '1.1.420': ['2026-11-25', 'update', 'A smoother, wider banner'],
   '1.1.419': ['2026-11-25', 'update', 'Nessie watches the monster'],
   '1.1.418': ['2026-11-25', 'update', 'A new Nessie'],
@@ -2274,12 +2284,12 @@ const RELEASE_INFO = {
   '1.1.401': ['2026-11-24', 'update', 'Softer moonlight on the water, and a purple DEV tag'],
   '1.1.400': ['2026-11-24', 'update', 'One night scene on every banner, and purple for new installs'],
   '1.1.399': ['2026-11-24', 'update', 'Pages line up with their banner, and smaller buttons on it'],
-  '1.1.398': ['2026-11-24', 'feature', 'The Overview banner on every page', 'banners.jpg'],
+  '1.1.398': ['2026-11-24', 'feature', 'The Overview banner on every page'],
   '1.1.397': ['2026-11-24', 'update', 'A fainter glow around the moon on Overview'],
   '1.1.396': ['2026-11-24', 'fix', 'Toasts: the time line no longer jumps when you point at one'],
   '1.1.395': ['2026-11-24', 'update', 'A smaller flask in the update window and the opening screen'],
   '1.1.394': ['2026-11-24', 'update', 'A softer moon on the Overview banner'],
-  '1.1.393': ['2026-11-24', 'feature', 'A new banner on Overview', 'banner.jpg'],
+  '1.1.393': ['2026-11-24', 'feature', 'A new banner on Overview'],
   '1.1.392': ['2026-11-23', 'update', 'The notice says Rabbid Lab is for domains of any size'],
   '1.1.391': ['2026-11-23', 'update', 'Sign-in page: signing in pops instead of dropping'],
   '1.1.390': ['2026-11-23', 'update', 'Sign-in page: the domain lists a touch darker'],
@@ -2719,6 +2729,25 @@ const RELEASE_INFO = {
   };
   const headers = { 'X-Rabbid-Lab': '1', 'Content-Type': 'application/json', Accept: 'application/json' };
   // A session that ended (signed out elsewhere, or a password changed) goes back to the sign-in page.
+  // In a preview (Previews.cs) every request says whom it is as. Kept for this tab; when the server says the preview is over, the page starts again as itself.
+  const PREVIEW = 'rabbidlab.preview';
+  const previewing = sessionStorage.getItem(PREVIEW) || '';
+  const previewHeaders = previewing ? { 'X-Rabbid-Lab-Preview': encodeURIComponent(previewing) } : {};
+  const previewAs = (id, hash = '') => {
+    if (id) sessionStorage.setItem(PREVIEW, id);
+    else sessionStorage.removeItem(PREVIEW);
+    if (hash) history.replaceState(null, '', hash);
+    location.reload();
+  };
+  if (previewing) {
+    const ask = window.fetch.bind(window);
+    window.fetch = async (url, o = {}) => {
+      const r = await ask(url, { ...o, headers: { ...o.headers, ...previewHeaders } });
+      if (r.headers.get('X-Rabbid-Lab-Preview') !== 'ended') return r;
+      previewAs('');
+      return new Promise(() => {});
+    };
+  }
   const plainFetch = window.fetch.bind(window);
   let pending = 0; // requests still out, so starting can wait for the page's first reads
   // { held: true } marks a long-poll (the update watch). It isn't a read the page waits for, so startup doesn't wait on it.
@@ -2833,12 +2862,11 @@ const RELEASE_INFO = {
   let product = 'Rabbid Lab'; // the app's name, in the page's sentences
   let labName = 'Rabbid Lab'; // the lab's own name: the top bar and the browser tab
 
-  // can: what the signed-in person's roles allow. The page shows the same, or a role's when previewing as that role. Anything with data-can="a b" shows if either is allowed. Nothing marked shows until sign-in is known.
+  // can: what the signed-in person's roles allow, or in a preview the other one's. Anything with data-can="a b" shows if either is allowed. Nothing marked shows until sign-in is known.
   let can = new Set();
-  let shown = null;
   let meInfo = null;
   let me = '';
-  const allows = (list) => !!shown && list.split(/\s+/).some((p) => shown.has(p));
+  const allows = (list) => !!meInfo && list.split(/\s+/).some((p) => can.has(p));
   const has = (p) => can.has(p);
   const PAGES = { overview: 'overview.view', links: 'links.view', sensors: 'sensors.view', seats: 'seats.view sessions.view', ad: 'ad.view ad.connect',
     org: 'ad.view', attrs: 'ad.view', sync: 'ad.view', report: 'activity.view', alerts: 'sensors.alerts', network: 'network.view', workflows: 'ad.view seats.workflows', queue: 'ad.view jobs.view jobs.manage seats.actions seats.installs seats.scripts.run seats.scripts.edit seats.workflows', jobs: 'ad.view jobs.view jobs.manage',
@@ -2847,8 +2875,8 @@ const RELEASE_INFO = {
   // Settings' pages and what each needs; About is for everyone, Developer for Rabbid Lab Dev only.
   const SUBS = { account: '', appearance: '', keys: '', viewas: 'access.view', address: '', updates: 'updates.install', people: 'access.view', signin: 'access.roles access.unlock', templates: 'templates.manage', activity: 'activity.view', reports: 'activity.view', alerts: 'sensors.alerts', notifications: 'sensors.alerts', history: 'sensors.alerts',
     links: 'links.edit', sensors: 'sensors.edit', seats: 'seats.settings seats.add', help: 'seats.settings', network: 'network.settings', ad: 'ad.connect', developer: 'updates.auto', support: '', about: '' };
-  const subOk = (s) => s in SUBS && (!SUBS[s] || !shown || allows(SUBS[s])) && (s !== 'developer' || document.body.classList.contains('is-dev'));
-  const pageOk = (key) => !shown || !PAGES[key] || allows(PAGES[key]);
+  const subOk = (s) => s in SUBS && (!SUBS[s] || !meInfo || allows(SUBS[s])) && (s !== 'developer' || document.body.classList.contains('is-dev')) && (s !== 'viewas' || !meInfo || meInfo.previews);
+  const pageOk = (key) => !meInfo || !PAGES[key] || allows(PAGES[key]);
   const home = () => ['overview', 'links', 'sensors', 'ad', 'seats', 'local'].find(pageOk) || 'wiki';
   const firstSetting = () => Object.keys(SUBS).find(subOk) || 'account';
 
@@ -2939,13 +2967,6 @@ const RELEASE_INFO = {
   // Role colours come from data-color: the page's rules allow no style attributes.
   const paint = (root) => root.querySelectorAll('[data-color]').forEach((el) => el.style.setProperty('--c', el.dataset.color));
   const chip = (r) => `<span class="rchip" data-color="${esc(r.color)}">${esc(r.name)}</span>`;
-  // Role preview: what a role allows (with User's), until Stop.
-  const viewAs = (role, permissions) => {
-    shown = role ? new Set(permissions) : can;
-    $('viewas').hidden = !role;
-    $('viewas-name').textContent = role ? role.name : '';
-    apply();
-  };
 
   // The rail shrinks to icons when asked (remembered in this browser) or when the window is narrow.
   const narrow = matchMedia('(max-width: 760px)');
@@ -5099,8 +5120,11 @@ const RELEASE_INFO = {
       const dc = u.server && u.server !== domain ? u.server : null;
       // What their roles allow decides what shows; each part loads only when it's allowed.
       can = new Set(u.can || []);
-      shown = can;
       document.body.classList.toggle('ad-scoped', !!u.adScoped);
+      document.body.classList.toggle('previews', !!u.previews);
+      $('viewas').hidden = !u.preview;
+      $('viewas-name').textContent = u.preview?.name || '';
+      $('viewas-what').textContent = u.preview?.title ? `, ${u.preview.title}` : '';
       meInfo = u;
       me = u.username;
       boot.signedIn(s);
@@ -5176,7 +5200,8 @@ const RELEASE_INFO = {
       location.replace('/signin.html');
     });
     status().catch(() => {});
-    $('viewas-stop').addEventListener('click', () => viewAs(null));
+    $('viewas-stop').addEventListener('click', () => previewAs(''));
+    $('va-start').addEventListener('click', () => window.RabbidLab.preview.choose($('va-start'), '#overview'));
     $('here-download').addEventListener('click', () => { if (hereInfo?.msi) watchHere(); });
     $('here-later').addEventListener('click', () => {
       localStorage.setItem(LATER, String(Date.now() + 30 * 86400000));
@@ -6343,14 +6368,7 @@ const RELEASE_INFO = {
       $('mypw-save').disabled = false;
     }
   });
-  let viewRoles = [];
-  $('va-start').addEventListener('click', () => {
-    const r = viewRoles.find((x) => x.id === $('va-role').value);
-    if (!r) return;
-    const user = viewRoles.find((x) => x.id === 'user');
-    viewAs({ name: r.name }, r.id === 'admin' ? r.permissions : [...new Set([...(user ? user.permissions : []), ...r.permissions])]);
-    location.hash = '#overview';
-  });
+
   $('seat-approve').addEventListener('change', async (e) => {
     try {
       await send('/api/clients/settings', { approve: e.target.checked });
@@ -6371,18 +6389,7 @@ const RELEASE_INFO = {
     const [pg, sub] = e.detail;
     if (pg !== 'settings') return;
     if (sub === 'support') $('sup-text').textContent = await about();
-    if (sub === 'viewas' && can.has('access.view')) {
-      try {
-        viewRoles = (await get('/api/roles')).roles || [];
-        $('va-role').innerHTML = viewRoles.filter((r) => r.id !== 'user').map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
-        // Both wait, empty and dimmed, until the roles are read.
-        $('va-role').disabled = false;
-        $('va-start').disabled = !$('va-role').options.length;
-        say('va-problem', '');
-      } catch (err) {
-        say('va-problem', err.message);
-      }
-    }
+
     if (sub === 'seats') {
       try {
         joining = await get('/api/clients/settings');
@@ -6671,7 +6678,7 @@ const RELEASE_INFO = {
     box.insertAdjacentHTML('afterbegin', backLink(to));
     box.firstElementChild.addEventListener('click', run);
   };
-  window.RabbidLab = { app: () => product, backLink, wayBack, topState, num, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, howLong, ymd, fld, send, get, keep, forget, has, paint, where, viewAs, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
+  window.RabbidLab = { app: () => product, backLink, wayBack, topState, num, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, howLong, ymd, fld, send, get, keep, forget, has, paint, where, previewAs, previewing, previewHeaders, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
     palette: window.RabbidLabColours.roles, me: () => meInfo,
     // For what needs you (needs.js): the version this person may install now, or null, and installing it.
     updateReady: () => (last?.status === 'available' && mayInstall(last) ? last.available : null), installUpdate: () => post('/api/update/install'),

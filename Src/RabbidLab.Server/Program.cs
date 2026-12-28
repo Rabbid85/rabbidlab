@@ -193,11 +193,6 @@ builder.Services.AddSingleton<UserKeys>();
 builder.Services.AddSingleton<Dashboards>();
 builder.Services.AddSingleton<ServerLoads>();
 builder.Services.AddSingleton<Pictures>();
-// The weather on Overview, from the US National Weather Service (Weather.cs).
-builder.Services.AddSingleton(new WeatherHttp());
-builder.Services.AddSingleton<Weather>();
-builder.Services.AddHostedService<WeatherWorker>();
-
 // Console addresses added in Settings: their DNS aliases, and their own certificate served by SNI (ConsoleNames.cs, ConsoleDns.cs).
 builder.Services.AddSingleton<IConsoleDns>(_ => OperatingSystem.IsWindows() && !Product.InContainer ? new WindowsConsoleDns() : new NoConsoleDns());
 builder.Services.AddSingleton<INamesCertificate>(services => OperatingSystem.IsWindows() && !Product.InContainer
@@ -275,6 +270,7 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseSignIn();
+app.UsePreviews();
 // A computer in a group where someone's roles have no level is answered as if it weren't there, on every route that names it (DeviceGroups.Hidden).
 app.Use(async (context, next) =>
 {
@@ -329,6 +325,7 @@ app.MapActivityApi();
 app.MapReportsApi();
 app.MapSessionsApi();
 app.MapRolesApi();
+app.MapPreviews();
 app.MapMfaApi();
 app.MapClientsApi();
 app.MapGroupsApi();
@@ -366,7 +363,6 @@ app.MapNetworkApi();
 app.MapUserKeys();
 app.MapDashboardApi();
 app.MapPictures();
-app.MapWeather();
 app.MapPeopleApi();
 app.MapQueueApi();
 app.MapChangesApi();

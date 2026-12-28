@@ -6,7 +6,7 @@
 .wt-name svg { width: 18px; height: 18px; }
 .wt-name b { color: var(--title); font-weight: 600; }
 .tr[data-wt-row] { cursor: pointer; }
-.dgrid .wt-do { height: 28px; margin: 0; padding: 0; border: 0; background: none; color: var(--accent-soft); font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.dgrid .wt-do { height: 28px; margin: 0; padding: 0; border: 0; background: none; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .dgrid .wt-do:hover { text-decoration: underline; text-underline-offset: 3px; }
 .wt-doing { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13.5px; white-space: nowrap; }
 .wt-doing .hm-spin { width: 13px; height: 13px; }

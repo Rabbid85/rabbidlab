@@ -94,7 +94,13 @@ public sealed class RolesFile
 /// <summary>Who is asking, the way roles see them: how they signed in, their name, and the groups in roles they're in.</summary>
 public sealed record Who(string Source, string Username, string? Domain, IReadOnlyCollection<string> Groups)
 {
-    public static Who Of(ClaimsPrincipal p) =>
+    /// <summary>Whose roles count instead of their own while an administrator previews the console (Previews.cs).</summary>
+    public Seen? As { get; init; }
+
+    public static Who Of(ClaimsPrincipal p) => Self(p) with { As = Previews.Of(p) };
+
+    /// <summary>The person signed in, whoever they preview as.</summary>
+    public static Who Self(ClaimsPrincipal p) =>
         new(p.FindFirstValue("source") ?? "", p.Identity?.Name ?? "", p.FindFirstValue("domain"), [.. p.FindAll("group").Select(c => c.Value)]);
 
     public static Who Of(Session s) => new(s.Source, s.Username, s.Domain, s.Groups);
@@ -162,7 +168,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
         {
             return [.. Mine(Fresh(), who).Select(r => (new Role { Id = r.Id, Name = r.Name, About = r.About, Color = r.Color, Tier = r.Tier, Permissions = [.. r.Permissions], Scope = [.. r.Scope], Levels = new(r.Levels), NewGroups = r.NewGroups, Policies = new(r.Policies), NewPolicies = r.NewPolicies,
                 ScriptCategories = new(r.ScriptCategories), ScriptDefault = r.ScriptDefault, ScriptOwn = new(r.ScriptOwn) },
-                (IReadOnlyList<Member>) [.. r.Members.Where(m => Active(m) && Matches(m, who))]))];
+                (IReadOnlyList<Member>) [.. Through(r, who)]))];
         }
     }
 
@@ -604,6 +610,61 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
                 f.People = [.. f.People.OrderByDescending(x => x.LastSignIn).Take(MostPeople)];
             }
             Save(f);
+        }
+    }
+
+    /// <summary>Who a preview is of, from its id ("role:hr", "person:ad:jlee"), or null when there is no such role or person.</summary>
+    public Seen? Seen(string id)
+    {
+        lock (gate)
+        {
+            var f = Fresh();
+            return id.Split(':', 3) switch
+            {
+                ["role", var role] => f.Roles.Any(r => r.Id == role) ? new(role, null) : null,
+                ["person", var source, var username] when f.People.FirstOrDefault(p => p.Source == source && Same(p.Username, username)) is { } p => new(null, new(p.Source, p.Username, p.Domain, p.Groups)),
+                ["person", SignIn.Local, var username] when accounts.Find(username) is { } a => new(null, new(SignIn.Local, a.Username, null, [])),
+                _ => null,
+            };
+        }
+    }
+
+    /// <summary>What a preview is called: the role's name, or the person's with their highest role.</summary>
+    public (string Name, string? Role) NameOf(Seen seen)
+    {
+        lock (gate)
+        {
+            var f = Fresh();
+            return seen.Person is not { } p ? (f.Roles.First(r => r.Id == seen.Role).Name, null)
+                : (f.People.FirstOrDefault(x => x.Source == p.Source && Same(x.Username, p.Username))?.Name is { Length: > 0 } name ? name : p.Username, Mine(f, p)[0].Name);
+        }
+    }
+
+    /// <summary>Everyone a preview can be of, but the asker: the roles, then the people who signed in and the local accounts, by name.</summary>
+    public object Seeable(IEnumerable<string> local, Who me)
+    {
+        lock (gate)
+        {
+            var f = Fresh();
+            var people = f.People.Select(p => (Who: new Who(p.Source, p.Username, p.Domain, p.Groups), p.Name)).ToList();
+            people.AddRange(local.Where(u => !f.People.Any(p => p.Source == SignIn.Local && Same(p.Username, u))).Select(u => (new Who(SignIn.Local, u, null, []), u)));
+            return new
+            {
+                roles = f.Roles.Select(r => new { id = $"role:{r.Id}", name = r.Name, about = r.About }),
+                people = people.Where(p => p.Who.Source != me.Source || !Same(p.Who.Username, me.Username)).Select(p => new
+                {
+                    id = $"person:{p.Who.Source}:{p.Who.Username}", name = p.Name.Length > 0 ? p.Name : p.Who.Username, role = Mine(f, p.Who)[0].Name,
+                }).OrderBy(p => p.name, StringComparer.OrdinalIgnoreCase),
+            };
+        }
+    }
+
+    /// <summary>The people kept here, by key (UserKeys.PersonOf).</summary>
+    public IReadOnlySet<string> Known()
+    {
+        lock (gate)
+        {
+            return Fresh().People.Select(p => UserKeys.PersonOf(new(p.Source, p.Username, null, []))).ToHashSet();
         }
     }
 
@@ -1080,12 +1141,19 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
 
     private List<Role> Mine(RolesFile f, Who who)
     {
+        if (who.As is { } seen)
+        {
+            return seen.Person is { } person ? Mine(f, person) : [.. f.Roles.Where(r => r.Id == User || r.Id == seen.Role)];
+        }
         if (who.Source.Length == 0)
         {
             return [];
         }
         return [.. f.Roles.Where(r => r.Id == User || (r.Id == Admin && who.Source == SignIn.Windows) || r.Members.Any(m => Active(m) && Matches(m, who)))];
     }
+
+    // The assignments that give someone a role. For a role that is previewed, every one of them.
+    private IEnumerable<Member> Through(Role r, Who who) => r.Members.Where(m => Active(m) && (who.As is { Role: not null } || Matches(m, who.As?.Person ?? who)));
 
     private IReadOnlySet<string> Allowed(RolesFile f, Who who)
     {
@@ -1110,7 +1178,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
             return null;
         }
         var scopes = mine.Where(r => r.Permissions.Contains(permission))
-            .SelectMany(r => r.Id == User ? [r.Scope] : r.Members.Where(m => Active(m) && Matches(m, who)).Select(m => m.Scope.Count > 0 ? m.Scope : r.Scope)).ToList();
+            .SelectMany(r => r.Id == User ? [r.Scope] : Through(r, who).Select(m => m.Scope.Count > 0 ? m.Scope : r.Scope).DefaultIfEmpty(r.Scope)).ToList();
         return scopes.Any(s => s.Count == 0) ? null : Tidy(scopes.SelectMany(s => s));
     }
 

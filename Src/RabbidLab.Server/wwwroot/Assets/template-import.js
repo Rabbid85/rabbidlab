@@ -80,6 +80,7 @@
     x.open('POST', '/api/templates/import');
     x.setRequestHeader('X-Rabbid-Lab', '1');
     x.setRequestHeader('Content-Type', 'application/octet-stream');
+    for (const [k, v] of Object.entries(R.previewHeaders)) x.setRequestHeader(k, v);
     x.upload.onprogress = (e) => {
       if (!e.lengthComputable || !up) return;
       up.at = Math.floor((e.loaded * 100) / e.total);

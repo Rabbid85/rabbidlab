@@ -1,4 +1,4 @@
-// Pickers and small menus for every list. R.picker.open: items to tick with a find box. R.picker.menu: a plain menu. R.picker.range: a time span. R.picker.choose: a drop-down's list. One box, opened under the button that asked.
+// Pickers and small menus for every list. R.picker.open: items to tick with a find box. R.picker.menu: a plain menu. R.picker.range: a time span. R.picker.choose: a drop-down's list. R.picker.find: one of a list with a line under each name. One box, opened under the button that asked.
 (() => {
   const R = window.RabbidLab;
   const { esc, svg, saved: read, save: keep } = R;
@@ -15,6 +15,7 @@
     now?.shut?.();
     now = null;
   });
+  addEventListener('hashchange', () => R.picker.close()); // its button may be on the page that was left
   ['click', 'change', 'input', 'keydown'].forEach((ev) => box.addEventListener(ev, (e) => now?.[ev]?.(e)));
 
   // Placed under the button, kept inside the window; above it if there is no room below. wide: at least as wide as the button.
@@ -203,5 +204,38 @@
     (box.querySelector('.xch[aria-selected="true"]:not(:disabled)') || lines()[0])?.focus();
   };
 
-  R.picker = { open, menu, range, choose, days, close: () => { if (box.matches(':popover-open')) box.hidePopover(); } };
+  // One to pick from a list with a name and a line under it; a find box once it is long. o: { key, top: [{ key, add: label }], items: [{ key, name, sub, on, of (its heading) }], what (what they are, for the find box), pick(key) }.
+  const find = (anchor, o) => {
+    if (!start(o.key)) return;
+    const line = (it) => (it.add ? `<button type="button" class="xfind-row xfind-add" data-find="${esc(it.key)}">${svg('plus')}<b>${esc(it.add)}</b></button>`
+      : `<button type="button" class="xfind-row" role="option" aria-selected="${!!it.on}" data-find="${esc(it.key)}"><span><b>${esc(it.name)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>${it.on ? svg('check') : ''}</button>`);
+    box.className = 'gear-menu xpick xpick-find-one';
+    box.innerHTML = `${o.top?.length ? `<div class="xfind-top">${o.top.map(line).join('')}</div>` : ''}${o.items.length > 8 ? `<label class="xfind-box">${svg('search')}<input type="search" placeholder="Search" aria-label="Search ${esc(o.what)}" autocomplete="off" spellcheck="false"></label>` : ''}<div class="xfind-rows" role="listbox"></div>`;
+    const input = box.querySelector('input');
+    const draw = () => {
+      const q = (input?.value || '').trim().toLowerCase();
+      const got = o.items.filter((it) => `${it.name} ${it.sub || ''}`.toLowerCase().includes(q));
+      box.querySelector('.xfind-rows').innerHTML = got.map((it, i) => (it.of && it.of !== got[i - 1]?.of ? `<p class="xfind-of">${esc(it.of)}</p>` : '') + line(it)).join('') || `<p class="xpick-none">No ${esc(o.what)} match.</p>`;
+    };
+    now = {
+      key: o.key,
+      input: draw,
+      click: (e) => { const b = e.target.closest('[data-find]'); if (b) { box.hidePopover(); o.pick(b.dataset.find); } },
+      keydown: (e) => {
+        const all = [...box.querySelectorAll('.xfind-row')];
+        if (e.key === 'Enter' && e.target === input) { e.preventDefault(); box.querySelector('.xfind-rows .xfind-row')?.click(); }
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        e.preventDefault();
+        all[(all.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : all.length - (document.activeElement === input ? 0 : 1))) % all.length]?.focus();
+      },
+      shut: () => anchor.setAttribute('aria-expanded', 'false'),
+    };
+    draw();
+    place(anchor, true);
+    anchor.setAttribute('aria-expanded', 'true');
+    (input || box.querySelector('[aria-selected="true"]') || box.querySelector('.xfind-row'))?.focus();
+    box.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  };
+
+  R.picker = { open, menu, range, choose, find, days, close: () => { if (box.matches(':popover-open')) box.hidePopover(); } };
 })();
