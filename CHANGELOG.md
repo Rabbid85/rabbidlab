@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.601 (2026-12-28)
+
+- Overview has a new part, What needs you. It has a line for each thing that is wrong on your computers, with what it means, which computers have it and a button to fix it. Alerts nobody has acknowledged, failed domain checks and new network devices are listed under them.
+- Click a line to see only those computers in the list. While a job runs, its button shows how many computers are done.
+- There is no new client in this version.
+
 ## 1.1.600 (2026-12-28)
 
 - The Honeypot page is easier to follow. Each part says what it is for at the left, with its boxes at the right: the trap channel, who is never banned, the message and the channel name.

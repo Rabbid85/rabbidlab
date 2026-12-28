@@ -779,5 +779,6 @@
   });
 
   // edit: an alert's Edit window from anywhere, such as Settings, Alert rules; a save there says rabbidlab:alerts.
-  R.alerts = { can: may, me: openMe, about, pane, edit: async (id) => { if (!data) await load(); if (ruleOf(id)) openBuild(ruleOf(id)); } };
+  // waiting: the alerts nobody has acknowledged, once they are read. seeFired: this page on what fired.
+  R.alerts = { waiting: () => data?.fired.filter((f) => f.state === 'new'), seeFired: () => { tab = 'fired'; picked.clear(); location.hash = '#alerts'; }, can: may, me: openMe, about, pane, edit: async (id) => { if (!data) await load(); if (ruleOf(id)) openBuild(ruleOf(id)); } };
 })();

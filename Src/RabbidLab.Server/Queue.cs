@@ -49,6 +49,9 @@ public sealed record QueueError(string? Name, string Text);
 /// <summary>A running job for Overview: how many of its computers are done, on it now, waiting for it and failed.</summary>
 public sealed record QueueNow(string Id, string Name, int Done, int Running, int Queued, int Failed);
 
+/// <summary>What a job that isn't finished does, and how far it is, for the buttons on Overview. Pick is the script, Left the computers that aren't done.</summary>
+public sealed record QueueWork(string Kind, string? Pick, int Done, int Of, bool Running, List<string> Left);
+
 /// <summary>Automation, Queue: what is running, what is queued, what runs next and what has finished, for computers and people. Read from where each is kept; the Queue keeps nothing itself.</summary>
 public static class QueueApi
 {
@@ -84,7 +87,7 @@ public static class QueueApi
 
         // For Overview: the jobs running now, and the computers a job failed on.
         app.MapGet("/api/queue/now", (HttpContext context) =>
-            new Look(context) is { Any: true } look ? Results.Ok(new { running = look.Now(), failed = look.FailedOn() }) : Access.NotAllowed());
+            new Look(context) is { Any: true } look ? Results.Ok(new { running = look.Now(), failed = look.FailedOn(), work = look.Work() }) : Access.NotAllowed());
 
         // One line: its steps, and each computer it ran on.
         app.MapGet("/api/queue/{from}/{id}", (string from, string id, HttpContext context) =>
@@ -396,6 +399,29 @@ public static class QueueApi
             return [.. now.Where(x => x.Job.Done + x.Job.Running + x.Job.Failed > 0).OrderBy(x => x.At).Select(x => x.Job)];
         }
 
+        /// <summary>What isn't finished on computers, sent by hand or by a job, by what it does. Also what no computer has started yet.</summary>
+        public List<QueueWork> Work()
+        {
+            var work = new List<QueueWork>();
+            if (seesDevices)
+            {
+                work.AddRange(devices.Read(all => all.Where(j => j.Kind != DeviceJobs.ByJob && j.Targets.Any(Going))
+                    .Select(j => Left(j.Kind, j.Script, j.Targets.Select(t => (t.Client, StateOf(t, true))))).ToList()));
+            }
+            foreach (var run in history.Open().Where(r => r.State == JobRunner.Running && Shows(r)))
+            {
+                var on = StatesOf(run).Select(x => (x.Key, x.Value)).ToList();
+                work.AddRange(run.Parts.Select(p => (p.Kind, Pick: p.Kind == Jobs.RunScript ? p.Pick : null)).Distinct().Select(p => Left(p.Kind, p.Pick, on)));
+            }
+            return [.. work.Where(w => w.Left.Count > 0)];
+        }
+
+        private QueueWork Left(string kind, string? pick, IEnumerable<(string Client, string State)> on)
+        {
+            var seen = on.Where(x => !hidden.Contains(x.Client)).ToList();
+            return new(kind, pick, seen.Count(x => x.State == Done), seen.Count, seen.Any(x => x.State == Running), [.. seen.Where(x => x.State is Running or Queued).Select(x => x.Client)]);
+        }
+
         private static QueueNow Counted(string id, string name, IEnumerable<string> states)
         {
             var by = states.CountBy(s => s).ToDictionary();
@@ -413,7 +439,14 @@ public static class QueueApi
 
         private QueueNow HowFar(JobRun run)
         {
-            var (id, name) = ($"{Run}:{run.Id}", jobs.Find(run.Job)?.Name ?? run.Name ?? "A deleted job");
+            var (id, name, on) = ($"{Run}:{run.Id}", jobs.Find(run.Job)?.Name ?? run.Name ?? "A deleted job", StatesOf(run));
+            return on.Count > 0 ? Counted(id, name, on.Values)
+                : run.Steps.FirstOrDefault()?.Note == JobRunner.WaitingForScan && run.At == 0 ? new(id, name, 0, 0, 1, 0) : new(id, name, 0, 1, 0, 0);
+        }
+
+        // Where each computer is with a job's run.
+        private Dictionary<string, string> StatesOf(JobRun run)
+        {
             var device = run.At < run.Steps.Count ? run.Steps[run.At].Device : null;
             var installing = run.At < run.Parts.Count && run.Parts[run.At].Kind == Jobs.Reimage;
             var last = installing ? run.At == run.Steps.Count - 1 : device is not null && run.Steps[^1].Device == device;
@@ -428,8 +461,7 @@ public static class QueueApi
             {
                 on[client] = Failed;
             }
-            return on.Count > 0 ? Counted(id, name, on.Values)
-                : run.Steps.FirstOrDefault()?.Note == JobRunner.WaitingForScan && run.At == 0 ? new(id, name, 0, 0, 1, 0) : new(id, name, 0, 1, 0, 0);
+            return on;
         }
 
         /// <summary>The computers a job failed on, when it hasn't worked there since and nobody has retried it or marked it as resolved.</summary>

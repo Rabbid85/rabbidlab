@@ -695,10 +695,9 @@
     }
     // The dots in the rail keep what the last read said, while another page is open.
     if (lists.users) $('dir-locked-dot').hidden = !lists.users.some((u) => u.locked && !u.system);
-    if (lists.domain) $('dir-domain-dot').hidden = !lists.domain.some((s) => s.tone === 'bad');
+    if (lists.domain) drawDomainDot();
     // The main rail's one entry carries a dot when either of those does.
     $('rail-dir-dot').hidden = $('dir-locked-dot').hidden;
-    $('rail-domain-dot').hidden = $('dir-domain-dot').hidden;
     drawBanner();
   };
 
@@ -990,15 +989,22 @@
     if (hist.for) loadHistory({ dn: hist.for }); // its Undo turns into Undone
     adLive.now();
   });
+  // The domain checks that failed, for the dots and Overview: undefined until they are read, null when they can't be.
+  let failedChecks;
+  R.failedChecks = () => failedChecks;
+  const drawDomainDot = () => {
+    failedChecks = lists.domain.filter((s) => s.tone === 'bad');
+    $('dir-domain-dot').hidden = !failedChecks.length;
+    $('rail-domain-dot').hidden = $('dir-domain-dot').hidden;
+    document.dispatchEvent(new CustomEvent('rabbidlab:domain'));
+  };
   // Domain health's dot from the start: its checks are loaded in the background after sign-in, not only when opened.
   document.addEventListener('rabbidlab:me', () => {
     if (!can('ad.view') || lists.domain) return;
-    R.get('/api/ad/domain').then((list) => {
-      lists.domain ??= list;
-      $('dir-domain-dot').hidden = !lists.domain.some((s) => s.tone === 'bad');
-      $('rail-domain-dot').hidden = $('dir-domain-dot').hidden;
-    }).catch(() => {}); // not set up, or a role that covers part of the domain: no dot
+    R.get('/api/ad/domain').then((list) => { lists.domain ??= list; drawDomainDot(); }).catch(() => { failedChecks ??= null; document.dispatchEvent(new CustomEvent('rabbidlab:domain')); }); // not set up, or a role that covers part of the domain: no dot
   });
+  // Overview lists the checks that failed. They are read from the domain itself, so not often.
+  R.live({ page: () => R.where()[0] === 'overview' && !!failedChecks, every: 300000, read: () => R.get('/api/ad/domain'), now: () => lists.domain, draw: (got) => { lists.domain = got; drawDomainDot(); } });
 
   // --- Side panel helpers ---
 

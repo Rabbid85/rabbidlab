@@ -1,5 +1,10 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.601', [
+    'Overview has a new part, What needs you. It has a line for each thing that is wrong on your computers, with what it means, which computers have it and a button to fix it. Alerts nobody has acknowledged, failed domain checks and new network devices are listed under them.',
+    'Click a line to see only those computers in the list. While a job runs, its button shows how many computers are done.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.600', [
     'The Honeypot page is easier to follow. Each part says what it is for at the left, with its boxes at the right: the trap channel, who is never banned, the message and the channel name.',
     'Who is never banned has a part of its own, and the next message and channel name are shown under when they change.',
@@ -1992,6 +1997,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.601': ['2026-12-28', 'feature', 'Overview shows what needs you', 'overview-needs.jpg'],
   '1.1.600': ['2026-12-28', 'feature', 'An easier Honeypot page', 'honeypot-page.jpg'],
   '1.1.599': ['2026-12-27', 'feature', 'A Discord editor for rules and posts', 'discord-editor.jpg'],
   '1.1.598': ['2026-12-27', 'feature', 'Scan the network without a job', 'scan-now.jpg'],

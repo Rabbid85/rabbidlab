@@ -473,6 +473,10 @@
     D.reload();
     return failed;
   };
+  const approve = async (list) => {
+    const failed = await each(list, 'approve');
+    toast(failed ? `Could not approve ${failed} of ${list.length} computers.` : `${many(list.length)} approved.`, '', failed ? { tone: 'warn' } : {});
+  };
   // What was picked in the menu, for the computers it was opened for.
   async function picked(act) {
     const on = menuOn;
@@ -484,8 +488,7 @@
     else if (act === 'group') D.hooks.changeGroup?.(on.filter((c) => !c.server)); // groups.js
     else if (act === 'approve') {
       const list = on.filter((c) => !c.approved && !c.rejected);
-      const failed = await each(list, 'approve');
-      toast(failed ? `Could not approve ${failed} of ${list.length} computers.` : `${many(list.length)} approved.`, '', failed ? { tone: 'warn' } : {});
+      await approve(list);
     } else if (act === 'decommission') {
       // The approved ones: a computer that is waiting is rejected or removed instead.
       const list = on.filter((c) => c.approved && !c.server);
@@ -1186,12 +1189,14 @@
     mark();
     watch();
   };
-  // For printers.js and the rest: confirming who it is before a run, and opening a job in the panel.
+  // For home.js, printers.js and the rest: confirming who it is before a run, and opening a job in the panel.
   D.confirmed = confirmed;
   R.askConfirm = askConfirm; // send() in console.js asks with it, for changes on any page
   D.mark = mark;
   D.drawPicked = drawPicked;
   D.openJob = (id) => openJob(id);
   D.jobIcon = (kind) => JOB_ICON[kind];
-  D.run = (kind, on) => openRun(kind, on);
+  D.run = (kind, on, script) => openRun(kind, on, script);
+  D.wake = wake;
+  D.approve = approve;
 })();

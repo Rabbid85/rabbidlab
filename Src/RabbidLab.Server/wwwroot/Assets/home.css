@@ -16,15 +16,16 @@
 /* A part: its name over a thin line, and nothing around it */
 .hm-sec { min-width: 0; }
 .hm-sec > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 38px; margin-bottom: 12px; border-bottom: 1px solid var(--line-strong); }
-.hm-sec > header h2 { margin: 0; color: var(--title); font-size: 15px; line-height: 20px; font-weight: 700; }
-.hm-two { display: grid; grid-template-columns: minmax(0, 1fr) 330px; align-items: start; gap: 36px; margin-top: 22px; }
+.hm-sec > header h2 { margin: 0; color: var(--title); flex: none; font-size: 15px; line-height: 20px; font-weight: 700; }
+.hm-sec > header p { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: 13px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-two { display: grid; grid-template-columns: minmax(0, 1fr) 330px; align-items: start; gap: 36px; margin-top: 8px; }
 .hm-two.one { grid-template-columns: minmax(0, 1fr); }
-.hm-side { display: grid; align-content: start; gap: 22px; min-width: 0; }
+:is(.hm-main, .hm-side) { display: grid; align-content: start; gap: 22px; min-width: 0; }
 .hm-none { margin: 0; padding: 18px 0; color: var(--muted); font-size: 13.5px; }
 .hm .hm-chip { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 6px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--title); font-size: 12.5px; font-weight: 600; }
 .hm-chip svg { width: 12px; height: 12px; }
 
-/* Device health: one bar, what its colours are, and how many computers have each problem */
+/* Device health: one bar, and what its colours are */
 .hm-band { display: flex; gap: 2px; height: 30px; }
 .hm-band:not(:has(button:not([hidden]))) { border-radius: 5px; background: var(--line); }
 .hm .hm-band button { flex: 1 1 0; min-width: 6px; height: 100%; padding: 0; border: 0; border-radius: 0; background: var(--ok); transition: flex-grow .6s cubic-bezier(.3, .7, .2, 1), opacity .2s; }
@@ -39,19 +40,40 @@
 .hm .hm-key button { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font-size: 13.5px; }
 .hm-key i { width: 10px; height: 10px; border-radius: 3px; background: var(--ok); }
 .hm-key b { color: var(--title); font-weight: 700; font-variant-numeric: tabular-nums; }
-.hm-issues { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border-block: 1px solid var(--line); }
-.hm .hm-issues button { display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; gap: 2px 9px; height: 66px; padding: 0 6px; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: none; color: var(--muted); }
-.hm .hm-issues button:first-child { border-left: 0; }
-.hm-issues i { display: grid; place-items: center; width: 18px; height: 18px; }
-.hm-issues i svg { width: 17px; height: 17px; }
-.hm-issues i.bad { color: var(--red); }
-.hm-issues i.warn { color: var(--amber); }
-.hm-issues b { color: var(--title); font-size: 18px; line-height: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.hm-issues span { flex: 1 0 100%; font-size: 12.5px; line-height: 16px; text-align: center; white-space: nowrap; }
-.hm :is(.hm-key, .hm-issues) button:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.hm :is(.hm-key, .hm-issues) button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); }
-.hm :is(.hm-key, .hm-issues) button:disabled { opacity: 1; color: var(--muted); cursor: default; }
-.hm-issues button:disabled :is(i, b), .hm-key button:disabled b { color: var(--muted); font-weight: 600; }
+.hm .hm-key button:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.hm .hm-key button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.hm .hm-key button:disabled { opacity: 1; color: var(--muted); cursor: default; }
+.hm-key button:disabled b { color: var(--muted); font-weight: 600; }
+
+/* What needs you: the part of the lab at the left of its lines. A click on a line filters the list or opens its page, the button beside it does something about it */
+.hm-area { display: grid; grid-template-columns: 124px minmax(0, 1fr); border-top: 1px solid var(--line); }
+.hm-area:first-child { border-top: 0; }
+.hm-area h3 { margin: 0; padding: 18px 0 0; color: var(--title); font-size: 13.5px; line-height: 20px; font-weight: 650; }
+.hm-area > div { display: grid; align-content: center; min-height: 56px; }
+.hm-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding-right: 12px; border-top: 1px solid var(--line); }
+.hm-row:first-child { border-top: 0; }
+.hm-row:has(.hm-line:hover) { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.hm-row.on { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.hm .hm-line { display: grid; grid-template-columns: 18px 22px 270px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 56px; padding: 8px 0 8px 12px; border: 0; border-radius: 0; background: none; color: var(--text); text-align: left; }
+.hm-row i { display: grid; place-items: center; }
+.hm-row i svg { width: 18px; height: 18px; }
+.hm-row i.bad { color: var(--red); }
+.hm-row i.warn { color: var(--amber); }
+.hm-line > b { color: var(--title); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
+.hm-line > span { display: grid; min-width: 0; }
+.hm-line span b { color: var(--title); font-size: 14px; line-height: 19px; font-weight: 650; }
+.hm-line small { color: var(--muted); font-size: 12.5px; line-height: 17px; }
+.hm-line em { color: var(--text); font-size: 13.5px; line-height: 19px; font-style: normal; overflow-wrap: anywhere; }
+.hm .hm-row > .small { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 160px; margin: 0; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.hm .hm-row > .small:disabled { opacity: 1; color: var(--text); }
+.hm-row .hm-spin { width: 13px; height: 13px; }
+.hm-fine { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 40px; margin: 0; padding: 8px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; line-height: 19px; }
+.hm-fine:first-child { border-top: 0; }
+.hm-fine > span:only-child { grid-column: 1 / -1; }
+.hm-fine i:not(.sk) { display: grid; place-items: center; color: var(--ok); }
+.hm-fine svg { width: 16px; height: 16px; }
+.hm-fine .sk { width: 100%; height: 14px; }
+.hm-fine span.sk { max-width: 420px; }
 
 /* A computer's colour is its health */
 .hm-who i { flex: none; width: 4px; height: 24px; background: var(--ok); }
@@ -100,14 +122,13 @@
 @container hm (max-width: 1150px) {
   .hm-two { grid-template-columns: minmax(0, 1fr); }
   .hm-side { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; }
-  .hm-issues { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .hm .hm-issues button:nth-child(5) { border-left: 0; }
-  .hm .hm-issues button:nth-child(n + 5) { border-top: 1px solid var(--line); }
 }
-@container hm (max-width: 560px) {
-  .hm-issues { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hm .hm-issues button:nth-child(odd) { border-left: 0; }
-  .hm .hm-issues button:nth-child(n + 3) { border-top: 1px solid var(--line); }
+@container hm (max-width: 760px) {
+  .hm .hm-line { grid-template-columns: 18px 22px minmax(0, 1fr); }
+  .hm-line em { grid-column: 3; margin-top: -8px; }
+  .hm-area { grid-template-columns: minmax(0, 1fr); }
+  .hm-area h3 { padding-top: 12px; }
+  .hm-sec > header p { display: none; }
 }
 @media (max-width: 700px) { .hm-top { flex-wrap: wrap; gap: 6px 24px; } .hm-top .ovw-end { flex-wrap: wrap; } .hm-top .ovw-pop { right: auto; left: 0; } }
 @media (prefers-reduced-motion: reduce) { .hm-band button, .hm-ring circle { transition: none; } .hm-spin { animation: none; } }

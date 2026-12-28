@@ -152,6 +152,25 @@ public sealed class QueueTests : IDisposable
     }
 
     [Fact]
+    public async Task Overview_buttons_have_what_a_job_does_and_who_it_is_not_done_on()
+    {
+        var admin = await Admin();
+        var (one, key) = await Computer("SHOP-1");
+        var (two, _) = await Computer("SHOP-2");
+        async Task<string> Work() => string.Join("; ", (await admin.GetFromJsonAsync<JsonElement>("/api/queue/now")).GetProperty("work").EnumerateArray()
+            .Select(w => $"{Of(w, "kind")} {w.GetProperty("done")} of {w.GetProperty("of")} {w.GetProperty("running")} {string.Join(",", w.GetProperty("left").EnumerateArray().Select(x => x.GetString()))}"));
+        Assert.Equal("", await Work());
+
+        // Sent, and no computer has started it yet: Now leaves it out, the button does not.
+        await Job(admin, new { name = "Restart both", steps = new[] { new { kind = "restart", pick = "always" } }, clients = new[] { one, two }, when = "hand", run = true });
+        Assert.Equal(("", $"restart 0 of 2 False {one},{two}"), ((await Now(admin)).Jobs, await Work()));
+        var taken = Assert.Single(await Take(key));
+        Assert.StartsWith("restart 0 of 2 True ", await Work());
+        await Report(key, taken, 0);
+        Assert.Equal($"restart 1 of 2 False {two}", await Work());
+    }
+
+    [Fact]
     public async Task Overview_has_how_far_each_running_job_is_and_the_computers_a_job_failed_on()
     {
         var admin = await Admin();

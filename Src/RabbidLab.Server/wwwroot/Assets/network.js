@@ -130,6 +130,7 @@
     const n = data ? nums() : null;
     $('rail-network').textContent = n?.all ? n.all.toLocaleString() : '';
     $('network-dot').hidden = !n?.new;
+    document.dispatchEvent(new CustomEvent('rabbidlab:network'));
   };
   const scanText = () => {
     const sc = data.scan;
@@ -556,6 +557,7 @@
     else { wanted = id; location.hash = '#network'; }
   };
   R.networkNow = () => data;
+  R.networkName = nameOf;
   // Poll every second during a scan, so the sweep and each device show live; every 15 seconds otherwise. soon(): a scan just started (here or found running), so look again in a second.
   const soon = () => setTimeout(() => live.now(), 900);
   const live = R.live({
@@ -571,6 +573,8 @@
     },
     areas: () => [$('net-table'), $('net-strips'), $('net-maps')],
   });
+  // Overview lists the new devices: it only needs the numbers.
+  R.live({ page: () => R.where()[0] === 'overview' && has('network.view'), every: 30000, read: () => get('/api/network'), now: () => data, draw: (got) => { data = got; wasScan = got.scan; drawRail(); } });
   document.addEventListener('rabbidlab:show', (e) => {
     if (e.detail[0] === 'network' && has('network.view')) {
       draw();
