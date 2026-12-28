@@ -102,6 +102,9 @@ public sealed record AdUser(string Username, string? Name, string? Upn, string? 
     bool Sensitive = false, bool Smartcard = false, bool Reversible = false, bool DesOnly = false, bool NoPreauth = false,
     AdUserMore? More = null);
 
+/// <summary>An account that is locked out (since At, after Wrong passwords), or whose password runs out At.</summary>
+public sealed record AccountToHelp(string Username, string? Name, bool Locked, DateTime? At, int? Wrong = null);
+
 /// <summary>The rest of what Active Directory Users and Computers shows for a user, for the list's other columns.</summary>
 public sealed record AdUserMore(string? Initials, string? Mobile, string? IpPhone, string? Fax, string? Street, string? City, string? State, string? PostalCode,
     string? Country, string? EmployeeId, string? EmployeeNumber, string? EmployeeType, string? HomeFolder, string? HomeDrive, string? ProfilePath,
@@ -167,6 +170,9 @@ public interface IDirectoryTools
     Task<(List<AdUser> Users, bool More)> Users(CancellationToken stop);
 
     Task<AdUser> User(string username, CancellationToken stop);
+
+    /// <summary>The enabled accounts that are locked out, and the ones whose password ran out in the last days or does in the next.</summary>
+    Task<List<AccountToHelp>> ToHelp(int days, CancellationToken stop);
 
     Task<(List<AdGroup> Groups, bool More)> Groups(string? search, CancellationToken stop);
 
@@ -551,6 +557,28 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
         var rows = await Look(ldap, f.Scope!, "(&(objectCategory=person)(objectClass=user))", UserAttributes, Limit, stop);
         var users = rows.Select(r => Person(r, ldap.BaseDn, f.Account!)).OrderBy(u => u.Name ?? u.Username, StringComparer.OrdinalIgnoreCase).ToList();
         return (users, rows.Count >= Limit);
+    }
+
+    public async Task<List<AccountToHelp>> ToHelp(int days, CancellationToken stop)
+    {
+        using var ldap = await Open(stop);
+        var f = Ready();
+        string[] read = ["sAMAccountName", "displayName", "userAccountControl", "msDS-User-Account-Control-Computed", "lockoutTime", "badPwdCount", "isCriticalSystemObject", "msDS-UserPasswordExpiryTimeComputed"];
+        const string Expires = "(!(userAccountControl:1.2.840.113556.1.4.803:=65536))(pwdLastSet>=1)";
+        var locked = await Look(ldap, f.Scope!, $"(&{People}{Enabled}(lockoutTime>=1))", read, Limit, stop);
+        var expiring = await Look(ldap, f.Scope!, $"(&{People}{Enabled}{Expires})", read, Limit, stop);
+        // More people than Active Directory sends at once: only the ones whose password is about as old as the domain lets it get.
+        if (expiring.Count >= Limit && (await ldap.Find(ldap.BaseDn, "(objectClass=*)", false, ["maxPwdAge"], 1, stop)).FirstOrDefault()?.Number("maxPwdAge") is < 0 and > long.MinValue and var age)
+        {
+            string Set(int from) => (DateTime.UtcNow.AddDays(from).ToFileTimeUtc() + age).ToString(CultureInfo.InvariantCulture);
+            expiring = await Look(ldap, f.Scope!, $"(&{People}{Enabled}{Expires}(pwdLastSet>={Set(-days)})(pwdLastSet<={Set(days)}))", read, Limit, stop);
+        }
+        var (since, until) = (DateTime.UtcNow.AddDays(-days), DateTime.UtcNow.AddDays(days));
+        return [.. locked.Select(r => (Row: r, Who: Person(r, ldap.BaseDn, f.Account!))).Where(x => x.Who is { Locked: true, Enabled: true, System: false })
+                .Select(x => new AccountToHelp(x.Who.Username, x.Who.Name, true, FileTime(x.Row.Number("lockoutTime")), x.Who.More?.BadPasswords))
+            .Concat(expiring.Select(r => Person(r, ldap.BaseDn, f.Account!)).Where(u => u is { Enabled: true, System: false, PasswordExpires: { } at } && at >= since && at <= until)
+                .Select(u => new AccountToHelp(u.Username, u.Name, false, u.PasswordExpires)))
+            .DistinctBy(a => a.Username, StringComparer.OrdinalIgnoreCase).OrderByDescending(a => a.Locked).ThenBy(a => a.At)];
     }
 
     public async Task<AdUser> User(string username, CancellationToken stop)

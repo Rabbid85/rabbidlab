@@ -449,6 +449,7 @@ public sealed class NetworkProbe(TimeProvider clock, SensorLogins? logins = null
             return new Probe(false, Note: "No certificate");
         }
         using var certificate = new X509Certificate2(raw);
+        SiteCerts.Keep(host, port, certificate);
         var days = (int) Math.Floor((certificate.NotAfter.ToUniversalTime() - clock.GetUtcNow().UtcDateTime).TotalDays);
         var ms = (int) watch.ElapsedMilliseconds;
         var detail = $"{certificate.GetNameInfo(X509NameType.SimpleName, false)} · issued by {certificate.GetNameInfo(X509NameType.SimpleName, true)} · expires {certificate.NotAfter.ToUniversalTime():MMM d, yyyy}";

@@ -189,6 +189,9 @@ builder.Services.AddDcSettings();
 // Network: every device on the network ranges, found by a ping sweep and identified (NetworkScan.cs).
 builder.Services.AddNetworkScan();
 builder.Services.AddSingleton<UserKeys>();
+// Each person's own Overview, and how busy the servers on it are (Dashboard.cs).
+builder.Services.AddSingleton<Dashboards>();
+builder.Services.AddSingleton<ServerLoads>();
 builder.Services.AddSingleton<Pictures>();
 // The weather on Overview, from the US National Weather Service (Weather.cs).
 builder.Services.AddSingleton(new WeatherHttp());
@@ -361,6 +364,7 @@ app.MapRecoveryApi();
 app.MapDcSettingsApi();
 app.MapNetworkApi();
 app.MapUserKeys();
+app.MapDashboardApi();
 app.MapPictures();
 app.MapWeather();
 app.MapPeopleApi();

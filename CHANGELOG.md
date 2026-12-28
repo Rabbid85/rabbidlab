@@ -2,6 +2,17 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.610 (2026-12-28)
+
+- Overview is yours to arrange. Select Edit dashboard, drag a part to where you want it, and select Save. Everyone has their own.
+- What is not on your dashboard is listed at the top while you edit. Drag one down to add it, or drag a part up there to take it off.
+- New parts: Servers, Coming up, Accounts, Links, Certificates and a Note of your own.
+- Overview shows the full list of computers, the worst first. Select something under What needs you and the list shows only those.
+- Tick computers in that list and select Actions to fix several at once.
+- Accounts lists who is locked out and whose password runs out, with Unlock and Reset password beside each name.
+- The links that open a page, such as Open Devices, are white and underlined.
+- There is no new client in this version.
+
 ## 1.1.609 (2026-12-28)
 
 - Links, Panels: each link is a card with its response time, when you last opened it and whether its alerts are on.

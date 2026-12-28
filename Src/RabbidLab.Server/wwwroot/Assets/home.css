@@ -1,75 +1,117 @@
-/* Overview (home.js) */
+/* Overview (home.js, home-parts.js). The columns, and arranging them, are board.css. */
 
 .hm { padding: 18px var(--side) 28px; container: hm / inline-size; }
 .hm button { font: inherit; }
+.hm [hidden] { display: none; }
+.hm .grow { flex: 1; }
 /* A part: its name over a thin line, and nothing around it */
 .hm-sec { min-width: 0; }
-.hm-sec > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 38px; margin-bottom: 12px; border-bottom: 1px solid var(--line-strong); }
-.hm-sec > header h2 { margin: 0; color: var(--title); flex: none; font-size: 15px; line-height: 20px; font-weight: 700; }
-.hm-sec > header p { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: 13px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hm-two { display: grid; grid-template-columns: minmax(0, 1fr) 330px; align-items: start; gap: 36px; margin-top: 8px; }
-.hm-two.one { grid-template-columns: minmax(0, 1fr); }
-:is(.hm-main, .hm-side) { display: grid; align-content: start; gap: 22px; min-width: 0; }
-.hm-none { margin: 0; padding: 18px 0; color: var(--muted); font-size: 13.5px; }
-.hm .hm-chip { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 6px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--title); font-size: 12.5px; font-weight: 600; }
-.hm-chip svg { width: 12px; height: 12px; }
+.hm-sec > header { display: flex; align-items: center; gap: 16px; height: 40px; margin-bottom: 8px; border-bottom: 1px solid var(--line-strong); }
+.hm-sec > header h2 { flex: none; margin: 0; color: var(--title); font-size: 15px; line-height: 20px; font-weight: 700; }
+.hm-says { color: var(--muted); font-size: 13px; }
+/* The first heading of each column stands on one line with the others */
+.bd-lay > div > .bd-part:first-child header { height: var(--hm-h, 48px); padding-bottom: 6px; }
+.hm-none { margin: 0; padding: 10px; color: var(--muted); font-size: 13.5px; line-height: 20px; }
 
-/* Device health: one bar, and what its colours are */
-.hm-band { display: flex; gap: 2px; height: 30px; }
-.hm-band:not(:has(button:not([hidden]))) { border-radius: 5px; background: var(--line); }
-.hm .hm-band button { flex: 1 1 0; min-width: 6px; height: 100%; padding: 0; border: 0; border-radius: 0; background: var(--ok); transition: flex-grow .6s cubic-bezier(.3, .7, .2, 1), opacity .2s; }
-.hm .hm-band button[hidden] { display: none; }
-.hm .hm-band button:not([hidden]):not(button:not([hidden]) ~ button) { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
-.hm .hm-band button:not(:has(~ button:not([hidden]))) { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
+/* The computers: how many are how beside the name, and the colours as the line under it */
+.hm-health > header { margin-bottom: 0; border-bottom: 0; }
+.hm-band { display: flex; gap: 2px; height: 6px; }
+.hm-band:not(:has(button:not([hidden]))) { background: var(--line-strong); }
+.hm .hm-band button { flex: 1 1 0; min-width: 6px; height: 6px; padding: 0; border: 0; border-radius: 0; background: var(--ok); transition: flex-grow .6s cubic-bezier(.3, .7, .2, 1), opacity .2s; }
 .hm .hm-band .bad, .hm-key .bad i { background: var(--red); }
 .hm .hm-band .warn, .hm-key .warn i { background: var(--amber); }
 .hm .hm-band .off, .hm-key .off i { background: color-mix(in srgb, var(--muted) 60%, transparent); }
 .hm .hm-band .dim { opacity: .3; }
-.hm-key { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px -10px 14px; }
-.hm .hm-key button { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font-size: 13.5px; }
+.hm-key { display: flex; gap: 2px; }
+.hm .hm-key button { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font-size: 13.5px; white-space: nowrap; }
+.hm .hm-key button[hidden] { display: none; }
 .hm-key i { width: 10px; height: 10px; border-radius: 3px; background: var(--ok); }
 .hm-key b { color: var(--title); font-weight: 700; font-variant-numeric: tabular-nums; }
-.hm .hm-key button:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.hm .hm-key button:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .hm .hm-key button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); }
-.hm .hm-key button:disabled { opacity: 1; color: var(--muted); cursor: default; }
-.hm-key button:disabled b { color: var(--muted); font-weight: 600; }
+/* Group by keeps its place while the count beside it changes */
+.hm header .gbar { flex: none; flex-wrap: nowrap; padding: 0; }
+.hm header .gcount { order: -1; }
+html[data-theme="light"] .hm header .gbar .gby:not(:has(:checked)) { background: var(--win); border-color: var(--win-edge); }
+.hm .gcard > .fbar { margin: 0; border: 0; border-radius: 0; background: none; }
+.hm .fbar :is(.fchip, .tlink) { font-size: 13px; font-weight: 600; }
+.hm [data-hm-pc], .hm .tr[data-hm-user] { cursor: pointer; }
+/* A long list scrolls in its own place, so what is under it stays in sight */
+.bd-mid > .bd-part:has(~ .bd-part) [data-hm="pcs"] .gcard > .table.adt { max-height: 470px; overflow: auto; }
 
-/* What needs you: the part of the lab at the left of its lines. A click on a line filters the list or opens its page, the button beside it does something about it */
-.hm-area { display: grid; grid-template-columns: 124px minmax(0, 1fr); border-top: 1px solid var(--line); }
-.hm-area:first-child { border-top: 0; }
-.hm-area h3 { margin: 0; padding: 18px 0 0; color: var(--title); font-size: 13.5px; line-height: 20px; font-weight: 650; }
-.hm-area > div { display: grid; align-content: center; min-height: 56px; }
-.hm-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding-right: 12px; border-top: 1px solid var(--line); }
-.hm-row:first-child { border-top: 0; }
-.hm-row:has(.hm-line:hover) { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.hm-row.on { background: color-mix(in srgb, var(--accent) 18%, transparent); }
-.hm .hm-line { display: grid; grid-template-columns: 18px 22px 270px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 56px; padding: 8px 0 8px 12px; border: 0; border-radius: 0; background: none; color: var(--text); text-align: left; }
-.hm .big .hm-line { column-gap: 10px; grid-template-columns: 18px 34px 262px minmax(0, 1fr); }
-.hm-row i { display: grid; place-items: center; }
-.hm-row i svg { width: 18px; height: 18px; }
-.hm-row i.bad { color: var(--red); }
-.hm-row i.warn { color: var(--amber); }
-.hm-line > b { color: var(--title); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
-.hm-line > span { display: grid; min-width: 0; }
-.hm-line span b { color: var(--title); font-size: 14px; line-height: 19px; font-weight: 650; }
-.hm-line small { color: var(--muted); font-size: 12.5px; line-height: 17px; }
-.hm-line em { color: var(--text); font-size: 13.5px; line-height: 19px; font-style: normal; overflow-wrap: anywhere; }
-.hm .hm-row > .small { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 160px; margin: 0; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
-.hm .hm-row > .small:disabled { opacity: 1; color: var(--text); }
-.hm-row .hm-spin { width: 13px; height: 13px; }
-.hm-fine { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 40px; margin: 0; padding: 8px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; line-height: 19px; }
-.hm-fine:first-child { border-top: 0; }
-.hm-fine > span:only-child { grid-column: 1 / -1; }
-.hm-fine i:not(.sk) { display: grid; place-items: center; color: var(--ok); }
+/* What to do, in words */
+.hm .hm-do { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; height: 30px; margin: 0; padding: 0; border: 0; background: none; color: var(--accent-soft); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.hm header .hm-do { height: 32px; margin-right: 6px; font-size: 14px; }
+.hm .hm-do:not(:disabled):hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
+.hm .hm-do:disabled { opacity: 1; color: var(--text); }
+.hm-do svg { width: 14px; height: 14px; }
+
+/* A line: its picture, its name over what it says, and a number, a time or something to do at the end */
+.hm .hm-near { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin: 0; padding: 6px 10px; border: 0; border-radius: 6px; background: none; text-align: left; }
+.hm button.hm-near:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.hm .hm-near.on { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.hm .hm-near:disabled { opacity: 1; cursor: default; }
+:is(.hm-near, .hm-kind) > i:not(.hm-spin) { display: grid; flex: none; place-items: center; width: 18px; height: 18px; color: var(--accent-soft); }
+[data-hm="needs"] .hm-near > i:not(.hm-spin, .bad, .warn), .hm-kind > i { color: var(--muted); }
+:is(.hm-near, .hm-kind) > i.bad { color: var(--red); }
+:is(.hm-near, .hm-kind) > i.warn { color: var(--amber); }
+.hm-near > i svg { width: 18px; height: 18px; }
+.hm-near > .hm-spin { width: 14px; height: 14px; }
+.hm-near > span { display: grid; min-width: 0; }
+.hm-near b { color: var(--title); font-size: 13.5px; line-height: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.hm-near small { color: var(--muted); font-size: 12.5px; line-height: 16px; font-weight: 400; overflow-wrap: anywhere; }
+.hm-near em { color: var(--title); font-size: 15px; font-weight: 700; font-style: normal; font-variant-numeric: tabular-nums; }
+.hm-near time { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.hm-fine { display: flex; align-items: center; gap: 12px; min-height: 40px; margin: 0; padding: 4px 10px; color: var(--muted); font-size: 13px; line-height: 19px; }
+.hm-fine i { display: grid; flex: none; place-items: center; width: 18px; color: var(--ok); }
 .hm-fine svg { width: 16px; height: 16px; }
-.hm-fine .sk { width: 100%; height: 14px; }
-.hm-fine span.sk { max-width: 420px; }
+.hm-kind { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.hm-kind svg { width: 17px; height: 17px; }
 
 /* A computer's colour is its health */
 .hm-who i { flex: none; width: 4px; height: 24px; background: var(--ok); }
 .hm-who i.bad { background: var(--red); }
 .hm-who i.warn { background: var(--amber); }
 .hm-who i.off { background: color-mix(in srgb, var(--muted) 60%, transparent); }
+/* At a side a computer is a line with its colour */
+.hm .hm-pc { grid-template-columns: 4px minmax(0, 1fr); }
+.hm .hm-pc > i { width: 4px; height: 26px; background: var(--ok); }
+.hm .hm-pc > i.bad { background: var(--red); }
+.hm .hm-pc > i.warn { background: var(--amber); }
+.hm .hm-pc > i.off { background: color-mix(in srgb, var(--muted) 60%, transparent); }
+
+/* Servers: amber from 80%, red from 92% */
+.hm-bar { display: grid; grid-template-columns: minmax(0, 1fr) 38px; align-items: center; gap: 10px; padding-right: 12px; }
+.hm-bar i { display: block; height: 6px; overflow: hidden; border-radius: 3px; background: var(--line-strong); }
+.hm-bar u { display: block; width: 0; height: 100%; border-radius: 3px; background: var(--accent-soft); transition: width .8s ease; }
+.hm-bar.warn u { background: var(--amber); }
+.hm-bar.bad u { background: var(--red); }
+.hm-bar em { color: var(--title); font-size: 13px; font-style: normal; font-variant-numeric: tabular-nums; text-align: right; }
+.hm .hm-srv > :is(p, button) { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 62px); align-items: center; gap: 12px; width: 100%; margin: 0; }
+.hm-srv p { min-height: 24px; padding: 0 10px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.hm .hm-srv button { min-height: 44px; padding: 4px 10px; border: 0; border-radius: 6px; background: none; color: var(--muted); text-align: left; }
+.hm .hm-srv button:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.hm-srv b { color: var(--title); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.hm-srv .hm-bar { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 4px; padding: 0; }
+.hm-srv .hm-bar em { min-height: 15px; font-size: 12.5px; line-height: 15px; text-align: left; }
+.hm-more { margin: 8px 10px 0; }
+
+/* Links */
+.hm-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 16px; }
+.hm-links a { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 48px; padding: 6px 10px; border-radius: 6px; text-decoration: none; }
+.hm-links a:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.hm-links a > :first-child { display: grid; place-items: center; width: 26px; height: 26px; overflow: hidden; border-radius: 6px; color: var(--muted); }
+.hm-links :is(img, svg) { width: 24px; height: 24px; object-fit: contain; }
+.hm-links .hm-logo.letter { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+.hm-links .hm-logo.letter b { color: inherit; font-weight: 750; }
+.hm-links a > :last-child { display: grid; min-width: 0; }
+.hm-links b { color: var(--title); font-size: 13.5px; line-height: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.hm-links small { color: var(--muted); font-size: 12.5px; line-height: 16px; overflow-wrap: anywhere; }
+.hm-links small.bad { color: var(--red); }
+
+/* The note */
+.hm-note { display: block; width: 100%; min-height: 96px; margin: 0; padding: 10px 12px; resize: vertical; border: 1px solid transparent; border-radius: 6px; outline: 0; background: none; color: var(--text); font: inherit; font-size: 14px; line-height: 21px; }
+.hm-note:is(:hover, :focus) { border-color: var(--line-strong); }
 
 /* Running now: the ring, what its colours are, and each job */
 .hm-ring { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 26px; }
@@ -108,17 +150,24 @@
 .hm-news time { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hm :is(.hm-jobs button, .hm-news):hover span { color: var(--accent-soft); }
 
-/* A narrower window: the two at the right go under the list, side by side, then one under the other */
-@container hm (max-width: 1150px) {
-  .hm-two { grid-template-columns: minmax(0, 1fr); }
-  .hm-side { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; }
+/* The same parts are a few across in the middle */
+.bd-mid :is([data-hm="needs"], [data-hm="next"], [data-hm="certs"]):not([aria-busy="true"]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 0 24px; }
+.bd-mid [data-hm="news"]:not([aria-busy="true"]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 0 32px; }
+.bd-mid .hm-news { border-top: 0; }
+.bd-mid .hm-ring { max-width: 460px; }
+
+/* A narrow list keeps its search, and its heading goes over two lines when it has to */
+@container bd-mid (max-width: 1200px) { .hm-health header .gcount { display: none; } }
+/* What needs you already says how many it is for */
+@container bd-mid (max-width: 1060px) { .hm-whom { display: none; } }
+@container bd-mid (max-width: 800px) {
+  .hm-sec > header:has(.gbar) { --hm-h: auto; flex-wrap: wrap; gap: 6px 12px; height: auto; padding: 6px 0; }
 }
-@container hm (max-width: 760px) {
-  .hm .hm-line { grid-template-columns: 18px 22px minmax(0, 1fr); }
-  .hm .big .hm-line { grid-template-columns: 18px 34px minmax(0, 1fr); }
-  .hm-line em { grid-column: 3; margin-top: -8px; }
-  .hm-area { grid-template-columns: minmax(0, 1fr); }
-  .hm-area h3 { padding-top: 12px; }
-  .hm-sec > header p { display: none; }
+@container bd-mid (max-width: 640px) {
+  .hm .fbar { padding-right: 12px; }
+  .hm .fbar > :not(.fcombo) { display: none; }
+  .hm .fcombo { flex: 1; min-width: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .hm-band button, .hm-ring circle { transition: none; } .hm-spin { animation: none; } }
+/* In one column the left's parts stand side by side where there is room */
+@container hm (max-width: 1150px) { .hm:not(.bd-on) .bd-left { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .hm-band button, .hm-ring circle, .hm-bar u { transition: none; } .hm-spin { animation: none; } }

@@ -53,6 +53,27 @@ public sealed class DirectoryToolsTests : IDisposable
     private static Task<ToolProblem> Refused(Func<Task> change) => Assert.ThrowsAsync<ToolProblem>(change);
 
     [Fact]
+    public async Task Overview_lists_who_is_locked_out_first_and_then_whose_password_runs_out_about_now()
+    {
+        await Connect();
+        string At(double days) => DateTime.UtcNow.AddDays(days).ToFileTimeUtc().ToString();
+        void Person(string sam, string ou, string flags, params (string, object)[] more) =>
+            ad.Add($"CN={sam},{ou}", [("objectClass", "user"), ("objectCategory", "person"), ("sAMAccountName", sam), ("displayName", sam), ("userAccountControl", flags), .. more]);
+        Person("klee", Lab, "512", ("lockoutTime", At(-0.1)), ("badPwdCount", "5"), ("pwdLastSet", At(-10)), ("msDS-UserPasswordExpiryTimeComputed", At(3)));
+        Person("gnolan", Lab, "512", ("pwdLastSet", At(-91)), ("msDS-UserPasswordExpiryTimeComputed", At(-1)));
+        Person("mcosta", Lab, "512", ("pwdLastSet", At(-88)), ("msDS-UserPasswordExpiryTimeComputed", At(2)));
+        Person("later", Lab, "512", ("pwdLastSet", At(-10)), ("msDS-UserPasswordExpiryTimeComputed", At(80)));
+        Person("disabled", Lab, "514", ("lockoutTime", At(-0.1)), ("pwdLastSet", At(-91)), ("msDS-UserPasswordExpiryTimeComputed", At(1)));
+        Person("elsewhere", Other, "512", ("lockoutTime", At(-0.1)));
+
+        var found = await tools.ToHelp(7, CancellationToken.None);
+
+        Assert.Equal(["klee", "gnolan", "mcosta"], found.Select(a => a.Username));
+        Assert.Equal([true, false, false], found.Select(a => a.Locked));
+        Assert.Equal(5, found[0].Wrong);
+    }
+
+    [Fact]
     public async Task Computers_come_with_the_rest_of_their_account_SPNs_LAPS_and_Kerberos_encryption()
     {
         await Connect();
@@ -191,11 +212,12 @@ public sealed class DirectoryToolsTests : IDisposable
     public async Task Domain_health_puts_every_check_in_an_area_with_what_it_found()
     {
         await Connect();
+        ad.Add($"CN=Old App,{Lab}", ("objectClass", "user"), ("objectCategory", "person"), ("sAMAccountName", "oldapp"), ("displayName", "Old App"), ("userAccountControl", "640")); // stores its password with reversible encryption
         var checks = await tools.DomainSettings(CancellationToken.None);
         Assert.All(checks, c => Assert.False(string.IsNullOrEmpty(c.Area), c.Key));
         var reversible = Assert.Single(checks, c => c.Key == "revaccounts");
         Assert.Equal("Passwords and lockout", reversible.Area);
-        Assert.NotEmpty(reversible.Found!); // the stand-in answers bit tests for every row
+        Assert.Contains("oldapp", Assert.Single(reversible.Found!).ToString(), StringComparison.OrdinalIgnoreCase);
         Assert.Equal("reversible-off", reversible.Act);
         Assert.Contains(checks, c => c.Key == "adcs" && c.Now == "Not installed");
         Assert.Contains(checks, c => c.Key == "backup" && c.Now == "Never" && c.Tone == "bad");
@@ -1079,9 +1101,14 @@ public sealed class FakeLdap : ILdap
         {
             name = "memberOf";
         }
+        else if (name.Equals("userAccountControl:1.2.840.113556.1.4.803:", StringComparison.OrdinalIgnoreCase))
+        {
+            var bits = long.Parse(test[(eq + 1)..]);
+            return item.Values.TryGetValue("userAccountControl", out var flags) && (long.Parse((string) flags[0]) & bits) == bits;
+        }
         else if (name.EndsWith('>') || name.EndsWith('<') || name.Contains(':'))
         {
-            return true; // ranges and bit tests: every row passes
+            return true; // ranges and other bit tests: every row passes
         }
         // A SID is matched by its text (S-1-5-21-…), as Active Directory takes it in a filter.
         var values = item.Values.TryGetValue(name, out var v) ? v.Select(x => x is byte[] sid && name.Equals("objectSid", StringComparison.OrdinalIgnoreCase) ? SidText(sid) : x as string).OfType<string>().ToList() : [];

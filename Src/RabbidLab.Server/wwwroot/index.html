@@ -50,6 +50,7 @@
 <link rel="stylesheet" href="Assets/cloud.css">
 <link rel="stylesheet" href="Assets/search.css">
 <link rel="stylesheet" href="Assets/pagetop.css">
+<link rel="stylesheet" href="Assets/board.css">
 <link rel="stylesheet" href="Assets/home.css">
 <link rel="stylesheet" href="Assets/fix.css">
 <link rel="stylesheet" href="Assets/waiting.css">
@@ -148,6 +149,8 @@
 <script src="Assets/dock.js" defer></script>
 <script src="Assets/waiting.js" defer></script>
 <script src="Assets/fix.js" defer></script>
+<script src="Assets/board.js" defer></script>
+<script src="Assets/home-parts.js" defer></script>
 <script src="Assets/home.js" defer></script>
 <script src="Assets/ovinfo.js" defer></script>
 </head>
@@ -374,7 +377,7 @@
     <span id="here-text">This computer is not connected. Download the client and run it. It already knows this server.</span>
     <a class="button small primary" id="here-download" href="/api/clients/download" download><svg><use href="#i-download"/></svg><span>Download the client</span></a>
     <button type="button" class="link" id="here-later">Not now</button></div>
-  <!-- Overview (home.js): how the computers stand, what needs doing on them, the jobs running now and what was done last. -->
+  <!-- Overview (home.js, home-parts.js): what each person put on it. Edit dashboard, the shelf and dragging are board.js. -->
   <section class="page home" id="page-overview" data-page="overview" data-title="Overview" hidden>
     <header class="ptop"><h1>Overview</h1>
       <!-- The date, the time and the local weather (ovinfo.js). The weather opens the hourly forecast. -->
@@ -387,7 +390,10 @@
           <div class="ovw-rows" data-ovw="hours"></div>
         </div>
       </div>
+      <button type="button" class="bd-btn" id="hm-edit" hidden><svg><use href="#i-edit"/></svg>Edit dashboard</button>
+      <div class="bd-acts" id="hm-acts" hidden><button type="button" class="bd-word" data-bd-reset>Start over</button><button type="button" class="bd-btn" data-bd-cancel>Cancel</button><button type="button" class="primary bd-btn" data-bd-save>Save</button></div>
     </header>
+    <section class="bd-shelf" id="hm-shelf" hidden><header><h2>Not on your dashboard</h2><p></p></header><div></div></section>
     <div class="hm" id="hm"></div>
   </section>
 
@@ -2593,7 +2599,7 @@
   <p class="fx-says" id="wait-sub"></p>
   <div id="wait-fbar"></div>
   <div class="gcard"><div class="gbar"><div id="wait-tools"></div><span id="wait-rows"></span></div><div class="table adt drows" id="wait-table"></div></div>
-  <div class="fx-foot"><button type="button" class="wt-page" id="wait-page"><span></span><svg><use href="#i-right"/></svg></button><span class="grow"></span><button type="button" id="wait-close">Close</button><button type="button" class="primary" id="wait-go"></button></div>
+  <div class="fx-foot"><button type="button" class="golink wt-page" id="wait-page"><span></span><svg><use href="#i-right"/></svg></button><span class="grow"></span><button type="button" id="wait-close">Close</button><button type="button" class="primary" id="wait-go"></button></div>
 </dialog>
 
 <!-- Restart, Install updates and Turn on BitLocker (fix.js): the computers in a list, or only the question for one. -->

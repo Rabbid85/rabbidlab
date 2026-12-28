@@ -277,6 +277,7 @@
   // The count beside Links in the rail.
   const rail = () => {
     $('rail-links').textContent = shownNow().length || '';
+    document.dispatchEvent(new Event('rabbidlab:links'));
   };
   // The filter bar above the links (filter.js): search, a chip per filterable column (groups too), saved filters, and the conditions dialog. Links aren't a table, so these columns exist only for the bar. It filters every view.
   const stateOf = (l) => (!checked(l) ? [4, 'Not checked'] : !states[l.id] ? [3, 'Checking'] : states[l.id].up ? [2, 'Up'] : states[l.id].down ? [0, 'Down'] : [1, 'Not responding']);
@@ -1369,6 +1370,9 @@
     take: (answer) => { take(answer); draw(); },
     refresh: () => refresh(),
     open: (l) => open(l),
+    // For Overview: this person's links with how each answers, once read; and that one was opened from there.
+    answers: () => (taken ? shownNow().map((l) => ({ id: l.id, name: l.name, url: l.url, host: host(l.url), face: l.icon === NO_ICON ? `<i>${svg('link')}</i>` : face(l, 'hm-logo'), tone: toneOf(l), ms: states[l.id]?.ms, last: opened[l.id]?.last })) : null),
+    noted: (id) => noteOpen(links.find((l) => l.id === id)),
   };
   $('ln-group').addEventListener('change', () => pickGroup('ln-group'));
   $('ln-many-group').addEventListener('change', () => pickGroup('ln-many-group'));

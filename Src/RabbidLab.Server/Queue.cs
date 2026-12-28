@@ -67,6 +67,9 @@ public static class QueueApi
     /// <summary>How many errors a line shows. The side panel has them all.</summary>
     private const int MostErrors = 2;
 
+    /// <summary>How many of the next jobs Overview lists.</summary>
+    private const int MostNext = 6;
+
     /// <summary>How many finished lines are listed, the newest.</summary>
     public const int MostFinished = 500;
 
@@ -88,6 +91,10 @@ public static class QueueApi
         // For Overview: the jobs running now, and the computers a job failed on.
         app.MapGet("/api/queue/now", (HttpContext context) =>
             new Look(context) is { Any: true } look ? Results.Ok(new { running = look.Now(), failed = look.FailedOn(), work = look.Work() }) : Access.NotAllowed());
+
+        // For Overview: the next jobs to run by themselves.
+        app.MapGet("/api/queue/next", (HttpContext context) =>
+            new Look(context) is { Any: true } look ? Results.Ok(new { rows = look.Soon() }) : Access.NotAllowed());
 
         // One line: its steps, and each computer it ran on.
         app.MapGet("/api/queue/{from}/{id}", (string from, string id, HttpContext context) =>
@@ -518,6 +525,10 @@ public static class QueueApi
             var finished = rows.Where(r => r.State is Done or Failed or Stopped or Retried or Skipped).OrderByDescending(r => r.At).Take(MostFinished).ToHashSet();
             return [.. rows.Where(r => r.State is Running or Queued or Scheduled || finished.Contains(r)).OrderByDescending(r => r.At)];
         }
+
+        /// <summary>What runs next, the soonest first.</summary>
+        public List<QueueRow> Soon() =>
+            [.. (seesJobs ? jobs.All().Select(Next).OfType<QueueRow>() : []).Concat(seesPeople ? People().Where(r => r.State == Scheduled) : []).OrderBy(r => r.At).Take(MostNext)];
 
         private static bool Going(JobTarget t) => t.State is DeviceJobs.Waiting or DeviceJobs.Running;
 

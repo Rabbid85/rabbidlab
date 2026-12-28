@@ -83,28 +83,43 @@ public sealed record LinkLook(string? Name, string? Description, string? Address
 /// <summary>Whether the link's site answered its last check (At). Down only after it has failed since Since for the configured time. Week is the share of the last 7 days it answered, for a watched link; Cert is its site's certificate as last seen; Alert names the alert type its sensor uses, empty while it sends none.</summary>
 public sealed record LinkState(bool Up, bool Down, int? Ms, int? Code, DateTime? Since, DateTime? At, string? Why = null, double? Week = null, LinkCert? Cert = null, string? Alert = null);
 
-/// <summary>A site's certificate: days until it runs out (below 0 once it has), and whether it signed itself.</summary>
-public sealed record LinkCert(int Days, bool Self);
+/// <summary>A site's certificate: days until it runs out (below 0 once it has), whether it signed itself, and who issued it.</summary>
+public sealed record LinkCert(int Days, bool Self, string? By = null);
 
 /// <summary>The certificates sites showed the link checks and the sensors, by host, read from the handshake those checks make anyway. Kept for the cards' Certificate figure.</summary>
 public static class SiteCerts
 {
     private const int Most = 2048; // hosts kept; a lab has tens
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Ends, bool Self)> Seen = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Ends, bool Self, string By)> Seen = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>For SslOptions: notes the certificate, then accepts it, as the checks accept any (homelab gear signs its own).</summary>
     public static bool Note(object sender, System.Security.Cryptography.X509Certificates.X509Certificate? cert, System.Security.Cryptography.X509Certificates.X509Chain? chain, System.Net.Security.SslPolicyErrors errors)
     {
-        if (sender is System.Net.Security.SslStream { TargetHostName: { Length: > 0 } host } && cert is System.Security.Cryptography.X509Certificates.X509Certificate2 c && (Seen.Count < Most || Seen.ContainsKey(host)))
+        if (sender is System.Net.Security.SslStream { TargetHostName: { Length: > 0 } host } && cert is System.Security.Cryptography.X509Certificates.X509Certificate2 c)
         {
-            Seen[host] = (c.NotAfter.ToUniversalTime(), c.SubjectName.RawData.AsSpan().SequenceEqual(c.IssuerName.RawData));
+            Keep(host, c);
         }
         return true;
     }
 
+    /// <summary>Keeps what a certificate sensor read from a port.</summary>
+    public static void Keep(string host, int port, System.Security.Cryptography.X509Certificates.X509Certificate2 c) => Keep($"{host}:{port}", c);
+
+    private static void Keep(string key, System.Security.Cryptography.X509Certificates.X509Certificate2 c)
+    {
+        if (Seen.Count < Most || Seen.ContainsKey(key))
+        {
+            Seen[key] = (c.NotAfter.ToUniversalTime(), c.SubjectName.RawData.AsSpan().SequenceEqual(c.IssuerName.RawData), c.GetNameInfo(System.Security.Cryptography.X509Certificates.X509NameType.SimpleName, true));
+        }
+    }
+
     /// <summary>The certificate of an https address's host, as last seen; null for http or a host not seen yet.</summary>
-    public static LinkCert? Of(string url, DateTime now) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && Seen.TryGetValue(u.Host, out var c) ? new((int) Math.Floor((c.Ends - now).TotalDays), c.Self) : null;
+    public static LinkCert? Of(string url, DateTime now) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps ? Find(u.Host, now) : null;
+
+    /// <summary>The certificate a certificate sensor last read from a port.</summary>
+    public static LinkCert? Of(string host, int port, DateTime now) => Find($"{host}:{port}", now);
+
+    private static LinkCert? Find(string key, DateTime now) => Seen.TryGetValue(key, out var c) ? new((int) Math.Floor((c.Ends - now).TotalDays), c.Self, c.By) : null;
 }
 
 /// <summary>When each person opened each link from Links, kept a week (and always their last), for the cards' Last opened and Opened this week.</summary>
@@ -1952,6 +1967,14 @@ public static class LinksApi
         var who = Who.Of(context.User);
         var roles = context.RequestServices.GetRequiredService<Roles>().Of(who).Select(r => r.Id).ToHashSet();
         return new(UserKeys.PersonOf(who), roles, Access.Can(context, Permissions.LinksEdit));
+    }
+
+    /// <summary>The links this person has on their Links page: what they may see, without the ones they hid.</summary>
+    internal static IEnumerable<Link> SeenBy(HttpContext context, Links links)
+    {
+        var v = ViewerOf(context);
+        var hidden = links.HiddenOf(v.Person).ToHashSet();
+        return links.All().Where(l => v.Sees(l) && !hidden.Contains(l.Id));
     }
 
     // The states this person may see: a watched link's from its sensor, with its certificate.

@@ -1,0 +1,76 @@
+/* A page made of parts in three columns, and arranging it (board.js). What the parts look like is the page's own (home.css). */
+/* What runs and what happened (l), the computers (m), and what needs you (r). On a smaller screen the left goes under the right. A side with nothing on it gives its room to the rest. */
+.bd-lay { display: grid; grid-template: "m r" auto "m l" minmax(0, 1fr) / minmax(0, 1fr) 330px; align-items: start; gap: 26px 40px; }
+:is(.bd-left, .bd-mid, .bd-right) { display: grid; align-content: start; gap: 26px; min-width: 0; }
+.bd-left { grid-area: l; }
+.bd-mid { grid-area: m; container: bd-mid / inline-size; }
+.bd-right { grid-area: r; }
+.bd-part { min-width: 0; }
+.bd-lay.no-left { grid-template: "m r" auto / minmax(0, 1fr) 330px; }
+.bd-lay.no-right { grid-template: "m l" auto / minmax(0, 1fr) 330px; }
+.bd-lay.no-mid { grid-template: "l r" auto / minmax(0, 1fr) minmax(0, 1fr); }
+@container hm (min-width: 1640px) {
+  .bd-lay { grid-template: "l m r" auto / 320px minmax(0, 1fr) 330px; }
+  .bd-lay.no-right { grid-template: "l m" auto / 320px minmax(0, 1fr); }
+}
+.bd-lay.no-left.no-right { grid-template: "m" auto / minmax(0, 1fr); }
+.bd-lay.no-mid.no-left { grid-template: "r" auto / minmax(0, 1fr); }
+.bd-lay.no-mid.no-right { grid-template: "l" auto / minmax(0, 1fr); }
+.no-left > .bd-left, .no-mid > .bd-mid, .no-right > .bd-right { display: none; }
+.bd-lay.no-left.no-mid.no-right { display: block; }
+.no-left.no-mid.no-right::after { content: "Nothing is on your dashboard."; display: block; padding: 60px 0; color: var(--muted); font-size: 14px; text-align: center; }
+@container hm (max-width: 1150px) {
+  .bd-lay.bd-lay { display: flex; flex-direction: column; align-items: stretch; }
+  .bd-right { order: -1; }
+}
+
+/* The heading while editing: Save stays in sight as the page scrolls */
+.page:not([hidden]):has(> .bd-shelf) { display: block; }
+.bd-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 34px; margin: 0; padding: 0 14px; border-radius: 6px; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.bd-btn:not(.primary) { border: 1px solid var(--line-strong); background: var(--field); color: var(--title); }
+.bd-btn:not(.primary):hover { border-color: var(--accent-line); }
+.bd-btn svg { width: 15px; height: 15px; }
+.bd-acts { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.bd-acts [data-bd-save] { min-width: 76px; }
+.bd-word { height: 34px; margin: 0 6px 0 0; padding: 0; border: 0; background: none; color: var(--accent-soft); font-size: 13.5px; font-weight: 600; }
+.bd-word:hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
+:is(.bd-btn, .bd-acts, .bd-shelf)[hidden] { display: none; }
+.ptop.bd-top { position: sticky; top: 0; z-index: 6; margin: 8px 0 0; padding: 10px var(--side); background: var(--night); }
+.bd-top > .ovw-end { display: none; }
+
+/* What isn't on the page, over the page as it scrolls */
+.bd-shelf { position: sticky; top: 54px; z-index: 5; margin: 6px var(--side) 0; padding: 14px 16px 16px; border: 1px solid var(--win-edge); border-radius: 8px; background: var(--win); }
+.bd-shelf.over { border-color: var(--accent-soft); }
+.bd-shelf header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.bd-shelf h2 { margin: 0; color: var(--title); font-size: 15px; line-height: 20px; font-weight: 700; }
+.bd-shelf p { margin: 0; color: var(--muted); font-size: 13px; line-height: 20px; }
+.bd-shelf > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; min-height: 56px; max-height: 34vh; margin-top: 12px; overflow-y: auto; }
+.bd-shelf button { display: flex; align-items: center; gap: 13px; height: 56px; min-width: 0; margin: 0; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); text-align: left; cursor: grab; touch-action: none; }
+.bd-shelf button:hover { border-color: var(--accent-line); background: var(--field); }
+.bd-shelf button svg { flex: none; width: 18px; height: 18px; color: var(--accent-soft); }
+.bd-shelf button span { display: grid; min-width: 0; }
+.bd-shelf b { color: var(--title); font-size: 13.5px; line-height: 18px; font-weight: 600; }
+.bd-shelf small { color: var(--muted); font-size: 12.5px; line-height: 17px; font-weight: 400; white-space: nowrap; }
+
+/* While editing, every part is short, has an edge and can be picked up. The columns are as tall as the tallest, so a part can go anywhere under them. */
+.bd-on .bd-lay { gap: 38px 52px; align-items: stretch; padding: 12px 12px 0; }
+.bd-on .bd-lay > div { gap: 34px; }
+.bd-on .bd-part { position: relative; max-height: 168px; overflow: hidden; border-radius: 1px; outline: 1px solid var(--line-strong); outline-offset: 11px; cursor: grab; touch-action: none; user-select: none; }
+.bd-on .bd-part:is(:hover, :focus-visible) { outline-color: var(--accent-line); }
+.bd-on .bd-part:focus-visible { outline-width: 2px; }
+.bd-on .bd-part > :first-child { max-height: 168px; overflow: hidden; mask-image: linear-gradient(#000 112px, transparent 168px); }
+.bd-on .bd-part header > :not(h2, .hm-key) { visibility: hidden; }
+.bd-x { position: absolute; top: 4px; right: 0; display: grid; place-items: center; width: 30px; height: 30px; margin: 0; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--muted); }
+.bd-x:hover { border-color: var(--line-strong); background: none; color: var(--title); }
+.bd-x svg { width: 15px; height: 15px; }
+.bd-foot { display: grid; place-items: center; min-height: 120px; margin: 0; padding: 12px; border-radius: 1px; outline: 1px solid var(--line-strong); outline-offset: 11px; color: var(--muted); font-size: 13.5px; text-align: center; }
+.bd-foot:not(:only-child) { display: none; }
+.bd-lift { opacity: .35; }
+.bd-moving, .bd-moving * { cursor: grabbing !important; user-select: none !important; }
+
+/* The part being dragged, and the line where it lands */
+.bd-ghost, .bd-mark { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; border: 0; pointer-events: none; }
+.bd-ghost { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; border: 1px solid var(--accent-line); border-radius: 6px; background: var(--win); color: var(--title); font-size: 13.5px; white-space: nowrap; }
+.bd-ghost svg { width: 17px; height: 17px; color: var(--accent-soft); }
+.bd-mark { height: 4px; border-radius: 2px; background: var(--accent-soft); }
+.bd-mark[hidden] { display: none; }

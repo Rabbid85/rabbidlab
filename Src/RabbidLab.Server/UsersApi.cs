@@ -139,6 +139,9 @@ public static class UsersApi
             return Results.Ok(new { users, more });
         }, change: false));
 
+        // For Overview: who is locked out, and whose password runs out about now.
+        app.MapGet("/api/ad/help", (HttpContext context, IDirectoryTools tools) => Try(context, Permissions.AdView, async () => Results.Ok(await tools.ToHelp(7, context.RequestAborted)), change: false));
+
         app.MapGet("/api/ad/users/{username}", (string username, HttpContext context, IDirectoryTools tools) => Try(context, Permissions.AdView, async () =>
             Results.Ok(await tools.User(username, context.RequestAborted)), change: false));
 

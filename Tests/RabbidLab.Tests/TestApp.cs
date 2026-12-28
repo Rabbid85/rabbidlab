@@ -696,6 +696,8 @@ public sealed class FakeDirectoryTools : IDirectoryTools
 
     public Task<AdUser> User(string username, CancellationToken stop) => Task.FromResult(Get(username));
 
+    public Task<List<AccountToHelp>> ToHelp(int days, CancellationToken stop) => Task.FromResult<List<AccountToHelp>>([.. Ready().Where(u => u.Locked).Select(u => new AccountToHelp(u.Username, u.Name, true, null))]);
+
     public Task<(List<AdGroup> Groups, bool More)> Groups(string? search, CancellationToken stop) =>
         Task.FromResult<(List<AdGroup>, bool)>(([new("CN=Lab Admins,DC=amw,DC=com", "Lab Admins", null, "")], More));
 

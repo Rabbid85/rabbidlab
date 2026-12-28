@@ -321,5 +321,5 @@
   // Something was scheduled or undone elsewhere.
   ['rabbidlab:queue', 'rabbidlab:undone'].forEach((name) => document.addEventListener(name, () => { if (onPage()) load(); else if (sees()) readCount().then((got) => drawCount(got.count)).catch(() => {}); }));
   document.addEventListener('rabbidlab:me', () => { if (sees() && !onPage()) readCount().then((got) => { counted = got; drawCount(got.count); }).catch(() => {}); });
-  R.queue = { open: (id) => { openNext = id; location.hash = '#queue'; } };
+  R.queue = { open: (id) => { openNext = id; location.hash = '#queue'; }, icon };
 })();

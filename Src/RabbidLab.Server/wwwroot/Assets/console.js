@@ -1,5 +1,15 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.610', [
+    'Overview is yours to arrange. Select Edit dashboard, drag a part to where you want it, and select Save. Everyone has their own.',
+    'What is not on your dashboard is listed at the top while you edit. Drag one down to add it, or drag a part up there to take it off.',
+    'New parts: Servers, Coming up, Accounts, Links, Certificates and a Note of your own.',
+    'Overview shows the full list of computers, the worst first. Select something under What needs you and the list shows only those.',
+    'Tick computers in that list and select Actions to fix several at once.',
+    'Accounts lists who is locked out and whose password runs out, with Unlock and Reset password beside each name.',
+    'The links that open a page, such as Open Devices, are white and underlined.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.609', [
     'Links, Panels: each link is a card with its response time, when you last opened it and whether its alerts are on.',
     'The window that edits a link is a plain list of fields. Alerts is Off, or On with an alert type, and a line under it says what happens when the link goes down.',
@@ -2047,6 +2057,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.610': ['2026-12-28', 'feature', 'An Overview you arrange yourself', 'your-overview.jpg'],
   '1.1.609': ['2026-12-28', 'update', 'New link cards, and an alert type made beside the link', 'links-alert.jpg'],
   '1.1.608': ['2026-12-28', 'update', 'Links in a list, and portals that open with a click', 'links-list.jpg'],
   '1.1.607': ['2026-12-28', 'update', 'No more banners', 'no-banners.jpg'],

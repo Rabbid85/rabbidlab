@@ -1,18 +1,16 @@
-/* The window See alerts, See checks and See devices open on Overview (waiting.js). Its size, list and foot are fix.css. */
+/* The alerts, failed checks and new devices (waiting.js), in the middle of Overview or in a window. The window's size, list and foot are fix.css. */
 .wt-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .wt-name i { display: grid; flex: none; place-items: center; width: 20px; height: 20px; color: var(--muted); }
 .wt-name i.bad { color: var(--red); }
 .wt-name i.warn { color: var(--amber); }
 .wt-name svg { width: 18px; height: 18px; }
 .wt-name b { color: var(--title); font-weight: 600; }
-.wt-win .tr[data-wt-row] { cursor: pointer; }
-.wt-win .dgrid .wt-do { height: 28px; margin: 0; padding: 0; border: 0; background: none; color: var(--accent-soft); font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
-.wt-win .dgrid .wt-do:hover { text-decoration: underline; text-underline-offset: 3px; }
+.tr[data-wt-row] { cursor: pointer; }
+.dgrid .wt-do { height: 28px; margin: 0; padding: 0; border: 0; background: none; color: var(--accent-soft); font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.dgrid .wt-do:hover { text-decoration: underline; text-underline-offset: 3px; }
 .wt-doing { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13.5px; white-space: nowrap; }
 .wt-doing .hm-spin { width: 13px; height: 13px; }
-.fx-foot .wt-page { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--accent-soft); font: inherit; font-size: 14px; font-weight: 600; }
-.fx-foot .wt-page:hover { text-decoration: underline; text-underline-offset: 3px; }
-.wt-page svg { width: 14px; height: 14px; }
+.fx-foot .wt-page { padding: 0; border: 0; background: none; font-family: inherit; }
 .wt-win #wait-go { min-width: 158px; font-variant-numeric: tabular-nums; }
 /* Under the window a line's fix opens, it waits out of sight. */
 body:has(:is(#fix-dialog, #run-dialog)[open]) .wt-win { visibility: hidden; }
