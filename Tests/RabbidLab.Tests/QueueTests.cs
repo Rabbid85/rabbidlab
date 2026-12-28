@@ -210,14 +210,14 @@ public sealed class QueueTests : IDisposable
     [Fact]
     public async Task A_job_that_runs_many_times_a_day_is_one_line_with_how_many_times()
     {
-        var admin = await Admin();
-        var (_, pc) = await Computer("PRN01", "Windows Server 2022 Standard");
-        await Job(admin, new { name = "Watch the spooler", steps = Refresh, all = true, when = "m5" });
         // The day the server is in changes at midnight, so start early in a day.
         while (app.Clock.GetLocalNow().Hour is 23)
         {
-            await Later(admin, 10);
+            app.Clock.Advance(TimeSpan.FromMinutes(10));
         }
+        var admin = await Admin();
+        var (_, pc) = await Computer("PRN01", "Windows Server 2022 Standard");
+        await Job(admin, new { name = "Watch the spooler", steps = Refresh, all = true, when = "m5" });
         Engine.Tick();
         await Drain(pc);
         Engine.Tick();

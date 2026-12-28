@@ -268,7 +268,10 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
                 {
                     continue;
                 }
-                var rules = post.Embeds.First(e => e.Title == RulesTitle).Fields.Select(f => new BotRule(f.Name == Blank ? "" : f.Name, f.Value == Blank ? "" : BotRules.NameChannels(f.Value, c => server.GetChannel(ulong.Parse(c, CultureInfo.InvariantCulture))?.Name)));
+                var card = post.Embeds.First(e => e.Title == RulesTitle);
+                string Named(string words) => BotRules.NameChannels(words, c => server.GetChannel(ulong.Parse(c, CultureInfo.InvariantCulture))?.Name);
+                // Before 1.1.599 every rule was a field of its own.
+                var rules = card.Fields.Length == 0 ? BotRules.Read(Named(card.Description ?? "")) : card.Fields.Select(f => new BotRule(f.Name == Blank ? "" : f.Name, f.Value == Blank ? "" : Named(f.Value)));
                 var agree = post.Components.Count > 0;
                 var role = agree ? server.Roles.FirstOrDefault(r => r.Name == MemberRole) : null;
                 bots.Change(id, b =>
@@ -312,11 +315,8 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
                 throw new BotProblem("This server already hides its channels from @everyone. Turn View Channels on for @everyone in Server Settings, Roles, then save again.");
             }
         }
-        var card = new EmbedBuilder().WithTitle(RulesTitle).WithColor(Purple).WithFooter($"Last changed {clock.GetLocalNow().ToString("MMMM d, yyyy", CultureInfo.GetCultureInfo("en-US"))}");
-        foreach (var r in BotRules.Numbered(rules))
-        {
-            card.AddField(r.Name.Length > 0 ? r.Name : Blank, r.Text.Length > 0 ? r.Text : Blank);
-        }
+        // Not as fields: only the text of an embed is sure to show headings and lists.
+        var card = new EmbedBuilder().WithTitle(RulesTitle).WithColor(Purple).WithDescription(BotRules.Post(rules)).WithFooter($"Last changed {clock.GetLocalNow().ToString("MMMM d, yyyy", CultureInfo.GetCultureInfo("en-US"))}");
         var button = agree ? new ComponentBuilder().WithButton("I agree", AgreeButton, ButtonStyle.Success).Build() : new ComponentBuilder().Build();
         var old = now is { Channel: { } c, Post: { } p } && server.GetTextChannel(ulong.Parse(c, CultureInfo.InvariantCulture)) is { } at ? await at.GetMessageAsync(ulong.Parse(p, CultureInfo.InvariantCulture)) : null;
         string post;

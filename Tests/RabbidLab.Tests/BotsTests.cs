@@ -642,9 +642,19 @@ public sealed class BotsTests : IDisposable
         Assert.Equal("Be kind\nNo insults.\n\nNo spam\n\n*Thanks for reading.*", BotRules.Write(numbered));
         Assert.Null(BotRules.Problem(rules));
         Assert.NotNull(BotRules.Problem([]));
-        Assert.Contains("Rule 1 is too long", BotRules.Problem([new BotRule("Long", new string('x', 1025))]));
+        Assert.Contains("too long for one post", BotRules.Problem([new BotRule("Long", new string('x', 4096))]));
+        Assert.Equal("**1. Be kind**\nNo insults.\n\n**2. No spam**\n\n*Thanks for reading.*", BotRules.Post(rules));
+        Assert.Equal(rules, BotRules.Read(BotRules.Post(rules)));
         Assert.Equal("Ask in <#10>, not #nowhere", BotRules.LinkChannels("Ask in #help, not #nowhere", new Dictionary<string, string> { ["help"] = "10" }));
         Assert.Equal("Ask in #help", BotRules.NameChannels("Ask in <#10>", c => c == "10" ? "help" : null));
+    }
+
+    [Fact]
+    public void A_rule_keeps_its_formatting_and_its_name_is_plain()
+    {
+        var rules = BotRules.Read("## **Give us details**\nAdd these:\n- a picture\n- *the error*\n\n- first\n- *second*\n\n~~Old~~ name");
+        Assert.Equal([new BotRule("Give us details", "Add these:\n- a picture\n- *the error*"), new BotRule("first", "- *second*"), new BotRule("Old name", "")], rules);
+        Assert.Equal(rules, BotRules.Read(BotRules.Post(rules)));
     }
 
     [Fact]

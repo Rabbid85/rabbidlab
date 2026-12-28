@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.599 (2026-12-27)
+
+- On the Rules and Posts pages of a bot, you write at the left and see the post at the right, half each.
+- The box for a Discord bot formats as you type. A star and a space starts a list, and **words** turn bold. Every format also has a button above the box, and Discord text you paste comes in formatted. The message you write for the honeypot works the same way.
+- The rules are posted as one text, so headings and lists show in Discord. The rules you already posted stay as they are until you save them. One post holds 4,096 characters.
+- There is no new client in this version.
+
 ## 1.1.598 (2026-12-27)
 
 - You can scan the network without a scan job. On Network, select Scan now, choose the ranges and select Scan. The next time, the ranges you scanned last are already selected.

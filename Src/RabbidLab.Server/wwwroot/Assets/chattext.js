@@ -1,5 +1,5 @@
-// A box for text a chat shows with formatting (the honeypot's message): bold looks bold as you type, and it is kept as Discord writes it, such as **bold**.
-// R.chattext.box(text, label, off, end) is the box with its formatting under it and end at the right of that; R.chattext.read(root) is what it says.
+// A box for text Discord shows with formatting (the honeypot's message, the rules, posts): bold looks bold as you type, and it is kept as Discord writes it, such as **bold**.
+// R.chattext.box(text, label, off, end) is the box with its formatting under it and end at the right of that; R.chattext.read(root) is what it says; R.chattext.html(text) is how Discord shows it, and R.chattext.plain(text) only its words.
 (() => {
   const R = window.RabbidLab;
   const { esc, svg } = R;
@@ -20,7 +20,7 @@
       const [all, slash, code, words, url, spoiler, strike, under, bold, star, line] = m;
       const as = (tag, x) => `<${tag}>${inline(x)}</${tag}>`;
       out += esc(text.slice(last, m.index));
-      out += slash ? esc(slash) : code ? `<sup>${esc(code)}</sup>` : url ? `<a href="${esc(url)}">${inline(words)}</a>` : spoiler ? as('sub', spoiler) : strike ? as('s', strike) : under ? as('u', under) : bold ? as('b', bold) : as('i', star || line);
+      out += slash ? esc(slash) : code ? `<sup>${esc(code)}</sup>` : url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${inline(words)}</a>` : spoiler ? as('sub', spoiler) : strike ? as('s', strike) : under ? as('u', under) : bold ? as('b', bold) : as('i', star || line);
       last = m.index + all.length;
     }
     return (out + esc(text.slice(last))).replaceAll(GAP, '');
@@ -39,6 +39,9 @@
     }
     return out + (list ? `</${list}>` : '');
   };
+
+  // The words alone, on one line.
+  const plain = (text) => { const el = document.createElement('div'); el.innerHTML = html(text).replace(/<\/(?=div|li|h\d|blockquote)/g, ' </'); return el.textContent.replace(/\s+/g, ' ').trim(); };
 
   // --- From the box to Discord's text ---
   const wrap = (runs, at = 0) => {
@@ -97,6 +100,7 @@
     getSelection().addRange(spot);
   };
   const kindOf = (el) => { const hit = within(el, 'li, h1, h2, h3, h6, blockquote'); return !hit ? 'div' : hit.nodeName === 'LI' ? hit.parentElement.nodeName.toLowerCase() : hit.nodeName.toLowerCase(); };
+  const boldBy = (el) => /^h[123]$/.test(kindOf(el)) || !!within(el, '.cht-name'); // a heading and a name are bold already
   const mark = (el) => {
     const root = el.closest('.cht');
     const kind = kindOf(el);
@@ -104,7 +108,7 @@
     root.querySelectorAll('[data-cht]').forEach((b) => {
       const cmd = b.dataset.cht;
       b.setAttribute('aria-pressed', String(cmd === 'link' ? !!within(el, 'a') : !b.disabled && document.queryCommandState(cmd)));
-      if (cmd === 'bold') b.disabled = /^h[123]$/.test(kind); // a heading is bold already
+      if (cmd === 'bold') b.disabled = boldBy(el);
     });
   };
   const setKind = (el, kind) => {
@@ -152,6 +156,7 @@
     back(el);
     setKind(el, kind);
     mark(el);
+    told(el);
   });
   document.addEventListener('submit', (e) => {
     if (!e.target.matches('.cht-link')) return;
@@ -165,14 +170,56 @@
     else run('createLink', url);
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && e.target.closest('.cht-link')) { e.stopPropagation(); askLink(e.target.closest('.cht'), false); } });
+  // --- As you type: Discord's marks become what they mean, as soon as they are closed ---
+  const LINE = /^(?:([-*])|(\d+)\.|(#{1,3}|-#|>)) $/;
+  const CLOSED = [['bold', /\*\*(?=\S)([^*]*[^\s*])\*\*$/], ['underline', /__(?=\S)([^_]*[^\s_])__$/], ['strikeThrough', /~~(?=\S)([^~]*[^\s~])~~$/], ['subscript', /\|\|(?=\S)([^|]*[^\s|])\|\|$/],
+    ['superscript', /`([^`]+)`$/], ['italic', /(?<![*\w])\*(?=[^\s*])([^*]*[^\s*])\*$/], ['italic', /(?<![_\w])_(?=[^\s_])([^_]*[^\s_])_$/]];
+  const asTyped = (el) => {
+    const s = getSelection();
+    if (!s.isCollapsed || s.anchorNode?.nodeType !== 3) return false;
+    const node = s.anchorNode;
+    const typed = node.data.slice(0, s.anchorOffset).replaceAll('\u00a0', ' ');
+    const line = LINE.exec(typed);
+    if (line && !node.previousSibling && kindOf(el) === 'div') {
+      s.setBaseAndExtent(node, 0, node, typed.length);
+      run('delete');
+      setKind(el, line[1] ? 'ul' : line[2] ? 'ol' : KINDS.find(([, m]) => m === `${line[3]} `)[0]);
+      mark(el);
+      return true;
+    }
+    const link = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/.exec(typed);
+    const [cmd, hit] = link ? ['link', link] : CLOSED.map(([c, re]) => [c, re.exec(typed)]).find(([, m]) => m) || [];
+    if (!hit) return false;
+    s.setBaseAndExtent(node, hit.index, node, typed.length);
+    run('insertText', hit[1]);
+    s.setBaseAndExtent(s.anchorNode, s.anchorOffset - hit[1].length, s.anchorNode, s.anchorOffset);
+    const off = cmd === 'bold' && boldBy(el);
+    if (cmd === 'link') run('createLink', hit[2]); else if (!off) run(cmd);
+    s.collapseToEnd();
+    if (cmd !== 'link' && !off) run(cmd); // what is typed next is plain again
+    mark(el);
+    return true;
+  };
+  // What a list or a kind of line did is said to the page too, as the browser does not always.
+  const told = (el) => el.dispatchEvent(new Event('input', { bubbles: true }));
+  let busy = false; // a command raises input of its own
+  document.addEventListener('input', (e) => {
+    if (busy || e.inputType !== 'insertText' || !e.target.matches?.('.cht-box')) return;
+    busy = true;
+    const changed = asTyped(e.target);
+    busy = false;
+    if (changed) told(e.target);
+  });
+  // Pasted Discord text comes in formatted. One line goes into the line the cursor is on.
+  const putIn = (x) => run('insertHTML', x.includes('\n') ? html(x) : inline(x));
   // Only words come in from outside, never the look of another page.
   document.addEventListener('paste', (e) => {
     const el = e.target.closest?.('.cht-box');
     if (!el) return;
     e.preventDefault();
-    run('insertText', e.clipboardData.getData('text/plain').replace(/\r/g, ''));
+    putIn(e.clipboardData.getData('text/plain').replace(/\r/g, ''));
   });
   document.addEventListener('drop', (e) => { if (e.target.closest?.('.cht-box')) e.preventDefault(); });
 
-  R.chattext = { box, read: (root) => text(root.querySelector('.cht-box')) };
+  R.chattext = { box, html, plain, read: (root) => text(root.querySelector('.cht-box')) };
 })();

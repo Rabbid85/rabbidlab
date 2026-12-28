@@ -123,7 +123,7 @@
   // --- One bot ---
   // The lists on a bot's page: what is in each, and its columns.
   const LISTS = {
-    posts: { noun: 'posts', rows: () => bot.posts.map((p) => ({ ...p, name: p.title || p.text })), sort: { key: 'at', dir: -1 }, add: () => button('data-bt-post', 'plus', 'New post', true), empty: 'No posts yet. Select New post to write one.',
+    posts: { noun: 'posts', rows: () => bot.posts.map((p) => ({ ...p, name: p.title || (bot.platform === 'discord' ? R.chattext.plain(p.text) : p.text) })), sort: { key: 'at', dir: -1 }, add: () => button('data-bt-post', 'plus', 'New post', true), empty: 'No posts yet. Select New post to write one.',
       cols: [['name', 'Post', 260, 'message'], ['channel', 'Channel', 150, null, (p) => (channelName(p.channel) ? `#${channelName(p.channel)}` : 'Deleted channel')], ['by', 'Written by', 140], ['at', 'Last changed', 170]] },
     commands: { noun: 'commands', rows: () => bot.commands.map((c) => ({ ...c, id: c.name, name: `/${c.name}`, state: c.on ? 'On' : 'Off' })), sort: { key: 'name', dir: 1 }, empty: '',
       cols: [['name', 'Command', 140, 'code'], ['about', 'What it does', 280], ['who', 'Who can use it', 230], ['state', 'State', 90]] },
@@ -163,29 +163,65 @@
   const listCard = (key) => `<div class="gcard"><div class="gbar"><button type="button" class="small" id="bt-l-act" aria-haspopup="menu" disabled>Actions<b class="cnt" hidden></b>${svg('chevron-down')}</button><div id="bt-l-tools"></div><span id="bt-l-rows"></span><span class="grow"></span>`
     + `${may() && LISTS[key].add ? LISTS[key].add() : ''}</div><div class="table adt drows" id="bt-l-table"></div></div>`;
 
-  const parts = (text) => text.trim().split(/\n[ \t]*\n\s*/).filter(Boolean).map((r) => (/^\*[^*].*\*$/s.test(r) ? ['', r.slice(1, -1)] : [r.split('\n')[0].replace(/^\d{1,2}[.)]\s+/, ''), r.split('\n').slice(1).join('\n')]));
+  // The rules in a text, as BotRules.cs reads them.
+  const bare = (name) => name.replace(/(\*\*|__|~~)(.+?)\1/g, '$2').replace(/^(?:#{1,3}|-#|>|[-*])\s+/, '').replace(/^\d{1,2}[.)]\s+/, '');
+  const parts = (text) => text.trim().split(/\n[ \t]*\n\s*/).filter(Boolean).map((r) => (/^\*[^*\s].*\*$/s.test(r) ? ['', r] : [bare(r.split('\n')[0]), r.split('\n').slice(1).join('\n')]));
   const face = () => (bot.icon ? `<img class="bt-av" src="${esc(bot.icon)}" alt="">` : `<span class="bt-av">${esc(bot.name[0] || '')}</span>`);
   // The post as Discord shows it.
   const preview = (title, inner, under = '') => `<div class="bt-msg">${face()}<div><p class="bt-by"><b>${esc(bot.name)}</b><i>APP</i></p><div class="bt-embed">${title ? `<h4>${esc(title)}</h4>` : ''}${inner}</div>${under}</div></div>`;
   const lines = (t) => esc(t).replace(/\n/g, '<br>');
+  const shows = (text) => (bot.platform === 'discord' ? `<div class="cht-text">${R.chattext.html(text)}</div>` : `<p>${lines(text)}</p>`); // Slack has marks of its own
   const drawPreview = () => {
     const el = $('bt-preview');
     if (!el || !draft) return;
     let n = 0;
+    const low = el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+    const y = el.scrollTop;
+    const none = '<p>Nothing written yet.</p>';
     el.innerHTML = draft.kind === 'rules'
-      ? preview('Server rules', parts(draft.text).map(([name, text]) => (name ? `<p><b>${++n}. ${esc(name)}</b>${text ? `<br>${lines(text)}` : ''}</p>` : `<p><em>${lines(text)}</em></p>`)).join('') || '<p>Nothing written yet.</p>', draft.agree ? '<span class="bt-agree">I agree</span>' : '')
-      : preview(draft.title, `<p>${lines(draft.text) || 'Nothing written yet.'}</p>`);
+      ? preview('Server rules', parts(draft.text).map(([name, text], i) => `<div class="bt-rule" data-bt-rule="${i}">${name ? `<b>${++n}. ${esc(name)}</b>` : ''}${text ? shows(text) : ''}</div>`).join('') || none, draft.agree ? '<span class="bt-agree">I agree</span>' : '')
+      : preview(draft.title, draft.text.trim() ? shows(draft.text.trim()) : none);
+    el.scrollTop = low ? el.scrollHeight : y;
   };
-  const editor = (title, form) => `<div class="bt-edit jb-edit"><section class="jb-part"><div class="jb-ph"><h3>${title}</h3></div>${form}</section><aside class="jb-card"><p class="jb-ch">Preview in ${bot.platformName}</p><div id="bt-preview"></div></aside></div>`;
+  // The first line of each rule is its name, so it is bold in the box as well. An empty line starts the next rule.
+  const BLOCK = ':scope > :is(div, ul, ol, blockquote, h1, h2, h3, h6)';
+  const linesOf = (el) => [...el.children].flatMap((c) => (/^(DIV|BLOCKQUOTE)$/.test(c.nodeName) && c.querySelector(BLOCK) ? linesOf(c) : [c])); // the browser puts a new list inside the line it was
+  const eachRule = (box, fn) => { let first = true; let n = -1; for (const c of linesOf(box)) { const empty = !c.textContent.trim(); if (first && !empty) n += 1; fn(c, first && !empty, n); first = empty; } };
+  const nameRules = () => {
+    const box = $('bt-body').querySelector('.bt-rules .cht-box');
+    if (!box) return;
+    const names = new Set();
+    const closing = (el) => el.childNodes.length === 1 && el.firstChild.nodeName === 'I'; // a closing line has no name
+    eachRule(box, (el, name) => { if (name && el.nodeName === 'DIV' && !closing(el)) names.add(el); });
+    box.querySelectorAll('.cht-name').forEach((el) => { if (!names.has(el)) el.classList.remove('cht-name'); });
+    names.forEach((el) => el.classList.add('cht-name'));
+  };
+  // The rule being written stays in sight at the right.
+  const followRule = () => {
+    const box = $('bt-body').querySelector('.bt-rules .cht-box');
+    const spot = getSelection().anchorNode;
+    if (!box?.contains(spot)) return;
+    let at = -1;
+    eachRule(box, (el, name, n) => { if (el.contains(spot)) at = n; });
+    const el = $('bt-preview').querySelector(`[data-bt-rule="${at}"]`);
+    if (!el) return;
+    const [a, b] = [el.getBoundingClientRect(), $('bt-preview').getBoundingClientRect()];
+    if (a.bottom > b.bottom - 12) $('bt-preview').scrollTop += a.bottom - b.bottom + 24; else if (a.top < b.top + 12) $('bt-preview').scrollTop -= b.top - a.top + 24;
+  };
+  // Writing at the left, the post at the right, half each.
+  const editor = (title, form) => `<div class="bt-half jb-edit"><section><h3>${title}</h3>${form}</section><section><h3>Preview in ${bot.platformName}</h3><div class="bt-pre" id="bt-preview" tabindex="0"></div></section></div>`;
+  const textBox = (label, text, note, cls = '') => (bot.platform === 'discord'
+    ? `<div class="bt-f bt-grow ${cls}" data-bt-d="text"><span>${label}</span>${R.chattext.box(text, label, !may(), '')}${note ? `<small>${note}</small>` : ''}</div>`
+    : `<label class="bt-f bt-grow"><span>${label}</span><textarea maxlength="4000" data-bt-d="text">${esc(text)}</textarea></label>`);
   const field = (label, inner, note = '') => `<label class="bt-f"><span>${label}</span>${inner}${note ? `<small>${note}</small>` : ''}</label>`;
   const rulesForm = () => {
     draft = draft?.kind === 'rules' ? draft : { kind: 'rules', channel: bot.rules.channel || bot.channels?.find((c) => c.name === 'rules')?.id || '', text: bot.rules.text, agree: bot.rules.agree };
-    return editor('The post', field('Channel', channelPick('data-bt-d="channel"', draft.channel)) + field('Rules', `<textarea rows="14" maxlength="6000" data-bt-d="text"${lock()}>${esc(draft.text)}</textarea>`, 'The first line of a rule is its name. An empty line starts the next one.')
+    return editor('The post', field('Channel', channelPick('data-bt-d="channel"', draft.channel)) + textBox('Rules', draft.text, 'The first line of a rule is its name. An empty line starts the next one.', 'bt-rules')
       + `<label class="bt-tick"><input type="checkbox" data-bt-d="agree"${draft.agree ? ' checked' : ''}${lock()}><span><b>New members must agree</b><small>They see only this channel until they select I agree. Everybody who is in the server now keeps every channel.</small></span></label>`
       + (may() ? `<div class="bt-foot">${button('data-bt-save-rules', '', bot.rules.posted ? 'Save' : 'Post the rules', true)}</div>` : ''));
   };
   const postForm = () => editor(draft.id ? 'Edit post' : 'New post', (draft.id ? '' : field('Channel', channelPick('data-bt-d="channel"', draft.channel))) + field('Title (optional)', `<input maxlength="256" data-bt-d="title" value="${esc(draft.title)}" autocomplete="off">`)
-    + field('Text', `<textarea rows="10" maxlength="4000" data-bt-d="text">${esc(draft.text)}</textarea>`) + `<div class="bt-foot">${button('data-bt-cancel', '', 'Cancel')}${button('data-bt-send', '', draft.id ? 'Save' : 'Post', true)}</div>`);
+    + textBox('Text', draft.text) + `<div class="bt-foot">${button('data-bt-cancel', '', 'Cancel')}${button('data-bt-send', '', draft.id ? 'Save' : 'Post', true)}</div>`);
 
   // --- The honeypot's page ---
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -238,6 +274,7 @@
       + (bot.problem && key !== 'settings' ? `<p class="hint problem">${esc(bot.problem)}</p>` : '')
       + (!on ? `<p class="bt-off">${name} ${/s$/.test(name) ? 'are' : 'is'} turned off for this bot.</p>` : key === 'posts' && draft ? postForm() : BODY[key] ? BODY[key]() : listCard(key));
     if (draft) draft.bot = bot.id;
+    nameRules();
     drawPreview();
     if (on && LISTS[key]) drawItems(key);
     if ((key === 'members' || (key === 'honeypot' && on && may() && bot.state === 'online')) && !members) loadMembers();
@@ -260,7 +297,7 @@
     const bar = !may() ? '' : key === 'members' && !x.why ? qa('data-bt-act="kick"', 'user-minus', 'Kick') + qa('data-bt-act="timeout"', 'clock', x.timedOut ? 'Lift timeout' : 'Time out') + qa('data-bt-act="ban"', 'lock', 'Ban')
       : key === 'posts' ? `<button type="button" class="primary dw-edit" data-bt-edit>${svg('edit')}<span>Edit</span></button>${qa('data-bt-del', 'trash', 'Delete')}` : key === 'channels' && bot.platform === 'teams' ? qa('data-bt-hook', 'link', 'Replace the address') + qa('data-bt-unhook', 'trash', 'Remove') : key === 'commands' ? qa('data-bt-cmd', 'power', x.on ? 'Turn off' : 'Turn on') : '';
     panel.body.innerHTML = head(PAGE[key][0], x.name, key === 'commands' ? x.about : key === 'members' && x.isBot ? 'Bot' : PAGE[key][1]) + (bar ? `<div class="dw-bar">${bar}</div>` : '') + strip(facts)
-      + (key === 'posts' ? R.section('Text', `<p class="bt-text">${lines(x.text)}</p>`) : '') + (x.timedOut ? `<p class="dw-how">Timed out until ${esc(R.when(x.timedOut))}.</p>` : '') + (x.why ? `<p class="hint">${esc(x.why)}</p>` : '');
+      + (key === 'posts' ? R.section('Text', `<div class="bt-text">${shows(x.text)}</div>`) : '') + (x.timedOut ? `<p class="dw-how">Timed out until ${esc(R.when(x.timedOut))}.</p>` : '') + (x.why ? `<p class="hint">${esc(x.why)}</p>` : '');
     panel.open(`bot-${key}`, x.id);
     drawItems(key);
   };
@@ -644,12 +681,15 @@
     } catch (e) { toast('That did not work.', e.message, { tone: 'warn' }); }
   };
   page.addEventListener('input', (e) => {
-    const k = e.target.dataset.btD;
+    const k = e.target.closest('[data-bt-d]')?.dataset.btD;
     const written = e.target.closest('[data-bt-typed]')?.dataset.btTyped;
     if (written) { write(written, e.target); return; }
-    if (!k || !draft) return;
-    draft[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    const chat = e.target.closest('.cht');
+    if (!k || !draft || (chat && !e.target.matches('.cht-box'))) return;
+    draft[k] = chat ? R.chattext.read(chat) : e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    nameRules();
     drawPreview();
+    if (chat) followRule();
   });
   page.addEventListener('change', (e) => {
     const d = e.target.dataset;
