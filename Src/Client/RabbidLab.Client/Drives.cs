@@ -86,7 +86,7 @@ internal static class Drives
     }
 
     // BitLocker on each drive that has it: "on" or "off".
-    private static Dictionary<string, string> BitLocker()
+    internal static Dictionary<string, string> BitLocker()
     {
         var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         try

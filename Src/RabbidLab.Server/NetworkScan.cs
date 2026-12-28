@@ -768,19 +768,6 @@ public sealed partial class NetworkScan(DataFolder folder, INetProbe probe, Clie
 
     // --- What the page reads and changes ---
 
-    /// <summary>For Overview's dashboard: how many devices are known, online and new, and the newest five new ones.</summary>
-    public object Brief()
-    {
-        var devices = Loaded().Devices;
-        return new
-        {
-            all = devices.Count,
-            online = devices.Count(d => d.Online),
-            fresh = devices.Count(d => d.New),
-            latest = devices.Where(d => d.New).OrderByDescending(d => d.First).Take(5).Select(d => new { name = d.Custom ?? d.Name ?? d.Ip, d.Ip, d.First }),
-        };
-    }
-
     /// <summary>What the Network page shows: every device, the ranges the turned-on scan jobs cover (and any a scan running now covers), how a scan is going, and the scan jobs as given.</summary>
     public object View(bool settings, IReadOnlyList<NetRange> covered, object? jobs = null)
     {

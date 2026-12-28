@@ -106,7 +106,7 @@ public static partial class Themes
         return o.ToString();
     }
 
-    // Walks the rules between from and to: a style rule gets its themed copy, @media and @supports are walked into, the rest (@keyframes, @font-face) are left alone.
+    // Walks the rules between from and to: a style rule gets its themed copy, @media, @supports and @container are walked into, the rest (@keyframes, @font-face) are left alone.
     private static void Rules(StringBuilder o, string theme, string css, int from, int to)
     {
         var at = from;
@@ -120,7 +120,7 @@ public static partial class Themes
             }
             var close = Matching(css, open);
             var head = css[at..open].Trim();
-            if (head.StartsWith("@media", StringComparison.Ordinal) || head.StartsWith("@supports", StringComparison.Ordinal))
+            if (head.StartsWith("@media", StringComparison.Ordinal) || head.StartsWith("@supports", StringComparison.Ordinal) || head.StartsWith("@container", StringComparison.Ordinal))
             {
                 var inner = new StringBuilder();
                 Rules(inner, theme, css, open + 1, close);

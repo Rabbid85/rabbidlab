@@ -1,5 +1,12 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.597', [
+    'Overview is new. Device health sorts every computer into Problem, Needs attention, Healthy or Offline, and under it you see what is wrong, such as a disk that is almost full, missing updates or a failed job. Select a colour or a problem to list only those computers.',
+    'Next to the list, Running now shows how far each running job is, and Recent activity shows what was changed last. The picture on Overview, with its quote and monsters, and the dashboard cards are gone, along with their settings.',
+    'There is a new client. It reports whether antivirus and BitLocker are on, for Overview and for Hardware in the side panel of a computer. BitLocker is not checked on servers.',
+    'When you import a company template, the column that says new, different or already here is now called Status.',
+    'On the Rules and Posts pages of a bot, the preview is under the box you write in, not at the far right of the screen.',
+  ]],
   ['1.1.596', [
     'Company templates has Import. Choose a file you exported at another company, and the page shows what is new, what is different here and what is already here.',
     'Only what you select is imported. Open something that is different to see the version here next to the one in the file. It is not replaced unless you select it.',
@@ -1969,6 +1976,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.597': ['2026-12-27', 'feature', 'A new Overview', 'overview.jpg'],
   '1.1.596': ['2026-12-27', 'feature', 'Import a company template', 'template-import.jpg'],
   '1.1.595': ['2026-12-27', 'feature', 'Write the honeypot message your way', 'honeypot-message.jpg'],
   '1.1.594': ['2026-12-27', 'update', 'A robot for Bots', 'bots-icon.jpg'],
@@ -2721,7 +2729,7 @@ const RELEASE_INFO = {
   let checkedAt = 0;
   const resting = () => Date.now() - checkedAt < CHECK_REST;
   let product = 'Rabbid Lab'; // the app's name, in the page's sentences
-  let labName = 'Rabbid Lab'; // the lab's own name: the top bar, the hero and the browser tab
+  let labName = 'Rabbid Lab'; // the lab's own name: the top bar and the browser tab
 
   // can: what the signed-in person's roles allow. The page shows the same, or a role's when previewing as that role. Anything with data-can="a b" shows if either is allowed. Nothing marked shows until sign-in is known.
   let can = new Set();
@@ -2811,7 +2819,7 @@ const RELEASE_INFO = {
     if (back) {
       backlink.href = back.hash;
       $('backlink-text').textContent = `Back to ${back.name}`;
-      (now.querySelector(':scope > .hero, :scope > div > .hero, :scope > .ovb, :scope > .page-head') || now).prepend(backlink);
+      (now.querySelector(':scope > .hero, :scope > div > .hero, :scope > .page-head') || now).prepend(backlink);
     }
     title();
     document.dispatchEvent(new CustomEvent('rabbidlab:show', { detail: where() }));
@@ -2959,7 +2967,6 @@ const RELEASE_INFO = {
   let brand = Brand.now; // the look last seen in this browser, until the server's is read
   let productName = 'Rabbid Lab';
   let tagKnown = {}; // what the tagline's tags fill in with, once someone is signed in
-  let eyebrow = 'Lab console'; // the line under the lab's name on the Overview banner with no tagline set: with the domain when there is one
   const drawBrand = () => {
     labName = brand.name || productName;
     product = productName;
@@ -2967,8 +2974,6 @@ const RELEASE_INFO = {
     // The tagline with its tags filled in for whoever is looking; Lab console until they're known, or with none set.
     const tag = Brand.fill(brand.tagline, tagKnown) || Brand.TAG;
     $('brand-tag').textContent = tag;
-    $('hero-name').textContent = labName; // the Overview banner: the lab's name, with its tagline or Lab console under it
-    $('hero-eyebrow').textContent = brand.tagline ? tag : eyebrow;
     document.querySelectorAll('[data-app]').forEach((e) => { e.textContent = product; }); // the app's name in the page's words, never the lab's
     title();
     $('brand-img').hidden = !brand.icon;
@@ -3104,25 +3109,12 @@ const RELEASE_INFO = {
     document.body.classList.toggle('is-dev', !!s.dev);
     if (s.dev) devTools();
     loadBrand();
-    $('hero-version').textContent = s.version;
-    $('hero-dev').hidden = !s.dev;
     $('ab-version').textContent = `${productName} ${s.version}`;
     $('ab-server').textContent = s.server;
     $('ab-since').textContent = when(s.startedAt);
     $('ab-repo').href = s.repository;
     $('ab-repo-text').textContent = s.repository.replace(/^https?:\/\//, '');
     $('top-repo').href = s.repository;
-    started = s.startedAt;
-    uptime();
-  };
-
-  // How long Rabbid Lab has been running, in the banner, short enough to fit its fixed width.
-  let started = null;
-  const uptime = () => {
-    if (!started) return;
-    const m = Math.floor((Date.now() - new Date(started)) / 60000);
-    const say = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
-    $('hero-uptime').textContent = m < 1 ? 'Just now' : m < 60 ? `${m} min` : m < 2880 ? say(Math.floor(m / 60), 'hour') : say(Math.floor(m / 1440), 'day');
   };
 
   // The Updates status card: an icon, where it stands, and a line about it.
@@ -3228,11 +3220,6 @@ const RELEASE_INFO = {
     $('top-updates').classList.toggle('bad', u.status === 'failed');
     $('top-updates-text').textContent = TOP[u.status] || 'Updates';
     const busy = u.status === 'downloading' || u.status === 'installing';
-    $('hero-check').disabled = busy || resting();
-    // An update this page may install: the banner's Check for updates becomes Install <version> in place, and Install opens the update screen.
-    $('hero-install').hidden = !(u.status === 'available' || u.status === 'failed') || !mayInstall(u);
-    if (u.available) $('hero-install-text').textContent = `Install ${u.available}`;
-    $('hero-check').hidden = !$('hero-install').hidden;
     if (u.status === 'installing') installing(u.available, u.installingFor);
     else if (u.status === 'downloading') {
       dl = { got: u.downloaded || 0, total: u.total || 0 };
@@ -4611,6 +4598,7 @@ const RELEASE_INFO = {
   };
   // The count of computers online and the waiting dot beside Devices in the rail.
   const seatRail = () => {
+    document.dispatchEvent(new CustomEvent('rabbidlab:computers'));
     $('rail-seats').textContent = dvAll().filter((c) => stateOf(c) === 'online').length || '';
     $('seats-dot').hidden = !dvAll().some((c) => stateOf(c) === 'waiting');
     window.RabbidLab?.needs?.look(); // computers waiting for approval are among what needs you (needs.js)
@@ -4867,10 +4855,10 @@ const RELEASE_INFO = {
     },
     areas: () => ['seats-table', 'sessions-table', dvMore[dvAt]?.table].filter(Boolean).map($),
   });
-  // Anywhere else, the computers every minute: the count and the waiting dot in the rail.
+  // Anywhere else, the computers every minute: the count and the waiting dot in the rail. Overview shows them, so as often as Devices there.
   live({
     page: () => where()[0] !== 'seats' && can.has('seats.view'),
-    every: 60000,
+    every: () => (where()[0] === 'overview' ? 10000 : 60000),
     read: () => get('/api/clients'),
     now: () => computers,
     draw: (c) => {
@@ -4894,7 +4882,7 @@ const RELEASE_INFO = {
     $('gpo-fingerprint').hidden = !joining.fingerprint;
   };
 
-  // What's new as a timeline, one card per version; the dashboard's What's new card lists the newest (dashboard.js). Date, kind, title and screenshot come from RELEASE_INFO; older versions have a date only.
+  // What's new as a timeline, one card per version. Date, kind, title and screenshot come from RELEASE_INFO; older versions have a date only.
   const KINDS = { feature: ['Feature', 'new'], fix: ['Fix', 'wrench'], update: ['Update', 'refresh'] };
   const release = ([v, items]) => {
     const [d, k, t, img] = RELEASE_INFO[v] || [];
@@ -4973,22 +4961,9 @@ const RELEASE_INFO = {
     }, 5000);
   };
 
-  // Sensors up, on the Overview banner: how many unpaused sensors are answering. Read when Overview shows, then every minute while open.
-  let sensorsRead = null;
-  const sensorsUp = (answer) => {
-    sensorsRead = answer;
-    const on = (answer.sensors || []).filter((x) => x.status !== 'paused');
-    $('hero-sensors').textContent = on.length ? `${on.filter((x) => x.status === 'up' || x.status === 'warn').length} of ${on.length}` : 'None';
-  };
-  live({ page: () => where()[0] === 'overview' && has('sensors.view'), every: 60000, read: () => get('/api/sensors'), now: () => sensorsRead, draw: sensorsUp });
-  document.addEventListener('rabbidlab:show', (e) => {
-    if (e.detail[0] === 'overview' && has('sensors.view')) get('/api/sensors').then(sensorsUp, () => { $('hero-sensors').textContent = '—'; });
-  });
-
   document.addEventListener('DOMContentLoaded', () => {
     notes();
     drawBrand(); // the lab's name and icon as this browser last saw them, before the server answers
-    setInterval(uptime, 60000);
     // Startup: the rail and page stay hidden (body.booting) until sign-in has answered and the first reads are back. After sign-in or an update the opening screen shows. The page is revealed after 1.5 s (2.5 s with the opening screen).
     const bootShow = setTimeout(() => boot.show(), 400);
     const started = () => {
@@ -5035,8 +5010,6 @@ const RELEASE_INFO = {
     const account = (s, u, name, letters, domain, dc) => {
       const top = (u.roles || []).filter((r) => r.id !== 'user');
       tagKnown = { name, username: u.username, hostname: s.machine, domain: domain || '', version: s.version, role: (top[0] || (u.roles || [])[0])?.name || '' };
-      const watched = s.domain || (u.source === 'ad' ? domain : '');
-      eyebrow = watched ? `Lab console for ${watched}` : 'Lab console';
       apply();
       if (can.has('updates.view')) update();
       if (can.has('activity.view')) activity();
@@ -5097,9 +5070,7 @@ const RELEASE_INFO = {
       await plainFetch('/api/signout', { method: 'POST', headers }).catch(() => {});
       location.replace('/signin.html');
     });
-    status().catch(() => {
-      for (const id of ['hero-version', 'hero-uptime']) if ($(id).querySelector('.sk')) $(id).textContent = '—';
-    });
+    status().catch(() => {});
     $('viewas-stop').addEventListener('click', () => viewAs(null));
     $('here-download').addEventListener('click', () => { if (hereInfo?.msi) watchHere(); });
     $('here-later').addEventListener('click', () => {
@@ -5109,8 +5080,6 @@ const RELEASE_INFO = {
     // The update screen stays up until the update is over: Escape doesn't put it away.
     $('update-dialog').addEventListener('cancel', (e) => e.preventDefault());
     $('upd-check').addEventListener('click', (e) => check(e.currentTarget));
-    $('hero-check').addEventListener('click', (e) => check(e.currentTarget));
-    $('hero-install').addEventListener('click', () => post('/api/update/install'));
     $('upd-install').addEventListener('click', () => post('/api/update/install'));
     $('upd-auto').addEventListener('change', (e) => post('/api/update/settings', { automatic: e.target.checked }));
     // Devices: filters, Approve and Remove on a computer, Sign out on a session, and the Add computers dialog. List and view come from the hash: #seats/sessions, #seats/computers/waiting. The old Software and Windows updates addresses open Computers.
@@ -5224,6 +5193,7 @@ const RELEASE_INFO = {
       const hardware = seat.server ? '' : !inv ? (st === 'waiting' ? '' : section('Hardware', waitingFor)) : section('Hardware', facts2([
         ['Model', [inv.manufacturer, inv.model].filter(Boolean).join(' ') || 'Unknown'], inv.serial && ['Serial number', inv.serial], inv.processor && ['Processor', inv.processor],
         inv.memory ? ['Memory', gb(inv.memory)] : null, inv.started && ['Uptime', howLong(inv.started)], ['Restart', inv.restartNeeded ? 'Required to finish an installation' : 'Not required'],
+        inv.antivirus != null && ['Antivirus', inv.antivirus ? 'On' : 'Off'], inv.bitLocker != null && ['BitLocker', inv.bitLocker ? 'On' : 'Off'],
         ...inv.disks.map((d) => [`Drive ${d.name}`, d.total ? `${Math.round(100 * d.free / d.total)}% free of ${gb(d.total)}` : 'Unknown'])]));
       // Its network cards, and whether Windows lets the wired one wake it (Wake in devices.js).
       const wired = (inv?.nics || []).filter((n) => n.kind === 'wired');
@@ -5726,32 +5696,6 @@ const RELEASE_INFO = {
     const list = [...await facts(), ['Page', location.origin], ['Browser', navigator.userAgent.replace(/^Mozilla\/5\.0 /, '')], ['Copied', new Date().toString().replace(/ \(.*\)$/, '')]];
     return `\`\`\`\n${list.map(([label, value]) => `${`${label}:`.padEnd(17)}${value}`).join('\n')}\n\`\`\``;
   };
-  // This machine, a card on Overview's dashboard (dashboard.js creates its box, st-facts, when the card shows): two columns, filled each time the page shows and kept current while open.
-  let machineNow = null;
-  const drawMachine = (list) => {
-    machineNow = list;
-    const half = Math.ceil(list.length / 2);
-    const column = (rows) => `<dl class="facts">${rows.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join('')}</dl>`;
-    if ($('st-facts')) $('st-facts').innerHTML = column(list.slice(0, half)) + column(list.slice(half));
-  };
-  const machine = async () => {
-    if (machineNow) drawMachine(machineNow); // at once, as last read, into a card just drawn
-    const list = await facts();
-    if (list.length) drawMachine(list);
-  };
-  document.addEventListener('rabbidlab:show', (e) => { if (e.detail[0] === 'overview') machine(); });
-  document.addEventListener('rabbidlab:me', () => { if (where()[0] === 'overview') machine(); });
-  live({
-    page: () => where()[0] === 'overview' && pageOk('overview'),
-    every: 30000,
-    read: async () => {
-      const list = await facts();
-      if (!list.some(([label]) => label === 'Product')) throw new Error('The server didn\'t answer.'); // kept as it was
-      return list;
-    },
-    now: () => machineNow,
-    draw: drawMachine,
-  });
   $('about-open').addEventListener('click', async () => {
     $('about-copy').textContent = 'Copy';
     $('about-text').textContent = 'Loading…';
@@ -6604,11 +6548,9 @@ const RELEASE_INFO = {
     palette: window.RabbidLabColours.roles, me: () => meInfo,
     // For what needs you (needs.js): the version this person may install now, or null, and installing it.
     updateReady: () => (last?.status === 'available' && mayInstall(last) ? last.available : null), installUpdate: () => post('/api/update/install'),
-    // For the dashboard (dashboard.js): every version with date, kind and title, a kind's tag, and This machine.
-    releases: () => RELEASE_NOTES.map(release), relTag, machine,
     activityKinds: AL_KINDS, activityKind: (area) => AREA_KIND[area] || 'admin', // the Activity log's kinds, for report.js
     // The Devices page API for devices.js: lists, ticked rows, redraw and reload. failed() is why the last read failed, so a list stops waiting; reading() is true until computers are first loaded.
-    devices: { lists: DV, more: dvMore, hooks: dvHooks, picked: dvPicked, computers: () => computers, rows: () => dvAll(), at: () => dvAt, grid: () => dvGrid(),
+    devices: { lists: DV, views: DV_VIEWS, more: dvMore, hooks: dvHooks, picked: dvPicked, computers: () => computers, rows: () => dvAll(), at: () => dvAt, grid: () => dvGrid(),
       failed: () => dvFailed, reading: () => !computersRead && !dvFailed,
       draw: () => drawSeats(), reload: () => seats(), panelAgain: () => seatPanel?.(), open: (id, tab = 'summary') => seatOn?.(id, tab), stateOf } };
 })();

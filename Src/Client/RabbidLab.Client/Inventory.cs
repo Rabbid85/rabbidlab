@@ -63,6 +63,10 @@ internal sealed class InventoryReport
 
     /// <summary>Its security settings, for the server's Domain health; left out when they couldn't be read.</summary>
     [DataMember(Name = "hardening", EmitDefaultValue = false)] public HardeningReport? Hardening { get; set; }
+
+    /// <summary>Whether its antivirus is on, and BitLocker on the Windows drive; left out when Windows couldn't say.</summary>
+    [DataMember(Name = "antivirus", EmitDefaultValue = false)] public bool? Antivirus { get; set; }
+    [DataMember(Name = "bitLocker", EmitDefaultValue = false)] public bool? BitLocker { get; set; }
 }
 
 [DataContract]
@@ -412,6 +416,8 @@ internal static class Inventory
         }
         r.History = history;
         r.GroupPolicy = policy;
+        r.Antivirus = Protection.Antivirus();
+        r.BitLocker = Protection.BitLocker();
         try
         {
             r.Hardening = Hardening.Read();
@@ -904,6 +910,7 @@ internal static class Inventory
             all.Append("|h:").Append(h.Title).Append(':').Append(h.Result);
         }
         all.Append("|g:").Append(r.GroupPolicy?.Checked);
+        all.Append("|v:").Append(r.Antivirus).Append(':').Append(r.BitLocker);
         // The security settings by their values, not when they were read, so a change is sent straight away.
         if (r.Hardening is { } s)
         {

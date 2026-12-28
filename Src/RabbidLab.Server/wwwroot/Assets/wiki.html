@@ -47,6 +47,17 @@
   <p>The top bar also has shortcuts to Updates and Activity. Your name in the top right shows how you signed in and has <b>Sign out</b>. <b>Collapse</b>, at the bottom of the navigation pane, reduces it to icons.</p>
 </article>
 
+<article data-key="overview" data-group="Getting started" data-title="Overview">
+  <p>Overview shows how the computers in <a href="#seats">Devices</a> are doing and what is running. You see only the parts your roles allow.</p>
+  <ul>
+    <li><b>Device health</b> sorts every computer into Problem, Needs attention, Healthy or Offline. Select a colour, or a problem under the bar such as <b>Disks almost full</b>, and the list below shows only those computers. Select it again to show them all.</li>
+    <li><b>Computers</b> lists them with what is wrong. Select one to open it in the side panel.</li>
+    <li><b>Running now</b> shows how far each running job is. Select a job to open it in the <a href="#queue">Queue</a>.</li>
+    <li><b>Recent activity</b> shows the latest entries of the activity log.</li>
+  </ul>
+  <p>Antivirus and BitLocker are read by the client from version 1.1.597. BitLocker is not checked on servers, and a computer that cannot report one of them is not counted for it.</p>
+</article>
+
 <article data-key="notes" data-group="Getting started" data-title="Notes">
   <p>Computers in Devices, users, groups and computers in Active Directory, and GPOs each have a <b>Notes</b> tab in their side panel. The number on the tab is the number of notes.</p>
   <ul>
@@ -869,7 +880,7 @@
   <p>Passwords, users, computers and your domain are never in it. OUs, groups, shares, network ranges and the people who get alerts are left open, and <b>Filled in at each company</b> lists them. Scripts, messages and command lines are saved exactly as they were typed, so check them for names and passwords.</p>
   <h3>Import a file</h3>
   <ol>
-    <li>At the next company, select <b>Import</b> and choose the file. Nothing is imported yet: the page lists what is in the file, and the <b>Here</b> column says whether it is new, different here or already here.</li>
+    <li>At the next company, select <b>Import</b> and choose the file. Nothing is imported yet: the page lists what is in the file, and the <b>Status</b> column says whether it is new, different here or already here.</li>
     <li>What is new is selected at first. Select a row to see what it does, and to compare it when it is different here. The one here stays unless you select <b>Use the one in the file</b>.</li>
     <li>Select <b>Import selected</b>. <span data-app>Rabbid Lab</span> asks for the OUs, groups, shares and network ranges that the selected items need here, then imports them. What this company has filled in before is not asked again.</li>
   </ol>
@@ -883,7 +894,7 @@
 
 <article data-key="updates" data-group="Maintenance" data-title="Updates">
   <p>Rabbid Lab checks GitHub for a new version at startup, every 12 hours, and when you select <b>Check for updates</b>.</p>
-  <p>Only people whose roles include <b>Install updates</b> are told when a new version is available: <b>Updates</b> in the top bar, <b>Check for updates</b> on Overview and <b>Updates</b> in Settings show for them alone. Everyone still sees the progress while an update installs.</p>
+  <p>Only people whose roles include <b>Install updates</b> are told when a new version is available: <b>Updates</b> in the top bar and <b>Updates</b> in Settings show for them alone. Everyone still sees the progress while an update installs.</p>
   <ul>
     <li>On Windows, a new version installs automatically when <span data-app>Rabbid Lab</span> has not been used for a few minutes. To turn this off, set <b>Update automatically</b> to Off in <a href="#settings/updates">Settings &gt; Updates</a>.</li>
     <li><b>Install now</b> installs the update immediately. Rabbid Lab is unavailable for up to a minute while the update installs, and every open page shows the same progress.</li>

@@ -825,6 +825,8 @@ public static class ClientsApi
         memory = i.Memory,
         started = i.Started,
         restartNeeded = i.RestartNeeded,
+        antivirus = i.Antivirus,
+        bitLocker = i.BitLocker,
         // Free space on the Windows drive, as a percentage.
         disk = i.Disks.FirstOrDefault(d => d.Name.StartsWith('C') || d.Name.StartsWith('c')) is { Total: > 0 } c ? (int?) Math.Round(100.0 * c.Free / c.Total) : null,
         // Missing update count; null until Windows Update has answered once. Antivirus definitions are listed but not counted.

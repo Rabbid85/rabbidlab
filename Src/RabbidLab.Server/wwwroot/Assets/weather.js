@@ -35,7 +35,7 @@
   // Shared gradient defs for the layers, once for every banner, in an SVG that is always laid out (like the scene's own).
   const moonlit = (size) => { const F = S.fit(size); return `<radialGradient id="wx-cmoon-${size}" gradientUnits="userSpaceOnUse" cx="2680" cy="${f1(F.m(130))}" r="${f1(460 * (F.moonR / 28))}">`
     + '<stop offset="0" class="wx-cmA"/><stop offset=".35" class="wx-cmB"/><stop offset="1" class="wx-cmC"/></radialGradient>'; };
-  document.body.insertAdjacentHTML('beforeend', `<svg class="ovs-defs" aria-hidden="true" focusable="false"><defs>${moonlit('tall')}${moonlit('low')}`
+  document.body.insertAdjacentHTML('beforeend', `<svg class="ovs-defs" aria-hidden="true" focusable="false"><defs>${moonlit('low')}`
     // The overcast only greys the sky and fades out before the far hills, so rain or cloud never greys the land and lake. Its rect starts five banner heights above the top so it also covers the extra sky of a zoomed-out picture.
     + '<linearGradient id="wx-ocg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="wx-oc0"/><stop offset=".8333" class="wx-oc0"/><stop offset=".8833" class="wx-oc0" stop-opacity=".6"/><stop offset=".9133" class="wx-oc0" stop-opacity="0"/></linearGradient>'
     + `${blur('wx-fg', 34)}${blur('wx-ltb', 4)}</defs></svg>`);
@@ -198,7 +198,7 @@
   const gale = (size) => S.stage(size, 'wx-gales', (S.near[size] || []).map(([x, y, h]) => S.sprite('wx-gale', [x - h * 0.36, y - h - 2, h * 0.72, h + 2],
     `<path class="ovs-l5 ovs-pines" d="${S.pine(x, y, h)}"/>`)).join(''));
 
-  // The weather's layers on one banner, above the scene's moving layers and below the monsters: overcast, clouds, precipitation. Above the monsters (wx-front): fog, or in wind the big pines. Each is re-laid only when it changes.
+  // The weather's layers on one banner, above the scene's moving layers and in this order: overcast, clouds, precipitation, and in front (wx-front) fog, or in wind the big pines. Each is re-laid only when it changes.
   const lay = (box, size) => {
     const lives = box.querySelector(':scope > .ovs-lives');
     if (!lives) return;
@@ -224,8 +224,6 @@
         S.vars(box); // the big pines' own drawings, where each stands
         box.querySelectorAll(':scope > .wx-overs > .wx-lt').forEach((stage) => storm(stage, size));
       }
-      // For what stands behind the big pines (monsters.js): in wind they are in front of it.
-      box.dispatchEvent(new CustomEvent('rabbidlab:weather'));
     }
     if ((box.dataset.wxc || '') !== ckey) {
       const old = [...box.querySelectorAll(':scope > .wx-clouds')];
@@ -237,7 +235,6 @@
     }
   };
   const fill = () => {
-    document.querySelectorAll('[data-scene][data-fit]').forEach((box) => lay(box, 'tall'));
     document.querySelectorAll('.hero-art[data-fit]').forEach((box) => lay(box, 'low'));
   };
   window.RabbidLabWeather = { tint };

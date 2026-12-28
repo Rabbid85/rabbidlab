@@ -30,8 +30,10 @@
 .bt-say { margin: 0; color: var(--muted); font-size: 13px; line-height: 19px; }
 .bt-foot { display: flex; justify-content: flex-end; gap: 8px; }
 
-/* Writing: the form, and beside it the post as Discord shows it. */
-.bt-edit.jb-edit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); align-items: start; gap: 14px; max-width: none; margin: 0; padding: 0; }
+/* Writing: the form, and under it the post at the size Discord shows it. */
+.bt-edit.jb-edit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: none; margin: 0; padding: 0; }
+.bt-edit > .jb-card { display: grid; gap: 8px; }
+.bt-edit .bt-msg { max-width: 640px; }
 .bt-f { display: grid; justify-items: start; gap: 6px; margin: 0; }
 .bt-f > span { color: var(--muted); font-size: 12.5px; font-weight: 600; }
 .bt-f > :is(input, textarea) { width: 100%; }
@@ -64,7 +66,6 @@
 .bt-found small { color: var(--muted); font-size: 12.5px; }
 .bt-found .grow { flex: 1; }
 #bt-make .small svg { width: 14px; height: 14px; }
-@media (max-width: 1200px) { .bt-edit.jb-edit { grid-template-columns: minmax(0, 1fr); } }
 .bt-acts { display: flex; gap: 8px; }
 button:is(.bt-acts *, .bt-foot *) { display: inline-flex; align-items: center; gap: 6px; }
 .bt-foot .small svg { width: 14px; height: 14px; }

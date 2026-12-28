@@ -1,8 +1,6 @@
 /* Manual fixes for what the generated themes (Themes.cs, themes.css) get wrong. Loaded after them. */
 [data-theme="light"] { color-scheme: light; }
 html[data-theme="light"] { --glass-base: #FFFFFF; } /* the sign-in card is white glass here */
-/* Light: Overview's strip is solid, as the picture is dark under it. */
-[data-theme="light"] .ovb-strip { background: #EDEDF4; }
 /* The word beside Links is on the picture: its green, amber and red stay the bright ones. */
 html[data-theme="light"] .ln-line { --ok: #5FD4A0; --amber: #F2BE6B; --red: #FF6B7D; }
 /* Light: a box of choices is a grey box with the chosen one white, so both show on the page and on a card. */
@@ -12,3 +10,6 @@ html[data-theme="light"] input.switch { background: #DFE1E8; }
 html[data-theme="light"] input.switch:not(:checked)::before, html[data-theme="light"] input.switch:checked::after { background: #FFFFFF; }
 /* A box with something beside what you type draws the edge itself. */
 html[data-theme] .jb-edit :is(.fadd, .bt-hash) input { border: 0; background: none; }
+/* A chat platform's own colour and the white on it are the same in every theme. */
+html[data-theme] :is(.bt-pic.bt-discord, .bt-by i) { background: #5865F2; color: #fff; }
+html[data-theme] :is(.bt-pic, .bt-av) { color: #fff; }

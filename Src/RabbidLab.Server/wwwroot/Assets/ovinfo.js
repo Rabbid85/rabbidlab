@@ -1,8 +1,7 @@
-// The banners' date, time and local weather (Overview and Links), and Overview's text: the lab's name and tagline at the left, at the top or bottom per person. The weather opens the hourly forecast; the time opens the banner's settings (sky.js).
+// The date, the time and the local weather on Overview and on Links' banner. The weather opens the hourly forecast.
 (() => {
   const R = window.RabbidLab;
   const Sky = window.RabbidLabSky;
-  const Quotes = window.RabbidLabQuotes;
   const { $, esc } = R;
   // The weather's pictures: a cloud with what falls from it, the sun and the moon.
   const CLOUD = '<path d="M7.2 15.5a4 4 0 0 1 .5-7.96 5.2 5.2 0 0 1 9.9 1.3 3.4 3.4 0 0 1-.4 6.66Z"/>';
@@ -22,19 +21,12 @@
   const icon = (kind, day, cover) => ICONS[kind === 'clear' ? (['most', 'over'].includes(cover) ? 'cloud' : day ? 'sun' : 'moon') : kind] || ICONS.cloud;
   const NAMES = { clear: 'Clear', rain: 'Rain', storm: 'Thunderstorm', snow: 'Snow', ice: 'Ice', wind: 'Windy', fog: 'Fog' };
 
-  const hero = $('hero');
   // The date, time and weather on the page shown, if it has them; a part of them by name.
   const block = () => document.querySelector('.page:not([hidden]) [data-ovw-end]');
   const part = (b, name) => b.querySelector(`[data-ovw="${name}"]`);
-  // The next hours, on glass under the weather (over it when the line is at the bottom).
+  // The next hours, in a box beside the weather.
   const open = (b, on) => { part(b, 'pop').hidden = !on; part(b, 'wx').setAttribute('aria-expanded', String(on)); };
   const shut = () => document.querySelectorAll('[data-ovw="pop"]:not([hidden])').forEach((p) => open(p.closest('[data-ovw-end]'), false));
-  // Today's quote: one of the kind the lab set for the sign-in page, with the lab's own, the same one all day.
-  const quote = () => {
-    const brand = window.RabbidLabBrand?.now || {};
-    const all = Quotes.list(brand.quoteKind, brand.quotes || []);
-    return all[Quotes.pick(all, 'day')] || null;
-  };
   // An element's words, changed only when they differ.
   const say = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
@@ -44,17 +36,6 @@
     const now = new Date();
     say(part(b, 'time'), now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
     say(part(b, 'date'), now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }));
-    if (hero.contains(b)) {
-      const set = Sky.words();
-      const said = set.quote ? quote() : null;
-      hero.dataset.line = set.line;
-      hero.dataset.quote = said ? 'on' : 'off';
-      $('ovw-quote').hidden = !said;
-      if (said) {
-        say($('ovw-quote-text'), said[0]);
-        say($('ovw-quote-by'), said[1] || '');
-      }
-    }
     const wx = Sky.now().weather;
     const light = document.documentElement.dataset.sky !== 'night';
     part(b, 'wx').hidden = !wx;
@@ -103,8 +84,8 @@
     timer = setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
   };
   ['rabbidlab:show', 'visibilitychange'].forEach((t) => document.addEventListener(t, tick));
-  // The sky changed (a pick in its dialog, a new reading, day to night) or the lab's quotes did: update the text.
-  ['rabbidlab:sky', 'rabbidlab:theme', 'rabbidlab:brand'].forEach((t) => window.addEventListener(t, draw));
+  // The sky changed (a pick in its dialog, a new reading, day to night): update the text.
+  ['rabbidlab:sky', 'rabbidlab:theme'].forEach((t) => window.addEventListener(t, draw));
   document.addEventListener('rabbidlab:scene', draw);
   tick();
 })();

@@ -46,6 +46,9 @@ public sealed record QueueRow
 /// <summary>What went wrong on a computer, or without one what went wrong.</summary>
 public sealed record QueueError(string? Name, string Text);
 
+/// <summary>A running job for Overview: how many of its computers are done, on it now, waiting for it and failed.</summary>
+public sealed record QueueNow(string Id, string Name, int Done, int Running, int Queued, int Failed);
+
 /// <summary>Automation, Queue: what is running, what is queued, what runs next and what has finished, for computers and people. Read from where each is kept; the Queue keeps nothing itself.</summary>
 public static class QueueApi
 {
@@ -78,6 +81,10 @@ public static class QueueApi
         // For the sidebar: how many are running or queued.
         app.MapGet("/api/queue/count", (HttpContext context) =>
             new Look(context) is { Any: true } look ? Results.Ok(new { count = look.Open().Count(r => r.State is Running or Queued) }) : Access.NotAllowed());
+
+        // For Overview: the jobs running now, and the computers a job failed on.
+        app.MapGet("/api/queue/now", (HttpContext context) =>
+            new Look(context) is { Any: true } look ? Results.Ok(new { running = look.Now(), failed = look.FailedOn() }) : Access.NotAllowed());
 
         // One line: its steps, and each computer it ran on.
         app.MapGet("/api/queue/{from}/{id}", (string from, string id, HttpContext context) =>
@@ -370,6 +377,85 @@ public static class QueueApi
             .. history.Open().Where(r => r.State == JobRunner.Running && Shows(r)).Select(r => Of(r, 1)),
             .. seesDevices ? devices.Read(all => all.Where(j => j.Kind != DeviceJobs.ByJob && j.Targets.Any(Going)).Select(Of).OfType<QueueRow>().ToList()) : [],
         ];
+
+        /// <summary>The jobs running now, oldest first. One that no computer has started yet is queued, not running.</summary>
+        public List<QueueNow> Now()
+        {
+            List<(DateTime At, QueueNow Job)> now = [.. history.Open().Where(r => r.State == JobRunner.Running && Shows(r)).Select(r => (r.Started, HowFar(r)))];
+            if (seesDevices)
+            {
+                now.AddRange(devices.Read(all => all.Where(j => j.Kind != DeviceJobs.ByJob && j.Targets.Any(t => Going(t) && !hidden.Contains(t.Client)))
+                    .Select(j => (j.At, Counted($"{Device}:{j.Id}", TitleOf(j), j.Targets.Where(t => !hidden.Contains(t.Client)).Select(t => StateOf(t, true))))).ToList()));
+            }
+            if (seesPeople)
+            {
+                var see = Get<Roles>().Reach(Who.Of(context.User), Permissions.AdView);
+                now.AddRange(from p in Get<PersonPlans>().All() where PeopleApi.Covers(see, p.Dn) from s in p.Stages where s.State == PersonPlans.Running
+                    select (s.Ran ?? s.At, new QueueNow($"{Person}:{p.Id}~{s.N.ToString(CultureInfo.InvariantCulture)}", $"{s.Name}: {p.Name}", 0, 1, 0, 0)));
+            }
+            return [.. now.Where(x => x.Job.Done + x.Job.Running + x.Job.Failed > 0).OrderBy(x => x.At).Select(x => x.Job)];
+        }
+
+        private static QueueNow Counted(string id, string name, IEnumerable<string> states)
+        {
+            var by = states.CountBy(s => s).ToDictionary();
+            return new(id, name, by.GetValueOrDefault(Done), by.GetValueOrDefault(Running), by.GetValueOrDefault(Queued), by.GetValueOrDefault(Failed));
+        }
+
+        // Where a computer is with what was sent to it. Done with a step that has more after it, it is still running.
+        private static string StateOf(JobTarget t, bool last) => Bad(t) ? Failed : t.State switch
+        {
+            DeviceJobs.Waiting => Queued,
+            DeviceJobs.Running => Running,
+            DeviceJobs.Done => last ? Done : Running,
+            _ => Skipped,
+        };
+
+        private QueueNow HowFar(JobRun run)
+        {
+            var (id, name) = ($"{Run}:{run.Id}", jobs.Find(run.Job)?.Name ?? run.Name ?? "A deleted job");
+            var device = run.At < run.Steps.Count ? run.Steps[run.At].Device : null;
+            var installing = run.At < run.Parts.Count && run.Parts[run.At].Kind == Jobs.Reimage;
+            var last = installing ? run.At == run.Steps.Count - 1 : device is not null && run.Steps[^1].Device == device;
+            Dictionary<string, string> on = [];
+            foreach (var (client, state) in installing
+                ? Get<Installs>().Of(run.Id).Select(i => (i.Client ?? i.Id, i.State == Installs.Failed ? Failed : i.State == Installs.Waiting ? Queued : Installs.Going(i) || !last ? Running : Done))
+                : device is null ? [] : Targets(device).Select(t => (t.Client, StateOf(t, last))))
+            {
+                on[client] = state;
+            }
+            foreach (var client in run.FailedOn)
+            {
+                on[client] = Failed;
+            }
+            return on.Count > 0 ? Counted(id, name, on.Values)
+                : run.Steps.FirstOrDefault()?.Note == JobRunner.WaitingForScan && run.At == 0 ? new(id, name, 0, 0, 1, 0) : new(id, name, 0, 1, 0, 0);
+        }
+
+        /// <summary>The computers a job failed on, when it hasn't worked there since and nobody has retried it or marked it as resolved.</summary>
+        public HashSet<string> FailedOn()
+        {
+            HashSet<string> bad = [];
+            foreach (var runs in history.All().Where(r => r.State is JobRunner.Done or JobRunner.Failed && Shows(r)).GroupBy(r => r.Job))
+            {
+                HashSet<string> told = [];
+                foreach (var run in runs)
+                {
+                    var open = run.Resolved is null && run.Retried is null;
+                    bad.UnionWith(run.FailedOn.Union(run.Clients).Where(told.Add).Where(id => open && run.FailedOn.Contains(id)));
+                }
+            }
+            if (seesDevices)
+            {
+                bad.UnionWith(devices.Read(all => all.Where(j => j.Kind != DeviceJobs.ByJob).OrderByDescending(j => j.At)
+                    .SelectMany(j => j.Targets.Where(t => Bad(t) || t.State == DeviceJobs.Done).Select(t => (Job: j, Target: t)))
+                    // The same thing on the same computer: only the newest counts. Scripts typed in are each their own.
+                    .DistinctBy(x => (x.Target.Client, x.Job.Kind, x.Job.Kind == DeviceJobs.Script ? x.Job.Script ?? x.Job.Id : x.Job.Title))
+                    .Where(x => Bad(x.Target) && x.Job.Resolved is null && x.Job.Retried is null).Select(x => x.Target.Client).ToList()));
+            }
+            bad.ExceptWith(hidden);
+            return bad;
+        }
 
         public List<QueueRow> Rows()
         {

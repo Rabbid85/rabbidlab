@@ -190,7 +190,6 @@ builder.Services.AddDcSettings();
 builder.Services.AddNetworkScan();
 builder.Services.AddSingleton<UserKeys>();
 builder.Services.AddSingleton<Pictures>();
-builder.Services.AddSingleton<UserDashboards>();
 // The weather on the banners, from the US National Weather Service (Weather.cs).
 builder.Services.AddSingleton(new WeatherHttp());
 builder.Services.AddSingleton<Weather>();
@@ -363,7 +362,6 @@ app.MapDcSettingsApi();
 app.MapNetworkApi();
 app.MapUserKeys();
 app.MapPictures();
-app.MapDashboard();
 app.MapWeather();
 app.MapPeopleApi();
 app.MapQueueApi();

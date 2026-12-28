@@ -143,6 +143,51 @@ public sealed class QueueTests : IDisposable
         Assert.Equal(["done", "retried"], rows.Select(r => Of(r, "state")).Order());
     }
 
+    private static async Task<(string Jobs, List<string> Failed)> Now(HttpClient page)
+    {
+        var now = await page.GetFromJsonAsync<JsonElement>("/api/queue/now");
+        int N(JsonElement j, string name) => j.GetProperty(name).GetInt32();
+        return (string.Join("; ", now.GetProperty("running").EnumerateArray().Select(j => $"{Of(j, "name")} {N(j, "done")}/{N(j, "running")}/{N(j, "queued")}/{N(j, "failed")}")),
+            [.. now.GetProperty("failed").EnumerateArray().Select(x => x.GetString()!)]);
+    }
+
+    [Fact]
+    public async Task Overview_has_how_far_each_running_job_is_and_the_computers_a_job_failed_on()
+    {
+        var admin = await Admin();
+        var (_, one) = await Computer("SHOP-1");
+        var (two, broken) = await Computer("SHOP-2");
+        await Computer("SHOP-3");
+        var job = await Job(admin, new { name = "Two parts", steps = new object[] { new { kind = "restart", pick = "always" }, new { kind = "gpupdate" } }, all = true, when = "hand", run = true });
+        Assert.Equal("", (await Now(admin)).Jobs); // no computer has started it
+
+        // Done with the first of two steps isn't done with the job.
+        var first = Assert.Single(await Take(one));
+        Assert.Equal("Two parts 0/1/2/0", (await Now(admin)).Jobs);
+        await Report(one, first, 0);
+        await Report(broken, Assert.Single(await Take(broken)), 1);
+        var now = await Now(admin);
+        Assert.Matches("^Two parts [01]/[01]/1/1$", now.Jobs);
+        Assert.Empty(now.Failed); // still running
+
+        (await Do(admin, Assert.Single(await Rows(admin)), "stop")).EnsureSuccessStatusCode();
+        Assert.Equal("", (await Now(admin)).Jobs);
+
+        // Failed on one computer, until it works there.
+        var refresh = await Job(admin, new { name = "Refresh", steps = Refresh, clients = new[] { two }, when = "hand", run = true });
+        await Report(broken, (await Take(broken)).Single(), 1);
+        Engine.Tick();
+        Assert.Equal([two], (await Now(admin)).Failed);
+        (await admin.PostAsJsonAsync($"/api/jobs/{refresh}/run", new { })).EnsureSuccessStatusCode();
+        Assert.Equal([two], (await Now(admin)).Failed);
+        await Report(broken, (await Take(broken)).Single(), 0);
+        Engine.Tick();
+        Assert.Empty((await Now(admin)).Failed);
+
+        // Someone who sees neither jobs nor people has nothing to ask for.
+        Assert.Equal(HttpStatusCode.Forbidden, (await (await Pat(admin, ["seats.view"], [])).GetAsync("/api/queue/now")).StatusCode);
+    }
+
     [Fact]
     public async Task Stop_ends_a_run_and_no_more_of_its_steps_go_out()
     {

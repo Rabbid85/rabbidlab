@@ -181,6 +181,10 @@ public sealed class DeviceInventory
     /// <summary>Its security settings for Domain health &gt; On each computer. Null until a 1.1.360+ client sends them. Kept when a report arrives without them.</summary>
     public DeviceHardening? Hardening { get; set; }
 
+    /// <summary>Whether its antivirus is on, and BitLocker on the Windows drive. Null until a 1.1.597+ client sends them, and when Windows couldn't say.</summary>
+    public bool? Antivirus { get; set; }
+    public bool? BitLocker { get; set; }
+
     /// <summary>When this server got it.</summary>
     public DateTime Received { get; set; }
 }

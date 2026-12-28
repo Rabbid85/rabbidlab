@@ -524,7 +524,7 @@ public sealed class ClientsTests : IDisposable
     private static object Inventory(string chrome, bool missing) => new
     {
         manufacturer = "Dell Inc.", model = "OptiPlex 7090", serial = "J8K2LM3", processor = "Intel Core i7-11700", memory = 34359738368L,
-        started = DateTime.UtcNow.AddDays(-3), restartNeeded = missing,
+        started = DateTime.UtcNow.AddDays(-3), restartNeeded = missing, antivirus = !missing, bitLocker = missing,
         disks = new[] { new { name = "C:", total = 500_000_000_000L, free = 200_000_000_000L }, new { name = "D:", total = 1_000_000_000_000L, free = 10_000_000_000L } },
         software = new[] { new { name = "Google Chrome", version = chrome, publisher = "Google LLC", installed = "2026-10-02" }, new { name = "7-Zip 24.08 (x64)", version = "24.08", publisher = "Igor Pavlov", installed = "2026-01-15" } },
         updates = new[] { new { kb = "KB5045935", title = "Servicing Stack Update", kind = "Update", installed = "2026-10-14" } },
@@ -549,6 +549,8 @@ public sealed class ClientsTests : IDisposable
         Assert.Equal(40, row.GetProperty("disk").GetInt32());
         Assert.Equal(1, row.GetProperty("missing").GetInt32());
         Assert.True(row.GetProperty("restartNeeded").GetBoolean());
+        Assert.False(row.GetProperty("antivirus").GetBoolean());
+        Assert.True(row.GetProperty("bitLocker").GetBoolean());
         Assert.Equal(2, row.GetProperty("software").GetInt32());
         Assert.Equal(2, whole.GetProperty("software").GetArrayLength());
         Assert.Equal("KB5046617", whole.GetProperty("missing")[0].GetProperty("kb").GetString());

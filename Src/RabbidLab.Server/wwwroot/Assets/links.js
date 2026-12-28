@@ -493,8 +493,7 @@
     draw();
     statesNow();
   };
-  R.linksNow = () => (taken ? { links: shownNow(), groups } : null); // for the Overview, once read, without the ones hidden
-  R.linkStatesNow = () => (taken ? states : null); // and whether each answers, as last checked
+  R.linksNow = () => (taken ? { links: shownNow(), groups } : null); // once read, without the ones hidden
 
   // Hide a link from your own page, or show it again. Everyone else still sees it. The page updates at once and the server is told after; if it refuses, the link is put back.
   const hide = async (id, on) => {

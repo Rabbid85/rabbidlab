@@ -119,7 +119,7 @@
     cols: [
       { key: 'name', label: 'Name', w: 240, fixed: true, get: (r) => r.name, cell: (r) => `<div class="who"><span class="pic">${svg(KINDS[r.kind][1])}</span><b class="ell">${esc(r.name)}</b></div>` },
       { key: 'kind', label: 'Type', w: 130, on: true, get: (r) => KINDS[r.kind][0] },
-      { key: 'state', label: 'Here', w: 130, on: true, get: (r) => rank.get(r.key), word: (r) => STATES[r.state][0], cell: (r) => `<span class="ti-st ${STATES[r.state][1]}">${STATES[r.state][0]}</span>` },
+      { key: 'state', label: 'Status', w: 130, on: true, get: (r) => rank.get(r.key), word: (r) => STATES[r.state][0], cell: (r) => `<span class="ti-st ${STATES[r.state][1]}">${STATES[r.state][0]}</span>` },
       { key: 'what', label: 'What is different', w: 430, on: true, nofilter: true, get: (r) => says(r, keysNow), cell: (r) => `<span class="ell">${esc(says(r, keysNow))}</span>` },
     ],
     row: (r) => ` data-ti-row="${esc(r.key)}" tabindex="0"`, rowClass: (r) => (picks.has(r.key) ? 'picked' : ''),

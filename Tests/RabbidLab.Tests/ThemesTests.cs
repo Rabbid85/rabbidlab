@@ -80,6 +80,7 @@ public sealed class ThemesTests : IDisposable
             + "button.go { background: var(--ember); color: #fff; }\n"
             + ".icon { background-image: url(\"data:image/svg+xml,%3Csvg fill='%23000'%3E\"); }\n"
             + "@media (max-width: 600px) { .a { border-color: #2A2D3E; } }\n"
+            + "@container (max-width: 400px) { .a { border-left: 1px solid #2A2D3E; } }\n"
             + "@keyframes spin { to { color: #fff; } }\n",
         ]);
         var light = string.Join('\n', css.Split('\n').Where(l => l.Contains("\"light\"") || l.StartsWith("@media", StringComparison.Ordinal) || l == "}"));
@@ -92,6 +93,7 @@ public sealed class ThemesTests : IDisposable
         Assert.Contains("[data-theme=\"light\"] button.go { background: var(--ember); color: #fff; }", light);
         Assert.Contains("%23000", light);
         Assert.Contains("@media (max-width: 600px) {", light);
+        Assert.Contains("@container (max-width: 400px) {", css);
         Assert.DoesNotContain("spin", css);
         Assert.Equal(Themes.Names.Length, css.Split(":root[data-theme=").Length - 1);
     }

@@ -3,7 +3,7 @@
   const rnd = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
   const f1 = (n) => n.toFixed(1);
   const PINE = [[0, -1], [0.5, -0.58], [0.26, -0.58], [0.78, -0.24], [0.42, -0.24], [1, 0], [-1, 0], [-0.42, -0.24], [-0.78, -0.24], [-0.26, -0.58], [-0.5, -0.58]];
-  // The pines, placed by hand: [x across the drawing, height on Overview's banner]. Far hills and far shore across the drawing; in front, the right corner and the far-left hill. Nothing in the middle.
+  // The pines, placed by hand: [x across the drawing, height at the picture's own size]. Far hills and far shore across the drawing; in front, the right corner and the far-left hill. Nothing in the middle.
   const PLANTED = {
     hills: [[502, 17], [567, 17], [659, 58], [714, 16], [846, 64], [1005, 15], [1073, 65], [1186, 24], [1223, 29], [1488, 57], [1575, 25], [1713, 57], [1795, 16], [1881, 58], [1967, 26], [2048, 94], [2175, 40],
       [2328, 14], [2402, 85], [2583, 15], [2613, 67], [2677, 40], [2709, 14], [2778, 96], [2859, 14], [2906, 45], [2958, 59], [3005, 15], [3140, 15]],
@@ -47,10 +47,10 @@
       : where === 'pair' ? `<g transform="translate(${W} 0)">${s[0]}</g><g transform="translate(${W + 1} 0) scale(-1 1)">${s[1]}</g>`
         : `<g transform="translate(${W} 0)">${s}</g>${where === 'right' ? '' : `<g transform="translate(${where === 'both' ? W + 1 : W} 0) scale(-1 1)">${s}</g>`}`)).join('');
 
-  // The engine: what every banner picture and everything laid on one (weather, monsters) shares. still(): prefers-reduced-motion.
+  // The engine: what every banner picture and everything laid on one (weather) shares. still(): prefers-reduced-motion.
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   // How things on a banner move, one of two ways:
-  // - Slow, constant motion (stars, moonlight on water, clouds, fog, Nessie) is stepped on the beat below, 15 or 30 times a second. As CSS animations the GPU redrew the whole banner every display frame.
+  // - Slow, constant motion (stars, moonlight on water, clouds, fog) is stepped on the beat below, 15 or 30 times a second. As CSS animations the GPU redrew the whole banner every display frame.
   // - Fast motion (rain, snow, lightning, the shooting star, the runner, a shaking pine) is its own drawing that the GPU moves, fades or reveals as a whole, only while it plays.
   // Nothing changes inside a drawing, and nothing runs for a banner that can't be seen.
 
@@ -112,7 +112,7 @@
     e.removeAttribute('data-vars');
   });
 
-  // The holiday the banner wears (overview.css .ovs-halloween, .ovs-christmas). Halloween, October 15 to 31: purple night, orange moon, bats. Christmas, December 1 to 26: snow, lit pines, Santa (monsters.js). sky.js says which is on.
+  // The holiday the banner wears (overview.css .ovs-halloween, .ovs-christmas). Halloween, October 15 to 31: purple night, orange moon, bats. Christmas, December 1 to 26: snow, lit pines. sky.js says which is on.
   const Sky = window.RabbidLabSky;
   let holiday = Sky?.holiday() ?? '';
   if (holiday) document.documentElement.classList.add(`ovs-${holiday}`);
@@ -200,7 +200,7 @@
   };
   // What laid-on things get from the engine: randoms, blur, lifecycle, the beat, data-vars, layers, stages, sprites, snow and Scene.fit. From the picture: the holiday, pine shapes, where the big pines and far-shore pines stand, and disc.
   const blur = (id, sd) => `<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${sd}"/></filter>`;
-  const Scene = { holiday, snowing: false, solid: false, disc: 0, rnd, f1, blur, still, life, beat, vars, pine, corners, sunHeight, timeAt, lights: (cx, y, h) => lights(cx, y, h, false, () => 1), near: {}, shore: {} };
+  const Scene = { holiday, solid: false, disc: 0, rnd, f1, blur, still, life, beat, vars, pine, corners, sunHeight, timeAt, lights: (cx, y, h) => lights(cx, y, h, false, () => 1), near: {}, shore: {} };
   window.RabbidLabScene = Scene;
   // A bat: body, head with ears, and two scalloped wings that flap from the shoulders, bobbing in flight. Body and each wing are separate drawings so the GPU flaps, bobs and moves it (overview.css).
   const WING = '<svg class="ovs-wing" viewBox="0 -14 32 20" aria-hidden="true"><path d="M2 -1C9 -8 18 -11 30 -6C27 -3 26 0 25 3C22 0 19 0 16 3C14 0 11 0 8 4C6 2 4 2 2 3Z"/></svg>';
@@ -221,12 +221,11 @@
     return s;
   };
 
-  // How the drawing is fitted to a banner. h: its height in drawing units (a 270 px banner shows 300). map: Overview's heights mapped to this one's, squeezing the sky most and the hills least so they keep their shape. Plus the sizes of trees, moon and moonlight, so nothing is squashed.
+  // How the drawing is fitted to a banner. h: its height in drawing units (a 270 px banner shows 300). map: the picture's own heights (600 units) mapped to the banner's, squeezing the sky most and the hills least so they keep their shape. Plus the sizes of trees, moon and moonlight, so nothing is squashed.
   const SIZES = {
-    tall: { h: 600, map: [[0, 0], [600, 600]], tree: 1, near: 1, moonR: 28, glowR: 240, rayLen: 520, glint: 1, sheen: [80, 56, 110] },
     low: { h: 300, map: [[0, 0], [130, 44], [230, 60], [350, 116], [436, 166], [600, 300]], tree: 0.8, near: 0.55, moonR: 22, glowR: 170, rayLen: 200, glint: 0.75, sheen: [46, 44, 60] },
   };
-  // A height on Overview's drawing as it lies on a size's.
+  // One of the picture's own heights as it lies on the banner.
   const mapOf = (k) => (y) => {
     for (let i = 1; i < k.map.length; i++) {
       const [a, A] = k.map[i - 1];
@@ -314,7 +313,7 @@
   const DOWN = 270;
   const place = (y, ms = 0, ease = 'ease') => {
     const low = mapOf(SIZES.low);
-    Object.entries({ '--disc': String(y), '--disc-low': f1(low(130 + y) - low(130)), '--disc-t': `${ms}ms`, '--disc-e': ease }).forEach(([k, v]) => root.style.setProperty(k, v));
+    Object.entries({ '--disc': f1(low(130 + y) - low(130)), '--disc-t': `${ms}ms`, '--disc-e': ease }).forEach(([k, v]) => root.style.setProperty(k, v));
   };
   let shown = null; // the time of day the colours are painted for
   let goal = null; // the time being turned to, while the disc sets and rises
@@ -356,8 +355,8 @@
   };
   paint();
   Scene.solid = !!Sky?.now().solid;
-  // The lake: the picture behind every banner. fit: on a wide window, how far in the window's left edge is across the drawing (0 when all of it shows); null on a narrower one. extra: extra sky above it when zoomed out (lay, below).
-  const lake = (size, fit = null, extra = 0) => {
+  // The lake: the picture behind every banner. fit: on a wide window, how far in the window's left edge is across the drawing (0 when all of it shows); null on a narrower one. 
+  const lake = (size, fit = null) => {
     const W = 1600;
     const k = SIZES[size];
     const H = k.h;
@@ -462,7 +461,7 @@
       }
     }
     const near = ridge(q, 660, 20, 0.5, [[0, 175, 170], [W, 185, 200]]);
-    // The big pines in the right corner. Each position is kept for the lights, the monsters and the wind (Scene.near).
+    // The big pines in the right corner. Each position is kept for the lights and the wind (Scene.near).
     const keepA = [];
     const pinesA = stand(near, PLANTED.front, W, k.near, keepA);
     const [sy, srx, sry] = k.sheen;
@@ -495,7 +494,7 @@
     const corner = near.filter(([x]) => x >= 380);
     own.nearRight = `<path class="ovs-l5" d="M380 ${H}L${corner.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L')}L${W} ${H}Z"/><path class="ovs-l5 ovs-pines ovs-big" d="${pinesA}"/>`;
     own.near = `<g transform="translate(${dx - 1} 0)"><path class="ovs-l5" d="${cut(0, 610)}"/><path class="ovs-l5 ovs-pines ovs-big" d="${pinesEdge}"/></g>`;
-    // Each big pine's position across the whole banner, in drawing order, for the lights and the monsters.
+    // Each big pine's position across the whole banner, in drawing order, for the lights.
     const standing = keepA.concat(edge.map(([x, y, h]) => [x + dx, y, h]));
     Scene.near[size] = standing;
     // Moving parts are separate drawings on top (ovs-live), each faded, stretched or moved as a whole: twinkling stars (one drawing per beat), moonlight on the water, the shooting star and, at Christmas, the bulbs and snow.
@@ -503,10 +502,8 @@
     const liveY = m(185);
     // The stars that hold still, and each beat's that twinkle (those clear of the hills).
     const split = (list) => [dots(list.filter(([, y, , , beat]) => !beat || y >= liveY)), BEATS.map((d) => dots(list.filter(([, y, , , beat]) => beat === d && y < liveY)))];
-    // The sky above the drawing when zoomed out (extra): still stars at the same density as the sky's own, on both halves.
-    const above = (r) => Array.from({ length: Math.round(W * extra * 0.00037) }, () => [Number(f1(r() * W)), Number(f1(-r() * extra)), Number(f1(0.5 + r() * r() * 1.5)), 0.25 + r() * 0.75, 0]);
-    const [skyStill, skyLive] = split(sky.concat(above(rnd(59))));
-    const [skyStillL, skyLiveL] = split(stars(rnd(53), 190, 320).concat(above(rnd(61))));
+    const [skyStill, skyLive] = split(sky);
+    const [skyStillL, skyLiveL] = split(stars(rnd(53), 190, 320));
     own.stars = `<g>${skyStillL}</g>`;
     // Christmas: each big pine is redrawn over itself with its lights, one at a time in drawing order, so a pine in front hides the lights of the one behind. A twinkling bulb goes into its beat's drawing on top, unless a pine in front covers part of it; then it stays still.
     const lit = rnd(83);
@@ -520,7 +517,7 @@
       + live('ovs-met', `<g transform="translate(${W} 0)">${meteor(300, m(90), 14, [m(30), m(220)], [mx, my, k.moonR * 5])}</g>`)
       + (holiday === 'christmas' ? snow(size, [42, 24, 12]) : '');
     // Three stacked drawings: the sky with its still stars; the moon or sun, moved by the GPU so it can set and rise (paint, above); and the land and lake. At Halloween the bats sit between the moon and the hills, on a stage.
-    return layer(size, '', twice(W, [['all', `<rect y="${f1(-extra)}" width="${2 * W}" height="${f1(H + extra)}" fill="url(#ovs-sky)"/>`], ['soft', `<g>${skyStill}</g>`, 'stars']], own))
+    return layer(size, '', twice(W, [['all', `<rect width="${2 * W}" height="${H}" fill="url(#ovs-sky)"/>`], ['soft', `<g>${skyStill}</g>`, 'stars']], own))
       + live('ovs-disc', `<g transform="translate(${W} 0)"><circle cx="${mx}" cy="${f1(my)}" r="${k.glowR}" class="ovs-halo" fill="url(#ovs-glow)" opacity="${HAZE}"/>${beams}${moon(mx, my, k.moonR)}</g>`)
       + (holiday === 'halloween' ? stage(size, 'ovs-bats', bats(W + mx, m, k.moonR / 28)) : '')
       + layer(size, '', twice(W, [
@@ -595,32 +592,13 @@
     const left = Math.max(0, 3200 - w / Math.max(w / 3200, h / H));
     return 1600 - left > 500 ? Math.floor(left) : null; // never past the edge, so the hill that stands at it leaves no gap
   };
-  // Draws the picture in a box for its current width, redrawing only when that changes. The monsters laid on it (monsters.js) are kept and notified. The last drawing per size is cached for other banners of that size; older ones are discarded.
+  // Draws the picture in a box for its current width, redrawing only when that changes. The last drawing per size is cached for other banners of that size; older ones are discarded.
   const drawn = {};
   // A resized banner is redrawn for its new width before the browser paints it. Drawn a frame later, the hill at the window's left edge showed at the old position and then jumped.
   const sized = new ResizeObserver((list) => list.forEach((e) => lay(e.target, e.target.dataset.live)));
-  // Zoom-out on a narrower window: Overview's picture never shows less than ZOOM_OUT of the lake's width. On a narrower window it shrinks, its box drops to the banner's foot, and the space above is more of the same sky. A wide window is unchanged. Returns the space above in pixels, or 0.
-  const ZOOM_OUT = 2300;
-  // Not on a narrow window (overview.css, 1100px), where the banner grows and its strip wraps to two lines: there it hid the whole picture behind the strip.
-  const NARROW = matchMedia('(max-width: 1100px)');
-  const bandOf = (box, size) => {
-    if (size !== 'tall' || root.classList.contains('ovs-flat') || NARROW.matches) return 0;
-    const { width: w, height: h } = box.parentElement.getBoundingClientRect();
-    const H = SIZES[size].h;
-    if (!w || !h || w / Math.max(w / 3200, h / H) >= ZOOM_OUT) return 0;
-    return Math.max(0, Math.floor(h - (w * H) / ZOOM_OUT));
-  };
   const lay = (box, size) => {
-    const band = bandOf(box, size);
-    if (String(band) !== (box.dataset.band || '0')) {
-      box.classList.toggle('ovs-low', band > 0);
-      box.style.setProperty('--ovs-band', `${band}px`);
-      box.dataset.band = String(band);
-    }
     const fit = fitOf(box, SIZES[size].h);
-    // The room above in the drawing's units, for its sky and stars to carry on into.
-    const extra = band ? Math.round((band * SIZES[size].h) / box.getBoundingClientRect().height) : 0;
-    if (fit === undefined || (box.dataset.fit === String(fit) && box.dataset.hol === holiday && (box.dataset.extra || '0') === String(extra))) return;
+    if (fit === undefined || (box.dataset.fit === String(fit) && box.dataset.hol === holiday)) return;
     // First time: observe its size and visibility, step its slow layers on the beat, start its shooting star.
     if (!('live' in box.dataset)) {
       box.dataset.live = size;
@@ -629,20 +607,18 @@
       if (!still()) { beat(box, (now, at) => sway(box, now, at)); shoot(box); }
     }
     box.querySelectorAll(':scope > .ovs, :scope > .ovs-lives, :scope > .ovs-stage').forEach((e) => e.remove());
-    const key = `${picture} ${fit} ${holiday} ${extra}`;
-    if (drawn[size]?.key !== key) drawn[size] = { key, html: PICTURES[picture](size, fit, extra), near: Scene.near[size], shore: Scene.shore[size] };
+    const key = `${picture} ${fit} ${holiday}`;
+    if (drawn[size]?.key !== key) drawn[size] = { key, html: PICTURES[picture](size, fit), near: Scene.near[size], shore: Scene.shore[size] };
     const made = drawn[size];
-    [Scene.near[size], Scene.shore[size]] = [made.near, made.shore]; // where this width's pines stand, for the lights, the monsters and the wind
+    [Scene.near[size], Scene.shore[size]] = [made.near, made.shore]; // where this width's pines stand, for the lights and the wind
     box.insertAdjacentHTML('afterbegin', made.html);
     vars(box);
     box.dataset.fit = String(fit);
     box.dataset.hol = holiday;
-    box.dataset.extra = String(extra);
     box.dispatchEvent(new CustomEvent('rabbidlab:scene', { bubbles: true }));
   };
-  // Draw Overview's now, and another page's banner the first time its page opens, so pages never opened never draw one. Banners of the same size share one drawing per width.
+  // Draw a page's banner the first time the page opens, so pages never opened never draw one. Banners of the same size share one drawing per width.
   const fill = () => {
-    document.querySelectorAll('[data-scene]').forEach((el) => lay(el, 'tall'));
     document.querySelectorAll('.page:not([hidden]) .hero').forEach((hero) => {
       if (!hero.querySelector(':scope > .hero-art')) hero.insertAdjacentHTML('afterbegin', '<div class="hero-art"></div>');
       lay(hero.querySelector(':scope > .hero-art'), 'low');
@@ -650,21 +626,20 @@
   };
   fill();
   document.addEventListener('rabbidlab:show', fill);
-  // The sky changed (sky.js): repaint. With a different holiday every banner is redrawn and the monsters re-laid. Snow at the lab swaps Sasquatch for the yeti (monsters.js). Under a solid colour the monsters are removed.
+  // The sky changed (sky.js): repaint. With a different holiday every banner is redrawn.
   const again = () => {
     const h = Sky?.holiday() ?? '';
     const now = Sky?.now();
-    const [snowing, solid] = [now?.weather?.kind === 'snow', !!now?.solid];
-    if (h !== holiday || snowing !== Scene.snowing || solid !== Scene.solid) {
+    const solid = !!now?.solid;
+    if (h !== holiday || solid !== Scene.solid) {
       if (holiday) root.classList.remove(`ovs-${holiday}`);
       if (h) root.classList.add(`ovs-${h}`);
-      [holiday, Scene.holiday, Scene.snowing, Scene.solid] = [h, h, snowing, solid];
-      document.querySelectorAll('[data-monsters]').forEach((box) => { box.querySelector(':scope > .ovm-layer')?.remove(); delete box.dataset.monsters; });
+      [holiday, Scene.holiday, Scene.solid] = [h, h, solid];
       sweep();
     }
     paint();
     fill();
-    // Notify what is laid on the drawings and follows the sky (monsters, weather), even when no drawing changed.
+    // Notify what is laid on the drawings and follows the sky (weather), even when no drawing changed.
     document.dispatchEvent(new CustomEvent('rabbidlab:scene'));
     stir(); // a picture may be back in place of a solid colour
   };

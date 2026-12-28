@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.597 (2026-12-27)
+
+- Overview is new. Device health sorts every computer into Problem, Needs attention, Healthy or Offline, and under it you see what is wrong, such as a disk that is almost full, missing updates or a failed job. Select a colour or a problem to list only those computers.
+- Next to the list, Running now shows how far each running job is, and Recent activity shows what was changed last. The picture on Overview, with its quote and monsters, and the dashboard cards are gone, along with their settings.
+- There is a new client. It reports whether antivirus and BitLocker are on, for Overview and for Hardware in the side panel of a computer. BitLocker is not checked on servers.
+- When you import a company template, the column that says new, different or already here is now called Status.
+- On the Rules and Posts pages of a bot, the preview is under the box you write in, not at the far right of the screen.
+
 ## 1.1.596 (2026-12-27)
 
 - Company templates has Import. Choose a file you exported at another company, and the page shows what is new, what is different here and what is already here.

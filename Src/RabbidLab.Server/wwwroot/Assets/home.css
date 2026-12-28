@@ -1,0 +1,113 @@
+/* Overview (home.js) */
+.hm-top { display: flex; align-items: center; justify-content: space-between; gap: 32px; margin: 18px var(--side) 0; }
+.hm-top h1 { margin: 0; color: var(--title); font-size: 22px; line-height: 30px; font-weight: 700; }
+.home > .backlink { margin: 18px var(--side) -6px; }
+/* The date, the time and the weather, quieter than on a banner */
+.hm-top .ovw-end { gap: 18px; color: var(--muted); font-size: 14px; }
+.hm-top .ovw-date { font-size: 14px; font-weight: 500; }
+.hm-top .hm-time { color: var(--title); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hm-top :is(.ovw-wx, .ovw-wx:hover) { gap: 7px; color: var(--muted); font-size: 14px; font-weight: 500; }
+.hm-top .ovw-wx b { color: var(--title); font-size: 14px; }
+.hm-top .ovw-wx .ovw-ic { width: 17px; height: 17px; }
+.hm-top .ovw-wx .chev { width: 13px; height: 13px; color: var(--muted); }
+
+.hm { padding: 18px var(--side) 28px; container: hm / inline-size; }
+.hm button { font: inherit; }
+/* A part: its name over a thin line, and nothing around it */
+.hm-sec { min-width: 0; }
+.hm-sec > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 38px; margin-bottom: 12px; border-bottom: 1px solid var(--line-strong); }
+.hm-sec > header h2 { margin: 0; color: var(--title); font-size: 15px; line-height: 20px; font-weight: 700; }
+.hm-two { display: grid; grid-template-columns: minmax(0, 1fr) 330px; align-items: start; gap: 36px; margin-top: 22px; }
+.hm-two.one { grid-template-columns: minmax(0, 1fr); }
+.hm-side { display: grid; align-content: start; gap: 22px; min-width: 0; }
+.hm-none { margin: 0; padding: 18px 0; color: var(--muted); font-size: 13.5px; }
+.hm .hm-chip { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 6px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--title); font-size: 12.5px; font-weight: 600; }
+.hm-chip svg { width: 12px; height: 12px; }
+
+/* Device health: one bar, what its colours are, and how many computers have each problem */
+.hm-band { display: flex; gap: 2px; height: 30px; }
+.hm-band:not(:has(button:not([hidden]))) { border-radius: 5px; background: var(--line); }
+.hm .hm-band button { flex: 1 1 0; min-width: 6px; height: 100%; padding: 0; border: 0; border-radius: 0; background: var(--ok); transition: flex-grow .6s cubic-bezier(.3, .7, .2, 1), opacity .2s; }
+.hm .hm-band button[hidden] { display: none; }
+.hm .hm-band button:not([hidden]):not(button:not([hidden]) ~ button) { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
+.hm .hm-band button:not(:has(~ button:not([hidden]))) { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
+.hm .hm-band .bad, .hm-key .bad i { background: var(--red); }
+.hm .hm-band .warn, .hm-key .warn i { background: var(--amber); }
+.hm .hm-band .off, .hm-key .off i { background: color-mix(in srgb, var(--muted) 60%, transparent); }
+.hm .hm-band .dim { opacity: .3; }
+.hm-key { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px -10px 14px; }
+.hm .hm-key button { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font-size: 13.5px; }
+.hm-key i { width: 10px; height: 10px; border-radius: 3px; background: var(--ok); }
+.hm-key b { color: var(--title); font-weight: 700; font-variant-numeric: tabular-nums; }
+.hm-issues { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border-block: 1px solid var(--line); }
+.hm .hm-issues button { display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; gap: 2px 9px; height: 66px; padding: 0 6px; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: none; color: var(--muted); }
+.hm .hm-issues button:first-child { border-left: 0; }
+.hm-issues i { display: grid; place-items: center; width: 18px; height: 18px; }
+.hm-issues i svg { width: 17px; height: 17px; }
+.hm-issues i.bad { color: var(--red); }
+.hm-issues i.warn { color: var(--amber); }
+.hm-issues b { color: var(--title); font-size: 18px; line-height: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hm-issues span { flex: 1 0 100%; font-size: 12.5px; line-height: 16px; text-align: center; white-space: nowrap; }
+.hm :is(.hm-key, .hm-issues) button:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.hm :is(.hm-key, .hm-issues) button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.hm :is(.hm-key, .hm-issues) button:disabled { opacity: 1; color: var(--muted); cursor: default; }
+.hm-issues button:disabled :is(i, b), .hm-key button:disabled b { color: var(--muted); font-weight: 600; }
+
+/* A computer's colour is its health */
+.hm-who i { flex: none; width: 4px; height: 24px; background: var(--ok); }
+.hm-who i.bad { background: var(--red); }
+.hm-who i.warn { background: var(--amber); }
+.hm-who i.off { background: color-mix(in srgb, var(--muted) 60%, transparent); }
+
+/* Running now: the ring, what its colours are, and each job */
+.hm-ring { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 26px; }
+.hm-ring > div { position: relative; }
+.hm-ring svg { display: block; width: 132px; height: 132px; transform: rotate(-90deg); }
+.hm-ring circle { fill: none; stroke: var(--ok); stroke-width: 17; transition: stroke-dasharray .6s ease, stroke-dashoffset .6s ease; }
+.hm-ring circle.running { stroke: var(--accent-soft); }
+.hm-ring circle.queued { stroke: color-mix(in srgb, var(--muted) 45%, transparent); }
+.hm-ring circle.failed { stroke: var(--red); }
+.hm-ring p { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; text-align: center; }
+.hm-ring p b { color: var(--title); font-size: 16px; line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hm-ring p span { color: var(--muted); font-size: 12px; line-height: 15px; }
+.hm-ring ul { margin: 0; padding: 0; list-style: none; }
+.hm-ring li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 9px; height: 27px; color: var(--text); font-size: 13px; }
+.hm-ring li i { width: 10px; height: 10px; border-radius: 3px; background: var(--ok); }
+.hm-ring li.running i { background: var(--accent-soft); }
+.hm-ring li.queued i { background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.hm-ring li.failed i { background: var(--red); }
+.hm-ring li b { color: var(--title); font-weight: 650; font-variant-numeric: tabular-nums; }
+.hm-jobs { display: grid; margin-top: 12px; }
+.hm .hm-jobs button { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 11px; min-height: 36px; padding: 7px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--title); font-size: 13.5px; text-align: left; }
+.hm-jobs span { overflow-wrap: anywhere; }
+.hm-jobs b { color: var(--muted); font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.hm-jobs > a { padding: 9px 0 0 29px; border-top: 1px solid var(--line); font-size: 13px; }
+.hm-spin { justify-self: center; width: 15px; height: 15px; border: 2px solid color-mix(in srgb, var(--accent-soft) 28%, transparent); border-top-color: var(--accent-soft); border-radius: 50%; animation: spin .9s linear infinite; }
+
+.hm-news { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 11px; min-height: 46px; padding: 6px 0; border-top: 1px solid var(--line); text-decoration: none; }
+.hm-news:first-child { border-top: 0; }
+.hm-news i { display: grid; place-items: center; color: var(--accent-soft); }
+.hm-news i.bad { color: var(--red); }
+.hm-news i.warn { color: var(--amber); }
+.hm-news i svg { width: 17px; height: 17px; }
+.hm-news > span { display: grid; min-width: 0; }
+.hm-news b { color: var(--title); font-size: 13.5px; line-height: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.hm-news small { color: var(--muted); font-size: 12.5px; line-height: 16px; }
+.hm-news time { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hm :is(.hm-jobs button, .hm-news):hover span { color: var(--accent-soft); }
+
+/* A narrower window: the two at the right go under the list, side by side, then one under the other */
+@container hm (max-width: 1150px) {
+  .hm-two { grid-template-columns: minmax(0, 1fr); }
+  .hm-side { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; }
+  .hm-issues { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .hm .hm-issues button:nth-child(5) { border-left: 0; }
+  .hm .hm-issues button:nth-child(n + 5) { border-top: 1px solid var(--line); }
+}
+@container hm (max-width: 560px) {
+  .hm-issues { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hm .hm-issues button:nth-child(odd) { border-left: 0; }
+  .hm .hm-issues button:nth-child(n + 3) { border-top: 1px solid var(--line); }
+}
+@media (max-width: 700px) { .hm-top { flex-wrap: wrap; gap: 6px 24px; } .hm-top .ovw-end { flex-wrap: wrap; } .hm-top .ovw-pop { right: auto; left: 0; } }
+@media (prefers-reduced-motion: reduce) { .hm-band button, .hm-ring circle { transition: none; } .hm-spin { animation: none; } }

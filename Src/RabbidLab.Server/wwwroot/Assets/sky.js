@@ -3,7 +3,7 @@
   const KEY = 'rabbidlab.sky';
   const TIMES = [['clock', 'Follow the clock'], ['dawn', 'Dawn'], ['day', 'Day'], ['dusk', 'Dusk'], ['night', 'Night'], ['colour', 'Colour'], ['solid', 'Solid']];
   const COLOURS = { '#5900FF': 'Purple', '#2563EB': 'Blue', '#0D9488': 'Teal', '#16A34A': 'Green', '#DC2626': 'Red', '#EA580C': 'Orange', '#DB2777': 'Pink', '#475569': 'Slate' };
-  const START = { dark: 'clock', light: 'clock', darkColour: '#5900FF', lightColour: '#2563EB', holidays: true, weather: true, line: 'top', quote: true };
+  const START = { dark: 'clock', light: 'clock', darkColour: '#5900FF', lightColour: '#2563EB', holidays: true, weather: true };
   // Only what this file can show is taken from what was kept.
   const clean = (o) => ({
     dark: TIMES.some(([k]) => k === o?.dark) ? o.dark : START.dark,
@@ -12,8 +12,6 @@
     lightColour: Object.hasOwn(COLOURS, o?.lightColour ?? '') ? o.lightColour : START.lightColour,
     holidays: o?.holidays !== false,
     weather: o?.weather !== false,
-    line: o?.line === 'bottom' ? 'bottom' : 'top',
-    quote: o?.quote !== false,
   });
   let st = { ...START };
   try {
@@ -140,11 +138,7 @@
           : wx.problem || 'Waiting for the first weather update.';
     return `${box}<p class="sky-note${zipProblem ? ' problem' : ''}">${esc(line)}</p><p class="sky-note">Weather from the US National Weather Service.</p>`;
   };
-  // Overview's line of words and its quote of the day.
-  const words = () => `<div class="sky-row"><span>Text position</span><div>${seg('line', [['top', 'Top'], ['bottom', 'Bottom']], st.line)}`
-    + '<p class="sky-note">Where the lab name, the date, the time and the weather appear on the Overview banner.</p></div></div>'
-    + `<div class="sky-row"><span>Quote of the day</span><div><label class="sky-switch"><input type="checkbox" data-sky-quote ${st.quote ? 'checked' : ''}><span>Show the quote of the day</span></label>`
-    + '<p class="sky-note">Appears on the Overview banner. Quotes come from the kind set for the sign-in page under Settings, Appearance.</p></div></div>';
+
   // inPage: in Settings > Banner, which has no Showing row (the dialog's preview of the other mode ends when it closes).
   const form = (inPage) => (inPage ? '' : `<div class="sky-row"><span>Showing</span>${seg('showing', [['dark', 'Dark mode'], ['light', 'Light mode']], mode())}</div>`)
     + `<div class="sky-row"><span>Dark mode</span><div>${seg('dark', TIMES, st.dark)}${swatches('dark')}</div></div>`
@@ -154,12 +148,12 @@
     + `<div class="sky-row"><span>Weather</span><div>${seg('weather', [['off', 'Off'], ['on', 'Current weather']], st.weather ? 'on' : 'off')}${place()}</div></div>`;
 
   let dialog = null;
-  // Where the options are rendered: Settings > Banner (its Overview text and Sky sections), and the dialog once opened, which has both.
+  // Where the options are rendered: Settings > Banner, and the dialog once opened.
   const places = [];
-  const draw = () => places.forEach(({ el, part }) => {
+  const draw = () => places.forEach(({ el, inPage }) => {
     // The ZIP box keeps its place in the typing when the options are drawn again.
     const typing = el.contains(document.activeElement) && document.activeElement.matches('[data-sky-zip]') ? document.activeElement.selectionStart : null;
-    el.innerHTML = part === 'words' ? words() : part === 'sky' ? form(true) : words() + form(false);
+    el.innerHTML = form(inPage);
     // The page allows no style attributes, so each swatch's colour is set here.
     el.querySelectorAll('[data-c]').forEach((b) => b.style.setProperty('--c', b.dataset.c));
     if (typing !== null) { const z = el.querySelector('[data-sky-zip]'); z?.focus(); z?.setSelectionRange(typing, typing); }
@@ -210,7 +204,6 @@
     });
     root.addEventListener('change', (e) => {
       if (e.target.matches('[data-sky-holidays]')) st.holidays = e.target.checked;
-      else if (e.target.matches('[data-sky-quote]')) st.quote = e.target.checked;
       else return;
       keep();
       draw();
@@ -221,10 +214,10 @@
   const open = () => {
     if (!dialog) {
       document.body.insertAdjacentHTML('beforeend', '<dialog class="dialog sky-dialog" id="sky-dialog" aria-labelledby="sky-title"><h2 id="sky-title">Banner settings</h2>'
-        + '<p class="dialog-lead">Saved in this browser only. Changes apply immediately. The text position and the quote apply to Overview, and the rest to the banner on every page. These settings and the monster settings are also under Settings, Banner.</p><div class="sky-form"></div>'
+        + '<p class="dialog-lead">Saved in this browser only. Changes apply immediately. They apply to the banner on every page, and are also under Settings, Banner.</p><div class="sky-form"></div>'
         + '<div class="dialog-foot"><button type="button" class="primary" data-sky-done>Done</button></div></dialog>');
       dialog = document.getElementById('sky-dialog');
-      places.push({ el: dialog.querySelector('.sky-form'), part: 'all' });
+      places.push({ el: dialog.querySelector('.sky-form'), inPage: false });
       wire(dialog);
       dialog.addEventListener('click', (e) => { if (e.target.closest('[data-sky-done]')) dialog.close(); });
       dialog.addEventListener('close', restore);
@@ -235,13 +228,12 @@
     ask();
   };
   document.addEventListener('click', (e) => { if (e.target.closest('[data-sky-open]')) open(); });
-  // Settings, Banner: the same options on a page, in its two sections.
-  [['set-words', 'words'], ['set-sky', 'sky']].forEach(([id, part]) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    places.push({ el, part });
-    wire(el);
-  });
+  // Settings, Banner: the same options on a page.
+  const settings = document.getElementById('set-sky');
+  if (settings) {
+    places.push({ el: settings, inPage: true });
+    wire(settings);
+  }
   draw();
 
   window.RabbidLabSky = {
@@ -249,9 +241,7 @@
     says,
     // Where the lab is, [latitude, longitude], or null when the server has no ZIP code for it.
     place: () => lab.spot,
-    // Overview's words (ovinfo.js): the line at the top or at the bottom, and whether the quote of the day shows.
-    words: () => ({ line: st.line, quote: st.quote }),
-    // For Overview's text (ovinfo.js): a temperature as a number, the wind, and the hourly forecast while weather is shown.
+    // For the date, time and weather on a page (ovinfo.js): a temperature as a number, the wind, and the hourly forecast while weather is shown.
     deg: (c) => (c === null || c === undefined ? '' : `${Math.round(imperial ? (c * 9) / 5 + 32 : c)}°`),
     wind,
     ahead: () => (!plain() && st.weather && !tried && wx?.reading ? wx.ahead || [] : []),
