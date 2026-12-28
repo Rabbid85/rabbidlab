@@ -82,15 +82,14 @@
   const filter = R.filter.bar({ el: $('qu-fbar'), store: 'rabbidlab.queue', key: 'queue', grid: () => grid, noun: 'entries', rows: () => rows || [], redraw: () => draw() });
 
   const drawCount = (n) => { $('rail-queue').textContent = n || ''; };
-  const drawHero = () => {
+  const drawTop = () => {
     const of = (state) => rows.filter((r) => r.state === state).length;
     const today = new Date().toDateString();
     const running = of('running');
-    $('qu-state').textContent = running ? `${count(running, 'job is', 'jobs are')} running.` : 'Nothing is running.';
     $('qu-n-running').textContent = running;
     $('qu-n-queued').textContent = of('queued');
     $('qu-n-scheduled').textContent = of('scheduled');
-    $('qu-n-failed').textContent = rows.filter((r) => r.state === 'failed' && new Date(r.at).toDateString() === today).length;
+    R.num($('qu-n-failed'), rows.filter((r) => r.state === 'failed' && new Date(r.at).toDateString() === today).length, true);
     drawCount(running + of('queued'));
   };
   const drawTicks = () => {
@@ -103,7 +102,7 @@
   };
   const draw = () => {
     if (!rows) return;
-    drawHero();
+    drawTop();
     if (!onPage()) return;
     [...picked].forEach((id) => { if (!rowOf(id)) picked.delete(id); });
     filter.draw();

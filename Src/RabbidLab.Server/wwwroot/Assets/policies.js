@@ -80,7 +80,7 @@
     empty: () => (!data ? 'Could not load the list.' : seen().length ? 'No matching policies.' : 'Your roles have no level for any device policy. A level is set on the role, in Roles and people.'),
     acts: { can: () => true, count: () => pickedRows().length, open: (button) => openActs(button) },
   };
-  // New policy, from New in the banner's bar (devices.js): a copy of the policy that is open, when one is.
+  // New policy, from New at the top of the page (devices.js): a copy of the policy that is open, when one is.
   D.hooks.addPolicy = () => openWindow(null, panel.is('devices') && String(panel.key).startsWith('policy:') ? String(panel.key).slice(7) : '');
 
   const drawTicks = () => {

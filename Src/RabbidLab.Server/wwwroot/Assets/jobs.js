@@ -183,19 +183,13 @@
   });
   const filter = R.filter.bar({ el: $('jb-fbar'), store: 'rabbidlab.jobs', key: 'scheduled', grid: () => grid, noun: 'jobs', rows, redraw: () => draw() });
 
-  const drawHero = () => {
+  const drawTop = () => {
     if (!data) return;
     const jobs = rows();
     const failed = jobs.filter((j) => j.on && j.last?.state === 'failed').length;
-    const soonest = jobs.filter((j) => j.on && j.next).sort((a, b) => new Date(a.next) - new Date(b.next))[0];
-    let state = 'No jobs yet.';
-    if (failed) state = `${count(failed, 'job')} failed ${failed === 1 ? 'its' : 'their'} last run.`;
-    else if (soonest) state = `Next: ${soonest.name}, ${nextWords(soonest.next).toLowerCase()}.`;
-    else if (jobs.length) state = 'Nothing is due.';
-    $('jb-state').textContent = state;
     $('jb-n-all').textContent = jobs.length;
     $('jb-n-running').textContent = jobs.filter((j) => j.going && statusOf(j)[0] === 'Running').length;
-    $('jb-n-failed').textContent = failed;
+    R.num($('jb-n-failed'), failed, true);
     $('jb-n-off').textContent = jobs.filter((j) => !j.on).length;
     $('rail-jobs').textContent = jobs.length || '';
   };
@@ -208,7 +202,7 @@
     grid.recount();
   };
   const draw = () => {
-    drawHero();
+    drawTop();
     if (!onPage() || paging()) return;
     const all = rows();
     filter.draw();

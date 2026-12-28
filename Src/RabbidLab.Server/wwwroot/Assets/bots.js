@@ -1,7 +1,7 @@
 // Bots (Bots.cs): Discord, Slack and Teams bots that run on this server. #bots is the list, #bots/new asks which bot to add, #bots/new/<platform> sets it up, and #bots/<id>/<section> is a bot's own page with its features down the left.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, head, strip, qa, say, count, muted } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, head, strip, qa, say, muted } = R;
   const PLATFORM = {
     discord: ['Discord', 'Notifications, rules, a honeypot, posts, commands and members.', 'Server', 'The server this bot works in.'],
     slack: ['Slack', 'Notifications and posts.', 'Workspace', 'The workspace this bot works in.'],
@@ -80,10 +80,9 @@
     if (!data) return;
     const bad = data.bots.filter((b) => b.state === 'failed').length;
     $('rail-bots').textContent = data.bots.length || '';
-    $('bt-state').textContent = !data.bots.length ? 'No bots yet.' : bad ? `${count(bad, 'bot needs', 'bots need')} attention.` : `${count(data.bots.length, 'bot', 'bots')} on this server.`;
     $('bt-n-all').textContent = data.bots.length;
     $('bt-n-on').textContent = data.bots.filter((b) => b.state === 'online').length;
-    $('bt-n-bad').textContent = bad;
+    R.num($('bt-n-bad'), bad, true);
     if (!onPage() || open()) return;
     $('bt-new').hidden = !may();
     filter.draw();

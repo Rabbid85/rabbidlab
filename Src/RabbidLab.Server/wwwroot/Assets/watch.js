@@ -76,7 +76,7 @@
     empty: () => (!got ? 'Could not load the list.' : list().length ? 'No matching programs.' : `No watched programs. ${canEdit() ? 'Click New program to add one.' : ''}`),
     acts: { can: canEdit, count: () => pickedRows().length, open: (button) => openActs(button) },
   };
-  D.hooks.addWatch = () => openEdit(null); // New program, from New in the banner's bar (devices.js)
+  D.hooks.addWatch = () => openEdit(null); // New program, from New at the top of the page (devices.js)
 
   const drawTicks = () => {
     R.grid.ticks($('dv-watch'), 'wpTick', picked);

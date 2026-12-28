@@ -1,4 +1,4 @@
-// Microsoft cloud: Entra ID, Exchange, Microsoft 365 and Azure (/api/cloud, CloudApi.cs), each laid out like Active Directory. Until the tenant is connected every page is its banner and the Connect card. Read-only for now.
+// Microsoft cloud: Entra ID, Exchange, Microsoft 365 and Azure (/api/cloud, CloudApi.cs), each laid out like Active Directory. Until the tenant is connected every page is its name and the Connect card. Read-only for now.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, has, get, send, toast, sure, panel, head, day, stamp, badge, muted, facts, section, none, count: plural, stat, since } = R;
@@ -34,11 +34,11 @@
       name: 'Entra ID', icon: 'user-check',
       lists: {
         users: {
-          name: 'Users', one: 'User', icon: 'user', path: '/api/cloud/entra/users', lead: 'Every user in the tenant, synced from Active Directory or made in the cloud.', noun: 'users',
+          name: 'Users', one: 'User', icon: 'user', path: '/api/cloud/entra/users', noun: 'users',
           sort: { key: 'name', dir: 1 }, views: userViews, cols: users([licences]), open: (u) => `${ENTRA}/Microsoft_AAD_UsersAndTenants/UserProfileMenuBlade/~/overview/userId/${u.id}`,
         },
         groups: {
-          name: 'Groups', one: 'Group', icon: 'users', path: '/api/cloud/entra/groups', lead: 'Security groups, Microsoft 365 groups and distribution lists.', noun: 'groups',
+          name: 'Groups', one: 'Group', icon: 'users', path: '/api/cloud/entra/groups', noun: 'groups',
           sort: { key: 'name', dir: 1 },
           views: [['all', 'All groups', () => true], ['m365', 'Microsoft 365', (g) => g.kind === 'Microsoft 365'], ['security', 'Security', (g) => g.kind === 'Security'],
             ['mailsec', 'Mail-enabled security', (g) => g.kind === 'Mail-enabled security'], ['dl', 'Distribution lists', (g) => g.kind === 'Distribution list'],
@@ -56,7 +56,7 @@
           open: (g) => `${ENTRA}/Microsoft_AAD_IAM/GroupDetailsMenuBlade/~/Overview/groupId/${g.id}`,
         },
         devices: {
-          name: 'Devices', one: 'Device', icon: 'laptop', path: '/api/cloud/entra/devices', lead: 'Computers and phones joined to or registered with Microsoft Entra ID.', noun: 'devices',
+          name: 'Devices', one: 'Device', icon: 'laptop', path: '/api/cloud/entra/devices', noun: 'devices',
           sort: { key: 'name', dir: 1 },
           views: [['all', 'All devices', () => true], ['joined', 'Microsoft Entra joined', (d) => d.join === 'Microsoft Entra joined'], ['hybrid', 'Hybrid joined', (d) => d.join === 'Hybrid joined'],
             ['registered', 'Registered', (d) => d.join === 'Registered'], ['noncompliant', 'Not compliant', (d) => d.compliant === false, 'amber'],
@@ -76,7 +76,7 @@
           open: (d) => `${ENTRA}/Microsoft_AAD_Devices/DeviceDetailsMenuBlade/~/Properties/objectId/${d.id}`,
         },
         roles: {
-          name: 'Admin roles', one: 'Admin role', icon: 'crown', path: '/api/cloud/entra/roles', lead: 'The Microsoft Entra roles in use and who holds each one.', noun: 'roles',
+          name: 'Admin roles', one: 'Admin role', icon: 'crown', path: '/api/cloud/entra/roles', noun: 'roles',
           sort: { key: 'name', dir: 1 },
           views: [['all', 'All roles', () => true], ['global', 'Global Administrator', (r) => r.name === 'Global Administrator', 'amber']],
           cols: [
@@ -97,7 +97,7 @@
       note: () => (cloud && !cloud.exchange ? `Rabbid Lab’s app does not have the ${cloud.role} role, so Exchange Online refuses it. Give the role to the app in the Microsoft Entra admin center, under Roles and administrators, or disconnect and connect again.` : ''),
       lists: {
         mailboxes: {
-          name: 'Mailboxes', one: 'Mailbox', icon: 'mail', path: '/api/cloud/exchange/mailboxes', lead: 'User, shared, room and equipment mailboxes.', noun: 'mailboxes',
+          name: 'Mailboxes', one: 'Mailbox', icon: 'mail', path: '/api/cloud/exchange/mailboxes', noun: 'mailboxes',
           sort: { key: 'name', dir: 1 },
           views: [['all', 'All mailboxes', () => true], ['user', 'User', (m) => m.kind === 'User'], ['shared', 'Shared', (m) => m.kind === 'Shared'], ['room', 'Room', (m) => m.kind === 'Room'],
             ['equipment', 'Equipment', (m) => m.kind === 'Equipment'], ['forwarding', 'Forwarding', (m) => !!m.forwarding, 'amber'], ['hidden', 'Hidden from address lists', (m) => m.hidden]],
@@ -117,7 +117,7 @@
           open: () => `${EXO}/mailboxes`,
         },
         groups: {
-          name: 'Distribution lists', one: 'Distribution list', icon: 'users', path: '/api/cloud/exchange/groups', lead: 'Distribution lists and mail-enabled security groups.', noun: 'lists',
+          name: 'Distribution lists', one: 'Distribution list', icon: 'users', path: '/api/cloud/exchange/groups', noun: 'lists',
           sort: { key: 'name', dir: 1 },
           views: [['all', 'All', () => true], ['dl', 'Distribution lists', (g) => g.kind === 'Distribution list'], ['security', 'Mail-enabled security', (g) => g.kind !== 'Distribution list'],
             ['outside', 'Open to outside senders', (g) => g.outside, 'amber']],
@@ -131,7 +131,7 @@
           open: () => `${EXO}/groups`,
         },
         contacts: {
-          name: 'Contacts', one: 'Contact', icon: 'user', path: '/api/cloud/exchange/contacts', lead: 'People outside the organisation in the address book.', noun: 'contacts',
+          name: 'Contacts', one: 'Contact', icon: 'user', path: '/api/cloud/exchange/contacts', noun: 'contacts',
           sort: { key: 'name', dir: 1 },
           cols: [
             { key: 'name', label: 'Display name', w: 230, fixed: true, get: (c) => c.name || '', cell: (c) => who('user', c.name) },
@@ -141,7 +141,7 @@
           open: () => `${EXO}/contacts`,
         },
         rules: {
-          name: 'Mail flow rules', one: 'Mail flow rule', icon: 'signpost', path: '/api/cloud/exchange/rules', lead: 'Transport rules applied to mail as it passes through Exchange Online, in priority order.', noun: 'rules',
+          name: 'Mail flow rules', one: 'Mail flow rule', icon: 'signpost', path: '/api/cloud/exchange/rules', noun: 'rules',
           sort: { key: 'priority', dir: 1 },
           views: [['all', 'All rules', () => true], ['enabled', 'Enabled', (r) => r.state === 'Enabled'], ['disabled', 'Disabled', (r) => r.state !== 'Enabled', 'grey']],
           cols: [
@@ -154,7 +154,7 @@
           open: () => `${EXO}/transportrules`,
         },
         quarantine: {
-          name: 'Quarantine', one: 'Quarantined message', icon: 'lock', path: '/api/cloud/exchange/quarantine', lead: 'Messages held as spam, phishing or malware. The newest 500 are shown.', noun: 'messages',
+          name: 'Quarantine', one: 'Quarantined message', icon: 'lock', path: '/api/cloud/exchange/quarantine', noun: 'messages',
           sort: { key: 'received', dir: -1 },
           views: [['all', 'All messages', () => true], ['held', 'Not released', (q) => !q.released, 'amber'], ['released', 'Released', (q) => q.released]],
           cols: [
@@ -175,7 +175,7 @@
       name: 'Microsoft 365', icon: 'license',
       lists: {
         licences: {
-          name: 'Licences', one: 'Licence', icon: 'license', path: '/api/cloud/m365/licenses', lead: 'The subscriptions the tenant has, and how many of each are assigned.', noun: 'licences',
+          name: 'Licences', one: 'Licence', icon: 'license', path: '/api/cloud/m365/licenses', noun: 'licences',
           sort: { key: 'name', dir: 1 },
           views: [['all', 'All licences', () => true], ['low', 'Running out', (s) => s.total > 0 && s.used >= s.total * 0.9, 'amber'], ['unused', 'None assigned', (s) => !s.used]],
           cols: [
@@ -190,7 +190,7 @@
           open: () => 'https://admin.microsoft.com/#/licenses',
         },
         users: {
-          name: 'Users and licences', one: 'User', icon: 'user', path: '/api/cloud/entra/users', lead: 'Every user and how many licences each has.', noun: 'users',
+          name: 'Users and licences', one: 'User', icon: 'user', path: '/api/cloud/entra/users', noun: 'users',
           sort: { key: 'name', dir: 1 },
           views: [['all', 'All users', () => true], ['licensed', 'Licensed', (u) => u.licenses > 0], ['unlicensed', 'No licence', (u) => !u.licenses && !u.guest, 'amber'],
             ['disabled', 'Disabled with a licence', (u) => !u.enabled && u.licenses > 0, 'amber']],
@@ -204,7 +204,7 @@
       note: () => (cloud && !cloud.subscriptions ? 'Rabbid Lab’s app has Reader on no Azure subscription, so these lists are empty. Give the app Reader on a subscription in the Azure portal, under Access control (IAM).' : ''),
       lists: {
         machines: {
-          name: 'Virtual machines', one: 'Virtual machine', icon: 'server', path: '/api/cloud/azure/machines', lead: 'Virtual machines in every subscription Rabbid Lab can read, and whether each is running.', noun: 'machines',
+          name: 'Virtual machines', one: 'Virtual machine', icon: 'server', path: '/api/cloud/azure/machines', noun: 'machines',
           sort: { key: 'name', dir: 1 },
           views: [['all', 'All machines', () => true], ['running', 'Running', (v) => v.power === 'Running'], ['stopped', 'Stopped', (v) => v.power === 'Stopped', 'grey'],
             ['billed', 'Stopped, still billed', (v) => v.power === 'Stopped, still billed', 'amber']],
@@ -221,7 +221,7 @@
           open: (v) => `https://portal.azure.com/#@${cloud?.tenantId || ''}/resource${v.id}/overview`,
         },
         subscriptions: {
-          name: 'Subscriptions', one: 'Subscription', icon: 'key', path: '/api/cloud/azure/subscriptions', lead: 'The Azure subscriptions Rabbid Lab has Reader on.', noun: 'subscriptions',
+          name: 'Subscriptions', one: 'Subscription', icon: 'key', path: '/api/cloud/azure/subscriptions', noun: 'subscriptions',
           sort: { key: 'name', dir: 1 },
           cols: [
             { key: 'name', label: 'Subscription', w: 260, fixed: true, get: (s) => s.name || '', cell: (s) => who('key', s.name) },
@@ -265,8 +265,7 @@
   const forget = () => Object.keys(data).forEach((p) => delete data[p]);
 
   // --- The pages, built once from SERVICES ---
-  const shell = (k, s) => `<header class="hero" id="cl-${k}-hero"><h1 class="hero-title">${esc(s.name)}</h1>`
-    + `<p class="hero-lead"><b id="cl-${k}-state"></b> <span id="cl-${k}-lead"></span></p><div class="hero-row"><div class="hero-stats" id="cl-${k}-stats"></div></div></header>`
+  const shell = (k, s) => `<header class="ptop"><h1>${esc(s.name)}</h1><em class="ptop-state" id="cl-${k}-state" hidden></em><div class="ptop-nums" id="cl-${k}-stats"></div></header>`
     + `<div class="cl-gate" id="cl-${k}-gate"></div><div class="dir-area"><nav class="dnav lists" id="cl-${k}-rail" aria-label="${esc(s.name)}"><p class="rail-label">Browse</p>`
     + Object.entries(s.lists).map(([l, x]) => `<a href="#${k}/${l}" data-cl-list="${l}">${svg(x.icon)}<span>${esc(x.name)}</span><small data-cl-n="${l}"></small></a><div class="dkids" data-cl-views="${l}"></div>`).join('')
     + `<div class="dir-acct" data-cl-acct hidden>${svg('cloud')}<span data-cl-tenant></span><button type="button" class="icon" data-cl-conn data-tip="Connection" aria-label="Connection">${svg('gear')}</button></div></nav>`
@@ -305,13 +304,12 @@
     const t = st[k];
     const l = L(k);
     if (!s.grid) return;
-    $(`cl-${k}-state`).textContent = `${l.name}.`;
-    $(`cl-${k}-lead`).textContent = l.lead;
     const page = $(`page-${k}`);
     const says = drawGate(k);
     page.classList.toggle('cl-off', says !== null);
+    R.topState($(`cl-${k}-state`), says || '');
     if (says !== null) {
-      $(`cl-${k}-stats`).innerHTML = stat(says || null, 'Microsoft cloud');
+      $(`cl-${k}-stats`).replaceChildren();
       $(`cl-${k}-table`).replaceChildren();
       return;
     }
@@ -351,7 +349,7 @@
     if (panel.is('cloud')) drawPanel();
   };
 
-  // --- Not connected: the Connect card under the banner, and no lists ---
+  // --- Not connected: the Connect card, and no lists ---
   // The card is one drawing over a line of words and the button: the lab's icon, your sign-in, Microsoft, and what Rabbid Lab reads from it.
   const READS = [['user-check', 'Entra ID', 'Users, groups, devices and admin roles'], ['mail', 'Exchange', 'Mailboxes, distribution lists and mail flow rules'],
     ['license', 'Microsoft 365', 'Licences and who has them'], ['cloud', 'Azure', 'Your subscriptions, as Reader']];
@@ -373,10 +371,10 @@
   const gateCard = (k, title, text, acts) => `<div class="cl-card">${drawing(k)}<div class="cl-row"><div class="cl-words"><h2>${esc(title)}</h2><p>${esc(text)}</p></div><div class="cl-acts">${acts}</div></div></div>`;
   // Signed in: the lab's icon and Microsoft's in the card's place, lights running from one to the other, and the step the server is on.
   const LINK = () => `<div class="cl-link" role="status"><div class="cl-pair"><span class="cl-mark cl-lab">${labIcon()}</span><span class="cl-flow">${'<i></i>'.repeat(5)}</span><span class="cl-mark cl-ms">${svg('ms')}</span><em>${svg('check')}</em></div><b></b><small></small><p></p></div>`;
-  const drawn = {}; // page -> what is under its banner
+  const drawn = {}; // page -> what is under its top
   let linked = 0; // until when it says Connected
   let away = false; // Connect was chosen in a browser that is not on the server
-  // Draws what is under the banner, and answers what the banner says with it: '' while the connection is still being read, null once the lists can show.
+  // Draws what is under the top, and answers what the top says with it: '' while the connection is still being read, null once the lists can show.
   const drawGate = (k) => {
     const gate = $(`cl-${k}-gate`);
     const c = cloud?.connecting;

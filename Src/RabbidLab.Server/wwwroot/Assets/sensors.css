@@ -1,11 +1,10 @@
-/* Sensors: the banner, then Links' groups of tiles, or the same as a table. */
+/* Sensors: its top, then Links' groups of tiles, or the same as a table. */
 #page-sensors > * { min-width: 0; }
-/* The list under the banner starts and ends where the banner does (--side, console.css). Before 1.1.433 this came from Overview's News block styles; when those were removed, the Links and Sensors lists ran to the edge of the sidebar. */
-.sn-body { padding: 26px var(--side) 26px; }
-@media (max-width: 700px) { .sn-body { padding-top: 22px; } }
+/* The list starts and ends where the top of the page does (--side, console.css). */
+.sn-body { padding: 16px var(--side) 26px; }
 .sn-body .table { max-width: 100%; }
 
-/* Cards, like the alert banners: the icon with a status badge on its corner, a tag when not fine, one line, and under it the last hour, its parts or what is left, behind a bar in its colour. */
+/* Cards, like the alarm rows: the icon with a status badge on its corner, a tag when not fine, one line, and under it the last hour, its parts or what is left, behind a bar in its colour. */
 .ltiles.sn-tiles { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
 .sn-card { cursor: pointer; }
 .sn-card.s-up { --b: #22A861; } .sn-card.s-warn { --b: #D99A2B; } .sn-card.s-down { --b: #E5484D; } .sn-card.s-paused, .sn-card.s-wait, .sn-card.s-new { --b: #4A4F68; }

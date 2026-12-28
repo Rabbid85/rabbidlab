@@ -53,17 +53,15 @@
   };
 
   // --- Drawing ---
-  const drawHero = () => {
+  const drawTop = () => {
     const changes = data.changes || [];
     const waiting = changes.filter(missingSomewhere).length;
     const reachable = data.dcs.filter((d) => d.s !== 'bad').length;
-    $('sync-state').textContent = data.running ? 'Sync in progress.' : waiting ? `${plural(waiting, 'change')} pending replication.` : 'All domain controllers are in sync.';
+    R.topState($('sync-state'), ...(data.running ? ['Syncing'] : waiting ? [''] : ['In sync', 'ok']));
     $('sync-n-waiting').textContent = String(waiting);
     $('sync-n-dcs').textContent = `${reachable} of ${data.dcs.length}`;
     // What the check for a sync to Entra ID found (SyncScan.cs EntraSync): Entra Connect with its last sync time, Entra Cloud Sync (runs by itself), or neither.
     const kind = data.entra?.kind || '';
-    $('sync-lead').textContent = kind === 'connect' ? 'Replicate changes between your domain controllers and sync to Microsoft 365.'
-      : kind === 'cloud' ? 'Replicate changes between your domain controllers. Entra Cloud Sync sends them to Microsoft 365.' : 'Replicate changes between your domain controllers.';
     $('sync-l-m365').textContent = kind === 'connect' ? 'Last Microsoft 365 sync' : 'Sync to Entra ID';
     const n = $('sync-n-m365');
     n.textContent = kind === 'connect' ? (data.m365?.at ? at(data.m365.at) : 'Not yet') : kind === 'cloud' ? 'Cloud Sync' : 'None found';
@@ -189,7 +187,7 @@
     $('sy-acts').innerHTML = actions();
     $('sy-filters').innerHTML = FILTERS.map(([v, t]) => `<button type="button" data-sy-filter="${v}" aria-pressed="${filter === v}">${t}</button>`).join('');
     drawLists();
-    drawHero();
+    drawTop();
     if (panel.is('sync') && openKey) openPanel(openKey, true);
     else mark('');
   };
@@ -289,7 +287,7 @@
       if (data && !fresh) { again(30000); return; }
       R.skeleton($('sync-body'), '');
       $('sync-body').innerHTML = `<div class="gcard sy-card"><p class="sy-problem">${esc(err.message)}</p></div>`;
-      $('sync-state').textContent = 'Unable to read Active Directory.';
+      R.topState($('sync-state'), 'Unable to read Active Directory', 'bad');
       if (!data) for (const id of ['sync-n-waiting', 'sync-n-dcs', 'sync-n-m365']) $(id).textContent = '—';
       return;
     }

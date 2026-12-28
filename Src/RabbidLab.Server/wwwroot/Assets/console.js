@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.607', [
+    'The banners are gone from every page. A page now starts with its name, how it is doing and its numbers on one line, with its buttons at the right.',
+    'The date, the time and the weather are on Overview only. Turn the weather off or set the ZIP code under Settings, Appearance.',
+    'Settings, Banner is gone with them. If you had turned the weather off there, it stays off.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.606', [
     'The small colored dots are gone from the whole app. A status is now shown by the color of the word or the value itself, such as Pending or Critical, and a role by the color of its name.',
     'On Links, a link with an alarm has a shield, red while it is alerting. A link that does not respond says so in words.',
@@ -2027,6 +2033,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.607': ['2026-12-28', 'update', 'No more banners', 'no-banners.jpg'],
   '1.1.606': ['2026-12-28', 'update', 'No more colored dots', 'no-dots.jpg'],
   '1.1.605': ['2026-12-28', 'update', 'Every alert in one list, with what to do', 'alerts-list.jpg'],
   '1.1.604': ['2026-12-28', 'update', 'See every computer before you restart', 'fix-window.jpg'],
@@ -2803,7 +2810,7 @@ const RELEASE_INFO = {
     scripts: 'seats.scripts.run seats.scripts.edit seats.workflows', apps: 'apps.view', bots: 'bots.view',
     entra: 'cloud.view cloud.connect', exchange: 'cloud.view cloud.connect', m365: 'cloud.view cloud.connect', azure: 'cloud.view cloud.connect' };
   // Settings' pages and what each needs; About is for everyone, Developer for Rabbid Lab Dev only.
-  const SUBS = { account: '', appearance: '', banner: '', keys: '', viewas: 'access.view', address: '', updates: 'updates.install', people: 'access.view', signin: 'access.roles access.unlock', templates: 'templates.manage', activity: 'activity.view', reports: 'activity.view', alerts: 'sensors.alerts', notifications: 'sensors.alerts', history: 'sensors.alerts',
+  const SUBS = { account: '', appearance: '', keys: '', viewas: 'access.view', address: '', updates: 'updates.install', people: 'access.view', signin: 'access.roles access.unlock', templates: 'templates.manage', activity: 'activity.view', reports: 'activity.view', alerts: 'sensors.alerts', notifications: 'sensors.alerts', history: 'sensors.alerts',
     links: 'links.edit', sensors: 'sensors.edit', seats: 'seats.settings seats.add', help: 'seats.settings', network: 'network.settings', ad: 'ad.connect', developer: 'updates.auto', support: '', about: '' };
   const subOk = (s) => s in SUBS && (!SUBS[s] || !shown || allows(SUBS[s])) && (s !== 'developer' || document.body.classList.contains('is-dev'));
   const pageOk = (key) => !shown || !PAGES[key] || allows(PAGES[key]);
@@ -2855,7 +2862,7 @@ const RELEASE_INFO = {
     });
     sub.querySelectorAll('.ds-sec[data-sec]').forEach((s) => { s.hidden = !!one && s.dataset.sec !== one; });
     sub.classList.toggle('one-sec', !!one);
-    // Active Directory's pages are listed down the left of whichever is open, with its views (users.js). Domain health is its own area with its own sidebar entry. Devices, Group Policy and the Microsoft cloud pages use the same layout with their own banner and list.
+    // Active Directory's pages are listed down the left of whichever is open, with its views (users.js). Domain health is its own area with its own sidebar entry. Devices, Group Policy and the Microsoft cloud pages use the same layout with their own top and list.
     const dir = now.classList.contains('dir-top') && now.id !== 'page-seats' && now.id !== 'page-gpo' && !now.classList.contains('cloud-page');
     const domain = now.dataset.page === 'ad' && (rest[0] === 'domain' || rest[0] === 'dcs'); // its checks, and its settings on each DC
     if (now.dataset.page !== 'ad') $('dir-rail').classList.remove('lists'); // Find, views and filters are for the pages that list things
@@ -2865,21 +2872,21 @@ const RELEASE_INFO = {
       $('dir-title').textContent = now.dataset.title;
     }
     if (dir) {
-      // One banner and one list down the left for all of them, moved to the open one.
-      now.prepend($('dir-hero'));
+      // One top and one list down the left for all of them, moved to the open one.
+      now.prepend($('dir-top'));
       now.querySelector('.dir-area').prepend($('dir-rail'));
       if (now.id !== 'page-ad') $('dir-title').textContent = 'Active Directory';
       $(domain ? 'rail-domain' : 'rail-dir').setAttribute('aria-current', 'page');
       if (domain) $('rail-dir').removeAttribute('aria-current');
       mark(document.querySelectorAll('#dir-rail a[data-adpage]'), 'adpage', now.dataset.page === 'ad' ? (domain ? 'domain' : where()[2][0] || 'users') : now.dataset.page);
     }
-    // Back to where you jumped from, at the top of the page: in its banner, or over its title.
+    // Back to where you jumped from, over its name.
     const backlink = $('backlink');
     backlink.hidden = !back;
     if (back) {
       backlink.href = back.hash;
       $('backlink-text').textContent = `Back to ${back.name}`;
-      (now.querySelector(':scope > .hero, :scope > div > .hero, :scope > .page-head') || now).prepend(backlink);
+      (now.querySelector(':scope > .page-head') || now).prepend(backlink);
     }
     title();
     document.dispatchEvent(new CustomEvent('rabbidlab:show', { detail: where() }));
@@ -4546,6 +4553,19 @@ const RELEASE_INFO = {
     $('sure-dialog').showModal();
     if (type) $('sure-typed').focus();
   };
+  // How a page is doing, by its name (.ptop-state): a word or two in its color, with a hint; no text hides it.
+  const topState = (el, text, tone = '', tip = '') => {
+    el.hidden = !text;
+    if (el.textContent !== text) el.textContent = text;
+    el.className = `ptop-state${tone ? ` ${tone}` : ''}`;
+    if (tip) el.dataset.tip = tip;
+    else delete el.dataset.tip;
+  };
+  // A number at the top of a page: red over zero when it counts what went wrong.
+  const num = (el, n, wrong = false) => {
+    el.textContent = n;
+    el.parentElement.classList.toggle('bad', wrong && n > 0);
+  };
   // The New button's left half says what it creates, with that item's icon (the bar on AD, Devices and Group Policy).
   const newLabel = (button, icon, text) => {
     if (!button) return;
@@ -4618,14 +4638,14 @@ const RELEASE_INFO = {
   const dvPicked = new Set(); // the ticked computers, by id
   // Every row of Computers: this server too (accounts.js gives it through hooks.extra), then the clients.
   const dvAll = () => [...(dvHooks.extra?.() || []), ...computers];
-  // The Devices page, laid out like Active Directory: lists down the left (Computers has its own views), the banner with four numbers, and the open list. Inventory is what each client sent (Inventory.cs).
+  // The Devices page, laid out like Active Directory: lists down the left (Computers has its own views), four numbers at the top, and the open list. Inventory is what each client sent (Inventory.cs).
   const DV_VIEWS = [['all', 'All computers', () => true], ['online', 'Online', (c) => stateOf(c) === 'online'], ['offline', 'Offline', (c) => stateOf(c) === 'offline'],
     ['waiting', 'Pending approval', (c) => stateOf(c) === 'waiting', 'amber'], ['rejected', 'Rejected', (c) => stateOf(c) === 'rejected'], null,
     ['updates', 'Needs updates', (c) => c.inventory?.missing > 0, 'amber'], ['restart', 'Needs restart', (c) => !!c.inventory?.restartNeeded, 'amber'],
     ['disk', 'Low disk space', (c) => c.inventory?.disk != null && c.inventory.disk < 15, 'red'], ['errors', 'Has errors', (c) => c.problems?.length > 0, 'red'], ['behind', 'Client out of date', (c) => c.behind]];
   // A computer's software and Windows updates are in its side panel (Software and Updates tabs), not separate lists.
-  const DV = { computers: ['Computers', 'monitor', 'All computers with the client installed.'],
-    sessions: ['Active sessions', 'users', 'Users signed in to this console.'] };
+  const DV = { computers: ['Computers', 'monitor'],
+    sessions: ['Active sessions', 'users'] };
   const dvStat = (n, label) => `<div><b>${n === null ? '<i class="sk sk-num"></i>' : n}</b><span>${esc(label)}</span></div>`;
   // Filter (filter.js) on Computers, and on any devices.js list that defines its own fields (WMI query). Kept per list until cleared or the page is reopened.
   const fld = (key, label, type, get, o = {}) => ({ key, label, type, get, ...o });
@@ -4697,8 +4717,6 @@ const RELEASE_INFO = {
     $('dv-n-sessions').textContent = sessionsNow.length || '';
     for (const [k, more] of Object.entries(dvMore)) if ($(`dv-n-${k}`)) $(`dv-n-${k}`).textContent = more.count?.() || '';
     $('page-seats').dataset.at = dvAt;
-    $('dv-state').textContent = `${DV[dvAt][0]}.`;
-    $('dv-lead').textContent = DV[dvAt][2];
     // Placeholders until the computers are read, and a dash if that failed.
     const num = (f) => (computersRead ? n(f) : dvFailed ? '—' : null);
     $('dv-stats').innerHTML = !can.has('seats.view') ? '' : dvStat(num((c) => stateOf(c) === 'online'), 'Online') + dvStat(num((c) => stateOf(c) === 'offline'), 'Offline')
@@ -5451,7 +5469,7 @@ const RELEASE_INFO = {
       }
       seats();
     });
-    // Add computers, from New in the banner's bar (devices.js).
+    // Add computers, from New at the top of the page (devices.js).
     dvHooks.addComputers = async () => {
       $('add-dialog').showModal();
       try {
@@ -6612,7 +6630,7 @@ const RELEASE_INFO = {
     button.innerHTML = to ? `${svg('right')}Back to ${esc(to)}` : own;
     button.classList.toggle('way-back', !!to);
   };
-  window.RabbidLab = { app: () => product, wayBack, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, howLong, ymd, fld, send, get, keep, forget, has, paint, where, viewAs, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
+  window.RabbidLab = { app: () => product, wayBack, topState, num, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, howLong, ymd, fld, send, get, keep, forget, has, paint, where, viewAs, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
     palette: window.RabbidLabColours.roles, me: () => meInfo,
     // For what needs you (needs.js): the version this person may install now, or null, and installing it.
     updateReady: () => (last?.status === 'available' && mayInstall(last) ? last.available : null), installUpdate: () => post('/api/update/install'),

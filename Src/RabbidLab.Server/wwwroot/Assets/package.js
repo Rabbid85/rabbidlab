@@ -1,4 +1,4 @@
-// A software package's own page (#seats/installs/new, #seats/installs/<id>), in place of the Devices banner and lists, on the job page's frame (jobs.css). The installer types
+// A software package's own page (#seats/installs/new, #seats/installs/<id>), in place of the Devices page, on the job page's frame (jobs.css). The installer types
 // down the left; the sections for the one chosen at the right; optional settings at the end as lines you tick, each adding its section. Saved with POST /api/devices/apps
 // (DeviceApps.cs, PackageScripts.cs). An MSI, EXE or script package runs command lines as SYSTEM, so those types need Edit scripts as well as Install apps.
 (() => {
@@ -295,7 +295,7 @@
     if (ed && e.key === 'Enter' && e.target.matches('[data-pk-new]')) { e.preventDefault(); put(ed.adding); }
   });
 
-  // #seats/installs/new or #seats/installs/<id> opens the page; anything else puts the banner and lists back.
+  // #seats/installs/new or #seats/installs/<id> opens the page; anything else puts the page back.
   const open = async (id) => {
     if (!has('seats.installs')) { location.hash = '#seats'; return; }
     // The list is read again when the package is not in it yet: added by someone else, or since the list was read.

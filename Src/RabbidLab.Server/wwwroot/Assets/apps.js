@@ -72,19 +72,18 @@
     row: (r) => ` data-ap-row="${esc(r.id)}"`, empty: () => 'No access rules yet. Select Add a rule, or Give access on an app.', loading: () => !data, redraw: () => draw(),
   }));
 
-  const drawHero = () => {
+  const drawTop = () => {
     if (!data) return;
     const bad = data.apps.filter((a) => stateOf(a)[1] === 'red' || stateOf(a)[1] === 'amber').length;
     const people = new Set(data.apps.flatMap((a) => a.accounts.map((x) => x.user).filter(Boolean))).size;
-    $('ap-state').textContent = !data.apps.length ? 'No apps are connected.' : bad ? `${count(bad, 'app needs', 'apps need')} attention.` : `${count(data.apps.length, 'app is', 'apps are')} connected.`;
     $('ap-n-apps').textContent = data.apps.length;
     $('ap-n-people').textContent = people;
     $('ap-n-diff').textContent = data.plan.length;
-    $('ap-n-bad').textContent = bad;
+    R.num($('ap-n-bad'), bad, true);
     $('rail-apps').textContent = data.apps.length || '';
   };
   const draw = () => {
-    drawHero();
+    drawTop();
     if (!onPage() || !data) return;
     const rules = tab === 'rules';
     $('ap-tabs').querySelectorAll('[data-ap-tab]').forEach((a) => (a.dataset.apTab === tab ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));

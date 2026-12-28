@@ -295,7 +295,7 @@
       R.picker.open(button, { key: `group.${name('g')}`, items: cols().filter((c) => !c.fixed && !c.nogroup).map((c) => ({ key: c.key, label: c.label })), picked: new Set(s.keys),
         change: (picked) => { keep(name('group'), { on: picked.size > 0, keys: [...picked] }); first(); o.redraw(); } });
     };
-    // el: the list bar's part for this grid (Group by, count). rows: where Compact or Relaxed goes instead of the end of el (e.g. the banner's bar).
+    // el: the list bar's part for this grid (Group by, count). rows: where Compact or Relaxed goes instead of the end of el (e.g. the end of its tabs).
     g.tools = (el, rows = null) => {
       bar = el;
       rowsBar = rows;

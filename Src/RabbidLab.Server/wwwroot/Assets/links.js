@@ -1,7 +1,7 @@
 // Links (#links): the lab's links in groups, each with icon, detail, address and an up/down dot. Adding one reads the site for its name, icon and IP. console.js shares helpers as window.RabbidLab.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, say, has: can, stored, colour, letter, count, clock: at } = R;
+  const { $, esc, svg, say, has: can, colour, letter, count, clock: at } = R;
   let links = [];
   let states = {};
   let checks = { every: 60, downAfter: 30 }; // seconds: between checks, and unanswered before a link shows as down
@@ -348,7 +348,7 @@
       : 'No links have been added.';
     R.paint($('ln-list'));
     rail();
-    drawHero();
+    drawTop();
     clock();
   };
 
@@ -363,17 +363,12 @@
   const are = (list) => (list.length > 1 ? 'are' : 'is');
   const names = (list) => `${list.slice(0, 3).map((l) => l.name).join(', ')}${list.length > 3 ? ` and ${list.length - 3} more` : ''}`;
   // The label says it in a word or two; its hint names the ones that are wrong.
-  const drawHero = () => {
+  const drawTop = () => {
     const { web, known, down, late } = tally();
-    const label = $('ln-state');
     const [text, tone, tip] = down.length ? [`${down.length} down`, 'bad', `${names(down)} ${are(down)} down`]
       : late.length ? [`${late.length} not responding`, 'warn', `${names(late)} ${are(late)} not responding. Marked down after ${span(checks.downAfter)} without a response.`]
         : known.length < web.length ? ['Checking', '', ''] : ['All up', 'ok', ''];
-    label.hidden = !web.length;
-    write(label, text);
-    label.className = `ln-state${tone ? ` ${tone}` : ''}`;
-    if (tip) label.dataset.tip = tip;
-    else delete label.dataset.tip;
+    R.topState($('ln-state'), web.length ? text : '', tone, tip);
   };
 
   // Under the groups: how many are up, the time to the next check (pressed, it checks now) and when the last one ran, from the server's answer.

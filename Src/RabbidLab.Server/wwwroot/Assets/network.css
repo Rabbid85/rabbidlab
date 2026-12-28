@@ -1,4 +1,4 @@
-/* Network (network.js): the banner, a small card of address strips with Scan now on its bar, the filter bar, then the list card. */
+/* Network (network.js): its top, a small card of address strips with Scan now on its bar, the filter bar, then the list card. */
 .net-body { display: grid; gap: 14px; padding: 16px var(--side) 40px; }
 .net-body > .gcard { margin-top: 0; }
 .net-page .tk { display: grid; place-items: center; align-self: stretch; cursor: pointer; }

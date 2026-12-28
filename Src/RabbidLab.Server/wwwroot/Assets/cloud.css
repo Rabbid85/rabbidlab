@@ -1,6 +1,6 @@
 /* Microsoft cloud (cloud.js): the Connect card, the connecting screen, and the connection's panel. */
 
-/* Not connected: the page is its banner, with the Connect card in the middle of the room under it. The lists are not there until it is connected. */
+/* Not connected: the page is its name, with the Connect card in the middle of the room under it. The lists are not there until it is connected. */
 .cl-off:not([hidden]) { display: flex; flex: 1 0 auto; flex-direction: column; }
 .cl-off > .dir-area, .cl-gate { display: none; }
 .cl-off > .cl-gate { display: grid; flex: 1; place-items: center; padding: 26px 16px; container-type: inline-size; }

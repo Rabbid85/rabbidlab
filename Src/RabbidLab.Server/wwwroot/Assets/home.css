@@ -1,15 +1,4 @@
 /* Overview (home.js) */
-.hm-top { display: flex; align-items: center; justify-content: space-between; gap: 32px; margin: 18px var(--side) 0; }
-.hm-top h1 { margin: 0; color: var(--title); font-size: 22px; line-height: 30px; font-weight: 700; }
-.home > .backlink { margin: 18px var(--side) -6px; }
-/* The date, the time and the weather, quieter than on a banner */
-.hm-top .ovw-end { gap: 18px; color: var(--muted); font-size: 14px; }
-.hm-top .ovw-date { font-size: 14px; font-weight: 500; }
-.hm-top .hm-time { color: var(--title); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.hm-top :is(.ovw-wx, .ovw-wx:hover) { gap: 7px; color: var(--muted); font-size: 14px; font-weight: 500; }
-.hm-top .ovw-wx b { color: var(--title); font-size: 14px; }
-.hm-top .ovw-wx .ovw-ic { width: 17px; height: 17px; }
-.hm-top .ovw-wx .chev { width: 13px; height: 13px; color: var(--muted); }
 
 .hm { padding: 18px var(--side) 28px; container: hm / inline-size; }
 .hm button { font: inherit; }
@@ -132,5 +121,4 @@
   .hm-area h3 { padding-top: 12px; }
   .hm-sec > header p { display: none; }
 }
-@media (max-width: 700px) { .hm-top { flex-wrap: wrap; gap: 6px 24px; } .hm-top .ovw-end { flex-wrap: wrap; } .hm-top .ovw-pop { right: auto; left: 0; } }
 @media (prefers-reduced-motion: reduce) { .hm-band button, .hm-ring circle { transition: none; } .hm-spin { animation: none; } }

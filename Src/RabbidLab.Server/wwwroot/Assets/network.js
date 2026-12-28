@@ -107,14 +107,13 @@
   const bar = R.filter.bar({ el: $('net-fbar'), store: 'rabbidlab.network', key: 'devices', grid: () => grid, noun: 'devices', rows: () => data?.devices || [], redraw: () => draw() });
   const shown = () => (data?.devices || []).filter(bar.test());
 
-  // --- The banner, the bar and the map ---
+  // --- The numbers, the bar and the map ---
   const nums = () => {
     const list = data?.devices || [];
     return { all: list.length, new: list.filter((d) => d.isNew).length, unmanaged: list.filter((d) => !d.managed).length, noclient: list.filter(noClient).length };
   };
-  const drawHero = () => {
+  const drawTop = () => {
     const n = nums();
-    $('net-state').textContent = !data ? '' : data.scan ? 'Scanning the network.' : n.all ? `${count(n.all, 'device')} discovered.` : 'Nothing discovered yet.';
     for (const [k, id] of [['all', 'net-n-all'], ['new', 'net-n-new'], ['unmanaged', 'net-n-unmanaged'], ['noclient', 'net-n-noclient']]) {
       const el = $(id);
       const now = data ? String(n[k]) : problem ? '—' : null;
@@ -472,7 +471,7 @@
   const done = new WeakSet(); // rows already brought in
   const draw = () => {
     if (R.where()[0] !== 'network') { drawRail(); return; }
-    drawHero();
+    drawTop();
     bar.draw();
     grid.tools($('net-tools'), $('net-rows'));
     drawBar();

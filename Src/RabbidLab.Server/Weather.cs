@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
 
-/// <summary>Where the lab is, for the weather on the banners: a US ZIP code. Empty: no weather.</summary>
+/// <summary>Where the lab is, for the weather on Overview: a US ZIP code. Empty: no weather.</summary>
 public sealed class WeatherFile
 {
     public string Zip { get; set; } = "";
@@ -14,8 +14,8 @@ public sealed class WeatherFile
 
 public sealed record WeatherPlaceForm(string? Zip);
 
-/// <summary>Current weather where the lab is, as the banners draw it. Kind: clear, rain, storm, snow, ice, wind, fog. Amount: light, mid, heavy. Cover: none, few, half, most, over. Says: the weather service's text. Place: the town. At: when the station read it.</summary>
-public sealed record WeatherReading(string Kind, string Amount, string Cover, double? TempC, double? WindKph, string Says, string Place, DateTime At);
+/// <summary>Current weather where the lab is. Kind: clear, rain, storm, snow, ice, wind, fog. Cover: none, few, half, most, over. Says: the weather service's text. Place: the town. At: when the station read it.</summary>
+public sealed record WeatherReading(string Kind, string Cover, double? TempC, double? WindKph, string Says, string Place, DateTime At);
 
 /// <summary>One forecast hour: start time, temperature, sky (clear, cloud, rain, storm, snow, ice, wind, fog) and whether it is day.</summary>
 public sealed record WeatherHour(DateTime At, double? TempC, string Kind, bool Day);
@@ -32,7 +32,7 @@ public sealed class WeatherHttp(HttpMessageHandler? handler = null)
     };
 }
 
-/// <summary>Weather for the banners, from the US National Weather Service (free, no key). An admin sets the lab's ZIP; only its centroid's coordinates are sent. Polled every 15 minutes; the hourly forecast once an hour.</summary>
+/// <summary>Weather for Overview, from the US National Weather Service (free, no key). An admin sets the lab's ZIP; only its centroid's coordinates are sent. Polled every 15 minutes; the hourly forecast once an hour.</summary>
 public sealed partial class Weather(DataFolder folder, WeatherHttp http, ILogger<Weather> log)
 {
     public static readonly TimeSpan Every = TimeSpan.FromMinutes(15);
@@ -60,9 +60,6 @@ public sealed partial class Weather(DataFolder folder, WeatherHttp http, ILogger
     private static partial Regex StationId();
 
     public string Zip => file.Read().Zip;
-
-    /// <summary>Centre of the lab's ZIP area, rounded to 0.01 degrees: where the banners compute the sun for. Null with no ZIP.</summary>
-    public (double Lat, double Lon)? Where => Zips.Value.TryGetValue(Zip, out var at) ? (Math.Round(at.Lat, 2), Math.Round(at.Lon, 2)) : null;
 
     /// <summary>The last reading, unless it is too old to show. Null: none yet, or no ZIP.</summary>
     public WeatherReading? Reading
@@ -144,7 +141,7 @@ public sealed partial class Weather(DataFolder folder, WeatherHttp http, ILogger
             }
             await Forecast(zip, known.Value.Grid, stop);
         }
-        // Whatever goes wrong with an answer from outside, the banner only goes without weather; the server carries on.
+        // Whatever goes wrong with an answer from outside, the page only goes without weather; the server carries on.
         catch (Exception e) when (e is not OperationCanceledException || !stop.IsCancellationRequested)
         {
             if (stop.IsCancellationRequested)
@@ -154,12 +151,12 @@ public sealed partial class Weather(DataFolder folder, WeatherHttp http, ILogger
             log.LogWarning("The weather for {Zip} could not be read: {Why}", zip, e.Message);
             lock (gate)
             {
-                (problem, checkedAt) = ("The National Weather Service did not answer. The banner shows no weather until it does.", DateTime.UtcNow);
+                (problem, checkedAt) = ("The National Weather Service did not answer. No weather is shown until it does.", DateTime.UtcNow);
             }
         }
     }
 
-    // The hours to come for the grid square, once an hour. Without them the banner has its reading all the same.
+    // The hours to come for the grid square, once an hour. Without them there is still the reading.
     private async Task Forecast(string zip, string grid, CancellationToken stop)
     {
         lock (gate)
@@ -236,22 +233,22 @@ public sealed partial class Weather(DataFolder folder, WeatherHttp http, ILogger
         return await JsonDocument.ParseAsync(body, cancellationToken: stop);
     }
 
-    /// <summary>Turns a station observation into a reading for the banners. All of it is the service's data, so it is validated and trimmed.</summary>
+    /// <summary>Turns a station observation into a reading. All of it is the service's data, so it is validated and trimmed.</summary>
     public static WeatherReading Read(JsonElement observation, string place)
     {
         var p = observation.GetProperty("properties");
         var says = Plain(p.TryGetProperty("textDescription", out var t) ? t.GetString() : null, 60);
         var words = says.ToLowerInvariant();
-        // What is falling, from its own list when it has one; its words otherwise.
-        var falling = new List<(string What, string How)>();
+        // What is falling, from its own list as well as its words.
+        var falling = new List<string>();
         if (p.TryGetProperty("presentWeather", out var pw) && pw.ValueKind == JsonValueKind.Array)
         {
             foreach (var w in pw.EnumerateArray())
             {
-                falling.Add(((w.TryGetProperty("weather", out var k) ? k.GetString() : null) ?? "", (w.TryGetProperty("intensity", out var i) ? i.GetString() : null) ?? ""));
+                falling.Add((w.TryGetProperty("weather", out var k) ? k.GetString() : null) ?? "");
             }
         }
-        bool Has(params string[] any) => any.Any(a => words.Contains(a, StringComparison.Ordinal) || falling.Any(f => f.What.Contains(a.Replace(' ', '_'), StringComparison.OrdinalIgnoreCase)));
+        bool Has(params string[] any) => any.Any(a => words.Contains(a, StringComparison.Ordinal) || falling.Any(f => f.Contains(a.Replace(' ', '_'), StringComparison.OrdinalIgnoreCase)));
         var wind = Number(p, "windSpeed");
         var gust = Number(p, "windGust");
         var kind = Has("thunder") ? "storm"
@@ -261,14 +258,11 @@ public sealed partial class Weather(DataFolder folder, WeatherHttp http, ILogger
             : Has("fog", "mist", "haze") ? "fog"
             : wind >= 40 || gust >= 55 || Has("windy", "breezy") ? "wind"
             : "clear";
-        var amount = words.Contains("heavy", StringComparison.Ordinal) || falling.Any(f => f.How == "heavy") ? "heavy"
-            : words.Contains("light", StringComparison.Ordinal) || words.Contains("drizzle", StringComparison.Ordinal) || falling.Any(f => f.How == "light") ? "light"
-            : "mid";
         var at = p.TryGetProperty("timestamp", out var ts) && ts.TryGetDateTimeOffset(out var when) ? when.UtcDateTime : DateTime.UtcNow;
-        return new WeatherReading(kind, amount, Cover(p, words), Number(p, "temperature"), wind, says, place, at);
+        return new WeatherReading(kind, Cover(p, words), Number(p, "temperature"), wind, says, place, at);
     }
 
-    /// <summary>The hours of an hourly forecast, soonest first, as the banner draws them. An answer without any gives none.</summary>
+    /// <summary>The hours of an hourly forecast, soonest first. An answer without any gives none.</summary>
     public static IReadOnlyList<WeatherHour> Hours(JsonElement forecast)
     {
         var hours = new List<WeatherHour>();
@@ -367,8 +361,6 @@ public static class WeatherApi
     private static object View(Weather weather, bool canSet) => new
     {
         zip = weather.Zip,
-        lat = weather.Where?.Lat,
-        lon = weather.Where?.Lon,
         reading = weather.Reading,
         ahead = weather.Ahead,
         problem = canSet ? weather.Problem : null,
@@ -392,7 +384,7 @@ public static class WeatherApi
             try
             {
                 weather.SetZip(form.Zip);
-                log.Record(context, "admin", "brand", weather.Zip.Length > 0 ? $"Set the ZIP code for the banner weather to {weather.Zip}" : "Turned the banner weather off for the lab");
+                log.Record(context, "admin", "brand", weather.Zip.Length > 0 ? $"Set the ZIP code for the weather to {weather.Zip}" : "Turned the weather off for the lab");
             }
             catch (ToolProblem e)
             {

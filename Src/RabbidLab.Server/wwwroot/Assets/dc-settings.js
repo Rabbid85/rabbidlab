@@ -69,12 +69,10 @@
   const sevCell = (s) => `<span class="dcs-sev ${esc(String(s.severity).toLowerCase())}">${esc(s.severity)}</span>`;
   const sevRank = (s) => SEV[s.severity] ?? 3;
 
-  // --- Banner state and numbers, and the line above the list ---
+  // --- The numbers at the top, and the line above the list ---
   const shown = (rs, kind) => rs.filter((s) => applies(s, kind));
   const offCount = (rs, kind) => shown(rs, kind).filter((s) => of(s, kind).off.length).length;
-  const state = (rs, kind) => (!computersOf(rs, kind).length ? 'On each computer.' : offCount(rs, kind)
-    ? `Not compliant: ${offCount(rs, kind)} of ${shown(rs, kind).length} settings.` : `Compliant on every ${WORDS[kind][0]}.`);
-  // [number, label] for the banner; null numbers while it's read.
+  // [number, label] for the top; null numbers while it's read.
   const stats = (rs, kind) => {
     const unread = rs ? computersOf(rs, kind).filter((c) => rs.some((s) => s.values?.[c.name] && s.values[c.name].ok == null)).length : null;
     const plural = WORDS[kind][1];
@@ -224,5 +222,5 @@
     if (box) box.innerHTML = rowsHtml(s, rs, kind);
   };
 
-  R.dcSettings = { KINDS, load, rows, of, applies, computersOf, countCell, few, current, currentCell, sevCell, sevRank, state, stats, banner, copyPaths, panel, click, input };
+  R.dcSettings = { KINDS, load, rows, of, applies, computersOf, countCell, few, current, currentCell, sevCell, sevRank, stats, banner, copyPaths, panel, click, input };
 })();

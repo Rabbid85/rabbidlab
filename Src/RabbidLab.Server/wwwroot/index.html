@@ -49,7 +49,7 @@
 <link rel="stylesheet" href="Assets/netjob.css">
 <link rel="stylesheet" href="Assets/cloud.css">
 <link rel="stylesheet" href="Assets/search.css">
-<link rel="stylesheet" href="Assets/overview.css">
+<link rel="stylesheet" href="Assets/pagetop.css">
 <link rel="stylesheet" href="Assets/home.css">
 <link rel="stylesheet" href="Assets/fix.css">
 <link rel="stylesheet" href="Assets/waiting.css">
@@ -68,10 +68,7 @@
 <script src="Assets/palette.js" defer></script>
 <script src="Assets/backdrop.js" defer></script>
 <script src="Assets/skeleton.js" defer></script>
-<script src="Assets/sky.js" defer></script>
-<script src="Assets/scene.js" defer></script>
 <script src="Assets/weather.js" defer></script>
-<script src="Assets/bake.js" defer></script>
 <script src="Assets/console.js" defer></script>
 <script src="Assets/parts.js" defer></script>
 <script src="Assets/scroll.js" defer></script>
@@ -379,11 +376,11 @@
     <button type="button" class="link" id="here-later">Not now</button></div>
   <!-- Overview (home.js): how the computers stand, what needs doing on them, the jobs running now and what was done last. -->
   <section class="page home" id="page-overview" data-page="overview" data-title="Overview" hidden>
-    <header class="hm-top"><h1>Overview</h1>
+    <header class="ptop"><h1>Overview</h1>
       <!-- The date, the time and the local weather (ovinfo.js). The weather opens the hourly forecast. -->
       <div class="ovw-end" data-ovw-end>
         <span class="ovw-date" data-ovw="date"></span>
-        <b class="hm-time" data-ovw="time"></b>
+        <b data-ovw="time"></b>
         <button type="button" class="ovw-wx" data-ovw="wx" aria-expanded="false" aria-controls="ovw-pop" data-tip="Next hours" hidden><span class="ovw-icon" data-ovw="icon"></span><b data-ovw="temp"></b><span data-ovw="says"></span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
         <div class="ovw-pop" id="ovw-pop" data-ovw="pop" hidden>
           <p data-ovw="more"></p>
@@ -402,7 +399,6 @@
       <p class="rail-label">You</p>
       <a href="#settings/account" data-sub="account"><svg><use href="#i-user"/></svg><span>Account</span></a>
       <a href="#settings/appearance" data-sub="appearance"><svg><use href="#i-brush"/></svg><span>Appearance</span></a>
-      <a href="#settings/banner" data-sub="banner"><svg><use href="#i-tree"/></svg><span>Banner</span></a>
       <a href="#settings/keys" data-sub="keys"><svg><use href="#i-grip"/></svg><span>Keyboard shortcuts</span></a>
       <a href="#settings/viewas" data-sub="viewas" data-can="access.view"><svg><use href="#i-eye"/></svg><span>Role preview</span></a>
       <p class="rail-label">Server</p>
@@ -512,7 +508,7 @@
 
     <!-- Appearance: the lab's name, icon and accent for everyone; Layout and Sidebar for this person, in this browser. -->
     <section class="sub ap-rows" data-sub="appearance" data-title="Appearance" hidden>
-      <header class="sub-head"><h2>Appearance</h2><p>How <span data-app>Rabbid Lab</span> looks. Your lab settings apply to everyone. Theme, Layout, Opening screen, Style and Toasts apply only to you, in this browser, unless you pick System.</p></header>
+      <header class="sub-head"><h2>Appearance</h2><p>How <span data-app>Rabbid Lab</span> looks. Your lab settings apply to everyone. Theme, Layout, Weather, Opening screen and Toasts apply only to you, in this browser, unless you pick System.</p></header>
       <section class="ds-sec" data-sec="lab"><h3 class="ds-h">Your lab <small class="ds-scope">Everyone</small></h3>
         <div class="ds-row"><div class="ds-l"><b>Name</b><span>Shown in the top bar and the browser tab. Leave blank to use Rabbid Lab.</span></div>
           <div class="ds-r"><input class="ds-input" id="br-name" maxlength="40" placeholder="Rabbid Lab" autocomplete="off" spellcheck="false" aria-label="Lab name"><button type="button" class="ds-btn br-edit" id="br-name-reset">Reset</button></div></div>
@@ -553,12 +549,16 @@
       <section class="ds-sec" data-sec="theme"><h3 class="ds-h">Theme <small class="ds-scope">Just you</small></h3>
         <div class="ds-row"><div class="ds-l"><b>Theme</b><span>The colour theme for the console and the sign-in page in this browser. System matches the Windows setting.</span></div>
           <div class="ds-r"><span class="ap-themes" id="set-theme" role="radiogroup" aria-label="Theme"></span></div></div>
-        <div class="ds-row"><div class="ds-l"><b>Banner</b><span>What every page's banner shows in dark mode and in light mode, and whether holidays and the weather show. It has a page of its own.</span></div>
-          <div class="ds-r"><a class="ds-btn" href="#settings/banner">Open</a></div></div>
       </section>
       <section class="ds-sec" data-sec="layout"><h3 class="ds-h">Layout <small class="ds-scope">Just you</small></h3>
         <div class="ds-row"><div class="ds-l"><b>Page width</b><span>Full width uses the whole window to show more of each list. Centered keeps pages in a column in the middle.</span></div>
           <div class="ds-r"><select id="set-layout" aria-label="Page width"><option value="wide">Full width</option><option value="centered">Centered</option></select></div></div>
+      </section>
+      <section class="ds-sec" data-sec="weather"><h3 class="ds-h">Weather</h3>
+        <div class="ds-row"><div class="ds-l"><b>Show the weather <small class="ds-scope">Just you</small></b><span>The weather at your lab, at the top right of Overview. From the US National Weather Service, for the United States only.</span></div>
+          <div class="ds-r"><input type="checkbox" class="switch" role="switch" id="wx-on" aria-label="Show the weather"></div></div>
+        <div class="ds-row" id="wx-place" hidden><div class="ds-l"><b>Lab ZIP code <small class="ds-scope">Everyone</small></b><span id="wx-note"></span></div>
+          <div class="ds-r"><input class="ds-input" id="wx-zip" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false" placeholder="60601" aria-label="Lab ZIP code"><button type="button" class="ds-btn" id="wx-save">Save</button></div></div>
       </section>
       <section class="ds-sec" data-sec="opening"><h3 class="ds-h has-reset">Opening screen <small class="ds-scope">Just you</small><span class="ds-pair"><button type="button" class="ds-btn ds-ibtn" id="open-test" data-tip="Show it" aria-label="Show the opening screen"><svg><use href="#i-eye"/></svg></button><button type="button" class="ds-btn" id="open-reset">Reset</button></span></h3>
         <p class="sq-lead">The screen that plays as the console opens, just after you sign in or after an update.</p>
@@ -580,15 +580,6 @@
           <div class="ds-r"><select id="toast-secs" aria-label="Show for"><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="15">15 seconds</option><option value="0">Until closed</option></select></div></div>
         <div class="ds-row"><div class="ds-l"><b>Errors stay until closed</b><span>A toast saying something failed waits until you close it.</span></div>
           <div class="ds-r"><input type="checkbox" class="switch" role="switch" id="toast-errors" aria-label="Errors stay until closed"></div></div>
-      </section>
-    </section>
-
-    <!-- Banner: what every page's banner shows (sky.js renders its options here and in its dialog). Stored in this browser. -->
-    <section class="sub" data-sub="banner" data-title="Banner" hidden>
-      <header class="sub-head"><h2>Banner</h2><p>Choose what the banner at the top of each page shows: the sky, holidays and the weather.</p></header>
-      <section class="ds-sec" data-sec="sky"><h3 class="ds-h">Sky <small class="ds-scope">Just you</small></h3>
-        <p class="sq-lead">Set the sky for dark mode and for light mode. Changes apply immediately and are saved in this browser only. You can also open these settings by clicking the time on the Links banner. Follow the clock uses sunrise and sunset for the ZIP code under Weather, or this computer's time zone if no ZIP code is set.</p>
-        <div class="sky-form" id="set-sky"></div>
       </section>
     </section>
 
@@ -1058,19 +1049,16 @@
 
   <!-- Devices: the computers with the Rabbid Lab client, and everyone signed in. -->
   <section class="page home dir-top people-page dir-page seats-page" id="page-seats" data-page="seats" data-title="Devices" hidden>
-    <header class="hero" id="dv-hero">
-      <h1 class="hero-title">Devices</h1>
-      <p class="hero-lead"><b id="dv-state"></b> <span id="dv-lead"></span></p>
-      <!-- The strip along the foot: the numbers, then what can be added here, whichever list is open, as on Links. -->
-      <div class="hero-row">
-      <div class="hero-stats" id="dv-stats"></div>
-      <div class="cmdbar" id="dv-cmd" role="toolbar" aria-label="Devices">
+    <header class="ptop" id="dv-top">
+      <h1>Devices</h1>
+      <!-- The numbers, then what can be added here, whichever list is open. -->
+      <div class="ptop-nums" id="dv-stats"></div>
+      <div class="cmdbar tl-cmds" id="dv-cmd" role="toolbar" aria-label="Devices">
         <!-- New adds what the open list holds. Its arrow has Add computers, New software, New program, New script, New workflow and New policy, each for whoever may (devices.js hides it when there is nothing they can add). -->
         <div class="cmd-pair" id="dv-new-pair" data-can="seats.view seats.add seats.installs seats.scripts.edit seats.workflows" hidden>
           <button type="button" class="cmd" id="dv-new" data-tip="Add computers"><svg><use href="#i-plus"/></svg><span>New</span></button><i class="cmd-rule"></i>
           <button type="button" class="cmd cmd-arrow" id="dv-new-more" aria-haspopup="menu" data-tip="More options" aria-label="More options"><svg class="chev"><use href="#i-chevron-down"/></svg></button>
         </div>
-      </div>
       </div>
     </header>
     <div class="dir-area">
@@ -1141,7 +1129,7 @@
         <p class="hint problem" id="seats-problem" hidden></p>
       </div></div></div>
     </div>
-    <!-- A software package's own page, in place of the banner and lists: #seats/installs/new and #seats/installs/<id> (package.js). -->
+    <!-- A software package's own page, in place of the page's top and lists: #seats/installs/new and #seats/installs/<id> (package.js). -->
     <div class="jb-edit pk-edit" id="pk-edit" hidden></div>
     <!-- A software group's own page: #seats/swgroups/new and #seats/swgroups/<id> (swgroups.js). -->
     <div class="jb-edit pk-edit sg-edit" id="sg-edit" hidden></div>
@@ -1151,16 +1139,13 @@
 
   <!-- Network: everything that answers on the network ranges, pinged and identified like a network scanner (network.js, NetworkScan.cs). A small card of address strips with Scan now on its bar, then the list or the map. -->
   <section class="page home net-page" id="page-network" data-page="network" data-title="Network" hidden>
-    <header class="hero" id="net-hero">
-      <h1 class="hero-title">Network</h1>
-      <p class="hero-lead"><b id="net-state"></b> <span>Every address is pinged, and whatever answers is identified by its ports, name and vendor.</span></p>
-      <div class="hero-row">
-      <div class="hero-stats">
+    <header class="ptop" id="net-top">
+      <h1>Network</h1>
+      <div class="ptop-nums">
         <div><b id="net-n-all"><i class="sk sk-num"></i></b><span>Discovered</span></div>
         <div><b id="net-n-new"><i class="sk sk-num"></i></b><span>New</span></div>
         <div><b id="net-n-unmanaged"><i class="sk sk-num"></i></b><span>Unmanaged</span></div>
         <div><b id="net-n-noclient"><i class="sk sk-num"></i></b><span>Windows without the client</span></div>
-      </div>
       </div>
     </header>
     <!-- Until the first scan or scan job, the page waits under this box (network.js). -->
@@ -1205,22 +1190,7 @@
 
   <!-- Links: the places in the lab, in groups, with their icons and whether they're up (links.js). -->
   <section class="page home" id="page-links" data-page="links" data-title="Links" hidden>
-    <header class="hero hero-bare" id="ln-hero">
-      <!-- The page's icon, its name and one label for how the links are; across from it the time, the day and the weather, as on Overview (ovinfo.js). -->
-      <div class="ln-line">
-        <h1 class="hero-title"><span class="ln-hico" aria-hidden="true"><svg><use href="#i-link"/></svg></span>Links<em class="ln-state" id="ln-state" hidden></em></h1>
-        <div class="ovw-end" data-ovw-end>
-          <button type="button" class="ovw-time" data-ovw="time" data-sky-open data-tip="Banner settings"></button>
-          <span class="ovw-date" data-ovw="date"></span>
-          <button type="button" class="ovw-wx" data-ovw="wx" aria-expanded="false" aria-controls="ln-ovw-pop" data-tip="Next hours" hidden><span class="ovw-icon" data-ovw="icon"></span><b data-ovw="temp"></b><span data-ovw="says"></span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
-          <div class="ovw-pop" id="ln-ovw-pop" data-ovw="pop" hidden>
-            <p data-ovw="more"></p>
-            <div class="ovw-rows" data-ovw="hours"></div>
-            <button type="button" class="small" data-sky-open>Banner settings</button>
-          </div>
-        </div>
-      </div>
-    </header>
+    <header class="ptop" id="ln-top"><h1>Links</h1><em class="ptop-state" id="ln-state" hidden></em></header>
     <section class="sn-body">
     <!-- Two tabs: the links, and the admin portals catalogue browsed like Active Directory (portals.js). At the end of the line, Your links' commands: Add a link and New group, then the view controls and the gear. -->
     <div class="tabline">
@@ -1298,36 +1268,29 @@
     </section>
   </section>
 
-  <!-- Sensors: checks on a timer. The hero says how the lab is doing, and its squares are the sensors (sensors.js). -->
+  <!-- Sensors: checks on a timer. The top says how they are doing (sensors.js). -->
   <section class="page home" id="page-sensors" data-page="sensors" data-title="Sensors" hidden>
-    <header class="hero" id="sn-hero">
-      <h1 class="hero-title" id="sn-title">Sensors</h1>
-      <p class="hero-lead"><b id="sn-lead"></b> <span id="sn-lead-more"></span></p>
-      <div class="hero-row">
-      <div class="hero-stats">
+    <header class="ptop" id="sn-top">
+      <h1>Sensors</h1><em class="ptop-state" id="sn-state" hidden></em>
+      <div class="ptop-nums">
         <div><b id="sn-answering"><i class="sk sk-num"></i></b><span>Responding</span></div>
         <div><b id="sn-week"><i class="sk sk-num"></i></b><span>Uptime (7 days)</span></div>
-        <div><b id="sn-last"><i class="sk sk-num"></i></b><span>Last check</span></div>
+        <div class="after"><b id="sn-last"><i class="sk sk-num"></i></b><span>Last check</span></div>
       </div>
-      <!-- Commands at the end of the strip, as on Links. With no sensors only the gear shows; the empty card has Add. -->
-      <div class="cmdbar" id="sn-tools" role="toolbar" aria-label="Sensors" data-dock="sn-view sn-add">
-        <button type="button" class="cmd" id="sn-add" data-can="sensors.edit"><svg><use href="#i-plus"/></svg><span>Add a sensor</span></button>
-        <div class="cmd-grp">
-          <button type="button" class="cmd" id="sn-newgroup" data-can="sensors.edit" data-tip="New group" aria-label="New group"><svg><use href="#i-folder"/></svg><span>New group</span></button>
-        </div>
+      <!-- Commands at the right end, as on Links. With no sensors only the gear shows; the empty card has Add. -->
+      <div class="cmdbar tl-cmds" id="sn-tools" role="toolbar" aria-label="Sensors" data-dock="sn-view sn-add">
+        <button type="button" class="cmd tl-main" id="sn-add" data-can="sensors.edit"><svg><use href="#i-plus"/></svg><span>Add a sensor</span></button>
+        <button type="button" class="cmd tl-plain" id="sn-newgroup" data-can="sensors.edit"><span>New group</span></button>
+        <i class="tl-sep"></i>
         <!-- The view: one button, the view you're on; it opens the four, each with a small picture of your own sensors that way (sensors.js, viewmenu.js). -->
         <button type="button" class="cmd vm-pick" id="sn-view" popovertarget="sn-view-menu" aria-haspopup="listbox" aria-expanded="false" aria-label="View: Tiles"><svg><use href="#i-view-tiles"/></svg><span>Tiles</span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
         <div class="gear-menu vm-menu" id="sn-view-menu" popover></div>
-
-        <div class="cmd-grp">
-          <button type="button" class="cmd-gear" id="sn-gear" data-can="sensors.alerts sensors.edit" data-tip="Alerts and settings" aria-label="Alert rules, notifications and sensor settings" popovertarget="sn-gear-menu"><svg><use href="#i-gear"/></svg></button>
-          <div class="gear-menu" id="sn-gear-menu" popover>
-            <div class="am-links"><a class="am-link" href="#settings/alerts" data-can="sensors.alerts"><svg><use href="#i-alert"/></svg>Alert rules</a>
-              <a class="am-link" href="#settings/notifications" data-can="sensors.alerts"><svg><use href="#i-bell"/></svg>Notifications</a></div>
-            <div class="am-links"><a class="am-link" href="#settings/sensors" data-can="sensors.edit"><svg><use href="#i-key"/></svg>Saved credentials</a></div>
-          </div>
+        <button type="button" class="cmd-gear" id="sn-gear" data-can="sensors.alerts sensors.edit" data-tip="Alerts and settings" aria-label="Alert rules, notifications and sensor settings" popovertarget="sn-gear-menu"><svg><use href="#i-gear"/></svg></button>
+        <div class="gear-menu" id="sn-gear-menu" popover>
+          <div class="am-links"><a class="am-link" href="#settings/alerts" data-can="sensors.alerts"><svg><use href="#i-alert"/></svg>Alert rules</a>
+            <a class="am-link" href="#settings/notifications" data-can="sensors.alerts"><svg><use href="#i-bell"/></svg>Notifications</a></div>
+          <div class="am-links"><a class="am-link" href="#settings/sensors" data-can="sensors.edit"><svg><use href="#i-key"/></svg>Saved credentials</a></div>
         </div>
-      </div>
       </div>
     </header>
     <section class="sn-body">
@@ -1351,19 +1314,16 @@
 
   <!-- Active Directory: users, groups and computers, each with its views down the left, changed as Rabbid Lab's AD account (users.js). -->
   <section class="page home dir-top people-page dir-page" id="page-ad" data-page="ad" data-title="Active Directory" hidden>
-    <!-- The banner above every directory page (Active Directory, Domain health, Org chart, Attribute browser). console.js moves it to the open one and users.js fills it. -->
-    <header class="hero" id="dir-hero">
-      <h1 class="hero-title" id="dir-title">Active Directory</h1>
-      <p class="hero-lead"><b id="dir-state"></b> <span id="dir-lead"></span></p>
-      <div class="hero-row">
-      <div class="hero-stats" id="dir-stats"></div>
-      <!-- Commands at the end of the strip, as on Links (users.js). New makes what the open list holds; its arrow has New user, New group and New computer. -->
-      <div class="cmdbar" id="dir-cmd" role="toolbar" aria-label="Active Directory">
+    <!-- The top of every directory page (Active Directory, Domain health, Org chart, Attribute browser). console.js moves it to the open one and users.js fills it. -->
+    <header class="ptop" id="dir-top">
+      <h1 id="dir-title">Active Directory</h1>
+      <div class="ptop-nums" id="dir-stats"></div>
+      <!-- Commands at the right end (users.js). New makes what the open list holds; its arrow has New user, New group and New computer. -->
+      <div class="cmdbar tl-cmds" id="dir-cmd" role="toolbar" aria-label="Active Directory">
         <div class="cmd-pair" id="dir-new-split" data-can="ad.create">
           <button type="button" class="cmd" id="dir-new" data-tip="New user"><svg><use href="#i-plus"/></svg><span>New</span></button><i class="cmd-rule"></i>
           <button type="button" class="cmd cmd-arrow" id="dir-new-more" aria-haspopup="menu" data-tip="New user, group or computer" aria-label="New user, group or computer"><svg class="chev"><use href="#i-chevron-down"/></svg></button>
         </div>
-      </div>
       </div>
     </header>
   <div class="dir-area">
@@ -1420,16 +1380,13 @@
   </div>
   </section>
 
-  <!-- Group Policy: GPOs, links, WMI filters and backups, laid out like Active Directory with its own banner and list (gpo.js). -->
+  <!-- Group Policy: GPOs, links, WMI filters and backups, laid out like Active Directory with its own top and list (gpo.js). -->
   <section class="page home dir-top people-page dir-page gpo-page" id="page-gpo" data-page="gpo" data-title="Group Policy" hidden>
-    <header class="hero" id="gpo-hero">
-      <h1 class="hero-title">Group Policy</h1>
-      <p class="hero-lead"><b id="gpo-state"></b> <span id="gpo-lead"></span></p>
-      <div class="hero-row">
-      <div class="hero-stats" id="gpo-stats"></div>
-      <!-- The commands at the end of the strip, as on Links: what each list makes (gpo.js draws them). -->
-      <div class="cmdbar" id="gpo-cmdbar" role="toolbar" aria-label="Group Policy"><span class="cmd-set" id="gpo-cmd"></span></div>
-      </div>
+    <header class="ptop" id="gpo-top">
+      <h1>Group Policy</h1>
+      <div class="ptop-nums" id="gpo-stats"></div>
+      <!-- The commands at the right end: what each list makes (gpo.js draws them). -->
+      <div class="cmdbar tl-cmds" id="gpo-cmdbar" role="toolbar" aria-label="Group Policy"><span class="cmd-set" id="gpo-cmd"></span></div>
     </header>
     <div class="dir-area">
       <div class="dgate" id="gpo-setup" hidden></div>
@@ -1467,7 +1424,7 @@
   </section>
 
   <!-- Org chart: who reports to whom, from each person's Manager in Active Directory (directory.js). -->
-  <section class="page home dir-top org-page" id="page-org" data-page="org" data-title="Org chart" data-lead="Reporting lines, based on the Manager attribute in Active Directory." hidden>
+  <section class="page home dir-top org-page" id="page-org" data-page="org" data-title="Org chart" hidden>
   <div class="dir-area">
     <div class="dgate" id="org-setup" hidden></div>
     <div class="dmain">
@@ -1499,15 +1456,12 @@
   <!-- Workflows under Automation: one list of the ones for computers (workflows.js) and for people (person-jobs.js), drawn by automation.js. #workflows/new and #workflows/<id> are a workflow's own page (workflows.js). -->
   <section class="page home flows-page" id="page-workflows" data-page="workflows" data-title="Workflows" hidden>
     <div id="wf-list-view">
-      <header class="hero" id="wf-hero">
-        <h1 class="hero-title">Workflows</h1>
-        <p class="hero-lead"><b id="wf-state"></b> <span>Jobs that run when something happens to a computer, or when a person starts or leaves.</span></p>
-        <div class="hero-row">
-        <div class="hero-stats">
+      <header class="ptop" id="wf-top">
+        <h1>Workflows</h1>
+        <div class="ptop-nums">
           <div><b id="wf-n-computers"><i class="sk sk-num"></i></b><span>For computers</span></div>
           <div><b id="wf-n-people"><i class="sk sk-num"></i></b><span>For people</span></div>
           <div><b id="wf-n-on"><i class="sk sk-num"></i></b><span>Enabled</span></div>
-        </div>
         </div>
       </header>
       <div class="pg-body">
@@ -1526,16 +1480,13 @@
 
   <!-- Queue: every job for computers and people, by status: running, waiting, failed, scheduled and finished (queue.js, Queue.cs). -->
   <section class="page home queue-page" id="page-queue" data-page="queue" data-title="Queue" hidden>
-    <header class="hero" id="qu-hero">
-      <h1 class="hero-title">Queue</h1>
-      <p class="hero-lead"><b id="qu-state"></b> <span>Every job for computers and people: what is running, what runs next and what has finished.</span></p>
-      <div class="hero-row">
-      <div class="hero-stats">
+    <header class="ptop" id="qu-top">
+      <h1>Queue</h1>
+      <div class="ptop-nums">
         <div><b id="qu-n-running"><i class="sk sk-num"></i></b><span>Running</span></div>
         <div><b id="qu-n-queued"><i class="sk sk-num"></i></b><span>Queued</span></div>
         <div><b id="qu-n-scheduled"><i class="sk sk-num"></i></b><span>Scheduled</span></div>
         <div><b id="qu-n-failed"><i class="sk sk-num"></i></b><span>Failed today</span></div>
-      </div>
       </div>
     </header>
     <div class="jb-body">
@@ -1554,16 +1505,13 @@
   <!-- Jobs: steps that run in order on computers, on this server or for a person (jobs.js, person-jobs.js). #jobs is the list; #jobs/new, #jobs/<id> and #jobs/person/<id> are a job's own page. -->
   <section class="page home jobs-page" id="page-jobs" data-page="jobs" data-title="Jobs" hidden>
     <div id="jb-list-view">
-      <header class="hero" id="jb-hero">
-        <h1 class="hero-title">Jobs</h1>
-        <p class="hero-lead"><b id="jb-state"></b> <span>Steps that run in order on computers, on this server or for a person.</span></p>
-        <div class="hero-row">
-        <div class="hero-stats">
+      <header class="ptop" id="jb-top">
+        <h1>Jobs</h1>
+        <div class="ptop-nums">
           <div><b id="jb-n-all"><i class="sk sk-num"></i></b><span>Jobs</span></div>
           <div><b id="jb-n-running"><i class="sk sk-num"></i></b><span>Running now</span></div>
           <div><b id="jb-n-failed"><i class="sk sk-num"></i></b><span>Failed last run</span></div>
           <div><b id="jb-n-off"><i class="sk sk-num"></i></b><span>Turned off</span></div>
-        </div>
         </div>
       </header>
       <div class="jb-body">
@@ -1585,15 +1533,12 @@
   <!-- Imaging: setups made of blocks of steps that setups share, run on computers that have Windows and the Rabbid Lab client (imaging.js, Imaging.cs). #imaging is the list; #imaging/new and #imaging/<id> are a setup's own page. New computers and Boot media are bootmedia.js. -->
   <section class="page home jobs-page imaging-page" id="page-imaging" data-page="imaging" data-title="Imaging" hidden>
     <div id="im-list-view" class="dir-top">
-      <header class="hero" id="im-hero">
-        <h1 class="hero-title">Imaging</h1>
-        <p class="hero-lead"><b id="im-state"></b> <span>Puts Windows and a setup on new computers, and on computers you already have.</span></p>
-        <div class="hero-row">
-        <div class="hero-stats">
+      <header class="ptop" id="im-top">
+        <h1>Imaging</h1>
+        <div class="ptop-nums">
           <div><b id="im-n-setups"><i class="sk sk-num"></i></b><span>Setups</span></div>
           <div><b id="im-n-blocks"><i class="sk sk-num"></i></b><span>Blocks</span></div>
           <div><b id="im-n-running"><i class="sk sk-num"></i></b><span>Running now</span></div>
-        </div>
         </div>
       </header>
       <div class="dir-area">
@@ -1650,16 +1595,13 @@
 
   <!-- Scripts under Automation: the library that jobs and people run on computers (devices.js draws it, automation.js keeps the page). -->
   <section class="page home scripts-page" id="page-scripts" data-page="scripts" data-title="Scripts" hidden>
-    <header class="hero" id="sp-hero">
-      <h1 class="hero-title">Scripts</h1>
-      <p class="hero-lead"><b id="sp-state"></b> <span>PowerShell and command scripts that jobs and people run on computers as SYSTEM.</span></p>
-      <div class="hero-row">
-      <div class="hero-stats">
+    <header class="ptop" id="sp-top">
+      <h1>Scripts</h1>
+      <div class="ptop-nums">
         <div><b id="sp-n-all"><i class="sk sk-num"></i></b><span>Scripts</span></div>
         <div><b id="sp-n-mine"><i class="sk sk-num"></i></b><span>Added here</span></div>
         <div><b id="sp-n-built"><i class="sk sk-num"></i></b><span>Built in</span></div>
         <div><b id="sp-n-used"><i class="sk sk-num"></i></b><span>In a job</span></div>
-      </div>
       </div>
     </header>
     <div class="pg-body">
@@ -1679,16 +1621,13 @@
 
   <!-- Connected apps: the apps, and the access rules that give AD group members groups and roles in them (apps.js). -->
   <section class="page home apps-page" id="page-apps" data-page="apps" data-title="Connected apps" hidden>
-    <header class="hero" id="ap-hero">
-      <h1 class="hero-title">Connected apps</h1>
-      <p class="hero-lead"><b id="ap-state"></b> <span>Members of Active Directory groups get accounts, groups and roles in these apps. Every change is shown before it is made.</span></p>
-      <div class="hero-row">
-      <div class="hero-stats">
+    <header class="ptop" id="ap-top">
+      <h1>Connected apps</h1>
+      <div class="ptop-nums">
         <div><b id="ap-n-apps"><i class="sk sk-num"></i></b><span>Connected apps</span></div>
         <div><b id="ap-n-people"><i class="sk sk-num"></i></b><span>People with an account</span></div>
         <div><b id="ap-n-diff"><i class="sk sk-num"></i></b><span>Differences from the rules</span></div>
         <div><b id="ap-n-bad"><i class="sk sk-num"></i></b><span>Need attention</span></div>
-      </div>
       </div>
     </header>
     <div class="pg-body">
@@ -1705,15 +1644,12 @@
   <!-- Bots: Discord, Slack and Teams bots that run on this server (bots.js, Bots.cs). #bots is the list, #bots/new adds one, #bots/<id> is a bot's own page. -->
   <section class="page home bots-page" id="page-bots" data-page="bots" data-title="Bots" hidden>
     <div id="bt-list-view">
-      <header class="hero" id="bt-hero">
-        <h1 class="hero-title">Bots</h1>
-        <p class="hero-lead"><b id="bt-state"></b> <span>Bots that post, answer commands and look after members in Discord, Slack and Teams. They run on this server.</span></p>
-        <div class="hero-row">
-        <div class="hero-stats">
+      <header class="ptop" id="bt-top">
+        <h1>Bots</h1>
+        <div class="ptop-nums">
           <div><b id="bt-n-all"><i class="sk sk-num"></i></b><span>Bots</span></div>
           <div><b id="bt-n-on"><i class="sk sk-num"></i></b><span>Online</span></div>
           <div><b id="bt-n-bad"><i class="sk sk-num"></i></b><span>Need attention</span></div>
-        </div>
         </div>
       </header>
       <div class="pg-body">
@@ -1737,7 +1673,7 @@
   </section>
 
   <!-- Attribute browser: the directory as a tree, and every attribute of whatever's picked (directory.js). -->
-  <section class="page home dir-top people-page attrs-page" id="page-attrs" data-page="attrs" data-title="Attribute browser" data-lead="Every OU, container and object in the domain, with all of its attributes." hidden>
+  <section class="page home dir-top people-page attrs-page" id="page-attrs" data-page="attrs" data-title="Attribute browser" hidden>
   <div class="dir-area">
     <div class="dgate" id="at-setup" hidden></div>
     <div class="dmain">
@@ -1778,16 +1714,13 @@
   <!-- Sync: every DC with every other, then on to Microsoft 365, with what changed and how far each change has replicated (sync.js). -->
   <!-- Alerts: an alert for anything that can happen, what fired, and where alerts go (alerts-page.js, EventAlerts.cs). -->
   <section class="page home" id="page-alerts" data-page="alerts" data-title="Alerts" hidden>
-    <header class="hero" id="ea-hero">
-      <h1 class="hero-title">Alerts</h1>
-      <p class="hero-lead"><b id="ea-state"></b> <span>Add an alert for anything that can happen, and choose where it goes.</span></p>
-      <div class="hero-row">
-      <div class="hero-stats">
+    <header class="ptop" id="ea-top">
+      <h1>Alerts</h1>
+      <div class="ptop-nums">
         <div><b id="ea-n-on"><i class="sk sk-num"></i></b><span>Alerts on</span></div>
         <div><b id="ea-n-fired"><i class="sk sk-num"></i></b><span>Fired (7 days)</span></div>
         <div><b id="ea-n-new"><i class="sk sk-num"></i></b><span>Not acknowledged</span></div>
         <div><b id="ea-n-can"><i class="sk sk-num"></i></b><span>Things that can happen</span></div>
-      </div>
       </div>
     </header>
     <div class="ea-body">
@@ -1819,15 +1752,13 @@
   <section class="page home dir-top people-page dir-page cloud-page" id="page-azure" data-page="azure" data-title="Azure" hidden></section>
 
   <section class="page home" id="page-sync" data-page="sync" data-title="Sync" hidden>
-    <header class="hero" id="sync-hero">
-      <h1 class="hero-title">Sync</h1>
-      <p class="hero-lead"><b id="sync-state"></b> <span id="sync-lead">Replicate changes between your domain controllers.</span></p>
-      <div class="hero-row">
-      <div class="hero-stats">
+    <header class="ptop" id="sync-top">
+      <h1>Sync</h1>
+      <em class="ptop-state" id="sync-state" hidden></em>
+      <div class="ptop-nums">
         <div><b id="sync-n-waiting"><i class="sk sk-num"></i></b><span>Pending changes</span></div>
         <div><b id="sync-n-dcs"><i class="sk sk-num"></i></b><span>DCs reachable</span></div>
-        <div><b id="sync-n-m365"><i class="sk sk-num"></i></b><span id="sync-l-m365">Sync to Entra ID</span></div>
-      </div>
+        <div class="after"><b id="sync-n-m365"><i class="sk sk-num"></i></b><span id="sync-l-m365">Sync to Entra ID</span></div>
       </div>
     </header>
     <div class="sync-body" id="sync-body" data-skel="rows:6"></div>

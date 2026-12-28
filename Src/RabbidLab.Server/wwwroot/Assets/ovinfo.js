@@ -1,7 +1,7 @@
-// The date, the time and the local weather on Overview and on Links' banner. The weather opens the hourly forecast.
+// The date, the time and the local weather at the top right of Overview. The weather opens the hourly forecast.
 (() => {
   const R = window.RabbidLab;
-  const Sky = window.RabbidLabSky;
+  const W = window.RabbidLabWeather;
   const { $, esc } = R;
   // The weather's pictures: a cloud with what falls from it, the sun and the moon.
   const CLOUD = '<path d="M7.2 15.5a4 4 0 0 1 .5-7.96 5.2 5.2 0 0 1 9.9 1.3 3.4 3.4 0 0 1-.4 6.66Z"/>';
@@ -19,7 +19,7 @@
   };
   // A clear sky is the sun by day and the moon by night; under cloud with nothing falling, a cloud.
   const icon = (kind, day, cover) => ICONS[kind === 'clear' ? (['most', 'over'].includes(cover) ? 'cloud' : day ? 'sun' : 'moon') : kind] || ICONS.cloud;
-  const NAMES = { clear: 'Clear', rain: 'Rain', storm: 'Thunderstorm', snow: 'Snow', ice: 'Ice', wind: 'Windy', fog: 'Fog' };
+  const NAMES = { clear: 'Clear', rain: 'Rain', storm: 'Thunderstorm', snow: 'Snow', ice: 'Ice', wind: 'Windy', fog: 'Fog', cloud: 'Cloudy' };
 
   // The date, time and weather on the page shown, if it has them; a part of them by name.
   const block = () => document.querySelector('.page:not([hidden]) [data-ovw-end]');
@@ -36,8 +36,9 @@
     const now = new Date();
     say(part(b, 'time'), now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
     say(part(b, 'date'), now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }));
-    const wx = Sky.now().weather;
-    const light = document.documentElement.dataset.sky !== 'night';
+    const wx = W.now();
+    const hour = now.getHours();
+    const light = W.ahead()[0]?.day ?? (hour >= 7 && hour < 19); // the forecast knows when the sun is up
     part(b, 'wx').hidden = !wx;
     if (!wx) {
       open(b, false);
@@ -45,16 +46,16 @@
     }
     const picture = icon(wx.kind, light, wx.cover);
     if (part(b, 'icon').innerHTML !== picture) part(b, 'icon').innerHTML = picture;
-    say(part(b, 'temp'), Sky.deg(wx.tempC));
+    say(part(b, 'temp'), W.deg(wx.tempC));
     say(part(b, 'says'), wx.says || NAMES[wx.kind] || '');
-    const more = [wx.place, wx.windKph ? `Wind ${Sky.wind(wx.windKph)}` : ''].filter(Boolean).join(' · ');
+    const more = [wx.place, wx.windKph ? `Wind ${W.wind(wx.windKph)}` : ''].filter(Boolean).join(' · ');
     say(part(b, 'more'), more);
     part(b, 'more').hidden = !more;
-    part(b, 'hours').innerHTML = Sky.ahead().slice(0, 5).map((h) => `<div><small>${esc(new Date(h.at).toLocaleTimeString([], { hour: 'numeric' }))}</small>${icon(h.kind, h.day)}`
-      + `<span>${esc(NAMES[h.kind] || '')}</span><b>${esc(Sky.deg(h.tempC))}</b></div>`).join('');
+    part(b, 'hours').innerHTML = W.ahead().slice(0, 5).map((h) => `<div><small>${esc(new Date(h.at).toLocaleTimeString([], { hour: 'numeric' }))}</small>${icon(h.kind, h.day)}`
+      + `<span>${esc(NAMES[h.kind] || '')}</span><b>${esc(W.deg(h.tempC))}</b></div>`).join('');
   };
 
-  // The weather opens and closes the hours; so do a click anywhere else, Esc, and the button to the settings.
+  // The weather opens and closes the hours; so do a click anywhere else and Esc.
   document.addEventListener('click', (e) => {
     const wx = e.target.closest('[data-ovw="wx"]');
     if (wx) {
@@ -62,7 +63,7 @@
       open(b, part(b, 'pop').hidden && !wx.hidden);
       return;
     }
-    if (!e.target.closest('[data-ovw="pop"]') || e.target.closest('[data-ovw="pop"] [data-sky-open]')) shut();
+    if (!e.target.closest('[data-ovw="pop"]')) shut();
   });
   document.addEventListener('keydown', (e) => {
     const p = document.querySelector('[data-ovw="pop"]:not([hidden])');
@@ -84,8 +85,6 @@
     timer = setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
   };
   ['rabbidlab:show', 'visibilitychange'].forEach((t) => document.addEventListener(t, tick));
-  // The sky changed (a pick in its dialog, a new reading, day to night): update the text.
-  ['rabbidlab:sky', 'rabbidlab:theme'].forEach((t) => window.addEventListener(t, draw));
-  document.addEventListener('rabbidlab:scene', draw);
+  window.addEventListener('rabbidlab:weather', draw); // a new reading, or it was turned on or off
   tick();
 })();

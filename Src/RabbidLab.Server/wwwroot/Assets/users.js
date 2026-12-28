@@ -114,7 +114,6 @@
   const AD = {
     users: {
       title: 'Users', noun: ['user', 'users'], add: 'New user', key: (u) => u.username,
-      lead: 'All user accounts in the domain. Use the views to find accounts that need attention.',
       load: async () => {
         const j = await R.keep('/api/ad/users'); // kept for the Org chart
         more.users = j.more;
@@ -151,7 +150,6 @@
     },
     groups: {
       title: 'Groups', noun: ['group', 'groups'], add: 'New group', key: (g) => g.dn,
-      lead: 'Security and distribution groups and their members.',
       load: async () => { const l = await R.get('/api/ad/groups'); more.groups = l.more; return l; },
       find: (g) => [g.name, g.description, g.where],
       views: [
@@ -169,7 +167,6 @@
     },
     computers: {
       title: 'Computers', noun: ['computer', 'computers'], add: 'New computer', key: (c) => c.name,
-      lead: 'All computer accounts in the domain, including servers, workstations and inactive computers.',
       load: async () => {
         const j = await R.get('/api/ad/computers');
         more.computers = j.more;
@@ -193,7 +190,6 @@
     },
     domain: {
       title: 'Domain health', noun: ['check', 'checks'], add: null, key: (s) => s.key,
-      lead: 'Checks against Microsoft, PingCastle and Defender for Identity recommendations.',
       load: () => R.get('/api/ad/domain'),
       find: (s) => [s.name, s.area, s.now, s.about, s.source, ...(s.found || []).map((f) => f.name)],
       views: [
@@ -212,7 +208,6 @@
     // Domain health's second tab, On each computer: security settings read from each DC, server and PC (dc-settings.js). Its views are the kinds of computer; each counts its own computers.
     dcs: {
       title: 'Domain health', noun: ['setting', 'settings'], add: null, key: (s) => s.key,
-      lead: 'Security settings read from each domain controller, server and PC, against what Microsoft recommends.',
       load: (fresh, only) => R.dcSettings.load(fresh, only),
       find: (s) => [s.name, s.recommended, ...R.dcSettings.of(s, hk()).off, ...Object.values(s.values || {}).map((v) => v.value)],
       views: [
@@ -227,7 +222,6 @@
     // One row per attribute change (AdAudit.cs), grouped by operation. The DCs' state and the retention period come with the rows as rows.info. Refresh reads the Security logs first (fresh).
     audit: {
       title: 'AD audit', noun: ['change', 'changes'], add: null, key: (c) => c.id,
-      lead: 'Every attribute change with its old and new value, who made it, and the domain controller it was made on.',
       load: async (fresh) => {
         const j = await R.get(`/api/ad/audit${fresh ? '?again=true' : ''}`);
         more.audit = j.more;
@@ -265,7 +259,6 @@
     },
     recycle: {
       title: 'Recycle Bin', noun: ['deleted object', 'deleted objects'], add: null, key: (d) => d.dn,
-      lead: 'Deleted users, groups, computers and OUs. Restore an object to bring it back with its attributes.',
       load: async () => {
         recycle = await R.get('/api/ad/recycle');
         more.recycle = recycle.more;
@@ -496,7 +489,7 @@
   // Every AD list is a data grid (grid.js): columns, widths and sort stored per page in this browser. Users, Groups, Computers and the AD audit add a tick on the left and a menu button on the right.
   let emptyNow = '';
   let adFailed = ''; // why the open page couldn't be read, until it's read again
-  let orgFailed = false; // the Org chart's people couldn't be counted, for the banner
+  let orgFailed = false; // the Org chart's people couldn't be counted, for the top
   // Role (Users, Computers) and Privileged (Groups) are default columns since 1.1.205, split out of Status and Group type: add them once to a column list someone already customised, keeping the rest.
   try {
     for (const [list, key] of [['users', 'role'], ['computers', 'role'], ['groups', 'privileged'], ['dcs', 'current']]) {
@@ -637,7 +630,7 @@
   const drawAd = () => {
     const p = page();
     const s = ad?.state;
-    drawHero();
+    drawTop();
     $('dir-setup').hidden = !!s;
     $('dir-lib').hidden = !s;
     // Find, the views and the filters show in the list down the left while a page that lists things is open.
@@ -693,14 +686,14 @@
     drawBanner();
   };
 
-  // The banner above the directory pages (index.html, #dir-hero): the open page and its numbers. Org chart and Attribute browser get their name, description and the counts loaded so far.
-  const HERO_STATS = { users: ['all', 'locked', 'expired', 'inactive'], groups: ['all', 'security', 'privileged', 'empty'], computers: ['all', 'servers', 'workstations', 'stale'],
+  // The top of the directory pages (index.html, #dir-top): the open page's numbers. Org chart and Attribute browser get the counts loaded so far.
+  const TOP_STATS = { users: ['all', 'locked', 'expired', 'inactive'], groups: ['all', 'security', 'privileged', 'empty'], computers: ['all', 'servers', 'workstations', 'stale'],
     domain: ['all', 'off', 'look', 'notes'], dcs: ['all', 'off', 'ok', 'unread'], audit: ['all', 'week', 'day', 'deleted'], recycle: ['all', 'users', 'groups', 'computers'] };
   const stat = (n, label) => `<div><b>${n === null ? '<i class="sk sk-num"></i>' : esc(n.toLocaleString())}</b><span>${esc(label)}</span></div>`;
   // What New makes: the open list's kind, and a user on the pages that list none of these.
   const MAKES = [['users', 'user-plus', 'New user'], ['groups', 'users', 'New group'], ['computers', 'laptop', 'New computer']];
   const makeKind = () => (R.where()[0] === 'ad' && MAKES.some(([k]) => k === adPage) ? adPage : 'users');
-  const drawHero = (other = '') => {
+  const drawTop = (other = '') => {
     const at = R.where()[0];
     if (!other && at !== 'ad') other = at === 'org' || at === 'attrs' ? at : ''; // a list read again while another page is open
     if (!other && at !== 'ad') return;
@@ -711,9 +704,6 @@
     const [, makeIcon, makeText] = MAKES.find(([k]) => k === makeKind());
     R.newLabel($('dir-new'), makeIcon, makeText);
     if (other) {
-      const pg = $(`page-${other}`);
-      $('dir-state').textContent = `${pg.dataset.title}.`;
-      $('dir-lead').textContent = pg.dataset.lead || '';
       // The counts read so far. The Org chart counts its own people, so Users waits for that (a dash if it failed).
       const own = other === 'org' && !(ad && !ad.state);
       $('dir-stats').innerHTML = ['users', 'groups', 'computers'].filter((k) => total[k] !== undefined || (k === 'users' && own))
@@ -723,21 +713,13 @@
     const p = page();
     const list = lists[adPage];
     const n = list ? counts() : {};
-    const bad = list && adPage === 'domain' ? list.filter((s) => s.tone === 'bad').length : 0;
-    const warn = list && adPage === 'domain' ? list.filter((s) => s.tone === 'warn').length : 0;
-    // Domain health says how it stands once its checks are read: a placeholder line until then.
-    if (HEALTH.includes(adPage) && !list) $('dir-state').innerHTML = adFailed ? `${esc(p.title)}.` : '<i class="sk sk-text"></i>';
-    else if (adPage === 'dcs') $('dir-state').textContent = R.dcSettings.state(list, hk());
-    else $('dir-state').textContent = adPage !== 'domain' ? `${p.title}.` : bad || warn
-      ? `${bad ? `Failed: ${bad}` : 'No failed checks'}${warn ? `. Warnings: ${warn}` : ''}.` : 'All checks passed.';
-    $('dir-lead').textContent = p.lead;
     // On each computer counts the kind of computer whose view is open.
     if (adPage === 'dcs') {
       $('dir-stats').innerHTML = ad && !ad.state ? '' : R.dcSettings.stats(list, hk()).map(([v, label]) => stat(v ?? (adFailed ? '—' : null), label)).join('');
       return;
     }
     // Placeholder numbers while loading (ad not known yet, or the list not loaded), dashes if that failed, none when there is no account.
-    $('dir-stats').innerHTML = ad && !ad.state ? '' : HERO_STATS[adPage].map((key) => {
+    $('dir-stats').innerHTML = ad && !ad.state ? '' : TOP_STATS[adPage].map((key) => {
       const v = allViews().find((x) => x.key === key);
       const label = key === 'all' ? p.noun[1].charAt(0).toUpperCase() + p.noun[1].slice(1) : v?.label || key;
       return stat(list ? n[key] ?? 0 : adFailed ? '—' : null, label);
@@ -747,22 +729,22 @@
     const at = e.detail[0];
     if (at !== 'org' && at !== 'attrs') return;
     orgFailed = false;
-    drawHero(at);
+    drawTop(at);
     if (ad && (at !== 'org' || total.users !== undefined)) return;
     try {
       if (!ad) {
-        ad = await R.adInfo(); // the domain's name for the banner, when the page was opened first
-        if (R.where()[0] === at) drawHero(at);
+        ad = await R.adInfo(); // the domain's name, when the page was opened first
+        if (R.where()[0] === at) drawTop(at);
       }
-      // The Org chart's read of the people (directory.js) is also the Users list's, counted the same way for the banner.
+      // The Org chart's read of the people (directory.js) is also the Users list's, counted the same way for the top.
       if (at === 'org' && ad.state && total.users === undefined) total.users = (await R.keep('/api/ad/users', 60000)).users.filter((u) => !u.system).length;
     } catch {
       orgFailed = true;
     }
-    if (R.where()[0] === at) drawHero(at);
+    if (R.where()[0] === at) drawTop(at);
   });
 
-  // A line above the table: the Recycle Bin's state and what the audit can tell. Domain health puts this in the banner.
+  // A line above the table: the Recycle Bin's state and what the audit can tell.
   const drawBanner = () => {
     const b = $('dir-banner');
     let html = '';
@@ -2557,7 +2539,7 @@
     password: (who, path, lead, done) => reset(who, path, lead, done),
   };
 
-  // A new user, group or computer account, from the banner's bar.
+  // A new user, group or computer account, from the top of the page.
   const makeNew = async (k) => {
     if (k === 'users') {
       openNew('ad');
@@ -3434,7 +3416,7 @@
     if (fresh || !ad || !lists[adPage]) {
       $('dir-lib').hidden = false;
       R.skeleton($('dir-table'), 'rows', 8);
-      drawHero();
+      drawTop();
       drawTabs();
       drawViews();
       adBar.draw();

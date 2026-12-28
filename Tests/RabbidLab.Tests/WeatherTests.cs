@@ -7,7 +7,7 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Weather on the banners: the lab's ZIP, what a station reading becomes, and calling the weather service.</summary>
+/// <summary>Weather on Overview: the lab's ZIP, what a station reading becomes, and calling the weather service.</summary>
 public sealed class WeatherTests : IDisposable
 {
     private readonly string data = Path.Combine(Path.GetTempPath(), "rabbidlab-weather-" + Guid.NewGuid().ToString("N"));
@@ -48,45 +48,21 @@ public sealed class WeatherTests : IDisposable
     }
 
     [Fact]
-    public void The_place_the_banners_work_the_sun_out_for_is_the_zip_codes_and_no_finer()
-    {
-        var weather = Make(new FakeWeatherService());
-        Assert.Null(weather.Where);
-
-        // Chicago's Loop, to a hundredth of a degree (about a kilometre): enough for sunrise and sunset to the minute.
-        weather.SetZip("60601");
-        var (lat, lon) = weather.Where!.Value;
-        Assert.InRange(lat, 41.8, 41.95);
-        Assert.InRange(lon, -87.7, -87.55);
-        Assert.Equal(Math.Round(lat, 2), lat);
-        Assert.Equal(Math.Round(lon, 2), lon);
-    }
-
-    [Fact]
-    public void The_banner_goes_by_the_sun_and_not_by_fixed_hours()
-    {
-        // Dusk was 5:00 to 7:30 PM by the clock all year, so in winter the banner stayed light long after dark.
-        var scene = File.ReadAllText(Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server", "wwwroot", "Assets", "scene.js"));
-        Assert.DoesNotContain("getHours()", scene);
-        Assert.Contains("timeAt(Date.now(), Sky?.place?.() ?? guess())", scene);
-    }
-
-    [Fact]
-    public void A_reading_says_what_is_falling_how_hard_and_how_much_cloud()
+    public void A_reading_says_what_is_falling_and_how_much_cloud()
     {
         var cloudy = Read(Observation("Mostly Cloudy", """{"amount":"FEW"},{"amount":"BKN"}"""));
         Assert.Equal(("clear", "most", 6.0), (cloudy.Kind, cloudy.Cover, cloudy.TempC));
         Assert.Equal(new DateTime(2026, 11, 26, 1, 30, 0, DateTimeKind.Utc), cloudy.At);
 
-        Assert.Equal(("rain", "light", "over"), Kind(Read(Observation("Light Rain", """{"amount":"OVC"}"""))));
-        Assert.Equal(("rain", "mid", "over"), Kind(Read(Observation("Rain", """{"amount":"OVC"}"""))));
-        Assert.Equal(("rain", "heavy", "over"), Kind(Read(Observation("Heavy Rain and Fog", """{"amount":"VV"}"""))));
-        Assert.Equal(("storm", "heavy", "most"), Kind(Read(Observation("Thunderstorm Heavy Rain", """{"amount":"BKN"}"""))));
-        Assert.Equal(("snow", "light", "over"), Kind(Read(Observation("Light Snow", """{"amount":"OVC"}"""))));
-        Assert.Equal(("ice", "mid", "over"), Kind(Read(Observation("Freezing Rain", """{"amount":"OVC"}"""))));
-        Assert.Equal(("fog", "mid", "none"), Kind(Read(Observation("Fog/Mist", """{"amount":"CLR"}"""))));
+        Assert.Equal(("rain", "over"), Kind(Read(Observation("Light Rain", """{"amount":"OVC"}"""))));
+        Assert.Equal(("rain", "over"), Kind(Read(Observation("Rain", """{"amount":"OVC"}"""))));
+        Assert.Equal(("rain", "over"), Kind(Read(Observation("Heavy Rain and Fog", """{"amount":"VV"}"""))));
+        Assert.Equal(("storm", "most"), Kind(Read(Observation("Thunderstorm Heavy Rain", """{"amount":"BKN"}"""))));
+        Assert.Equal(("snow", "over"), Kind(Read(Observation("Light Snow", """{"amount":"OVC"}"""))));
+        Assert.Equal(("ice", "over"), Kind(Read(Observation("Freezing Rain", """{"amount":"OVC"}"""))));
+        Assert.Equal(("fog", "none"), Kind(Read(Observation("Fog/Mist", """{"amount":"CLR"}"""))));
         // Its list of what is falling counts when its words don't say.
-        Assert.Equal(("rain", "heavy", "half"), Kind(Read(Observation("Unknown", """{"amount":"SCT"}""", """{"weather":"rain","intensity":"heavy"}"""))));
+        Assert.Equal(("rain", "half"), Kind(Read(Observation("Unknown", """{"amount":"SCT"}""", """{"weather":"rain","intensity":"heavy"}"""))));
         // Wind by speed or gust, in km/h, when nothing is falling.
         Assert.Equal("wind", Read(Observation("Clear", """{"amount":"CLR"}""", wind: "44")).Kind);
         Assert.Equal("wind", Read(Observation("Fair", gust: "60")).Kind);
@@ -97,7 +73,7 @@ public sealed class WeatherTests : IDisposable
         Assert.Equal("none", Read(Observation("Fair")).Cover);
     }
 
-    private static (string, string, string) Kind(WeatherReading r) => (r.Kind, r.Amount, r.Cover);
+    private static (string, string) Kind(WeatherReading r) => (r.Kind, r.Cover);
 
     [Fact]
     public void What_the_service_says_is_cut_to_plain_words()

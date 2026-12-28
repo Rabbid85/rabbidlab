@@ -1042,7 +1042,7 @@
       if (row) openRow(row.dataset.row);
     });
   }
-  // New in the banner's bar: adds what the open list holds (Add computers elsewhere); its arrow lists everything this page can add. Add computers is console.js's, New software installs.js's,
+  // New at the top of the page: adds what the open list holds (Add computers elsewhere); its arrow lists everything this page can add. Add computers is console.js's, New software installs.js's,
   // New software group swgroups.js's, New program watch.js's.
   const ADDS = [
     ['computers', 'monitor', 'Add computers', () => has('seats.add'), () => D.hooks.addComputers?.()],

@@ -1,5 +1,5 @@
 /* Sync (sync.js): one card with the sync buttons and a grid of the DCs (and Microsoft 365), then a grid of every change. One column. A DC's row has the flask, which fills and then becomes a tick or a cross, and a progress line along its bottom. */
-.sync-body { display: grid; gap: 14px; padding: 24px var(--side, 44px) 48px; }
+.sync-body { display: grid; gap: 14px; padding: 16px var(--side, 44px) 48px; }
 .sync-body > .gcard { margin-top: 0; }
 #page-sync .grow { flex: 1; }
 .sy-card { display: grid; gap: 12px; padding-top: 16px; }

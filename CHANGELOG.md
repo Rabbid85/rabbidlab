@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.607 (2026-12-28)
+
+- The banners are gone from every page. A page now starts with its name, how it is doing and its numbers on one line, with its buttons at the right.
+- The date, the time and the weather are on Overview only. Turn the weather off or set the ZIP code under Settings, Appearance.
+- Settings, Banner is gone with them. If you had turned the weather off there, it stays off.
+- There is no new client in this version.
+
 ## 1.1.606 (2026-12-28)
 
 - The small colored dots are gone from the whole app. A status is now shown by the color of the word or the value itself, such as Pending or Critical, and a role by the color of its name.

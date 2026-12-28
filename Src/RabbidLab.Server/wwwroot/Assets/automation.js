@@ -36,7 +36,6 @@
     const builtIn = all.filter((s) => s.builtIn).length;
     $('rail-scripts').textContent = all.length || '';
     if (!on('scripts')) return;
-    $('sp-state').textContent = !all.length ? 'No scripts yet.' : `${count(all.length, 'script is', 'scripts are')} in the library.`;
     $('sp-n-all').textContent = all.length;
     $('sp-n-mine').textContent = all.length - builtIn;
     $('sp-n-built').textContent = builtIn;
@@ -108,7 +107,6 @@
     $('rail-workflows').textContent = all.length || '';
     if (!on('workflows')) return;
     const enabled = all.filter((w) => stateOf(w) === 'Enabled').length;
-    $('wf-state').textContent = all.length ? `${count(enabled, 'workflow is', 'workflows are')} enabled.` : 'No workflows yet.';
     $('wf-n-computers').textContent = all.filter((w) => w.category === 'Computers').length;
     $('wf-n-people').textContent = all.filter((w) => w.category === 'People').length;
     $('wf-n-on').textContent = enabled;

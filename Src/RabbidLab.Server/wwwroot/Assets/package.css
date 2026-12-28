@@ -1,4 +1,4 @@
-/* A software package's page (package.js), on the job page's frame (jobs.css: jb-edit, jb-ehead, jb-part). While it is open it takes the place of the Devices banner and lists. */
+/* A software package's page (package.js), on the job page's frame (jobs.css: jb-edit, jb-ehead, jb-part). While it is open it takes the place of the Devices page. */
 .seats-page.pk-open > :not(.pk-edit) { display: none; }
 .pk-edit { box-sizing: border-box; width: 100%; }
 .pk-edit .mono { font: 12.5px Consolas, "Cascadia Mono", monospace; }

@@ -166,12 +166,6 @@
       row: (t) => ` data-ea-row="${esc(t.id)}"`, empty: () => 'No alert types.', loading: () => !data, redraw: () => draw(),
     }),
   };
-  const LEAD = {
-    catalog: 'Everything Rabbid Lab can alert on. Turn one on and it alerts with the usual settings; select it to change them.',
-    rules: 'The AD security alerts are here to start with. Change any of them, add conditions of your own, or select New alert. Sensors, links and certificates alert through Settings, Alert rules.',
-    fired: 'Each alert that went off stays New until someone acknowledges it.',
-    types: 'An alert is sent to the notification channels selected for it, and to every channel set here to get its severity. Select a channel to change it.',
-  };
   // Whether the domain controllers' Security logs are being read: what the sign-in and directory alerts need.
   const drawStatus = () => {
     const dcs = data?.dcs || [];
@@ -215,7 +209,6 @@
     drawPanel();
     if (R.where()[0] !== 'alerts') return;
     const rules = data?.rules || [];
-    $('ea-state').textContent = !data ? '' : fresh() ? `${count(fresh(), 'alert needs', 'alerts need')} a look.` : `${count(rules.filter((r) => r.on).length, 'alert is', 'alerts are')} on.`;
     if (data) {
       $('ea-n-on').textContent = rules.filter((r) => r.on).length;
       $('ea-n-fired').textContent = data.fired.filter((f) => Date.now() - new Date(f.at) < 7 * 86400000).length;
@@ -223,7 +216,6 @@
       $('ea-n-can').textContent = data.events.filter((e) => !e.notYet).length;
     }
     $('ea-tabs').innerHTML = TABS.map(([k, l, i]) => `<a role="tab" data-ea-tab="${k}"${tab === k ? ' aria-current="true"' : ''}>${svg(i)}${esc(l)} <small${k === 'fired' && fresh() ? ' class="tone amber"' : ''}>${data ? (k === 'fired' && fresh() ? fresh() : k === 'types' ? data.channels.length : allOf(k).length) : ''}</small></a>`).join('');
-    $('ea-lead').textContent = LEAD[tab];
     drawStatus();
     $('ea-new').hidden = !may() || tab === 'types';
     $('ea-acts').hidden = tab === 'catalog' || tab === 'types';

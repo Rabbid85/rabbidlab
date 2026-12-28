@@ -1,4 +1,4 @@
-// Sensors (#sensors): things Rabbid Lab checks on a timer. The hero shows overall status; below, the sensors in their groups as cards or as a table with resizable, reorderable columns. console.js shares helpers as window.RabbidLab.
+// Sensors (#sensors): things Rabbid Lab checks on a timer. The top says how they are doing; below, the sensors in their groups as cards or as a table with resizable, reorderable columns. console.js shares helpers as window.RabbidLab.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, say, has: can, stored, listed: and, mins } = R;
@@ -96,24 +96,22 @@
     return `<div class="sn-chart s-${hue}">${box(`<path d="${d}"/>`)}</div>`;
   };
 
-  // --- The hero: overall status ---
+  // --- The top: how they are doing ---
 
-  const drawHero = () => {
+  const drawTop = () => {
     const live = sensors.filter((s) => s.status !== 'paused');
     const down = live.filter((s) => s.status === 'down');
     const warn = live.filter((s) => s.status === 'warn');
     const fresh = live.length > 0 && live.every((s) => s.status === 'new');
-    // The title says Sensors, as Links says Links; how they're doing is the line under it.
-    const first = down[0] || warn[0];
-    $('sn-lead').textContent = !sensors.length ? 'No sensors yet.' : down.length ? `${first.name} went down ${first.since ? `${long(first.since)} ago` : 'just now'}.`
-      : warn.length ? `${first.name}: ${first.note || 'needs attention'}.` : fresh ? 'First checks in progress.' : live.length ? 'All sensors are up.' : 'All sensors are paused.';
-    // What waits on the ones that are down says nothing until they're back.
     const waiting = live.filter((s) => s.status === 'wait').length;
-    const behind = !down.length || !waiting ? '' : ` ${waiting} dependent sensor${waiting === 1 ? '' : 's'} ${waiting === 1 ? 'is' : 'are'} unreachable and not alerting.`;
-    // One down: its check and what it got, after it. More than one: the others.
-    $('sn-lead-more').textContent = !sensors.length ? 'Add a sensor to monitor a server, service or certificate.'
-      : (down.length > 1 ? `Also down: ${down.slice(1, 4).map((s) => s.name).join(', ')}${down.length > 4 ? ` and ${down.length - 4} more` : ''}.`
-        : down.length ? `${check(first)} to ${where(first)}: ${(first.note || 'no response').toLowerCase()}.` : '') + behind;
+    // In a word or two; its hint names the first that is wrong, what its check got, and what waits on it.
+    const first = down[0] || warn[0];
+    const others = (list) => (list.length > 1 ? ` Also: ${list.slice(1, 4).map((s) => s.name).join(', ')}${list.length > 4 ? ` and ${list.length - 4} more` : ''}.` : '');
+    const [text, tone, tip] = down.length ? [`${down.length} down`, 'bad', `${first.name} went down ${first.since ? `${long(first.since)} ago` : 'just now'}. ${check(first)} to ${where(first)}: ${(first.note || 'no response').toLowerCase()}.${others(down)}`
+        + (waiting ? ` ${waiting} dependent sensor${waiting === 1 ? '' : 's'} ${waiting === 1 ? 'is' : 'are'} unreachable and not alerting.` : '')]
+      : warn.length ? [`${warn.length} warning${warn.length === 1 ? '' : 's'}`, 'warn', `${first.name}: ${first.note || 'needs attention'}.${others(warn)}`]
+        : fresh ? ['Checking'] : live.length ? ['All up', 'ok'] : [sensors.length ? 'All paused' : ''];
+    R.topState($('sn-state'), text, tone, tip);
     $('sn-answering').textContent = sensors.length ? `${live.filter((s) => s.status === 'up' || s.status === 'warn').length} of ${live.length}` : '0';
     const week = sensors.map((s) => s.up7).filter((p) => p != null);
     $('sn-week').textContent = week.length ? percent(Math.round(week.reduce((a, b) => a + b, 0) / week.length * 100) / 100) : '…';
@@ -359,7 +357,7 @@
   });
 
   const draw = () => {
-    drawHero();
+    drawTop();
     drawNav();
     $('sn-tools').classList.toggle('bare', !sensors.length && !groups.length); // only the gear: the empty card has Add
     $('sn-fbar').hidden = !sensors.length;
@@ -407,11 +405,11 @@
     // Not under a drag, a column being sized or a name being typed: it catches up on the next read.
     if (!tools.busy() && !snGrid.busy()) draw();
   };
-  // Off the page only the rail's dot needs them: no box saying why when it fails, and only the banner drawn.
+  // Off the page only the rail's dot needs them: no box saying why when it fails, and only the top drawn.
   const quietly = async () => {
     try {
       take(await R.get('/api/sensors'));
-      drawHero();
+      drawTop();
     } catch {
       // The dot stays as it was.
     }

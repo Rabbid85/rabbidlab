@@ -175,7 +175,7 @@
   const place = (p) => `<div class="who"><span class="pic">${svg(p.domain ? 'globe' : 'folder')}</span><b class="ell">${esc(p.name)}</b></div>`;
   const LISTS = {
     gpos: {
-      name: 'Group Policy Objects', icon: 'policy', lead: 'All GPOs in the domain, their links and their settings.', noun: 'GPOs', make: () => has('gpo.change') && 'New GPO',
+      name: 'Group Policy Objects', icon: 'policy', noun: 'GPOs', make: () => has('gpo.change') && 'New GPO',
       rows: () => (gp?.gpos || []).filter((VIEWS.find((v) => v[0] === view) || VIEWS[0])[2]), sort: { key: 'name', dir: 1 }, key: (g) => g.id,
       cols: [
         { key: 'name', label: 'GPO', w: 240, fixed: true, get: (g) => g.name, cell: (g) => `<div class="who"><span class="pic">${svg('policy')}</span><b class="ell">${esc(g.name)}</b></div>` },
@@ -191,7 +191,7 @@
       ],
     },
     linked: {
-      name: 'Where linked', icon: 'tree', lead: 'The domain and each OU, with their linked GPOs in link order.', noun: 'places', make: () => has('gpo.link') && 'Link a GPO',
+      name: 'Where linked', icon: 'tree', noun: 'places', make: () => has('gpo.link') && 'Link a GPO',
       rows: () => gp?.places || [], sort: null, key: (p) => p.dn,
       cols: [
         { key: 'name', label: 'Domain or OU', w: 220, fixed: true, get: (p) => p.name, cell: place },
@@ -202,7 +202,7 @@
       ],
     },
     wmi: {
-      name: 'WMI filters', icon: 'filter', lead: 'WMI queries that limit where a GPO applies. A GPO applies only where its filter returns results.', noun: 'filters', make: () => has('gpo.change') && 'New WMI filter',
+      name: 'WMI filters', icon: 'filter', noun: 'filters', make: () => has('gpo.change') && 'New WMI filter',
       rows: () => gp?.filters || [], sort: { key: 'name', dir: 1 }, key: (w) => w.id,
       cols: [
         { key: 'name', label: 'Filter', w: 200, fixed: true, get: (w) => w.name, cell: (w) => `<div class="who"><span class="pic">${svg('filter')}</span><b class="ell">${esc(w.name)}</b></div>` },
@@ -214,7 +214,7 @@
       ],
     },
     backups: {
-      name: 'Backups', icon: 'history', lead: 'GPO backups stored on this server, for restoring a GPO to an earlier state. Deleting a GPO backs it up first.', noun: 'backups', make: () => has('gpo.change') && 'Back up all GPOs',
+      name: 'Backups', icon: 'history', noun: 'backups', make: () => has('gpo.change') && 'Back up all GPOs',
       rows: () => gp?.backups || [], sort: { key: 'at', dir: -1 }, key: (b) => b.id,
       cols: [
         { key: 'name', label: 'GPO', w: 230, fixed: true, get: (b) => b.name, cell: (b) => `<div class="who"><span class="pic">${svg('policy')}</span><b class="ell">${esc(b.name)}</b></div>` },
@@ -241,14 +241,12 @@
   // The filter bar above the list (filter.js): search, a chip per filterable column, saved filters.
   const gpoBar = R.filter.bar({ el: $('gpo-fbar'), store: 'rabbidlab.gpo', key: () => list, grid: () => g0, noun: () => L().noun, rows: () => L().rows(), redraw: () => draw() });
   const shown = () => L().rows().filter(gpoBar.test());
-  let drawnCmds = null; // what the banner's commands are, so a redraw keeps its buttons
+  let drawnCmds = null; // what the commands at the top are, so a redraw keeps its buttons
   const draw = () => {
     const setup = ad && !ad.state;
     $('gpo-setup').hidden = !setup;
     if (setup) R.adSetupCard?.($('gpo-setup'), ad);
     const l = L();
-    $('gpo-state').textContent = `${l.name}.`;
-    $('gpo-lead').textContent = l.lead;
     const all = gp?.gpos || [];
     // Placeholders while Group Policy is read, and a dash when it couldn't be.
     const n = (f) => (gp ? all.filter(f).length : problem || setup ? '—' : null);
@@ -265,7 +263,7 @@
     $('gpo-n-backups').textContent = gp ? gp.backups.length : '';
     const rows = shown();
     $('gpo-tabs').innerHTML = `<a aria-current="true">${svg(l.icon)}${esc(l.name)} <small>${gp ? rows.length : ''}</small></a>`;
-    // The banner's commands: New makes what the open list holds; its arrow lists what every list makes. Both wait until Group Policy is loaded.
+    // The commands at the top: New makes what the open list holds; its arrow lists what every list makes. Both wait until Group Policy is loaded.
     const makes = Object.entries(LISTS).filter(([, x]) => x.make());
     const here = makes.find(([k]) => k === list) || makes[0];
     const off = gp ? '' : ' disabled';

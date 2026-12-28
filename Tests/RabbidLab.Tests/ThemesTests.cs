@@ -121,16 +121,15 @@ public sealed class ThemesTests : IDisposable
     }
 
     [Fact]
-    public void A_banners_picture_and_the_words_on_it_look_the_same_in_every_theme()
+    public void The_red_alarm_bar_looks_the_same_in_every_theme()
     {
-        var css = Themes.Build([".ovw-time, .stat { color: #F2F3FA; }\n.ovs-star { fill: #fff; }\n"]);
+        var css = Themes.Build([".alarm, .stat { color: #F2F3FA; }\n"]);
 
         foreach (var theme in Themes.Names)
         {
-            Assert.Contains($"[data-theme=\"{theme}\"] .ovw-time {{ color: #F2F3FA; }}", css);
+            Assert.Contains($"[data-theme=\"{theme}\"] .alarm {{ color: #F2F3FA; }}", css);
         }
         Assert.DoesNotContain("[data-theme=\"light\"] .stat { color: #F2F3FA; }", css);
-        Assert.DoesNotContain("ovs-star", css);
     }
 
     [Fact]

@@ -577,9 +577,9 @@ a.small-link { margin-top: 8px; padding: 6px 12px; font-size: 12.5px; }
 @media (max-width: 760px) {
 }
 
-/* Overview and the pages with a banner (overview.css) run edge to edge. */
+/* Pages that run edge to edge under their top (pagetop.css). */
 .page.home { max-width: none; padding: 0; gap: 0; }
-/* The gear menu on the Links and Sensors banners. A popover, so the banner doesn't clip it; anchored under its gear where supported. */
+/* The gear menu on Links and Sensors. A popover, anchored under its gear where supported. */
 .gear-menu { width: 210px; margin: auto; padding: 0; overflow: hidden; border: 1px solid var(--win-edge); border-radius: 12px; background: var(--win); color: var(--text); box-shadow: 0 20px 50px rgba(0, 0, 0, .55); }
 .gear-menu .am-links:first-child { border-top: 0; }
 .gear-menu .am-link:disabled, .gear-menu .am-link[aria-disabled="true"] { opacity: .45; cursor: default; }
@@ -596,7 +596,7 @@ a.button, label.button { display: inline-flex; cursor: pointer; align-items: cen
 a.button:hover, label.button:hover { background: #222536; text-decoration: none; }
 .more { color: var(--accent-soft); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 5px; background: color-mix(in srgb, var(--accent-soft) 12%, transparent); color: var(--accent-soft); font-size: 11px; font-weight: 650; }
-/* Page commands at the end of the banner strip: the main one is text with an accent icon, the rest are grey icons with a hint, in groups (.cmd-grp) separated by a thin line. Hidden if the person can do nothing here. */
+/* Page commands at the end of the top or of the tab line: the main one is text with an accent icon, the rest are grey icons with a hint, in groups (.cmd-grp) separated by a thin line. Hidden if the person can do nothing here. */
 .cmdbar { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
 .cmdbar[hidden], .cmdbar:not(:has(> :not(.cant, [hidden], .cmd-set:empty, .cmd-grp), > .cmd-grp > :not(.cant, [hidden], .gear-menu, input))) { display: none; }
 .cmdbar .cmd-set { display: contents; } /* commands a page draws itself (Group Policy) */
@@ -633,11 +633,6 @@ a.button:hover, label.button:hover { background: #222536; text-decoration: none;
 .cmd-grp .cmd:hover:not(:disabled), .cmd-grp .cmd[aria-pressed="true"] { color: #fff; }
 .cmd-grp .cmd[aria-pressed="true"] { background: rgb(255 255 255 / .1); }
 .cmd-grp .cmd:has(> small:not(:empty)) { width: auto; gap: 5px; padding: 0 8px; } /* Hidden, with how many */
-.hero-row .cmdbar .vswitch { gap: 2px; padding: 0; background: none; }
-.hero-row .cmdbar .vswitch button { width: 30px; height: 30px; border-radius: 7px; color: #9EA3B8; }
-.hero-row .cmdbar .vswitch button:hover { background: rgb(255 255 255 / .07); color: #fff; }
-.hero-row .cmdbar .vswitch button[aria-pressed="true"] { background: rgb(255 255 255 / .1); color: #fff; }
-.hero-row .cmdbar .vswitch svg { width: 15px; height: 15px; }
 /* The page's settings menu, at the very end (Links, Sensors). */
 .cmdbar .cmd-gear { display: grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 7px; background: none; color: #9EA3B8; }
 .cmdbar .cmd-gear:hover, .cmdbar .cmd-gear:has(+ .gear-menu:popover-open) { background: rgb(255 255 255 / .07); color: #fff; }
@@ -780,7 +775,7 @@ button.small[aria-haspopup="menu"][aria-expanded="true"] { border-color: var(--a
 ::-webkit-scrollbar-thumb:hover { background: #3A3F58; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-button { display: none; }
-/* .main's scroll bar is drawn over its right edge (scroll.js), so the page doesn't shift when it appears and banners run to the edge. The native one is hidden. */
+/* .main's scroll bar is drawn over its right edge (scroll.js), so the page doesn't shift when it appears. The native one is hidden. */
 .main { scrollbar-width: none; }
 .main::-webkit-scrollbar { display: none; }
 .sbar { position: fixed; z-index: 30; box-sizing: border-box; width: 12px; padding: 3px 3px; }
@@ -814,9 +809,9 @@ section.page.dir-area, section.page.set-area { max-width: 1264px; padding: 52px 
 .dir-area > .page-head, .set-area > .page-head { grid-column: 1 / -1; grid-row: 1; }
 .dir-area > .dnav, .set-area > .dnav { grid-column: 1; grid-row: 2; }
 .dir-area > .dmain, .set-area > .dmain { grid-row: 2; }
-/* Directory pages (Active Directory, Domain health, Org chart, Attribute browser): the same banner as Links and Sensors, then pages down the left and the open one beside them. */
+/* Directory pages (Active Directory, Domain health, Org chart, Attribute browser): the same top as Links and Sensors, then pages down the left and the open one beside them. */
 section.page.home.dir-top { max-width: none; padding: 0; gap: 0; }
-.dir-top > .dir-area { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 22px 16px; align-content: start; padding: 28px var(--side) 40px; }
+.dir-top > .dir-area { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 22px 16px; align-content: start; padding: 18px var(--side) 40px; }
 .dir-top > .dir-area > .dnav, .dir-top > .dir-area > .dmain { grid-row: 1; }
 .dhead h1 { font: 800 30px/1.15 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; color: #fff; }
 .dhead p { max-width: 680px; margin-top: 10px; color: #B4B8C8; font-size: 14px; line-height: 1.55; }
@@ -883,7 +878,7 @@ section.page.home.dir-top { max-width: none; padding: 0; gap: 0; }
 /* Under the cover the list down the left is placeholders too, so nothing real shows through. */
 .dnav-sk { display: none; }
 .page:has(.dgate:not([hidden])) .dnav > :not(.dnav-sk) { display: none !important; }
-.page:has(.dgate:not([hidden])) :is(.dbar, .hero-stats) { visibility: hidden; }
+.page:has(.dgate:not([hidden])) :is(.dbar, .ptop-nums) { visibility: hidden; }
 .page:has(.dgate:not([hidden])) .dnav-sk { display: grid; gap: 12px; padding: 4px 12px; }
 .dnav-sk > span { display: flex; align-items: center; gap: 10px; }
 .dnav-sk .sq { flex: none; width: 16px; height: 16px; border-radius: 5px; }
@@ -898,7 +893,7 @@ section.page.home.dir-top { max-width: none; padding: 0; gap: 0; }
   .dir-top > .dir-area > .dmain { grid-row: 2; }
   .dnav { position: static; max-height: none; }
 }
-/* Appearance > Layout: Centered puts every page in a centre column with its banner the same width; Full width (body.layout-wide) fills the window. Either way tabs and lists align with the banner. */
+/* Appearance > Layout: Centered puts every page in a centre column; Full width (body.layout-wide) fills the window. Either way tabs and lists align with the top. */
 body.layout-wide .page { max-width: none; margin-left: 0; margin-right: 0; }
 .home { --side: max(24px, calc((100% - 1216px) / 2)); }
 .layout-wide .home { --side: 24px; }

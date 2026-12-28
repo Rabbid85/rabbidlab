@@ -91,7 +91,6 @@
   const draw = () => {
     if (data) {
       const running = data.setups.filter((s) => s.going).length;
-      $('im-state').textContent = running ? `${count(running, 'setup is', 'setups are')} running.` : data.setups.length ? `${count(data.setups.length, 'setup')}.` : 'No setups yet.';
       $('im-n-setups').textContent = data.setups.length;
       $('im-n-blocks').textContent = data.blocks.length;
       $('im-n-running').textContent = running;

@@ -71,7 +71,7 @@
     empty: () => (!groups ? 'Could not load the list.' : groups.length ? 'No matching software groups.' : 'No software groups yet. Click New software group to make one.'),
     acts: { can, count: () => pickedRows().length, open: (button) => openActs(button) },
   };
-  D.hooks.addSwGroup = () => { location.hash = '#seats/swgroups/new'; }; // New software group, from New in the banner's bar (devices.js)
+  D.hooks.addSwGroup = () => { location.hash = '#seats/swgroups/new'; }; // New software group, from New at the top of the page (devices.js)
 
   const drawTicks = () => {
     R.grid.ticks($('dv-swgroups'), 'sgTick', picked);
@@ -292,7 +292,7 @@
     none: (q) => `No packages match "${q}".`,
   });
 
-  // #seats/swgroups/new or #seats/swgroups/<id> opens the page; anything else puts the banner and lists back.
+  // #seats/swgroups/new or #seats/swgroups/<id> opens the page; anything else puts the page back.
   const open = async (id) => {
     if (!can()) { location.hash = '#seats'; return; }
     const want = id === 'new' ? null : decodeURIComponent(id);

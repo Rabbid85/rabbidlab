@@ -190,7 +190,7 @@ builder.Services.AddDcSettings();
 builder.Services.AddNetworkScan();
 builder.Services.AddSingleton<UserKeys>();
 builder.Services.AddSingleton<Pictures>();
-// The weather on the banners, from the US National Weather Service (Weather.cs).
+// The weather on Overview, from the US National Weather Service (Weather.cs).
 builder.Services.AddSingleton(new WeatherHttp());
 builder.Services.AddSingleton<Weather>();
 builder.Services.AddHostedService<WeatherWorker>();

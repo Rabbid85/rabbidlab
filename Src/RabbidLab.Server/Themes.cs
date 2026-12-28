@@ -40,12 +40,8 @@ public static partial class Themes
     [GeneratedRegex(@"^(--|color$|background(-color|-image)?$|border(-(top|right|bottom|left|block|inline)(-(start|end))?)?(-color)?$|outline(-color)?$|box-shadow$|text-shadow$|fill$|stroke$|caret-color$|accent-color$|text-decoration(-color)?$|column-rule(-color)?$|color-scheme$)")]
     private static partial Regex Painted();
 
-    /// <summary>The banners' pictures: no theme changes them. The strip under a picture follows the theme.</summary>
-    [GeneratedRegex(@"\.(ovs|ovm|wx-|ovb-art|hero-art)\b")]
-    private static partial Regex Picture();
-
-    /// <summary>What looks the same in every theme: the words on a banner's picture, and the red alarm bar.</summary>
-    [GeneratedRegex(@"\.(hero-(title|lead)|ovw-(line|lab|date|time|wx|quote)|ln-(line|hico|state)|alarm)\b")]
+    /// <summary>What looks the same in every theme: the red alarm bar.</summary>
+    [GeneratedRegex(@"\.alarm\b")]
     private static partial Regex Same();
 
     private static readonly object Gate = new();
@@ -157,7 +153,7 @@ public static partial class Themes
     private static void Rule(StringBuilder o, string theme, string selectors, string body)
     {
         // A rule that looks the same in every theme is written again as it is, so a theme's rule for every button or link doesn't outrank it.
-        foreach (var kind in Split(selectors).Select(s => s.Trim()).Where(s => !Picture().IsMatch(s)).GroupBy(s => Same().IsMatch(s)))
+        foreach (var kind in Split(selectors).Select(s => s.Trim()).GroupBy(s => Same().IsMatch(s)))
         {
             Rule(o, theme, [.. kind], body, turned: !kind.Key);
         }

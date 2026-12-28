@@ -12,7 +12,7 @@
   const qa = (attr, icon, label) => `<button type="button" class="dw-qa" ${attr}>${svg(icon)}<span>${esc(label)}</span></button>`;
   const none = (text) => `<p class="muted dw-empty">${esc(text)}</p>`;
 
-  // Marks: a badge in a tone, a chip, quiet text, a number over its label on a banner, a tile's letter and colour.
+  // Marks: a badge in a tone, a chip, quiet text, a number and its label at the top of a page, a tile's letter and colour.
   const badge = (text, tone) => `<span class="ubadge ${tone}">${esc(text)}</span>`;
   const chip = (text, cls = '', icon = '') => `<span class="uchip ${cls}">${icon ? svg(icon) : ''}${esc(text)}</span>`;
   const muted = (text) => `<span class="muted">${esc(text)}</span>`;

@@ -68,7 +68,7 @@
     tabs: (make) => make('#seats/installs', D.at() === 'installs', 'box', 'Packages', apps ? apps.length : ''),
     empty: () => (apps ? 'No matching packages.' : 'Could not load the list.'),
     acts: { can, count: () => pickedRows().length, open: (button) => openActs(button) } };
-  D.hooks.addApp = () => { location.hash = '#seats/installs/new'; }; // New software, from New in the banner's bar (devices.js)
+  D.hooks.addApp = () => { location.hash = '#seats/installs/new'; }; // New software, from New at the top of the page (devices.js)
 
   // Ticks, like every list: what's ticked goes to Actions.
   const drawTicks = () => {
