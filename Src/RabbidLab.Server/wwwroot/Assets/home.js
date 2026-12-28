@@ -17,20 +17,20 @@
   const [updates, restart, disk] = ['updates', 'restart', 'disk'].map(view);
   const off = (c) => D.stateOf(c) === 'offline';
   // tone, icon, name (one: for a single computer), what it means, whether a computer has it, and none: how the line under them says no computer has it.
-  // fix: the button, the permission it takes, what it does, and the job that shows on the button while it runs. on: the button says On before the computers.
+  // fix: the button, the permission it takes, what it does, and the job that shows on the button while it runs.
   const ISSUES = {
     down: { tone: 'bad', icon: 'server', name: 'Servers offline', one: 'Server offline', about: 'Not connected to Rabbid Lab', none: 'servers offline', has: (c) => c.winServer && off(c),
       fix: { label: 'Wake', perm: 'seats.actions', run: (on) => D.wake(on).then(sent) } },
     disk: { tone: 'bad', icon: 'disk', name: 'Disks almost full', one: 'Disk almost full', about: 'Less than 15% free on C:', none: 'full disks', has: disk,
-      fix: { label: 'Clear temp files…', on: true, perm: 'seats.scripts.run', run: (on) => D.run('script', on, 'clear-temp'), kind: 'script', pick: 'clear-temp' } },
+      fix: { label: 'Clear temp files…', perm: 'seats.scripts.run', run: (on) => D.run('script', on, 'clear-temp'), kind: 'script', pick: 'clear-temp' } },
     antivirus: { tone: 'bad', icon: 'shield', name: 'Antivirus off', about: 'Windows says it is not protected', none: 'computers with antivirus off', has: (c) => c.inventory?.antivirus === false },
     failed: { tone: 'bad', icon: 'alert', name: 'Jobs failed', one: 'Job failed', about: 'Not run again or marked as resolved', none: 'failed jobs', has: (c) => jobs.failed.includes(c.id) },
     updates: { tone: 'warn', icon: 'download', name: 'Updates missing', about: 'Windows updates that are not installed yet', none: 'missing updates', has: updates,
-      fix: { label: 'Install updates…', on: true, perm: 'seats.actions', run: (on) => D.run('updates', on), kind: 'updates' } },
+      fix: { label: 'Install updates…', perm: 'seats.actions', run: (on) => D.run('updates', on), kind: 'updates' } },
     restart: { tone: 'warn', icon: 'restart', name: 'Restart needed', about: 'An installation finishes after a restart', none: 'computers that need a restart', has: restart,
       fix: { label: 'Restart…', perm: 'seats.actions', run: (on) => D.run('restart', on), kind: 'restart' } },
     bitlocker: { tone: 'warn', icon: 'lock', name: 'BitLocker off', about: 'The Windows drive is not encrypted', none: 'computers with BitLocker off', has: (c) => !c.winServer && c.inventory?.bitLocker === false,
-      fix: { label: 'Turn on BitLocker…', on: true, perm: 'seats.actions', also: 'jobs.manage', run: (on) => D.run('bitlocker', on), kind: 'bitlocker' } },
+      fix: { label: 'Turn on BitLocker…', perm: 'seats.actions', also: 'jobs.manage', run: (on) => D.run('bitlocker', on), kind: 'bitlocker' } },
     waiting: { tone: 'warn', icon: 'user-check', name: 'Waiting for approval', about: 'The client is installed but not approved yet', none: 'computers waiting for approval', has: (c) => D.stateOf(c) === 'waiting',
       fix: { label: 'Approve…', perm: 'seats.approve', run: (on) => approve(on) } },
   };
@@ -65,7 +65,6 @@
   const part = (k) => box.querySelector(`[data-hm="${k}"]`);
   const link = ([label, hash, perm]) => (has(perm) ? `<span class="grow"></span><a class="golink" href="${hash}">Open ${label}${svg('right')}</a>` : '');
   const sec = (title, inside, end = '') => `<section class="hm-sec"><header><h2>${title}</h2>${end}</header>${inside}</section>`;
-  const listHead = (k) => `<span class="grow"></span><span class="hm-does" data-hm="${k}"></span>`;
   const START = { left: ['run', 'news'], mid: ['pcs', 'servers'], right: ['needs', 'next'] };
   // Someone whose roles show none of those starts with the links.
   const startOf = () => (Object.values(START).flat().some((id) => PARTS[id].can()) ? START : { left: [], mid: ['links'], right: [] });
@@ -79,10 +78,10 @@
   const HTML = {
     pcs: () => '<div data-hm="pcs">'
       + `<section class="hm-sec hm-health" data-hm="list"><header><h2>Computers</h2><div class="hm-key" data-hm="key">${STATES.map(([t, w]) => `<button type="button" class="${t}" data-hm-pick="${t}"><i></i><b></b>${w}</button>`).join('')}</div>`
-      + `${listHead('do')}<div class="gbar"><div id="hm-tools"></div><span id="hm-rows"></span></div></header>`
+      + '<span class="grow"></span><div class="gbar"><button type="button" class="small" id="hm-do"></button><div id="hm-tools"></div><span id="hm-rows"></span></div></header>'
       + `<div class="hm-band" data-hm="band">${STATES.map(([t, w]) => `<button type="button" class="${t}" data-hm-pick="${t}" aria-label="${w}" data-tip="${w}" hidden></button>`).join('')}</div>`
       + '<div class="gcard"><div id="hm-fbar"></div><div class="table adt drows" id="hm-table"></div></div></section>'
-      + `<section class="hm-sec" data-hm="area" hidden><header><h2 data-hm="area-name"></h2><span class="grow"></span><button type="button" class="hm-do" id="hm-a-go"></button><div class="gbar"><div id="hm-a-tools"></div><span id="hm-a-rows"></span></div></header>`
+      + `<section class="hm-sec" data-hm="area" hidden><header><h2 data-hm="area-name"></h2><span class="grow"></span><div class="gbar"><button type="button" class="small" id="hm-a-go"></button><div id="hm-a-tools"></div><span id="hm-a-rows"></span></div></header>`
       + '<div class="gcard"><div id="hm-a-fbar"></div><div class="table adt drows" id="hm-a-table"></div></div></section>'
       + `<section class="hm-sec" data-hm="few" hidden><header><h2>Computers</h2>${link(['Devices', '#seats', 'seats.view'])}</header><div data-hm="few-rows"></div></section></div>`,
     run: () => sec(PARTS.run.title, '<div data-hm="run"></div>', '<span class="grow"></span><span class="hm-says" data-hm="run-says"></span>'),
@@ -245,25 +244,28 @@
     if (list && list.getBoundingClientRect().top > innerHeight - 200) list.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
 
-  // --- What to do about the ones shown, or only the ones ticked: words on the list's heading ---
+  // --- What to do about the ticked ones: Actions, or with a problem picked what fixes it, on all of its computers while none is ticked ---
+  const fixes = Object.keys(ISSUES).filter((k) => ISSUES[k].fix);
+  const plain = (k) => ISSUES[k].fix.label.replace('…', '');
+  const tickedNow = () => pcs.filter((x) => ticked.has(x.id)).map((x) => x.c);
+  let act = null; // what the button does
   const drawDo = () => {
-    const on = pcs.filter((x) => ticked.has(x.id)).map((x) => x.c);
-    const word = (attr, inside) => `<button type="button" class="hm-do" ${attr}>${inside}</button>`;
-    let html = '';
-    if (picked === 'failed') html = word('data-hm-queue', 'See jobs');
-    else if (ISSUES[picked]?.fix) {
-      const f = fixOf(picked, having(picked).filter((c) => !on.length || ticked.has(c.id)));
-      const [, name, dots] = /^(.*?)(…?)$/.exec(ISSUES[picked].fix.label);
-      if (f?.doing) html = word('disabled', `${f.runs ? spin : ''}${f.doing}`);
-      else if (f) html = word(`data-hm-fix="${picked}" data-on="${esc(f.on.map((c) => c.id).join())}"`, `<span>${name}<span${on.length ? '' : ' class="hm-whom"'}>${ISSUES[picked].fix.on ? ' on' : ''} ${esc(called(f.on))}</span>${dots}</span>`);
-    } else if (on.length) html = word('data-hm-acts aria-haspopup="menu" aria-expanded="false"', `<span>Actions for ${esc(called(on))}</span>${svg('chevron-down')}`);
-    put(part('do'), html);
+    const b = $('hm-do');
+    const on = tickedNow();
+    const count = (n) => (n ? `<b class="cnt">${n}</b>` : '');
+    const f = ISSUES[picked]?.fix ? fixOf(picked, having(picked).filter((c) => !on.length || ticked.has(c.id))) : null;
+    const menu = !f && picked !== 'failed';
+    act = picked === 'failed' ? () => { location.hash = '#queue'; } : f ? () => fixOn(picked, f.on) : () => openActs(b, on);
+    b.hidden = menu && !fixes.some((k) => mine(k, pcs.map((x) => x.c)).length);
+    b.disabled = menu ? !on.length : !!f?.doing;
+    if (menu) b.setAttribute('aria-haspopup', 'menu'); else b.removeAttribute('aria-haspopup');
+    if (menu && !on.length) b.dataset.tip = 'Select computers first'; else delete b.dataset.tip;
+    put(b, picked === 'failed' ? 'See jobs' : f?.doing ? `${f.runs ? spin : ''}${f.doing}` : f ? `${svg(ISSUES[picked].icon)}${plain(picked)}${count(f.on.length)}` : `Actions${count(on.length)}${svg('chevron-down', 'chev')}`);
   };
-  // The ones ticked can need different things: each with the computers it is for.
-  const openActs = (button) => {
-    const on = pcs.filter((x) => ticked.has(x.id)).map((x) => x.c);
-    const able = Object.keys(ISSUES).filter((k) => ISSUES[k].fix).map((k) => ({ k, on: k === 'restart' ? mine(k, on.filter((c) => c.approved && !off(c))) : fixOf(k, on.filter((c) => having(k).includes(c)))?.on || [] })).filter((x) => x.on.length);
-    R.actions.open(button, { items: able.map((x) => ({ act: x.k, label: ISSUES[x.k].fix.label, hint: called(x.on) })), pick: (k) => fixOn(k, able.find((x) => x.k === k).on) });
+  // The ones ticked can need different things: each fix says how many it is for when that isn't all of them.
+  const openActs = (button, on) => {
+    const able = fixes.map((k) => ({ k, on: k === 'restart' ? mine(k, on.filter((c) => c.approved && !off(c))) : fixOf(k, on.filter((c) => having(k).includes(c)))?.on || [] })).filter((x) => x.on.length);
+    R.actions.open(button, { items: able.map((x) => ({ act: x.k, icon: ISSUES[x.k].icon, label: plain(x.k), hint: x.on.length === on.length ? '' : `${x.on.length} of ${on.length}` })), pick: (k) => fixOn(k, able.find((x) => x.k === k).on) });
   };
   const fixOn = (k, on) => { asked = true; ISSUES[k].fix.run(on); };
   const sent = () => { ticked.clear(); drawComputers(); };
@@ -379,7 +381,7 @@
     if (on('every')) { look(''); inSight(); return; }
     if (on('look')) { look(on('look').dataset.hmLook); inSight(); return; }
     if (on('fix')) { runFix(on('fix').dataset.hmFix, on('fix').dataset.on.split(',')); return; }
-    if (on('acts')) { openActs(on('acts')); return; }
+    if (e.target.closest('#hm-do')) { act(); return; }
     if (on('queue')) { location.hash = '#queue'; return; }
     if (on('seats')) { location.hash = '#seats'; return; }
     if (on('area')) { R.waiting.open(on('area').dataset.hmArea); return; }

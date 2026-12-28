@@ -29,22 +29,22 @@
 .hm-key b { color: var(--title); font-weight: 700; font-variant-numeric: tabular-nums; }
 .hm .hm-key button:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .hm .hm-key button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); }
-/* Group by keeps its place while the count beside it changes */
+/* The heading and the foot of the list have the numbers, so its bar shows none */
 .hm header .gbar { flex: none; flex-wrap: nowrap; padding: 0; }
-.hm header .gcount { order: -1; }
-html[data-theme="light"] .hm header .gbar .gby:not(:has(:checked)) { background: var(--win); border-color: var(--win-edge); }
+.hm header .gcount { display: none; }
+html[data-theme="light"] .hm header .gbar :is(.small, .gby:not(:has(:checked))) { background: var(--win); border-color: var(--win-edge); }
 .hm .gcard > .fbar { margin: 0; border: 0; border-radius: 0; background: none; }
 .hm .fbar :is(.fchip, .tlink) { font-size: 13px; font-weight: 600; }
 .hm [data-hm-pc], .hm .tr[data-hm-user] { cursor: pointer; }
 /* A long list scrolls in its own place, so what is under it stays in sight */
 .bd-mid > .bd-part:has(~ .bd-part) [data-hm="pcs"] .gcard > .table.adt { max-height: 470px; overflow: auto; }
 
-/* What to do, in words */
+/* What to do about an account, in words */
 .hm .hm-do { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; height: 30px; margin: 0; padding: 0; border: 0; background: none; color: var(--accent-soft); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
-.hm header .hm-do { height: 32px; margin-right: 6px; font-size: 14px; }
 .hm .hm-do:not(:disabled):hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
 .hm .hm-do:disabled { opacity: 1; color: var(--text); }
-.hm-do svg { width: 14px; height: 14px; }
+/* The button of a list's heading reads the same while its work runs */
+.hm header .gbar > .small:disabled:has(.hm-spin) { opacity: 1; }
 
 /* A line: its picture, its name over what it says, and a number, a time or something to do at the end */
 .hm .hm-near { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin: 0; padding: 6px 10px; border: 0; border-radius: 6px; background: none; text-align: left; }
@@ -157,9 +157,6 @@ html[data-theme="light"] .hm header .gbar .gby:not(:has(:checked)) { background:
 .bd-mid .hm-ring { max-width: 460px; }
 
 /* A narrow list keeps its search, and its heading goes over two lines when it has to */
-@container bd-mid (max-width: 1200px) { .hm-health header .gcount { display: none; } }
-/* What needs you already says how many it is for */
-@container bd-mid (max-width: 1060px) { .hm-whom { display: none; } }
 @container bd-mid (max-width: 800px) {
   .hm-sec > header:has(.gbar) { --hm-h: auto; flex-wrap: wrap; gap: 6px 12px; height: auto; padding: 6px 0; }
 }

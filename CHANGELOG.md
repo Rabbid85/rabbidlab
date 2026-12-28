@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.611 (2026-12-28)
+
+- Overview has the same Actions button as every other list, beside Group by. Tick computers, select Actions, and choose what to do.
+- When something in the menu is not for every computer you ticked, it says how many it is for, such as 2 of 3.
+- Select a problem under What needs you and the button is what fixes it, such as Install updates, with the number of computers.
+- Acknowledge all on the list of alerts is a button in the same place.
+- There is no new client in this version.
+
 ## 1.1.610 (2026-12-28)
 
 - Overview is yours to arrange. Select Edit dashboard, drag a part to where you want it, and select Save. Everyone has their own.

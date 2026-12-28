@@ -1,5 +1,12 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.611', [
+    'Overview has the same Actions button as every other list, beside Group by. Tick computers, select Actions, and choose what to do.',
+    'When something in the menu is not for every computer you ticked, it says how many it is for, such as 2 of 3.',
+    'Select a problem under What needs you and the button is what fixes it, such as Install updates, with the number of computers.',
+    'Acknowledge all on the list of alerts is a button in the same place.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.610', [
     'Overview is yours to arrange. Select Edit dashboard, drag a part to where you want it, and select Save. Everyone has their own.',
     'What is not on your dashboard is listed at the top while you edit. Drag one down to add it, or drag a part up there to take it off.',
@@ -2057,6 +2064,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.611': ['2026-12-28', 'fix', 'One Actions button on Overview', 'overview-actions.jpg'],
   '1.1.610': ['2026-12-28', 'feature', 'An Overview you arrange yourself', 'your-overview.jpg'],
   '1.1.609': ['2026-12-28', 'update', 'New link cards, and an alert type made beside the link', 'links-alert.jpg'],
   '1.1.608': ['2026-12-28', 'update', 'Links in a list, and portals that open with a click', 'links-list.jpg'],

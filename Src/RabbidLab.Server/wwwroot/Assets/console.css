@@ -752,6 +752,7 @@ body.hide-name .account-name { display: none; }
 .xact-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: #D7DAE8; font: inherit; font-size: 13.5px; text-align: left; white-space: nowrap; cursor: pointer; }
 .xact-item:hover, .xact-item:focus-visible, .xact-item.on { background: var(--win-on); color: #fff; outline: none; }
 .xact-item small { margin-left: auto; padding-left: 16px; color: #5E6380; font-size: 11.5px; }
+.xact-item .xact-ic { flex: none; width: 16px; height: 16px; color: var(--muted); }
 .xact-item .xact-more { flex: none; width: 14px; height: 14px; margin-left: auto; color: #8B90A5; }
 .xact-item .xact-on { flex: none; width: 14px; height: 14px; margin-left: auto; color: var(--accent-soft); }
 .xact-item small + .xact-on { margin-left: 10px; }
