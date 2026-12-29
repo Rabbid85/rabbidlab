@@ -17,6 +17,16 @@ public sealed class PageLayoutTests
     }
 
     [Fact]
+    public void A_reload_shows_the_icon_before_any_script_of_the_page()
+    {
+        var page = Web("index.html");
+        var body = page[page.IndexOf("<body", StringComparison.Ordinal)..];
+
+        var icon = body.IndexOf("id=\"boot-wait\"", StringComparison.Ordinal);
+        Assert.InRange(icon, 0, body.IndexOf("<script", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Every_page_starts_with_its_name_and_has_no_banner()
     {
         var page = Web("index.html");

@@ -1,5 +1,9 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.636', [
+    'Refreshing the page no longer shows a black window. Your lab icon and a moving line are there until the page is ready.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.635', [
     'Editing a sensor on a computer your roles do not cover no longer moves it to another computer.',
     'Switching the type in Add a sensor after Check now no longer leaves you with a sensor that watches nothing.',
@@ -2252,6 +2256,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.636': ['2026-12-29', 'fix', 'Something to look at while it loads', 'reload.jpg'],
   '1.1.635': ['2026-12-29', 'fix', 'Sensors stay on their computer', 'sensoredit.jpg'],
   '1.1.634': ['2026-12-29', 'fix', 'No more missed sensor alerts', 'sensorfix.jpg'],
   '1.1.633': ['2026-12-29', 'fix', 'Safer jobs for people', 'person-run.jpg'],
@@ -4311,6 +4316,9 @@ const RELEASE_INFO = {
       else el.innerHTML = body;
       if (!had && kind !== 'full' && window.RabbidLabBackdrop) background(el);
       if (!el.isConnected) document.body.append(el);
+      // the icon is already standing there, don't fade it in again
+      el.classList.toggle('still', !!$('boot-wait'));
+      $('boot-wait')?.remove();
       stopBg?.draw?.();
       const q = (sel) => el.querySelector(sel);
       solo = kind !== 'iconline' ? null : { el: q('.boot-solo'), words: q('.boot-words'), k: -1, said: '' };
@@ -5308,6 +5316,7 @@ const RELEASE_INFO = {
     const started = () => {
       clearTimeout(bootShow);
       document.body.classList.remove('booting');
+      setTimeout(() => $('boot-wait')?.remove(), 300);
       boot.finish();
     };
     // Failsafe: the page shows after 15 seconds no matter what, so the opening screen never stays up for good.

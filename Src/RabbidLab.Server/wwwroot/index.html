@@ -223,6 +223,16 @@
 </head>
 <!-- The console: top bar, left rail, and one page at a time (console.js picks it from the hash). -->
 <body class="app booting">
+<!-- up before any script loads, a reload was just black -->
+<div class="boot-wait" id="boot-wait" role="status">
+  <div class="boot-solo">
+    <svg class="mark" data-brand-mark viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#0B0C14"/><g fill="#F2F3FA" transform="translate(10 14) scale(.9)"><rect width="11" height="40"/><path fill-rule="evenodd" d="M0 0H18A13 13 0 0 1 18 26H0ZM11 9V17H18A4 4 0 0 0 18 9Z"/><path d="M13 22H24L33 40H22Z"/></g><rect class="mark-dot" x="44" y="39" width="11" height="11" rx="1.5" fill="#FF6A45"/></svg>
+    <img class="mark" data-brand-img alt="" hidden>
+    <div class="boot-line"><i></i></div>
+    <p class="boot-words"><span>Loading…</span></p>
+  </div>
+</div>
+<script src="Assets/brand-paint.js"></script>
 <svg class="sprite" aria-hidden="true">
   <symbol id="i-overview" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></symbol>
   <symbol id="i-updates" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/><path d="M12 8v5l3 2"/></symbol>

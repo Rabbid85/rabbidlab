@@ -2,6 +2,11 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.636 (2026-12-29)
+
+- Refreshing the page no longer shows a black window. Your lab icon and a moving line are there until the page is ready.
+- There is no new client in this version.
+
 ## 1.1.635 (2026-12-29)
 
 - Editing a sensor on a computer your roles do not cover no longer moves it to another computer.

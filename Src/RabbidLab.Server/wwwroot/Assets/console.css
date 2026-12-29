@@ -347,6 +347,24 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
 /* The note hangs below, so the icon sits at the same height with or without it, and where the update screen has it. */
 .boot-solo .boot-note { position: absolute; top: 100%; left: 50%; width: min(420px, calc(100vw - 32px)); max-width: none; margin-top: 18px; translate: -50% 0; }
 @media (prefers-reduced-motion: reduce) { .boot-solo, .boot-words span { animation: none; } }
+/* on a reload, until the page or the opening screen takes over. Same spot as that one */
+.boot-wait {
+  position: fixed;
+  inset: 0;
+  z-index: 101;
+  display: grid;
+  place-content: center;
+  padding: 24px;
+  pointer-events: none;
+  transition: opacity .3s;
+}
+body:not(.booting) .boot-wait { opacity: 0; }
+.boot-wait:has(~ .boot.lost) { display: none; }
+.boot-wait .mark.gone { display: none; }
+.boot-wait .boot-line i { width: 40%; animation: boot-slide 1.1s ease-in-out infinite; }
+:is(.boot-wait, .boot.still) .boot-solo, .boot-wait .boot-words span { animation: none; }
+@keyframes boot-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .boot-wait .boot-line i { width: 100%; animation: none; transform: none; } }
 /* Connection lost (console.js lost), over the whole page: the seconds until the next attempt, then how much has loaded. Every line has a fixed height, so nothing moves when the words change. */
 .boot.lost { background: var(--night); animation: boot-fade .3s; }
 .boot.lost::before { display: none; }
