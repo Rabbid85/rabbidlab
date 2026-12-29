@@ -2,6 +2,15 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.643 (2026-12-29)
+
+- The Links and Admin portals pages are rewritten to our code rules.
+- Paste several addresses into Add a link and it switches to Bulk add with the list filled in.
+- Before the first check, Links says Not checked yet instead of 0 of 9 up.
+- Refreshing icons while links are ticked no longer stops halfway.
+- If the browser blocks some tabs when you open several admin portals, you get the same help as on Links.
+- There is no new client in this version.
+
 ## 1.1.642 (2026-12-29)
 
 - The server side of Links is rewritten to our code rules.

@@ -1,272 +1,320 @@
-// Links > Admin portals (#links/portals): the catalogue (portal-catalog.js) with groups down the left and portals in a grid. Also Add from the catalogue, the dialog behind Add a link's arrow. links.js shares R.links.
+// Links > Admin portals: the sites from portal-catalog.js, by group
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, say, has: can, colour, letter, count: plural } = R;
-  const CAT = R.portalCatalog || [];
-  const ALL = CAT.flatMap((g) => g.portals);
-  const NEW = ' new'; // Add to: a new Admin portals group
-  const PORTALS = 'Admin portals';
-  const groupName = (id) => CAT.find((g) => g.id === id)?.name || '';
-  const host = (url) => { try { return new URL(url).host; } catch { return url; } };
-  const maker = (p) => (p.group === 'community' ? 'Community' : /apple\.com/.test(p.url) ? 'Apple' : /google\.com/.test(p.url) ? 'Google' : /samsung/.test(p.url) ? 'Samsung' : 'Microsoft');
-  // A portal's face: its site's own icon if it has one (PortalIcons.cs), else its first letter on a colour.
-  let icons = {}; // by host: the stamp of the site's icon, which its address carries so the browser keeps it
-  const letterFace = (p) => `<b>${letter(p.name)}</b>`;
-  const face = (p) => (icons[host(p.url)]
-    ? `<span class="lx-ic lp-own"><img src="/api/links/portals/icons/${encodeURIComponent(host(p.url))}?v=${encodeURIComponent(icons[host(p.url)])}" alt="" loading="lazy" decoding="async" data-lp-icon="${esc(p.key)}"></span>`
-    : `<span class="lx-ic letter" data-color="${colour(p.name)}">${letterFace(p)}</span>`);
-  const now = () => R.links?.now() || { links: [], groups: [], roles: [] };
-  // The link a portal is in Links as, for this person: theirs, or one for everyone or a role they see.
-  const linkOf = (p) => now().links.find((l) => l.catalog === p.key) || null;
+  const { $, esc, svg, has, colour, letter, count } = R;
+  const L = R.links;
 
-  // --- The tab: groups down the left, portals in a grid, a filter by publisher ---
+  const groups = R.portalCatalog;
+  const all = groups.flatMap((group) => group.portals);
+  const table = $('lp-table');
+  const tab = $('ln-portals');
 
-  let g = 'all';
-  let makerF = '';
+  let openGroup = 'all';
+  let openPublisher = '';
   const picked = new Set();
-  const shown = () => {
-    const q = $('lp-find').value.trim().toLowerCase();
-    return ALL.filter((p) => (g === 'all' || p.group === g) && (!makerF || maker(p) === makerF)
-      && (!q || `${p.name} ${p.what} ${host(p.url)} ${groupName(p.group)}`.toLowerCase().includes(q)));
+
+  // --- shared with the Add from the catalogue window ---
+  const P = {
+    groups,
+    all,
+    groupName: (id) => groups.find((group) => group.id === id).name,
+    // the link they see it as, if it's been added
+    linkOf: ({ id }) => L.all.find((link) => link.catalog === id),
   };
-  // Portals are added to Links one way: ticked, then Add from the catalogue (the window further down).
-  const grid = R.grid({
-    el: $('lp-table'), key: 'portals', sort: { key: 'name', dir: 1 },
-    lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-lp-all aria-label="Select all"></label>',
-      cell: (p) => `<label class="tk"><input type="checkbox" data-lp-tick="${esc(p.key)}" aria-label="${esc(`Select ${p.name}`)}"${picked.has(p.key) ? ' checked' : ''}></label>` },
-    cols: [
-      { key: 'name', label: 'Portal', w: 225, fixed: true, get: (p) => p.name, word: (p) => p.name,
-        cell: (p) => `<div class="who">${face(p)}<a class="lp-go ell" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" tabindex="-1" draggable="false">${esc(p.name)}</a></div>` },
-      { key: 'what', label: 'Description', w: 230, on: true, get: (p) => p.what },
-      { key: 'host', label: 'Address', w: 200, on: true, get: (p) => host(p.url), cell: (p) => `<span class="mono ell">${esc(host(p.url))}</span>` },
-      { key: 'group', label: 'Group', w: 150, on: true, get: (p) => CAT.findIndex((x) => x.id === p.group), text: (p) => groupName(p.group), cell: (p) => `<span class="ell">${esc(groupName(p.group))}</span>` },
-      { key: 'had', label: 'In Links', w: 70, on: true, get: (p) => (linkOf(p) ? 'Yes' : 'No') },
-      { key: 'maker', label: 'Publisher', w: 85, on: true, get: maker },
-    ],
-    row: (p) => ` data-lp-row="${esc(p.key)}" tabindex="0"`, rowClass: (p) => (picked.has(p.key) ? 'picked' : ''),
-    empty: () => 'No portals match.', redraw: () => drawList(), picked: () => picked.size,
-  });
-  const drawNav = () => {
-    const a = (k, label, icon, n) => `<a href="#links/portals" data-lp-g="${k}"${g === k ? ' aria-current="page"' : ''}>${svg(icon)}<span>${esc(label)}</span><small>${n}</small></a>`;
-    $('lp-nav').innerHTML = `<p class="rail-label">Browse</p>${a('all', 'All portals', 'globe', ALL.length)}`
-      + `<p class="rail-label">Groups</p><div class="dkids lp-kids">${CAT.map((x) => `<a href="#links/portals" data-lp-g="${x.id}"${g === x.id ? ' aria-current="page"' : ''}><span class="nm">${esc(x.name)}</span><small>${x.portals.length}</small></a>`).join('')}</div>`;
-  };
-  const drawTicks = () => {
-    $('lp-table').querySelectorAll('[data-lp-tick]').forEach((b) => { b.checked = picked.has(b.dataset.lpTick); b.closest('.tr')?.classList.toggle('picked', b.checked); });
-    const n = picked.size;
-    const act = $('lp-act');
-    act.disabled = !n;
-    act.querySelector('.cnt').hidden = !n;
-    act.querySelector('.cnt').textContent = n;
-    if (n) delete act.dataset.tip;
-    else act.dataset.tip = 'Select portals first';
-  };
-  const drawList = () => {
-    const list = shown();
-    [...picked].forEach((k) => { if (!list.some((p) => p.key === k)) picked.delete(k); });
-    grid.draw(list);
-    grid.tools($('lp-tools'), $('lp-rows'));
-    R.paint($('lp-table'));
-    drawTicks();
-  };
-  const drawAll = () => {
-    $('ln-tab-portals').textContent = ALL.length;
-    $('lp-maker').classList.toggle('set', !!makerF);
-    $('lp-maker-v').hidden = !makerF;
-    $('lp-maker-v').textContent = makerF;
-    drawNav();
-    drawList();
+  R.portals = P;
+
+  P.matches = ({ name, what, url, group }, text) => {
+    const words = `${name} ${what} ${L.hostOf(url)} ${P.groupName(group)}`;
+    return words.toLowerCase().includes(text.trim().toLowerCase());
   };
 
-  // Adding portals as links: one by one, so a refusal names the one it was. Who: 'all', 'me', or a role's id.
-  const addLinks = async (list, group, who) => {
-    let done = 0;
-    for (const p of list) {
-      await R.send('/api/links', { url: p.url, name: p.name.slice(0, 60), description: p.what.slice(0, 200), group, catalog: p.key,
-        who: who === 'all' || who === 'me' ? who : 'roles', roles: who === 'all' || who === 'me' ? null : [who] });
-      done += 1;
+  // by host, the value changes when the icon does
+  let icons = {};
+  const letterHtml = ({ name }) => `<b>${letter(name)}</b>`;
+
+  P.face = (portal) => {
+    const host = L.hostOf(portal.url);
+    if (!icons[host]) {
+      return `<span class="lx-ic letter" data-color="${colour(portal.name)}">${letterHtml(portal)}</span>`;
     }
-    return done;
+    const source = `/api/links/portals/icons/${encodeURIComponent(host)}?v=${encodeURIComponent(icons[host])}`;
+    return `
+      <span class="lx-ic lp-own">
+        <img src="${source}" alt="" loading="lazy" decoding="async" data-lp-icon="${esc(portal.id)}">
+      </span>`;
   };
 
-  // --- Tab clicks ---
+  // --- the list ---
+  const PUBLISHERS = [
+    [/apple\.com/, 'Apple'],
+    [/google\.com/, 'Google'],
+    [/samsung/, 'Samsung'],
+  ];
 
+  function publisherOf({ group, url }) {
+    if (group === 'community') {
+      return 'Community';
+    }
+    return PUBLISHERS.find(([site]) => site.test(url))?.[1] || 'Microsoft';
+  }
+
+  function shownPortals() {
+    return all.filter((portal) => (openGroup === 'all' || portal.group === openGroup)
+      && (!openPublisher || publisherOf(portal) === openPublisher)
+      && P.matches(portal, $('lp-find').value));
+  }
+
+  const COLUMNS = [
+    {
+      key: 'name',
+      label: 'Portal',
+      w: 225,
+      fixed: true,
+      get: (portal) => portal.name,
+      word: (portal) => portal.name,
+      cell: (portal) => `
+        <div class="who">
+          ${P.face(portal)}
+          <a class="lp-go ell" href="${esc(portal.url)}" target="_blank" rel="noopener noreferrer"
+            tabindex="-1" draggable="false">${esc(portal.name)}</a>
+        </div>`,
+    },
+    {
+      key: 'what',
+      label: 'Description',
+      w: 230,
+      on: true,
+      get: (portal) => portal.what,
+    },
+    {
+      key: 'host',
+      label: 'Address',
+      w: 200,
+      on: true,
+      get: (portal) => L.hostOf(portal.url),
+      cell: (portal) => `<span class="mono ell">${esc(L.hostOf(portal.url))}</span>`,
+    },
+    {
+      key: 'group',
+      label: 'Group',
+      w: 150,
+      on: true,
+      // the catalogue's order, not A to Z
+      get: (portal) => groups.findIndex(({ id }) => id === portal.group),
+      text: (portal) => P.groupName(portal.group),
+      cell: (portal) => R.ell(P.groupName(portal.group)),
+    },
+    {
+      key: 'had',
+      label: 'In Links',
+      w: 70,
+      on: true,
+      get: (portal) => (P.linkOf(portal) ? 'Yes' : 'No'),
+    },
+    {
+      key: 'maker',
+      label: 'Publisher',
+      w: 85,
+      on: true,
+      get: publisherOf,
+    },
+  ];
+
+  const grid = R.grid({
+    el: table,
+    key: 'portals',
+    cols: COLUMNS,
+    sort: { key: 'name', dir: 1 },
+    lead: R.grid.tickColumn('lpTick'),
+    row: () => ' tabindex="0"',
+    empty: () => 'No portals match.',
+    redraw: () => drawList(),
+    picked: () => picked.size,
+  });
+
+  function drawTicks() {
+    R.grid.ticks(table, 'lpTick', picked);
+    R.grid.actions($('lp-act'), picked.size, 'Select portals first');
+    grid.recount();
+  }
+
+  function drawList() {
+    const portals = shownPortals();
+    const ids = new Set(portals.map(({ id }) => id));
+    for (const id of picked) {
+      if (!ids.has(id)) {
+        picked.delete(id);
+      }
+    }
+    grid.draw(portals);
+    grid.tools($('lp-tools'), $('lp-rows'));
+    R.paint(table);
+    drawTicks();
+  }
+
+  function groupLink(id, label, number) {
+    return `
+      <a href="#links/portals" data-lp-g="${id}"${openGroup === id ? ' aria-current="page"' : ''}>
+        ${label}
+        <small>${number}</small>
+      </a>`;
+  }
+
+  function drawGroups() {
+    const links = groups.map(({ id, name, portals }) => groupLink(id, `<span class="nm">${esc(name)}</span>`, portals.length));
+    $('lp-nav').innerHTML = `
+      <p class="rail-label">Browse</p>
+      ${groupLink('all', `${svg('globe')}<span>All portals</span>`, all.length)}
+      <p class="rail-label">Groups</p>
+      <div class="dkids lp-kids">${links.join('')}</div>`;
+  }
+
+  const addedNow = () => all.filter(P.linkOf).map(({ id }) => id).join();
+  let addedDrawn = '';
+
+  function draw() {
+    addedDrawn = addedNow();
+    $('lp-maker').classList.toggle('set', Boolean(openPublisher));
+    $('lp-maker-v').hidden = !openPublisher;
+    $('lp-maker-v').textContent = openPublisher;
+    drawGroups();
+    drawList();
+  }
+
+  // --- clicks ---
   $('lp-nav').addEventListener('click', (e) => {
-    const a = e.target.closest('[data-lp-g]');
-    if (!a) return;
-    e.preventDefault();
-    g = a.dataset.lpG;
-    drawAll();
+    const id = e.target.closest('[data-lp-g]')?.dataset.lpG;
+    if (id) {
+      e.preventDefault();
+      openGroup = id;
+      draw();
+    }
   });
-  $('lp-find').addEventListener('input', () => drawList());
+  $('lp-find').addEventListener('input', drawList);
+
   $('lp-maker').addEventListener('click', () => {
-    const n = new Map();
-    ALL.forEach((p) => n.set(maker(p), (n.get(maker(p)) || 0) + 1));
+    const publishers = Object.entries(Object.groupBy(all, publisherOf));
     R.actions.open($('lp-maker'), {
-      items: [{ act: '', label: 'Any publisher' }, '-', ...[...n].map(([v, c]) => ({ act: v, label: v, hint: String(c) }))],
-      pick: (act) => { makerF = act; drawAll(); },
-    });
-  });
-  R.grid.opens($('lp-table'), 'a.lp-go'); // a click on a row opens the portal
-  $('lp-table').addEventListener('change', (e) => {
-    const t = e.target.closest('[data-lp-tick]');
-    if (t) { if (t.checked) picked.add(t.dataset.lpTick); else picked.delete(t.dataset.lpTick); drawTicks(); return; }
-    if (e.target.closest('[data-lp-all]')) { shown().forEach((p) => (e.target.checked ? picked.add(p.key) : picked.delete(p.key))); drawTicks(); }
-  });
-  $('lp-act').addEventListener('click', () => {
-    const list = ALL.filter((p) => picked.has(p.key));
-    const fresh = list.filter((p) => !linkOf(p));
-    R.actions.open($('lp-act'), {
-      items: [{ act: 'add', label: 'Add from the catalogue…', hint: String(fresh.length), disabled: !fresh.length || !(can('links.own') || can('links.edit')) },
-        { act: 'open', label: `Open ${list.length > 1 ? `${list.length} in new tabs` : 'in a new tab'}` }, { act: 'copy', label: `Copy ${list.length > 1 ? `${list.length} links` : 'link'}` }, '-', { act: 'clear', label: 'Clear selection' }],
-      pick: (act) => {
-        if (act === 'add') openCatalogue(fresh.map((p) => p.key));
-        else if (act === 'open') list.forEach((p) => window.open(p.url, '_blank', 'noopener'));
-        else if (act === 'copy') navigator.clipboard?.writeText(list.map((p) => p.url).join('\n')).then(() => R.toast(`${plural(list.length, 'link')} copied.`, ''));
-        else if (act === 'clear') { picked.clear(); drawList(); }
+      items: [
+        { act: '', label: 'Any publisher' },
+        '-',
+        ...publishers.map(([name, portals]) => ({ act: name, label: name, hint: String(portals.length) })),
+      ],
+      pick: (name) => {
+        openPublisher = name;
+        draw();
       },
     });
   });
 
-  // --- Add from the catalogue ---
-
-  const cat = { g: 'all', ticked: new Set() };
-  const catShown = () => {
-    const q = $('cat-find').value.trim().toLowerCase();
-    const pool = cat.g === 'all' ? ALL : cat.g === 'sel' ? ALL.filter((p) => cat.ticked.has(p.key)) : ALL.filter((p) => p.group === cat.g);
-    return q ? pool.filter((p) => `${p.name} ${p.what} ${host(p.url)}`.toLowerCase().includes(q)) : pool;
-  };
-  const drawCatGroups = () => {
-    const n = (id) => ALL.filter((p) => p.group === id && cat.ticked.has(p.key)).length;
-    const row = (id, label, count, ticked) => `<button type="button" data-cat-g="${id}"${cat.g === id ? ' aria-current="true"' : ''}><span>${esc(label)}</span>${ticked ? `<b>${ticked}</b>` : ''}<small>${count}</small></button>`;
-    $('cat-groups').innerHTML = row('all', 'All portals', ALL.length, 0) + row('sel', 'Selected', cat.ticked.size, 0) + '<i></i>' + CAT.map((x) => row(x.id, x.name, x.portals.length, n(x.id))).join('');
-  };
-  const drawCatRows = () => {
-    const list = catShown();
-    const q = $('cat-find').value.trim();
-    let last = '';
-    $('cat-rows').innerHTML = list.map((p) => {
-      const head = cat.g === 'all' && !q && p.group !== last ? `<p class="lp-ghead">${esc(groupName((last = p.group)))}</p>` : '';
-      const had = !!linkOf(p);
-      return `${head}<label class="pk-row lp-row${had ? ' lp-had' : ''}"><input type="checkbox" data-cat-tick="${esc(p.key)}"${had || cat.ticked.has(p.key) ? ' checked' : ''}${had ? ' disabled' : ''}>`
-        + `${face(p)}<span class="lp-name">${esc(p.name)}</span><span class="lp-what">${esc(p.what)}</span>${had ? '<span class="lp-tag">In Links</span>' : `<code class="lp-host">${esc(host(p.url))}</code>`}</label>`;
-    }).join('') || `<p class="lp-none">No portals match "${esc(q)}".</p>`;
-    R.paint($('cat-rows'));
-  };
-  const catCount = () => {
-    const n = cat.ticked.size;
-    $('cat-n').textContent = n ? `${n} selected` : 'None selected';
-    $('cat-go').disabled = !n;
-    $('cat-go').textContent = n ? `Add ${plural(n, 'link')}` : 'Add links';
-  };
-  // Visible to: Everyone and each role with Manage links, Only you with Add links only you see.
-  const openCatalogue = (keys = []) => {
-    if (!can('links.edit') && !can('links.own')) return;
-    const { groups, roles } = now();
-    cat.g = keys.length ? 'sel' : 'all';
-    cat.ticked = new Set(keys.filter((k) => !linkOf(ALL.find((p) => p.key === k))));
-    $('cat-find').value = '';
-    $('cat-to').innerHTML = (can('links.edit') && !groups.includes(PORTALS) ? `<option value="${NEW}">New group: ${PORTALS}</option>` : '')
-      + groups.map((x) => `<option value="${esc(x)}">${esc(x)}</option>`).join('') + '<option value="">No group</option>';
-    $('cat-to').value = groups.includes(PORTALS) ? PORTALS : can('links.edit') ? NEW : '';
-    $('cat-who').innerHTML = (can('links.edit') ? '<option value="all">Everyone</option>' + roles.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('') : '')
-      + (can('links.own') ? '<option value="me">Only you</option>' : '');
-    $('cat-who').value = can('links.edit') ? 'all' : 'me';
-    say('cat-problem', '');
-    drawCatGroups();
-    drawCatRows();
-    catCount();
-    $('cat-dialog').showModal();
-    $('cat-find').focus();
-  };
-  R.portals = { add: () => openCatalogue() };
-  $('cat-groups').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-cat-g]');
-    if (!b) return;
-    cat.g = b.dataset.catG;
-    drawCatGroups();
-    drawCatRows();
-  });
-  $('cat-find').addEventListener('input', drawCatRows);
-  $('cat-all').addEventListener('click', () => {
-    catShown().forEach((p) => { if (!linkOf(p)) cat.ticked.add(p.key); });
-    drawCatGroups();
-    drawCatRows();
-    catCount();
-  });
-  $('cat-rows').addEventListener('change', (e) => {
-    const t = e.target.closest('[data-cat-tick]');
-    if (!t) return;
-    if (t.checked) cat.ticked.add(t.dataset.catTick);
-    else cat.ticked.delete(t.dataset.catTick);
-    drawCatGroups();
-    catCount();
-  });
-  $('cat-cancel').addEventListener('click', () => $('cat-dialog').close());
-  $('cat-go').addEventListener('click', async () => {
-    const list = ALL.filter((p) => cat.ticked.has(p.key));
-    const to = $('cat-to').value === NEW ? PORTALS : $('cat-to').value;
-    const who = $('cat-who').value;
-    R.doing($('cat-go'), 'Adding');
-    let done = 0;
-    try {
-      done = await addLinks(list, to, who);
-      R.doing($('cat-go'));
-      $('cat-dialog').close();
-      const whom = who === 'all' ? 'Everyone sees them.' : who === 'me' ? 'Only you see them.' : `${now().roles.find((r) => r.id === who)?.name || 'That role'} sees them.`;
-      R.toast(`${plural(done, 'link')} added${to ? ` to ${to}` : ''}.`, whom, { action: { label: 'Show', run: () => { location.hash = '#links'; } } });
-    } catch (err) {
-      R.doing($('cat-go'));
-      say('cat-problem', `${done ? `Added ${done} of ${list.length}. ` : ''}${err.message}`);
-      catCount();
+  R.grid.opens(table, 'a.lp-go');
+  table.addEventListener('click', (e) => {
+    if (R.grid.tick(e, table, 'lpTick', picked)) {
+      drawTicks();
     }
-    await R.links?.refresh();
-    if (R.where()[2]?.[0] === 'portals') drawAll();
   });
 
-  // --- Which tab shows ---
+  $('lp-act').addEventListener('click', () => {
+    const portals = all.filter(({ id }) => picked.has(id));
+    const notAdded = portals.filter((portal) => !P.linkOf(portal));
+    const isOne = portals.length === 1;
+    const does = {
+      add: () => P.add(notAdded),
+      open: () => L.openAll(portals.map(({ url }) => url)),
+      copy: () => R.copyText(portals.map(({ url }) => url).join('\n'), isOne ? 'the link' : count(portals.length, 'link')),
+      clear: () => {
+        picked.clear();
+        drawTicks();
+      },
+    };
+    R.actions.open($('lp-act'), {
+      items: [
+        {
+          act: 'add',
+          label: 'Add from the catalogue…',
+          hint: String(notAdded.length),
+          disabled: !notAdded.length || !L.canAdd(),
+        },
+        { act: 'open', label: isOne ? 'Open in a new tab' : `Open ${portals.length} in new tabs` },
+        { act: 'copy', label: isOne ? 'Copy link' : `Copy ${portals.length} links` },
+        '-',
+        { act: 'clear', label: 'Clear selection' },
+      ],
+      pick: (act) => does[act](),
+    });
+  });
 
-  // The links read again (here or by anyone): In Links keeps up.
-  document.addEventListener('rabbidlab:links', () => { if (!$('ln-portals').hidden) drawAll(); });
+  // --- the sites' own icons ---
+  // the server gets them the first time someone opens this
+  const MOST_TRIES = 60;
+  let areIconsDone = false;
+  let iconTries = 0;
+  let iconTimer = 0;
 
-  // Site icons. The server fetches them the first time someone opens this tab and caches them (PortalIcons.cs), so this asks which sites have one: when the tab shows, and every few seconds while more are coming. An image that fails to load falls back to the letter.
-  let iconsDone = false;
-  let iconsTimer = null;
-  let iconsTries = 0;
-  const loadIcons = async () => {
-    clearTimeout(iconsTimer);
-    if (iconsDone || $('ln-portals').hidden) return;
+  async function readIcons() {
+    clearTimeout(iconTimer);
+    if (areIconsDone || tab.hidden) {
+      return;
+    }
+    let answer;
     try {
-      const got = await R.get('/api/links/portals/icons');
-      const fresh = got.icons || {};
-      const changed = JSON.stringify(fresh) !== JSON.stringify(icons);
-      icons = fresh;
-      iconsDone = !got.pulling;
-      if (changed && !$('ln-portals').hidden) drawAll();
-      if (got.pulling && (iconsTries += 1) < 60) iconsTimer = setTimeout(loadIcons, 4000);
+      answer = await R.get('/api/links/portals/icons');
     } catch {
-      // The letters stay.
+      // letters will do
+      return;
     }
-  };
-  document.addEventListener('error', (e) => {
-    const img = e.target;
-    const p = img instanceof HTMLImageElement && img.dataset.lpIcon ? ALL.find((x) => x.key === img.dataset.lpIcon) : null;
-    if (!p) return;
-    const box = img.parentElement;
-    box.classList.replace('lp-own', 'letter');
-    box.dataset.color = colour(p.name);
-    box.innerHTML = letterFace(p);
-    R.paint(box.parentElement);
+
+    const isChanged = JSON.stringify(answer.icons) !== JSON.stringify(icons);
+    icons = answer.icons;
+    areIconsDone = !answer.pulling;
+    if (isChanged && !tab.hidden) {
+      draw();
+    }
+    iconTries += 1;
+    if (answer.pulling && iconTries < MOST_TRIES) {
+      iconTimer = setTimeout(readIcons, 4000);
+    }
+  }
+
+  // error events don't bubble
+  document.addEventListener('error', ({ target }) => {
+    const portal = all.find(({ id }) => id === target.dataset?.lpIcon);
+    if (portal) {
+      const box = target.parentElement;
+      box.classList.replace('lp-own', 'letter');
+      box.dataset.color = colour(portal.name);
+      box.innerHTML = letterHtml(portal);
+      R.paint(box.parentElement);
+    }
   }, true);
 
+  // --- which tab shows ---
+  document.addEventListener('rabbidlab:links', () => {
+    if (!tab.hidden && addedNow() !== addedDrawn) {
+      draw();
+    }
+  });
+
   document.addEventListener('rabbidlab:show', (e) => {
-    if (e.detail[0] !== 'links') return;
-    const tab = e.detail[2]?.[0] === 'portals' ? 'portals' : 'yours';
-    $('ln-yours').hidden = tab !== 'yours';
-    $('ln-portals').hidden = tab !== 'portals';
-    $('ln-tools').hidden = tab !== 'yours'; // Your links' commands, at the end of the tabs' line
-    $('ln-tabs').querySelectorAll('[data-ltab]').forEach((a) => (a.dataset.ltab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-    $('ln-tab-portals').textContent = ALL.length;
-    if (tab === 'portals') { drawAll(); loadIcons(); }
+    const [page, , [name]] = e.detail;
+    if (page !== 'links') {
+      return;
+    }
+    const isPortals = name === 'portals';
+    $('ln-yours').hidden = isPortals;
+    $('ln-tools').hidden = isPortals;
+    tab.hidden = !isPortals;
+    $('ln-tab-portals').textContent = all.length;
+    for (const anchor of $('ln-tabs').querySelectorAll('[data-ltab]')) {
+      if ((anchor.dataset.ltab === 'portals') === isPortals) {
+        anchor.setAttribute('aria-current', 'page');
+      } else {
+        anchor.removeAttribute('aria-current');
+      }
+    }
+    if (isPortals) {
+      draw();
+      readIcons();
+    }
   });
 })();

@@ -1,8 +1,13 @@
-// The admin portals catalogue for Links > Admin portals and Add from the catalogue: Microsoft 365, Azure, Apple and Google admin sites and related tools. Each portal has a key (group id:name), name, url, what and group.
+// The admin portals catalogue. PortalSites.cs reads the addresses out of this file too
 (() => {
-  const G = (id, name, portals) => ({ id, name, portals: portals.map(([n, url, what]) => ({ key: `${id}:${n}`, name: n, url, what, group: id })) });
+  // the ids are saved with links, renaming a portal loses its "In Links"
+  const portalGroup = (group, title, portals) => ({
+    id: group,
+    name: title,
+    portals: portals.map(([name, url, what]) => ({ id: `${group}:${name}`, name, url, what, group })),
+  });
   window.RabbidLab.portalCatalog = [
-    G('m365', 'Microsoft 365', [
+    portalGroup('m365', 'Microsoft 365', [
       ['Microsoft 365 admin center', 'https://admin.microsoft.com', 'Manage users, licenses, groups, domains, billing and organization-wide settings.'],
       ['Active users', 'https://admin.microsoft.com/#/users', 'Add, edit and remove user accounts, reset passwords and assign licenses.'],
       ['Licenses', 'https://admin.microsoft.com/#/licenses', 'See which licenses the organization has, how many are assigned, and to whom.'],
@@ -16,7 +21,7 @@
       ['Viva Glint', 'https://glint.cloud.microsoft', 'Run employee engagement surveys and review the results.'],
       ['Microsoft 365 setup guides', 'https://setup.cloud.microsoft/', 'Step-by-step guides for setting up Microsoft 365 services and security features.'],
     ]),
-    G('mail', 'Exchange and email', [
+    portalGroup('mail', 'Exchange and email', [
       ['Exchange admin center', 'https://admin.cloud.microsoft/exchange#/homepage', 'Manage mailboxes, groups, mail flow rules, connectors and mailbox migrations.'],
       ['Mailboxes', 'https://admin.exchange.microsoft.com/#/mailboxes', 'User, shared and resource mailboxes: permissions, forwarding, aliases and conversions.'],
       ['Distribution and mail-enabled groups', 'https://admin.exchange.microsoft.com/#/groups', 'Manage distribution lists, mail-enabled security groups and dynamic distribution groups.'],
@@ -34,14 +39,14 @@
       ['Delist an IP address', 'https://sender.office.com', 'Ask Microsoft to remove a sending IP address from the Microsoft 365 and Outlook.com block lists.'],
       ['Outlook.com sender data (SNDS)', 'https://sendersupport.olc.protection.outlook.com/snds/index.aspx', 'See how Outlook.com rates the mail sent from your IP addresses.'],
     ]),
-    G('teams', 'Teams and calling', [
+    portalGroup('teams', 'Teams and calling', [
       ['Microsoft Teams admin center', 'https://admin.teams.microsoft.com', 'Manage Teams policies, meetings, calling, phone numbers, devices and org-wide settings.'],
       ['Call Quality Dashboard', 'https://cqd.teams.cloud.microsoft', 'Review call and meeting quality data for Teams across the organization.'],
       ['Teams Rooms Pro Management portal', 'https://portal.rooms.microsoft.com', 'Monitor the health of Teams Rooms devices and work through device incidents.'],
       ['Microsoft Places space management', 'https://places.cloud.microsoft/places/admin/space-management', 'Set up buildings, floors, rooms and desks for Microsoft Places and room booking.'],
       ['Phone Number Service Center', 'https://pstnsd.powerappsportals.com/', 'Request new phone numbers, or port numbers in, for Teams Calling Plans.'],
     ]),
-    G('identity', 'Identity and access', [
+    portalGroup('identity', 'Identity and access', [
       ['Microsoft Entra admin center', 'https://entra.microsoft.com', 'Manage identities, groups, enterprise apps, Conditional Access, MFA and authentication methods.'],
       ['Conditional Access', 'https://entra.microsoft.com/#view/Microsoft_AAD_ConditionalAccess/ConditionalAccessBlade', 'The policies that decide who can sign in, from where, on what device and with which checks.'],
       ['Privileged Identity Management', 'https://portal.azure.com/#blade/Microsoft_Azure_PIMCommon/CommonMenuBlade/quickStart', 'Make admin roles eligible, time-limited and approved instead of permanently assigned.'],
@@ -49,7 +54,7 @@
       ['Sign-in error lookup', 'https://login.microsoftonline.com/error', 'Look up what a Microsoft sign-in error code (AADSTS) means and how to fix it.'],
       ['Create a tenant', 'https://account.azure.com/organization', 'Create a new Microsoft Entra tenant with its own administrator account.'],
     ]),
-    G('devices', 'Devices and endpoints', [
+    portalGroup('devices', 'Devices and endpoints', [
       ['Microsoft Intune admin center', 'https://intune.microsoft.com', 'Enroll and manage devices and apps, and set compliance, configuration and update policies.'],
       ['Microsoft 365 Apps admin center', 'https://config.office.com', 'Manage Microsoft 365 Apps cloud policies, deployment settings and update status.'],
       ['Universal Print', 'https://portal.azure.com/#blade/Universal_Print/MainMenuBlade/Overview', 'Manage cloud printers and printer shares, without print servers.'],
@@ -59,7 +64,7 @@
       ['Managed Google Play', 'https://play.google.com/work', 'Approve and publish Android apps for Intune-managed devices.'],
       ['Samsung Knox', 'https://www.samsungknox.com/', 'Enroll Samsung devices in bulk with Knox Mobile Enrollment.'],
     ]),
-    G('security', 'Security', [
+    portalGroup('security', 'Security', [
       ['Microsoft Defender portal', 'https://security.microsoft.com', 'Investigate incidents and alerts and manage protection for email, devices, identities and cloud apps.'],
       ['Incidents and alerts', 'https://security.microsoft.com/incidents', 'Incidents correlated across email, devices, identities and cloud apps, with their alerts and evidence.'],
       ['Advanced hunting', 'https://security.microsoft.com/v2/advanced-hunting', 'Search up to 30 days of security data across Defender with KQL queries.'],
@@ -71,13 +76,13 @@
       ['Submit a file for analysis', 'https://www.microsoft.com/en-us/wdsi/filesubmission', 'Send Microsoft a file you think is malicious, or one Defender detects wrongly.'],
       ['Report an unsafe site', 'https://www.microsoft.com/en-us/wdsi/support/report-unsafe-site', 'Report a phishing or malware website to Microsoft.'],
     ]),
-    G('compliance', 'Compliance and privacy', [
+    portalGroup('compliance', 'Compliance and privacy', [
       ['Microsoft Purview portal', 'https://purview.microsoft.com', 'Manage data loss prevention, sensitivity labels, retention, audit and eDiscovery.'],
       ['Microsoft Priva', 'https://purview.microsoft.com/priva', 'Find and reduce privacy risks, and handle data subject requests.'],
       ['Microsoft Purview for Azure and Fabric', 'https://web.purview.azure.com/', 'Map, catalog and govern data in Azure, Fabric and other data sources.'],
       ['Microsoft Service Trust Portal', 'https://servicetrust.microsoft.com', 'Download Microsoft audit reports, certifications and compliance documentation.'],
     ]),
-    G('azure', 'Azure', [
+    portalGroup('azure', 'Azure', [
       ['Azure portal', 'https://portal.azure.com', 'Manage Azure subscriptions and resources.'],
       ['Azure Cloud Shell', 'https://shell.azure.com', 'Azure CLI and PowerShell in the browser, already signed in.'],
       ['Cost Management', 'https://portal.azure.com/#view/Microsoft_Azure_CostManagement/Menu/~/overview', 'See and analyze Azure spending, set budgets and get cost alerts.'],
@@ -87,7 +92,7 @@
       ['Azure Update Manager', 'https://portal.azure.com/#view/Microsoft_Azure_Automation/UpdateCenterMenuBlade/~/gettingstarted', 'Check and install updates on Windows and Linux servers in Azure and on-premises.'],
       ['Azure Virtual Desktop', 'https://portal.azure.com/#view/Microsoft_Azure_WVD/WvdManagerMenuBlade/~/overview', 'Manage host pools, application groups, workspaces and session hosts.'],
     ]),
-    G('health', 'Service health', [
+    portalGroup('health', 'Service health', [
       ['Microsoft 365 service health', 'https://admin.microsoft.com/Adminportal/Home#/servicehealth', 'Current incidents and advisories for the Microsoft 365 services in the tenant.'],
       ['Message center', 'https://admin.cloud.microsoft/#/MessageCenter', 'Announced changes, new features and required actions for Microsoft 365.'],
       ['Windows release health', 'https://admin.microsoft.com/Adminportal/Home?#/windowsreleasehealth', 'Known issues for Windows monthly and feature updates.'],
@@ -95,7 +100,7 @@
       ['Azure Service Health', 'https://aka.ms/azureservicehealth', 'Azure outages, planned maintenance and advisories that affect your subscriptions.'],
       ['Microsoft 365 roadmap', 'https://www.microsoft.com/microsoft-365/roadmap', 'Features in development and rolling out for Microsoft 365, with expected dates.'],
     ]),
-    G('licensing', 'Licensing and billing', [
+    portalGroup('licensing', 'Licensing and billing', [
       ['Volume Licensing Service Center', 'https://admin.cloud.microsoft/#/subscriptions/vlnew', 'Volume licensing agreements, product keys and downloads.'],
       ['Microsoft business account', 'https://businessaccount.microsoft.com', 'Purchasing accounts, agreements and orders under the newer volume licensing.'],
       ['License names and service plan IDs', 'https://learn.microsoft.com/entra/identity/users/licensing-service-plan-reference', 'Look up the SKU and service plan names and IDs behind each Microsoft license.'],
@@ -103,14 +108,14 @@
       ['Azure pricing calculator', 'https://azure.microsoft.com/pricing/calculator/', 'Estimate the monthly cost of Azure services before deploying them.'],
       ['Visual Studio subscriptions', 'https://my.visualstudio.com', 'Downloads, product keys and Azure credits for Visual Studio subscribers.'],
     ]),
-    G('partner', 'Partner and MSP', [
+    portalGroup('partner', 'Partner and MSP', [
       ['Partner Center', 'https://partner.microsoft.com/dashboard/home', 'Manage CSP customers, subscriptions, billing and GDAP admin relationships.'],
       ['Microsoft 365 Lighthouse', 'https://lighthouse.microsoft.com', 'Monitor and manage users, devices and security baselines across customer tenants.'],
       ['Partner relationships', 'https://admin.cloud.microsoft/#/partners', 'Which partners have access to the tenant and which admin roles they hold.'],
       ['Azure Lighthouse', 'https://portal.azure.com/#blade/Microsoft_Azure_CustomerHub/LighthouseBlade', 'Manage customer Azure resources from your own tenant.'],
       ['Microsoft AppSource', 'https://appsource.microsoft.com/', 'Business apps and add-ins for Microsoft 365, Dynamics 365 and Power Platform.'],
     ]),
-    G('developer', 'Developer', [
+    portalGroup('developer', 'Developer', [
       ['Graph Explorer', 'https://developer.microsoft.com/graph/graph-explorer', 'Run Microsoft Graph queries against a tenant and check the permissions each needs.'],
       ['Azure DevOps', 'https://dev.azure.com', 'Repositories, pipelines, boards and artifacts.'],
       ['Developer Portal for Teams', 'https://dev.teams.microsoft.com', 'Build, configure and publish Teams apps.'],
@@ -118,7 +123,7 @@
       ['Visual Studio Code for the Web', 'https://vscode.dev', 'Visual Studio Code in the browser, for editing files and repositories.'],
       ['PowerShell Gallery', 'https://www.powershellgallery.com/', 'Find and download PowerShell modules, such as Microsoft Graph and Exchange Online.'],
     ]),
-    G('tools', 'Troubleshooting', [
+    portalGroup('tools', 'Troubleshooting', [
       ['Microsoft 365 network connectivity test', 'https://connectivity.m365.cloud.microsoft', 'Test the network path to Microsoft 365 and flag latency, proxy, VPN and DNS problems.'],
       ['Microsoft 365 URLs and IP ranges', 'https://learn.microsoft.com/microsoft-365/enterprise/urls-and-ip-address-ranges', 'The addresses and ports Microsoft 365 needs, for firewalls and proxies.'],
       ['Microsoft Learn', 'https://learn.microsoft.com', 'Documentation, training and code samples for every Microsoft product.'],
@@ -126,7 +131,7 @@
       ['Microsoft Evaluation Center', 'https://www.microsoft.com/evalcenter', 'Download trial versions of Windows Server, SQL Server and other Microsoft software.'],
       ['Feedback portal', 'https://feedbackportal.microsoft.com/', 'Suggest features and report problems directly to Microsoft product teams.'],
     ]),
-    G('users', 'End-user portals', [
+    portalGroup('users', 'End-user portals', [
       ['Microsoft 365 home', 'https://m365.cloud.microsoft', 'The start page for the Microsoft 365 apps, recent files and Copilot.'],
       ['Outlook on the web', 'https://outlook.cloud.microsoft', 'Email, calendar and contacts in the browser.'],
       ['Teams on the web', 'https://teams.cloud.microsoft', 'Chat, meetings and calls in the browser.'],
@@ -138,7 +143,7 @@
       ['Company Portal', 'https://portal.manage.microsoft.com/', 'Enrolled devices and the apps available to install, from Intune.'],
       ['Device sign-in', 'https://microsoft.com/devicelogin', 'Enter the code shown on a device, such as a TV or PowerShell, to sign it in.'],
     ]),
-    G('community', 'Third-party tools', [
+    portalGroup('community', 'Third-party tools', [
       ['msportals.io', 'https://msportals.io/', 'A community-kept list of Microsoft portals, including many more specialized ones.'],
       ['cmd.ms', 'https://cmd.ms', 'Short commands that open Microsoft admin portals and pages.'],
       ['Microsoft 365 Maps', 'https://m365maps.com/', 'Diagrams of what each Microsoft 365 license and add-on includes.'],

@@ -1,0 +1,409 @@
+/* Add a link, bulk add, Edit link, and the steps when the browser blocks Open all */
+.ln-empty .primary, #link-dialog .primary { display: inline-flex; align-items: center; gap: 7px; }
+#ln-mode { margin: 12px 0 8px; }
+#link-dialog .dialog-foot { align-items: center; }
+#link-dialog .grow { flex: 1; }
+#link-dialog:not(.many) .many, #link-dialog.many .one { display: none; }
+.form textarea {
+  min-height: 190px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--title);
+  font: 13px/1.6 Consolas, "Cascadia Mono", monospace;
+  resize: vertical;
+}
+.form textarea:focus { outline: none; border-color: var(--accent-line); }
+.lopen-steps {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 10px;
+  padding-left: 22px;
+  font-size: 14px;
+}
+.lopen-steps code, #lopen-site2 {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--field);
+  color: var(--title);
+  font: 12.5px Consolas, "Cascadia Mono", monospace;
+}
+.ld-dialog { width: min(940px, calc(100vw - 32px)); }
+.ld-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  margin-top: 14px;
+  border-radius: 12px;
+}
+.ld-side {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0E1019;
+}
+.ld-cap {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.ld-found, .form.two > .ld-found {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.ld-found svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--ok);
+}
+.ld-found.warn svg { color: var(--amber); }
+.ld-found .link {
+  padding: 0 4px;
+  color: var(--title);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  font-size: 12.5px;
+}
+#ln-preview .ltile { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+#ln-preview .ltile:hover { transform: none; }
+#ln-preview .lgo { min-height: 78px; }
+#ln-preview .ltile.ld-ghost { opacity: .45; border-style: dashed; }
+.ld-slot { flex: none; width: 42px; height: 42px; }
+.ld-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  background: var(--panel);
+}
+.ld-strip button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+.ld-strip button:hover:not(:disabled) { background: #1A1D2B; }
+.ld-strip button[aria-pressed="true"] { background: #232637; }
+.ld-strip button:disabled { opacity: .45; }
+.ld-strip > span {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ld-face {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #1E2132;
+}
+.ld-face img { width: 18px; height: 18px; object-fit: contain; }
+.ld-face.letter {
+  background: color-mix(in srgb, var(--c) 18%, transparent);
+  color: var(--c);
+  font: 750 13px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+}
+.ld-face.up, .ld-face.none { border: 1px dashed var(--line-strong); background: none; color: var(--muted); }
+.ld-face svg { width: 12px; height: 12px; }
+.ld-list { margin-top: 14px; border-radius: 12px; }
+.form .ld-list textarea, .ld-list textarea { min-height: 0; }
+.ld-count { color: var(--muted); font-size: 12px; }
+.ld-chips button { display: inline-flex; align-items: center; }
+.ld-chips button small { margin-left: 6px; color: #5E6380; font-size: 11.5px; }
+.ld-scroll { max-height: 330px; margin-top: 10px; overflow-y: auto; }
+.tr.ld-lr {
+  grid-template-columns: 22px 28px minmax(0, 1.5fr) minmax(0, 1fr) 130px;
+  min-width: 0;
+  min-height: 44px;
+  gap: 10px;
+}
+.tr.ld-lr.th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 34px;
+}
+.form .tr.ld-lr input { margin: 0; }
+.tr.ld-lr .lic { width: 28px; height: 28px; border-radius: 8px; }
+.tr.ld-lr .lic img { width: 20px; height: 20px; }
+.tr.ld-lr .lic.letter b { font-size: 13px; }
+.tr.ld-lr code {
+  overflow: hidden;
+  color: #6D7290;
+  font: 12px Consolas, "Cascadia Mono", monospace;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ld-how { font-size: 12.5px; font-weight: 600; }
+.ld-how.ok { color: var(--ok); }
+.ld-how.warn { color: var(--amber); }
+.ld-how.muted { color: #5E6380; }
+.ld-bar { display: block; width: 260px; margin: 4px 0 0; }
+
+@media (max-width: 760px) {
+  .ld-grid { grid-template-columns: minmax(0, 1fr); }
+  .tr.ld-lr { grid-template-columns: 22px 28px minmax(0, 1fr) 96px; }
+  .tr.ld-lr > :nth-child(4) { display: none; }
+}
+
+.ld-who { margin-top: 14px; }
+.ld-who .ld-seg { margin: 4px 0 0; }
+.ld-who .ld-seg button { height: 32px; padding: 0 14px; font-size: 13px; }
+.ld-who .ld-seg button:disabled { opacity: .45; }
+.ld-who .role-picks { margin-top: 10px; }
+.ld-who .role-pick {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.ld-who-hint { margin: 8px 0 0; }
+#link-dialog.ld-mine #ln-alerts { display: none; }
+.le-figs .lfigs { margin: 0; padding: 0; border: 0; }
+.le-figs .lfig {
+  padding: 6px 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  transition: background .15s, border-color .15s;
+}
+.le-figs .lfig + .lfig::before { left: -1px; }
+.le-figs .lfig:hover { background: var(--win-on); }
+.le-figs .lfig[aria-expanded="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.le-figs .lfig.ladd { align-content: center; border: 1px dashed var(--line-strong); color: var(--muted); }
+.le-figs .lfig.ladd:hover { border-color: var(--accent); color: var(--title); }
+.le-figs .ladd svg { width: 14px; height: 14px; }
+.le-figs .lfig:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+.xpick-choose .xch[data-choose="remove"] {
+  margin-top: 5px;
+  border-top: 1px solid var(--line-strong);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.dialog.le-dialog {
+  width: min(620px, calc(100vw - 32px));
+  padding: 0;
+  font: 400 14px/20px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+}
+.le-dialog.le-making { width: min(980px, calc(100vw - 32px)); }
+.le-dialog.le-making[open] { display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) 360px; }
+.le-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 28px 20px;
+}
+.le-head > div { min-width: 0; }
+.le-dialog .le-head h2 { overflow-wrap: anywhere; font: 650 19px/26px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
+.le-head p {
+  min-height: 19px;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 19px;
+}
+.le-head p.bad { color: var(--red); }
+.le-face, .le-face:hover {
+  position: relative;
+  display: grid;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+}
+.le-face .lic { width: 52px; height: 52px; border-radius: 10px; }
+.le-face .lic img { width: 36px; height: 36px; }
+.le-face .lic.letter b { font: 700 22px/1 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
+.le-face > i {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--win-on);
+  color: var(--title);
+  transition: border-color .15s;
+}
+.le-face > i svg { width: 11px; height: 11px; }
+.le-face:hover > i, .le-face[aria-expanded="true"] > i { border-color: var(--accent); }
+.le-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-content: start;
+  gap: 16px 18px;
+  padding: 0 28px 24px;
+}
+.le-wide, .le-line { grid-column: 1 / -1; }
+.le-line {
+  width: 100%;
+  height: 1px;
+  margin: 4px 0;
+  border: 0;
+  background: var(--line);
+}
+.le-grid > .busy-cover { background: color-mix(in srgb, var(--win) 90%, transparent); }
+.le-f {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+.le-f[hidden] { display: none; }
+.le-f > :is(span, label):first-child {
+  color: var(--text);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+.le-f :is(input, select, .le-pick) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background-color: var(--field);
+  color: var(--title);
+  font: 500 14px/20px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+}
+.le-f :is(input, select, .le-pick):focus-visible, .le-pick[aria-expanded="true"] { border-color: var(--accent); outline: 0; }
+.le-f input::placeholder { color: color-mix(in srgb, var(--muted) 75%, transparent); }
+.le-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.le-pick:hover { background-color: var(--field); }
+.le-pick b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.le-pick svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  opacity: .6;
+}
+.le-pick:disabled { opacity: .5; transition: opacity .1s .2s; }
+.le-with { position: relative; }
+.le-f .le-with input { padding-right: 42px; }
+#le-url { font-family: "IBM Plex Mono", Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+.le-ib {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+}
+.le-ib:hover { background: var(--win-on); color: var(--title); }
+.le-ib svg { width: 14px; height: 14px; }
+/* always two lines, so the window keeps its size */
+.le-said {
+  min-height: 40px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 20px;
+}
+.le-dialog .hint.problem { margin: 0; }
+.le-side {
+  display: grid;
+  grid-area: 1 / 2 / 3 / 3;
+  align-content: center;
+  gap: 13px;
+  min-width: 0;
+  padding: 22px 28px;
+  border-left: 1px solid var(--line);
+}
+.le-side[hidden] { display: none; }
+.le-side > .backlink { margin: 0; }
+.le-side h3 {
+  margin: 0;
+  color: var(--title);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 650;
+}
+.le-side .np-btn { min-height: 38px; }
+.le-side .le-said { min-height: 72px; }
+/* the problem takes its place, same reason */
+.le-side .le-said:has(+ .problem:not([hidden])) { display: none; }
+.le-foot {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 28px 20px;
+  border-top: 1px solid var(--line);
+}
+.le-foot .grow { flex: 1; }
+.le-foot button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 88px;
+  height: 38px;
+}
+.le-foot svg { width: 14px; height: 14px; }
+.le-dialog :is(.le-face, .le-ib, .le-foot button):focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+
+@media (max-width: 860px) {
+  .le-dialog.le-making[open] { grid-template: none / minmax(0, 1fr); }
+  .le-side { grid-area: auto; border-top: 1px solid var(--line); border-left: 0; }
+}
+
+@media (max-width: 520px) {
+  .le-grid { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,5 +1,13 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.643', [
+    'The Links and Admin portals pages are rewritten to our code rules.',
+    'Paste several addresses into Add a link and it switches to Bulk add with the list filled in.',
+    'Before the first check, Links says Not checked yet instead of 0 of 9 up.',
+    'Refreshing icons while links are ticked no longer stops halfway.',
+    'If the browser blocks some tabs when you open several admin portals, you get the same help as on Links.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.642', [
     'The server side of Links is rewritten to our code rules.',
     'Refresh icons now says when a site did not respond. Some links were counted as fine before.',
@@ -2305,6 +2313,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.643': ['2026-12-29', 'fix', 'Links and Admin portals', 'linkspages.jpg'],
   '1.1.642': ['2026-12-29', 'fix', 'Links refresh and import', 'linksserver.jpg'],
   '1.1.641': ['2026-12-29', 'update', 'Activity log reads less', 'activityserver.jpg'],
   '1.1.640': ['2026-12-29', 'fix', 'Activity reports cleaned up', 'reportpages.jpg'],
@@ -5926,7 +5935,7 @@ const RELEASE_INFO = {
     const sortButton = (g) => {
       const dir = o.sorted?.(g) === 'az' ? 'za' : 'az';
       const words = dir === 'az' ? 'A to Z' : 'Z to A';
-      return `<button type="button" class="icon" data-gsort="${esc(g)}" data-dir="${dir}" title="Sort ${words}" aria-label="Sort ${esc(g)} ${words}">${svg(dir === 'az' ? 'sort' : 'sort-za')}</button>`;
+      return `<button type="button" class="icon" data-gsort="${esc(g)}" data-dir="${dir}" data-tip="Sort ${words}" aria-label="Sort ${esc(g)} ${words}">${svg(dir === 'az' ? 'sort' : 'sort-za')}</button>`;
     };
     // A group's heading: its name and count, and for people who may change it the handle, sort, pencil and bin.
     const heading = (g, n) => {
@@ -5935,10 +5944,10 @@ const RELEASE_INFO = {
           + '<button type="button" class="small primary" data-rename-save>Save</button><button type="button" class="link" data-rename-cancel>Cancel</button></div>';
       }
       const tools = g && o.can()
-        ? `<span class="ltools"><span class="lgrip" draggable="true" title="Drag to reorder">${svg('grip')}</span>`
+        ? `<span class="ltools"><span class="lgrip" draggable="true" data-tip="Drag to reorder">${svg('grip')}</span>`
           + (o.sort && n > 1 ? sortButton(g) : '')
-          + `<button type="button" class="icon" data-rename="${esc(g)}" title="Rename" aria-label="Rename ${esc(g)}">${svg('edit')}</button>`
-          + `<button type="button" class="icon" data-gdelete="${esc(g)}" title="Delete" aria-label="Delete ${esc(g)}">${svg('trash')}</button></span>` : '';
+          + `<button type="button" class="icon" data-rename="${esc(g)}" data-tip="Rename" aria-label="Rename ${esc(g)}">${svg('edit')}</button>`
+          + `<button type="button" class="icon" data-gdelete="${esc(g)}" data-tip="Delete" aria-label="Delete ${esc(g)}">${svg('trash')}</button></span>` : '';
       return `<div class="lhead"><h2>${esc(g || 'No group')}<small>${n}</small></h2>${o.also?.(g, n) || ''}${tools}</div>`;
     };
     const rename = async () => {

@@ -395,7 +395,7 @@
     if (on('job')) { R.queue.open(on('job').dataset.hmJob); return; }
     if (on('next')) { more.openNext(on('next').dataset.hmNext); return; }
     if (on('help')) { more.help(on('help').dataset.hmHelp, on('help')); return; }
-    if (on('link')) { R.links.noted(on('link').dataset.hmLink); return; }
+    if (on('link')) { R.links.noteOpened(on('link').dataset.hmLink); return; }
     if (on('user')) { openUser(on('user').dataset.hmUser); return; }
     if (on('pc')) open(on('pc').dataset.hmPc);
   });

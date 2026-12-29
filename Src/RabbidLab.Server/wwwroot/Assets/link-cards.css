@@ -1,0 +1,250 @@
+/* a link on a tile or a card, and the figures on it. Sensors uses .ltile and .lic too */
+.ltiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.ltile {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  transition: border-color .12s, transform .12s;
+}
+.ltile:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+.ltile.down, .ltile.down:hover {
+  border-color: rgba(255, 107, 125, .5);
+  background: linear-gradient(180deg, rgba(255, 107, 125, .07), transparent 80%), var(--panel);
+}
+.lgo {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 74px;
+  padding: 12px 40px 12px 14px;
+  color: var(--text);
+}
+.lgo:hover { text-decoration: none; }
+.lic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  overflow: hidden;
+  border-radius: 11px;
+  background: #1A1D2B;
+}
+.lic img { width: 30px; height: 30px; object-fit: contain; }
+.lic.letter { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+.lic.letter b { font: 750 19px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+.lt { min-width: 0; }
+.lt b, .lt span, .lt code {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lt b { color: var(--title); font-size: 14.5px; font-weight: 650; }
+.lt span { color: var(--muted); font-size: 12.5px; }
+.lt code { margin-top: 2px; color: #6D7290; font: 11.5px Consolas, "Cascadia Mono", monospace; }
+.lic.none { border: 1px dashed var(--line-strong); background: none; }
+.ltile.dragged { opacity: .4; }
+.ltile.drop-before::before, .ltile.drop-after::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+}
+.ltile.drop-before::before { left: -7px; }
+.ltile.drop-after::after { right: -7px; }
+/* or the browser drags the link instead of the tile */
+.ltile[draggable="true"] a, .ltile[draggable="true"] img { -webkit-user-drag: none; }
+.ltile > .busy-cover {
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  background: rgba(14, 16, 25, .93);
+}
+.ltile > .busy-cover .flask { width: 34px; height: 34px; }
+.ltile > .busy-cover small { display: none; }
+.ltile.lfresh { animation: lfresh 1.8s ease-out; }
+
+@keyframes lfresh {
+  from { border-color: var(--accent-line); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+}
+
+.lx-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.lx-ic img { width: 20px; height: 20px; object-fit: contain; }
+.lx-ic.letter { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+.lx-ic.letter b { font: 750 12px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+.lw-mode .ltile { cursor: pointer; }
+.lw-mode .ltile:not(.lw-on) { opacity: .6; }
+.lw-mode .ltile.lw-off { opacity: .3; cursor: default; }
+.lw-mode .ltile.lw-on {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+}
+.lw-tick {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid #4A4E66;
+  border-radius: 50%;
+  background: #0F111A;
+  color: transparent;
+  pointer-events: none;
+}
+.lw-tick svg { width: 11px; height: 11px; }
+.lw-on .lw-tick { border-color: var(--accent); background: var(--accent); color: #fff; }
+.lw-was .lw-tick { border-color: #6D7290; background: #2A2D3E; color: #C9CCDA; }
+.lt b:has(.lwho) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-right: 16px;
+}
+.lt b .lnm {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lwho {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 19px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, #6FA8FF 14%, transparent);
+  color: #9CC3FF;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.lwho.me { background: color-mix(in srgb, var(--amber) 14%, transparent); color: var(--amber); }
+.lwho svg { width: 11px; height: 11px; }
+.ltile.lhidden { border-style: dashed; opacity: .5; }
+.ltiles.lcards { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.ltile.lcard {
+  border-color: var(--line-strong);
+  border-radius: 8px;
+  font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+}
+.ltile.lcard:hover { border-color: var(--accent-line); transform: none; }
+.ltile.lcard.late, .ltile.lcard.late:hover { border-color: color-mix(in srgb, var(--amber) 50%, transparent); }
+.ltile.lcard.down, .ltile.lcard.down:hover {
+  border-color: color-mix(in srgb, var(--red) 55%, transparent);
+  background: var(--panel);
+}
+.lcard .lgo {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 0 10px;
+  align-items: center;
+  min-height: 0;
+  padding: 12px 14px;
+}
+.lcard .lgo.bare { grid-template-columns: minmax(0, 1fr); }
+.lcard .lic {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / .05);
+}
+.lcard .lic img { width: 22px; height: 22px; }
+.lcard .lic.letter b { font: 700 15px/1 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
+.lcard .lt b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-right: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  transition: color .15s;
+}
+.lcard:hover .lt b { color: color-mix(in srgb, var(--accent) 55%, var(--title)); }
+.lcard .lt code {
+  margin-top: 0;
+  color: var(--muted);
+  font: 500 11.5px/16px "IBM Plex Mono", Consolas, "Cascadia Mono", monospace;
+}
+.lfigs {
+  display: grid;
+  grid-column: 1 / -1;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid color-mix(in srgb, var(--line-strong) 70%, transparent);
+}
+.lfigs[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
+.lfigs[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lfigs[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lfigs[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lfig {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 0;
+}
+.lfig + .lfig::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--line-strong) 70%, transparent);
+}
+.lfig b {
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+  color: var(--title);
+  font: 600 16px/22px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lfigs[data-n="4"] .lfig b { font-size: 14px; }
+.lfig small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.lfig.ok b { color: var(--ok); }
+.lfig.warn b { color: var(--amber); }
+.lfig.bad b { color: var(--red); }
+.lfig.quiet b { color: var(--muted); font-weight: 500; }
+.lcard > .lw-tick {
+  top: -7px;
+  left: -7px;
+  width: 18px;
+  height: 18px;
+  border-width: 1px;
+  border-radius: 5px;
+}
+.lb-mode .ltile:not(.lw-off) { opacity: 1; }
