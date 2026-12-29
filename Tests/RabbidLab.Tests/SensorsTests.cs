@@ -97,7 +97,7 @@ public sealed class SensorsTests : IDisposable
     [InlineData("battery", "97 %", 97.0)]
     [InlineData("fans", "6 of 6 OK", null)]
     [InlineData("temps", "Not reported", null)]
-    public void A_parts_number_is_read_from_what_it_says(string key, string says, double? number) => Assert.Equal(number, Sensors.Number(key, says));
+    public void A_parts_number_is_read_from_what_it_says(string key, string says, double? number) => Assert.Equal(number, ProbePart.Number(key, says));
 
     [Fact]
     public async Task A_card_shows_up_to_four_parts_in_the_order_picked_and_an_edit_keeps_them()
@@ -186,9 +186,9 @@ public sealed class SensorsTests : IDisposable
         using var nothing = new LinksTests.TinySite(new());
         var login = new Login("monitor", "secret");
 
-        var all = await Redfish.Check(new Sensor { Kind = "hw", Target = $"http://127.0.0.1:{bmc.Port}" }, login, false, CancellationToken.None);
-        var some = await Redfish.Check(new Sensor { Kind = "hw", Target = $"http://127.0.0.1:{bmc.Port}", Watch = ["fans", "temps"] }, login, false, CancellationToken.None);
-        var none = await Redfish.Check(new Sensor { Kind = "hw", Target = $"http://127.0.0.1:{nothing.Port}" }, login, false, CancellationToken.None);
+        var all = await Redfish.Check(new Sensor { Kind = "hw", Target = $"http://127.0.0.1:{bmc.Port}" }, login, CancellationToken.None);
+        var some = await Redfish.Check(new Sensor { Kind = "hw", Target = $"http://127.0.0.1:{bmc.Port}", Watch = ["fans", "temps"] }, login, CancellationToken.None);
+        var none = await Redfish.Check(new Sensor { Kind = "hw", Target = $"http://127.0.0.1:{nothing.Port}" }, login, CancellationToken.None);
 
         Assert.False(all.Ok);
         Assert.Equal("Power supplies: 1 of 2 OK · PS2 Critical", all.Note);
@@ -253,10 +253,10 @@ public sealed class SensorsTests : IDisposable
         var key = new Login(null, "1-abc");
         var dsm = new Login("monitor", "secret");
 
-        var nas = await TrueNas.Check(new Sensor { Kind = "nas", Target = $"http://127.0.0.1:{truenas.Port}" }, key, false, CancellationToken.None);
-        var space = await TrueNas.Check(new Sensor { Kind = "nas", Target = $"http://127.0.0.1:{truenas.Port}", Watch = ["space"] }, key, false, CancellationToken.None);
-        var ds = await Synology.Check(new Sensor { Kind = "nas", Product = "synology", Target = $"http://127.0.0.1:{synology.Port}" }, dsm, false, CancellationToken.None);
-        var wrong = await Synology.Check(new Sensor { Kind = "nas", Product = "synology", Target = $"http://127.0.0.1:{refused.Port}" }, dsm, false, CancellationToken.None);
+        var nas = await TrueNas.Check(new Sensor { Kind = "nas", Target = $"http://127.0.0.1:{truenas.Port}" }, key, CancellationToken.None);
+        var space = await TrueNas.Check(new Sensor { Kind = "nas", Target = $"http://127.0.0.1:{truenas.Port}", Watch = ["space"] }, key, CancellationToken.None);
+        var ds = await Synology.Check(new Sensor { Kind = "nas", Product = "synology", Target = $"http://127.0.0.1:{synology.Port}" }, dsm, CancellationToken.None);
+        var wrong = await Synology.Check(new Sensor { Kind = "nas", Product = "synology", Target = $"http://127.0.0.1:{refused.Port}" }, dsm, CancellationToken.None);
 
         Assert.False(nas.Ok);
         Assert.Equal("Pool health: tank ONLINE · backup DEGRADED", nas.Note);
@@ -280,9 +280,9 @@ public sealed class SensorsTests : IDisposable
         using var refusing = new FakeVSphere(refuseLogin: true);
         var login = new Login("monitor", "secret");
 
-        var all = await VMware.Check(new Sensor { Kind = "vmware", Target = $"http://127.0.0.1:{vcenter.Port}" }, login, false, CancellationToken.None);
-        var quiet = await VMware.Check(new Sensor { Kind = "vmware", Target = $"http://127.0.0.1:{vcenter.Port}", Watch = ["space", "alarms"] }, login, false, CancellationToken.None);
-        var wrong = await VMware.Check(new Sensor { Kind = "vmware", Target = $"http://127.0.0.1:{refusing.Port}" }, login, false, CancellationToken.None);
+        var all = await VMware.Check(new Sensor { Kind = "vmware", Target = $"http://127.0.0.1:{vcenter.Port}" }, login, CancellationToken.None);
+        var quiet = await VMware.Check(new Sensor { Kind = "vmware", Target = $"http://127.0.0.1:{vcenter.Port}", Watch = ["space", "alarms"] }, login, CancellationToken.None);
+        var wrong = await VMware.Check(new Sensor { Kind = "vmware", Target = $"http://127.0.0.1:{refusing.Port}" }, login, CancellationToken.None);
 
         Assert.False(all.Ok);
         Assert.Equal("Hosts connected: 1 of 2 · esx02 notResponding", all.Note);
@@ -394,7 +394,7 @@ public sealed class SensorsTests : IDisposable
         var sensors = app.Services.GetRequiredService<Sensors>();
         var probe = new NetworkProbe(TimeProvider.System);
 
-        var (test, _) = sensors.Save(null, new SensorForm("Test", "ping", "down-01.rabbidlab.test", null, null, null, 60, null), "test", testing: true);
+        var (test, _) = sensors.Save(null, new SensorForm { Name = "Test", Kind = "ping", Target = "down-01.rabbidlab.test", Every = 60 }, "test", testing: true);
         var found = await probe.Check(test!, CancellationToken.None);
         await sensors.Tick(CancellationToken.None);
         var before = sensors.All().Count;
@@ -526,8 +526,6 @@ public sealed class SensorsTests : IDisposable
         var ordered = await Json(await admin.PostAsJsonAsync("/api/sensors/groups/order", new { names = new[] { "Network" } }));
         var renamed = await Json(await admin.PostAsJsonAsync("/api/sensors/groups/rename", new { name = "Storage", to = "NAS" }));
         var deleted = await Json(await admin.PostAsJsonAsync("/api/sensors/groups/delete", new { name = "NAS" }));
-        var rule = await Json(await admin.PostAsJsonAsync("/api/sensors/rules/relaxed", new { after = 10, again = 360, back = false }));
-        var badRule = await admin.PostAsJsonAsync("/api/sensors/rules/relaxed", new { after = 7, again = 0 });
 
         (await admin.PostAsJsonAsync("/api/accounts", new { username = "viewer", password = "viewer password" })).EnsureSuccessStatusCode();
         var viewer = app.Page();
@@ -535,12 +533,11 @@ public sealed class SensorsTests : IDisposable
         var unseen = await viewer.GetAsync("/api/sensors");
         var refused = await viewer.PostAsJsonAsync("/api/sensors", new { kind = "ping", target = "10.0.0.1" });
         var groupRefused = await viewer.PostAsJsonAsync("/api/sensors/groups", new { name = "Mine" });
-        var ruleRefused = await viewer.PostAsJsonAsync("/api/sensors/rules/normal", new { after = 0, again = 0 });
         var mailRefused = await viewer.GetAsync("/api/alerts");
         var alertRefused = await viewer.PostAsJsonAsync("/api/alerts/rules/sensor.down", new { after = 0 });
         var after = await Json(await (await app.SignedIn()).GetAsync("/api/sensors"));
 
-        Assert.All([noAddress, notAName, noPort, notAPage, badRule], r => Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode));
+        Assert.All([noAddress, notAName, noPort, notAPage], r => Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode));
         Assert.Equal("http://192.168.2.23/", Named(web, "192.168.2.23").GetProperty("target").GetString());
         Assert.True(tried.GetProperty("ok").GetBoolean());
         Assert.Equal(["Storage", "Network"], Texts(made));
@@ -548,10 +545,7 @@ public sealed class SensorsTests : IDisposable
         Assert.Equal(["NAS", "NAS"], Names(renamed, "sensors", "group"));
         Assert.Equal(["Network"], Texts(deleted));
         Assert.Equal(2, deleted.GetProperty("sensors").GetArrayLength()); // kept, with no group
-        var relaxed = rule.GetProperty("rules").EnumerateArray().First(r => r.GetProperty("id").GetString() == "relaxed");
-        Assert.Equal(10, relaxed.GetProperty("after").GetInt32());
-        Assert.False(relaxed.GetProperty("back").GetBoolean());
-        Assert.All([unseen, refused, groupRefused, ruleRefused, mailRefused, alertRefused], r => Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode));
+        Assert.All([unseen, refused, groupRefused, mailRefused, alertRefused], r => Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode));
         Assert.Equal(["Network"], Texts(after)); // the viewer could not make one
     }
 }

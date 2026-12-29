@@ -842,7 +842,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
         var made = (await ldap.Find(dn, "(objectClass=*)", false, UserAttributes, 1, stop)).FirstOrDefault()
             ?? throw new ToolProblem($"{username} was created, but could not be read back.");
         Cannot(Noted(made, "user"), NoUndoCreate("user"), new ChangeStep("Account", ["None"], [$"{username} in {PathIn(ou, ldap.BaseDn, f.Domain!)}"]));
-        return (Person(made, ldap.BaseDn, f.Account!), warning is null ? null : $"Created {username}, but {char.ToLowerInvariant(warning[0])}{warning[1..]}");
+        return (Person(made, ldap.BaseDn, f.Account!), warning is null ? null : $"Created {username}, but {PlainText.LowerFirst(warning)}");
     }
 
     public async Task Password(string username, string password, bool mustChange, CancellationToken stop)

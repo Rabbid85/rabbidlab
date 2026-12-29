@@ -1,22 +1,17 @@
-using System.Security.Cryptography;
-using System.Text.Json;
-
 namespace RabbidLab.Server;
 
-/// <summary>Saved credentials for sensors (e.g. an iDRAC read-only user). Secrets are encrypted and never sent to the page.</summary>
+/// <summary>saved credentials for sensors, secrets encrypted</summary>
 public sealed class SavedLogin
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
 
-    /// <summary>Kind: user (username and password), key (API key), community (SNMP v2c) or snmpv3. Null in older files, inferred from the username.</summary>
+    /// <summary>user, key, community or snmpv3. Null in old files</summary>
     public string? Kind { get; set; }
     public string? Username { get; set; }
 
-    /// <summary>The password, API key, community or SNMPv3 auth password, encrypted with the data protection keys (SettingsStore).</summary>
+    /// <summary>password, API key or community, whatever the kind has</summary>
     public string Password { get; set; } = "";
-
-    /// <summary>SNMPv3: SHA-256 or SHA-1, AES-128 or None, and the privacy password, encrypted.</summary>
     public string? Auth { get; set; }
     public string? Privacy { get; set; }
     public string? PrivacyPassword { get; set; }
@@ -31,56 +26,82 @@ public sealed class SavedLoginsFile
     public List<SavedLogin> Logins { get; set; } = [];
 }
 
-/// <summary>Credentials as typed in the dialog: for Check now, or to save with the sensor.</summary>
-public sealed record LoginForm(string? Name, string? Username, string? Password, string? Kind = null, string? Auth = null, string? Privacy = null, string? PrivacyPassword = null);
+/// <summary>credentials as typed on the page</summary>
+public sealed record LoginForm(
+    string? Name,
+    string? Username,
+    string? Password,
+    string? Kind = null,
+    string? Auth = null,
+    string? Privacy = null,
+    string? PrivacyPassword = null);
 
-/// <summary>Credentials ready to use, the secrets decrypted.</summary>
-public sealed record Login(string? Username, string Password, string Kind = "user", string? Auth = null, string? Privacy = null, string? PrivacyPassword = null);
+/// <summary>ready to use, secrets in plain text, so don't hand it to the page</summary>
+public sealed record Login(
+    string? Username,
+    string Password,
+    string Kind = "user",
+    string? Auth = null,
+    string? Privacy = null,
+    string? PrivacyPassword = null)
+{
+    public static Login From(LoginForm form, string kind) => new(
+        form.Username?.Trim(),
+        form.Password!,
+        kind,
+        form.Auth == "SHA-1" ? "SHA-1" : "SHA-256",
+        form.Privacy == "None" ? "None" : "AES-128",
+        form.PrivacyPassword);
+}
 
-/// <summary>Credentials sensors sign in with (sensor-logins.json). One set can serve many sensors. A set no sensor uses is deleted.</summary>
+/// <summary>one set of credentials can do many sensors, and goes with the last one</summary>
 public sealed class SensorLogins(DataFolder folder, SettingsStore secrets, TimeProvider clock)
 {
-    private static readonly string[] Kinds = ["user", "key", "community", "snmpv3"];
     private readonly JsonFile<SavedLoginsFile> file = folder.Json<SavedLoginsFile>("sensor-logins.json", JsonStyle.Indented);
 
-    private Lock gate => file.Gate;
-
-    /// <summary>The saved credentials for the dialog: names, kinds and usernames, never the secrets.</summary>
+    /// <summary>for the page, no secrets</summary>
     public IReadOnlyList<object> List(IEnumerable<Sensor> sensors)
     {
-        var used = sensors.Where(s => s.Login is not null).GroupBy(s => s.Login!).ToDictionary(g => g.Key, g => g.Count());
-        lock (gate)
+        var uses = sensors.CountBy(sensor => sensor.Login ?? "").ToDictionary();
+        lock (file.Gate)
         {
-            return [.. file.Read().Logins.OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase).Select(l => new { l.Id, l.Name, kind = l.KindNow, l.Username, used = used.GetValueOrDefault(l.Id) })];
+            return
+            [
+                .. file.Read().Logins.OrderBy(login => login.Name, StringComparer.OrdinalIgnoreCase).Select(login => new
+                {
+                    login.Id,
+                    login.Name,
+                    kind = login.KindNow,
+                    login.Username,
+                    used = uses.GetValueOrDefault(login.Id),
+                }),
+            ];
         }
     }
 
-    /// <summary>The kind of a saved set, or null when it isn't there.</summary>
-    public string? KindOf(string? id)
-    {
-        lock (gate)
-        {
-            return file.Read().Logins.FirstOrDefault(l => l.Id == id)?.KindNow;
-        }
-    }
+    public string? KindOf(string? id) => Find(id)?.KindNow;
 
-    /// <summary>A saved set, decrypted; null when it's gone or the keys it was saved with are.</summary>
+    /// <summary>null when it's gone, or was encrypted on another install</summary>
     public Login? Get(string? id)
     {
-        SavedLogin? saved;
-        lock (gate)
+        if (Find(id) is not { } saved || secrets.TryDecrypt(saved.Password) is not { } password)
         {
-            saved = file.Read().Logins.FirstOrDefault(l => l.Id == id);
+            return null;
         }
-        return saved is not null && secrets.TryDecrypt(saved.Password) is { } password
-            ? new Login(saved.Username, password, saved.KindNow, saved.Auth, saved.Privacy, secrets.TryDecrypt(saved.PrivacyPassword))
-            : null;
+        return new Login(
+            saved.Username,
+            password,
+            saved.KindNow,
+            saved.Auth,
+            saved.Privacy,
+            secrets.TryDecrypt(saved.PrivacyPassword));
     }
 
-    /// <summary>Why typed credentials can't be used as the kind wanted, or null.</summary>
-    public static string? Problem(LoginForm? form, string kind)
+    /// <summary>why these can't be used, or null</summary>
+    public static string? Problem(LoginForm form, string kind)
     {
-        if (form is null || string.IsNullOrEmpty(form.Password) || (kind is "user" or "snmpv3" && string.IsNullOrWhiteSpace(form.Username)))
+        var needsUser = kind is "user" or "snmpv3";
+        if (string.IsNullOrEmpty(form.Password) || (needsUser && string.IsNullOrWhiteSpace(form.Username)))
         {
             return kind switch
             {
@@ -90,55 +111,88 @@ public sealed class SensorLogins(DataFolder folder, SettingsStore secrets, TimeP
                 _ => "Enter the username and password, or select saved credentials.",
             };
         }
-        if ((form.Username?.Length ?? 0) > 120 || form.Password.Length > 500 || (form.PrivacyPassword?.Length ?? 0) > 500 || (form.Name?.Length ?? 0) > 60)
+
+        var isTooLong = form.Username?.Length > 120
+            || form.Password.Length > 500
+            || form.PrivacyPassword?.Length > 500
+            || form.Name?.Length > 60;
+        if (isTooLong)
         {
             return "Too long. Usernames can be up to 120 characters and names up to 60.";
         }
-        if (kind == "snmpv3" && (form.Password.Length < 8 || (form.Privacy != "None" && (form.PrivacyPassword?.Length ?? 0) < 8)))
-        {
-            return "SNMPv3 authentication and privacy passwords must be at least 8 characters.";
-        }
-        return null;
+
+        // the protocol itself wants 8
+        var isPrivacyShort = form.Privacy != "None" && (form.PrivacyPassword ?? "").Length < 8;
+        return kind == "snmpv3" && (form.Password.Length < 8 || isPrivacyShort)
+            ? "SNMPv3 authentication and privacy passwords must be at least 8 characters."
+            : null;
     }
 
-    /// <summary>Saves typed credentials of a kind and gives their id.</summary>
+    /// <summary>gives back its id</summary>
     public string Add(LoginForm form, string kind, string by)
     {
-        lock (gate)
+        var typed = Login.From(form, kind);
+        var saved = new SavedLogin
         {
-            var f = file.Read();
-            var v3 = kind == "snmpv3";
-            var login = new SavedLogin
+            Id = Ids.New(),
+            Kind = kind,
+            Name = NameFor(form, kind),
+            Password = secrets.Encrypt(typed.Password),
+            Added = clock.GetUtcNow().UtcDateTime,
+            AddedBy = by,
+        };
+        if (kind is "user" or "snmpv3")
+        {
+            saved.Username = typed.Username;
+        }
+        if (kind == "snmpv3")
+        {
+            saved.Auth = typed.Auth;
+            saved.Privacy = typed.Privacy;
+            saved.PrivacyPassword = typed.Privacy == "None" ? null : secrets.Encrypt(typed.PrivacyPassword!);
+        }
+
+        lock (file.Gate)
+        {
+            var logins = file.Read();
+            logins.Logins.Add(saved);
+            file.Save(logins);
+        }
+        return saved.Id;
+    }
+
+    /// <summary>drops the ones no sensor uses</summary>
+    public void Prune(IEnumerable<Sensor> sensors)
+    {
+        var used = sensors.Select(sensor => sensor.Login).ToHashSet();
+        lock (file.Gate)
+        {
+            var logins = file.Read();
+            if (logins.Logins.RemoveAll(login => !used.Contains(login.Id)) > 0)
             {
-                Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant(),
-                Kind = Kinds.Contains(kind) ? kind : "user",
-                Name = !string.IsNullOrWhiteSpace(form.Name) ? form.Name.Trim()
-                    : string.IsNullOrWhiteSpace(form.Username) ? kind == "community" ? "SNMP community" : "API key" : form.Username.Trim(),
-                Username = kind is "key" or "community" || string.IsNullOrWhiteSpace(form.Username) ? null : form.Username.Trim(),
-                Password = secrets.Encrypt(form.Password!),
-                Auth = v3 ? (form.Auth == "SHA-1" ? "SHA-1" : "SHA-256") : null,
-                Privacy = v3 ? (form.Privacy == "None" ? "None" : "AES-128") : null,
-                PrivacyPassword = v3 && form.Privacy != "None" && !string.IsNullOrEmpty(form.PrivacyPassword) ? secrets.Encrypt(form.PrivacyPassword) : null,
-                Added = clock.GetUtcNow().UtcDateTime,
-                AddedBy = by,
-            };
-            f.Logins.Add(login);
-            file.Save(f);
-            return login.Id;
+                file.Save(logins);
+            }
         }
     }
 
-    /// <summary>Deletes the sets no sensor uses.</summary>
-    public void Prune(IEnumerable<Sensor> sensors)
+    private static string NameFor(LoginForm form, string kind)
     {
-        var used = sensors.Select(s => s.Login).OfType<string>().ToHashSet();
-        lock (gate)
+        if (!string.IsNullOrWhiteSpace(form.Name))
         {
-            var f = file.Read();
-            if (f.Logins.RemoveAll(l => !used.Contains(l.Id)) > 0)
-            {
-                file.Save(f);
-            }
+            return form.Name.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(form.Username))
+        {
+            return form.Username.Trim();
+        }
+        return kind == "community" ? "SNMP community" : "API key";
+    }
+
+    private SavedLogin? Find(string? id)
+    {
+        lock (file.Gate)
+        {
+            return file.Read().Logins.Find(login => login.Id == id);
         }
     }
 }

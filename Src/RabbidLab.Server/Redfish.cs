@@ -6,206 +6,260 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>Server hardware over Redfish (iDRAC, iLO, Supermicro BMC): system health, PSUs, fans, temperatures, disks. Read-only; a Read Only user is enough.</summary>
+/// <summary>server hardware over Redfish: iDRAC, iLO, Supermicro. A read-only user is enough</summary>
 public static class Redfish
 {
-    /// <summary>What a hardware sensor can watch, by key.</summary>
     public static readonly string[] Parts = ["health", "power", "fans", "temps", "disks"];
+    private const int MostDisks = 64;
 
-    public static async Task<Probe> Check(Sensor s, Login login, bool trying, CancellationToken stop)
+    public static async Task<Probe> Check(Sensor sensor, Login login, CancellationToken stop)
     {
-        using var device = new DeviceHttp(s.Pin, trying, TimeSpan.FromSeconds(30));
-        var http = device.Http;
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{login.Username}:{login.Password}")));
-        var root = DeviceHttp.Root(s.Target);
-        var watch = Stopwatch.StartNew();
+        using var device = new DeviceHttp(sensor.Pin, sensor.Trying, TimeSpan.FromSeconds(30));
+        var basic = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{login.Username}:{login.Password}"));
+        device.Http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", basic);
+        var server = new Server(device, SensorKinds.AddressOf(sensor), stop);
         try
         {
-            var systems = await Get(http, root, "/redfish/v1/Systems", stop);
-            if (Members(systems).FirstOrDefault() is not { } at)
-            {
-                return new Probe(false, Note: "No system found in Redfish", Pin: device.Offer);
-            }
-            var system = await Get(http, root, at, stop);
-            var chassisAt = LinkIn(system, "Links", "Chassis") ?? Members(await Get(http, root, "/redfish/v1/Chassis", stop)).FirstOrDefault();
-            var chassis = chassisAt is null ? default : await Get(http, root, chassisAt, stop);
-            var parts = await Task.WhenAll(
-                Quietly(() => Power(http, root, chassis, stop)),
-                Quietly(() => Thermal(http, root, chassis, stop)),
-                Quietly(() => Disks(http, root, system, stop)));
-            var manager = await Quietly(async () => LinkIn(system, "Links", "ManagedBy") is { } m ? new[] { await Get(http, root, m, stop) } : Array.Empty<JsonElement>());
-            var found = new List<ProbePart>();
-            if ((Text(system, "Status", "HealthRollup") ?? Text(system, "Status", "Health")) is { } overall)
-            {
-                found.Add(new ProbePart("health", "Overall health", overall, State(overall)));
-            }
-            found.AddRange(parts.SelectMany(p => p));
-            var ms = (int) watch.ElapsedMilliseconds;
-            var watched = found.Where(p => s.Watch is null || s.Watch.Contains(p.Key)).ToList();
-            var worst = watched.FirstOrDefault(p => p.State == "bad") ?? watched.FirstOrDefault(p => p.State == "warn");
-            var maker = Text(system, "Manufacturer") ?? "";
-            var dell = maker.StartsWith("Dell", StringComparison.OrdinalIgnoreCase);
-            var bmc = manager.Length > 0 && Text(manager[0], "Model") is { } model && model.Contains("iLO", StringComparison.OrdinalIgnoreCase) ? model
-                : dell ? "the iDRAC" : "the BMC";
-            var tag = dell ? Text(system, "SKU") is { } sku ? $"Service tag {sku}" : null : Text(system, "SerialNumber") is { } serial ? $"Serial {serial}" : null;
-            var firmware = manager.Length > 0 && Text(manager[0], "FirmwareVersion") is { } fw ? $"firmware {fw}" : null;
-            return new Probe(worst?.State != "bad", ms, worst is null ? "All OK" : $"{worst.Name}: {worst.Now}", Warn: worst?.State == "warn",
-                Detail: string.Join(" · ", new[] { tag, firmware, $"as {login.Username}" }.OfType<string>()),
-                Title: $"Signed in to {bmc} on a {Text(system, "Model") ?? "server"}", Parts: found, Pin: device.Offer);
+            return await Read(server, sensor, login);
         }
         catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound)
         {
-            return new Probe(false, Note: "Redfish not found. Check that this is an iDRAC, iLO or BMC address", Pin: device.Offer);
+            return device.Failed("Redfish not found. Check that this is an iDRAC, iLO or BMC address");
         }
-        catch (Exception e) when (e is HttpRequestException or IOException or JsonException && device.Said(e) is not null)
+        catch (Exception e) when (device.Explain(e) is { } reason)
         {
-            return new Probe(false, Note: device.Said(e), Pin: device.Offer);
+            return device.Failed(reason);
         }
     }
 
-    private static async Task<IEnumerable<ProbePart>> Power(HttpClient http, string root, JsonElement chassis, CancellationToken stop)
+    private static async Task<Probe> Read(Server server, Sensor sensor, Login login)
     {
-        IEnumerable<JsonElement> supplies;
-        if (Link(chassis, "Power") is { } power)
+        var watch = Stopwatch.StartNew();
+        if ((await server.Get("/redfish/v1/Systems")).Members().FirstOrDefault() is not { } systemPath)
         {
-            supplies = Items(await Get(http, root, power, stop), "PowerSupplies");
+            return server.Device.Failed("No system found in Redfish");
         }
-        else if (Link(chassis, "PowerSubsystem") is { } sub && Link(await Get(http, root, sub, stop), "PowerSupplies") is { } list)
+
+        var system = await server.Get(systemPath);
+        var chassis = await ReadChassis(server, system);
+        var reads = await Task.WhenAll(
+            Quietly(() => ReadPower(server, chassis)),
+            Quietly(() => ReadThermal(server, chassis)),
+            Quietly(() => ReadDisks(server, system)));
+        var manager = await ReadManager(server, system);
+
+        var parts = new List<ProbePart>();
+        if ((system.Text("Status", "HealthRollup") ?? system.Text("Status", "Health")) is { } health)
         {
-            supplies = await All(http, root, Members(await Get(http, root, list, stop)), stop);
+            parts.Add(new ProbePart("health", "Overall health", health, StateOf(health)));
         }
-        else
+        parts.AddRange(reads.SelectMany(read => read));
+
+        return Probe.OfParts(sensor, parts, (int) watch.ElapsedMilliseconds) with
+        {
+            Title = $"Signed in to {ControllerName(system, manager)} on a {system.Text("Model") ?? "server"}",
+            Detail = string.Join(" · ", Facts(system, manager).Append($"as {login.Username}")),
+            Pin = server.Device.Offer,
+        };
+    }
+
+    private static async Task<JsonElement> ReadChassis(Server server, JsonElement system)
+    {
+        var path = system.FirstLink("Links", "Chassis") ?? (await server.Get("/redfish/v1/Chassis")).Members().FirstOrDefault();
+        return path is null ? default : await server.Get(path);
+    }
+
+    private static async Task<JsonElement> ReadManager(Server server, JsonElement system)
+    {
+        if (system.FirstLink("Links", "ManagedBy") is not { } path)
+        {
+            return default;
+        }
+        var found = await Quietly<JsonElement>(async () => [await server.Get(path)]);
+        return found.FirstOrDefault();
+    }
+
+    private static bool IsDell(JsonElement system) =>
+        system.Text("Manufacturer")?.StartsWith("Dell", StringComparison.OrdinalIgnoreCase) == true;
+
+    private static string ControllerName(JsonElement system, JsonElement manager)
+    {
+        if (manager.Text("Model") is { } model && model.Contains("iLO", StringComparison.OrdinalIgnoreCase))
+        {
+            return model;
+        }
+        return IsDell(system) ? "the iDRAC" : "the BMC";
+    }
+
+    private static IEnumerable<string> Facts(JsonElement system, JsonElement manager)
+    {
+        // dell keeps the service tag in SKU
+        if (IsDell(system) && system.Text("SKU") is { } tag)
+        {
+            yield return $"Service tag {tag}";
+        }
+        if (!IsDell(system) && system.Text("SerialNumber") is { } serial)
+        {
+            yield return $"Serial {serial}";
+        }
+        if (manager.Text("FirmwareVersion") is { } firmware)
+        {
+            yield return $"firmware {firmware}";
+        }
+    }
+
+    private static async Task<List<ProbePart>> ReadPower(Server server, JsonElement chassis)
+    {
+        if (chassis.Link("Power") is { } power)
+        {
+            return Count("power", "Power supplies", (await server.Get(power)).Items("PowerSupplies"));
+        }
+
+        // newer servers moved it
+        if (chassis.Link("PowerSubsystem") is { } subsystem && (await server.Get(subsystem)).Link("PowerSupplies") is { } list)
+        {
+            var paths = (await server.Get(list)).Members();
+            return Count("power", "Power supplies", await server.GetAll(paths));
+        }
+        return [];
+    }
+
+    private static async Task<List<ProbePart>> ReadThermal(Server server, JsonElement chassis)
+    {
+        if (chassis.Link("Thermal") is not { } path)
         {
             return [];
         }
-        return Count("power", "Power supplies", supplies) is { } part ? [part] : [];
+
+        var thermal = await server.Get(path);
+        var parts = Count("fans", "Fans", thermal.Items("Fans"));
+        var sensors = thermal.Items("Temperatures")
+            .Where(sensor => IsPresent(sensor) && Celsius(sensor) is not null)
+            .ToList();
+        if (sensors.Count > 0)
+        {
+            var worst = sensors.Select(HealthOf).MaxBy(Rank)!;
+            parts.Add(new ProbePart("temps", "Temperature", DescribeHeat(sensors), worst));
+        }
+        return parts;
     }
 
-    private static async Task<IEnumerable<ProbePart>> Thermal(HttpClient http, string root, JsonElement chassis, CancellationToken stop)
+    private static string DescribeHeat(List<JsonElement> sensors)
     {
-        if (Link(chassis, "Thermal") is not { } at)
+        var inlet = Named(sensors, "Inlet");
+        var exhaust = Named(sensors, "Exhaust");
+        if (inlet is null)
+        {
+            var hottest = sensors.MaxBy(Celsius);
+            return $"Highest {Celsius(hottest):0} °C ({hottest.Text("Name")})";
+        }
+        return exhaust is null
+            ? $"Inlet {Celsius(inlet.Value):0} °C"
+            : $"Inlet {Celsius(inlet.Value):0} °C · exhaust {Celsius(exhaust.Value):0} °C";
+    }
+
+    private static JsonElement? Named(List<JsonElement> sensors, string word)
+    {
+        var at = sensors.FindIndex(sensor => sensor.Text("Name")?.Contains(word, StringComparison.OrdinalIgnoreCase) == true);
+        return at < 0 ? null : sensors[at];
+    }
+
+    private static double? Celsius(JsonElement sensor) => sensor.Number("ReadingCelsius");
+
+    private static async Task<List<ProbePart>> ReadDisks(Server server, JsonElement system)
+    {
+        if (system.Link("Storage") is not { } path)
         {
             return [];
         }
-        var thermal = await Get(http, root, at, stop);
-        var found = new List<ProbePart>();
-        if (Count("fans", "Fans", Items(thermal, "Fans")) is { } fans)
-        {
-            found.Add(fans);
-        }
-        var temps = Present(Items(thermal, "Temperatures")).Where(t => t.TryGetProperty("ReadingCelsius", out var r) && r.ValueKind == JsonValueKind.Number).ToList();
-        if (temps.Count > 0)
-        {
-            double Reading(JsonElement t) => t.GetProperty("ReadingCelsius").GetDouble();
-            var inlet = temps.FirstOrDefault(t => (Text(t, "Name") ?? "").Contains("Inlet", StringComparison.OrdinalIgnoreCase));
-            var exhaust = temps.FirstOrDefault(t => (Text(t, "Name") ?? "").Contains("Exhaust", StringComparison.OrdinalIgnoreCase));
-            var hottest = temps.MaxBy(Reading);
-            var now = inlet.ValueKind == JsonValueKind.Object
-                ? $"Inlet {Reading(inlet):0} °C" + (exhaust.ValueKind == JsonValueKind.Object ? $" · exhaust {Reading(exhaust):0} °C" : "")
-                : $"Highest {Reading(hottest):0} °C ({Text(hottest, "Name")})";
-            var worst = temps.Select(t => State(Text(t, "Status", "Health"))).OrderBy(Rank).Last();
-            found.Add(new ProbePart("temps", "Temperature", now, worst));
-        }
-        return found;
+        var controllers = await server.GetAll((await server.Get(path)).Members());
+        var disks = controllers.SelectMany(controller => controller.Items("Drives")).Select(PathOf).OfType<string>();
+        return Count("disks", "Disks", await server.GetAll(disks.Take(MostDisks)));
     }
 
-    private static async Task<IEnumerable<ProbePart>> Disks(HttpClient http, string root, JsonElement system, CancellationToken stop)
+    // such as 1 of 2 OK · PS2 Critical
+    private static List<ProbePart> Count(string key, string name, IEnumerable<JsonElement> items)
     {
-        if (Link(system, "Storage") is not { } at)
-        {
-            return [];
-        }
-        var controllers = await All(http, root, Members(await Get(http, root, at, stop)), stop);
-        var drives = await All(http, root, controllers.SelectMany(c => Items(c, "Drives")).Select(d => Text(d, "@odata.id")).OfType<string>(), stop);
-        return Count("disks", "Disks", drives) is { } part ? [part] : [];
-    }
-
-    // How many are OK, and the first that isn't: 1 of 2 OK · PS2 Critical.
-    private static ProbePart? Count(string key, string name, IEnumerable<JsonElement> items)
-    {
-        var present = Present(items).ToList();
+        var present = items.Where(IsPresent).ToList();
         if (present.Count == 0)
         {
-            return null;
+            return [];
         }
-        var states = present.Select(i => (Item: i, State: State(Text(i, "Status", "Health")))).ToList();
-        var ok = states.Count(x => x.State == "ok");
-        var worst = states.OrderBy(x => Rank(x.State)).Last();
-        var now = $"{ok} of {present.Count} OK" + (worst.State == "ok" ? "" : $" · {Text(worst.Item, "Name") ?? Text(worst.Item, "MemberId") ?? "one"} {Text(worst.Item, "Status", "Health")}");
-        return new ProbePart(key, name, now, worst.State);
+
+        var ok = present.Count(item => HealthOf(item) == "ok");
+        var worst = present.MaxBy(item => Rank(HealthOf(item)));
+        var note = $"{ok} of {present.Count} OK";
+        if (HealthOf(worst) != "ok")
+        {
+            var worstName = worst.Text("Name") ?? worst.Text("MemberId") ?? "one";
+            note += $" · {worstName} {worst.Text("Status", "Health")}";
+        }
+        return [new ProbePart(key, name, note, HealthOf(worst))];
     }
 
-    private static IEnumerable<JsonElement> Present(IEnumerable<JsonElement> items) =>
-        items.Where(i => Text(i, "Status", "State") is not ("Absent" or "Disabled" or "UnavailableOffline"));
+    // empty bays are listed too
+    private static bool IsPresent(JsonElement item) =>
+        item.Text("Status", "State") is not ("Absent" or "Disabled" or "UnavailableOffline");
 
-    private static string State(string? health) => health switch { "Critical" => "bad", "Warning" => "warn", _ => "ok" };
+    private static string HealthOf(JsonElement item) => StateOf(item.Text("Status", "Health"));
 
-    private static int Rank(string state) => state switch { "bad" => 2, "warn" => 1, _ => 0 };
+    private static string StateOf(string? health) => health switch
+    {
+        "Critical" => "bad",
+        "Warning" => "warn",
+        _ => "ok",
+    };
 
-    // A part that can't be read is left out, rather than failing the whole check; signing in has worked by then.
-    private static async Task<T[]> Quietly<T>(Func<Task<T[]>> read)
+    private static int Rank(string state) => state switch
+    {
+        "bad" => 2,
+        "warn" => 1,
+        _ => 0,
+    };
+
+    // every maker leaves something out, show the parts we did get
+    private static async Task<List<T>> Quietly<T>(Func<Task<List<T>>> read)
     {
         try
         {
             return await read();
         }
-        catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException or KeyNotFoundException)
+        catch (Exception e) when (e is HttpRequestException or JsonException)
         {
             return [];
         }
     }
 
-    private static async Task<ProbePart[]> Quietly(Func<Task<IEnumerable<ProbePart>>> read) => await Quietly(async () => (await read()).ToArray());
+    private static string? PathOf(JsonElement item) => item.Text("@odata.id");
 
-    private static async Task<JsonElement> Get(HttpClient http, string root, string path, CancellationToken stop)
+    private static string? Link(this JsonElement element, string name) => element.Text(name, "@odata.id");
+
+    private static string? FirstLink(this JsonElement element, params string[] path) =>
+        element.Items(path).Select(PathOf).OfType<string>().FirstOrDefault();
+
+    private static IEnumerable<string> Members(this JsonElement collection) =>
+        collection.Items("Members").Select(PathOf).OfType<string>();
+
+    private sealed record Server(DeviceHttp Device, string Root, CancellationToken Stop)
     {
-        using var response = await http.GetAsync(root + path, stop);
-        if (!response.IsSuccessStatusCode)
+        public Task<JsonElement> Get(string path) => Device.Get(Root + path, Stop);
+
+        // a BMC falls over when you ask it for everything at once
+        public async Task<JsonElement[]> GetAll(IEnumerable<string> paths)
         {
-            throw new HttpRequestException($"HTTP {(int) response.StatusCode} from {path}", null, response.StatusCode);
+            using var slots = new SemaphoreSlim(6);
+            return await Task.WhenAll(paths.Select(async path =>
+            {
+                await slots.WaitAsync(Stop);
+                try
+                {
+                    return await Get(path);
+                }
+                finally
+                {
+                    slots.Release();
+                }
+            }));
         }
-        using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(stop), cancellationToken: stop);
-        return doc.RootElement.Clone();
-    }
-
-    private static async Task<JsonElement[]> All(HttpClient http, string root, IEnumerable<string> paths, CancellationToken stop)
-    {
-        using var room = new SemaphoreSlim(6);
-        return await Task.WhenAll(paths.Take(64).Select(async p =>
-        {
-            await room.WaitAsync(stop);
-            try
-            {
-                return await Get(http, root, p, stop);
-            }
-            finally
-            {
-                room.Release();
-            }
-        }));
-    }
-
-    private static IEnumerable<string> Members(JsonElement collection) => Items(collection, "Members").Select(m => Text(m, "@odata.id")).OfType<string>();
-
-    private static IEnumerable<JsonElement> Items(JsonElement e, string name) =>
-        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array ? list.EnumerateArray() : [];
-
-    private static string? Link(JsonElement e, string name) =>
-        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var x) && x.ValueKind == JsonValueKind.Object ? Text(x, "@odata.id") : null;
-
-    // The first link in a list inside an object: Links.Chassis[0].
-    private static string? LinkIn(JsonElement e, string outer, string name) =>
-        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(outer, out var o) ? Items(o, name).Select(i => Text(i, "@odata.id")).FirstOrDefault(i => i is not null) : null;
-
-    private static string? Text(JsonElement e, params string[] path)
-    {
-        foreach (var name in path)
-        {
-            if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(name, out e))
-            {
-                return null;
-            }
-        }
-        return e.ValueKind == JsonValueKind.String ? e.GetString() : null;
     }
 }

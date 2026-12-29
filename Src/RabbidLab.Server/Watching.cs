@@ -268,7 +268,7 @@ public sealed partial class Watching
 
         if (WatchBy.Words.TryGetValue(seen.By, out var by))
         {
-            parts.Add($"Matched by {char.ToLowerInvariant(by[0])}{by[1..]}: {seen.Value}.");
+            parts.Add($"Matched by {PlainText.LowerFirst(by)}: {seen.Value}.");
         }
 
         if (seen.How is Started or Running)

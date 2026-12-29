@@ -3,83 +3,128 @@ using System.Net.Security;
 using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>HTTPS to a device a sensor signs in to (iDRAC, vCenter, NAS). Credentials only go to a cert Windows trusts or the one pinned when the sensor was added. Check now (trying) accepts any cert so it can offer the pin.</summary>
+/// <summary>https to a device we sign in to. The password only goes to a certificate Windows trusts, or the pinned one</summary>
 public sealed class DeviceHttp : IDisposable
 {
-    public DeviceHttp(string? pin, bool trying, TimeSpan timeout)
+    private readonly string? pin;
+    private string? seen;
+    private bool isTrusted;
+
+    /// <summary>acceptAny is for Check now, that's how you get a certificate to pin</summary>
+    public DeviceHttp(string? pin, bool acceptAny, TimeSpan timeout)
     {
+        this.pin = pin;
         var handler = new SocketsHttpHandler
         {
-            AllowAutoRedirect = false, // a redirect could take the credentials somewhere else
+            // a redirect could take the password somewhere else
+            AllowAutoRedirect = false,
             AutomaticDecompression = DecompressionMethods.All,
             ConnectTimeout = TimeSpan.FromSeconds(6),
-            SslOptions =
-            {
-                RemoteCertificateValidationCallback = (_, certificate, _, errors) =>
-                {
-                    Seen = certificate is null ? null : Fingerprint(certificate);
-                    Trusted = errors == SslPolicyErrors.None;
-                    return Trusted || (pin is not null ? Seen == pin : trying);
-                },
-            },
         };
+        handler.SslOptions.RemoteCertificateValidationCallback = (_, certificate, _, errors) =>
+        {
+            seen = certificate is null ? null : Fingerprint(certificate);
+            isTrusted = errors == SslPolicyErrors.None;
+            return isTrusted || (pin is null ? acceptAny : seen == pin);
+        };
+
         Http = new HttpClient(handler) { Timeout = timeout };
         Http.DefaultRequestHeaders.UserAgent.ParseAdd($"RabbidLab/{Product.Version}");
         Http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
-        Pin = pin;
     }
 
     public HttpClient Http { get; }
 
-    /// <summary>The fingerprint of the certificate the device sent, once it has.</summary>
-    public string? Seen { get; private set; }
+    /// <summary>certificate to pin, null when Windows trusts it anyway</summary>
+    public string? Offer => isTrusted ? null : seen;
 
-    /// <summary>Whether Windows trusts that certificate.</summary>
-    public bool Trusted { get; private set; }
+    /// <summary>type the scheme yourself to get plain http</summary>
+    public static string Root(string target) =>
+        target.Contains("://", StringComparison.Ordinal) ? target.TrimEnd('/') : $"https://{target}";
 
-    private string? Pin { get; }
+    public async Task<JsonElement> Get(string url, CancellationToken stop)
+    {
+        using var response = await Http.GetAsync(url, stop);
+        return await ReadJson(response, stop);
+    }
 
-    /// <summary>The pin to offer in Check now: the certificate seen, when Windows doesn't trust it.</summary>
-    public string? Offer => Trusted ? null : Seen;
+    public async Task<JsonElement> Post(string url, Dictionary<string, string> form, CancellationToken stop)
+    {
+        using var response = await Http.PostAsync(url, new FormUrlEncodedContent(form), stop);
+        return await ReadJson(response, stop);
+    }
 
-    public static string Fingerprint(X509Certificate certificate) =>
-        string.Join(':', Convert.ToHexString(SHA256.HashData(certificate.GetRawCertData())).Chunk(2).Select(c => new string(c)));
+    private static async Task<JsonElement> ReadJson(HttpResponseMessage response, CancellationToken stop)
+    {
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException($"HTTP {(int) response.StatusCode}", null, response.StatusCode);
+        }
+        await using var stream = await response.Content.ReadAsStreamAsync(stop);
+        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: stop);
+        return document.RootElement.Clone();
+    }
 
-    /// <summary>The address to call: https:// in front of a host name, or the address as typed when it has its own scheme.</summary>
-    public static string Root(string target) => target.Contains("://", StringComparison.Ordinal) ? target.TrimEnd('/') : $"https://{target}";
-
-    /// <summary>What went wrong, in a few words, for the errors that have a plain answer; null for the rest.</summary>
-    public string? Said(Exception e)
+    /// <summary>what went wrong in plain words, null when we don't know either</summary>
+    public string? Explain(Exception e)
     {
         for (var inner = e; inner is not null; inner = inner.InnerException)
         {
             if (inner is AuthenticationException)
             {
-                return Pin is not null && Seen is not null && Seen != Pin ? "The certificate has changed. Edit the sensor and select Check now to review it."
+                return pin is not null && seen is not null && seen != pin
+                    ? "The certificate has changed. Edit the sensor and select Check now to review it."
                     : "The certificate is not trusted. Edit the sensor and select Check now to trust it.";
             }
         }
-        return e is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } ? "Sign-in failed: check the username and password"
-            : e is HttpRequestException { StatusCode: { } code } ? $"HTTP {(int) code}" : null;
+
+        return (e as HttpRequestException)?.StatusCode switch
+        {
+            null => null,
+            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "Sign-in failed: check the username and password",
+            { } code => $"HTTP {(int) code}",
+        };
     }
 
-    /// <summary>The cert a device presents, for a sensor saved without Check now. Null if Windows trusts it (nothing to pin).</summary>
-    public static async Task<string?> Peek(string target, CancellationToken stop)
+    public Probe Failed(string note) => Probe.Down(note) with { Pin = Offer };
+
+    /// <summary>signing out is just being polite, so nobody waits long for it</summary>
+    public static async Task SignOut(Func<Task> signOut)
     {
-        using var device = new DeviceHttp(null, trying: true, TimeSpan.FromSeconds(8));
         try
         {
-            using var _ = await device.Http.GetAsync(Root(target), HttpCompletionOption.ResponseHeadersRead, stop);
+            await signOut().WaitAsync(TimeSpan.FromSeconds(3));
         }
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException)
+        catch (Exception)
         {
-            // Nothing to pin; the sensor says what's wrong when it's checked.
+            // the check already has its answer
+        }
+    }
+
+    /// <summary>certificate to pin for a sensor saved without Check now</summary>
+    public static async Task<string?> Peek(string address, CancellationToken stop)
+    {
+        using var device = new DeviceHttp(null, acceptAny: true, TimeSpan.FromSeconds(8));
+        try
+        {
+            using var response = await device.Http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, stop);
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or UriFormatException)
+        {
+            // off or wrong address, the first check will say so
         }
         return device.Offer;
     }
 
     public void Dispose() => Http.Dispose();
+
+    private static string Fingerprint(X509Certificate certificate)
+    {
+        var hash = Convert.ToHexString(SHA256.HashData(certificate.GetRawCertData()));
+        return string.Join(':', hash.Chunk(2).Select(pair => new string(pair)));
+    }
 }

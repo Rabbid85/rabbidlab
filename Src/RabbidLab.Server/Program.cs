@@ -162,7 +162,7 @@ builder.Services.AddSingleton<LinkLayouts>();
 builder.Services.AddSingleton<IPortalSites, PortalSites>();
 builder.Services.AddSingleton<PortalIcons>();
 
-// Sensors: checks on a timer, and email when one stays down (Sensors.cs, Mail.cs).
+// sensors, and the alerts they send
 builder.Services.AddSingleton<SensorLogins>();
 builder.Services.AddSingleton<ISensorProbe, NetworkProbe>();
 builder.Services.AddSingleton<Mail>();

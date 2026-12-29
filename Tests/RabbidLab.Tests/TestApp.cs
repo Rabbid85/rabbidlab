@@ -861,7 +861,12 @@ public sealed class FakeProbe : ISensorProbe
 {
     public Dictionary<string, Probe> Finds { get; } = [];
 
-    public Task<Probe> Check(Sensor sensor, CancellationToken stop) => Task.FromResult(Finds.GetValueOrDefault(sensor.Target) ?? new Probe(true, 5));
+    /// <summary>addresses that hang until the test finishes theirs</summary>
+    public Dictionary<string, TaskCompletionSource<Probe>> Hanging { get; } = [];
+
+    public Task<Probe> Check(Sensor sensor, CancellationToken stop) => Hanging.TryGetValue(sensor.Target, out var hanging)
+        ? hanging.Task
+        : Task.FromResult(Finds.GetValueOrDefault(sensor.Target) ?? new Probe(true, 5));
 }
 
 /// <summary>A channel service that keeps every alert it was asked to post.</summary>

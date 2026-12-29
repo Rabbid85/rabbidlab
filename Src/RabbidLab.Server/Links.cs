@@ -1904,7 +1904,7 @@ public static class LinksApi
                     skipped.Add($"{l.Name}: {why}");
                     continue;
                 }
-                var (sensor, failed) = sensors.Watch(null, l.Name, l.Url, l.Group, form.Type, who);
+                var (sensor, failed) = sensors.Watch(null, l, form.Type, who);
                 if (sensor is null)
                 {
                     skipped.Add($"{l.Name}: {failed}");
@@ -2093,7 +2093,7 @@ public static class LinksApi
         }
         if (watch is { On: true })
         {
-            var (sensor, failed) = sensors.Watch(link.Sensor, link.Name, link.Url, link.Group, watch.Type, who);
+            var (sensor, failed) = sensors.Watch(link.Sensor, link, watch.Type, who);
             if (sensor is null)
             {
                 return Results.BadRequest(new { error = failed });

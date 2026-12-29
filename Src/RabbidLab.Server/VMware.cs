@@ -1,135 +1,126 @@
 using System.Diagnostics;
-using System.Security;
-using System.Text;
-using System.Xml.Linq;
+using System.Globalization;
 
 namespace RabbidLab.Server;
 
-/// <summary>vCenter or a standalone ESXi host over the vSphere API (SOAP): host connection and health, datastore free space, triggered alarms. A Read-only user is enough.</summary>
+/// <summary>vCenter or a single ESXi host. A read-only user is enough</summary>
 public static class VMware
 {
     public static readonly string[] Parts = ["hosts", "space", "alarms"];
-    private static readonly XNamespace Vim = "urn:vim25";
 
-    public static async Task<Probe> Check(Sensor s, Login login, bool trying, CancellationToken stop)
+    public static async Task<Probe> Check(Sensor sensor, Login login, CancellationToken stop)
     {
-        using var device = new DeviceHttp(s.Pin, trying, TimeSpan.FromSeconds(30));
-        var sdk = DeviceHttp.Root(s.Target) + "/sdk";
+        using var device = new DeviceHttp(sensor.Pin, sensor.Trying, TimeSpan.FromSeconds(30));
         var watch = Stopwatch.StartNew();
         try
         {
-            var content = await Call(device.Http, sdk, "<urn:RetrieveServiceContent><urn:_this type=\"ServiceInstance\">ServiceInstance</urn:_this></urn:RetrieveServiceContent>", stop);
-            string Ref(string name) => content.Descendants(Vim + name).FirstOrDefault()?.Value ?? "";
-            var collector = Ref("propertyCollector");
-            var sessions = Ref("sessionManager");
-            var root = Ref("rootFolder");
-            var views = Ref("viewManager");
-            var product = content.Descendants(Vim + "about").Elements(Vim + "fullName").FirstOrDefault()?.Value ?? "vSphere";
+            var vsphere = await VSphere.Connect(device.Http, SensorKinds.AddressOf(sensor) + "/sdk", stop);
+            await vsphere.SignIn(login, stop);
             try
             {
-                await Call(device.Http, sdk, $"<urn:Login><urn:_this type=\"SessionManager\">{X(sessions)}</urn:_this><urn:userName>{X(login.Username)}</urn:userName><urn:password>{X(login.Password)}</urn:password></urn:Login>", stop);
-            }
-            catch (SoapFault f) when (f.Code == "InvalidLogin")
-            {
-                return new Probe(false, Note: "Sign-in failed: check the username and password", Pin: device.Offer);
-            }
-            try
-            {
-                var hosts = await Objects(device.Http, sdk, collector, views, root, "HostSystem", ["name", "runtime.connectionState", "overallStatus"], stop);
-                var stores = await Objects(device.Http, sdk, collector, views, root, "Datastore", ["name", "summary.capacity", "summary.freeSpace", "summary.accessible"], stop);
-                var alarms = await Call(device.Http, sdk, $"<urn:RetrievePropertiesEx><urn:_this type=\"PropertyCollector\">{X(collector)}</urn:_this><urn:specSet><urn:propSet><urn:type>Folder</urn:type>"
-                    + $"<urn:pathSet>triggeredAlarmState</urn:pathSet></urn:propSet><urn:objectSet><urn:obj type=\"Folder\">{X(root)}</urn:obj></urn:objectSet></urn:specSet><urn:options/></urn:RetrievePropertiesEx>", stop);
-                var found = new List<ProbePart>();
-                if (hosts.Count > 0)
+                return await Read(vsphere, sensor, login, stop) with
                 {
-                    var connected = hosts.Count(h => h.GetValueOrDefault("runtime.connectionState") == "connected");
-                    var red = hosts.FirstOrDefault(h => h.GetValueOrDefault("overallStatus") == "red");
-                    var yellow = hosts.FirstOrDefault(h => h.GetValueOrDefault("overallStatus") == "yellow");
-                    var off = hosts.FirstOrDefault(h => h.GetValueOrDefault("runtime.connectionState") != "connected");
-                    var said = off is not null ? $" · {off.GetValueOrDefault("name")} {off.GetValueOrDefault("runtime.connectionState")}"
-                        : red is not null ? $" · {red.GetValueOrDefault("name")} has a critical alarm" : yellow is not null ? $" · {yellow.GetValueOrDefault("name")} has a warning" : "";
-                    found.Add(new ProbePart("hosts", "Hosts connected", $"{connected} of {hosts.Count}{said}", off is not null || red is not null ? "bad" : yellow is not null ? "warn" : "ok"));
-                }
-                double? Number(Dictionary<string, string> d, string name) => double.TryParse(d.GetValueOrDefault(name), System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : null;
-                if (JsonBits.Space(stores.Where(d => d.GetValueOrDefault("summary.accessible") != "false").Select(d => (d.GetValueOrDefault("name") ?? "datastore", Number(d, "summary.capacity"), Number(d, "summary.freeSpace"))), s.WarnFree ?? 10) is { } space)
-                {
-                    found.Add(space with { Name = "Datastore free space" });
-                }
-                var states = alarms.Descendants(Vim + "overallStatus").Select(e => e.Value).ToList();
-                var critical = states.Count(x => x == "red");
-                var warning = states.Count(x => x == "yellow");
-                found.Add(new ProbePart("alarms", "Triggered alarms", critical + warning == 0 ? "None"
-                    : string.Join(", ", new[] { critical > 0 ? $"{critical} critical" : null, warning > 0 ? $"{warning} warning" : null }.OfType<string>()), critical > 0 ? "bad" : warning > 0 ? "warn" : "ok"));
-                return JsonBits.Result(s, found, (int) watch.ElapsedMilliseconds, $"Signed in to {product}",
-                    $"{hosts.Count} host{(hosts.Count == 1 ? "" : "s")} · {stores.Count} datastore{(stores.Count == 1 ? "" : "s")} · as {login.Username}", device.Offer);
+                    Ms = (int) watch.ElapsedMilliseconds,
+                    Pin = device.Offer,
+                };
             }
             finally
             {
-                // Signed out, so a session isn't left behind for every check.
-                await Quietly(() => Call(device.Http, sdk, $"<urn:Logout><urn:_this type=\"SessionManager\">{X(sessions)}</urn:_this></urn:Logout>", CancellationToken.None));
+                // or every check leaves a session behind
+                await DeviceHttp.SignOut(vsphere.SignOut);
             }
         }
-        catch (SoapFault f)
+        catch (VSphereFault fault)
         {
-            return new Probe(false, Note: $"vSphere error: {f.Message}", Pin: device.Offer);
+            return device.Failed(fault.Code == "InvalidLogin"
+                ? "Sign-in failed: check the username and password"
+                : $"vSphere error: {fault.Message}");
         }
-        catch (Exception e) when (e is HttpRequestException or IOException or System.Xml.XmlException && device.Said(e) is not null)
+        catch (Exception e) when (device.Explain(e) is { } reason)
         {
-            return new Probe(false, Note: device.Said(e), Pin: device.Offer);
+            return device.Failed(reason);
         }
     }
 
-    // Every object of a type under the root, through a container view, with the properties asked for.
-    private static async Task<List<Dictionary<string, string>>> Objects(HttpClient http, string sdk, string collector, string views, string root, string type, string[] paths, CancellationToken stop)
+    private static async Task<Probe> Read(VSphere vsphere, Sensor sensor, Login login, CancellationToken stop)
     {
-        var view = (await Call(http, sdk, $"<urn:CreateContainerView><urn:_this type=\"ViewManager\">{X(views)}</urn:_this><urn:container type=\"Folder\">{X(root)}</urn:container>"
-            + $"<urn:type>{type}</urn:type><urn:recursive>true</urn:recursive></urn:CreateContainerView>", stop)).Descendants(Vim + "returnval").First().Value;
-        var answer = await Call(http, sdk, $"<urn:RetrievePropertiesEx><urn:_this type=\"PropertyCollector\">{X(collector)}</urn:_this><urn:specSet><urn:propSet><urn:type>{type}</urn:type>"
-            + string.Concat(paths.Select(p => $"<urn:pathSet>{p}</urn:pathSet>")) + $"</urn:propSet><urn:objectSet><urn:obj type=\"ContainerView\">{X(view)}</urn:obj><urn:skip>true</urn:skip>"
-            + "<urn:selectSet xsi:type=\"urn:TraversalSpec\"><urn:name>view</urn:name><urn:type>ContainerView</urn:type><urn:path>view</urn:path><urn:skip>false</urn:skip></urn:selectSet>"
-            + "</urn:objectSet></urn:specSet><urn:options/></urn:RetrievePropertiesEx>", stop);
-        return [.. answer.Descendants(Vim + "objects").Select(o => o.Elements(Vim + "propSet")
-            .ToDictionary(p => p.Element(Vim + "name")?.Value ?? "", p => p.Element(Vim + "val")?.Value ?? ""))];
+        var hosts = await vsphere.List("HostSystem", ["name", "runtime.connectionState", "overallStatus"], stop);
+        var stores = await vsphere.List("Datastore", ["name", "summary.capacity", "summary.freeSpace", "summary.accessible"], stop);
+        var alarms = await vsphere.AlarmColors(stop);
+
+        var parts = new List<ProbePart>();
+        if (hosts.Count > 0)
+        {
+            parts.Add(HostsPart(hosts));
+        }
+
+        var spaces = stores
+            .Where(store => store.GetValueOrDefault("summary.accessible") != "false")
+            .Select(store => (NameOf(store), Number(store, "summary.capacity"), Number(store, "summary.freeSpace")));
+        if (ProbePart.Space(spaces, sensor.WarnFree ?? SensorKinds.WarnFree) is { } space)
+        {
+            parts.Add(space with { Name = "Datastore free space" });
+        }
+        parts.Add(AlarmsPart(alarms));
+
+        var counts = $"{Reports.Count(hosts.Count, "host", "hosts")} · {Reports.Count(stores.Count, "datastore", "datastores")}";
+        return Probe.OfParts(sensor, parts, 0) with
+        {
+            Title = $"Signed in to {vsphere.Product}",
+            Detail = $"{counts} · as {login.Username}",
+        };
     }
 
-    private static async Task<XDocument> Call(HttpClient http, string sdk, string body, CancellationToken stop)
+    private static ProbePart HostsPart(List<Dictionary<string, string>> hosts)
     {
-        var envelope = "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:urn=\"urn:vim25\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">"
-            + $"<soapenv:Body>{body}</soapenv:Body></soapenv:Envelope>";
-        using var request = new HttpRequestMessage(HttpMethod.Post, sdk) { Content = new StringContent(envelope, Encoding.UTF8, "text/xml") };
-        request.Headers.Add("SOAPAction", "urn:vim25/6.7");
-        using var response = await http.SendAsync(request, stop);
-        var text = await response.Content.ReadAsStringAsync(stop);
-        var doc = text.TrimStart().StartsWith('<') ? XDocument.Parse(text) : null;
-        if (doc?.Descendants().FirstOrDefault(e => e.Name.LocalName == "Fault") is { } fault)
+        var away = hosts.Find(host => ConnectionOf(host) != "connected");
+        var red = hosts.Find(host => host.GetValueOrDefault("overallStatus") == "red");
+        var yellow = hosts.Find(host => host.GetValueOrDefault("overallStatus") == "yellow");
+        var connected = $"{hosts.Count(host => ConnectionOf(host) == "connected")} of {hosts.Count}";
+
+        if (away is not null)
         {
-            var detail = fault.Descendants().FirstOrDefault(e => e.Parent?.Name.LocalName == "detail")?.Name.LocalName.Replace("Fault", "", StringComparison.Ordinal) ?? "";
-            throw new SoapFault(detail, fault.Descendants().FirstOrDefault(e => e.Name.LocalName == "faultstring")?.Value ?? "a fault");
+            return Hosts($"{connected} · {NameOf(away)} {ConnectionOf(away)}", "bad");
         }
-        if (!response.IsSuccessStatusCode || doc is null)
+        if (red is not null)
         {
-            throw new HttpRequestException($"HTTP {(int) response.StatusCode}", null, response.StatusCode);
+            return Hosts($"{connected} · {NameOf(red)} has a critical alarm", "bad");
         }
-        return doc;
+        return yellow is null
+            ? Hosts(connected, "ok")
+            : Hosts($"{connected} · {NameOf(yellow)} has a warning", "warn");
     }
 
-    // A sign-out that doesn't answer within a few seconds is left to time out on the server.
-    internal static async Task Quietly(Func<Task> call)
+    private static ProbePart Hosts(string now, string state) => new("hosts", "Hosts connected", now, state);
+
+    private static ProbePart AlarmsPart(List<string> colors)
     {
-        try
+        var critical = colors.Count(color => color == "red");
+        var warning = colors.Count(color => color == "yellow");
+        var counts = new List<string>();
+        if (critical > 0)
         {
-            await call().WaitAsync(TimeSpan.FromSeconds(3));
+            counts.Add($"{critical} critical");
         }
-        catch (Exception e) when (e is HttpRequestException or IOException or TimeoutException or OperationCanceledException or SoapFault or System.Xml.XmlException)
+        if (warning > 0)
         {
-            // Signing out is a courtesy; the check has its answer.
+            counts.Add($"{warning} warning");
         }
+
+        var now = counts.Count == 0 ? "None" : string.Join(", ", counts);
+        var state = (critical, warning) switch
+        {
+            ( > 0, _) => "bad",
+            (_, > 0) => "warn",
+            _ => "ok",
+        };
+        return new ProbePart("alarms", "Triggered alarms", now, state);
     }
 
-    private static string X(string? text) => SecurityElement.Escape(text ?? "");
+    private static string NameOf(Dictionary<string, string> item) => item.GetValueOrDefault("name") ?? "Unnamed";
 
-    private sealed class SoapFault(string code, string message) : Exception(message)
-    {
-        public string Code { get; } = code;
-    }
+    private static string? ConnectionOf(Dictionary<string, string> host) => host.GetValueOrDefault("runtime.connectionState");
+
+    private static double? Number(Dictionary<string, string> item, string name) =>
+        double.TryParse(item.GetValueOrDefault(name), CultureInfo.InvariantCulture, out var number) ? number : null;
 }

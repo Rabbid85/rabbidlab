@@ -12,4 +12,7 @@ public static class PlainText
         }
         return line.Length > longest ? line[..longest] : line;
     }
+
+    public static string LowerFirst(string text) =>
+        text.Length == 0 ? "" : char.ToLowerInvariant(text[0]) + text[1..];
 }

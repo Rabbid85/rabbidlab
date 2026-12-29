@@ -84,10 +84,15 @@ internal sealed class FakeVSphere : IDisposable
         }
         if (request.Contains("<urn:type>HostSystem</urn:type>", StringComparison.Ordinal))
         {
-            return ("200 OK", Envelope("<RetrievePropertiesExResponse xmlns=\"urn:vim25\"><returnval>"
+            return ("200 OK", Envelope("<RetrievePropertiesExResponse xmlns=\"urn:vim25\"><returnval><token>page-2</token>"
                 + $"<objects><obj type=\"HostSystem\">host-1</obj>{Prop("name", "esx01")}{Prop("runtime.connectionState", "connected")}{Prop("overallStatus", "green")}</objects>"
-                + $"<objects><obj type=\"HostSystem\">host-2</obj>{Prop("name", "esx02")}{Prop("runtime.connectionState", "notResponding")}{Prop("overallStatus", "gray")}</objects>"
                 + "</returnval></RetrievePropertiesExResponse>"));
+        }
+        if (request.Contains("<urn:token>page-2</urn:token>", StringComparison.Ordinal))
+        {
+            return ("200 OK", Envelope("<ContinueRetrievePropertiesExResponse xmlns=\"urn:vim25\"><returnval>"
+                + $"<objects><obj type=\"HostSystem\">host-2</obj>{Prop("name", "esx02")}{Prop("runtime.connectionState", "notResponding")}{Prop("overallStatus", "gray")}</objects>"
+                + "</returnval></ContinueRetrievePropertiesExResponse>"));
         }
         if (request.Contains("<urn:type>Datastore</urn:type>", StringComparison.Ordinal))
         {

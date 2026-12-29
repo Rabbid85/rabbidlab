@@ -3,232 +3,208 @@ using System.Net;
 using System.Net.Sockets;
 using Lextm.SharpSnmpLib;
 using Lextm.SharpSnmpLib.Messaging;
-using Lextm.SharpSnmpLib.Security;
+using SnmpTimeout = Lextm.SharpSnmpLib.Messaging.TimeoutException;
 
 namespace RabbidLab.Server;
 
-/// <summary>SNMP v2c (community) or v3 (user with SHA auth and AES privacy): reads one value, such as a UPS battery level or a switch port's state.</summary>
+/// <summary>reads one thing over SNMP v2c or v3: uptime, a UPS, a switch port or any OID</summary>
 public static class Snmp
 {
     public static readonly string[] Values = ["uptime", "ups", "iface", "oid"];
     public static readonly string[] Parts = ["uptime", "battery", "power", "iface", "oid"];
-    private const int Wait = 3000;
-    private const string SysDescr = "1.3.6.1.2.1.1.1.0", SysUpTime = "1.3.6.1.2.1.1.3.0", SysName = "1.3.6.1.2.1.1.5.0";
 
-    public static Task<Probe> Check(Sensor s, Login login, CancellationToken stop) => Task.Run(() => CheckNow(s, login), stop);
+    private const string SysDescr = "1.3.6.1.2.1.1.1.0";
+    private const string SysUpTime = "1.3.6.1.2.1.1.3.0";
+    private const string SysName = "1.3.6.1.2.1.1.5.0";
+    private const string UpsCharge = "1.3.6.1.2.1.33.1.2.4.0";
+    private const string UpsSource = "1.3.6.1.2.1.33.1.4.1.0";
+    private const string ApcCharge = "1.3.6.1.4.1.318.1.1.1.2.2.1.0";
+    private const string ApcSource = "1.3.6.1.4.1.318.1.1.1.4.1.1.0";
+    private const string PortState = "1.3.6.1.2.1.2.2.1.8";
+    private const string PortSwitchedOn = "1.3.6.1.2.1.2.2.1.7";
 
-    private static Probe CheckNow(Sensor s, Login login)
+    // the library blocks and won't be cancelled, so past the limit we just stop waiting for it
+    public static Task<Probe> Check(Sensor sensor, Login login, CancellationToken stop) =>
+        Task.Run(() => Read(sensor, login), stop).WaitAsync(stop);
+
+    private static Probe Read(Sensor sensor, Login login)
     {
         var watch = Stopwatch.StartNew();
-        IPAddress ip;
+        if (FindAddress(sensor.Target) is not { } address)
+        {
+            return Probe.Down("Host not found");
+        }
+
+        var device = new SnmpDevice(new IPEndPoint(address, sensor.Port ?? 161), login);
         try
         {
-            ip = IPAddress.TryParse(s.Target, out var given) ? given
-                : Dns.GetHostAddresses(s.Target).OrderBy(a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).First();
-        }
-        catch (Exception e) when (e is SocketException or InvalidOperationException)
-        {
-            return new Probe(false, Note: "Host not found");
-        }
-        var device = new Device(new IPEndPoint(ip, s.Port ?? 161), login);
-        try
-        {
-            var sys = device.Get([SysName, SysDescr, SysUpTime]);
+            var system = device.Get(SysName, SysDescr, SysUpTime);
             var ms = (int) watch.ElapsedMilliseconds;
-            var found = new List<ProbePart>();
-            switch (s.Value)
+            var parts = sensor.Value switch
             {
-                case "ups":
-                    Ups(device, found);
-                    break;
-                case "iface":
-                    if (Interface(device, s.Interface ?? "") is { } problem)
-                    {
-                        return new Probe(false, Note: problem);
-                    }
-                    Port(device, s.Interface ?? "", found);
-                    break;
-                case "oid":
-                    var value = device.Get([s.Oid ?? SysUpTime])[0];
-                    if (value.Data.TypeCode is SnmpType.NoSuchObject or SnmpType.NoSuchInstance or SnmpType.EndOfMibView)
-                    {
-                        return new Probe(false, Note: $"No value at OID {s.Oid}");
-                    }
-                    found.Add(new ProbePart("oid", s.Oid ?? "Value", Said(value.Data), "ok"));
-                    break;
-                default:
-                    found.Add(new ProbePart("uptime", "Uptime", Span(sys[2].Data), "ok"));
-                    break;
-            }
-            var describe = sys[1].Data.ToString() ?? "";
-            return JsonBits.Result(s, found, ms, $"SNMP {(login.Kind == "snmpv3" ? "v3" : "v2c")} responded in {ms} ms",
-                $"sysName {sys[0].Data} · {(describe.Length > 70 ? describe[..70] + "…" : describe)}", null);
+                "ups" => ReadUps(device),
+                "iface" => [ReadPort(device, sensor.Interface ?? "")],
+                "oid" => [ReadValue(device, sensor.Oid ?? SysUpTime)],
+                _ => [new ProbePart("uptime", "Uptime", Describe(system[2]), "ok")],
+            };
+
+            var about = system[1].ToString() ?? "";
+            return Probe.OfParts(sensor, parts, ms) with
+            {
+                Title = $"SNMP {(device.IsVersion3 ? "v3" : "v2c")} responded in {ms} ms",
+                Detail = $"sysName {system[0]} · {(about.Length > 70 ? about[..70] + "…" : about)}",
+            };
         }
-        catch (Lextm.SharpSnmpLib.Messaging.TimeoutException)
+        catch (SnmpTimeout)
         {
-            return new Probe(false, Note: login.Kind == "snmpv3" ? "No response. Check the address and the SNMPv3 user" : "No response. Check the address and the community string");
+            return Probe.Down(device.IsVersion3
+                ? "No response. Check the address and the SNMPv3 user"
+                : "No response. Check the address and the community string");
         }
-        catch (Refused r)
+        catch (SnmpProblem problem)
         {
-            return new Probe(false, Note: r.Message);
+            return Probe.Down(problem.Message);
         }
-        catch (Exception e) when (e is SnmpException or SocketException or ErrorException)
+        catch (Exception e) when (e is SnmpException or SocketException)
         {
-            return new Probe(false, Note: $"SNMP error: {e.Message}");
+            return Probe.Down($"SNMP error: {e.Message}");
         }
     }
 
-    // A UPS by the standard UPS-MIB, or APC's own when it doesn't have that.
-    private static void Ups(Device device, List<ProbePart> found)
+    private static IPAddress? FindAddress(string target)
     {
-        var std = device.Get(["1.3.6.1.2.1.33.1.2.4.0", "1.3.6.1.2.1.33.1.4.1.0"]);
-        int? charge, source;
-        if (Number(std[0].Data) is { } c)
+        if (IPAddress.TryParse(target, out var typed))
         {
-            charge = c;
-            source = Number(std[1].Data) switch { 5 => 2, 4 => 3, 2 => 4, _ => 1 }; // on battery, bypass, no output, else line
+            return typed;
         }
-        else
+        try
         {
-            var apc = device.Get(["1.3.6.1.4.1.318.1.1.1.2.2.1.0", "1.3.6.1.4.1.318.1.1.1.4.1.1.0"]);
-            charge = Number(apc[0].Data);
-            source = Number(apc[1].Data) switch { 3 => 2, 4 or 6 => 3, null => null, _ => 1 }; // onBattery, onSmartBoost/bypass
+            // plenty of cards only listen on v4
+            return Dns.GetHostAddresses(target).MinBy(address => address.AddressFamily == AddressFamily.InterNetwork ? 0 : 1);
         }
-        if (charge is { } n)
+        catch (SocketException)
         {
-            found.Add(new ProbePart("battery", "Battery charge", $"{n} %", n < 20 ? "bad" : n < 50 ? "warn" : "ok"));
+            return null;
+        }
+    }
+
+    private enum PowerSource
+    {
+        Line,
+        Battery,
+        Bypass,
+        None,
+    }
+
+    // APC doesn't always do the standard one, it has its own
+    private static List<ProbePart> ReadUps(SnmpDevice device)
+    {
+        var standard = device.Get(UpsCharge, UpsSource);
+        var charge = Number(standard[0]);
+        PowerSource? source = Number(standard[1]) switch
+        {
+            2 => PowerSource.None,
+            4 => PowerSource.Bypass,
+            5 => PowerSource.Battery,
+            _ => PowerSource.Line,
+        };
+        if (charge is null)
+        {
+            var apc = device.Get(ApcCharge, ApcSource);
+            charge = Number(apc[0]);
+            source = Number(apc[1]) switch
+            {
+                null => null,
+                3 => PowerSource.Battery,
+                4 or 6 => PowerSource.Bypass,
+                _ => PowerSource.Line,
+            };
+        }
+
+        var parts = new List<ProbePart>();
+        if (charge is { } percent)
+        {
+            parts.Add(new ProbePart("battery", "Battery charge", $"{percent} %", ChargeState(percent)));
         }
         if (source is { } from)
         {
-            found.Add(new ProbePart("power", "Power", from switch { 2 => "On battery", 3 => "On bypass", 4 => "No output", _ => "On line power" }, from switch { 1 => "ok", 4 => "bad", _ => "warn" }));
+            parts.Add(PowerPart(from));
         }
-        if (found.Count == 0)
-        {
-            throw new Refused("The device responds, but not as a UPS (no UPS-MIB or APC values)");
-        }
+        return parts.Count > 0
+            ? parts
+            : throw new SnmpProblem("The device responds, but not as a UPS (no UPS-MIB or APC values)");
     }
 
-    private static string? Interface(Device device, string name) => device.Index(name) is null
-        ? $"No interface named {name}. Available interfaces: {string.Join(", ", device.Names().Take(10))}" : null;
-
-    private static void Port(Device device, string name, List<ProbePart> found)
+    private static string ChargeState(int percent) => percent switch
     {
-        var index = device.Index(name)!;
-        var status = device.Get([$"1.3.6.1.2.1.2.2.1.8.{index}", $"1.3.6.1.2.1.2.2.1.7.{index}"]);
-        var (now, state) = (Number(status[1].Data), Number(status[0].Data)) switch
+        < 20 => "bad",
+        < 50 => "warn",
+        _ => "ok",
+    };
+
+    private static ProbePart PowerPart(PowerSource source)
+    {
+        var (now, state) = source switch
         {
-            (2, _) => ("Disabled", "warn"),
-            (_, 1) => ("Up", "ok"),
-            (_, 5) => ("Dormant", "ok"),
-            (_, 7) => ("Down: no link", "bad"),
+            PowerSource.Battery => ("On battery", "warn"),
+            PowerSource.Bypass => ("On bypass", "warn"),
+            PowerSource.None => ("No output", "bad"),
+            _ => ("On line power", "ok"),
+        };
+        return new ProbePart("power", "Power", now, state);
+    }
+
+    private static ProbePart ReadPort(SnmpDevice device, string name)
+    {
+        if (device.FindPort(name) is not { } index)
+        {
+            var some = string.Join(", ", device.PortNames().Take(10));
+            throw new SnmpProblem($"No interface named {name}. Available interfaces: {some}");
+        }
+
+        var status = device.Get($"{PortState}.{index}", $"{PortSwitchedOn}.{index}");
+        var isDisabled = Number(status[1]) == 2;
+        var (now, state) = Number(status[0]) switch
+        {
+            _ when isDisabled => ("Disabled", "warn"),
+            1 => ("Up", "ok"),
+            5 => ("Dormant", "ok"),
+            7 => ("Down: no link", "bad"),
             _ => ("Down", "bad"),
         };
-        found.Add(new ProbePart("iface", $"Interface {name}", now, state));
+        return new ProbePart("iface", $"Interface {name}", now, state);
+    }
+
+    private static ProbePart ReadValue(SnmpDevice device, string oid)
+    {
+        var value = device.Get(oid)[0];
+        return value.TypeCode is SnmpType.NoSuchObject or SnmpType.NoSuchInstance or SnmpType.EndOfMibView
+            ? throw new SnmpProblem($"No value at OID {oid}")
+            : new ProbePart("oid", oid, Describe(value), "ok");
     }
 
     private static int? Number(ISnmpData data) => data switch
     {
-        Integer32 i => i.ToInt32(),
-        Gauge32 g => (int) g.ToUInt32(),
-        Counter32 c => (int) c.ToUInt32(),
+        Integer32 number => number.ToInt32(),
+        Gauge32 gauge => (int) gauge.ToUInt32(),
+        Counter32 counter => (int) counter.ToUInt32(),
         _ => null,
     };
 
-    private static string Said(ISnmpData data) => data is TimeTicks ? Span(data) : data.ToString() ?? "";
-
-    private static string Span(ISnmpData data)
+    private static string Describe(ISnmpData data)
     {
         if (data is not TimeTicks ticks)
         {
             return data.ToString() ?? "";
         }
-        var t = ticks.ToTimeSpan();
-        return t.TotalDays >= 1 ? $"Up {(int) t.TotalDays} day{((int) t.TotalDays == 1 ? "" : "s")}" : t.TotalHours >= 1 ? $"Up {(int) t.TotalHours} hours" : $"Up {(int) t.TotalMinutes} minutes";
-    }
 
-    private sealed class Refused(string message) : Exception(message);
-
-    // One device, asked with the credentials' version: v2c with the community, v3 after discovering its engine.
-    private sealed class Device(IPEndPoint end, Login login)
-    {
-        private ISnmpMessage? report;
-        private IPrivacyProvider? privacy;
-        private List<Variable>? names;
-
-        private bool V3 => login.Kind == "snmpv3";
-
-        public IList<Variable> Get(string[] oids)
+        var time = ticks.ToTimeSpan();
+        if (time.TotalDays >= 1)
         {
-            var asked = oids.Select(o => new Variable(new ObjectIdentifier(o))).ToList();
-            if (!V3)
-            {
-                return Messenger.Get(VersionCode.V2, end, new OctetString(login.Password), asked, Wait);
-            }
-            Ready();
-            var reply = new GetRequestMessage(VersionCode.V3, Messenger.NextMessageId, Messenger.NextRequestId, new OctetString(login.Username ?? ""), OctetString.Empty, asked, privacy!, Messenger.MaxMessageSize, report!)
-                .GetResponse(Wait, end);
-            if (reply.Pdu().TypeCode == SnmpType.ReportPdu)
-            {
-                var said = reply.Pdu().Variables.FirstOrDefault()?.Id.ToString() ?? "";
-                throw new Refused(said.StartsWith("1.3.6.1.6.3.15.1.1.3", StringComparison.Ordinal) ? "Sign-in failed: unknown SNMPv3 user"
-                    : said.StartsWith("1.3.6.1.6.3.15.1.1.5", StringComparison.Ordinal) ? "Sign-in failed: check the authentication password and type"
-                    : said.StartsWith("1.3.6.1.6.3.15.1.1.6", StringComparison.Ordinal) ? "Sign-in failed: check the privacy password and type"
-                    : "Sign-in failed: the device rejected the SNMPv3 user");
-            }
-            if (reply.Pdu().ErrorStatus.ToInt32() != 0)
-            {
-                throw new Refused($"SNMP error {reply.Pdu().ErrorStatus.ToInt32()}");
-            }
-            return reply.Pdu().Variables;
+            return $"Up {Reports.Count((int) time.TotalDays, "day", "days")}";
         }
-
-        // The interface names, by ifName where the device has it and ifDescr where it doesn't.
-        public IEnumerable<string> Names() => Table().Select(v => v.Data.ToString() ?? "");
-
-        public string? Index(string name) => Table().FirstOrDefault(v => string.Equals(v.Data.ToString(), name.Trim(), StringComparison.OrdinalIgnoreCase)) is { } hit
-            ? hit.Id.ToNumerical()[^1].ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
-
-        private List<Variable> Table()
-        {
-            if (names is not null)
-            {
-                return names;
-            }
-            names = Walk("1.3.6.1.2.1.31.1.1.1.1");
-            if (names.Count == 0)
-            {
-                names = Walk("1.3.6.1.2.1.2.2.1.2");
-            }
-            return names;
-        }
-
-        private List<Variable> Walk(string table)
-        {
-            var found = new List<Variable>();
-            if (!V3)
-            {
-                Messenger.Walk(VersionCode.V2, end, new OctetString(login.Password), new ObjectIdentifier(table), found, Wait, WalkMode.WithinSubtree);
-            }
-            else
-            {
-                Ready();
-                Messenger.BulkWalk(VersionCode.V3, end, new OctetString(login.Username ?? ""), OctetString.Empty, new ObjectIdentifier(table), found, Wait, 20, WalkMode.WithinSubtree, privacy!, report!);
-            }
-            return found;
-        }
-
-        private void Ready()
-        {
-            if (report is not null)
-            {
-                return;
-            }
-            report = Messenger.GetNextDiscovery(SnmpType.GetRequestPdu).GetResponse(Wait, end);
-            // SHA-1 stays for devices that only have it, such as older APC network cards.
-#pragma warning disable CS0618
-            IAuthenticationProvider auth = login.Auth == "SHA-1" ? new SHA1AuthenticationProvider(new OctetString(login.Password)) : new SHA256AuthenticationProvider(new OctetString(login.Password));
-#pragma warning restore CS0618
-            privacy = login.Privacy == "None" ? new DefaultPrivacyProvider(auth) : new AESPrivacyProvider(new OctetString(login.PrivacyPassword ?? ""), auth);
-        }
+        return time.TotalHours >= 1
+            ? $"Up {Reports.Count((int) time.TotalHours, "hour", "hours")}"
+            : $"Up {Reports.Count((int) time.TotalMinutes, "minute", "minutes")}";
     }
 }

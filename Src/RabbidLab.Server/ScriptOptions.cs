@@ -83,7 +83,7 @@ public static class ScriptOptions
 
     private static string? Problem(ScriptOption o, List<string> values)
     {
-        var label = char.ToLowerInvariant(o.Label[0]) + o.Label[1..];
+        var label = PlainText.LowerFirst(o.Label);
         var value = values.FirstOrDefault() ?? "";
         switch (o.Kind)
         {

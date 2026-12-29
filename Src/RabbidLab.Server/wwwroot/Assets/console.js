@@ -1,5 +1,20 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.634', [
+    'A sensor that goes down, comes back with a warning and goes down again now sends an alert the second time too.',
+    'The same goes for a sensor that goes down again while its back up message waits for quiet hours to end.',
+    'One device that hangs no longer holds up the checks and alerts of your other sensors.',
+    'Check now only reaches services and drives on computers your roles cover.',
+    'A Synology saved without Check now works right away.',
+    'The wait time you pick for ping and DNS lookup is now used.',
+    'vCenters with a long list of hosts or datastores are read to the end.',
+    'Check now on an address that is not that type of device says so, where it used to give a server error.',
+    'If you edit a sensor during a check, the old answer no longer lands on it.',
+    'Quiet hours no longer fill the alert history with the same message.',
+    'Sensor history is written to disk less often.',
+    'Cleaned up the server code for sensors.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.633', [
     'A job that waits, such as deleting an account after 90 days, checks it is still the same account. If someone new has that logon name, nothing is changed.',
     'If a job created the user and then failed, Retry goes on with that account.',
@@ -2226,6 +2241,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.634': ['2026-12-29', 'fix', 'No more missed sensor alerts', 'sensorfix.jpg'],
   '1.1.633': ['2026-12-29', 'fix', 'Safer jobs for people', 'person-run.jpg'],
   '1.1.632': ['2026-12-29', 'update', 'Jobs for people cleaned up', 'person-job.jpg'],
   '1.1.631': ['2026-12-29', 'update', 'Workflows cleaned up', 'workflow-page.jpg'],
