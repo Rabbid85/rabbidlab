@@ -244,7 +244,7 @@ public sealed class ServerLoads(ClientCommands commands)
         List<Task> reading = [];
         foreach (var c in clients)
         {
-            if (!commands.Listening(c.Id) || !Version.TryParse(c.Version, out var v) || v < DevicesApi.WmiFrom)
+            if (!commands.Listening(c.Id) || !Version.TryParse(c.Version, out var v) || v < WmiApi.FirstClient)
             {
                 continue;
             }

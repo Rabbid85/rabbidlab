@@ -146,7 +146,7 @@ public static class QueueApi
             var saved = jobs.Find(run.Job);
             if (saved is null && JobsApi.WhyNot(context, jobs, new Job { Steps = run.Parts, Clients = [.. only ?? run.Everyone()], Groups = [] }) is { } why)
             {
-                return JobsApi.Forbidden(why);
+                return Access.Forbidden(why);
             }
             if (saved is not null && JobsApi.Brake(jobs, saved, form?.Count) is { } brake)
             {
@@ -215,9 +215,14 @@ public static class QueueApi
             }
             if (look.WhyNot(job, on) is { } why)
             {
-                return JobsApi.Forbidden(why);
+                return Access.Forbidden(why);
             }
-            var made = devices.Add(ActivityLog.Who(context), job.Kind, job.Title, look.StepsOf(job), on, job.Expires - job.At, job.Script, job.Workflow);
+            var again = new NewDeviceJob(ActivityLog.Who(context), job.Kind, job.Title, look.StepsOf(job), job.Expires - job.At)
+            {
+                Script = job.Script,
+                Workflow = job.Workflow,
+            };
+            var made = devices.Add(again, on);
             if (act == "retry")
             {
                 devices.Retried(id, ActivityLog.Who(context));
@@ -232,7 +237,7 @@ public static class QueueApi
             {
                 return refused;
             }
-            if (!DevicesApi.SeesJobs(context))
+            if (!DeviceAccess.SeesJobs(context))
             {
                 return Access.NotAllowed();
             }
@@ -305,7 +310,7 @@ public static class QueueApi
             this.context = context;
             services = context.RequestServices;
             seesJobs = Access.Can(context, Permissions.JobsView) || Access.Can(context, Permissions.JobsManage);
-            seesDevices = DevicesApi.SeesJobs(context);
+            seesDevices = DeviceAccess.SeesJobs(context);
             seesFlows = Access.Can(context, Permissions.Workflows);
             seesPeople = Access.Can(context, Permissions.AdView);
             hidden = DeviceGroups.HiddenIds(context);

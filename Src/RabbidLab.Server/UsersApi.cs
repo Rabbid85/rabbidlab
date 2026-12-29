@@ -451,7 +451,7 @@ public static class UsersApi
         var caller = new Caller(Who.Of(context.User), permission, context.RequestServices.GetRequiredService<Roles>());
         if (whole && Permissions.Scoped.Contains(permission) && caller.Reach() is not null)
         {
-            return Results.Json(new { error = "Access denied. Your roles cover only part of Active Directory, and this action requires a role that covers the entire directory." }, statusCode: StatusCodes.Status403Forbidden);
+            return Access.Forbidden("Access denied. Your roles cover only part of Active Directory, and this action requires a role that covers the entire directory.");
         }
         Caller.Set(caller);
         var journal = change ? context.RequestServices.GetRequiredService<ChangeJournal>() : null;
@@ -495,7 +495,7 @@ public static class UsersApi
             // This server holds everything Rabbid Lab knows: changing its accounts is an administrator's work.
             if (order.Action != AccountOrder.List && !context.RequestServices.GetRequiredService<Roles>().IsAdmin(Who.Of(context.User)))
             {
-                return Results.Json(new { error = $"Your roles cannot change accounts on {Environment.MachineName}. Only an administrator changes the accounts on this server." }, statusCode: StatusCodes.Status403Forbidden);
+                return Access.Forbidden($"Your roles cannot change accounts on {Environment.MachineName}. Only an administrator changes the accounts on this server.");
             }
             computer = Environment.MachineName;
             answer = await windows.Do(order, context.RequestAborted);

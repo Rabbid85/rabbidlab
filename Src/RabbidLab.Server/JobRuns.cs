@@ -575,7 +575,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         var name = jobs.Find(run.Job)?.Name ?? run.Name ?? "Job";
         var by = ByPerson(run.By) ? run.By : Scheduler;
         var timeToTake = lives.TryGetValue(run.Id, out var life) ? life : DevicesApi.Life;
-        var sent = devices.Add(by, DeviceJobs.ByJob, name, steps, computers, timeToTake);
+        var sent = devices.Add(new NewDeviceJob(by, DeviceJobs.ByJob, name, steps, timeToTake), computers);
         for (var i = first; i < end; i++)
         {
             run.Steps[i].State = Running;
@@ -609,7 +609,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
             case Jobs.Restart:
                 return [step.Pick == Jobs.Always ? DeviceActions.Restart() : DeviceActions.RestartIfNeeded()];
             case Jobs.Updates:
-                return [DeviceActions.InstallUpdates()];
+                return [UpdateScripts.Install()];
             case Jobs.Shutdown:
                 return [DeviceActions.Shutdown()];
             case Jobs.GpUpdate:
@@ -732,8 +732,9 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
             Computer = c.Computer.Split('.')[0], Client = c.Id, Setup = setup!.Id, SetupName = setup.Name, Image = image!.Id, Run = run.Id, Ticket = ticket, By = by, Address = c.Address,
         }));
         var name = jobs.Find(run.Job)?.Name ?? run.Name ?? "Job";
-        var sent = devices.Add(by, DeviceJobs.ByJob, name, [Installs.Step(setup!.Name, image!.Size, boot!.Servers, ticket, boot.WimHash, part.Set)], on,
-            lives.TryGetValue(run.Id, out var life) ? life : DevicesApi.Life, secrets: tokens);
+        var install = Installs.Step(setup!.Name, image!.Size, boot!.Servers, ticket, boot.WimHash, part.Set);
+        var timeToTake = lives.TryGetValue(run.Id, out var life) ? life : DevicesApi.Life;
+        var sent = devices.Add(new NewDeviceJob(by, DeviceJobs.ByJob, name, [install], timeToTake) { Secrets = tokens }, on);
         (step.State, step.Device, step.Started, step.Parts) = (Running, sent.Id, Utc, 1);
         step.Note = not.Count == 0 ? null : $"{string.Join(". ", not.Take(3))}.";
         run.Problem ??= step.Note;

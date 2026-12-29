@@ -416,7 +416,7 @@ public static class PoliciesApi
             }
             if (roles.PolicyNew(Who.Of(context.User)) < DevicePolicies.Edit)
             {
-                return Above("Your roles cannot make device policies. That takes View and edit for new policies.");
+                return Access.Forbidden("Your roles cannot make device policies. That takes View and edit for new policies.");
             }
             if (form.From is null || DevicePolicies.Level(context, form.From) < DevicePolicies.View)
             {
@@ -444,7 +444,7 @@ public static class PoliciesApi
             }
             if (DevicePolicies.Level(context, id) < DevicePolicies.Edit)
             {
-                return Above($"Your roles can view {was.Name} and cannot change it.");
+                return Access.Forbidden($"Your roles can view {was.Name} and cannot change it.");
             }
             // Watched programs are changed by whoever may change the list itself, and only after confirming.
             if (form.Watch is { } watch && watch != was.Watch)
@@ -455,7 +455,7 @@ public static class PoliciesApi
                 }
                 if (!Access.Can(context, Permissions.SeatsWatch))
                 {
-                    return Above("What a policy does about watched programs is changed by someone whose roles include Change watched programs.");
+                    return Access.Forbidden("What a policy does about watched programs is changed by someone whose roles include Change watched programs.");
                 }
                 if (confirm.Refuse(context) is { } unconfirmed)
                 {
@@ -472,14 +472,14 @@ public static class PoliciesApi
                 }
                 if (!Access.Can(context, Permissions.Workflows))
                 {
-                    return Above("Which workflows a policy runs is changed by someone whose roles include Manage workflows.");
+                    return Access.Forbidden("Which workflows a policy runs is changed by someone whose roles include Manage workflows.");
                 }
                 if (form.Runs == true && was.NoWorkflows.Contains(flow.Id))
                 {
                     var reached = groups.All().Where(g => policies.Among(g.Id).Any(p => p.Id == id)).Select(g => g.Id).ToList();
-                    if (!DevicesApi.Reaches(context, flow, reached))
+                    if (!WorkflowsApi.Reaches(context, flow, reached))
                     {
-                        return Above($"The workflow {flow.Name} would run on computers where your roles cannot run its steps. Someone whose roles can may tick it.");
+                        return Access.Forbidden($"The workflow {flow.Name} would run on computers where your roles cannot run its steps. Someone whose roles can may tick it.");
                     }
                     if (confirm.Refuse(context) is { } unconfirmed)
                     {
@@ -554,7 +554,7 @@ public static class PoliciesApi
             }
             if (DevicePolicies.Level(context, id) < DevicePolicies.Delete)
             {
-                return Above($"Your roles cannot delete {was.Name}. That takes View, edit and delete.");
+                return Access.Forbidden($"Your roles cannot delete {was.Name}. That takes View, edit and delete.");
             }
             var (gone, problem) = policies.Remove(id);
             if (gone is null)
@@ -586,7 +586,7 @@ public static class PoliciesApi
             var would = policies.Would(group.Id, to?.Id);
             if (would.SelectMany(w => w.Before.Concat(w.After)).Append(to).OfType<DevicePolicy>().DistinctBy(p => p.Id).FirstOrDefault(p => DevicePolicies.Level(context, p.Id) < DevicePolicies.Edit) is { } beyond)
             {
-                return Above(DevicePolicies.Level(context, beyond.Id) == DevicePolicies.None ? $"{group.Name} has a policy your roles cannot see, so its policy is not yours to change."
+                return Access.Forbidden(DevicePolicies.Level(context, beyond.Id) == DevicePolicies.None ? $"{group.Name} has a policy your roles cannot see, so its policy is not yours to change."
                     : $"Your roles can view {beyond.Name} and cannot change it. Giving a group another policy takes View and edit on the one it gets and on the one it has.");
             }
             foreach (var (at, before, after) in would)
@@ -594,14 +594,14 @@ public static class PoliciesApi
                 var name = groups.Find(at)?.Name ?? group.Name;
                 if (before.Concat(after).Select(p => p.Watch).Distinct().Count() > 1 && !Access.Can(context, Permissions.SeatsWatch))
                 {
-                    return Above($"This changes what the clients in {name} do about watched programs. That takes Change watched programs.");
+                    return Access.Forbidden($"This changes what the clients in {name} do about watched programs. That takes Change watched programs.");
                 }
                 // A workflow that could start running there: it is for computers in the group, a policy it would get runs it, and a policy it has now does not.
                 var starts = workflows.All().FirstOrDefault(w => jobs.Reaches(w).Contains(at) && after.Any(p => !p.NoWorkflows.Contains(w.Id)) && before.Any(p => p.NoWorkflows.Contains(w.Id))
-                    && !DevicesApi.Reaches(context, w, [at]));
+                    && !WorkflowsApi.Reaches(context, w, [at]));
                 if (starts is not null)
                 {
-                    return Above($"The workflow {starts.Name} would start running on computers in {name}, where your roles cannot run its steps.");
+                    return Access.Forbidden($"The workflow {starts.Name} would start running on computers in {name}, where your roles cannot run its steps.");
                 }
             }
             var had = policies.Of(group.Id);
@@ -618,8 +618,6 @@ public static class PoliciesApi
     }
 
     private static IResult NotThere() => Results.NotFound(new { error = "That policy no longer exists." });
-
-    private static IResult Above(string why) => Results.Json(new { error = why }, statusCode: StatusCodes.Status403Forbidden);
 }
 
 /// <summary>A new policy: its name, and the policy it is a copy of.</summary>

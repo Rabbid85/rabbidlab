@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.627 (2026-12-29)
+
+- A job that waits for a computer that is off is no longer dropped when 200 newer jobs have run.
+- Cancelling a job only cancels it on the computers your roles can see. Before, it was cancelled on all of them.
+- Cleaned up the code that runs scripts, actions, workflows and WMI queries on computers.
+- There is no new client in this version.
+
 ## 1.1.626 (2026-12-29)
 
 - Deploy the client lists every computer in the domain. Before, it stopped at 1,000 without saying so.

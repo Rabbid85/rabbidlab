@@ -642,7 +642,7 @@ public static class SignIn
             {
                 if (!MaySkipMfa(context))
                 {
-                    return Results.Json(new { error = "MFA cannot be skipped." }, statusCode: StatusCodes.Status403Forbidden);
+                    return Access.Forbidden("MFA cannot be skipped.");
                 }
                 pending.Remove(form.Ticket!);
                 if (!roles.CanSignIn(who))

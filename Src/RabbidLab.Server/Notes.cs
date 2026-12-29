@@ -277,7 +277,7 @@ public static class NotesApi
 
             if (!Access.Can(context, Notes.PermissionsFor(note.On).See) || !IsTheirs(context, note))
             {
-                return Forbidden("Only the author of a note can edit it.");
+                return Access.Forbidden("Only the author of a note can edit it.");
             }
 
             if (RefuseComputer(context, note.On, DeviceGroups.Change) is { } wrongGroup)
@@ -311,7 +311,7 @@ public static class NotesApi
             var isTheirs = IsTheirs(context, note);
             if (!Access.Can(context, permissions.See) || !(isTheirs || Access.Can(context, permissions.DeleteAny)))
             {
-                return Forbidden("Only the author, or a user with permission to edit the item, can delete a note.");
+                return Access.Forbidden("Only the author, or a user with permission to edit the item, can delete a note.");
             }
 
             if (RefuseComputer(context, note.On, DeviceGroups.Change) is { } wrongGroup)
@@ -329,8 +329,6 @@ public static class NotesApi
     private static IResult NotSupported() => Results.BadRequest(new { error = Notes.NotSupported });
 
     private static IResult NotFound() => Results.NotFound(new { error = Notes.Gone });
-
-    private static IResult Forbidden(string error) => Results.Json(new { error }, statusCode: StatusCodes.Status403Forbidden);
 
     private static bool IsTheirs(HttpContext context, Note note) =>
         string.Equals(note.By, ActivityLog.Who(context), StringComparison.OrdinalIgnoreCase);
@@ -357,7 +355,7 @@ public static class NotesApi
 
         return DeviceGroups.CanAt(context, Permissions.SeatsView, client, level)
             ? null
-            : Forbidden($"Your roles can read the notes on {client.Computer}. Writing one takes View, run and change in its group.");
+            : Access.Forbidden($"Your roles can read the notes on {client.Computer}. Writing one takes View, run and change in its group.");
     }
 
     // the page sends the name along, it's only for the log

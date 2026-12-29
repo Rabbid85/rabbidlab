@@ -227,7 +227,7 @@ public sealed class TemplateImportTests : IDisposable
         var close = Of<PersonJobs>(first).Jobs().Single(j => j.Name == "Close and archive");
         Assert.Null(Of<PersonJobs>(first).SaveJob(new PersonJobForm(close.Id, close.Name, null, close.Fields, [close.Steps[0], new PersonStep { Kind = "signout" }, .. close.Steps.Skip(1)]), "admin").Problem);
         var script = Of<DeviceScripts>(first).All().Single(s => s.Name == "Clear the kiosk cache");
-        Assert.Null(Of<DeviceScripts>(first).Save(script.Id, script.Name, null, script.Language, "Write-Output 'Cleaner'", 5, "admin").Problem);
+        Assert.Null(Of<DeviceScripts>(first).Save(new ScriptForm(script.Id, script.Name, null, script.Language, "Write-Output 'Cleaner'", 5), "admin").Problem);
         file = await Export(first, there, "Small office");
         id = await Open(admin, file);
         var view = await View(admin, id);

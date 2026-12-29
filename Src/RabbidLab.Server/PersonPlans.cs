@@ -658,7 +658,7 @@ public sealed class PersonPlans(PersonJobs store, TimeProvider clock, Roles role
                     return None($"{plan.Name} is not signed in to any computer in Devices.");
                 }
                 var names = string.Join(", ", on.Select(c => c.Computer));
-                devices.Add(by, DeviceJobs.SignOut, $"Sign out {u}", [DeviceActions.SignOutUser(u)], on, TimeSpan.FromHours(1));
+                devices.Add(new NewDeviceJob(by, DeviceJobs.SignOut, $"Sign out {u}", [DeviceActions.SignOutUser(u)], TimeSpan.FromHours(1)), on);
                 Record("clients", "jobs.signout", $"Signed {u} out of {names}");
                 return Ok($"Signing out of {names}. This is in the Queue.");
             }

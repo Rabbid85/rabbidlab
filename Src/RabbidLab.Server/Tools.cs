@@ -109,7 +109,7 @@ public sealed class ToolComputer(
 
     /// <summary>for what takes longer than a page should wait</summary>
     public DeviceJob StartJob(DeviceJobs jobs, JobStep step, TimeSpan life) =>
-        jobs.Add(ActivityLog.Who(context), DeviceJobs.Script, step.Title, [step], [Client], life);
+        jobs.Add(new NewDeviceJob(ActivityLog.Who(context), DeviceJobs.Script, step.Title, [step], life), [Client]);
 
     private IResult? RefusePermission(bool change)
     {

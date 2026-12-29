@@ -229,7 +229,7 @@ public static class CompanyTemplatesApi
     private static bool MayImport(HttpContext context) => Access.Can(context, Permissions.TemplatesManage) && context.RequestServices.GetRequiredService<Roles>().IsAdmin(Who.Of(context.User));
 
     private static IResult? Refused(HttpContext context, bool change = true) =>
-        (change ? Access.RefuseUnless(context, Permissions.TemplatesManage) : null) ?? (MayImport(context) ? null : JobsApi.Forbidden("Only administrators can import a file."));
+        (change ? Access.RefuseUnless(context, Permissions.TemplatesManage) : null) ?? (MayImport(context) ? null : Access.Forbidden("Only administrators can import a file."));
 
     private static IResult Closed() => Results.NotFound(new { error = "The file is no longer open. Choose it again.", closed = true });
 }

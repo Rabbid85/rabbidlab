@@ -233,7 +233,7 @@ public static class UpdateApi
             }
             if (!Here(updates.State, updates, host))
             {
-                return Results.Json(new { error = "Sign in to install the update." }, statusCode: StatusCodes.Status403Forbidden);
+                return Access.Forbidden("Sign in to install the update.");
             }
             return Results.Ok(Watched(Install(context, updates, activity, "Install update from the sign-in page"), updates, source, host));
         });

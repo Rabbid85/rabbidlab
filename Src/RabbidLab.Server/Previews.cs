@@ -42,7 +42,7 @@ public static class Previews
         await next(context);
     });
 
-    public static IResult Refused() => Results.Json(new { error = "This is personal and cannot be changed in a preview." }, statusCode: StatusCodes.Status403Forbidden);
+    public static IResult Refused() => Access.Forbidden("This is personal and cannot be changed in a preview.");
 
     // A person's own things: their account, shortcuts, note, and how they keep Links.
     private static bool Personal(PathString path) =>

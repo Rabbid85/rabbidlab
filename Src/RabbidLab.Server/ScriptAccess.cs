@@ -14,7 +14,7 @@ public static class ScriptAccess
 
     private const string Prefix = "script:";
 
-    /// <summary>What a step that runs a library script needs in a group, beside its permissions: that script at Run or more (DevicesApi.Works).</summary>
+    /// <summary>What a step that runs a library script needs in a group, beside its permissions: that script at Run or more (DeviceAccess.Works).</summary>
     public static string Need(string? id) => Prefix + id;
 
     /// <summary>The script a need is for, or null when it is a permission.</summary>

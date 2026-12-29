@@ -166,7 +166,7 @@ public sealed class WmiTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/wmi", new { clients = new[] { id }, query = "DELETE FROM Win32_BIOS" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/wmi", new { clients = new[] { id }, space = @"\\dc01\root\cimv2", query = "SELECT * FROM Win32_BIOS" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/wmi", new { clients = Array.Empty<string>(), query = "SELECT * FROM Win32_BIOS" })).StatusCode);
-        var many = Enumerable.Range(0, DevicesApi.WmiMost + 1).Select(i => $"pc{i}").ToArray();
+        var many = Enumerable.Range(0, WmiApi.MostComputers + 1).Select(i => $"pc{i}").ToArray();
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/devices/wmi", new { clients = many, query = "SELECT * FROM Win32_BIOS" })).StatusCode);
 
         // Someone whose roles don't have it gets nowhere.

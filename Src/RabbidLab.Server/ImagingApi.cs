@@ -57,7 +57,7 @@ public static class ImagingApi
             var needs = JobsApi.NeedsOf(context, Imaging.StepsOf(form));
             if (jobs.All().FirstOrDefault(j => j.Steps.Any(s => s.Kind == Jobs.Reimage && setups.Contains(s.Pick!)) && JobsApi.WhyNotOn(context, jobs, j, needs) is not null) is { } theirs)
             {
-                return Results.Json(new { error = $"The job {theirs.Name} reimages computers with this setup, and your roles cannot run these steps on all of them." }, statusCode: StatusCodes.Status403Forbidden);
+                return Access.Forbidden($"The job {theirs.Name} reimages computers with this setup, and your roles cannot run these steps on all of them.");
             }
             var (setup, problem) = imaging.Save(form, ActivityLog.Who(context));
             if (setup is null)
@@ -134,7 +134,7 @@ public static class ImagingApi
             var needs = JobsApi.NeedsOf(context, steps);
             if (on.Where(c => !Reaches(context, needs, c)).ToList() is { Count: > 0 } no)
             {
-                return Results.Json(new { error = DeviceGroups.Why(context, no) }, statusCode: StatusCodes.Status403Forbidden);
+                return Access.Forbidden(DeviceGroups.Why(context, no));
             }
             if (on.Count > DevicesApi.Brake && form.Count != on.Count)
             {
@@ -147,8 +147,8 @@ public static class ImagingApi
 
     // Why someone can't save or run these steps: one their roles don't allow them to do by hand. Null when they can.
     public static IResult? Refused(HttpContext context, IEnumerable<JobPart> steps) =>
-        JobsApi.NeedsOf(context, steps).Any(p => !DevicesApi.Allows(context, p))
-            ? Results.Json(new { error = "You do not have permission to run one of these steps, so you cannot add it to a setup or run the setup." }, statusCode: StatusCodes.Status403Forbidden)
+        JobsApi.NeedsOf(context, steps).Any(p => !DeviceAccess.Allows(context, p))
+            ? Access.Forbidden("You do not have permission to run one of these steps, so you cannot add it to a setup or run the setup.")
             : null;
 
     // Whether someone's roles let them do every one of these by hand on this computer: a permission in its group, or a library script they run there.

@@ -192,6 +192,13 @@ public sealed class GroupsTests : IDisposable
         var wmi = (await Json(await desk.PostAsJsonAsync("/api/devices/wmi", new { clients = new[] { fs }, query = "SELECT * FROM Win32_OperatingSystem" }))).GetProperty("results")[0];
         Assert.Equal("", wmi.GetProperty("computer").GetString()); // not even its name
 
+        // cancelling a job on both only cancels it for the one they can see
+        var shared = (await Json(await Restart(admin, pc, fs))).GetProperty("id").GetString();
+        var cancelled = await Json(await desk.PostAsync($"/api/devices/jobs/{shared}/cancel", null));
+        Assert.Equal(1, cancelled.GetProperty("cancelled").GetInt32());
+        var states = (await Json(await admin.GetAsync($"/api/devices/jobs/{shared}"))).GetProperty("targets").EnumerateArray();
+        Assert.Equal(["cancelled", "waiting"], states.Select(target => target.GetProperty("state").GetString()));
+
         // A second role that sees the servers, and has no restart of its own, does not lend its level to the first role's restart.
         var looks = await Role(admin, "Lookers", 2, new() { ["servers"] = 4 }, "seats.view");
         var both = await SignedIn(admin, "both", runs, looks);

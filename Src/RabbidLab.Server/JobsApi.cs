@@ -16,7 +16,7 @@ public static class JobsApi
                 return Access.NotAllowed();
             }
             var list = jobs.All().Select(job => Row(context, job));
-            return Results.Ok(new { canManage = Access.Can(context, Permissions.JobsManage), seesDevices = DevicesApi.SeesJobs(context), jobs = list });
+            return Results.Ok(new { canManage = Access.Can(context, Permissions.JobsManage), seesDevices = DeviceAccess.SeesJobs(context), jobs = list });
         });
 
         // A job's runs, newest first, each step with how it went.
@@ -66,7 +66,7 @@ public static class JobsApi
                 // How long each action may run on a computer before it is stopped, in minutes.
                 limits = new
                 {
-                    updates = DeviceActions.InstallUpdates().Minutes,
+                    updates = UpdateScripts.Install().Minutes,
                     restart = DeviceActions.Restart().Minutes,
                     shutdown = DeviceActions.Shutdown().Minutes,
                     gpupdate = DeviceActions.GpUpdate().Minutes,
@@ -90,13 +90,13 @@ public static class JobsApi
             }
             if (!string.IsNullOrEmpty(form.Id) && jobs.Find(form.Id) is { } old && !MayChange(context, jobs, old))
             {
-                return Forbidden(Above(old));
+                return Access.Forbidden(Above(old));
             }
             var asked = new Job { Id = form.Id ?? "", Steps = form.Steps ?? [], If = form.If ?? RunsOn.Always, IfText = form.IfText };
             (asked.Groups, asked.Clients) = jobs.On(form);
             if (WhyNot(context, jobs, asked) is { } why)
             {
-                return Forbidden(why);
+                return Access.Forbidden(why);
             }
             if (form.On != false && Brake(jobs, asked, form.Count) is { } brake)
             {
@@ -138,7 +138,7 @@ public static class JobsApi
             }
             if (!MayChange(context, jobs, job))
             {
-                return Forbidden(Above(job));
+                return Access.Forbidden(Above(job));
             }
             if (Brake(jobs, job, form?.Count) is { } brake)
             {
@@ -170,7 +170,7 @@ public static class JobsApi
             }
             if (form.On && jobs.Find(id) is { } off && !MayChange(context, jobs, off))
             {
-                return Forbidden(Above(off));
+                return Access.Forbidden(Above(off));
             }
             if (form.On && jobs.Find(id) is { } none && none.When != JobSchedule.Manual && Jobs.UsesComputers(none) && Jobs.Nowhere(none))
             {
@@ -278,8 +278,6 @@ public static class JobsApi
         };
     }
 
-    public static IResult Forbidden(string error) => Results.Json(new { error }, statusCode: StatusCodes.Status403Forbidden);
-
     // A run in brief: when, who started it, the step it is on, and how it went on its computers.
     private static object Brief(JobRunner runner, JobRun run)
     {
@@ -348,7 +346,7 @@ public static class JobsApi
     public static string? WhyNot(HttpContext context, Jobs jobs, Job job)
     {
         var needs = NeedsOf(context, job.Steps);
-        if (needs.Any(p => !DevicesApi.Allows(context, p)))
+        if (needs.Any(p => !DeviceAccess.Allows(context, p)))
         {
             return "You do not have permission to run one of these steps, so you cannot add it to a job.";
         }
@@ -359,7 +357,7 @@ public static class JobsApi
     public static string? WhyNotOn(HttpContext context, Jobs jobs, Job job, List<string> needs)
     {
         // Scanning the network isn't done on a computer, so a group's level doesn't decide it.
-        var (reached, everywhere) = DevicesApi.Works(context, needs.Where(p => p != Permissions.NetworkScan));
+        var (reached, everywhere) = DeviceAccess.Works(context, needs.Where(p => p != Permissions.NetworkScan));
         if (everywhere)
         {
             return null;

@@ -349,7 +349,7 @@ public static class ClientsApi
             }
             if (c.Approved is null)
             {
-                return Results.Json(new { error = "This computer is pending approval." }, statusCode: StatusCodes.Status403Forbidden);
+                return Access.Forbidden("This computer is pending approval.");
             }
             var before = inventories.Get(c.Id);
             inventories.Set(c.Id, inventory);
@@ -367,7 +367,7 @@ public static class ClientsApi
             }
             if (c.Approved is null)
             {
-                return Results.Json(new { error = "This computer is pending approval." }, statusCode: StatusCodes.Status403Forbidden);
+                return Access.Forbidden("This computer is pending approval.");
             }
             return inventories.Same(c.Id) ? Results.Ok() : Results.NotFound();
         });
@@ -390,7 +390,7 @@ public static class ClientsApi
                 return DeviceGroups.Gone();
             }
             static DateTime? Moment(string? text) => DateTime.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at.ToUniversalTime() : null;
-            var tasks = DevicesApi.SeesJobs(context);
+            var tasks = DeviceAccess.SeesJobs(context);
             var entries = activity.Read(id, Moment(since) ?? DateTime.MinValue, Moment(until) ?? DateTime.MaxValue, tasks);
             return Results.Ok(new { entries, days = DeviceActivity.Days, tasks });
         });

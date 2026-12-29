@@ -240,13 +240,13 @@ public static class PeopleApi
         var needs = kinds.Select(k => k.Permission).Distinct().ToList();
         if (needs.FirstOrDefault(p => !Access.Can(context, p)) is { } missing)
         {
-            return JobsApi.Forbidden($"Access denied. This requires the {Permissions.NameOf(missing)} permission.");
+            return Access.Forbidden($"Access denied. This requires the {Permissions.NameOf(missing)} permission.");
         }
         foreach (var (user, dn) in on)
         {
             if (needs.FirstOrDefault(p => Permissions.Scoped.Contains(p) && !Covers(context, p, dn)) is { } outside)
             {
-                return JobsApi.Forbidden($"Access denied. Your roles do not cover {user} for {Permissions.NameOf(outside)}.");
+                return Access.Forbidden($"Access denied. Your roles do not cover {user} for {Permissions.NameOf(outside)}.");
             }
         }
         return confirm || kinds.Any(k => k.Confirm) ? context.RequestServices.GetRequiredService<Confirmations>().Refuse(context) : null;

@@ -538,7 +538,9 @@ public sealed class TemplateImports(DataFolder folder, TemplateFiles files, Jobs
         {
             return wrong;
         }
-        var (made, problem) = scripts.Save(scripts.Find(s.Id)?.Id, s.Name, s.About, s.Language, s.Text, s.Minutes, by, s.Categories.Count > 0 ? s.Categories : null, s.Id);
+        var categories = s.Categories.Count > 0 ? s.Categories : null;
+        var form = new ScriptForm(scripts.Find(s.Id)?.Id, s.Name, s.About, s.Language, s.Text, s.Minutes, categories);
+        var (made, problem) = scripts.Save(form, by, s.Id);
         if (made is not null && made.Own != s.Own)
         {
             scripts.SetOwn(made.Id, s.Own);

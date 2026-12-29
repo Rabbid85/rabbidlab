@@ -131,7 +131,7 @@ public static class CompanySignInApi
             }
             if (outcome.Problem is not null || outcome.Principal is not { } principal)
             {
-                return Results.Json(new { error = outcome.Problem }, statusCode: StatusCodes.Status403Forbidden);
+                return Access.Forbidden(outcome.Problem);
             }
             var who = Who.Of(principal);
             var username = principal.Identity!.Name!;
@@ -143,13 +143,13 @@ public static class CompanySignInApi
             }
             if (!roles.CanSignIn(who))
             {
-                return Results.Json(new { error = $"Your account is not assigned to a role in {Product.Title}. Ask an administrator to add you to a role." }, statusCode: StatusCodes.Status403Forbidden);
+                return Access.Forbidden($"Your account is not assigned to a role in {Product.Title}. Ask an administrator to add you to a role.");
             }
             var word = CompanySignIn.Word(outcome.Kind);
             // Set back to its password since the company answered.
             if (!company.Uses(username))
             {
-                return Results.Json(new { error = NotSet(username, word) }, statusCode: StatusCodes.Status403Forbidden);
+                return Access.Forbidden(NotSet(username, word));
             }
             if (outcome.Done)
             {
@@ -164,7 +164,7 @@ public static class CompanySignInApi
             if (mfa.ResetExpired(who))
             {
                 log.Record(username, ActivityLog.Address(context), "sign-in", "signin.refused", "Sign-in denied", "failed", "The MFA reset expired. Reset MFA for this account again.");
-                return Results.Json(new { error = "Your MFA was reset, but the one-time code has expired. Ask an administrator to reset your MFA again." }, statusCode: StatusCodes.Status403Forbidden);
+                return Access.Forbidden("Your MFA was reset, but the one-time code has expired. Ask an administrator to reset your MFA again.");
             }
             return SignIn.SetUpMfa(principal, outcome.Shown!, mfa, pending, SignIn.MaySkipMfa(context), [key], word);
         });

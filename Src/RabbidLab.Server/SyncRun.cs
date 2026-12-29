@@ -643,8 +643,8 @@ public sealed class SyncEngine(DirectoryTools tools, IReplicator replicator, Dev
             return null;
         }
         var kind = live.Full ? "full" : "delta";
-        var job = jobs.Add(live.By, DeviceJobs.Script, $"Sync Microsoft 365 ({kind})", [new JobStep { Title = "Sync Entra Connect", Text = SyncEntra.Script(live.Full), Minutes = live.Full ? 180 : 20 }],
-            [client], TimeSpan.FromMinutes(5));
+        var sync = new JobStep { Title = "Sync Entra Connect", Text = SyncEntra.Script(live.Full), Minutes = live.Full ? 180 : 20 };
+        var job = jobs.Add(new NewDeviceJob(live.By, DeviceJobs.Script, $"Sync Microsoft 365 ({kind})", [sync], TimeSpan.FromMinutes(5)), [client]);
         var started = DateTime.UtcNow;
         var longest = live.Full ? TimeSpan.FromMinutes(185) : TimeSpan.FromMinutes(25);
         string state;

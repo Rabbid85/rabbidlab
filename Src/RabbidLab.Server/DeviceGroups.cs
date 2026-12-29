@@ -364,7 +364,7 @@ public sealed class DeviceGroups(DataFolder folder, TimeProvider clock)
         {
             return Gone();
         }
-        return Results.Json(new { error = Why(context, no) }, statusCode: StatusCodes.Status403Forbidden);
+        return Access.Forbidden(Why(context, no));
     }
 
     public static IResult Gone() => Results.NotFound(new { error = "That computer is no longer in Devices." });

@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.627', [
+    'A job that waits for a computer that is off is no longer dropped when 200 newer jobs have run.',
+    'Cancelling a job only cancels it on the computers your roles can see. Before, it was cancelled on all of them.',
+    'Cleaned up the code that runs scripts, actions, workflows and WMI queries on computers.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.626', [
     'Deploy the client lists every computer in the domain. Before, it stopped at 1,000 without saying so.',
     'Group Policy shows every GPO, OU and link in a domain with more than 1,000 of them. Deleting a GPO removes all of its links.',
@@ -2165,6 +2171,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.627': ['2026-12-29', 'update', 'Waiting jobs are kept', 'waiting-jobs.jpg'],
   '1.1.626': ['2026-12-29', 'update', 'Large domains are read in full', 'large-domains.jpg'],
   '1.1.625': ['2026-12-29', 'update', 'Notes and Activity refresh by themselves', 'notes-live.jpg'],
   '1.1.624': ['2026-12-29', 'fix', 'Tools stay on the right computer', 'tools-drives.jpg'],
