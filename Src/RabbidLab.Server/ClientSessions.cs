@@ -15,19 +15,16 @@ public static class ClientSessions
     {
         app.MapPost("/api/clients/session", async (SessionForm form, HttpContext context, Clients clients, EventAlerts alerts, DeviceActivity activity, TimeProvider clock, CancellationToken stop) =>
         {
-            if (ClientsApi.Caller(context, clients) is not { Approved: not null } c)
+            if (ClientAuth.Caller(context, clients) is not { Approved: not null } c)
             {
-                return ClientsApi.Unknown();
+                return ClientAuth.Unknown();
             }
             var user = form.User?.Trim() ?? "";
             if (form.What is not ("in" or "out") || user.Length is 0 or > 128)
             {
                 return Results.BadRequest(new { error = "Not a sign-in or a sign-out." });
             }
-            // When the client saw it; a clock that is ahead, or one sent long after, is this server's now.
-            var now = clock.GetUtcNow().UtcDateTime;
-            var at = DateTime.TryParse(form.At, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var said)
-                && said.ToUniversalTime() is var utc && utc <= now && now - utc < TimeSpan.FromDays(7) ? utc : now;
+            var at = SentTime.Recent(form.At, clock.GetUtcNow().UtcDateTime);
             var title = form.What == "in" ? $"{user} signed in to {c.Computer}" : $"{user} signed out of {c.Computer}";
             activity.Note(c.Id, DeviceActivity.Link, form.What == "in" ? "Signed in" : "Signed out", null, user, at: at);
             var account = user[(user.LastIndexOf('\\') + 1)..];

@@ -95,7 +95,7 @@ builder.Services.AddSignIn();
 builder.Services.AddSingleton(_ => new CompanyHttp());
 builder.Services.AddSingleton<CompanySignIn>();
 
-// The client on computers and what it is asked to do (ClientsApi.cs): inventory, wake, scripts, installs, jobs, workflows.
+// the client on the computers, and what it is asked to do
 builder.Services.AddSingleton<Clients>();
 // Which computers get a new client, and when (ClientRollout.cs).
 builder.Services.AddSingleton<ClientRollout>();
@@ -143,6 +143,8 @@ builder.Services.AddSingleton<Images>();
 builder.Services.AddSingleton<JobRunner>();
 builder.Services.AddHostedService<JobsWorker>();
 builder.Services.AddSingleton<JoinLimiter>();
+builder.Services.AddSingleton<JoinRequests>();
+builder.Services.AddSingleton<CheckIns>();
 builder.Services.AddSingleton<VouchLimiter>();
 
 // Notes on computers, Active Directory objects and GPOs (Notes.cs).
@@ -181,7 +183,7 @@ builder.Services.AddHostedService<ReportWorker>();
 builder.Services.AddSingleton<PersonJobs>();
 builder.Services.AddSingleton<PersonPlans>();
 builder.Services.AddHostedService<PersonPlanWorker>();
-// Print queues and the print history (PrintQueues.cs).
+// print queues and what was printed
 builder.Services.AddPrintQueues();
 builder.Services.AddEventAlerts();
 builder.Services.AddSingleton<Watching>();
@@ -330,6 +332,9 @@ app.MapRolesApi();
 app.MapPreviews();
 app.MapMfaApi();
 app.MapClientsApi();
+app.MapCheckInApi();
+app.MapInventoryApi();
+app.MapHelpRequestsApi();
 app.MapGroupsApi();
 app.MapPoliciesApi();
 app.MapProcessesApi();

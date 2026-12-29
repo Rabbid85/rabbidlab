@@ -1,5 +1,12 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.628', [
+    'A computer that connects again while the approval list is full keeps its place. Before, it was removed from Devices.',
+    'Removing a decommissioned computer now takes a role that may remove computers in its group.',
+    'Pausing, resuming or cancelling many print jobs at once is faster.',
+    'Cleaned up the code for clients, inventory, device policies, watched programs and print queues.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.627', [
     'A job that waits for a computer that is off is no longer dropped when 200 newer jobs have run.',
     'Cancelling a job only cancels it on the computers your roles can see. Before, it was cancelled on all of them.',
@@ -2171,6 +2178,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.628': ['2026-12-29', 'update', 'Device policies and printing cleaned up', 'policies-cleanup.jpg'],
   '1.1.627': ['2026-12-29', 'update', 'Waiting jobs are kept', 'waiting-jobs.jpg'],
   '1.1.626': ['2026-12-29', 'update', 'Large domains are read in full', 'large-domains.jpg'],
   '1.1.625': ['2026-12-29', 'update', 'Notes and Activity refresh by themselves', 'notes-live.jpg'],

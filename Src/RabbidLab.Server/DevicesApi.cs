@@ -243,9 +243,9 @@ public static class DevicesApi
 
     private static IResult Take(HttpContext context, Clients clients, DeviceJobs jobs)
     {
-        if (ClientsApi.Caller(context, clients) is not { Approved: not null } client)
+        if (ClientAuth.Caller(context, clients) is not { Approved: not null } client)
         {
-            return ClientsApi.Unknown();
+            return ClientAuth.Unknown();
         }
 
         return Results.Ok(new
@@ -266,9 +266,9 @@ public static class DevicesApi
 
     private static IResult Done(JobReport report, HttpContext context, Clients clients, DeviceJobs jobs)
     {
-        if (ClientsApi.Caller(context, clients) is not { } client)
+        if (ClientAuth.Caller(context, clients) is not { } client)
         {
-            return ClientsApi.Unknown();
+            return ClientAuth.Unknown();
         }
 
         return jobs.Finish(client.Id, report) ? Results.Ok() : Results.NotFound();

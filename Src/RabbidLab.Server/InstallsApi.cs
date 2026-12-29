@@ -166,7 +166,7 @@ public static class InstallsApi
         var services = context.RequestServices;
         var (installs, runner, log) = (services.GetRequiredService<Installs>(), services.GetRequiredService<JobRunner>(), services.GetRequiredService<ActivityLog>());
         var from = ActivityLog.Address(context);
-        if (services.GetRequiredService<Clients>().JoinInstalled(order.Client, order.Computer, form.Os, form.Version, from, order.By) is not var (client, secret))
+        if (services.GetRequiredService<Clients>().JoinInstalled(order.Client, new JoiningComputer(order.Computer, form.Os, form.Version, from), order.By) is not var (client, secret))
         {
             return null;
         }

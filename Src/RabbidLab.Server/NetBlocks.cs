@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using RabbidLab.Shared;
 
@@ -45,13 +44,11 @@ public static class NetBlocks
     /// <summary>a client checked in, compare its side of the block with ours</summary>
     public static void CheckedIn(Client client, CheckInForm form, Clients clients, ActivityLog log, DeviceActivity activity, string? from)
     {
-        var isDate = DateTime.TryParse(form.BlockedSince, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var date);
-        DateTime? since = isDate ? date.ToUniversalTime() : null;
         var sender = $"The client on {client.Computer}";
 
-        switch (clients.Network(client.Id, form.Blocked == true, since, form.BlockedWhy, form.Opened, form.Dc == true))
+        switch (clients.CompareBlock(client.Id, form))
         {
-            case Clients.NetOpened:
+            case BlockChange.Opened:
                 var opened = $"Unblocked {HowOpened(form.Opened)}.";
                 log.Record(
                     sender,
@@ -64,17 +61,17 @@ public static class NetBlocks
                 activity.Note(client.Id, DeviceActivity.Task, "Network unblocked at the computer", opened, client.User, bad: true);
                 break;
 
-            case Clients.NetAdopted:
+            case BlockChange.Adopted:
                 var why = string.IsNullOrWhiteSpace(form.BlockedWhy) ? "Its client blocked it." : form.BlockedWhy.Trim();
                 log.Record(sender, from, "clients", "client.block.self", $"{sender} blocked its network", "warning", why);
                 activity.Note(client.Id, DeviceActivity.Watch, "Network blocked by the client", why, null, bad: true);
                 break;
 
-            case Clients.NetBlocked:
+            case BlockChange.Blocked:
                 activity.Note(client.Id, DeviceActivity.Task, "Network blocked", "The block that was waiting is in place.", client.BlockedBy, bad: true);
                 break;
 
-            case Clients.NetUnblocked:
+            case BlockChange.Unblocked:
                 activity.Note(client.Id, DeviceActivity.Task, "Network unblocked", "The unblock that was waiting is done.", null);
                 break;
         }

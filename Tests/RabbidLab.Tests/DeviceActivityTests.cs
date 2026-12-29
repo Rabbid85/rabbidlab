@@ -258,8 +258,8 @@ public sealed class DeviceActivityTests : IDisposable
         var said = await Json(await CheckIn(client, Product.ClientVersion));
 
         Assert.Equal(Product.ClientVersion, said.GetProperty("version").GetString());
-        Assert.False(ClientsApi.Behind(Product.ClientVersion));
-        Assert.True(ClientsApi.Behind("1.1.451"));
+        Assert.False(ClientRollout.IsBehind(Product.ClientVersion));
+        Assert.True(ClientRollout.IsBehind("1.1.451"));
     }
 
     [Fact]

@@ -63,6 +63,8 @@ public sealed class DeviceGroups(DataFolder folder, TimeProvider clock)
         _ => null,
     };
 
+    public static bool IsWindowsServer(Client client) => client.Os?.Contains("Server", StringComparison.OrdinalIgnoreCase) == true;
+
     /// <summary>the group a computer gets by itself</summary>
     public static string Auto(Client client)
     {
@@ -70,7 +72,7 @@ public sealed class DeviceGroups(DataFolder folder, TimeProvider clock)
         {
             return Controllers;
         }
-        if (client.Os?.Contains("Server", StringComparison.OrdinalIgnoreCase) == true)
+        if (IsWindowsServer(client))
         {
             return Servers;
         }

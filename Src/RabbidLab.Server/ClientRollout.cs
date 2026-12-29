@@ -67,7 +67,7 @@ public sealed class ClientRollout(DataFolder folder, TimeProvider clock, Clients
         {
             var f = Current();
             var take = f.Takes.Find(t => t.Client == c.Id);
-            var (changed, latest, behind) = (false, Product.ClientVersion, ClientsApi.Behind(c.Version));
+            var (changed, latest, behind) = (false, Product.ClientVersion, IsBehind(c.Version));
             if (!behind)
             {
                 if (f.Takes.TrueForAll(t => t.Steady))
@@ -130,7 +130,7 @@ public sealed class ClientRollout(DataFolder folder, TimeProvider clock, Clients
         lock (file.Gate)
         {
             var f = Current();
-            foreach (var c in on.Where(c => ClientsApi.Behind(c.Version)))
+            foreach (var c in on.Where(c => IsBehind(c.Version)))
             {
                 var take = f.Takes.Find(t => t.Client == c.Id);
                 if (take is null)
@@ -153,7 +153,7 @@ public sealed class ClientRollout(DataFolder folder, TimeProvider clock, Clients
             var gone = MissingIds(f, all);
             var takes = f.Takes.ToDictionary(t => t.Client, t => (t.Back, t.Asked));
             var stopped = f.Takes.Exists(t => t.Back) || gone.Count >= MostMissing(f, all.Count);
-            return c => c.Approved is null || !ClientsApi.Behind(c.Version) ? null
+            return c => c.Approved is null || !IsBehind(c.Version) ? null
                 : !takes.TryGetValue(c.Id, out var take) ? stopped ? Stopped : Turn
                 : take.Back ? Back
                 : gone.Contains(c.Id) ? Missing
@@ -179,7 +179,7 @@ public sealed class ClientRollout(DataFolder folder, TimeProvider clock, Clients
     private List<Client> Tryers(RolloutFile f, Dictionary<string, Client> all)
     {
         var takes = f.Takes.Select(t => t.Client).ToHashSet();
-        return [.. all.Values.Where(c => Now - c.LastSeen < Around && (takes.Contains(c.Id) || ClientsApi.Behind(c.Version))).GroupBy(Stage).OrderBy(g => g.Key).FirstOrDefault() ?? Enumerable.Empty<Client>()];
+        return [.. all.Values.Where(c => Now - c.LastSeen < Around && (takes.Contains(c.Id) || IsBehind(c.Version))).GroupBy(Stage).OrderBy(g => g.Key).FirstOrDefault() ?? Enumerable.Empty<Client>()];
     }
 
     private static int Needed(List<Client> tryers) => tryers.Count == 0 ? 0 : Stage(tryers[0]) == 0 ? Math.Min(First, tryers.Count) : 1;
@@ -210,6 +210,10 @@ public sealed class ClientRollout(DataFolder folder, TimeProvider clock, Clients
         return stage == 2 ? !f.Takes.Exists(t => !t.Steady && all.TryGetValue(t.Client, out var other) && Stage(other) == 2)
             : f.Takes.Count(t => !t.Steady && !gone.Contains(t.Client)) < Math.Max(10, all.Count / 10);
     }
+
+    /// <summary>older than the client this server has</summary>
+    public static bool IsBehind(string? version) =>
+        Version.TryParse(version, out var theirs) && Version.TryParse(Product.ClientVersion, out var ours) && theirs < ours;
 
     private static int Stage(Client c) => DeviceGroups.Auto(c) switch { DeviceGroups.Controllers => 2, DeviceGroups.Servers => 1, _ => 0 };
 

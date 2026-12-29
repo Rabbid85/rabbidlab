@@ -55,7 +55,7 @@ public sealed class PrintQueuesTests : IDisposable
         }
     }
 
-    private PrintQueues Q => host.Services.GetRequiredService<PrintQueues>();
+    private PrintHistory History => host.Services.GetRequiredService<PrintHistory>();
 
     // The print servers as found: PRINT01 shares Front office.
     private Task Found() => host.Services.GetRequiredService<PrintServers>().Read(() => Task.FromResult<List<AdServer>>([new("PRINT01", "print01.amw.com")]), again: true, CancellationToken.None);
@@ -141,8 +141,8 @@ public sealed class PrintQueuesTests : IDisposable
         printLog.Events.Add(Event(41, at.AddHours(-2), "Board pack.pdf", "gsutton", @"\\GREG-LT", "Front office", 30));
         printLog.Events.Add(Event(42, at.AddDays(-20), "Old memo.docx", "lortiz", @"\\LENA-PC", "Front office", 2));
 
-        Assert.Equal(2, await Q.Collect(CancellationToken.None));
-        Assert.Equal(0, await Q.Collect(CancellationToken.None)); // read from where it left off
+        Assert.Equal(2, await History.Collect(CancellationToken.None));
+        Assert.Equal(0, await History.Collect(CancellationToken.None)); // read from where it left off
         Assert.Contains("EventRecordID > 42", printLog.Queries[^1]);
         (await admin.PostAsJsonAsync("/api/devices/printers/history/keep", new { days = 15 })).EnsureSuccessStatusCode();
         var history = await admin.GetFromJsonAsync<JsonElement>($"/api/devices/printers/history?share={Uri.EscapeDataString(Front)}");
@@ -156,13 +156,29 @@ public sealed class PrintQueuesTests : IDisposable
     }
 
     [Fact]
+    public async Task Old_jobs_are_dropped_from_the_history_as_time_passes()
+    {
+        await Found();
+        await SignedIn();
+        printLog.Events.Add(Event(41, app.Clock.GetUtcNow().UtcDateTime, "Board pack.pdf", "gsutton", @"\\GREG-LT", "Front office", 30));
+        await History.Collect(CancellationToken.None);
+        var before = History.Jobs(null);
+
+        app.Clock.Advance(TimeSpan.FromDays(PrintHistory.KeepDefault + 1));
+        await History.Collect(CancellationToken.None);
+
+        Assert.Single(before);
+        Assert.Empty(History.Jobs(null));
+    }
+
+    [Fact]
     public async Task A_log_that_is_off_says_how_to_turn_it_on()
     {
         await Found();
         var admin = await SignedIn();
         printLog.Fails = "The PrintService Operational log is turned off on print01.amw.com. On the print server, run: wevtutil sl Microsoft-Windows-PrintService/Operational /e:true";
 
-        await Q.Collect(CancellationToken.None);
+        await History.Collect(CancellationToken.None);
         var history = await admin.GetFromJsonAsync<JsonElement>("/api/devices/printers/history");
 
         Assert.Contains("wevtutil sl", history.GetProperty("servers")[0].GetProperty("problem").GetString());
@@ -209,23 +225,23 @@ public sealed class PrintQueuesTests : IDisposable
         public bool SpoolerRuns { get; set; }
         public int Reads { get; private set; }
 
-        public (List<PrintJob> Jobs, string? Problem) Jobs(string share)
+        public (List<PrintJob> Jobs, string? Problem) Read(string share)
         {
             Reads++;
             return (Queue.GetValueOrDefault(share) ?? [], null);
         }
 
-        public string? Job(string share, int id, string action, string user, string password)
+        public Dictionary<int, string?> ChangeJobs(
+            string share, IReadOnlyList<int> ids, string action, (string Username, string Password) login)
         {
-            if (Refuse is not null)
+            if (Refuse is null)
             {
-                return Refuse;
+                Done.AddRange(ids.Select(id => (id, action, login.Username)));
             }
-            Done.Add((id, action, user));
-            return null;
+            return ids.ToDictionary(id => id, _ => Refuse);
         }
 
-        public string? Printer(string share, string action, string user, string password) =>
+        public string? ChangePrinter(string share, string action, (string Username, string Password) login) =>
             Refuse ?? (SpoolerRuns ? null : "The spooler on print01 is not running.");
     }
 
@@ -236,7 +252,7 @@ public sealed class PrintQueuesTests : IDisposable
         public List<string> Queries { get; } = [];
         public string? Fails { get; set; }
 
-        public IReadOnlyList<string> Read(string host, string user, string password, string query, int most)
+        public IReadOnlyList<string> Read(string host, (string Username, string Password) login, string query, int most)
         {
             Queries.Add(query);
             if (Fails is not null)

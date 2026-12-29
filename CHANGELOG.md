@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.628 (2026-12-29)
+
+- A computer that connects again while the approval list is full keeps its place. Before, it was removed from Devices.
+- Removing a decommissioned computer now takes a role that may remove computers in its group.
+- Pausing, resuming or cancelling many print jobs at once is faster.
+- Cleaned up the code for clients, inventory, device policies, watched programs and print queues.
+- There is no new client in this version.
+
 ## 1.1.627 (2026-12-29)
 
 - A job that waits for a computer that is off is no longer dropped when 200 newer jobs have run.

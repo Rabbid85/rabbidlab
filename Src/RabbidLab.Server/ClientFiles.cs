@@ -12,6 +12,9 @@ public static class ClientFiles
 
     public static string Policy => Path.Combine(Folder, "RabbidLab-Client-Policy.zip");
 
+    /// <summary>what people see when the MSI isn't there</summary>
+    public const string NoInstaller = "The client installer is not on this server. Download it from the Rabbid Lab release on GitHub.";
+
     /// <summary>The MSI's download name. Over HTTPS it embeds this server's address, port and key fingerprint, which the installed client reads back (Settings.FromName) to connect by itself. Plain name if the address can't go in a file name.</summary>
     public static string DownloadName(string version, string scheme, HostString host, string? key) =>
         scheme == "https" && host.HasValue && System.Text.RegularExpressions.Regex.IsMatch(host.Host, "^[A-Za-z0-9.-]{1,253}$")

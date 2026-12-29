@@ -169,6 +169,21 @@ public sealed class GroupsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_decommissioned_computer_is_only_removed_by_a_role_that_reaches_its_group()
+    {
+        var admin = await Admin();
+        var id = await Computer("PC-01", "Windows 11 Pro");
+        (await admin.PostAsync($"/api/clients/{id}/decommission", null)).EnsureSuccessStatusCode();
+        var viewer = await With(admin, "viewer", new() { [DeviceGroups.Workstations] = DeviceGroups.View }, "seats.view", "seats.remove");
+
+        var refused = await viewer.PostAsync($"/api/clients/{id}/remove", null);
+        var allowed = await admin.PostAsync($"/api/clients/{id}/remove", null);
+
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+    }
+
+    [Fact]
     public async Task No_access_hides_a_computer_everywhere_and_one_role_s_permission_never_joins_another_s_level()
     {
         var admin = await Admin();
