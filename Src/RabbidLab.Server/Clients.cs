@@ -41,6 +41,14 @@ public sealed partial class Clients(DataFolder folder, TimeProvider clock, IData
         }
     }
 
+    /// <summary>the approved computers somebody is signed in to</summary>
+    public List<Client> SignedIn(string username) =>
+    [
+        .. All().Where(client => client.Approved is not null
+            && client.User is { } user
+            && string.Equals(user[(user.LastIndexOf('\\') + 1)..], username, StringComparison.OrdinalIgnoreCase)),
+    ];
+
     /// <summary>new computers wait for approval</summary>
     public bool Waits
     {

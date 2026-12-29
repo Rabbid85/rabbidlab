@@ -2,6 +2,18 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.633 (2026-12-29)
+
+- A job that waits, such as deleting an account after 90 days, checks it is still the same account. If someone new has that logon name, nothing is changed.
+- If a job created the user and then failed, Retry goes on with that account.
+- A step that takes too long now fails instead of staying on Running.
+- One job that breaks no longer holds up the jobs of other people.
+- After you move an offboarding to another date, a new reminder is sent the day before.
+- Sign out of every computer only includes computers your roles cover, and says how many it left out.
+- An OU that comes from a field is no longer filled in for the next run.
+- Cleaned up the server code for jobs and workflows for people.
+- There is no new client in this version.
+
 ## 1.1.632 (2026-12-29)
 
 - In a job for people, naming a new field no longer changes steps that already use another field.

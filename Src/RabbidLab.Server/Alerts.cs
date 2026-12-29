@@ -493,7 +493,7 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
             {
                 return false;
             }
-            var now = TimeOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.Local));
+            var now = TimeOnly.FromDateTime(TimeZoneInfo.Local.ToLocal(utc));
             return from < to ? now >= from && now < to : now >= from || now < to;
         }
     }

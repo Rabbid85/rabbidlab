@@ -465,11 +465,7 @@ public sealed partial class JobRunner(
     }
 
     /// <summary>the day it ended on, on this server's clock</summary>
-    public DateTime DayOf(JobRun run)
-    {
-        var utc = DateTime.SpecifyKind(run.Finished ?? run.Started, DateTimeKind.Utc);
-        return TimeZoneInfo.ConvertTimeFromUtc(utc, clock.LocalTimeZone).Date;
-    }
+    public DateTime DayOf(JobRun run) => clock.LocalTimeZone.ToLocal(run.Finished ?? run.Started).Date;
 
     private void AfterEnd(Job job, JobRun run)
     {

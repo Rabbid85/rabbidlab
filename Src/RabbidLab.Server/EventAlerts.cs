@@ -527,7 +527,7 @@ public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider c
     /// <summary>A field of what happened, as conditions read it: hour and day by this server's clock.</summary>
     public static string? Value(string field, AlertFact f)
     {
-        var local = f.At is { } at ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(at, DateTimeKind.Utc), TimeZoneInfo.Local) : (DateTime?) null;
+        var local = f.At is { } at ? TimeZoneInfo.Local.ToLocal(at) : (DateTime?) null;
         return field switch
         {
             "account" => f.Subject ?? f.SubjectName,
@@ -1043,7 +1043,7 @@ public sealed class SignInLearning(DataFolder folder, TimeProvider clock)
             }
             a.First = at < a.First ? at : a.First;
             var learned = at - a.First >= TimeSpan.FromDays(f.Days);
-            var hour = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(at, DateTimeKind.Utc), TimeZoneInfo.Local).Hour;
+            var hour = TimeZoneInfo.Local.ToLocal(at).Hour;
             var total = a.Hours.Sum();
             var flags = new List<string>();
             if (learned && (!a.Places.TryGetValue(place, out var last) || at - last > TimeSpan.FromDays(f.Days)))

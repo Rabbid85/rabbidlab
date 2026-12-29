@@ -4,17 +4,13 @@ namespace RabbidLab.Server;
 
 public sealed partial class QueueView
 {
-    private List<PersonPlan> Plans()
-    {
-        var reach = Get<Roles>().Reach(Who.Of(context.User), Permissions.AdView);
-        return [.. Get<PersonPlans>().All().Where(plan => PeopleApi.Covers(reach, plan.Dn))];
-    }
+    private List<PersonPlan> Plans() => Get<PersonPlans>().All().FindAll(people.Sees);
 
     // one line for each job of a person
     private IEnumerable<QueueRow> PersonRows() =>
         Plans().SelectMany(plan =>
         {
-            var next = PeopleApi.MayChange(context, plan) ? plan.Next() : null;
+            var next = people.CanChange(plan) ? plan.Next() : null;
             return plan.Stages.Select(stage => PersonRow(plan, stage, next?.N == stage.N));
         });
 

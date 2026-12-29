@@ -510,7 +510,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
         var path = Words.Blank(share)?.TrimEnd('\\');
         if (path is not null)
         {
-            HomeFolders.Check(path, share: true);
+            HomeFolders.Check(path, isShareFine: true);
         }
         Keep(Ready(), x => x.ArchiveShare = path);
     }

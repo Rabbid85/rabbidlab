@@ -538,7 +538,7 @@ public sealed class ChannelSender : IChannelSender
     // The card's line with its time: Discord shows <t:…:t> in each reader's own time zone, others get this server's.
     private static string Line(AlertCard c, bool discord) => c.When is not { } when ? c.Line.Replace(" {when}", "").Replace("{when}", "")
         : c.Line.Replace("{when}", discord ? $"<t:{new DateTimeOffset(DateTime.SpecifyKind(when, DateTimeKind.Utc)).ToUnixTimeSeconds()}:t>"
-            : TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(when, DateTimeKind.Utc), TimeZoneInfo.Local).ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture));
+            : TimeZoneInfo.Local.ToLocal(when).ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture));
 
     // Text from a computer (a help request's title, say) never pings a Discord channel.
     private static readonly object NoPings = new { parse = Array.Empty<string>() };

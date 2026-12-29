@@ -131,7 +131,7 @@ public sealed partial class QueueView
         }
 
         var plans = Get<PersonPlans>();
-        if (plans.Find(planId) is not { } plan || !PeopleApi.Sees(context, plan))
+        if (plans.Find(planId) is not { } plan || !people.Sees(plan))
         {
             return null;
         }
@@ -152,8 +152,8 @@ public sealed partial class QueueView
             about.Add($"Scheduled by {plan.By.Name}. It runs with their permissions at that time.");
         }
 
-        var values = plans.ValuesOf(plan);
-        var isNext = PeopleApi.MayChange(context, plan) && plan.Next()?.N == stage.N;
+        var values = Get<PersonPlanView>().Values(plan);
+        var isNext = people.CanChange(plan) && plan.Next()?.N == stage.N;
         return new
         {
             row = PersonRow(plan, stage, isNext),

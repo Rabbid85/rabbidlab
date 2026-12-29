@@ -73,7 +73,7 @@ public sealed class PeopleTests : IDisposable
 
     private PersonPlans Plans => host.Services.GetRequiredService<PersonPlans>();
 
-    private Task<int> Tick() => Plans.Tick(CancellationToken.None);
+    private Task<int> Tick() => host.Services.GetRequiredService<PersonPlanRunner>().Tick(CancellationToken.None);
 
     private Task Connect() => host.Services.GetRequiredService<DirectoryTools>().Connect(new SetupForm("amw.com", "svc-existing", "right", Existing: true, null, null, Lab), "admin", CancellationToken.None);
 
@@ -534,6 +534,141 @@ public sealed class PeopleTests : IDisposable
     }
 
     [Fact]
+    public async Task Someone_new_with_the_same_logon_name_is_left_alone()
+    {
+        await Connect();
+        var admin = await SignedIn();
+        byte[] sid = [1, 5, 0, 0, 0, 0, 0, 5, 21, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 0xE8, 3, 0, 0];
+        Row(Jordan).Values["objectSid"] = [sid];
+        var job = await Job(admin, "Delete it", [], Step("delete"));
+        await Ran(admin, new { job, users = new[] { "jreyes" }, when = InDays(2) });
+
+        // deleted by hand, then somebody else gets the name
+        Row(Jordan).Values["objectSid"] = [(byte[]) [.. sid[..24], 0xE9, 3, 0, 0]];
+        app.Clock.Advance(TimeSpan.FromDays(3));
+        await Tick();
+
+        Assert.NotNull(User("jreyes"));
+        var stage = Plans.All().Single().Stages[0];
+        Assert.Equal(PersonPlans.Failed, stage.State);
+        Assert.StartsWith("jreyes is a different account now", stage.Problem);
+    }
+
+    [Fact]
+    public async Task A_retry_goes_on_with_the_account_that_was_already_made()
+    {
+        await Connect();
+        var admin = await SignedIn();
+        Row(Pat).Values["department"] = ["Sales"];
+        var job = await Job(admin, "New user", FirstAndLast,
+            Step("create", ("name", "{First name} {Last name}"), ("logon", "{First name}.{Last name}"), ("ou", Lab), ("template", (string) Row(Pat).Values["sAMAccountName"][0])));
+        ad.Fail = s => s.StartsWith("modify CN=Maya Chen", StringComparison.OrdinalIgnoreCase) && s.Contains("department", StringComparison.OrdinalIgnoreCase)
+            ? new LdapRefused(LdapRefused.InsufficientRights, "Insufficient access rights") : null;
+
+        var plan = (await Ran(admin, new { job, values = new Dictionary<string, string> { ["First name"] = "Maya", ["Last name"] = "Chen" } }))[0];
+        Assert.Equal("failed", Text(Stages(plan)[0], "state"));
+        Assert.NotNull(User("maya.chen"));
+
+        ad.Fail = null;
+        var again = await Body(await admin.PostAsync($"/api/people/plans/{Text(plan, "id")}/run", null));
+
+        Assert.Equal("done", Text(again, "state"));
+        Assert.Equal("Sales", (string) User("maya.chen")!.Values["department"][0]);
+        Assert.Single(ad.Rows, r => r.Values.TryGetValue("sAMAccountName", out var name) && (string) name[0] == "maya.chen");
+    }
+
+    [Fact]
+    public async Task An_OU_from_a_field_is_not_what_the_next_run_starts_with()
+    {
+        await Connect();
+        var admin = await SignedIn();
+        var plain = await Job(admin, "Move them", [], Step("move", ("ou", People)));
+        var asks = await Job(admin, "Move there", [new { label = "Office", kind = "ou", required = true }], Step("move", ("ou", "{Office}")));
+
+        await Ran(admin, new { job = plain, users = new[] { "jreyes" } });
+        await Ran(admin, new { job = asks, users = new[] { "jreyes" }, values = new { Office = Lab } });
+
+        Assert.Equal(People, Plans.Used().MoveTo);
+        Assert.Equal(Jordan, User("jreyes")!.Dn);
+    }
+
+    [Fact]
+    public async Task One_that_breaks_does_not_hold_up_the_others()
+    {
+        await Connect();
+        var admin = await SignedIn();
+        var job = await Job(admin, "Close it", [], Step("archive", ("to", @"\\FS01\Archive$")), Step("disable"));
+        await Ran(admin, new { job, users = new[] { "jreyes", "john.smith" }, when = InDays(2) });
+
+        homes.Slow = true;
+        app.Clock.Advance(TimeSpan.FromDays(3));
+        Assert.Equal(2, await Tick());
+
+        var states = Plans.All().ToDictionary(p => p.User!, p => p.Stages[0]);
+        Assert.Equal((PersonPlans.Failed, "It took too long to answer."), (states["jreyes"].State, states["jreyes"].Steps[0].Detail));
+        Assert.Equal(PersonPlans.Done, states["john.smith"].State);
+        Assert.True(Disabled(John));
+    }
+
+    [Fact]
+    public async Task Signing_someone_out_stays_inside_the_groups_of_whoever_runs_it()
+    {
+        await Connect();
+        var admin = await SignedIn();
+        (await admin.PostAsJsonAsync("/api/clients/settings", new { approve = false })).EnsureSuccessStatusCode();
+        await Client("WS-01", "Windows 11 Pro", @"AMW\jreyes");
+        await Client("SRV-01", "Windows Server 2022 Standard", @"AMW\jreyes");
+        await Client("WS-02", "Windows 11 Pro", @"AMW\someone");
+
+        var role = await Id(admin.PostAsJsonAsync("/api/roles", new { name = "Helpers", color = "#5FD4A0" }));
+        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = "Helpers", color = "#5FD4A0", permissions = new[] { "ad.view", "seats.view", "seats.actions" }, levels = TestApp.WorkstationsOnly }))
+            .EnsureSuccessStatusCode();
+        host.Services.GetRequiredService<Accounts>().Add("helper", "helper password", Roles.User);
+        (await admin.PostAsJsonAsync($"/api/roles/{role}/members", new { kind = "local", name = "helper" })).EnsureSuccessStatusCode();
+
+        var plan = Plans.Add([new PersonPlan
+        {
+            User = "jreyes", Name = "Jordan Reyes", Dn = Jordan, By = PlanWho.Of(new Who(SignIn.Local, "helper", null, []), "helper"), Day = app.Clock.GetUtcNow().UtcDateTime,
+            Stages = [new PlanStage { N = 1, At = app.Clock.GetUtcNow().UtcDateTime, Name = "Sign out", Steps = [new PlanStep { Kind = "signout" }] }],
+        }])[0];
+        await Tick();
+
+        var step = Plans.Find(plan.Id)!.Stages[0].Steps[0];
+        Assert.Equal(("failed", "Signing out of WS-01. This is in the Queue. Jordan Reyes is signed in to 1 computer that the roles of helper do not cover. Someone with access to it can retry this."),
+            (step.State, step.Detail));
+        var target = Assert.Single(host.Services.GetRequiredService<DeviceJobs>().Read(jobs => jobs.Single()).Targets);
+        Assert.Equal("WS-01", target.Computer);
+    }
+
+    private async Task Client(string computer, string os, string user)
+    {
+        var joined = await Body(await host.CreateClient().PostAsJsonAsync("/api/clients/join", new { computer, os, version = "1.1.539" }));
+        var client = host.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("RabbidLab-Client", $"{Text(joined, "id")}:{Text(joined, "secret")}");
+        (await client.PostAsJsonAsync("/api/clients/checkin", new { computer, os, version = "1.1.539", user })).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task A_new_date_gets_a_new_reminder()
+    {
+        await Connect();
+        var admin = await SignedIn();
+        var id = Text((await Ran(admin, Offboarding(InDays(2))))[0], "id");
+        app.Clock.Advance(TimeSpan.FromDays(1.5));
+        await Tick();
+        Assert.True(Plans.Find(id)!.Stages[0].Reminded);
+
+        admin = await SignedIn();
+        var same = Plans.Find(id)!;
+        var box = host.Services.GetRequiredService<PlanTimes>().ForBox(same.Day);
+        (await admin.PostAsJsonAsync($"/api/people/plans/{id}", new { when = box })).EnsureSuccessStatusCode();
+        Assert.True(Plans.Find(id)!.Stages[0].Reminded);
+
+        (await admin.PostAsJsonAsync($"/api/people/plans/{id}", new { when = InDays(9) })).EnsureSuccessStatusCode();
+        Assert.False(Plans.Find(id)!.Stages[0].Reminded);
+    }
+
+    [Fact]
     public async Task Changing_a_job_later_does_not_change_what_is_already_scheduled()
     {
         await Connect();
@@ -572,11 +707,17 @@ public sealed class FakeHomes : IHomeFolders
 {
     public List<(string From, string Into)> Moved { get; } = [];
     public List<string> Deleted { get; } = [];
+    public bool Slow { get; set; }
 
     public Task<string> Create(string path, string sid, CancellationToken stop) => Task.FromResult(path);
 
     public Task<string> Move(string path, string intoFolder, CancellationToken stop)
     {
+        if (Slow)
+        {
+            throw new TaskCanceledException();
+        }
+
         Moved.Add((path, intoFolder));
         return Task.FromResult($@"{intoFolder}\{path.Split('\\')[^1]}");
     }

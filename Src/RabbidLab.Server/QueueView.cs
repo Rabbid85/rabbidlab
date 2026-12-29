@@ -29,6 +29,7 @@ public sealed partial class QueueView
     private readonly bool seesWorkflows;
     private readonly bool seesPeople;
     private readonly HashSet<string> hidden;
+    private readonly PeopleAccess people;
     private readonly Clients clients;
     private readonly ClientCommands commands;
     private readonly JobRunner runner;
@@ -48,6 +49,7 @@ public sealed partial class QueueView
         seesWorkflows = Access.Can(context, Permissions.Workflows);
         seesPeople = Access.Can(context, Permissions.AdView);
         hidden = DeviceGroups.HiddenIds(context);
+        people = new PeopleAccess(context);
         clients = Get<Clients>();
         commands = Get<ClientCommands>();
         runner = Get<JobRunner>();

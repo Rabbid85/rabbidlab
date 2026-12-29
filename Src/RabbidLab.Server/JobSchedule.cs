@@ -112,12 +112,7 @@ public static class JobSchedule
             return null;
         }
 
-        // 2:30 doesn't exist the night the clocks go forward
-        if (clock.LocalTimeZone.IsInvalidTime(next))
-        {
-            next = next.AddHours(1);
-        }
-        return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(next, DateTimeKind.Unspecified), clock.LocalTimeZone);
+        return clock.LocalTimeZone.ToUtc(next);
     }
 
     /// <summary>a due time as text, that's how the job remembers it</summary>

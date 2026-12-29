@@ -2061,7 +2061,7 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
     private static string Span(TimeSpan t) => t.TotalSeconds < 90 ? $"{Math.Max(1, (int) t.TotalSeconds)} seconds"
         : t.TotalMinutes < 90 ? $"{(int) Math.Round(t.TotalMinutes)} minutes" : t.TotalHours < 36 ? $"{(int) Math.Round(t.TotalHours)} hours" : $"{(int) Math.Round(t.TotalDays)} days";
 
-    private static string Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.Local).ToString("MMM d, HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+    private static string Local(DateTime utc) => TimeZoneInfo.Local.ToLocal(utc).ToString("MMM d, HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
     [GeneratedRegex(@"^\d+(\.\d+){2,127}$")]
     private static partial Regex OidPattern();

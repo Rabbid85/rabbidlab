@@ -179,9 +179,13 @@ builder.Services.AddHostedService<SensorWorker>();
 // The Activity report by email on a schedule, when it's turned on (Reports.cs).
 builder.Services.AddSingleton<Reports>();
 builder.Services.AddHostedService<ReportWorker>();
-// Jobs and workflows for people, and what is scheduled for each person (PersonJobs.cs, PersonPlans.cs).
+// jobs and workflows for people
 builder.Services.AddSingleton<PersonJobs>();
 builder.Services.AddSingleton<PersonPlans>();
+builder.Services.AddSingleton<PlanTimes>();
+builder.Services.AddSingleton<PersonPlanView>();
+builder.Services.AddSingleton<PersonStepRunner>();
+builder.Services.AddSingleton<PersonPlanRunner>();
 builder.Services.AddHostedService<PersonPlanWorker>();
 // print queues and what was printed
 builder.Services.AddPrintQueues();

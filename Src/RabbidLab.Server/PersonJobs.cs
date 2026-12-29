@@ -1,75 +1,32 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>A job for a person: what it asks for and its steps. Goon: a step that fails does not stop the ones after it.</summary>
-public sealed class PersonJob
-{
-    public string Id { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string? About { get; set; }
-    public List<PersonField> Fields { get; set; } = [];
-    public List<PersonStep> Steps { get; set; } = [];
-    public bool Goon { get; set; }
-    public string? By { get; set; }
-    public DateTime Changed { get; set; }
-}
-
-/// <summary>A job of a workflow for people, and how many days after the start date or the last day it runs.</summary>
-public sealed class PersonFlowJob
-{
-    public string Job { get; set; } = "";
-    public int Days { get; set; }
-}
-
-/// <summary>A workflow for people: what starts it and its jobs, each on its day.</summary>
-public sealed class PersonFlow
-{
-    public string Id { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string? About { get; set; }
-    public bool On { get; set; } = true;
-
-    /// <summary>first (a new user starts), last (a user is offboarded) or hand (someone runs it on a user).</summary>
-    public string When { get; set; } = PersonJobs.Hand;
-    public List<PersonFlowJob> Jobs { get; set; } = [];
-    public string? By { get; set; }
-    public DateTime Changed { get; set; }
-}
-
-public sealed class PeopleFile
-{
-    public List<PersonJob> Jobs { get; set; } = [];
-    public List<PersonFlow> Flows { get; set; } = [];
-    public List<PersonPlan> Plans { get; set; } = [];
-
-    /// <summary>The last OU and archive share used, which the next run starts from when the job leaves them open.</summary>
-    public string? MoveTo { get; set; }
-    public string? ArchiveTo { get; set; }
-}
-
-public sealed record PersonJobForm(string? Id, string? Name, string? About, List<PersonField>? Fields, List<PersonStep>? Steps, bool Goon = false);
-
-public sealed record PersonFlowForm(string? Id, string? Name, string? About, bool On, string? When, List<PersonFlowJob>? Jobs);
-
-/// <summary>The jobs and workflows for people (people.json). What runs or is scheduled for each person is in the same file (PersonPlans.cs).</summary>
+/// <summary>jobs and workflows for people. What runs on who is in the same file, PersonPlans does that part</summary>
 public sealed class PersonJobs(DataFolder folder, TimeProvider clock)
 {
     public const string First = "first";
     public const string Last = "last";
     public const string Hand = "hand";
 
+    public const int MostDays = 365;
+    private const int MostJobs = 20;
+    private const int LongestName = 80;
+
+    private const string NoName = "Enter a name of up to 80 characters.";
+    private const string JobGone = "That job no longer exists.";
+    private const string FlowGone = "The workflow no longer exists.";
+
     public JsonFile<PeopleFile> File { get; } = folder.Json<PeopleFile>("people.json", JsonStyle.Indented);
-
-    public static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.SerializeToUtf8Bytes(value, JsonStyle.Compact), JsonStyle.Compact)!;
-
-    public static string NewId() => Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant();
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
-    private T Read<T>(Func<PeopleFile, T> read)
+    public static T Copy<T>(T value) =>
+        JsonSerializer.Deserialize<T>(JsonSerializer.SerializeToUtf8Bytes(value, JsonStyle.Compact), JsonStyle.Compact)!;
+
+    /// <summary>always a copy, the file itself stays in memory</summary>
+    public T Read<T>(Func<PeopleFile, T> read)
     {
         lock (File.Gate)
         {
@@ -77,142 +34,207 @@ public sealed class PersonJobs(DataFolder folder, TimeProvider clock)
         }
     }
 
-    public List<PersonJob> Jobs() => Read(f => f.Jobs);
+    public List<PersonJob> Jobs() => Read(file => file.Jobs);
 
-    public List<PersonFlow> Flows() => Read(f => f.Flows);
+    public List<PersonFlow> Flows() => Read(file => file.Flows);
 
-    public PersonJob? Job(string? id) => Read(f => f.Jobs.FirstOrDefault(j => j.Id == id));
+    public PersonJob? Job(string? id) => Read(file => file.Jobs.Find(job => job.Id == id));
 
-    public PersonFlow? Flow(string? id) => Read(f => f.Flows.FirstOrDefault(w => w.Id == id));
+    public PersonFlow? Flow(string? id) => Read(file => file.Flows.Find(flow => flow.Id == id));
 
-    /// <summary>The enabled workflows that run on a user someone picks, which an alert can start.</summary>
-    public List<PersonFlow> ForAlerts() => [.. Flows().Where(w => w.On && w.When == Hand)];
+    /// <summary>an alert can only start one that runs on a user who's already there</summary>
+    public List<PersonFlow> ForAlerts() => [.. Flows().Where(flow => flow.On && flow.When == Hand)];
 
-    private (T?, string?) Change<T>(Func<PeopleFile, (T?, string?)> change) where T : class
+    public (PersonJob? Job, string? Problem) SaveJob(PersonJobForm form, string by, string? newId = null)
     {
-        lock (File.Gate)
+        if (Words.Blank(form.Name) is not { Length: <= LongestName } name)
         {
-            var f = File.Read();
-            var (done, why) = change(f);
-            if (done is null)
-            {
-                return (null, why);
-            }
-            File.Save(f);
-            return (Copy(done), null);
+            return (null, NoName);
         }
-    }
 
-    public (PersonJob? Job, string? Problem) SaveJob(PersonJobForm form, string by, string? make = null)
-    {
-        if (Words.Blank(form.Name) is not { Length: <= 80 } name)
+        var fields = PersonSteps.Clean(form.Fields);
+        var steps = PersonSteps.Clean(form.Steps);
+        if (PersonSteps.Problem(fields, steps) is { } problem)
         {
-            return (null, "Enter a name of up to 80 characters.");
+            return (null, problem);
         }
-        var (fields, steps) = (form.Fields ?? [], form.Steps ?? []);
-        if (PersonSteps.Bad(fields, steps) is { } bad)
+
+        return Save<PersonJob>(file =>
         {
-            return (null, bad);
-        }
-        return Change<PersonJob>(f =>
-        {
-            var old = f.Jobs.FirstOrDefault(j => j.Id == form.Id);
-            if (old is null && form.Id is { Length: > 0 })
+            var job = file.Jobs.Find(job => job.Id == form.Id);
+            if (job is null && !string.IsNullOrEmpty(form.Id))
             {
-                return (null, "That job no longer exists.");
+                return (null, JobGone);
             }
-            var makes = PersonSteps.Makes(steps);
-            if (old is not null && makes != PersonSteps.Makes(old.Steps) && f.Flows.FirstOrDefault(w => w.Jobs.Any(j => j.Job == old.Id)) is { } user)
+
+            if (job is not null && BreaksWorkflow(file, job, steps) is { } broken)
             {
-                return (null, makes ? $"The workflow {user.Name} runs this job on a user who already exists, so it cannot create one." : $"The workflow {user.Name} needs this job to create the user.");
+                return (null, broken);
             }
-            var job = old ?? new PersonJob { Id = make ?? NewId() };
-            (job.Name, job.About, job.Goon, job.By, job.Changed) = (name, Words.Blank(form.About), form.Goon, by, Now);
-            job.Fields = [.. fields.Select(x => new PersonField { Label = x.Label.Trim(), Kind = x.Kind, Required = x.Required, Choices = x.Kind == "choice" ? [.. x.Choices.Select(c => c.Trim()).Where(c => c.Length > 0)] : [] })];
-            job.Steps = [.. steps.Select(s => new PersonStep { Kind = s.Kind, Values = s.Values.Where(v => PersonSteps.Of(s.Kind).Values.Contains(v.Key) && !string.IsNullOrWhiteSpace(v.Value)).ToDictionary(v => v.Key, v => v.Value.Trim()) })];
-            if (old is null)
+
+            if (job is null)
             {
-                f.Jobs.Add(job);
+                job = new PersonJob { Id = newId ?? Ids.New() };
+                file.Jobs.Add(job);
             }
+
+            job.Name = name;
+            job.About = Words.Blank(form.About);
+            job.Fields = fields;
+            job.Steps = steps;
+            job.Goon = form.Goon;
+            job.By = by;
+            job.Changed = Now;
             return (job, null);
         });
     }
 
-    public (PersonJob? Job, string? Problem) DeleteJob(string id) => Change<PersonJob>(f =>
+    public (PersonJob? Job, string? Problem) DeleteJob(string id) => Save<PersonJob>(file =>
     {
-        if (f.Jobs.FirstOrDefault(j => j.Id == id) is not { } job)
+        if (file.Jobs.Find(job => job.Id == id) is not { } job)
         {
-            return (null, "That job no longer exists.");
+            return (null, JobGone);
         }
-        if (f.Flows.FirstOrDefault(w => w.Jobs.Any(j => j.Job == id)) is { } user)
+
+        if (WorkflowWith(file, id) is { } flow)
         {
-            return (null, $"The workflow {user.Name} runs the job {job.Name}. Remove the job from the workflow first.");
+            return (null, $"The workflow {flow.Name} runs the job {job.Name}. Remove the job from the workflow first.");
         }
-        f.Jobs.Remove(job);
+
+        file.Jobs.Remove(job);
         return (job, null);
     });
 
-    public (PersonFlow? Flow, string? Problem) SaveFlow(PersonFlowForm form, string by, string? make = null) => Change<PersonFlow>(f =>
+    public (PersonFlow? Flow, string? Problem) SaveFlow(PersonFlowForm form, string by, string? newId = null)
     {
-        if (Words.Blank(form.Name) is not { Length: <= 80 } name)
+        if (Words.Blank(form.Name) is not { Length: <= LongestName } name)
         {
-            return (null, "Enter a name of up to 80 characters.");
+            return (null, NoName);
         }
-        var jobs = (form.Jobs ?? []).OrderBy(j => j.Days).ToList(); // the order given, within a day
-        if (jobs.Count is 0 or > 20)
+
+        // the ones on the same day stay in the order they came in
+        List<PersonFlowJob> jobs = [.. (form.Jobs ?? []).OrderBy(job => job.Days)];
+
+        return Save<PersonFlow>(file =>
         {
-            return (null, "Add 1 to 20 jobs.");
-        }
-        if (jobs.Any(j => j.Days is < 0 or > 365))
+            if (FlowProblem(file, form.When, jobs) is { } problem)
+            {
+                return (null, problem);
+            }
+
+            var flow = file.Flows.Find(flow => flow.Id == form.Id);
+            if (flow is null && !string.IsNullOrEmpty(form.Id))
+            {
+                return (null, FlowGone);
+            }
+
+            if (flow is null)
+            {
+                flow = new PersonFlow { Id = newId ?? Ids.New() };
+                file.Flows.Add(flow);
+            }
+
+            flow.Name = name;
+            flow.About = Words.Blank(form.About);
+            flow.On = form.On;
+            flow.When = form.When!;
+            flow.Jobs = jobs;
+            flow.By = by;
+            flow.Changed = Now;
+            return (flow, null);
+        });
+    }
+
+    public (PersonFlow? Flow, string? Problem) TurnOn(string id, bool on) => Save<PersonFlow>(file =>
+    {
+        if (file.Flows.Find(flow => flow.Id == id) is not { } flow)
         {
-            return (null, "A job can run up to 365 days later.");
+            return (null, FlowGone);
         }
-        var found = jobs.Select(j => f.Jobs.FirstOrDefault(x => x.Id == j.Job)).ToList();
-        if (found.Contains(null))
-        {
-            return (null, "One of its jobs no longer exists. Remove it from the workflow.");
-        }
-        if (form.When is not (First or Last or Hand))
-        {
-            return (null, "Select what starts the workflow.");
-        }
-        var makes = PersonSteps.Makes(found[0]!.Steps);
-        if (found.Skip(1).FirstOrDefault(j => PersonSteps.Makes(j!.Steps)) is { } later)
-        {
-            return (null, $"{later.Name} creates the user, so it can only be the first job.");
-        }
-        if (makes != (form.When == First))
-        {
-            return (null, makes ? $"{found[0]!.Name} creates a user, so the workflow can only start when a new user starts." : "A workflow for a new user needs a first job that creates the user.");
-        }
-        var old = f.Flows.FirstOrDefault(w => w.Id == form.Id);
-        if (old is null && form.Id is { Length: > 0 })
-        {
-            return (null, "The workflow no longer exists.");
-        }
-        var flow = old ?? new PersonFlow { Id = make ?? NewId() };
-        (flow.Name, flow.About, flow.On, flow.When, flow.Jobs, flow.By, flow.Changed) = (name, Words.Blank(form.About), form.On, form.When, jobs, by, Now);
-        if (old is null)
-        {
-            f.Flows.Add(flow);
-        }
+
+        flow.On = on;
         return (flow, null);
     });
 
-    public PersonFlow? TurnOn(string id, bool on) => Change<PersonFlow>(f =>
+    public (PersonFlow? Flow, string? Problem) DeleteFlow(string id) => Save<PersonFlow>(file =>
     {
-        if (f.Flows.FirstOrDefault(w => w.Id == id) is not { } flow)
+        if (file.Flows.Find(flow => flow.Id == id) is not { } flow)
         {
-            return (null, null);
+            return (null, FlowGone);
         }
-        flow.On = on;
-        return (flow, null);
-    }).Item1;
 
-    public PersonFlow? DeleteFlow(string id) => Change<PersonFlow>(f =>
-    {
-        var flow = f.Flows.FirstOrDefault(w => w.Id == id);
-        f.Flows.RemoveAll(w => w.Id == id);
+        file.Flows.Remove(flow);
         return (flow, null);
-    }).Item1;
+    });
+
+    // nothing is written when there's a problem
+    private (T? Saved, string? Problem) Save<T>(Func<PeopleFile, (T? Saved, string? Problem)> change) where T : class
+    {
+        lock (File.Gate)
+        {
+            var file = File.Read();
+            var (saved, problem) = change(file);
+            if (saved is null)
+            {
+                return (null, problem);
+            }
+
+            File.Save(file);
+            return (Copy(saved), null);
+        }
+    }
+
+    private static PersonFlow? WorkflowWith(PeopleFile file, string jobId) =>
+        file.Flows.Find(flow => flow.Jobs.Exists(job => job.Job == jobId));
+
+    // a workflow for new users starts with the job that makes the user, and only that one
+    private static string? BreaksWorkflow(PeopleFile file, PersonJob job, List<PersonStep> steps)
+    {
+        var makesUser = PersonSteps.Makes(steps);
+        if (makesUser == PersonSteps.Makes(job.Steps) || WorkflowWith(file, job.Id) is not { } flow)
+        {
+            return null;
+        }
+
+        return makesUser
+            ? $"The workflow {flow.Name} runs this job on a user who already exists, so it cannot create one."
+            : $"The workflow {flow.Name} needs this job to create the user.";
+    }
+
+    private static string? FlowProblem(PeopleFile file, string? when, List<PersonFlowJob> flowJobs)
+    {
+        if (flowJobs.Count is 0 or > MostJobs)
+        {
+            return "Add 1 to 20 jobs.";
+        }
+
+        if (flowJobs.Exists(job => job.Days is < 0 or > MostDays))
+        {
+            return "A job can run up to 365 days later.";
+        }
+
+        var jobs = flowJobs.Select(flowJob => file.Jobs.Find(job => job.Id == flowJob.Job)).OfType<PersonJob>().ToList();
+        if (jobs.Count < flowJobs.Count)
+        {
+            return "One of its jobs no longer exists. Remove it from the workflow.";
+        }
+
+        if (when is not (First or Last or Hand))
+        {
+            return "Select what starts the workflow.";
+        }
+
+        if (jobs.Skip(1).FirstOrDefault(job => PersonSteps.Makes(job.Steps)) is { } late)
+        {
+            return $"{late.Name} creates the user, so it can only be the first job.";
+        }
+
+        var makesUser = PersonSteps.Makes(jobs[0].Steps);
+        if (makesUser && when != First)
+        {
+            return $"{jobs[0].Name} creates a user, so the workflow can only start when a new user starts.";
+        }
+
+        return !makesUser && when == First ? "A workflow for a new user needs a first job that creates the user." : null;
+    }
 }

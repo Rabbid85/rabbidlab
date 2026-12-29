@@ -32,14 +32,13 @@ public sealed class TrapTurn
     /// <summary>The first change after a time, in UTC.</summary>
     public DateTime Next(DateTime after, TimeZoneInfo zone)
     {
-        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(after, DateTimeKind.Utc), zone);
+        var local = zone.ToLocal(after);
         var at = local.Date + TimeOnly.ParseExact(At, "HH:mm", CultureInfo.InvariantCulture).ToTimeSpan();
         while (at <= local || (Often == Week && at.DayOfWeek != On) || (Often == Month && at.Day != Date))
         {
             at = at.AddDays(1);
         }
-        // A time the clocks skip when summer time starts happens an hour later.
-        return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(zone.IsInvalidTime(at) ? at.AddHours(1) : at, DateTimeKind.Unspecified), zone);
+        return zone.ToUtc(at);
     }
 
     public bool IsDue(DateTime now, TimeZoneInfo zone) => !Own && Next(Since, zone) <= now;

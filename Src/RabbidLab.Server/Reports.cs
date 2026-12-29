@@ -301,14 +301,9 @@ public sealed class Reports(DataFolder folder, ActivityLog activity, Channels ch
         return sent;
     }
 
-    private DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone);
+    private DateTime Local(DateTime utc) => Zone.ToLocal(utc);
 
-    // A time on this server's clock in UTC; one the clocks skip over (going forward) counts as an hour later.
-    private DateTime Utc(DateTime local)
-    {
-        var t = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
-        return TimeZoneInfo.ConvertTimeToUtc(Zone.IsInvalidTime(t) ? t.AddHours(1) : t, Zone);
-    }
+    private DateTime Utc(DateTime local) => Zone.ToUtc(local);
 
     /// <summary>The days covered, as people say them: Nov 15 to Nov 21, 2026. Until is not included.</summary>
     public static string Period(DateTime from, DateTime until)
@@ -364,7 +359,7 @@ public static class ReportMail
             + string.Concat(rows.Select(r => "<tr>" + string.Concat(r.Select((c, i) => $"<td style=\"{Td}{(i == bad && c != "0" ? Red : "")}\">{E(c)}</td>")) + "</tr>")) + "</table>";
         static string H(string t) => $"<h2 style=\"margin:22px 0 4px;font-size:15px;color:#111\">{E(t)}</h2>";
         var c = CultureInfo.InvariantCulture;
-        string When(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone).ToString("MMM d, h:mm tt", c);
+        string When(DateTime utc) => zone.ToLocal(utc).ToString("MMM d, h:mm tt", c);
         var cell = "padding:8px 14px;border:1px solid #C9CCD6";
         var strip = "<table style=\"border-collapse:collapse;margin:4px 0 6px\"><tr>"
             + string.Concat(new[] { ("Entries", s.Total), ("Sign-ins", s.SignIns), ("Changes", s.Changes), ("Problems", s.Problems) }.Select(x =>

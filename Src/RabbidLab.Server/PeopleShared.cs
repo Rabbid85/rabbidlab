@@ -2,29 +2,31 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>Home folders on a file share, as the service account: created for a new person, moved to an archive share when they leave, deleted later. Used by offboarding and people workflows.</summary>
+/// <summary>home folders on a share</summary>
 public interface IHomeFolders
 {
-    /// <summary>Creates the folder and gives the person (by SID) Full control, as ADUC's Home folder box does. Returns the folder created.</summary>
+    /// <summary>the user gets full control, same as the Home folder box in ADUC. Gives back where it is</summary>
     Task<string> Create(string path, string sid, CancellationToken stop);
 
-    /// <summary>Moves the folder into another folder (an archive share). The answer is where it is now.</summary>
+    /// <summary>gives back where it is now</summary>
     Task<string> Move(string path, string intoFolder, CancellationToken stop);
 
-    /// <summary>Deletes the folder and everything in it. This cannot be undone.</summary>
+    /// <summary>gone for good, there's no recycle bin on a share</summary>
     Task Delete(string path, CancellationToken stop);
 }
 
-/// <summary>Email to one person (a manager, whoever scheduled something), sent with the mail settings in Settings.</summary>
+/// <summary>email to one person</summary>
 public interface IPersonMail
 {
-    /// <summary>Why it couldn't be sent, or null when it went.</summary>
+    /// <summary>null when it went, or why it didn't</summary>
     Task<string?> Send(string to, MailNote note, CancellationToken stop);
 }
 
-/// <summary>Through the first email notification in Settings > Notifications that can send (Channels.SendTo).</summary>
+/// <summary>goes out through the first email notification in Settings that works</summary>
 public sealed class PersonMail(Channels channels) : IPersonMail
 {
     public Task<string?> Send(string to, MailNote note, CancellationToken stop) =>
-        Words.Blank(to) is { } address && address.Contains('@') ? channels.SendTo(address, note, stop) : Task.FromResult<string?>("There is no email address to send to.");
+        Words.Blank(to) is { } address && address.Contains('@')
+            ? channels.SendTo(address, note, stop)
+            : Task.FromResult<string?>("There is no email address to send to.");
 }
