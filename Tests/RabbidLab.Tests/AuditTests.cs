@@ -422,7 +422,7 @@ public sealed class AuditTests : IDisposable
         var asked = logs.Asked.Where(a => a.Query.Contains("EventID=4769", StringComparison.Ordinal)).ToList();
         Assert.Equal(["dc01.amw.com", "dc02.amw.com"], asked.Select(a => a.Host));
         Assert.All(asked, a => Assert.Contains("Data[@Name='IpAddress']='::ffff:192.168.2.186'", a.Query));
-        var fact = Assert.Single(batches.SelectMany(b => EventAlerts.FromSignIns(b, _ => null)));
+        var fact = Assert.Single(batches.SelectMany(b => SignInFacts.From(b, _ => null)));
         Assert.Equal("mwiles signed in from MEGAN-PC", fact.Title);
         Assert.Null(SecurityEvents.Tickets("' or '1'='1", at, at)); // only an address goes into the question
     }

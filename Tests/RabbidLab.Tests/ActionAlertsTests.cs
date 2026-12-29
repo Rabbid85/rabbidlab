@@ -39,19 +39,19 @@ public sealed class ActionAlertsTests : IDisposable
     [Fact]
     public void What_someone_runs_on_a_computer_becomes_an_action_by_them_and_what_failed_or_a_client_did_does_not()
     {
-        var job = EventAlerts.FromActivity(Act("job.run", "Ran Restart on PC-SHOP"));
-        var shell = EventAlerts.FromActivity(Act("tools.shell", "Ran a command on PC-ACCOUNTING", detail: "Get-Process"));
-        var registry = EventAlerts.FromActivity(Act("tools.registry.set", "Set Start on DC01"));
-        var block = EventAlerts.FromActivity(Act("client.block", "Blocked the network on LT-SALES", detail: "Stolen."));
+        var job = AlertFacts.FromActivity(Act("job.run", "Ran Restart on PC-SHOP"));
+        var shell = AlertFacts.FromActivity(Act("tools.shell", "Ran a command on PC-ACCOUNTING", detail: "Get-Process"));
+        var registry = AlertFacts.FromActivity(Act("tools.registry.set", "Set Start on DC01"));
+        var block = AlertFacts.FromActivity(Act("client.block", "Blocked the network on LT-SALES", detail: "Stolen."));
 
         Assert.Equal(("rl.action", "priya", "PC-SHOP"), (job?.Event, job?.Subject, job?.Computer));
         Assert.Equal(("rl.action", "PC-ACCOUNTING"), (shell?.Event, shell?.Computer));
         Assert.Contains("Get-Process", shell!.Text);
         Assert.Equal(("rl.action", "DC01"), (registry?.Event, registry?.Computer));
         Assert.Equal(("rl.action", "LT-SALES"), (block?.Event, block?.Computer));
-        Assert.Null(EventAlerts.FromActivity(Act("tools.shell", "Could not run a command on PC-SHOP", result: "failed")));
-        Assert.Null(EventAlerts.FromActivity(Act("client.block.self", "The client on PC-SHOP blocked its network", by: "The client on PC-SHOP")));
-        Assert.Null(EventAlerts.FromActivity(Act("script.save", "Saved the script Clean up")));
+        Assert.Null(AlertFacts.FromActivity(Act("tools.shell", "Could not run a command on PC-SHOP", result: "failed")));
+        Assert.Null(AlertFacts.FromActivity(Act("client.block.self", "The client on PC-SHOP blocked its network", by: "The client on PC-SHOP")));
+        Assert.Null(AlertFacts.FromActivity(Act("script.save", "Saved the script Clean up")));
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class ActionAlertsTests : IDisposable
         (await admin.PostAsJsonAsync("/api/event-alerts/rules", new { @event = "rl.action.many", times = 3, minutes = 10 })).EnsureSuccessStatusCode();
         (await admin.PostAsJsonAsync("/api/event-alerts/rules", new { @event = "rl.action", conditions = new[] { new { field = "computer", op = "is", value = "DC01" } } })).EnsureSuccessStatusCode();
         var alerts = app.Services.GetRequiredService<EventAlerts>();
-        AlertFact By(string who, string pc) => EventAlerts.FromActivity(Act("job.run", $"Ran Restart on {pc}", who))! with { At = app.Clock.GetUtcNow().UtcDateTime };
+        AlertFact By(string who, string pc) => AlertFacts.FromActivity(Act("job.run", $"Ran Restart on {pc}", who))! with { At = app.Clock.GetUtcNow().UtcDateTime };
 
         var first = await alerts.Handle(By("priya", "PC-1"), CancellationToken.None);
         var other = await alerts.Handle(By("owen", "PC-2"), CancellationToken.None);

@@ -181,7 +181,7 @@ public sealed class ConnectedAppsTests : IDisposable
         Assert.Equal("helpdesk.amw.com answered 401", failing.Problem);
         Assert.Equal(5, failing.Accounts.Count);
         var said = Assert.Single(log.Recent(), e => e.Action == "apps.sync.failed");
-        Assert.Equal("apps.sync", EventAlerts.FromActivity(said)!.Event);
+        Assert.Equal("apps.sync", AlertFacts.FromActivity(said)!.Event);
         Assert.True(third);
         Assert.Null(apps.Read().Apps.Single().Problem);
     }

@@ -2,6 +2,20 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.637 (2026-12-29)
+
+- An alert that does not get through, because the internet is out or Discord is busy, is sent again until it does, for up to a day.
+- Failed sign-ins and lockouts during quiet hours are now sent when quiet hours end. Before, they were only written in the history.
+- Restarting or updating the server no longer alerts again about computers that were already offline.
+- Renaming a notification no longer stops it from getting alerts by severity.
+- Emails about alerts now say what happened, not only which alert it was.
+- The alert banner says at what time a computer last checked in.
+- Changing the mail server of a notification asks for the password again, so the saved one never goes to another server.
+- An alert goes to all of its notifications at the same time.
+- The server no longer takes too long to stop for an update because of open pages.
+- Cleaned up the server code of Alerts and Notifications.
+- There is no new client in this version.
+
 ## 1.1.636 (2026-12-29)
 
 - Refreshing the page no longer shows a black window. Your lab icon and a moving line are there until the page is ready.

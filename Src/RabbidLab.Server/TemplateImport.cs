@@ -33,7 +33,7 @@ public sealed record TemplateImportForm(List<string>? Picks, Dictionary<string, 
 /// <summary>Importing a file another company's Rabbid Lab exported (Settings, Company templates, Import). Each thing goes through the same checks as one made by hand, keeps its id so a later file is recognised, and leaves what this
 /// company filled in as it is. Jobs and workflows arrive disabled.</summary>
 public sealed class TemplateImports(DataFolder folder, TemplateFiles files, Jobs jobs, Workflows workflows, PersonJobs people, DeviceScripts scripts, DeviceApps apps, SoftwareGroups swgroups, SetupStore setups, Imaging imaging,
-    Images images, DevicePolicies policies, DeviceGroups groups, Clients clients, Roles roles, Alerts alerts, IDirectoryTools directory, InstallerShare share, ActivityLog log, TimeProvider clock, ILogger<TemplateImports> logger)
+    Images images, DevicePolicies policies, DeviceGroups groups, Clients clients, Roles roles, Alerts alerts, Channels channels, IDirectoryTools directory, InstallerShare share, ActivityLog log, TimeProvider clock, ILogger<TemplateImports> logger)
 {
     public const long MostUpload = 32L * 1024 * 1024 * 1024;
     private const long MostSetup = 64L * 1024 * 1024;
@@ -305,7 +305,7 @@ public sealed class TemplateImports(DataFolder folder, TemplateFiles files, Jobs
                 key = a.Ask.Key, label = TemplateFiles.Asks[a.Ask.Key], @for = a.Left.Select(p => back[p.Of]).Distinct(), must = a.Left.Where(p => Must(c.File, a.Ask.Key, p)).Select(p => back[p.Of]).Distinct(),
             }),
             images = images.All().Select(i => new { id = i.Id, name = i.Name }),
-            channels = alerts.Notifications(),
+            channels = channels.Brief(),
         };
     }
 

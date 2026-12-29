@@ -174,6 +174,7 @@ builder.Services.AddSingleton<Alerts>();
 // Ask IT for help from the client (HelpRequests.cs): settings, and forwarding requests to the chosen notifications.
 builder.Services.AddSingleton<HelpRequests>();
 builder.Services.AddHostedService<AlertWatch>();
+builder.Services.AddHostedService<AlertRetry>();
 builder.Services.AddSingleton<Sensors>();
 builder.Services.AddHostedService<SensorWorker>();
 // The Activity report by email on a schedule, when it's turned on (Reports.cs).

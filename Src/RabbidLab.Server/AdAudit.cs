@@ -23,7 +23,7 @@ public static partial class SecurityEvents
     // Directory service changes.
     public static readonly IReadOnlyList<int> Watched = [5136, 5137, 5138, 5139, 5141];
 
-    /// <summary>Sign-in events for alerts (EventAlerts.FromSignIns): lockouts, Kerberos TGTs and pre-auth failures; NTLM only on failure. Service tickets around a TGT are queried separately (Tickets).</summary>
+    /// <summary>Sign-in events for alerts (SignInFacts.cs): lockouts, Kerberos TGTs and pre-auth failures; NTLM only on failure. Service tickets around a TGT are queried separately (Tickets).</summary>
     public static readonly IReadOnlyList<int> SignIns = [4740, 4768, 4771];
 
     /// <summary>Directory changes and sign-ins after the last one read; the first time (after is 0), the ones since then.</summary>
@@ -38,7 +38,7 @@ public static partial class SecurityEvents
     /// <summary>How close in time the tickets of one sign-in are: the first ticket, and the one for the computer signed in on.</summary>
     public static readonly TimeSpan Near = TimeSpan.FromSeconds(60);
 
-    /// <summary>XPath for service tickets (4769) issued to one address between two times; null if the address isn't valid. Used to tell a real sign-in from tickets Windows requests itself (EventAlerts.FromSignIns).</summary>
+    /// <summary>XPath for service tickets (4769) issued to one address between two times; null if the address isn't valid. Used to tell a real sign-in from tickets Windows requests itself (SignInFacts.cs).</summary>
     public static string? Tickets(string address, DateTime from, DateTime to) => !Address().IsMatch(address) ? null
         : $"*[System[EventID=4769 and TimeCreated[@SystemTime>='{Iso(from)}' and @SystemTime<='{Iso(to)}']] and EventData[Data[@Name='IpAddress']='{address}' and Data[@Name='Status']='0x0']]";
 

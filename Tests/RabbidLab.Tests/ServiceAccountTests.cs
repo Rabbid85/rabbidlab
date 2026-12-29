@@ -205,7 +205,7 @@ public sealed class ServiceAccountTests : IDisposable
         var failed = Assert.Single(failing);
         Assert.Equal("ad.service.failed", failed.Action);
         Assert.Equal("failed", failed.Result);
-        Assert.Equal("rl.svc", EventAlerts.FromActivity(failed)!.Event);
+        Assert.Equal("rl.svc", AlertFacts.FromActivity(failed)!.Event);
         Assert.Equal(["ad.service.failed", "ad.service.ok"], Said().Select(e => e.Action));
     }
 }

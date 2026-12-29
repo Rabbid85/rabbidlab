@@ -40,16 +40,16 @@ public sealed class EventAlertsTests : IDisposable
     [Fact]
     public void The_activity_log_becomes_what_alerts_are_about()
     {
-        Assert.Equal(("signin.fail", "jsmith"), Pair(EventAlerts.FromActivity(Act("signin.failed", "Sign-in failed", "jsmith", "failed"))));
-        Assert.Null(EventAlerts.FromActivity(Act("signin.failed", "Sign-in failed", SignIn.Unknown, "failed")));
-        Assert.Equal(("ad.password", "gsutton"), Pair(EventAlerts.FromActivity(Act("ad.password", "Reset the password for gsutton (must change at next sign-in)"))));
-        Assert.Equal("rl.role", EventAlerts.FromActivity(Act("role.member.add", "Added Owen Park to Administrators"))?.Event);
-        Assert.Equal(("rl.flow", "gsutton"), Pair(EventAlerts.FromActivity(Act("ad.offboard.stage", "Ran offboarding stage 1 of 3 for gsutton", result: "failed"))));
-        Assert.Null(EventAlerts.FromActivity(Act("ad.offboard.stage", "Ran offboarding stage 1 of 3 for gsutton")));
-        Assert.Equal("dev.new", EventAlerts.FromActivity(Act("client.join", "GREG-LT connected and is pending approval"))?.Event);
-        var back = EventAlerts.FromActivity(Act("client.rollback", "Client on GREG-LT rolled back from 1.1.571 to 1.1.570", result: "warn"));
+        Assert.Equal(("signin.fail", "jsmith"), Pair(AlertFacts.FromActivity(Act("signin.failed", "Sign-in failed", "jsmith", "failed"))));
+        Assert.Null(AlertFacts.FromActivity(Act("signin.failed", "Sign-in failed", SignIn.Unknown, "failed")));
+        Assert.Equal(("ad.password", "gsutton"), Pair(AlertFacts.FromActivity(Act("ad.password", "Reset the password for gsutton (must change at next sign-in)"))));
+        Assert.Equal("rl.role", AlertFacts.FromActivity(Act("role.member.add", "Added Owen Park to Administrators"))?.Event);
+        Assert.Equal(("rl.flow", "gsutton"), Pair(AlertFacts.FromActivity(Act("ad.offboard.stage", "Ran offboarding stage 1 of 3 for gsutton", result: "failed"))));
+        Assert.Null(AlertFacts.FromActivity(Act("ad.offboard.stage", "Ran offboarding stage 1 of 3 for gsutton")));
+        Assert.Equal("dev.new", AlertFacts.FromActivity(Act("client.join", "GREG-LT connected and is pending approval"))?.Event);
+        var back = AlertFacts.FromActivity(Act("client.rollback", "Client on GREG-LT rolled back from 1.1.571 to 1.1.570", result: "warn"));
         Assert.Equal(("dev.rollback", "GREG-LT"), (back?.Event, back?.Computer));
-        Assert.Null(EventAlerts.FromActivity(Act("gpo.view", "Opened Default Domain Policy")));
+        Assert.Null(AlertFacts.FromActivity(Act("gpo.view", "Opened Default Domain Policy")));
     }
 
     private static (string, string?) Pair(AlertFact? f) => (f?.Event ?? "", f?.Subject);
@@ -57,7 +57,7 @@ public sealed class EventAlertsTests : IDisposable
     [Fact]
     public void The_ad_audit_becomes_group_changes_deletes_and_changes_made_elsewhere()
     {
-        var facts = EventAlerts.FromAudit(
+        var facts = AlertFacts.FromAudit(
         [
             Audit("changed", "CN=Domain Admins,CN=Users,DC=amw,DC=com", "group", "member", [], ["CN=Owen Park,OU=IT,DC=amw,DC=com"]),
             Audit("deleted", "CN=Sam Holt,OU=Staff,DC=amw,DC=com", "user", AuditEntries.Whole, [], [], op: "op2"),
@@ -75,16 +75,16 @@ public sealed class EventAlertsTests : IDisposable
     public void A_rule_matches_its_event_its_person_and_its_conditions()
     {
         var group = new EventRule { Event = "ad.group.add", Conditions = [new() { Field = "group", Op = "is", Value = "Domain Admins" }] };
-        Assert.True(EventAlerts.Matches(group, new("ad.group.add", "t", "x", Group: "domain admins")));
-        Assert.False(EventAlerts.Matches(group, new("ad.group.add", "t", "x", Group: "VPN users")));
+        Assert.True(RuleMatch.Matches(group, new("ad.group.add", "t", "x", Group: "domain admins")));
+        Assert.False(RuleMatch.Matches(group, new("ad.group.add", "t", "x", Group: "VPN users")));
         var about = new EventRule { Event = "signin.lock", About = "gsutton", AboutName = "Greg Sutton" };
-        Assert.True(EventAlerts.Matches(about, new("signin.lock", "t", "x", "GSUTTON")));
-        Assert.True(EventAlerts.Matches(about, new("signin.lock", "t", "x", SubjectName: "Greg Sutton")));
-        Assert.False(EventAlerts.Matches(about, new("signin.lock", "t", "x", "lortiz")));
+        Assert.True(RuleMatch.Matches(about, new("signin.lock", "t", "x", "GSUTTON")));
+        Assert.True(RuleMatch.Matches(about, new("signin.lock", "t", "x", SubjectName: "Greg Sutton")));
+        Assert.False(RuleMatch.Matches(about, new("signin.lock", "t", "x", "lortiz")));
         var servers = new EventRule { Event = "dev.updates", Computers = "servers" };
-        Assert.True(EventAlerts.Matches(servers, new("dev.updates", "t", "x", Os: "Windows Server 2022")));
-        Assert.False(EventAlerts.Matches(servers, new("dev.updates", "t", "x", Os: "Windows 11 Pro")));
-        Assert.False(EventAlerts.Matches(new EventRule { Event = "dev.updates", On = false }, new("dev.updates", "t", "x")));
+        Assert.True(RuleMatch.Matches(servers, new("dev.updates", "t", "x", Os: "Windows Server 2022")));
+        Assert.False(RuleMatch.Matches(servers, new("dev.updates", "t", "x", Os: "Windows 11 Pro")));
+        Assert.False(RuleMatch.Matches(new EventRule { Event = "dev.updates", On = false }, new("dev.updates", "t", "x")));
     }
 
     [Fact]
@@ -115,8 +115,8 @@ public sealed class EventAlertsTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, (await page.PostAsync($"/api/event-alerts/rules/{id}/delete", null)).StatusCode);
         Assert.DoesNotContain(alerts.Rules(), x => x.Id == id);
         Assert.Equal(11, alerts.Rules().Count); // the alerts there to start with: AD security, the service account, and watched programs
-        Assert.Contains(alerts.Rules(), x => x.Id == AlertEvents.ServiceAccountRule && x.Event == "rl.svc" && x.Severity == "critical");
-        Assert.Contains(alerts.Rules(), x => x.Id == AlertEvents.ProgramRule && x.Event == Watching.Event && x.Severity == "critical" && x.To.Contains(Channels.Console));
+        Assert.Contains(alerts.Rules(), x => x.Id == AlertPresets.ServiceAccount && x.Event == "rl.svc" && x.Severity == "critical");
+        Assert.Contains(alerts.Rules(), x => x.Id == AlertPresets.Program && x.Event == Watching.Event && x.Severity == "critical" && x.To.Contains(Channels.Console));
     }
 
     [Fact]
@@ -222,14 +222,14 @@ public sealed class EventAlertsTests : IDisposable
     public void Conditions_compare_text_lists_and_hours()
     {
         var f = new AlertFact("ad.signin.fail", "t", "x", "svc-backup", Address: "10.0.0.5", Computer: "FS01", At: new DateTime(2026, 11, 22, 3, 0, 0, DateTimeKind.Utc));
-        Assert.True(EventAlerts.Test(new() { Field = "account", Op = "starts", Value = "svc-" }, f));
-        Assert.False(EventAlerts.Test(new() { Field = "account", Op = "noneof", Value = "jsmith, svc-backup" }, f));
-        Assert.True(EventAlerts.Test(new() { Field = "computer", Op = "oneof", Value = "fs01, DC01" }, f));
-        var hour = int.Parse(EventAlerts.Value("hour", f)!, System.Globalization.CultureInfo.InvariantCulture);
-        Assert.True(EventAlerts.Test(new() { Field = "hour", Op = "between", Value = $"{hour}-{(hour + 1) % 24}" }, f));
-        Assert.False(EventAlerts.Test(new() { Field = "hour", Op = "between", Value = $"{(hour + 1) % 24}-{(hour + 2) % 24}" }, f));
-        Assert.Equal((22, 6), EventAlerts.Hours("22-6"));
-        Assert.Null(EventAlerts.Hours("late"));
+        Assert.True(RuleMatch.Test(new() { Field = "account", Op = "starts", Value = "svc-" }, f));
+        Assert.False(RuleMatch.Test(new() { Field = "account", Op = "noneof", Value = "jsmith, svc-backup" }, f));
+        Assert.True(RuleMatch.Test(new() { Field = "computer", Op = "oneof", Value = "fs01, DC01" }, f));
+        var hour = int.Parse(RuleMatch.Value("hour", f)!, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.True(RuleMatch.Test(new() { Field = "hour", Op = "between", Value = $"{hour}-{(hour + 1) % 24}" }, f));
+        Assert.False(RuleMatch.Test(new() { Field = "hour", Op = "between", Value = $"{(hour + 1) % 24}-{(hour + 2) % 24}" }, f));
+        Assert.Equal((22, 6), RuleMatch.Hours("22-6"));
+        Assert.Null(RuleMatch.Hours("late"));
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public sealed class EventAlertsTests : IDisposable
     {
         SecurityEvent Ev(int id, string user, string status, string ip, DateTime at) => new(id, 1, at, "DC01", new Dictionary<string, string> { ["TargetUserName"] = user, ["Status"] = status, ["IpAddress"] = $"::ffff:{ip}" });
         var now = DateTime.UtcNow;
-        var facts = EventAlerts.FromSignIns(
+        var facts = SignInFacts.From(
         [
             Ev(4771, "jsmith", "0x18", "10.0.0.5", now), Ev(4768, "jsmith", "0x12", "10.0.0.5", now), Ev(4768, "GS-LT$", "0x0", "10.0.0.8", now),
             Ev(4768, "jsmith", "0x0", "10.0.0.5", now), Ticket("jsmith", "JS-LT$", "10.0.0.5", now), Ticket("JS-LT$", "DC01$", "10.0.0.5", now),
@@ -269,7 +269,7 @@ public sealed class EventAlertsTests : IDisposable
         var at = new DateTime(2026, 11, 27, 14, 34, 45, DateTimeKind.Utc);
         const string pc = "192.168.2.186";
         // Real events from a DC: a sign-in at 9:34 (three TGTs and a service ticket for the PC itself), and at 10:51 a TGT Windows requested itself, with tickets only for the DCs.
-        var facts = EventAlerts.FromSignIns(
+        var facts = SignInFacts.From(
         [
             First("mwiles", pc, at), First("mwiles", pc, at), First("mwiles", pc, at.AddSeconds(1)),
             Ticket("mwiles", "MEGAN-PC$", pc, at.AddSeconds(1)), Ticket("mwiles", "DC02$", pc, at.AddSeconds(2)), Ticket("MEGAN-PC$", "DC02$", pc, at.AddSeconds(3)),
@@ -279,13 +279,13 @@ public sealed class EventAlertsTests : IDisposable
         Assert.Equal(("ad.signin", "mwiles signed in from MEGAN-PC", "MEGAN-PC", pc, (DateTime?) at), (one.Event, one.Title, one.Computer, one.Address, one.At));
 
         // A service ticket for a file server is not one for the computer being signed in on, whether the address is known from the computer's own tickets or has to be resolved by name.
-        Assert.Empty(EventAlerts.FromSignIns([First("mwiles", pc, at), Ticket("mwiles", "FS01$", pc, at), Ticket("MEGAN-PC$", "DC02$", pc, at)], _ => null));
-        Assert.Empty(EventAlerts.FromSignIns([First("mwiles", pc, at), Ticket("mwiles", "FS01$", pc, at)], _ => null, (name, ip) => name == "MEGAN-PC" && ip == pc));
-        Assert.Single(EventAlerts.FromSignIns([First("mwiles", pc, at), Ticket("mwiles", "MEGAN-PC$", pc, at)], _ => null, (name, ip) => name == "MEGAN-PC" && ip == pc));
+        Assert.Empty(SignInFacts.From([First("mwiles", pc, at), Ticket("mwiles", "FS01$", pc, at), Ticket("MEGAN-PC$", "DC02$", pc, at)], _ => null));
+        Assert.Empty(SignInFacts.From([First("mwiles", pc, at), Ticket("mwiles", "FS01$", pc, at)], _ => null, (name, ip) => name == "MEGAN-PC" && ip == pc));
+        Assert.Single(SignInFacts.From([First("mwiles", pc, at), Ticket("mwiles", "MEGAN-PC$", pc, at)], _ => null, (name, ip) => name == "MEGAN-PC" && ip == pc));
         // With nothing to say which computer the address is, it is not told as a sign-in.
-        Assert.Empty(EventAlerts.FromSignIns([First("mwiles", pc, at), Ticket("mwiles", "MEGAN-PC$", pc, at)], _ => null));
+        Assert.Empty(SignInFacts.From([First("mwiles", pc, at), Ticket("mwiles", "MEGAN-PC$", pc, at)], _ => null));
         // Another sign-in a while later is another.
-        Assert.Equal(2, EventAlerts.FromSignIns([First("mwiles", pc, at), Ticket("mwiles", "MEGAN-PC$", pc, at), First("mwiles", pc, at.AddMinutes(30)), Ticket("mwiles", "MEGAN-PC$", pc, at.AddMinutes(30)),
+        Assert.Equal(2, SignInFacts.From([First("mwiles", pc, at), Ticket("mwiles", "MEGAN-PC$", pc, at), First("mwiles", pc, at.AddMinutes(30)), Ticket("mwiles", "MEGAN-PC$", pc, at.AddMinutes(30)),
             Ticket("MEGAN-PC$", "DC02$", pc, at)], _ => null).Count);
     }
 

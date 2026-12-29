@@ -15,4 +15,7 @@ public static class PlainText
 
     public static string LowerFirst(string text) =>
         text.Length == 0 ? "" : char.ToLowerInvariant(text[0]) + text[1..];
+
+    public static string UpperFirst(string text) =>
+        text.Length == 0 ? "" : char.ToUpperInvariant(text[0]) + text[1..];
 }

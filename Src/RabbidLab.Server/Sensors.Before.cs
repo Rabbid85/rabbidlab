@@ -49,7 +49,7 @@ public sealed partial class Sensors
                 name = sensor.Link ? "Watched links" : "Default";
             }
 
-            sensor.Rule = times.After < 0 ? "none" : alerts.Match(times.After, times.Again, times.Back, to, name);
+            sensor.Rule = times.After < 0 ? "none" : alerts.Match(times, to, name);
             sensor.Custom = null;
             sensor.Channels = null;
         }

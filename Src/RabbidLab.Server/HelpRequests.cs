@@ -157,7 +157,7 @@ public sealed class HelpRequests(DataFolder folder, Alerts alerts, Channels chan
             Files: pictures);
 
         var failed = settings.Alert
-            ? (await alerts.Send("help.request", note, destinations, stop)).Failed
+            ? (await alerts.Send(Alerts.Help, note, destinations, stop)).Failed
             : await SendTo(destinations, note, stop);
 
         return failed.Count == destinations.Count

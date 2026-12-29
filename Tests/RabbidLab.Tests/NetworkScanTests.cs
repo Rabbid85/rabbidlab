@@ -138,7 +138,7 @@ public sealed class NetworkScanTests : IDisposable
         Assert.Equal("printer", devices["10.10.1.60"].GetProperty("kind").GetString());
         Assert.Equal(JsonValueKind.Null, devices["10.10.1.1"].GetProperty("page").ValueKind); // not asked what it says about itself
         Assert.Contains(app.Services.GetRequiredService<ActivityLog>().Recent(), e => e.Action == "network.new" && e.Title.Contains("10.10.1.60"));
-        Assert.Equal("net.new", EventAlerts.FromActivity(app.Services.GetRequiredService<ActivityLog>().Recent().First(e => e.Action == "network.new"))?.Event);
+        Assert.Equal("net.new", AlertFacts.FromActivity(app.Services.GetRequiredService<ActivityLog>().Recent().First(e => e.Action == "network.new"))?.Event);
     }
 
     [Fact]

@@ -199,7 +199,7 @@ public sealed class DeviceActivityTests : IDisposable
 
         Assert.Equal($"From {Product.ClientVersion} to 1.0.0.", Assert.Single(await Activity(admin, id), e => Title(e) == "Client rolled back").GetProperty("detail").GetString());
         var entry = Assert.Single(app.Services.GetRequiredService<ActivityLog>().Recent(50), e => e.Action == "client.rollback");
-        Assert.Equal(("dev.rollback", "SHOP-PC"), (EventAlerts.FromActivity(entry)?.Event, EventAlerts.FromActivity(entry)?.Computer));
+        Assert.Equal(("dev.rollback", "SHOP-PC"), (AlertFacts.FromActivity(entry)?.Event, AlertFacts.FromActivity(entry)?.Computer));
         Assert.Equal(("back", true), (row.GetProperty("update").GetString(), row.GetProperty("behind").GetBoolean()));
     }
 
@@ -245,7 +245,7 @@ public sealed class DeviceActivityTests : IDisposable
         Assert.Equal(["1.0.0", "1.0.0"], [await Told(2), await Told(3)]);
 
         var entry = Assert.Single(app.Services.GetRequiredService<ActivityLog>().Recent(50), e => e.Action == "client.stopped");
-        Assert.Equal("dev.rollback", EventAlerts.FromActivity(entry)?.Event);
+        Assert.Equal("dev.rollback", AlertFacts.FromActivity(entry)?.Event);
     }
 
     [Fact]

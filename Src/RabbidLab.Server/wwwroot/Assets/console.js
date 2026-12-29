@@ -1,5 +1,18 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.637', [
+    'An alert that does not get through, because the internet is out or Discord is busy, is sent again until it does, for up to a day.',
+    'Failed sign-ins and lockouts during quiet hours are now sent when quiet hours end. Before, they were only written in the history.',
+    'Restarting or updating the server no longer alerts again about computers that were already offline.',
+    'Renaming a notification no longer stops it from getting alerts by severity.',
+    'Emails about alerts now say what happened, not only which alert it was.',
+    'The alert banner says at what time a computer last checked in.',
+    'Changing the mail server of a notification asks for the password again, so the saved one never goes to another server.',
+    'An alert goes to all of its notifications at the same time.',
+    'The server no longer takes too long to stop for an update because of open pages.',
+    'Cleaned up the server code of Alerts and Notifications.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.636', [
     'Refreshing the page no longer shows a black window. Your lab icon and a moving line are there until the page is ready.',
     'There is no new client in this version.',
@@ -2256,6 +2269,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.637': ['2026-12-29', 'fix', 'Alerts keep trying until they arrive', 'alertsretry.jpg'],
   '1.1.636': ['2026-12-29', 'fix', 'Something to look at while it loads', 'reload.jpg'],
   '1.1.635': ['2026-12-29', 'fix', 'Sensors stay on their computer', 'sensoredit.jpg'],
   '1.1.634': ['2026-12-29', 'fix', 'No more missed sensor alerts', 'sensorfix.jpg'],

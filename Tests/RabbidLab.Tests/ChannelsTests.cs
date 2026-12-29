@@ -140,11 +140,11 @@ public sealed class ChannelsTests : IDisposable
         await Minute(3);
         var note = app.Hooks.Sent.Single(h => h.Kind == "discord").Note;
 
-        var discord = System.Text.Json.JsonSerializer.Serialize(ChannelSender.Discord(note.Card!));
-        var embed = System.Text.Json.JsonSerializer.Serialize(ChannelSender.Body("discord", note));
-        var slack = System.Text.Json.JsonSerializer.Serialize(ChannelSender.Body("slack", note));
-        var teams = System.Text.Json.JsonSerializer.Serialize(ChannelSender.Body("teams", note));
-        var hook = System.Text.Json.JsonSerializer.Serialize(ChannelSender.Body("webhook", note));
+        var discord = System.Text.Json.JsonSerializer.Serialize(ChannelCards.Discord(note.Card!));
+        var embed = System.Text.Json.JsonSerializer.Serialize(ChannelCards.Body("discord", note));
+        var slack = System.Text.Json.JsonSerializer.Serialize(ChannelCards.Body("slack", note));
+        var teams = System.Text.Json.JsonSerializer.Serialize(ChannelCards.Body("teams", note));
+        var hook = System.Text.Json.JsonSerializer.Serialize(ChannelCards.Body("webhook", note));
 
         Assert.Equal("down", note.Card!.Banner);
         Assert.Contains("\"flags\":32768", discord);

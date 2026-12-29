@@ -48,7 +48,7 @@ public static class WatchingApi
         app.MapPost("/api/clients/seen", Seen);
     }
 
-    private static IResult List(HttpContext context, Watching watching, EventAlerts alerts, Alerts channels)
+    private static IResult List(HttpContext context, Watching watching, EventAlerts alerts, Channels channels)
     {
         if (!Access.Can(context, Permissions.SeatsView))
         {
@@ -81,7 +81,7 @@ public static class WatchingApi
                 seen = sightings.Sum(s => s.Times),
                 last = newest?.Last,
                 lastOn = newest?.Computer,
-                sendTo = channels.ChannelNames(sendTo),
+                sendTo = channels.NamesOf(sendTo),
                 loud = sendTo.Contains(Channels.Console),
                 alert = alerts.ProgramRules(program.Name).FirstOrDefault()?.Id,
             };
@@ -90,7 +90,7 @@ public static class WatchingApi
         {
             programs,
             // where a new program's alert would go
-            sendTo = channels.ChannelNames(alerts.ProgramChannels("")),
+            sendTo = channels.NamesOf(alerts.ProgramChannels("")),
             alert = alerts.ProgramRules("").FirstOrDefault()?.Id,
             seen = seen.Where(s => !hidden.Contains(s.Client)).Take(MostListed).Select(ToRow),
             by = WatchBy.Words,

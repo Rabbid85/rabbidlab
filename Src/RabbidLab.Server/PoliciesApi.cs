@@ -38,7 +38,8 @@ public static class PoliciesApi
         Roles roles,
         Workflows workflows,
         Jobs jobs,
-        Alerts alerts)
+        Alerts alerts,
+        Channels channels)
     {
         var canSeeRoles = Access.Can(context, Permissions.AccessView);
         var canSeeDevices = Access.Can(context, Permissions.SeatsView);
@@ -92,7 +93,7 @@ public static class PoliciesApi
         {
             levels = DevicePolicies.LevelNames,
             canMake = canSeeDevices && roles.PolicyNew(who) >= DevicePolicies.Edit,
-            alert = new { on = offlineAlert.On, to = alerts.ChannelNames(offlineAlert.To) },
+            alert = new { on = offlineAlert.On, to = channels.NamesOf(offlineAlert.To) },
             policies = rows,
             groups = allGroups.Select(g => new
             {
