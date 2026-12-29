@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.648 (2026-12-29)
+
+- The row you click is now slate with white words, and the one under the mouse a darker slate. The light grey is gone. This is on every page.
+- Settings, Appearance: the accent is one of five colors by name, or Custom for one of your own. A lab on Teal, Indigo, Violet or Pink keeps its color as Custom.
+- Pages no longer start as grey boxes. After a reload they are read in the background, and a page you come back to shows its list at once while it is read again.
+- Overview: Servers, Accounts and Azure line up with the lists above them.
+- There is no new client in this version.
+
 ## 1.1.647 (2026-12-29)
 
 - The server code for users, groups, computers, local accounts and Undo is rewritten to our code rules. The pages work as before.

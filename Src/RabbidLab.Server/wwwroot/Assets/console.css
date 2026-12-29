@@ -6,19 +6,18 @@
   --ok: #5FD4A0; --red: #FF6B7D; --amber: #F2BE6B;
   /* Windows, menus, the side panel and toasts have the colours of a list on a page. --field: the boxes you type in. */
   --win: var(--panel); --win-edge: var(--line-strong); --win-on: #1A1D2B; --field: #0C0E17;
-  /* A row or button under the mouse, the one that is chosen, and the words on it. */
-  --row-over: #242424; --row-on: #B8B8B8; --row-ink: #0A0B12;
+  /* A row or button under the mouse, the one that is chosen, and the small words on that one. */
+  --row-over: var(--win-on); --row-on: #3A3E55; --row-note: #C9CCDC;
   --ember: linear-gradient(90deg, #FF8A3D, #E8542F); /* primary buttons, progress bars */
   /* Banner squares and second glow, derived from the accent. With Ember they are the original orange, amber, purple and green. */
   --tile-a: var(--accent); --tile-b: var(--accent-soft); --tile-c: hsl(from var(--accent-soft) calc(h + 15) s l);
   --tile-d: hsl(from var(--accent) calc(h + 270) s l); --tile-e: hsl(from var(--accent) calc(h + 140) calc(s * .7) l);
 }
-/* The chosen row or button is light, so everything on it is dark, and pointing at it changes nothing. */
+/* Pointing at the chosen row or button changes nothing. Its words are white and its icon keeps its colour. */
 :is(.hm-near.on, .dp-row[aria-current="true"], .ea-areas button[aria-current="true"], .ea-ev[aria-current="true"], .chan.on, .gp-pages button[aria-current="page"],
   .gby:has(:checked), .gby:has(:checked) + .gby-pick, .fchip.set, .lfig[aria-expanded="true"], .tl-quiet[aria-pressed="true"], #page-links .dnav a[aria-current],
   .pk-kind.on, .pk-ln.on, .pp-ropt:has(input:checked), .pk-row:has(input:checked), .tools-nav button.on, .tools-ev.on, .tools-node.on, .tools-root.on) {
-  --row-over: var(--row-on); --title: var(--row-ink); --text: var(--row-ink); --muted: var(--row-ink); --ok: var(--row-ink);
-  --amber: var(--row-ink); --red: var(--row-ink); --accent-soft: var(--row-ink); color: var(--row-ink); }
+  --row-over: var(--row-on); --muted: var(--row-note); --accent-soft: var(--title); color: var(--title); }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
 /* The window never scrolls: the top bar and rail stay put and only .main scrolls, so nothing changes width when a scroll bar appears and short pages have no empty strip on the right. */
@@ -160,13 +159,6 @@ button.backlink, button.backlink:hover { padding: 0; border: 0; border-radius: 4
 .ds-l > .acc-mfa-warn[hidden] { display: none; }
 .ds-icon { display: grid; place-items: center; width: 44px; height: 44px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--field); }
 .ds-icon svg, .ds-icon img { width: 32px; height: 32px; border-radius: 7px; object-fit: contain; }
-.ds-swatches { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; max-width: 420px; }
-.ds-sw { position: relative; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: var(--c); cursor: pointer; }
-.ds-sw:hover { background: var(--c); filter: brightness(1.1); }
-.ds-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--night), 0 0 0 4px #fff; }
-.ds-sw.custom { overflow: hidden; background: conic-gradient(#FF6B7D, #F2BE6B, #5FD4A0, #3CC7C7, #6FA8FF, #B07CE8, #FF6B7D); }
-.ds-sw.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.ds-sw:disabled, .ds-sw.custom.off { opacity: .45; cursor: default; }
 /* Appearance rows: a 300px control then an 80px Reset in every row, so they line up. */
 .ap-rows .ds-r { display: grid; grid-template-columns: minmax(0, 300px) 80px; gap: 14px; align-items: center; }
 .ap-rows .ds-r .ds-btn { min-width: 0; }
@@ -177,8 +169,32 @@ button.backlink, button.backlink:hover { padding: 0; border: 0; border-radius: 4
 /* Sign-in page: the background picked, moving in a little window under the list (backdrop.js). */
 .br-bg-preview { grid-column: 1; display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--night); }
 .ds-row:has(.br-bg-preview) { align-items: flex-start; }
+/* Appearance > Colors: a tile per accent, and one for any other color. */
+.ap-accents { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; width: 100%; }
+.ap-accent {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 10px 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ap-accent:hover { border-color: #3A3E55; background: transparent; }
+.ap-accent[aria-pressed="true"] { border-color: var(--title); box-shadow: inset 0 0 0 1px var(--title); }
+.ap-accent:focus-within { border-color: var(--title); }
+.ap-accent:disabled, .ap-accent.off { opacity: .45; cursor: default; }
+.ap-accent i { width: 34px; height: 22px; border-radius: 4px; background: var(--c); }
+.ap-accent i.any { background: conic-gradient(#FF6B7D, #F2BE6B, #5FD4A0, #3CC7C7, #6FA8FF, #B07CE8, #FF6B7D); }
+.ap-accent input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
 /* Appearance > Theme: a thumbnail per theme (colours set by console.js so no theme transforms them), active one outlined. */
-.ap-rows .ds-r:has(.ap-themes) { grid-template-columns: minmax(0, 394px); }
+.ap-rows .ds-r:has(.ap-themes, .ap-accents) { grid-template-columns: minmax(0, 394px); }
 .ap-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
 .ap-th { display: grid; gap: 6px; padding: 6px 6px 8px; border: 1px solid var(--line-strong); border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; text-align: left; cursor: pointer; }
 .ap-th:hover { border-color: #3A3E55; background: transparent; }
@@ -193,12 +209,8 @@ button.backlink, button.backlink:hover { padding: 0; border: 0; border-radius: 4
 .ap-icon .ds-icon { flex: none; width: 38px; height: 38px; border-radius: 8px; }
 .ap-icon .ds-icon svg, .ap-icon .ds-icon img { width: 26px; height: 26px; }
 .ap-icon .ds-btn { flex: 1; }
-.ap-rows .ds-swatches { flex-wrap: nowrap; justify-content: space-between; gap: 4px; max-width: none; }
-.ap-rows .ds-sw { flex: 0 1 24px; width: auto; height: auto; min-width: 16px; aspect-ratio: 1; }
 @media (max-width: 700px) {
   .ap-rows .ds-r { flex: 1 1 100%; grid-template-columns: minmax(0, 1fr) 80px; }
-  .ap-rows .ds-swatches { flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
-  .ap-rows .ds-sw { flex: none; width: 26px; }
 }
 /* A line of help over a choice in Settings. */
 .sq-lead { margin: 0 0 12px; color: var(--muted); font-size: 13.5px; }

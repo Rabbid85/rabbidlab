@@ -61,6 +61,8 @@
     if (e.detail[0] === 'wiki') show();
   });
 
+  R.ahead(load);
+
   // On Overview (home-pages.js): the articles read last here, or the first ones.
   const listed = (xs) => xs.map(({ key, title, group }) => ({ key, title, group, at: read.list().find((r) => r.id === key)?.at }));
   R.homePart('wiki', {

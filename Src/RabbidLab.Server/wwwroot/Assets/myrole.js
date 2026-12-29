@@ -83,6 +83,7 @@
     }
   };
   document.addEventListener('rabbidlab:show', (e) => { if (e.detail[0] === 'settings' && (e.detail[1] || 'account') === 'account') showPage(); });
+  R.ahead(showPage);
   // A change to your roles signs in again or reads /api/signin again: what was read is dropped with it.
   document.addEventListener('rabbidlab:me', () => {
     mine = null;

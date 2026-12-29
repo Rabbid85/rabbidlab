@@ -591,6 +591,16 @@
     if (R.where()[0] === 'org') drawOrg();
   });
 
+  async function readPeople() {
+    people = (await R.keep('/api/ad/users', 60000)).users.filter((user) => !user.system && user.enabled);
+    org.o = orgPeople();
+  }
+  R.ahead(async () => {
+    if (R.has('ad.view') && !org.o && (await ready()).state) {
+      await readPeople();
+    }
+  });
+
   const showOrg = async () => {
     say('org-problem', '');
     say('org-note', '');
@@ -600,6 +610,9 @@
       $('org-stage').hidden = true;
       $('org-tools').hidden = true;
       R.skeleton($('org-wait'), 'tiles', 8);
+    } else {
+      $('org-tools').hidden = false;
+      drawOrg();
     }
     try {
       const info = await ready();
@@ -611,9 +624,12 @@
         return;
       }
       // The Users page's list when it's under a minute old, so both pages ask once.
-      people = (await R.keep('/api/ad/users', 60000)).users.filter((u) => !u.system && u.enabled);
-      org.o = orgPeople();
+      const was = org.o && JSON.stringify(people);
+      await readPeople();
       R.skeleton($('org-wait'), '');
+      if (JSON.stringify(people) === was) {
+        return;
+      }
       $('org-tools').hidden = false;
       drawOrg();
     } catch (err) {

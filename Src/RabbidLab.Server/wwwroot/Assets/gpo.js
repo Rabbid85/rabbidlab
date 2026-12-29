@@ -297,8 +297,17 @@
     list = next;
     view = list === 'gpos' && VIEWS.some((x) => x[0] === v) ? v : 'all';
     draw();
-    if (!gp && !loading && !problem) load();
-    else openWanted();
+    if (gp) {
+      openWanted();
+      gpoLive.now();
+    } else if (!loading) {
+      load();
+    }
+  });
+  R.ahead(async () => {
+    if (has('gpo.view') && !gp) {
+      await load();
+    }
   });
   // Another page asks for one GPO (Domain health > On each DC, How to fix): it opens in the panel once the list is loaded.
   let wanted = '';
@@ -326,7 +335,7 @@
   }));
   // While open: reload every 30 seconds, without the flask. A GPO's settings are re-read only if it changed.
   const versionOf = (g) => `${g.changed}|${g.computerVersion}|${g.userVersion}`;
-  R.live({
+  const gpoLive = R.live({
     page: () => R.where()[0] === 'gpo' && has('gpo.view'),
     hold: () => !ad?.state || !!loading || acting > 0,
     every: 30000,

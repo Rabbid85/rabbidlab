@@ -745,6 +745,11 @@
     draw(k);
     poll();
   });
+  R.ahead(async () => {
+    if (canSee() && !cloud) {
+      await status();
+    }
+  });
   // While a page is open: its lists read again every two minutes, drawn only when something changed.
   R.live({
     page: () => !!showing() && !!cloud?.connected && canSee(),

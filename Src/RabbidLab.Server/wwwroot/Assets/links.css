@@ -333,7 +333,7 @@
 #page-links .dnav a { border-radius: 6px; }
 #page-links .dnav a:hover { background: var(--row-over); }
 #page-links .dnav a[aria-current] { background: var(--row-on); }
-#page-links .dnav a[aria-current], #page-links .dnav a[aria-current] :is(svg, small) { color: var(--row-ink); }
+#page-links .dnav a[aria-current] small { color: var(--row-note); }
 #page-links .dnav a[aria-current]::before { display: none; }
 .ln-nav a > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ln-gdown {

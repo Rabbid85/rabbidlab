@@ -1,5 +1,12 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.648', [
+    'The row you click is now slate with white words, and the one under the mouse a darker slate. The light grey is gone. This is on every page.',
+    'Settings, Appearance: the accent is one of five colors by name, or Custom for one of your own. A lab on Teal, Indigo, Violet or Pink keeps its color as Custom.',
+    'Pages no longer start as grey boxes. After a reload they are read in the background, and a page you come back to shows its list at once while it is read again.',
+    'Overview: Servers, Accounts and Azure line up with the lists above them.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.647', [
     'The server code for users, groups, computers, local accounts and Undo is rewritten to our code rules. The pages work as before.',
     'Two people pressing Undo on the same change at the same moment can no longer undo it twice.',
@@ -2337,6 +2344,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.648': ['2026-12-29', 'update', 'Clicked rows are slate', 'slaterow.jpg'],
   '1.1.647': ['2026-12-29', 'fix', 'Undo happens once, even with two people', 'undoonce.jpg'],
   '1.1.646': ['2026-12-29', 'fix', 'The AD audit shows its list again', 'adaudit.jpg'],
   '1.1.645': ['2026-12-29', 'fix', 'Active Directory setup keeps a backup', 'adbackup.jpg'],
@@ -3401,6 +3409,27 @@ const RELEASE_INFO = {
   let brand = Brand.now; // the look last seen in this browser, until the server's is read
   let productName = 'Rabbid Lab';
   let tagKnown = {}; // what the tagline's tags fill in with, once someone is signed in
+  function accentTile([name, , main], chosen, may) {
+    // Ember is what no accent looks like
+    const saved = name === 'Ember' ? '' : main;
+    return `
+      <button type="button" class="ap-accent" data-accent="${saved}" aria-pressed="${name === chosen}" ${may ? '' : 'disabled'}>
+        <i data-color="${main}"></i>${name}
+      </button>`;
+  }
+  function drawAccents(may) {
+    const accent = Brand.findAccent(brand.accent);
+    const color = brand.accent || '#E8542F';
+    const tiles = Brand.ACCENTS.map((each) => accentTile(each, accent?.[0], may)).join('');
+
+    $('br-accents').innerHTML = `
+      ${tiles}
+      <label class="ap-accent${may ? '' : ' off'}" aria-pressed="${!accent}">
+        <i ${accent ? 'class="any"' : `data-color="${color}"`}></i>Custom
+        <input type="color" value="${color}" aria-label="Custom color" ${may ? '' : 'disabled'}>
+      </label>`;
+    paint($('br-accents'));
+  }
   const drawBrand = () => {
     labName = brand.name || productName;
     product = productName;
@@ -3421,10 +3450,7 @@ const RELEASE_INFO = {
     $('br-icon').innerHTML = brand.icon ? '<img alt="">' : document.querySelector('.brand svg.mark').outerHTML.replace(' gone', '');
     if (brand.icon) $('br-icon').querySelector('img').src = brand.icon;
     const may = has('appearance.brand');
-    const at = Brand.swatch(brand.accent);
-    $('br-swatches').innerHTML = Brand.SWATCHES.map(([nm, , m], i) => `<button type="button" class="ds-sw" data-accent="${i}" data-color="${m}" title="${nm}" aria-pressed="${at === i}"${may ? '' : ' disabled'}></button>`).join('')
-      + `<label class="ds-sw custom${may ? '' : ' off'}" title="Custom colour" aria-pressed="${at === -1}"><input type="color" id="br-custom" value="${Brand.shades(brand.accent)[1] || Brand.SWATCHES[0][2]}"${may ? '' : ' disabled'}></label>`;
-    paint($('br-swatches'));
+    drawAccents(may);
     $('br-name').disabled = !may;
     $('br-client').disabled = !may;
     $('br-tag').disabled = !may;
@@ -3435,7 +3461,6 @@ const RELEASE_INFO = {
     $('br-client-reset').disabled = !brand.clientName;
     $('br-tag-reset').disabled = !brand.tagline;
     $('br-reset').disabled = !brand.icon;
-    $('br-accent-reset').disabled = !brand.accent;
     $('br-cant').hidden = may;
     // The sign-in page's background, moving in the preview.
     $('br-bg').value = brand.background || 'squares';
@@ -3501,11 +3526,13 @@ const RELEASE_INFO = {
     tagAt = null;
     saveBrand({ tagline: '' });
   });
-  $('br-swatches').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-accent]');
-    if (b) saveBrand({ accent: b.dataset.accent === '0' ? '' : Brand.SWATCHES[b.dataset.accent][2] });
+  $('br-accents').addEventListener('click', (e) => {
+    const tile = e.target.closest('[data-accent]');
+    if (tile) {
+      saveBrand({ accent: tile.dataset.accent });
+    }
   });
-  $('br-swatches').addEventListener('change', (e) => { if (e.target.id === 'br-custom') saveBrand({ accent: e.target.value }); });
+  $('br-accents').addEventListener('change', (e) => saveBrand({ accent: e.target.value }));
   $('br-file').addEventListener('change', () => {
     const f = $('br-file').files[0];
     $('br-file').value = '';
@@ -3523,7 +3550,6 @@ const RELEASE_INFO = {
     $('br-name').value = '';
     saveBrand({ name: '' });
   });
-  $('br-accent-reset').addEventListener('click', () => saveBrand({ accent: '' }));
   document.addEventListener('rabbidlab:me', () => drawBrand());
   const loadBrand = async () => {
     try {
@@ -3837,6 +3863,7 @@ const RELEASE_INFO = {
   const live = (o) => {
     let timer = 0;
     let reading = false;
+    let isAsked = false; // now() came while a read was out
     const every = () => (typeof o.every === 'function' ? o.every() : o.every);
     const areas = () => [...(o.areas?.() || []), panel.el.open ? panel.body : null].filter(Boolean);
     const waits = () => !!o.hold?.() || inTheWay(areas());
@@ -3851,8 +3878,10 @@ const RELEASE_INFO = {
     };
     const tick = async () => {
       stop();
+      isAsked ||= reading;
       if (reading || !o.page() || document.hidden) return;
       if (waits()) return later(2000);
+      isAsked = false;
       reading = true;
       let got;
       try {
@@ -3871,7 +3900,7 @@ const RELEASE_INFO = {
           console.error('Rabbid Lab: drawing what changed went wrong', err);
         }
       }
-      return later(every());
+      return later(isAsked ? 0 : every());
     };
     document.addEventListener('rabbidlab:show', () => {
       if (!o.page()) stop();
@@ -4179,6 +4208,19 @@ const RELEASE_INFO = {
     return answer;
   };
   const forget = () => kept.clear();
+  // reads for pages nobody opened yet, so they aren't empty when somebody does
+  let aheadReads = [];
+  function ahead(read) {
+    aheadReads.push(read);
+  }
+  function readAhead() {
+    const reads = aheadReads;
+    aheadReads = [];
+    for (const read of reads) {
+      // the page reads it again when it's opened and says what's wrong
+      read().catch(() => {});
+    }
+  }
 
   // --- Shared: search lists, Are you sure, Copy ---
 
@@ -5421,6 +5463,7 @@ const RELEASE_INFO = {
       reload.done();
       setTimeout(() => $('boot-wait')?.remove(), 300);
       boot.finish();
+      readAhead();
     };
     // a read that hangs doesn't keep the opening screen up for good
     setTimeout(() => {
@@ -6649,6 +6692,7 @@ const RELEASE_INFO = {
     }
   };
   document.addEventListener('rabbidlab:show', (e) => { if (e.detail[0] === 'settings' && (!e.detail[1] || e.detail[1] === 'account')) drawMfa(); });
+  ahead(() => Promise.all([drawMySessions(), drawMfa()]));
   const mfaSecret = async () => {
     const s = await send('/api/mfa/setup');
     $('mfa-qr').innerHTML = s.qr; // an SVG picture drawn by the server
@@ -7040,7 +7084,7 @@ const RELEASE_INFO = {
     box.insertAdjacentHTML('afterbegin', backLink(to));
     box.firstElementChild.addEventListener('click', run);
   };
-  window.RabbidLab = { app: () => product, backLink, wayBack, topState, num, $, esc, svg, say, initials, when, toMs, daysAgo, day, clock, stamp, since, howLong, ymd, fld, send, get, keep, forget, has, paint, where, previewAs, previewing, previewHeaders, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
+  window.RabbidLab = { app: () => product, backLink, wayBack, topState, num, $, esc, svg, say, initials, when, toMs, daysAgo, day, clock, stamp, since, howLong, ymd, fld, send, get, keep, forget, ahead, has, paint, where, previewAs, previewing, previewHeaders, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
     palette: window.RabbidLabColours.roles, me: () => meInfo,
     // For what needs you (needs.js): the version this person may install now, or null, and installing it.
     updateReady: () => (last?.status === 'available' && mayInstall(last) ? last.available : null), installUpdate: () => post('/api/update/install'),

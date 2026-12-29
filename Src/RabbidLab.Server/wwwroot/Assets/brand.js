@@ -1,23 +1,37 @@
 // The lab's branding on the console and sign-in page: the accent colour everywhere (buttons, bars, flask, logo dot, favicon) and the lab's icon in the tab. The last look is cached in this browser and applied before first paint, so a reload never flashes the default; the server's value follows.
 (() => {
-  // Each accent: name, a light shade for lines and a main one for buttons. Purple is the default for new installs (Settings.cs); its light shade matches what a custom #5900FF got. Amber was removed: a lab that had it keeps it as a custom colour.
-  const SWATCHES = [['Ember', '#FF8A3D', '#E8542F'], ['Purple', '#7226FF', '#5900FF'], ['Green', '#7FE3B5', '#2FB37A'], ['Teal', '#6FDCDC', '#1FA3A8'],
-    ['Blue', '#8DBBFF', '#3D7FE6'], ['Indigo', '#9EA3FF', '#5B62E8'], ['Violet', '#C79BF0', '#8E52D6'], ['Pink', '#F68CC6', '#D6448E'], ['Red', '#FF4D4D', '#E02424']];
+  // name, light shade for lines, main shade for buttons
+  const ACCENTS = [
+    ['Purple', '#7226FF', '#5900FF'],
+    ['Blue', '#8DBBFF', '#3D7FE6'],
+    ['Green', '#7FE3B5', '#2FB37A'],
+    ['Red', '#FF4D4D', '#E02424'],
+    ['Ember', '#FF8A3D', '#E8542F'],
+  ];
   const KEY = 'rabbidlab.brand';
   const lighter = (hex, by) => `#${[1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16); return Math.round(c + (255 - c) * by).toString(16).padStart(2, '0'); }).join('')}`;
-  // Which swatch an accent is (-1: a colour of the person's own, 0: none set, so Ember).
-  const swatch = (accent) => {
-    if (!accent) return 0;
-    const a = accent.toLowerCase();
-    if (a === '#e0405a') return 8; // the red before 1.1.21 was pinker: a lab that picked it gets the red that's there now
-    return SWATCHES.findIndex((s) => s[2].toLowerCase() === a);
-  };
+  // undefined for a custom colour
+  function findAccent(hex) {
+    if (!hex) {
+      return ACCENTS.find(([name]) => name === 'Ember');
+    }
+
+    // the red before 1.1.21
+    if (hex.toLowerCase() === '#e0405a') {
+      return ACCENTS.find(([name]) => name === 'Red');
+    }
+
+    return ACCENTS.find(([, , main]) => main.toLowerCase() === hex.toLowerCase());
+  }
   // An accent's light and main shades; nothing for Rabbid Lab's own.
-  const shades = (accent) => {
-    if (!/^#[0-9a-f]{6}$/i.test(accent || '')) return [];
-    const i = swatch(accent);
-    return i >= 0 ? [SWATCHES[i][1], SWATCHES[i][2]] : [lighter(accent, 0.15), accent];
-  };
+  function shades(hex) {
+    if (!/^#[0-9a-f]{6}$/i.test(hex || '')) {
+      return [];
+    }
+
+    const accent = findAccent(hex);
+    return accent ? accent.slice(1) : [lighter(hex, 0.15), hex];
+  }
   // Sign-in card defaults (Settings > Appearance > Sign-in page), and the lab's look for people on System.
   const SIGNIN = { card: 'whole', size: 'larger', quote: 'visit', quoteKind: 'motivational', quotes: [] };
   let now = { name: null, icon: null, accent: null, tagline: null, background: null, ...SIGNIN, look: null };
@@ -125,5 +139,5 @@
     root.querySelectorAll('[data-brand-mark]').forEach((e) => e.classList.add('gone'));
   };
   if (now.name) document.title = now.name;
-  window.RabbidLabBrand = { SWATCHES, swatch, shades, apply, paint, fill, TAG, get now() { return now; } };
+  window.RabbidLabBrand = { ACCENTS, findAccent, shades, apply, paint, fill, TAG, get now() { return now; } };
 })();

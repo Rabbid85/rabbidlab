@@ -31,6 +31,7 @@
     let [t, grid, cols] = [null, null, []];
     const draw = (el) => {
       if (!t || !el.contains(t)) {
+        el.removeAttribute('aria-busy');
         el.innerHTML = '<div class="gcard"><div class="table adt drows"></div></div>';
         t = el.querySelector('.table');
         grid = R.grid({ el: t, key: `overview-${o.key}`, sort: o.sort, cols: () => cols, row: o.row, empty: o.empty, redraw: () => draw(el) });

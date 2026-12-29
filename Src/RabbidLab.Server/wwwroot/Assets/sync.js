@@ -344,8 +344,18 @@
   });
   document.addEventListener('rabbidlab:show', (e) => {
     if (e.detail[0] !== 'sync') { stopPolling(); return; }
-    if (!data) R.skeleton($('sync-body'), 'rows', 6);
+    if (data) {
+      draw();
+    } else {
+      R.skeleton($('sync-body'), 'rows', 6);
+    }
     load(true);
+  });
+  R.ahead(async () => {
+    if (has('ad.view') && !R.me()?.adScoped && !data) {
+      const answer = await get('/api/sync');
+      data ||= answer;
+    }
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && where()[0] === 'sync' && data) load(); });
 

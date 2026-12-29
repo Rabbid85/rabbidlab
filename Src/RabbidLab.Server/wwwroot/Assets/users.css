@@ -507,7 +507,6 @@ dialog.drawer:not(:modal) { z-index: 60; }
 .pk-row:first-child { border-top: 0; }
 .pk-row:hover { background: var(--row-over); }
 .pk-row:has(input:checked) { background: var(--row-on); }
-.pk-row:has(input:checked) .pic { background: rgba(0, 0, 0, .14); color: var(--row-ink); }
 .pk-row .pic { flex: none; width: 28px; height: 28px; }
 .pk-row .pic svg { width: 15px; height: 15px; }
 .pk-text { display: grid; flex: 1; min-width: 0; }

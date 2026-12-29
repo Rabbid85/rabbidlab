@@ -619,6 +619,12 @@
     $('dir-tabs').innerHTML = (p.tabs || [{ key: '', label: p.title, icon: PAGE_ICON[adPage], where: () => true }])
       .map((t) => `<a data-tab="${t.key}"${!openTab || t.key === openTab.key ? ' aria-current="true"' : ''}>${svg(t.icon)}${esc(t.label)} <small>${list ? list.filter(t.where).length.toLocaleString() : ''}</small></a>`).join('');
   };
+  function countPage(key) {
+    const { tabs } = AD[key];
+    if (lists[key]) {
+      total[key] = (tabs ? lists[key].filter(tabs[0].where) : lists[key]).length;
+    }
+  }
   const drawAd = () => {
     const p = page();
     const s = ad?.state;
@@ -639,7 +645,7 @@
     $('dir-broken-text').textContent = s.problem ? `Read-only: ${s.problemText} Lists and searches still work, read with this server's computer account. Changes are unavailable until this is fixed.` : '';
     const v = viewOf(adView);
     const list = lists[adPage] || [];
-    if (lists[adPage]) total[adPage] = (p.tabs ? list.filter(p.tabs[0].where) : list).length;
+    countPage(adPage);
     // The open view, then what the filter bar narrows it to.
     const test = adBar.test();
     rows = list.filter((x) => inView(v, x) && test(x));
@@ -851,6 +857,28 @@
       }
     }
   };
+  // the audit last, it's the biggest
+  R.ahead(async () => {
+    if (!can('ad.view')) {
+      return;
+    }
+    ad ||= await R.adInfo();
+    if (!ad.state) {
+      return;
+    }
+    for (const key of ['users', 'groups', 'computers', 'recycle', 'audit']) {
+      if (!lists[key]) {
+        const list = await AD[key].load().catch(() => null);
+        if (list) {
+          lists[key] ??= list;
+          countPage(key);
+        }
+      }
+    }
+    if (R.where()[0] === 'ad') {
+      drawViews();
+    }
+  });
 
   // The tabs: each draws the list again from what's loaded.
   $('dir-tabs').addEventListener('click', (e) => {
@@ -2937,9 +2965,17 @@
   } catch {
     // Nothing kept.
   }
-  R.adInfo = async () => {
+  async function readInfo() {
     const info = await R.get('/api/ad');
     return !info.state && info.reading ? { ...info, state: info.reading } : info;
+  }
+  // a few pages ask at the same moment, they get one answer
+  let infoAsked = null;
+  R.adInfo = () => {
+    infoAsked ||= readInfo().finally(() => {
+      infoAsked = null;
+    });
+    return infoAsked;
   };
   // Picking a kind: its questions, its fields and its default name.
   $('dset-kinds').addEventListener('click', (e) => {
@@ -3429,6 +3465,17 @@
     // Asked for from another page (the org chart, search): that one, open in the panel, once the list is in.
     openWantedAd();
   };
+  // what was read last is on the page, this brings it up to date
+  async function readAgain() {
+    adLive.now();
+    const info = await R.adInfo().catch(() => null);
+    if (info && JSON.stringify(info.state) !== JSON.stringify(ad?.state)) {
+      ad = info;
+      if (R.where()[0] === 'ad') {
+        drawAd();
+      }
+    }
+  }
   let lastAdPage = null;
   document.addEventListener('rabbidlab:show', (e) => {
     const [pageName, , rest] = e.detail;
@@ -3441,8 +3488,13 @@
         // Another page starts on its first tab with Find cleared; its columns, sort and filter stay as they were.
         adBar.forget();
         adTab = '';
+        say('dir-problem', '');
       }
-      refreshAd(fresh);
+      const isKept = !!lists[AD[rest[0]] ? rest[0] : 'users'] && !!ad?.state;
+      refreshAd(!ad?.state);
+      if (fresh && isKept) {
+        readAgain();
+      }
     } else {
       lastAdPage = null;
     }

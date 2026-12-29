@@ -626,6 +626,13 @@
     }
   });
 
+  R.ahead(async () => {
+    if (canSee() && !rows) {
+      const answer = await get('/api/queue');
+      rows ||= sortRows(answer.rows);
+    }
+  });
+
   R.queue = {
     open,
     act,

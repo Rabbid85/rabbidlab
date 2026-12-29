@@ -5,12 +5,12 @@
 .hm [hidden] { display: none; }
 .hm .grow { flex: 1; }
 /* A part: its name over a card. Rows fill the card from edge to edge. The line over a row is as wide as the card, also where rows stand side by side. */
-.hm { --round: 6px; }
+.hm { --round: 6px; --icon: var(--muted); }
 .hm-sec { min-width: 0; }
 .hm-sec > [data-hm]:not(.hm-band, :empty, :has(.gcard)) { overflow: hidden; border: 1px solid var(--line); border-radius: var(--round); background: var(--panel); }
 .hm .gcard { margin-top: 0; border-radius: var(--round); }
 .hm-health > .gcard { border-top: 0; border-radius: 0 0 var(--round) var(--round); }
-.hm-sec > [data-hm][aria-busy="true"] { padding-inline: 10px; }
+.hm-sec > [data-hm][aria-busy="true"]:not(:has(.gcard)) { padding-inline: 10px; }
 .hm :is(.hm-near, .hm-fine, .hm-news, .hm-srv button, .hm-links a) { position: relative; }
 .hm :is(.hm-near, .hm-fine, .hm-news, .hm-srv button, .hm-links a)::before { content: ""; position: absolute; top: -1px; left: 0; width: 100vw; height: 1px; background: var(--line); }
 .hm :is(.hm-near, .hm-news, .hm-srv button, .hm-links a):focus-visible { outline-offset: -2px; }
@@ -62,7 +62,7 @@ html[data-theme="light"] .hm header .gbar :is(.small, .gby:not(:has(:checked))) 
 .hm .hm-near.on { background: var(--row-on); }
 .hm .hm-near:disabled { opacity: 1; cursor: default; }
 :is(.hm-near, .hm-kind) > i:not(.hm-spin) { display: grid; flex: none; place-items: center; width: 18px; height: 18px; color: var(--accent-soft); }
-[data-hm="needs"] .hm-near > i:not(.hm-spin, .bad, .warn), .hm-kind > i { color: var(--muted); }
+[data-hm="needs"] .hm-near > i:not(.hm-spin, .bad, .warn), .hm-kind > i { color: var(--icon); }
 :is(.hm-near, .hm-kind) > i.bad { color: var(--red); }
 :is(.hm-near, .hm-kind) > i.warn { color: var(--amber); }
 .hm-near > i svg { width: 18px; height: 18px; }

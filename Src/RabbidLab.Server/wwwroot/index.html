@@ -638,8 +638,14 @@
         <div class="ds-row"><div class="ds-l"><b>Icon</b><span>A square PNG or SVG, at least 64 pixels and under 256 KB. Shown in the top bar and the browser tab.</span></div>
           <div class="ds-r"><span class="ap-icon"><span class="ds-icon" id="br-icon"></span><label class="ds-btn br-edit" for="br-file">Upload</label><input type="file" id="br-file" accept="image/png,image/svg+xml" hidden></span><button type="button" class="ds-btn br-edit" id="br-reset">Reset</button></div></div>
       </section>
-      <section class="ds-sec" data-sec="accent"><h3 class="ds-h">Accent colour <small class="ds-scope">Everyone</small></h3>
-        <div class="ds-row"><div class="ds-l"><b>Accent</b><span>Used for buttons, switches, the selected item, the loading flask, the logo dot and the browser tab icon, including on the sign-in page.</span></div><div class="ds-r"><span class="ds-swatches" id="br-swatches"></span><button type="button" class="ds-btn br-edit" id="br-accent-reset">Reset</button></div></div>
+      <section class="ds-sec" data-sec="accent"><h3 class="ds-h">Colors <small class="ds-scope">Everyone</small></h3>
+        <div class="ds-row">
+          <div class="ds-l">
+            <b>Accent</b>
+            <span>Used for the main buttons, the logo dot and the browser tab icon, including on the sign-in page.</span>
+          </div>
+          <div class="ds-r"><span class="ap-accents" id="br-accents" role="group" aria-label="Accent"></span></div>
+        </div>
         <p class="hint" id="br-cant" hidden>Your roles do not allow changes to the lab name, icon, accent colour or sign-in page.</p>
         <p class="hint problem" id="br-problem" hidden></p>
       </section>
