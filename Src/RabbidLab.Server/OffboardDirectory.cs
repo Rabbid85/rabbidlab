@@ -81,7 +81,7 @@ public sealed partial class DirectoryTools : IOffboardDirectory
     public async Task<string?> MailOf(string username, CancellationToken stop)
     {
         using var ad = await OpenSession(stop);
-        var filter = $"(&{People}(sAMAccountName={ActiveDirectory.Escape(username.Trim())}))";
+        var filter = $"(&{People}(sAMAccountName={Ldap.EscapeFilter(username.Trim())}))";
         return PlainText.Trimmed((await ad.FindFirst(filter, "mail"))?.Text("mail"));
     }
 
@@ -111,7 +111,7 @@ public sealed partial class DirectoryTools : IOffboardDirectory
     private async Task<List<AdMember>> FindPointingAt(string dn, string kind, string attribute, CancellationToken stop)
     {
         using var ad = await OpenSession(stop);
-        var target = ActiveDirectory.Escape(CheckDomain(dn, ad.BaseDn));
+        var target = Ldap.EscapeFilter(CheckDomain(dn, ad.BaseDn));
         var (rows, _) = await Search(ad, new AdQuery(ad.Scope, $"(&{kind}({attribute}={target}))", MemberAttributes));
         return [.. rows.Select(row => ToMember(row, ad.BaseDn)).OrderBy(member => member.Name, StringComparer.OrdinalIgnoreCase)];
     }

@@ -70,7 +70,7 @@ public sealed partial class DirectoryTools : IDirectoryUndo
 
     private static async Task<bool> IsMember(AdSession ad, string group, string member)
     {
-        var filter = $"(member={ActiveDirectory.Escape(member)})";
+        var filter = $"(member={Ldap.EscapeFilter(member)})";
         return (await ad.Connection.Find(group, filter, false, ["cn"], 1, ad.Stop)).Count > 0;
     }
 

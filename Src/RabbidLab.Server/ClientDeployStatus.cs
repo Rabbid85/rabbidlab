@@ -126,7 +126,7 @@ public sealed partial class DirectoryTools
         }
 
         using var ldap = await Open(stop);
-        var filter = $"(&(objectCategory=computer)(sAMAccountName={ActiveDirectory.Escape(name)}$))";
+        var filter = $"(&(objectCategory=computer)(sAMAccountName={Ldap.EscapeFilter(name)}$))";
         var rows = await ldap.Find(ldap.BaseDn, filter, true, DeployAttributes, 1, stop);
         return rows.FirstOrDefault()
             ?? throw new ToolProblem($"The computer {name} no longer exists in Active Directory.", StatusCodes.Status404NotFound);

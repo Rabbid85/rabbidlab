@@ -30,7 +30,7 @@ public sealed partial class DirectoryTools : IAuditDirectory
         using var ad = await OpenSession(stop);
         foreach (var some in usernames.Chunk(NamesAtOnce))
         {
-            var filter = string.Concat(some.Select(username => $"(sAMAccountName={ActiveDirectory.Escape(username)})"));
+            var filter = string.Concat(some.Select(username => $"(sAMAccountName={Ldap.EscapeFilter(username)})"));
             foreach (var row in await ad.FindAll($"(|{filter})", "sAMAccountName", "displayName"))
             {
                 if (row.Text("sAMAccountName") is { } username && row.Text("displayName") is { Length: > 0 } name)

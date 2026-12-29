@@ -370,7 +370,7 @@ public sealed class ChangesTests : IDisposable
     {
         await Connect();
         var made = await Made(Permissions.AdChange, () => Tools.Edit("jreyes", new UserEdit(null, null, null, null, null, null, null, "Tech", null, null, null), None));
-        Journal.Undone(made!.Id, "admin", null);
+        Journal.SetUndone(made!.Id, "admin", null);
         var again = new ChangeJournal(host.Services.GetRequiredService<DataFolder>(), app.Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<ChangeJournal>.Instance);
 
         var read = again.Find(made.Id);

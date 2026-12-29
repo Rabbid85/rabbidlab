@@ -128,11 +128,11 @@ public sealed partial class DirectoryTools
     }
 
     private static async Task<bool> IsTaken(AdSession ad, string username) =>
-        await ad.FindFirst($"(sAMAccountName={ActiveDirectory.Escape(username)})", "sAMAccountName") is not null;
+        await ad.FindFirst($"(sAMAccountName={Ldap.EscapeFilter(username)})", "sAMAccountName") is not null;
 
     private static async Task<LdapRow> FindUser(AdSession ad, string root, string username)
     {
-        var filter = $"(&(objectCategory=person)(objectClass=user)(sAMAccountName={ActiveDirectory.Escape(username.Trim())}))";
+        var filter = $"(&(objectCategory=person)(objectClass=user)(sAMAccountName={Ldap.EscapeFilter(username.Trim())}))";
         return (await ad.Connection.Find(root, filter, true, UserAttributes, 1, ad.Stop)).FirstOrDefault()
             ?? throw new ToolProblem($"The account {username} no longer exists.", StatusCodes.Status404NotFound);
     }
@@ -167,7 +167,7 @@ public sealed partial class DirectoryTools
 
     private static async Task<LdapRow> FindChangeableComputer(AdSession ad, string name)
     {
-        var username = ActiveDirectory.Escape(name.Trim().TrimEnd('$')) + "$";
+        var username = Ldap.EscapeFilter(name.Trim().TrimEnd('$')) + "$";
         var row = await ad.FindFirst($"(&(objectCategory=computer)(sAMAccountName={username}))", ComputerAttributes)
             ?? throw new ToolProblem($"The computer {name} no longer exists in Active Directory.", StatusCodes.Status404NotFound);
         CheckScope(ad, row.Dn);
@@ -228,7 +228,7 @@ public sealed partial class DirectoryTools
     // empty when nothing was typed
     private static string MatchFilter(string? search, params string[] attributes)
     {
-        var text = ActiveDirectory.Escape(search?.Trim() ?? "");
+        var text = Ldap.EscapeFilter(search?.Trim() ?? "");
         return text.Length == 0 ? "" : $"(|{string.Concat(attributes.Select(attribute => $"({attribute}=*{text}*)"))})";
     }
 

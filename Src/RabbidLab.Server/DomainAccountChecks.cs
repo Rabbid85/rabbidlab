@@ -321,7 +321,7 @@ internal static class DomainAccountChecks
             return;
         }
 
-        var outside = await report.Find($"(&{Admins}(!(memberOf={ActiveDirectory.Escape(group.Dn)})))");
+        var outside = await report.Find($"(&{Admins}(!(memberOf={Ldap.EscapeFilter(group.Dn)})))");
         report.AddFound(
             new DomainCheck
             {
@@ -358,7 +358,7 @@ internal static class DomainAccountChecks
         // Account, Server, Print and Backup Operators
         const string Operators = "(|(objectSid=S-1-5-32-548)(objectSid=S-1-5-32-549)(objectSid=S-1-5-32-550)(objectSid=S-1-5-32-551))";
         var groups = await report.Ad.FindAll($"(&(objectClass=group){Operators})", "cn");
-        var inAny = string.Concat(groups.Select(group => $"(memberOf={ActiveDirectory.Escape(group.Dn)})"));
+        var inAny = string.Concat(groups.Select(group => $"(memberOf={Ldap.EscapeFilter(group.Dn)})"));
         report.AddFound(
             new DomainCheck
             {

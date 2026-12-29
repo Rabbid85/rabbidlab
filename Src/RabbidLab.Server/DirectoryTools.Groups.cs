@@ -39,7 +39,7 @@ public sealed partial class DirectoryTools
             ?? throw new ToolProblem("The group no longer exists in Active Directory.", StatusCodes.Status404NotFound);
         CheckReach(row.Dn);
 
-        var filter = $"(memberOf={ActiveDirectory.Escape(row.Dn)})";
+        var filter = $"(memberOf={Ldap.EscapeFilter(row.Dn)})";
         if (Rid(row) is { } rid)
         {
             filter = $"(|{filter}(primaryGroupID={rid}))";

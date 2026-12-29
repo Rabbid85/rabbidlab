@@ -2,81 +2,115 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace RabbidLab.Server;
 
-/// <summary>Someone a domain group makes an administrator: their username, display name, and whether they're enabled.</summary>
+/// <summary>somebody who is an administrator through a domain group</summary>
 public sealed record AdminPerson(string Account, string? Name, bool Enabled);
 
-/// <summary>A domain group's people, nested groups opened up; More when it had more than were read.</summary>
+/// <summary>More means there were more people than we read</summary>
 public sealed record AdminGroup(List<AdminPerson> People, bool More);
 
 public interface IAdminGroups
 {
-    /// <summary>The people in each domain group asked about, by SID; null when Active Directory can't be read from here.</summary>
+    /// <summary>by SID, null when AD can't be read from here</summary>
     Task<Dictionary<string, AdminGroup>?> People(IReadOnlyCollection<string> sids, CancellationToken stop);
 }
 
-/// <summary>Expands domain groups found in computers' Administrators groups, for Local admins &gt; People. Read as this server's computer account, so no service account is needed. Cached 5 minutes per group.</summary>
-public sealed class AdminGroups(IDirectoryTools tools, IDomainFinder finder, IMemoryCache cache, ILogger<AdminGroups> log) : IAdminGroups
+/// <summary>opens the domain groups in Administrators, as this computer so it works without a service account</summary>
+public sealed class AdminGroups(
+    IDirectoryTools tools,
+    IDomainFinder finder,
+    IMemoryCache cache,
+    ILogger<AdminGroups> log) : IAdminGroups
 {
-    public const int MaxPeople = 500;
-    public const int MaxGroups = 50;
+    private const int MaxPeople = 500;
+    private const int MaxGroups = 50;
+
+    private static readonly TimeSpan Fresh = TimeSpan.FromMinutes(5);
 
     public async Task<Dictionary<string, AdminGroup>?> People(IReadOnlyCollection<string> sids, CancellationToken stop)
     {
-        var found = new Dictionary<string, AdminGroup>(StringComparer.OrdinalIgnoreCase);
-        var wanted = new List<string>();
+        var groups = new Dictionary<string, AdminGroup>(StringComparer.OrdinalIgnoreCase);
+        var unknown = new List<string>();
         foreach (var sid in sids.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            if (cache.TryGetValue(Key(sid), out AdminGroup? kept) && kept is not null)
+            if (cache.TryGetValue(KeyOf(sid), out AdminGroup? cached) && cached is not null)
             {
-                found[sid] = kept;
+                groups[sid] = cached;
             }
             else
             {
-                wanted.Add(sid);
+                unknown.Add(sid);
             }
         }
-        if (wanted.Count == 0)
-        {
-            return found;
-        }
+
+        var isRead = unknown.Count == 0 || await TryRead(unknown, groups, stop);
+        return isRead || groups.Count > 0 ? groups : null;
+    }
+
+    private async Task<bool> TryRead(List<string> sids, Dictionary<string, AdminGroup> groups, CancellationToken stop)
+    {
         if (tools.Domain is not { } domain)
         {
-            return found.Count > 0 ? found : null;
+            return false;
         }
+
         try
         {
             using var ldap = await Ldap.OpenAnonymous(domain, await finder.Host(domain, null, stop), stop);
             if (ldap is null)
             {
-                return found.Count > 0 ? found : null;
+                return false;
             }
-            foreach (var sid in wanted.Take(MaxGroups))
+
+            foreach (var sid in sids.Take(MaxGroups))
             {
-                var group = (await ldap.Find(ldap.BaseDn, $"(&(objectClass=group)(objectSid={ActiveDirectory.Escape(sid)}))", true, ["cn"], 1, stop)).FirstOrDefault();
-                if (group is null)
+                // null for a group in another domain, or one that's gone
+                if (await ReadGroup(ldap, sid, stop) is { } group)
                 {
-                    continue; // another domain's group, or one that's gone
+                    cache.Set(KeyOf(sid), group, Fresh);
+                    groups[sid] = group;
                 }
-                // Members through nested groups too, and those who have it as their primary group (Domain Users).
-                var rid = sid[(sid.LastIndexOf('-') + 1)..];
-                var rows = await ldap.Find(ldap.BaseDn,
-                    $"(&(objectCategory=person)(objectClass=user)(|(memberOf:1.2.840.113556.1.4.1941:={ActiveDirectory.Escape(group.Dn)})(primaryGroupID={ActiveDirectory.Escape(rid)})))",
-                    true, ["sAMAccountName", "displayName", "userAccountControl"], MaxPeople + 1, stop);
-                var people = rows.Where(r => r.Text("sAMAccountName") is { Length: > 0 }).Take(MaxPeople)
-                    .Select(r => new AdminPerson(r.Text("sAMAccountName")!, r.Text("displayName"), ((r.Number("userAccountControl") ?? 0) & 2) == 0))
-                    .OrderBy(p => p.Name ?? p.Account, StringComparer.OrdinalIgnoreCase).ToList();
-                var g = new AdminGroup(people, rows.Count > MaxPeople);
-                cache.Set(Key(sid), g, TimeSpan.FromMinutes(5));
-                found[sid] = g;
             }
+
+            return true;
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             log.LogInformation("Couldn't read the domain groups in Administrators from {Domain}: {Problem}", domain, e.Message);
-            return found.Count > 0 ? found : null;
+            return false;
         }
-        return found;
     }
 
-    private static string Key(string sid) => "admin-group:" + sid.ToUpperInvariant();
+    private static async Task<AdminGroup?> ReadGroup(ILdap ldap, string sid, CancellationToken stop)
+    {
+        var group = await ldap.FindFirst($"(&(objectClass=group)(objectSid={Ldap.EscapeFilter(sid)}))", ["cn"], stop);
+        if (group is null)
+        {
+            return null;
+        }
+
+        // Domain Users only has people through their primary group
+        var rid = Ldap.EscapeFilter(sid[(sid.LastIndexOf('-') + 1)..]);
+        var inGroup = $"(memberOf:1.2.840.113556.1.4.1941:={Ldap.EscapeFilter(group.Dn)})";
+        var rows = await ldap.Find(
+            ldap.BaseDn,
+            $"(&{DomainFilters.People}(|{inGroup}(primaryGroupID={rid})))",
+            true,
+            ["sAMAccountName", "displayName", "userAccountControl"],
+            MaxPeople + 1,
+            stop);
+        var people = rows
+            .Where(row => row.Text("sAMAccountName") is { Length: > 0 })
+            .Take(MaxPeople)
+            .Select(ToPerson)
+            .OrderBy(person => person.Name ?? person.Account, StringComparer.OrdinalIgnoreCase);
+        return new AdminGroup([.. people], rows.Count > MaxPeople);
+    }
+
+    private static AdminPerson ToPerson(LdapRow row)
+    {
+        var isDisabled = ((row.Number("userAccountControl") ?? 0) & AccountFlags.Disabled) != 0;
+        return new AdminPerson(row.Text("sAMAccountName")!, row.Text("displayName"), !isDisabled);
+    }
+
+    private static string KeyOf(string sid) => "admin-group:" + sid.ToUpperInvariant();
 }

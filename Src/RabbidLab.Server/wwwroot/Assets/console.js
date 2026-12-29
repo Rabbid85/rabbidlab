@@ -1,5 +1,10 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.647', [
+    'The server code for users, groups, computers, local accounts and Undo is rewritten to our code rules. The pages work as before.',
+    'Two people pressing Undo on the same change at the same moment can no longer undo it twice.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.646', [
     'The AD audit page shows its list again. It has been empty since 1.1.619.',
     'Domain health: one check that may not be read no longer takes the whole page down. It says Could not be read.',
@@ -2332,6 +2337,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.647': ['2026-12-29', 'fix', 'Undo happens once, even with two people', 'undoonce.jpg'],
   '1.1.646': ['2026-12-29', 'fix', 'The AD audit shows its list again', 'adaudit.jpg'],
   '1.1.645': ['2026-12-29', 'fix', 'Active Directory setup keeps a backup', 'adbackup.jpg'],
   '1.1.644': ['2026-12-29', 'update', 'Clicked rows are easy to see', 'clickedrow.jpg'],

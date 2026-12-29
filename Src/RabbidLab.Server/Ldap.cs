@@ -70,7 +70,7 @@ public static partial class Ldap
     {
         async Task<LdapRow?> FindUser(string attribute, string value)
         {
-            var filter = $"(&(objectCategory=person)(objectClass=user)({attribute}={ActiveDirectory.Escape(value)}))";
+            var filter = $"(&(objectCategory=person)(objectClass=user)({attribute}={Ldap.EscapeFilter(value)}))";
             return await ldap.FindFirst(filter, attributes, stop);
         }
 
@@ -125,7 +125,7 @@ public static partial class Ldap
                 return null;
             }
 
-            var filter = $"(&(objectClass=crossRef)(nCName={ActiveDirectory.Escape(ldap.BaseDn)}))";
+            var filter = $"(&(objectClass=crossRef)(nCName={Ldap.EscapeFilter(ldap.BaseDn)}))";
             var domains = await ldap.Find($"CN=Partitions,{config}", filter, true, ["nETBIOSName"], 1, stop);
             var name = domains.FirstOrDefault()?.Text("nETBIOSName");
             if (string.IsNullOrWhiteSpace(name))

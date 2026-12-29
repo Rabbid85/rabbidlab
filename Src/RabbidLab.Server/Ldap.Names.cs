@@ -4,6 +4,17 @@ namespace RabbidLab.Server;
 
 public static partial class Ldap
 {
+    /// <summary>for anything that goes into a filter, or a name could rewrite the whole thing</summary>
+    public static string EscapeFilter(string value) => string.Concat(value.Select(letter => letter switch
+    {
+        '\\' => @"\5c",
+        '*' => @"\2a",
+        '(' => @"\28",
+        ')' => @"\29",
+        '\0' => @"\00",
+        _ => letter.ToString(),
+    }));
+
     /// <summary>bob from CONTOSO\bob or bob@contoso.com</summary>
     public static string Account(string name)
     {

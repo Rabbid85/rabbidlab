@@ -71,7 +71,7 @@ internal sealed class DomainReport(AdSession ad, LdapRow domain, LdapRow? root)
 
     /// <summary>empty when there's no such group</summary>
     public async Task<List<AdMember>> FindMembersOf(LdapRow? group) =>
-        group is null ? [] : await Find($"(memberOf={ActiveDirectory.Escape(group.Dn)})");
+        group is null ? [] : await Find($"(memberOf={Ldap.EscapeFilter(group.Dn)})");
 
     /// <summary>by the last part of its SID, the names are different in every language</summary>
     public Task<LdapRow?> FindWellKnown(int rid, params string[] attributes) =>

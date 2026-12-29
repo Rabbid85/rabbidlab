@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.647 (2026-12-29)
+
+- The server code for users, groups, computers, local accounts and Undo is rewritten to our code rules. The pages work as before.
+- Two people pressing Undo on the same change at the same moment can no longer undo it twice.
+- There is no new client in this version.
+
 ## 1.1.646 (2026-12-29)
 
 - The AD audit page shows its list again. It has been empty since 1.1.619.

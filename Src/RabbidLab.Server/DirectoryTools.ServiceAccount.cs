@@ -253,7 +253,7 @@ public sealed partial class DirectoryTools : IServiceAccount
     }
 
     private static Task<LdapRow?> FindServiceAccount(AdSession ad, params string[] attributes) =>
-        ad.FindFirst($"(&(objectClass=user)(sAMAccountName={ActiveDirectory.Escape(ad.Account)}))", attributes);
+        ad.FindFirst($"(&(objectClass=user)(sAMAccountName={Ldap.EscapeFilter(ad.Account)}))", attributes);
 
     // by its number, the name is different in every language
     private static async Task<LdapRow> FindDomainAdmins(ILdap ldap, CancellationToken stop)
@@ -266,7 +266,7 @@ public sealed partial class DirectoryTools : IServiceAccount
     private static async Task<bool> IsDomainAdmin(ILdap ldap, string dn, CancellationToken stop)
     {
         var admins = await FindDomainAdmins(ldap, stop);
-        var filter = $"(memberOf:{InChain}:={ActiveDirectory.Escape(admins.Dn)})";
+        var filter = $"(memberOf:{InChain}:={Ldap.EscapeFilter(admins.Dn)})";
         return (await ldap.Find(dn, filter, false, ["cn"], 1, stop)).Count > 0;
     }
 }

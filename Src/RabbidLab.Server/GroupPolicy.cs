@@ -361,7 +361,7 @@ public sealed partial class DirectoryTools : IGroupPolicy
             return;
         }
         var w = GuidOf(filter);
-        if ((await ldap.Find(Som(ldap.BaseDn), $"(&(objectClass=msWMI-Som)(msWMI-ID={ActiveDirectory.Escape(w)}))", true, ["msWMI-ID"], 1, stop)).Count == 0)
+        if ((await ldap.Find(Som(ldap.BaseDn), $"(&(objectClass=msWMI-Som)(msWMI-ID={Ldap.EscapeFilter(w)}))", true, ["msWMI-ID"], 1, stop)).Count == 0)
         {
             throw new ToolProblem("The WMI filter no longer exists in the domain.");
         }
@@ -437,7 +437,7 @@ public sealed partial class DirectoryTools : IGroupPolicy
         }
         var d = Words.Blank(description);
         var som = Som(ldap.BaseDn);
-        var same = await ldap.Find(som, $"(&(objectClass=msWMI-Som)(msWMI-Name={ActiveDirectory.Escape(n)}))", true, ["msWMI-ID"], 2, stop);
+        var same = await ldap.Find(som, $"(&(objectClass=msWMI-Som)(msWMI-Name={Ldap.EscapeFilter(n)}))", true, ["msWMI-ID"], 2, stop);
         var now = WmiQueries.Date(DateTime.UtcNow);
         if (string.IsNullOrWhiteSpace(id))
         {
@@ -465,7 +465,7 @@ public sealed partial class DirectoryTools : IGroupPolicy
             return made;
         }
         var w = GuidOf(id);
-        var row = (await ldap.Find(som, $"(&(objectClass=msWMI-Som)(msWMI-ID={ActiveDirectory.Escape(w)}))", true, FilterAttributes, 1, stop)).FirstOrDefault()
+        var row = (await ldap.Find(som, $"(&(objectClass=msWMI-Som)(msWMI-ID={Ldap.EscapeFilter(w)}))", true, FilterAttributes, 1, stop)).FirstOrDefault()
             ?? throw new ToolProblem("The WMI filter no longer exists in the domain.", StatusCodes.Status404NotFound);
         if (same.Any(s => !string.Equals(s.Text("msWMI-ID"), w, StringComparison.OrdinalIgnoreCase)))
         {
@@ -487,9 +487,9 @@ public sealed partial class DirectoryTools : IGroupPolicy
     public Task DeleteWmiFilter(string id, GpoLogin login, CancellationToken stop) => Change(login, async (ldap, f) =>
     {
         var w = GuidOf(id);
-        var row = (await ldap.Find(Som(ldap.BaseDn), $"(&(objectClass=msWMI-Som)(msWMI-ID={ActiveDirectory.Escape(w)}))", true, ["msWMI-Name"], 1, stop)).FirstOrDefault()
+        var row = (await ldap.Find(Som(ldap.BaseDn), $"(&(objectClass=msWMI-Som)(msWMI-ID={Ldap.EscapeFilter(w)}))", true, ["msWMI-Name"], 1, stop)).FirstOrDefault()
             ?? throw new ToolProblem("The WMI filter no longer exists in the domain.", StatusCodes.Status404NotFound);
-        var users = await ldap.Find(Policies(ldap.BaseDn), $"(&(objectClass=groupPolicyContainer)(gPCWQLFilter=*{ActiveDirectory.Escape(w)}*))", true, ["displayName"], 50, stop);
+        var users = await ldap.Find(Policies(ldap.BaseDn), $"(&(objectClass=groupPolicyContainer)(gPCWQLFilter=*{Ldap.EscapeFilter(w)}*))", true, ["displayName"], 50, stop);
         if (users.Count > 0)
         {
             throw new ToolProblem($"{string.Join(", ", users.Select(u => u.Text("displayName")))} {(users.Count == 1 ? "uses" : "use")} this filter. Remove it from {(users.Count == 1 ? "that GPO" : "those GPOs")} first.");
@@ -506,7 +506,7 @@ public sealed partial class DirectoryTools : IGroupPolicy
 
     private static async Task Taken(ILdap ldap, string name, string? except, CancellationToken stop)
     {
-        var same = await ldap.Find(Policies(ldap.BaseDn), $"(&(objectClass=groupPolicyContainer)(displayName={ActiveDirectory.Escape(name)}))", true, ["cn"], 2, stop);
+        var same = await ldap.Find(Policies(ldap.BaseDn), $"(&(objectClass=groupPolicyContainer)(displayName={Ldap.EscapeFilter(name)}))", true, ["cn"], 2, stop);
         if (same.Any(s => !string.Equals(s.Dn, except, StringComparison.OrdinalIgnoreCase)))
         {
             throw new ToolProblem($"A GPO named {name} already exists.");
@@ -615,7 +615,7 @@ public sealed partial class DirectoryTools : IGroupPolicy
         await BackupGpo(g.Id, "Automatic backup before deletion", login, by, stop);
         await Change(login, async (ldap, f) =>
         {
-            foreach (var t in await ldap.Find(ldap.BaseDn, $"(gPLink=*{ActiveDirectory.Escape(g.Id)}*)", true, ["gPLink"], Ldap.WholeDomain, stop))
+            foreach (var t in await ldap.Find(ldap.BaseDn, $"(gPLink=*{Ldap.EscapeFilter(g.Id)}*)", true, ["gPLink"], Ldap.WholeDomain, stop))
             {
                 var links = GpoLinks.Parse(t.Text("gPLink")).Where(e => !string.Equals(e.Gpo, g.Id, StringComparison.OrdinalIgnoreCase)).ToList();
                 await ldap.Modify(t.Dn, [new(LdapChange.Replace, "gPLink", GpoLinks.Build(links))], stop);
