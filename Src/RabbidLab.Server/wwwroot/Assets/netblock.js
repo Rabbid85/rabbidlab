@@ -261,6 +261,8 @@
     $('nb-why').focus();
   }
 
+  D.askBlock = askBlock;
+
   async function block() {
     R.doing($('nb-go'), 'Blocking');
     try {

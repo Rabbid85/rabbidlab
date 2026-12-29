@@ -63,7 +63,7 @@ public sealed class WatchedProgram
     /// <summary>when its file shows up on the disk</summary>
     public bool Arrive { get; set; } = true;
 
-    /// <summary>end it</summary>
+    /// <summary>end it, and block its file so it can't start again</summary>
     public bool End { get; set; }
 
     /// <summary>block the computer's network. Never on a domain controller or this server</summary>
@@ -74,7 +74,41 @@ public sealed class WatchedProgram
     public string From { get; set; } = "new";
     public string By { get; set; } = "";
     public DateTime Changed { get; set; }
+
+    /// <summary>false alarms, the clients leave these alone</summary>
+    public List<AllowedProgram> Allowed { get; set; } = [];
 }
+
+/// <summary>one exact file or command somebody said is fine</summary>
+public sealed class AllowedProgram
+{
+    public string Id { get; set; } = "";
+
+    /// <summary>only on this one, null is every computer</summary>
+    public string? Client { get; set; }
+    public string? Computer { get; set; }
+    public string Path { get; set; } = "";
+    public string? Hash { get; set; }
+
+    /// <summary>set when a word in the command matched, the program itself is probably PowerShell</summary>
+    public string? Command { get; set; }
+    public string By { get; set; } = "";
+    public DateTime At { get; set; }
+
+    // the clients have the same check in WatchAllowed.cs
+    public bool Covers(string? path, string? hash, string? command)
+    {
+        var isSamePath = string.Equals(Path, path, StringComparison.OrdinalIgnoreCase);
+        if (Command is not null)
+        {
+            return isSamePath && Command == command;
+        }
+        return Hash is null ? isSamePath : string.Equals(Hash, hash, StringComparison.OrdinalIgnoreCase);
+    }
+}
+
+/// <summary>Windows gives a pid out again, so the start time goes with it</summary>
+public sealed record SeenProcess(int Pid, string Started);
 
 /// <summary>a client saw one</summary>
 public sealed class Sighting
@@ -104,6 +138,15 @@ public sealed class Sighting
     public bool Ended { get; set; }
     public string? EndProblem { get; set; }
     public bool Blocked { get; set; }
+
+    /// <summary>its file can't be started on that computer anymore</summary>
+    public bool FileBlocked { get; set; }
+
+    /// <summary>somebody wanted to end it and it had closed by itself</summary>
+    public bool Gone { get; set; }
+
+    /// <summary>empty from clients before 1.1.649</summary>
+    public List<SeenProcess> Processes { get; set; } = [];
 }
 
 public sealed class WatchFile

@@ -129,6 +129,9 @@ public sealed class AccountOrder
     [DataMember(Name = "remove")] public List<string>? Remove { get; set; }
     [DataMember(Name = "macs", EmitDefaultValue = false)] public List<string>? Macs { get; set; }
 
+    /// <summary>process-end: when it started, or empty for any. Then one that closed already isn't an error</summary>
+    [DataMember(Name = "started", EmitDefaultValue = false)] public string? Started { get; set; }
+
     /// <summary>The characters neither a Windows nor an Active Directory account or group name can have.</summary>
     public static readonly char[] NotInNames = "\"/\\[]:;|=,+*?<>@".ToCharArray();
 
@@ -156,6 +159,9 @@ public sealed class AccountOrder
 [DataContract]
 public sealed class AccountAnswer
 {
+    /// <summary>State for a process that wasn't running anymore</summary>
+    public const string Gone = "gone";
+
     [DataMember(Name = "id")] public string? Id { get; set; }
     [DataMember(Name = "ok")] public bool Ok { get; set; }
     [DataMember(Name = "error")] public string? Error { get; set; }

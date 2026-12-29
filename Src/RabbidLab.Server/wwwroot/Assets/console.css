@@ -1264,7 +1264,7 @@ input::-ms-reveal { display: none; }
 
 
 /* Console banner alert (alarm.js): a red row under the top bar on every page until acknowledged. Its text and buttons sit in the page column; rail, page and side panel start below it. Only the ring around its icon animates, in steps, so there is no repaint per frame. */
-body.app.has-alarm { grid-template: "top top" 52px "alarm alarm" 60px "rail main" 1fr / 224px minmax(0, 1fr); }
+body.app.has-alarm { grid-template: "top top" 52px "alarm alarm" 84px "rail main" 1fr / 224px minmax(0, 1fr); }
 body.app.has-alarm.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 .alarm { grid-area: alarm; z-index: 9; display: grid; grid-template-columns: subgrid; border-bottom: 1px solid rgb(0 0 0 / .3); background: #B3283F; color: #fff; }
 .alarm[hidden] { display: none; }
@@ -1275,14 +1275,35 @@ body.app.has-alarm.rail-small { grid-template-columns: 60px minmax(0, 1fr); }
 .alarm-mark svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .alarm-in > div { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .alarm-in b { overflow: hidden; font-size: 15.5px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; text-overflow: ellipsis; }
-.alarm-in div > span { overflow: hidden; color: rgb(255 255 255 / .9); font-size: 13.5px; white-space: nowrap; text-overflow: ellipsis; }
+.alarm-in div > span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: rgb(255 255 255 / .9);
+  font-size: 13.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.alarm-in .alarm-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.alarm-act svg { width: 14px; height: 14px; }
+.alarm-act:disabled { opacity: .7; }
+
 .alarm-in button { flex: none; height: 36px; padding: 0 16px; border: 1px solid rgb(255 255 255 / .6); border-radius: 8px; background: none; color: #fff; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .alarm-in button:hover { background: rgb(0 0 0 / .2); }
 .alarm-in .alarm-ack { border-color: #fff; background: #fff; color: #7A1326; font-weight: 700; }
 .alarm-in .alarm-ack:hover { background: #FFE3E8; }
-body.has-alarm .rail { top: 112px; height: calc(100vh - 112px); }
-body.has-alarm dialog.drawer { inset: 112px 0 0 auto; height: calc(100% - 112px); max-height: calc(100% - 112px); }
-body.has-alarm .toasts.at-tl, body.has-alarm .toasts.at-tc, body.has-alarm .toasts.at-tr { top: calc(var(--toast-t, 70px) + 60px); }
+body.has-alarm .rail { top: 136px; height: calc(100vh - 136px); }
+body.has-alarm dialog.drawer { inset: 136px 0 0 auto; height: calc(100% - 136px); max-height: calc(100% - 136px); }
+body.has-alarm .toasts.at-tl, body.has-alarm .toasts.at-tc, body.has-alarm .toasts.at-tr { top: calc(var(--toast-t, 70px) + 84px); }
+@media (max-width: 1000px) {
+  .alarm-in { gap: 10px; padding: 0 18px; }
+  .alarm-in button { padding: 0 11px; }
+}
 @media (max-width: 700px) { .alarm-in { padding: 0 18px; } .alarm-in div > span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .alarm-mark::after { animation: none; opacity: 0; } }
 

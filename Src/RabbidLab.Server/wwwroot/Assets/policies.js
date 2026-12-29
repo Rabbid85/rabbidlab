@@ -13,7 +13,7 @@
       title: 'What the client does',
       column: 'Watched programs',
       choices: [
-        { value: 'end', label: 'Look for them, and end the ones set to end', short: 'Ended and reported' },
+        { value: 'end', label: 'Look for them, and block the ones set to block', short: 'Blocked and reported' },
         { value: 'report', label: 'Look for them, and only report', short: 'Reported only' },
         { value: 'off', label: 'Do not look for them', short: 'Not looked for' },
       ],
@@ -442,7 +442,7 @@
       + `<p class="dw-how pol-how">${about}</p>`
       + section(`Workflows${ticked}`, workflowsHtml(policy))
       + section('Watched programs', settingsHtml(policy, 'watch')
-        + noteHtml('The programs themselves, and which of them are ended, are under Devices, Watched programs.'))
+        + noteHtml('The programs themselves, and which of them are blocked, are under Devices, Watched programs.'))
       + section('Alerts', settingsHtml(policy, 'offline') + alertHtml())
       + section('The client', settingsHtml(policy, 'help', 'pictures', 'unlock'))
       + section('The policy each group uses', `<div class="pp-access">${groups().map(groupHtml).join('')}</div>`

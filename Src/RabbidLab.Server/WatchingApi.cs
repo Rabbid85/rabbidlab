@@ -29,7 +29,10 @@ public sealed record SeenForm(
     bool Ended = false,
     string? EndProblem = null,
     string? At = null,
-    bool Blocked = false);
+    bool Blocked = false,
+    int Pid = 0,
+    string? Started = null,
+    bool FileBlocked = false);
 
 /// <summary>watched programs</summary>
 public static class WatchingApi
@@ -78,6 +81,7 @@ public static class WatchingApi
                 builtIn = program.From == "builtin",
                 program.By,
                 program.Changed,
+                allowed = program.Allowed.Select(one => new { one.Id, one.Computer, one.Path, one.Command, one.By, one.At }),
                 seen = sightings.Sum(s => s.Times),
                 last = newest?.Last,
                 lastOn = newest?.Computer,
@@ -120,6 +124,8 @@ public static class WatchingApi
         seen.Ended,
         seen.EndProblem,
         seen.Blocked,
+        seen.FileBlocked,
+        seen.Gone,
     };
 
     private static IResult Save(WatchForm form, HttpContext context, Watching watching, Confirmations confirm, ActivityLog log)
@@ -136,7 +142,7 @@ public static class WatchingApi
         }
 
         var ways = program.Matches.Select(match => $"{WatchBy.Words[match.By].ToLowerInvariant()} {match.Value}");
-        var ends = program.End ? "Ended when it starts. " : "";
+        var ends = program.End ? "Blocked. " : "";
         var blocks = program.Block ? "The computer's network is blocked when it is seen. " : "";
         log.Record(
             context,
@@ -195,6 +201,11 @@ public static class WatchingApi
             return ClientAuth.Unknown();
         }
 
+        if (watching.IsAllowed(client, form))
+        {
+            return Results.Ok(new { known = true });
+        }
+
         if (watching.Saw(client, form) is not var (seen, program, isNew))
         {
             return Results.Ok(new { known = false });
@@ -224,7 +235,8 @@ public static class WatchingApi
                 Os: client.Os,
                 What: seen.How,
                 At: seen.Last,
-                Program: program.Name);
+                Program: program.Name,
+                Sighting: seen.Id);
             await alerts.Handle(fact, stop);
         }
         return Results.Ok(new { known = true });

@@ -125,7 +125,7 @@ public sealed partial class TemplateFiles(Jobs jobs, Workflows workflows, Person
         foreach (var p in policies.All())
         {
             Add("policy", $"policy:{p.Id}", p.Name, [p.Offline == 0 ? "No alert when a computer stops checking in" : $"Alert when a computer has not checked in for {p.Offline} minutes",
-                p.Watch switch { DevicePolicies.WatchEnd => "Watched programs are ended", DevicePolicies.WatchReport => "Watched programs are reported", _ => "Watched programs are not looked for" },
+                p.Watch switch { DevicePolicies.WatchEnd => "Watched programs are blocked", DevicePolicies.WatchReport => "Watched programs are reported", _ => "Watched programs are not looked for" },
                 p.Help ? "Shows Ask IT for help" : "Does not show Ask IT for help"], p, p.By, p.Changed);
         }
         foreach (var g in groups.All().Where(g => !Four(g.Id)))

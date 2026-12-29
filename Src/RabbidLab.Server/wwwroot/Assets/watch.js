@@ -41,7 +41,7 @@
   function actionWord(program) {
     const actions = [];
     if (program.end) {
-      actions.push('End the program');
+      actions.push('Block the program');
     }
     if (program.block) {
       actions.push('Block network');
@@ -294,10 +294,15 @@
     const results = [];
     if (sighting.ended) {
       results.push('Ended');
+    } else if (sighting.gone) {
+      results.push('No longer running');
     } else if (sighting.endProblem) {
       results.push('Could not be ended');
-    } else if (!sighting.blocked) {
+    } else if (!sighting.blocked && !sighting.fileBlocked) {
       results.push('Reported');
+    }
+    if (sighting.fileBlocked) {
+      results.push('File blocked');
     }
     if (sighting.blocked) {
       results.push('Network blocked');
@@ -352,7 +357,8 @@
   function actionHtml(program) {
     let what = 'The client reports it and does nothing else.';
     if (program.end) {
-      what = 'The client ends it as it starts, then reports it.';
+      what = 'The client ends it, blocks its file so it cannot be started, and reports it. '
+        + 'When only a command line matches, the client ends the program and blocks no file.';
     } else if (program.block) {
       what = 'The client reports it.';
     }
@@ -362,12 +368,48 @@
         + `A domain controller and the ${R.app()} server are never blocked this way.`;
     }
 
-    return `<p class="dw-how">${esc(`When ${whenWord(program)} on a computer. ${what}`)}</p>${oldClientsHtml()}`;
+    return `<p class="dw-how">${esc(`Looked for when ${whenWord(program)}. ${what}`)}</p>${oldClientsHtml()}`;
   }
 
   function matchesHtml(program) {
     const rules = program.matches.map((match) => [matchName(match.by), `<span class="wp-val">${esc(match.value)}</span>`]);
     return `<p class="dw-how">A program or file matches when any one of these does.</p>${facts(rules)}`;
+  }
+
+  // --- false alarms ---
+  function allowedHtml(allowed) {
+    const remove = `<button type="button" class="small" data-wp-disallow="${esc(allowed.id)}">Remove</button>`;
+    return `
+      <div class="mrow">
+        <div class="two">
+          <b class="ell">${esc(allowed.command || allowed.path)}</b>
+          <small>${esc(`On ${allowed.computer || 'all computers'}, by ${allowed.by}, ${when(allowed.at)}`)}</small>
+        </div>
+        ${canEdit() ? remove : ''}
+      </div>`;
+  }
+
+  function allowedSection({ allowed }) {
+    if (!allowed.length) {
+      return '';
+    }
+    return section(`Allowed <small>${allowed.length}</small>`, `
+      <p class="dw-how">The client leaves these alone, and no alert is sent.</p>
+      <div class="dw-list">${allowed.map(allowedHtml).join('')}</div>`);
+  }
+
+  async function disallow(id, button) {
+    R.doing(button, 'Removing');
+    try {
+      await send(`/api/devices/watch/allowed/${encodeURIComponent(id)}/delete`);
+      await reload();
+      toast('No longer allowed.', 'Each computer follows at its next check-in, within 5 minutes.');
+    } catch (error) {
+      R.doing(button);
+      if (!error.cancelled) {
+        toast('Could not remove it.', error.message, { tone: 'warn' });
+      }
+    }
   }
 
   function buttonsHtml() {
@@ -402,6 +444,7 @@
       ])
       + section('Match rules', matchesHtml(program))
       + section('Action', actionHtml(program))
+      + allowedSection(program)
       + section(`Seen <small>${sightings.length}</small>`, sightingsHtml(sightings))
       + R.modified(program.changed, program.by);
     panel.open('devices', `watch:${program.id}`);
@@ -430,13 +473,15 @@
       return;
     }
 
-    const button = event.target.closest('[data-wp-edit], [data-wp-alert], [data-wp-acts], [data-wp-pc]');
+    const button = event.target.closest('[data-wp-edit], [data-wp-alert], [data-wp-acts], [data-wp-pc], [data-wp-disallow]');
     if (!button) {
       return;
     }
 
     if ('wpEdit' in button.dataset) {
       D.watch.edit(shown);
+    } else if ('wpDisallow' in button.dataset) {
+      disallow(button.dataset.wpDisallow, button);
     } else if ('wpActs' in button.dataset) {
       openPanelMenu(button);
     } else if ('wpPc' in button.dataset) {

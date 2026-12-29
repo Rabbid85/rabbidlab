@@ -18,7 +18,8 @@ public sealed record AlertFact(
     string? By = null,
     DateTime? At = null,
     string? Flags = null,
-    string? Program = null);
+    string? Program = null,
+    string? Sighting = null);
 
 /// <summary>turns the activity log and the AD audit into facts. Domain sign-ins are in SignInFacts</summary>
 public static class AlertFacts

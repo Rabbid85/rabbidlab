@@ -284,7 +284,7 @@ public sealed class DevicePolicies(DataFolder folder, TimeProvider clock, Device
     {
         WatchReport => "Look for them, and only report",
         WatchOff => "Do not look for them",
-        _ => "Look for them, and end the ones set to end",
+        _ => "Look for them, and block the ones set to block",
     };
 
     public static string OfflineWords(int minutes) => minutes switch

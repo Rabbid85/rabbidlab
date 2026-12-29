@@ -366,6 +366,7 @@ app.MapDirectoryActionsApi();
 app.MapPrintQueuesApi();
 app.MapEventAlertsApi();
 app.MapWatchingApi();
+app.MapWatchActionsApi();
 app.MapNetBlocksApi();
 app.MapClientSessionsApi();
 app.MapRecoveryApi();

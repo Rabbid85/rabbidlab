@@ -2,6 +2,16 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.649 (2026-12-29)
+
+- Watched programs are blocked automatically. The client ends one as it starts and blocks its file, so it cannot be started again. A file that arrives is blocked before anyone opens it.
+- Allow, deleting the program from the list or turning Block the program off unblocks the file. When only a command line matches, as with PowerShell, the client ends that program and blocks no file.
+- A new watched program has Block the program on to start with. Ones already on the list keep what they were set to.
+- The red alert bar has Actions when a watched program sets it off: End program, Block network, and once it has ended, Allow this program for a false alarm.
+- The bar says who ran the program and where, and whether it was ended, on up to two lines.
+- Devices, Watched programs: the panel of a program lists what is allowed, and Remove puts the alert back.
+- There is a new client in this version, 1.1.649. Older clients end a program and do not block its file. They also cannot say which PowerShell they saw, so it cannot be ended from the bar.
+
 ## 1.1.648 (2026-12-29)
 
 - The row you click is now slate with white words, and the one under the mouse a darker slate. The light grey is gone. This is on every page.

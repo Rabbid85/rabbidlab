@@ -47,7 +47,7 @@
     start: true,
     install: true,
     arrive: true,
-    end: false,
+    end: true,
     block: false,
   };
 

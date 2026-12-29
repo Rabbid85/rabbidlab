@@ -2868,6 +2868,18 @@
   <div class="dialog-foot"><button type="button" id="nb-cancel">Cancel</button><button type="button" class="danger solid" id="nb-go">Block network</button></div>
 </dialog>
 
+<!-- Allow a watched program or command that was seen, from the red bar (alarm.js). -->
+<dialog class="dialog" id="al-dialog" aria-labelledby="al-title">
+  <h2 id="al-title"></h2>
+  <p class="dialog-lead" id="al-lead"></p>
+  <div class="form">
+    <label for="al-where">Allow on</label>
+    <select id="al-where"></select>
+  </div>
+  <p class="hint problem" id="al-problem" role="alert" hidden></p>
+  <div class="dialog-foot"><button type="button" id="al-cancel">Cancel</button><button type="button" class="primary" id="al-go">Allow</button></div>
+</dialog>
+
 <!-- A watched program: how the clients recognise it, on which computers, when, and what they do (watch.js). -->
 <dialog class="dialog wide wp-dialog" id="wp-dialog" aria-labelledby="wp-title">
   <h2 id="wp-title">New program</h2>
@@ -2884,7 +2896,7 @@
     <fieldset class="wp-set"><legend>Seen when</legend>
       <label><input type="checkbox" id="wp-start">It starts</label><label><input type="checkbox" id="wp-install">It is installed</label><label><input type="checkbox" id="wp-arrive">Its file arrives</label></fieldset>
     <fieldset class="wp-set"><legend>Then, on the computer</legend>
-      <label><input type="checkbox" id="wp-end">End the program as it starts</label><label><input type="checkbox" id="wp-block">Block the computer's network</label></fieldset>
+      <label><input type="checkbox" id="wp-end">Block the program</label><label><input type="checkbox" id="wp-block">Block the computer's network</label></fieldset>
   </div>
   <p class="wp-note"><svg><use href="#i-bell"/></svg><span id="wp-alert-note"></span></p>
   <p class="hint problem" id="wp-problem" role="alert" hidden></p>

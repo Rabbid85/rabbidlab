@@ -9,6 +9,9 @@ public sealed class BannerItem
 
     /// <summary>down, warn, note or test</summary>
     public string Tone { get; set; } = "";
+
+    /// <summary>the watched program it's about</summary>
+    public string? Sighting { get; set; }
     public DateTime? AckAt { get; set; }
     public string? AckBy { get; set; }
 }
@@ -63,6 +66,7 @@ public sealed class Banners(DataFolder folder, TimeProvider clock)
                 Title = note.Card?.Title ?? note.Subject,
                 Text = text,
                 Tone = note.Card?.Banner == "test" ? "test" : note.Tone,
+                Sighting = note.Sighting,
             });
             if (saved.Items.Count > Most)
             {
@@ -103,6 +107,15 @@ public sealed class Banners(DataFolder folder, TimeProvider clock)
             file.Save(saved);
             WakePages();
             return [.. items.Select(item => item.Title)];
+        }
+    }
+
+    /// <summary>something on the bar changed, every open page reads it again</summary>
+    public void Redraw()
+    {
+        lock (file.Gate)
+        {
+            WakePages();
         }
     }
 

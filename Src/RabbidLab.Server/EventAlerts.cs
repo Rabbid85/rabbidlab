@@ -263,6 +263,7 @@ public sealed partial class EventAlerts
             Severity = rule.Severity,
             Subject = fact.Subject,
             SubjectName = fact.SubjectName,
+            Sighting = fact.Sighting,
             Approval = rule.Workflow is not null && isAboutSomeone ? "waiting" : null,
         };
 
@@ -310,7 +311,7 @@ public sealed partial class EventAlerts
 
     private async Task Send(FiredAlert alert, EventRule rule, List<string> to, CancellationToken stop)
     {
-        var note = Note(rule, alert.Title, alert.Text, alert.At);
+        var note = Note(rule, alert.Title, alert.Text, alert.At) with { Sighting = alert.Sighting };
         var (went, failed) = await alerts.Send(KeyOf(rule), note, to, stop);
         alert.Sent = Alerts.Outcome(went.Count, failed.Count);
         alert.Why = failed.Count == 0 ? null : string.Join(" · ", failed);

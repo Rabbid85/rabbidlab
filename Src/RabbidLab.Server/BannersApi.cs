@@ -10,7 +10,7 @@ public static class BannersApi
         app.MapPost("/api/banners/acknowledge", Acknowledge);
     }
 
-    private static object View(Banners banners) => new
+    private static object View(HttpContext context, Banners banners, Watching watching, Clients clients) => new
     {
         version = banners.Version,
         items = banners.Open().Select(item => new
@@ -20,11 +20,18 @@ public static class BannersApi
             item.Title,
             item.Text,
             item.Tone,
+            program = WatchActionsApi.View(item, context, watching, clients),
         }).ToList(),
     };
 
     // with since it hangs until something changes
-    private static async Task<IResult> Read(long? since, HttpContext context, Banners banners, IHostApplicationLifetime life)
+    private static async Task<IResult> Read(
+        long? since,
+        HttpContext context,
+        Banners banners,
+        Watching watching,
+        Clients clients,
+        IHostApplicationLifetime life)
     {
         if (!Access.Can(context, Permissions.AlertsBanner))
         {
@@ -36,10 +43,16 @@ public static class BannersApi
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, life.ApplicationStopping);
             await banners.Wait(version, LongestWait, stop.Token);
         }
-        return Results.Ok(View(banners));
+        return Results.Ok(View(context, banners, watching, clients));
     }
 
-    private static IResult Acknowledge(BannerAckForm form, HttpContext context, Banners banners, ActivityLog log)
+    private static IResult Acknowledge(
+        BannerAckForm form,
+        HttpContext context,
+        Banners banners,
+        Watching watching,
+        Clients clients,
+        ActivityLog log)
     {
         if (Access.RefuseUnless(context, Permissions.AlertsBanner) is { } refused)
         {
@@ -55,6 +68,6 @@ public static class BannersApi
         {
             log.Record(context, "sensors", "banner.ack", $"Acknowledged {titles.Count} alert banners");
         }
-        return Results.Ok(View(banners));
+        return Results.Ok(View(context, banners, watching, clients));
     }
 }

@@ -9,7 +9,8 @@ public sealed record MailNote(
     IReadOnlyList<(string Label, string Value)> Facts,
     AlertCard? Card = null,
     string? Html = null,
-    IReadOnlyList<MailFile>? Files = null);
+    IReadOnlyList<MailFile>? Files = null,
+    string? Sighting = null);
 
 public sealed record MailFile(string Name, string Type, byte[] Bytes);
 

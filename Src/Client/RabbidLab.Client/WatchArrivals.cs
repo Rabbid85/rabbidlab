@@ -17,6 +17,9 @@ internal static class WatchArrivals
     private static readonly HashSet<string> Kinds = new(StringComparer.OrdinalIgnoreCase)
         { ".exe", ".dll", ".scr", ".com", ".sys", ".msi", ".ps1", ".psm1", ".bat", ".cmd", ".vbs", ".js", ".hta" };
 
+    // Windows checks these before it runs them. A script is only read, blocking that file does nothing
+    private static readonly HashSet<string> Opened = new(StringComparer.OrdinalIgnoreCase) { ".exe", ".dll", ".scr", ".com" };
+
     private static readonly BlockingCollection<string> Queue = new(new ConcurrentQueue<string>(), 5000);
     private static readonly string Windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\');
     private static readonly string[] Left =
@@ -213,10 +216,16 @@ internal static class WatchArrivals
                         {
                             continue;
                         }
+                        if (program.Allows(path, () => WatchFiles.HashOf(path, now.Need), null))
+                        {
+                            continue;
+                        }
+                        var hash = WatchFiles.HashOf(path, now.Need);
                         Watch.Report(new SeenReport
                         {
                             Program = program.Id, How = Watch.Arrived, Path = path, User = WatchFiles.Owner(path), Source = WatchFiles.Source(path),
-                            Hash = WatchFiles.HashOf(path, now.Need), By = way.By, Value = way.Value,
+                            Hash = hash, By = way.By, Value = way.Value,
+                            FileBlocked = Opened.Contains(System.IO.Path.GetExtension(name)) && Watch.BlockFile(program, path, hash),
                         });
                         break;
                     }

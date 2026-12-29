@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
@@ -22,6 +23,10 @@ public sealed partial class Watching
     public const int MaxMatches = 12;
     public const int MaxName = 60;
     public const int MaxValue = 200;
+    public const int MaxAllowed = 100;
+
+    // a script that starts it over and over
+    private const int MostProcesses = 50;
 
     /// <summary>sightings we keep, oldest go first</summary>
     public const int Kept = 2000;
@@ -32,6 +37,9 @@ public sealed partial class Watching
 
     /// <summary>seen again this soon, it's still the same one</summary>
     public static readonly TimeSpan Same = TimeSpan.FromMinutes(2);
+
+    // an empty allow list must not change the stamp, every client would look at everything again
+    private static readonly JsonSerializerOptions WithoutNulls = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
     private readonly JsonFile<WatchFile> file;
     private readonly TimeProvider clock;
@@ -194,9 +202,10 @@ public sealed partial class Watching
                 end = isActing && program.End,
                 block = canBlock && program.Block,
                 matches = program.Matches.Select(match => new { by = match.By, value = match.Value }).ToList(),
+                allow = AllowedOn(program, client),
             })
             .ToList();
-        var stamp = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(programs))))[..16];
+        var stamp = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(programs, WithoutNulls))))[..16];
         return new { stamp, programs };
     }
 
@@ -215,8 +224,10 @@ public sealed partial class Watching
             if (SeenJustNow(saved, client, form) is { } same)
             {
                 CountUp(same);
+                AddProcess(same, form);
                 same.Ended |= form.Ended;
                 same.Blocked |= form.Blocked;
+                same.FileBlocked |= form.FileBlocked;
                 file.Save(saved);
                 return (same, program, false);
             }
@@ -236,6 +247,101 @@ public sealed partial class Watching
             saved.Seen.RemoveRange(0, Math.Max(0, saved.Seen.Count - Kept));
             file.Save(saved);
             return (sighting, program, true);
+        }
+    }
+
+    /// <summary>allowed there. One a client stopped anyway still gets its alert</summary>
+    public bool IsAllowed(Client client, SeenForm form)
+    {
+        if (form.Ended || form.FileBlocked)
+        {
+            return false;
+        }
+
+        var program = All().Find(p => p.Id == form.Program);
+        return program is not null
+            && AllowedFor(program, client).Any(one => one.Covers(Cut(form.Path, 400), Cut(form.Hash, 64), Cut(form.Command, 600)));
+    }
+
+    public Sighting? FindSeen(string id)
+    {
+        lock (file.Gate)
+        {
+            return Read().Seen.Find(s => s.Id == id);
+        }
+    }
+
+    /// <summary>it isn't running anymore, because somebody ended it or by itself</summary>
+    public void Stopped(string id, bool isEnded)
+    {
+        lock (file.Gate)
+        {
+            var saved = Read();
+            if (saved.Seen.Find(s => s.Id == id) is not { } seen)
+            {
+                return;
+            }
+
+            seen.Ended |= isEnded;
+            seen.Gone = !seen.Ended;
+            file.Save(saved);
+        }
+    }
+
+    /// <summary>what was seen is fine, on that computer or on all of them</summary>
+    public string? Allow(Sighting seen, bool isEverywhere, string by)
+    {
+        lock (file.Gate)
+        {
+            var saved = Read();
+            if (saved.Programs.Find(p => p.Id == seen.Program) is not { } program)
+            {
+                return "That program is no longer on the list.";
+            }
+            if (seen.Path is null)
+            {
+                return "It is not known which file it was, so it cannot be allowed.";
+            }
+
+            var allowed = new AllowedProgram
+            {
+                Id = Ids.New(),
+                Client = isEverywhere ? null : seen.Client,
+                Computer = isEverywhere ? null : seen.Computer,
+                Path = seen.Path,
+                Hash = seen.Hash,
+                Command = seen.By == WatchBy.Command ? seen.Command : null,
+                By = by,
+                At = Now,
+            };
+            program.Allowed.RemoveAll(one =>
+                (isEverywhere || one.Client == seen.Client) && one.Command == allowed.Command && one.Covers(seen.Path, seen.Hash, seen.Command));
+            if (program.Allowed.Count >= MaxAllowed)
+            {
+                return $"Up to {MaxAllowed} files and commands of one program can be allowed. Remove one first.";
+            }
+            program.Allowed.Add(allowed);
+            file.Save(saved);
+            return null;
+        }
+    }
+
+    /// <summary>back to setting off the alert</summary>
+    public (WatchedProgram Program, AllowedProgram Allowed)? Disallow(string id)
+    {
+        lock (file.Gate)
+        {
+            var saved = Read();
+            foreach (var program in saved.Programs)
+            {
+                if (program.Allowed.Find(one => one.Id == id) is { } allowed)
+                {
+                    program.Allowed.Remove(allowed);
+                    file.Save(saved);
+                    return (program, allowed);
+                }
+            }
+            return null;
         }
     }
 
@@ -276,6 +382,11 @@ public sealed partial class Watching
             parts.Add(EndedText(seen, program));
         }
 
+        if (seen.FileBlocked)
+        {
+            parts.Add("The client blocked the file, so it cannot be started.");
+        }
+
         if (seen.Blocked)
         {
             parts.Add("The client blocked the computer's network.");
@@ -301,7 +412,7 @@ public sealed partial class Watching
         {
             return seen.EndProblem is null ? "The client could not end it." : $"The client could not end it: {seen.EndProblem}";
         }
-        return seen.Blocked ? "The client did not end it." : "Nothing was done on the computer.";
+        return seen.Blocked || seen.FileBlocked ? "The client did not end it." : "Nothing was done on the computer.";
     }
 
     private WatchFile Read()
@@ -314,6 +425,16 @@ public sealed partial class Watching
             file.Save(saved);
         }
         return saved;
+    }
+
+    private static IEnumerable<AllowedProgram> AllowedFor(WatchedProgram program, Client client) =>
+        program.Allowed.Where(one => one.Client is null || one.Client == client.Id);
+
+    // null when there's nothing, see WithoutNulls
+    private static object? AllowedOn(WatchedProgram program, Client client)
+    {
+        var allowed = AllowedFor(program, client).Select(one => new { path = one.Path, hash = one.Hash, command = one.Command }).ToList();
+        return allowed.Count == 0 ? null : allowed;
     }
 
     private bool IsFor(WatchedProgram program, Client client) =>
@@ -335,6 +456,7 @@ public sealed partial class Watching
             End = form.End ?? program.End,
             Block = form.Block ?? program.Block,
             On = form.On ?? program.On,
+            Allowed = program.Allowed,
         };
 
         // the window always sends both, and no group there is every computer
@@ -444,7 +566,22 @@ public sealed partial class Watching
         seen.Times++;
     }
 
-    private Sighting NewSighting(Client client, WatchedProgram program, SeenForm form) => new()
+    private static void AddProcess(Sighting seen, SeenForm form)
+    {
+        if (form.Pid > 4 && Cut(form.Started, 40) is { } started && seen.Processes.Count < MostProcesses)
+        {
+            seen.Processes.Add(new SeenProcess(form.Pid, started));
+        }
+    }
+
+    private Sighting NewSighting(Client client, WatchedProgram program, SeenForm form)
+    {
+        var seen = ToSighting(client, program, form);
+        AddProcess(seen, form);
+        return seen;
+    }
+
+    private Sighting ToSighting(Client client, WatchedProgram program, SeenForm form) => new()
     {
         Id = Ids.New(),
         At = SentTime.Recent(form.At, Now),
@@ -464,6 +601,7 @@ public sealed partial class Watching
         Ended = form.Ended,
         EndProblem = form.Ended ? null : Cut(form.EndProblem, 200),
         Blocked = form.Blocked,
+        FileBlocked = form.FileBlocked,
     };
 
     private static string? Cut(string? text, int longest)

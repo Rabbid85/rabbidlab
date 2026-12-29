@@ -41,6 +41,11 @@ internal sealed class WatchProgram
     /// <summary>This computer's network is blocked when it is seen starting or running (NetBlock).</summary>
     [DataMember(Name = "block")] public bool Block { get; set; }
     [DataMember(Name = "matches")] public List<WatchWay> Matches { get; set; } = new();
+
+    /// <summary>false alarms, left alone</summary>
+    [DataMember(Name = "allow", EmitDefaultValue = false)] public List<WatchAllowed>? Allow { get; set; }
+
+    public bool Allows(string? path, Func<string?> hash, string? command) => Allow?.Any(one => one.Covers(path, hash, command)) == true;
 }
 
 /// <summary>One way a program is recognised: name, inside, publisher, text, hash, cmd or product, and the value.</summary>
@@ -68,6 +73,9 @@ internal sealed class SeenReport
     [DataMember(Name = "endProblem", EmitDefaultValue = false)] public string? EndProblem { get; set; }
     [DataMember(Name = "blocked")] public bool Blocked { get; set; }
     [DataMember(Name = "at")] public string At { get; set; } = "";
+    [DataMember(Name = "fileBlocked", EmitDefaultValue = false)] public bool FileBlocked { get; set; }
+    [DataMember(Name = "pid", EmitDefaultValue = false)] public int Pid { get; set; }
+    [DataMember(Name = "started", EmitDefaultValue = false)] public string? Started { get; set; }
 }
 
 [DataContract]
@@ -132,6 +140,7 @@ internal static class Watch
     private static string ListFile => Folder.Kept("watch.json");
     private static string WaitingFile => Folder.Kept("watch-seen.json");
     private static string InstalledFile => Folder.Kept("watch-installed.json");
+    private static readonly WatchBlocked BlockedFiles = new(Folder.Kept("watch-blocked.json"));
 
     /// <summary>The list in force (for WatchArrivals).</summary>
     internal static Plan Now => plan;
@@ -147,6 +156,7 @@ internal static class Watch
                 return;
             }
             plan = next;
+            BlockedFiles.Keep(StaysBlocked);
             // Kept, so a computer that restarts away from its server goes on looking.
             if (ReferenceEquals(next, Plan.None))
             {
@@ -173,6 +183,7 @@ internal static class Watch
             if (Read<WatchList>(ListFile) is { } kept)
             {
                 plan = Plan.Of(kept);
+                BlockedFiles.Keep(StaysBlocked);
             }
             lock (Waiting)
             {
@@ -356,6 +367,10 @@ internal static class Watch
                 {
                     continue;
                 }
+                if (program.Allows(path ?? name, () => path is null ? null : WatchFiles.HashOf(path, now.Need), Cut(command, 600)))
+                {
+                    continue;
+                }
                 var report = new SeenReport { Program = program.Id, How = seen.Already ? Running : Started, Path = path ?? name, Command = Cut(command, 600), By = way.By, Value = way.Value };
                 if (program.End)
                 {
@@ -363,7 +378,20 @@ internal static class Watch
                     report.Ended = report.EndProblem is null;
                 }
                 report.Blocked = program.Block && NetBlock.BySighting(program.Name);
+                // ended already, so there's time to see if the file itself matches too
+                if (way.By == "cmd" && Hit(program, name, path, null, now, starting: false) is { } byFile)
+                {
+                    way = byFile;
+                    report.By = way.By;
+                    report.Value = way.Value;
+                }
                 report.Hash = path is null ? null : WatchFiles.HashOf(path, now.Need);
+                report.FileBlocked = path is not null && way.By != "cmd" && !Needed.Contains(name) && BlockFile(program, path, report.Hash);
+                if (!report.Ended && StartedAt(seen.Id) is { } started)
+                {
+                    report.Pid = seen.Id;
+                    report.Started = started;
+                }
                 report.User = handle == IntPtr.Zero ? AccountOf(seen.Sid) : OwnerOf(handle) ?? AccountOf(seen.Sid);
                 Report(report);
                 return; // one program on the list is enough to say it
@@ -410,6 +438,55 @@ internal static class Watch
             }
         }
         return null;
+    }
+
+    /// <summary>so it can't be started again. Not for a word in a command, that file is PowerShell</summary>
+    internal static bool BlockFile(WatchProgram program, string path, string? hash)
+    {
+        var isOurs = path.StartsWith(Path.GetDirectoryName(Mine) + @"\", StringComparison.OrdinalIgnoreCase);
+        return program.End && !isOurs && BlockedFiles.Block(new BlockedFile { Program = program.Id, Path = path, Hash = hash });
+    }
+
+    /// <summary>the client is leaving, or on its own for too long: nothing stays blocked</summary>
+    internal static void LetGo() => BlockedFiles.Keep(_ => false);
+
+    // until it's allowed, off the list, or no longer matched
+    private static bool StaysBlocked(BlockedFile file)
+    {
+        var now = plan;
+        return File.Exists(file.Path) && now.Programs.Any(program =>
+            program.Id == file.Program
+            && program.End
+            && (program.Start || program.Arrive)
+            && !program.Allows(file.Path, () => file.Hash, null)
+            && Hit(program, Path.GetFileName(file.Path), file.Path, null, now, starting: false) is not null);
+    }
+
+    private static string? StartedAt(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return StartedAt(process);
+        }
+        catch (ArgumentException)
+        {
+            // closed already
+            return null;
+        }
+    }
+
+    /// <summary>tells it from another one that got the same pid later</summary>
+    internal static string? StartedAt(Process process)
+    {
+        try
+        {
+            return process.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture);
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     // Ends it, and says why not when it can't: Windows needs it running, or Windows protects it.
@@ -622,7 +699,7 @@ internal static class Watch
             foreach (var entry in installed)
             {
                 var way = program.Matches.FirstOrDefault(m => (m.By == "product" && WatchFiles.Like(m.Value, entry.Key)) || (m.By == "publisher" && WatchFiles.Like(m.Value, entry.Value)));
-                if (way is not null && told.Add(program.Id + "\n" + entry.Key))
+                if (way is not null && !program.Allows(entry.Key, () => null, null) && told.Add(program.Id + "\n" + entry.Key))
                 {
                     Report(new SeenReport { Program = program.Id, How = Installed, Path = entry.Key, User = Machine.Users(), By = way.By, Value = way.Value });
                 }

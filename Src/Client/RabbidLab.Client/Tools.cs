@@ -139,10 +139,15 @@ internal static class Tools
         }
         catch (ArgumentException)
         {
-            return AccountAnswer.Failed(order.Id, $"The process is no longer running on {Machine.Name}.");
+            return NotRunning(order);
         }
         using (p)
         {
+            // the pid went to something else since
+            if (!string.IsNullOrEmpty(order.Started) && Watch.StartedAt(p) != order.Started)
+            {
+                return NotRunning(order);
+            }
             var name = Where(pid) is { } path ? Path.GetFileName(path) : Image(p);
             // Windows gives a PID to another program once one ends: only what was asked about is ended.
             if (!string.Equals(name, order.Query, StringComparison.OrdinalIgnoreCase))
@@ -163,6 +168,10 @@ internal static class Tools
             return new AccountAnswer { Ok = true, Detail = name };
         }
     }
+
+    private static AccountAnswer NotRunning(AccountOrder order) => order.Started is null
+        ? AccountAnswer.Failed(order.Id, $"The process is no longer running on {Machine.Name}.")
+        : new AccountAnswer { Ok = true, State = AccountAnswer.Gone };
 
     // Who a process runs as: SYSTEM, AMW\megan. Null when Windows won't say.
     private static string? Owner(int pid)

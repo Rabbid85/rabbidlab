@@ -90,6 +90,9 @@ public sealed class FiredAlert
     public string? Subject { get; set; }
     public string? SubjectName { get; set; }
 
+    /// <summary>the watched program that was seen</summary>
+    public string? Sighting { get; set; }
+
     /// <summary>new or ack</summary>
     public string State { get; set; } = "new";
     public string? AckBy { get; set; }

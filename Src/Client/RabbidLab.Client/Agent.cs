@@ -130,6 +130,7 @@ internal sealed class Agent
                 // Ordered from Devices: allowed for the few minutes it takes, then Windows Installer takes the client off.
                 Lock(status, joined, DateTime.UtcNow.AddMinutes(10));
                 status.Save();
+                Watch.LetGo();
                 Removal.Uninstall(quiet: true);
             }
             return status.Save();
@@ -191,6 +192,7 @@ internal sealed class Agent
             if (why == Unlocked.Offline)
             {
                 NetBlock.LetGo();
+                Watch.LetGo();
             }
             status.Locked = why == Unlocked.Locked;
             // Locked, or its network blocked: neither of the client's services can be stopped at the computer (Guard).

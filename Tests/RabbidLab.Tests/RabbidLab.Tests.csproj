@@ -35,6 +35,10 @@
     <Compile Include="..\..\Src\Client\RabbidLab.Imaging\InstallPlan.cs" Link="Client\InstallPlan.cs" />
     <!-- How the client recognises a watched program in a file (WatchFiles.cs). -->
     <Compile Include="..\..\Src\Client\RabbidLab.Client\WatchFiles.cs" Link="Client\WatchFiles.cs" />
+    <!-- Blocking a file, the list of blocked ones, and what somebody allowed. -->
+    <Compile Include="..\..\Src\Client\RabbidLab.Client\FileBlock.cs" Link="Client\FileBlock.cs" />
+    <Compile Include="..\..\Src\Client\RabbidLab.Client\WatchBlocked.cs" Link="Client\WatchBlocked.cs" />
+    <Compile Include="..\..\Src\Client\RabbidLab.Client\WatchAllowed.cs" Link="Client\WatchAllowed.cs" />
     <!-- What removing the server does about computers with its client (Setup's ClientPlan.cs). -->
     <Compile Include="..\..\Installer\Setup\ClientPlan.cs" Link="Setup\ClientPlan.cs" />
   </ItemGroup>
