@@ -281,21 +281,15 @@
       </div>`;
   }
 
-  D.hooks.seatTabs = (computer) => {
-    if (!canSeeJobs() || computer.server) {
-      return [];
-    }
-
+  function historyCount(computer) {
     const { jobs, problem } = history[computer.id] || {};
-    const unread = problem ? '–' : null;
-    return [['jobs', 'Run history', jobs ? jobs.length : unread]];
-  };
-
-  D.hooks.seatPane = (computer, tab) => {
-    if (tab !== 'jobs') {
-      return null;
+    if (jobs) {
+      return jobs.length;
     }
+    return problem ? '–' : null;
+  }
 
+  function historyHtml(computer) {
     const { jobs, problem } = history[computer.id] || {};
     if (problem) {
       return section('Jobs', none(problem));
@@ -306,10 +300,12 @@
 
     const list = jobs.length ? `<div class="dw-list seat-list">${jobs.map(historyRow).join('')}</div>` : none('No jobs.');
     return section(`Jobs <small>${jobs.length}</small>`, list);
-  };
+  }
 
-  D.hooks.seatOpened = async (computer) => {
-    if (!canSeeJobs() || computer.server) {
+  const canSeeHistory = (computer) => canSeeJobs() && !computer.server;
+
+  async function readHistory(computer) {
+    if (!canSeeHistory(computer)) {
       return;
     }
 
@@ -320,7 +316,16 @@
       history[computer.id] = { problem: `Could not load jobs. ${error.message}` };
     }
     D.panelAgain();
-  };
+  }
+
+  D.addTab({
+    key: 'jobs',
+    label: 'Run history',
+    can: canSeeHistory,
+    count: historyCount,
+    draw: historyHtml,
+    opened: readHistory,
+  });
 
   // what to add to a question when some computers get the job later
   function laterNote(computers, within) {

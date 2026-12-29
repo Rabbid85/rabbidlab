@@ -158,13 +158,7 @@
     location.hash = '#seats/swgroups/new';
   };
 
-  const drawnBefore = D.hooks.drawn;
-  D.hooks.drawn = () => {
-    drawnBefore?.();
-    if (D.at() === 'swgroups') {
-      list.draw();
-    }
-  };
+  D.onDraw('swgroups', list.draw);
 
   function openGroup(group) {
     shown = group;

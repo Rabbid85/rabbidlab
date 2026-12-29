@@ -936,7 +936,7 @@
           rp.scr = null;
           await scriptsAgain(); // their own level for a script may be what they just changed
           await R.groups?.again();
-          await R.policies?.again(); // their own level for a policy may be what they just changed
+          await R.policies?.reload(); // their own level for a policy may be what they just changed
           await refresh();
         }
         return;

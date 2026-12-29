@@ -164,13 +164,7 @@
     location.hash = '#seats/installs/new';
   };
 
-  const drawnBefore = D.hooks.drawn;
-  D.hooks.drawn = () => {
-    drawnBefore?.();
-    if (D.at() === 'installs') {
-      list.draw();
-    }
-  };
+  D.onDraw('installs', list.draw);
 
   function openPackage(item) {
     shown = item;

@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.621', [
+    'Local admins opens faster when there are many computers and domain users.',
+    'Local admins: closing Confirm it is you stops there. It no longer goes on to say that changes failed.',
+    'Device policies: the small grey mark next to Workflows is gone when there are no workflows.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.620', [
     'Overview: Clear temp files… opens with Clear temp files selected. It opened with List services before.',
     'Run script: a role that can run a script but not see its text no longer gets an Edit a copy that does nothing.',
@@ -2118,6 +2124,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.621': ['2026-12-29', 'fix', 'A faster Local admins', 'local-admins.jpg'],
   '1.1.620': ['2026-12-29', 'fix', 'Clear temp files from Overview', 'clear-temp.jpg'],
   '1.1.619': ['2026-12-29', 'fix', 'Actions on more lists', 'list-actions.jpg'],
   '1.1.618': ['2026-12-29', 'fix', 'New software keeps up with you', 'software-page.jpg'],
@@ -4851,8 +4858,13 @@ const RELEASE_INFO = {
     $('dv-tabs').innerHTML = under.length
       ? first + under.map((m) => m.tabs(dvTab)).join('')
       : `<a aria-current="true">${svg(DV[dvAt][1])}${esc(DV[dvAt][0])} <small>${dvGrid().loading?.() || dvFailed ? '' : dvShown.length}</small></a>`;
-    for (const [k, id] of [['computers', 'seats-table'], ['sessions', 'sessions-table'],
-      ...Object.entries(dvMore).map(([key, more]) => [key, more.table])]) $(id).hidden = k !== dvAt;
+    $('seats-table').hidden = dvAt !== 'computers';
+    $('sessions-table').hidden = dvAt !== 'sessions';
+    for (const [list, more] of Object.entries(dvMore)) {
+      for (const id of more.tables || [more.table]) {
+        $(id).hidden = list !== dvAt || id !== more.table;
+      }
+    }
     seatsEmpty = dvMore[dvAt] ? dvMore[dvAt].empty()
       : computers.length ? 'No computers match this view.' : !computersRead ? 'Could not load the computer list.' : `No computers yet. Click Add computers to install the ${esc(product)} client.`;
     // The filter bar and the grid's part of the list bar (Group by, count, Compact or Relaxed) for the list being shown.

@@ -40,7 +40,7 @@
     const p = inv[c.id];
     if (!p) {
       loadInv(c.id);
-      return '<div data-pr-skel></div>';
+      return '<div data-seat-skel></div>';
     }
     if (p.error) return section('Printers', none(p.error));
     const add = can() && c.approved ? `<button type="button" class="small" data-pr-add>${svg('plus')}Add printer</button>` : '';
@@ -55,29 +55,23 @@
       + (built.length ? section(`Virtual printers <small>${built.length}</small>`, `<div class="dw-list">${built.map((x) => row(c, x)).join('')}</div>`) : '');
   };
   const H = D.hooks;
-  const tabs0 = H.seatTabs;
-  H.seatTabs = (c) => [...(tabs0?.(c) || []), ...(!c.server && c.approved ? [['printers', 'Printers', inv[c.id]?.printers ? inv[c.id].printers.filter((x) => x.kind !== 'virtual').length : inv[c.id] ? '–' : null]] : [])];
-  const pane0 = H.seatPane;
-  H.seatPane = (c, tab) => {
-    if (tab !== 'printers') return pane0 ? pane0(c, tab) : null;
-    const html = pane(c);
-    queueMicrotask(() => {
-      const skel = panel.body.querySelector('[data-pr-skel]');
-      if (skel && !skel.firstChild) R.skeleton(skel, 'rows', 3);
-    });
-    return html;
-  };
-  const opened0 = H.seatOpened;
-  H.seatOpened = (c) => {
-    delete inv[c.id]; // read again for each opening
-    opened0?.(c);
-  };
-  // The inventory the panel reads as it opens: the tab's count shows before the tab is opened.
-  const inv0 = H.seatInventory;
-  H.seatInventory = (c, got) => {
-    keepInv(c.id, got?.inventory);
-    inv0?.(c, got);
-  };
+  D.addTab({
+    key: 'printers',
+    label: 'Printers',
+    can: (computer) => !computer.server && computer.approved,
+    count: (computer) => {
+      const read = inv[computer.id];
+      if (!read) {
+        return null;
+      }
+      return read.printers ? read.printers.filter((printer) => printer.kind !== 'virtual').length : '–';
+    },
+    draw: pane,
+    opened: (computer) => {
+      delete inv[computer.id];
+    },
+    inventory: (computer, inventory) => keepInv(computer.id, inventory),
+  });
   panel.el.addEventListener('click', (e) => {
     if (!panel.is('seats')) return;
     const c = D.rows().find((x) => x.id === panel.key);

@@ -387,14 +387,20 @@
 
   // Devices: a Notes tab on every computer, last.
   const D = R.devices;
-  const tabs0 = D.hooks.seatTabs;
-  // Its count is null (a grey pill) until the notes are read.
-  D.hooks.seatTabs = (c) => {
-    const n = count(`seat:${c.id}`, () => D.panelAgain());
-    return [...(tabs0?.(c) || []), ['notes', 'Notes', lists.has(`seat:${c.id}`) ? (n === '' ? '–' : n) : null]];
-  };
-  const pane0 = D.hooks.seatPane;
-  D.hooks.seatPane = (c, tab) => (tab === 'notes' ? pane(`seat:${c.id}`, c.computer) : pane0 ? pane0(c, tab) : null);
+  D.addTab({
+    key: 'notes',
+    label: 'Notes',
+    can: () => true,
+    count: (computer) => {
+      const id = `seat:${computer.id}`;
+      const notes = count(id, () => D.panelAgain());
+      if (!lists.has(id)) {
+        return null;
+      }
+      return notes === '' ? '–' : notes;
+    },
+    draw: (computer) => pane(`seat:${computer.id}`, computer.computer),
+  });
 
   R.notesTab = { count, pane };
 })();

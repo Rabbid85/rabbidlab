@@ -122,6 +122,7 @@
 <script src="Assets/directory.js" defer></script>
 <script src="Assets/sync.js" defer></script>
 <script src="Assets/devices.js" defer></script>
+<script src="Assets/device-tabs.js" defer></script>
 <script src="Assets/device-jobs.js" defer></script>
 <script src="Assets/scripts.js" defer></script>
 <script src="Assets/script-panel.js" defer></script>
@@ -130,9 +131,12 @@
 <script src="Assets/wmi.js" defer></script>
 <script src="Assets/groups.js" defer></script>
 <script src="Assets/policies.js" defer></script>
+<script src="Assets/policy-window.js" defer></script>
 <script src="Assets/devact.js" defer></script>
 <script src="Assets/help.js" defer></script>
 <script src="Assets/accounts.js" defer></script>
+<script src="Assets/account-tab.js" defer></script>
+<script src="Assets/local-admins.js" defer></script>
 <script src="Assets/decommission.js" defer></script>
 <script src="Assets/fields.js" defer></script>
 
@@ -145,6 +149,7 @@
 <script src="Assets/bootmedia.js" defer></script>
 <script src="Assets/images.js" defer></script>
 <script src="Assets/watch.js" defer></script>
+<script src="Assets/watch-window.js" defer></script>
 <script src="Assets/netblock.js" defer></script>
 <script src="Assets/recovery.js" defer></script>
 <script src="Assets/gpo.js" defer></script>
@@ -2816,6 +2821,24 @@
   <p class="wp-note"><svg><use href="#i-bell"/></svg><span id="wp-alert-note"></span></p>
   <p class="hint problem" id="wp-problem" role="alert" hidden></p>
   <div class="dialog-foot"><button type="button" id="wp-cancel">Cancel</button><button type="button" class="primary" id="wp-save">Add</button></div>
+</dialog>
+
+<!-- A new device policy, or a new name for one (policy-window.js). -->
+<dialog class="dialog pol-dialog" id="pol-dialog" aria-labelledby="pol-title">
+  <h2 id="pol-title"></h2>
+  <p class="dialog-lead" id="pol-lead"></p>
+  <div class="form">
+    <label for="pol-name">Name</label>
+    <input id="pol-name" maxlength="40" autocomplete="off" placeholder="Kiosks, Lab benches, Night shift">
+    <label for="pol-from" id="pol-from-label">A copy of</label>
+    <select id="pol-from"></select>
+  </div>
+  <ul class="does wide pol-facts" id="pol-facts"></ul>
+  <p class="hint problem" id="pol-problem" role="alert" hidden></p>
+  <div class="dialog-foot">
+    <button type="button" id="pol-cancel">Cancel</button>
+    <button type="button" class="primary" id="pol-save"></button>
+  </div>
 </dialog>
 
 <!-- Ctrl+K search: one window in the middle that finds pages, people, computers, devices and actions (search.js). -->

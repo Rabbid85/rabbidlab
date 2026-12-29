@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.621 (2026-12-29)
+
+- Local admins opens faster when there are many computers and domain users.
+- Local admins: closing Confirm it is you stops there. It no longer goes on to say that changes failed.
+- Device policies: the small grey mark next to Workflows is gone when there are no workflows.
+- There is no new client in this version.
+
 ## 1.1.620 (2026-12-29)
 
 - Overview: Clear temp files… opens with Clear temp files selected. It opened with List services before.

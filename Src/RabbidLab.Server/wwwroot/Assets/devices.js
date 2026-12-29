@@ -501,6 +501,11 @@
   $('dv-new').addEventListener('click', () => newThingHere().run());
   $('dv-new-more').addEventListener('click', () => R.picker.menu($('dv-new-pair'), newThings(), { key: 'dv.new' }));
 
+  const redraws = [];
+
+  // runs after its list is drawn, while that's the open one
+  D.onDraw = (list, redraw) => redraws.push({ list, redraw });
+
   D.hooks.drawn = () => {
     drawPicked();
 
@@ -518,6 +523,12 @@
 
     markOpenRow();
     D.keepReadingJob();
+
+    for (const { list, redraw } of redraws) {
+      if (list === D.at()) {
+        redraw();
+      }
+    }
   };
 
   // --- pages that open over the lists, for a package or a software group ---

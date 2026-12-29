@@ -70,14 +70,15 @@
   const failed = (what, e) => { if (!e.cancelled) toast(what, e.message, { tone: 'warn' }); };
 
   // --- The tab ---
-  const tabs0 = D.hooks.seatTabs;
-  D.hooks.seatTabs = (c) => [...(tabs0?.(c) || []), ...(!c.server && c.approved && mine().length ? [['tools', 'Tools', '']] : [])];
-  const pane0 = D.hooks.seatPane;
-  D.hooks.seatPane = (c, tab) => {
-    if (tab !== 'tools') {
-      stop();
-      return pane0 ? pane0(c, tab) : null;
-    }
+  D.addTab({
+    key: 'tools',
+    label: 'Tools',
+    can: (computer) => !computer.server && computer.approved && mine().length > 0,
+    draw: toolsPane,
+    left: stop,
+  });
+
+  function toolsPane(c) {
     const reach = mine().filter((t) => D.reaches(t[3], c));
     // Their roles only view its group: it says why, and nothing is asked of the computer.
     if (!reach.length) {
@@ -95,7 +96,7 @@
     queueMicrotask(() => { const pane = panel.body.querySelector('#tools-pane'); if (pane && !pane.firstChild) mount(); });
     return `<div class="tools"><nav class="tools-nav" aria-label="Tools">${mine().map(([id, label, icon, perm]) => `<button type="button" data-tools-tool="${id}"${id === st.tool ? ' class="on"' : ''}`
       + `${D.reaches(perm, c) ? '' : ' disabled data-tip="Past your level"'}>${svg(icon)}${label}</button>`).join('')}</nav><div class="tools-pane" id="tools-pane"></div></div>`;
-  };
+  }
 
   // --- Processes and Services: a tick and one menu button per row, and Actions in the bar for ticked rows ---
   const words = { Running: ['online', 'Running'], Stopped: ['offline', 'Stopped'], StartPending: ['waiting', 'Starting'], StopPending: ['waiting', 'Stopping'], Paused: ['waiting', 'Paused'],

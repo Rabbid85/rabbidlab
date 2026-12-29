@@ -85,13 +85,13 @@
     }
   });
 
-  // The tab, after the computer's own (Summary, Software, Updates) and before Jobs; not for the server's own row.
-  const tabs0 = D.hooks.seatTabs;
-  D.hooks.seatTabs = (c) => [...(c.server ? [] : [['activity', 'Activity', '']]), ...(tabs0?.(c) || [])];
-  const pane0 = D.hooks.seatPane;
-  D.hooks.seatPane = (c, tab) => {
-    if (tab === 'activity' && !c.server) return pane(c);
-    shown = null;
-    return pane0 ? pane0(c, tab) : null;
-  };
+  D.addTab({
+    key: 'activity',
+    label: 'Activity',
+    can: (computer) => !computer.server,
+    draw: pane,
+    left: () => {
+      shown = null;
+    },
+  });
 })();

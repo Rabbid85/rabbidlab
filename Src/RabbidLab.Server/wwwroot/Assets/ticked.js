@@ -82,13 +82,13 @@
     return { done, problem };
   }
 
-  function deleteRows({ rows, noun, lead, sendOne, after }) {
+  function deleteRows({ rows, noun, nouns = `${noun}s`, lead, sendOne, after }) {
     if (!rows.length) {
       return;
     }
 
     const only = rows.length === 1 ? rows[0].name : '';
-    const title = only ? `Delete ${only}?` : `Delete ${rows.length} ${noun}s?`;
+    const title = only ? `Delete ${only}?` : `Delete ${rows.length} ${nouns}?`;
 
     sure(title, lead, 'Delete', async () => {
       const { done, problem } = await sendEach(rows, sendOne);
@@ -101,11 +101,11 @@
       await after();
 
       if (problem) {
-        toast(`Could not delete ${only || `some ${noun}s`}.`, problem, { tone: 'warn' });
+        toast(`Could not delete ${only || `some ${nouns}`}.`, problem, { tone: 'warn' });
       } else if (only) {
         toast(`${noun[0].toUpperCase()}${noun.slice(1)} deleted.`, only);
       } else {
-        toast(`${done} ${noun}s deleted.`);
+        toast(`${done} ${nouns} deleted.`);
       }
     });
   }

@@ -1006,18 +1006,13 @@
   const gpoName = (x) => (gp ? gpoOf(x.id)?.name : null) || (x.name && !/^\{[0-9A-F-]+\}$/i.test(x.name) ? x.name : x.id === 'LOCALGPO' ? 'Local Group Policy' : x.name || x.id);
   const linkWords = (x) => (x.link === 'Local' ? 'Local Group Policy' : x.link ? `Linked to ${x.link}` : '');
   const gpRows = (list2, why) => rows2(list2.map((x) => [gpoName(x), why ? WHY[x.why] || 'Not applied' : linkWords(x), gp && gpoOf(x.id) ? svg('right', 'acc-go') : '', gp && gpoOf(x.id) && has('gpo.view') ? `data-gpo-open-pc="${esc(x.id)}"` : '']));
-  const tabs0 = D.hooks.seatTabs;
   // Its count is how many GPOs applied, to the computer and to whoever was signed in.
-  const appliedCount = (p) => (p ? (p.computer?.applied.length || 0) + (p.user?.applied.length || 0) : '');
-  D.hooks.seatTabs = (c) => [...(tabs0?.(c) || []), ...(c.approved && !c.server ? [['gp', 'Group Policy', !inv[c.id] || inv[c.id].loading ? null : appliedCount(inv[c.id].data) || (inv[c.id].data ? 0 : '–')]] : [])];
-  const pane0 = D.hooks.seatPane;
-  D.hooks.seatPane = (c, which) => {
-    if (which !== 'gp') return pane0?.(c, which) ?? null;
+  const appliedCount = (p) => (p.computer?.applied.length || 0) + (p.user?.applied.length || 0);
+  const gpPane = (c) => {
     const got = inv[c.id];
     if (!got || (got.loading && !got.data)) {
       if (!got) loadInv(c.id);
-      queueMicrotask(() => { const s = panel.body.querySelector('[data-gp-skel]'); if (s && !s.firstChild) R.skeleton(s, 'rows', 4); });
-      return '<div data-gp-skel></div>';
+      return '<div data-seat-skel></div>';
     }
     if (got.error) return `<p class="hint problem">${esc(got.error)}</p>`;
     const p = got.data;
@@ -1046,18 +1041,34 @@
         ['Windows Firewall', esc(l.firewall || '')], ['Remote Desktop', esc(l.rdp || '')], ['User Account Control', esc(yes(l.uac))], ['SMBv1', esc(yes(l.smb1))], ['Audit logon', esc(l.auditLogon || '')]]
         .filter(([, v]) => v)));
   };
-  const opened0 = D.hooks.seatOpened;
-  D.hooks.seatOpened = (c) => {
-    if (!inv[c.id]?.at || Date.now() - inv[c.id].at > 60000) delete inv[c.id];
-    if (has('gpo.view') && !gp && !loading) load(); // for GPO names
-    opened0?.(c);
-  };
-  // The inventory the panel reads as it opens: the tab's error count shows before the tab is opened.
-  const inv0 = D.hooks.seatInventory;
-  D.hooks.seatInventory = (c, got) => {
-    if (!inv[c.id]?.data) inv[c.id] = { data: got?.inventory?.groupPolicy || null, at: Date.now() };
-    inv0?.(c, got);
-  };
+  D.addTab({
+    key: 'gp',
+    label: 'Group Policy',
+    can: (computer) => computer.approved && !computer.server,
+    count: (computer) => {
+      const { data, loading: isLoading } = inv[computer.id] || { loading: true };
+      if (isLoading) {
+        return null;
+      }
+      return data ? appliedCount(data) : '–';
+    },
+    draw: gpPane,
+    opened: (computer) => {
+      const readAt = inv[computer.id]?.at || 0;
+      if (Date.now() - readAt > 60000) {
+        delete inv[computer.id];
+      }
+      // for the names of the GPOs
+      if (has('gpo.view') && !gp && !loading) {
+        load();
+      }
+    },
+    inventory: (computer, inventory) => {
+      if (!inv[computer.id]?.data) {
+        inv[computer.id] = { data: inventory?.groupPolicy || null, at: Date.now() };
+      }
+    },
+  });
   panel.el.addEventListener('click', (e) => {
     if (!panel.is('seats')) return;
     if (e.target.closest('[data-gp-update]')) {
@@ -1131,11 +1142,7 @@
     const row = e.target.closest('[data-gpl-pc]');
     if (row && !e.target.closest('.th')) D.open(row.dataset.gplPc, 'gp');
   });
-  const drawn0 = D.hooks.drawn;
-  D.hooks.drawn = () => {
-    drawn0?.();
-    if (D.at() === 'gplocal') drawLocalTicks();
-  };
+  D.onDraw('gplocal', () => drawLocalTicks());
 
   // On Overview (home-pages.js).
   R.homePart('gpo', {
