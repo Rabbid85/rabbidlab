@@ -1,7 +1,7 @@
 // Sensors (#sensors): things Rabbid Lab checks on a timer. The top says how they are doing; below, the sensors in their groups as cards or as a table with resizable, reorderable columns. console.js shares helpers as window.RabbidLab.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, say, has: can, stored, listed: and, mins } = R;
+  const { $, esc, svg, say, has: can, stored, listed: and, mins, settingRow } = R;
   const KIND = { ping: 'Ping', port: 'Port', web: 'Web page', dns: 'DNS lookup', cert: 'Certificate', hw: 'Server hardware', nas: 'Storage', vmware: 'VMware', snmp: 'SNMP', svc: 'Windows service', disk: 'Disk space' };
   const WORD = { up: 'Up', down: 'Down', warn: 'Warning', paused: 'Paused', new: 'Pending', wait: 'Unreachable' };
   // A sensor's icon when it doesn't watch a link with one, and the badge on its corner for how it is.
@@ -837,18 +837,17 @@
   // More, folded: alert when it answers, how long a check waits, and for a web page over https its certificate.
   const MORE = { web: 'Web page options', ping: 'Ping options', port: 'Port options', dns: 'DNS lookup options' };
   const WAIT = { web: 10, ping: 5, port: 5, dns: 5 };
-  const moreRow = (name, about, right) => `<div class="ds-row"><div class="ds-l"><b>${name}</b><span>${about}</span></div><div class="ds-r">${right}</div></div>`;
   const drawMore = () => {
     $('sd-more').hidden = !(kind in MORE);
     if (!(kind in MORE)) return;
     $('sd-more-title').textContent = MORE[kind];
     const wait = vals.timeout || WAIT[kind];
-    $('sd-more-rows').innerHTML = (kind === 'web' ? moreRow('Warn before the certificate expires', 'For an HTTPS address, warn this many days before the certificate expires.',
+    $('sd-more-rows').innerHTML = (kind === 'web' ? settingRow('Warn before the certificate expires', 'For an HTTPS address, warn this many days before the certificate expires.',
       `<select id="sd-cert" aria-label="Warn before the certificate expires">${[[7, '7 days'], [14, '14 days'], [30, '30 days'], [0, 'Never']]
         .map(([v, text]) => `<option value="${v}"${Number(vals.certDays || 0) === v ? ' selected' : ''}>${text}</option>`).join('')}</select>`) : '')
-      + (kind === 'dns' ? '' : moreRow('Invert: alert when it responds', 'For hosts that should be offline, such as a test server or guest network.',
+      + (kind === 'dns' ? '' : settingRow('Invert: alert when it responds', 'For hosts that should be offline, such as a test server or guest network.',
         `<input type="checkbox" class="switch" id="sd-invert" role="switch" aria-label="Invert: alert when it responds"${vals.invert ? ' checked' : ''}>`))
-      + moreRow('Timeout', 'How long each check waits for a response.',
+      + settingRow('Timeout', 'How long each check waits for a response.',
         `<div class="seg">${[5, 10, 30].map((v) => `<button type="button" data-wait="${v}" aria-pressed="${wait === v}">${v} s</button>`).join('')}</div>`);
   };
   $('sd-more-rows').addEventListener('change', (e) => {
@@ -906,10 +905,9 @@
     return `${t.after ? `After ${mins(t.after)} down` : 'As soon as it is down'}, an alert ${to ? `goes to ${to}` : 'is sent'}${t.again ? `, and again every ${{ 60: 'hour', 360: '6 hours', 1440: 'day' }[t.again]} until it is back up` : ''}.`
       + `${t.back ? ' Another is sent when it is back up.' : ''}`;
   };
-  const alRow = (name, about, right) => `<div class="ds-row"><div class="ds-l"><b>${name}</b><span>${about}</span></div><div class="ds-r">${right}</div></div>`;
   const NEW_TYPE = ' new';
   // Alert type: the types by name, Don't alert, and New alert type… for people who may set alerts up.
-  const typeRow = (id) => alRow('Alert type', esc(typeWords(id)), `<select data-al="type" aria-label="Alert type">`
+  const typeRow = (id) => settingRow('Alert type', esc(typeWords(id)), `<select data-al="type" aria-label="Alert type">`
     + types.map((t) => `<option value="${esc(t.id)}"${t.id === id ? ' selected' : ''}>${esc(t.name)}</option>`).join('')
     + `<option value="none"${id === 'none' ? ' selected' : ''}>No alert</option>${can('sensors.alerts') ? `<option value="${NEW_TYPE}">New alert type…</option>` : ''}</select>`);
   // New alert type… opens its dialog; once it's added it's the one picked, and until then the old pick stays.
@@ -1096,7 +1094,7 @@
     const mine = new Set(editing ? [editing.id, ...behindOf(editing.id).map((x) => x.id)] : []);
     const above = sensors.filter((x) => !mine.has(x.id));
     if (vals.dependsOn && !above.some((x) => x.id === vals.dependsOn)) vals.dependsOn = '';
-    $('sd-alerts').innerHTML = typeRow(vals.rule) + alRow('Depends on', 'While the selected sensor is down, this sensor does not alert.',
+    $('sd-alerts').innerHTML = typeRow(vals.rule) + settingRow('Depends on', 'While the selected sensor is down, this sensor does not alert.',
       `<select data-al="dep" aria-label="Depends on"><option value="">None</option>${above.map((x) => `<option value="${esc(x.id)}"${x.id === vals.dependsOn ? ' selected' : ''}>${esc(x.name)} · ${esc(where(x))}</option>`).join('')}</select>`);
     drawSum();
   };
@@ -1153,7 +1151,7 @@
     const w = watching;
     const web = webAddress();
     if (!web) w.on = false;
-    $('ln-watch').innerHTML = alRow('Alert when down', web ? 'Checked every minute from this server. Also listed under Sensors.' : 'Only web addresses (http:// or https://) can be checked.',
+    $('ln-watch').innerHTML = settingRow('Alert when down', web ? 'Checked every minute from this server. Also listed under Sensors.' : 'Only web addresses (http:// or https://) can be checked.',
       `<input type="checkbox" class="switch" data-al="on" role="switch" aria-label="Alert when down"${w.on ? ' checked' : ''}${web ? '' : ' disabled'}>`) + (w.on ? typeRow(w.type) : '');
   };
   $('ln-watch').addEventListener('change', (e) => {

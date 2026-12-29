@@ -67,8 +67,7 @@ public sealed class Recovery(DataFolder folder, ServerIdentity identity, Clients
 {
     public const int MinPassphrase = 12;
     public const int Iterations = 600_000;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<RecoveryMade> made = folder.Json<RecoveryMade>("recovery-made.json", Json);
+    private readonly JsonFile<RecoveryMade> made = folder.Json<RecoveryMade>("recovery-made.json", JsonStyle.Indented);
 
     /// <summary>When one was last made, by whom and with how many computers; for the page.</summary>
     public RecoveryMade Last()
@@ -89,7 +88,7 @@ public sealed class Recovery(DataFolder folder, ServerIdentity identity, Clients
     public string Make(string passphrase, string by)
     {
         var contents = new RecoveryContents { Identity = Convert.ToBase64String(identity.Export()), Computers = clients.ForRecovery() };
-        var plain = JsonSerializer.SerializeToUtf8Bytes(contents, Json);
+        var plain = JsonSerializer.SerializeToUtf8Bytes(contents, JsonStyle.Indented);
         var (salt, nonce, tag, sealedData) = (RandomNumberGenerator.GetBytes(16), RandomNumberGenerator.GetBytes(12), new byte[16], new byte[plain.Length]);
         var key = KeyFrom(passphrase, salt, Iterations);
         try
@@ -111,7 +110,7 @@ public sealed class Recovery(DataFolder folder, ServerIdentity identity, Clients
         {
             Made = now, Server = Environment.MachineName, Version = Product.Version, Computers = contents.Computers.Count, Iterations = Iterations,
             Salt = Convert.ToBase64String(salt), Nonce = Convert.ToBase64String(nonce), Tag = Convert.ToBase64String(tag), Data = Convert.ToBase64String(sealedData),
-        }, Json);
+        }, JsonStyle.Indented);
     }
 
     /// <summary>Opens a file with its passphrase; the contents, or why not.</summary>
@@ -120,7 +119,7 @@ public sealed class Recovery(DataFolder folder, ServerIdentity identity, Clients
         RecoveryFile? file;
         try
         {
-            file = string.IsNullOrWhiteSpace(text) ? null : JsonSerializer.Deserialize<RecoveryFile>(text, Json);
+            file = string.IsNullOrWhiteSpace(text) ? null : JsonSerializer.Deserialize<RecoveryFile>(text, JsonStyle.Indented);
         }
         catch (JsonException)
         {
@@ -142,7 +141,7 @@ public sealed class Recovery(DataFolder folder, ServerIdentity identity, Clients
             var plain = new byte[data.Length];
             using var aes = new AesGcm(key, 16);
             aes.Decrypt(nonce, data, tag, plain);
-            var contents = JsonSerializer.Deserialize<RecoveryContents>(plain, Json);
+            var contents = JsonSerializer.Deserialize<RecoveryContents>(plain, JsonStyle.Indented);
             CryptographicOperations.ZeroMemory(plain);
             return contents is { Identity.Length: > 0 } ? (contents, file, null) : (null, file, "The recovery file holds no identity.");
         }

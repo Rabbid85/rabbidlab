@@ -93,8 +93,7 @@ public sealed partial class Installs(DataFolder folder, TimeProvider clock)
 
     public const int MaxName = 15;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<InstallsFile> file = folder.Json<InstallsFile>("installs.json", Json);
+    private readonly JsonFile<InstallsFile> file = folder.Json<InstallsFile>("installs.json", JsonStyle.Indented);
 
     private DateTime Utc => clock.GetUtcNow().UtcDateTime;
 

@@ -124,8 +124,7 @@ public sealed partial class NetworkScan(DataFolder folder, INetProbe probe, Clie
     private const int AtOnce = 96, Identify = 24, WatchAtOnce = 32;
     // The longest one device's questions may take, and with its web page, certificate and SSH banner too.
     private static readonly TimeSpan IdentifyFor = TimeSpan.FromSeconds(6), IdentifyDeepFor = TimeSpan.FromSeconds(10);
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<NetworkFile> file = folder.Json<NetworkFile>("network.json", Json);
+    private readonly JsonFile<NetworkFile> file = folder.Json<NetworkFile>("network.json", JsonStyle.Indented);
     private readonly object gate = new();
     private Running? now;
 
@@ -228,7 +227,7 @@ public sealed partial class NetworkScan(DataFolder folder, INetProbe probe, Clie
         }
     }
 
-    private static NetworkFile Copy(NetworkFile f) => JsonSerializer.Deserialize<NetworkFile>(JsonSerializer.Serialize(f, Json), Json)!;
+    private static NetworkFile Copy(NetworkFile f) => JsonSerializer.Deserialize<NetworkFile>(JsonSerializer.Serialize(f, JsonStyle.Indented), JsonStyle.Indented)!;
 
     // --- Scanning ---
 

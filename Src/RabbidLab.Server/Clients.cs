@@ -135,8 +135,7 @@ public sealed class Clients(DataFolder folder, TimeProvider clock, IDataProtecti
 
     // A check-in that changes nothing but its time is written this often at most.
     private static readonly TimeSpan SaveEvery = TimeSpan.FromMinutes(2);
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<ClientsFile> file = folder.Json<ClientsFile>("clients.json", Json);
+    private readonly JsonFile<ClientsFile> file = folder.Json<ClientsFile>("clients.json", JsonStyle.Indented);
     private DateTimeOffset written;
     private bool changed;
 

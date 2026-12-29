@@ -25,8 +25,7 @@ public sealed partial class Pictures(DataFolder folder, MicrosoftCloud cloud, Ti
 {
     public const int Bytes = 96 * 1024;
     private static readonly string[] Kinds = ["data:image/png;base64,", "data:image/jpeg;base64,"];
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<PicturesFile> file = folder.Json<PicturesFile>("pictures.json", Json);
+    private readonly JsonFile<PicturesFile> file = folder.Json<PicturesFile>("pictures.json", JsonStyle.Indented);
     private readonly Dictionary<string, (string? Picture, DateTime Until)> fromCloud = [];
 
     [GeneratedRegex("^[A-Za-z0-9._-]{1,64}$")]

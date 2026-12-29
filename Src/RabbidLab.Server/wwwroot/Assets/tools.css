@@ -111,7 +111,6 @@
 .tools-prog em { flex: none; color: var(--muted); font-size: 12px; font-style: normal; font-variant-numeric: tabular-nums; }
 .tools-foot { margin: 10px 0 0; color: var(--muted); font-size: 12.5px; }
 .tools-named { width: min(460px, calc(100vw - 32px)); }
-[data-dim] .tools-dim, .tools-dim { opacity: .5; }
 /* A line's own menu in the tree (Registry): shown on the open line and the one pointed at. */
 .tools-km { display: grid; flex: none; place-items: center; width: 26px; height: 26px; margin-right: 2px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); opacity: 0; }
 .tools-node:hover .tools-km, .tools-node.on .tools-km, .tools-km:focus-visible { opacity: 1; }

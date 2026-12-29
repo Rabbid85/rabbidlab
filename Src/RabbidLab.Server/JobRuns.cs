@@ -74,7 +74,6 @@ public sealed class JobHistory(DataFolder folder, TimeProvider clock)
     public const int Keep = 100;
     public static readonly TimeSpan KeepFor = TimeSpan.FromDays(90);
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly string dir = Path.Combine(folder.Path, "JobRuns");
     private readonly Lock gate = new();
     private Dictionary<string, List<JobRun>>? byJob;
@@ -175,7 +174,7 @@ public sealed class JobHistory(DataFolder folder, TimeProvider clock)
         {
             try
             {
-                if (JsonSerializer.Deserialize<List<JobRun>>(File.ReadAllBytes(path), Json) is { } runs)
+                if (JsonSerializer.Deserialize<List<JobRun>>(File.ReadAllBytes(path), JsonStyle.Compact) is { } runs)
                 {
                     // A deleted job gets no new runs to push its old ones out, so its file goes once they are all too old.
                     if (runs.All(r => r.Started < tooOld))
@@ -198,7 +197,7 @@ public sealed class JobHistory(DataFolder folder, TimeProvider clock)
     {
         Directory.CreateDirectory(dir);
         var path = FileOf(job);
-        File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(runs, Json));
+        File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(runs, JsonStyle.Compact));
         File.Move(path + ".tmp", path, overwrite: true);
     }
 

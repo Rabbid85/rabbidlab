@@ -15,8 +15,7 @@ public sealed record KeysForm(Dictionary<string, string>? Keys);
 public sealed partial class UserKeys(DataFolder folder)
 {
     public const int Most = 40;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<KeysFile> file = folder.Json<KeysFile>("keys.json", Json);
+    private readonly JsonFile<KeysFile> file = folder.Json<KeysFile>("keys.json", JsonStyle.Indented);
 
     [GeneratedRegex("^[a-z][a-z0-9-]{0,31}$")]
     private static partial Regex PageKey();

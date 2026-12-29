@@ -72,8 +72,7 @@ public sealed partial class Images(DataFolder folder, TimeProvider clock)
     /// <summary>How long a capture may take, from Capture to the image's last piece.</summary>
     public static readonly TimeSpan Life = TimeSpan.FromHours(24);
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<ImagesFile> file = folder.Json<ImagesFile>("images.json", Json);
+    private readonly JsonFile<ImagesFile> file = folder.Json<ImagesFile>("images.json", JsonStyle.Indented);
     private readonly ConcurrentDictionary<string, bool> writing = [];
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;

@@ -116,7 +116,6 @@ public sealed class ChangeJournal(DataFolder folder, TimeProvider clock, ILogger
     /// <summary>How long a change is kept and can be undone.</summary>
     public static readonly TimeSpan Life = TimeSpan.FromDays(30);
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly string file = Path.Combine(folder.Path, "changes.jsonl");
     private readonly Lock gate = new();
     private readonly HashSet<string> undoing = [];
@@ -282,7 +281,7 @@ public sealed class ChangeJournal(DataFolder folder, TimeProvider clock, ILogger
                     lines++;
                     try
                     {
-                        if (line.Length > 0 && JsonSerializer.Deserialize<Change>(line, Json) is { Id.Length: > 0 } c)
+                        if (line.Length > 0 && JsonSerializer.Deserialize<Change>(line, JsonStyle.Compact) is { Id.Length: > 0 } c)
                         {
                             all[c.Id] = c;
                             newest = c.At > newest ? c.At : newest;
@@ -320,7 +319,7 @@ public sealed class ChangeJournal(DataFolder folder, TimeProvider clock, ILogger
         try
         {
             var temp = file + ".tmp";
-            File.WriteAllLines(temp, known.Values.OrderBy(c => c.At).Select(c => JsonSerializer.Serialize(c, Json)));
+            File.WriteAllLines(temp, known.Values.OrderBy(c => c.At).Select(c => JsonSerializer.Serialize(c, JsonStyle.Compact)));
             File.Move(temp, file, overwrite: true);
             lines = known.Count;
         }
@@ -335,7 +334,7 @@ public sealed class ChangeJournal(DataFolder folder, TimeProvider clock, ILogger
     {
         try
         {
-            File.AppendAllText(file, JsonSerializer.Serialize(c, Json) + "\n");
+            File.AppendAllText(file, JsonSerializer.Serialize(c, JsonStyle.Compact) + "\n");
             lines++;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -469,7 +468,7 @@ public static class ChangesApi
         {
             return answer;
         }
-        var options = context.RequestServices.GetService<IOptions<JsonOptions>>()?.Value.SerializerOptions ?? new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var options = context.RequestServices.GetService<IOptions<JsonOptions>>()?.Value.SerializerOptions ?? JsonStyle.Compact;
         var node = answer switch
         {
             IValueHttpResult { Value: { } v } => JsonSerializer.SerializeToNode(v, v.GetType(), options),

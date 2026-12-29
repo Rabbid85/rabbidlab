@@ -4,7 +4,7 @@
 // Scripts' Run scripts is it at #scripts/run, with Scripts in the place of Steps, and Imaging's Reimage computers is it at #imaging/reimage, with a setup.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge, listed, BRAKE } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge, listed, BRAKE, formPart, options, software } = R;
 
   // --- Words ---
 
@@ -492,7 +492,6 @@
     : job.steps.map((s, i) => (i ? pickName(s).charAt(0).toLowerCase() + pickName(s).slice(1) : pickName(s))).join(', then '));
 
   // --- Software, on Software's install page: a line per package or software group, and Add software ---
-  const TYPE_SHORT = { winget: 'winget', msi: 'MSI', exe: 'EXE', script: 'Script' };
   const SHOW = 8; // packages Add software lists before "more"
   const appOf = (id) => catalog.apps.find((a) => a.id === id);
   const groupOf = (id) => catalog.swgroups.find((g) => g.id === id);
@@ -533,7 +532,7 @@
     }
     const a = appOf(s.pick);
     const also = inGroupOnPage(editing.job, s.pick);
-    return { icon: appIcon(a), name: a?.name || '(deleted app)', what: also ? `Also in ${also.name}` : [TYPE_SHORT[a?.type], a?.version || (a?.type === 'winget' ? 'Latest' : '')].filter(Boolean).join(' · ') };
+    return { icon: appIcon(a), name: a?.name || '(deleted app)', what: also ? `Also in ${also.name}` : [software.shortTypes[a?.type], a?.version || (a?.type === 'winget' ? 'Latest' : '')].filter(Boolean).join(' · ') };
   };
   // Add software: every software group, and the packages that match what is typed, by name first, then publisher. The whole library is never listed.
   const { rank } = R.places;
@@ -557,7 +556,7 @@
       + `<p class="jb-cg">Packages<small>${q ? apps.length : catalog.apps.length}</small></p>`
       + (!q ? '<p class="jb-cnone">Type a name or publisher to find a package.</p>'
         : !apps.length ? `<p class="jb-cnone">No packages match “${esc(text.trim())}”.</p>`
-          : apps.slice(0, SHOW).map((a) => swOffer('install', a.id, appIcon(a), a.name, [a.publisher, TYPE_SHORT[a.type], a.version].filter(Boolean).join(' · '))).join('')
+          : apps.slice(0, SHOW).map((a) => swOffer('install', a.id, appIcon(a), a.name, [a.publisher, software.shortTypes[a.type], a.version].filter(Boolean).join(' · '))).join('')
             + (apps.length > SHOW ? `<p class="jb-cnone">${apps.length - SHOW} more. Keep typing to narrow the list.</p>` : ''));
   };
   // Adds a package or group at the end, or takes it out when it is already on the page.
@@ -618,7 +617,6 @@
     return html || `<p class="jb-cnone">${esc(offers().length ? 'Nothing matches. Try a script’s name, “restart” or “scan”.' : 'Your roles do not allow any step a job can do.')}</p>`;
   };
 
-  const options = (list, now) => list.map(([k, label]) => `<option value="${esc(k)}"${String(k) === String(now) ? ' selected' : ''}>${esc(label)}</option>`).join('');
   // The setups a Reimage step can use: one with no image has no Windows to install.
   const setupPick = (field, now) => `<select data-jb-f="${field}" aria-label="Setup">${catalog.setups.map((s) => `<option value="${esc(s.id)}"${s.id === now ? ' selected' : ''}${s.image ? '' : ' disabled'}>${esc(`${s.name}${s.image ? '' : ' (no image)'}`)}</option>`).join('')}</select>`;
   const choice = (field, list, now, label) => `<select data-jb-f="${field}" aria-label="${esc(label)}">${options(list, now)}</select>`;
@@ -793,7 +791,6 @@
       + `<li class="end"><span class="jb-tt"></span><b>${esc(end)}</b></li></ol>`;
   };
 
-  const part = (n, title, body, about = '', right = '') => `<section class="jb-part"><div class="jb-ph"><h3><i>${n}</i>${title}</h3>${right}</div>${about ? `<p class="jb-about">${about}</p>` : ''}${body}</section>`;
   const drawEditor = () => {
     const job = editing.job;
     const sw = editing.install;
@@ -813,17 +810,17 @@
         + `<button type="button" data-jb-leave>Cancel</button>${flow ? '<button type="button" class="primary" data-jb-save>Save job</button>' : '<button type="button" data-jb-save>Save</button><button type="button" class="primary" data-jb-save="run">Save and run</button>'}</div></header>`;
     host().innerHTML = head
       + '<div class="jb-epage"><div class="jb-emain">'
-      + part(1, 'General', `<div class="jb-name"><input data-jb-f="name" value="${esc(job.name)}" maxlength="80" placeholder="${reimage ? 'Name (the computers if left empty)' : sw ? 'Name (the software names if left empty)' : run ? 'Name (the script names if left empty)' : 'Name (the step names if left empty)'}" autocomplete="off" spellcheck="false" aria-label="Name">`
+      + formPart(1, 'General', `<div class="jb-name"><input data-jb-f="name" value="${esc(job.name)}" maxlength="80" placeholder="${reimage ? 'Name (the computers if left empty)' : sw ? 'Name (the software names if left empty)' : run ? 'Name (the script names if left empty)' : 'Name (the step names if left empty)'}" autocomplete="off" spellcheck="false" aria-label="Name">`
         + `<textarea data-jb-f="about" rows="2" maxlength="200" placeholder="Description (optional)" aria-label="Description">${esc(job.about || '')}</textarea></div>`)
-      + (reimage ? part(2, 'Computers', '<div data-jb-slot="where"></div>', 'Each keeps its name and its group in Devices. Servers are not offered.', '<div class="jb-addw" data-jb-slot="addpc"></div>')
-          + part(3, 'Setup', '<div data-jb-slot="setup"></div>', 'Windows goes on first, then the setup runs its steps.')
-        : sw ? part(2, 'Software', '<ol class="jb-steps" data-jb-slot="steps"></ol>', 'Packages install in this order, one at a time. If one fails, the packages after it do not install.', '<div class="jb-addw" data-jb-slot="add"></div>')
-        : run ? part(2, 'Scripts', '<ol class="jb-steps" data-jb-slot="steps"></ol>', 'Scripts run in this order as Local System.', '<div class="jb-addw" data-jb-slot="add"></div>')
-        : part(2, 'Steps', '<ol class="jb-steps" data-jb-slot="steps"></ol>', 'Steps run in order. What happens when one fails is under Settings.', '<div class="jb-addw" data-jb-slot="add"></div>'))
-      + (reimage ? '' : part(3, 'Computers', '<div data-jb-slot="where"></div>', sw ? 'Packages install as Local System on each computer. Computers added to a group later are included.'
+      + (reimage ? formPart(2, 'Computers', '<div data-jb-slot="where"></div>', 'Each keeps its name and its group in Devices. Servers are not offered.', '<div class="jb-addw" data-jb-slot="addpc"></div>')
+          + formPart(3, 'Setup', '<div data-jb-slot="setup"></div>', 'Windows goes on first, then the setup runs its steps.')
+        : sw ? formPart(2, 'Software', '<ol class="jb-steps" data-jb-slot="steps"></ol>', 'Packages install in this order, one at a time. If one fails, the packages after it do not install.', '<div class="jb-addw" data-jb-slot="add"></div>')
+        : run ? formPart(2, 'Scripts', '<ol class="jb-steps" data-jb-slot="steps"></ol>', 'Scripts run in this order as Local System.', '<div class="jb-addw" data-jb-slot="add"></div>')
+        : formPart(2, 'Steps', '<ol class="jb-steps" data-jb-slot="steps"></ol>', 'Steps run in order. What happens when one fails is under Settings.', '<div class="jb-addw" data-jb-slot="add"></div>'))
+      + (reimage ? '' : formPart(3, 'Computers', '<div data-jb-slot="where"></div>', sw ? 'Packages install as Local System on each computer. Computers added to a group later are included.'
         : run ? 'Computers added to a group later are included.' : 'Steps that run on computers run as Local System. Computers added to a group later are included.', '<div class="jb-addw" data-jb-slot="addpc"></div>'))
-      + part(4, 'Schedule', '<div data-jb-slot="when"></div>', 'Times use the server’s clock.')
-      + part(5, 'Settings', '<div class="jb-wrongs" data-jb-slot="wrong"></div>')
+      + formPart(4, 'Schedule', '<div data-jb-slot="when"></div>', 'Times use the server’s clock.')
+      + formPart(5, 'Settings', '<div class="jb-wrongs" data-jb-slot="wrong"></div>')
       + '</div><aside class="jb-eside"><div class="jb-card"><p class="jb-ch">Runs on</p><div data-jb-slot="who"></div></div>'
       + '<div class="jb-card"><p class="jb-ch">Timeline</p><div data-jb-slot="timeline"></div></div></aside></div>';
     fill();
@@ -1135,9 +1132,7 @@
   };
   const closeInstall = () => {
     if (editing?.install) editing = null;
-    $('si-edit').hidden = true;
-    $('si-edit').innerHTML = '';
-    if (!$('page-seats').querySelector('.pk-edit:not([hidden])')) $('page-seats').classList.remove('pk-open');
+    R.devices.closePage($('si-edit'));
   };
   document.addEventListener('rabbidlab:show', (e) => {
     const [page, , rest] = e.detail;

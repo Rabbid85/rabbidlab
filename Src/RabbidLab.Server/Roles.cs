@@ -119,9 +119,8 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     // 10: device policies, with a level for each policy in a role. 11: nothing to do. 1.1.541 wrote files with this number. 12: Jobs. 13: panic mode removed.
     // 14: script categories, with a level for each category in a role; Run scripts comes from those levels.
     private const int Current = 14;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     // Watched: --add-admin writes it while the service runs.
-    private readonly JsonFile<RolesFile> file = folder.Json<RolesFile>("roles.json", Json, watch: true);
+    private readonly JsonFile<RolesFile> file = folder.Json<RolesFile>("roles.json", JsonStyle.Indented, watch: true);
     private RolesFile? seen; // the file as last read, already put in order
 
     private Lock gate => file.Gate;
@@ -134,7 +133,7 @@ public sealed partial class Roles(DataFolder folder, Accounts accounts, TimeProv
     {
         lock (gate)
         {
-            return JsonSerializer.Deserialize<RolesFile>(JsonSerializer.Serialize(Fresh(), Json), Json)!;
+            return JsonSerializer.Deserialize<RolesFile>(JsonSerializer.Serialize(Fresh(), JsonStyle.Indented), JsonStyle.Indented)!;
         }
     }
 

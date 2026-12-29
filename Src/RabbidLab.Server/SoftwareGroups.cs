@@ -34,8 +34,7 @@ public sealed class SoftwareGroups(DataFolder folder, DeviceApps apps, TimeProvi
     /// <summary>A group installs as one job, so it holds no more packages than a job installs at once.</summary>
     public const int MaxApps = DeviceApps.MostAtOnce;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<SoftwareGroupsFile> file = folder.Json<SoftwareGroupsFile>("software-groups.json", Json);
+    private readonly JsonFile<SoftwareGroupsFile> file = folder.Json<SoftwareGroupsFile>("software-groups.json", JsonStyle.Indented);
 
     public IReadOnlyList<SoftwareGroup> All()
     {

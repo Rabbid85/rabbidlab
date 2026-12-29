@@ -116,8 +116,7 @@ public sealed partial class DeviceApps(DataFolder folder, TimeProvider clock)
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9+_-]{0,31}(\.[A-Za-z0-9+_-]{1,32}){1,7}$")]
     private static partial Regex IdShape();
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<DeviceAppsFile> file = folder.Json<DeviceAppsFile>("apps.json", Json);
+    private readonly JsonFile<DeviceAppsFile> file = folder.Json<DeviceAppsFile>("apps.json", JsonStyle.Indented);
     private readonly ConditionalWeakTable<DeviceInventory, Found> found = new();
     private int stamp; // goes up when the apps change, so what was found on each computer is looked for again
 

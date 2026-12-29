@@ -85,10 +85,9 @@ public sealed class PrintQueues(IPrintQueueProbe probe, IPrintLog printLog, Prin
     private const int AtOnce = 6;
     private const int MostRead = 2000;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly Dictionary<string, QueueRead> kept = new(StringComparer.OrdinalIgnoreCase);
     private readonly Lock gate = new();
-    private readonly JsonFile<PrintHistoryFile> state = folder.Json<PrintHistoryFile>("print-history.json", new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true });
+    private readonly JsonFile<PrintHistoryFile> state = folder.Json<PrintHistoryFile>("print-history.json", JsonStyle.Indented);
     private readonly string rows = Path.Combine(folder.Path, "print-history.jsonl");
     private readonly Lock rowsGate = new();
 
@@ -214,7 +213,7 @@ public sealed class PrintQueues(IPrintQueueProbe probe, IPrintLog printLog, Prin
     {
         try
         {
-            return JsonSerializer.Deserialize<PrintedJob>(line, Json);
+            return JsonSerializer.Deserialize<PrintedJob>(line, JsonStyle.Compact);
         }
         catch (JsonException)
         {
@@ -226,7 +225,7 @@ public sealed class PrintQueues(IPrintQueueProbe probe, IPrintLog printLog, Prin
     {
         lock (rowsGate)
         {
-            File.AppendAllLines(rows, list.Select(r => JsonSerializer.Serialize(r, Json)));
+            File.AppendAllLines(rows, list.Select(r => JsonSerializer.Serialize(r, JsonStyle.Compact)));
         }
     }
 

@@ -2,6 +2,15 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.618 (2026-12-29)
+
+- New software and Edit software: the page no longer jumps out from under you while it reads the installer.
+- Switches and command lines stay with the installer type they were typed for, so an MSI no longer gets the switches of an EXE.
+- A newer installer fills in its new version number, and an emptied path clears what was read from the old file.
+- Save no longer gets stuck when the package saved but the list could not be read again.
+- The server keeps one set of file settings in memory instead of 59.
+- There is no new client in this version.
+
 ## 1.1.617 (2026-12-29)
 
 - A bot can post what it does in a channel, such as #bot-logs: honeypot catches, kicks and bans, deleted posts, members who agree to the rules, changes to the bot, and problems.

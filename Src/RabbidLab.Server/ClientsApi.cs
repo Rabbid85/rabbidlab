@@ -807,7 +807,7 @@ public static class ClientsApi
     /// <summary>The few facts about a computer the list shows; the rest is asked for when the computer is opened.</summary>
     private static System.Text.Json.Nodes.JsonNode? WithoutAccounts(DeviceInventory? i)
     {
-        if (System.Text.Json.JsonSerializer.SerializeToNode(i, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)) is not System.Text.Json.Nodes.JsonObject o)
+        if (System.Text.Json.JsonSerializer.SerializeToNode(i, JsonStyle.Compact) is not System.Text.Json.Nodes.JsonObject o)
         {
             return null;
         }

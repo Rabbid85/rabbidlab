@@ -2,7 +2,7 @@
 // and Boot media, which makes the USB drive, the ISO and the boot image (BootApi.cs). Setups is imaging.js, Images is images.js.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, say } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, oops, head, section, strip, qa, say } = R;
   const LISTS = ['setups', 'computers', 'images', 'boot'];
   const VIA = { usb: 'USB drive', iso: 'ISO file', network: 'Network boot' };
   const may = () => has('jobs.manage');

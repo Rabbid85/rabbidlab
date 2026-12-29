@@ -606,10 +606,8 @@ public sealed partial class Sensors(DataFolder folder, TimeProvider clock, ISens
 
     // Credential kinds a sensor accepts: API key for TrueNAS, community or v3 user for SNMP, else username and password.
     private static string[] LoginKinds(Sensor s) => s.Kind switch { "snmp" => ["community", "snmpv3"], "nas" when s.Product != "synology" => ["key"], _ => ["user"] };
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private static readonly JsonSerializerOptions Compact = new(JsonSerializerDefaults.Web);
-    private readonly JsonFile<SensorsFile> file = folder.Json<SensorsFile>("sensors.json", Json);
-    private readonly JsonFile<SensorStatesFile> states = folder.Json<SensorStatesFile>("sensor-state.json", Compact);
+    private readonly JsonFile<SensorsFile> file = folder.Json<SensorsFile>("sensors.json", JsonStyle.Indented);
+    private readonly JsonFile<SensorStatesFile> states = folder.Json<SensorStatesFile>("sensor-state.json", JsonStyle.Compact);
     private readonly HashSet<string> busy = []; // being checked right now
     private readonly HashSet<string> soon = []; // checked on the next round, whenever they were last checked
     private readonly Dictionary<string, DateTime> held = []; // down alerts waiting for others to join them (Gather), from when

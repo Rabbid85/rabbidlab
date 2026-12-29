@@ -35,7 +35,6 @@ public sealed class Session
 /// <summary>Server-side sessions; the cookie holds only the session id, so admins can see who is signed in and sign them out. Saved to sessions.json with the tickets encrypted, so an update or restart signs nobody out.</summary>
 public sealed class Sessions : ITicketStore, IDisposable
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan SaveEvery = TimeSpan.FromSeconds(30); // last seen changes on every request
     private const string Asking = "rabbidlab.session";
     private readonly JsonFile<List<Session>> file;
@@ -104,7 +103,7 @@ public sealed class Sessions : ITicketStore, IDisposable
 
     public Sessions(DataFolder folder, IDataProtectionProvider protection, TimeProvider clock)
     {
-        file = folder.Json<List<Session>>("sessions.json", Json);
+        file = folder.Json<List<Session>>("sessions.json", JsonStyle.Compact);
         protector = protection.CreateProtector("RabbidLab.Sessions");
         this.clock = clock;
         log = folder.Log;

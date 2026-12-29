@@ -2,7 +2,7 @@
 // Workflows (automation.js) with the ones for computers. Running one, and what it does to someone, is person-run.js. A workflow's own page is workflows.js, for both kinds.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge, listed, when } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge, listed, when, formPart, options } = R;
   const may = () => has('ad.workflows');
 
   // --- Words ---
@@ -236,7 +236,6 @@
   const page = $('jb-edit');
   const groupName = (dn) => groups.find((g) => g.dn.toLowerCase() === dn.toLowerCase())?.name || cn(dn);
   const userName = (v) => { const u = users.find((x) => [x.username, x.dn].some((y) => (y || '').toLowerCase() === v.toLowerCase())); return u ? u.name || u.username : shown(v); };
-  const options = (list, now) => list.map(([k, label]) => `<option value="${esc(k)}"${k === now ? ' selected' : ''}>${esc(label)}</option>`).join('');
   const select = (attr, list, now, label) => `<select ${attr} aria-label="${esc(label)}">${options(list, now)}</select>`;
   // A list of OUs, with the window that shows them as a tree.
   const ouSelect = (i, list, now, lead) => `<span class="ou-row">${select(`id="pj-ou-${i}" data-ou-lead="${esc(lead)}" data-pj-v="${i}.ou"`, list, now, 'OU')}<button type="button" data-browse-ou="pj-ou-${i}">${svg('folder')}Browse…</button></span>`;
@@ -347,16 +346,15 @@
     return lost ? `{${lost}} is not a field of this job.` : '';
   };
 
-  const part = (n, title, body, about = '', right = '') => `<section class="jb-part"><div class="jb-ph"><h3><i>${n}</i>${title}</h3>${right}</div>${about ? `<p class="jb-about">${about}</p>` : ''}${body}</section>`;
   const drawPage = () => {
     const { job, flow } = ed;
     page.innerHTML = `<header class="jb-ehead"><div class="jb-etitle">${R.backLink(flow ? flow.name : 'Jobs', 'data-pj-leave')}<h1>${esc(job.id ? `Edit ${ed.was}` : 'New job for a person')}</h1></div>`
       + `<div class="jb-ebtns"><span class="so-need" data-pj-slot="need"></span><button type="button" data-pj-leave>Cancel</button>${flow ? '<button type="button" class="primary" data-pj-save>Save job</button>' : '<button type="button" data-pj-save>Save</button><button type="button" class="primary" data-pj-save="run">Save and run…</button>'}</div></header>`
       + '<div class="jb-epage"><div class="jb-emain">'
-      + part(1, 'General', `<div class="jb-name"><input data-pj-name value="${esc(job.name)}" maxlength="80" placeholder="Name (the step names if left empty)" autocomplete="off" spellcheck="false" aria-label="Name"><textarea data-pj-about rows="2" maxlength="200" placeholder="Description (optional)" aria-label="Description">${esc(job.about)}</textarea></div>`)
-      + part(2, 'Asks for', '<ol class="pj-asks" data-pj-slot="asks"></ol>', 'Filled in each time the job runs. A step uses a field by its name in braces, such as {Department}.', `<button type="button" class="jb-add" data-pj-ask>${svg('plus')}Add a field</button>`)
-      + part(3, 'Steps', '<ol class="jb-steps" data-pj-slot="steps"></ol>', 'Steps run in order.', '<div class="jb-addw" data-pj-slot="add"></div>')
-      + part(4, 'Settings', `<div class="jb-wrongs"><div class="jb-wr"><span>If a step fails</span>${select('data-pj-goon', [['stop', 'Stop there'], ['goon', 'Run the rest']], job.goon ? 'goon' : 'stop', 'A step fails')}</div></div>`)
+      + formPart(1, 'General', `<div class="jb-name"><input data-pj-name value="${esc(job.name)}" maxlength="80" placeholder="Name (the step names if left empty)" autocomplete="off" spellcheck="false" aria-label="Name"><textarea data-pj-about rows="2" maxlength="200" placeholder="Description (optional)" aria-label="Description">${esc(job.about)}</textarea></div>`)
+      + formPart(2, 'Asks for', '<ol class="pj-asks" data-pj-slot="asks"></ol>', 'Filled in each time the job runs. A step uses a field by its name in braces, such as {Department}.', `<button type="button" class="jb-add" data-pj-ask>${svg('plus')}Add a field</button>`)
+      + formPart(3, 'Steps', '<ol class="jb-steps" data-pj-slot="steps"></ol>', 'Steps run in order.', '<div class="jb-addw" data-pj-slot="add"></div>')
+      + formPart(4, 'Settings', `<div class="jb-wrongs"><div class="jb-wr"><span>If a step fails</span>${select('data-pj-goon', [['stop', 'Stop there'], ['goon', 'Run the rest']], job.goon ? 'goon' : 'stop', 'A step fails')}</div></div>`)
       + `</div><aside class="jb-eside"><div class="jb-card"><p class="jb-ch">Runs on</p><p class="jb-more" data-pj-slot="on"></p></div><div class="jb-card"><p class="jb-ch">Runs as</p><p class="jb-more">The service account, within the roles of whoever runs or schedules it.</p></div></aside></div>`;
     draw();
   };

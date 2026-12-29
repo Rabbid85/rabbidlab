@@ -151,8 +151,7 @@ public sealed class ConnectedApps(DataFolder folder, SettingsStore secrets, IEnu
     public const int MostLog = 200;
     public static readonly string[] Matches = ["email", "username", "hand"];
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<ConnectedAppsFile> file = folder.Json<ConnectedAppsFile>("connected-apps.json", Json);
+    private readonly JsonFile<ConnectedAppsFile> file = folder.Json<ConnectedAppsFile>("connected-apps.json", JsonStyle.Indented);
     private readonly Dictionary<string, IAppConnector> kinds = connectors.ToDictionary(c => c.Kind);
     private readonly SemaphoreSlim working = new(1, 1); // one sync or apply at a time: they read and change the same apps
     private (DateTime At, List<AppUser> Users)? people;
@@ -166,7 +165,7 @@ public sealed class ConnectedApps(DataFolder folder, SettingsStore secrets, IEnu
     /// <summary>Something changed: the page reads again.</summary>
     public event Action? Changed;
 
-    private static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.SerializeToUtf8Bytes(value, Json), Json)!;
+    private static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.SerializeToUtf8Bytes(value, JsonStyle.Indented), JsonStyle.Indented)!;
 
     public ConnectedAppsFile Read()
     {

@@ -22,7 +22,6 @@ public sealed partial class DeviceActivity
     /// <summary>The most entries one read gives back, newest first.</summary>
     public const int Most = 2000;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly string dir;
     private readonly TimeProvider clock;
     private readonly ILogger<DeviceActivity> log;
@@ -58,7 +57,7 @@ public sealed partial class DeviceActivity
             lock (gate)
             {
                 Directory.CreateDirectory(dir);
-                File.AppendAllText(file, JsonSerializer.Serialize(entry, Json) + "\n");
+                File.AppendAllText(file, JsonSerializer.Serialize(entry, JsonStyle.Compact) + "\n");
                 Trim(client, file);
             }
         }
@@ -89,7 +88,7 @@ public sealed partial class DeviceActivity
     {
         try
         {
-            return line.Length == 0 ? null : JsonSerializer.Deserialize<DeviceEvent>(line, Json);
+            return line.Length == 0 ? null : JsonSerializer.Deserialize<DeviceEvent>(line, JsonStyle.Compact);
         }
         catch (JsonException)
         {

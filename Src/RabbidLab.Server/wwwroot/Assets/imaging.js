@@ -4,7 +4,7 @@
 // Images is images.js, and Reimage computers (#imaging/reimage) is a job, made in jobs.js.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge, BRAKE } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge, BRAKE, formPart, options } = R;
 
   // What a step does in a setup: its group in Add a step, its picture, its name, and a sentence.
   const KINDS = {
@@ -238,8 +238,6 @@
   });
 
   // --- A setup's own page ---
-  const part = (n, title, body, about = '', right = '') => `<section class="jb-part"><div class="jb-ph"><h3><i>${n}</i>${title}</h3>${right}</div>${about ? `<p class="jb-about">${about}</p>` : ''}${body}</section>`;
-  const options = (list, now) => list.map(([k, label]) => `<option value="${esc(k)}"${String(k) === String(now) ? ' selected' : ''}>${esc(label)}</option>`).join('');
   const scriptOf = (id) => catalog.scripts.find((x) => x.id === id);
   // What a setup's scripts ask for, under each one.
   const setupOpts = R.scriptOpts.on($('im-edit'), {
@@ -315,11 +313,11 @@
       + '<div class="jb-ebtns"><button type="button" data-im-leave>Cancel</button><button type="button" class="primary" data-im-save>Save</button></div></header>'
       + '<p class="hint problem" id="im-edit-problem" role="alert" hidden></p>'
       + '<div class="jb-epage"><div class="jb-emain">'
-      + part(1, 'General', `<div class="jb-name"><input data-im-f="name" value="${esc(ed.setup.name)}" maxlength="80" placeholder="Name" autocomplete="off" spellcheck="false" aria-label="Name">`
+      + formPart(1, 'General', `<div class="jb-name"><input data-im-f="name" value="${esc(ed.setup.name)}" maxlength="80" placeholder="Name" autocomplete="off" spellcheck="false" aria-label="Name">`
         + `<textarea data-im-f="about" rows="2" maxlength="200" placeholder="Description (optional)" aria-label="Description">${esc(ed.setup.about || '')}</textarea></div>`)
-      + part(2, 'Image', `<div class="im-image"><select data-im-image aria-label="Image">${options([['', 'None'], ...data.images.map((i) => [i.id, i.name])], ed.setup.image || '')}</select>${imageWords()}</div>`,
+      + formPart(2, 'Image', `<div class="im-image"><select data-im-image aria-label="Image">${options([['', 'None'], ...data.images.map((i) => [i.id, i.name])], ed.setup.image || '')}</select>${imageWords()}</div>`,
         'The Windows a new or reimaged computer gets before the blocks run. Images are captured under Imaging, Images.')
-      + part(3, 'Blocks', `<div class="im-blocks">${ed.blocks.map(blockCard).join('') || '<p class="jb-none">No blocks yet. Add a block, at the top right.</p>'}</div>`,
+      + formPart(3, 'Blocks', `<div class="im-blocks">${ed.blocks.map(blockCard).join('') || '<p class="jb-none">No blocks yet. Add a block, at the top right.</p>'}</div>`,
         'A block is steps that more than one setup can use. Change a block and every setup with it changes. Blocks run in order, top to bottom, and so do their steps.',
         `<span class="jb-addw"><button type="button" class="jb-add" data-im-adding="block">${svg('plus')}Add a block</button>${ed.adding === 'block' ? blockMenu() : ''}</span>`)
       + '</div><aside class="jb-eside"><div class="jb-card"><p class="jb-ch">Timeline</p><div data-im-slot="tl"></div></div>'

@@ -134,7 +134,7 @@ public sealed class LinkOpens(DataFolder folder, TimeProvider clock)
 {
     private const int MostPerLink = 100; // a week of opens kept, per link and person
     private static readonly TimeSpan Week = TimeSpan.FromDays(7);
-    private readonly JsonFile<LinkOpensFile> file = folder.Json<LinkOpensFile>("link-opens.json", new(JsonSerializerDefaults.Web));
+    private readonly JsonFile<LinkOpensFile> file = folder.Json<LinkOpensFile>("link-opens.json", JsonStyle.Compact);
 
     /// <summary>Notes that this person opened the link now; returns what their card says of it.</summary>
     public object Opened(string person, string id)
@@ -204,7 +204,7 @@ public sealed class LinkLayouts(DataFolder folder)
     public const string Start = "panels";
     public static readonly IReadOnlySet<string> Views = new HashSet<string> { "panels", "plain", "logos", "pictures", "board", "folders", "list" };
     private static readonly IReadOnlySet<string> Sizes = new HashSet<string> { "s", "w", "b" };
-    private readonly JsonFile<LinkLayoutsFile> file = folder.Json<LinkLayoutsFile>("link-layouts.json", new(JsonSerializerDefaults.Web));
+    private readonly JsonFile<LinkLayoutsFile> file = folder.Json<LinkLayoutsFile>("link-layouts.json", JsonStyle.Compact);
 
     /// <summary>This person's view and sizes; the panels and every link small until they change them.</summary>
     public object Of(string person)
@@ -275,14 +275,13 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
     private const int MaxIconFile = 512 * 1024; // read this far, so a big .ico can be cut down to one picture
     private static readonly Regex IconLinkTag = new(@"<link\b[^>]*\brel\s*=\s*[""']?[^""'>]*icon", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250)); // a page's head lists an icon
     private const string NoIcon = "none"; // a link shown with no icon at all; with none saved it shows its first letter
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private const int ChecksAtOnce = 16;
     public const int MostOwn = 100; // links only one person sees, each
     private static readonly TimeSpan LookFor = TimeSpan.FromSeconds(12); // a lookup in all: the page, its icon, every byte
     private static readonly TimeSpan CheckFor = TimeSpan.FromSeconds(10); // one check of one link: an iDRAC can take 4 seconds to answer (set before the clients below)
     private static readonly HttpClient Http = MakeHttp(guarded: false); // whether the links answer
     private static readonly HttpClient Reader = MakeHttp(guarded: true); // reading a site someone typed
-    private readonly JsonFile<LinksFile> file = folder.Json<LinksFile>("links.json", Json);
+    private readonly JsonFile<LinksFile> file = folder.Json<LinksFile>("links.json", JsonStyle.Indented);
     private static readonly int[] EveryChoices = [15, 30, 60, 300];
     private static readonly int[] DownChoices = [0, 15, 30, 60, 300];
     private readonly Dictionary<string, Checked> seen = []; // each link's last check, by id
@@ -693,7 +692,7 @@ public sealed class Links(DataFolder folder, TimeProvider clock)
                 return null;
             }
             // A copy: the ones in the list are being read by other requests.
-            var link = JsonSerializer.Deserialize<Link>(JsonSerializer.Serialize(f.Links[at], Json), Json)!;
+            var link = JsonSerializer.Deserialize<Link>(JsonSerializer.Serialize(f.Links[at], JsonStyle.Indented), JsonStyle.Indented)!;
             link.Sensor = sensor;
             f.Links[at] = link;
             Store(f);
@@ -1630,7 +1629,6 @@ public sealed record LinkRefreshed(Link Link, List<string> Changed, string? Prob
 
 public static class LinksApi
 {
-    private static readonly JsonSerializerOptions FileJson = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     public static void MapLinksApi(this WebApplication app)
     {
@@ -1790,7 +1788,7 @@ public static class LinksApi
                 return Access.NotAllowed();
             }
             log.Record(context, "links", "link.export", "Exported Links to a file");
-            return Results.File(JsonSerializer.SerializeToUtf8Bytes(links.Export(), FileJson), "application/json", $"rabbidlab-links-{clock.GetLocalNow():yyyy-MM-dd}.json");
+            return Results.File(JsonSerializer.SerializeToUtf8Bytes(links.Export(), JsonStyle.Indented), "application/json", $"rabbidlab-links-{clock.GetLocalNow():yyyy-MM-dd}.json");
         });
 
         app.MapPost("/api/links/import", (LinksExport file, HttpContext context, Links links, ActivityLog log) =>

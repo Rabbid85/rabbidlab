@@ -70,8 +70,7 @@ public sealed class CompanyTemplates(DataFolder folder, TimeProvider clock)
     public const int MaxName = 80;
     public const int MaxAbout = 200;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<CompanyTemplatesFile> file = folder.Json<CompanyTemplatesFile>("templates.json", Json);
+    private readonly JsonFile<CompanyTemplatesFile> file = folder.Json<CompanyTemplatesFile>("templates.json", JsonStyle.Indented);
 
     public IReadOnlyList<CompanyTemplate> All()
     {

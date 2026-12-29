@@ -7,6 +7,7 @@
 /* The installer types down the left, a line each with its sentence and the check at the right; the sections at the right, in one column. */
 .pk-page { display: grid; grid-template-columns: 280px minmax(0, 1fr); align-items: start; gap: 24px; }
 .pk-menu { position: sticky; top: 104px; display: grid; gap: 4px; }
+#pk-types { display: grid; gap: 4px; }
 .pk-mh { margin: 0 0 4px 10px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .pk-kind { display: grid; grid-template-columns: 16px minmax(0, 1fr) 14px; align-items: start; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 6px; background: none;
   color: var(--text); text-align: left; cursor: pointer; }

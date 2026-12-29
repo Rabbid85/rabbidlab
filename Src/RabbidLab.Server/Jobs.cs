@@ -128,8 +128,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
     public const int MaxAbout = 200;
     public const int MaxPicked = 500;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<JobsFile> file = folder.Json<JobsFile>("jobs.json", Json);
+    private readonly JsonFile<JobsFile> file = folder.Json<JobsFile>("jobs.json", JsonStyle.Indented);
 
     /// <summary>The file itself, for turning what other versions kept into jobs (WorkflowJobs.cs).</summary>
     internal JsonFile<JobsFile> File => file;
@@ -139,9 +138,6 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
 
     /// <summary>Whether a job works on computers at all. One that only scans the network doesn't.</summary>
     public static bool UsesComputers(Job job) => job.Steps.Any(s => s.Kind != Scan);
-
-    /// <summary>Whether a job does nothing but scan the network: Network's Scan now runs these, and they are changed in their own window.</summary>
-    public static bool OnlyScans(Job job) => job.Steps.Count > 0 && job.Steps.All(s => s.Kind == Scan);
 
     /// <summary>Whether these steps erase the computers they run on.</summary>
     public static bool Reimages(IEnumerable<JobPart> steps) => steps.Any(s => s.Kind == Reimage);

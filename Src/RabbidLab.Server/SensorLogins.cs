@@ -40,9 +40,8 @@ public sealed record Login(string? Username, string Password, string Kind = "use
 /// <summary>Credentials sensors sign in with (sensor-logins.json). One set can serve many sensors. A set no sensor uses is deleted.</summary>
 public sealed class SensorLogins(DataFolder folder, SettingsStore secrets, TimeProvider clock)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private static readonly string[] Kinds = ["user", "key", "community", "snmpv3"];
-    private readonly JsonFile<SavedLoginsFile> file = folder.Json<SavedLoginsFile>("sensor-logins.json", Json);
+    private readonly JsonFile<SavedLoginsFile> file = folder.Json<SavedLoginsFile>("sensor-logins.json", JsonStyle.Indented);
 
     private Lock gate => file.Gate;
 

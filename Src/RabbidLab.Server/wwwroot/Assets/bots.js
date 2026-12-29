@@ -1,7 +1,7 @@
 // Bots (Bots.cs): Discord, Slack and Teams bots that run on this server. #bots is the list, #bots/new asks which bot to add, #bots/new/<platform> sets it up, and #bots/<id>/<section> is a bot's own page with its features down the left.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, head, strip, qa, say, muted } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, head, strip, qa, say, muted, settingRow } = R;
   const PLATFORM = {
     discord: ['Discord', 'Notifications, rules, welcome messages, a honeypot, posts, commands and members.', 'Server', 'The server this bot works in.'],
     slack: ['Slack', 'Notifications and posts.', 'Workspace', 'The workspace this bot works in.'],
@@ -42,7 +42,6 @@
   const linkButton = (href, label, main = false, attr = '') => `<a class="button small${main ? ' primary' : ''}" href="${esc(href)}" target="_blank" rel="noopener" ${attr}>${label}</a>`;
   const lock = () => (may() ? '' : ' disabled');
   const onoff = (attr, on, name) => `<input type="checkbox" class="switch" role="switch" ${attr}${on ? ' checked' : ''}${lock()} aria-label="${esc(name)}">`;
-  const row = (name, about, right) => `<div class="ds-row"><div class="ds-l"><b>${name}</b><span>${about}</span></div><div class="ds-r">${right}</div></div>`;
   const channelName = (id) => bot.channels?.find((c) => c.id === id)?.name;
   const mark = () => ((bot && open() === bot.id ? bot.platform : at()[2][1]) === 'teams' ? '' : '#');
   const channelPick = (attr, value, none, from = bot.channels, extra = '') => `<select ${attr}${lock()}>${none ? `<option value="">${none}</option>` : value ? '' : '<option value="">Select a channel</option>'}${extra}`
@@ -256,9 +255,9 @@
           + turnPart('name', 'Channel name', 'A new name now and then makes the channel harder for spam bots to skip.', 'Chosen by', 'Who chooses the channel name', () => cell('Name', `<label class="bt-hash"><i>#</i><input maxlength="100" data-bt-typed="name" value="${esc(shown('name'))}" autocomplete="off" spellcheck="false" aria-label="Channel name"${lock()}></label>${saveButton('name')}`, 'bt-two')))
         + '</div>';
     },
-    settings: () => `<section class="ds-sec">${bot.platform === 'teams' ? '' : row('Bot token', bot.problem ? esc(bot.problem) : 'Saved encrypted on this server. It is never shown again.', may() ? button('data-bt-token', '', 'Replace…') : '')}${row(bot.platform === 'teams' ? 'Posts in' : 'Connected to', PLATFORM[bot.platform][3], `<b>${esc(bot.serverName)}</b>`)}`
-      + `${row('Added by', esc(R.when(bot.added)), `<b>${esc(bot.by)}</b>`)}`
-      + `${may() ? row('Remove this bot', 'Its posts stay. What signs it in is deleted from this server.', button('data-bt-remove', '', 'Remove…')) : ''}</section>`,
+    settings: () => `<section class="ds-sec">${bot.platform === 'teams' ? '' : settingRow('Bot token', bot.problem ? esc(bot.problem) : 'Saved encrypted on this server. It is never shown again.', may() ? button('data-bt-token', '', 'Replace…') : '')}${settingRow(bot.platform === 'teams' ? 'Posts in' : 'Connected to', PLATFORM[bot.platform][3], `<b>${esc(bot.serverName)}</b>`)}`
+      + `${settingRow('Added by', esc(R.when(bot.added)), `<b>${esc(bot.by)}</b>`)}`
+      + `${may() ? settingRow('Remove this bot', 'Its posts stay. What signs it in is deleted from this server.', button('data-bt-remove', '', 'Remove…')) : ''}</section>`,
   };
   const drawBot = () => {
     if (!onPage() || !bot || open() !== bot.id) return;
@@ -363,8 +362,8 @@
   const hooksIn = () => made.hooks.filter((h) => h.name.trim() && h.url.trim());
   const channelsOf = () => (made.platform === 'teams' ? hooksIn().map((h) => ({ id: h.name.trim(), name: h.name.trim() })) : intoServer()?.channels);
   const CONNECT = {
-    discord: () => `<div>${row('Create the application', 'In the Developer Portal, select New Application. Give it the name the bot should have in Discord.', linkButton('https://discord.com/developers/applications?new_application=true', 'Open Developer Portal'))}`
-      + `${row('Copy its token', 'Open Bot in the menu of the application, then select Reset Token and Copy. Nothing else has to be set there.', '')}</div>`
+    discord: () => `<div>${settingRow('Create the application', 'In the Developer Portal, select New Application. Give it the name the bot should have in Discord.', linkButton('https://discord.com/developers/applications?new_application=true', 'Open Developer Portal'))}`
+      + `${settingRow('Copy its token', 'Open Bot in the menu of the application, then select Reset Token and Copy. Nothing else has to be set there.', '')}</div>`
       + field('Bot token', '<input type="password" id="bt-token" placeholder="Paste it here" autocomplete="off" spellcheck="false">',
         'If you already have a bot, paste its token. A bot can only run in one place, so stop it anywhere else first.'),
     slack: () => field('Bot token', '<input type="password" id="bt-token" placeholder="xoxb-…" autocomplete="off" spellcheck="false">',
@@ -376,7 +375,7 @@
   };
   const connected = (f) => `<div class="bt-found">${pic(made.platform)}<div><b>${esc(f.name)}</b><small>${PLATFORM[made.platform][0]}${f.servers.length === 1 ? ` · ${esc(f.servers[0].name)}` : ''}</small></div>${f.servers.length ? '<span class="ubadge green">Connected</span>' : ''}<span class="grow"></span>${button('data-bt-again', '', 'Change')}</div>`
     + (f.servers.length > 1 ? field('Server', `<select id="bt-server">${f.servers.map((s) => `<option value="${esc(s.id)}"${s.id === made.server ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`) : '')
-    + (made.platform !== 'discord' ? '' : `<div>${row(f.servers.length ? 'Use a different server' : 'Add it to your server', `${f.servers.length ? 'A bot works in one server here. ' : ''}Discord opens in a new tab. Select the server, then Authorize. You need the Manage Server permission there.`, linkButton(f.invite, 'Add to a server', !f.servers.length, 'data-bt-invite'))}</div>`)
+    + (made.platform !== 'discord' ? '' : `<div>${settingRow(f.servers.length ? 'Use a different server' : 'Add it to your server', `${f.servers.length ? 'A bot works in one server here. ' : ''}Discord opens in a new tab. Select the server, then Authorize. You need the Manage Server permission there.`, linkButton(f.invite, 'Add to a server', !f.servers.length, 'data-bt-invite'))}</div>`)
     + (made.waiting ? `<p class="bt-say bt-wait">Waiting for ${esc(f.name)} to join. This page continues by itself.</p>` : '');
   const drawNew = () => {
     const head = (back, title, add = '') => `<header class="jb-ehead"><div class="jb-etitle">${R.backLink(back[1], `data-bt-back="${back[0]}"`)}${title}</div><div class="jb-ebtns"><button type="button" data-bt-back>Cancel</button>${add}</div></header>`;

@@ -132,14 +132,13 @@ public sealed partial class Watching
     public static readonly TimeSpan Same = TimeSpan.FromMinutes(2);
     public const int MostAnHour = 20; // new sightings from one computer
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly JsonFile<WatchFile> file;
     private readonly TimeProvider clock;
     private readonly DeviceGroups groups;
 
     public Watching(DataFolder folder, TimeProvider clock, EventAlerts alerts, DeviceGroups groups)
     {
-        file = folder.Json<WatchFile>("watch.json", Json);
+        file = folder.Json<WatchFile>("watch.json", JsonStyle.Indented);
         this.clock = clock;
         this.groups = groups;
 

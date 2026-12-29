@@ -1,7 +1,7 @@
 // Alerts page (EventAlerts.cs). Tabs: Everything that can happen, Rules, Fired, Where alerts go. New alert and a rule's side panel set its name, count, conditions and Then. Alert me about this user (users.js) is per person.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, count, listed: list, section, none, oops, closeX } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, count, listed: list, section, none, oops, closeX, settingRow } = R;
   const may = () => has('sensors.alerts');
   const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
   const SEV = { critical: ['Critical', 'red'], warning: ['Warning', 'amber'], info: ['Info', 'grey'] };
@@ -34,7 +34,6 @@
   const bySev = (sev) => (data?.channels || []).filter((c) => LEVELS.indexOf(c.level) >= LEVELS.indexOf(sev)).map((c) => c.id);
   const goesTo = (r) => [...new Set([...r.to, ...bySev(r.severity)])].filter(chan);
   // A settings-style row: name and description at the left, control at the right.
-  const row = (name, about, right) => `<div class="ds-row"><div class="ds-l"><b>${name}</b><span>${about}</span></div><div class="ds-r">${right}</div></div>`;
   const fresh = () => (data?.fired || []).filter((f) => f.state === 'new').length;
   const week = (r) => (data?.fired || []).filter((f) => f.rule === r.id && Date.now() - new Date(f.at) < 7 * 86400000).length;
   const listRule = (e) => data?.rules.find((r) => r.event === e.id && !r.about && r.from !== 'builtin') || data?.rules.find((r) => r.event === e.id && !r.about);
@@ -616,17 +615,17 @@
     }
     const pick1 = (attr, opts, v) => `<select data-ea-b-${attr}>${opts.map(([k, l]) => `<option value="${esc(k)}"${String(k) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     $('ea-build-rows').innerHTML = !e ? '<p class="muted ea-none">Select what can happen, at the left.</p>'
-      : row(esc(e.name), esc(e.note || ''), `<span class="ea-in">${esc(e.area)}</span>`)
-        + row('Name', 'Shown in the list and on the alert.', `<input class="ds-input" data-ea-b-name value="${esc(d.name)}" placeholder="${esc(e.name)}" maxlength="60" autocomplete="off" aria-label="Name">`)
-        + row('Only when', 'How much, or how often, before it alerts.', often$(d, e, 'ea-b'))
-        + (e.fixed.includes('computers') ? row('Computers', 'The computers it watches.', pick1('computers', Object.entries(COMPUTERS), d.computers)) : '')
-        + (e.fixed.includes('after') ? row('For more than', 'How long it lasts before it alerts.', pick1('after', [5, 15, 30, 60].map((m) => [m, `${m} minutes`]), d.after)) : '')
-        + (e.fixed.includes('percent') ? row('When it is', 'How full it is before it alerts.', pick1('percent', [80, 90, 95].map((p) => [p, `${p}% full`]), d.percent)) : '')
+      : settingRow(esc(e.name), esc(e.note || ''), `<span class="ea-in">${esc(e.area)}</span>`)
+        + settingRow('Name', 'Shown in the list and on the alert.', `<input class="ds-input" data-ea-b-name value="${esc(d.name)}" placeholder="${esc(e.name)}" maxlength="60" autocomplete="off" aria-label="Name">`)
+        + settingRow('Only when', 'How much, or how often, before it alerts.', often$(d, e, 'ea-b'))
+        + (e.fixed.includes('computers') ? settingRow('Computers', 'The computers it watches.', pick1('computers', Object.entries(COMPUTERS), d.computers)) : '')
+        + (e.fixed.includes('after') ? settingRow('For more than', 'How long it lasts before it alerts.', pick1('after', [5, 15, 30, 60].map((m) => [m, `${m} minutes`]), d.after)) : '')
+        + (e.fixed.includes('percent') ? settingRow('When it is', 'How full it is before it alerts.', pick1('percent', [80, 90, 95].map((p) => [p, `${p}% full`]), d.percent)) : '')
         + (e.fields.length ? `<div class="ds-row ea-wide"><div class="ds-l"><b>Conditions</b><span>It alerts only when every one of them is true.</span>${conds$(d.conditions, e, 'ea-b')}</div></div>` : '')
-        + row('Severity', 'Critical, Warning or Info. It sets the colour and the order it is listed in.', `<div class="seg" role="group" aria-label="Severity">${Object.entries(SEV).map(([k, [w2]]) => `<button type="button" data-ea-b-sev="${k}" aria-pressed="${d.severity === k}">${w2}</button>`).join('')}</div>`)
-        + row('Send to', 'Notification channels to send this alert to.', '<div class="np" data-ea-send></div>')
-        + (e.user ? row('Run', `What ${esc(R.app())} does when the alert is raised.`, `<select data-ea-b-flow aria-label="Run a workflow"><option value="">Nothing</option>${data.workflows.map((w2) => `<option value="${esc(w2.id)}"${w2.id === d.workflow ? ' selected' : ''}>${esc(`${w2.name} on the user, after someone approves`)}</option>`).join('')}</select>`) : '')
-        + row('Quiet hours', 'Hold it until quiet hours end. Turn this off to send it at once, even in quiet hours.', `<input type="checkbox" class="switch" data-ea-b-hold aria-label="Hold it in quiet hours"${d.quiet ? '' : ' checked'}>`);
+        + settingRow('Severity', 'Critical, Warning or Info. It sets the colour and the order it is listed in.', `<div class="seg" role="group" aria-label="Severity">${Object.entries(SEV).map(([k, [w2]]) => `<button type="button" data-ea-b-sev="${k}" aria-pressed="${d.severity === k}">${w2}</button>`).join('')}</div>`)
+        + settingRow('Send to', 'Notification channels to send this alert to.', '<div class="np" data-ea-send></div>')
+        + (e.user ? settingRow('Run', `What ${esc(R.app())} does when the alert is raised.`, `<select data-ea-b-flow aria-label="Run a workflow"><option value="">Nothing</option>${data.workflows.map((w2) => `<option value="${esc(w2.id)}"${w2.id === d.workflow ? ' selected' : ''}>${esc(`${w2.name} on the user, after someone approves`)}</option>`).join('')}</select>`) : '')
+        + settingRow('Quiet hours', 'Hold it until quiet hours end. Turn this off to send it at once, even in quiet hours.', `<input type="checkbox" class="switch" data-ea-b-hold aria-label="Hold it in quiet hours"${d.quiet ? '' : ' checked'}>`);
     if (e) mountSend($('ea-build-rows'), d.to, () => draft.severity);
     $('ea-build-save').disabled = !e || !complete(d.conditions);
   };

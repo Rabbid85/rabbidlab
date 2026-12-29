@@ -41,9 +41,8 @@ public enum MfaAnswer
 /// <summary>MFA: an authenticator code (Totp.cs) after the password, required for everyone. Secrets are in mfa.json, encrypted. Five wrong codes in 10 minutes, then a wait. A reset leaves a one-time code the user needs, with their password, to enrol again.</summary>
 public sealed class Mfa(DataFolder folder, SettingsStore secrets, TimeProvider clock)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private static readonly TimeSpan DraftLife = TimeSpan.FromMinutes(10);
-    private readonly JsonFile<MfaFile> file = folder.Json<MfaFile>("mfa.json", Json);
+    private readonly JsonFile<MfaFile> file = folder.Json<MfaFile>("mfa.json", JsonStyle.Indented);
     private readonly Limiter limiter = new(5, clock);
     // Secrets being enrolled from Settings, per person, until the first code confirms them. Encrypted, like mfa.json.
     private readonly Dictionary<string, (string Secret, DateTimeOffset Until)> drafts = [];

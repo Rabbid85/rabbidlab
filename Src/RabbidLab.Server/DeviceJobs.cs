@@ -96,8 +96,7 @@ public sealed class DeviceScripts(DataFolder folder, TimeProvider clock)
             "firewall-on", "sign-out-disconnected", "power-plan", "debloat", "debloat-undo"],
     }.SelectMany(c => c.Value.Select(id => (Id: BuiltInScripts.Prefix + id, Category: c.Key))).ToDictionary(x => x.Id, x => x.Category);
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<DeviceScriptsFile> file = folder.Json<DeviceScriptsFile>("scripts.json", Json);
+    private readonly JsonFile<DeviceScriptsFile> file = folder.Json<DeviceScriptsFile>("scripts.json", JsonStyle.Indented);
 
     public IReadOnlyList<DeviceScript> All()
     {
@@ -428,7 +427,6 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
     /// <summary>How long after a job's steps could have finished the server gives up on a computer's answer.</summary>
     public static readonly TimeSpan Grace = TimeSpan.FromMinutes(10);
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly string dir = Path.Combine(folder.Path, "Jobs");
     private readonly Lock gate = new();
     private readonly HashSet<string> waiting = []; // the computers something waits for
@@ -554,7 +552,7 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
                 target.Problem += $" {others} more step{(others == 1 ? "" : "s")} failed too.";
             }
             Directory.CreateDirectory(dir);
-            File.WriteAllBytes(OutputFile(job.Id, client), JsonSerializer.SerializeToUtf8Bytes(steps.Select(s => Cut(s.Output, MaxOutput) ?? "").ToList(), Json));
+            File.WriteAllBytes(OutputFile(job.Id, client), JsonSerializer.SerializeToUtf8Bytes(steps.Select(s => Cut(s.Output, MaxOutput) ?? "").ToList(), JsonStyle.Compact));
             Save(job);
         }
         Say([(job, target)]);
@@ -571,7 +569,7 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
         try
         {
             var path = OutputFile(job, client);
-            return File.Exists(path) ? JsonSerializer.Deserialize<List<string>>(File.ReadAllBytes(path), Json) : null;
+            return File.Exists(path) ? JsonSerializer.Deserialize<List<string>>(File.ReadAllBytes(path), JsonStyle.Compact) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -698,7 +696,7 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
             {
                 try
                 {
-                    if (JsonSerializer.Deserialize<DeviceJob>(File.ReadAllBytes(path), Json) is { Id.Length: > 0 } job)
+                    if (JsonSerializer.Deserialize<DeviceJob>(File.ReadAllBytes(path), JsonStyle.Compact) is { Id.Length: > 0 } job)
                     {
                         read.Add(job);
                     }
@@ -735,7 +733,7 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
         }
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, job.Id + ".json");
-        File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(job, Json));
+        File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(job, JsonStyle.Compact));
         File.Move(path + ".tmp", path, overwrite: true);
     }
 

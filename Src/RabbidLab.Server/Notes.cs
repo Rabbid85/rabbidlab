@@ -47,8 +47,7 @@ public sealed partial class Notes(DataFolder folder, TimeProvider clock)
 
     private static readonly HashSet<string> Tags = ["b", "i", "u", "s", "code", "pre", "blockquote", "ul", "ol", "li", "br", "p", "div", "h3", "a"];
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<NotesFile> file = folder.Json<NotesFile>("notes.json", Json);
+    private readonly JsonFile<NotesFile> file = folder.Json<NotesFile>("notes.json", JsonStyle.Indented);
 
     public static bool Fits(string? on) => on is not null && OnShape().IsMatch(on);
 

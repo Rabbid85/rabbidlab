@@ -9,20 +9,19 @@ public sealed record BotHook(string Name, string Url);
 public sealed class TeamsPlatform(BotHttp http) : IBotPlatform
 {
     private const int Most = 25;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public string Id => Bots.Teams;
     public string Name => "Teams";
     public IReadOnlyList<string> Can { get; } = [Bots.Notify];
 
     /// <summary>The channels as the one secret a bot has.</summary>
-    public static string Write(IEnumerable<BotHook> hooks) => JsonSerializer.Serialize(hooks.Select(h => new BotHook((h.Name ?? "").Trim(), (h.Url ?? "").Trim())).Where(h => h.Name.Length + h.Url.Length > 0), Json);
+    public static string Write(IEnumerable<BotHook> hooks) => JsonSerializer.Serialize(hooks.Select(h => new BotHook((h.Name ?? "").Trim(), (h.Url ?? "").Trim())).Where(h => h.Name.Length + h.Url.Length > 0), JsonStyle.Compact);
 
     public static IReadOnlyList<BotHook> Read(string secret)
     {
         try
         {
-            return JsonSerializer.Deserialize<List<BotHook>>(secret, Json) ?? [];
+            return JsonSerializer.Deserialize<List<BotHook>>(secret, JsonStyle.Compact) ?? [];
         }
         catch (JsonException)
         {

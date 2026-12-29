@@ -1,7 +1,7 @@
 // The window that Restart, Install updates and Turn on BitLocker open, from Overview and from Devices: every computer in a list to filter, sort and tick, or only the question for one computer.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, get, send, toast, say, many, names, count, BRAKE } = R;
+  const { $, esc, get, send, toast, say, many, names, count, BRAKE, ell } = R;
   const D = R.devices;
   const box = $('fix-dialog');
   const TIMES = [['0', 'Now'], ['1', 'In 1 minute'], ['5', 'In 5 minutes'], ['10', 'In 10 minutes'], ['15', 'In 15 minutes'], ['30', 'In 30 minutes'], ['60', 'In 1 hour'], ['120', 'In 2 hours'], ['240', 'In 4 hours'], ['480', 'In 8 hours']];
@@ -50,7 +50,6 @@
   };
 
   // --- The list ---
-  const ell = (text, cls = '') => `<span class="ell ${cls}">${esc(text)}</span>`;
   const group = (c) => R.groups.name(c.group) || 'No group';
   const since = (c) => (off(c) ? 0 : Date.parse(c.inventory?.started) || 0);
   const grid = R.grid({

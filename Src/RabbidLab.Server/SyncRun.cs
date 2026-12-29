@@ -230,8 +230,7 @@ public sealed class SyncEngine(DirectoryTools tools, IReplicator replicator, Dev
 {
     private const int KeepFeed = 500;
     private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(5);
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    private readonly JsonFile<SyncFile> file = folder.Json<SyncFile>("sync.json", Json);
+    private readonly JsonFile<SyncFile> file = folder.Json<SyncFile>("sync.json", JsonStyle.Compact);
     private readonly Lock gate = new();
     private Live? run; // the sync going, or the last one
     private (DateTime At, List<SyncDc> Dcs, SyncScan Scan, string? Entra)? seen;

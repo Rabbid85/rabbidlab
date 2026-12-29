@@ -20,6 +20,44 @@
   const letter = (name) => esc((String(name).match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase());
   const colour = (name) => COLOURS[[...String(name)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % COLOURS.length];
 
+  const ell = (text, cls = '') => `<span class="ell ${cls}">${esc(text)}</span>`;
+
+  function settingRow(name, about, control) {
+    return `
+      <div class="ds-row">
+        <div class="ds-l">
+          <b>${name}</b>
+          <span>${about}</span>
+        </div>
+        <div class="ds-r">${control}</div>
+      </div>`;
+  }
+
+  function formPart(number, title, body, about = '', right = '') {
+    return `
+      <section class="jb-part">
+        <div class="jb-ph">
+          <h3>${number ? `<i>${number}</i>` : ''}${title}</h3>
+          ${right}
+        </div>
+        ${about ? `<p class="jb-about">${about}</p>` : ''}
+        ${body}
+      </section>`;
+  }
+
+  function options(choices, selected) {
+    return choices.map(([value, label]) => `
+      <option value="${esc(value)}"${String(value) === String(selected) ? ' selected' : ''}>${esc(label)}</option>`).join('');
+  }
+
+  const software = {
+    categories: ['Browsers', 'Developer tools', 'Admin tools', 'Utilities', 'Office', 'Media', 'Runtimes', 'Other'],
+    types: { winget: 'winget package', msi: 'Windows Installer (MSI)', exe: 'Executable (EXE)', script: 'PowerShell script' },
+    shortTypes: { winget: 'winget', msi: 'MSI', exe: 'EXE', script: 'Script' },
+    restarts: { required: 'Restart only if the installer requires it', never: 'Never restart', always: 'Always restart after install' },
+    detections: { product: 'MSI product code', file: 'File', registry: 'Registry key', script: 'Detection script' },
+  };
+
   // Wording helpers: a number with its noun, computers counted and named, a list in words, minutes, and case-insensitive text comparison.
   const count = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
   const many = (n, one = 'computer') => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`;
@@ -66,5 +104,5 @@
     pressedHalf = null;
   }, true);
 
-  Object.assign(R, { head, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, sameText, below, BRAKE, stored, saved, save, recent, pageParts, homePart, oops });
+  Object.assign(R, { head, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, sameText, below, BRAKE, stored, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, software });
 })();

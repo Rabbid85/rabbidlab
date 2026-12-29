@@ -48,8 +48,7 @@ public sealed class Fields(DataFolder folder, TimeProvider clock, IDataProtectio
     private static readonly string[] Kinds = [Text, "number", "date", "list", "yesno", "link", Secret];
     /// <summary>The computers a field is on, in words.</summary>
     public string Where(Field f) => f.On == All ? "every computer" : groups.Find(f.On) is { } g ? g.Name : "a group that was deleted";
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<FieldsFile> file = folder.Json<FieldsFile>("fields.json", Json);
+    private readonly JsonFile<FieldsFile> file = folder.Json<FieldsFile>("fields.json", JsonStyle.Indented);
     private readonly IDataProtector protector = protection.CreateProtector("RabbidLab.Fields.Secret");
 
     public IReadOnlyList<Field> List()

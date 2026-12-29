@@ -73,8 +73,7 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
     public const string Console = "console";
     public static readonly string[] Kinds = ["email", "discord", "teams", "slack", "ntfy", "webhook"];
     private const int Most = 30;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<ChannelsFile> file = folder.Json<ChannelsFile>("channels.json", Json);
+    private readonly JsonFile<ChannelsFile> file = folder.Json<ChannelsFile>("channels.json", JsonStyle.Indented);
 
     public static readonly Dictionary<string, string> KindNames = new()
     {
@@ -90,7 +89,7 @@ public sealed class Channels(DataFolder folder, SettingsStore secrets, IMailSend
             var f = file.Read();
             if (!f.MailMoved)
             {
-                var old = folder.Json<MailSettings>("mail.json", Json).Read();
+                var old = folder.Json<MailSettings>("mail.json", JsonStyle.Indented).Read();
                 if (global::RabbidLab.Server.Mail.Ready(old) && f.Channels.All(c => c.Id != Email))
                 {
                     if (old.Provider == "smtp" && string.Equals(old.Host, "smtp.gmail.com", StringComparison.OrdinalIgnoreCase))

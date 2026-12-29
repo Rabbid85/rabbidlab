@@ -39,12 +39,11 @@ public sealed class GivenStore
     /// <summary>The most kept for one person; the oldest that were taken back go first.</summary>
     public const int Most = 500;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly JsonFile<GivenFile> file;
 
     public GivenStore(DataFolder folder, ChangeJournal journal)
     {
-        file = folder.Json<GivenFile>("given.json", Json);
+        file = folder.Json<GivenFile>("given.json", JsonStyle.Indented);
         journal.Added += Note;
     }
 

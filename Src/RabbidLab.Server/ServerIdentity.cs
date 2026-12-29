@@ -15,8 +15,7 @@ public sealed class IdentityFile
 /// <summary>The server's identity: its own key pair, separate from the HTTPS cert, in identity.json. When the cert key changes, the server signs the new key with this one and clients accept it unattended (the client's Agent.cs).</summary>
 public sealed class ServerIdentity(DataFolder folder, IDataProtectionProvider protection)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<IdentityFile> file = folder.Json<IdentityFile>("identity.json", Json);
+    private readonly JsonFile<IdentityFile> file = folder.Json<IdentityFile>("identity.json", JsonStyle.Indented);
     private readonly IDataProtector protector = protection.CreateProtector("RabbidLab.ServerIdentity");
     private RSA? key;
 

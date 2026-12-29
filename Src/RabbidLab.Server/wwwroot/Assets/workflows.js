@@ -3,7 +3,7 @@
 // the jobs. For computers, changes are a draft until they are published.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge, listed, when, BRAKE } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge, listed, when, BRAKE, formPart } = R;
 
   const WHEN = [['approved', 'A new computer is approved'], ['online', 'A computer comes online'], ['updates', 'A computer is missing Windows updates'], ['restart', 'A computer has a restart pending'],
     ['disk', 'Low free space on C:']];
@@ -234,7 +234,6 @@
       + '<li class="end"><span class="jb-tt"></span><b>Done</b></li></ol>';
   };
 
-  const part = (n, title, body, about = '', right = '') => `<section class="jb-part"><div class="jb-ph"><h3><i>${n}</i>${title}</h3>${right}</div>${about ? `<p class="jb-about">${about}</p>` : ''}${body}</section>`;
   const drawPage = () => {
     const f = ed.flow;
     ed.drawn = people();
@@ -242,12 +241,12 @@
       + `<div class="jb-ebtns"><span class="so-need" data-wp-slot="need"></span><label class="jb-on"><input type="checkbox" data-wp-f="on"${f.on ? ' checked' : ''}>Enabled</label><button type="button" data-wp-leave>Cancel</button>`
       + `${people() ? '<button type="button" class="primary" data-wp-save="publish">Save</button>' : '<button type="button" data-wp-save="draft">Save draft</button><button type="button" class="primary" data-wp-save="publish">Publish</button>'}</div></header>`
       + '<div class="jb-epage"><div class="jb-emain">'
-      + part(1, 'General', `<div class="jb-name"><input data-wp-f="name" value="${esc(f.name)}" maxlength="80" placeholder="Name (the job names if left empty)" autocomplete="off" spellcheck="false" aria-label="Name">`
+      + formPart(1, 'General', `<div class="jb-name"><input data-wp-f="name" value="${esc(f.name)}" maxlength="80" placeholder="Name (the job names if left empty)" autocomplete="off" spellcheck="false" aria-label="Name">`
         + `<textarea data-wp-f="about" rows="2" maxlength="200" placeholder="Description (optional)" aria-label="Description">${esc(f.about)}</textarea></div>`)
-      + part(2, 'Starts when', '<div data-wp-slot="when"></div>')
-      + (people() ? part(3, 'Asks for', '<div data-wp-slot="asks"></div>', 'Filled in when it starts. Each field is set in its job.')
-        : part(3, 'Computers', '<ol class="jb-steps" data-wp-slot="pcs"></ol><div data-wp-slot="if"></div>', 'Only these computers can start it. It runs on the computer that started it, not on the others.', '<div class="jb-addw" data-wp-slot="addpc"></div>'))
-      + part(4, 'Jobs', '<ol class="jb-steps" data-wp-slot="jobs"></ol>', people() ? 'Each job runs on its day, at the same time. If one fails, the ones after it wait until you retry it or mark it as resolved.'
+      + formPart(2, 'Starts when', '<div data-wp-slot="when"></div>')
+      + (people() ? formPart(3, 'Asks for', '<div data-wp-slot="asks"></div>', 'Filled in when it starts. Each field is set in its job.')
+        : formPart(3, 'Computers', '<ol class="jb-steps" data-wp-slot="pcs"></ol><div data-wp-slot="if"></div>', 'Only these computers can start it. It runs on the computer that started it, not on the others.', '<div class="jb-addw" data-wp-slot="addpc"></div>'))
+      + formPart(4, 'Jobs', '<ol class="jb-steps" data-wp-slot="jobs"></ol>', people() ? 'Each job runs on its day, at the same time. If one fails, the ones after it wait until you retry it or mark it as resolved.'
         : 'Jobs run in order on that computer. If one fails, the ones after it do not run. The computers and schedule set in a job are not used here.', '<div class="jb-addw" data-wp-slot="add"></div>')
       + `</div><aside class="jb-eside"><div class="jb-card"><p class="jb-ch">${people() ? 'Runs on' : 'Can start it'}</p><div class="wp-who" data-wp-slot="who"></div></div>`
       + `<div class="jb-card"><p class="jb-ch">${people() ? 'If it starts today' : 'Timeline'}</p><div data-wp-slot="timeline"></div></div></aside></div>`;

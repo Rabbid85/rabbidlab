@@ -544,7 +544,6 @@ public sealed class AuditStore(DataFolder folder, TimeProvider clock, ILogger<Au
     /// <summary>The most kept, however many days: the oldest go first.</summary>
     public const int Most = 250_000;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly string file = Path.Combine(folder.Path, "ad-audit.jsonl");
     private readonly Lock gate = new();
     private readonly HashSet<string> ids = new(StringComparer.Ordinal);
@@ -564,7 +563,7 @@ public sealed class AuditStore(DataFolder folder, TimeProvider clock, ILogger<Au
             }
             try
             {
-                File.AppendAllText(file, string.Concat(news.Select(e => JsonSerializer.Serialize(e, Json) + "\n")));
+                File.AppendAllText(file, string.Concat(news.Select(e => JsonSerializer.Serialize(e, JsonStyle.Compact) + "\n")));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -605,7 +604,7 @@ public sealed class AuditStore(DataFolder folder, TimeProvider clock, ILogger<Au
             try
             {
                 var temp = file + ".tmp";
-                File.WriteAllLines(temp, list.Select(e => JsonSerializer.Serialize(e, Json)));
+                File.WriteAllLines(temp, list.Select(e => JsonSerializer.Serialize(e, JsonStyle.Compact)));
                 File.Move(temp, file, overwrite: true);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -685,7 +684,7 @@ public sealed class AuditStore(DataFolder folder, TimeProvider clock, ILogger<Au
                     var text = line.Trim('\0', ' ', '\r');
                     try
                     {
-                        if (text.Length > 0 && JsonSerializer.Deserialize<AuditEntry>(text, Json) is { Id: not null } e && ids.Add(e.Id))
+                        if (text.Length > 0 && JsonSerializer.Deserialize<AuditEntry>(text, JsonStyle.Compact) is { Id: not null } e && ids.Add(e.Id))
                         {
                             all.Add(e);
                         }
@@ -716,8 +715,7 @@ public sealed class AuditCollector(IAuditDirectory ad, ISecurityLog logs, AuditS
     private static readonly TimeSpan Settle = TimeSpan.FromSeconds(5); // an operation's events are written within this
     private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(15); // Refresh reads again only after this
     private static readonly TimeSpan Longest = TimeSpan.FromMinutes(2); // one read of one DC
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<AuditStateFile> file = folder.Json<AuditStateFile>("ad-audit-state.json", Json);
+    private readonly JsonFile<AuditStateFile> file = folder.Json<AuditStateFile>("ad-audit-state.json", JsonStyle.Indented);
     private readonly SemaphoreSlim one = new(1, 1);
     private readonly ConcurrentDictionary<string, string> names = new(StringComparer.OrdinalIgnoreCase); // display names by username, "" when there's none
     private DateTime namesAt;
@@ -778,7 +776,7 @@ public sealed class AuditCollector(IAuditDirectory ad, ISecurityLog logs, AuditS
             }
             // A change is made, and recorded, on a writable DC: read-only ones have nothing to say.
             var dcs = login.Dcs.Where(d => !d.ReadOnly).ToList();
-            var f = JsonSerializer.Deserialize<AuditStateFile>(JsonSerializer.Serialize(file.Read(), Json), Json) ?? new();
+            var f = JsonSerializer.Deserialize<AuditStateFile>(JsonSerializer.Serialize(file.Read(), JsonStyle.Indented), JsonStyle.Indented) ?? new();
             f.Dcs = f.Dcs.Where(d => dcs.Any(x => x.Name.Equals(d.Key, StringComparison.OrdinalIgnoreCase))).ToDictionary(d => d.Key.ToUpperInvariant(), d => d.Value);
             foreach (var dc in dcs)
             {

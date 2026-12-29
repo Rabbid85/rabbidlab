@@ -54,8 +54,7 @@ public sealed class ClientRollout(DataFolder folder, TimeProvider clock, Clients
     // A computer not seen for this long isn't waited for.
     private static readonly TimeSpan Around = TimeSpan.FromDays(3);
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<RolloutFile> file = folder.Json<RolloutFile>("client-rollout.json", Json);
+    private readonly JsonFile<RolloutFile> file = folder.Json<RolloutFile>("client-rollout.json", JsonStyle.Indented);
     private readonly DateTime started = clock.GetUtcNow().UtcDateTime;
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;

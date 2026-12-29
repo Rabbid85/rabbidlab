@@ -88,10 +88,8 @@ public sealed class Alerts(DataFolder folder, Channels channels, TimeProvider cl
     public const string SensorDown = "sensor.down";
     public const string LinkDown = "link.down";
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private static readonly JsonSerializerOptions Compact = new(JsonSerializerDefaults.Web);
-    private readonly JsonFile<AlertsFile> file = folder.Json<AlertsFile>("alerts.json", Json);
-    private readonly JsonFile<AlertHistoryFile> history = folder.Json<AlertHistoryFile>("alert-history.json", Compact);
+    private readonly JsonFile<AlertsFile> file = folder.Json<AlertsFile>("alerts.json", JsonStyle.Indented);
+    private readonly JsonFile<AlertHistoryFile> history = folder.Json<AlertHistoryFile>("alert-history.json", JsonStyle.Compact);
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 

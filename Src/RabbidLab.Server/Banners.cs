@@ -28,8 +28,7 @@ public sealed record BannerAckForm(string? Id);
 public sealed class Banners(DataFolder folder, TimeProvider clock)
 {
     private const int Most = 200; // kept, acknowledged ones included; the oldest go first
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<BannersFile> file = folder.Json<BannersFile>("banners.json", Json);
+    private readonly JsonFile<BannersFile> file = folder.Json<BannersFile>("banners.json", JsonStyle.Indented);
     private TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private long version = 1;
 

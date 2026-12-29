@@ -109,8 +109,7 @@ public sealed class MicrosoftCloud(DataFolder folder, IDataProtectionProvider pr
     public const int Steps = 5;
     public const int ManualSteps = 3;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<CloudFile> file = folder.Json<CloudFile>("cloud.json", Json);
+    private readonly JsonFile<CloudFile> file = folder.Json<CloudFile>("cloud.json", JsonStyle.Indented);
     private readonly IDataProtector protector = protection.CreateProtector("RabbidLab.MicrosoftCloud");
     private readonly Lock gate = new();
     private readonly Dictionary<string, (string Token, DateTime Until)> tokens = [];

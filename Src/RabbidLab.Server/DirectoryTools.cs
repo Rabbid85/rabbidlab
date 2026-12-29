@@ -245,7 +245,6 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
     private const int NoPreauthNeeded = 0x400000;
     private const int Limit = 1000; // the most Active Directory sends without paging
     private const string NeedsLdaps = "Active Directory sets passwords only over an encrypted connection (LDAPS or StartTLS), and this connection is not encrypted. In Docker, install a certificate on the domain controllers that this computer trusts.";
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     private static readonly string[] UserAttributes = ["sAMAccountName", "displayName", "userPrincipalName", "mail", "title", "description",
         "userAccountControl", "msDS-User-Account-Control-Computed", "lockoutTime", "lastLogonTimestamp", "pwdLastSet", "whenCreated", "memberOf", "adminCount", "isCriticalSystemObject",
@@ -292,7 +291,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
     /// <summary>Whether this server could read Active Directory as itself: Windows, in a domain.</summary>
     public bool CanReadHere => AsComputer is not null && ComputerDomain() is { Length: > 0 };
 
-    private readonly JsonFile<DirectoryReadOnlyFile> readOnly = folder.Json<DirectoryReadOnlyFile>("directory-read-only.json", Json);
+    private readonly JsonFile<DirectoryReadOnlyFile> readOnly = folder.Json<DirectoryReadOnlyFile>("directory-read-only.json", JsonStyle.Indented);
 
     /// <summary>Turns read-only on or off for the whole server (Not now on the setup card, Settings to turn it off).</summary>
     public void ReadHere(bool on, string by)
@@ -1403,7 +1402,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
     {
         lock (gate)
         {
-            return loaded ??= File.Exists(file) ? JsonSerializer.Deserialize<DirectoryToolsFile>(File.ReadAllText(file), Json) ?? new() : new();
+            return loaded ??= File.Exists(file) ? JsonSerializer.Deserialize<DirectoryToolsFile>(File.ReadAllText(file), JsonStyle.Indented) ?? new() : new();
         }
     }
 
@@ -1412,7 +1411,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
         lock (gate)
         {
             var temp = file + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(f, Json));
+            File.WriteAllText(temp, JsonSerializer.Serialize(f, JsonStyle.Indented));
             File.Move(temp, file, overwrite: true);
             loaded = f;
         }

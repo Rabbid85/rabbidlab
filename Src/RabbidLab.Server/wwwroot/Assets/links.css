@@ -26,7 +26,7 @@
 .ltile { position: relative; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); transition: border-color .12s, transform .12s; }
 .ltile:hover { border-color: var(--line-strong); transform: translateY(-1px); }
 /* A link that's down: a red border and a red tint at the top. */
-.ltile.down, .ltile.down:hover, .lrows .ltile.down:hover { border-color: rgba(255, 107, 125, .5); background: linear-gradient(180deg, rgba(255, 107, 125, .07), transparent 80%), var(--panel); }
+.ltile.down, .ltile.down:hover { border-color: rgba(255, 107, 125, .5); background: linear-gradient(180deg, rgba(255, 107, 125, .07), transparent 80%), var(--panel); }
 .lgo { display: flex; align-items: center; gap: 13px; min-height: 74px; padding: 12px 40px 12px 14px; color: var(--text); }
 .lgo:hover { text-decoration: none; }
 .lic { display: grid; place-items: center; flex: none; width: 42px; height: 42px; overflow: hidden; border-radius: 11px; background: #1A1D2B; }

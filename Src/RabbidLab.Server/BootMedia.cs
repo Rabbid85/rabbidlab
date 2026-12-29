@@ -55,13 +55,12 @@ public sealed partial class BootMedia(DataFolder folder, TimeProvider clock, IBo
     private const string AdkUrl = "https://go.microsoft.com/fwlink/?linkid=2289980";
     private const string PeUrl = "https://go.microsoft.com/fwlink/?linkid=2289981";
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private const int Form = 2;
     private static readonly TimeSpan TicketLife = TimeSpan.FromHours(2);
 
     private readonly Lock gate = new();
     private readonly Dictionary<string, DateTimeOffset> tickets = [];
-    private readonly JsonFile<BootFile> file = new(Path.Combine(Folder(folder), "boot.json"), Json);
+    private readonly JsonFile<BootFile> file = new(Path.Combine(Folder(folder), "boot.json"), JsonStyle.Indented);
     private string? step;
     private string? problem;
 

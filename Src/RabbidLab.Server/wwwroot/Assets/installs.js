@@ -4,13 +4,8 @@
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
-  const { $, esc, svg, has, panel, toast, sure, get, send, say, when, BRAKE, many, names, section, none, qa, oops, closeX } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, say, when, BRAKE, many, names, section, none, qa, oops, closeX, software } = R;
 
-  const CATEGORIES = ['Browsers', 'Developer tools', 'Admin tools', 'Utilities', 'Office', 'Media', 'Runtimes', 'Other'];
-  const TYPES = { winget: 'winget package', msi: 'Windows Installer (MSI)', exe: 'Executable (EXE)', script: 'PowerShell script' };
-  const TYPE_SHORT = { winget: 'winget', msi: 'MSI', exe: 'EXE', script: 'Script' };
-  const RESTART = { required: 'Restart only if the installer requires it', never: 'Never restart', always: 'Always restart after install' };
-  const DETECT = { product: 'MSI product code', file: 'File', registry: 'Registry key', script: 'Detection script' };
   const can = () => has('seats.installs');
   const appNames = (list) => (list.length <= 3 ? list.map((a) => a.name).join(', ') : `${list.length} packages`);
   const sourceOf = (a) => (a.type === 'winget' ? a.winget : a.path || '');
@@ -43,7 +38,7 @@
     el: $('dv-installs'), key: 'installs', sort: { key: 'name', dir: 1 }, lead,
     cols: [
       { key: 'name', label: 'Name', w: 230, fixed: true, get: (a) => a.name, cell: (a) => `<div class="who"><span class="pic">${svg(a.type === 'script' ? 'code' : a.type === 'winget' ? 'download' : 'box')}</span><b class="ell">${esc(a.name)}</b></div>` },
-      { key: 'type', label: 'Type', w: 90, on: true, get: (a) => TYPE_SHORT[a.type] || a.type },
+      { key: 'type', label: 'Type', w: 90, on: true, get: (a) => software.shortTypes[a.type] || a.type },
       { key: 'version', label: 'Version', w: 110, on: true, get: (a) => a.version || (a.type === 'winget' ? 'Latest' : ''), cell: (a) => `<span class="ell${a.version ? '' : ' muted'}">${esc(a.version || (a.type === 'winget' ? 'Latest' : ''))}</span>` },
       { key: 'publisher', label: 'Publisher', w: 150, on: true, get: (a) => a.publisher || '', cell: (a) => `<span class="ell">${esc(a.publisher || '')}</span>` },
       { key: 'category', label: 'Category', w: 130, on: true, get: (a) => a.category },
@@ -58,7 +53,7 @@
     redraw: () => D.draw(),
   }));
   const fld = (key, label, type, value) => ({ key, label, type, get: value });
-  const FIELDS = [['Package', [fld('name', 'Name', 'text', (a) => a.name), fld('type', 'Type', 'choice', (a) => TYPE_SHORT[a.type] || a.type), fld('publisher', 'Publisher', 'choice', (a) => a.publisher || ''),
+  const FIELDS = [['Package', [fld('name', 'Name', 'text', (a) => a.name), fld('type', 'Type', 'choice', (a) => software.shortTypes[a.type] || a.type), fld('publisher', 'Publisher', 'choice', (a) => a.publisher || ''),
     fld('category', 'Category', 'choice', (a) => a.category), fld('on', 'Installed on', 'number', (a) => a.on.length), fld('by', 'Added by', 'choice', source), fld('source', 'winget ID or path', 'text', sourceOf)]]];
   const pickedRows = () => (apps || []).filter((a) => picked.has(a.id));
 
@@ -115,20 +110,20 @@
     shown = a;
     const ran = scripts[a.id];
     const wg = a.type === 'winget';
-    const strip = [['Type', esc(TYPE_SHORT[a.type] || a.type)], ['Installed on', esc(onText(a.on.length))], ['Time limit', esc(`${a.timeLimit} min`)], ['Added by', esc(source(a) || 'Unknown')]]
+    const strip = [['Type', esc(software.shortTypes[a.type] || a.type)], ['Installed on', esc(onText(a.on.length))], ['Time limit', esc(`${a.timeLimit} min`)], ['Added by', esc(source(a) || 'Unknown')]]
       .map(([l, v]) => `<div><span class="l">${l}</span><span class="v">${v}</span></div>`).join('');
     const extras = a.extensions.length ? `<p class="dw-how">Also adds ${esc(a.extensions.map((x) => x.name).join(', '))} to VS Code for each user of the computer. The signed-in user gets it immediately, and other users at their first sign-in. It is added once per user, so if a user removes it, it is not added again.</p>`
       + `<pre class="code-box">${a.extensions.map((x) => `code --install-extension ${esc(x.id)}`).join('\n')}</pre>` : '';
     const d = a.detect;
     const detected = !d ? '' : d.type === 'file' ? `${d.value}${d.version ? `, version ${d.version} or later` : ''}` : d.value;
     const stepLine = (s) => `<li><b>${esc(`${s.when === 'before' ? 'Pre-install' : 'Post-install'}: ${s.type === 'powershell' ? 'PowerShell' : 'Command'}`)}</b><pre class="code-box">${esc(s.text)}</pre></li>`;
-    const pkg = wg ? '' : section('Install command', `<pre class="code-box">${esc(a.commandLine || '')}</pre><p class="dw-how">${esc(`Runs from a copy of ${a.path} as Local System. Success codes: ${(a.codes || []).join(', ')}. ${RESTART[a.restart] || RESTART.required}.`)}</p>`)
+    const pkg = wg ? '' : section('Install command', `<pre class="code-box">${esc(a.commandLine || '')}</pre><p class="dw-how">${esc(`Runs from a copy of ${a.path} as Local System. Success codes: ${(a.codes || []).join(', ')}. ${software.restarts[a.restart] || software.restarts.required}.`)}</p>`)
       + (a.steps.length ? section('Pre- and post-install steps', `<ul class="pk-psteps">${a.steps.map(stepLine).join('')}</ul>`) : '')
       + (a.files.length ? section('Additional files', `<p class="dw-how">Copied to the installer's folder before it runs.</p><pre class="code-box">${esc(a.files.join('\n'))}</pre>`) : '')
-      + section('Detection rule', `<p class="dw-how"><b>${esc(DETECT[d?.type] || 'None')}</b></p>${detected ? `<pre class="code-box">${esc(detected)}</pre>` : ''}`)
+      + section('Detection rule', `<p class="dw-how"><b>${esc(software.detections[d?.type] || 'None')}</b></p>${detected ? `<pre class="code-box">${esc(detected)}</pre>` : ''}`)
       + section('Uninstall command', a.uninstall ? `<pre class="code-box">${esc(a.uninstall)}</pre>` : none('None set.'));
     panel.body.innerHTML = `<div class="dw-head"><span class="pic dw-pic">${svg(a.type === 'script' ? 'code' : wg ? 'download' : 'box')}</span><div class="dw-name"><h2 id="dw-title">${esc(a.name)}</h2>`
-      + `<p>${esc([a.publisher, wg ? a.winget : TYPES[a.type], a.version ? `version ${a.version}` : ''].filter(Boolean).join(' · '))}</p></div>${closeX}</div>`
+      + `<p>${esc([a.publisher, wg ? a.winget : software.types[a.type], a.version ? `version ${a.version}` : ''].filter(Boolean).join(' · '))}</p></div>${closeX}</div>`
       + `<div class="dw-bar">${R.editButton('data-app-edit', a.builtIn ? 'Built-in apps cannot be edited.' : '')}${qa('data-app-install', 'download', 'Install…')}${a.builtIn ? '' : qa('data-app-del', 'trash', 'Delete')}</div>`
       + `<div class="dw-strip">${strip}</div>`
       + section('About', `<p class="dw-how">${esc(a.about || 'No description.')}</p>${wg ? `<p class="dw-how">winget installs it for all users as SYSTEM. If it is already installed, it is updated.</p>${extras}` : ''}`)
@@ -241,7 +236,7 @@
     for (const id of ['ins-app', 'ins-app-label']) $(id).hidden = !!given;
     if (!given) {
       const group = (label, list) => (list.length ? `<optgroup label="${esc(label)}">${list.sort(byName).map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</optgroup>` : '');
-      $('ins-app').innerHTML = '<option value="" selected disabled>Select a package</option>' + CATEGORIES.map((c) => group(c, apps.filter((a) => a.category === c))).join('');
+      $('ins-app').innerHTML = '<option value="" selected disabled>Select a package</option>' + software.categories.map((c) => group(c, apps.filter((a) => a.category === c))).join('');
     }
     for (const id of ['ins-on', 'ins-on-label']) $(id).hidden = !!pcs;
     if (!pcs) {
@@ -303,7 +298,7 @@
   R.homePart('software', {
     group: 'Devices', page: 'Devices', title: 'Software', icon: 'box', about: 'Packages, and how many computers have each', can: () => has('seats.view') && can(), open: ['Software', '#seats/installs'],
     cols: ['Package', 'Installed on', 'Type', 'Changed'], none: 'No packages yet.', every: 60000, read: () => get('/api/devices/apps'),
-    rows: (got) => got.toSorted((a, b) => b.on.length - a.on.length || byName(a, b)).map((a) => ({ id: a.id, name: a.name, v: [{ text: onText(a.on.length), n: a.on.length }, TYPE_SHORT[a.type] || a.type, { at: a.changed }] })),
+    rows: (got) => got.toSorted((a, b) => b.on.length - a.on.length || byName(a, b)).map((a) => ({ id: a.id, name: a.name, v: [{ text: onText(a.on.length), n: a.on.length }, software.shortTypes[a.type] || a.type, { at: a.changed }] })),
     side: (r) => [r.v[0].n ? `On ${r.v[0].text}` : 'Not installed on any computer', r.v[2]],
     go: (id) => R.after('#seats/installs', () => appOf(id), () => D.showApp(id)),
   });

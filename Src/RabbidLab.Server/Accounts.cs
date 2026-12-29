@@ -55,9 +55,8 @@ public sealed class Accounts(DataFolder folder)
         "iloveyou", "sunshine", "princess", "football", "baseball", "superman", "trustno1", "welcome1", "welcome123", "letmein1", "letmein123",
         "changeme", "changeme1", "changeme123", "admin123", "admin1234", "administrator", "rabbidlab", "rabbid lab",
     };
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     // Watched: --add-admin writes it while the service runs.
-    private readonly JsonFile<AccountsFile> file = folder.Json<AccountsFile>("accounts.json", Json, watch: true);
+    private readonly JsonFile<AccountsFile> file = folder.Json<AccountsFile>("accounts.json", JsonStyle.Indented, watch: true);
 
     public bool SetUp
     {

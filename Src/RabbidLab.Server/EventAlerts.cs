@@ -260,10 +260,8 @@ public sealed record LearningForm(int? Days);
 public sealed class EventAlerts(DataFolder folder, Alerts alerts, TimeProvider clock)
 {
     public static readonly TimeSpan Recent = TimeSpan.FromMinutes(15);
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private static readonly JsonSerializerOptions Compact = new(JsonSerializerDefaults.Web);
-    private readonly JsonFile<EventRulesFile> rules = folder.Json<EventRulesFile>("alert-rules.json", Json);
-    private readonly JsonFile<FiredFile> fired = folder.Json<FiredFile>("alerts-fired.json", Compact);
+    private readonly JsonFile<EventRulesFile> rules = folder.Json<EventRulesFile>("alert-rules.json", JsonStyle.Indented);
+    private readonly JsonFile<FiredFile> fired = folder.Json<FiredFile>("alerts-fired.json", JsonStyle.Compact);
     private readonly ConcurrentDictionary<string, List<(DateTime At, string Value)>> counted = new(); // rule|per: what was seen, for "so many in so many minutes"
     private readonly ConcurrentDictionary<string, bool> told = new(); // rule|computer(|disk): already alerted, until it's over
     private bool seeded; // the first look at the devices only notes what's already so, so a restart doesn't alert it all again
@@ -1026,8 +1024,7 @@ public sealed class LearningFile
 /// <summary>The computers and hours each account normally signs in from (signin-learning.json). After the learning period a sign-in is unusual if it is from a computer not used in that time, or at an hour with under 2% of the account's sign-ins. Held in memory, saved every few minutes.</summary>
 public sealed class SignInLearning(DataFolder folder, TimeProvider clock)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    private readonly JsonFile<LearningFile> file = folder.Json<LearningFile>("signin-learning.json", Json);
+    private readonly JsonFile<LearningFile> file = folder.Json<LearningFile>("signin-learning.json", JsonStyle.Compact);
     private readonly Lock gate = new();
     private LearningFile? now;
     private DateTime saved;

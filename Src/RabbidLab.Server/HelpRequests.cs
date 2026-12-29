@@ -53,8 +53,7 @@ public sealed class HelpRequests(DataFolder folder, Alerts alerts, Channels chan
     public const int PerHour = 10;
     public static readonly string[] PictureModes = ["all", "ask", "never"];
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<HelpSettings> file = folder.Json<HelpSettings>("help-requests.json", Json);
+    private readonly JsonFile<HelpSettings> file = folder.Json<HelpSettings>("help-requests.json", JsonStyle.Indented);
     private readonly Dictionary<string, Queue<DateTimeOffset>> sent = [];
 
     public HelpSettings Read()

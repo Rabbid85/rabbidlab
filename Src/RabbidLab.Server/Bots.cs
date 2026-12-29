@@ -242,14 +242,13 @@ public sealed partial class Bots(DataFolder folder, SettingsStore secrets, IEnum
 
     private const int Most = 20;
     private const int KeepPosts = 100;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<BotsFile> file = folder.Json<BotsFile>("bots.json", Json);
+    private readonly JsonFile<BotsFile> file = folder.Json<BotsFile>("bots.json", JsonStyle.Indented);
     private readonly ConcurrentDictionary<string, IBotLine> lines = [];
     private readonly SemaphoreSlim connecting = new(1);
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
-    private static Bot Copy(Bot b) => JsonSerializer.Deserialize<Bot>(JsonSerializer.Serialize(b, Json), Json)!;
+    private static Bot Copy(Bot b) => JsonSerializer.Deserialize<Bot>(JsonSerializer.Serialize(b, JsonStyle.Indented), JsonStyle.Indented)!;
 
     public IReadOnlyList<Bot> All()
     {

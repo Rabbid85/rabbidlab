@@ -654,8 +654,6 @@ a.button:hover, label.button:hover { background: #222536; text-decoration: none;
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
-.facts-two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 44px; align-items: start; }
-@media (max-width: 1000px) { .facts-two { grid-template-columns: 1fr; } }
 .hint { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
 /* Something went wrong: a red box with a warning sign, never a line of grey text. */
 .hint.problem { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 11px 14px; border: 1px solid rgba(255, 107, 125, .5); border-radius: 10px;

@@ -62,8 +62,7 @@ public sealed class DevicePolicies(DataFolder folder, TimeProvider clock, Device
 
     public static readonly IReadOnlyList<string> LevelNames = ["No access", "View", "View and edit", "View, edit and delete"];
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<PoliciesFile> file = folder.Json<PoliciesFile>("policies.json", Json);
+    private readonly JsonFile<PoliciesFile> file = folder.Json<PoliciesFile>("policies.json", JsonStyle.Indented);
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 

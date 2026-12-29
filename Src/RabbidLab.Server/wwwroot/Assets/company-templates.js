@@ -2,7 +2,7 @@
 // (#settings/templates/new, /<id>) and its export page (/<id>/export), both on the job page's frame (jobs.css).
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, get, send, panel, toast, sure, when, say, section, qa, closeX } = R;
+  const { $, esc, svg, has, get, send, panel, toast, sure, when, say, section, qa, closeX, formPart } = R;
 
   const EXT = '.rabbidlab';
   // Each kind of thing: one, many and its icon, in the order they are listed.
@@ -151,7 +151,6 @@
   const page = $('ct-edit');
   const head = (title, attr, label, off = false) => `<header class="jb-ehead"><div class="jb-etitle">${R.backLink('Company templates', 'data-ct-leave')}<h1>${esc(title)}</h1></div>`
     + `<div class="jb-ebtns"><button type="button" data-ct-leave>Cancel</button><button type="button" class="primary" ${attr}${off ? ' disabled' : ''}>${label}</button></div></header><p class="hint problem" id="ct-e-problem" role="alert" hidden></p>`;
-  const part = (n, title, body, about = '') => `<section class="jb-part"><div class="jb-ph"><h3><i>${n}</i>${title}</h3></div>${about ? `<p class="jb-about">${about}</p>` : ''}${body}</section>`;
   const card = (title, body, id = '') => `<div class="jb-card"><p class="jb-ch">${title}</p><div${id ? ` id="${id}"` : ''}>${body}</div></div>`;
   const problem = (text) => {
     say('ct-e-problem', text);
@@ -187,9 +186,9 @@
   };
   const drawEdit = () => {
     page.innerHTML = head(ed.was ? `Edit ${ed.was}` : 'New template', 'data-ct-save', 'Save')
-      + `<div class="jb-epage"><div class="jb-emain">${part(1, 'General', `<div class="jb-name"><input data-ct-f="name" value="${esc(ed.name)}" maxlength="80" placeholder="Name" autocomplete="off" spellcheck="false" aria-label="Name">`
+      + `<div class="jb-epage"><div class="jb-emain">${formPart(1, 'General', `<div class="jb-name"><input data-ct-f="name" value="${esc(ed.name)}" maxlength="80" placeholder="Name" autocomplete="off" spellcheck="false" aria-label="Name">`
         + `<textarea data-ct-f="about" rows="2" maxlength="200" placeholder="Description (optional)" aria-label="Description">${esc(ed.about)}</textarea></div>`)}`
-      + part(2, 'What goes in', `<div class="gcard ct-card"><div class="gbar"><div id="ct-ptools"></div><span class="grow"></span><label class="jb-find">${svg('search')}<input type="search" data-ct-find placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false"></label></div>`
+      + formPart(2, 'What goes in', `<div class="gcard ct-card"><div class="gbar"><div id="ct-ptools"></div><span class="grow"></span><label class="jb-find">${svg('search')}<input type="search" data-ct-find placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false"></label></div>`
         + '<div class="table adt drows" id="ct-things"></div></div>', 'What something needs goes along with it, so a job never arrives without its script.')
       + `</div><aside class="jb-eside">${card('Filled in at each company', '', 'ct-asks')}${card('Never in the file', never)}${card('Saved as typed', asTyped)}</aside></div>`;
     T = makeGrid();
@@ -238,8 +237,8 @@
     const keys = withAll(out.t.picks);
     const apps = data.things.some((t) => t.kind === 'app' && keys.has(t.key));
     page.innerHTML = head(`Export ${out.t.name}`, 'data-ct-export', 'Export', apps)
-      + `<div class="jb-epage"><div class="jb-emain">${part(1, 'File name', `<div class="ct-file"><input data-ct-name value="${esc(out.file)}" maxlength="80" aria-label="File name" autocomplete="off" spellcheck="false"><span>${EXT}</span></div>`)}`
-      + (apps ? part(2, 'Installers', '<div class="ct-inst" id="ct-inst"></div>', 'The files your software packages install from.') : '')
+      + `<div class="jb-epage"><div class="jb-emain">${formPart(1, 'File name', `<div class="ct-file"><input data-ct-name value="${esc(out.file)}" maxlength="80" aria-label="File name" autocomplete="off" spellcheck="false"><span>${EXT}</span></div>`)}`
+      + (apps ? formPart(2, 'Installers', '<div class="ct-inst" id="ct-inst"></div>', 'The files your software packages install from.') : '')
       + `</div><aside class="jb-eside">${card('Filled in at each company', askList(keys))}${card('Never in the file', never)}${card('Saved as typed', asTyped)}</aside></div>`;
     if (apps) look(); else out.list = [];
   };

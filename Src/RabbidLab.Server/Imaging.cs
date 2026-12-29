@@ -42,9 +42,8 @@ public sealed record ImagingSetupForm(string? Id, string? Name, string? About, L
 /// <summary>Imaging's setups and the blocks they share as they are kept, in imaging.json. Changing them is Imaging's; a job that reimages computers reads them here.</summary>
 public sealed class SetupStore(DataFolder folder)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
-    internal JsonFile<ImagingFile> File { get; } = folder.Json<ImagingFile>("imaging.json", Json);
+    internal JsonFile<ImagingFile> File { get; } = folder.Json<ImagingFile>("imaging.json", JsonStyle.Indented);
 
     public IReadOnlyList<Setup> All()
     {

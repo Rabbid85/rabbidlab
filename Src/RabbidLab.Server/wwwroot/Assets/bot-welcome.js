@@ -3,7 +3,7 @@
 (() => {
   const R = window.RabbidLab;
   const { esc, svg, toast } = R;
-  const { page, open: openBot, may, lock, change, redraw, channelPick, channelName, select, cell, onoff, face } = R.bots;
+  const { page, open: openBot, may, change, redraw, channelPick, channelName, select, cell, onoff, face } = R.bots;
 
   // Each message: its heading, what a toast says about it, and who it is about in the preview.
   const KIND = {

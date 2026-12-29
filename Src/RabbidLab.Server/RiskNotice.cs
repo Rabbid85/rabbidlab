@@ -33,8 +33,7 @@ public sealed record NoticeForm(string? Ticket, bool Accept);
 /// <summary>Use at your own risk notice. Its text is notice.txt, which Setup also shows and installs. Every account accepts it before its first session (SignIn.Finish); declining starts none. Asked again only when the text changes. Acceptances are in risk-notice.json.</summary>
 public sealed partial class RiskNotice(DataFolder folder, TimeProvider clock)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<RiskNoticeFile> file = folder.Json<RiskNoticeFile>("risk-notice.json", Json);
+    private readonly JsonFile<RiskNoticeFile> file = folder.Json<RiskNoticeFile>("risk-notice.json", JsonStyle.Indented);
 
     public static string Title { get; }
     public static string Version { get; }

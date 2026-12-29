@@ -96,8 +96,7 @@ public sealed class DcSettings(DataFolder folder, IAuditDirectory directory, IHa
 
     public static readonly TimeSpan Stale = TimeSpan.FromHours(6);
     private const int AtOnce = 15;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<DcReadingsFile> file = folder.Json<DcReadingsFile>("dc-settings.json", Json);
+    private readonly JsonFile<DcReadingsFile> file = folder.Json<DcReadingsFile>("dc-settings.json", JsonStyle.Indented);
     private readonly SemaphoreSlim one = new(1, 1);
     private volatile bool reading;
     public bool Reading => reading;

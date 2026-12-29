@@ -1,7 +1,7 @@
 // Settings > Alerts: alert rules (#settings/alerts), notifications (#settings/notifications) and alert history (#settings/history). Also R.notes, the Send to drop-down used by sensors and links, and the add-notification dialog. Server side: Alerts.cs and Channels.cs.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, say, has: can, panel, listed: and, mins, section: sec, closeX } = R;
+  const { $, esc, svg, say, has: can, panel, listed: and, mins, section: sec, closeX, settingRow } = R;
 
   // --- Notifications: list, icons and labels ---
 
@@ -869,22 +869,21 @@
 
   // Edit a rule: the times or numbers its kind has. Where it goes is its alert type, picked in the list.
   let editingRule = null; // { key, x, vals }
-  const row = (name, about, right) => `<div class="ds-row"><div class="ds-l"><b>${name}</b><span>${about}</span></div><div class="ds-r">${right}</div></div>`;
   const select = (k, items2, on) => `<select data-rl="${k}">${items2.map(([v, t]) => `<option value="${v}"${v === on ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
   const AFTER = [[0, 'Immediately'], [1, '1 minute'], [5, '5 minutes'], [10, '10 minutes'], [30, '30 minutes'], [60, '1 hour']];
   const AGAIN = [[0, 'Alert once'], [60, 'Repeat every hour'], [360, 'Repeat every 6 hours'], [1440, 'Repeat every day']];
-  const switchRow = (k, name, about, on) => row(name, about, `<input type="checkbox" class="switch" data-rl="${k}" role="switch" aria-label="${name}"${on ? ' checked' : ''}>`);
+  const switchRow = (k, name, about, on) => settingRow(name, about, `<input type="checkbox" class="switch" data-rl="${k}" role="switch" aria-label="${name}"${on ? ' checked' : ''}>`);
   const drawRule = () => {
     const { x, vals: v } = editingRule;
     $('rl-rows').innerHTML = {
-      cert: () => row('Warn before expiry', 'Default for new certificate sensors. Each sensor can override it.', select('limit', [[14, '14 days'], [21, '21 days'], [30, '30 days'], [60, '60 days']], v.limit))
-        + row('Reminders', 'Repeat until the certificate is renewed.', select('again', [[0, 'Alert once'], [1440, 'Repeat every day'], [10080, 'Repeat every week']], v.again)),
-      space: () => row('Warn below', 'Default for new drive sensors. Each sensor can override it.', select('limit', [[5, '5% free'], [10, '10% free'], [20, '20% free']], v.limit))
-        + row('Reminders', 'Repeat until free space recovers.', select('again', AGAIN, v.again)),
-      hw: () => row('Reminders', 'Repeat until the fault is cleared.', select('again', AGAIN, v.again)),
-      seat: () => row('Alert after no check-in for', 'Set in each device policy, so servers can alert sooner than workstations and laptops not at all.', '<a class="ds-btn" href="#seats/policies" data-rl-close>Open Device policies</a>')
+      cert: () => settingRow('Warn before expiry', 'Default for new certificate sensors. Each sensor can override it.', select('limit', [[14, '14 days'], [21, '21 days'], [30, '30 days'], [60, '60 days']], v.limit))
+        + settingRow('Reminders', 'Repeat until the certificate is renewed.', select('again', [[0, 'Alert once'], [1440, 'Repeat every day'], [10080, 'Repeat every week']], v.again)),
+      space: () => settingRow('Warn below', 'Default for new drive sensors. Each sensor can override it.', select('limit', [[5, '5% free'], [10, '10% free'], [20, '20% free']], v.limit))
+        + settingRow('Reminders', 'Repeat until free space recovers.', select('again', AGAIN, v.again)),
+      hw: () => settingRow('Reminders', 'Repeat until the fault is cleared.', select('again', AGAIN, v.again)),
+      seat: () => settingRow('Alert after no check-in for', 'Set in each device policy, so servers can alert sooner than workstations and laptops not at all.', '<a class="ds-btn" href="#seats/policies" data-rl-close>Open Device policies</a>')
         + switchRow('back', 'Recovery alert', 'Sent when the computer checks in again, only after an alert was sent.', v.back),
-      signin: () => row('Alert after', 'Failed sign-ins for one account within 10 minutes.', select('limit', [[3, '3 failed'], [5, '5 failed'], [10, '10 failed']], v.limit)),
+      signin: () => settingRow('Alert after', 'Failed sign-ins for one account within 10 minutes.', select('limit', [[3, '3 failed'], [5, '5 failed'], [10, '10 failed']], v.limit)),
       plain: () => '',
     }[x.kind]();
   };
@@ -919,10 +918,10 @@
   let editingType = null; // { id, vals, then }
   const drawType = () => {
     const v = editingType.vals;
-    $('ty-rows').innerHTML = row('Alert after down for', 'Counted from the first failed check.', select('after', AFTER, v.after))
-      + row('Reminders', 'Repeat while the sensor is down.', select('again', AGAIN, v.again))
+    $('ty-rows').innerHTML = settingRow('Alert after down for', 'Counted from the first failed check.', select('after', AFTER, v.after))
+      + settingRow('Reminders', 'Repeat while the sensor is down.', select('again', AGAIN, v.again))
       + switchRow('back', 'Recovery alert', 'Sent when back up, only after a down alert was sent.', v.back)
-      + row('Send to', 'Notification channels to send this alert to.', '<div class="np" id="ty-send"></div>')
+      + settingRow('Send to', 'Notification channels to send this alert to.', '<div class="np" id="ty-send"></div>')
       + switchRow('start', 'Default for new sensors and links', 'Each sensor or link can use a different alert type.', v.start);
     pick($('ty-send'), v.to);
   };

@@ -103,8 +103,7 @@ public static class ReportSchedule
 /// <summary>Scheduled Activity report (reports.json): the schedule, sending when due (ReportWorker), a test send, and the list of sent reports. Goes through its email notifications and is logged.</summary>
 public sealed class Reports(DataFolder folder, ActivityLog activity, Channels channels, TimeProvider clock)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<ReportsFile> file = folder.Json<ReportsFile>("reports.json", Json);
+    private readonly JsonFile<ReportsFile> file = folder.Json<ReportsFile>("reports.json", JsonStyle.Indented);
     private readonly SemaphoreSlim one = new(1, 1); // two looks at the schedule at once never send the same run twice
 
     /// <summary>How long after a run that couldn't be sent it's tried again, three tries in all.</summary>

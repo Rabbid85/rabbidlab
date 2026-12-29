@@ -43,8 +43,7 @@ public sealed class DeviceGroups(DataFolder folder, TimeProvider clock)
 
     public static readonly IReadOnlyList<string> LevelNames = ["No access", "View", "View and run", "View, run and change", "View, run, change and remove"];
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<GroupsFile> file = folder.Json<GroupsFile>("groups.json", Json);
+    private readonly JsonFile<GroupsFile> file = folder.Json<GroupsFile>("groups.json", JsonStyle.Indented);
 
     private static List<DeviceGroup> Starting() =>
     [

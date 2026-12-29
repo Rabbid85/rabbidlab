@@ -77,7 +77,6 @@ public sealed class SignInLocks : IDisposable
     private const string FileName = "signin-locks.json";
     private static readonly TimeSpan Forget = TimeSpan.FromHours(24);
     private static readonly TimeSpan SaveEvery = TimeSpan.FromSeconds(2);
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     private readonly DataFolder folder;
     private readonly SettingsStore secrets;
@@ -114,7 +113,7 @@ public sealed class SignInLocks : IDisposable
     /// <summary>Unlocks accounts from outside the running server (--unlock). Edits the file directly without its secret (only the service account can read that), so hashed names that aren't accounts can't be found here; their locks expire by themselves.</summary>
     public static int UnlockInFile(DataFolder folder, IReadOnlyCollection<string> keys)
     {
-        var file = folder.Json<LocksFile>(FileName, Json);
+        var file = folder.Json<LocksFile>(FileName, JsonStyle.Indented);
         var f = file.Read();
         var gone = f.Names.RemoveAll(e => e.Locked is not null && keys.Contains(e.Id));
         if (gone > 0)
@@ -365,7 +364,7 @@ public sealed class SignInLocks : IDisposable
     private void Load()
     {
         stamp = File.GetLastWriteTimeUtc(path); // taken first: a write that lands meanwhile is noticed next time
-        file = folder.Json<LocksFile>(FileName, Json);
+        file = folder.Json<LocksFile>(FileName, JsonStyle.Indented);
         var f = file.Read();
         var opened = f.Secret is null ? null : secrets.TryDecrypt(f.Secret);
         secret = opened is null ? RandomNumberGenerator.GetBytes(32) : Convert.FromBase64String(opened);

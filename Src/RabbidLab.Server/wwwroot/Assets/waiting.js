@@ -1,13 +1,12 @@
 // The alerts nobody has acknowledged, the domain checks that failed and the new network devices, each in a list with what to do on each line. Overview shows one in the middle in place of its computers; when those aren't there it opens in a window, and what opens from the window leads back to it.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, panel, count, toast, oops } = R;
+  const { $, esc, svg, panel, count, toast, oops, ell } = R;
   const box = $('wait-dialog');
   const table = $('wait-table');
 
   // While the window is open: { id (its list), picked (the ticked lines), up (the list it was opened from), top (how far it was scrolled) }
   let st = null;
-  const ell = (text, cls = '') => `<span class="ell ${cls}">${esc(text)}</span>`;
   const named = (r) => `<span class="wt-name"><i class="${r.tone}">${svg(r.icon)}</i><b class="ell">${esc(r.name)}</b></span>`;
   const when = (iso) => {
     const d = new Date(iso);

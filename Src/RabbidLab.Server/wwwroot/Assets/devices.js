@@ -1200,6 +1200,17 @@
   D.confirmed = confirmed;
   R.askConfirm = askConfirm; // send() in console.js asks with it, for changes on any page
   D.mark = mark;
+  D.openPage = (page) => {
+    $('page-seats').classList.add('pk-open');
+    page.hidden = false;
+  };
+  D.closePage = (page) => {
+    page.hidden = true;
+    page.innerHTML = '';
+    if (!$('page-seats').querySelector('.pk-edit:not([hidden])')) {
+      $('page-seats').classList.remove('pk-open');
+    }
+  };
   D.drawPicked = drawPicked;
   D.openJob = (id) => openJob(id);
   D.jobIcon = (kind) => JOB_ICON[kind];

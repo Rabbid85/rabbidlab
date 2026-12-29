@@ -61,11 +61,9 @@ public sealed class PersonJobs(DataFolder folder, TimeProvider clock)
     public const string Last = "last";
     public const string Hand = "hand";
 
-    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    public JsonFile<PeopleFile> File { get; } = folder.Json<PeopleFile>("people.json", JsonStyle.Indented);
 
-    public JsonFile<PeopleFile> File { get; } = folder.Json<PeopleFile>("people.json", Json);
-
-    public static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.SerializeToUtf8Bytes(value, Json), Json)!;
+    public static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.SerializeToUtf8Bytes(value, JsonStyle.Compact), JsonStyle.Compact)!;
 
     public static string NewId() => Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant();
 

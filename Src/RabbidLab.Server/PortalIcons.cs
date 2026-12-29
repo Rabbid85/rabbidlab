@@ -63,8 +63,7 @@ public sealed class PortalIcons(DataFolder folder, TimeProvider clock, IPortalSi
     private static readonly TimeSpan PullFor = TimeSpan.FromMinutes(5);
     // Pictures only: whatever else a site sends as its icon is never served from here.
     private static readonly string[] Types = ["image/png", "image/x-icon", "image/vnd.microsoft.icon", "image/jpeg", "image/gif", "image/webp", "image/svg+xml"];
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    private readonly JsonFile<PortalIconsFile> file = folder.Json<PortalIconsFile>("portal-icons.json", Json);
+    private readonly JsonFile<PortalIconsFile> file = folder.Json<PortalIconsFile>("portal-icons.json", JsonStyle.Compact);
     private readonly Lock gate = new();
     private Task pull = Task.CompletedTask;
     private (PortalIconsFile From, Dictionary<string, Kept> Own)? made;

@@ -12,7 +12,6 @@ public sealed class ActivityLog(DataFolder folder, ILogger<ActivityLog> log)
     /// <summary>Each entry as it's written: the alert watch counts failed sign-ins from it.</summary>
     public event Action<ActivityEntry>? Recorded;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly string file = Path.Combine(folder.Path, "activity.jsonl");
     private readonly string older = Path.Combine(folder.Path, "activity.1.jsonl");
     private readonly Lock gate = new();
@@ -43,7 +42,7 @@ public sealed class ActivityLog(DataFolder folder, ILogger<ActivityLog> log)
                 {
                     File.Move(file, older, overwrite: true);
                 }
-                File.AppendAllText(file, JsonSerializer.Serialize(entry, Json) + "\n");
+                File.AppendAllText(file, JsonSerializer.Serialize(entry, JsonStyle.Compact) + "\n");
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -67,7 +66,7 @@ public sealed class ActivityLog(DataFolder folder, ILogger<ActivityLog> log)
                     lines.AddRange(Tail(older, count - lines.Count));
                 }
             }
-            return lines.Select(line => { try { return JsonSerializer.Deserialize<ActivityEntry>(line, Json); } catch (JsonException) { return null; } })
+            return lines.Select(line => { try { return JsonSerializer.Deserialize<ActivityEntry>(line, JsonStyle.Compact); } catch (JsonException) { return null; } })
                 .OfType<ActivityEntry>().ToList();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -192,7 +191,7 @@ public sealed class ActivityLog(DataFolder folder, ILogger<ActivityLog> log)
         {
             try
             {
-                if (line.Length > 0 && JsonSerializer.Deserialize<ActivityEntry>(line, Json) is { } entry)
+                if (line.Length > 0 && JsonSerializer.Deserialize<ActivityEntry>(line, JsonStyle.Compact) is { } entry)
                 {
                     list.Add(entry);
                 }

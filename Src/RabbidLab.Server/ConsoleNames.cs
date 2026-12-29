@@ -40,8 +40,7 @@ public sealed record NameStep(bool Ok, string Title, string Text);
 public sealed class ConsoleNames(DataFolder folder, IConsoleDns dns, INamesCertificate certificate, TimeProvider clock, IInstallName install) : IDisposable
 {
     private Timer? daily;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<ConsoleNamesFile> file = folder.Json<ConsoleNamesFile>("console-names.json", Json);
+    private readonly JsonFile<ConsoleNamesFile> file = folder.Json<ConsoleNamesFile>("console-names.json", JsonStyle.Indented);
 
     private Lock gate => file.Gate;
 

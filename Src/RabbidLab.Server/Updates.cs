@@ -32,7 +32,6 @@ public sealed record ReleaseFile(string? Version, string? File, long Size, strin
 /// <summary>Update source: the GitHub repo's releases. Reads only the newest release's manifest: no token, nothing about this machine. Where it self-installs (Windows service) the offer is the newest installer; elsewhere (Docker) the newest Docker download's version.</summary>
 public sealed class GitHubUpdateSource(IHttpClientFactory http, GitHubOptions options, IUpdateHost host, ILogger<GitHubUpdateSource> log) : IUpdateSource
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public UpdateOffer? Offer { get; private set; }
 
@@ -47,7 +46,7 @@ public sealed class GitHubUpdateSource(IHttpClientFactory http, GitHubOptions op
         try
         {
             using var client = http.CreateClient("updates");
-            var manifest = await client.GetFromJsonAsync<ReleaseManifest>(options.Manifest, Json, cancel);
+            var manifest = await client.GetFromJsonAsync<ReleaseManifest>(options.Manifest, JsonStyle.Compact, cancel);
             // Right after a release GitHub can serve the old release.json for a while: ignore one older than already seen.
             var read = Version.TryParse(manifest?.Version, out var v) ? v : null;
             if (read is not null && read < newest)

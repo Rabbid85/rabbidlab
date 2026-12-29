@@ -1,5 +1,13 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.618', [
+    'New software and Edit software: the page no longer jumps out from under you while it reads the installer.',
+    'Switches and command lines stay with the installer type they were typed for, so an MSI no longer gets the switches of an EXE.',
+    'A newer installer fills in its new version number, and an emptied path clears what was read from the old file.',
+    'Save no longer gets stuck when the package saved but the list could not be read again.',
+    'The server keeps one set of file settings in memory instead of 59.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.617', [
     'A bot can post what it does in a channel, such as #bot-logs: honeypot catches, kicks and bans, deleted posts, members who agree to the rules, changes to the bot, and problems.',
     'On its Notifications page, pick one channel for all of these or a different one for each. A Discord bot can also make a private channel for them.',
@@ -2097,6 +2105,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.618': ['2026-12-29', 'fix', 'New software keeps up with you', 'software-page.jpg'],
   '1.1.617': ['2026-12-29', 'feature', 'What your bot does, in a channel', 'bot-notify.jpg'],
   '1.1.616': ['2026-12-28', 'feature', 'A welcome channel for your Discord server', 'bot-welcome.jpg'],
   '1.1.615': ['2026-12-28', 'feature', 'Every page on your dashboard', 'every-part.jpg'],

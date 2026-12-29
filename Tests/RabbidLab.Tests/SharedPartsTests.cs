@@ -8,7 +8,6 @@ public sealed class SharedPartsTests
     [Fact]
     public void No_page_script_has_its_own_copy_of_a_shared_part()
     {
-        // 1.1.442 removed 150 copies of these from 26 scripts. Pages take them from RabbidLab: const { none, section } = R.
         string[] once =
         [
             "const none = (text) => `<p class=\"muted dw-empty\">", "const oops = (e) =>", "class=\"icon dw-close\" data-dw-close",
@@ -17,6 +16,7 @@ public sealed class SharedPartsTests
             "const section = (title, body, right = '') => `<section class=\"dw-sec\"><div class=\"dw-sec-head\"><h3>${title}</h3>${right}</div>${body}</section>`;",
             "(title, body) => `<section class=\"dw-sec\"><div class=\"dw-sec-head\"><h3>${title}</h3></div>${body}</section>`;",
             "boxes.indexOf(box)", // a list's ticks: grid.js tick and ticks
+            "=> `<section class=\"jb-part\"", "<div class=\"ds-r\">${right}</div>",
         ];
         string[] owners = ["parts.js", "console.js", "grid.js"];
         foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.js").Where(f => !owners.Contains(Path.GetFileName(f))))
@@ -77,6 +77,18 @@ public sealed class SharedPartsTests
         {
             var dots = File.ReadAllLines(file).Where(l => l.Contains("border-radius: 50%", StringComparison.Ordinal) && small.Match(l) is { Success: true } m && int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) <= 14);
             Assert.Empty(dots);
+        }
+    }
+
+    [Fact]
+    public void The_server_has_one_set_of_json_settings()
+    {
+        // these two write files that look different on purpose
+        string[] owners = ["JsonStyle.cs", "Settings.cs", "TemplateFiles.cs"];
+        var server = Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server");
+        foreach (var file in Directory.GetFiles(server, "*.cs").Where(f => !owners.Contains(Path.GetFileName(f))))
+        {
+            Assert.False(File.ReadAllText(file).Contains("new(JsonSerializerDefaults", StringComparison.Ordinal), $"{Path.GetFileName(file)} makes its own json settings, use JsonStyle");
         }
     }
 

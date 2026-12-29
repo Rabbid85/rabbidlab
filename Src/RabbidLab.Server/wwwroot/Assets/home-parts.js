@@ -1,7 +1,7 @@
 // What Overview can hold besides the computers, what needs you and what runs: the servers' readings, the next jobs, accounts that need help, links, certificates and a note. Each is a table or a few across in the middle, and lines at a side. The parts that belong to one page are in home-pages.js. home.js puts them all on the page.
 (() => {
   const R = window.RabbidLab;
-  const { esc, svg, has, get, live, many, count } = R;
+  const { esc, svg, has, get, live, many, count, ell } = R;
   const D = R.devices;
   const DAY = 86400000;
 
@@ -16,7 +16,6 @@
   };
   const line = (o) => `<${o.tag || 'button type="button"'} class="hm-near${o.cls ? ` ${o.cls}` : ''}" ${o.at || ''}>${o.pic || `<i class="${o.tone || ''}">${svg(o.icon)}</i>`}<span><b>${esc(o.name)}</b><small>${esc(o.sub)}</small></span>${o.end || ''}</${o.tag || 'button'}>`;
   const none = (text) => `<p class="hm-none">${esc(text)}</p>`;
-  const ell = (text, cls = '') => `<span class="ell ${cls}">${esc(text)}</span>`;
   // Changes an element only when what it says did, and leaves the keyboard where it was.
   const said = new WeakMap();
   const put = (el, html) => {

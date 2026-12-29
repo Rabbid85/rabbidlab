@@ -216,7 +216,6 @@ public sealed partial class Inventories(DataFolder folder, TimeProvider clock)
     public const int MaxUpdates = 3000;
     public const int MaxText = 200;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly string dir = Path.Combine(folder.Path, "Inventory");
     private readonly ConcurrentDictionary<string, DeviceInventory?> known = new();
 
@@ -321,7 +320,7 @@ public sealed partial class Inventories(DataFolder folder, TimeProvider clock)
             return;
         }
         Directory.CreateDirectory(dir);
-        System.IO.File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(inventory, Json));
+        System.IO.File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(inventory, JsonStyle.Compact));
         System.IO.File.Move(path + ".tmp", path, overwrite: true);
         known[id] = inventory;
     }
@@ -340,7 +339,7 @@ public sealed partial class Inventories(DataFolder folder, TimeProvider clock)
     {
         try
         {
-            var read = File(id) is { } path && System.IO.File.Exists(path) ? JsonSerializer.Deserialize<DeviceInventory>(System.IO.File.ReadAllBytes(path), Json) : null;
+            var read = File(id) is { } path && System.IO.File.Exists(path) ? JsonSerializer.Deserialize<DeviceInventory>(System.IO.File.ReadAllBytes(path), JsonStyle.Compact) : null;
             // Drop what older clients wrongly reported as Group Policy errors, without waiting for a new report.
             read?.GroupPolicy?.Errors.RemoveAll(e => GpNoise(e.Text));
             return read;

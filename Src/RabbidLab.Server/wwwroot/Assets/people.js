@@ -1,7 +1,7 @@
 // Roles and people (#settings/people): reached from Settings, with the page to itself. Its lists (Roles, /assignments, /people, /local) are down the left with their views, and the open one has the filter bar over it. A role, assignment or person opens in the side panel. Only a higher tier can change or assign a role (Roles.cs).
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, say, initials, sure, sameText: same, count: plural, section: sec, qa, strip, badge, muted, closeX } = R;
+  const { $, esc, svg, say, initials, sure, sameText: same, count: plural, section: sec, qa, strip, badge, muted, closeX, ell } = R;
   const SWATCHES = R.palette;
   const KIND = { group: 'Group', user: 'User', local: 'Local account', everyone: 'Everyone', windows: 'Built-in', all: 'Built-in' };
   const ICON = { group: 'users', user: 'user', local: 'key', everyone: 'users', windows: 'monitor', all: 'users' };
@@ -40,7 +40,6 @@
     return m < 2 ? 'Just now' : m < 60 ? `${m} min ago` : m < 120 ? 'An hour ago' : m < 1440 ? `${Math.floor(m / 60)} hours ago` : days === 1 ? 'Yesterday' : `${days} days ago`;
   };
   const current = (el, on) => (on ? el.setAttribute('aria-current', 'page') : el.removeAttribute('aria-current'));
-  const ell = (text) => `<span class="ell">${esc(text)}</span>`;
   const named = (r) => `<span class="pp-role" data-color="${esc(r.color)}"><span class="ell">${esc(r.name)}</span></span>`;
 
   // --- Every assignment ---

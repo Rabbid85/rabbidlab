@@ -109,8 +109,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, Jobs jobs, 
     /// <summary>After this server starts, every computer comes back at once: that isn't each of them coming online.</summary>
     public static readonly TimeSpan Settling = TimeSpan.FromMinutes(5);
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<WorkflowsFile> file = folder.Json<WorkflowsFile>("workflows.json", Json);
+    private readonly JsonFile<WorkflowsFile> file = folder.Json<WorkflowsFile>("workflows.json", JsonStyle.Indented);
     private readonly Dictionary<(string Workflow, string Client), DateTime> started = [];
     private readonly DateTime since = clock.GetUtcNow().UtcDateTime;
 

@@ -72,8 +72,7 @@ public sealed partial class CompanySignIn(DataFolder folder, IDataProtectionProv
     private static readonly TimeSpan Skew = TimeSpan.FromMinutes(5);
     private const int MostFlows = 2000;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private readonly JsonFile<CompanyFile> file = folder.Json<CompanyFile>("company.json", Json, watch: true);
+    private readonly JsonFile<CompanyFile> file = folder.Json<CompanyFile>("company.json", JsonStyle.Indented, watch: true);
     private readonly IDataProtector protector = protection.CreateProtector("RabbidLab.CompanySignIn");
     private readonly Lock gate = new();
     private readonly Dictionary<string, Flow> flows = [];

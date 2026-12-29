@@ -13,8 +13,8 @@ public static class PeopleStart
         {
             return;
         }
-        var flows = folder.Json<OldFlows>("people-workflows.json", PersonJobs.Json).Read();
-        var leaving = folder.Json<OldLeaving>("offboarding.json", PersonJobs.Json).Read();
+        var flows = folder.Json<OldFlows>("people-workflows.json", JsonStyle.Indented).Read();
+        var leaving = folder.Json<OldLeaving>("offboarding.json", JsonStyle.Indented).Read();
         var now = clock.GetUtcNow().UtcDateTime;
         var file = new PeopleFile { MoveTo = leaving.MoveTo, ArchiveTo = leaving.ArchiveTo };
         foreach (var f in flows.Flows.Where(f => f.Steps.Count > 0))
