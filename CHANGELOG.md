@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.638 (2026-12-29)
+
+- Reloading a page takes about half a second. It used to take almost two.
+- A reload shows the top bar, the sidebar and the outline of the page right away, instead of the loading icon.
+- The browser keeps the files of the console until a new version changes them, and the first visit downloads a third of what it did.
+- The loading screen still shows on the first visit, when the server is slow, and when it cannot be reached. After two failed tries, Connection lost takes over.
+- There is no new client in this version.
+
 ## 1.1.637 (2026-12-29)
 
 - An alert that does not get through, because the internet is out or Discord is busy, is sent again until it does, for up to a day.

@@ -57,7 +57,7 @@
     waiting = true;
     let wait = 0;
     try {
-      take(await R.get(`/api/banners${version ? `?since=${version}` : ''}`));
+      take(await R.get(`/api/banners${version ? `?since=${version}` : ''}`, { held: Boolean(version) }));
     } catch {
       wait = 5000; // the server is restarting or out of reach: again in a while
     }

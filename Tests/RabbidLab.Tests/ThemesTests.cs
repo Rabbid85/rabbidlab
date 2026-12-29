@@ -143,7 +143,7 @@ public sealed class ThemesTests : IDisposable
         again.Headers.TryAddWithoutValidation("If-None-Match", first.Headers.ETag?.Tag);
         var second = await page.SendAsync(again);
         var squeezed = new HttpRequestMessage(HttpMethod.Get, "/Assets/themes.css");
-        squeezed.Headers.TryAddWithoutValidation("Accept-Encoding", "gzip, deflate, br");
+        squeezed.Headers.TryAddWithoutValidation("Accept-Encoding", "gzip");
         var gz = await page.SendAsync(squeezed);
         var gzBytes = await gz.Content.ReadAsByteArrayAsync();
 

@@ -1,5 +1,12 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.638', [
+    'Reloading a page takes about half a second. It used to take almost two.',
+    'A reload shows the top bar, the sidebar and the outline of the page right away, instead of the loading icon.',
+    'The browser keeps the files of the console until a new version changes them, and the first visit downloads a third of what it did.',
+    'The loading screen still shows on the first visit, when the server is slow, and when it cannot be reached. After two failed tries, Connection lost takes over.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.637', [
     'An alert that does not get through, because the internet is out or Discord is busy, is sent again until it does, for up to a day.',
     'Failed sign-ins and lockouts during quiet hours are now sent when quiet hours end. Before, they were only written in the history.',
@@ -2269,6 +2276,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.638': ['2026-12-29', 'update', 'Reloads are quick', 'quickreload.jpg'],
   '1.1.637': ['2026-12-29', 'fix', 'Alerts keep trying until they arrive', 'alertsretry.jpg'],
   '1.1.636': ['2026-12-29', 'fix', 'Something to look at while it loads', 'reload.jpg'],
   '1.1.635': ['2026-12-29', 'fix', 'Sensors stay on their computer', 'sensoredit.jpg'],
@@ -2955,7 +2963,13 @@ const RELEASE_INFO = {
   const PREVIEW = 'rabbidlab.preview';
   const previewing = sessionStorage.getItem(PREVIEW) || '';
   const previewHeaders = previewing ? { 'X-Rabbid-Lab-Preview': encodeURIComponent(previewing) } : {};
+  const reload = window.RabbidLabReload;
+  function leave(address) {
+    reload.forget();
+    location.replace(address);
+  }
   const previewAs = (id, hash = '') => {
+    reload.forget();
     if (id) sessionStorage.setItem(PREVIEW, id);
     else sessionStorage.removeItem(PREVIEW);
     if (hash) history.replaceState(null, '', hash);
@@ -3017,7 +3031,7 @@ const RELEASE_INFO = {
   // Back to the sign-in page, which returns here after.
   const toSignIn = (idle) => {
     try { if (location.hash.length > 1) sessionStorage.setItem('rabbidlab.back', location.hash); } catch { /* none */ }
-    location.replace(idle ? `/signin.html?idle=${idleMin}` : '/signin.html');
+    leave(idle ? `/signin.html?idle=${idleMin}` : '/signin.html');
   };
   const idleTell = () => {
     idleTold = Date.now();
@@ -3065,7 +3079,7 @@ const RELEASE_INFO = {
   $('idle-out').addEventListener('click', async () => {
     idleGone = true;
     await plainFetch('/api/signout', { method: 'POST', headers }).catch(() => {});
-    location.replace('/signin.html');
+    leave('/signin.html');
   });
   idleTell(); // opening the page counts
   setInterval(idleCheck, 1000);
@@ -3287,7 +3301,11 @@ const RELEASE_INFO = {
     const a = [...$('set-find').closest('nav').querySelectorAll(':scope > a[data-sub]')].find((x) => !x.hidden && x.offsetParent);
     if (a) location.hash = a.getAttribute('href');
   });
-  apply();
+  if (document.body.classList.contains('reloading')) {
+    show(); // reload.js has the right links up already
+  } else {
+    apply();
+  }
 
   // Dev's Developer tools: the switch in Settings > Developer and the DEV buttons it shows in Add a link and Add a sensor. Also Skip MFA this time: the checkbox on the sign-in page (Dev only).
   const devTools = async (change) => {
@@ -4072,8 +4090,9 @@ const RELEASE_INFO = {
     if (!r.ok) throw Object.assign(new Error(j.error || r.statusText || `Server returned HTTP ${r.status}.`), { answer: j });
     return j;
   };
-  const get = async (path) => {
-    const r = await fetch(path, { headers: { Accept: 'application/json' } });
+  // held: a long poll, the console doesn't wait for those when it starts
+  const get = async (path, { held = false } = {}) => {
+    const r = await fetch(path, { headers: { Accept: 'application/json' }, held });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.error || r.statusText || `Server returned HTTP ${r.status}.`), { answer: j });
     // A plain list that Active Directory cut short says so in a header.
@@ -5330,11 +5349,16 @@ const RELEASE_INFO = {
     const started = () => {
       clearTimeout(bootShow);
       document.body.classList.remove('booting');
+      reload.done();
       setTimeout(() => $('boot-wait')?.remove(), 300);
       boot.finish();
     };
-    // Failsafe: the page shows after 15 seconds no matter what, so the opening screen never stays up for good.
-    setTimeout(() => { if (document.body.classList.contains('booting') || boot.shown) started(); }, 15000);
+    // a read that hangs doesn't keep the opening screen up for good
+    setTimeout(() => {
+      if (meInfo && (document.body.classList.contains('booting') || boot.shown)) {
+        started();
+      }
+    }, 15000);
     const startWhenQuiet = () => {
       const from = Date.now();
       let quiet = 0;
@@ -5403,20 +5427,41 @@ const RELEASE_INFO = {
       $('acc-password-row').hidden = u.source !== 'local';
       $('account').hidden = false;
     };
-    // Asked again every 5 seconds until Rabbid Lab answers, so a failed first try doesn't leave the page empty.
-    const start = async () => {
-      let s;
-      try {
-        const r = await fetch('/api/signin', { headers: { Accept: 'application/json' } });
-        if (!r.ok) throw new Error(r.statusText);
-        s = await r.json();
-      } catch {
-        started();
-        setTimeout(start, 5000);
+    let failedStarts = 0;
+    function startAgain() {
+      failedStarts += 1;
+      if (failedStarts > 1) {
+        lostShow();
+        document.addEventListener('rabbidlab:online', start, { once: true });
         return;
       }
-      signedIn(s);
-    };
+
+      // one hiccup only gets the loading screen
+      document.body.classList.remove('reloading');
+      const words = document.querySelector('#boot-wait .boot-words span');
+      if (words) {
+        words.textContent = `Connecting to ${lostHost()}`;
+      }
+      setTimeout(start, 2000);
+    }
+
+    async function start() {
+      let answer;
+      try {
+        const response = await fetch('/api/signin', { headers: { Accept: 'application/json' } });
+        if (!response.ok) {
+          throw new Error(response.statusText);
+        }
+        answer = await response.json();
+      } catch {
+        // on its way to the sign-in page
+        if (!idleGone) {
+          startAgain();
+        }
+        return;
+      }
+      signedIn(answer);
+    }
     start();
     const menu = (open) => {
       $('account-menu').hidden = !open;
@@ -5433,7 +5478,7 @@ const RELEASE_INFO = {
     });
     $('signout').addEventListener('click', async () => {
       await plainFetch('/api/signout', { method: 'POST', headers }).catch(() => {});
-      location.replace('/signin.html');
+      leave('/signin.html');
     });
     status().catch(() => {});
     $('viewas-stop').addEventListener('click', () => previewAs(''));
@@ -6609,7 +6654,7 @@ const RELEASE_INFO = {
     busy($('mypw-dialog'), 'Changing your password…');
     try {
       await send('/api/me/password', { current: $('mypw-current').value, password: $('mypw-new').value });
-      location.replace('/signin.html');
+      leave('/signin.html');
     } catch (err) {
       say('mypw-problem', err.message);
       busy($('mypw-dialog'), '');

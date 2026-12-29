@@ -40,4 +40,14 @@ public sealed class PageLayoutTests
             Assert.DoesNotContain("Assets/" + gone, page);
         }
     }
+
+    [Fact]
+    public void A_reload_gets_its_outline_before_the_pages_are_even_parsed()
+    {
+        var page = Web("index.html");
+
+        var script = page.IndexOf("Assets/reload.js", StringComparison.Ordinal);
+
+        Assert.InRange(script, page.IndexOf("class=\"rail\"", StringComparison.Ordinal), page.IndexOf("<main", StringComparison.Ordinal));
+    }
 }

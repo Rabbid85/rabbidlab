@@ -64,6 +64,7 @@ builder.Services.AddProxies();
 builder.Services.AddSingleton<ActivityLog>();
 builder.Services.AddSingleton<ServerStatus>();
 builder.Services.AddHttpClient();
+builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
 // A background service that throws is logged and left stopped; the console keeps serving. Shutdown is capped at 10 seconds because an update waits for the service to stop.
 builder.Services.Configure<HostOptions>(options =>
 {
@@ -272,10 +273,6 @@ app.Use(async (context, next) =>
     {
         headers.CacheControl = "no-store";
     }
-    else if (path == "/" || path.Value?.EndsWith(".html", StringComparison.OrdinalIgnoreCase) == true)
-    {
-        headers.CacheControl = "no-cache"; // pages are checked each time, so an update shows straight away
-    }
     await next();
 });
 app.UseSignIn();
@@ -316,12 +313,7 @@ if (Product.Dev)
         return next(context);
     });
 }
-app.UseDefaultFiles();
-// Static files revalidate on every request (304 when unchanged), so a new version's pages load without a hard refresh.
-app.UseStaticFiles(new StaticFileOptions
-{
-    OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache",
-});
+app.UsePageFiles();
 app.MapGet("/api/health", () => Results.Ok(new { ok = true })); // open, for Docker's health check
 app.MapThemesApi();
 app.MapSignIn();

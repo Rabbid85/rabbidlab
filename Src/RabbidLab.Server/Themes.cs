@@ -45,29 +45,10 @@ public static partial class Themes
     private static partial Regex Same();
 
     private static readonly object Gate = new();
-    private static (string Css, string Tag)? made;
-    private static byte[]? zipped;
-
-    /// <summary>themes.css gzipped, for a browser that takes it: a tenth of the size.</summary>
-    private static byte[] Zipped(string css)
-    {
-        lock (Gate)
-        {
-            if (zipped is null)
-            {
-                using var o = new MemoryStream();
-                using (var gz = new System.IO.Compression.GZipStream(o, System.IO.Compression.CompressionLevel.Optimal))
-                {
-                    gz.Write(Encoding.UTF8.GetBytes(css));
-                }
-                zipped = o.ToArray();
-            }
-            return zipped;
-        }
-    }
+    private static (string Css, string Version)? made;
 
     /// <summary>themes.css: made once from the style sheets in Assets.</summary>
-    public static (string Css, string Tag) Sheet(IFileProvider web)
+    public static (string Css, string Version) Sheet(IFileProvider web)
     {
         lock (Gate)
         {
@@ -83,7 +64,7 @@ public static partial class Themes
                 return reader.ReadToEnd();
             }).ToList();
             var css = Build(sheets);
-            made = (css, $"\"{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(css)))[..16]}\"");
+            made = (css, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(css)))[..16]);
             return made.Value;
         }
     }
@@ -392,25 +373,17 @@ public static partial class Themes
         return (Hue(h + 1.0 / 3) * 255, Hue(h) * 255, Hue(h - 1.0 / 3) * 255);
     }
 
+    public const string Path = "/Assets/themes.css";
+
     public static void MapThemesApi(this WebApplication app)
     {
-        // Open like the rest of Assets (the sign-in page wears the theme too); a 304 while it hasn't changed.
-        app.MapGet("/Assets/themes.css", (HttpContext context) =>
+        // open like the rest of Assets, the sign-in page wears the theme too
+        app.MapGet(Path, (HttpContext context) =>
         {
-            var (css, tag) = Sheet(app.Environment.WebRootFileProvider);
-            context.Response.Headers.CacheControl = "no-cache";
-            context.Response.Headers.ETag = tag;
-            context.Response.Headers.Vary = "Accept-Encoding";
-            if (context.Request.Headers.IfNoneMatch == tag)
-            {
-                return Results.StatusCode(StatusCodes.Status304NotModified);
-            }
-            if (context.Request.Headers.AcceptEncoding.ToString().Contains("gzip", StringComparison.OrdinalIgnoreCase))
-            {
-                context.Response.Headers.ContentEncoding = "gzip";
-                return Results.Bytes(Zipped(css), "text/css; charset=utf-8");
-            }
-            return Results.Text(css, "text/css; charset=utf-8");
+            var (css, version) = Sheet(app.Environment.WebRootFileProvider);
+            PageFiles.SetCaching(context, version);
+            var tag = new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{version}\"");
+            return Results.Bytes(Encoding.UTF8.GetBytes(css), "text/css; charset=utf-8", entityTag: tag);
         });
     }
 }

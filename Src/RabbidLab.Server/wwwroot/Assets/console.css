@@ -302,7 +302,7 @@ button.backlink, button.backlink:hover { padding: 0; border: 0; border-radius: 4
 @keyframes flask-pop { 0% { transform: translateY(6px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-7px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .flask * { animation: none; } }
 /* Booting: hide the whole console (top bar, rail, page) until sign-in has answered and the page has its data, so a reload never shows it half built. */
-body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { visibility: hidden; }
+body.booting:not(.reloading) :is(.top, .rail), body.booting :is(#needs, #account), body.booting .main > :not(.busy-cover) { visibility: hidden; }
 /* Opening screen (console.js boot), full screen: the lab's name under the flask, which fills as the first reads return. After an update, the new version's first note under it. */
 .boot { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; padding: 24px; overflow: hidden; text-align: center;
   background: radial-gradient(48% 70% at 88% 4%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), radial-gradient(40% 60% at 70% 100%, rgba(158, 89, 207, .10), transparent 70%), var(--night);
@@ -359,6 +359,19 @@ body.booting .top, body.booting .rail, body.booting .main > :not(.busy-cover) { 
   transition: opacity .3s;
 }
 body:not(.booting) .boot-wait { opacity: 0; }
+/* a reload: the bars are up, and grey boxes where the page was */
+body.reloading .boot-wait, body:not(.booting.reloading) .reload-boxes { display: none; }
+.reload-boxes {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+  /* a quick one never gets to flash them */
+  animation: reload-in .15s .12s both;
+}
+.reload-boxes i { position: absolute; }
+.reload-boxes .card { border: 1px solid var(--line); border-radius: 10px; }
+@keyframes reload-in { from { opacity: 0; } }
 .boot-wait:has(~ .boot.lost) { display: none; }
 .boot-wait .mark.gone { display: none; }
 .boot-wait .boot-line i { width: 40%; animation: boot-slide 1.1s ease-in-out infinite; }
