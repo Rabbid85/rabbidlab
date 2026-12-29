@@ -546,7 +546,7 @@
       read(computer.id);
       redraw();
     },
-    'acc-new': (computer) => R.windowsAccounts.create({
+    'acc-new': (computer) => R.newAccount.openLocal({
       id: computer.id,
       name: computer.computer,
       server: !!computer.server,
@@ -559,7 +559,7 @@
     'acc-password': (computer) => {
       const about = `On ${computer.computer}. Setting a password also unlocks the account if it is locked out.`;
       const path = A.pathOf(computer.id, accountPath(opened.name, 'password'));
-      R.windowsAccounts.password(opened.name, path, about, refreshAfter(computer));
+      R.passwords.reset(opened.name, path, about, refreshAfter(computer));
     },
     'acc-power': (computer) => {
       const { name, enabled } = answers[computer.id].accounts.find((account) => sameText(account.name, opened.name));

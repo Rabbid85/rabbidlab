@@ -1,24 +1,20 @@
-// Active Directory (#ad/<users|groups|computers>/<view>), changed as Rabbid Lab's AD account, plus the New account and password dialogs used by a computer's Accounts tab on Devices (accounts.js). console.js shares helpers as window.RabbidLab.
+// the Active Directory pages, #ad/<users|groups|computers>/<view>
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, say, initials, sure, has: can, daysAgo: ago, day, chip, badge, clock, count, fld, ymd, sameText: same, closeX, listed: listOf, nameCell, toMs } = R;
-  const ADMINS = 'S-1-5-32-544';
   const DAY = 86400000;
   const days = (iso) => Math.floor((new Date(iso) - Date.now()) / DAY);
-  const stale = (iso) => !iso || Date.now() - new Date(iso) > 90 * DAY;
   const { dayWord: dayOf, dayAndTime: stamp } = R;
-  const kindWord = (kind) => (kind === 'ou' ? 'OU' : kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : '');
+  const { directory, passwords } = R;
+  const { lists, KIND_ICONS: KIND_ICON, KIND_PAGES: PAGE_OF, CHANGE_WORDS: WHAT_WORD, kindWord, isInactive: stale, parentOf: dnParent } = directory;
 
   // --- Active Directory: what each page lists, its views, its columns and its CSV ---
 
-  let ad = null; // /api/ad: the domain, and Rabbid Lab's account once it's set up
   let adPage = 'users';
   let adView = 'all';
-  const lists = {}; // what each page loaded, until the next show
   const more = {};
   let rows = [];
   let viewed = []; // what the view and the filter leave, on every page of the list (Export)
-  let places = null;
 
   // Ticked rows on Users, Groups, Computers and the AD audit (by each page's key), kept across reloads of the list.
   const picked = { users: new Set(), groups: new Set(), computers: new Set(), audit: new Set() };
@@ -53,9 +49,6 @@
   const AREA_ICON = { 'Passwords and lockout': 'lock', 'Privileged accounts': 'crown', 'Kerberos and delegation': 'ticket', 'Stale objects': 'hourglass',
     'Domain and forest': 'tree', 'Domain controllers': 'server', 'Certificates (AD CS)': 'certificate', Trusts: 'link', DNS: 'signpost' };
   const WHAT = { made: 'green', changed: 'grey', moved: 'grey', deleted: 'red', restored: 'amber' };
-  // Each kind of change in the words Event Viewer uses.
-  const WHAT_WORD = { made: 'Created', changed: 'Modified', moved: 'Moved', deleted: 'Deleted', restored: 'Restored' };
-  const KIND_ICON = { user: 'user', group: 'users', computer: 'laptop', ou: 'folder', container: 'folder', other: 'folder' };
 
   // --- AD audit and History: values, the operation in a sentence, and new changes easing in ---
   // An audit value on one line: missing when no Security log recorded it (or it wasn't read), - when it was empty.
@@ -308,7 +301,7 @@
     col('office', 'Office', 'minmax(110px, 1fr)', (u) => u.office),
     col('phone', 'Phone', 'minmax(110px, .8fr)', (u) => u.phone),
     col('manager', 'Manager', 'minmax(130px, 1fr)', (u) => u.manager),
-    col('where', 'Organizational unit', 'minmax(140px, 1fr)', (u) => u.where || ad.state.domain),
+    col('where', 'Organizational unit', 'minmax(140px, 1fr)', (u) => u.where || directory.info.state.domain),
     col('description', 'Description', 'minmax(160px, 1.4fr)', (u) => u.description),
     col('lastSignIn', 'Last sign-in', '110px', (u) => toMs(u.lastSignIn), { on: true, cell: (u) => esc(ago(u.lastSignIn)) }),
     col('passwordSet', 'Password last set', '130px', (u) => toMs(u.passwordSet), { cell: (u) => dateCell(u.passwordSet) }),
@@ -371,7 +364,7 @@
     col('privileged', 'Privileged', '110px', (g) => (g.protected ? 0 : 1), { on: true, cell: (g) => (g.protected ? badge('Privileged', 'amber') : '<span class="muted">-</span>') }),
     col('scope', 'Group scope', '120px', (g) => g.scope, { on: true }),
     col('members', 'Members', '90px', (g) => g.members, { on: true, cell: (g) => `<span class="num">${g.moreMembers ? '1,500+' : g.members.toLocaleString()}</span>` }),
-    col('where', 'Organizational unit', 'minmax(140px, 1fr)', (g) => g.where || ad.state.domain, { on: true }),
+    col('where', 'Organizational unit', 'minmax(140px, 1fr)', (g) => g.where || directory.info.state.domain, { on: true }),
     col('description', 'Description', 'minmax(160px, 1.4fr)', (g) => g.description),
     col('email', 'Email', 'minmax(160px, 1fr)', (g) => g.email),
     col('notes', 'Notes', 'minmax(160px, 1.2fr)', (g) => g.notes),
@@ -389,7 +382,7 @@
     col('os', 'Operating system', 'minmax(170px, 1.2fr)', (c) => c.os, { on: true }),
     col('osVersion', 'OS version', '120px', (c) => c.osVersion),
     col('host', 'DNS host name', 'minmax(170px, 1fr)', (c) => c.host),
-    col('where', 'Organizational unit', 'minmax(140px, 1fr)', (c) => c.where || ad.state.domain, { on: true }),
+    col('where', 'Organizational unit', 'minmax(140px, 1fr)', (c) => c.where || directory.info.state.domain, { on: true }),
     col('description', 'Description', 'minmax(160px, 1.2fr)', (c) => c.description),
     col('location', 'Location', 'minmax(120px, 1fr)', (c) => c.location),
     col('lastSignIn', 'Last sign-in', '110px', (c) => toMs(c.lastSignIn), { on: true, cell: (c) => esc(ago(c.lastSignIn)) }),
@@ -449,7 +442,7 @@
     col('dc', 'Originating DC', 112, (c) => c.dc || '', { on: true, filter: true }),
     col('what', 'Change', 110, (c) => c.what, { cell: (c) => badge(WHAT_WORD[c.what] || c.what, WHAT[c.what] || 'grey') }),
     col('kind', 'Type', 100, (c) => c.kind, { cell: (c) => esc(kindWord(c.kind)) }),
-    col('where', 'Location', 180, (c) => c.where || ad.state.domain),
+    col('where', 'Location', 180, (c) => c.where || directory.info.state.domain),
     col('account', 'Account', 170, (c) => c.account || ''),
     col('attribute', 'LDAP name', 170, (c) => c.attribute, { cell: (c) => mono(c.attribute) }),
     col('event', 'Event ID', 100, (c) => c.event || 0, { cell: (c) => (c.event ? esc(String(c.event)) : '<span class="muted">None</span>'), text: (c) => c.event || '' }),
@@ -468,7 +461,7 @@
     col('name', 'Name', 240, (d) => d.name, { fixed: true, cell: (d) => nameCell(KIND_ICON[d.kind] || 'folder', d.name) }),
     col('username', 'Logon name', 160, (d) => d.username),
     col('kind', 'Type', 110, (d) => d.kind, { on: true, cell: (d) => esc(kindWord(d.kind)) }),
-    col('wasIn', 'Last known location', 220, (d) => d.wasIn || ad.state.domain, { on: true }),
+    col('wasIn', 'Last known location', 220, (d) => d.wasIn || directory.info.state.domain, { on: true }),
     col('deleted', 'Deleted', 130, (d) => toMs(d.deleted), { on: true, cell: (d) => esc(d.deleted ? ago(d.deleted) : '-') }),
     col('dn', 'Distinguished name', 320, (d) => d.dn),
   ];
@@ -607,7 +600,7 @@
     if (HEALTH.includes(adPage)) {
       // The other tab's count, read once in the background when it isn't known.
       const other = adPage === 'dcs' ? 'domain' : 'dcs';
-      if (!lists[other] && ad?.state && Date.now() - (healthAsked[other] || 0) > 60000) {
+      if (!lists[other] && directory.info?.state && Date.now() - (healthAsked[other] || 0) > 60000) {
         healthAsked[other] = Date.now(); // at most once a minute, so a read that fails isn't asked for on every draw
         AD[other].load().then((l) => { lists[other] ??= l; if (HEALTH.includes(adPage)) drawTabs(); }).catch(() => {});
       }
@@ -627,7 +620,7 @@
   }
   const drawAd = () => {
     const p = page();
-    const s = ad?.state;
+    const s = directory.info?.state;
     drawTop();
     $('dir-setup').hidden = !!s;
     $('dir-lib').hidden = !s;
@@ -635,7 +628,7 @@
     $('dir-rail').classList.toggle('lists', !!s);
     $('dir-acct-row').hidden = !s;
     if (!s) {
-      setupCard($('dir-setup'), ad);
+      R.serviceAccount.showCard($('dir-setup'), directory.info);
       $('dir-broken').hidden = true;
       return;
     }
@@ -680,7 +673,7 @@
       dwKind = hk();
       drawDrawer();
     }
-    if (lists.domain) noteDomain();
+    if (lists.domain) R.domainChecks.note(lists.domain);
     drawBanner();
   };
 
@@ -689,21 +682,29 @@
     domain: ['all', 'off', 'look', 'notes'], dcs: ['all', 'off', 'ok', 'unread'], audit: ['all', 'week', 'day', 'deleted'], recycle: ['all', 'users', 'groups', 'computers'] };
   const stat = (n, label) => `<div><b>${n === null ? '<i class="sk sk-num"></i>' : esc(n.toLocaleString())}</b><span>${esc(label)}</span></div>`;
   // What New makes: the open list's kind, and a user on the pages that list none of these.
-  const MAKES = [['users', 'user-plus', 'New user'], ['groups', 'users', 'New group'], ['computers', 'laptop', 'New computer']];
-  const makeKind = () => (R.where()[0] === 'ad' && MAKES.some(([k]) => k === adPage) ? adPage : 'users');
+  const MAKES = {
+    users: { icon: 'user-plus', label: 'New user', run: () => R.newAccount.openUser() },
+    groups: { icon: 'users', label: 'New group', run: () => R.newGroup.openGroup() },
+    computers: { icon: 'laptop', label: 'New computer', run: () => R.newGroup.openComputer() },
+  };
+
+  function newButton() {
+    const isListed = R.where()[0] === 'ad' && adPage in MAKES;
+    return MAKES[isListed ? adPage : 'users'];
+  }
+
   const drawTop = (other = '') => {
     const at = R.where()[0];
     if (!other && at !== 'ad') other = at === 'org' || at === 'attrs' ? at : ''; // a list read again while another page is open
     if (!other && at !== 'ad') return;
     // The bar under it, once the account is known: New, which makes the open list's kind; read-only, nothing.
-    $('dir-cmd').hidden = !!ad && !ad.state;
-    $('dir-new-split').hidden = !!ad?.state?.readOnly;
-    $('dir-new-split').querySelectorAll('button').forEach((b) => { b.disabled = !ad?.state; });
-    const [, makeIcon, makeText] = MAKES.find(([k]) => k === makeKind());
-    R.newLabel($('dir-new'), makeIcon, makeText);
+    $('dir-cmd').hidden = !!directory.info && !directory.info.state;
+    $('dir-new-split').hidden = !!directory.info?.state?.readOnly;
+    $('dir-new-split').querySelectorAll('button').forEach((b) => { b.disabled = !directory.info?.state; });
+    R.newLabel($('dir-new'), newButton().icon, newButton().label);
     if (other) {
       // The counts read so far. The Org chart counts its own people, so Users waits for that (a dash if it failed).
-      const own = other === 'org' && !(ad && !ad.state);
+      const own = other === 'org' && !(directory.info && !directory.info.state);
       $('dir-stats').innerHTML = ['users', 'groups', 'computers'].filter((k) => total[k] !== undefined || (k === 'users' && own))
         .map((k) => stat(total[k] ?? (orgFailed ? '—' : null), AD[k].title)).join('');
       return;
@@ -713,11 +714,11 @@
     const n = list ? counts() : {};
     // On each computer counts the kind of computer whose view is open.
     if (adPage === 'dcs') {
-      $('dir-stats').innerHTML = ad && !ad.state ? '' : R.dcSettings.stats(list, hk()).map(([v, label]) => stat(v ?? (adFailed ? '—' : null), label)).join('');
+      $('dir-stats').innerHTML = directory.info && !directory.info.state ? '' : R.dcSettings.stats(list, hk()).map(([v, label]) => stat(v ?? (adFailed ? '—' : null), label)).join('');
       return;
     }
     // Placeholder numbers while loading (ad not known yet, or the list not loaded), dashes if that failed, none when there is no account.
-    $('dir-stats').innerHTML = ad && !ad.state ? '' : TOP_STATS[adPage].map((key) => {
+    $('dir-stats').innerHTML = directory.info && !directory.info.state ? '' : TOP_STATS[adPage].map((key) => {
       const v = allViews().find((x) => x.key === key);
       const label = key === 'all' ? p.noun[1].charAt(0).toUpperCase() + p.noun[1].slice(1) : v?.label || key;
       return stat(list ? n[key] ?? 0 : adFailed ? '—' : null, label);
@@ -728,14 +729,14 @@
     if (at !== 'org' && at !== 'attrs') return;
     orgFailed = false;
     drawTop(at);
-    if (ad && (at !== 'org' || total.users !== undefined)) return;
+    if (directory.info && (at !== 'org' || total.users !== undefined)) return;
     try {
-      if (!ad) {
-        ad = await R.adInfo(); // the domain's name, when the page was opened first
+      if (!directory.info) {
+        directory.info = await directory.readInfo(); // the domain's name, when the page was opened first
         if (R.where()[0] === at) drawTop(at);
       }
       // The Org chart's read of the people (directory.js) is also the Users list's, counted the same way for the top.
-      if (at === 'org' && ad.state && total.users === undefined) total.users = (await R.keep('/api/ad/users', 60000)).users.filter((u) => !u.system).length;
+      if (at === 'org' && directory.info.state && total.users === undefined) total.users = (await R.keep('/api/ad/users', 60000)).users.filter((u) => !u.system).length;
     } catch {
       orgFailed = true;
     }
@@ -778,7 +779,7 @@
       line = `${svg('alert')}<span><b>Security logs are read as the service account.</b> Until it is set up, changes show the new value read from Active Directory, without Modified by or the old value.${kept}</span>`;
     } else if (off.length) {
       line = `${svg('alert')}<span><b>${esc(listOf(off))} ${off.length === 1 ? 'does' : 'do'} not record directory changes in ${off.length === 1 ? 'its' : 'their'} Security log.</b> `
-        + `To fix this, turn on Audit Directory Service Changes (Success) in the Default Domain Controllers Policy and add ${esc(ad.state.account)} to the Event Log Readers group.</span>`;
+        + `To fix this, turn on Audit Directory Service Changes (Success) in the Default Domain Controllers Policy and add ${esc(directory.info.state.account)} to the Event Log Readers group.</span>`;
     } else if (reading.length) {
       line = `${svg('check')}<span><b>Changes are read from the Security ${logs(reading.length)} of ${esc(listOf(reading))}.</b>${kept}</span>`;
     } else if (down.length) {
@@ -845,7 +846,7 @@
 
   // Everything Rabbid Lab's account can see on the page shown, read once each time the page shows.
   const loadAd = async (fresh) => {
-    if (!ad?.state || !can('ad.view')) return;
+    if (!directory.info?.state || !can('ad.view')) return;
     if (fresh || !lists[adPage]) {
       R.skeleton($('dir-table'), 'rows', 8); // until the list is read
       try {
@@ -862,8 +863,8 @@
     if (!can('ad.view')) {
       return;
     }
-    ad ||= await R.adInfo();
-    if (!ad.state) {
+    directory.info ||= await directory.readInfo();
+    if (!directory.info.state) {
       return;
     }
     for (const key of ['users', 'groups', 'computers', 'recycle', 'audit']) {
@@ -902,7 +903,7 @@
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const text = [p.csv.map(([h]) => cell(h)).join(','), ...list.map((x) => p.csv.map(([, f]) => cell(f(x))).join(','))].join('\r\n');
-    R.saveFile(`${ad.state.domain}-${name}.csv`, [`﻿${text}`], 'text/csv');
+    R.saveFile(`${directory.info.state.domain}-${name}.csv`, [`﻿${text}`], 'text/csv');
   };
   $('dir-export').addEventListener('click', () => csvOf(adGrid.sorted(viewed), `${adPage}-${adView}`));
   // Refresh: reloads the open page's list from AD (the AD audit reads the Security logs first), with the flask while loading.
@@ -933,13 +934,13 @@
   });
   const adLive = R.live({
     page: () => R.where()[0] === 'ad' && can('ad.view'),
-    hold: () => (!!ad && !ad.state) || (!lists[adPage] && !adFailed), // not set up, or its own first read is under way
+    hold: () => (!!directory.info && !directory.info.state) || (!lists[adPage] && !adFailed), // not set up, or its own first read is under way
     // On each DC looks again every few seconds while the server reads the DCs.
     every: () => (adPage === 'dcs' && lists.dcs?.info?.reading ? 5000 : EVERY[adPage] || 60000),
     read: async () => {
       const k = adPage;
-      if (!ad) ad = await R.adInfo(); // its first read failed before the domain was known
-      if (!ad.state) throw new Error('Not set up.');
+      if (!directory.info) directory.info = await directory.readInfo(); // its first read failed before the domain was known
+      if (!directory.info.state) throw new Error('Not set up.');
       if (k === 'users') R.offboard?.load(); // the Offboarding column, which draws again itself when it changed
       const list = await AD[k].load();
       return { k, list, failed: '', info: list.info || null }; // info: the audit's DCs and how long it keeps changes
@@ -979,27 +980,6 @@
     if (hist.for) loadHistory({ dn: hist.for }); // its Undo turns into Undone
     adLive.now();
   });
-  // The domain checks that failed, for Overview: undefined until they are read, null when they can't be.
-  let failedChecks;
-  let checks = null; // every check, as last read
-  R.failedChecks = () => failedChecks;
-  R.checkDomain = async () => {
-    lists.domain = await R.get('/api/ad/domain');
-    noteDomain();
-    return lists.domain;
-  };
-  const noteDomain = () => {
-    checks = lists.domain;
-    failedChecks = checks.filter((s) => s.tone === 'bad');
-    document.dispatchEvent(new CustomEvent('rabbidlab:domain'));
-  };
-  // The checks are read in the background after sign-in, not only when Domain health is opened.
-  document.addEventListener('rabbidlab:me', () => {
-    if (!can('ad.view') || lists.domain) return;
-    R.get('/api/ad/domain').then((list) => { lists.domain ??= list; noteDomain(); }).catch(() => { failedChecks ??= null; document.dispatchEvent(new CustomEvent('rabbidlab:domain')); }); // not set up, or a role that covers part of the domain
-  });
-  // Overview lists the checks that failed. They are read from the domain itself, so not often.
-  R.live({ page: () => R.where()[0] === 'overview' && !!failedChecks, every: 300000, read: () => R.get('/api/ad/domain'), now: () => lists.domain, draw: (got) => { lists.domain = got; noteDomain(); } });
 
   // --- Side panel helpers ---
 
@@ -1359,8 +1339,8 @@
         break;
       }
       case 'password':
-        if (xs.length === 1) reset(who, `${userPath(xs[0])}/password`, 'This also unlocks the account if it is locked out.');
-        else resetMany(xs);
+        if (xs.length === 1) passwords.reset(who, `${userPath(xs[0])}/password`, 'This also unlocks the account if it is locked out.', reload);
+        else passwords.resetMany(xs, (form) => each('users', xs, 'Resetting passwords', `Passwords reset for ${who}.`, (u) => post(u, '/password', form)));
         break;
       case 'flag-on':
       case 'flag-off': {
@@ -1463,9 +1443,9 @@
         const to = xs.filter((x) => !blocked(k, x).has('delete'));
         const w = whoOf(to, k);
         const why = {
-          users: `${to.length === 1 ? `${to[0].username} is` : `${count(to.length, 'account is', 'accounts are')}`} permanently deleted from ${ad.state.domain}, along with any objects in ${to.length === 1 ? 'it' : 'them'}. Disabling can be undone. Deleting cannot.`,
-          groups: `${to.length === 1 ? 'The group is' : 'The groups are'} permanently deleted from ${ad.state.domain}. The members are not deleted, only removed from ${to.length === 1 ? 'it' : 'them'}.`,
-          computers: `${to.length === 1 ? 'The computer account is' : 'The computer accounts are'} deleted from ${ad.state.domain}. Users cannot sign in to ${to.length === 1 ? 'it' : 'them'} with domain accounts until ${to.length === 1 ? 'it is' : 'they are'} joined to the domain again. Disabling can be undone. Deleting cannot.`,
+          users: `${to.length === 1 ? `${to[0].username} is` : `${count(to.length, 'account is', 'accounts are')}`} permanently deleted from ${directory.info.state.domain}, along with any objects in ${to.length === 1 ? 'it' : 'them'}. Disabling can be undone. Deleting cannot.`,
+          groups: `${to.length === 1 ? 'The group is' : 'The groups are'} permanently deleted from ${directory.info.state.domain}. The members are not deleted, only removed from ${to.length === 1 ? 'it' : 'them'}.`,
+          computers: `${to.length === 1 ? 'The computer account is' : 'The computer accounts are'} deleted from ${directory.info.state.domain}. Users cannot sign in to ${to.length === 1 ? 'it' : 'them'} with domain accounts until ${to.length === 1 ? 'it is' : 'they are'} joined to the domain again. Disabling can be undone. Deleting cannot.`,
         }[k];
         sure(`Delete ${w}?`, why, to.length === 1 ? `Delete ${nameOf(to[0])}` : `Delete ${count(to.length, one, many)}`,
           () => each(k, to, 'Deleting', `${w} deleted.`, (x) => deleteOf(k, x), { gone: true }));
@@ -1524,7 +1504,7 @@
     ued.boss = undefined;
     const one = xs.length === 1 ? xs[0] : null;
     $('ued-title').textContent = one ? `Edit ${nameOf(one)}` : `Edit ${count(xs.length, ...AD[k].noun)}`;
-    $('ued-lead').textContent = one ? (k === 'users' ? `${one.username}, in ${one.where || ad.state.domain}.` : `In ${one.where || ad.state.domain}.`) : `Only the fields you fill in are changed. Blank fields are left unchanged.`;
+    $('ued-lead').textContent = one ? (k === 'users' ? `${one.username}, in ${one.where || directory.info.state.domain}.` : `In ${one.where || directory.info.state.domain}.`) : `Only the fields you fill in are changed. Blank fields are left unchanged.`;
     UED.forEach(([id, field, , kinds]) => {
       const box = $(`ued-${id}`);
       box.closest('div').hidden = !kinds.split(' ').includes(k) || (!one && box.closest('[data-one]') !== null);
@@ -1575,7 +1555,7 @@
   let renaming = null;
   const openRename = (u) => {
     renaming = u;
-    $('ren-lead').textContent = `${u.username}, in ${u.where || ad.state.domain}.`;
+    $('ren-lead').textContent = `${u.username}, in ${u.where || directory.info.state.domain}.`;
     $('ren-name').value = nameOf(u);
     say('ren-problem', '');
     $('ren-dialog').showModal();
@@ -1600,16 +1580,14 @@
     moving = { kind: k, objs: xs };
     // It opens on where they are when that's one place, else where new users go.
     const at = xs.map((x) => dnParent(x.dn).toLowerCase());
-    await placesInto('mv-ou', at.every((p) => p === at[0]) ? dnParent(xs[0].dn) : ad.state.newUsers, 'dir-problem');
-    PICK_LEADS['mv-ou'] = `Select the OU ${whoOf(xs, k)} ${xs.length === 1 ? 'moves' : 'move'} to.`;
-    openPick($('mv-ou'));
+    await directory.fillPlaces($('mv-ou'), at.every((p) => p === at[0]) ? dnParent(xs[0].dn) : directory.info.state.newUsers, 'dir-problem');
+    R.ouPicker.open($('mv-ou'), `Select the OU ${whoOf(xs, k)} ${xs.length === 1 ? 'moves' : 'move'} to.`);
   };
   $('mv-ou').addEventListener('change', () => {
     const ou = $('mv-ou').value;
     const { kind: k, objs } = moving;
     const to = objs.filter((x) => !same(dnParent(x.dn), ou));
-    const where = (places || []).find((p) => same(p.dn, ou))?.path || ad.state.domain;
-    each(k, to, 'Moving', `Moved ${whoOf(to, k)} to ${where}.`, (x) => moveOf(k, x, ou));
+    each(k, to, 'Moving', `Moved ${whoOf(to, k)} to ${directory.placePath(ou)}.`, (x) => moveOf(k, x, ou));
   });
 
   // One picker dialog: everything in a list with a tick each, a find box, Tick all shown, and the ticked count. One: ticking one clears the others.
@@ -1732,7 +1710,7 @@
   // A command as a button; look is its class in the panel's heading (small, beside Edit), or a quick action.
   const qa = (cmd, icon, label, look = 'dw-qa') => (dwNot.has(cmd) || !may(cmd) ? '' : `<button type="button" class="${look}" data-dw-cmd="${cmd}">${svg(icon)}<span>${esc(label)}</span></button>`);
   // Why a few things aren't there, for the ones that have them.
-  const dwWhy = (k, x) => (k === 'users' && x.service ? `${ad.state.account} is the ${R.app()} service account. Its password and sign-in settings cannot be changed here.`
+  const dwWhy = (k, x) => (k === 'users' && x.service ? `${directory.info.state.account} is the ${R.app()} service account. Its password and sign-in settings cannot be changed here.`
     : k === 'computers' && x.controller ? 'Domain controllers cannot be disabled, moved or deleted here.' : '');
 
   const dwHead = (k, x) => {
@@ -1756,14 +1734,14 @@
     return `<div class="dw-head">${pic}<div class="dw-name"><h2 id="dw-title">${esc(nameOf(x))}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`
       + `<div class="dw-do">${edit}${main}<button type="button" class="small" data-dw-more aria-haspopup="menu">Actions${svg('chevron-down', 'chev')}</button></div>`
       + `${closeX}</div>`
-      + `<p class="dw-path">${esc([ad.state.domain, x.where].filter(Boolean).join(' / '))}</p>`
+      + `<p class="dw-path">${esc([directory.info.state.domain, x.where].filter(Boolean).join(' / '))}</p>`
       + `<div class="dw-strip">${strip}</div>`
       + `<div class="dw-status">${status}</div>`
       + (why && anyChange() ? `<p class="hint dw-note">${esc(why)}</p>` : '');
   };
 
   const dwOverview = (k, x) => {
-    const where = dwFact('Organizational unit', esc(x.where || ad.state.domain), true);
+    const where = dwFact('Organizational unit', esc(x.where || directory.info.state.domain), true);
     if (k === 'users') {
       const password = x.mustChange ? 'Must change at next sign-in' : x.neverExpires ? 'Never expires' : x.passwordExpires ? `Expires ${day(x.passwordExpires)}` : '';
       return dwFacts('Account', [dwFact('Pre-Windows 2000 logon name', `<span class="mono">${esc(x.username)}</span>`), dwFact('User principal name', e1(x.upn)),
@@ -1876,7 +1854,7 @@
       if (R.panel.is('ad')) drawDrawer();
     },
   });
-  const pathOf = (dn) => dn.split(/(?<!\\),/).slice(1).filter((p) => !/^DC=/i.test(p)).map((p) => p.slice(p.indexOf('=') + 1)).reverse().join(' / ') || ad.state.domain;
+  const pathOf = (dn) => dn.split(/(?<!\\),/).slice(1).filter((p) => !/^DC=/i.test(p)).map((p) => p.slice(p.indexOf('=') + 1)).reverse().join(' / ') || directory.info.state.domain;
 
   // A group's members, read when the tab opens.
   const dwMembers = (g) => {
@@ -2015,7 +1993,6 @@
   // AD audit and Recycle Bin rows: what changed (and Open it), or what was deleted (and Restore).
   const dwTop = (icon, name, sub, status) => `<div class="dw-head"><span class="pic dw-pic">${svg(icon)}</span><div class="dw-name"><h2 id="dw-title">${esc(name)}</h2>`
     + `${sub ? `<p>${esc(sub)}</p>` : ''}</div>${closeX}</div><div class="dw-status">${status}</div>`;
-  const PAGE_OF = { user: 'users', group: 'groups', computer: 'computers' };
   // An AD audit row: old value above new in full, each value on its own line, the operation's other changes, and the Security event that recorded it (or why there is none).
   const EVENT_SAYS = { 5136: 'A directory service object was modified.', 5137: 'A directory service object was created.', 5138: 'A directory service object was undeleted.',
     5139: 'A directory service object was moved.', 5141: 'A directory service object was deleted.' };
@@ -2027,7 +2004,7 @@
     return `<div class="dw-head">${auditPic(c, ' dw-pic')}<div class="dw-name"><h2 id="dw-title">${esc(c.name)}</h2>`
       + `<p>${esc(`${c.label}: ${(WHAT_WORD[c.what] || c.what).toLowerCase()}${c.by ? ` by ${c.by}` : ''}`)}</p></div>`
       + `${closeX}</div>`
-      + `<p class="dw-path">${esc([ad.state.domain, c.where].filter(Boolean).join(' / '))}</p>`
+      + `<p class="dw-path">${esc([directory.info.state.domain, c.where].filter(Boolean).join(' / '))}</p>`
       + `<div class="dw-strip"><div><span class="l">When</span><span class="v">${esc(stamp(c.at))}</span></div><div><span class="l">Modified by</span><span class="v">${by}</span></div>`
       + `<div><span class="l">Originating DC</span><span class="v">${c.dc ? esc(c.dc) : '<span class="muted">Unknown</span>'}</span></div>`
       + `<div><span class="l">Event ID</span><span class="v">${c.event ? esc(String(c.event)) : '<span class="muted">None</span>'}</span></div></div>`
@@ -2049,8 +2026,8 @@
     return `${c.dc ? `${c.dc} did not record this change in its Security log` : 'No Security log recorded this change'}`
       + `${unknown.length ? `, so ${unknown.join(' and ')} ${unknown.length > 1 ? 'are' : 'is'} not known` : ''}.${c.new != null ? ' The new value was read from Active Directory.' : ''}`;
   };
-  const dwDeleted = (d) => dwTop(KIND_ICON[d.kind] || 'folder', d.name, d.wasIn || ad.state.domain, badge('Deleted', 'red'))
-    + dwFacts('Deleted', [dwFact('Logon name', e1(d.username)), dwFact('Last known location', esc(d.wasIn || ad.state.domain)), dwFact('Deleted', d.deleted ? esc(day(d.deleted)) : '')])
+  const dwDeleted = (d) => dwTop(KIND_ICON[d.kind] || 'folder', d.name, d.wasIn || directory.info.state.domain, badge('Deleted', 'red'))
+    + dwFacts('Deleted', [dwFact('Logon name', e1(d.username)), dwFact('Last known location', esc(d.wasIn || directory.info.state.domain)), dwFact('Deleted', d.deleted ? esc(day(d.deleted)) : '')])
     + (can('ad.change') ? '<section class="dw-sec"><div class="dw-sec-head"><h3>Restore</h3></div><p class="dw-how">The object is restored to its last known location with its group memberships and attributes.</p>'
       + `<div class="dws-foot"><button type="button" class="primary" data-dwr-restore>${svg('history')}Restore</button></div></section>` : '');
   // Open it: the user, group or computer, in its own page's panel.
@@ -2063,7 +2040,7 @@
     try {
       await R.send('/api/ad/recycle/restore', { dn: d.dn });
       R.panel.close();
-      R.toast(`${d.name} restored.`, `Restored to ${d.wasIn || ad.state.domain}.`);
+      R.toast(`${d.name} restored.`, `Restored to ${d.wasIn || directory.info.state.domain}.`);
       await loadAd(true);
       drawAd();
     } catch (err) {
@@ -2363,558 +2340,34 @@
     }
   });
 
-  // --- Windows accounts on a computer: the New account and password dialogs for its Accounts tab on Devices (accounts.js) ---
+  const canMake = () => !!directory.info?.state && !directory.info.state.readOnly;
 
-  let pcTarget = null; // { id, name, server, groups, done } of the computer a new account is for
-
-  // --- Dialogs: a password, and showing a password once ---
-
-  const pwMode = (seg, input) => {
-    $(seg).addEventListener('click', (e) => {
-      const b = e.target.closest('[data-pw]');
-      if (!b) return;
-      $(seg).querySelectorAll('[data-pw]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      $(input).hidden = b.dataset.pw !== 'type';
-      if (!$(input).hidden) $(input).focus();
-    });
-  };
-  const typed = (seg, input) => ($(seg).querySelector('[aria-pressed="true"]').dataset.pw === 'type' ? $(input).value : '');
-  const resetMode = (seg, input) => {
-    $(seg).querySelectorAll('[data-pw]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.pw === 'make')));
-    $(input).hidden = true;
-    $(input).value = '';
-  };
-  pwMode('new-pwmode', 'new-password');
-  pwMode('reset-pwmode', 'reset-password');
-
-  const secret = (who, password, warning, mustChange, many = false) => {
-    $('secret-title').textContent = many ? 'New passwords' : `Password for ${who}`;
-    $('secret-lead').textContent = `${many ? 'Give each user their password.' : `Give this password to ${who}.`}${mustChange ? ' A new password must be set at first sign-in.' : ''}`;
-    $('secret-text').textContent = password;
-    $('secret-text').classList.toggle('many', many);
-    say('secret-warning', warning || '');
-    $('secret-dialog').showModal();
-  };
-  $('secret-done').addEventListener('click', () => {
-    $('secret-text').textContent = '';
-    $('secret-dialog').close();
-  });
-
-  // Active Directory, read again after a change in a dialog.
-  const reload = () => loadAd(true).then(drawAd).catch(() => {});
-
-  let resetting = null;
-  // done: what to read again afterwards, for a Windows account on Devices; else Active Directory.
-  const reset = (who, path, lead, done = null) => {
-    resetting = { who, path, users: null, done };
-    $('reset-title').textContent = `Reset password for ${who}`;
-    $('reset-lead').textContent = lead;
-    resetMode('reset-pwmode', 'reset-password');
-    $('reset-change').checked = true;
-    say('reset-problem', '');
-    $('reset-dialog').showModal();
-  };
-  // Several users: each gets one of its own, unless one is typed for all of them.
-  const resetMany = (us) => {
-    reset(whoOf(us, 'users'), '', 'Each user gets a unique password unless you enter one for all of them. This also unlocks locked-out accounts.');
-    resetting.users = us;
-    $('reset-title').textContent = `Reset passwords for ${us.length} users`;
-  };
-  $('reset-cancel').addEventListener('click', () => $('reset-dialog').close());
-  $('reset-go').addEventListener('click', async () => {
-    const password = typed('reset-pwmode', 'reset-password');
-    if (resetting.users) {
-      const mustChange = $('reset-change').checked;
-      $('reset-dialog').close();
-      const got = await each('users', resetting.users, 'Resetting passwords', `Passwords reset for ${resetting.who}.`, (u) => post(u, '/password', { password, mustChange }));
-      const made = got.filter(([, a]) => a?.password);
-      const wide = Math.max(...made.map(([u]) => u.username.length), 0);
-      if (made.length) secret('', made.map(([u, a]) => `${u.username.padEnd(wide + 3)}${a.password}`).join('\n'), null, mustChange, true);
-      return;
-    }
-    R.doing($('reset-go'), 'Resetting');
-    try {
-      const answer = await R.send(resetting.path, { password, mustChange: $('reset-change').checked });
-      $('reset-dialog').close();
-      if (answer.password) secret(resetting.who, answer.password, null, $('reset-change').checked);
-      else if (resetting.done) R.toast(`Password reset for ${resetting.who}.`);
-      if (resetting.done) resetting.done();
-      else reload();
-    } catch (err) {
-      say('reset-problem', err.message);
-    } finally {
-      R.doing($('reset-go'));
+  $('dir-new').addEventListener('click', () => {
+    if (canMake()) {
+      newButton().run();
     }
   });
-
-  // --- A new user (AD) or account (one computer) ---
-
-  let joining = [];
-  let edited = {};
-  const newKind = () => $('new-dialog').dataset.kind;
-  const drawJoining = () => {
-    $('new-dir-groups').innerHTML = joining.map((g, i) => `<span class="gchip">${esc(g.name)}<button type="button" class="chip-x" data-unjoin="${i}" aria-label="Remove ${esc(g.name)}">${svg('x')}</button></span>`).join('')
-      || '<span class="muted">Domain Users only</span>';
-  };
-  const placesInto = async (select, selected, problem) => {
-    try {
-      places ??= await R.get('/api/ad/places');
-    } catch (err) {
-      places = [];
-      say(problem, err.message);
-    }
-    // Builtin, Domain Controllers and the like are listed, as in ADUC, but can't be picked: data-fixed says why.
-    $(select).innerHTML = places.map((p) => `<option value="${esc(p.dn)}"${p.dn === selected ? ' selected' : ''}${p.fixed ? ` disabled data-fixed="${esc(p.fixed)}"` : ''}>${esc(p.path || p.name)}</option>`).join('');
-  };
-  const openNew = async (kind) => {
-    const d = $('new-dialog');
-    d.dataset.kind = kind;
-    ['new-first', 'new-last', 'new-display', 'new-user', 'new-full', 'new-mail', 'new-job', 'new-about', 'new-group-find'].forEach((id) => { $(id).value = ''; });
-    edited = {};
-    joining = kind === 'ad' ? [...(ad.state.newUserGroups || [])] : [];
-    resetMode('new-pwmode', 'new-password');
-    $('new-change').checked = true;
-    $('new-never').checked = false;
-    $('new-on').checked = true;
-    say('new-problem', '');
-    d.querySelectorAll('.dir-only').forEach((el) => { el.hidden = kind !== 'ad'; });
-    d.querySelectorAll('.pc-only').forEach((el) => { el.hidden = kind !== 'pc'; });
-    if (kind === 'ad') {
-      $('acct-title').textContent = 'New user';
-      $('new-lead').textContent = `Created in ${ad.state.domain} as ${ad.state.account}.`;
-      drawJoining();
-      await placesInto('new-ou', ad.state.newUsers, 'new-problem');
-    } else {
-      const c = pcTarget;
-      $('acct-title').textContent = `New local account on ${c.name}`;
-      $('new-lead').textContent = c.server ? 'Created on this server.' : `The client on ${c.name} creates the account immediately.`;
-      const common = [ADMINS, 'S-1-5-32-545', 'S-1-5-32-555'];
-      const groups = [...c.groups].sort((a, b) => (common.indexOf(b.sid) >= 0) - (common.indexOf(a.sid) >= 0));
-      $('new-pc-groups').innerHTML = groups.map((g) => `<label class="role-pick"><input type="checkbox" value="${esc(g.name)}"${g.sid === 'S-1-5-32-545' ? ' checked' : ''}>${esc(g.name)}</label>`).join('');
-    }
-    d.showModal();
-    $(kind === 'ad' ? 'new-first' : 'new-user').focus();
-  };
-  // Display name and username follow the first and last names, until someone types their own.
-  ['new-display', 'new-user'].forEach((id) => $(id).addEventListener('input', () => { edited[id] = true; }));
-  ['new-first', 'new-last'].forEach((id) => $(id).addEventListener('input', () => {
-    const first = $('new-first').value.trim();
-    const last = $('new-last').value.trim();
-    if (!edited['new-display']) $('new-display').value = [first, last].filter(Boolean).join(' ');
-    if (!edited['new-user']) $('new-user').value = ((first[0] || '') + last).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '').slice(0, 20);
-  }));
-  $('new-never').addEventListener('change', () => { if ($('new-never').checked) $('new-change').checked = false; });
-  $('new-change').addEventListener('change', () => { if ($('new-change').checked) $('new-never').checked = false; });
-
-  // Groups for the new user to join.
-  R.dropdown($('new-group-find').closest('.adder'), {
-    none: 'No matching groups.',
-    find: async (q) => (await R.get(`/api/ad/groups?q=${encodeURIComponent(q)}`)).filter((g) => !joining.some((x) => x.dn === g.dn)).slice(0, 30),
-    draw: (g, i) => R.option(` data-pick="${i}"`, `<span class="pic">${svg('users')}</span>`, g.name, g.description || g.where),
-    pick: (g) => {
-      joining.push(g);
-      drawJoining();
-    },
-  });
-  $('new-dir-groups').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-unjoin]');
-    if (!b) return;
-    joining.splice(Number(b.dataset.unjoin), 1);
-    drawJoining();
-  });
-  $('new-cancel').addEventListener('click', () => $('new-dialog').close());
-  $('new-go').addEventListener('click', async () => {
-    const kind = newKind();
-    const password = typed('new-pwmode', 'new-password');
-    const body = kind === 'ad'
-      ? { first: $('new-first').value, last: $('new-last').value, display: $('new-display').value, username: $('new-user').value.trim(), ou: $('new-ou').value,
-        email: $('new-mail').value, title: $('new-job').value, description: $('new-about').value, password, mustChange: $('new-change').checked,
-        neverExpires: $('new-never').checked, enabled: $('new-on').checked, groups: joining.map((g) => g.dn) }
-      : { name: $('new-user').value.trim(), fullName: $('new-full').value, description: $('new-about').value, password, mustChange: $('new-change').checked,
-        neverExpires: $('new-never').checked, groups: [...$('new-pc-groups').querySelectorAll('input:checked')].map((c) => c.value) };
-    const who = kind === 'ad' ? body.username : body.name;
-    R.doing($('new-go'), 'Creating');
-    say('new-problem', kind === 'pc' && !pcTarget.server ? `Contacting ${pcTarget.name}…` : '');
-    try {
-      const answer = await R.send(kind === 'ad' ? '/api/ad/users' : `/api/windows/${encodeURIComponent(pcTarget.id)}/accounts`, body);
-      $('new-dialog').close();
-      if (answer.password) secret(who, answer.password, answer.warning, body.mustChange);
-      else if (kind === 'ad') say('dir-note', answer.warning || `${who} created.`);
-      else R.toast(`${who} created.`, answer.warning || '', answer.warning ? { tone: 'warn' } : {});
-      if (kind === 'ad') {
-        delete lists.users; // read again when it's next open, if it was made from another list
-        reload();
-      } else pcTarget.done?.();
-    } catch (err) {
-      say('new-problem', err.message);
-    } finally {
-      R.doing($('new-go'));
-    }
-  });
-  // For a computer's Accounts tab on Devices (accounts.js): a new account on it, and a new password for one of its accounts.
-  R.windowsAccounts = {
-    create: (target) => {
-      pcTarget = target;
-      openNew('pc');
-    },
-    password: (who, path, lead, done) => reset(who, path, lead, done),
-  };
-
-  // A new user, group or computer account, from the top of the page.
-  const makeNew = async (k) => {
-    if (k === 'users') {
-      openNew('ad');
-      return;
-    }
-    if (k === 'computers') {
-      $('pcnew-name').value = '';
-      $('pcnew-about').value = '';
-      $('pcnew-lead').textContent = `Created in ${ad.state.domain} as ${ad.state.account}. A computer with this name can then join the domain.`;
-      say('pcnew-problem', '');
-      await placesInto('pcnew-ou', ad.state.newComputers, 'pcnew-problem');
-      $('pcnew-dialog').showModal();
-      $('pcnew-name').focus();
-      return;
-    }
-    $('grp-name').value = '';
-    $('grp-about').value = '';
-    $('grp-scope').value = 'global';
-    $('grp-type').querySelectorAll('[data-type]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === 'security')));
-    $('group-lead').textContent = `Created in ${ad.state.domain} as ${ad.state.account}.`;
-    say('grp-problem', '');
-    await placesInto('grp-ou', ad.state.newGroups || ad.state.newUsers, 'grp-problem');
-    $('group-dialog').showModal();
-    $('grp-name').focus();
-  };
-  const mayMake = () => ad?.state && !ad.state.readOnly;
-  $('dir-new').addEventListener('click', () => { if (mayMake()) makeNew(makeKind()); });
   $('dir-new-more').addEventListener('click', () => {
-    if (mayMake()) R.picker.menu($('dir-new-split'), MAKES.map(([k, icon, label]) => ({ label, icon, run: () => makeNew(k) })), { key: 'dir.new' });
-  });
-  $('grp-type').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-type]');
-    if (b) $('grp-type').querySelectorAll('[data-type]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  });
-  $('grp-cancel').addEventListener('click', () => $('group-dialog').close());
-  $('pcnew-cancel').addEventListener('click', () => $('pcnew-dialog').close());
-  $('pcnew-go').addEventListener('click', async () => {
-    R.doing($('pcnew-go'), 'Creating');
-    try {
-      const c = await R.send('/api/ad/computers', { name: $('pcnew-name').value, description: $('pcnew-about').value, ou: $('pcnew-ou').value });
-      $('pcnew-dialog').close();
-      R.toast(`Computer account ${c.name} created.`, `A computer named ${c.name} can now join the domain using this account.`);
-      delete lists.computers;
-      reload();
-    } catch (err) {
-      say('pcnew-problem', err.message);
-    } finally {
-      R.doing($('pcnew-go'));
-    }
-  });
-  $('grp-go').addEventListener('click', async () => {
-    R.doing($('grp-go'), 'Creating');
-    try {
-      const g = await R.send('/api/ad/groups', { name: $('grp-name').value, description: $('grp-about').value, ou: $('grp-ou').value, scope: $('grp-scope').value,
-        security: $('grp-type').querySelector('[aria-pressed="true"]').dataset.type === 'security' });
-      $('group-dialog').close();
-      say('dir-note', `${g.name} created. Open the group to add members.`);
-      delete lists.groups;
-      reload();
-    } catch (err) {
-      say('grp-problem', err.message);
-    } finally {
-      R.doing($('grp-go'));
+    if (canMake()) {
+      R.picker.menu($('dir-new-split'), Object.values(MAKES), { key: 'dir.new' });
     }
   });
 
-  // --- Picking an OU: Browse next to an OU list ---
-  // The select's options are the OUs, shown as a rail like Settings: an OU with child OUs has the flask and expands when picked. The selected one is described beside it, and Use this OU puts it back in the select.
-
-  const FLASK = '<svg class="all-flask" viewBox="0 0 24 24" aria-hidden="true"><path class="liquid" d="M6.6 15.2h10.8l2 3.2A1.7 1.7 0 0 1 17.9 21H6.1a1.7 1.7 0 0 1-1.5-2.6z"/><path d="M9 3h6M10 3v6.2L4.6 18.4A1.7 1.7 0 0 0 6.1 21h11.8a1.7 1.7 0 0 0 1.5-2.6L14 9.2V3"/></svg>';
-  const dnParent = (dn) => { const m = String(dn).match(/^(?:[^,\\]|\\.)*,(.*)$/); return m ? m[1] : ''; };
-  const dnName = (dn) => { const first = String(dn).match(/^(?:[^,\\]|\\.)*/)[0]; return first.slice(first.indexOf('=') + 1).replace(/\\(.)/g, '$1'); };
-  const isDomain = (dn) => /^DC=/i.test(dn);
-  const pick = { select: null, sel: '', find: '', nodes: [], domain: '' };
-  const PICK_LEADS = { 'dset-scope': 'The service account gets Full Control over users, groups and computers in this OU.', 'new-ou': 'Select the OU for the new user.', 'grp-ou': 'Select the OU for the new group.',
-    'adset-ou': 'Default OU for new users.', 'adset-gou': 'Default OU for new groups.', 'adset-cou': 'Default OU for new computers.', 'adset-lou': 'OU for offboarded users.', 'pcnew-ou': 'Select the OU for the new computer account.',
-    'role-scope-add': 'An OU in the role scope. Child OUs are included.' };
-  const ouNode = (dn) => pick.nodes.find((n) => !n.domain && same(n.dn, dn));
-  const kidsOf = (dn) => pick.nodes.filter((n) => !n.domain && same(n.parent, dn));
-  const topOus = () => pick.nodes.filter((n) => !n.domain && !ouNode(n.parent));
-  const inside = (dn) => same(pick.sel, dn) || pick.sel.toLowerCase().endsWith(`,${dn.toLowerCase()}`);
-  const ouRow = (n, icon, text, small) => `<a role="button" tabindex="0" data-ou="${esc(n.dn)}" title="${esc(n.dn)}"${n.fixed ? ' class="fixed"' : ''}${same(pick.sel, n.dn) ? ' aria-current="true"' : ''}>`
-    + `${icon}<span class="nm">${esc(text)}</span>${small ? `<small>${esc(small)}</small>` : ''}</a>`;
-  const railRow = (n, top) => {
-    const ks = kidsOf(n.dn);
-    return ouRow(n, top ? (ks.length ? FLASK : svg('folder')) : '', n.name, ks.length ? String(ks.length) : '')
-      + (ks.length ? `<div class="dkids${inside(n.dn) ? ' open' : ''}">${ks.map((k) => railRow(k, false)).join('')}</div>` : '');
-  };
-  const drawPickList = () => {
-    const q = pick.find.trim().toLowerCase();
-    let html;
-    if (q) {
-      const hits = pick.nodes.filter((n) => !n.domain && n.path.toLowerCase().includes(q));
-      html = `<p class="rail-label">${hits.length ? `${hits.length} found` : 'No OUs found'}</p>`
-        + hits.map((n) => ouRow(n, svg('folder'), n.name, n.path.split(' / ').slice(0, -1).join(' / '))).join('');
-    } else {
-      const whole = pick.nodes.find((n) => n.domain);
-      html = `<p class="rail-label">${esc(pick.domain)}</p>` + (whole ? ouRow(whole, svg('globe'), 'Entire domain', '') : '')
-        + topOus().map((n) => railRow(n, true)).join('');
-    }
-    $('oupick-list').innerHTML = pick.nodes.length ? html : '<p class="ds-empty oupick-none">No OUs available.</p>';
-  };
-  // What's directly in a place (the Attribute browser's read), kept while the window is open.
-  const inPlace = new Map();
-  const KINDS = [['user', 'user', 'user', 'users'], ['group', 'users', 'group', 'groups'], ['computer', 'laptop', 'computer', 'computers'],
-    ['ou', 'folder', 'OU', 'OUs'], ['container', 'folder', 'container', 'containers'], ['other', 'folder', 'other object', 'other objects']];
-  const PICK_ICON = Object.fromEntries(KINDS.map(([k, icon]) => [k, icon]));
-  const lookInside = async (dn) => {
-    inPlace.set(dn.toLowerCase(), { loading: true });
+  async function reload() {
     try {
-      // During service account setup there is no account to read with yet: the login typed there is used (not stored).
-      const r = pick.select?.id?.startsWith('dset-')
-        ? await R.send('/api/ad/look/browse', { domain: $('dset-domain').value.trim(), username: $('dset-user').value.trim(), password: $('dset-password').value, dn })
-        : await R.get(`/api/ad/browse?dn=${encodeURIComponent(dn)}`);
-      inPlace.set(dn.toLowerCase(), { items: r.items, more: r.more });
-    } catch (err) {
-      inPlace.set(dn.toLowerCase(), { problem: err.message });
-    }
-    if (same(pick.sel, dn) && $('oupick-dialog').open) drawPickPage();
-  };
-  const insideHtml = (dn) => {
-    const got = inPlace.get(dn.toLowerCase());
-    if (!got) {
-      lookInside(dn);
-      return insideHtml(dn);
-    }
-    if (got.loading) return `<div class="op-items">${'<i class="sk op-sk"></i>'.repeat(5)}</div>`;
-    if (got.problem) return `<p class="hint problem">${esc(got.problem)}</p>`;
-    const counts = KINDS.map(([k, , one, many]) => {
-      const n = got.items.filter((i) => i.kind === k).length;
-      return n ? `${n}${got.more ? '+' : ''} ${n === 1 ? one : many}` : '';
-    }).filter(Boolean);
-    const said = counts.length > 1 ? `${counts.slice(0, -1).join(', ')} and ${counts[counts.length - 1]}` : counts[0] || 'Empty';
-    return `<p class="op-count">${esc(said)}</p>`
-      + (got.items.length ? `<div class="op-items">${got.items.map((i) => `<div class="op-item" title="${esc(i.dn)}">${svg(PICK_ICON[i.kind] || 'folder')}<b>${esc(i.name)}</b>`
-        + `${i.description ? `<small>${esc(i.description)}</small>` : ''}</div>`).join('')}</div>` : '');
-  };
-  const drawPickPage = () => {
-    const n = pick.nodes.find((x) => same(x.dn, pick.sel));
-    $('oupick-use').disabled = !n || !!n.fixed;
-    if (!n) {
-      $('oupick-page').innerHTML = '<header class="sub-head"><h2>Select an OU</h2><p>Select an OU on the left, or search by name.</p></header>';
-      return;
-    }
-    $('oupick-page').innerHTML = `<header class="sub-head"><h2>${esc(n.domain ? pick.domain : n.name)}</h2><p>${esc(n.domain ? 'Entire domain' : `${pick.domain} / ${n.path}`)}</p></header>`
-      + (n.fixed ? `<p class="op-fixed">${svg('lock')}<span>${esc(n.fixed)}</span></p>` : '')
-      + `<h3 class="op-h">Contents</h3>${insideHtml(n.dn)}`
-      + `<div class="ds-row op-dn"><div class="ds-l"><b>Distinguished name</b><span class="ds-code">${esc(n.dn)}</span></div></div>`;
-  };
-  const drawPick = () => {
-    drawPickList();
-    drawPickPage();
-  };
-  const openPick = (select) => {
-    pick.select = select;
-    pick.sel = select.value;
-    pick.find = '';
-    pick.nodes = [...select.options].filter((o) => o.value.includes('=')).map((o) => ({ dn: o.value, path: o.textContent, name: dnName(o.value), parent: dnParent(o.value), domain: isDomain(o.value), fixed: o.dataset.fixed || '' }));
-    inPlace.clear(); // read afresh each time it opens
-    const any = pick.nodes[0]?.dn || '';
-    pick.domain = any.split(/(?<!\\),/).filter(isDomain).map((p) => p.slice(3)).join('.');
-    $('oupick-lead').textContent = PICK_LEADS[select.id] || select.dataset.ouLead || '';
-    $('oupick-find').value = '';
-    drawPick();
-    $('oupick-dialog').showModal();
-    $('oupick-list').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
-    $('oupick-find').focus();
-  };
-  const usePick = () => {
-    const s = pick.select;
-    const o = s && [...s.options].find((x) => same(x.value, pick.sel));
-    if (!o) return;
-    $('oupick-dialog').close();
-    if (s.value !== o.value || s.dataset.always !== undefined) {
-      s.value = o.value;
-      s.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  };
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-browse-ou]');
-    if (b) openPick($(b.dataset.browseOu));
-  });
-  const pickRow = (e) => {
-    const a = e.target.closest('[data-ou]');
-    if (!a) return false;
-    pick.sel = a.dataset.ou;
-    pick.find = '';
-    $('oupick-find').value = '';
-    drawPick();
-    $('oupick-list').querySelector('[aria-current]')?.focus();
-    return true;
-  };
-  $('oupick-list').addEventListener('click', pickRow);
-  $('oupick-list').addEventListener('dblclick', (e) => { if (pickRow(e)) usePick(); });
-  $('oupick-list').addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault();
-    const a = e.target.closest('[data-ou]');
-    if (a && same(a.dataset.ou, pick.sel) && e.key === 'Enter') usePick();
-    else pickRow(e);
-  });
-  $('oupick-find').addEventListener('input', () => {
-    pick.find = $('oupick-find').value;
-    drawPickList();
-  });
-  $('oupick-use').addEventListener('click', usePick);
-  ['oupick-cancel', 'oupick-x'].forEach((id) => $(id).addEventListener('click', () => $('oupick-dialog').close()));
-
-  // --- Setting up Rabbid Lab's AD account: one dialog, two kinds ---
-  // Delegated: svc-rabbidlab, with rights only in the chosen OUs. Domain admin: svc-rabbidlab-admin, which Rabbid Lab creates and rotates, or an existing domain admin. The domain admin sign-in that creates the account isn't stored.
-
-  let look = null; // what the sign-in read: the domain, its base DN and where accounts go
-  const sa = { mode: 'setup', kind: 'delegated', how: 'make', open: new Set(['what']), test: null };
-  const SA_KINDS = { delegated: 'Delegated', admin: 'Domain admin' };
-  const SA_NAMES = { delegated: 'svc-rabbidlab', admin: 'svc-rabbidlab-admin' };
-  const saHave = () => sa.kind === 'admin' && sa.how === 'have';
-  const saName = () => (saHave() ? '' : $('dset-account').value.trim());
-  const saDomain = () => $('dset-domain').value.trim() || ad?.domain || 'the domain';
-  const saSign = () => ({ domain: $('dset-domain').value.trim(), username: $('dset-user').value.trim(), password: $('dset-password').value });
-  // The account that's set up, even while its sign-in fails; not the read-only stand-in (Not now).
-  const saState = () => (ad?.state && !(ad.state.readOnly && !ad.state.problem) ? ad.state : null);
-  // The questions people ask before handing over an account. The answers follow the kind picked.
-  const saFacts = () => {
-    const d = saDomain();
-    const app = R.app();
-    const admin = sa.kind === 'admin';
-    return [
-      ['what', 'info', `What is a service account, and why does ${app} need one?`, ['An Active Directory account used by a program, not a person.',
-        `${app} signs in to ${d} with this account to make the changes requested in the console.`,
-        'Until one is set up, Active Directory can only be read, with this server\'s computer account, and nothing can be changed.']],
-      ['does', 'check', `What does ${app} do with the account?`, ['Reads users, groups, computers, OUs and GPOs.',
-        'Makes the changes requested by users with the right role: create, edit, move, disable, delete, reset passwords and change group membership.',
-        'Checks every change against the allowed OUs before sending it, and records the change in the activity log with the requesting user.']],
-      ['never', 'x', `What does ${app} never do with the account?`, ['The account is never used to sign in to Windows or the console, and its password is never shown.',
-        'The domain admin credentials used for setup are used once and not saved.',
-        `${app} does not change the account's own permissions, and the console cannot edit, disable or delete the account.`]],
-      ['rights', 'shield', 'What permissions does the account need?', admin
-        ? [`All Domain Admins permissions in ${d}.`, 'Group Policy changes and push installs work without another sign-in.',
-          `If this server is compromised, the attacker gains control of all of ${d}. This is the trade-off.`]
-        : ['Full Control over user, group and computer objects in the OUs you select, the same permissions the Delegation of Control Wizard grants.',
-          'Group Policy changes and push installs need more permissions, so they ask for domain admin credentials each time. Those credentials are not saved.',
-          'If this server is compromised, the attacker gains control of the selected OUs only.']],
-      ['password', 'lock', 'Where is the password stored?', [
-        saHave() ? `You manage the password. ${app} stores it and does not change it.`
-          : admin ? `64 random characters generated by ${app} and never shown. ${app} changes the password every 30 days.`
-            : `64 random characters generated by ${app} and never shown. Set to never expire.`,
-        'Stored encrypted in the data folder on this server. On Windows the key is protected by DPAPI for the account the service runs as, so a copy of the folder cannot be used on another computer.',
-        'The password is never sent to a browser or written to a log.']],
-      ['broken', 'alert', 'What happens if the password is rejected, or the account is locked out, disabled or expired?', [
-        'Active Directory pages show that the service account sign-in failed and switch to read-only. No data is lost.',
-        'An alert is sent, and Settings > Active Directory shows the problem.',
-        'Fix the problem there: Repair, Unlock and test, or Enable and test. Each one asks for domain admin credentials once and does not save them.']],
-      ['later', 'refresh', 'How do I change or disconnect the account later?', [
-        'Settings > Active Directory: change where new users, groups and computers go, switch between Delegated and Domain admin, or disconnect the account.',
-        'Disconnect deletes the stored password and stops using the account. Type the account name to confirm.',
-        'The account and its permissions stay in Active Directory until you delete them there.']],
-    ];
-  };
-  // What Test sign-in found, or what the sign-in is for until it's run.
-  const saResult = () => {
-    const t = sa.test;
-    const el = $('dset-result');
-    el.className = `dset-result${t?.error ? ' bad' : t?.account ? (t.domainAdmin ? ' ok' : ' warn') : ''}`;
-    el.innerHTML = t === 'busy' ? `${FLASK}<span>${esc(`Testing sign-in to ${saDomain()}…`)}</span>`
-      : t?.error ? `${svg('x')}<span>${esc(`Sign-in failed: ${t.error}`)}</span>`
-        : t?.account ? `${svg(t.domainAdmin ? 'check' : 'alert')}<span>${esc(`Signed in to ${saDomain()} as ${t.account}, ${t.domainAdmin ? 'a member of Domain Admins' : 'which is not a member of Domain Admins'}. ${t.ous} ${t.ous === 1 ? 'OU' : 'OUs'} read. No changes made.`)}</span>`
-          : `<span>${esc(saHave() ? `${R.app()} uses this account. The password is stored encrypted on this server.` : 'Used once to create the account. Not saved.')}</span>`;
-    $('dset-try').disabled = t === 'busy';
-  };
-  const saDraw = () => {
-    const have = saHave();
-    const admin = sa.kind === 'admin';
-    const cur = sa.mode === 'change' ? saState() : null;
-    $('dset-title').textContent = cur ? 'Change the service account' : 'Set up the service account';
-    $('dset-sub').textContent = cur ? `In use: ${cur.account}, ${SA_KINDS[cur.kind] || 'an existing account'}. Select a type, then open any question.`
-      : 'Select a type, then open any question. The answers match the selected type.';
-    $('dset-kinds').querySelectorAll('[data-kind]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === sa.kind)));
-    $('dset-qa').innerHTML = saFacts().map(([id, icon, q, a]) => `<div class="dset-q${sa.open.has(id) ? ' open' : ''}"><button type="button" data-q="${id}" aria-expanded="${sa.open.has(id)}">${svg(icon)}<b>${esc(q)}</b>${svg('chevron-down')}</button>`
-      + `${sa.open.has(id) ? `<ul>${a.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div>`).join('');
-    $('dset-risk').hidden = !admin;
-    $('dset-risk-text').textContent = `Anyone who compromises this server, or signs in to the console as an administrator, can change anything in ${saDomain()}.`;
-    $('dset-how').querySelectorAll('[data-how]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.how === sa.how)));
-    $('dset-risk-password').textContent = have ? 'An existing member of Domain Admins. The password is stored encrypted on this server. You manage password changes.'
-      : `64 random characters generated by ${R.app()} and never shown. ${R.app()} changes the password every 30 days.`;
-    $('dset-scope-row').hidden = admin;
-    $('dset-account-row').hidden = have;
-    $('dset-user-label').textContent = have ? 'Domain admin account to use' : 'Domain admin';
-    $('dset-browse').hidden = !have;
-    if (!have) $('dset-drop').hidden = true;
-    saResult();
-    // Change… has nothing to do until another kind is picked.
-    const inUse = !!cur && cur.kind === sa.kind && (!admin || (cur.made ? 'make' : 'have') === sa.how);
-    const unticked = admin && !$('dset-tick').checked;
-    $('dset-foot-note').textContent = inUse ? 'This type is in use. Select the other type to switch.' : unticked ? 'Select the check box above to continue.' : 'No changes are made in Active Directory until you continue.';
-    $('dset-go').disabled = inUse || unticked;
-    $('dset-go').innerHTML = `${svg('check')}${esc(cur && !inUse && cur.kind !== sa.kind ? `Switch to ${SA_KINDS[sa.kind]}` : have ? 'Use this domain admin account' : `Create ${saName() || 'the account'}`)}`;
-  };
-  // The OUs a delegated account can be given. The server reads them before anyone signs in where it can; otherwise the sign-in reads them.
-  const saScopes = (list, baseDn, domain) => {
-    const was = $('dset-scope').value;
-    $('dset-scope').innerHTML = `<option value="${esc(baseDn)}">Entire domain (${esc(domain)})</option>`
-      + list.filter((p) => !/^CN=/i.test(p.dn)).map((p) => `<option value="${esc(p.dn)}"${p.dn === was ? ' selected' : ''}>${esc(p.path || p.name)}</option>`).join('');
-  };
-  let scopeAsk = 0;
-  const saReadScopes = async () => {
-    const n = ++scopeAsk;
-    const domain = $('dset-domain').value.trim();
-    if (!domain) return;
-    let list = [];
-    try {
-      list = await R.get(`/api/ad/look/places?domain=${encodeURIComponent(domain)}`);
+      await loadAd(true);
+      drawAd();
     } catch {
-      // Not readable as this server (Docker, or outside the domain): the sign-in reads them.
+      // the list stays as it was, live updates try again
     }
-    if (n === scopeAsk && !look) saScopes(list, domain.split('.').map((p) => `DC=${p}`).join(','), domain);
+  }
+
+  // made from another list too, so that one is read again when it opens
+  directory.created = (page) => {
+    delete lists[page];
+    reload();
   };
-  // Set it up, from any page that needs Rabbid Lab's AD account, or change it (Settings), which opens on the kind in use.
-  const openSetup = (domain, mode = 'setup') => {
-    const cur = mode === 'change' ? saState() : null;
-    Object.assign(sa, { mode: cur ? 'change' : 'setup', kind: cur?.kind === 'admin' ? 'admin' : 'delegated', how: cur?.kind === 'admin' && !cur.made ? 'have' : 'make', open: new Set(['what']), test: null });
-    $('dset-domain').value = domain || ad?.domain || '';
-    const me = R.me();
-    $('dset-user').value = me?.source === 'ad' && !saHave() ? me.username : '';
-    $('dset-password').value = '';
-    $('dset-account').value = SA_NAMES[sa.kind];
-    $('dset-tick').checked = false;
-    $('dset-scope').innerHTML = '';
-    ['dset-user', 'dset-password'].forEach((id) => $(id).classList.remove('bad'));
-    look = null;
-    say('dset-problem', '');
-    saDraw();
-    $('dset-dialog').showModal();
-    $('dset-dialog').scrollTop = 0;
-    saReadScopes();
-  };
-  // The card each Active Directory page shows until the service account is set up (directory.js draws it too): the pages sit under a cover with what to do in the middle.
-  const setupCard = (el, info) => {
-    const allowed = can('ad.connect');
-    const card = (title, text, acts) => `<div class="dgate-card"><span class="big-ic ember">${svg('key')}</span><div class="ustatus-text"><b>${esc(title)}</b>`
-      + `<span>${esc(text)}</span></div><div class="dgate-acts">${acts}</div></div>`;
-    if (!info?.domain) {
-      // No domain here: these pages have nothing to manage until one is connected.
-      el.innerHTML = card('This server is not joined to a domain', allowed ? 'Connect a domain to manage it here.' : 'No domain is connected.',
-        allowed ? '<button type="button" class="primary" data-setup>Connect a domain</button>' : '');
-    } else {
-      // Not now: read-only mode as the computer account for the whole server. Only people who can set up the account can choose it and see it.
-      el.innerHTML = card('Set up the service account', allowed ? `${R.app()} makes all changes in ${info.domain} as this account.` : 'An admin with permission to set up the service account must do this first.',
-        (allowed ? '<button type="button" class="primary" data-setup>Set up</button>' : '') + (allowed && info.canRead ? '<button type="button" data-not-now>Not now</button>' : ''));
-    }
-    el.hidden = false;
-    el.querySelector('[data-setup]')?.addEventListener('click', () => openSetup(info?.domain));
-    el.querySelector('[data-not-now]')?.addEventListener('click', () => readOnly(true));
-  };
-  R.adSetupCard = setupCard;
+
   // Another page asks for a user, group or computer (org chart, Ctrl+K search): open its list with that row open. page: users, groups or computers. key: what that list keys rows by (username, DN or name).
   let wanted = null;
   const openWantedAd = () => {
@@ -2944,494 +2397,6 @@
     else location.hash = `#ad/${page}`;
   };
   R.adOpenUser = (username) => R.adOpen('users', username);
-  // Turns read-only on (confirming it's you first) or off, then every Active Directory page reads again.
-  const readOnly = async (on) => {
-    try {
-      await R.send('/api/ad/read-only', { on });
-    } catch (err) {
-      if (!err.cancelled) R.toast('Could not change read-only mode.', err.message, { tone: 'warn' });
-      return;
-    }
-    R.forget();
-    ad = null;
-    Object.keys(lists).forEach((k) => delete lists[k]);
-    if (R.where()[0] === 'ad') refreshAd(true);
-    if (R.where()[0] === 'settings' && R.where()[1] === 'ad') drawAdSettings(true);
-    document.dispatchEvent(new CustomEvent('rabbidlab:ad'));
-  };
-  // Read-only is the server's to say now: forget what an earlier version kept in this browser.
-  try {
-    localStorage.removeItem('rabbidlab.ad.notNow');
-  } catch {
-    // Nothing kept.
-  }
-  async function readInfo() {
-    const info = await R.get('/api/ad');
-    return !info.state && info.reading ? { ...info, state: info.reading } : info;
-  }
-  // a few pages ask at the same moment, they get one answer
-  let infoAsked = null;
-  R.adInfo = () => {
-    infoAsked ||= readInfo().finally(() => {
-      infoAsked = null;
-    });
-    return infoAsked;
-  };
-  // Picking a kind: its questions, its fields and its default name.
-  $('dset-kinds').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-kind]');
-    if (!b || b.dataset.kind === sa.kind) return;
-    // The name follows the kind unless someone typed their own.
-    if (Object.values(SA_NAMES).includes($('dset-account').value.trim()) || !$('dset-account').value.trim()) $('dset-account').value = SA_NAMES[b.dataset.kind];
-    Object.assign(sa, { kind: b.dataset.kind, test: null });
-    $('dset-tick').checked = false;
-    say('dset-problem', '');
-    saDraw();
-  });
-  // A domain admin: one Rabbid Lab makes, or one that's there already.
-  $('dset-how').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-how]');
-    if (!b || b.dataset.how === sa.how) return;
-    Object.assign(sa, { how: b.dataset.how, test: null });
-    // Your own name fills the domain admin box; the account to use is someone else.
-    const mine = R.me()?.source === 'ad' ? R.me().username : '';
-    if (saHave() && $('dset-user').value === mine) $('dset-user').value = '';
-    if (!saHave() && !$('dset-user').value) $('dset-user').value = mine;
-    say('dset-problem', '');
-    saDraw();
-  });
-  $('dset-qa').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-q]');
-    if (!b) return;
-    if (!sa.open.delete(b.dataset.q)) sa.open.add(b.dataset.q);
-    saDraw();
-  });
-  $('dset-tick').addEventListener('change', saDraw);
-  $('dset-account').addEventListener('input', saDraw);
-  // A changed sign-in is read and tested again.
-  ['dset-domain', 'dset-user', 'dset-password'].forEach((id) => $(id).addEventListener('input', () => {
-    ['dset-user', 'dset-password'].forEach((x) => $(x).classList.remove('bad'));
-    look = null;
-    if (sa.test) {
-      sa.test = null;
-      saResult();
-    }
-  }));
-  $('dset-domain').addEventListener('change', saReadScopes);
-  $('dset-try').addEventListener('click', async () => {
-    sa.test = 'busy';
-    saResult();
-    try {
-      sa.test = await R.send('/api/ad/test', saSign());
-    } catch (err) {
-      sa.test = { error: err.message };
-    }
-    saResult();
-  });
-  // Use an existing account: type it, or pick from AD as you type. AD is read as the server's computer account, so no login is needed. With nothing typed it lists accounts that look like service accounts.
-  let acctTimer = 0;
-  let acctAsk = 0;
-  let acctHits = [];
-  const acctFind = () => {
-    if (!saHave()) return;
-    clearTimeout(acctTimer);
-    const n = ++acctAsk;
-    const q = $('dset-user').value.trim();
-    acctTimer = setTimeout(async () => {
-      let html;
-      try {
-        acctHits = await R.get(`/api/ad/look/accounts?domain=${encodeURIComponent($('dset-domain').value.trim())}&q=${encodeURIComponent(q)}`);
-        if (n !== acctAsk) return;
-        html = (q ? '' : '<p class="drop-note">Service accounts in Active Directory</p>')
-          + (acctHits.map((h, i) => R.option(` data-acct="${i}"`, `<span class="pic">${svg('user')}</span>`, h.enabled ? h.username : `${h.username} (disabled)`,
-            [h.name, h.description, h.where].filter(Boolean).join(' · '))).join('') || `<p class="drop-note">${q ? 'No matching accounts.' : 'No service accounts found. Type a name to search.'}</p>`);
-      } catch (err) {
-        if (n !== acctAsk) return;
-        html = `<p class="drop-note">${esc(err.message)}</p>`;
-      }
-      $('dset-drop').innerHTML = html;
-      $('dset-drop').hidden = document.activeElement !== $('dset-user');
-    }, q ? 250 : 0);
-  };
-  $('dset-user').addEventListener('input', acctFind);
-  $('dset-user').addEventListener('focus', acctFind);
-  $('dset-user').addEventListener('click', () => { if ($('dset-drop').hidden) acctFind(); }); // already in the box: a click shows them again
-  $('dset-user').addEventListener('blur', () => setTimeout(() => { $('dset-drop').hidden = true; }, 150));
-  $('dset-drop').addEventListener('mousedown', (e) => e.preventDefault()); // keeps the box focused while picking
-  $('dset-drop').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-acct]');
-    if (!b) return;
-    $('dset-user').value = acctHits[Number(b.dataset.acct)].username;
-    $('dset-drop').hidden = true;
-    $('dset-user').dispatchEvent(new Event('input')); // a changed sign-in is read again
-    clearTimeout(acctTimer); // without looking it up again
-    $('dset-password').focus();
-  });
-
-  // Browse next to the input: OUs down the left (as in Pick an OU) and the accounts in the selected one on the right. Find an account searches the whole domain. Read as the computer account, like the list under the input.
-  const ap = { places: [], nodes: [], at: '', sel: '', find: '', got: new Map() };
-  const apDomain = () => $('dset-domain').value.trim();
-  const apKids = (dn) => ap.nodes.filter((n) => same(n.parent, dn));
-  const apTop = () => ap.nodes.filter((n) => !ap.nodes.some((m) => same(m.dn, n.parent)));
-  const apOpenUnder = (dn) => same(ap.at, dn) || ap.at.toLowerCase().endsWith(`,${dn.toLowerCase()}`);
-  const apRow = (n, top) => {
-    const ks = apKids(n.dn);
-    return `<a role="button" tabindex="0" data-ap-ou="${esc(n.dn)}" title="${esc(n.dn)}"${same(ap.at, n.dn) ? ' aria-current="true"' : ''}>`
-      + `${top ? (ks.length ? FLASK : svg('folder')) : ''}<span class="nm">${esc(n.name)}</span>${ks.length ? `<small>${ks.length}</small>` : ''}</a>`
-      + (ks.length ? `<div class="dkids${apOpenUnder(n.dn) ? ' open' : ''}">${ks.map((k) => apRow(k, false)).join('')}</div>` : '');
-  };
-  const apLoad = async (key, q) => {
-    ap.got.set(key, { loading: true });
-    try {
-      const items = await R.get(`/api/ad/look/accounts?domain=${encodeURIComponent(apDomain())}${q ? `&q=${encodeURIComponent(q)}` : `&place=${encodeURIComponent(ap.at)}`}`);
-      ap.got.set(key, { items });
-    } catch (err) {
-      ap.got.set(key, { problem: err.message });
-    }
-    if ($('acctpick-dialog').open) apDraw();
-  };
-  const apDraw = () => {
-    $('acctpick-list').innerHTML = `<p class="rail-label">${esc(apDomain())}</p>` + apTop().map((n) => apRow(n, true)).join('');
-    const q = ap.find.trim();
-    const key = (q ? `?${q}` : ap.at).toLowerCase();
-    if (!ap.got.has(key)) apLoad(key, q);
-    const got = ap.got.get(key);
-    const place = ap.places.find((p) => same(p.dn, ap.at));
-    const head = q ? `<header class="sub-head"><h2>Search results</h2><p>Accounts matching “${esc(q)}” in ${esc(apDomain())}</p></header>`
-      : `<header class="sub-head"><h2>${esc(place?.name || apDomain())}</h2><p>${esc(place ? `${apDomain()} / ${place.path}` : apDomain())}</p></header>`;
-    const body = got.loading ? `<div class="op-items ap-items">${'<i class="sk op-sk"></i>'.repeat(6)}</div>`
-      : got.problem ? `<p class="hint problem">${esc(got.problem)}</p>`
-      : got.items.length ? `<p class="op-count">${got.items.length} account${got.items.length === 1 ? '' : 's'}</p><div class="op-items ap-items">${got.items.map((h) => `<button type="button" class="op-item ap-acct${same(ap.sel, h.username) ? ' on' : ''}" data-ap-acct="${esc(h.username)}"${h.enabled ? '' : ' data-off'}>`
-        + `${svg('user')}<b>${esc(h.username)}${h.enabled ? '' : ' (disabled)'}</b><small>${esc([h.name, h.description, q ? h.where : ''].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>`
-      : `<p class="op-count">${q ? 'No matching accounts.' : 'No user accounts in this OU. Select another OU on the left, or search by name.'}</p>`;
-    $('acctpick-page').innerHTML = head + body;
-    $('acctpick-use').disabled = !ap.sel;
-  };
-  const apOpen = async () => {
-    if (!apDomain()) {
-      say('dset-problem', 'Enter the domain first.');
-      $('dset-domain').focus();
-      return;
-    }
-    Object.assign(ap, { find: '', sel: $('dset-user').value.trim(), places: [], nodes: [] });
-    ap.got.clear();
-    $('acctpick-find').value = '';
-    $('acctpick-list').innerHTML = '<i class="sk op-sk"></i>'.repeat(6);
-    $('acctpick-page').innerHTML = '';
-    $('acctpick-use').disabled = true;
-    $('acctpick-dialog').showModal();
-    try {
-      ap.places = await R.get(`/api/ad/look/places?domain=${encodeURIComponent(apDomain())}`);
-    } catch (err) {
-      $('acctpick-list').innerHTML = '';
-      $('acctpick-page').innerHTML = `<p class="hint problem">${esc(err.message)}</p>`;
-      return;
-    }
-    ap.nodes = ap.places.map((p) => ({ dn: p.dn, name: dnName(p.dn), parent: dnParent(p.dn) }));
-    // It opens where service accounts usually are: an OU called Service Accounts, else Users.
-    ap.at = (ap.places.find((p) => /^service accounts?$/i.test(p.name)) || ap.places.find((p) => /^CN=Users,/i.test(p.dn)) || ap.places[0])?.dn || '';
-    apDraw();
-    $('acctpick-find').focus();
-  };
-  const apUse = () => {
-    if (!ap.sel) return;
-    $('dset-user').value = ap.sel;
-    $('acctpick-dialog').close();
-    $('dset-user').dispatchEvent(new Event('input')); // a changed sign-in is read again
-    clearTimeout(acctTimer);
-    $('dset-drop').hidden = true;
-    $('dset-password').focus();
-  };
-  $('dset-browse').addEventListener('click', apOpen);
-  $('acctpick-list').addEventListener('click', (e) => {
-    const a = e.target.closest('[data-ap-ou]');
-    if (!a) return;
-    ap.at = a.dataset.apOu;
-    ap.find = '';
-    $('acctpick-find').value = '';
-    apDraw();
-  });
-  let apTimer = 0;
-  $('acctpick-find').addEventListener('input', () => {
-    clearTimeout(apTimer);
-    apTimer = setTimeout(() => {
-      ap.find = $('acctpick-find').value;
-      apDraw();
-    }, 250);
-  });
-  $('acctpick-page').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-ap-acct]');
-    if (!b) return;
-    ap.sel = b.dataset.apAcct;
-    apDraw();
-  });
-  $('acctpick-page').addEventListener('dblclick', (e) => { if (e.target.closest('[data-ap-acct]')) apUse(); });
-  $('acctpick-use').addEventListener('click', apUse);
-  ['acctpick-cancel', 'acctpick-x'].forEach((id) => $(id).addEventListener('click', () => $('acctpick-dialog').close()));
-  $('dset-dialog').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.matches('.dset-in input')) $('dset-try').click();
-  });
-  ['dset-cancel', 'dset-x'].forEach((id) => $(id).addEventListener('click', () => {
-    $('dset-password').value = '';
-    $('dset-dialog').close();
-  }));
-  $('dset-go').addEventListener('click', async () => {
-    const have = saHave();
-    const sign = saSign();
-    const was = sa.mode === 'change' ? saState() : null;
-    say('dset-problem', '');
-    if (!have && !saName()) {
-      say('dset-problem', 'Enter a name for the service account.');
-      $('dset-account').focus();
-      return;
-    }
-    $('dset-go').disabled = true;
-    R.busy($('dset-dialog'), have ? 'Checking the account…' : `Creating ${saName()}…`);
-    try {
-      if (!have && !look) {
-        // The sign-in reads where accounts go, and the OUs when this server couldn't read them itself.
-        const listed = $('dset-scope').options.length > 1;
-        look = await R.send('/api/ad/look', sign);
-        saScopes(look.places, look.baseDn, look.domain);
-        if (sa.kind === 'delegated' && !listed && $('dset-scope').options.length > 1) {
-          say('dset-problem', 'Select the OUs to manage, then continue.');
-          return;
-        }
-      }
-      const answer = await R.send('/api/ad/connect', { ...sign, kind: sa.kind, existing: have, account: saName(), ou: look?.accountOu, scope: sa.kind === 'admin' ? '' : $('dset-scope').value });
-      const s = answer.state;
-      $('dset-password').value = '';
-      $('dset-dialog').close();
-      const left = was && was.account !== s.account ? ` ${was.account} stays in Active Directory until you delete it.` : '';
-      if (answer.warning) R.toast('Service account set up.', answer.warning, { tone: 'warn' });
-      else R.toast(was ? `Switched to ${SA_KINDS[s.kind] || s.account}.` : have ? 'Service account set up.' : 'Service account created.', `${R.app()} now makes Active Directory changes with ${s.account}.${left}`);
-      places = null;
-      R.forget();
-      refreshAd(true);
-      document.dispatchEvent(new CustomEvent('rabbidlab:ad')); // the Org chart and Attribute browser read again
-    } catch (err) {
-      // A wrong sign-in: its two fields outlined, and the password ready to type again.
-      const wrong = /username or password/i.test(err.message);
-      say('dset-problem', err.message);
-      if (wrong) {
-        ['dset-user', 'dset-password'].forEach((id) => $(id).classList.add('bad'));
-        $('dset-password').select();
-      }
-    } finally {
-      R.busy($('dset-dialog'), '');
-      saDraw();
-    }
-  });
-
-  // Settings > Active Directory: the service account, its health, default OUs for new accounts, and disconnecting it. The gear opens it.
-  $('dir-settings').addEventListener('click', () => { location.hash = '#settings/ad'; });
-  // How its sign-in can fail, and the button that fixes each.
-  const BROKEN = {
-    rejected: { badge: 'Sign-in failed', fix: 'Repair', how: 'Resets the password to a new random value and tests sign-in.', done: 'Service account repaired.' },
-    locked: { badge: 'Locked out', fix: 'Unlock and test', how: 'Unlocks the account and tests sign-in.', done: 'Service account unlocked.' },
-    disabled: { badge: 'Disabled', fix: 'Enable and test', how: 'Enables the account, clears its expiration date and tests sign-in.', done: 'Service account enabled.' },
-  };
-  // An account Rabbid Lab was given has a password its owner changes: the new one fixes a rejected sign-in.
-  const saOwn = (s) => s.problem === 'rejected' && !s.made;
-  const drawAdSettings = async (fresh) => {
-    say('adset-problem', '');
-    try {
-      if (fresh || !ad) ad = await R.adInfo();
-    } catch (err) {
-      say('adset-problem', err.message);
-      // The placeholders give way to a plain heading when nothing was read before.
-      if ($('as-account').querySelector('.sk')) $('as-account').textContent = 'Service account';
-      if ($('as-about').querySelector('.sk')) $('as-about').textContent = '';
-      return;
-    }
-    const s = saState();
-    // Read-only (Not now) is no account at all here.
-    const reading = !s && !!ad?.state?.readOnly;
-    const B = s?.problem ? BROKEN[s.problem] : null;
-    $('as-account').textContent = s ? s.account : 'No service account';
-    $('as-state').hidden = !s;
-    $('as-state').className = `ubadge ${B ? 'red' : 'green'}`;
-    $('as-state').textContent = B ? B.badge : 'Connected';
-    $('as-about').textContent = s
-      ? `${s.kind === 'admin' ? `Domain admin in ${s.domain}.` : `In ${s.domain}, ${s.made ? 'with delegated permissions on' : 'scoped to'} ${s.scopeName}.`} ${s.made ? 'Created' : 'Connected'} by ${s.by}${s.at ? ` on ${R.when(s.at)}` : ''}. The password is stored encrypted on this server.`
-      : reading ? `Read-only: ${ad.domain} is read with this server's computer account. Only admins who can set up the service account, or whose role allows read-only access, can see it. Set up a service account to make changes.`
-      : ad?.domain ? `${R.app()} makes changes in ${ad.domain} as a service account. Set up a service account to use the Active Directory pages.` : 'This server is not joined to a domain. Connect a domain to manage it here.';
-    $('as-setup').hidden = !!s;
-    $('as-ro-off').hidden = !reading;
-    $('as-setup').textContent = ad?.domain ? 'Set up' : 'Connect a domain';
-    $('as-test').hidden = !s;
-    $('as-change').hidden = !s;
-    say('as-broken', B ? `${s.problemText} Active Directory pages are read-only until this is fixed.` : '');
-    $('as-fix-row').hidden = !B;
-    if (B) {
-      const own = saOwn(s);
-      $('as-fix-title').textContent = own ? 'Update password' : B.fix;
-      $('as-fix-text').textContent = own ? `Enter the new password for ${s.account}. ${R.app()} tests it and stores it encrypted.` : `${B.how} Requires domain admin credentials, which are not saved.`;
-      $('as-fix').textContent = own ? 'Update password' : B.fix;
-    }
-    ['as-password-row', 'as-alert-row'].forEach((id) => { $(id).hidden = !s; });
-    ['as-new', 'as-leave', 'as-danger'].forEach((id) => $(id).classList.toggle('gone', !s));
-    if (!s) return;
-    $('as-password-text').textContent = s.rotates ? `Changed by ${R.app()} every 30 days. Last changed ${R.when(s.passwordSet || s.at)}. Next change ${R.when(s.passwordNext)}.`
-      : s.made ? 'A long random password. Set to never expire.' : `Managed by you. ${R.app()} stores the password encrypted and does not change it.`;
-    $('as-password-value').textContent = s.rotates ? '' : s.made ? 'Never expires' : 'Managed by you';
-    $('as-rotate').hidden = !s.rotates;
-    $('adset-stop-title').textContent = 'Disconnect service account';
-    $('adset-stop-text').textContent = `${s.account}: ${R.app()} deletes the stored password and stops using the account.${s.made ? ' The account and its permissions remain in AD until you delete them.' : ''}`;
-    // Where new things go can't be read or saved while its sign-in fails.
-    const ous = ['adset-ou', 'adset-gou', 'adset-cou', 'adset-lou'];
-    [...ous, 'adset-share'].forEach((id) => { $(id).disabled = true; });
-    $('adset-share').value = s.archiveShare || '';
-    ['as-new-problem', 'as-leave-problem'].forEach((id) => say(id, ''));
-    drawEveryNew(!B);
-    if (B) return;
-    $('adset-share').disabled = false;
-    R.keep('/api/ad/groups', 60000).then((all) => { anyGroup = all; }).catch(() => {}); // for the find box
-    await placesInto('adset-ou', s.newUsers, 'adset-problem');
-    $('adset-lou').innerHTML = `<option value="">Not set</option>${$('adset-ou').innerHTML}`;
-    $('adset-lou').value = s.leaverOu || '';
-    $('adset-gou').innerHTML = $('adset-ou').innerHTML;
-    $('adset-cou').innerHTML = $('adset-ou').innerHTML;
-    $('adset-gou').value = s.newGroups || s.newUsers;
-    $('adset-cou').value = s.newComputers || '';
-    ous.forEach((id) => { $(id).disabled = false; });
-  };
-  // The groups every new user joins: a chip each, and the box that adds one.
-  let anyGroup = [];
-  const drawEveryNew = (on = true) => {
-    $('as-groups').innerHTML = (ad.state.newUserGroups || []).map((g) => `<span class="uchip pj-chip">${esc(g.name)}${on ? `<button type="button" class="icon" data-as-drop="${esc(g.dn)}" aria-label="Remove ${esc(g.name)}">${svg('x')}</button>` : ''}</span>`).join('')
-      + (on ? R.findadd.box('data-as-find', 'Find a group by name') : '');
-  };
-  // After the account changes hands or state: every Active Directory page reads again.
-  const saChanged = (info) => {
-    if (info?.state !== undefined && ad) ad = { ...ad, state: info.state };
-    places = null;
-    R.forget();
-    Object.keys(lists).forEach((k) => delete lists[k]);
-    drawAdSettings(true);
-    document.dispatchEvent(new CustomEvent('rabbidlab:ad'));
-  };
-  $('as-setup').addEventListener('click', () => openSetup(ad?.domain));
-  $('as-change').addEventListener('click', () => openSetup(ad?.domain, 'change'));
-  $('as-ro-off').addEventListener('click', () => readOnly(false));
-  $('as-test').addEventListener('click', async () => {
-    const s = saState();
-    R.doing($('as-test'), 'Testing');
-    R.toast('Testing sign-in', `${s.domain}…`, { stay: true });
-    try {
-      const answer = await R.send('/api/ad/service/test', {});
-      const now = answer.state;
-      if (now?.problem) R.toast('Sign-in test failed.', now.problemText, { tone: 'warn' });
-      else R.toast('Sign-in test passed.', `${s.account} signed in to ${s.domain}.`);
-      if ((now?.problem || '') !== (s.problem || '')) saChanged(answer);
-    } catch (err) {
-      R.toast('Could not test sign-in.', err.message, { tone: 'warn' });
-    } finally {
-      R.doing($('as-test'));
-    }
-  });
-  $('as-rotate').addEventListener('click', async () => {
-    R.doing($('as-rotate'), 'Changing');
-    try {
-      const answer = await R.send('/api/ad/service/password', {});
-      R.toast('Password changed.', `Next change on ${R.when(answer.next)}.`);
-      saChanged(answer);
-    } catch (err) {
-      if (!err.cancelled) R.toast('Could not change the password.', err.message, { tone: 'warn' });
-    } finally {
-      R.doing($('as-rotate'));
-    }
-  });
-  // The fix: a domain admin's sign-in, used once, or the account's own new password.
-  $('as-fix').addEventListener('click', () => {
-    const s = saState();
-    if (!s?.problem) return;
-    const own = saOwn(s);
-    const B = BROKEN[s.problem];
-    $('svcfix-title').textContent = own ? 'Update password' : B.fix;
-    $('svcfix-lead').textContent = own ? `Enter the new password for ${s.account}. It is tested, then stored encrypted on this server.` : `${B.how} Enter domain admin credentials. They are used once and not saved.`;
-    $('svcfix-admin').hidden = own;
-    $('svcfix-own').hidden = !own;
-    $('svcfix-own-label').textContent = `New password for ${s.account}`;
-    $('svcfix-user').value = R.me()?.source === 'ad' ? R.me().username : '';
-    $('svcfix-password').value = '';
-    $('svcfix-account-password').value = '';
-    $('svcfix-go').textContent = own ? 'Update password' : B.fix;
-    say('svcfix-problem', '');
-    $('svcfix-dialog').showModal();
-    $(own ? 'svcfix-account-password' : $('svcfix-user').value ? 'svcfix-password' : 'svcfix-user').focus();
-  });
-  const fixClose = () => {
-    ['svcfix-password', 'svcfix-account-password'].forEach((id) => { $(id).value = ''; });
-    $('svcfix-dialog').close();
-  };
-  $('svcfix-cancel').addEventListener('click', fixClose);
-  $('svcfix-dialog').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) $('svcfix-go').click(); });
-  $('svcfix-go').addEventListener('click', async () => {
-    const was = saState();
-    say('svcfix-problem', '');
-    $('svcfix-go').disabled = true;
-    R.busy($('svcfix-dialog'), `${$('svcfix-go').textContent}…`);
-    try {
-      const answer = await R.send('/api/ad/service/repair', { username: $('svcfix-user').value.trim(), password: $('svcfix-password').value, accountPassword: $('svcfix-account-password').value });
-      fixClose();
-      const now = answer.state;
-      if (now?.problem) R.toast(`${was.account} still cannot sign in.`, now.problemText, { tone: 'warn' });
-      else R.toast(saOwn(was) ? 'Password updated.' : BROKEN[was.problem]?.done || 'Service account repaired.', 'Sign-in test passed. Active Directory pages are available again.');
-      saChanged(answer);
-    } catch (err) {
-      if (!err.cancelled) say('svcfix-problem', err.message);
-    } finally {
-      R.busy($('svcfix-dialog'), '');
-      $('svcfix-go').disabled = false;
-    }
-  });
-  $('dset-dialog').addEventListener('close', () => { if (R.where()[0] === 'settings' && R.where()[1] === 'ad') drawAdSettings(true); });
-  // Each default saves as it changes.
-  const saveDefault = async (field, value) => {
-    const problem = ['leaverOu', 'archiveShare'].includes(field) ? 'as-leave-problem' : 'as-new-problem';
-    say('as-done', '');
-    try {
-      await R.send('/api/ad/settings', { [field]: value });
-      ad = await R.adInfo();
-      say(problem, '');
-    } catch (err) {
-      say(problem, err.message);
-    }
-  };
-  [['adset-ou', 'newUsers'], ['adset-gou', 'newGroups'], ['adset-cou', 'newComputers'], ['adset-lou', 'leaverOu'], ['adset-share', 'archiveShare']]
-    .forEach(([id, field]) => $(id).addEventListener('change', () => saveDefault(field, $(id).value)));
-  const everyNew = () => (ad.state.newUserGroups || []).map((g) => g.dn);
-  R.findadd.on($('as-groups'), '[data-as-find]', {
-    items: () => anyGroup.map((g) => ({ id: g.dn, icon: 'users', name: g.name, sub: g.description || g.where || '', off: everyNew().some((dn) => same(dn, g.dn)) ? 'Added' : '' })),
-    none: (q) => `No group matches “${q}”.`,
-    pick: (x) => saveDefault('newUserGroups', [...everyNew(), x.id]).then(() => { drawEveryNew(); $('as-groups').querySelector('[data-as-find]').focus(); }),
-  });
-  $('as-groups').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-as-drop]');
-    if (b) saveDefault('newUserGroups', everyNew().filter((dn) => dn !== b.dataset.asDrop)).then(() => drawEveryNew());
-  });
-  document.addEventListener('rabbidlab:show', (e) => {
-    if (e.detail[0] === 'settings' && e.detail[1] === 'ad' && can('ad.connect')) drawAdSettings(true);
-  });
-  $('adset-stop').addEventListener('click', () => {
-    const s = ad.state;
-    sure(`Disconnect ${s.account}?`, `${R.app()} cannot make AD changes until a service account is set up again.${s.made ? ` ${s.account} remains in AD until you delete it.` : ''}`,
-      'Disconnect', async () => {
-        try {
-          await R.send('/api/ad/disconnect', {});
-          say('dir-note', s.made ? `${s.account} disconnected. If you no longer need the account, delete it in Active Directory Users and Computers.` : `${s.account} disconnected.`);
-          say('as-done', s.made ? `${s.account} disconnected. If you no longer need the account, delete it in Active Directory Users and Computers.` : `${s.account} disconnected.`);
-        } catch (err) {
-          say('dir-problem', err.message);
-        }
-        places = null;
-        R.forget();
-        await refreshAd(true);
-        drawAdSettings();
-        document.dispatchEvent(new CustomEvent('rabbidlab:ad'));
-      }, { type: s.account });
-  });
 
   // --- Showing the pages ---
 
@@ -3442,7 +2407,7 @@
     adFailed = '';
     if (fresh) delete lists[adPage]; // read again below, so it's loading until then
     // Show placeholder rows at once whenever a list has to be loaded, while the domain is checked too. The setup card replaces them when there is no account. Draw this page's tabs, views and bars without counts, not the previous page's.
-    if (fresh || !ad || !lists[adPage]) {
+    if (fresh || !directory.info || !lists[adPage]) {
       $('dir-lib').hidden = false;
       R.skeleton($('dir-table'), 'rows', 8);
       drawTop();
@@ -3452,8 +2417,8 @@
       adGrid.tools($('dir-tools'), $('dir-rows'));
     }
     try {
-      if (fresh || !ad) {
-        ad = await R.adInfo();
+      if (fresh || !directory.info) {
+        directory.info = await directory.readInfo();
         Object.keys(lists).forEach((k) => delete lists[k]);
       }
       await loadAd(false);
@@ -3468,9 +2433,9 @@
   // what was read last is on the page, this brings it up to date
   async function readAgain() {
     adLive.now();
-    const info = await R.adInfo().catch(() => null);
-    if (info && JSON.stringify(info.state) !== JSON.stringify(ad?.state)) {
-      ad = info;
+    const info = await directory.readInfo().catch(() => null);
+    if (info && JSON.stringify(info.state) !== JSON.stringify(directory.info?.state)) {
+      directory.info = info;
       if (R.where()[0] === 'ad') {
         drawAd();
       }
@@ -3490,8 +2455,8 @@
         adTab = '';
         say('dir-problem', '');
       }
-      const isKept = !!lists[AD[rest[0]] ? rest[0] : 'users'] && !!ad?.state;
-      refreshAd(!ad?.state);
+      const isKept = !!lists[AD[rest[0]] ? rest[0] : 'users'] && !!directory.info?.state;
+      refreshAd(!directory.info?.state);
       if (fresh && isKept) {
         readAgain();
       }
@@ -3500,51 +2465,12 @@
     }
   });
 
-  // On Overview (home-pages.js). Some are only for who sees the whole domain.
-  const whole = () => can('ad.view') && !R.me()?.adScoped;
-  const keyIn = (x) => (x.kind === 'user' ? x.username : x.kind === 'group' ? x.dn : x.name);
-  R.homePart('dirfind', {
-    group: 'Directory', page: 'Active Directory', title: 'Find in Active Directory', icon: 'users', about: 'Search users, groups and computers', can: () => can('ad.view'), open: ['Users', '#ad/users'],
-    cols: ['Name', 'Type', 'OU'], find: 'Find a user, group or computer', none: 'What you open in Active Directory is listed here.', now: () => opened.list(),
-    search: (q) => R.get(`/api/ad/find?q=${encodeURIComponent(q)}`).then((xs) => xs.filter((x) => PAGE_OF[x.kind]).map((x) => ({ id: `${PAGE_OF[x.kind]}|${keyIn(x)}`, kind: x.kind, name: x.name, where: x.where }))),
-    rows: (got) => got.map((x) => ({ id: x.id, icon: KIND_ICON[x.kind], name: x.name, v: [kindWord(x.kind), x.where] })), side: (x) => [x.v.filter(Boolean).join(', ')],
-    go: (id) => R.adOpen(id.slice(0, id.indexOf('|')), id.slice(id.indexOf('|') + 1)),
-  });
-  const newest = () => R.keep('/api/ad/audit/newest', 20000);
-  const didTo = (c) => {
-    const [was, now] = [c.old || [], c.new || []];
-    const [added, gone] = [now.filter((x) => !was.includes(x)), was.filter((x) => !now.includes(x))];
-    const said = (word, xs) => (xs.length ? `${word} ${xs.length > 2 ? count(xs.length, 'member') : listOf(xs)}` : '');
-    return [said('Added', added), said('Removed', gone)].filter(Boolean).join(', ') || 'Members changed';
-  };
-  R.homePart('adgroups', {
-    group: 'Directory', page: 'Active Directory', title: 'Groups', icon: 'users', about: 'The groups whose members changed last', can: whole, open: ['Groups', '#ad/groups'],
-    cols: ['Group', 'Change', 'By', 'When'], none: 'No group has changed lately.', every: 60000, read: () => newest().then((n) => n.groups),
-    rows: (got) => got.map((c) => ({ id: c.id, key: c.dn, name: c.name, v: [didTo(c), c.by || 'Unknown', { at: c.at }] })), go: (id, r) => R.adOpen('groups', r.key),
-  });
-  R.homePart('audit', {
-    group: 'Directory', page: 'Active Directory', title: 'AD audit', icon: 'history', about: 'What changed in the directory, and by whom', can: whole, open: ['AD audit', '#ad/audit'],
-    cols: ['Object', 'Change', 'By', 'When'], none: 'Nothing has changed lately.', every: 60000, read: () => newest().then((n) => n.changes),
-    rows: (got) => got.map((c) => ({ id: c.id, tone: c.what === 'deleted' ? 'warn' : '', icon: KIND_ICON[c.kind], name: c.name, v: [c.what === 'changed' ? `${c.label} changed` : `${kindWord(c.kind)} ${(WHAT_WORD[c.what] || c.what).toLowerCase()}`, c.by || 'Unknown', { at: c.at }] })),
-    go: (id) => R.adOpen('audit', id),
-  });
-  R.homePart('stale', {
-    group: 'Directory', page: 'Active Directory', title: 'Unused computers', icon: 'monitor', about: 'Not signed in for 90 days', can: () => can('ad.view'), open: ['Computers', '#ad/computers'],
-    cols: ['Computer', 'OU', 'Last sign-in'], none: 'Every computer signed in within the last 90 days.', every: 600000,
-    read: () => R.get('/api/ad/computers').then((n) => n.computers.filter((c) => c.enabled && stale(c.lastSignIn)).map((c) => ({ name: c.name, where: c.where, last: c.lastSignIn }))),
-    rows: (got) => got.toSorted((a, b) => toMs(a.last) - toMs(b.last)).map((c) => ({ id: c.name, tone: 'warn', name: c.name, v: [c.where, c.last ? { at: c.last } : 'Never'] })), go: (id) => R.adOpen('computers', id),
-  });
-  R.homePart('recycle', {
-    group: 'Directory', page: 'Active Directory', title: 'Recycle Bin', icon: 'trash', about: 'Deleted objects you can restore', can: whole, open: ['Recycle Bin', '#ad/recycle'],
-    cols: ['Object', 'Type', 'Deleted from', 'When'], none: (got) => got.problem || (got.on ? 'The Recycle Bin is empty.' : 'The Recycle Bin is turned off.'), every: 300000, read: () => R.get('/api/ad/recycle'),
-    rows: (got) => got.items.toSorted((a, b) => toMs(b.deleted) - toMs(a.deleted)).map((d) => ({ id: d.dn, icon: KIND_ICON[d.kind], name: d.name, v: [kindWord(d.kind), d.wasIn, { at: d.deleted }] })), go: (id) => R.adOpen('recycle', id),
-  });
-  const RESULT = { bad: 'Failed', warn: 'Warning', info: 'Info', unknown: 'Unknown', good: 'Passed' };
-  R.homePart('domain', {
-    group: 'Directory', title: 'Domain health', icon: 'shield', about: 'Every check, the failed ones first', can: whole, open: ['Domain health', '#ad/domain'],
-    cols: ['Check', 'Result', 'Now', 'Recommended'], none: 'No checks yet.', on: ['domain'], now: () => checks || (failedChecks === null ? { problem: 'The domain could not be checked.' } : null),
-    rows: (got) => got.toSorted((a, b) => Object.keys(RESULT).indexOf(a.tone) - Object.keys(RESULT).indexOf(b.tone) || a.name.localeCompare(b.name))
-      .map((s) => ({ id: s.key, tone: ['bad', 'warn'].includes(s.tone) ? s.tone : '', name: s.name, v: [RESULT[s.tone], s.now, s.recommended] })), side: (r) => [r.v[1] || '-', r.v[0]],
-    go: (id) => R.adOpen('domain', id),
+  document.addEventListener('rabbidlab:ad', () => {
+    const page = R.where()[0];
+    if (page === 'ad') {
+      refreshAd(false);
+    } else {
+      drawTop();
+    }
   });
 })();

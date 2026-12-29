@@ -6,7 +6,7 @@
   // Whether the service account is set up: asked until it is, then again only after it changes or a read fails.
   let ad = null;
   const ready = async () => {
-    if (!ad?.state) ad = await R.adInfo();
+    if (!ad?.state) ad = await R.directory.readInfo();
     return ad;
   };
 
@@ -620,7 +620,7 @@
         R.skeleton($('org-wait'), '');
         $('org-stage').hidden = true;
         $('org-tools').hidden = true;
-        R.adSetupCard($('org-setup'), info);
+        R.serviceAccount.showCard($('org-setup'), info);
         return;
       }
       // The Users page's list when it's under a minute old, so both pages ask once.
@@ -930,7 +930,7 @@
       if (n !== asking) return;
       $('at-lib').hidden = !info.state;
       if (!info.state) {
-        R.adSetupCard($('at-setup'), info);
+        R.serviceAccount.showCard($('at-setup'), info);
         return;
       }
       // Picking something in the place already shown reads only that object.

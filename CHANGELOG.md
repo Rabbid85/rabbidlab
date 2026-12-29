@@ -2,6 +2,15 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.650 (2026-12-29)
+
+- The code of the Active Directory windows is rewritten to our code rules: new user, new group, new computer, passwords, Browse for an OU and the service account. They look and work as before, except for the fixes below.
+- Browse for an OU: a locked one, such as Domain Controllers, can no longer be picked with a double-click or Enter.
+- Typing a new password for a user says that it worked.
+- Settings, Active Directory: when Disconnect does not work, the reason shows on that page.
+- Overview: Domain health is read again when the service account is set up or changed.
+- There is no new client in this version.
+
 ## 1.1.649 (2026-12-29)
 
 - Watched programs are blocked automatically. The client ends one as it starts and blocks its file, so it cannot be started again. A file that arrives is blocked before anyone opens it.

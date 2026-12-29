@@ -15,7 +15,7 @@
   const detail = {}; // GPO id -> { data } | { error } | { loading }
   const load = () => (loading ||= (async () => {
     try {
-      ad = await R.adInfo();
+      ad = await R.directory.readInfo();
       if (ad?.state) {
         gp = await get('/api/gpo');
         problem = '';
@@ -245,7 +245,7 @@
   const draw = () => {
     const setup = ad && !ad.state;
     $('gpo-setup').hidden = !setup;
-    if (setup) R.adSetupCard?.($('gpo-setup'), ad);
+    if (setup) R.serviceAccount.showCard($('gpo-setup'), ad);
     const l = L();
     const all = gp?.gpos || [];
     // Placeholders while Group Policy is read, and a dash when it couldn't be.

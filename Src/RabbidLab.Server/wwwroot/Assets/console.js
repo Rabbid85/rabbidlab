@@ -1,5 +1,13 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.650', [
+    'The code of the Active Directory windows is rewritten to our code rules: new user, new group, new computer, passwords, Browse for an OU and the service account. They look and work as before, except for the fixes below.',
+    'Browse for an OU: a locked one, such as Domain Controllers, can no longer be picked with a double-click or Enter.',
+    'Typing a new password for a user says that it worked.',
+    'Settings, Active Directory: when Disconnect does not work, the reason shows on that page.',
+    'Overview: Domain health is read again when the service account is set up or changed.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.649', [
     'Watched programs are blocked automatically. The client ends one as it starts and blocks its file, so it cannot be started again. A file that arrives is blocked before anyone opens it.',
     'Allow, deleting the program from the list or turning Block the program off unblocks the file. When only a command line matches, as with PowerShell, the client ends that program and blocks no file.',
@@ -2353,6 +2361,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.650': ['2026-12-29', 'fix', 'A locked OU cannot be picked', 'oupick.jpg'],
   '1.1.649': ['2026-12-29', 'feature', 'Watched programs are blocked automatically', 'alarmactions.jpg'],
   '1.1.648': ['2026-12-29', 'update', 'Clicked rows are slate', 'slaterow.jpg'],
   '1.1.647': ['2026-12-29', 'fix', 'Undo happens once, even with two people', 'undoonce.jpg'],

@@ -156,7 +156,7 @@
       const a = people.now().rows.find((x) => x.username === username);
       if (!a) return;
       const path = `/api/ad/users/${encodeURIComponent(username)}`;
-      if (!a.locked) { R.windowsAccounts.password(called(a), `${path}/password`, 'This also unlocks the account if it is locked out.', people.again); return; }
+      if (!a.locked) { R.passwords.reset(called(a), `${path}/password`, 'This also unlocks the account if it is locked out.', people.again); return; }
       R.doing(button, 'Unlocking');
       try {
         await R.send(`${path}/unlock`, {});

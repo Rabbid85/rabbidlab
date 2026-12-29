@@ -99,7 +99,21 @@
 <script src="Assets/offboard.js" defer></script>
 <script src="Assets/given.js" defer></script>
 <script src="Assets/dc-settings.js" defer></script>
+<script src="Assets/directory-data.js" defer></script>
+<script src="Assets/ou-tree.js" defer></script>
+<script src="Assets/domain-checks.js" defer></script>
+<script src="Assets/password-window.js" defer></script>
+<script src="Assets/service-account-words.js" defer></script>
+<script src="Assets/service-account-setup.js" defer></script>
+<script src="Assets/service-account-finder.js" defer></script>
+<script src="Assets/service-account-card.js" defer></script>
+<script src="Assets/service-account-repair.js" defer></script>
+<script src="Assets/directory-settings.js" defer></script>
+<script src="Assets/ou-picker.js" defer></script>
 <script src="Assets/users.js" defer></script>
+<script src="Assets/new-account-window.js" defer></script>
+<script src="Assets/new-group-window.js" defer></script>
+<script src="Assets/directory-home.js" defer></script>
 <script src="Assets/person-jobs.js" defer></script>
 <script src="Assets/person-panel.js" defer></script>
 <script src="Assets/person-steps.js" defer></script>
@@ -1072,7 +1086,7 @@
       <p class="hint problem" id="ns-problem" hidden></p>
     </section>
 
-    <!-- Active Directory: the service account Rabbid Lab makes its changes as (users.js). -->
+    <!-- Active Directory: the service account Rabbid Lab makes its changes as. -->
     <section class="sub" data-sub="ad" data-title="Active Directory" hidden>
       <header class="sub-head"><h2>Active Directory</h2><p>The service account that <span data-app>Rabbid Lab</span> uses to make changes in Active Directory, and the defaults for new and offboarded users.</p></header>
       <section class="ds-sec" data-sec="account"><h3 class="ds-h">Service account</h3>
@@ -1421,13 +1435,13 @@
     </section>
   </section>
 
-  <!-- Active Directory: users, groups and computers, each with its views down the left, changed as Rabbid Lab's AD account (users.js). -->
+  <!-- Active Directory: users, groups and computers, each with its views down the left, changed as Rabbid Lab's AD account. -->
   <section class="page home dir-top people-page dir-page" id="page-ad" data-page="ad" data-title="Active Directory" hidden>
     <!-- The top of every directory page (Active Directory, Domain health, Org chart, Attribute browser). console.js moves it to the open one and users.js fills it. -->
     <header class="ptop" id="dir-top">
       <h1 id="dir-title">Active Directory</h1>
       <div class="ptop-nums" id="dir-stats"></div>
-      <!-- Commands at the right end (users.js). New makes what the open list holds; its arrow has New user, New group and New computer. -->
+      <!-- Commands at the right end. New makes what the open list holds; its arrow has New user, New group and New computer. -->
       <div class="cmdbar tl-cmds" id="dir-cmd" role="toolbar" aria-label="Active Directory">
         <div class="cmd-pair" id="dir-new-split" data-can="ad.create">
           <button type="button" class="cmd" id="dir-new" data-tip="New user"><svg><use href="#i-plus"/></svg><span>New</span></button><i class="cmd-rule"></i>
@@ -1437,7 +1451,7 @@
     </header>
   <div class="dir-area">
     <div class="dgate" id="dir-setup" hidden></div>
-    <!-- Active Directory's pages, down the left of whichever is open (console.js moves this there), then the open page's views (users.js). -->
+    <!-- Active Directory's pages, down the left of whichever is open (console.js moves this there), then the open page's views. -->
     <nav class="dnav" id="dir-rail" aria-label="Active Directory">
       <!-- Placeholders while the setup cover is up (console.css), like the page behind it. -->
       <div class="dnav-sk" aria-hidden="true"><i class="sk sk-head"></i><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span><i class="sk sk-head"></i><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span></div>
@@ -2013,7 +2027,7 @@
   <div class="dialog-foot"><button type="button" id="pw-cancel">Cancel</button><button type="button" class="primary" id="pw-save">Save</button></div>
 </dialog>
 
-<!-- Rabbid Lab's AD account: delegated or domain admin, the common questions about it, and the sign-in that creates it (users.js). -->
+<!-- Rabbid Lab's AD account: delegated or domain admin, the common questions about it, and the sign-in that creates it. -->
 <dialog class="dialog dset" id="dset-dialog" aria-labelledby="dset-title">
   <div class="dset-head"><span class="big-ic ember"><svg><use href="#i-shield"/></svg></span><span><b id="dset-title">Set up the service account</b><small id="dset-sub"></small></span>
     <button type="button" class="icon dset-x" id="dset-x" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
@@ -2040,7 +2054,7 @@
   <div class="dset-foot"><span class="dset-foot-note" id="dset-foot-note"></span><span class="grow"></span><button type="button" id="dset-cancel">Cancel</button><button type="button" class="primary" id="dset-go"></button></div>
 </dialog>
 
-<!-- Repairing a service account that can't sign in: a domain admin login, used once, or the account's new password (users.js). -->
+<!-- Repairing a service account that can't sign in: a domain admin login, used once, or the account's new password. -->
 <dialog class="dialog" id="svcfix-dialog" aria-labelledby="svcfix-title">
   <h2 id="svcfix-title"></h2>
   <p class="dialog-lead" id="svcfix-lead"></p>
@@ -2068,7 +2082,7 @@
   <div class="dialog-foot"><button type="button" id="oupick-cancel">Cancel</button><button type="button" class="primary" id="oupick-use">Use this OU</button></div>
 </dialog>
 
-<!-- Browse for the service account: the OUs as a rail, as in Pick an OU, and the accounts in the selected one. Read as the computer account (users.js). -->
+<!-- Browse for the service account: the OUs as a rail, as in Pick an OU, and the accounts in the selected one. Read as the computer account. -->
 <dialog class="dialog oupick" id="acctpick-dialog" aria-labelledby="acctpick-title">
   <button type="button" class="oupick-x" id="acctpick-x" aria-label="Close"><svg><use href="#i-x"/></svg></button>
   <h2 id="acctpick-title">Select the service account</h2>

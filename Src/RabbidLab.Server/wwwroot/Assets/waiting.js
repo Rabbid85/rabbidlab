@@ -32,7 +32,7 @@
   const again = async (button, redraw) => {
     R.doing(button, 'Running');
     try {
-      const n = (await R.checkDomain()).filter((s) => s.tone === 'bad').length;
+      const n = (await R.domainChecks.read()).filter((s) => s.tone === 'bad').length;
       if (n) toast(`${count(n, 'check')} still ${n === 1 ? 'fails' : 'fail'}.`, '', { tone: 'warn' });
       else toast('Every check passes now.');
     } catch (e) {
@@ -62,7 +62,7 @@
     },
     domain: {
       noun: 'checks', name: 'Domain checks failed', title: (n) => `${count(n, 'check')} failed`, sub: 'Settings that leave the domain open to attack.', page: ['Open Domain health', () => { location.hash = '#ad/domain'; }], ticks: () => false, sort: { key: 'name', dir: 1 },
-      rows: () => (R.failedChecks() || []).map((s) => ({ id: s.key, s, name: s.name, icon: 'shield', tone: 'bad' })),
+      rows: () => (R.domainChecks.failed() || []).map((s) => ({ id: s.key, s, name: s.name, icon: 'shield', tone: 'bad' })),
       cols: [
         { key: 'name', label: 'Check', w: 250, fixed: true, nofilter: true, get: (r) => r.name, cell: named },
         { key: 'now', label: 'Now', w: 150, on: true, nofilter: true, get: (r) => r.s.now || '', cell: (r) => ell(r.s.now || '-') },

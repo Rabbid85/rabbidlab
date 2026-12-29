@@ -179,7 +179,7 @@
   // --- What needs you: a line for each thing that is wrong or waiting ---
   const AREAS = {
     alerts: { icon: 'bell', tone: 'bad', can: () => R.alerts.canSee(), read: () => R.alerts.waiting()?.map((f) => f.kind.name) },
-    domain: { icon: 'shield', tone: 'bad', can: () => has('ad.view'), read: () => { const xs = R.failedChecks(); return xs && xs.map((s) => s.name); } },
+    domain: { icon: 'shield', tone: 'bad', can: () => has('ad.view'), read: () => { const xs = R.domainChecks.failed(); return xs && xs.map((s) => s.name); } },
     network: { icon: 'radar', tone: 'warn', can: () => has('network.view'),
       read: () => { const n = R.networkNow(); return n && (n.devices.length ? n.devices.filter((d) => d.isNew).map(R.networkParts.name) : null); } },
   };

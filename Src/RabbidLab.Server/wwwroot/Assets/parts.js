@@ -104,6 +104,7 @@
 
   const dayAndTime = (iso) => `${dayWord(iso)} ${R.clock(iso)}`;
   const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+  const upperFirst = (text) => text.charAt(0).toUpperCase() + text.slice(1);
   const sameText = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
   // "Name (copy)", then "Name (copy 2)" when that one is taken
@@ -203,5 +204,5 @@
     pressedHalf = null;
   }, true);
 
-  Object.assign(R, { head, pictureHead, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, daysFromToday, dayWord, dayAndTime, lowerFirst, sameText, below, BRAKE, stored, store, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, newChoice, halfHours, software, nameCell, modified, manyOrNone, copyName, duration, press, copyText, saveFile });
+  Object.assign(R, { head, pictureHead, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, daysFromToday, dayWord, dayAndTime, lowerFirst, upperFirst, sameText, below, BRAKE, stored, store, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, newChoice, halfHours, software, nameCell, modified, manyOrNone, copyName, duration, press, copyText, saveFile });
 })();
