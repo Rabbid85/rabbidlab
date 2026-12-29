@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.616 (2026-12-28)
+
+- A Discord bot has a new page, Welcome. Pick the channel, who can type in it, and what is posted when someone joins, agrees to the rules, leaves, is kicked or banned, or boosts the server.
+- Discord keeps writing the join and boost messages until you give them to the bot or write your own. Nobody is announced twice.
+- There is no new client in this version.
+
 ## 1.1.615 (2026-12-28)
 
 - Every page in the sidebar has a part for Overview now: Wiki, Workflows, Queue, Scripts, Sensors, Active Directory, Microsoft 365 and the rest, 37 new ones.

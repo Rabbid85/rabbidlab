@@ -114,6 +114,7 @@ public sealed class Bot
     public bool On { get; set; } = true;
     public List<string> Features { get; set; } = [];
     public BotRulesPost Rules { get; set; } = new();
+    public BotWelcome Welcome { get; set; } = new();
     public BotTrap Trap { get; set; } = new();
 
     /// <summary>Which channel hears about what: the event, then the channel.</summary>
@@ -193,6 +194,23 @@ public interface IBotLine : IAsyncDisposable
     /// <summary>Opens the server again and takes the button off. The post stays.</summary>
     Task StopAgreeing(string by) => throw OnlyDiscord();
 
+    /// <summary>How the server greets people by itself now.</summary>
+    BotNative Native() => throw OnlyDiscord();
+    Task SetNative(BotNative wanted, string by) => throw OnlyDiscord();
+
+    /// <summary>Why the bot cannot tell a kick from a leave, or null when it can.</summary>
+    string? CannotTellKicks() => throw OnlyDiscord();
+
+    /// <summary>How many members the server has. 0 where that is not known.</summary>
+    int MemberCount() => 0;
+
+    /// <summary>Who can type in a channel (BotWelcome).</summary>
+    string Typers(string channel) => throw OnlyDiscord();
+    Task SetTypers(string channel, string typers, string by) => throw OnlyDiscord();
+
+    /// <summary>Makes a channel under the rules where only admins can type.</summary>
+    Task<string> NewWelcomeChannel(string by) => throw OnlyDiscord();
+
     /// <summary>Puts the honeypot's warning in its channel, and renames the channel when a name is given. With no channel yet, it makes one with that name.</summary>
     Task<(string Channel, string Post)> ShowTrap(BotTrap trap, string? name, string by) => throw OnlyDiscord();
 
@@ -207,19 +225,20 @@ public interface IBotLine : IAsyncDisposable
 public sealed record BotNews(string Event, BotMessage Message);
 
 /// <summary>The bots in bots.json and their connections. BotsWorker keeps them connected and passes on the news.</summary>
-public sealed class Bots(DataFolder folder, SettingsStore secrets, IEnumerable<IBotPlatform> platforms, TimeProvider clock, ILogger<Bots> log) : IAsyncDisposable
+public sealed partial class Bots(DataFolder folder, SettingsStore secrets, IEnumerable<IBotPlatform> platforms, TimeProvider clock, ILogger<Bots> log) : IAsyncDisposable
 {
     public const string Discord = "discord";
     public const string Slack = "slack";
     public const string Teams = "teams";
     public const string Notify = "notify";
     public const string RulesFeature = "rules";
-    /// <summary>In place of the honeypot's channel: the bot makes one.</summary>
+    public const string WelcomeFeature = "welcome";
+    /// <summary>In place of a channel: the bot makes one.</summary>
     public const string NewChannel = "new";
     public const string TrapFeature = "honeypot";
     public const string PostsFeature = "posts";
     public const string CommandsFeature = "commands";
-    public static readonly string[] Features = [Notify, RulesFeature, TrapFeature, PostsFeature, CommandsFeature];
+    public static readonly string[] Features = [Notify, RulesFeature, WelcomeFeature, TrapFeature, PostsFeature, CommandsFeature];
 
     public const string JobDone = "job.done";
     public const string JobFailed = "job.failed";
@@ -546,6 +565,10 @@ public sealed class Bots(DataFolder folder, SettingsStore secrets, IEnumerable<I
         if (feature == RulesFeature && !on && bot.Rules.Agree)
         {
             await Line(id).StopAgreeing(by);
+        }
+        if (feature == WelcomeFeature)
+        {
+            await TurnWelcome(id, on, by);
         }
         Change(id, b =>
         {

@@ -1,5 +1,9 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.616', [
+    'A Discord bot has a new page, Welcome. Pick the channel, who can type in it, and what is posted when someone joins, agrees to the rules, leaves, is kicked or banned, or boosts the server.',
+    'Discord keeps writing the join and boost messages until you give them to the bot or write your own. Nobody is announced twice.',
+    'There is no new client in this version.']],
   ['1.1.615', [
     'Every page in the sidebar has a part for Overview now: Wiki, Workflows, Queue, Scripts, Sensors, Active Directory, Microsoft 365 and the rest, 37 new ones.',
     'Edit dashboard lists them all at once, grouped like the sidebar, with a box to find one. Point at a part to see what it shows right now.',
@@ -2089,6 +2093,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.616': ['2026-12-28', 'feature', 'A welcome channel for your Discord server', 'bot-welcome.jpg'],
   '1.1.615': ['2026-12-28', 'feature', 'Every page on your dashboard', 'every-part.jpg'],
   '1.1.614': ['2026-12-28', 'update', 'Preview as: the role, then the person', 'preview-roles.jpg'],
   '1.1.613': ['2026-12-28', 'fix', 'The background stays during an update', 'update-background.jpg'],

@@ -3,13 +3,14 @@
   const R = window.RabbidLab;
   const { $, esc, svg, has, panel, toast, sure, get, send, head, strip, qa, say, muted } = R;
   const PLATFORM = {
-    discord: ['Discord', 'Notifications, rules, a honeypot, posts, commands and members.', 'Server', 'The server this bot works in.'],
+    discord: ['Discord', 'Notifications, rules, welcome messages, a honeypot, posts, commands and members.', 'Server', 'The server this bot works in.'],
     slack: ['Slack', 'Notifications and posts.', 'Workspace', 'The workspace this bot works in.'],
     teams: ['Teams', 'Notifications only. It posts in the channels you add.', 'Team', 'The channels this bot posts in.'],
   };
   const FEATURE = {
     notify: ['alert', 'Notifications', 'Tells a channel when jobs, workflows and alerts change.'],
     rules: ['list', 'Rules', 'One post with the rules. New members can be made to agree before they see the other channels.'],
+    welcome: ['user-plus', 'Welcome', 'Posts in a channel who joins the server, and who leaves if you want that too.'],
     honeypot: ['shield', 'Honeypot', 'A channel nobody should post in. Whoever does is banned or kicked, so spam bots remove themselves.'],
     posts: ['message', 'Posts', 'Write posts as the bot and edit them later.'],
     commands: ['code', 'Commands', 'What people can type to the bot in Discord.'],
@@ -134,7 +135,7 @@
       cols: [['name', 'What happened', 380, 'history'], ['by', 'By', 160], ['at', 'When', 180]] },
   };
   function uses(c) {
-    return [c.id === bot.rules.channel ? 'Rules' : '', c.id === bot.trap.channel ? 'Honeypot' : '', Object.values(bot.tell).includes(c.id) ? 'Notifications' : ''].filter(Boolean).join(', ') || 'Nothing';
+    return [c.id === bot.rules.channel ? 'Rules' : '', R.bots.pages.welcome.uses(c.id) ? 'Welcome' : '', c.id === bot.trap.channel ? 'Honeypot' : '', Object.values(bot.tell).includes(c.id) ? 'Notifications' : ''].filter(Boolean).join(', ') || 'Nothing';
   }
   const TIMES = ['at', 'joined'];
   const grids = {};
@@ -248,6 +249,7 @@
     notify: () => `<section class="ds-sec">${tellList(bot.tell, bot.channels)}</section>`
       + '<p class="bt-say">Alerts follow the same rules and quiet hours as everywhere else in Rabbid Lab.</p>',
     rules: rulesForm,
+    welcome: () => R.bots.pages.welcome.body(),
     honeypot: () => {
       const t = bot.trap;
       return `<div class="bt-trap jb-edit">${trapPart('Trap channel', 'Spam bots post in every channel they can see. Nobody else posts in this one, so whoever does is removed.', cell('Channel', channelPick('data-bt-trap="channel" aria-label="Channel"', t.channel, '', bot.channels, '<option value="new">New channel</option>'))
@@ -738,6 +740,9 @@
     } catch (e) { if (!e.cancelled) say('bt-tok-problem', e.message); }
   });
 
+  // What a page of a bot with a file of its own (bot-welcome.js) draws with.
+  R.bots = { page, open: () => bot, may, lock, change, redraw: () => drawBot(), channelPick, channelName, select, cell, onoff, face, pages: {} };
+
   // --- Which of the three pages shows ---
   document.addEventListener('rabbidlab:show', async (e) => {
     if (e.detail[0] !== 'bots') return;
@@ -748,6 +753,7 @@
     picked.clear();
     if (panel.owner.startsWith('bot-')) panel.close();
     unsaved = {};
+    R.bots.pages.welcome?.reset();
     if (id === 'new') {
       if (!data) await load();
       if (!may()) { location.hash = '#bots'; return; }
@@ -772,7 +778,7 @@
   });
   R.live({ page: () => onPage() && !open(), every: 15000, read: () => get('/api/bots'), now: () => data, draw: (got) => { data = got; drawList(); }, areas: () => [$('bt-table')] });
   // While something is being written, nothing is drawn over it.
-  R.live({ page: () => onPage() && !!bot && open() === bot.id, every: 10000, read: () => get(path()), now: () => bot, draw: (got) => { bot = got; drawBot(); }, hold: () => !!draft || Object.keys(unsaved).length > 0 || !!document.activeElement?.closest('.bt-trap [data-bt-typed]'), areas: () => [$('bt-body')] });
+  R.live({ page: () => onPage() && !!bot && open() === bot.id, every: 10000, read: () => get(path()), now: () => bot, draw: (got) => { bot = got; drawBot(); }, hold: () => !!draft || R.bots.pages.welcome.isWriting() || Object.keys(unsaved).length > 0 || !!document.activeElement?.closest('.bt-trap [data-bt-typed]'), areas: () => [$('bt-body')] });
   document.addEventListener('rabbidlab:me', () => { if (has('bots.view') && !data) load(); });
 
   // On Overview (home-pages.js).

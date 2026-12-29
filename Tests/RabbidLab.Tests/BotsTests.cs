@@ -100,6 +100,33 @@ public sealed class FakeBotLine(string token, string? refuses) : IBotLine
 
     public Task SetCommands() => Do("commands");
 
+    /// <summary>How the server greets people by itself: in general, joins and boosts.</summary>
+    public BotNative Greeting { get; set; } = new("10", true, true);
+
+    public BotNative Native() => Greeting;
+
+    public Task SetNative(BotNative wanted, string by)
+    {
+        Greeting = wanted;
+        return Task.CompletedTask;
+    }
+
+    public int MemberCount() => 4;
+
+    public string? NoAuditLog { get; set; }
+
+    public string? CannotTellKicks() => NoAuditLog;
+
+    public string Typers(string channel) => channel == "10" ? BotWelcome.Everyone : BotWelcome.Admins;
+
+    public Task SetTypers(string channel, string typers, string by) => Do($"typers {channel} {typers}");
+
+    public Task<string> NewWelcomeChannel(string by)
+    {
+        Names.Add("new-members");
+        return Task.FromResult("13");
+    }
+
     public Task Act(string member, BotAct act, string by) => Do($"{act.What} {member}");
 
     private Task Do(string what)
@@ -340,6 +367,102 @@ public sealed class BotsTests : IDisposable
         await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/feature", new { feature = Bots.RulesFeature, on = false }));
         Assert.Equal(["stop agreeing"], app.BotPlatform.Line.Did);
         Assert.DoesNotContain(Bots.RulesFeature, Store.Get(id).Features);
+    }
+
+    [Fact]
+    public async Task Welcome_starts_as_the_server_greets_people_now()
+    {
+        var admin = await app.SignedIn();
+        var id = await Add(admin);
+        app.BotPlatform.Line.Greeting = new BotNative("11", true, false);
+        await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/welcome/leave", new { on = true, by = "bot" }), "Select a channel");
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/feature", new { feature = Bots.WelcomeFeature, on = true }));
+
+        Assert.Equal(new BotNative("11", true, false), app.BotPlatform.Line.Greeting);
+        var welcome = Store.Get(id).Welcome;
+        Assert.Equal(("11", BotWelcome.Admins), (welcome.Channel, welcome.Typers));
+        Assert.True(welcome.Of(BotWelcome.Join) is { On: true, By: BotGreeting.Discord });
+        Assert.Equal(4, (await admin.GetFromJsonAsync<JsonElement>($"/api/bots/{id}")).GetProperty("welcome").GetProperty("members").GetInt32());
+        Assert.All(BotWelcome.Kinds.Skip(1), kind => Assert.False(welcome.Of(kind).On));
+        Assert.DoesNotContain(BotWelcome.Kinds, kind => DiscordLine.Greets(Store.Get(id), kind));
+    }
+
+    [Fact]
+    public async Task Nobody_is_announced_twice()
+    {
+        var admin = await app.SignedIn();
+        var id = await Add(admin);
+        var line = app.BotPlatform.Line;
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/feature", new { feature = Bots.WelcomeFeature, on = true }));
+
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/welcome/join", new { on = true, by = "bot", channel = "11" }));
+        Assert.Equal(new BotNative("10", false, true), line.Greeting);
+        Assert.True(DiscordLine.Greets(Store.Get(id), BotWelcome.Join));
+        Assert.Equal("11", Store.Get(id).Welcome.Of(BotWelcome.Join).Channel);
+
+        // With Welcome off, Discord greets people again. Turned on, the bot does.
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/feature", new { feature = Bots.WelcomeFeature, on = false }));
+        Assert.True(line.Greeting.Joins);
+        Assert.False(DiscordLine.Greets(Store.Get(id), BotWelcome.Join));
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/feature", new { feature = Bots.WelcomeFeature, on = true }));
+        Assert.False(line.Greeting.Joins);
+
+        // Discord posts its own in the channel of them all.
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/welcome/join", new { on = true, by = "discord", channel = "11" }));
+        Assert.Equal(new BotNative("10", true, true), line.Greeting);
+        Assert.Null(Store.Get(id).Welcome.Of(BotWelcome.Join).Channel);
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/welcome", new { channel = "11" }));
+        Assert.Equal(new BotNative("11", true, true), line.Greeting);
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/welcome/join", new { on = false, by = "discord" }));
+        Assert.Equal(new BotNative("11", false, true), line.Greeting);
+    }
+
+    [Fact]
+    public async Task Welcome_messages_are_checked_before_they_are_saved()
+    {
+        var admin = await app.SignedIn();
+        var id = await Add(admin);
+        var line = app.BotPlatform.Line;
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/feature", new { feature = Bots.WelcomeFeature, on = true }));
+        var leave = $"/api/bots/{id}/welcome/leave";
+
+        await Refused(await admin.PostAsJsonAsync(leave, new { on = true, by = "discord" }), "who writes it");
+        await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/welcome/dance", new { on = true, by = "bot" }), "which message");
+        await Refused(await admin.PostAsJsonAsync(leave, new { on = true, by = "you", text = " " }), "Write the message");
+        await Refused(await admin.PostAsJsonAsync(leave, new { on = true, by = "you", text = new string('a', 1501) }), "1,500");
+        await Refused(await admin.PostAsJsonAsync(leave, new { on = true, by = "bot", channel = "12" }), "cannot post there");
+        line.NoAuditLog = "The bot needs the View Audit Log permission.";
+        await Refused(await admin.PostAsJsonAsync(leave, new { on = true, by = "bot" }), "View Audit Log");
+        Assert.False(Store.Get(id).Welcome.Of(BotWelcome.Leave).On);
+
+        line.NoAuditLog = null;
+        await Json(await admin.PostAsJsonAsync(leave, new { on = true, by = "you", text = " Bye, {member}. " }));
+        Assert.Equal("Bye, {member}.", Store.Get(id).Welcome.Of(BotWelcome.Leave).Text);
+
+        await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/welcome", new { typers = "nobody" }), "who can type");
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/welcome", new { typers = "admins" }));
+        Assert.Contains("typers 10 admins", line.Did);
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/welcome", new { channel = "new" }));
+        Assert.Equal(("13", BotWelcome.Admins), (Store.Get(id).Welcome.Channel, Store.Get(id).Welcome.Typers));
+    }
+
+    [Fact]
+    public void A_welcome_message_has_the_name_the_server_and_the_number()
+    {
+        Assert.Equal("Hi Riley, you are 6 in Contoso.", WelcomeWords.Fill("Hi {member}, you are {number} in {server}.", "Riley", "Contoso", 6));
+        Assert.Equal("Hi {server}", WelcomeWords.Fill("Hi {member}", "{server}", "Contoso", 6));
+        Assert.All(BotWelcome.Kinds, kind => Assert.NotEqual(WelcomeWords.First(kind), WelcomeWords.Pick(kind, WelcomeWords.First(kind))));
+    }
+
+    [Theory]
+    [InlineData(BotWelcome.Admins, true, false)]
+    [InlineData(BotWelcome.Staff, true, true)]
+    public void Only_the_right_roles_type_in_the_welcome_channel(string typers, bool admin, bool moderator)
+    {
+        // A role that can ban counts as admin, without Discord's own Administrator permission.
+        Assert.Equal(admin, DiscordLine.CanType(typers, new Discord.GuildPermissions(banMembers: true)));
+        Assert.Equal(moderator, DiscordLine.CanType(typers, new Discord.GuildPermissions(kickMembers: true)));
+        Assert.False(DiscordLine.CanType(typers, new Discord.GuildPermissions(sendMessages: true)));
     }
 
     [Fact]

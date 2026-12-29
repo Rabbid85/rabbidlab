@@ -77,6 +77,7 @@ public static partial class BotsApi
             b.Id, b.Platform, platformName = bots.Platform(b.Platform).Name, can = bots.Platform(b.Platform).Can, b.Name, b.ServerName, state, problem, features = Bots.Features.Where(b.Features.Contains), last = b.Log.FirstOrDefault(), b.By, b.Added,
             icon = whole ? b.Icon : null, channels = whole ? line?.Channels() : null,
             rules = whole ? new { b.Rules.Channel, b.Rules.Text, b.Rules.Agree, posted = b.Rules.Post is not null } : null,
+            welcome = whole ? WelcomeView(b.Welcome, line?.MemberCount() ?? 0) : null,
             trap = whole ? new { b.Trap.Channel, b.Trap.Act, b.Trap.Hours, b.Trap.Caught, b.Trap.Title, b.Trap.Text, b.Trap.Spared, words = Turn(bots, b.Trap.Words), name = Turn(bots, b.Trap.Name) } : null,
             tell = whole ? b.Tell : null, posts = whole ? b.Posts : null, log = whole ? b.Log : null,
             commands = whole && b.Platform == Bots.Discord ? DiscordPlatform.Commands.Select(c => new { c.Name, c.About, c.Who, on = !b.CommandsOff.Contains(c.Name) }) : null,
@@ -99,6 +100,8 @@ public static partial class BotsApi
 
     public static void MapBotsApi(this WebApplication app)
     {
+        MapWelcome(app);
+
         app.MapGet("/api/bots", (HttpContext context, Bots bots) => !Access.Can(context, Permissions.BotsView) ? Access.NotAllowed() : Results.Ok(new
         {
             canManage = Access.Can(context, Permissions.BotsManage),

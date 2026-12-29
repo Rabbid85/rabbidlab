@@ -62,8 +62,8 @@ public sealed class DiscordPlatform(TimeProvider clock, ILogger<DiscordPlatform>
     public IBotLine Open(string bot, string token, Bots bots) => new DiscordLine(bot, token, bots, clock, log);
 }
 
-/// <summary>A bot's connection to Discord, and what it does by itself there: the rules button, the honeypot and its commands.</summary>
-public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider clock, ILogger log) : IBotLine
+/// <summary>A bot's connection to Discord, and what it does by itself there: the rules button, welcome messages, the honeypot and its commands.</summary>
+public sealed partial class DiscordLine(string id, string token, Bots bots, TimeProvider clock, ILogger log) : IBotLine
 {
     public const string AgreeButton = "rules-agree";
     private const string TrapCount = "honeypot-count";
@@ -108,6 +108,8 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
         client.CurrentUserUpdated += (_, _) => Apart(ReadPicture);
         client.MessageReceived += OnMessage;
         client.UserJoined += OnJoined;
+        client.UserLeft += OnLeft;
+        client.GuildMemberUpdated += OnMemberChanged;
         client.ButtonExecuted += b => Apart(() => OnButton(b));
         client.SlashCommandExecuted += c => Apart(() => OnCommand(c));
         try
@@ -501,13 +503,25 @@ public sealed class DiscordLine(string id, string token, Bots bots, TimeProvider
             return AgreeFailed;
         }
         bots.Wrote(id, member.DisplayName, "Agreed to the rules");
+        _ = Apart(() => Greet(BotWelcome.Agree, member.Guild, member));
         var start = member.Guild.TextChannels.FirstOrDefault(c => c.Name == "general");
         return $"Thanks. You have the {MentionUtils.MentionRole(role)} role now, and the other channels are open.{(start is null ? "" : $" Start in {start.Mention}.")}";
     }
 
-    // Other bots cannot select the button, and only staff can add one.
-    private Task OnJoined(SocketGuildUser member) => !Mine(member.Guild) || !member.IsBot || bots.Find(id)?.Rules is not { Agree: true } now || !ulong.TryParse(now.Role, out var role)
-        ? Task.CompletedTask : Apart(() => GiveMember(member, role, "A bot, so it cannot agree to the rules itself"));
+    private Task OnJoined(SocketGuildUser member)
+    {
+        if (!Mine(member.Guild))
+        {
+            return Task.CompletedTask;
+        }
+        if (!member.IsBot)
+        {
+            return Apart(() => Greet(BotWelcome.Join, member.Guild, member));
+        }
+        // Other bots cannot select the button, and only staff can add one.
+        var agreed = bots.Find(id)?.Rules is { Agree: true } rules && ulong.TryParse(rules.Role, out var role) ? role : 0;
+        return agreed == 0 ? Task.CompletedTask : Apart(() => GiveMember(member, agreed, "A bot, so it cannot agree to the rules itself"));
+    }
 
     private async Task<bool> GiveMember(SocketGuildUser member, ulong role, string why)
     {
