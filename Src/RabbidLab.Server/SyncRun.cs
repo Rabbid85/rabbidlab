@@ -651,7 +651,7 @@ public sealed class SyncEngine(DirectoryTools tools, IReplicator replicator, Dev
         while (true)
         {
             state = jobs.Read(all => all.FirstOrDefault(j => j.Id == job.Id)?.Targets.FirstOrDefault()?.State) ?? DeviceJobs.Failed;
-            if (state is not (DeviceJobs.Waiting or DeviceJobs.Running) || DateTime.UtcNow - started > longest)
+            if (!DeviceJobs.IsOpen(state) || DateTime.UtcNow - started > longest)
             {
                 break;
             }

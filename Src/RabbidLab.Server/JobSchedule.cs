@@ -2,11 +2,11 @@ using System.Globalization;
 
 namespace RabbidLab.Server;
 
-/// <summary>When a job runs, worked out from its schedule. Every time here is this server's local time.</summary>
+/// <summary>when a job runs, all in this server's local time</summary>
 public static class JobSchedule
 {
     public const string Now = "now";
-    public const string Manual = "hand"; // only when someone selects Run now
+    public const string Manual = "hand"; // only by hand
     public const string Once = "once";
     public const string Every5 = "m5";
     public const string Every15 = "m15";
@@ -17,25 +17,24 @@ public static class JobSchedule
     public const string Monthly = "month";
     public static readonly IReadOnlyList<string> Whens = [Manual, Now, Once, Every5, Every15, Hourly, Daily, Weekdays, Weekly, Monthly];
 
-    // How a repeating job ends.
+    // when it stops repeating
     public const string Never = "never";
     public const string OnDate = "date";
     public const string AfterRuns = "count";
 
-    // A monthly job's day: 1 to 28, or one of these.
+    // day of the month, or 1 to 28
     public const string LastDay = "last";
     public const string SecondTuesday = "2tue";
 
-    /// <summary>A time the server slept through by more than this isn't made up for later.</summary>
+    /// <summary>if the server was off for longer than this, that run is gone</summary>
     public static readonly TimeSpan Late = TimeSpan.FromMinutes(5);
 
-    /// <summary>Whether a job runs over and over by itself, rather than once or only by hand.</summary>
     public static bool Repeats(string when) => when is not (Manual or Now or Once);
 
-    /// <summary>Whether a job runs at a time of day it was given.</summary>
+    /// <summary>true when it runs at a time of day somebody picked</summary>
     public static bool HasTime(string when) => when is Once or Daily or Weekdays or Weekly or Monthly;
 
-    /// <summary>A day written yyyy-MM-dd, or null.</summary>
+    /// <summary>yyyy-MM-dd</summary>
     public static DateTime? Day(string? text)
     {
         if (DateTime.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
@@ -45,7 +44,7 @@ public static class JobSchedule
         return null;
     }
 
-    /// <summary>A time of day written HH:mm, or null.</summary>
+    /// <summary>HH:mm</summary>
     public static TimeSpan? Time(string? text)
     {
         if (TimeOnly.TryParseExact(text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
@@ -55,7 +54,6 @@ public static class JobSchedule
         return null;
     }
 
-    /// <summary>Whether this is a day a monthly job can run on.</summary>
     public static bool IsMonthDay(string text)
     {
         if (text is LastDay or SecondTuesday)
@@ -65,7 +63,7 @@ public static class JobSchedule
         return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var day) && day is >= 1 and <= 28;
     }
 
-    /// <summary>The first time after this one that the job runs, or null when it runs no more. A job that runs now or only by hand has no time of its own.</summary>
+    /// <summary>the next time it runs, null when it's done or only runs by hand</summary>
     public static DateTime? Next(Job job, DateTime after)
     {
         DateTime? next = job.When switch
@@ -84,7 +82,7 @@ public static class JobSchedule
         return next;
     }
 
-    /// <summary>The time a job is due now: the last of its times to have come, as long as that was within the last few minutes.</summary>
+    /// <summary>the time it should be starting now, null when it isn't time</summary>
     public static DateTime? Due(Job job, DateTime now)
     {
         var next = Next(job, now - Late);
@@ -95,7 +93,7 @@ public static class JobSchedule
         return null;
     }
 
-    /// <summary>Like Next, past the due times someone chose to skip.</summary>
+    /// <summary>next, minus the ones someone skipped</summary>
     public static DateTime? NextSlot(Job job, DateTime after)
     {
         var next = Next(job, after);
@@ -106,14 +104,15 @@ public static class JobSchedule
         return next;
     }
 
-    /// <summary>When a turned-on job runs next, in UTC; null when it doesn't.</summary>
+    /// <summary>next run in utc, null when it's off or done</summary>
     public static DateTime? NextUtc(Job job, TimeProvider clock)
     {
         if (!job.On || NextSlot(job, clock.GetLocalNow().DateTime) is not { } next)
         {
             return null;
         }
-        // A time the clocks skip when summer time starts happens an hour later.
+
+        // 2:30 doesn't exist the night the clocks go forward
         if (clock.LocalTimeZone.IsInvalidTime(next))
         {
             next = next.AddHours(1);
@@ -121,17 +120,16 @@ public static class JobSchedule
         return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(next, DateTimeKind.Unspecified), clock.LocalTimeZone);
     }
 
-    /// <summary>A due time as the job keeps it, so the same time never runs twice.</summary>
+    /// <summary>a due time as text, that's how the job remembers it</summary>
     public static string Slot(DateTime at) => at.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
 
-    // Every 5, 15 or 60 minutes, on the clock: 10:00, 10:05, 10:10 and so on.
+    // 10:00, 10:05, 10:10, whenever it was made
     private static DateTime NextOnTheClock(DateTime after, int minutes)
     {
         var passed = Math.Floor(after.TimeOfDay.TotalMinutes / minutes) + 1;
         return after.Date.AddMinutes(passed * minutes);
     }
 
-    // A job that runs once: its day and time, until it has run.
     private static DateTime? OnceAt(Job job, DateTime after)
     {
         if (job.Runs > 0 || Day(job.Date) is not { } day)
@@ -142,7 +140,6 @@ public static class JobSchedule
         return at > after ? at : null;
     }
 
-    // A daily, weekday, weekly or monthly job: the first day from today that fits, at its time.
     private static DateTime? NextDay(Job job, DateTime after)
     {
         var time = Time(job.At) ?? TimeSpan.Zero;
@@ -175,7 +172,6 @@ public static class JobSchedule
         }
     }
 
-    // A repeating job stops after its last day, or once it has run as many times as it was told.
     private static bool HasEnded(Job job, DateTime next)
     {
         if (job.Ends == AfterRuns)

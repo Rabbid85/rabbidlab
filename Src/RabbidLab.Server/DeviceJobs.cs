@@ -32,6 +32,10 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
     public const string Cancelled = "cancelled";
     public const string Expired = "expired";
 
+    public static bool IsOpen(string state) => state is Waiting or Running;
+
+    public static bool HasFailed(string state) => state is Failed or Refused or NoAnswer;
+
     /// <summary>each computer's own secret goes here, whoever reads the job only sees this</summary>
     public const string SecretMark = "%RABBIDLAB-SECRET%";
 
@@ -426,7 +430,7 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
         var old = Loaded()
             .Where(job => (job.Kind == ByJob) == fromAutomation)
             .Skip(Keep)
-            .Where(job => !job.Targets.Exists(target => target.State is Waiting or Running))
+            .Where(job => !job.Targets.Exists(target => IsOpen(target.State)))
             .ToList();
 
         foreach (var job in old)

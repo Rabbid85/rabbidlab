@@ -690,8 +690,32 @@ public sealed class TemplateImports(DataFolder folder, TemplateFiles files, Jobs
             return ($"The workflow {other.Name} runs this job. A job that reimages computers can only be in a workflow that starts when a computer is approved.", null);
         }
         var past = Past(j);
-        var form = new JobForm(was?.Id, j.Name, j.About, false, j.Steps, past ? JobSchedule.Manual : j.When, j.At, j.Date, j.Day, j.MonthDay, j.Ends, j.Until, j.Times, j.Busy, j.Retry, j.Offline, j.Alert, Fails: j.Fails,
-            All: RunsOn.Everywhere(j), Groups: j.Groups, Clients: j.Clients, If: j.If, IfText: j.IfText);
+        var form = new JobForm
+        {
+            Id = was?.Id,
+            Name = j.Name,
+            About = j.About,
+            On = false,
+            Steps = j.Steps,
+            All = RunsOn.Everywhere(j),
+            Groups = j.Groups,
+            Clients = j.Clients,
+            If = j.If,
+            IfText = j.IfText,
+            When = past ? JobSchedule.Manual : j.When,
+            At = j.At,
+            Date = j.Date,
+            Day = j.Day,
+            MonthDay = j.MonthDay,
+            Ends = j.Ends,
+            Until = j.Until,
+            Times = j.Times,
+            Busy = j.Busy,
+            Retry = j.Retry,
+            Offline = j.Offline,
+            Fails = j.Fails,
+            Alert = j.Alert,
+        };
         var (made, problem) = jobs.Save(form, w.By, j.Id);
         return (problem, made is null ? null : past ? "Its last day has passed. Set when it runs." : made.When != JobSchedule.Manual && Jobs.UsesComputers(made) && Jobs.Nowhere(made) ? NoComputers : null);
     }
@@ -715,7 +739,23 @@ public sealed class TemplateImports(DataFolder folder, TemplateFiles files, Jobs
         {
             f.Clients = was?.Clients ?? [];
         }
-        var (made, problem) = workflows.Save(new WorkflowForm(was?.Id, f.Name, f.About, false, f.When, f.Below, [.. f.Steps.Select(s => s.Job).OfType<string>()], RunsOn.Everywhere(f), f.Groups, f.Clients, f.If, f.IfText, true), w.By, f.Id);
+        var form = new WorkflowForm
+        {
+            Id = was?.Id,
+            Name = f.Name,
+            About = f.About,
+            On = false,
+            When = f.When,
+            Below = f.Below,
+            Jobs = [.. f.Steps.Select(s => s.Job).OfType<string>()],
+            All = RunsOn.Everywhere(f),
+            Groups = f.Groups,
+            Clients = f.Clients,
+            If = f.If,
+            IfText = f.IfText,
+            Publish = true,
+        };
+        var (made, problem) = workflows.Save(form, w.By, f.Id);
         return (problem, made is not null && Jobs.Nowhere(made) ? NoComputers : null);
     }
 

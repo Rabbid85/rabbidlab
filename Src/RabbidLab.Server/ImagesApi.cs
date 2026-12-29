@@ -13,7 +13,7 @@ public static partial class ImagesApi
     {
         app.MapGet("/api/imaging/images", (HttpContext context, Images images, DeviceJobs jobs, BootMedia media, TimeProvider clock) =>
         {
-            if (!BootApi.Sees(context))
+            if (!JobPermissions.CanSee(context))
             {
                 return Access.NotAllowed();
             }
@@ -201,7 +201,7 @@ public static partial class ImagesApi
         if (c.State == Images.Preparing && c.Job is { } job)
         {
             var on = jobs.Read(all => all.FirstOrDefault(j => j.Id == job)?.Targets.FirstOrDefault() is { } t ? (t.State, t.Problem, t.Client) : default);
-            if (on.State is DeviceJobs.Failed or DeviceJobs.Refused or DeviceJobs.NoAnswer or DeviceJobs.Cancelled or DeviceJobs.Expired)
+            if (DeviceJobs.HasFailed(on.State) || on.State is DeviceJobs.Cancelled or DeviceJobs.Expired)
             {
                 var said = jobs.Output(job, on.Client)?.FirstOrDefault()?.Trim().Split('\n').LastOrDefault()?.Trim();
                 return (Images.Failed, string.IsNullOrEmpty(said) ? on.Problem ?? "Sysprep could not be run on the computer." : said);

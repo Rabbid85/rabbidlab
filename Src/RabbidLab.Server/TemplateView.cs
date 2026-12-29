@@ -75,8 +75,19 @@ public static partial class TemplateView
 
     private static string? AppName(TemplateContents c, string? id) => c.Packages.FirstOrDefault(a => a.Id == id)?.Name ?? BuiltInApps.Find(id)?.Name;
 
-    private static string Title(TemplateContents c, JobPart step) => step.Kind == Jobs.Scan ? "Scan the network"
-        : Jobs.Title(step, id => c.Scripts.FirstOrDefault(s => s.Id == id) ?? BuiltInScripts.Find(id), id => AppName(c, id), id => c.SoftwareGroups.FirstOrDefault(g => g.Id == id), id => c.Setups.FirstOrDefault(s => s.Id == id)?.Name);
+    private static string Title(TemplateContents c, JobPart step)
+    {
+        if (step.Kind == Jobs.Scan)
+        {
+            return "Scan the network"; // the ranges stay behind
+        }
+
+        return Jobs.Title(step, new StepNames(
+            id => c.Scripts.FirstOrDefault(script => script.Id == id) ?? BuiltInScripts.Find(id),
+            id => AppName(c, id),
+            id => c.SoftwareGroups.FirstOrDefault(group => group.Id == id),
+            id => c.Setups.FirstOrDefault(setup => setup.Id == id)?.Name));
+    }
 
     private static string When(Job j)
     {

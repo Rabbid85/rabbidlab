@@ -131,6 +131,13 @@ public sealed class DeviceLocalPolicy
 /// <summary>What a client found on its computer: hardware, drives, installed software, Windows updates installed and missing. Sent when it changes, and every few hours.</summary>
 public sealed class DeviceInventory
 {
+    /// <summary>percent free on C, null when the computer didn't say</summary>
+    public double? FreeOnC()
+    {
+        var disk = Disks.Find(disk => disk.Name.StartsWith("C", StringComparison.OrdinalIgnoreCase));
+        return disk is { Total: > 0 } ? 100.0 * disk.Free / disk.Total : null;
+    }
+
     public string? Manufacturer { get; set; }
     public string? Model { get; set; }
     public string? Serial { get; set; }

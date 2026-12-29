@@ -10,7 +10,7 @@ public static class BootApi
     {
         app.MapGet("/api/imaging/boot", (HttpContext context, BootMedia media, ConsoleNames names) =>
         {
-            if (!Sees(context))
+            if (!JobPermissions.CanSee(context))
             {
                 return Access.NotAllowed();
             }
@@ -126,8 +126,6 @@ public static class BootApi
         app.MapGet($"{Start}/media/{{ticket}}", (string ticket, BootMedia media) =>
             media.Admits(ticket) && File.Exists(media.Iso) ? Results.File(media.Iso, "application/octet-stream", enableRangeProcessing: true) : Results.NotFound());
     }
-
-    internal static bool Sees(HttpContext context) => Access.Can(context, Permissions.JobsView) || Access.Can(context, Permissions.JobsManage);
 
     internal static string Words(NewComputer c)
     {

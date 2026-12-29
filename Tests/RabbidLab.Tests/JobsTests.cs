@@ -526,4 +526,79 @@ public sealed class JobsTests : IDisposable
         await Saved(await admin.PostAsJsonAsync("/api/jobs", new { name = "Fine", steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "day", at = "02:00" }));
         Assert.Equal("A job named fine already exists.", await Problem(new { name = "fine", steps = new object[] { new { kind = "gpupdate" } }, all = true, when = "day", at = "02:00" }));
     }
+
+    [Fact]
+    public async Task Save_and_run_says_so_when_there_was_no_computer_to_run_on()
+    {
+        var admin = await Admin();
+        var answer = await Json(await admin.PostAsJsonAsync("/api/jobs", new
+        {
+            name = "Refresh the laptops",
+            steps = new object[] { new { kind = "gpupdate" } },
+            groups = new[] { DeviceGroups.Laptops },
+            when = "now",
+        }));
+
+        // with a run id the page would say it started
+        Assert.Equal(JsonValueKind.Null, answer.GetProperty("run").ValueKind);
+        Assert.Equal("No approved computers are in Laptops.", answer.GetProperty("problem").GetString());
+
+        var row = Assert.Single((await admin.GetFromJsonAsync<JsonElement>("/api/queue")).GetProperty("rows").EnumerateArray());
+        Assert.Equal("failed", row.GetProperty("state").GetString());
+        Assert.Equal("No computers", row.GetProperty("on").GetString());
+
+        var log = (await admin.GetFromJsonAsync<JsonElement>("/api/activity?count=50")).ToString();
+        Assert.Contains("on no computers", log);
+    }
+
+    [Fact]
+    public async Task Steps_that_never_went_out_do_not_blame_a_step_before_them()
+    {
+        var admin = await Admin();
+        var (_, pc) = await Computer("SHOP-PC");
+        var package = await Saved(await admin.PostAsJsonAsync("/api/devices/apps", new { name = "OBS Studio", winget = "OBSProject.OBSStudio" }));
+        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new
+        {
+            name = "Update and install",
+            steps = new object[] { new { kind = "gpupdate" }, new { kind = "install", pick = package }, new { kind = "updates" } },
+            groups = new[] { DeviceGroups.Workstations },
+            when = "hand",
+        }));
+        // straight from the store, the page won't delete a package a job still uses
+        app.Services.GetRequiredService<DeviceApps>().Delete(package);
+
+        (await admin.PostAsJsonAsync($"/api/jobs/{id}/run", new { })).EnsureSuccessStatusCode();
+
+        Assert.Empty(await Take(pc));
+        var notes = (await Runs(admin, id))[0].GetProperty("steps").EnumerateArray().Select(step => step.GetProperty("note").GetString()).ToList();
+        Assert.Equal("Not run: a step sent with it could not run.", notes[0]);
+        Assert.Contains("was deleted", notes[1]);
+        Assert.Equal("Not run: a step before it failed.", notes[2]);
+    }
+
+    [Fact]
+    public async Task Stopping_a_job_while_it_waits_leaves_nothing_for_the_computer()
+    {
+        var admin = await Admin();
+        var (client, pc) = await Computer("SHOP-PC");
+        var id = await Saved(await admin.PostAsJsonAsync("/api/jobs", new
+        {
+            name = "Refresh",
+            steps = new object[] { new { kind = "gpupdate" }, new { kind = "restart", pick = "always" }, new { kind = "gpupdate" } },
+            clients = new[] { client },
+            when = "hand",
+            run = true,
+        }));
+        var history = app.Services.GetRequiredService<JobHistory>();
+        var run = Assert.Single(history.Of(id));
+
+        Assert.Null(Engine.Stop(run.Id, "admin"));
+
+        Assert.Empty(await Take(pc));
+        Assert.Equal(JobRunner.Stopped, run.State);
+        Assert.Equal([client], run.OffOn);
+        Assert.Empty(run.Clients);
+        Assert.All(run.Steps, step => Assert.Equal("Stopped by admin.", step.Note));
+        Assert.Equal("This run has already finished.", Engine.Stop(run.Id, "admin"));
+    }
 }

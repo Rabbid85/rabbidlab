@@ -59,12 +59,12 @@ public static class NetworkApi
     {
         var jobs = context.RequestServices.GetRequiredService<Jobs>();
         var scanning = jobs.Scanning();
-        var seesJobs = Access.Can(context, Permissions.JobsView) || Access.Can(context, Permissions.JobsManage);
+        var seesJobs = JobPermissions.CanSee(context);
         return context.RequestServices.GetRequiredService<NetworkScan>().View(Access.Can(context, Permissions.NetworkSettings), ScanSteps.Covered(scanning.Where(j => j.On)),
             new
             {
                 any = scanning.Count > 0,
-                list = seesJobs ? scanning.Select(j => JobsApi.Row(context, j)) : null,
+                list = seesJobs ? scanning.Select(j => JobRows.Of(context, j)) : null,
                 canMake = Access.Can(context, Permissions.JobsManage) && Access.Can(context, Permissions.NetworkScan),
             });
     }

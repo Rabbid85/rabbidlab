@@ -97,7 +97,7 @@ public static class WorkflowsApi
             return Access.NotAllowed();
         }
 
-        bool CanRun(Job job) => JobsApi.NeedsOf(context, job.Steps).TrueForAll(need => DeviceAccess.Allows(context, need));
+        bool CanRun(Job job) => JobPermissions.NeedsOf(context, job.Steps).TrueForAll(need => DeviceAccess.Allows(context, need));
 
         return Results.Ok(new
         {
@@ -109,8 +109,8 @@ public static class WorkflowsApi
                 reimages = Jobs.Reimages(job.Steps),
                 steps = job.Steps.Select(step => new { kind = step.Kind, title = jobs.Title(step), minutes = runner.Minutes(step) }),
             }),
-            groups = JobsApi.GroupRows(context),
-            computers = JobsApi.ComputerRows(context),
+            groups = JobRows.Groups(context),
+            computers = JobRows.Computers(context),
         });
     }
 
@@ -292,7 +292,7 @@ public static class WorkflowsApi
     private static List<string> Needs(HttpContext context, Workflow workflow)
     {
         var jobs = context.RequestServices.GetRequiredService<Jobs>();
-        return JobsApi.NeedsOf(context, workflow.Steps.SelectMany(step => jobs.Find(step.Job)?.Steps ?? []));
+        return JobPermissions.NeedsOf(context, workflow.Steps.SelectMany(step => jobs.Find(step.Job)?.Steps ?? []));
     }
 
     private static bool Covers(HttpContext context, Workflow workflow) =>

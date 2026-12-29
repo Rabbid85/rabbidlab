@@ -1,5 +1,13 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.629', [
+    'Save and run says when a job did not run because no computers match, and why. Before, it said the job started.',
+    'A job that found no computers shows No computers in the Queue. Before, it showed This server.',
+    'Steps sent together with a deleted script or package say why they did not run.',
+    'The Queue opens faster when it has a long history.',
+    'Cleaned up the code for jobs, the Queue and workflows.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.628', [
     'A computer that connects again while the approval list is full keeps its place. Before, it was removed from Devices.',
     'Removing a decommissioned computer now takes a role that may remove computers in its group.',
@@ -2178,6 +2186,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.629': ['2026-12-29', 'update', 'Jobs and the Queue cleaned up', 'jobs-cleanup.jpg'],
   '1.1.628': ['2026-12-29', 'update', 'Device policies and printing cleaned up', 'policies-cleanup.jpg'],
   '1.1.627': ['2026-12-29', 'update', 'Waiting jobs are kept', 'waiting-jobs.jpg'],
   '1.1.626': ['2026-12-29', 'update', 'Large domains are read in full', 'large-domains.jpg'],

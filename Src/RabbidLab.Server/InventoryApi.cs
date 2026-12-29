@@ -39,7 +39,7 @@ public static class InventoryApi
             restartNeeded = inventory.RestartNeeded,
             antivirus = inventory.Antivirus,
             bitLocker = inventory.BitLocker,
-            disk = FreeOnC(inventory),
+            disk = inventory.FreeOnC() is { } free ? (int) Math.Round(free) : (int?) null,
             missing,
             missingChecked = inventory.MissingChecked,
             lastUpdate = LastUpdate(inventory),
@@ -301,13 +301,6 @@ public static class InventoryApi
         fields.Remove("locals");
         fields.Remove("adminsChecked");
         return fields;
-    }
-
-    // percent
-    private static int? FreeOnC(DeviceInventory inventory)
-    {
-        var disk = inventory.Disks.FirstOrDefault(d => d.Name.StartsWith("C", StringComparison.OrdinalIgnoreCase));
-        return disk is { Total: > 0 } ? (int) Math.Round(100.0 * disk.Free / disk.Total) : null;
     }
 
     private static object? LastUpdate(DeviceInventory inventory) => inventory.Updates

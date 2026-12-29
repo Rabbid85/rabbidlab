@@ -9,7 +9,7 @@ public static class ImagingApi
         // Every setup and block, with each step in words and how long it may run, which setups use each block, and how each setup's last run went.
         app.MapGet("/api/imaging", (HttpContext context, SetupStore store, Images images, Jobs jobs, JobHistory history) =>
         {
-            if (!Access.Can(context, Permissions.JobsView) && !Access.Can(context, Permissions.JobsManage))
+            if (!JobPermissions.CanSee(context))
             {
                 return Access.NotAllowed();
             }
@@ -54,8 +54,8 @@ public static class ImagingApi
             // A job that reimages with this setup, or with one that shares a block, runs these steps on its own computers.
             var blocks = (form.Blocks ?? []).Select(b => b.Id).Where(b => !string.IsNullOrEmpty(b)).ToList();
             var setups = store.All().Where(s => s.Id == form.Id || s.Blocks.Any(blocks.Contains)).Select(s => s.Id).ToList();
-            var needs = JobsApi.NeedsOf(context, Imaging.StepsOf(form));
-            if (jobs.All().FirstOrDefault(j => j.Steps.Any(s => s.Kind == Jobs.Reimage && setups.Contains(s.Pick!)) && JobsApi.WhyNotOn(context, jobs, j, needs) is not null) is { } theirs)
+            var needs = JobPermissions.NeedsOf(context, Imaging.StepsOf(form));
+            if (jobs.All().FirstOrDefault(j => j.Steps.Any(s => s.Kind == Jobs.Reimage && setups.Contains(s.Pick!)) && JobPermissions.WhyNotOn(context, j, needs) is not null) is { } theirs)
             {
                 return Access.Forbidden($"The job {theirs.Name} reimages computers with this setup, and your roles cannot run these steps on all of them.");
             }
@@ -131,7 +131,7 @@ public static class ImagingApi
             {
                 return DeviceGroups.Gone();
             }
-            var needs = JobsApi.NeedsOf(context, steps);
+            var needs = JobPermissions.NeedsOf(context, steps);
             if (on.Where(c => !Reaches(context, needs, c)).ToList() is { Count: > 0 } no)
             {
                 return Access.Forbidden(DeviceGroups.Why(context, no));
@@ -140,14 +140,15 @@ public static class ImagingApi
             {
                 return Results.BadRequest(new { error = $"This affects {on.Count} computers. Type {on.Count} to confirm.", count = on.Count });
             }
-            var (run, problem) = runner.RunSteps(Imaging.RunPrefix + setup.Id, $"Set up with {setup.Name}", steps, [.. on.Select(c => c.Id)], ActivityLog.Who(context));
-            return run is null ? Results.BadRequest(new { error = problem }) : Results.Ok(new { run = run.Id, problem = run.Problem });
+            var wanted = new StepsToRun(Imaging.RunPrefix + setup.Id, $"Set up with {setup.Name}", steps);
+            var run = runner.RunSteps(wanted, [.. on.Select(c => c.Id)], ActivityLog.Who(context));
+            return Results.Ok(new { run = run.Id, problem = run.Problem });
         });
     }
 
     // Why someone can't save or run these steps: one their roles don't allow them to do by hand. Null when they can.
     public static IResult? Refused(HttpContext context, IEnumerable<JobPart> steps) =>
-        JobsApi.NeedsOf(context, steps).Any(p => !DeviceAccess.Allows(context, p))
+        JobPermissions.NeedsOf(context, steps).Any(p => !DeviceAccess.Allows(context, p))
             ? Access.Forbidden("You do not have permission to run one of these steps, so you cannot add it to a setup or run the setup.")
             : null;
 

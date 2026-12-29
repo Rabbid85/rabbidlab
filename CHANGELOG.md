@@ -2,6 +2,15 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.629 (2026-12-29)
+
+- Save and run says when a job did not run because no computers match, and why. Before, it said the job started.
+- A job that found no computers shows No computers in the Queue. Before, it showed This server.
+- Steps sent together with a deleted script or package say why they did not run.
+- The Queue opens faster when it has a long history.
+- Cleaned up the code for jobs, the Queue and workflows.
+- There is no new client in this version.
+
 ## 1.1.628 (2026-12-29)
 
 - A computer that connects again while the approval list is full keeps its place. Before, it was removed from Devices.

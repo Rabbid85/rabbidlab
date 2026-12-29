@@ -11,7 +11,7 @@ public static class InstallsApi
         // The new computers that wait, and the ones Windows was installed on in the last week.
         app.MapGet("/api/imaging/new", (HttpContext context, NewComputers waiting, Installs installs, Clients clients, JobHistory history) =>
         {
-            if (!BootApi.Sees(context))
+            if (!JobPermissions.CanSee(context))
             {
                 return Access.NotAllowed();
             }
@@ -82,7 +82,7 @@ public static class InstallsApi
             {
                 return above;
             }
-            if (!ImagingApi.Reaches(context, [.. JobsApi.NeedsOf(context, steps), Permissions.SeatsApprove], known ?? new Client { Computer = name, Os = image.Os }))
+            if (!ImagingApi.Reaches(context, [.. JobPermissions.NeedsOf(context, steps), Permissions.SeatsApprove], known ?? new Client { Computer = name, Os = image.Os }))
             {
                 return Results.Json(new { error = $"Your roles cannot run this setup's steps on computers in {groups.Find(groups.Of(known ?? new Client { Computer = name, Os = image.Os }))?.Name ?? "their group"}." },
                     statusCode: StatusCodes.Status403Forbidden);
@@ -182,10 +182,10 @@ public static class InstallsApi
             return (client, secret);
         }
         var setups = services.GetRequiredService<SetupStore>();
-        if (setups.Find(order.Setup) is { } setup && setups.Steps(setup) is { Count: > 0 } steps
-            && runner.RunSteps(Imaging.RunPrefix + setup.Id, $"Set up {client.Computer} with {setup.Name}", steps, [client.Id], order.By).Run is { } run)
+        if (setups.Find(order.Setup) is { } setup && setups.Steps(setup) is { Count: > 0 } steps)
         {
-            installs.SetRun(order.Id, run.Id);
+            var wanted = new StepsToRun(Imaging.RunPrefix + setup.Id, $"Set up {client.Computer} with {setup.Name}", steps);
+            installs.SetRun(order.Id, runner.RunSteps(wanted, [client.Id], order.By).Id);
         }
         // A workflow that reimages computers when they are approved would start this one over.
         var workflows = services.GetRequiredService<Workflows>();
