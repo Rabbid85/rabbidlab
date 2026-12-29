@@ -499,10 +499,7 @@
   const drawTicks = () => {
     R.grid.ticks($('net-table'), 'netTick', picked);
     const n = picked.size;
-    $('net-act').disabled = !n;
-    $('net-act').dataset.tip = n ? '' : 'Select devices first';
-    $('net-act').querySelector('.cnt').hidden = !n;
-    $('net-act').querySelector('.cnt').textContent = n;
+    R.grid.actions($('net-act'), n, 'Select devices first');
     grid.recount();
   };
 
@@ -864,10 +861,7 @@
   };
   const drawJobTicks = () => {
     R.grid.ticks($('net-jobs'), 'netJtick', jpicked);
-    $('net-jact').disabled = !jpicked.size;
-    $('net-jact').dataset.tip = jpicked.size ? '' : 'Select jobs first';
-    $('net-jact').querySelector('.cnt').hidden = !jpicked.size;
-    $('net-jact').querySelector('.cnt').textContent = jpicked.size;
+    R.grid.actions($('net-jact'), jpicked.size, 'Select jobs first');
     jobGrid.recount();
   };
   const newScanJob = () => R.netjob.open({ after: () => load() });

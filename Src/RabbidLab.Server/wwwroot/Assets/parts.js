@@ -78,6 +78,10 @@
   const names = (list) => (list.length <= 4 ? list.map((c) => c.computer).join(', ') : many(list.length));
   const listed = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
   const mins = (m) => (m === 60 ? '1 hour' : m === 1 ? '1 minute' : `${m} minutes`);
+  // -1 is yesterday, 0 today, 1 tomorrow
+  const midnight = (date) => new Date(date).setHours(0, 0, 0, 0);
+  const daysFromToday = (date) => Math.round((midnight(date) - midnight(Date.now())) / 86400000);
+  const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
   const sameText = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
   function duration(seconds) {
@@ -166,5 +170,5 @@
     pressedHalf = null;
   }, true);
 
-  Object.assign(R, { head, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, sameText, below, BRAKE, stored, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, software, nameCell, modified, manyOrNone, duration, press, copyText, saveFile });
+  Object.assign(R, { head, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, daysFromToday, lowerFirst, sameText, below, BRAKE, stored, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, software, nameCell, modified, manyOrNone, duration, press, copyText, saveFile });
 })();

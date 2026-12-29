@@ -53,10 +53,7 @@
   const drawTicks = () => {
     R.grid.ticks($('im-pc-table'), 'pcTick', picked);
     const b = $('im-pc-act');
-    b.disabled = !picked.size;
-    b.dataset.tip = picked.size ? '' : 'Select computers first';
-    b.querySelector('.cnt').hidden = !picked.size;
-    b.querySelector('.cnt').textContent = picked.size;
+    R.grid.actions(b, picked.size, 'Select computers first');
     grid.recount();
   };
   const drawPcs = () => {

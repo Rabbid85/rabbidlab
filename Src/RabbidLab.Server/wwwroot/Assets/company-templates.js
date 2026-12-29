@@ -58,10 +58,7 @@
   const drawTicks = () => {
     const act = $('ct-act');
     R.grid.ticks($('ct-table'), 'ctTick', picked);
-    act.disabled = !picked.size;
-    act.dataset.tip = picked.size ? '' : 'Select templates first';
-    act.querySelector('.cnt').hidden = !picked.size;
-    act.querySelector('.cnt').textContent = picked.size;
+    R.grid.actions(act, picked.size, 'Select templates first');
     G.recount();
   };
   const drawList = () => {

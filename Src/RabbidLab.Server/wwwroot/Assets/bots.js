@@ -65,10 +65,7 @@
   const filter = R.filter.bar({ el: $('bt-fbar'), store: 'rabbidlab.bots', key: 'bots', grid: () => botsGrid, noun: 'bots', rows: () => data?.bots || [], redraw: () => drawList() });
   const drawTicks = (table, acts, grid) => {
     R.grid.ticks(table, 'btTick', picked);
-    acts.disabled = !picked.size;
-    acts.dataset.tip = picked.size ? '' : 'Select rows first';
-    acts.querySelector('.cnt').hidden = !picked.size;
-    acts.querySelector('.cnt').textContent = picked.size;
+    R.grid.actions(acts, picked.size, 'Select rows first');
     grid.recount();
   };
   const drawList = () => {

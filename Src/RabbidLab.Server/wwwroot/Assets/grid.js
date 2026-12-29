@@ -642,6 +642,14 @@
     all.checked = !!boxes.length && on === boxes.length;
     all.indeterminate = on > 0 && on < boxes.length;
   };
+  // the Actions button over a list, with how many are ticked
+  grid.actions = (button, number, tip) => {
+    const counter = button.querySelector('.cnt');
+    button.disabled = !number;
+    button.dataset.tip = number ? '' : tip;
+    counter.hidden = !number;
+    counter.textContent = number.toLocaleString();
+  };
   // tick(): a click on a row's box toggles it; with Shift, every row from the last one clicked to this one; the heading box ticks or clears all drawn rows. Returns null if the click wasn't on a tick, false for the label's own click (the box's follows), true if the selection changed.
   const lastTick = new WeakMap(); // a list → the row last clicked in it
   grid.tick = (e, table, attr, picked) => {

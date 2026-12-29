@@ -82,10 +82,7 @@
   const filter = R.filter.bar({ el: $('im-fbar'), store: 'rabbidlab.imaging', key: 'imaging', grid: () => grid, noun: 'setups', rows: () => data?.setups || [], redraw: () => draw() });
   const drawTicks = () => {
     R.grid.ticks($('im-table'), 'imTick', picked);
-    $('im-act').disabled = !picked.size;
-    $('im-act').dataset.tip = picked.size ? '' : 'Select setups first';
-    $('im-act').querySelector('.cnt').hidden = !picked.size;
-    $('im-act').querySelector('.cnt').textContent = picked.size;
+    R.grid.actions($('im-act'), picked.size, 'Select setups first');
     grid.recount();
   };
   const draw = () => {

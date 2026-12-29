@@ -2,6 +2,18 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.630 (2026-12-29)
+
+- The Queue side panel no longer says No output while the output of a computer is still loading.
+- Opening a job or a Queue line from a link works when that page is already open.
+- Leaving a job page before it has loaded no longer stops the Jobs list from updating.
+- The Jobs list and the Queue follow a running job sooner after you open them.
+- The runs of one job no longer show up in the side panel of another when the server is slow to answer.
+- Dates in the Queue side panel show the year when they are about a year away or more.
+- Retry, Mark as resolved and Choose ranges are white and underlined.
+- Cleaned up the code for the Queue and Jobs pages.
+- There is no new client in this version.
+
 ## 1.1.629 (2026-12-29)
 
 - Save and run says when a job did not run because no computers match, and why. Before, it said the job started.

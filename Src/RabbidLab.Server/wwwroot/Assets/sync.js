@@ -140,10 +140,7 @@
     for (const [table, attr, set, button, tip, grid] of [['sy-rows', 'syDc', dcPicked, 'sy-dc-act', 'Select rows first', dcGrid], ['sy-feed', 'syChg', feedPicked, 'sy-feed-act', 'Select changes first', feedGrid]]) {
       R.grid.ticks($(table), attr, set);
       const b = $(button);
-      b.disabled = !set.size;
-      b.dataset.tip = set.size ? '' : tip;
-      b.querySelector('.cnt').hidden = !set.size;
-      b.querySelector('.cnt').textContent = set.size;
+      R.grid.actions(b, set.size, tip);
       grid.recount();
     }
   };

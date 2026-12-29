@@ -1,5 +1,16 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.630', [
+    'The Queue side panel no longer says No output while the output of a computer is still loading.',
+    'Opening a job or a Queue line from a link works when that page is already open.',
+    'Leaving a job page before it has loaded no longer stops the Jobs list from updating.',
+    'The Jobs list and the Queue follow a running job sooner after you open them.',
+    'The runs of one job no longer show up in the side panel of another when the server is slow to answer.',
+    'Dates in the Queue side panel show the year when they are about a year away or more.',
+    'Retry, Mark as resolved and Choose ranges are white and underlined.',
+    'Cleaned up the code for the Queue and Jobs pages.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.629', [
     'Save and run says when a job did not run because no computers match, and why. Before, it said the job started.',
     'A job that found no computers shows No computers in the Queue. Before, it showed This server.',
@@ -2186,6 +2197,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.630': ['2026-12-29', 'update', 'Fixes for the Queue and Jobs pages', 'jobs-pages.jpg'],
   '1.1.629': ['2026-12-29', 'update', 'Jobs and the Queue cleaned up', 'jobs-cleanup.jpg'],
   '1.1.628': ['2026-12-29', 'update', 'Device policies and printing cleaned up', 'policies-cleanup.jpg'],
   '1.1.627': ['2026-12-29', 'update', 'Waiting jobs are kept', 'waiting-jobs.jpg'],

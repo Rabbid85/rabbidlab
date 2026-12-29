@@ -35,10 +35,7 @@
   const drawTicks = () => {
     R.grid.ticks($('im-img-table'), 'imgTick', picked);
     const b = $('im-img-act');
-    b.disabled = !picked.size;
-    b.dataset.tip = picked.size ? '' : 'Select images first';
-    b.querySelector('.cnt').hidden = !picked.size;
-    b.querySelector('.cnt').textContent = picked.size;
+    R.grid.actions(b, picked.size, 'Select images first');
     grid.recount();
   };
   const draw = () => {

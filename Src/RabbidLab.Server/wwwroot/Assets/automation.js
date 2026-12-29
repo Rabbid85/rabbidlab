@@ -54,10 +54,7 @@
   };
   const drawFlowTicks = () => {
     R.grid.ticks($('wf-table'), 'wfTick', pickedFlows);
-    $('wf-act').disabled = !pickedFlows.size;
-    $('wf-act').dataset.tip = pickedFlows.size ? '' : 'Select workflows first';
-    $('wf-act').querySelector('.cnt').hidden = !pickedFlows.size;
-    $('wf-act').querySelector('.cnt').textContent = pickedFlows.size;
+    R.grid.actions($('wf-act'), pickedFlows.size, 'Select workflows first');
     flows.recount();
   };
   const markFlow = () => $('wf-table').querySelectorAll('[data-wf-row]').forEach((el) => {

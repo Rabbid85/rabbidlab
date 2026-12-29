@@ -3,7 +3,6 @@
   const R = window.RabbidLab;
   const { esc, svg, has, get, live, many, count, ell } = R;
   const D = R.devices;
-  const DAY = 86400000;
 
   // A list's columns, made to share its width. less: the ones a narrow list leaves out.
   const NARROW = 640;
@@ -127,11 +126,10 @@
 
     // --- Accounts ---
     const called = (a) => a.name || a.username;
-    const days = (iso) => Math.round((new Date(iso).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / DAY);
     const over = (a) => Date.parse(a.at) < Date.now();
     const what = (a) => (a.locked ? 'Locked out' : over(a) ? 'Password expired' : 'Password expires soon');
-    const why = (a) => (a.locked ? (a.wrong ? count(a.wrong, 'wrong password') : '') : over(a) ? 'Cannot sign in until it is changed' : ['Today', 'Tomorrow'][days(a.at)] || `In ${days(a.at)} days`);
-    const when = (a) => (a.locked ? R.since(a.at) || '' : !days(a.at) ? R.clock(a.at) : days(a.at) === -1 ? 'Yesterday' : new Date(a.at).toLocaleDateString([], days(a.at) > 0 ? { weekday: 'long' } : { month: 'short', day: 'numeric' }));
+    const why = (a) => (a.locked ? (a.wrong ? count(a.wrong, 'wrong password') : '') : over(a) ? 'Cannot sign in until it is changed' : ['Today', 'Tomorrow'][R.daysFromToday(a.at)] || `In ${R.daysFromToday(a.at)} days`);
+    const when = (a) => (a.locked ? R.since(a.at) || '' : !R.daysFromToday(a.at) ? R.clock(a.at) : R.daysFromToday(a.at) === -1 ? 'Yesterday' : new Date(a.at).toLocaleDateString([], R.daysFromToday(a.at) > 0 ? { weekday: 'long' } : { month: 'short', day: 'numeric' }));
     const act = (a) => (has('ad.password') ? `<button type="button" class="hm-do" data-hm-help="${esc(a.username)}">${a.locked ? 'Unlock' : 'Reset password…'}</button>` : '');
     const tone = (a) => (a.locked ? 'bad' : over(a) ? 'warn' : '');
     const icon = (a) => (a.locked ? 'lock' : 'key');
