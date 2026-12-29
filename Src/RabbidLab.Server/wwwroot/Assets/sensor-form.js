@@ -170,8 +170,8 @@
 
   // --- its group ---
   function drawGroups(group) {
-    const choices = [['', 'No group'], ...S.groups.map((name) => [name, name]), [NEW_GROUP, 'New group…']];
-    $('sd-group').innerHTML = options(choices, group);
+    const choices = [['', 'No group'], ...S.groups.map((name) => [name, name])];
+    $('sd-group').innerHTML = R.newChoice(NEW_GROUP, 'New group…') + options(choices, group);
     $('sd-group-new').value = '';
     $('sd-group-new').hidden = true;
   }
@@ -189,7 +189,7 @@
     [F.logins, F.computers] = await Promise.all([
       R.get('/api/sensors/logins'),
       R.get('/api/sensors/seats'),
-      R.notes.load(),
+      R.channels.load(),
     ]);
   }
 

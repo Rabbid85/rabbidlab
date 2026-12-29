@@ -2,6 +2,16 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.639 (2026-12-29)
+
+- Used by on a notification channel now counts alert types and alerts too, and Delete warns about them. It only counted sensors and links before.
+- New alert type and Add a notification channel are the first line in their lists.
+- Alert rules fits the window. Its right side was off the page.
+- On an alert, the text under What happens is no longer cut off.
+- The lists on Alert rules, Notifications and Alerts have Export selected in the Actions menu.
+- The code of the Alerts pages is rewritten to our code rules.
+- There is no new client in this version.
+
 ## 1.1.638 (2026-12-29)
 
 - Reloading a page takes about half a second. It used to take almost two.

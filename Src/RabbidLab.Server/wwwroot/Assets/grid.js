@@ -624,10 +624,10 @@
     return `<label class="tk"><input type="checkbox" ${attributes} aria-label="${esc(label)}"></label>`;
   }
 
-  grid.tickColumn = (attr) => ({
+  grid.tickColumn = (attr, nameOf = (row) => row.name || row.computer) => ({
     w: 18,
     head: tickBox(`${dataName(attr)}-all`, 'Select all'),
-    cell: (row) => tickBox(`${dataName(attr)}="${esc(row.id)}"`, `Select ${row.name || row.computer}`),
+    cell: (row) => tickBox(`${dataName(attr)}="${esc(row.id)}"`, `Select ${nameOf(row)}`),
   });
 
   grid.ticks = (table, attr, picked) => {

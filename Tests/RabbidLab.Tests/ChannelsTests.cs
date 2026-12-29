@@ -131,6 +131,25 @@ public sealed class ChannelsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_channel_says_everything_that_sends_to_it()
+    {
+        var admin = await app.SignedIn();
+        var desk = await TestApp.Notification(admin, "Help desk", "ntfy", "https://ntfy.sh/help-desk");
+        var spare = await TestApp.Notification(admin, "Spare", "ntfy", "https://ntfy.sh/spare");
+        await TestApp.Alerting(admin, 0, desk);
+        var rule = await admin.PostAsJsonAsync("/api/event-alerts/rules", new { @event = "signin.lock", name = "Lockouts", to = new[] { desk } });
+        rule.EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync("/api/sensors", new { kind = "ping", target = "192.168.2.1", name = "Gateway" })).EnsureSuccessStatusCode();
+
+        var uses = app.Services.GetRequiredService<ChannelUses>();
+        var used = uses.Of(desk);
+
+        Assert.Equal((1, 1), (used.Types, used.Alerts));
+        Assert.Contains("Lockouts", used.Names);
+        Assert.Empty(uses.Of(spare).Names);
+    }
+
+    [Fact]
     public async Task An_alert_is_laid_out_as_a_card_with_its_banner_for_each_service()
     {
         var admin = await app.SignedIn();

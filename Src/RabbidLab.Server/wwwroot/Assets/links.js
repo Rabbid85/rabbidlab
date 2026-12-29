@@ -1245,7 +1245,7 @@
     $('ln-name').value = '';
     $('ln-about').value = '';
     // Groups are everyone's: only someone who manages links makes a new one.
-    const options = '<option value="">No group</option>' + groups.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('') + (can('links.edit') ? `<option value="${NEW_GROUP}">New group…</option>` : '');
+    const options = (can('links.edit') ? R.newChoice(NEW_GROUP, 'New group…') : '') + R.options([['', 'No group'], ...groups.map((g) => [g, g])], '');
     const start = into ?? oneGroup();
     for (const id of ['ln-group', 'ln-many-group']) {
       $(id).innerHTML = options;
@@ -1562,11 +1562,11 @@
     const list = (key, label, lines) => `<label class="le-f"><span>${label}</span><select data-make="${key}">${lines.map(([v, t]) => `<option value="${v}"${v === Number(making[key]) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
     side.innerHTML = `${R.backLink('the link', 'data-le-unmake')}<h3>New alert type</h3>`
       + '<label class="le-f"><span>Name</span><input id="le-make-name" data-make="name" maxlength="40" placeholder="Such as Critical or Office hours" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore></label>'
-      + list('after', 'Alert after down for', R.alertTypes.after) + list('again', 'Reminders', R.alertTypes.again)
+      + list('after', 'Alert after down for', R.builtInAlerts.DELAYS) + list('again', 'Reminders', R.builtInAlerts.REMINDERS)
       + `<div class="le-f"><span>Send to</span><div class="np" id="le-make-to"></div></div>${list('back', 'Recovery alert', [[1, 'Yes, when it is back up'], [0, 'No']])}`
       + '<p class="le-said" id="le-make-said"></p><p class="hint problem" id="le-make-problem" role="alert" hidden></p>';
     const said = () => { $('le-make-said').textContent = R.watchLink.says(making); };
-    R.notes.pick($('le-make-to'), making.to, said);
+    R.channels.picker($('le-make-to'), { picked: making.to, changed: said });
     side.oninput = (e) => {
       const key = e.target.dataset.make;
       if (!key) return;

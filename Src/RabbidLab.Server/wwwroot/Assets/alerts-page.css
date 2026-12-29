@@ -1,117 +1,269 @@
-/* Alerts page (alerts-page.js): list area, severity icons, a rule's conditions and Then in the side panel, New alert's two columns, Alert me. */
 .ea-body { padding: 18px var(--side, 44px) 48px; }
-.ea-lead { margin: 4px 0 12px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .rail a small#rail-alerts-n.tone { color: var(--amber); font-weight: 700; }
 .tabs2 small.tone.amber { color: var(--amber); font-weight: 700; }
 .ea-notyet { cursor: help; }
 .drows .tr[data-ea-notyet] b { color: var(--muted); }
-
-/* A severity as an icon in its colour. */
 .pic.ea-sev.red { background: rgba(255, 107, 125, .14); color: var(--red); }
 .pic.ea-sev.amber { background: rgba(255, 184, 77, .14); color: var(--amber); }
 .pic.ea-sev.grey { color: #9DA1B3; }
-
-/* A rule in the side panel: conditions as labelled boxes, and Then as rows of a label and its control. */
 .ea-what { margin: 0 0 12px; }
+.ea-what .two small { white-space: normal; }
 .ea-conds { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 14px; }
-.ea-conds label { display: grid; gap: 5px; color: #9DA1B3; font-size: 12.5px; font-weight: 600; }
+.ea-conds label {
+  display: grid;
+  gap: 5px;
+  color: #9DA1B3;
+  font-size: 12.5px;
+  font-weight: 600;
+}
 .ea-conds select, .ea-conds input { width: 100%; height: 34px; }
-.ea-then { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 12px 14px; }
+.ea-then {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 14px;
+}
 .ea-then > span { color: #9DA1B3; font-size: 12.5px; font-weight: 600; }
 .ea-then .seg { margin: 0; }
 .ea-then .seg button { height: 30px; padding: 0 12px; font-size: 12.5px; }
 .ea-then select { height: 34px; }
-.ea-sw { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 13px; }
-.ea-say { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--title); font-size: 13.5px; line-height: 1.5; }
-.ea-text { margin: 0 0 8px; color: var(--text); font-size: 13.5px; line-height: 1.5; }
+.ea-sw {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-size: 13px;
+}
+.ea-say {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--title);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.ea-text {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
 .ea-ask { margin: 0 0 10px; color: var(--text); font-size: 13.5px; }
 .ea-ask-do { display: flex; gap: 8px; }
 .ea-ask-do button { display: inline-flex; align-items: center; gap: 6px; }
 .ea-ask-do svg { width: 14px; height: 14px; }
-
 .ea-none { margin: 6px 2px; font-size: 13px; }
-
-/* Alert me: what to hear about, then severity and where. */
 .dialog.ea-me { width: min(580px, calc(100vw - 32px)); }
 .pk-list.ea-me-list { height: auto; max-height: min(46vh, 380px); margin-top: 14px; }
 .ea-me-list .pk-row input { margin: 0; accent-color: var(--accent); }
 .ea-me-list .pk-row.ea-have { opacity: .6; }
 .ea-me-then .ea-then { margin-top: 16px; grid-template-columns: 90px minmax(0, 1fr); }
-
-/* Whether the domain controllers' Security logs are read, over the list. */
-.ea-status { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.ea-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 12px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
 .ea-status[hidden] { display: none; }
-.ea-status svg { flex: none; width: 16px; height: 16px; color: var(--ok); }
+.ea-status svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--ok);
+}
 .ea-status b { color: var(--title); font-weight: 650; }
 .ea-status.bad { border-color: color-mix(in srgb, var(--amber) 40%, var(--line)); }
 .ea-status.bad svg { color: var(--amber); }
-
-/* A rule's name, how often, and its conditions as rows of field, how and value. */
-.ea-name { display: grid; gap: 5px; margin: 12px 0 0; color: #9DA1B3; font-size: 12.5px; font-weight: 600; }
+.ea-name {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0 0;
+  color: #9DA1B3;
+  font-size: 12.5px;
+  font-weight: 600;
+}
 .ea-name input { height: 34px; }
 .seg.ea-oftenseg { margin: 0; }
 .seg.ea-oftenseg button { height: 30px; padding: 0 12px; font-size: 12.5px; }
-.ea-often { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; color: var(--text); font-size: 13px; }
+.ea-often {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--text);
+  font-size: 13px;
+}
 .ea-often input { width: 76px; height: 32px; }
 .ea-often select { height: 32px; }
 .ea-clist { display: grid; gap: 8px; margin-top: 10px; }
 .ea-clist:empty { display: none; }
-.ea-cond { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) 30px; align-items: center; gap: 8px; }
+.ea-cond {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) 30px;
+  align-items: center;
+  gap: 8px;
+}
 .ea-cond select, .ea-cond input { width: 100%; height: 32px; }
-.ea-cadd { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; }
+.ea-cadd {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
 .ea-cadd svg { width: 14px; height: 14px; }
 .ea-conds + .ea-clist { margin-top: 12px; }
-
-/* The areas down the left of the table, in the sidebar's own sections; the table shows the one selected. */
-.ea-split { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: start; }
+.ea-split {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
 .ea-split:has(> .ea-areas[hidden]) { grid-template-columns: minmax(0, 1fr); }
 .ea-main { min-width: 0; }
-.ea-areas { position: sticky; top: 12px; display: grid; gap: 2px; margin-top: 14px; }
-.ea-areas p { margin: 14px 0 4px 10px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; }
+.ea-areas {
+  position: sticky;
+  top: 12px;
+  display: grid;
+  gap: 2px;
+  margin-top: 14px;
+}
+.ea-areas p {
+  margin: 14px 0 4px 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .6px;
+  text-transform: uppercase;
+}
 .ea-areas p:first-child { margin-top: 0; }
-.ea-areas button { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; cursor: pointer; transition: background .15s, color .15s; }
+.ea-areas button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
 .ea-areas button svg { flex: none; width: 16px; height: 16px; }
 .ea-areas button span { flex: 1; min-width: 0; }
 .ea-areas button small { color: var(--muted); font-size: 12px; font-weight: 500; }
 .ea-areas button:hover { background: rgba(255, 255, 255, .04); color: var(--title); }
 .ea-areas button[aria-current="true"] { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--title); }
+
 @media (max-width: 1000px) {
   .ea-split { grid-template-columns: minmax(0, 1fr); }
   .ea-areas { position: static; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
   .ea-areas p { grid-column: 1 / -1; }
 }
-/* Where alerts go: the alert type new ones start with says so beside its name. */
 .ea-start { flex: none; margin-left: 10px; font-size: 12px; }
-/* Where alerts go: a heading over each list with its button at the right, a channel's mark, what it gets by severity. */
 .ea-sec-h { gap: 12px; margin-top: 22px; border-bottom: 0; }
 .ea-sec-h[hidden] { display: none; }
 #ea-where > .ea-sec-h { margin-top: 6px; }
-.ea-sec-h h3 { margin: 0 0 8px; color: var(--title); font-size: 15px; font-weight: 650; }
+.ea-sec-h h3 {
+  margin: 0 0 8px;
+  color: var(--title);
+  font-size: 15px;
+  font-weight: 650;
+}
 .ea-sec-h .muted { margin-bottom: 8px; font-size: 13px; }
 .ea-sec-h > .small { margin-left: auto; }
 #ea-chans .chan-ic { width: 28px; height: 28px; border-radius: 7px; }
 #ea-chans .chan-ic svg { width: 15px; height: 15px; }
 #ea-chans .tr:not(.th) { cursor: pointer; }
 .ar-sel.ea-level { max-width: 280px; height: 30px; }
-/* Send to in a side panel or a small window: the picker takes the room it is given. */
 .ea-then .np { min-width: 0; }
-/* New alert, one screen: events down the left, the selected one and its settings in rows at the right. Fixed size; each side scrolls on its own. */
 .dialog.wide.ea-build { width: min(1120px, calc(100vw - 32px)); }
-.ea-two { display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 26px; height: min(590px, calc(100vh - 250px)); margin-top: 8px; }
-.ea-two .ea-left { display: flex; flex-direction: column; min-height: 0; padding-right: 18px; border-right: 1px solid var(--line); }
-.ea-two .ea-events { display: grid; align-content: start; gap: 2px; flex: 1; height: auto; min-height: 0; margin: 10px -10px 0 0; padding-right: 6px; overflow-y: auto; border: 0; border-radius: 0; }
+.ea-two {
+  display: grid;
+  grid-template-columns: 390px minmax(0, 1fr);
+  gap: 26px;
+  height: min(590px, calc(100vh - 250px));
+  margin-top: 8px;
+}
+.ea-two .ea-left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-right: 18px;
+  border-right: 1px solid var(--line);
+}
+.ea-two .ea-events {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  margin: 10px -10px 0 0;
+  padding-right: 6px;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+}
 .ea-two .ea-right { min-height: 0; padding-right: 10px; overflow-y: auto; }
-.ea-grp { margin: 16px 0 6px; padding: 0 10px; color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
+.ea-grp {
+  margin: 16px 0 6px;
+  padding: 0 10px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+}
 .ea-grp:first-child { margin-top: 4px; }
-button.ea-ev { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: start; gap: 14px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: none; color: var(--title); font: inherit; text-align: left; cursor: pointer; }
+button.ea-ev {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--title);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 button.ea-ev:hover, button.ea-ev:focus-visible { outline: 0; background: rgba(255, 255, 255, .05); }
 button.ea-ev[aria-current="true"] { background: color-mix(in srgb, var(--accent) 24%, transparent); }
 button.ea-ev:disabled { cursor: default; background: none; }
 button.ea-ev:disabled b, button.ea-ev:disabled .ea-pic { color: var(--muted); }
 button.ea-ev > span:last-child { display: grid; gap: 2px; min-width: 0; }
 button.ea-ev b { font-size: 14.5px; font-weight: 600; }
-button.ea-ev small { color: var(--muted); font-size: 13px; font-weight: 400; line-height: 1.4; }
-.ea-pic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; background: rgba(255, 255, 255, .06); color: var(--text); }
+button.ea-ev small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.ea-pic {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .06);
+  color: var(--text);
+}
 .ea-pic svg { width: 17px; height: 17px; }
 .ea-build .ds-r { max-width: 68%; }
 .ea-build .ds-r .ds-input { width: 280px; max-width: 100%; height: 38px; }
@@ -121,7 +273,13 @@ button.ea-ev small { color: var(--muted); font-size: 13px; font-weight: 400; lin
 .ea-in { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .ea-wide .ea-clist, .ea-wide .ea-cadd { justify-self: start; }
 .ea-wide .ea-clist { width: 100%; }
+
 @media (max-width: 900px) {
   .ea-two { grid-template-columns: minmax(0, 1fr); height: auto; }
-  .ea-two .ea-left { max-height: 260px; padding: 0 0 14px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .ea-two .ea-left {
+    max-height: 260px;
+    padding: 0 0 14px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
 }

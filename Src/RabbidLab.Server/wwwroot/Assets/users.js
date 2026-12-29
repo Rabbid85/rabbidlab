@@ -6,14 +6,7 @@
   const DAY = 86400000;
   const days = (iso) => Math.floor((new Date(iso) - Date.now()) / DAY);
   const stale = (iso) => !iso || Date.now() - new Date(iso) > 90 * DAY;
-  // A moment on one line: Today 12:04 PM, Yesterday 4:34 PM, Nov 12 1:34 PM. dayOf is its day.
-  const dayOf = (iso) => {
-    const d = new Date(iso);
-    const back = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / DAY);
-    return back === 0 ? 'Today' : back === 1 ? 'Yesterday'
-      : d.toLocaleDateString([], { month: 'short', day: 'numeric', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
-  };
-  const stamp = (iso) => `${dayOf(iso)} ${clock(iso)}`;
+  const { dayWord: dayOf, dayAndTime: stamp } = R;
   const kindWord = (kind) => (kind === 'ou' ? 'OU' : kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : '');
 
   // --- Active Directory: what each page lists, its views, its columns and its CSV ---
@@ -1171,7 +1164,7 @@
     const deletable = xs.filter((x) => !blocked(k, x).has('delete')).length;
     const gone = can('ad.delete') && deletable ? part(mi('delete', 'trash', deletable === 1 ? 'Delete…' : `Delete ${count(deletable, one, many)}…`, { danger: true })) : '';
     // Alerts about one user (alerts-page.js), for whoever manages alerts.
-    const watch = k === 'users' && all === 1 && R.alerts?.can() ? part(mi('alertme', 'bell', 'Alert me about this user…')) : '';
+    const watch = k === 'users' && all === 1 && R.alerts.canSee() ? part(mi('alertme', 'bell', 'Alert me about this user…')) : '';
     return top + changes + watch + more + gone;
   };
 
@@ -1317,7 +1310,7 @@
       case 'open': openDrawer(k, objs[0]); break;
       case 'offboard': R.offboard?.open(xs.map((u) => u.username)); break;
       case 'runflow': R.personRun.runFor(xs[0]); break;
-      case 'alertme': R.alerts?.me(xs[0]); break;
+      case 'alertme': R.alerts.addAboutUser(xs[0]); break;
       case 'openobj': openChanged(objs[0]); break;
       case 'enable':
       case 'disable': {
@@ -2165,10 +2158,10 @@
     if (leaving) tabsFor.splice(1, 0, ['offboarding', 'Offboarding']);
     if (dw.tab === 'offboarding' && !leaving) dw.tab = 'overview';
     // Alerts about this user (alerts-page.js), for whoever manages alerts.
-    const watched = k === 'users' && R.alerts?.can();
-    if (watched) tabsFor.push(['alerts', 'Alerts', R.alerts.about(x).length || null]);
+    const watched = k === 'users' && R.alerts.canSee();
+    if (watched) tabsFor.push(['alerts', 'Alerts', R.alerts.rulesAbout(x).length || null]);
     if (dw.tab === 'alerts' && !watched) dw.tab = 'overview';
-    const body = dw.tab === 'alerts' ? R.alerts.pane(x) : dw.tab === 'given' ? R.given.pane(x) : dw.tab === 'offboarding' ? R.offboard.pane(x) : dw.tab === 'notes' ? R.notesTab.pane(notesOn, x.name) : dw.tab === 'attrs' ? dwAttrs(x) : dw.tab === 'history' ? dwHistory(x) : dw.tab === 'members' ? dwMembers(x)
+    const body = dw.tab === 'alerts' ? R.alerts.userTab(x) : dw.tab === 'given' ? R.given.pane(x) : dw.tab === 'offboarding' ? R.offboard.pane(x) : dw.tab === 'notes' ? R.notesTab.pane(notesOn, x.name) : dw.tab === 'attrs' ? dwAttrs(x) : dw.tab === 'history' ? dwHistory(x) : dw.tab === 'members' ? dwMembers(x)
       : dw.tab === 'memberof' ? dwMemberOf(k, x) : dwOverview(k, x);
     const scroll = $('dw-body').scrollTop;
     // Typing in Find keeps its place when the panel is drawn again.

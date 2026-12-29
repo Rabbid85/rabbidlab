@@ -1,7 +1,6 @@
 /* Activity report (report.js): the Summary above the Activity log, the print preview and its pages, and Settings > Reports. */
 
 /* The Summary: a line, then By user and By area. A list wider than the page scrolls inside its card. */
-.sub[data-sub="activity"], .sub[data-sub="reports"] { min-width: 0; }
 .al-sum { margin: 0 0 22px; }
 .al-log-h { margin: 0 0 6px; }
 .al-sum .sq-lead { margin: 2px 0 0; }

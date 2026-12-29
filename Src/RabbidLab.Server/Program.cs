@@ -171,6 +171,7 @@ builder.Services.AddSingleton<IMailSender>(services => services.GetRequiredServi
 builder.Services.AddSingleton<IChannelSender, ChannelSender>();
 builder.Services.AddSingleton<Banners>();
 builder.Services.AddSingleton<Channels>();
+builder.Services.AddSingleton<ChannelUses>();
 builder.Services.AddSingleton<Alerts>();
 // Ask IT for help from the client (HelpRequests.cs): settings, and forwarding requests to the chosen notifications.
 builder.Services.AddSingleton<HelpRequests>();

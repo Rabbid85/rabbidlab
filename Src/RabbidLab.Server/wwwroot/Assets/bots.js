@@ -36,7 +36,7 @@
   const may = () => !!data?.canManage;
   const path = (rest = '') => `/api/bots/${encodeURIComponent(bot.id)}${rest}`;
   const badge = (b) => `<span class="ubadge ${STATE[b.state][1]}">${STATE[b.state][0]}</span>`;
-  const pic = (p) => `<span class="pic bt-pic bt-${p}">${R.marks[p]}</span>`;
+  const pic = (p) => `<span class="pic bt-pic bt-${p}">${R.channels.logo(p)}</span>`;
   const button = (attr, icon, label, main = false) => `<button type="button" class="small${main ? ' primary' : ''}" ${attr}>${icon ? svg(icon) : ''}${label}</button>`;
   const linkButton = (href, label, main = false, attr = '') => `<a class="button small${main ? ' primary' : ''}" href="${esc(href)}" target="_blank" rel="noopener" ${attr}>${label}</a>`;
   const lock = () => (may() ? '' : ' disabled');
@@ -230,7 +230,7 @@
   const turnPart = (k, name, why, who, label, mine) => {
     const t = bot.trap[k];
     return trapPart(name, why, cell(who, select(`data-bt-who="${k}"`, t.own ? 'you' : 'bot', [['bot', 'The bot'], ['you', 'You']], label))
-      + (t.own ? mine() : `<div class="bt-f bt-two"><span>${k === 'words' ? 'New message' : 'New name'}</span><div>${select(`data-bt-when="${k}"`, whenOf(t), WHEN, 'How often')}${select(`data-bt-at="${k}"`, t.at, R.halves, 'Time')}`
+      + (t.own ? mine() : `<div class="bt-f bt-two"><span>${k === 'words' ? 'New message' : 'New name'}</span><div>${select(`data-bt-when="${k}"`, whenOf(t), WHEN, 'How often')}${select(`data-bt-at="${k}"`, t.at, R.halfHours, 'Time')}`
         + `${may() ? button(`data-bt-change-trap="${k}"`, 'refresh', 'Change now') : ''}</div><small>Next one: ${nextOf(k)}</small></div>`));
   };
   const spared = () => `<div class="bt-wide bt-spared">${may() ? R.findadd.box('data-bt-spare', 'Add a member or a role') : ''}${bot.trap.spared.map((s) => `<span class="np-chip addr">${svg(s.role ? 'users' : 'user')}${esc(s.name)}`

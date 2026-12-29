@@ -43,7 +43,7 @@
   };
   const LISTS = {
     alerts: {
-      noun: 'alerts', name: 'Alerts not acknowledged', title: (n) => count(n, 'alert'), sub: 'Nobody has acknowledged them yet.', page: ['Open Alerts', () => R.alerts.seeFired()], ticks: () => true, sort: { key: 'when', dir: -1 },
+      noun: 'alerts', name: 'Alerts not acknowledged', title: (n) => count(n, 'alert'), sub: 'Nobody has acknowledged them yet.', page: ['Open Alerts', () => R.alerts.goToTab('fired')], ticks: () => true, sort: { key: 'when', dir: -1 },
       rows: () => (R.alerts.waiting() || []).map((f) => {
         const pc = R.overview.computerOf(f);
         return { id: f.id, f, pc, at: f.at, name: f.kind.name, icon: f.kind.icon, tone: { critical: 'bad', warning: 'warn' }[f.severity] || '',
@@ -57,7 +57,7 @@
         whenCol,
         { key: 'todo', label: 'What to do', w: 146, on: true, nofilter: true, nosort: true, nogroup: true, get: () => '', cell: todo },
       ],
-      go: (n) => `Acknowledge ${n || 'all'}`, run: (rows) => R.alerts.ack(rows.map((r) => r.id)),
+      go: (n) => `Acknowledge ${n || 'all'}`, run: (rows) => R.alerts.acknowledge(rows.map((r) => r.id)),
       details: (r) => R.alerts.openFired(r.id),
     },
     domain: {

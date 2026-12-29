@@ -224,7 +224,7 @@
     const byItself = autoGroup ? `By itself: ${nameOf(autoGroup)}` : 'By itself: where each one belongs';
 
     return `
-      ${canManage() ? '<option value="new">New group…</option>' : ''}
+      ${canManage() ? R.newChoice('new', 'New group…') : ''}
       <option value=""${request.to ? '' : ' selected'}>${esc(byItself)}</option>
       ${choices.join('')}`;
   }

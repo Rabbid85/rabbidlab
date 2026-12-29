@@ -1,45 +1,13 @@
-/* Settings > Alerts: alert rules, notifications, alert history, and the Send to drop-down. */
-
-/* Send to: the picked notifications as chips on a button; its menu is a popover, so a dialog doesn't clip it. */
-.np { min-width: 0; }
-.np-btn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; min-height: 40px; padding: 5px 34px 5px 5px; position: relative;
-  border: 1px solid var(--line-strong); border-radius: 8px; background: var(--field); color: var(--text); text-align: left; cursor: pointer; }
-.np-btn:hover { border-color: #3A3E55; background: var(--field); }
-.np-btn[aria-expanded="true"], .np-btn:focus-visible { border-color: var(--accent-line); outline: none; }
-.np-chev { position: absolute; right: 10px; top: 50%; width: 16px; height: 16px; margin-top: -8px; color: #8A8FA8; }
-.np-none { padding: 0 6px; color: #6D7290; font-size: 13px; }
-.np-chip { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 9px 0 4px; border-radius: 6px; background: #1E2132; color: #E6E8F2; font-size: 13px; white-space: nowrap; }
-.np-chip .chan-ic { width: 20px; height: 20px; border-radius: 5px; }
-.np-chip .chan-ic svg { width: 12px; height: 12px; }
-.np-chip.none { padding: 0 9px; color: #6D7290; }
-.np-chip.addr { padding: 0 4px 0 10px; }
-.np-x { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; color: #8A8FA8; }
-.np-x:hover { background: #2A2D3E; color: #fff; }
-.np-x svg { width: 11px; height: 11px; }
-.np-menu { width: min(360px, calc(100vw - 32px)); max-height: 380px; margin: auto; padding: 6px; overflow-y: auto; border: 1px solid var(--win-edge); border-radius: 12px;
-  background: var(--win); color: var(--text); box-shadow: 0 20px 50px rgba(0, 0, 0, .55); }
-@supports (anchor-name: --a) {
-  .np-menu { inset: auto; top: anchor(bottom); left: anchor(left); width: anchor-size(width); min-width: 260px; margin: 6px 0 0; position-try-fallbacks: flip-block; }
+.ric {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #1E2132;
+  color: #B8BCCB;
 }
-.np-h { margin: 6px 10px 4px; color: #5E6380; font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
-.np-opt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 10px; border: 0; border-radius: 8px; background: none; color: #E6E8F2; font-size: 13.5px; text-align: left; }
-.np-opt:hover { background: var(--win-on); }
-.np-opt .chan-ic { width: 28px; height: 28px; border-radius: 7px; }
-.np-opt .chan-ic svg { width: 15px; height: 15px; }
-.np-t { display: grid; min-width: 0; }
-.np-t small { color: #6D7290; font-size: 11.5px; }
-.np-box { display: grid; flex: none; place-items: center; width: 18px; height: 18px; margin-left: auto; border: 1.5px solid #3A3E55; border-radius: 5px; color: transparent; }
-.np-box svg { width: 12px; height: 12px; }
-.np-opt.on .np-box { border-color: var(--accent); background: var(--accent); color: #fff; }
-.np-empty { margin: 8px 10px; color: #6D7290; font-size: 13px; }
-.np-add { display: flex; align-items: center; gap: 8px; width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px;
-  background: none; color: var(--title); font-size: 13px; font-weight: 600; }
-.np-add:hover { background: #1A1D2B; }
-.np-add svg { width: 15px; height: 15px; }
-.al-rows .ds-r .np, .rl-rows .ds-r .np { width: 320px; max-width: 100%; }
-
-/* A rule's or a notification's mark. */
-.ric { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: #1E2132; color: #B8BCCB; }
 .ric svg { width: 19px; height: 19px; }
 .ric.down { background: rgba(255, 107, 125, .14); color: #FF8A97; }
 .ric.cert { background: rgba(242, 190, 107, .14); color: #F2BE6B; }
@@ -49,88 +17,112 @@
 .ric.seat { background: rgba(165, 167, 236, .14); color: #A5A7EC; }
 .ric.upd { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-soft); }
 .ric.lock { background: rgba(255, 107, 125, .12); color: #FF8A97; }
-
-/* Alert rules: a small heading for each section. */
 .ar-sec + .ar-sec { margin-top: 22px; padding-top: 0; border-top: 0; }
-.ar-h { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.ar-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
 .ar-h small { color: #5E6380; font-size: 11px; letter-spacing: 0; }
-.ar-times { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.ar-times {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
 .ds-r .ar-times select { width: 120px; }
 .ds-l b .ds-scope { margin-left: 2px; }
-
-/* Edit a rule: the rows, and what follows it with a way to make the rest follow it too. */
 .rl-rows { margin-top: 10px; }
 .rl-rows .ds-row + .ds-row { border-top: 1px solid var(--line); }
-
-/* Notifications: a bar with Find and Add, then the grid of channels; a row opens the side panel. */
-.nt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 22px 0 18px; }
-.nt-bar .side-find { width: min(320px, 100%); }
-.nt-bar .primary { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 16px; white-space: nowrap; }
-.nt-bar .primary svg { width: 15px; height: 15px; }
-#nt-card { margin-top: 0; }
-#nt-list .chan-ic { width: 28px; height: 28px; border-radius: 7px; }
-#nt-list .chan-ic svg { width: 15px; height: 15px; }
-#nt-list .tr:not(.th) { cursor: pointer; }
-#nt-list .at-more { opacity: .7; }
-#nt-list .tr:hover .at-more, #nt-list .at-more:focus-visible { opacity: 1; }
-.dw-pic.chan-ic svg { width: 22px; height: 22px; }
-.nt-pproblem { margin: 0 0 12px; }
-
-/* Add a notification: the name first, the kinds, then where it sends. */
-.nf-body { position: relative; }
-.nf-body > .form:first-child { display: grid; gap: 6px; margin-top: 8px; }
-.nf-kinds { margin: 14px 0 12px; }
-.nf-provs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.chan-ic.nf-p { background: #1B1E2C; color: #B8BCCB; }
-.nf-lab { display: flex !important; align-items: center; justify-content: space-between; }
-.nf-lab a { display: inline-flex; align-items: center; gap: 5px; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; }
-.nf-lab a svg { width: 13px; height: 13px; }
-.nf-quiet { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: #8A8FA8; font-size: 12.5px; line-height: 1.5; }
-.nf-quiet[hidden] { display: none; }
-.nf-quiet svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
-.nf-to { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 40px; padding: 5px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--field); cursor: text; }
-.nf-to:focus-within { border-color: var(--accent-line); }
-.form .nf-to input { flex: 1; min-width: 160px; height: 28px; padding: 0 6px; border: 0; background: none; }
-.dialog .seg.sn-seg button { display: inline-flex; align-items: center; }
-.seg button small { margin-left: 6px; color: #6D7290; font-weight: 600; }
-
-/* Alert history: by day, each alert with where it went and whether it got there. */
-.hday { margin: 16px 0 8px; color: #6D7290; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.hday {
+  margin: 16px 0 8px;
+  color: #6D7290;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
 .hday:first-child { margin-top: 0; }
-.hrows { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-.hrow { display: grid; grid-template-columns: 76px 30px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 14px; border-top: 1px solid var(--line); font-size: 13px; }
+.hrows {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.hrow {
+  display: grid;
+  grid-template-columns: 76px 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
 .hrow:first-child { border-top: 0; }
 .hrow time { color: #6D7290; font-size: 12px; }
 .hrow .ric { width: 30px; height: 30px; border-radius: 8px; }
 .hrow .ric svg { width: 15px; height: 15px; }
 .hrow .w { display: grid; min-width: 0; }
 .hrow .w b { color: #E6E8F2; font-weight: 650; }
-.hrow .w span, .hrow .w small { overflow: hidden; color: #6D7290; font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.hrow .w span, .hrow .w small {
+  overflow: hidden;
+  color: #6D7290;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .hrow .w small { color: #C97A86; }
 .hrow .ok { color: #5FD4A0; font-size: 12px; font-weight: 650; }
 .hrow .bad { color: #FF8A97; font-size: 12px; font-weight: 650; }
 .hrow .held { color: #F2BE6B; font-size: 12px; font-weight: 650; }
-
-/* The watch bar on Links says what the watched-link rule does. */
-.nt-bar .grow { flex: 1; }
-#nf-mail, #nf-hook { margin-top: 12px; }
-
-/* Alert types: the heading's New alert type, a line about them, and the one new sensors start with. */
-.ar-h .ar-add { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; font-size: 12.5px; font-weight: 650; letter-spacing: 0; text-transform: none; }
+.ar-h .ar-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--title);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
 .ar-h .ar-add svg { width: 14px; height: 14px; }
-
-/* Alert rules as one list: alert types as chips, then every alert with its type. Full width so the columns fit. */
 .set-area .sub[data-sub="alerts"] { max-width: none; }
 .set-area .ds-sec.ar-sec[data-sec="types"] { max-width: none; }
 .ar-types { display: flex; flex-wrap: wrap; gap: 8px; }
-.ar-type { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; }
+.ar-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
 .ar-type:hover, .ar-type.on { border-color: var(--line-strong); background: #171A28; }
 .ar-type b { color: #fff; font-size: 13.5px; }
 .ar-type small { color: #8B90A5; font-size: 12.5px; font-weight: 700; }
-.ar-type .np-chip, .ar-to .np-chip { height: 24px; font-size: 12px; }
-.ar-type .np-chip .chan-ic, .ar-to .np-chip .chan-ic { width: 18px; height: 18px; }
 .ar-all { min-width: 0; }
-.ar-fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.ar-fbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
 .ar-fbar .side-find { width: min(280px, 100%); margin: 0; }
 .ar-fbar .seg { margin: 0; }
 .ar-fbar .seg button { height: 28px; }
@@ -138,44 +130,125 @@
 .ar-ric { width: 26px; height: 26px; border-radius: 7px; }
 .ar-ric svg { width: 14px; height: 14px; }
 .ric.ev { background: #1E2132; color: #B8BCCB; }
-.ar-sel { width: 100%; height: 28px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 7px; background-color: var(--field); color: var(--title); font: inherit; font-size: 13px; }
+.ar-sel {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background-color: var(--field);
+  color: var(--title);
+  font: inherit;
+  font-size: 13px;
+}
 .ar-st { white-space: nowrap; }
 .ar-st.on { color: var(--ok); }
 .ar-st.none { color: var(--amber); }
-
-/* An alert's side panel: its trigger, its alert type beside where it sends, and a preview of it arriving. */
-.ar-p { margin: 0; color: var(--text); font-size: 13.5px; line-height: 1.5; }
+.ar-p {
+  margin: 0;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
 .ar-note { margin: 8px 0 0; }
-.ar-prow { display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: center; gap: 12px; }
+.ar-prow {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
 .ar-prow .ar-sel { height: 34px; }
-.ar-to { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.ar-pitem { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); font: inherit; text-align: left; }
+.ar-to {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ar-pitem {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
 .ar-pitem:first-child { border-top: 0; }
 .ar-pitem:hover b { color: #fff; }
 .ar-pitem b { color: var(--title); font-weight: 600; }
-.ar-msg { display: flex; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); }
-.ar-av { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--ember); color: #fff; font-size: 12px; font-weight: 800; }
-.ar-mbody { display: grid; flex: 1; gap: 8px; min-width: 0; }
+.ar-msg {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+}
+.ar-av {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--ember);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+.ar-mbody {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
 .ar-mbody p { margin: 0; }
-.ar-mwho { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.ar-mwho {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+}
 .ar-mwho b { color: var(--title); }
-.ar-mwho i { padding: 1px 6px; border-radius: 4px; background: #23263A; color: #C9CCDA; font-size: 11px; font-style: normal; font-weight: 700; }
+.ar-mwho i {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #23263A;
+  color: #C9CCDA;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+}
 .ar-mwho time { color: #6D7290; font-size: 12px; }
-.ar-mcard { display: grid; gap: 6px; padding: 12px 14px; border-left: 3px solid #5E6380; border-radius: 6px; background: #151826; }
+.ar-mcard {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-left: 3px solid #5E6380;
+  border-radius: 6px;
+  background: #151826;
+}
 .ar-mcard.critical { border-left-color: var(--red); }
 .ar-mcard.warning { border-left-color: var(--amber); }
-.ar-mtag { justify-self: start; padding: 2px 9px; border-radius: 6px; background: #1E2132; color: #C9CCDA; font-size: 12px; font-weight: 700; }
+.ar-mtag {
+  justify-self: start;
+  padding: 2px 9px;
+  border-radius: 6px;
+  background: #1E2132;
+  color: #C9CCDA;
+  font-size: 12px;
+  font-weight: 700;
+}
 .ar-mcard.critical .ar-mtag { background: rgba(255, 107, 125, .16); color: #FF8A97; }
 .ar-mcard.warning .ar-mtag { background: rgba(242, 190, 107, .16); color: #F2BE6B; }
 .ar-mtitle { color: #fff; font: 700 15px/1.35 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
 .ar-mline { color: var(--text); font-size: 13.5px; }
 .ar-mfoot { color: #6D7290; font-size: 11.5px; }
 .ty-name { display: grid; gap: 6px; margin-top: 8px; }
-/* A channel that gets it regardless (by severity): outlined chip, row ticked and locked. */
-.np-chip.fixed { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
-.np-opt.fixed { cursor: default; }
-.np-opt.fixed:hover { background: none; }
-.np-opt.fixed .np-box { opacity: .6; }
-
-/* Discord's logo fills a bit over half its tile wherever a channel is shown. */
-.chan-ic.discord svg { width: 56%; height: 56%; }

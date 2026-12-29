@@ -28,8 +28,7 @@
           ...first,
           { act: 'export', label: 'Export selected' },
           { act: 'clear', label: 'Clear selection' },
-          '-',
-          ...last,
+          ...(last.length ? ['-', ...last] : []),
         ],
         note,
         pick: (act) => {
@@ -53,8 +52,8 @@
         return;
       }
 
-      // a row's own buttons do their own thing
-      const row = !event.target.closest('button') && event.target.closest('[data-row]');
+      // a row's own controls do their own thing
+      const row = !event.target.closest('button, input, select, a') && event.target.closest('[data-row]');
       if (row) {
         open(row.dataset.row);
       }

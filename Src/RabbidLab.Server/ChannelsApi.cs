@@ -4,8 +4,8 @@ public static class ChannelsApi
 {
     public static void MapChannelsApi(this WebApplication app)
     {
-        app.MapGet("/api/channels", (HttpContext context, Channels channels, Sensors sensors) =>
-            Access.Can(context, Permissions.SensorsAlerts) ? Results.Ok(channels.View(sensors.Using)) : Access.NotAllowed());
+        app.MapGet("/api/channels", (HttpContext context, Channels channels, ChannelUses uses) =>
+            Access.Can(context, Permissions.SensorsAlerts) ? Results.Ok(channels.View(uses.Of)) : Access.NotAllowed());
 
         app.MapPost("/api/channels", Add);
         app.MapPost("/api/channels/test", Test);
@@ -14,7 +14,7 @@ public static class ChannelsApi
         app.MapPost("/api/channels/{id}/delete", Delete);
     }
 
-    private static IResult Add(ChannelForm form, HttpContext context, Channels channels, Sensors sensors, ActivityLog log)
+    private static IResult Add(ChannelForm form, HttpContext context, Channels channels, ChannelUses uses, ActivityLog log)
     {
         if (Access.RefuseUnless(context, Permissions.SensorsAlerts) is { } refused)
         {
@@ -27,7 +27,7 @@ public static class ChannelsApi
             return Results.BadRequest(new { error = problem });
         }
         log.Record(context, "sensors", "channel.add", $"Added the notification {channel.Name} ({Channels.KindNames[channel.Kind]})");
-        return Results.Ok(new { id = channel.Id, now = channels.View(sensors.Using) });
+        return Results.Ok(new { id = channel.Id, now = channels.View(uses.Of) });
     }
 
     private static async Task<IResult> Test(ChannelTestForm form, HttpContext context, Channels channels, Alerts alerts, CancellationToken stop)
@@ -55,7 +55,7 @@ public static class ChannelsApi
         HttpContext context,
         Channels channels,
         Alerts alerts,
-        Sensors sensors,
+        ChannelUses uses,
         ActivityLog log)
     {
         if (Access.RefuseUnless(context, Permissions.SensorsAlerts) is { } refused)
@@ -69,7 +69,7 @@ public static class ChannelsApi
 
         alerts.RetrySoon(id);
         log.Record(context, "sensors", "channel.change", $"Changed the notification {channels.Name(id)}");
-        return Results.Ok(channels.View(sensors.Using));
+        return Results.Ok(channels.View(uses.Of));
     }
 
     private static IResult SetLevel(
@@ -77,7 +77,7 @@ public static class ChannelsApi
         ChannelLevelForm form,
         HttpContext context,
         Channels channels,
-        Sensors sensors,
+        ChannelUses uses,
         ActivityLog log)
     {
         if (Access.RefuseUnless(context, Permissions.SensorsAlerts) is { } refused)
@@ -90,7 +90,7 @@ public static class ChannelsApi
         }
 
         log.Record(context, "sensors", "channel.level", $"Changed which alerts the notification {channels.Name(id)} gets by severity");
-        return Results.Ok(channels.View(sensors.Using));
+        return Results.Ok(channels.View(uses.Of));
     }
 
     private static IResult Delete(
@@ -99,7 +99,7 @@ public static class ChannelsApi
         Channels channels,
         Alerts alerts,
         EventAlerts events,
-        Sensors sensors,
+        ChannelUses uses,
         ActivityLog log)
     {
         if (Access.RefuseUnless(context, Permissions.SensorsAlerts) is { } refused)
@@ -121,6 +121,6 @@ public static class ChannelsApi
         alerts.Forget(id);
         events.Forget(id);
         log.Record(context, "sensors", "channel.delete", $"Deleted the notification {name}");
-        return Results.Ok(channels.View(sensors.Using));
+        return Results.Ok(channels.View(uses.Of));
     }
 }

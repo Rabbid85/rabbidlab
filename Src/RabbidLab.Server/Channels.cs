@@ -37,7 +37,7 @@ public sealed partial class Channels(
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
-    public object View(Func<string, (int Sensors, int Links, List<string> Names)> usesOf)
+    public object View(Func<string, ChannelUse> usesOf)
     {
         // counted outside the lock, sensors take theirs and then ask us
         var views = All().Select(channel =>
@@ -53,6 +53,8 @@ public sealed partial class Channels(
                 ready = Ready(channel),
                 sensors = uses.Sensors,
                 links = uses.Links,
+                types = uses.Types,
+                alerts = uses.Alerts,
                 usedBy = uses.Names,
                 channel.Level,
                 channel.LastTried,
@@ -377,7 +379,7 @@ public sealed partial class Channels(
     {
         if (name.Length == 0)
         {
-            return "Enter a name, such as Anthony, Ops team or Lab alerts. Sensors and links select the notification by this name.";
+            return "Enter a name, such as Help desk, Ops team or Lab alerts. Sensors and links select the notification by this name.";
         }
         if (name.Length > 40)
         {

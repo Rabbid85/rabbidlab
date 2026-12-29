@@ -82,7 +82,7 @@ button.backlink, button.backlink:hover { padding: 0; border: 0; border-radius: 4
 @media (max-width: 700px) { .page { padding: 22px 18px 20px; } }
 
 /* Settings, on the section layout (see .dnav). A page is a big title and description, then sections stacked like Discord: title, settings as plain rows (name and help left, control right), a line between sections. */
-.set-area .sub { max-width: 860px; }
+.set-area .sub { min-width: 0; max-width: 860px; } /* min-width, or a wide list pushes the page past the window */
 .layout-wide .set-area .sub { max-width: none; }
 .sub > .sub-head { margin-bottom: 26px; padding: 0 2px 16px; border-bottom: 1px solid var(--line); }
 .sub-head h2 { margin: 0; font: 800 26px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.01em; color: #fff; }
@@ -961,6 +961,16 @@ select:not([multiple]):not([size]):hover { border-color: #3A3E55; }
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; }
   select:not([multiple]):not([size]) option:disabled { color: #5E6380; }
+  /* New group… and such, on top with a line under it */
+  select option.adds::before {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    background: currentColor;
+    content: "";
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  select hr { margin: 4px 0; border: 0; border-top: 1px solid var(--line-strong); }
 }
 /* Rows or tiles: two icons in one box, the one in use lit (Links, Sensors, Active Directory). */
 .vswitch { display: inline-flex; flex: none; gap: 2px; padding: 3px; border: 1px solid var(--line-strong); border-radius: 9px; background: #0F111A; }

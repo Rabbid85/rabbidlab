@@ -5,7 +5,8 @@
   const COLOURS = R.palette.slice(0, 9); // the grey at the end is left to roles
 
   // Side panel parts: head (picture, name, subtitle), a section with heading, a strip of label/value pairs, a facts list, a quick action, and the empty-list line.
-  const head = (icon, title, sub) => `<div class="dw-head"><span class="pic dw-pic">${svg(icon)}</span><div class="dw-name"><h2 id="dw-title">${esc(title)}</h2><p>${esc(sub)}</p></div>${closeX}</div>`;
+  const pictureHead = (picture, title, sub) => `<div class="dw-head">${picture}<div class="dw-name"><h2 id="dw-title">${esc(title)}</h2><p>${esc(sub)}</p></div>${closeX}</div>`;
+  const head = (icon, title, sub) => pictureHead(`<span class="pic dw-pic">${svg(icon)}</span>`, title, sub);
   const section = (title, body, right = '') => `<section class="dw-sec"><div class="dw-sec-head"><h3>${title}</h3>${right}</div>${body}</section>`;
   const strip = (pairs) => `<div class="dw-strip">${pairs.map(([l, v]) => `<div><span class="l">${esc(l)}</span><span class="v">${v}</span></div>`).join('')}</div>`;
   const facts = (rows, wide = '') => `<ul class="does ${wide}">${rows.filter(Boolean).map(([k, v]) => `<li><b>${esc(k)}</b><span>${v}</span></li>`).join('')}</ul>`;
@@ -61,6 +62,18 @@
       <option value="${esc(value)}"${String(value) === String(selected) ? ' selected' : ''}>${esc(label)}</option>`).join('');
   }
 
+  // ["13:30", "1:30 PM"] for every half hour of the day
+  const halfHours = Array.from({ length: 48 }, (_, index) => {
+    const time = new Date(2000, 0, 1, 0, index * 30);
+    const value = `${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`;
+    return [value, R.clock(time)];
+  });
+
+  // "New group…" goes on top of a list, with a line under it
+  function newChoice(value, label) {
+    return `<option class="adds" value="${esc(value)}">${esc(label)}</option><hr>`;
+  }
+
   const software = {
     categories: ['Browsers', 'Developer tools', 'Admin tools', 'Utilities', 'Office', 'Media', 'Runtimes', 'Other'],
     types: { winget: 'winget package', msi: 'Windows Installer (MSI)', exe: 'Executable (EXE)', script: 'PowerShell script' },
@@ -81,6 +94,15 @@
   // -1 is yesterday, 0 today, 1 tomorrow
   const midnight = (date) => new Date(date).setHours(0, 0, 0, 0);
   const daysFromToday = (date) => Math.round((midnight(date) - midnight(Date.now())) / 86400000);
+  // Today, Yesterday or Nov 3
+  function dayWord(iso) {
+    const date = new Date(iso);
+    const isThisYear = date.getFullYear() === new Date().getFullYear();
+    const written = { month: 'short', day: 'numeric', year: isThisYear ? undefined : 'numeric' };
+    return { 0: 'Today', '-1': 'Yesterday' }[daysFromToday(date)] || date.toLocaleDateString([], written);
+  }
+
+  const dayAndTime = (iso) => `${dayWord(iso)} ${R.clock(iso)}`;
   const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
   const sameText = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
@@ -181,5 +203,5 @@
     pressedHalf = null;
   }, true);
 
-  Object.assign(R, { head, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, daysFromToday, lowerFirst, sameText, below, BRAKE, stored, store, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, software, nameCell, modified, manyOrNone, copyName, duration, press, copyText, saveFile });
+  Object.assign(R, { head, pictureHead, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, daysFromToday, dayWord, dayAndTime, lowerFirst, sameText, below, BRAKE, stored, store, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, newChoice, halfHours, software, nameCell, modified, manyOrNone, copyName, duration, press, copyText, saveFile });
 })();

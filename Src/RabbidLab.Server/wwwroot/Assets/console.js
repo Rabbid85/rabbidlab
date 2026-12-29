@@ -1,5 +1,14 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.639', [
+    'Used by on a notification channel now counts alert types and alerts too, and Delete warns about them. It only counted sensors and links before.',
+    'New alert type and Add a notification channel are the first line in their lists.',
+    'Alert rules fits the window. Its right side was off the page.',
+    'On an alert, the text under What happens is no longer cut off.',
+    'The lists on Alert rules, Notifications and Alerts have Export selected in the Actions menu.',
+    'The code of the Alerts pages is rewritten to our code rules.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.638', [
     'Reloading a page takes about half a second. It used to take almost two.',
     'A reload shows the top bar, the sidebar and the outline of the page right away, instead of the loading icon.',
@@ -2276,6 +2285,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.639': ['2026-12-29', 'fix', 'Alerts pages cleaned up', 'alertpages.jpg'],
   '1.1.638': ['2026-12-29', 'update', 'Reloads are quick', 'quickreload.jpg'],
   '1.1.637': ['2026-12-29', 'fix', 'Alerts keep trying until they arrive', 'alertsretry.jpg'],
   '1.1.636': ['2026-12-29', 'fix', 'Something to look at while it loads', 'reload.jpg'],

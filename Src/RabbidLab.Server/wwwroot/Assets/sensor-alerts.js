@@ -12,7 +12,7 @@
     if (!to.length) {
       return 'No notification channels are set, so nobody is told when it goes down.';
     }
-    const channels = has('sensors.alerts') && R.notes.list() ? R.notes.words(to) : '';
+    const channels = has('sensors.alerts') && R.channels.list() ? R.channels.names(to) : '';
     const wait = after ? `After ${mins(after)} down` : 'As soon as it is down';
     const sent = channels ? `goes to ${channels}` : 'is sent';
     const reminder = again ? `, and again every ${REMINDERS[again]} until it is back up` : '';
@@ -30,11 +30,9 @@
       ...S.types.map((type) => [type.id, type.name]),
       ['none', 'No alert'],
     ];
-    if (has('sensors.alerts')) {
-      choices.push([NEW_TYPE, 'New alert type…']);
-    }
+    const makeNew = has('sensors.alerts') ? R.newChoice(NEW_TYPE, 'New alert type…') : '';
     return settingRow('Alert type', esc(typeWords(id)), `
-      <select data-al="type" aria-label="Alert type">${options(choices, id)}</select>`);
+      <select data-al="type" aria-label="Alert type">${makeNew}${options(choices, id)}</select>`);
   };
 
   S.pickAlertType = (select, current, pick) => {
@@ -45,7 +43,7 @@
 
     // the old one stays until the new one is saved
     select.value = current;
-    R.alertTypes.open(null, async (id) => {
+    R.alertTypes.open('', async (id) => {
       await S.read();
       pick(id);
     });
@@ -102,7 +100,7 @@
     try {
       await Promise.all([
         has('sensors.view') && S.read(),
-        R.notes.load(),
+        R.channels.load(),
       ]);
     } catch {
       return null;

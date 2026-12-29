@@ -474,7 +474,7 @@
     markRows('reports', $('rp-sent'));
   };
   drawSent();
-  const noteChip = (name) => `<span class="np-chip"><span class="chan-ic email">${R.notes.mark('email')}</span>${esc(name)}</span>`;
+  const noteChip = (name) => `<span class="np-chip"><span class="chan-ic email">${R.channels.logo('email')}</span>${esc(name)}</span>`;
   const rpDraw = () => {
     const a = rp.activity;
     const may = canChange();
@@ -494,7 +494,7 @@
     $('rp-on').disabled = !may;
     ['rp-every', 'rp-day', 'rp-hour', 'rp-covers'].forEach((id) => { $(id).disabled = !may || !a.on; });
     rpTo = [...a.to];
-    if (may && a.on && R.notes.list()) R.notes.pick($('rp-to'), rpTo, () => save({ to: rpTo }), 'email');
+    if (may && a.on && R.channels.list()) R.channels.picker($('rp-to'), { picked: rpTo, changed: () => save({ to: rpTo }), only: 'email' });
     else $('rp-to').innerHTML = `<span class="np-btn">${rpTo.map((id) => noteChip(rp.emails.find((x) => x.id === id)?.name || 'Deleted notification')).join('') || '<span class="np-none">None selected</span>'}</span>`;
     $('rp-to').classList.toggle('off', !a.on);
     $('rp-next').textContent = a.next || 'Not scheduled';
@@ -516,7 +516,7 @@
   };
   const rpLoad = async () => {
     try {
-      const [got] = await Promise.all([get('/api/reports'), canChange() && !R.notes.list() ? R.notes.load() : null]);
+      const [got] = await Promise.all([get('/api/reports'), canChange() && !R.channels.list() ? R.channels.load() : null]);
       rp = got;
       say('rp-problem', '');
     } catch (err) {
@@ -583,7 +583,7 @@
     panel.body.innerHTML = head(`<span class="pic dw-pic">${svg('message')}</span>`, 'Activity report', r.period)
       + (canChange() ? `<div class="dw-bar">${qa('data-rp-again', 'refresh', 'Send again')}</div>` : '')
       + strip([['Sent', esc(stamp(r.at))], ['Entries', num(r.entries)], ['Type', esc(TYPE[r.type] || '')], ['Result', outBadge(r.outcome)]])
-      + section(`Sent to <small>${r.to.length}</small>`, `<div class="dw-list">${r.to.map((n) => `<div class="mrow"><span class="chan-ic email">${R.notes.mark('email')}</span><div class="two"><b>${esc(n)}</b></div></div>`).join('')}</div>`)
+      + section(`Sent to <small>${r.to.length}</small>`, `<div class="dw-list">${r.to.map((n) => `<div class="mrow"><span class="chan-ic email">${R.channels.logo('email')}</span><div class="two"><b>${esc(n)}</b></div></div>`).join('')}</div>`)
       + (r.why ? section('Error', `<p class="rp-why">${esc(r.why)}</p>`) : '')
       + section('Sent by', `<p class="rp-by">${esc(r.by)}</p>`);
     if (!again2) panel.open('reports', id);
