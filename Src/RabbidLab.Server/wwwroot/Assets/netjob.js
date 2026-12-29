@@ -1,284 +1,622 @@
-// The scan window, as NinjaOne makes a discovery job: Network's Scan now (once, without a job) and New scan job, and Edit for a job that does nothing but scan.
-// At the left every range Rabbid Lab knows, in the app's grid grouped by site (this server's networks, each Active Directory site's subnets, ranges typed into scan
-// jobs before), with find, a tick for a range or a whole site, and Targets under it to type ranges into. At the right the job: its name, what will run, when it scans
-// on its own, watching, what devices are asked, and the ping settings. The job page's Scan the network step chooses its ranges in the same window, with Done.
+// The scan window: Scan now, a scan job, or the ranges of a job's Scan the network step
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, toast, get, send, count, oops } = R;
+  const { $, esc, svg, toast, get, send, count, oops, listed, options } = R;
 
-  // When it scans on its own, as Jobs keeps it (JobSchedule): only by hand, or every hour, day, week or month at 6:00 AM.
-  const WHENS = [['hand', 'Only when someone selects Run now'], ['hour', 'Every hour'], ['day', 'Every day at 6:00 AM'], ['week', 'Every week, on Monday at 6:00 AM'],
-    ['month', 'Every month, on the 1st at 6:00 AM']];
-  const SIX = { at: '06:00', day: 1, monthDay: '1' };
-  const TYPED = 'Added by hand'; // where ranges typed in are listed (ScanSteps.TypedGroup)
-  const VPN_WARN = 'A VPN connection is chosen. Other people’s computers are on the network behind it, so scan it only if you are allowed to.';
-  const TOO_BIG = 'Larger than a /20. Type the parts to scan into Targets, from /20 to /30.';
-  const blank = () => ({ targets: [], timeout: 1000, pings: 1, gap: 0, watch: false, deep: false });
-
-  // A range written the usual way, with its network address: 10.10.1.7/24 is 10.10.1.0/24. Null unless IPv4 from /20 to /30, as the server takes them.
-  const normal = (text) => {
-    const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/.exec(String(text).trim());
-    if (!m || m.slice(1, 5).some((v) => Number(v) > 255)) return null;
-    const bits = Number(m[5]);
-    if (bits < 20 || bits > 30) return null;
-    const ip = m.slice(1, 5).reduce((n, v) => n * 256 + Number(v), 0);
-    const size = 2 ** (32 - bits);
-    const start = Math.floor(ip / size) * size;
-    return `${[16777216, 65536, 256, 1].map((d) => Math.floor(start / d) % 256).join('.')}/${bits}`;
+  const WHENS = [
+    ['hand', 'Only when someone selects Run now'],
+    ['hour', 'Every hour'],
+    ['day', 'Every day at 6:00 AM'],
+    ['week', 'Every week, on Monday at 6:00 AM'],
+    ['month', 'Every month, on the 1st at 6:00 AM'],
+  ];
+  const START = { at: '06:00', day: 1, monthDay: '1' };
+  const NEW_SCAN = { targets: [], timeout: 1000, pings: 1, gap: 0, watch: false, deep: false };
+  // [setting, least, most] by the id of its box
+  const LIMITS = {
+    'nj-timeout': ['timeout', 100, 10000],
+    'nj-pings': ['pings', 1, 5],
+    'nj-gap': ['gap', 0, 5000],
   };
+
+  const THIS_SERVER = 'This server';
+  const TYPED = 'Added by hand';
+  const TOO_BIG = 'Larger than a /20. Type the parts to scan into Targets, from /20 to /30.';
+  const VPN_WARNING = 'A VPN connection is chosen. Other people’s computers are on the network behind it, '
+    + 'so scan it only if you are allowed to.';
+
+  const dialog = $('netjob-dialog');
+  const table = $('nj-grid');
+
+  // the window that is open, and what the server offers it
+  let scan = null;
+  let offer = null;
+
+  // --- ranges ---
+  // 10.10.1.7/24 is really 10.10.1.0/24. null when the server wouldn't take it
+  function networkOf(text) {
+    const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/.exec(text);
+    if (!match) {
+      return null;
+    }
+    const parts = match.slice(1, 5).map(Number);
+    const bits = Number(match[5]);
+    if (parts.some((part) => part > 255) || bits < 20 || bits > 30) {
+      return null;
+    }
+
+    const address = parts.reduce((total, part) => total * 256 + part, 0);
+    const size = 2 ** (32 - bits);
+    const start = Math.floor(address / size) * size;
+    const network = [16777216, 65536, 256, 1].map((unit) => Math.floor(start / unit) % 256);
+    return `${network.join('.')}/${bits}`;
+  }
+
   const sizeOf = (cidr) => 2 ** (32 - Number(cidr.split('/')[1])) - 2;
 
-  // What a scan covers in a few words, as the server says it (ScanSteps.Label): This server, HQ-ATL and BR-CHI.
-  const label = (targets) => {
-    if (targets.length === 1 && !targets[0].site) return targets[0].cidr;
-    const sites = [...new Set(targets.map((t) => t.site || 'added ranges'))];
-    if (!sites.length) return 'the network';
-    if (sites.length > 3) return `${sites[0]}, ${sites[1]} and ${sites.length - 2} more sites`;
-    return sites.length === 1 ? sites[0] : `${sites.slice(0, -1).join(', ')} and ${sites[sites.length - 1]}`;
-  };
-
-  let offer = null; // /api/network/offer
-  // The window open: the job being changed (or null), done for a step, now for a scan without a job, after for a saved job, every range listed, the ticked ones by CIDR, and the job's settings.
-  let st = null;
-  const groupOrder = () => [...new Set(st.ranges.map((r) => r.site))];
-  const pickedRanges = () => st.ranges.filter((r) => st.picked.has(r.cidr));
-  const addresses = () => pickedRanges().reduce((n, r) => n + r.size, 0);
-  const choosable = (r) => r.scannable && !r.vpn; // what a site's tick or Choose every range takes: never a VPN connection by itself
-  const inSite = (site) => st.ranges.filter((r) => r.site === site);
-  const full = (list) => list.some(choosable) && list.filter(choosable).every((r) => st.picked.has(r.cidr));
-  const some = (list) => list.some((r) => st.picked.has(r.cidr));
-  const targets = () => pickedRanges().map((r) => ({ cidr: r.cidr, name: r.name, site: r.site === TYPED ? null : r.site }));
-  const autoName = () => `Scan ${label(targets())}`;
-  const whenWord = () => (st.when === 'keep' ? R.jobs.whenWords(st.job) : WHENS.find(([k]) => k === st.when)[1]);
-
-  // --- The ranges, in the app's grid ---
-
-  const tickOf = (r) => (r.scannable
-    ? `<label class="tk"><input type="checkbox" data-nj-pick="${esc(r.cidr)}" aria-label="Choose ${esc(r.name)}"${st.picked.has(r.cidr) ? ' checked' : ''}></label>`
-    : `<label class="tk" data-tip="${esc(TOO_BIG)}"><input type="checkbox" disabled aria-label="${esc(r.name)} is too large to scan"></label>`);
-  const siteHead = (xs) => {
-    const site = xs[0].site;
-    const list = inSite(site);
-    const on = full(list);
-    return `<input type="checkbox" data-nj-site="${esc(site)}" aria-label="Choose every range in ${esc(site)}"${on ? ' checked' : ''}${!on && some(list) ? ' data-part' : ''}`
-      + `${list.some(choosable) ? '' : ' disabled'}><b>${esc(site)}</b><span class="nj-about ell">${esc(xs[0].about)}</span>`;
-  };
-  const siteSide = (xs) => {
-    const n = inSite(xs[0].site).filter((r) => st.picked.has(r.cidr)).length;
-    return n ? `<span class="nj-gsum">${esc(`${n} chosen`)}</span>` : '';
-  };
-  const grid = R.grid({
-    el: $('nj-grid'), key: 'netjob', headButton: false, group: { on: true, keys: ['site'] },
-    lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-nj-all aria-label="Choose every range"></label>', cell: tickOf },
-    cols: [
-      { key: 'name', label: 'Name', w: 260, on: true, fixed: true, nogroup: true, get: (r) => r.name,
-        cell: (r) => `<span class="nj-rn"><b class="ell">${esc(r.name)}</b>${r.vpn ? `<span class="nj-vpn" data-tip="${esc(r.from)}">VPN</span>` : ''}</span>` },
-      { key: 'cidr', label: 'Range', w: 150, on: true, nogroup: true, get: (r) => r.cidr, cell: (r) => `<span class="mono ell">${esc(r.cidr)}</span>` },
-      { key: 'size', label: 'Addresses', w: 110, on: true, nogroup: true, get: (r) => r.size,
-        cell: (r) => (r.scannable ? `<span>${r.size.toLocaleString()}</span>` : `<span class="muted" data-tip="${esc(TOO_BIG)}">Too large</span>`) },
-      { key: 'site', label: 'Site', w: 150, get: (r) => r.site, group: { key: (r) => r.site, head: siteHead, side: siteSide, rank: (r) => groupOrder().indexOf(r.site) } },
-    ],
-    row: (r) => ` data-nj-row="${esc(r.cidr)}"`, rowClass: (r) => (st.picked.has(r.cidr) ? 'picked' : ''),
-    empty: () => (st?.problem ? st.problem : 'No range matches. Try a site, a name or part of an address.'), loading: () => !offer, redraw: () => drawList(),
-  });
-  const shown = () => {
-    const t = st.find.trim().toLowerCase();
-    return st.ranges.filter((r) => !t || `${r.name} ${r.cidr} ${r.site} ${r.about}`.toLowerCase().includes(t));
-  };
-  // A site's group opens when one of its ranges is chosen or found.
-  const unfold = (list) => new Set(list.map((r) => r.site)).forEach((site) => grid.fold(`netjob/${site}`, false));
-
-  // --- Drawing ---
-
-  // keepText: the Targets box as typed, while something in it is not a range.
-  const drawList = (keepText = false) => {
-    if (!st) return;
-    grid.draw(offer ? shown() : []);
-    $('nj-grid').querySelectorAll('[data-part]').forEach((b) => { b.indeterminate = true; });
-    const all = $('nj-grid').querySelector('[data-nj-all]');
-    if (all) {
-      all.checked = full(st.ranges);
-      all.indeterminate = !all.checked && st.picked.size > 0;
+  // the server says it the same way, ScanSteps.Label
+  function label(targets) {
+    if (targets.length === 1 && !targets[0].site) {
+      return targets[0].cidr;
     }
-    const scannable = st.ranges.filter((r) => r.scannable).length;
-    $('nj-count').textContent = offer ? `${st.picked.size} of ${count(scannable, 'range')} chosen · ${addresses().toLocaleString()} addresses` : '';
-    if (!keepText) $('nj-targets').value = pickedRanges().map((r) => r.cidr).join(', ');
+    const sites = [...new Set(targets.map((target) => target.site || 'added ranges'))];
+    if (sites.length > 3) {
+      return `${sites[0]}, ${sites[1]} and ${sites.length - 2} more sites`;
+    }
+    return listed(sites) || 'the network';
+  }
+
+  function typedRange(cidr, from) {
+    return {
+      cidr,
+      name: cidr,
+      size: sizeOf(cidr),
+      from,
+      vpn: false,
+      scannable: true,
+      site: TYPED,
+      about: 'Typed in by hand',
+    };
+  }
+
+  // a subnet can be gone from Active Directory while the job still has it
+  function missingRange({ cidr, name, site }) {
+    const range = { ...typedRange(cidr, scan.onScan ? 'Scanned before' : 'In this job'), name };
+    return site ? { ...range, site, about: 'Not listed in Active Directory now' } : range;
+  }
+
+  function allRanges(targets) {
+    const offered = offer.groups.flatMap((group) => group.ranges.map((range) => ({ ...range, site: group.key, about: group.about })));
+    const missing = targets.filter((target) => !offered.some((range) => range.cidr === target.cidr));
+    return [...offered, ...missing.map(missingRange)];
+  }
+
+  // --- what is chosen ---
+  const isPicked = (range) => scan.picked.has(range.cidr);
+  // ticking a whole site never takes a vpn along
+  const canPick = (range) => range.scannable && !range.vpn;
+  const pickedRanges = () => scan.ranges.filter(isPicked);
+  const addressCount = () => pickedRanges().reduce((total, range) => total + range.size, 0);
+  const rangesIn = (site) => scan.ranges.filter((range) => range.site === site);
+  const siteNames = () => [...new Set(scan.ranges.map((range) => range.site))];
+
+  function isAllPicked(ranges) {
+    const pickable = ranges.filter(canPick);
+    return pickable.length > 0 && pickable.every(isPicked);
+  }
+
+  function dropBadTargets() {
+    scan.hasBadTargets = false;
+    R.say('nj-terr', '');
+  }
+
+  function pick(ranges, isOn) {
+    dropBadTargets();
+    for (const range of ranges) {
+      if (!isOn) {
+        scan.picked.delete(range.cidr);
+      } else if (canPick(range)) {
+        scan.picked.add(range.cidr);
+      }
+    }
+    drawList();
+  }
+
+  function pickedTargets() {
+    return pickedRanges().map(({ cidr, name, site }) => ({ cidr, name, site: site === TYPED ? null : site }));
+  }
+
+  function scanForm() {
+    const { timeout, pings, gap, watch, deep } = scan;
+    return { targets: pickedTargets(), timeout, pings, gap, watch, deep };
+  }
+
+  // --- the list ---
+  function tickCell(range) {
+    if (!range.scannable) {
+      return `
+        <label class="tk" data-tip="${esc(TOO_BIG)}">
+          <input type="checkbox" disabled aria-label="${esc(range.name)} is too large to scan">
+        </label>`;
+    }
+    return `
+      <label class="tk">
+        <input type="checkbox" data-nj-pick="${esc(range.cidr)}" aria-label="Choose ${esc(range.name)}"${isPicked(range) ? ' checked' : ''}>
+      </label>`;
+  }
+
+  function nameCell(range) {
+    const vpn = range.vpn ? `<span class="nj-vpn" data-tip="${esc(range.from)}">VPN</span>` : '';
+    return `
+      <span class="nj-rn">
+        <b class="ell">${esc(range.name)}</b>
+        ${vpn}
+      </span>`;
+  }
+
+  function sizeCell(range) {
+    return range.scannable
+      ? `<span>${range.size.toLocaleString()}</span>`
+      : `<span class="muted" data-tip="${esc(TOO_BIG)}">Too large</span>`;
+  }
+
+  // the rows are only the ones found, the tick is for the whole site
+  function siteHead([{ site, about }]) {
+    const ranges = rangesIn(site);
+    const isAll = isAllPicked(ranges);
+    const isPart = !isAll && ranges.some(isPicked);
+    const state = `${isAll ? ' checked' : ''}${isPart ? ' data-part' : ''}${ranges.some(canPick) ? '' : ' disabled'}`;
+    return `
+      <input type="checkbox" data-nj-site="${esc(site)}" aria-label="Choose every range in ${esc(site)}"${state}>
+      <b>${esc(site)}</b>
+      <span class="nj-about ell">${esc(about)}</span>`;
+  }
+
+  function siteSide([{ site }]) {
+    const picked = rangesIn(site).filter(isPicked).length;
+    return picked ? `<span class="nj-gsum">${picked} chosen</span>` : '';
+  }
+
+  const grid = R.grid({
+    el: table,
+    key: 'netjob',
+    headButton: false,
+    group: { on: true, keys: ['site'] },
+    lead: {
+      w: 18,
+      head: '<label class="tk"><input type="checkbox" data-nj-all aria-label="Choose every range"></label>',
+      cell: tickCell,
+    },
+    cols: [
+      { key: 'name', label: 'Name', w: 260, on: true, fixed: true, nogroup: true, get: (range) => range.name, cell: nameCell },
+      {
+        key: 'cidr',
+        label: 'Range',
+        w: 150,
+        on: true,
+        nogroup: true,
+        get: (range) => range.cidr,
+        cell: (range) => `<span class="mono ell">${esc(range.cidr)}</span>`,
+      },
+      { key: 'size', label: 'Addresses', w: 110, on: true, nogroup: true, get: (range) => range.size, cell: sizeCell },
+      {
+        key: 'site',
+        label: 'Site',
+        w: 150,
+        get: (range) => range.site,
+        group: {
+          key: (range) => range.site,
+          head: siteHead,
+          side: siteSide,
+          rank: (range) => siteNames().indexOf(range.site),
+        },
+      },
+    ],
+    row: (range) => ` data-nj-row="${esc(range.cidr)}"`,
+    rowClass: (range) => (isPicked(range) ? 'picked' : ''),
+    empty: () => scan?.problem || 'No range matches. Try a site, a name or part of an address.',
+    loading: () => !offer,
+    redraw: () => drawList(),
+  });
+
+  function foundRanges() {
+    const text = scan.find.trim().toLowerCase();
+    return scan.ranges.filter(({ name, cidr, site, about }) => `${name} ${cidr} ${site} ${about}`.toLowerCase().includes(text));
+  }
+
+  const setFolded = (site, isFolded) => grid.fold(`netjob/${site}`, isFolded);
+
+  function unfold(ranges) {
+    for (const { site } of ranges) {
+      setFolded(site, false);
+    }
+  }
+
+  // --- drawing ---
+  function drawList() {
+    if (!scan) {
+      return;
+    }
+    grid.draw(offer ? foundRanges() : []);
+    for (const box of table.querySelectorAll('[data-part]')) {
+      box.indeterminate = true;
+    }
+    const all = table.querySelector('[data-nj-all]');
+    if (all) {
+      all.checked = isAllPicked(scan.ranges);
+      all.indeterminate = !all.checked && scan.picked.size > 0;
+    }
+
+    const scannable = scan.ranges.filter((range) => range.scannable).length;
+    $('nj-count').textContent = offer
+      ? `${scan.picked.size} of ${count(scannable, 'range')} chosen · ${addressCount().toLocaleString()} addresses`
+      : '';
+    // a typo in there stays until they fix it or tick something
+    if (!scan.hasBadTargets) {
+      $('nj-targets').value = pickedRanges().map((range) => range.cidr).join(', ');
+    }
     drawSide();
-  };
-  const namesOf = (list) => (list.length > 2 ? count(list.length, 'range') : list.map((r) => r.name).join(' and '));
-  const drawSide = () => {
-    if (!st.named) $('nj-name').value = autoName();
-    const list = pickedRanges();
-    const names = namesOf(list);
-    const when = st.done ? 'each time the job runs' : whenWord().replace(/^Only /, '').replace(/^E/, 'e');
-    $('nj-says').innerHTML = list.length
-      ? esc(st.now ? `Scans ${names}, ${addresses().toLocaleString()} addresses, once. No job is made.` : `Scans ${names}, ${addresses().toLocaleString()} addresses, in ${label(targets())}, ${when}. `
-        + (st.watch ? 'Between runs, each device found is checked every 15 minutes.' : 'Nothing is checked between runs.'))
-        + (list.some((r) => r.vpn) ? `<span class="nj-warn">${svg('alert')}${esc(VPN_WARN)}</span>` : '')
-      : esc(`Tick the ranges ${st.now ? 'to scan' : 'this job scans'}, or type them into Targets.`);
-    const ready = list.length > 0 && (st.done || st.now || $('nj-name').value.trim().length > 0);
-    $('nj-save').disabled = !ready;
-    $('nj-run').disabled = !ready;
-  };
-  const whenOptions = () => [...WHENS, ...(st.when === 'keep' ? [['keep', R.jobs.whenWords(st.job)]] : [])]
-    .map(([k, l]) => `<option value="${k}"${k === st.when ? ' selected' : ''}>${esc(l)}</option>`).join('');
+  }
 
-  // --- Opening ---
+  const rangeNames = (ranges) => (ranges.length > 2 ? count(ranges.length, 'range') : listed(ranges.map((range) => range.name)));
+  const whenText = () => (scan.when === 'keep' ? R.jobs.whenWords(scan.job) : WHENS.find(([key]) => key === scan.when)[1]);
 
-  // Every range from the server's answer, then any of the job's own the answer no longer has (a subnet taken out of Active Directory), under their sites.
-  const rangesOf = (given) => {
-    const list = offer.groups.flatMap((g) => g.ranges.map((r) => ({ ...r, site: g.key, about: g.about })));
-    given.filter((t) => !list.some((r) => r.cidr === t.cidr)).forEach((t) => list.push({ cidr: t.cidr, name: t.name, size: sizeOf(t.cidr), from: st.now ? 'Scanned before' : 'In this job',
-      vpn: false, scannable: true, site: t.site || TYPED, about: t.site ? 'Not listed in Active Directory now' : 'Typed in by hand' }));
-    return list;
-  };
-  const toScan = () => show({ scan: scanOf(), go: st.back, after: st.after }).catch(oops);
-  const show = async (o) => {
-    const scan = o.job ? o.job.steps.find((s) => s.kind === 'scan')?.scan : o.scan;
-    const given = scan?.targets || [];
-    const when = o.job ? (WHENS.some(([k]) => k === o.job.when) ? o.job.when : 'keep') : o.when || 'hand';
-    st = { job: o.job || null, done: o.done || null, now: o.go || null, after: o.after || null, back: o.back || null, ranges: [], picked: new Set(given.map((t) => t.cidr)), find: '', problem: '',
-      named: !!o.job, when, on: o.job ? o.job.on : true, watch: !!scan?.watch, deep: !!scan?.deep, timeout: scan?.timeout ?? 1000, pings: scan?.pings ?? 1, gap: scan?.gap ?? 0 };
-    const own = !st.done && !st.now; // a job of its own: a name, a schedule and Turned on
-    $('nj-title-text').textContent = st.now ? 'Scan now' : st.done ? 'Choose ranges' : o.job ? `Edit ${o.job.name}` : 'New scan job';
-    ['nj-namef', 'nj-whenrow', 'nj-onf'].forEach((id) => { $(id).hidden = !own; });
-    $('nj-watchrow').hidden = !!st.now;
-    $('nj-save').hidden = st.now ? !st.after : !own;
-    $('nj-save').textContent = st.now ? 'Make a scan job' : 'Save';
-    $('nj-run').textContent = st.now ? 'Scan' : st.done ? 'Done' : 'Save and run';
-    R.wayBack('netjob-dialog', st.back && 'Scan now', toScan);
-    $('nj-name').value = o.job?.name || '';
-    $('nj-when').innerHTML = whenOptions();
-    $('nj-on').checked = st.on;
-    $('nj-watch').checked = st.watch;
-    $('nj-deep').checked = st.deep;
-    [['nj-timeout', st.timeout], ['nj-pings', st.pings], ['nj-gap', st.gap]].forEach(([id, v]) => { $(id).value = v; });
+  function summaryText(ranges) {
+    const what = `Scans ${rangeNames(ranges)}, ${addressCount().toLocaleString()} addresses`;
+    if (scan.onScan) {
+      return `${what}, once. No job is made.`;
+    }
+    const when = scan.onDone ? 'each time the job runs' : R.lowerFirst(whenText().replace(/^Only /, ''));
+    const between = scan.watch
+      ? 'Between runs, each device found is checked every 15 minutes.'
+      : 'Nothing is checked between runs.';
+    return `${what}, in ${label(pickedTargets())}, ${when}. ${between}`;
+  }
+
+  function summary() {
+    const ranges = pickedRanges();
+    if (!ranges.length) {
+      return `Tick the ranges ${scan.onScan ? 'to scan' : 'this job scans'}, or type them into Targets.`;
+    }
+    const warning = ranges.some((range) => range.vpn) ? `<span class="nj-warn">${svg('alert')}${esc(VPN_WARNING)}</span>` : '';
+    return esc(summaryText(ranges)) + warning;
+  }
+
+  const isOwnJob = () => !scan.onDone && !scan.onScan;
+
+  function drawSide() {
+    if (!scan.isNamed) {
+      $('nj-name').value = `Scan ${label(pickedTargets())}`;
+    }
+    $('nj-says').innerHTML = summary();
+    const isReady = scan.picked.size > 0 && (!isOwnJob() || $('nj-name').value.trim().length > 0);
+    $('nj-save').disabled = !isReady;
+    $('nj-run').disabled = !isReady;
+  }
+
+  // --- opening ---
+  function titleText() {
+    if (scan.onScan) {
+      return 'Scan now';
+    }
+    if (scan.onDone) {
+      return 'Choose ranges';
+    }
+    return scan.job ? `Edit ${scan.job.name}` : 'New scan job';
+  }
+
+  function runLabel() {
+    if (scan.onScan) {
+      return 'Scan';
+    }
+    return scan.onDone ? 'Done' : 'Save and run';
+  }
+
+  function fillWindow() {
+    const { job, when, isOn, watch, deep, timeout, pings, gap } = scan;
+    const isOwn = isOwnJob();
+    $('nj-title-text').textContent = titleText();
+    for (const id of ['nj-namef', 'nj-whenrow', 'nj-onf']) {
+      $(id).hidden = !isOwn;
+    }
+    $('nj-watchrow').hidden = !!scan.onScan;
+    $('nj-save').hidden = scan.onScan ? !scan.onSaved : !isOwn;
+    $('nj-save').textContent = scan.onScan ? 'Make a scan job' : 'Save';
+    $('nj-run').textContent = runLabel();
+    R.wayBack('netjob-dialog', scan.onBack && 'Scan now', backToScan);
+
+    const kept = when === 'keep' ? [['keep', whenText()]] : [];
+    $('nj-when').innerHTML = options([...WHENS, ...kept], when);
+    $('nj-name').value = job?.name || '';
+    $('nj-on').checked = isOn;
+    $('nj-watch').checked = watch;
+    $('nj-deep').checked = deep;
+    $('nj-timeout').value = timeout;
+    $('nj-pings').value = pings;
+    $('nj-gap').value = gap;
     $('nj-find').value = '';
     $('nj-sites').hidden = true;
     R.say('nj-terr', '');
     R.say('nj-problem', '');
-    offer = null;
-    drawList();
-    if (!$('netjob-dialog').open) $('netjob-dialog').showModal();
+  }
+
+  // null when it can't be read, the reason goes where the list would be
+  async function readOffer(mine) {
     try {
-      offer = await get('/api/network/offer');
-    } catch (e) {
-      offer = { groups: [] };
-      st.problem = e.message;
+      return await get('/api/network/offer');
+    } catch (error) {
+      mine.problem = error.message;
+      return { groups: [] };
     }
+  }
+
+  // a schedule this window doesn't have stays as it is
+  function whenOf(job) {
+    return WHENS.some(([key]) => key === job.when) ? job.when : 'keep';
+  }
+
+  // onDone is for a step, onScan for a scan without a job, onSaved for a saved job
+  async function open({ job = null, settings, when = 'hand', onDone, onScan, onSaved, onBack }) {
+    const { targets, ...rest } = { ...NEW_SCAN, ...settings };
+    const mine = {
+      ...rest,
+      job,
+      onDone,
+      onScan,
+      onSaved,
+      onBack,
+      when: job ? whenOf(job) : when,
+      isOn: job ? job.on : true,
+      isNamed: !!job,
+      ranges: [],
+      picked: new Set(targets.map((target) => target.cidr)),
+      find: '',
+      problem: '',
+      hasBadTargets: false,
+    };
+    scan = mine;
+    offer = null;
+    fillWindow();
+    drawList();
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+
+    const answer = await readOffer(mine);
+    // they closed it while it was reading
+    if (scan !== mine) {
+      return;
+    }
+    offer = answer;
     $('nj-sites').hidden = !offer.siteProblem;
     $('nj-sites').textContent = offer.siteProblem ? `Active Directory sites are not listed: ${offer.siteProblem}` : '';
-    st.ranges = rangesOf(given);
-    // The first Scan now starts with this server's own networks chosen.
-    if (st.now && !given.length) inSite('This server').filter(choosable).forEach((r) => st.picked.add(r.cidr));
-    // Open: this server's networks, ranges typed in, and the sites with ranges chosen. The rest start closed, so many sites fit on one page.
-    groupOrder().forEach((site) => grid.fold(`netjob/${site}`, !(site === 'This server' || site === TYPED || st.ranges.some((r) => r.site === site && st.picked.has(r.cidr)))));
+
+    scan.ranges = allRanges(targets);
+    // the first Scan now starts with this server's own networks
+    if (onScan && !targets.length) {
+      pick(rangesIn(THIS_SERVER), true);
+    }
+    // the rest starts folded, or a lot of sites won't fit
+    for (const site of siteNames()) {
+      setFolded(site, site !== THIS_SERVER && site !== TYPED && !rangesIn(site).some(isPicked));
+    }
     drawList();
-    if (st.now) $('nj-run').focus(); // Enter scans what was scanned last
-  };
+    if (onScan) {
+      $('nj-run').focus();
+    }
+  }
 
-  // --- What the window does ---
+  function backToScan() {
+    open({ settings: scanForm(), onScan: scan.onBack, onSaved: scan.onSaved });
+  }
 
-  const scanOf = () => ({ targets: targets(), timeout: st.timeout, pings: st.pings, gap: st.gap, watch: st.watch, deep: st.deep });
-  const close = () => { $('netjob-dialog').close(); st = null; };
-  const save = async (run) => {
-    const old = st.job;
-    const keep = st.when === 'keep';
-    const name = $('nj-name').value.trim();
-    const form = {
-      id: old?.id || null, name, about: old?.about || '', on: st.on, steps: [{ kind: 'scan', pick: null, scan: scanOf() }],
-      when: keep ? old.when : st.when, at: keep ? old.at : SIX.at, date: old?.date || null, day: keep ? old.day : SIX.day, monthDay: keep ? old.monthDay : SIX.monthDay,
-      ends: old?.ends || 'never', until: old?.until || null, times: old?.times || 10, busy: old?.busy || 'skip', retry: old?.retry ?? 0, offline: old?.offline || 'wait',
-      alert: old?.alert ?? true, run,
+  function makeJob() {
+    open({ settings: scanForm(), when: 'day', onSaved: scan.onSaved, onBack: scan.onScan });
+  }
+
+  // --- saving and scanning ---
+  const close = () => dialog.close();
+
+  function jobForm(run) {
+    const { job, when, isOn } = scan;
+    const time = when === 'keep' ? job : { ...START, when };
+    return {
+      id: job?.id || null,
+      name: $('nj-name').value.trim(),
+      about: job?.about || '',
+      on: isOn,
+      steps: [{ kind: 'scan', pick: null, scan: scanForm() }],
+      when: time.when,
+      at: time.at,
+      date: job?.date || null,
+      day: time.day,
+      monthDay: time.monthDay,
+      ends: job?.ends || 'never',
+      until: job?.until || null,
+      times: job?.times || 10,
+      busy: job?.busy || 'skip',
+      retry: job?.retry ?? 0,
+      offline: job?.offline || 'wait',
+      alert: job?.alert ?? true,
+      run,
     };
+  }
+
+  function saySaved(answer, saved, { ranges, schedule }) {
+    if (answer.run) {
+      toast(saved, `It started: scanning ${ranges}.`);
+    } else if (answer.problem) {
+      toast(saved, `It did not run: ${answer.problem}`, { tone: 'warn' });
+    } else {
+      toast(saved, schedule);
+    }
+  }
+
+  // the buttons are off while it works, a problem stays in the window
+  async function work(run, after) {
+    const mine = scan;
     $('nj-save').disabled = true;
     $('nj-run').disabled = true;
     try {
-      const r = await send('/api/jobs', form);
-      const saved = old ? `${name} changed.` : `${name} saved in Jobs.`;
-      if (r.run) toast(saved, `It started: scanning ${label(form.steps[0].scan.targets)}.`);
-      else if (r.problem) toast(saved, `It did not run: ${r.problem}`, { tone: 'warn' });
-      else toast(saved, `${whenWord()}.${st.on ? '' : ' It is turned off.'}`);
-      const after = st.after;
-      close();
-      after?.(r.id);
-    } catch (e) {
-      R.say('nj-problem', e.message);
-      drawSide();
+      const answer = await run();
+      // it could be another window by now
+      if (scan === mine) {
+        close();
+      }
+      after?.(answer);
+    } catch (error) {
+      if (scan === mine) {
+        R.say('nj-problem', error.message);
+        drawSide();
+      } else {
+        oops(error);
+      }
     }
-  };
-  // Typed targets: each a range from /20 to /30. One not listed yet goes in Added by hand. Anything else is named under the box, and the ticks stay as they were.
-  const readTargets = () => {
+  }
+
+  function save(run) {
+    const { job, isOn, onSaved } = scan;
+    const form = jobForm(run);
+    const saved = job ? `${form.name} changed.` : `${form.name} saved in Jobs.`;
+    const words = {
+      ranges: label(pickedTargets()),
+      schedule: `${whenText()}.${isOn ? '' : ' It is turned off.'}`,
+    };
+    work(() => send('/api/jobs', form), (answer) => {
+      saySaved(answer, saved, words);
+      onSaved?.(answer.id);
+    });
+  }
+
+  function scanOnce() {
+    const words = `${count(addressCount(), 'address', 'addresses')} in ${rangeNames(pickedRanges())}.`;
+    work(() => scan.onScan(scanForm(), words));
+  }
+
+  function finish() {
+    const { onDone } = scan;
+    const form = scanForm();
+    close();
+    onDone(form);
+  }
+
+  function readTargets() {
     const words = $('nj-targets').value.split(/[\s,;]+/).filter(Boolean);
-    const bad = words.filter((w) => !normal(w));
+    const bad = words.filter((word) => !networkOf(word));
+    scan.hasBadTargets = bad.length > 0;
     R.say('nj-terr', bad.length ? `Not a range: ${bad.join(', ')}. Type ranges from /20 to /30, such as 10.10.40.0/24.` : '');
-    if (bad.length) return;
-    const cidrs = [...new Set(words.map(normal))];
-    cidrs.filter((c) => !st.ranges.some((r) => r.cidr === c)).forEach((c) => st.ranges.push({ cidr: c, name: c, size: sizeOf(c), from: 'Typed in', vpn: false, scannable: true,
-      site: TYPED, about: 'Typed in by hand' }));
-    st.picked = new Set(cidrs);
+    if (bad.length) {
+      return;
+    }
+
+    scan.picked = new Set(words.map(networkOf));
+    for (const cidr of scan.picked) {
+      if (!scan.ranges.some((range) => range.cidr === cidr)) {
+        scan.ranges.push(typedRange(cidr, 'Typed in'));
+      }
+    }
     unfold(pickedRanges());
     drawList();
-  };
+  }
 
-  const win = $('netjob-dialog');
-  // A tick in a site's heading chooses the site; it doesn't open or close the group as a click on the rest of the heading does.
-  win.addEventListener('click', (e) => { if (e.target.closest('input[data-nj-site]')) e.stopPropagation(); }, true);
-  win.addEventListener('change', (e) => {
-    if (!st) return;
-    const t = e.target;
-    if (t.dataset.njPick) { if (t.checked) st.picked.add(t.dataset.njPick); else st.picked.delete(t.dataset.njPick); drawList(); return; }
-    if (t.dataset.njSite !== undefined) { inSite(t.dataset.njSite).filter(t.checked ? choosable : () => true).forEach((r) => (t.checked ? st.picked.add(r.cidr) : st.picked.delete(r.cidr))); drawList(); return; }
-    if (t.matches('[data-nj-all]')) { st.ranges.filter(t.checked ? choosable : () => true).forEach((r) => (t.checked ? st.picked.add(r.cidr) : st.picked.delete(r.cidr))); drawList(); return; }
-    if (t.id === 'nj-targets') { readTargets(); return; }
-    if (t.id === 'nj-when') st.when = t.value;
-    if (t.id === 'nj-on') st.on = t.checked;
-    if (t.id === 'nj-watch') st.watch = t.checked;
-    if (t.id === 'nj-deep') st.deep = t.checked;
-    drawSide();
-  });
-  win.addEventListener('input', (e) => {
-    if (!st) return;
-    const t = e.target;
-    if (t.id === 'nj-find') { st.find = t.value; if (st.find.trim()) unfold(shown()); drawList(true); }
-    if (t.id === 'nj-name') { st.named = !!t.value.trim(); drawSide(); }
-    const limits = { 'nj-timeout': ['timeout', 100, 10000], 'nj-pings': ['pings', 1, 5], 'nj-gap': ['gap', 0, 5000] }[t.id];
-    if (limits) st[limits[0]] = Math.min(limits[2], Math.max(limits[1], Number(t.value) || limits[1]));
-  });
-  $('nj-close').addEventListener('click', close);
-  $('nj-cancel').addEventListener('click', close);
-  win.addEventListener('cancel', (e) => { if (e.target === win && st?.back) { e.preventDefault(); toScan(); } });
-  const scanOnce = async () => {
-    $('nj-save').disabled = true;
-    $('nj-run').disabled = true;
-    try {
-      await st.now(scanOf(), `${count(addresses(), 'address', 'addresses')} in ${namesOf(pickedRanges())}.`);
-      close();
-    } catch (e) {
-      R.say('nj-problem', e.message);
+  // --- events ---
+  const TICKS = { 'nj-on': 'isOn', 'nj-watch': 'watch', 'nj-deep': 'deep' };
+
+  function pickOne(cidr, isOn) {
+    dropBadTargets();
+    if (isOn) {
+      scan.picked.add(cidr);
+    } else {
+      scan.picked.delete(cidr);
+    }
+    drawList();
+  }
+
+  dialog.addEventListener('change', ({ target }) => {
+    if (!scan) {
+      return;
+    }
+    const { njPick, njSite, njAll } = target.dataset;
+    if (njPick) {
+      pickOne(njPick, target.checked);
+    } else if (njSite !== undefined) {
+      pick(rangesIn(njSite), target.checked);
+    } else if (njAll !== undefined) {
+      pick(scan.ranges, target.checked);
+    } else if (target.id === 'nj-targets') {
+      readTargets();
+    } else if (target.id === 'nj-when') {
+      scan.when = target.value;
+      drawSide();
+    } else if (TICKS[target.id]) {
+      scan[TICKS[target.id]] = target.checked;
       drawSide();
     }
-  };
-  // Make a scan job, in Scan now: the same window as New scan job, with the ranges and settings kept, and a schedule.
-  $('nj-save').addEventListener('click', () => { if (st.now) show({ scan: scanOf(), after: st.after, when: 'day', back: st.now }).catch(oops); else save(false); });
-  $('nj-run').addEventListener('click', () => {
-    if (st.now) { scanOnce(); return; }
-    if (!st.done) { save(true); return; }
-    const done = st.done;
-    const scan = scanOf();
-    close();
-    done(scan);
   });
-  win.addEventListener('close', () => { st = null; });
+
+  dialog.addEventListener('input', ({ target }) => {
+    if (!scan) {
+      return;
+    }
+    if (target.id === 'nj-find') {
+      scan.find = target.value;
+      if (scan.find.trim()) {
+        unfold(foundRanges());
+      }
+      drawList();
+    } else if (target.id === 'nj-name') {
+      scan.isNamed = !!target.value.trim();
+      drawSide();
+    } else if (LIMITS[target.id]) {
+      const [setting, least, most] = LIMITS[target.id];
+      scan[setting] = Math.min(most, Math.max(least, Number(target.value) || least));
+    }
+  });
+
+  // the tick in a site's heading would fold the site too
+  dialog.addEventListener('click', (event) => {
+    if (event.target.closest('input[data-nj-site]')) {
+      event.stopPropagation();
+    }
+  }, true);
+
+  $('nj-save').addEventListener('click', () => {
+    if (scan.onScan) {
+      makeJob();
+    } else {
+      save(false);
+    }
+  });
+
+  $('nj-run').addEventListener('click', () => {
+    if (scan.onScan) {
+      scanOnce();
+    } else if (scan.onDone) {
+      finish();
+    } else {
+      save(true);
+    }
+  });
+
+  $('nj-close').addEventListener('click', close);
+  $('nj-cancel').addEventListener('click', close);
+  dialog.addEventListener('cancel', (event) => {
+    if (event.target === dialog && scan?.onBack) {
+      event.preventDefault();
+      backToScan();
+    }
+  });
+  dialog.addEventListener('close', () => {
+    scan = null;
+  });
 
   R.netjob = {
-    // A scan job: a new one (job null) or one that only scans. after(id) follows a save.
-    open: ({ job = null, after = null } = {}) => show({ job, after }).catch(oops),
-    // Scan now: go(scan, words) starts it, and the window stays with the reason if it can't. job(id) follows a job made from it; without job there is no Make a scan job.
-    now: ({ scan, go, job }) => show({ scan, go, after: job }).catch(oops),
-    // A Scan the network step of a bigger job: done(scan) gets its ranges and settings.
-    step: ({ scan, done }) => show({ scan, done }).catch(oops),
-    blank,
+    // a job that does nothing but scan, or a new one
+    open: ({ job = null, after } = {}) => open({ job, settings: job?.steps.find((step) => step.kind === 'scan')?.scan, onSaved: after }),
+    // go starts it. without job there's no Make a scan job
+    now: ({ scan: settings, go, job }) => open({ settings, onScan: go, onSaved: job }),
+    step: ({ scan: settings, done }) => open({ settings, onDone: done }),
+    blank: () => ({ ...NEW_SCAN, targets: [] }),
     label,
   };
 })();

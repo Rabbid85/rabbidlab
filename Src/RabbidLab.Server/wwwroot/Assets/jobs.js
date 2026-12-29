@@ -18,7 +18,6 @@
   };
 
   const NOTHING = { jobs: [], canManage: false, seesDevices: false };
-  const MAX_NAME = 80;
 
   let data = null;
   let openNext = '';
@@ -406,15 +405,6 @@
     askErase(on ? jobs : [], `Turn on ${namesOf(jobs)}?`, 'Turn on', () => sendOn(jobs, on));
   }
 
-  function nameOfCopy(name) {
-    const taken = names();
-    let copyName = `${name} (copy)`;
-    for (let number = 2; taken.has(copyName.toLowerCase()); number += 1) {
-      copyName = `${name} (copy ${number})`;
-    }
-    return copyName.slice(0, MAX_NAME);
-  }
-
   async function copy(jobs) {
     const people = jobs.filter((job) => job.person);
     const others = jobs.filter((job) => !job.person);
@@ -430,7 +420,7 @@
 
     try {
       for (const job of others) {
-        await send('/api/jobs', { ...J.formOf(job), id: null, name: nameOfCopy(job.name), on: false });
+        await send('/api/jobs', { ...J.formOf(job), id: null, name: R.copyName(job.name, data.jobs), on: false });
       }
       toast(`${namesOf(others)} copied.`, 'The copy is turned off until you turn it on.');
     } catch (error) {

@@ -108,7 +108,7 @@
       const isOff = jobs.length > 0 && creates !== (trigger === 'first');
       return `
         <option value="${trigger}"${trigger === when ? ' selected' : ''}${isOff ? ' disabled' : ''}>
-          ${esc(R.personJobs.START[trigger].text)}
+          ${esc(R.person.STARTS[trigger].text)}
         </option>`;
     }).join('');
   }
@@ -140,7 +140,7 @@
   }
 
   function dayPicker(days, index) {
-    const { DAYS, dayWords } = R.personJobs;
+    const { DAYS, dayWords } = R.person;
     const choices = [...new Set([...DAYS, days])]
       .sort((a, b) => a - b)
       .map((day) => [day, dayWords(day, W.page.workflow.when)]);
@@ -257,7 +257,7 @@
     return jobs.map(({ id, days }) => R.jobs.timelineRow({
       time: days ? dateIn(days) : 'Today',
       name: findJob(id)?.name || '(deleted job)',
-      note: R.personJobs.dayWords(days, when),
+      note: R.person.dayWords(days, when),
     }));
   }
 

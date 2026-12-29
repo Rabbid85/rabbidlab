@@ -2,6 +2,18 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.632 (2026-12-29)
+
+- In a job for people, naming a new field no longer changes steps that already use another field.
+- The Email step in a job that creates a user has a box for the address.
+- Clicking a step right after typing in a box no longer misses the click.
+- The side panel of a job or workflow for people no longer shows the runs of the one before it for a moment.
+- After you edit an offboarding, Run now and Cancel the rest on the Offboarding tab work right away.
+- Undoing a run that created a user also cancels its later jobs.
+- Closing the scan window while it loads no longer shows an error.
+- Cleaned up the code for jobs and workflows for people, and the scan window.
+- There is no new client in this version.
+
 ## 1.1.631 (2026-12-29)
 
 - The side panel of a workflow for computers follows changes other people make while it is open.

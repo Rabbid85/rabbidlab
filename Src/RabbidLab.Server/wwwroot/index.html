@@ -88,11 +88,18 @@
 <script src="Assets/picture.js" defer></script>
 <script src="Assets/company.js" defer></script>
 <script src="Assets/findadd.js" defer></script>
-<script src="Assets/person-run.js" defer></script>
+<script src="Assets/person-parts.js" defer></script>
+<script src="Assets/offboard.js" defer></script>
 <script src="Assets/given.js" defer></script>
 <script src="Assets/dc-settings.js" defer></script>
 <script src="Assets/users.js" defer></script>
 <script src="Assets/person-jobs.js" defer></script>
+<script src="Assets/person-panel.js" defer></script>
+<script src="Assets/person-steps.js" defer></script>
+<script src="Assets/person-job-page.js" defer></script>
+<script src="Assets/person-days.js" defer></script>
+<script src="Assets/person-run-steps.js" defer></script>
+<script src="Assets/person-run.js" defer></script>
 <script src="Assets/scriptopts.js" defer></script>
 <script src="Assets/places.js" defer></script>
 <script src="Assets/job-words.js" defer></script>
@@ -1557,7 +1564,7 @@
     </div>
   </section>
 
-  <!-- Jobs: steps that run in order on computers, on this server or for a person (jobs.js, person-jobs.js). #jobs is the list; #jobs/new, #jobs/<id> and #jobs/person/<id> are a job's own page. -->
+  <!-- Jobs: the list, and at #jobs/new, #jobs/<id> and #jobs/person/<id> the page of one job (job-page.js, person-job-page.js) -->
   <section class="page home jobs-page" id="page-jobs" data-page="jobs" data-title="Jobs" hidden>
     <div id="jb-list-view">
       <header class="ptop" id="jb-top">
@@ -2096,7 +2103,7 @@
   <p class="hint problem" id="ea-me-problem" hidden></p>
   <div class="dialog-foot"><button type="button" id="ea-me-cancel">Cancel</button><button type="button" class="primary" id="ea-me-save" disabled>Add alert</button></div>
 </dialog>
-<!-- Runs a job or a workflow on people: Offboard, New user and Run (person-run.js). -->
+<!-- runs a job or a workflow on people: Offboard, New user and Run (person-run.js) -->
 <dialog class="dialog pr" id="prun-dialog" aria-labelledby="prun-title">
   <h2 id="prun-title"></h2>
   <div class="prun-body" id="prun-body"></div>

@@ -84,6 +84,16 @@
   const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
   const sameText = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
+  // "Name (copy)", then "Name (copy 2)" when that one is taken
+  function copyName(name, others) {
+    const isTaken = (text) => others.some((other) => sameText(other.name, text));
+    let copy = `${name} (copy)`;
+    for (let number = 2; isTaken(copy); number += 1) {
+      copy = `${name} (copy ${number})`;
+    }
+    return copy.slice(0, 80);
+  }
+
   function duration(seconds) {
     if (seconds < 60) {
       return `${Math.round(seconds * 10) / 10} s`;
@@ -170,5 +180,5 @@
     pressedHalf = null;
   }, true);
 
-  Object.assign(R, { head, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, daysFromToday, lowerFirst, sameText, below, BRAKE, stored, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, software, nameCell, modified, manyOrNone, duration, press, copyText, saveFile });
+  Object.assign(R, { head, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, daysFromToday, lowerFirst, sameText, below, BRAKE, stored, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, software, nameCell, modified, manyOrNone, copyName, duration, press, copyText, saveFile });
 })();

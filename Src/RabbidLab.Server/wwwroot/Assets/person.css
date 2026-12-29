@@ -1,86 +1,286 @@
-/* Jobs and workflows for people: a job's own page and the side panels (person-jobs.js), the window that runs one, and what a run did (person-run.js). */
-
-/* A job's own page: what it asks for, a row each, and what its steps are set to. */
-.pj-asks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.pj-ask { display: grid; grid-template-columns: minmax(0, 1fr) 130px auto 28px; align-items: center; gap: 8px 10px; }
-.pj-req { display: flex; align-items: center; gap: 8px; margin: 0 6px; font-size: 13px; cursor: pointer; }
+/* jobs and workflows for people. the job page first */
+.pj-asks {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pj-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px auto 28px;
+  align-items: center;
+  gap: 8px 10px;
+}
+.pj-req {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
 .pj-req input { margin: 0; accent-color: var(--accent); }
 .pj-ask .pj-choices { grid-column: 1 / -1; }
-.pj-ask > .icon { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); }
+.pj-ask > .icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+}
 .pj-ask > .icon:hover { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--title); }
 .pj-ask > .icon svg { width: 13px; height: 13px; }
-.pj-tok { display: inline-block; padding: 0 6px; border: 0; border-radius: 4px; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--title); font: inherit; font-weight: 600; line-height: 1.6; }
+.pj-tok {
+  display: inline-block;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--title);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.6;
+}
 button.pj-tok { cursor: pointer; font-size: 12px; }
 button.pj-tok:hover { background: color-mix(in srgb, var(--accent) 34%, transparent); }
 .pj-ins { margin: 0; }
 .pj-ins > span:last-child { display: flex; flex-wrap: wrap; gap: 5px; }
-.pj-chips, .prun-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.uchip.pj-chip { gap: 6px; height: 32px; padding: 0 6px 0 10px; color: var(--title); font-size: 13px; }
-.pj-chip .icon { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); }
+.pj-chips, .prun-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.uchip.pj-chip {
+  gap: 6px;
+  height: 32px;
+  padding: 0 6px 0 10px;
+  color: var(--title);
+  font-size: 13px;
+}
+.pj-chip .icon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+}
 .pj-chip .icon:hover { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--title); }
 .jb-edit .so-opts textarea { width: 100%; }
 .jb-edit .so-opts .fadd input { padding: 0; border: 0; background: none; }
 
-/* The newest runs in a side panel: who, when, how it went, and each job of it. */
+/* recent runs in the side panels */
 .jb-run.pj-run > summary { grid-template-columns: minmax(0, 1fr) auto auto; }
 .pj-run > summary small { white-space: nowrap; }
 .pj-run > div { padding: 10px; }
-.pj-by { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+.pj-by {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
 
-/* The jobs of a workflow: their steps on as many lines as they take. */
+/* step names wrap here, never cut */
 .wf-jobs .two small { overflow: visible; line-height: 17px; white-space: normal; }
 
-/* A run, day by day: each job, its day, and what its steps did. */
-.prun-tl { display: grid; gap: 18px; margin: 2px 0 0; padding: 0; list-style: none; }
-.prun-tl p { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--title); font-size: 13.5px; }
-.prun-tl small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 16px; }
+/* what a run did, day by day */
+.prun-tl {
+  display: grid;
+  gap: 18px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.prun-tl p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--title);
+  font-size: 13.5px;
+}
+.prun-tl small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
 .prun-tl small.bad { color: var(--red); }
-.prun-tl ul { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
-.prun-tl ul li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 8px; font-size: 13px; }
-.prun-tl ul li > svg { width: 13px; height: 13px; margin-top: 2px; color: var(--muted); }
+.prun-tl ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.prun-tl ul li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 13px;
+}
+.prun-tl ul li > svg {
+  width: 13px;
+  height: 13px;
+  margin-top: 2px;
+  color: var(--muted);
+}
 .prun-tl ul li.done > svg { color: var(--ok); }
 .prun-tl ul li.failed > svg, .prun-tl ul li.failed small { color: var(--red); }
 .prun-tl ul b { font-weight: 500; }
 .prun-tl .prun-acts { margin-top: 10px; }
 
-/* The window: who, when and what is asked for in rows, then the steps under their day. */
+/* the run window */
 .dialog.pr { width: min(720px, calc(100vw - 32px)); }
-.prun-body { display: grid; align-content: start; gap: 10px; max-height: min(66vh, 680px); margin-top: 16px; padding-right: 8px; overflow-y: auto; scrollbar-gutter: stable; }
-.prun-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 12px; font-size: 13px; }
+.prun-body {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  max-height: min(66vh, 680px);
+  margin-top: 16px;
+  padding-right: 8px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.prun-row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
 .prun-row > span:first-child { color: var(--muted); }
-.prun-body select, .prun-body input:not([type="checkbox"]) { box-sizing: border-box; width: 100%; height: 32px; margin: 0; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; outline: 0; background-color: var(--field);
-  color: var(--title); font: inherit; font-size: 13px; }
+.prun-body select,
+.prun-body input:not([type="checkbox"]) {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  outline: 0;
+  background-color: var(--field);
+  color: var(--title);
+  font: inherit;
+  font-size: 13px;
+}
 .prun-body :is(select, input):focus { border-color: var(--accent); }
 .prun-body :is(select, input):disabled { opacity: .5; }
-.prun-body .fadd input { flex: 1; width: auto; height: 30px; padding: 0; border: 0; background: none; }
+.prun-body .fadd input {
+  flex: 1;
+  width: auto;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
 .prun-body .fadd { flex: 1 1 240px; }
 .prun-names { color: var(--title); line-height: 18px; }
 .prun-when { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 8px; }
 .prun-zone { margin: -4px 0 0 162px; color: var(--muted); font-size: 12px; }
 [data-prun="steps"] { display: grid; gap: 14px; }
 .prun-stage { padding-top: 14px; border-top: 1px solid var(--line); }
-.prun-stage > header { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: center; gap: 12px; min-height: 32px; }
+.prun-stage > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+}
 .prun-stage > header > span { display: grid; gap: 1px; }
 .prun-stage > header b { color: var(--title); font-size: 14px; font-weight: 600; }
 .prun-stage > header small { color: var(--muted); font-size: 12.5px; }
-.prun-stage > ul { display: grid; margin: 6px 0 0; padding: 0; list-style: none; }
-.prun-step { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 0 12px; min-height: 36px; }
+.prun-stage > ul {
+  display: grid;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.prun-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 0 12px;
+  min-height: 36px;
+}
 .prun-step:has(> :is(select, input, .ou-row)) { grid-template-columns: minmax(0, 1fr) 320px; }
-.prun-body .ou-row button { height: 32px; padding: 0 12px; border-radius: 6px; font-size: 13px; }
+.prun-body .ou-row button {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 13px;
+}
 .jb-edit .jb-sb .ou-row button { height: 34px; padding: 0 12px; font-size: 13px; }
 .jb-edit .jb-sb:has(> .ou-row) { grid-template-columns: minmax(0, 1fr) minmax(180px, 420px); }
-.prun-step > label { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 10px; padding: 4px 0; cursor: pointer; }
+.prun-step > label {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  cursor: pointer;
+}
 .prun-step input[type="checkbox"], .prun-groups input { margin: 0; accent-color: var(--accent); }
 .prun-step b { color: var(--title); font-size: 13px; font-weight: 500; }
 .prun-step.off b { color: var(--muted); }
-.prun-step small { display: block; color: var(--muted); font-size: 12px; line-height: 16px; }
-.prun-groups { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; padding: 2px 0 8px 26px; }
-.prun-groups label { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 13px; cursor: pointer; }
-#prun-go.danger.solid { border: 0; background: var(--red); color: #fff; font-weight: 600; }
+.prun-step small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.prun-groups {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+  padding: 2px 0 8px 26px;
+}
+.prun-groups label {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+#prun-go.danger.solid {
+  border: 0;
+  background: var(--red);
+  color: #fff;
+  font-weight: 600;
+}
 
-/* The Users column. */
-.prun-due { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--text); font-size: 12.5px; }
-.prun-due svg { flex: none; width: 14px; height: 14px; color: var(--muted); }
+/* the Offboarding column in Users */
+.prun-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 12.5px;
+}
+.prun-due svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
 .prun-due.scheduled svg, .prun-due.running svg { color: var(--amber); }
 .prun-due.failed svg { color: var(--red); }
 
@@ -88,7 +288,13 @@ button.pj-tok:hover { background: color-mix(in srgb, var(--accent) 34%, transpar
 .wp-job.wp-day { grid-template-columns: 16px 30px minmax(0, 1fr) 160px auto auto 28px; }
 
 @media (max-width: 720px) {
-  .prun-row, .prun-when, .prun-stage > header, .prun-step:has(> :is(select, input, .ou-row)), .prun-groups { grid-template-columns: minmax(0, 1fr); }
+  .prun-row,
+  .prun-when,
+  .prun-stage > header,
+  .prun-step:has(> :is(select, input, .ou-row)),
+  .prun-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .prun-zone { margin-left: 0; }
   .pj-ask { grid-template-columns: minmax(0, 1fr) 110px; }
 }

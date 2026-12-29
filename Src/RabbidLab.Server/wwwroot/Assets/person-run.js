@@ -1,469 +1,605 @@
-// Running a job or a workflow on people (PeopleApi.cs): one window for Offboard, New user and Run, now or on a day, with a tick for each step. It also draws what a run did, day by day:
-// in the Offboarding tab of a user's side panel, and in the panels of jobs and workflows (person-jobs.js). The Users list's Offboarding column is here too.
+// The window that runs a job or a workflow on people: Offboard, New user and Run
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, count, listed, badge, panel, toast, send, get } = R;
-  const lower = (u) => String(u || '').toLowerCase();
+  const P = R.person;
+  const { $, esc, count, listed, toast, send } = R;
+  const { days, runSteps: S } = P;
 
-  // --- A run, day by day ---
+  const MOST_USERS = 50;
+  const DAY_LABELS = { first: 'Start date', last: 'Last day', hand: 'Run on' };
+  const RUN_LABELS = { first: 'Create user', last: 'Offboard now', hand: 'Run' };
+  // something still has to be filled in, the grey button says enough
+  const UNFINISHED = ' ';
+  const BUSY_TEXT = { first: 'Creating the user', last: 'Offboarding', hand: 'Running' };
 
-  const STATE = { scheduled: ['Scheduled', 'grey'], running: ['Running', 'amber'], done: ['Completed', 'green'], failed: ['Failed', 'red'], cancelled: ['Cancelled', 'grey'] };
-  const MARK = { done: 'check', skipped: 'dots', failed: 'alert' };
-  const nextOf = (p) => p.stages.find((s) => ['scheduled', 'running'].includes(s.state) || (s.state === 'failed' && !s.resolved));
-  // acts: what can be done with the next job, for the Offboarding tab.
-  const timeline = (p, acts = () => '') => {
-    const next = nextOf(p);
-    return `<ol class="prun-tl">${p.stages.map((s) => {
-      const [word, tone] = s.state === 'failed' && s.resolved ? ['Resolved', 'grey'] : STATE[s.state];
-      const time = s.ranShown ? `${s.ranShown}${s.ranBy ? `, by ${s.ranBy}` : ''}` : s.shown;
-      const steps = s.steps.filter((x) => !x.off).map((x) => `<li class="${x.state}">${MARK[x.state] ? svg(MARK[x.state]) : '<i></i>'}<span><b>${esc(x.line)}</b>${x.detail ? `<small>${esc(x.detail)}</small>` : ''}</span></li>`).join('');
-      return `<li class="${s.state}${s === next ? ' next' : ''}"><p><b>${esc(s.name)}</b>${badge(word, tone)}</p><small>${esc(time)}</small>${s.problem ? `<small class="bad">${esc(s.problem)}</small>` : ''}<ul>${steps}</ul>${s === next ? acts(s) : ''}</li>`;
-    }).join('')}</ol>`;
-  };
-
-  // --- The Users list: where each person's offboarding is ---
-
-  const briefs = new Map(); // username → { status, state, next }
-  const views = new Map(); // username → { plan, at }, for the tab
-  let redraw = () => {};
-  const load = async () => {
-    try {
-      const next = new Map((await get('/api/people/leaving')).map((b) => [lower(b.username), b]));
-      if (JSON.stringify([...next]) === JSON.stringify([...briefs])) return;
-      briefs.clear();
-      next.forEach((b, k) => briefs.set(k, b));
-      views.forEach((v) => { v.at = 0; }); // the open tab reads its own again
-      redraw();
-    } catch {
-      // The column keeps what it showed.
-    }
-  };
-  const brief = (u) => briefs.get(lower(u));
-  const active = (u) => ['scheduled', 'running', 'failed'].includes(brief(u)?.state);
-  const cell = (u) => {
-    const b = brief(u);
-    return b ? `<span class="prun-due ${b.state}">${svg(b.state === 'failed' ? 'alert' : b.state === 'done' ? 'check' : 'clock')}<span class="ell">${esc(b.status)}</span></span>` : '<span class="muted">-</span>';
-  };
-  const sortOf = (u) => { const b = brief(u); return b?.next ? new Date(b.next).getTime() : b ? Number.MAX_SAFE_INTEGER - 1 : Number.MAX_SAFE_INTEGER; };
-
-  // --- The Offboarding tab ---
-
-  const readView = async (u) => {
-    const v = views.get(lower(u)) || { plan: undefined, at: 0 };
-    views.set(lower(u), v);
-    v.at = Date.now();
-    try {
-      const { plan } = await get(`/api/people/leaving/${encodeURIComponent(u)}`);
-      if (JSON.stringify(plan) === JSON.stringify(v.plan)) return;
-      v.plan = plan;
-    } catch (err) {
-      if (v.plan !== undefined) return; // what was read stays
-      v.plan = { error: err.message };
-    }
-    redraw();
-  };
-  const planOf = (u) => views.get(lower(u))?.plan;
-  const pane = (x) => {
-    const u = x.username;
-    const v = views.get(lower(u));
-    if (!v || Date.now() - v.at > 30000) readView(u);
-    const draw = (body, links = '') => `<section class="dw-sec" data-prun-user="${esc(u)}"><div class="dw-sec-head"><h3>Offboarding</h3><div class="dw-links">${links}</div></div>${body}</section>`;
-    const p = v?.plan;
-    if (p === undefined) return draw('<div data-skel="timeline:3"></div>');
-    if (!p) return draw(`<p class="muted dw-empty">${esc(x.name || u)} has no offboarding.</p>`);
-    if (p.error) return draw(`<p class="hint problem">${esc(p.error)}</p>`);
-    const may = p.canChange && nextOf(p);
-    const acts = (s) => (!may || s.state === 'running' ? '' : `<p class="prun-acts"><button type="button" class="small" data-prun-do="run">${svg(s.state === 'failed' ? 'restart' : 'play')}${s.state === 'failed' ? 'Retry' : 'Run now'}</button>`
-      + `${s.state === 'failed' ? `<button type="button" class="small" data-prun-do="resolve">${svg('check')}Mark as resolved</button>` : ''}</p>`);
-    return draw(`${timeline(p, acts)}<p class="hint">${esc(`Scheduled by ${p.by}. It runs with their permissions at that time.`)}</p>`,
-      may ? `<button type="button" class="dw-link" data-prun-do="edit">${svg('edit')}Edit</button><button type="button" class="dw-link" data-prun-do="cancel">${svg('x')}Cancel the rest</button>` : '');
-  };
-  // Something ran, was scheduled or changed for these people: the lists, the Queue and the open panels read again.
-  const told = (names, ran) => {
-    names.forEach((u) => views.delete(lower(u)));
-    load();
-    if (ran) {
-      R.forget();
-      document.dispatchEvent(new CustomEvent('rabbidlab:undone')); // the Users list reads again
-    }
-    document.dispatchEvent(new CustomEvent('rabbidlab:offboarded', { detail: { users: names } }));
-    document.dispatchEvent(new CustomEvent('rabbidlab:queue'));
-  };
-  // How a job went, as a toast: the step that failed and why, or that it is done, with Undo.
-  const sayRan = (p, s) => {
-    const bad = s.steps.find((x) => x.state === 'failed');
-    if (s.state === 'failed') toast(`${s.name} failed for ${p.name}.`, bad ? `${bad.label}: ${bad.detail}` : s.problem || '', { tone: 'warn', action: { label: 'Queue', run: () => R.queue.open(`person:${p.id}~${s.n}`) } });
-    else toast(`${s.name} completed.`, `For ${p.name}.${nextOf(p) ? ` Next: ${p.status}.` : ''}`, { action: s.changes.length && !s.created ? { label: 'Undo', run: () => R.undo([...s.changes].reverse()), changes: s.changes } : null });
-  };
-  panel.el.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-prun-do]');
-    const p = b && planOf(b.closest('[data-prun-user]')?.dataset.prunUser);
-    if (!p?.id) return;
-    const act = b.dataset.prunDo;
-    const s = nextOf(p);
-    if (act === 'edit') { open({ plan: p.id }); return; }
-    const go = async () => {
-      if (act === 'run') R.busy($('dw-body'), `Running ${s.name}`, p.name);
-      try {
-        const { plan } = await send(`/api/people/plans/${p.id}/${act}`);
-        if (act === 'run') sayRan(plan, plan.stages.find((x) => x.n === s.n));
-        else toast(act === 'cancel' ? 'The rest was cancelled.' : `${s.name} was marked as resolved.`, act === 'cancel' ? `No more jobs run for ${p.name}.` : nextOf(plan) ? `Next: ${plan.status}.` : '');
-        told([p.username], act === 'run');
-      } catch (err) {
-        R.oops(err);
-      } finally {
-        if (act === 'run') R.busy($('dw-body'), '');
-      }
-    };
-    if (act === 'cancel') R.sure('Cancel the rest of the offboarding?', `${listed(p.stages.filter((x) => x === s || x.state === 'scheduled').map((x) => x.name))} will not run for ${p.name}. What has already been done stays as it is.`, 'Cancel the rest', go);
-    else go();
-  });
-
-  // --- The window ---
-
-  const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  // Times are the server's, by its own clock and time zone: a Date here only carries the numbers.
-  const parse = (s) => { const [d, t] = s.split('T'); const [y, m, dd] = d.split('-').map(Number); const [h, mi] = t.split(':').map(Number); return new Date(y, m - 1, dd, h, mi); };
-  const two = (n) => String(n).padStart(2, '0');
-  const fmt = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
-  const clock = (d) => `${d.getHours() % 12 || 12}:${two(d.getMinutes())} ${d.getHours() < 12 ? 'AM' : 'PM'}`;
-  const plusDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), d.getMinutes());
-  const longDay = (d) => `${MONTH[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
-  const dayAt = (d) => `${WEEKDAY[d.getDay()]}, ${MONTH[d.getMonth()].slice(0, 3)} ${d.getDate()} at ${clock(d)}`;
-
-  // The window: { of ({flow}, {job} or {plan}), kind (first, last or hand), pick (which workflow is a choice), users (logon names), given (they came with it), look, stages, edit (the plan being changed),
-  //   values (what is asked for), quick, at, off and set (by "job.step") }
-  let W = null;
-  let all = { users: [], places: [] };
   const dialog = $('prun-dialog');
   const body = $('prun-body');
-  const J = () => R.personJobs;
-  const many = () => W.users.length > 1;
-  const person = () => (W.look?.people.length === 1 ? W.look.people[0] : null);
-  const base = () => (W.quick !== 'now' ? W.at : W.look.now ? parse(W.look.now) : null);
-  const locked = (s) => !!W.edit && !['scheduled', 'failed'].includes(s.state);
-  const started = () => !!W.edit && W.edit.stages[0].state !== 'scheduled';
-  const userOf = (v) => all.users.find((u) => [u.username, u.dn].some((x) => lower(x) === lower(v)));
-  const nameOf = (v) => { const u = v && userOf(v); return u ? u.name || u.username : J().isDn(v) ? J().cn(v) : v; };
-  const DAY_WORD = { first: 'Start date', last: 'Last day', hand: 'Run on' };
+  const runButton = $('prun-go');
 
-  // The days offered beside the date: now, the usual ones for a start or a last day, or any other.
-  const quicks = () => {
-    const now = parse(W.look.now);
-    const at = (d, h) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, 0);
-    const day = (weekday, h) => { const d = at(plusDays(now, (weekday - now.getDay() + 7) % 7), h); return d > now ? d : plusDays(d, 7); };
-    if (W.kind === 'first') return [['now', 'Now', null], ['a', 'Tomorrow at 7:00 AM', at(plusDays(now, 1), 7)], ['b', 'Monday at 7:00 AM', day(1, 7)], ['pick', 'Another date and time', null]];
-    const last = (y, m) => { const d = new Date(y, m + 1, 0, 17, 0); while (d.getDay() % 6 === 0) d.setDate(d.getDate() - 1); return d; };
-    const month = last(now.getFullYear(), now.getMonth()) > now ? last(now.getFullYear(), now.getMonth()) : last(now.getFullYear(), now.getMonth() + 1);
-    return [['now', 'Now', null], ...(at(now, 17) > now ? [['a', 'Today at 5:00 PM', at(now, 17)]] : []), ...(now.getDay() === 5 && at(now, 17) > now ? [] : [['b', 'Friday at 5:00 PM', day(5, 17)]]),
-      ['c', 'Last working day of the month', month], ['pick', 'Another date and time', null]];
-  };
-  // What {Field} stands for here. With several people, what differs between them stays in words.
-  const given = () => {
-    const u = person();
-    const day = base() ? longDay(base()) : '';
-    const asked = Object.fromEntries((W.look.fields || []).map((f) => [f.label, f.kind === 'user' ? nameOf(W.values[f.label]) || '' : f.kind === 'ou' ? J().cn(W.values[f.label]) : W.values[f.label] || '']));
-    const makes = W.stages[0]?.steps[0]?.kind === 'create';
-    return { Name: u?.name || (many() ? 'their name' : makes ? 'the new user' : ''), 'Logon name': u?.username || (many() ? 'their logon name' : ''), Manager: u ? u.manager || '' : many() ? 'their manager' : '', 'Start date': day, 'Last day': day,
-      'Started by': W.look.startedBy, ...(W.edit ? Object.fromEntries(Object.entries(W.edit.values).map(([k, v]) => [k, nameOf(v)])) : {}), ...asked };
-  };
+  const jobs = () => R.personJobs.listed() || [];
 
-  // What a step finds for these people, and whether there is anything for it to do.
-  const about = (s, words) => {
-    const { people } = W.look;
-    const empty = (keys) => keys.every((k) => !s.values[k] || !J().fill(s.values[k], words));
-    if (s.kind === 'props' && empty(['title', 'department', 'company', 'office'])) return ['Nothing is filled in.', false];
-    if (s.kind === 'manager' && s.values.manager && empty(['manager'])) return ['Nobody is selected.', false];
-    if (s.kind === 'email' && !W.look.mail) return ['No email notification is set up in Settings.', false];
-    if (s.kind === 'create' && W.look.joins?.length) return [`Also added to ${listed(W.look.joins)}, as set in Settings.`, true];
-    if (!people.length) return ['', true];
-    const u = person();
-    const flat = (k) => people.flatMap((x) => x[k] || []);
-    const homes = people.map((x) => x.home).filter(Boolean);
-    switch (s.kind) {
-      case 'signout': return [flat('signedIn').length ? `Signed in now to ${listed([...new Set(flat('signedIn'))])}.` : '', true];
-      case 'hide': return W.look.exchange ? ['', true] : ['This domain has no Exchange attributes.', false];
-      case 'reports': return flat('reports').length ? [`${listed(flat('reports').map((r) => r.name))} ${flat('reports').length === 1 ? 'reports' : 'report'} to ${u ? u.name : 'them'}.`, true] : people.some((x) => x.manager) ? ['', true] : [u ? `${u.name} has no manager and no direct reports.` : 'None of them has a manager or direct reports.', false];
-      case 'ungroup': return flat('groups').length ? ['', true] : [u ? `${u.name} is only in the primary group.` : 'They are only in the primary group.', false];
-      case 'computers': return flat('computers').length ? [`${listed(flat('computers').map((c) => c.name))}.`, true] : ['No computer has them as Managed by.', false];
-      case 'archive': return homes.length ? [`${listed(homes)}.`, true] : [u ? `${u.name} has no home folder.` : 'None of them has a home folder.', false];
-      case 'purge': return homes.length || W.edit ? ['', true] : [u ? `${u.name} has no home folder.` : 'None of them has a home folder.', false];
-      case 'email': return J().fill(s.values.to, words) ? ['', true] : [u ? `${u.name} has no manager.` : 'There is nobody to email.', false];
-      default: return ['', true];
+  // --- the rows above the steps ---
+  function row(label, control) {
+    return `
+      <div class="prun-row">
+        <span>${esc(label)}</span>
+        ${control}
+      </div>`;
+  }
+
+  function sourceOptions(kind, items) {
+    const { source } = P.run;
+    return items.map(({ id, name }) => `
+      <option value="${kind}:${esc(id)}"${source[kind] === id ? ' selected' : ''}>${esc(name)}</option>`).join('');
+  }
+
+  // which job or workflow, when there's a choice
+  function sourceRow() {
+    const { canPick, kind, source } = P.run;
+    if (!canPick) {
+      return '';
     }
-  };
-  // What is set on a step for these people: typed or picked here, or as the job has it, with the OU and share used last when it leaves them open.
-  const KEY = { reports: 'to', note: 'text', move: 'ou', ungroup: 'keep', archive: 'to' };
-  const setOn = (s, at) => {
-    if (W.set.has(at)) return W.set.get(at);
-    const v = s.values[KEY[s.kind]] || '';
-    if (s.kind === 'move' && !v) return W.look.moveTo || all.places.find((p) => /disabled|former|leaver/i.test(p.name))?.dn || '';
-    if (s.kind === 'archive' && !v) return W.look.archiveTo || '';
-    return v;
-  };
-  const groupsOf = () => { const seen = new Map(); W.look.people.forEach((u) => (u.groups || []).forEach((g) => seen.set(lower(g.dn), g))); return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name)); };
-  const ticked = (s, at, words) => (s.kind === 'create' ? true : W.off.has(at) ? !W.off.get(at) : W.edit ? !s.off : about(s, words)[1]);
-  const opt = (v, label, now) => `<option value="${esc(v)}"${lower(v) === lower(now) ? ' selected' : ''}>${esc(label)}</option>`;
-  // A list of OUs, with the window that shows them as a tree.
-  const browse = (id, lead, attr, options, off = false) => `<span class="ou-row"><select id="${id}" data-ou-lead="${esc(lead)}" ${attr}>${options}</select><button type="button" data-browse-ou="${id}"${off ? ' disabled' : ''}>${svg('folder')}Browse…</button></span>`;
-  const userOptions = (now) => all.users.filter((u) => u.enabled && !W.users.some((x) => lower(x) === lower(u.username))).map((u) => opt(u.dn, u.name || u.username, now)).join('');
 
-  const stepRow = (s, si, i, words) => {
-    const at = `${si}.${i}`;
-    const on = ticked(s, at, words);
-    const [note] = about(s, words);
-    const v = setOn(s, at);
-    const ran = ['done', 'skipped'].includes(s.state); // when its job failed at a later step
-    const attr = `data-prun-set="${at}"${on && !ran ? '' : ' disabled'}`;
-    let name = J().sentence(s, words);
-    let right = '';
-    let under = '';
-    if (s.kind === 'create' && !J().fill(s.values.name, words).trim()) name = 'Create the user';
-    if (s.kind === 'manager' && !on && s.values.manager) name = 'Set the manager';
-    if (s.kind === 'reports' && (!W.look.people.length || W.look.people.some((x) => x.reports.length))) {
-      name = 'Clear the manager and move direct reports to';
-      // The job's own answer, such as {Manager}, is the first in the list when there is one for them.
-      const own = s.values.to?.startsWith('{') && J().fill(s.values.to, words);
-      right = `<select ${attr} aria-label="Direct reports move to">${own ? opt(s.values.to, own.charAt(0).toUpperCase() + own.slice(1), v) : ''}${opt('', 'Nobody', v)}${userOptions(userOf(v)?.dn || v)}</select>`;
-    } else if (s.kind === 'reports') name = 'Clear the manager';
-    if (s.kind === 'note') { name = 'Add a note'; right = `<input ${attr} value="${esc(W.set.has(at) ? v : J().fill(v, words))}" maxlength="512" placeholder="Note" autocomplete="off" aria-label="Note">`; }
-    if (s.kind === 'move') {
-      name = 'Move to';
-      right = browse(`prun-ou-${si}-${i}`, 'Select the OU to move the user to.', `${attr} aria-label="Move to"`, `${opt('', 'Select an OU', v)}${v.startsWith('{') ? opt(v, J().fill(v, words), v) : ''}${all.places.map((p) => opt(p.dn, p.path || p.name, v)).join('')}`, !on || ran);
+    const workflows = R.flows.all().filter((workflow) => workflow.on && workflow.when === kind);
+    if (kind !== 'hand') {
+      const list = `<select data-prun-what aria-label="What to run">${sourceOptions('flow', workflows)}</select>`;
+      return workflows.length > 1 ? row('Workflow', list) : '';
     }
-    if (s.kind === 'archive') { name = 'Move the home folder to'; right = `<input ${attr} value="${esc(v)}" maxlength="200" placeholder="\\\\FS01\\Archive$" autocomplete="off" spellcheck="false" aria-label="Archive share">`; }
-    if (s.kind === 'ungroup' && groupsOf().length) {
-      const keep = new Set(J().lines(v).map(lower));
-      name = 'Remove from groups';
-      under = `<div class="prun-groups">${groupsOf().map((g) => `<label><input type="checkbox" data-prun-keep="${at}" value="${esc(g.dn)}"${keep.has(lower(g.dn)) ? '' : ' checked'}${on ? '' : ' disabled'}><span>${esc(g.name)}</span></label>`).join('')}</div>`;
+
+    const runnable = jobs().filter((job) => !job.makes);
+    return row('Run', `
+      <select data-prun-what aria-label="What to run">
+        ${source.flow || source.job ? '' : '<option value="">Select a job or workflow</option>'}
+        ${workflows.length ? `<optgroup label="Workflows">${sourceOptions('flow', workflows)}</optgroup>` : ''}
+        ${runnable.length ? `<optgroup label="Jobs">${sourceOptions('job', runnable)}</optgroup>` : ''}
+      </select>`);
+  }
+
+  function peopleRow() {
+    const { users, isGiven, about } = P.run;
+    if (S.createsUser() || (isGiven && !S.hasSeveral())) {
+      return '';
     }
-    return `<li class="prun-step${on ? '' : ' off'}"><label><input type="checkbox" data-prun-on="${at}"${on ? ' checked' : ''}${s.kind === 'create' || ran ? ' disabled' : ''}><span><b>${esc(name)}</b>${note ? `<small>${esc(note)}</small>` : ''}</span></label>${right}${under}</li>`;
-  };
-  const stageBlock = (s, si, words) => {
-    const from = base();
-    const date = from ? plusDays(from, s.days) : null;
-    const time = locked(s) ? STATE[s.state][0] : !s.days && W.quick === 'now' && !started() ? 'Now' : date ? dayAt(date) : '';
-    const least = si ? W.stages[si - 1].days : 0;
-    const days = [...new Set([...J().DAYS, s.days])].filter((n) => n >= least).sort((a, b) => a - b);
-    const pick = si && !locked(s) ? `<select data-prun-days="${si}" aria-label="Day">${days.map((n) => opt(String(n), J().dayWords(n, W.kind), String(s.days))).join('')}</select>` : '';
-    return `<section class="prun-stage"><header><span><b>${esc(s.name)}</b><small>${esc(time)}</small></span>${pick}</header>${locked(s) ? '' : `<ul>${s.steps.map((x, i) => stepRow(x, si, i, words)).join('')}</ul>`}</section>`;
-  };
+    if (isGiven) {
+      return row('Users', `<span class="prun-names">${esc(listed(about.people.map((person) => person.name)))}</span>`);
+    }
+    const chips = users.map((username) => P.chip(S.userName(username), `data-prun-unuser="${esc(username)}"`));
+    const box = R.findadd.box('data-prun-user', users.length ? 'Add another user' : 'Find a user by name');
+    return row(S.hasSeveral() ? 'Users' : 'User', `<span class="prun-chips">${chips.join('')}${box}</span>`);
+  }
 
-  const row = (label, control, extra = '') => `<div class="prun-row${extra}"><span>${esc(label)}</span>${control}</div>`;
-  const askedRow = (f) => {
-    const v = W.values[f.label] || '';
-    const attr = `data-prun-ask="${esc(f.label)}" aria-label="${esc(f.label)}"`;
-    const control = f.kind === 'choice' ? `<select ${attr}><option value=""></option>${f.choices.map((c) => opt(c, c, v)).join('')}</select>`
-      : f.kind === 'ou' ? browse(`prun-ask-${W.look.fields.indexOf(f)}`, `${f.label}.`, attr, `<option value=""></option>${all.places.map((p) => opt(p.dn, p.path || p.name, v)).join('')}`)
-        : f.kind === 'user' ? (v ? `<span class="prun-chips">${chip(v, nameOf(v), `data-prun-unask="${esc(f.label)}"`)}</span>` : R.findadd.box(`data-prun-user-of="${esc(f.label)}"`, 'Find a user by name'))
-          : `<input ${attr} type="${f.kind === 'date' ? 'date' : 'text'}" value="${esc(v)}" maxlength="400" autocomplete="off">`;
-    return row(f.required ? f.label : `${f.label} (optional)`, control);
-  };
-  const chip = (id, name, attr) => `<span class="uchip pj-chip">${esc(name)}<button type="button" class="icon" ${attr} aria-label="Remove ${esc(name)}">${svg('x')}</button></span>`;
-  const makes = () => (W.stages[0]?.steps[0]?.kind || '') === 'create';
-  const whatRow = () => {
-    if (!W.pick) return '';
-    const flows = R.flows.all().filter((w) => w.on && w.when === W.kind);
-    const jobs = W.kind === 'hand' ? (J().listed() || []).filter((j) => !j.makes) : [];
-    if (W.kind !== 'hand' && flows.length < 2) return '';
-    const now = W.of.flow ? `flow:${W.of.flow}` : W.of.job ? `job:${W.of.job}` : '';
-    const list = (kind, xs) => xs.map((x) => opt(`${kind}:${x.id}`, x.name, now)).join('');
-    return row(W.kind === 'hand' ? 'Run' : 'Workflow', `<select data-prun-what aria-label="What to run">${now ? '' : '<option value="">Select a job or workflow</option>'}${jobs.length ? `${flows.length ? `<optgroup label="Workflows">${list('flow', flows)}</optgroup>` : ''}<optgroup label="Jobs">${list('job', jobs)}</optgroup>` : list('flow', flows)}</select>`);
-  };
-  const whoRow = () => {
-    if (makes() || (W.given && !many())) return '';
-    if (W.given) return row('Users', `<span class="prun-names">${esc(listed(W.look.people.map((u) => u.name)))}</span>`);
-    return row(many() ? 'Users' : 'User', `<span class="prun-chips">${W.users.map((u) => chip(u, nameOf(u), `data-prun-unuser="${esc(u)}"`)).join('')}${R.findadd.box('data-prun-user', W.users.length ? 'Add another user' : 'Find a user by name')}</span>`);
-  };
-  const whenRow = () => row(DAY_WORD[W.kind], `<span class="prun-when"><select data-prun-quick aria-label="${DAY_WORD[W.kind]}"${started() ? ' disabled' : ''}>${quicks().map(([k, label]) => opt(k, label, W.quick)).join('')}</select>`
-    + `<input type="datetime-local" data-prun-at aria-label="Date and time" value="${fmt(base() || parse(W.look.now))}" min="${W.look.now}"${W.quick === 'now' || started() ? ' disabled' : ''}></span>`) + `<p class="prun-zone">${esc(`Server time, ${W.look.zone}`)}</p>`;
+  function dayRow() {
+    const { kind, day, about } = P.run;
+    const now = days.parse(about.now);
+    const list = days.choices(kind, now).map(({ key, label }) => [key, label]);
+    const isFixed = S.hasStarted();
+    const label = DAY_LABELS[kind];
+    const control = `
+      <span class="prun-when">
+        <select data-prun-quick aria-label="${label}"${isFixed ? ' disabled' : ''}>${S.choices(list, day)}</select>
+        <input type="datetime-local" data-prun-at aria-label="Date and time" value="${days.boxText(S.startDate())}"
+          min="${about.now}"${day === 'now' || isFixed ? ' disabled' : ''}>
+      </span>`;
+    return `${row(label, control)}
+      <p class="prun-zone">${esc(`Server time, ${about.zone}`)}</p>`;
+  }
 
-  // Why it cannot run yet, or ''. What is only missing because nothing was filled in yet is left to the greyed-out button.
-  const why = () => {
-    if (!W.stages.length) return ' ';
-    if (!makes() && !W.users.length) return ' ';
-    if (W.quick !== 'now' && !started() && !(W.at > parse(W.look.now)) && !(W.edit && fmt(W.at) === W.edit.dayLocal)) return 'Pick a time later than now.';
-    if ((W.look.fields || []).some((f) => f.required && !(W.values[f.label] || '').trim())) return ' ';
-    const words = given();
-    const on = W.stages.flatMap((s, si) => (locked(s) ? [] : s.steps.map((x, i) => [x, `${si}.${i}`]).filter(([x, at]) => ticked(x, at, words))));
-    if (!on.length) return 'Select at least one step.';
-    if (on.some(([x, at]) => x.kind === 'move' && !setOn(x, at))) return 'Select the OU to move to.';
-    if (on.some(([x, at]) => x.kind === 'archive' && !setOn(x, at).startsWith('\\\\'))) return 'Enter the archive share, such as \\\\FS01\\Archive$.';
-    return '';
-  };
-  const drawFoot = () => {
-    const wrong = why();
-    const go = $('prun-go');
-    const now = W.quick === 'now' && !started();
-    R.say('prun-problem', wrong.trim());
-    go.disabled = !!wrong;
-    go.className = W.kind === 'last' && now && !W.edit ? 'danger solid' : 'primary';
-    go.textContent = W.edit ? 'Save changes' : !now ? 'Schedule' : { first: 'Create user', last: 'Offboard now', hand: 'Run' }[W.kind];
-  };
-  const title = () => {
-    const u = W.given && person();
-    const what = W.of.flow ? R.flows.get(W.of.flow)?.name : (J().listed() || []).find((j) => j.id === W.of.job)?.name;
-    if (W.edit) return W.kind === 'last' ? `Edit the offboarding of ${W.edit.name}` : `Edit ${W.edit.flowName || W.edit.stages[0].name} for ${W.edit.name}`;
-    if (W.kind === 'first') return 'New user';
-    if (W.kind === 'last') return u ? `Offboard ${u.name}` : W.given ? `Offboard ${count(W.users.length, 'user')}` : 'Offboard a user';
-    return u ? `Run a job or workflow on ${u.name}` : `Run ${what || 'a job or workflow'}`;
-  };
-  const drawSteps = () => { const words = given(); body.querySelector('[data-prun="steps"]').innerHTML = W.stages.map((s, si) => stageBlock(s, si, words)).join(''); drawFoot(); };
-  const draw = () => {
-    const top = body.scrollTop;
-    const { prunUser, prunAsk } = document.activeElement?.dataset || {}; // the box someone is typing in keeps the focus
-    $('prun-title').textContent = title();
-    body.innerHTML = `${whatRow()}${whoRow()}${W.stages.length ? whenRow() : ''}${(W.look.fields || []).map(askedRow).join('')}<div data-prun="steps"></div>`;
+  function fieldControl(field, index) {
+    const { label, kind } = field;
+    const value = P.run.values[label] || '';
+    const attributes = `data-prun-ask="${esc(label)}" aria-label="${esc(label)}"`;
+    if (kind === 'choice') {
+      const list = [['', ''], ...field.choices.map((choice) => [choice, choice])];
+      return `<select ${attributes}>${S.choices(list, value)}</select>`;
+    }
+    if (kind === 'ou') {
+      return P.ouPicker({
+        id: `prun-ask-${index}`,
+        lead: `${label}.`,
+        attributes,
+        choices: S.choices([['', ''], ...S.ouChoices()], value),
+      });
+    }
+    if (kind === 'user') {
+      return value
+        ? `<span class="prun-chips">${P.chip(S.userName(value), `data-prun-unask="${esc(label)}"`)}</span>`
+        : R.findadd.box(`data-prun-user-of="${esc(label)}"`, 'Find a user by name');
+    }
+    return `<input ${attributes} type="${kind === 'date' ? 'date' : 'text'}" value="${esc(value)}" maxlength="400" autocomplete="off">`;
+  }
+
+  function fieldRow(field, index) {
+    return row(field.required ? field.label : `${field.label} (optional)`, fieldControl(field, index));
+  }
+
+  // --- why it can't run yet ---
+  // the day can be long gone when an old one is edited, that's fine as long as it stays the same
+  function isTooLate() {
+    const { date, plan, about } = P.run;
+    if (S.hasStarted() || S.runsNow() || date > days.parse(about.now)) {
+      return false;
+    }
+    return !plan || days.boxText(date) !== plan.dayLocal;
+  }
+
+  function problemText() {
+    const { stages, users, values, about } = P.run;
+    if (!stages.length || (!S.createsUser() && !users.length)) {
+      return UNFINISHED;
+    }
+    if (isTooLate()) {
+      return 'Pick a time later than now.';
+    }
+    if (about.fields.some((field) => field.required && !(values[field.label] || '').trim())) {
+      return UNFINISHED;
+    }
+
+    const ticked = S.openSteps(S.knownValues()).filter(({ isOn }) => isOn);
+    if (!ticked.length) {
+      return 'Select at least one step.';
+    }
+    const valuesOf = (kind) => ticked.filter(({ step }) => step.kind === kind).map(({ step, address }) => S.valueOf(step, address));
+    if (valuesOf('move').includes('')) {
+      return 'Select the OU to move to.';
+    }
+    return valuesOf('archive').every((share) => share.startsWith('\\\\')) ? '' : 'Enter the archive share, such as \\\\FS01\\Archive$.';
+  }
+
+  function drawButton() {
+    const { kind, plan } = P.run;
+    const problem = problemText();
+    const now = S.runsNow();
+    R.say('prun-problem', problem.trim());
+    runButton.disabled = !!problem;
+    runButton.className = kind === 'last' && now && !plan ? 'danger solid' : 'primary';
+    if (plan) {
+      runButton.textContent = 'Save changes';
+    } else {
+      runButton.textContent = now ? RUN_LABELS[kind] : 'Schedule';
+    }
+  }
+
+  // --- drawing ---
+  function offboardTitle(person) {
+    if (person) {
+      return `Offboard ${person.name}`;
+    }
+    return P.run.isGiven ? `Offboard ${count(P.run.users.length, 'user')}` : 'Offboard a user';
+  }
+
+  function titleText() {
+    const { kind, plan, source, isGiven } = P.run;
+    if (plan) {
+      return kind === 'last'
+        ? `Edit the offboarding of ${plan.name}`
+        : `Edit ${plan.flowName || plan.stages[0].name} for ${plan.name}`;
+    }
+    if (kind === 'first') {
+      return 'New user';
+    }
+
+    const person = isGiven && P.run.about ? S.onlyPerson() : null;
+    if (kind === 'last') {
+      return offboardTitle(person);
+    }
+    const running = source.flow ? R.flows.get(source.flow) : R.personJobs.get(source.job);
+    return person ? `Run a job or workflow on ${person.name}` : `Run ${running?.name || 'a job or workflow'}`;
+  }
+
+  function drawSteps() {
+    const known = S.knownValues();
+    const stages = P.run.stages.map((stage, index) => S.stageBlock(stage, index, known));
+    body.querySelector('[data-prun="steps"]').innerHTML = stages.join('');
+    drawButton();
+  }
+
+  function draw() {
+    const { about, stages } = P.run;
+    const scroll = body.scrollTop;
+    // whoever is typing in a box stays in it
+    const { prunUser, prunAsk } = document.activeElement?.dataset || {};
+
+    $('prun-title').textContent = titleText();
+    body.innerHTML = [
+      sourceRow(),
+      peopleRow(),
+      stages.length ? dayRow() : '',
+      ...about.fields.map(fieldRow),
+      '<div data-prun="steps"></div>',
+    ].join('');
     drawSteps();
-    body.scrollTop = top;
-    if (prunUser !== undefined) body.querySelector('[data-prun-user]')?.focus();
-    else if (prunAsk) body.querySelector(`[data-prun-ask="${CSS.escape(prunAsk)}"]`)?.focus();
-  };
 
-  // Reads what is run, and about the people it runs on. What was set by hand for the ones before stays when the same thing runs.
-  const look = async (fresh = false) => {
-    const mine = W;
-    const n = (W.reading = (W.reading || 0) + 1);
-    $('prun-go').disabled = true;
-    if (!W.of.flow && !W.of.job && !W.of.plan) {
-      W.look = { people: W.users.map((u) => ({ username: u, name: nameOf(u) })), fields: [] }; // nothing is picked to run yet
+    body.scrollTop = scroll;
+    if (prunUser !== undefined) {
+      body.querySelector('[data-prun-user]')?.focus();
+    } else if (prunAsk) {
+      body.querySelector(`[data-prun-ask="${CSS.escape(prunAsk)}"]`)?.focus();
+    }
+  }
+
+  function showProblem(error) {
+    R.skeleton(body, '');
+    body.innerHTML = `<p class="hint problem">${esc(error.message)}</p>`;
+    runButton.disabled = true;
+  }
+
+  // --- reading ---
+  const copyStages = (stages) => stages.map((stage) => ({ ...stage }));
+
+  function takePlan(plan, isNew) {
+    const { run } = P;
+    run.plan = plan;
+    run.kind = plan.when;
+    run.stages = copyStages(plan.stages);
+    run.users = plan.username ? [plan.username] : [];
+    if (isNew) {
+      run.day = 'pick';
+      run.date = days.parse(plan.dayLocal);
+    }
+  }
+
+  // what was ticked and typed stays when only the people change
+  async function read(isNew = false) {
+    const { run } = P;
+    const { source, users } = run;
+    run.reading = (run.reading || 0) + 1;
+    const turn = run.reading;
+    runButton.disabled = true;
+
+    if (!source.flow && !source.job && !source.plan) {
+      run.about = { people: users.map((username) => ({ username, name: S.userName(username) })), fields: [] };
       draw();
       return;
     }
-    const got = await send('/api/people/look', { flow: W.of.flow, job: W.of.job, plan: W.of.plan, users: W.users });
-    if (W !== mine || W.reading !== n) return;
-    W.look = got;
-    if (got.plan) {
-      Object.assign(W, { edit: got.plan, kind: got.plan.when, stages: got.plan.stages.map((s) => ({ ...s })), users: got.plan.username ? [got.plan.username] : [] });
-      if (fresh) Object.assign(W, { quick: 'pick', at: parse(got.plan.dayLocal) });
-    } else if (fresh) { W.stages = got.stages.map((s) => ({ ...s })); W.off.clear(); W.set.clear(); }
-    draw();
-  };
-  const problem = (e) => { R.skeleton(body, ''); body.innerHTML = `<p class="hint problem">${esc(e.message)}</p>`; $('prun-go').disabled = true; };
 
-  // of: { flow }, { job } or { plan }. users: logon names, when they came from the page.
-  const open = async ({ users = [], kind = '', pick = false, ...of }) => {
-    W = { of, users, given: users.length > 0 || !!of.plan, pick, kind, look: null, edit: null, stages: [], values: {}, quick: 'now', at: null, off: new Map(), set: new Map() };
-    const mine = W;
+    const about = await send('/api/people/look', { ...source, users });
+    if (P.run !== run || run.reading !== turn) {
+      return;
+    }
+    run.about = about;
+    if (about.plan) {
+      takePlan(about.plan, isNew);
+    } else if (isNew) {
+      run.stages = copyStages(about.stages);
+      run.off.clear();
+      run.set.clear();
+    }
+    draw();
+  }
+
+  async function readOrSay(isNew) {
+    try {
+      await read(isNew);
+    } catch (error) {
+      showProblem(error);
+    }
+  }
+
+  // --- opening ---
+  // an empty list only means less to pick from
+  async function readList(path) {
+    try {
+      return await R.keep(path, 60000);
+    } catch {
+      return null;
+    }
+  }
+
+  async function readLists() {
+    const [places, people] = await Promise.all([
+      readList('/api/ad/places'),
+      readList('/api/ad/users'),
+      R.flows.listed() ? null : R.flows.load(),
+    ]);
+    const nameOf = (user) => user.name || user.username;
+    return {
+      places: (places || []).filter((place) => !place.fixed),
+      users: (people?.users || []).filter((user) => !user.service).sort((a, b) => nameOf(a).localeCompare(nameOf(b))),
+    };
+  }
+
+  function kindOf({ flow, job }) {
+    if (flow) {
+      return R.flows.get(flow)?.when;
+    }
+    return R.personJobs.get(job)?.makes ? 'first' : 'hand';
+  }
+
+  // source is { flow }, { job } or { plan }. users are logon names, when a page sent them along
+  async function open({ users = [], kind = '', canPick = false, ...source }) {
+    const run = {
+      source,
+      kind,
+      canPick,
+      users,
+      isGiven: users.length > 0 || !!source.plan,
+      about: null,
+      plan: null,
+      stages: [],
+      values: {},
+      day: 'now',
+      date: null,
+      // what was ticked off or set by hand, by "job.step"
+      off: new Map(),
+      set: new Map(),
+    };
+    P.run = run;
+
     $('prun-title').textContent = 'Run';
     R.say('prun-problem', '');
-    $('prun-go').disabled = true;
+    runButton.disabled = true;
     R.skeleton(body, 'form', 5);
-    if (!dialog.open) dialog.showModal();
-    try {
-      const [places, list] = await Promise.all([R.keep('/api/ad/places', 60000).catch(() => []), R.keep('/api/ad/users', 60000).then((x) => x.users).catch(() => []), R.flows.listed() ? null : R.flows.load()]);
-      if (W !== mine) return;
-      all = { places: places.filter((p) => !p.fixed), users: list.filter((u) => !u.service).sort((a, b) => (a.name || a.username).localeCompare(b.name || b.username)) };
-      W.kind ||= of.flow ? R.flows.get(of.flow)?.when : (J().listed() || []).find((j) => j.id === of.job)?.makes ? 'first' : 'hand';
-      $('prun-title').textContent = of.plan ? 'Edit' : title();
-      await look(true);
-    } catch (e) {
-      if (W === mine) problem(e);
+    if (!dialog.open) {
+      dialog.showModal();
     }
-  };
-  // Offboard: the enabled workflow that starts when a user is offboarded. Someone already being offboarded opens what is left of theirs.
-  const offboard = async (users) => {
-    if (users.length === 1 && active(users[0])) {
-      const plan = planOf(users[0]) || (await get(`/api/people/leaving/${encodeURIComponent(users[0])}`).catch(() => ({}))).plan;
-      if (plan?.canChange && nextOf(plan)) { open({ plan: plan.id }); return; }
-    }
-    byKind('last', users);
-  };
-  const byKind = async (kind, users = []) => {
-    if (!R.flows.listed()) await R.flows.load();
-    const flow = R.flows.all().find((w) => w.on && w.when === kind);
-    if (!flow && kind !== 'hand') { toast(kind === 'last' ? 'No offboarding workflow is enabled.' : 'No workflow for new users is enabled.', 'Enable one on the Workflows page, or make one.', { tone: 'warn', action: { label: 'Workflows', run: () => { location.hash = '#workflows'; } } }); return; }
-    open({ flow: kind === 'hand' ? '' : flow.id, kind, users, pick: true });
-  };
 
-  const submit = async () => {
-    const words = given();
-    const changes = W.stages.flatMap((s, si) => (locked(s) ? [] : s.steps.map((x, i) => {
-      const at = `${si}.${i}`;
-      const v = KEY[x.kind] ? setOn(x, at) : null;
-      return { stage: si, step: i, off: !ticked(x, at, words), value: v !== null && v !== (x.values[KEY[x.kind]] || '') ? v : null };
-    })));
-    const now = W.quick === 'now' && !started();
-    const form = { ...(W.edit ? {} : { flow: W.of.flow, job: W.of.job, users: W.users, values: W.values }), when: now ? 'now' : fmt(W.at), days: W.stages.map((s) => s.days), changes };
-    const { edit, kind } = W;
-    const who = person()?.name || (many() ? count(W.users.length, 'user') : '');
-    R.busy(dialog, edit ? 'Saving' : now ? { first: 'Creating the user', last: 'Offboarding', hand: 'Running' }[kind] : 'Scheduling', who);
     try {
-      const { plans } = await send(edit ? `/api/people/plans/${edit.id}` : '/api/people/run', form);
+      const lists = await readLists();
+      if (P.run !== run) {
+        return;
+      }
+      P.runLists = lists;
+      run.kind ||= kindOf(source);
+      $('prun-title').textContent = source.plan ? 'Edit' : titleText();
+      await read(true);
+    } catch (error) {
+      if (P.run === run) {
+        showProblem(error);
+      }
+    }
+  }
+
+  async function offboard(usernames) {
+    if (!R.flows.listed()) {
+      await R.flows.load();
+    }
+    const workflow = R.flows.all().find((known) => known.on && known.when === 'last');
+    if (!workflow) {
+      const openWorkflows = {
+        label: 'Workflows',
+        run: () => {
+          location.hash = '#workflows';
+        },
+      };
+      toast(
+        'No offboarding workflow is enabled.',
+        'Enable one on the Workflows page, or make one.',
+        { tone: 'warn', action: openWorkflows },
+      );
+      return;
+    }
+    open({ flow: workflow.id, kind: 'last', users: usernames, canPick: true });
+  }
+
+  // --- running it ---
+  function formOf() {
+    const { plan, source, users, values, date, stages } = P.run;
+    const changes = S.openSteps(S.knownValues()).map(({ step, stage, index, address, isOn }) => {
+      const value = S.canSet(step) ? S.valueOf(step, address) : '';
+      const isChanged = S.canSet(step) && value !== S.savedValue(step);
+      return { stage, step: index, off: !isOn, value: isChanged ? value : null };
+    });
+    return {
+      ...(plan ? {} : { flow: source.flow, job: source.job, users, values }),
+      when: S.runsNow() ? 'now' : days.boxText(date),
+      days: stages.map((stage) => stage.days),
+      changes,
+    };
+  }
+
+  function busyText() {
+    if (P.run.plan) {
+      return 'Saving';
+    }
+    return S.runsNow() ? BUSY_TEXT[P.run.kind] : 'Scheduling';
+  }
+
+  function sayScheduled(plans) {
+    const [plan] = plans;
+    const [stage] = plan.stages;
+    const who = plans.length > 1 ? count(plans.length, 'user') : plan.name;
+    toast(`${plan.flowName || stage.name} scheduled.`, `For ${who}, ${stage.shown}.`, { action: R.offboard.openInQueue(plan, stage) });
+  }
+
+  function sayStarted(plans) {
+    const ran = plans.filter((plan) => plan.stages[0].ran);
+    const failed = ran.find((plan) => plan.stages[0].state === 'failed');
+    if (failed || ran.length === 1) {
+      const plan = failed || ran[0];
+      R.offboard.sayRan(plan, plan.stages[0]);
+    } else if (ran.length) {
+      toast(`${ran[0].stages[0].name} completed.`, `For ${count(ran.length, 'user')}.`);
+    } else {
+      sayScheduled(plans);
+    }
+    return ran.length > 0;
+  }
+
+  async function submit() {
+    const { plan, users } = P.run;
+    const who = S.onlyPerson()?.name || (S.hasSeveral() ? count(users.length, 'user') : '');
+    const form = formOf();
+    R.busy(dialog, busyText(), who);
+    try {
+      const { plans } = await send(plan ? `/api/people/plans/${plan.id}` : '/api/people/run', form);
       dialog.close();
-      const [p] = plans;
-      const ran = plans.filter((x) => x.stages[0].ran);
-      const bad = ran.find((x) => x.stages[0].state === 'failed');
-      if (edit) toast('Changes saved.', `${p.name}: ${p.status}.`);
-      else if (bad) sayRan(bad, bad.stages[0]);
-      else if (ran.length === 1) sayRan(p, p.stages[0]);
-      else if (ran.length) toast(`${p.stages[0].name} completed.`, `For ${count(ran.length, 'user')}.`);
-      else toast(`${p.flowName || p.stages[0].name} scheduled.`, `For ${plans.length > 1 ? count(plans.length, 'user') : p.name}, ${p.stages[0].shown}.`, { action: { label: 'Queue', run: () => R.queue.open(`person:${p.id}~${p.stages[0].n}`) } });
-      told(plans.map((x) => x.username).filter(Boolean), !edit && ran.length > 0);
-    } catch (e) {
-      if (!e.cancelled) R.say('prun-problem', e.message);
+      let hasRun = false;
+      if (plan) {
+        toast('Changes saved.', `${plans[0].name}: ${plans[0].status}.`);
+      } else {
+        hasRun = sayStarted(plans);
+      }
+      R.offboard.changed(plans.map(({ username }) => username).filter(Boolean), hasRun);
+    } catch (error) {
+      if (!error.cancelled) {
+        R.say('prun-problem', error.message);
+      }
     } finally {
       R.busy(dialog, '');
     }
-  };
+  }
 
-  dialog.addEventListener('click', (e) => {
-    if (e.target.closest('#prun-cancel')) { dialog.close(); return; }
-    if (!W?.look) return;
-    const un = e.target.closest('[data-prun-unuser]');
-    const unask = e.target.closest('[data-prun-unask]');
-    if (e.target.closest('#prun-go')) submit();
-    else if (un) { W.users = W.users.filter((u) => u !== un.dataset.prunUnuser); look().catch(problem); }
-    else if (unask) { W.values[unask.dataset.prunUnask] = ''; draw(); }
-  });
-  dialog.addEventListener('close', () => { W = null; });
-  dialog.addEventListener('change', (e) => {
-    if (!W?.look) return;
-    const t = e.target;
-    const d = t.dataset;
-    if (d.prunOn) { W.off.set(d.prunOn, !t.checked); drawSteps(); body.querySelector(`[data-prun-on="${d.prunOn}"]`)?.focus(); }
-    else if (d.prunKeep) { W.set.set(d.prunKeep, [...body.querySelectorAll(`[data-prun-keep="${d.prunKeep}"]:not(:checked)`)].map((x) => x.value).join('\n')); drawFoot(); }
-    else if (d.prunSet) { W.set.set(d.prunSet, t.value.trim()); drawFoot(); }
-    else if (d.prunAsk) { W.values[d.prunAsk] = t.value; drawSteps(); }
-    else if (d.prunDays) {
-      const si = Number(d.prunDays);
-      W.stages[si].days = Number(t.value);
-      for (let i = si + 1; i < W.stages.length; i++) W.stages[i].days = Math.max(W.stages[i].days, W.stages[i - 1].days); // the ones after it are never before it
-      drawSteps();
-    } else if (d.prunQuick !== undefined) {
-      W.quick = t.value;
-      W.at = quicks().find(([k]) => k === t.value)[2] || W.at || plusDays(parse(W.look.now), 1);
-      const box = body.querySelector('[data-prun-at]');
-      box.disabled = t.value === 'now';
-      box.value = fmt(base());
-      drawSteps();
-    } else if (d.prunAt !== undefined && t.value) {
-      W.at = parse(t.value);
-      W.quick = quicks().find(([, , at]) => at && fmt(at) === t.value)?.[0] || 'pick';
-      body.querySelector('[data-prun-quick]').value = W.quick;
-      drawSteps();
-    } else if (d.prunWhat !== undefined) {
-      const [k, id] = t.value.split(':');
-      W.of = { [k]: id };
-      look(true).catch(problem);
+  // --- events ---
+  function removeUser(username) {
+    P.run.users = P.run.users.filter((other) => other !== username);
+    readOrSay();
+  }
+
+  function tickStep(address, isOn) {
+    P.run.off.set(address, !isOn);
+    drawSteps();
+    body.querySelector(`[data-prun-on="${address}"]`)?.focus();
+  }
+
+  function keepGroups(address) {
+    const kept = [...body.querySelectorAll(`[data-prun-keep="${address}"]:not(:checked)`)].map((box) => box.value);
+    P.run.set.set(address, kept.join('\n'));
+    drawButton();
+  }
+
+  function answer(label, value) {
+    P.run.values[label] = value;
+    drawSteps();
+  }
+
+  // the jobs after it move along, never before it
+  function changeDays(index, value) {
+    const { stages } = P.run;
+    stages[index].days = value;
+    for (const stage of stages.slice(index + 1)) {
+      stage.days = Math.max(stage.days, value);
+    }
+    drawSteps();
+  }
+
+  const dayChoices = () => days.choices(P.run.kind, days.parse(P.run.about.now));
+
+  function pickDay(key) {
+    const { run } = P;
+    const tomorrow = days.plusDays(days.parse(run.about.now), 1);
+    run.day = key;
+    run.date = dayChoices().find((choice) => choice.key === key).date || run.date || tomorrow;
+
+    const box = body.querySelector('[data-prun-at]');
+    box.disabled = key === 'now';
+    box.value = days.boxText(S.startDate());
+    drawSteps();
+  }
+
+  function typeDate(text) {
+    // half typed
+    if (!text) {
+      return;
+    }
+    const known = dayChoices().find(({ date }) => date && days.boxText(date) === text);
+    P.run.date = days.parse(text);
+    P.run.day = known ? known.key : 'pick';
+    body.querySelector('[data-prun-quick]').value = P.run.day;
+    drawSteps();
+  }
+
+  function pickSource(value) {
+    const [kind, id] = value.split(':');
+    P.run.source = { [kind]: id };
+    readOrSay(true);
+  }
+
+  dialog.addEventListener('click', ({ target }) => {
+    if (target.closest('#prun-cancel')) {
+      dialog.close();
+      return;
+    }
+    if (!P.run?.about) {
+      return;
+    }
+    const user = target.closest('[data-prun-unuser]');
+    const field = target.closest('[data-prun-unask]');
+    if (target.closest('#prun-go')) {
+      submit();
+    } else if (user) {
+      removeUser(user.dataset.prunUnuser);
+    } else if (field) {
+      P.run.values[field.dataset.prunUnask] = '';
+      draw();
     }
   });
-  dialog.addEventListener('input', (e) => {
-    const { prunAsk, prunSet } = e.target.dataset;
-    if (!W?.look || e.target.tagName !== 'INPUT') return;
-    if (prunAsk) { W.values[prunAsk] = e.target.value; drawSteps(); }
-    if (prunSet) { W.set.set(prunSet, e.target.value); drawFoot(); }
-  });
-  const found = (off) => all.users.map((u) => ({ id: u.username, icon: 'user', name: u.name || u.username, sub: u.username, also: u.username, off: off(u) }));
-  R.findadd.on(body, '[data-prun-user]', { items: () => found((u) => (W.users.includes(u.username) ? 'Added' : '')), none: (q) => `No user matches “${q}”.`,
-    pick: (x) => {
-      if (W.users.length >= 50) { toast('Select up to 50 users.', '', { tone: 'warn' }); return; }
-      W.users = [...W.users, x.id];
-      look().catch(problem);
-    } });
-  R.findadd.on(body, '[data-prun-user-of]', { items: () => found(() => ''), none: (q) => `No user matches “${q}”.`, pick: (x) => { W.values[document.activeElement.dataset.prunUserOf] = x.id; draw(); } });
 
-  R.personRun = { open, timeline, newUser: () => byKind('first'), runFor: (user) => byKind('hand', [user.username]) };
-  R.offboard = { open: offboard, load, cell, sortOf, status: (u) => brief(u)?.status || '', has: (u) => !!brief(u), active, pane, onChange: (f) => { redraw = f; } };
+  dialog.addEventListener('close', () => {
+    P.run = null;
+  });
+
+  const CHANGES = {
+    '[data-prun-on]': ({ checked, dataset }) => tickStep(dataset.prunOn, checked),
+    '[data-prun-keep]': ({ dataset }) => keepGroups(dataset.prunKeep),
+    '[data-prun-set]': ({ value, dataset }) => {
+      P.run.set.set(dataset.prunSet, value.trim());
+      drawButton();
+    },
+    // typed ones are read as they're typed. redrawing on leaving the box loses the click that left it
+    'select[data-prun-ask]': ({ value, dataset }) => answer(dataset.prunAsk, value),
+    '[data-prun-days]': ({ value, dataset }) => changeDays(Number(dataset.prunDays), Number(value)),
+    '[data-prun-quick]': ({ value }) => pickDay(value),
+    '[data-prun-at]': ({ value }) => typeDate(value),
+    '[data-prun-what]': ({ value }) => pickSource(value),
+  };
+
+  const TYPING = {
+    'input[data-prun-ask]': ({ value, dataset }) => answer(dataset.prunAsk, value),
+    'input[data-prun-set]': ({ value, dataset }) => {
+      P.run.set.set(dataset.prunSet, value);
+      drawButton();
+    },
+  };
+
+  function handle(handlers, box) {
+    const selector = P.run?.about && Object.keys(handlers).find((known) => box.matches(known));
+    if (selector) {
+      handlers[selector](box);
+    }
+  }
+
+  dialog.addEventListener('change', ({ target }) => handle(CHANGES, target));
+  dialog.addEventListener('input', ({ target }) => handle(TYPING, target));
+
+  // --- find a user ---
+  function userItems(offText = () => '') {
+    return P.runLists.users.map(({ username, name }) => ({
+      id: username,
+      icon: 'user',
+      name: name || username,
+      sub: username,
+      also: username,
+      off: offText(username),
+    }));
+  }
+
+  const noUser = (text) => `No user matches “${text}”.`;
+
+  R.findadd.on(body, '[data-prun-user]', {
+    items: () => userItems((username) => (P.run.users.includes(username) ? 'Added' : '')),
+    pick: ({ id }) => {
+      if (P.run.users.length >= MOST_USERS) {
+        toast(`Select up to ${MOST_USERS} users.`, '', { tone: 'warn' });
+        return;
+      }
+      P.run.users = [...P.run.users, id];
+      readOrSay();
+    },
+    none: noUser,
+  });
+
+  R.findadd.on(body, '[data-prun-user-of]', {
+    items: () => userItems(),
+    pick: ({ id }) => {
+      P.run.values[document.activeElement.dataset.prunUserOf] = id;
+      draw();
+    },
+    none: noUser,
+  });
+
+  R.personRun = {
+    open,
+    offboard,
+    runFor: ({ username }) => open({ kind: 'hand', users: [username], canPick: true }),
+  };
 })();

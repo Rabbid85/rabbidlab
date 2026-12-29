@@ -1,5 +1,16 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.632', [
+    'In a job for people, naming a new field no longer changes steps that already use another field.',
+    'The Email step in a job that creates a user has a box for the address.',
+    'Clicking a step right after typing in a box no longer misses the click.',
+    'The side panel of a job or workflow for people no longer shows the runs of the one before it for a moment.',
+    'After you edit an offboarding, Run now and Cancel the rest on the Offboarding tab work right away.',
+    'Undoing a run that created a user also cancels its later jobs.',
+    'Closing the scan window while it loads no longer shows an error.',
+    'Cleaned up the code for jobs and workflows for people, and the scan window.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.631', [
     'The side panel of a workflow for computers follows changes other people make while it is open.',
     'If enabling or deleting several workflows stops partway, the list shows which ones were changed.',
@@ -2204,6 +2215,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.632': ['2026-12-29', 'update', 'Jobs for people cleaned up', 'person-job.jpg'],
   '1.1.631': ['2026-12-29', 'update', 'Workflows cleaned up', 'workflow-page.jpg'],
   '1.1.630': ['2026-12-29', 'update', 'Fixes for the Queue and Jobs pages', 'jobs-pages.jpg'],
   '1.1.629': ['2026-12-29', 'update', 'Jobs and the Queue cleaned up', 'jobs-cleanup.jpg'],
