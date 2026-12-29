@@ -189,6 +189,8 @@ public interface IBotLine : IAsyncDisposable
     Task Edit(string channel, string post, BotMessage message);
     Task Delete(string channel, string post);
     Task<string> NewChannel(string name, string by) => throw OnlyDiscord();
+    /// <summary>Makes a private channel for what the bot does.</summary>
+    Task<string> NewLogChannel(string by) => throw OnlyDiscord();
     Task SaveRules(string channel, string text, bool agree, string by) => throw OnlyDiscord();
 
     /// <summary>Opens the server again and takes the button off. The post stays.</summary>
@@ -216,13 +218,11 @@ public interface IBotLine : IAsyncDisposable
 
     /// <summary>Gives the platform the commands that are on.</summary>
     Task SetCommands() => throw OnlyDiscord();
-    Task Act(string member, BotAct act, string by) => throw OnlyDiscord();
+    /// <summary>Kicks, bans or times out a member, and gives back what was done, for the activity log.</summary>
+    Task<string> Act(string member, BotAct act, string by) => throw OnlyDiscord();
 
     private static BotProblem OnlyDiscord() => new("Only a Discord bot can do this.");
 }
-
-/// <summary>Something Rabbid Lab tells about: which event (Bots.Events), and what to say.</summary>
-public sealed record BotNews(string Event, BotMessage Message);
 
 /// <summary>The bots in bots.json and their connections. BotsWorker keeps them connected and passes on the news.</summary>
 public sealed partial class Bots(DataFolder folder, SettingsStore secrets, IEnumerable<IBotPlatform> platforms, TimeProvider clock, ILogger<Bots> log) : IAsyncDisposable
@@ -240,25 +240,7 @@ public sealed partial class Bots(DataFolder folder, SettingsStore secrets, IEnum
     public const string CommandsFeature = "commands";
     public static readonly string[] Features = [Notify, RulesFeature, WelcomeFeature, TrapFeature, PostsFeature, CommandsFeature];
 
-    public const string JobDone = "job.done";
-    public const string JobFailed = "job.failed";
-    public const string FlowDone = "workflow.done";
-    public const string FlowFailed = "workflow.failed";
-    public const string Alert = "alert";
-    public const string AlertOver = "alert.over";
-    public const string PcWaiting = "computer.waiting";
-
-    /// <summary>What a channel can be told about, in the order the page lists it.</summary>
-    public static readonly (string Id, string Group, string Name)[] Events =
-    [
-        (JobDone, "Jobs", "Job completed"), (JobFailed, "Jobs", "Job failed"),
-        (FlowDone, "Workflows", "Workflow completed"), (FlowFailed, "Workflows", "Workflow failed"),
-        (Alert, "Alerts", "Alert"), (AlertOver, "Alerts", "Alert resolved"),
-        (PcWaiting, "Devices", "New computer waiting for approval"),
-    ];
-
     private const int Most = 20;
-    private const int KeepLog = 200;
     private const int KeepPosts = 100;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly JsonFile<BotsFile> file = folder.Json<BotsFile>("bots.json", Json);
@@ -300,16 +282,6 @@ public sealed partial class Bots(DataFolder folder, SettingsStore secrets, IEnum
         }
     }
 
-    /// <summary>Keeps what the bot did, for its own activity log.</summary>
-    public void Wrote(string id, string by, string text, string result = "ok") => Change(id, b =>
-    {
-        b.Log.Insert(0, new BotLogLine(Now, by, text, result));
-        if (b.Log.Count > KeepLog)
-        {
-            b.Log.RemoveRange(KeepLog, b.Log.Count - KeepLog);
-        }
-    });
-
     public (string State, string? Problem) StateOf(Bot b)
     {
         if (!b.On)
@@ -342,7 +314,7 @@ public sealed partial class Bots(DataFolder folder, SettingsStore secrets, IEnum
         var bot = new Bot
         {
             Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant(), Platform = platform!, Name = called, Token = secrets.Encrypt(token!.Trim()), Server = into.Id, ServerName = into.Name,
-            Features = [Notify], Tell = (tell ?? new Dictionary<string, string>()).Where(t => Events.Any(e => e.Id == t.Key) && into.Channels.Any(c => c.Id == t.Value && c.Why is null)).ToDictionary(), By = by, Added = Now, Log = [new BotLogLine(Now, by, "Bot added")],
+            Features = [Notify], Tell = (tell ?? new Dictionary<string, string>()).Where(t => Events.Any(e => e.Id == t.Key && CanTell(platform!, e)) && into.Channels.Any(c => c.Id == t.Value && c.Why is null)).ToDictionary(), By = by, Added = Now, Log = [new BotLogLine(Now, by, "Bot added")],
         };
         lock (file.Gate)
         {
@@ -482,22 +454,6 @@ public sealed partial class Bots(DataFolder folder, SettingsStore secrets, IEnum
         if (lines.TryRemove(id, out var line))
         {
             await line.DisposeAsync();
-        }
-    }
-
-    /// <summary>Posts the news in the channel each bot has for it.</summary>
-    public async Task Tell(BotNews news)
-    {
-        foreach (var b in All().Where(b => b.On && b.Features.Contains(Notify) && b.Tell.ContainsKey(news.Event)))
-        {
-            try
-            {
-                await Line(b.Id).Post(b.Tell[news.Event], news.Message);
-            }
-            catch (BotProblem e)
-            {
-                Wrote(b.Id, Product.Title, $"Could not post “{news.Message.Title}”. {e.Message}", "failed");
-            }
         }
     }
 
@@ -704,7 +660,7 @@ public sealed partial class Bots(DataFolder folder, SettingsStore secrets, IEnum
             }
             catch (BotProblem e)
             {
-                Wrote(b.Id, Product.Title, $"The honeypot warning could not be posted again. {e.Message}", "failed");
+                Failed(b.Id, "The honeypot warning could not be posted again", e.Message);
             }
         }
         foreach (var b in All().Where(b => b.Features.Contains(TrapFeature) && b.Trap.Channel is not null && StateOf(b).State == "online"))
@@ -722,7 +678,7 @@ public sealed partial class Bots(DataFolder folder, SettingsStore secrets, IEnum
             {
                 // Tried again next time, not every 30 seconds.
                 Changed(b.Id, words, name);
-                Wrote(b.Id, Product.Title, $"The honeypot could not be changed. {e.Message}", "failed");
+                Failed(b.Id, "The honeypot could not be changed", e.Message);
             }
         }
     }

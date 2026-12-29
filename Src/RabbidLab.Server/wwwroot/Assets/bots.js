@@ -8,7 +8,7 @@
     teams: ['Teams', 'Notifications only. It posts in the channels you add.', 'Team', 'The channels this bot posts in.'],
   };
   const FEATURE = {
-    notify: ['alert', 'Notifications', 'Tells a channel when jobs, workflows and alerts change.'],
+    notify: ['alert', 'Notifications', 'Tells a channel what this bot does, and when jobs, workflows and alerts change.'],
     rules: ['list', 'Rules', 'One post with the rules. New members can be made to agree before they see the other channels.'],
     welcome: ['user-plus', 'Welcome', 'Posts in a channel who joins the server, and who leaves if you want that too.'],
     honeypot: ['shield', 'Honeypot', 'A channel nobody should post in. Whoever does is banned or kicked, so spam bots remove themselves.'],
@@ -47,10 +47,6 @@
   const mark = () => ((bot && open() === bot.id ? bot.platform : at()[2][1]) === 'teams' ? '' : '#');
   const channelPick = (attr, value, none, from = bot.channels, extra = '') => `<select ${attr}${lock()}>${none ? `<option value="">${none}</option>` : value ? '' : '<option value="">Select a channel</option>'}${extra}`
     + `${value && !from?.some((c) => c.id === value) ? `<option value="${esc(value)}" selected>${from ? 'Deleted channel' : 'Not connected'}</option>` : ''}${(from || []).map((c) => `<option value="${esc(c.id)}"${c.id === value ? ' selected' : c.why ? ' disabled' : ''}>${mark()}${esc(c.name)}${c.why ? ' (bot not invited)' : ''}</option>`).join('')}</select>`;
-  // Everything a bot can post by itself, with a channel beside each: on New bot, and on the bot's own page.
-  const EVENT_ICON = { Jobs: 'history', Workflows: 'org', Alerts: 'alert', Devices: 'devices' };
-  const tellList = (tell, from) => [...new Set(data.events.map((e) => e.group))].map((g) => `<h4 class="bt-g">${g}</h4>${data.events.filter((e) => e.group === g).map((e) => `<div class="bt-nr${tell[e.id] ? ' on' : ''}"><span>${svg(EVENT_ICON[g])}<b>${esc(e.name)}</b></span>`
-    + `<div class="ds-r">${channelPick(`data-bt-tell="${e.id}" aria-label="Channel for ${esc(e.name)}"`, tell[e.id], 'Not sent', from)}</div></div>`).join('')}`).join('');
 
   // --- The list ---
   const botsGrid = R.grid({
@@ -246,7 +242,7 @@
     + `${may() ? `<button type="button" class="np-x" data-bt-unspare="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">${svg('x')}</button>` : ''}</span>`).join('')}</div>`;
 
   const BODY = {
-    notify: () => `<section class="ds-sec">${tellList(bot.tell, bot.channels)}</section>`
+    notify: () => `<section class="ds-sec">${R.bots.pages.notify.list(bot, bot.channels, true)}</section>`
       + '<p class="bt-say">Alerts follow the same rules and quiet hours as everywhere else in Rabbid Lab.</p>',
     rules: rulesForm,
     welcome: () => R.bots.pages.welcome.body(),
@@ -365,6 +361,7 @@
   };
   const intoServer = () => made?.is?.servers.find((s) => s.id === made.server);
   const hooksIn = () => made.hooks.filter((h) => h.name.trim() && h.url.trim());
+  const channelsOf = () => (made.platform === 'teams' ? hooksIn().map((h) => ({ id: h.name.trim(), name: h.name.trim() })) : intoServer()?.channels);
   const CONNECT = {
     discord: () => `<div>${row('Create the application', 'In the Developer Portal, select New Application. Give it the name the bot should have in Discord.', linkButton('https://discord.com/developers/applications?new_application=true', 'Open Developer Portal'))}`
       + `${row('Copy its token', 'Open Bot in the menu of the application, then select Reset Token and Copy. Nothing else has to be set there.', '')}</div>`
@@ -387,11 +384,11 @@
       $('bt-make').innerHTML = `${head(['#bots', 'Bots'], '<h1>Add bot</h1>')}<section class="jb-part"><div class="jb-ph"><h3>Which bot</h3></div><div class="bt-which">${Object.entries(PLATFORM).map(([k, [name, about]]) => `<a href="#bots/new/${k}">${pic(k)}<span><b>${name}</b><small>${about}</small></span>${svg('chevron-down')}</a>`).join('')}</div></section>`;
       return;
     }
-    const channels = made.platform === 'teams' ? hooksIn().map((h) => ({ id: h.name.trim(), name: h.name.trim() })) : intoServer()?.channels;
+    const channels = channelsOf();
     const ready = made.platform === 'teams' ? channels.length && made.name.trim() : !!intoServer();
     $('bt-make').innerHTML = head(['#bots/new', 'Add bot'], `<div class="bt-h1">${pic(made.platform)}<h1>Set up a ${PLATFORM[made.platform][0]} bot</h1></div>`, `<button type="button" data-bt-add="more"${ready ? '' : ' disabled'}>Add and set up another</button><button type="button" class="primary" data-bt-add${ready ? '' : ' disabled'}>Add bot</button>`)
       + `<section class="jb-part"><div class="jb-ph"><h3>Connection</h3></div>${made.is ? connected(made.is) : CONNECT[made.platform]()}<p class="hint problem" id="bt-new-problem" role="alert" hidden></p></section>`
-      + (ready ? `<section class="jb-part" id="bt-new-tell"><div class="jb-ph"><h3>Notifications</h3></div><div>${tellList(made.tell, channels)}</div></section>` : '');
+      + (ready ? `<section class="jb-part" id="bt-new-tell"><div class="jb-ph"><h3>Notifications</h3></div><div>${R.bots.pages.notify.list(made, channels)}</div></section>` : '');
   };
   // Looks for a server the bot was not in before, until it joins one or the page is left.
   const look = async (mine) => {
@@ -461,8 +458,10 @@
     if (e.target.id === 'bt-server') { made.server = e.target.value; made.tell = {}; drawNew(); return; }
     const key = e.target.dataset.btTell;
     if (!key) return;
-    if (e.target.value) made.tell[key] = e.target.value; else delete made.tell[key];
-    e.target.closest('.bt-nr').classList.toggle('on', !!e.target.value);
+    R.bots.pages.notify.put(made, key, e.target.value);
+    const list = $('bt-new-tell').lastElementChild;
+    list.innerHTML = R.bots.pages.notify.list(made, channelsOf());
+    list.querySelector(`[data-bt-tell="${key}"]`).focus();
   });
   $('bt-make').addEventListener('click', async (e) => {
     const hit = (s) => e.target.closest(`[data-bt-${s}]`);
@@ -703,7 +702,6 @@
     if (d.btWhen) setWhen(d.btWhen, e.target.value);
     if (d.btAt) setTurn(d.btAt, { at: e.target.value });
     if (d.btFeature) change('/feature', { feature: d.btFeature, on: e.target.checked }, `${FEATURE[d.btFeature][1]} turned ${e.target.checked ? 'on' : 'off'}.`);
-    if (d.btTell && e.target.closest('#bt-body')) change('/tell', { event: d.btTell, channel: e.target.value }, 'Saved.', e.target.value ? `It is posted in ${e.target.selectedOptions[0].textContent}.` : 'It is not sent.');
   });
   // In Discord a channel is made. In Teams it is one that exists, with the address its workflow gave.
   let hook = null; // the Teams channel that gets a new address
@@ -740,8 +738,8 @@
     } catch (e) { if (!e.cancelled) say('bt-tok-problem', e.message); }
   });
 
-  // What a page of a bot with a file of its own (bot-welcome.js) draws with.
-  R.bots = { page, open: () => bot, may, lock, change, redraw: () => drawBot(), channelPick, channelName, select, cell, onoff, face, pages: {} };
+  // What a page of a bot with a file of its own (bot-notify.js, bot-welcome.js) draws with.
+  R.bots = { page, open: () => bot, may, lock, change, events: () => data.events, redraw: () => drawBot(), channelPick, channelName, select, cell, onoff, face, pages: {} };
 
   // --- Which of the three pages shows ---
   document.addEventListener('rabbidlab:show', async (e) => {

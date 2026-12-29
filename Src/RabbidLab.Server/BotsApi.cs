@@ -105,7 +105,7 @@ public static partial class BotsApi
         app.MapGet("/api/bots", (HttpContext context, Bots bots) => !Access.Can(context, Permissions.BotsView) ? Access.NotAllowed() : Results.Ok(new
         {
             canManage = Access.Can(context, Permissions.BotsManage),
-            events = Bots.Events.Select(e => new { e.Id, e.Group, e.Name }),
+            events = Bots.Events.Select(e => new { e.Id, e.Group, e.Name, e.OnlyDiscord }),
             bots = bots.All().Select(b => View(bots, b, whole: false)),
         }));
 
@@ -265,24 +265,10 @@ public static partial class BotsApi
             return new { };
         }));
 
-        app.MapPost("/api/bots/{id}/tell", (string id, BotTellForm form, HttpContext context, Bots bots) => Changing(context, confirm: false, by =>
+        app.MapPost("/api/bots/{id}/tell", (string id, BotTellForm form, HttpContext context, Bots bots) => Changing(context, confirm: false, async by =>
         {
-            var e = Bots.Events.FirstOrDefault(x => x.Id == form.Event);
-            var channel = string.IsNullOrEmpty(form.Channel) ? null : bots.Line(id).Channels().FirstOrDefault(c => c.Id == form.Channel) ?? throw new BotProblem("That channel no longer exists.");
-            if (e.Id is null || channel?.Why is not null)
-            {
-                throw new BotProblem(channel?.Why ?? "Select what to post.");
-            }
-            bots.Change(id, b =>
-            {
-                b.Tell.Remove(e.Id);
-                if (channel is not null)
-                {
-                    b.Tell[e.Id] = channel.Id;
-                }
-            });
-            bots.Wrote(id, by, channel is null ? $"{e.Name} is no longer posted" : $"{e.Name} is posted in #{channel.Name}");
-            return Task.FromResult<object>(new { });
+            await bots.SetTell(id, form.Event, form.Channel, by);
+            return new { };
         }));
 
         app.MapPost("/api/bots/{id}/commands", (string id, BotCommandForm form, HttpContext context, Bots bots) => Changing(context, confirm: false, async by =>
@@ -333,14 +319,14 @@ public static partial class BotsApi
 
         app.MapPost("/api/bots/{id}/members/{member}", (string id, string member, BotActForm form, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: false, async by =>
         {
-            await bots.Line(id).Act(member, new BotAct(form.What ?? "", form.Reason, form.Minutes, form.Hours), by);
-            log.Record(context, "bots", $"bots.{form.What}", bots.Get(id).Log[0].Text, detail: $"In {bots.Get(id).ServerName}, through {bots.Get(id).Name}.");
+            var did = await bots.Line(id).Act(member, new BotAct(form.What ?? "", form.Reason, form.Minutes, form.Hours), by);
+            log.Record(context, "bots", $"bots.{form.What}", did, detail: $"In {bots.Get(id).ServerName}, through {bots.Get(id).Name}.");
             return new { };
         }));
     }
 }
 
-/// <summary>Keeps the bots connected, and passes on what Rabbid Lab does: jobs, workflows, alerts and new computers.</summary>
+/// <summary>Keeps the bots connected, and passes on what Rabbid Lab does (jobs, workflows, alerts and new computers) and what the bots do.</summary>
 public sealed class BotsWorker(Bots bots, JobRunner runner, Alerts alerts, ActivityLog activity, DataFolder folder, ILogger<BotsWorker> log) : BackgroundService
 {
     private readonly System.Threading.Channels.Channel<BotNews> queue = System.Threading.Channels.Channel.CreateBounded<BotNews>(new BoundedChannelOptions(500) { FullMode = BoundedChannelFullMode.DropWrite });
@@ -353,6 +339,7 @@ public sealed class BotsWorker(Bots bots, JobRunner runner, Alerts alerts, Activ
         runner.Ended += (run, name) => Say(OfJob(run, name));
         alerts.Sent += (key, note) => Say(OfAlert(key, note));
         activity.Recorded += e => Say(OfActivity(e));
+        bots.Did += Say;
         await Task.WhenAll(Connecting(stop), Telling(stop));
     }
 

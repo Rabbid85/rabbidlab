@@ -57,7 +57,8 @@ public sealed partial class Bots
         Wrote(id, by, "Changed who can type in the welcome channel");
     }
 
-    public async Task SetGreeting(string id, string kind, BotGreeting message, string by)
+    /// <summary>Saves one message, and gives back what changed, for the activity log.</summary>
+    public async Task<string> SetGreeting(string id, string kind, BotGreeting message, string by)
     {
         var byDiscord = message.By == BotGreeting.Discord;
         if (!BotWelcome.Kinds.Contains(kind) || message.By is not (BotGreeting.Discord or BotGreeting.Bot or BotGreeting.You) || (byDiscord && !BotWelcome.Native.Contains(kind)))
@@ -86,7 +87,7 @@ public sealed partial class Bots
             await ShareWithDiscord(id, welcome, true, by);
         }
         Change(id, b => b.Welcome.Messages[kind] = message);
-        Wrote(id, by, $"Welcome message {(was == message.On ? "changed" : message.On ? "turned on" : "turned off")}: {About(kind)}");
+        return Wrote(id, by, $"Welcome message {(was == message.On ? "changed" : message.On ? "turned on" : "turned off")}: {About(kind)}");
     }
 
     private string WelcomeChannel(string id) => Get(id).Welcome.Channel ?? throw new BotProblem("Select a channel for the messages first.");

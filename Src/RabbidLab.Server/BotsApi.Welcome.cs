@@ -47,8 +47,8 @@ public static partial class BotsApi
         app.MapPost("/api/bots/{id}/welcome/{kind}", (string id, string kind, BotGreetingForm form, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: false, async by =>
         {
             var message = new BotGreeting { On = form.On, By = form.By ?? "", Text = form.Text ?? "", Channel = form.Channel };
-            await bots.SetGreeting(id, kind, message, by);
-            log.Record(context, "bots", "bots.welcome", $"Changed a welcome message of the bot {bots.Get(id).Name}", detail: bots.Get(id).Log[0].Text);
+            var did = await bots.SetGreeting(id, kind, message, by);
+            log.Record(context, "bots", "bots.welcome", $"Changed a welcome message of the bot {bots.Get(id).Name}", detail: did);
             return new { };
         }));
     }

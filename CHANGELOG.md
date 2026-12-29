@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.617 (2026-12-29)
+
+- A bot can post what it does in a channel, such as #bot-logs: honeypot catches, kicks and bans, deleted posts, members who agree to the rules, changes to the bot, and problems.
+- On its Notifications page, pick one channel for all of these or a different one for each. A Discord bot can also make a private channel for them.
+- There is no new client in this version.
+
 ## 1.1.616 (2026-12-28)
 
 - A Discord bot has a new page, Welcome. Pick the channel, who can type in it, and what is posted when someone joins, agrees to the rules, leaves, is kicked or banned, or boosts the server.

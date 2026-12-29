@@ -83,11 +83,11 @@ public sealed partial class DiscordLine
         }
         catch (BotProblem e)
         {
-            bots.Wrote(id, Product.Title, $"A welcome message could not be posted. {e.Message}", "failed");
+            bots.Failed(id, "A welcome message could not be posted", e.Message);
         }
         catch (HttpException e)
         {
-            bots.Wrote(id, Product.Title, $"A welcome message could not be posted. {Explain(e)}", "failed");
+            bots.Failed(id, "A welcome message could not be posted", Explain(e));
         }
     }
 

@@ -47,7 +47,7 @@ public sealed class FakeBotLine(string token, string? refuses) : IBotLine
     private int made = 100;
 
     public string Token => token;
-    public bool Online { get; private set; }
+    public bool Online { get; set; }
     public string? Problem { get; private set; }
     public bool Closed { get; private set; }
     public List<string> Did { get; } = [];
@@ -68,8 +68,15 @@ public sealed class FakeBotLine(string token, string? refuses) : IBotLine
 
     public IReadOnlyList<BotRole> Roles() => [new("70", "Officers"), new("71", "Member")];
 
+    /// <summary>Why nothing can be posted, or null when it can.</summary>
+    public string? CannotPost { get; set; }
+
     public Task<string> Post(string channel, BotMessage message)
     {
+        if (CannotPost is not null)
+        {
+            throw new BotProblem(CannotPost);
+        }
         Posts.Enqueue((channel, message));
         return Task.FromResult($"{++made}");
     }
@@ -127,7 +134,17 @@ public sealed class FakeBotLine(string token, string? refuses) : IBotLine
         return Task.FromResult("13");
     }
 
-    public Task Act(string member, BotAct act, string by) => Do($"{act.What} {member}");
+    public Task<string> NewLogChannel(string by)
+    {
+        Names.Add("bot-logs");
+        return Task.FromResult("13");
+    }
+
+    public Task<string> Act(string member, BotAct act, string by)
+    {
+        Did.Add($"{act.What} {member}");
+        return Task.FromResult($"{act.What} {member}");
+    }
 
     private Task Do(string what)
     {
@@ -324,6 +341,97 @@ public sealed class BotsTests : IDisposable
         await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/feature", new { feature = Bots.Notify, on = false }));
         await Store.Tell(done);
         Assert.Single(app.BotPlatform.Line.Posts);
+    }
+
+    private static async Task Until(Func<bool> isSo)
+    {
+        for (var i = 0; i < 250 && !isSo(); i++)
+        {
+            await Task.Delay(20);
+        }
+        Assert.True(isSo());
+    }
+
+    private static object Told(string what, string channel) => new { @event = what, channel };
+
+    [Fact]
+    public async Task What_the_bot_does_is_posted_in_the_channel_picked_for_it()
+    {
+        var admin = await app.SignedIn();
+        var id = await Add(admin);
+        var line = app.BotPlatform.Line;
+        var tell = $"/api/bots/{id}/tell";
+        Store.Wrote(id, "Anthony", "Rules changed");
+
+        await Json(await admin.PostAsJsonAsync(tell, Told(Bots.Own, "11")));
+        Assert.Equal(6, Store.Get(id).Tell.Count);
+        await Until(() => line.Posts.Count == 1);
+        Assert.Equal(("11", "Everything the bot does: posted in #alerts"), (line.Posts.First().Channel, line.Posts.First().Message.Title));
+
+        await Json(await admin.PostAsJsonAsync(tell, Told(Bots.Edited, "10")));
+        Store.Wrote(id, "Sam", "Banned Taylor: Spam links", DiscordLine.OfModeration("Taylor", "was banned", "Sam", "Spam links", "bad"));
+        await Until(() => line.Posts.Count == 3);
+        Assert.Equal(["11", "10", "11"], line.Posts.Select(p => p.Channel));
+        Assert.Equal(new BotMessage("Taylor was banned", "By Sam. Reason: Spam links", "bad"), line.Posts.Last().Message);
+        Assert.Equal("Banned Taylor: Spam links", Store.Get(id).Log[0].Text);
+
+        await Refused(await admin.PostAsJsonAsync(tell, Told(Bots.JobDone, Bots.NewChannel)), "Select what to post");
+        await Refused(await admin.PostAsJsonAsync(tell, Told("nothing", "10")), "Select what to post");
+        await Refused(await admin.PostAsJsonAsync(tell, Told(Bots.Own, "12")), "cannot post there");
+        await Json(await admin.PostAsJsonAsync(tell, Told(Bots.Broken, Bots.NewChannel)));
+        Assert.Equal("13", Store.Get(id).Tell[Bots.Broken]);
+        await Json(await admin.PostAsJsonAsync(tell, Told(Bots.Own, "")));
+        Assert.Empty(Store.Get(id).Tell);
+    }
+
+    [Fact]
+    public async Task What_the_bot_did_while_it_was_connecting_is_posted_once_it_is_online()
+    {
+        var admin = await app.SignedIn();
+        var id = await Add(admin, new Dictionary<string, string> { [Bots.Edited] = "10" });
+        app.BotPlatform.Line.Online = false;
+        Store.Wrote(id, "Anthony", "Bot restarted");
+        await Task.Delay(200);
+        Assert.Empty(app.BotPlatform.Line.Posts);
+        app.BotPlatform.Line.Online = true;
+        await Until(() => app.BotPlatform.Line.Posts.Count == 1);
+        Assert.Equal("Bot restarted", app.BotPlatform.Line.Posts.First().Message.Title);
+    }
+
+    [Fact]
+    public async Task A_channel_that_cannot_be_posted_in_is_said_once_and_never_goes_round()
+    {
+        var admin = await app.SignedIn();
+        var id = await Add(admin, new Dictionary<string, string> { [Bots.JobDone] = "10", [Bots.Broken] = "11", [Bots.Edited] = "11" });
+        app.BotPlatform.Line.CannotPost = "That channel no longer exists.";
+        Store.Wrote(id, "Anthony", "Rules changed");
+        await Until(() => Store.Get(id).Log.Count == 3);
+        await Store.Tell(new BotNews(Bots.JobDone, new BotMessage("Job completed: Nightly", "")));
+        await Until(() => Store.Get(id).Log.Count == 5);
+        await Task.Delay(300);
+        Assert.Equal(5, Store.Get(id).Log.Count);
+        Assert.Equal("Could not post “Rules changed”. That channel no longer exists.", Store.Get(id).Log[2].Text);
+    }
+
+    [Fact]
+    public async Task A_Slack_bot_tells_only_what_it_does()
+    {
+        var admin = await app.SignedIn();
+        var tell = new Dictionary<string, string> { [Bots.Trapped] = "C1", [Bots.Broken] = "C1" };
+        var added = await Json(await admin.PostAsJsonAsync("/api/bots", new { platform = "slack", token = FakeBotWeb.Token, tell }));
+        var id = added.GetProperty("id").GetString()!;
+        Assert.Equal([Bots.Broken], Store.Get(id).Tell.Keys);
+        await Json(await admin.PostAsJsonAsync($"/api/bots/{id}/tell", Told(Bots.Own, "C1")));
+        Assert.Equal([Bots.Edited, Bots.Broken], Store.Get(id).Tell.Keys.Order());
+        await Refused(await admin.PostAsJsonAsync($"/api/bots/{id}/tell", Told(Bots.Own, Bots.NewChannel)), "Only a Discord bot");
+    }
+
+    [Fact]
+    public void A_name_someone_chose_never_becomes_a_link_in_the_channel()
+    {
+        var said = DiscordLine.OfModeration("[Free](https://bad.example)", "was banned", "Sam", null, "bad").Message;
+        Assert.DoesNotContain("https://", said.Title);
+        Assert.Equal("By Sam.", said.Text);
     }
 
     [Fact]

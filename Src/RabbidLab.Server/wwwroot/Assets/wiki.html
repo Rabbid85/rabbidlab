@@ -410,7 +410,7 @@
 </article>
 
 <article data-key="bots" data-group="Bots" data-title="Add a Discord, Slack or Teams bot">
-  <p><a href="#bots">Bots</a> runs your own bots on this server. A bot can tell a channel when a job, workflow or alert changes. A Discord bot can also post the rules, welcome new members, ban whoever posts in a honeypot channel, answer commands and look after members. Nothing on this server has to be open to the internet for any of them.</p>
+  <p><a href="#bots">Bots</a> runs your own bots on this server. A bot can tell a channel when a job, workflow or alert changes, and what the bot itself does. A Discord bot can also post the rules, welcome new members, ban whoever posts in a honeypot channel, answer commands and look after members. Nothing on this server has to be open to the internet for any of them.</p>
   <h3>Add a bot</h3>
   <p>Select <b>Add bot</b>, then which bot, and set it up. Under <b>Notifications</b>, select a channel for each thing the bot posts, then select <b>Add bot</b>.</p>
   <ul>
@@ -421,7 +421,7 @@
   <p>Tokens and webhook addresses are stored encrypted on the server and are never sent back to a browser.</p>
   <h3>What a bot can do</h3>
   <ul>
-    <li><b>Notifications (all):</b> jobs and workflows that complete or fail, alerts, and new computers waiting for approval. An alert reaches the bot when it is sent to a notification under <a href="#alerts">Alerts</a>, so its quiet hours count here too.</li>
+    <li><b>Notifications (all):</b> jobs and workflows that complete or fail, alerts, and new computers waiting for approval. An alert reaches the bot when it is sent to a notification under <a href="#alerts">Alerts</a>, so its quiet hours count here too. Under <b>This bot</b>, pick where the bot posts what it does: honeypot catches, kicks, bans and timeouts, deleted posts, members who agree to the rules, changes to the bot, and problems. <b>All of these</b> sets one channel for all of them. In Discord, <b>New channel</b> makes one that only administrators can see. A Slack or Teams bot posts only changes and problems.</li>
     <li><b>Posts (Discord and Slack):</b> write a post as the bot, and edit or delete it later. The post is shown next to it as you write.</li>
     <li><b>Rules (Discord):</b> one post with the rules. The first line of a rule is its name, and an empty line starts the next one. With <b>New members must agree</b>, new members see only that channel until they select I agree. Everybody already in the server gets the Member role first.</li>
     <li><b>Welcome (Discord):</b> pick a channel, or select <b>New channel</b> and the bot makes one where only admins can type. Turn on what is posted there: someone joins, agrees to the rules, leaves, is kicked or banned, or boosts the server. Under <b>Written by</b>, Discord writes the join and boost messages by itself. Select <b>The bot</b> for a different message each time, or <b>You</b> to write one. Discord's own is then turned off, so nobody is announced twice. To tell a kick from a leave, the bot needs the View Audit Log permission.</li>

@@ -230,7 +230,7 @@ public sealed partial class DiscordLine(string id, string token, Bots bots, Time
         return Channels().FirstOrDefault(x => x.Id == channel)?.Why is { } why ? throw new BotProblem(why) : there;
     }
 
-    private static Embed Card(BotMessage m) => new EmbedBuilder().WithTitle(m.Title.Length > 0 ? m.Title : null).WithDescription(m.Text.Length > 4000 ? m.Text[..4000] + "…" : m.Text)
+    private static Embed Card(BotMessage m) => new EmbedBuilder().WithTitle(m.Title.Length switch { 0 => null, > 256 => m.Title[..255] + "…", _ => m.Title }).WithDescription(m.Text.Length > 4000 ? m.Text[..4000] + "…" : m.Text)
         .WithColor(m.Tone switch { "ok" => new Color(0x3DDC97), "bad" => new Color(0xED5565), "warn" => new Color(0xF0B455), _ => Purple }).Build();
 
     public Task<string> Post(string channel, BotMessage message) => Asked(async () => Text((await Channel(channel).SendMessageAsync(embed: Card(message), allowedMentions: AllowedMentions.None)).Id));
@@ -502,7 +502,7 @@ public sealed partial class DiscordLine(string id, string token, Bots bots, Time
         {
             return AgreeFailed;
         }
-        bots.Wrote(id, member.DisplayName, "Agreed to the rules");
+        bots.Wrote(id, member.DisplayName, "Agreed to the rules", OfAgree(member));
         _ = Apart(() => Greet(BotWelcome.Agree, member.Guild, member));
         var start = member.Guild.TextChannels.FirstOrDefault(c => c.Name == "general");
         return $"Thanks. You have the {MentionUtils.MentionRole(role)} role now, and the other channels are open.{(start is null ? "" : $" Start in {start.Mention}.")}";
@@ -532,7 +532,8 @@ public sealed partial class DiscordLine(string id, string token, Bots bots, Time
         }
         catch (HttpException e)
         {
-            bots.Wrote(id, Product.Title, $"The {MemberRole} role could not be given to {member.DisplayName}. {Explain(e)}", "failed");
+            string Said(string name) => $"The {MemberRole} role could not be given to {name}";
+            bots.Failed(id, Said(member.DisplayName), Explain(e), Said(Format.Sanitize(member.DisplayName)));
             return false;
         }
     }
@@ -633,12 +634,14 @@ public sealed partial class DiscordLine(string id, string token, Bots bots, Time
         }
         if (member.Id == member.Guild.OwnerId || IsStaff(member.GuildPermissions))
         {
-            bots.Wrote(id, member.DisplayName, "Posted in the honeypot, and was left alone as staff");
+            bots.Wrote(id, member.DisplayName, "Posted in the honeypot, and was left alone as staff",
+                OfCatch(member, "was left alone", ", and is staff", "warn"));
             return;
         }
         if (IsSpared(bot.Trap, member.Id, member.Roles.Select(r => r.Id)))
         {
-            bots.Wrote(id, member.DisplayName, "Posted in the honeypot, and was left alone because of the Never banned list");
+            bots.Wrote(id, member.DisplayName, "Posted in the honeypot, and was left alone because of the Never banned list",
+                OfCatch(member, "was left alone", ", and is on the Never banned list", "warn"));
             return;
         }
         var reason = new RequestOptions { AuditLogReason = "Posted in the honeypot channel" };
@@ -651,7 +654,8 @@ public sealed partial class DiscordLine(string id, string token, Bots bots, Time
                 await member.Guild.RemoveBanAsync(member.Id, reason);
             }
             bots.Change(id, b => b.Trap.Caught++);
-            bots.Wrote(id, member.DisplayName, $"Posted in the honeypot and was {(bot.Trap.Act == BotTrap.Kick ? "kicked" : "banned")}");
+            var ended = bot.Trap.Act == BotTrap.Kick ? "was kicked" : "was banned";
+            bots.Wrote(id, member.DisplayName, $"Posted in the honeypot and {ended}", OfCatch(member, ended, "", "bad"));
             if (bots.Get(id).Trap is { Post: not null } trap)
             {
                 var (_, shown) = await ShowTrap(trap, null, Product.Title);
@@ -660,21 +664,21 @@ public sealed partial class DiscordLine(string id, string token, Bots bots, Time
         }
         catch (HttpException e)
         {
-            bots.Wrote(id, member.DisplayName, $"Posted in the honeypot and could not be removed. {Explain(e)}", "failed");
+            const string stays = "posted in the honeypot and could not be removed";
+            bots.Failed(id, $"{member.DisplayName} {stays}", Explain(e), $"{Format.Sanitize(member.DisplayName)} {stays}");
             await post.DeleteAsync();
         }
     }
 
     // --- Members and commands ---
 
-    public Task Act(string member, BotAct act, string by) => Asked(async () =>
+    public Task<string> Act(string member, BotAct act, string by) => Asked(async () =>
     {
         var who = (ulong.TryParse(member, out var m) ? There.GetUser(m) : null) ?? throw new BotProblem("That member is no longer in the server.");
-        await Act(who, act, by);
-        return true;
+        return await Act(who, act, by);
     });
 
-    private async Task Act(SocketGuildUser who, BotAct act, string by)
+    private async Task<string> Act(SocketGuildUser who, BotAct act, string by)
     {
         if (Untouchable(who) is { } why)
         {
@@ -698,8 +702,15 @@ public sealed partial class DiscordLine(string id, string token, Bots bots, Time
             default:
                 throw new BotProblem("Select what to do.");
         }
-        var did = act.What switch { "ban" => "Banned", "kick" => "Kicked", _ => act.Minutes > 0 ? "Timed out" : "Lifted the timeout of" };
-        bots.Wrote(id, by, $"{did} {who.DisplayName}{(string.IsNullOrWhiteSpace(act.Reason) ? "" : $": {act.Reason.Trim()}")}");
+        var (did, ended, tone) = act switch
+        {
+            { What: "ban" } => ("Banned", "was banned", "bad"),
+            { What: "kick" } => ("Kicked", "was kicked", "bad"),
+            { Minutes: > 0 } => ("Timed out", "was timed out", "warn"),
+            _ => ("Lifted the timeout of", "is no longer timed out", "ok"),
+        };
+        var given = string.IsNullOrWhiteSpace(act.Reason) ? "" : $": {act.Reason.Trim()}";
+        return bots.Wrote(id, by, $"{did} {who.DisplayName}{given}", OfModeration(who.DisplayName, ended, by, act.Reason, tone));
     }
 
     // Why Discord would refuse to remove this member, or null.
@@ -799,7 +810,8 @@ public sealed partial class DiscordLine(string id, string token, Bots bots, Time
         if (known.Name == "unban")
         {
             await caller.Guild.RemoveBanAsync(user, Reason(caller.DisplayName, reason));
-            bots.Wrote(id, caller.DisplayName, $"Lifted the ban of {user.Username}");
+            bots.Wrote(id, caller.DisplayName, $"Lifted the ban of {user.Username}",
+                OfModeration(user.Username, "is no longer banned", caller.DisplayName, reason, "ok"));
             return $"The ban of {Format.Sanitize(user.Username)} was lifted.";
         }
         var hours = Number("delete-messages");
@@ -810,7 +822,8 @@ public sealed partial class DiscordLine(string id, string token, Bots bots, Time
                 return "That account is not in this server.";
             }
             await caller.Guild.BanUserAsync(user, (uint) TimeSpan.FromHours(hours).TotalSeconds, Reason(caller.DisplayName, reason));
-            bots.Wrote(id, caller.DisplayName, $"Banned {user.Username}, who was not in the server");
+            bots.Wrote(id, caller.DisplayName, $"Banned {user.Username}, who was not in the server",
+                OfModeration(user.Username, "was banned", caller.DisplayName, reason, "bad"));
             return $"{Format.Sanitize(user.Username)} was banned.";
         }
         if (Outranked(caller.Id, caller.Hierarchy, caller.Guild.OwnerId, member.Hierarchy) is { } no)
@@ -839,7 +852,8 @@ public sealed partial class DiscordLine(string id, string token, Bots bots, Time
             return "Nothing to delete. Posts older than two weeks have to be deleted one at a time.";
         }
         await channel.DeleteMessagesAsync(going, Reason(caller.DisplayName, "Clear posts"));
-        bots.Wrote(id, caller.DisplayName, $"Deleted {going.Count} posts in #{channel.Name}");
+        bots.Wrote(id, caller.DisplayName, $"Deleted {going.Count} posts in #{channel.Name}",
+            OfClear(going.Count, caller.DisplayName, channel.Name));
         return $"Posts deleted: {going.Count}.";
     }
 
