@@ -22,11 +22,7 @@
     if (w.how === 'web') window.open(w.to, '_blank', 'noopener');
     else if (w.how === 'copy') (navigator.clipboard ? navigator.clipboard.writeText(w.to) : Promise.reject(new Error('no clipboard'))).then(() => toast('Path copied.', `${w.to}. Paste it into File Explorer.`), () => toast('Could not copy the path.', w.to, { tone: 'warn' }));
     else if (w.how === 'rdp') {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([`full address:s:${d.ip}\r\nprompt for credentials:i:1\r\n`], { type: 'application/x-rdp' }));
-      a.download = `${String(d.name || d.ip).replace(/[^\w.-]+/g, '_')}.rdp`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      R.saveFile(`${String(d.name || d.ip).replace(/[^\w.-]+/g, '_')}.rdp`, [`full address:s:${d.ip}\r\nprompt for credentials:i:1\r\n`], 'application/x-rdp');
       toast('Remote Desktop file downloaded.', `Open it to connect to ${d.ip}.`);
     } else location.href = w.to;
   };

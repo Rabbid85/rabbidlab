@@ -25,6 +25,9 @@ public sealed class ActivityLog(DataFolder folder, ILogger<ActivityLog> log)
     /// <summary>Who is asking: the person signed in, or else the address they're at.</summary>
     public static string Who(HttpContext context) => context.User.Identity?.Name is { Length: > 0 } name ? name : "Unknown user from " + (Address(context) ?? "an unknown address");
 
+    /// <summary>their full name when we know it, for lines people read</summary>
+    public static string DisplayName(HttpContext context) => context.User.FindFirst("name")?.Value ?? Who(context);
+
     public void Record(HttpContext context, string area, string action, string title, string result = "ok", string? detail = null) =>
         Record(Who(context), Address(context), area, action, title, result, detail);
 

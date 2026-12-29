@@ -201,15 +201,6 @@
     D.panelAgain();
   }
 
-  async function copySecret() {
-    try {
-      await navigator.clipboard.writeText(secret.value);
-      toast('Copied.');
-    } catch {
-      toast('Could not copy it.', 'Select the value and copy it.', { tone: 'warn' });
-    }
-  }
-
   function askClear(computer, field) {
     const lead = 'Its value is deleted. It cannot be shown again afterwards.';
     sure(`Clear ${field.name} on ${computer.computer}?`, lead, 'Clear', () => sendValue(computer, field, ''));
@@ -228,7 +219,7 @@
       return;
     }
     if ('fldCopy' in button.dataset) {
-      copySecret();
+      R.copyText(secret.value, 'the value');
       return;
     }
 

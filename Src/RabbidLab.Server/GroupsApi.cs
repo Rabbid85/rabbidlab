@@ -168,7 +168,7 @@ public static class GroupsApi
             return false;
         }
 
-        var by = context.User.FindFirst("name")?.Value ?? ActivityLog.Who(context);
+        var by = ActivityLog.DisplayName(context);
         context.RequestServices.GetRequiredService<Clients>().SetGroup(client.Id, byHand ? after : null, by, reason);
 
         var from = groups.Find(before)?.Name ?? before;

@@ -482,7 +482,7 @@ public static class ClientsApi
             {
                 return above;
             }
-            if (clients.Approve(id, context.User.FindFirst("name")?.Value ?? ActivityLog.Who(context)) is not { } c)
+            if (clients.Approve(id, ActivityLog.DisplayName(context)) is not { } c)
             {
                 return Results.NotFound(new { error = "That computer is no longer in Devices." });
             }
@@ -537,7 +537,7 @@ public static class ClientsApi
             {
                 return above;
             }
-            if (clients.Reject(id, By(context)) is not { } c)
+            if (clients.Reject(id, ActivityLog.DisplayName(context)) is not { } c)
             {
                 return Results.NotFound(new { error = "That computer is no longer pending approval." });
             }
@@ -561,7 +561,7 @@ public static class ClientsApi
                 return Results.NotFound(new { error = "That computer is no longer rejected." });
             }
             log.Record(context, "clients", "client.allow", $"Allowed {c.Computer} again", "ok", "It is pending approval");
-            activity.Note(c.Id, DeviceActivity.Link, "Allowed again", "Pending approval.", By(context));
+            activity.Note(c.Id, DeviceActivity.Link, "Allowed again", "Pending approval.", ActivityLog.DisplayName(context));
             return Results.Ok();
         });
 
@@ -586,7 +586,7 @@ public static class ClientsApi
                 return busy;
             }
             var online = clients.Find(id) is { } was && clients.IsOnline(was);
-            if (clients.Decommission(id, By(context)) is not { } c)
+            if (clients.Decommission(id, ActivityLog.DisplayName(context)) is not { } c)
             {
                 return Results.NotFound(new { error = "That computer is not an approved computer in Devices." });
             }
@@ -616,7 +616,7 @@ public static class ClientsApi
                 return Results.Conflict(new { error = $"The client on {c.Computer} has been told to uninstall. Install the client on it again to bring it back; it then waits for approval with its history." });
             }
             log.Record(context, "clients", "client.recommission", $"Recommissioned {c.Computer}", "ok", "Its client stays installed");
-            activity.Note(c.Id, DeviceActivity.Link, "Recommissioned", "Back in Devices. Its client was not uninstalled.", By(context));
+            activity.Note(c.Id, DeviceActivity.Link, "Recommissioned", "Back in Devices. Its client was not uninstalled.", ActivityLog.DisplayName(context));
             return Results.Ok();
         });
 
@@ -651,7 +651,7 @@ public static class ClientsApi
             log.Record(context, "clients", form.Allow ? form.Now ? "client.uninstall" : "client.removal.allow" : "client.removal.lock",
                 form.Allow ? form.Now ? $"Sent an uninstall command to the client on {c.Computer}" : $"Allowed uninstalling the client on {c.Computer} for one hour" : $"Locked uninstalling the client on {c.Computer}");
             activity.Note(c.Id, DeviceActivity.Task, form.Allow ? form.Now ? "Uninstall command sent" : "Uninstall allowed" : "Uninstall locked",
-                form.Allow ? form.Now ? "The client uninstalls at its next check-in." : "For one hour." : null, context.User.FindFirst("name")?.Value ?? ActivityLog.Who(context));
+                form.Allow ? form.Now ? "The client uninstalls at its next check-in." : "For one hour." : null, ActivityLog.DisplayName(context));
             return Results.Ok(new { removalUntil = clients.RemovalUntil(c), uninstalling = c.Uninstall });
         });
 
@@ -778,8 +778,6 @@ public static class ClientsApi
         Credentials(context) is (var id, var secret) ? clients.Verify(id, secret) : null;
 
     /// <summary>Who is asking, as the lists say it: their name, or their username.</summary>
-    private static string By(HttpContext context) => context.User.FindFirst("name")?.Value ?? ActivityLog.Who(context);
-
     internal static IResult Unknown() =>
 
         Results.Json(new { error = $"This computer is not registered with {Product.Title}. The client will reconnect automatically." }, statusCode: StatusCodes.Status401Unauthorized);

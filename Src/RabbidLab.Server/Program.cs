@@ -125,6 +125,7 @@ builder.Services.AddSingleton<SoftwareGroups>();
 builder.Services.AddSingleton<DeviceJobs>();
 // Per-computer activity for the side panel (DeviceActivity.cs). It subscribes to job completion, so it is created at startup.
 builder.Services.AddSingleton<DeviceActivity>();
+builder.Services.AddSingleton<Tools>();
 builder.Services.AddSingleton<Workflows>();
 // Jobs: steps on computers or this server, once or on a schedule (Jobs.cs, JobSchedule.cs, JobRuns.cs).
 builder.Services.AddSingleton<Jobs>();
@@ -331,7 +332,9 @@ app.MapMfaApi();
 app.MapClientsApi();
 app.MapGroupsApi();
 app.MapPoliciesApi();
-app.MapToolsApi();
+app.MapProcessesApi();
+app.MapShellApi();
+app.MapEventsApi();
 app.MapServicesApi();
 app.MapFilesApi();
 app.MapRegistryApi();

@@ -24,6 +24,17 @@
   const perPage = () => { const n = Number(read(PER)); return PERS.includes(n) ? n : PERS[0]; };
   const pagers = new WeakMap(); // a pager -> the grid it is for, and what it shows
 
+  // clicks go to the grid that drew the table last. a side panel gets new tables all the time
+  const owners = new WeakMap();
+  function ownTable(table, handlers) {
+    if (!owners.has(table)) {
+      for (const type of Object.keys(handlers)) {
+        table.addEventListener(type, (event) => owners.get(table)[type](event));
+      }
+    }
+    owners.set(table, handlers);
+  }
+
   // While a heading is dragged: its label following the pointer, and a line down the table where it lands.
   const ghost = document.createElement('div');
   ghost.className = 'col-ghost';
@@ -235,6 +246,7 @@
     // Draws the table that el is, and gives back the rows in the order shown.
     g.draw = (list) => {
       const t = el();
+      ownTable(t, handlers);
       const { rows, html, total } = body(list, true);
       t.classList.add('dgrid', 'paged');
       t.classList.toggle('compact', density() === 'compact');
@@ -341,11 +353,7 @@
       };
       const shown = g.shown();
       const text = [shown.map((c) => cell(c.label)).join(','), ...g.sorted(list).map((x) => shown.map((c) => cell(c.text ? c.text(x) : c.get(x))).join(','))].join('\r\n');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([`\uFEFF${text}`], { type: 'text/csv' }));
-      a.download = `${file}.csv`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      R.saveFile(`${file}.csv`, [`\uFEFF${text}`], 'text/csv');
     };
     // Columns: a tick for each column that can be hidden, and Reset (picker.js draws it).
     g.menu = (button) => {
@@ -397,13 +405,12 @@
       ], { key: `col.${name('g')}.${c.key}` });
     };
 
-    // Heading interactions: click to sort, drag sideways to move the column, drag an edge to resize, double-click an edge to fit. Bound once on el, so redraws keep them.
-    const t0 = el();
+    // Heading interactions: click to sort, drag sideways to move the column, drag an edge to resize, double-click an edge to fit.
     let sizing = false; // an edge is being dragged
     let moving = null; // the column whose heading is being dragged
     // A column being resized or moved: a page that redraws on its own waits for it.
     g.busy = () => sizing || !!moving;
-    t0.addEventListener('click', (e) => {
+    const headingClicked = (e) => {
       const cb = e.target.closest('[data-grid-cols]');
       if (cb) { g.menu(cb); return; }
       const mb = e.target.closest('[data-grid-menu]');
@@ -422,7 +429,7 @@
       keep(name('sort'), { key: b.dataset.gridSort, dir: s?.key === b.dataset.gridSort ? -s.dir : 1 });
       first();
       o.redraw();
-    });
+    };
     // The click the browser sends after a drag lets go isn't a sort.
     const eatClick = () => {
       const eat = (c) => { c.stopPropagation(); c.preventDefault(); };
@@ -553,19 +560,23 @@
       });
     };
 
-    t0.addEventListener('pointerdown', (e) => {
+    const headingPressed = (e) => {
       if (e.button !== 0) return;
       const grip = e.target.closest('[data-grid-grip]');
       if (grip) { resize(e, grip); return; }
       if (e.target.closest('[data-grid-menu]')) return; // its ⋮ is a button, not a place to drag from
       const th = e.target.closest('[data-grid-col]');
       if (th && el().contains(th)) pickUp(e, th);
-    });
+    };
     // A double-click on an edge fits that column.
-    t0.addEventListener('dblclick', (e) => {
+    const edgeDoubleClicked = (e) => {
       const grip = e.target.closest('[data-grid-grip]');
       if (grip) fit([grip.dataset.gridGrip]);
-    });
+    };
+    const handlers = { click: headingClicked, pointerdown: headingPressed, dblclick: edgeDoubleClicked };
+    if (el()) {
+      ownTable(el(), handlers);
+    }
     return g;
   };
 

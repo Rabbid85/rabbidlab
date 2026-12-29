@@ -51,23 +51,24 @@ public static partial class ImagesApi
             return Results.Ok();
         });
 
-        app.MapPost("/api/imaging/images/capture", (CaptureForm form, HttpContext context, Images images, BootMedia media, Clients clients, Inventories inventories, ClientCommands commands, DeviceJobs jobs,
-            ActivityLog log, DeviceActivity activity) =>
+        app.MapPost("/api/imaging/images/capture", (CaptureForm form, HttpContext context, Images images, BootMedia media, Inventories inventories, Tools tools, DeviceJobs jobs) =>
         {
             if (Access.RefuseUnless(context, Permissions.JobsManage) is { } notAllowed)
             {
                 return notAllowed;
             }
-            var (c, refused) = ToolsApi.Check(context, form.Client ?? "", Permissions.ScriptsRun, true, clients, commands, ToolsApi.MoreFrom);
-            if (refused is not null)
+            var computer = tools.On(form.Client ?? "", context, Tool.Capture);
+            if (computer.Refuse(change: true) is { } refused)
             {
                 return refused;
             }
-            if (Installs.Never(c!) is not null)
+
+            var c = computer.Client;
+            if (Installs.Never(c) is not null)
             {
-                return Results.BadRequest(new { error = $"{c!.Computer} cannot be a reference computer. Capturing an image resets Windows on it, so servers and the computer Rabbid Lab runs on are not allowed." });
+                return Results.BadRequest(new { error = $"{c.Computer} cannot be a reference computer. Capturing an image resets Windows on it, so servers and the computer Rabbid Lab runs on are not allowed." });
             }
-            var inventory = inventories.Get(c!.Id);
+            var inventory = inventories.Get(c.Id);
             if (!Virtual(inventory) && !string.Equals(form.Confirm?.Trim(), c.Computer, StringComparison.OrdinalIgnoreCase))
             {
                 return Results.BadRequest(new { error = $"Type {c.Computer} to confirm." });
@@ -82,10 +83,10 @@ public static partial class ImagesApi
                 return Results.BadRequest(new { error = problem });
             }
             var step = Images.Step(capture.Name, made.Servers, media.Ticket(), made.WimHash, token!);
-            var job = jobs.Add(ActivityLog.Who(context), DeviceJobs.Script, step.Title, [step], [c], TimeSpan.FromHours(1));
+            var job = computer.StartJob(jobs, step, TimeSpan.FromHours(1));
             images.SetJob(capture.Id, job.Id);
-            log.Record(context, "clients", "image.capture", $"Started capturing the image {capture.Name} from {c.Computer}");
-            activity.Note(c.Id, DeviceActivity.Task, step.Title, "Sysprep resets Windows on it.", ToolsApi.By(context));
+            computer.Log("image.capture", $"Started capturing the image {capture.Name} from {c.Computer}");
+            computer.Note(step.Title, "Sysprep resets Windows on it.");
             return Results.Ok(new { id = capture.Id });
         });
 

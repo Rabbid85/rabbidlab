@@ -6,14 +6,13 @@
 .tools-nav button.on { background: color-mix(in srgb, var(--accent-line) 16%, transparent); color: var(--title); }
 .tools-nav button:disabled { opacity: .45; cursor: default; }
 .tools-nav svg { width: 16px; height: 16px; }
-.tools-pane { min-width: 0; padding-left: 20px; }
+.tools-pane { min-width: 0; padding-left: 20px; container-type: inline-size; }
 .tools-bar { --end: 14px; display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; margin: 0 0 12px; }
 .tools-bar .fcombo { flex: 1 1 200px; min-width: 160px; max-width: 320px; }
 .tools-live { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
 .tools-live[hidden] { display: none; }
 .tools-num { font-variant-numeric: tabular-nums; }
 .tools-num.hot { color: var(--amber); font-weight: 600; }
-.tools-pane .acts { display: inline-flex; justify-content: flex-end; gap: 6px; }
 /* A narrow panel: the tools in a row over the open one. */
 @media (max-width: 1250px) {
   .tools { grid-template-columns: minmax(0, 1fr); }
@@ -23,7 +22,6 @@
 }
 /* Command line: what was typed and what came back, then the input line. It grows with its content, so only the panel scrolls. */
 .tools-as { min-width: 0; color: var(--muted); font-size: 13px; }
-.tools-as b { color: var(--title); }
 .tools-bar .tlink { margin-left: auto; }
 .tools-term { display: grid; align-content: start; gap: 2px; min-height: 320px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: #05060A; color: #D4D7E2;
   font: 13px/1.55 "Cascadia Mono", Consolas, monospace; cursor: text; }
@@ -110,7 +108,7 @@
 .tools-prog i b { position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); border-radius: 3px; background: var(--accent); transition: width .3s ease; }
 .tools-prog em { flex: none; color: var(--muted); font-size: 12px; font-style: normal; font-variant-numeric: tabular-nums; }
 .tools-foot { margin: 10px 0 0; color: var(--muted); font-size: 12.5px; }
-.tools-named { width: min(460px, calc(100vw - 32px)); }
+.tools-ask { width: min(460px, calc(100vw - 32px)); }
 /* A line's own menu in the tree (Registry): shown on the open line and the one pointed at. */
 .tools-km { display: grid; flex: none; place-items: center; width: 26px; height: 26px; margin-right: 2px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); opacity: 0; }
 .tools-node:hover .tools-km, .tools-node.on .tools-km, .tools-km:focus-visible { opacity: 1; }
@@ -118,7 +116,7 @@
 .tools-km svg { width: 15px; height: 15px; }
 
 /* Files (files.js): a folder's name opens it; hidden and system files are greyed; This PC lists the drives. */
-.files-list, .reg-list { min-width: 0; }
+.tools-in { min-width: 0; }
 .files-name, .reg-name { display: inline-flex; align-items: center; gap: 9px; min-width: 0; max-width: 100%; padding: 0; border: 0; background: none; color: var(--title); font: inherit; text-align: left; }
 button.files-name, .reg-name { cursor: pointer; }
 button.files-name:hover b, .reg-name:hover b { text-decoration: underline; }
@@ -149,7 +147,6 @@ button.files-name:hover b, .reg-name:hover b { text-decoration: underline; }
 .reg-area { width: 100%; min-height: 90px; resize: vertical; }
 .reg-keep { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; color: var(--muted); font-size: 12.5px; }
 .reg-keep svg { flex: none; width: 14px; height: 14px; }
-.reg-err { margin: 8px 0 0; color: var(--red, #f87171); font-size: 12.5px; }
 
 /* Drives (drives.js): the drive's name and what it is, and how full it is beside the free space. */
 .drv-name { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
@@ -167,7 +164,7 @@ button.files-name:hover b, .reg-name:hover b { text-decoration: underline; }
 
 /* Screenshot (screen.js): the screen in the middle of the tool, its label below it, and previous captures in a strip. */
 .scr-bar { gap: 12px; }
-.scr-bar .seg { margin: 0; }
+.scr-bar .seg { flex: none; margin: 0; white-space: nowrap; }
 .scr-bar #scr-take { display: inline-flex; align-items: center; gap: 7px; }
 .scr-bar #scr-take svg { width: 15px; height: 15px; }
 .scr-stage { display: grid; place-content: center; justify-items: center; gap: 14px; min-height: 360px; border: 1px dashed var(--line-strong); border-radius: 12px; text-align: center; }
@@ -194,3 +191,24 @@ button.files-name:hover b, .reg-name:hover b { text-decoration: underline; }
 .tools-bar .small .chev { width: 12px; height: 12px; }
 .tools-bar .small:disabled { opacity: .45; }
 .tools-bar .tools-up svg { width: 16px; height: 16px; }
+
+/* the panel isn't always wide enough for a tree next to a list, or for an event on one line */
+@container (max-width: 640px) {
+  .tools-bar { flex-wrap: wrap; }
+  .tools-split { grid-template-columns: minmax(0, 1fr); }
+  .tools-tree {
+    min-height: 0;
+    max-height: 260px;
+    padding: 0 0 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .tools-ev {
+    grid-template-columns: 104px 124px minmax(0, 1fr) 52px;
+    row-gap: 4px;
+    padding: 8px 4px;
+  }
+  .tools-ev > :nth-child(5) { grid-column: 1 / -1; }
+  .tools-ev-th > :nth-child(5) { display: none; }
+  .tools-ev-more { padding-left: 4px; }
+}

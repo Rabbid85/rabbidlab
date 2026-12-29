@@ -94,6 +94,40 @@
     }
   }
 
+  // browsers have no clipboard over plain http, the old way still works there
+  function copyOldWay(text) {
+    const box = document.createElement('textarea');
+    box.value = text;
+    // nothing behind an open window can be selected
+    const windows = document.querySelectorAll('dialog:modal');
+    (windows[windows.length - 1] || document.body).append(box);
+    box.select();
+    const isCopied = document.execCommand('copy');
+    box.remove();
+    return isCopied;
+  }
+
+  async function copyText(text, what) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      if (!copyOldWay(text)) {
+        toast('Could not copy to the clipboard.', 'Select the text and press Ctrl+C.', { tone: 'warn' });
+        return;
+      }
+    }
+    toast(`Copied ${what}.`);
+  }
+
+  function saveFile(name, parts, type = 'application/octet-stream') {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob(parts, { type }));
+    link.download = name;
+    link.click();
+    // the browser is still reading it
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  }
+
   // Whether a client's version is older than one that can do something.
   const below = (version, than) => {
     const [a, b] = [version || '0', than].map((v) => v.split('.').map(Number));
@@ -132,5 +166,5 @@
     pressedHalf = null;
   }, true);
 
-  Object.assign(R, { head, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, sameText, below, BRAKE, stored, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, software, nameCell, modified, manyOrNone, duration, press });
+  Object.assign(R, { head, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, sameText, below, BRAKE, stored, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, software, nameCell, modified, manyOrNone, duration, press, copyText, saveFile });
 })();

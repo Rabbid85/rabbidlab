@@ -1,139 +1,219 @@
 using System.Text;
-using Microsoft.Net.Http.Headers;
 using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>Registry tool for a computer in Devices (the client's Hives.cs, as SYSTEM, never SAM or SECURITY). A change needs Confirm it's you, is logged with the old value, and returns what was there so the page can undo it.</summary>
+/// <summary>no Name means (Default), Fresh means it can't be there yet</summary>
+public sealed record RegValueForm(
+    string? Path,
+    string? Name,
+    string? Type,
+    string? Data,
+    bool Fresh = false);
+
+/// <summary>Path is the key it sits in, Name the key or value, To the new name</summary>
+public sealed record RegForm(string? What, string? Path, string? Name, string? To);
+
+/// <summary>the .reg text we handed out when a key was deleted</summary>
+public sealed record RegImportForm(string? Text);
+
+/// <summary>what a value was before, so the page can undo it</summary>
+public sealed record RegWas(string Type, string Data);
+
+/// <summary>Registry on the Tools tab, the client never opens SAM or SECURITY</summary>
 public static class RegistryApi
 {
-    private const int MostData = 4000;
-    private const int MostLogged = 200;
+    private const int MaxData = 4000;
+    private const int MaxLogged = 200;
+    private const int MaxImport = 1536 * 1024;
+    private const string ExportHeader = "Windows Registry Editor Version 5.00";
     private static readonly string[] Types = ["REG_SZ", "REG_EXPAND_SZ", "REG_DWORD", "REG_QWORD", "REG_MULTI_SZ", "REG_BINARY"];
     private static readonly string[] Changes = ["newkey", "renamekey", "deletekey", "renamevalue", "deletevalue"];
 
     public static void MapRegistryApi(this WebApplication app)
     {
-        app.MapGet("/api/clients/{id}/tools/registry", async (string id, string? path, HttpContext context, Clients clients, ClientCommands commands) =>
-        {
-            var (_, answer, refused) = await ToolsApi.Ask(context, id, Permissions.Registry, false, new AccountOrder { Action = AccountOrder.RegKeys, Name = path?.Trim() ?? "" }, clients, commands,
-                from: ToolsApi.MoreFrom);
-            if (refused is not null)
-            {
-                return refused;
-            }
-            var rows = answer!.Rows ?? [];
-            return Results.Ok(new
-            {
-                path = answer.Detail ?? "", more = answer.More,
-                keys = rows.Where(r => r.Count >= 5 && r[0] == "k").Select(r => new { name = r[1], keys = Count(r[2]), values = Count(r[3]), who = r[4] == "secret" ? "" : r[4], secret = r[4] == "secret" }),
-                values = rows.Where(r => r.Count >= 4 && r[0] == "v").Select(r => new { name = r[1], type = r[2], data = r[3] }),
-            });
-        });
+        app.MapGet("/api/clients/{id}/tools/registry", List);
+        app.MapPost("/api/clients/{id}/tools/registry/set", SetValue);
+        app.MapPost("/api/clients/{id}/tools/registry/do", Change);
+        app.MapGet("/api/clients/{id}/tools/registry/export", Export);
+        app.MapPost("/api/clients/{id}/tools/registry/import", Import);
+    }
 
-        // A value set, or made (fresh: it must not be there yet).
-        app.MapPost("/api/clients/{id}/tools/registry/set", async (string id, RegValueForm form, HttpContext context, Clients clients, ClientCommands commands, ActivityLog log, DeviceActivity activity) =>
+    private static async Task<IResult> List(string id, string? path, HttpContext context, Tools tools)
+    {
+        var order = new AccountOrder { Action = AccountOrder.RegKeys, Name = path?.Trim() ?? "" };
+        var (answer, refused) = await tools.On(id, context, Tool.Registry).Read(order);
+        if (refused is not null)
         {
-            var path = form.Path?.Trim() ?? "";
-            var name = form.Name ?? "";
-            if (path.Length is 0 or > 1000 || name.Length > 255 || !Types.Contains(form.Type) || (form.Data?.Length ?? 0) > MostData)
-            {
-                return Results.BadRequest(new { error = "Select a key, a value name and its type, and enter its data." });
-            }
-            var shown = name.Length == 0 ? "(Default)" : name;
-            var order = new AccountOrder { Action = AccountOrder.RegSet, Name = path, Query = name, Space = form.Type, Description = form.Data ?? "", FullName = form.Fresh ? "new" : null };
-            var (c, answer, refused) = await ToolsApi.Ask(context, id, Permissions.Registry, true, order, clients, commands,
-                why => log.Record(context, "clients", "tools.registry.set", $"Could not set {shown} on {why.Computer}", "failed", $"{path}: {why.Why}"), ToolsApi.MoreFrom);
-            if (refused is not null)
-            {
-                return refused;
-            }
-            var was = Was(answer!);
-            log.Record(context, "clients", "tools.registry.set", $"{(was is null ? "Made" : "Set")} {shown} on {c!.Computer}", "ok",
-                $"{path}: {(was is null ? "" : $"{was.Type} {Cut(was.Data)} to ")}{form.Type} {Cut(answer!.Detail ?? form.Data ?? "")}");
-            activity.Note(c.Id, DeviceActivity.Task, "Registry value set", $"{path}\\{shown}", ToolsApi.By(context));
-            return Results.Ok(new { was, data = answer.Detail });
-        });
+            return refused;
+        }
 
-        // A key made, renamed or deleted, or a value renamed or deleted.
-        app.MapPost("/api/clients/{id}/tools/registry/do", async (string id, RegForm form, HttpContext context, Clients clients, ClientCommands commands, ActivityLog log, DeviceActivity activity) =>
+        var keys = Tools.Rows(answer!, 5).Where(row => row[0] == "k").Select(row => new
         {
-            var path = form.Path?.Trim() ?? "";
-            var name = form.Name ?? "";
-            var to = form.To?.Trim() ?? "";
-            if (!Changes.Contains(form.What) || path.Length is 0 or > 1000 || name.Length > 255 || to.Length > 255)
-            {
-                return Results.BadRequest(new { error = "Select a key or a value, and what to do with it." });
-            }
-            var shown = name.Length == 0 && form.What!.EndsWith("value", StringComparison.Ordinal) ? "(Default)" : name;
-            var title = form.What switch
-            {
-                "newkey" => $"Made the key {shown}", "renamekey" => $"Renamed the key {shown} to {to}", "deletekey" => $"Deleted the key {shown}",
-                "renamevalue" => $"Renamed the value {shown} to {to}", _ => $"Deleted the value {shown}",
-            };
-            var (c, answer, refused) = await ToolsApi.Ask(context, id, Permissions.Registry, true, new AccountOrder { Action = AccountOrder.RegDo, Name = path, Query = name, Space = form.What, FullName = to },
-                clients, commands, why => log.Record(context, "clients", $"tools.registry.{form.What}", $"Could not change {shown} on {why.Computer}", "failed", $"{path}: {why.Why}"), ToolsApi.MoreFrom);
-            if (refused is not null)
-            {
-                return refused;
-            }
-            var was = Was(answer!);
-            log.Record(context, "clients", $"tools.registry.{form.What}", $"{title} on {c!.Computer}", "ok", was is null ? path : $"{path}: was {was.Type} {Cut(was.Data)}");
-            activity.Note(c.Id, DeviceActivity.Task, "Registry changed", $"{title} in {path}", ToolsApi.By(context));
-            return Results.Ok(new { was, kept = form.What == "deletekey" ? answer!.Detail : null, path = form.What == "newkey" ? answer!.Detail : null });
+            name = row[1],
+            keys = Tools.Number(row[2]),
+            values = Tools.Number(row[3]),
+            who = row[4] == "secret" ? "" : row[4],
+            secret = row[4] == "secret",
         });
-
-        // A key as a .reg file, to keep or to open in regedit elsewhere.
-        app.MapGet("/api/clients/{id}/tools/registry/export", async (string id, string? path, HttpContext context, Clients clients, ClientCommands commands, ActivityLog log) =>
+        var values = Tools.Rows(answer!, 4).Where(row => row[0] == "v").Select(row => new
         {
-            var key = path?.Trim() ?? "";
-            var (c, answer, refused) = await ToolsApi.Ask(context, id, Permissions.Registry, false, new AccountOrder { Action = AccountOrder.RegExport, Name = key }, clients, commands, from: ToolsApi.MoreFrom);
-            if (refused is not null)
-            {
-                return refused;
-            }
-            log.Record(context, "clients", "tools.registry.export", $"Exported a registry key from {c!.Computer}", "ok", key);
-            context.Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment") { FileNameStar = $"{FilesApi.NameOf(key)}.reg" }.ToString();
-            // regedit reads a version 5 file as UTF-16 with its byte order mark.
-            return Results.Bytes([.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(answer!.Detail ?? "")], "text/plain");
+            name = row[1],
+            type = row[2],
+            data = row[3],
         });
-
-        // A deleted key put back from the .reg text kept when it was deleted.
-        app.MapPost("/api/clients/{id}/tools/registry/import", async (string id, RegImportForm form, HttpContext context, Clients clients, ClientCommands commands, ActivityLog log, DeviceActivity activity) =>
+        return Results.Ok(new
         {
-            var text = form.Text ?? "";
-            if (!text.StartsWith("Windows Registry Editor Version 5.00", StringComparison.Ordinal) || text.Length > 1536 * 1024)
-            {
-                return Results.BadRequest(new { error = "That is not a registry export." });
-            }
-            var first = text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith('['))?.Trim('[', ']') ?? "the registry";
-            var (c, _, refused) = await ToolsApi.Ask(context, id, Permissions.Registry, true, new AccountOrder { Action = AccountOrder.RegImport, Description = text }, clients, commands,
-                why => log.Record(context, "clients", "tools.registry.import", $"Could not put back {first} on {why.Computer}", "failed", why.Why), ToolsApi.MoreFrom);
-            if (refused is not null)
-            {
-                return refused;
-            }
-            log.Record(context, "clients", "tools.registry.import", $"Put back {FilesApi.NameOf(first)} on {c!.Computer}", "ok", first);
-            activity.Note(c.Id, DeviceActivity.Task, "Registry key put back", first, ToolsApi.By(context));
-            return Results.Ok(new { done = true });
+            path = answer!.Detail ?? "",
+            more = answer.More,
+            keys,
+            values,
         });
     }
 
-    private static RegWas? Was(AccountAnswer answer) => answer.Rows is [{ Count: >= 2 } row, ..] ? new RegWas(row[0], row[1]) : null;
+    private static async Task<IResult> SetValue(string id, RegValueForm form, HttpContext context, Tools tools)
+    {
+        const string action = "tools.registry.set";
 
-    private static int? Count(string text) => int.TryParse(text, out var n) ? n : null;
+        var path = form.Path?.Trim() ?? "";
+        var name = form.Name ?? "";
+        var data = form.Data ?? "";
+        if (path.Length is 0 or > 1000 || name.Length > 255 || !Types.Contains(form.Type) || data.Length > MaxData)
+        {
+            return Results.BadRequest(new { error = "Select a key, a value name and its type, and enter its data." });
+        }
 
-    private static string Cut(string text) => text.Length > MostLogged ? text[..MostLogged] + "…" : text;
+        var order = new AccountOrder
+        {
+            Action = AccountOrder.RegSet,
+            Name = path,
+            Query = name,
+            Space = form.Type,
+            Description = data,
+            FullName = form.Fresh ? "new" : null,
+        };
+        var shownName = ValueName(name);
+        var computer = tools.On(id, context, Tool.Registry);
+        var (answer, refused) = await computer.Change(order, why =>
+            computer.LogFailure(action, $"Could not set {shownName} on {computer.Name}", $"{path}: {why}"));
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        var was = ValueBefore(answer!);
+        var now = $"{form.Type} {Shorten(answer!.Detail ?? data)}";
+        if (was is null)
+        {
+            computer.Log(action, $"Made {shownName} on {computer.Name}", $"{path}: {now}");
+        }
+        else
+        {
+            computer.Log(action, $"Set {shownName} on {computer.Name}", $"{path}: {was.Type} {Shorten(was.Data)} to {now}");
+        }
+
+        computer.Note("Registry value set", $"{path}\\{shownName}");
+        return Results.Ok(new { was, data = answer.Detail });
+    }
+
+    private static async Task<IResult> Change(string id, RegForm form, HttpContext context, Tools tools)
+    {
+        var path = form.Path?.Trim() ?? "";
+        var name = form.Name ?? "";
+        var newName = form.To?.Trim() ?? "";
+        if (!Changes.Contains(form.What) || path.Length is 0 or > 1000 || name.Length > 255 || newName.Length > 255)
+        {
+            return Results.BadRequest(new { error = "Select a key or a value, and what to do with it." });
+        }
+
+        var shownName = form.What is "renamevalue" or "deletevalue" ? ValueName(name) : name;
+        var title = form.What switch
+        {
+            "newkey" => $"Made the key {shownName}",
+            "renamekey" => $"Renamed the key {shownName} to {newName}",
+            "deletekey" => $"Deleted the key {shownName}",
+            "renamevalue" => $"Renamed the value {shownName} to {newName}",
+            _ => $"Deleted the value {shownName}",
+        };
+
+        var action = $"tools.registry.{form.What}";
+        var order = new AccountOrder
+        {
+            Action = AccountOrder.RegDo,
+            Name = path,
+            Query = name,
+            Space = form.What,
+            FullName = newName,
+        };
+        var computer = tools.On(id, context, Tool.Registry);
+        var (answer, refused) = await computer.Change(order, why =>
+            computer.LogFailure(action, $"Could not change {shownName} on {computer.Name}", $"{path}: {why}"));
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        var was = ValueBefore(answer!);
+        computer.Log(action, $"{title} on {computer.Name}", was is null ? path : $"{path}: was {was.Type} {Shorten(was.Data)}");
+        computer.Note("Registry changed", $"{title} in {path}");
+        return Results.Ok(new
+        {
+            was,
+            kept = form.What == "deletekey" ? answer!.Detail : null,
+            path = form.What == "newkey" ? answer!.Detail : null,
+        });
+    }
+
+    private static async Task<IResult> Export(string id, string? path, HttpContext context, Tools tools)
+    {
+        var key = path?.Trim() ?? "";
+        var order = new AccountOrder { Action = AccountOrder.RegExport, Name = key };
+        var computer = tools.On(id, context, Tool.Registry);
+        var (answer, refused) = await computer.Read(order);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        computer.Log("tools.registry.export", $"Exported a registry key from {computer.Name}", key);
+
+        // regedit wants UTF-16 with the byte order mark
+        byte[] file = [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(answer!.Detail ?? "")];
+        return Results.File(file, "text/plain", $"{FilesApi.NameOf(key)}.reg");
+    }
+
+    // Undo for a deleted key
+    private static async Task<IResult> Import(string id, RegImportForm form, HttpContext context, Tools tools)
+    {
+        const string action = "tools.registry.import";
+
+        var text = form.Text ?? "";
+        if (!text.StartsWith(ExportHeader, StringComparison.Ordinal) || text.Length > MaxImport)
+        {
+            return Results.BadRequest(new { error = "That is not a registry export." });
+        }
+
+        var firstKey = text.Split('\n').Select(line => line.Trim()).FirstOrDefault(line => line.StartsWith('['));
+        var key = firstKey?.Trim('[', ']') ?? "the registry";
+
+        var order = new AccountOrder { Action = AccountOrder.RegImport, Description = text };
+        var computer = tools.On(id, context, Tool.Registry);
+        var (_, refused) = await computer.Change(order, why =>
+            computer.LogFailure(action, $"Could not put back {key} on {computer.Name}", why));
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        computer.Log(action, $"Put back {FilesApi.NameOf(key)} on {computer.Name}", key);
+        computer.Note("Registry key put back", key);
+        return Results.Ok(new { done = true });
+    }
+
+    private static string ValueName(string name) => name.Length == 0 ? "(Default)" : name;
+
+    private static RegWas? ValueBefore(AccountAnswer answer) =>
+        Tools.Rows(answer, 2).FirstOrDefault() is { } row ? new RegWas(row[0], row[1]) : null;
+
+    private static string Shorten(string text) => text.Length > MaxLogged ? text[..MaxLogged] + "…" : text;
 }
-
-/// <summary>What a value was before a change: its type and data as text.</summary>
-public sealed record RegWas(string Type, string Data);
-
-/// <summary>Key path, value name ('' = default), type, data as text. Fresh: the value must not exist yet.</summary>
-public sealed record RegValueForm(string? Path, string? Name, string? Type, string? Data, bool Fresh = false);
-
-/// <summary>What: newkey, renamekey, deletekey, renamevalue or deletevalue. Path: the key it is in. Name: the key or value. To: the new name.</summary>
-public sealed record RegForm(string? What, string? Path, string? Name, string? To);
-
-/// <summary>.reg text kept when a key was deleted.</summary>
-public sealed record RegImportForm(string? Text);

@@ -3,66 +3,184 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
-/// <summary>The services to select from when a script restarts, starts, stops or sets some: what the computers it runs on have now, asked over their clients' open requests. A read, for whoever may manage services there.</summary>
+/// <summary>start, stop or restart</summary>
+public sealed record ServiceForm(string? Name, string? What);
+
+/// <summary>same as a job keeps them, both empty means every computer</summary>
+public sealed record ServicesForm(List<string>? Groups = null, List<string>? Clients = null);
+
+/// <summary>Services on the Tools tab, and the list to select from when a script starts or stops some</summary>
 public static partial class ServicesApi
 {
-    /// <summary>How long the list waits for computers, and how many it asks. The rest aren't in the counts.</summary>
+    // someone is looking at a spinner, so whoever answers in time is good enough
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(8);
-    private const int Most = 150;
+    private const int MaxAsked = 150;
 
-    // Shown when no computer could be asked: services most computers have, by name.
-    private static readonly IReadOnlyList<(string Name, string Display)> Common =
+    // for when no computer could be asked
+    private static readonly IReadOnlyList<(string Name, string Display)> UsualServices =
     [
-        ("BITS", "Background Intelligent Transfer Service"), ("CryptSvc", "Cryptographic Services"), ("DHCPServer", "DHCP Server"), ("DNS", "DNS Server"), ("Netlogon", "Netlogon"), ("Spooler", "Print Spooler"),
-        ("TermService", "Remote Desktop Services"), ("LanmanServer", "Server"), ("W32Time", "Windows Time"), ("Audiosrv", "Windows Audio"), ("msiserver", "Windows Installer"),
-        ("Winmgmt", "Windows Management Instrumentation"), ("WinRM", "Windows Remote Management (WS-Management)"), ("WSearch", "Windows Search"), ("wuauserv", "Windows Update"), ("LanmanWorkstation", "Workstation"),
+        ("BITS", "Background Intelligent Transfer Service"),
+        ("CryptSvc", "Cryptographic Services"),
+        ("DHCPServer", "DHCP Server"),
+        ("DNS", "DNS Server"),
+        ("Netlogon", "Netlogon"),
+        ("Spooler", "Print Spooler"),
+        ("TermService", "Remote Desktop Services"),
+        ("LanmanServer", "Server"),
+        ("Audiosrv", "Windows Audio"),
+        ("msiserver", "Windows Installer"),
+        ("Winmgmt", "Windows Management Instrumentation"),
+        ("WinRM", "Windows Remote Management (WS-Management)"),
+        ("WSearch", "Windows Search"),
+        ("W32Time", "Windows Time"),
+        ("wuauserv", "Windows Update"),
+        ("LanmanWorkstation", "Workstation"),
     ];
 
-    // Windows makes these for each person who signs in, with a different name every time.
+    private sealed record Found(string Display, string Name, string Status, string Start, string Computer);
+
+    // Windows makes one per signed-in user, with a new name every time
     [GeneratedRegex("_[0-9a-f]{4,}$")]
     private static partial Regex PerUser();
 
     public static void MapServicesApi(this WebApplication app)
     {
-        app.MapPost("/api/devices/services", async (ServicesForm form, HttpContext context, Jobs jobs, ClientCommands commands) =>
+        app.MapGet("/api/clients/{id}/tools/services", List);
+        app.MapPost("/api/clients/{id}/tools/services/do", Change);
+        app.MapPost("/api/devices/services", ListForScript);
+    }
+
+    private static async Task<IResult> List(string id, HttpContext context, Tools tools)
+    {
+        var order = new AccountOrder { Action = AccountOrder.Services };
+        var (answer, refused) = await tools.On(id, context, Tool.Services).Read(order);
+        if (refused is not null)
         {
-            if (!Access.Can(context, Permissions.JobsManage) && !Access.Can(context, Permissions.ScriptsRun) && !Access.Can(context, Permissions.Workflows))
-            {
-                return Access.NotAllowed();
-            }
-            var on = jobs.Targets(new Job { Groups = form.Groups, Clients = form.Clients }).Where(c => DeviceGroups.Sees(context, c)).ToList();
-            List<Client> ask = !Access.Can(context, Permissions.Services) ? []
-                : [.. on.Where(c => commands.Listening(c.Id) && Version.TryParse(c.Version, out var v) && v >= ToolsApi.From && DeviceGroups.Refuse(context, Permissions.Services, [c]) is null).Take(Most)];
-            using var enough = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
-            enough.CancelAfter(Wait);
-            var answers = await Task.WhenAll(ask.Select(async c => (c.Computer, Answer: await commands.Send(c.Id, new AccountOrder { Action = AccountOrder.Services }, enough.Token))));
-            var heard = answers.Where(a => a.Answer is { Ok: true }).ToList();
-            var found = heard.SelectMany(a => (a.Answer!.Rows ?? []).Where(r => r.Count >= 4 && !PerUser().IsMatch(r[1]) && !r[1].StartsWith("RabbidLabClient", StringComparison.OrdinalIgnoreCase))
-                .Select(r => (Display: r[0], Name: r[1], Running: r[2] == "Running", Start: r[3], a.Computer)));
-            var services = found.GroupBy(s => s.Name, StringComparer.OrdinalIgnoreCase).Select(g =>
-            {
-                var stopped = g.Where(s => !s.Running).ToList();
-                return new
-                {
-                    name = g.First().Name,
-                    display = g.First().Display,
-                    on = g.Count(),
-                    stopped = stopped.Count,
-                    // The computer's name when there is only one to name.
-                    computer = g.Count() == 1 ? g.First().Computer : stopped.Count == 1 ? stopped[0].Computer : null,
-                    // Set to start by itself and stopped somewhere: likely what someone came for.
-                    down = stopped.Any(s => s.Start.StartsWith("Automatic", StringComparison.Ordinal)),
-                };
-            }).OrderBy(s => s.display, StringComparer.OrdinalIgnoreCase).ToList();
-            return Results.Ok(new
-            {
-                heard = heard.Count,
-                of = on.Count,
-                services = heard.Count > 0 ? services.Cast<object>() : Common.OrderBy(c => c.Display, StringComparer.OrdinalIgnoreCase).Select(c => new { name = c.Name, display = c.Display }),
-            });
+            return refused;
+        }
+
+        var services = Tools.Rows(answer!, 5).Select(row => new
+        {
+            display = row[0],
+            name = row[1],
+            status = row[2],
+            start = row[3],
+            canStop = row[4] == "1",
+        });
+        return Results.Ok(new { services });
+    }
+
+    private static async Task<IResult> Change(string id, ServiceForm form, HttpContext context, Tools tools)
+    {
+        var name = form.Name?.Trim() ?? "";
+        var past = form.What switch
+        {
+            "start" => "Started",
+            "stop" => "Stopped",
+            "restart" => "Restarted",
+            _ => null,
+        };
+        if (name.Length is 0 or > 256 || past is null)
+        {
+            return Results.BadRequest(new { error = "Select a service, and Start, Stop or Restart." });
+        }
+
+        var action = $"tools.service.{form.What}";
+        var order = new AccountOrder
+        {
+            Action = AccountOrder.ServiceDo,
+            Name = name,
+            Query = form.What,
+        };
+        var computer = tools.On(id, context, Tool.Services);
+        var (answer, refused) = await computer.Change(order, why =>
+            computer.LogFailure(action, $"Could not {form.What} the service {name} on {computer.Name}", why));
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        var display = answer!.Detail;
+        var shownName = string.IsNullOrEmpty(display) || display == name ? name : $"{display} ({name})";
+        computer.Log(action, $"{past} the service {shownName} on {computer.Name}");
+        computer.Note($"Service {past.ToLowerInvariant()}", $"{shownName}.");
+        return Results.Ok(new { status = answer.State, display });
+    }
+
+    private static async Task<IResult> ListForScript(ServicesForm form, HttpContext context, Jobs jobs, ClientCommands commands)
+    {
+        var canUse = Access.Can(context, Permissions.JobsManage)
+            || Access.Can(context, Permissions.ScriptsRun)
+            || Access.Can(context, Permissions.Workflows);
+        if (!canUse)
+        {
+            return Access.NotAllowed();
+        }
+
+        var targets = jobs.Targets(new Job { Groups = form.Groups, Clients = form.Clients })
+            .Where(computer => DeviceGroups.Sees(context, computer))
+            .ToList();
+        var asked = targets
+            .Where(computer => CanAsk(context, computer, commands))
+            .Take(MaxAsked);
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+        timeout.CancelAfter(Wait);
+        var answers = await Task.WhenAll(asked.Select(computer => Ask(computer, commands, timeout.Token)));
+
+        var heard = answers.OfType<List<Found>>().ToList();
+        return Results.Ok(new
+        {
+            heard = heard.Count,
+            of = targets.Count,
+            services = heard.Count > 0 ? Summarize(heard) : Usual(),
         });
     }
-}
 
-/// <summary>The computers to list services of, as a job keeps them: the ones in these groups, and these computers. Neither means every computer.</summary>
-public sealed record ServicesForm(List<string>? Groups = null, List<string>? Clients = null);
+    private static bool CanAsk(HttpContext context, Client computer, ClientCommands commands) =>
+        Access.Can(context, Permissions.Services)
+        && commands.Listening(computer.Id)
+        && Tools.Has(computer, Tool.Services)
+        && DeviceGroups.Refuse(context, Permissions.Services, [computer]) is null;
+
+    // null when it didn't answer in time
+    private static async Task<List<Found>?> Ask(Client computer, ClientCommands commands, CancellationToken stop)
+    {
+        var order = new AccountOrder { Action = AccountOrder.Services };
+        if (await commands.Send(computer.Id, order, stop) is not { Ok: true } answer)
+        {
+            return null;
+        }
+
+        return Tools.Rows(answer, 4)
+            .Select(row => new Found(row[0], row[1], row[2], row[3], computer.Computer))
+            .Where(service => !PerUser().IsMatch(service.Name))
+            .Where(service => !service.Name.StartsWith("RabbidLabClient", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    private static IEnumerable<object> Summarize(IEnumerable<List<Found>> heard) => heard
+        .SelectMany(services => services)
+        .GroupBy(service => service.Name, StringComparer.OrdinalIgnoreCase)
+        .OrderBy(service => service.First().Display, StringComparer.OrdinalIgnoreCase)
+        .Select(service =>
+        {
+            var on = service.ToList();
+            var stopped = on.Where(each => each.Status != "Running").ToList();
+            var only = on.Count == 1 ? on : stopped;
+            return new
+            {
+                name = on[0].Name,
+                display = on[0].Display,
+                on = on.Count,
+                stopped = stopped.Count,
+                computer = only.Count == 1 ? only[0].Computer : null,
+
+                // should be running and isn't, probably why they're here
+                down = stopped.Any(each => each.Start.StartsWith("Automatic", StringComparison.Ordinal)),
+            };
+        });
+
+    private static IEnumerable<object> Usual() => UsualServices
+        .Select(service => new { name = service.Name, display = service.Display });
+}

@@ -2,6 +2,16 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.624 (2026-12-29)
+
+- Tools: work you start stays on the computer you started it on. Before, if you opened another computer while files were being deleted or uploaded, the rest was sent to that computer.
+- Tools: an upload that takes longer than 10 minutes finishes. Before, it stopped partway and asked you to verify your identity.
+- Tools: a download that stops early is recorded in the activity log as failed, not as downloaded.
+- Tools fit the side panel when it is narrow. Files and Registry show the list under the tree, and the event log shows each message on its own line.
+- Selecting a column heading sorts correctly in lists that refresh by themselves, such as Processes, Services and a print queue.
+- Copy works when the console is opened over http://, also in the side panel.
+- There is no new client in this version.
+
 ## 1.1.623 (2026-12-29)
 
 - A computer with a blocked network has the same side panel as every other computer. Its tabs were in two rows at the top and scrolled out of sight.

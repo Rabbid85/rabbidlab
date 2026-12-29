@@ -61,7 +61,7 @@ public static class BootApi
         });
 
         // Writes the media to a USB drive in a computer with the client, as a job there.
-        app.MapPost("/api/imaging/boot/usb", (UsbForm form, HttpContext context, BootMedia media, ConsoleNames names, Clients clients, ClientCommands commands, DeviceJobs jobs, ActivityLog log, DeviceActivity activity) =>
+        app.MapPost("/api/imaging/boot/usb", (UsbForm form, HttpContext context, BootMedia media, Tools tools, DeviceJobs jobs) =>
         {
             if (Access.RefuseUnless(context, Permissions.JobsManage) is { } notAllowed)
             {
@@ -72,8 +72,8 @@ public static class BootApi
             {
                 return Results.BadRequest(new { error = "Select a USB drive." });
             }
-            var (c, refused) = ToolsApi.Check(context, form.Client ?? "", Permissions.Drives, true, clients, commands, ToolsApi.MoreFrom);
-            if (refused is not null)
+            var computer = tools.On(form.Client ?? "", context, Tool.Drives);
+            if (computer.Refuse(change: true) is { } refused)
             {
                 return refused;
             }
@@ -82,9 +82,9 @@ public static class BootApi
                 return Results.Conflict(new { error = "The boot media has not been made yet." });
             }
             var step = BootMedia.UsbStep(drive, form.Size.Value, form.Only2023 is not true, made.Servers, media.Ticket(), made.IsoHash);
-            var job = jobs.Add(ActivityLog.Who(context), DeviceJobs.Script, step.Title, [step], [c!], TimeSpan.FromHours(1));
-            log.Record(context, "clients", "boot.usb", $"Started making a boot USB drive on {drive} of {c!.Computer}");
-            activity.Note(c.Id, DeviceActivity.Task, step.Title, "Runs as a job.", ToolsApi.By(context));
+            var job = computer.StartJob(jobs, step, TimeSpan.FromHours(1));
+            computer.Log("boot.usb", $"Started making a boot USB drive on {drive} of {computer.Name}");
+            computer.Note(step.Title, "Runs as a job.");
             return Results.Ok(new { job = job.Id });
         });
 

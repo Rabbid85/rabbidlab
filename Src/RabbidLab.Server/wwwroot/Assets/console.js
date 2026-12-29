@@ -1,5 +1,14 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.624', [
+    'Tools: work you start stays on the computer you started it on. Before, if you opened another computer while files were being deleted or uploaded, the rest was sent to that computer.',
+    'Tools: an upload that takes longer than 10 minutes finishes. Before, it stopped partway and asked you to verify your identity.',
+    'Tools: a download that stops early is recorded in the activity log as failed, not as downloaded.',
+    'Tools fit the side panel when it is narrow. Files and Registry show the list under the tree, and the event log shows each message on its own line.',
+    'Selecting a column heading sorts correctly in lists that refresh by themselves, such as Processes, Services and a print queue.',
+    'Copy works when the console is opened over http://, also in the side panel.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.623', [
     'A computer with a blocked network has the same side panel as every other computer. Its tabs were in two rows at the top and scrolled out of sight.',
     'Lists of computers load faster when there are many computers and groups.',
@@ -2140,6 +2149,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.624': ['2026-12-29', 'fix', 'Tools stay on the right computer', 'tools-drives.jpg'],
   '1.1.623': ['2026-12-29', 'fix', 'Blocked computers open the same way', 'network-blocked.jpg'],
   '1.1.622': ['2026-12-29', 'fix', 'Paused printers stay paused', 'print-queue.jpg'],
   '1.1.621': ['2026-12-29', 'fix', 'A faster Local admins', 'local-admins.jpg'],
@@ -3837,11 +3847,7 @@ const RELEASE_INFO = {
         return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
       };
       const rows = es.map((x) => [new Date(x.at).toISOString().replace('T', ' ').slice(0, 19), x.by, x.from, x.area, x.title, x.result, x.detail].map(cell).join(','));
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([`﻿Time (UTC),User,From,Area,Action,Result,Details\r\n${rows.join('\r\n')}\r\n`], { type: 'text/csv' }));
-      a.download = 'rabbidlab-activity-selected.csv';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      window.RabbidLab.saveFile('rabbidlab-activity-selected.csv', [`﻿Time (UTC),User,From,Area,Action,Result,Details\r\n${rows.join('\r\n')}\r\n`], 'text/csv');
     } else {
       al.picked.clear();
       alDraw();

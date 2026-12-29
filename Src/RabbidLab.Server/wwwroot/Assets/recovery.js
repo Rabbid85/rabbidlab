@@ -37,13 +37,7 @@
     R.doing($('rc-make-go'), 'Making');
     try {
       const made = await send('/api/recovery/make', { passphrase: a });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(new Blob([made.file], { type: 'application/json' }));
-      link.download = made.name;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      R.saveFile(made.name, [made.file], 'application/json');
       $('rc-make-dialog').close();
       $('rc-pass').value = $('rc-pass2').value = '';
       toast('Recovery file downloaded.', 'Keep it and its passphrase somewhere other than this server.');

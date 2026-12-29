@@ -881,11 +881,7 @@
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const text = [p.csv.map(([h]) => cell(h)).join(','), ...list.map((x) => p.csv.map(([, f]) => cell(f(x))).join(','))].join('\r\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([`﻿${text}`], { type: 'text/csv' }));
-    a.download = `${ad.state.domain}-${name}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    R.saveFile(`${ad.state.domain}-${name}.csv`, [`﻿${text}`], 'text/csv');
   };
   $('dir-export').addEventListener('click', () => csvOf(adGrid.sorted(viewed), `${adPage}-${adView}`));
   // Refresh: reloads the open page's list from AD (the AD audit reads the Security logs first), with the flask while loading.

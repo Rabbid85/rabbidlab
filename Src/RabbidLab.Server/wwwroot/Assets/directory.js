@@ -464,17 +464,8 @@
     copy.insertBefore(bg, copy.firstChild);
     const xml = new XMLSerializer().serializeToString(copy);
     const name = `Org chart ${org.mode === 'chart' ? '' : 'by department '}${new Date().toISOString().slice(0, 10)}`;
-    const save = (blob, ext) => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${name}.${ext}`;
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    };
     if (kind === 'svg') {
-      save(new Blob([xml], { type: 'image/svg+xml' }), 'svg');
+      R.saveFile(`${name}.svg`, [xml], 'image/svg+xml');
       return;
     }
     const img = new Image();
@@ -486,7 +477,7 @@
       const ctx = canvas.getContext('2d');
       ctx.scale(scale, scale);
       ctx.drawImage(img, 0, 0, b.w, b.h);
-      canvas.toBlob((blob) => { if (blob) save(blob, 'png'); }, 'image/png');
+      canvas.toBlob((blob) => { if (blob) R.saveFile(`${name}.png`, [blob], 'image/png'); }, 'image/png');
     };
     img.onerror = () => R.toast('Could not create the image.', 'The SVG download is still available.', { tone: 'warn' });
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
@@ -773,21 +764,6 @@
     redraw: () => drawObject(),
   });
 
-  // Copying: the clipboard, or a box to copy from where the browser won't (plain HTTP).
-  const copyText = async (text, what) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      R.toast(`Copied ${what}.`);
-    } catch {
-      const t = document.createElement('textarea');
-      t.value = text;
-      document.body.append(t);
-      t.select();
-      const ok = document.execCommand('copy');
-      t.remove();
-      R.toast(ok ? `Copied ${what}.` : 'Could not copy to the clipboard.', ok ? '' : 'Select the text and press Ctrl+C.', { tone: ok ? '' : 'warn' });
-    }
-  };
   let menuFor = null;
   // Whose attributes the menu and Edit… change: the browser's object, or one a side panel shows (R.attrs.menu).
   const browser = { get: () => object, set: (o) => { object = o; }, draw: () => drawObject() };
@@ -830,9 +806,9 @@
     if (!b || !menuFor || b.getAttribute('aria-disabled') === 'true') return;
     $('at-menu').hidePopover();
     const a = menuFor;
-    if (b.dataset.at === 'value') copyText(a.values.join('\n'), 'the value');
-    if (b.dataset.at === 'name') copyText(a.name, 'the name');
-    if (b.dataset.at === 'line') copyText(`${a.name}: ${a.values.join('; ')}`, `${a.name} and its value`);
+    if (b.dataset.at === 'value') R.copyText(a.values.join('\n'), 'the value');
+    if (b.dataset.at === 'name') R.copyText(a.name, 'the name');
+    if (b.dataset.at === 'line') R.copyText(`${a.name}: ${a.values.join('; ')}`, `${a.name} and its value`);
     if (b.dataset.at === 'edit') openEdit(a);
     if (b.dataset.at === 'clear') {
       R.sure(`Clear ${a.name}?`, `The value is removed from ${on.get().name} in Active Directory.`, 'Clear', () => saveAttr(a, []));
@@ -901,15 +877,13 @@
   $('attr-cancel').addEventListener('click', () => $('attr-dialog').close());
 
   $('at-empty').addEventListener('change', drawObject);
-  $('at-copy-dn').addEventListener('click', () => object && copyText(object.dn, 'the distinguished name'));
+  $('at-copy-dn').addEventListener('click', () => object && R.copyText(object.dn, 'the distinguished name'));
   // Export CSV: every attribute with a value, a row each value, the way ADSI Edit's lists copy out.
   const exportAttrs = (o) => {
     const cell = (s) => `"${String(s).replace(/"/g, '""')}"`;
     const lines = [['Attribute', 'Value', 'Type'].map(cell).join(',')];
     o.attributes.filter((a) => a.set && !a.hidden).forEach((a) => a.values.forEach((v) => lines.push([a.name, v, a.type].map(cell).join(','))));
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([`﻿${lines.join('\r\n')}\r\n`], { type: 'text/csv' }));
-    link.download = `${o.name.replace(/[\\/:*?"<>|]/g, '_')} attributes.csv`;
+    R.saveFile(`${o.name.replace(/[\\/:*?"<>|]/g, '_')} attributes.csv`, [`﻿${lines.join('\r\n')}\r\n`], 'text/csv');
     document.body.append(link);
     link.click();
     link.remove();

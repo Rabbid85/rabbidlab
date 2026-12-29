@@ -203,12 +203,7 @@
   document.addEventListener('click', async (e) => {
     const c = e.target.closest('[data-deploy-copy]');
     if (c) {
-      try {
-        await navigator.clipboard.writeText(c.dataset.deployCopy);
-        toast('Copied to the clipboard.');
-      } catch {
-        toast('Could not copy to the clipboard.', 'Select the text and press Ctrl+C.', { tone: 'warn' });
-      }
+      R.copyText(c.dataset.deployCopy, 'to the clipboard');
       return;
     }
     const showing = e.target.closest('[data-deploy-show]');
@@ -233,9 +228,7 @@
       // The whole of what was just read, or the lines the server kept.
       const name = save.dataset.deploySave;
       const text = logs[name] || (computers || []).find((x) => x.name === name)?.log?.tail || '';
-      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text.replace(/\r?\n/g, '\r\n')], { type: 'text/plain' })), download: `${name}-RabbidLab-Client-install.log` });
-      a.click();
-      URL.revokeObjectURL(a.href);
+      R.saveFile(`${name}-RabbidLab-Client-install.log`, [text.replace(/\r?\n/g, '\r\n')], 'text/plain');
       return;
     }
     if (e.target.closest('[data-deploy-go]')) {

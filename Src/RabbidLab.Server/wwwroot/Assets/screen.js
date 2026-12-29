@@ -1,79 +1,145 @@
-// Devices: Screenshot in a computer's Tools tab (tools.js). Captures the chosen screen in the signed-in user's session (the client's Screenshot.cs); they see a note that IT took one. Nothing is kept. Needs Confirm it's you (ScreenApi.cs).
+// Tools, Screenshot: what's on someone's screen right now. they get a note about it
 (() => {
   const R = window.RabbidLab;
   const T = R.tools;
-  const { $, esc, svg, send, toast, panel, none, clock } = R;
+  const { $, esc, svg, toast, none, clock } = R;
+
   const ID = 'screen';
-  // One computer's state: chosen screen (from 0, left to right), screen count once known, captures (newest first), the one shown, and whether one is in progress.
-  const fresh = () => ({ screen: 0, screens: 1, shots: [], shown: 0, busy: false, error: '' });
-  let st = fresh();
-  const pc = () => T.computer()?.computer || 'the computer';
-  const who = () => (T.computer()?.user || '').split(',')[0].trim();
-  const shown = () => T.shows(ID);
+  const MOST = 12; // they're only in this page's memory
 
-  const bar = () => `<div class="seg" role="group" aria-label="Screen">${Array.from({ length: Math.max(1, st.screens) }, (_, i) => `<button type="button" data-scr-screen="${i}" aria-pressed="${st.screen === i}">Screen ${i + 1}</button>`).join('')}</div>`
-    + `<button type="button" class="small primary" id="scr-take"${st.busy || !who() ? ' disabled' : ''}>${svg('eye')}${st.shots.length ? 'Take another' : 'Take a screenshot'}</button>`
-    + `<span class="tools-live">${who() ? `Of ${esc(pc())} · ${esc(who())} signed in` : 'Nobody is signed in'}</span>`;
-  function draw() {
-    if (!shown() || !$('scr-view')) return;
-    $('scr-bar').innerHTML = bar();
-    const s = st.shots[st.shown];
-    $('scr-view').innerHTML = st.busy ? `<div class="scr-stage"><span class="scr-prog"><i></i></span><p>Asking ${esc(pc())} for screen ${st.screen + 1}…</p></div>`
-      : st.error && !s ? none(st.error)
-        : !s ? `<div class="scr-stage"><span class="pic">${svg('eye')}</span><p>${who() ? `Take a picture of what is on ${esc(pc())}'s screen right now. ${esc(who().split('\\').pop())} sees a short note that IT took one.` : `Nobody is signed in to ${esc(pc())}, so there is no screen to take.`}</p></div>`
-          : `<figure class="scr-pic"><img src="data:image/jpeg;base64,${s.picture}" alt="Screen ${s.screen + 1} of ${esc(pc())}"></figure>`
-            + `<div class="scr-cap"><span>Taken at ${esc(clock(s.at))} by you · Screen ${s.screen + 1} of ${s.screens} · ${s.width} × ${s.height}</span>`
-            + `<span class="scr-told">${svg('message')}${esc(s.whose.split('\\').pop())} saw a note that IT took it.</span><button type="button" class="small" data-scr-save="${st.shown}">${svg('download')}Save</button></div>`
-            + (st.shots.length > 1 ? `<div class="scr-strip">${st.shots.map((x, i) => `<button type="button" class="scr-thumb${i === st.shown ? ' on' : ''}" data-scr-show="${i}"><img src="data:image/jpeg;base64,${x.picture}" alt=""><span>${esc(clock(x.at))}</span></button>`).join('')}</div>` : '');
+  let state = null;
+
+  function reset() {
+    state = { screen: 0, screens: 1, shots: [], open: null, isTaking: false, problem: '' };
   }
-  const mount = (pane) => {
-    pane.innerHTML = '<div class="fbar tools-bar scr-bar" id="scr-bar"></div><div id="scr-view"></div><p class="tools-foot">Nothing is kept on the computer or on the server. Every screenshot is recorded in the activity log.</p>';
-    draw();
-  };
-  const take = async () => {
-    if (st.busy) return;
-    const id = T.id();
-    st.busy = true;
-    st.error = '';
-    draw();
-    try {
-      const got = await send(T.url('screen'), { screen: st.screen, user: who() });
-      if (T.id() !== id) return;
-      st.screens = Math.max(1, got.screens || 1);
-      st.shots.unshift({ ...got, at: got.at || new Date().toISOString() });
-      st.shots = st.shots.slice(0, 12);
-      st.shown = 0;
-    } catch (e) {
-      if (T.id() !== id) return;
-      if (!e.cancelled) st.error = e.message;
-      T.failed(`Could not take a screenshot of ${pc()}.`, e);
+
+  const signedIn = () => T.computer().users()[0] || '';
+  const shortName = (user) => user.split('\\').pop();
+  const imageOf = (shot) => `data:image/jpeg;base64,${shot.picture}`;
+
+  // --- drawing ---
+  function barHtml() {
+    const user = signedIn();
+    const screens = Array.from({ length: state.screens }, (_, number) => `
+      <button type="button" data-screen="${number}" aria-pressed="${number === state.screen}">Screen ${number + 1}</button>`);
+
+    return `
+      <div class="seg" role="group" aria-label="Screen">${screens.join('')}</div>
+      <button type="button" class="small primary" id="scr-take"${state.isTaking || !user ? ' disabled' : ''}>
+        ${svg('eye')}${state.shots.length ? 'Take another' : 'Take a screenshot'}
+      </button>
+      <span class="tools-live">${user ? `Of ${esc(T.computer().name)} · ${esc(user)} signed in` : 'Nobody is signed in'}</span>`;
+  }
+
+  function stageHtml() {
+    const name = esc(T.computer().name);
+    const user = esc(shortName(signedIn()));
+
+    if (state.isTaking) {
+      return `
+        <div class="scr-stage">
+          <span class="scr-prog"><i></i></span>
+          <p>Asking ${name} for screen ${state.screen + 1}…</p>
+        </div>`;
     }
-    st.busy = false;
-    if (shown()) draw();
-  };
-  const save = (i) => {
-    const s = st.shots[i];
-    if (!s) return;
-    const a = document.createElement('a');
-    a.href = `data:image/jpeg;base64,${s.picture}`;
-    a.download = `${pc()} ${String(s.at).slice(0, 19).replace(/[:T]/g, '-')}.jpg`;
-    document.body.append(a);
-    a.click();
-    a.remove();
+    if (state.problem && !state.open) {
+      return none(state.problem);
+    }
+    if (state.open) {
+      return shotHtml(state.open);
+    }
+
+    const lead = user
+      ? `Take a picture of what is on ${name}'s screen right now. ${user} sees a short note that IT took one.`
+      : `Nobody is signed in to ${name}, so there is no screen to take.`;
+    return `
+      <div class="scr-stage">
+        <span class="pic">${svg('eye')}</span>
+        <p>${lead}</p>
+      </div>`;
+  }
+
+  function shotHtml(shot) {
+    const thumbs = state.shots.map((other, number) => `
+      <button type="button" class="scr-thumb${other === shot ? ' on' : ''}" data-shot="${number}">
+        <img src="${imageOf(other)}" alt="">
+        <span>${esc(clock(other.at))}</span>
+      </button>`);
+
+    const about = `Screen ${shot.screen + 1} of ${shot.screens} · ${shot.width} × ${shot.height}`;
+    return `
+      <figure class="scr-pic">
+        <img src="${imageOf(shot)}" alt="Screen ${shot.screen + 1} of ${esc(T.computer().name)}">
+      </figure>
+      <div class="scr-cap">
+        <span>Taken at ${esc(clock(shot.at))} by you · ${about}</span>
+        <span class="scr-told">${svg('message')}${esc(shortName(shot.whose))} saw a note that IT took it.</span>
+        <button type="button" class="small" id="scr-save">${svg('download')}Save</button>
+      </div>
+      ${thumbs.length > 1 ? `<div class="scr-strip">${thumbs.join('')}</div>` : ''}`;
+  }
+
+  function draw() {
+    if (T.isShown(ID)) {
+      $('scr-bar').innerHTML = barHtml();
+      $('scr-view').innerHTML = stageHtml();
+    }
+  }
+
+  function mount(pane) {
+    pane.innerHTML = `
+      <div class="fbar tools-bar scr-bar" id="scr-bar"></div>
+      <div id="scr-view"></div>
+      <p class="tools-foot">Nothing is kept on the computer or on the server. Every screenshot is recorded in the activity log.</p>`;
+    pane.addEventListener('click', clicked);
+    draw();
+  }
+
+  // --- taking and saving ---
+  async function take() {
+    const computer = T.computer();
+    const taking = state;
+    taking.isTaking = true;
+    taking.problem = '';
+    draw();
+
+    try {
+      const shot = await computer.send('screen', { screen: taking.screen, user: signedIn() });
+      taking.screens = Math.max(1, shot.screens);
+      taking.shots = [shot, ...taking.shots].slice(0, MOST);
+      taking.open = shot;
+    } catch (error) {
+      taking.problem = error.cancelled ? '' : error.message;
+      T.failed(`Could not take a screenshot of ${computer.name}.`, error);
+    }
+
+    taking.isTaking = false;
+    draw();
+  }
+
+  function save({ picture, at }) {
+    const bytes = Uint8Array.from(atob(picture), (letter) => letter.charCodeAt(0));
+    const time = at.slice(0, 19).replace(/[:T]/g, '-');
+    R.saveFile(`${T.computer().name} ${time}.jpg`, [bytes], 'image/jpeg');
     toast('The screenshot was saved', 'to your Downloads folder.');
-  };
+  }
 
-  panel.el.addEventListener('click', (e) => {
-    if (!shown()) return;
-    const on = (attr) => e.target.closest(`[${attr}]`);
-    if (e.target.closest('#scr-take')) { take(); return; }
-    const screen = on('data-scr-screen');
-    if (screen) { st.screen = Number(screen.dataset.scrScreen); draw(); return; }
-    const pick = on('data-scr-show');
-    if (pick) { st.shown = Number(pick.dataset.scrShow); draw(); return; }
-    const keep = on('data-scr-save');
-    if (keep) save(Number(keep.dataset.scrSave));
-  });
+  function clicked(event) {
+    const screen = event.target.closest('[data-screen]');
+    const shot = event.target.closest('[data-shot]');
 
-  T.add({ id: ID, name: 'Screenshot', icon: 'eye', perm: 'seats.screen', mount, reset: () => { st = fresh(); } });
+    if (event.target.closest('#scr-take')) {
+      take();
+    } else if (event.target.closest('#scr-save')) {
+      save(state.open);
+    } else if (screen) {
+      state.screen = Number(screen.dataset.screen);
+      draw();
+    } else if (shot) {
+      state.open = state.shots[shot.dataset.shot];
+      draw();
+    }
+  }
+
+  T.add({ id: ID, name: 'Screenshot', icon: 'eye', permission: 'seats.screen', mount, reset });
 })();
