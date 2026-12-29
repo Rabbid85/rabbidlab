@@ -187,6 +187,6 @@ public sealed class SensorNotes(
         }
         return names.Count > most
             ? $"{string.Join(", ", names.Take(most))} and {names.Count - most} more"
-            : Reports.And(names);
+            : PlainText.Listed(names);
     }
 }

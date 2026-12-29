@@ -377,7 +377,10 @@ public static class DashboardApi
             }
             var now = clock.GetUtcNow().UtcDateTime;
             var since = now.AddDays(-30);
-            var asked = log.Find(new ActivityFilter(null, null, "Help request from", since, false, 1000)).Entries.Where(e => e.Action == "client.help").Select(e => e.By).ToHashSet();
+            var asked = log.FindAll(new ActivityFilter(Find: "Help request from", Since: since))
+                .Where(entry => entry.Action == "client.help")
+                .Select(entry => entry.By)
+                .ToHashSet();
             return Results.Ok(clients.All().Where(c => asked.Contains($"The client on {c.Computer}") && c.Approved is not null && DeviceGroups.Sees(context, c))
                 .SelectMany(c => activity.Read(c.Id, since, now).Where(e => e.Kind == DeviceActivity.Help)
                     .Select(e => new HelpRow(c.Id, c.Computer, e.By, e.Detail ?? e.Title, e.Tone != "bad", e.At)))

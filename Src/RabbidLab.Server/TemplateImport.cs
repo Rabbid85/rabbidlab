@@ -563,7 +563,7 @@ public sealed class TemplateImports(DataFolder folder, TemplateFiles files, Jobs
             var into = old ?? $"{w.Answer("share")[0].TrimEnd('\\')}\\{Folders.Name(a.Name)}";
             if (its.All(i => i.Entry is null))
             {
-                note = $"Copy {Reports.And([.. its.Select(i => i.Name)])} to {into}. The file has no installers in it.";
+                note = $"Copy {PlainText.Listed([.. its.Select(i => i.Name)])} to {into}. The file has no installers in it.";
             }
             else
             {

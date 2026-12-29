@@ -125,9 +125,9 @@ public sealed class ReportsTests : IDisposable
         Assert.Equal("Weekly on Monday at 8:00 AM", ReportSchedule.Words(weekly));
         Assert.Equal("Monthly on the 28th at 11:00 PM", ReportSchedule.Words(monthly));
         Assert.Equal("Daily at 6:00 AM", ReportSchedule.Words(daily));
-        Assert.Equal("Nov 16 to Nov 22, 2026", Server.Reports.Period(new DateTime(2026, 11, 16), new DateTime(2026, 11, 23)));
-        Assert.Equal("Nov 22, 2026", Server.Reports.Period(new DateTime(2026, 11, 22), new DateTime(2026, 11, 23)));
-        Assert.Equal("Dec 29, 2026 to Jan 4, 2027", Server.Reports.Period(new DateTime(2026, 12, 29), new DateTime(2027, 1, 5)));
+        Assert.Equal("Nov 16 to Nov 22, 2026", ReportSchedule.PeriodWords(new DateTime(2026, 11, 16), new DateTime(2026, 11, 23)));
+        Assert.Equal("Nov 22, 2026", ReportSchedule.PeriodWords(new DateTime(2026, 11, 22), new DateTime(2026, 11, 23)));
+        Assert.Equal("Dec 29, 2026 to Jan 4, 2027", ReportSchedule.PeriodWords(new DateTime(2026, 12, 29), new DateTime(2027, 1, 5)));
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public sealed class ReportsTests : IDisposable
             new(at.AddMinutes(-9), "lbrooks", null, "users", "ad.create", "Created user <Nina>", "warning", "Staff/Finance"),
         ];
 
-        var note = ReportMail.Build(ActivityLog.Summary(entries), entries, "Nov 15 to Nov 21, 2026", TimeZoneInfo.Utc, test: false);
+        var note = ReportMail.Build(entries, "Nov 15 to Nov 21, 2026", TimeZoneInfo.Utc, isTest: false);
 
         Assert.Equal("Activity report: Nov 15 to Nov 21, 2026", note.Subject);
         Assert.Contains(("Entries", "3"), note.Facts);
@@ -215,7 +215,7 @@ public sealed class ReportsTests : IDisposable
         Assert.Equal(("activity-report-nov-15-to-nov-21-2026.csv", "text/csv"), (file.Name, file.Type));
         Assert.Contains("Created user <Nina>", Encoding.UTF8.GetString(file.Bytes));
         Assert.Contains("Every entry is in the attached CSV file.", note.Html);
-        Assert.EndsWith("(test)", ReportMail.Build(ActivityLog.Summary(entries), entries, "Nov 15 to Nov 21, 2026", TimeZoneInfo.Utc, test: true).Subject);
+        Assert.EndsWith("(test)", ReportMail.Build(entries, "Nov 15 to Nov 21, 2026", TimeZoneInfo.Utc, isTest: true).Subject);
     }
 
     [Fact]
@@ -224,7 +224,7 @@ public sealed class ReportsTests : IDisposable
         var at = new DateTime(2026, 11, 20, 15, 0, 0, DateTimeKind.Utc);
         var entries = Enumerable.Range(0, 30000).Select(i => new ActivityEntry(at.AddSeconds(-i), "jsmith", null, "links", "link.check", $"Checked link {i}", "ok", new string('x', 120))).ToList();
 
-        var note = ReportMail.Build(ActivityLog.Summary(entries), entries, "Nov 20, 2026", TimeZoneInfo.Utc, test: false);
+        var note = ReportMail.Build(entries, "Nov 20, 2026", TimeZoneInfo.Utc, isTest: false);
 
         var csv = Encoding.UTF8.GetString(note.Files![0].Bytes);
         Assert.True(note.Files[0].Bytes.Length <= ReportMail.MostCsv);

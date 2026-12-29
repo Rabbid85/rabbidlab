@@ -273,7 +273,7 @@ public static class PeopleRunsApi
             }
 
             var what = plan.Stages.Count > cancelled ? $"the rest of {plan.FlowName}" : plan.FlowName;
-            var detail = $"{Reports.Count(cancelled, "job", "jobs")} will not run";
+            var detail = $"{PlainText.Count(cancelled, "job", "jobs")} will not run";
             log.Record(context, "users", "ad.workflow.cancel", $"Cancelled {what} for {plan.UserOrName}", detail: detail);
             return Task.FromResult(Results.Ok(new { cancelled, plan = view.Full(plans.Find(id)!, true) }));
         });

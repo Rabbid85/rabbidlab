@@ -34,7 +34,7 @@ public static class Synology
                 var parts = ReadParts(volumes, disks, sensor.WarnFree ?? SensorKinds.WarnFree);
                 var system = info.Text("data", "version_string") ?? "DSM";
                 var model = info.Text("data", "model") ?? "Synology";
-                var counts = $"{Reports.Count(volumes.Count, "volume", "volumes")} · {Reports.Count(disks.Count, "disk", "disks")}";
+                var counts = $"{PlainText.Count(volumes.Count, "volume", "volumes")} · {PlainText.Count(disks.Count, "disk", "disks")}";
                 return Probe.OfParts(sensor, parts, (int) watch.ElapsedMilliseconds) with
                 {
                     Title = $"Signed in to {system} on a {model}",

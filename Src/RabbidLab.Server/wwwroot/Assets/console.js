@@ -1,5 +1,10 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.641', [
+    'The server side of the activity log and the activity reports is rewritten to our code rules.',
+    'The activity log and its reports have less to read. The older half of a full log is only opened when the days you picked go back that far.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.640', [
     'The activity report pages are rewritten to our code rules: the Summary, the print preview and Settings, Reports.',
     'Their Actions menus work like the ones on every other list.',
@@ -2293,6 +2298,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.641': ['2026-12-29', 'update', 'Activity log reads less', 'activityserver.jpg'],
   '1.1.640': ['2026-12-29', 'fix', 'Activity reports cleaned up', 'reportpages.jpg'],
   '1.1.639': ['2026-12-29', 'fix', 'Alerts pages cleaned up', 'alertpages.jpg'],
   '1.1.638': ['2026-12-29', 'update', 'Reloads are quick', 'quickreload.jpg'],

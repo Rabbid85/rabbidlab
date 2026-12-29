@@ -63,7 +63,7 @@ public static class VMware
         }
         parts.Add(AlarmsPart(alarms));
 
-        var counts = $"{Reports.Count(hosts.Count, "host", "hosts")} · {Reports.Count(stores.Count, "datastore", "datastores")}";
+        var counts = $"{PlainText.Count(hosts.Count, "host", "hosts")} · {PlainText.Count(stores.Count, "datastore", "datastores")}";
         return Probe.OfParts(sensor, parts, 0) with
         {
             Title = $"Signed in to {vsphere.Product}",

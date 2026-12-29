@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace RabbidLab.Server;
 
 public static class PlainText
@@ -18,4 +20,12 @@ public static class PlainText
 
     public static string UpperFirst(string text) =>
         text.Length == 0 ? "" : char.ToUpperInvariant(text[0]) + text[1..];
+
+    /// <summary>1 sensor, 1,200 sensors</summary>
+    public static string Count(int number, string one, string many) =>
+        $"{number.ToString("N0", CultureInfo.InvariantCulture)} {(number == 1 ? one : many)}";
+
+    /// <summary>a, b and c</summary>
+    public static string Listed(IReadOnlyList<string> names) =>
+        names.Count < 2 ? string.Concat(names) : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 }

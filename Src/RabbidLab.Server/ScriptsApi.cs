@@ -249,7 +249,7 @@ public static class ScriptsApi
         }
 
         var placed = scripts.Find(id)?.Categories ?? categories;
-        log.Record(context, "clients", "script.categories", $"Put the script {script.Name} in {Reports.And(placed)}");
+        log.Record(context, "clients", "script.categories", $"Put the script {script.Name} in {PlainText.Listed(placed)}");
         return Results.Ok();
     }
 

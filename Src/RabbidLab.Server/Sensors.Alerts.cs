@@ -233,7 +233,7 @@ public sealed partial class Sensors
 
         var text = ready.Count == 1
             ? "Alert sent: down"
-            : $"Alert sent: down, grouped with {Reports.Count(ready.Count - 1, "other sensor", "other sensors")}";
+            : $"Alert sent: down, grouped with {PlainText.Count(ready.Count - 1, "other sensor", "other sensors")}";
         var outgoing = new List<Outgoing>();
         foreach (var channel in ready.SelectMany(pair => pair.To).Distinct())
         {

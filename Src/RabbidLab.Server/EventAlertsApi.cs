@@ -105,7 +105,7 @@ public static class EventAlertsApi
         var count = alerts.Ack(form.Ids, ActivityLog.Who(context));
         if (count > 0)
         {
-            log.Record(context, "sensors", "alerts.ack", $"Acknowledged {Reports.Count(count, "alert", "alerts")}");
+            log.Record(context, "sensors", "alerts.ack", $"Acknowledged {PlainText.Count(count, "alert", "alerts")}");
         }
         return Results.Ok(new { acknowledged = count, now = view.All() });
     }

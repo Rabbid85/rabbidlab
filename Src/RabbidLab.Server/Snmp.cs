@@ -201,10 +201,10 @@ public static class Snmp
         var time = ticks.ToTimeSpan();
         if (time.TotalDays >= 1)
         {
-            return $"Up {Reports.Count((int) time.TotalDays, "day", "days")}";
+            return $"Up {PlainText.Count((int) time.TotalDays, "day", "days")}";
         }
         return time.TotalHours >= 1
-            ? $"Up {Reports.Count((int) time.TotalHours, "hour", "hours")}"
-            : $"Up {Reports.Count((int) time.TotalMinutes, "minute", "minutes")}";
+            ? $"Up {PlainText.Count((int) time.TotalHours, "hour", "hours")}"
+            : $"Up {PlainText.Count((int) time.TotalMinutes, "minute", "minutes")}";
     }
 }

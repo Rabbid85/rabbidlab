@@ -25,7 +25,7 @@ public static class TrueNas
             return Probe.OfParts(sensor, parts, (int) watch.ElapsedMilliseconds) with
             {
                 Title = $"Signed in to {(isNamed ? version : $"TrueNAS {version}")}",
-                Detail = $"{info.Text("hostname")} · {Reports.Count(pools.Count, "pool", "pools")} · using the API key",
+                Detail = $"{info.Text("hostname")} · {PlainText.Count(pools.Count, "pool", "pools")} · using the API key",
                 Pin = device.Offer,
             };
         }

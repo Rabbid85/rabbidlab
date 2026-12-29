@@ -86,7 +86,7 @@ public sealed partial class Jobs
 
         if (where.Count > 0)
         {
-            return Reports.And(where) + RunsOn.Words(target);
+            return PlainText.Listed(where) + RunsOn.Words(target);
         }
 
         return target.Clients is { Count: > 0 } ? "(removed computers)" : "(deleted group)";

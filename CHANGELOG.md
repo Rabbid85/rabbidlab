@@ -2,6 +2,12 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.641 (2026-12-29)
+
+- The server side of the activity log and the activity reports is rewritten to our code rules.
+- The activity log and its reports have less to read. The older half of a full log is only opened when the days you picked go back that far.
+- There is no new client in this version.
+
 ## 1.1.640 (2026-12-29)
 
 - The activity report pages are rewritten to our code rules: the Summary, the print preview and Settings, Reports.

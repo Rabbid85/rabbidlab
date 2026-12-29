@@ -113,7 +113,7 @@ public static class AlertsApi
         }
 
         var moved = sensors.Retype(id, movedTo);
-        var text = $"Deleted the alert type {name}. Moved {Reports.Count(moved, "sensor", "sensors")} to {alerts.Type(movedTo)?.Name}";
+        var text = $"Deleted the alert type {name}. Moved {PlainText.Count(moved, "sensor", "sensors")} to {alerts.Type(movedTo)?.Name}";
         log.Record(context, "sensors", "alerts.type.delete", text);
         return Results.Ok(new
         {

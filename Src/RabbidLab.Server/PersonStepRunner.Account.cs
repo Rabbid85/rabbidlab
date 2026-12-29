@@ -321,7 +321,7 @@ public sealed partial class PersonStepRunner
             () => tools.ChangeGroups(run.User, [], [.. leave.Select(group => group.Dn)], stop),
             warning => RecordGroups(run, $"removed from {names}", warning));
         return warning is null
-            ? StepResult.Done($"Removed from {Reports.Count(leave.Count, "group", "groups")}: {names}.")
+            ? StepResult.Done($"Removed from {PlainText.Count(leave.Count, "group", "groups")}: {names}.")
             : StepResult.Failed(warning);
     }
 

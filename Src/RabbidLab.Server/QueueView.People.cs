@@ -89,7 +89,7 @@ public sealed partial class QueueView
             return plan.Leaving ? "on the last day" : "once, on this date";
         }
 
-        var days = Reports.Count(stage.Days, "day", "days");
+        var days = PlainText.Count(stage.Days, "day", "days");
         return plan.When switch
         {
             PersonJobs.Last => $"{days} after the last day",

@@ -196,7 +196,7 @@ public static class SensorsApi
             return NotFound();
         }
 
-        var along = others == 0 ? "" : $" and {Reports.Count(others, "dependent sensor", "dependent sensors")}";
+        var along = others == 0 ? "" : $" and {PlainText.Count(others, "dependent sensor", "dependent sensors")}";
         if (form.Paused)
         {
             log.Record(context, "sensors", "sensor.pause", $"Paused the sensor {sensor.Name}{along}{ForHowLong(form.Minutes)}");
@@ -215,8 +215,8 @@ public static class SensorsApi
             return "";
         }
         return length % 60 == 0
-            ? $" for {Reports.Count(length / 60, "hour", "hours")}"
-            : $" for {Reports.Count(length, "minute", "minutes")}";
+            ? $" for {PlainText.Count(length / 60, "hour", "hours")}"
+            : $" for {PlainText.Count(length, "minute", "minutes")}";
     }
 
     private static async Task<IResult> Test(string id, HttpContext context, Sensors sensors, ActivityLog log)

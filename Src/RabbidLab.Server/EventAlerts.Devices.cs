@@ -87,7 +87,7 @@ public sealed partial class EventAlerts
 
         // defender gets new definitions all day long
         var missing = inventory.Missing.Where(update => !update.Definition).ToList();
-        var title = $"{name} is missing {Reports.Count(missing.Count, "update", "updates")}";
+        var title = $"{name} is missing {PlainText.Count(missing.Count, "update", "updates")}";
         return [new("", missing.Count > 0, title, string.Join(", ", missing.Take(5).Select(update => update.Kb)))];
     }
 

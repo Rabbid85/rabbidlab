@@ -109,7 +109,7 @@ public static partial class TemplateView
     }
 
     private static string Where(TemplateContents c, IRunsOn on) => RunsOn.Everywhere(on) ? "On all computers" + RunsOn.Words(on)
-        : on.Groups is { Count: > 0 } its ? $"On {Reports.And([.. its.Select(g => GroupName(c, g))])}{RunsOn.Words(on)}" : "On computers added at each company";
+        : on.Groups is { Count: > 0 } its ? $"On {PlainText.Listed([.. its.Select(g => GroupName(c, g))])}{RunsOn.Words(on)}" : "On computers added at each company";
 
     private static string Yes(bool on) => on ? "Yes" : "No";
 
@@ -223,7 +223,7 @@ public static partial class TemplateView
                 return gone.Count == 1 ? $"{gone[0]} is not in the file." : $"{gone[0]} and {gone.Count - 1} more are not in the file.";
             }
         }
-        return $"The {Reports.And(parts)} {(parts.Count > 1 || parts[0].EndsWith('s') ? "are" : "is")} different.";
+        return $"The {PlainText.Listed(parts)} {(parts.Count > 1 || parts[0].EndsWith('s') ? "are" : "is")} different.";
     }
 
     /// <summary>The same contents with these ids in place of others, wherever they are named. ids: from the id in the file to the one here.</summary>

@@ -81,7 +81,7 @@ public sealed partial class PersonStepRunner
     private static string OutOfReach(PersonRun run, int count)
     {
         var them = count == 1 ? "it" : "them";
-        return $"{run.Plan.Name} is signed in to {Reports.Count(count, "computer", "computers")} that the roles of "
+        return $"{run.Plan.Name} is signed in to {PlainText.Count(count, "computer", "computers")} that the roles of "
             + $"{run.Runner.Name} do not cover. Someone with access to {them} can retry this.";
     }
 

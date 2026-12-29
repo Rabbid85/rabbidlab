@@ -164,10 +164,10 @@ public sealed partial class NetworkProbe
         var detail = $"{certificate.Name} · issued by {certificate.Issuer} · expires {certificate.Ends:MMM d, yyyy}";
         if (days < 0)
         {
-            return Probe.Down($"Expired {Reports.Count(-days, "day", "days")} ago") with { Detail = detail };
+            return Probe.Down($"Expired {PlainText.Count(-days, "day", "days")} ago") with { Detail = detail };
         }
 
-        var note = days == 0 ? "Expires today" : $"Expires in {Reports.Count(days, "day", "days")}";
+        var note = days == 0 ? "Expires today" : $"Expires in {PlainText.Count(days, "day", "days")}";
         return new Probe(true, certificate.Ms, note, Warn: days < warnDays, Detail: detail);
     }
 

@@ -145,4 +145,21 @@ public sealed class DataFolderTests : IDisposable
         Assert.True(new FileInfo(Path_("activity.jsonl")).Length < 4400);
         Assert.Equal(Enumerable.Range(0, 25).Select(i => $"Entry {100 - i}"), recent.Select(e => e.Title)); // newest first, across both files
     }
+
+    [Fact]
+    public void The_set_aside_activity_log_is_only_left_out_when_it_ended_before_the_days_asked_for()
+    {
+        using var app = new TestApp(data);
+        var log = app.Services.GetRequiredService<ActivityLog>();
+        log.RotateAt = 1;
+        log.Record("admin", null, "test", "test.entry", "Old", "ok");
+        log.Record("admin", null, "test", "test.entry", "New", "ok");
+
+        var lastHour = new ActivityFilter(Since: DateTime.UtcNow.AddHours(-1));
+        Assert.Equal(["New", "Old"], log.FindAll(lastHour).Select(entry => entry.Title));
+
+        File.SetLastWriteTimeUtc(Path_("activity.1.jsonl"), DateTime.UtcNow.AddDays(-2));
+        Assert.Equal(["New"], log.FindAll(lastHour).Select(entry => entry.Title));
+        Assert.Equal(["New", "Old"], log.FindAll(new ActivityFilter()).Select(entry => entry.Title));
+    }
 }

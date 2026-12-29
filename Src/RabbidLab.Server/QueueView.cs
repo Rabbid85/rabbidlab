@@ -133,7 +133,7 @@ public sealed partial class QueueView
     private string NameOf(string client) =>
         clients.Find(client)?.Computer ?? clients.FindGone(client)?.Computer ?? "a removed computer";
 
-    private static string Computers(int count) => Reports.Count(count, "computer", "computers");
+    private static string Computers(int count) => PlainText.Count(count, "computer", "computers");
 
     private static string Offline(int count) => $"{Computers(count)} {(count == 1 ? "is" : "are")} offline";
 
