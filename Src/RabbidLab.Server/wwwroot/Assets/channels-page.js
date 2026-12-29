@@ -69,7 +69,7 @@
       w: 160,
       on: true,
       get: (c) => R.toMs(c.lastSent),
-      text: lastSent,
+      text: (c) => (c.lastSent ? R.when(c.lastSent) : 'Never'), // Today means nothing in an exported file
       cell: (c) => ell(lastSent(c), c.lastSent ? '' : 'muted'),
     },
     {

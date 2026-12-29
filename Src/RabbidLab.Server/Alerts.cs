@@ -28,6 +28,20 @@ public sealed partial class Alerts(DataFolder folder, Channels channels, TimePro
         SignInFailing,
     ];
 
+    // the same words as built-in-alerts.js, a test checks
+    private static readonly Dictionary<string, string> Names = new()
+    {
+        [SensorDown] = "Sensor down",
+        ["sensor.cert"] = "Certificate expiring soon",
+        ["sensor.space"] = "Low free space on a pool or drive",
+        ["sensor.hardware"] = "Hardware fault (fan, power supply or disk)",
+        [LinkDown] = "Link down",
+        [Offline] = "Computer stopped checking in",
+        [UpdateReady] = "Update available",
+        [UpdateFailed] = "Update failed",
+        [SignInFailing] = "Repeated failed sign-ins",
+    };
+
     private static readonly int[] AfterTimes = [0, 1, 5, 10, 30, 60];
     private static readonly int[] AgainTimes = [0, 60, 360, 1440];
 
@@ -51,6 +65,8 @@ public sealed partial class Alerts(DataFolder folder, Channels channels, TimePro
     private readonly JsonFile<AlertsFile> file = folder.Json<AlertsFile>("alerts.json", JsonStyle.Indented);
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
+    public static string NameOf(string key) => Names[key];
 
     /// <summary>a copy, with the notifications of its type</summary>
     public AlertSetting Rule(string key)

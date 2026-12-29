@@ -144,7 +144,10 @@
 <script src="Assets/alert-history.js" defer></script>
 <script src="Assets/alarm.js" defer></script>
 <script src="Assets/needs.js" defer></script>
-<script src="Assets/report.js" defer></script>
+<script src="Assets/activity-parts.js" defer></script>
+<script src="Assets/activity-summary.js" defer></script>
+<script src="Assets/activity-report.js" defer></script>
+<script src="Assets/reports.js" defer></script>
 <script src="Assets/viewmenu.js" defer></script>
 <script src="Assets/links.js" defer></script>
 
@@ -892,7 +895,6 @@
         <a class="ds-btn" id="al-export" href="/api/activity/export" download><svg><use href="#i-csv"/></svg>Export</a>
         <button type="button" class="small al-act" id="al-act" aria-haspopup="menu" disabled data-tip="Select entries first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
       </div>
-      <!-- Summary: what the bar picks, counted by user and by area; rows open the side panel (report.js). -->
       <section class="ds-sec al-sum" id="al-sum">
         <h3 class="ds-h">Summary</h3>
         <p class="sq-lead" id="al-sum-lead"><i class="sk sk-text"></i></p>
@@ -909,7 +911,6 @@
       <div class="al-more" id="al-more"></div>
     </section>
 
-    <!-- Reports: the Activity report emailed on a schedule, and every report sent (report.js, Reports.cs). -->
     <section class="sub" data-sub="reports" data-title="Reports" hidden>
       <header class="sub-head"><h2>Reports</h2><p>Email the Activity log as a report on a schedule.</p></header>
       <section class="ds-sec" data-sec="activity"><h3 class="ds-h">Activity report</h3>
@@ -1856,7 +1857,6 @@
     <div class="nw-tl" id="notes"></div>
   </section>
 
-  <!-- Activity report: the Activity log as printed pages, for the period and filters picked here (report.js). -->
   <section class="page rp-page" id="page-report" data-page="report" data-title="Activity report" hidden>
     <header class="page-head"><h1>Activity report</h1><p>Print preview. The pages update when you change the settings.</p></header>
     <div class="fbar rp-picks">
@@ -2990,5 +2990,6 @@
   <div class="form-in sure-type" id="sure-type" hidden><label for="sure-typed" id="sure-type-label"></label><input class="ds-input" id="sure-typed" autocomplete="off" spellcheck="false"></div>
   <div class="dialog-foot"><button type="button" id="sure-cancel">Cancel</button><button type="button" class="danger solid" id="sure-go"></button></div>
 </dialog>
+<div id="rp-sheets"></div>
 </body>
 </html>

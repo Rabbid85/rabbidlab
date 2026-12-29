@@ -1,5 +1,13 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.640', [
+    'The activity report pages are rewritten to our code rules: the Summary, the print preview and Settings, Reports.',
+    'Their Actions menus work like the ones on every other list.',
+    'An exported list of sent reports or notification channels has the full date. Notification channels wrote Today or Yesterday since 1.1.639.',
+    'The activity log uses the name of an alert when its rule is changed, such as Computer stopped checking in. It wrote an internal name.',
+    'The Summary shows 100% in full.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.639', [
     'Used by on a notification channel now counts alert types and alerts too, and Delete warns about them. It only counted sensors and links before.',
     'New alert type and Add a notification channel are the first line in their lists.',
@@ -2285,6 +2293,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.640': ['2026-12-29', 'fix', 'Activity reports cleaned up', 'reportpages.jpg'],
   '1.1.639': ['2026-12-29', 'fix', 'Alerts pages cleaned up', 'alertpages.jpg'],
   '1.1.638': ['2026-12-29', 'update', 'Reloads are quick', 'quickreload.jpg'],
   '1.1.637': ['2026-12-29', 'fix', 'Alerts keep trying until they arrive', 'alertsretry.jpg'],
@@ -3915,7 +3924,6 @@ const RELEASE_INFO = {
     alDraw();
     // The change in the panel was undone, or can't be any more: its details are read again.
     if (panel.is('activity') && al.entry?.change && JSON.stringify(alChange(al.entry)) !== was) alOpen(al.entry, true);
-    // The Summary and Report (report.js) follow what the bar picks.
     document.dispatchEvent(new CustomEvent('rabbidlab:activity', { detail: { kind: alKind(), by: al.who, q: al.q, days: al.days, problems: al.problems, query: alQuery(0), page } }));
   };
   const activity = async () => {
@@ -6986,7 +6994,7 @@ const RELEASE_INFO = {
     // For what needs you (needs.js): the version this person may install now, or null, and installing it.
     updateReady: () => (last?.status === 'available' && mayInstall(last) ? last.available : null), installUpdate: () => post('/api/update/install'),
     showRelease: (v) => { wnAt = v; location.hash = '#whats-new'; },
-    activityKinds: AL_KINDS, activityKind: (area) => AREA_KIND[area] || 'admin', // the Activity log's kinds, for report.js
+    activityKinds: AL_KINDS, activityKind: (area) => AREA_KIND[area] || 'admin',
     // The Devices page API for devices.js: lists, ticked rows, redraw and reload. failed() is why the last read failed, so a list stops waiting; reading() is true until computers are first loaded.
     devices: { lists: DV, views: DV_VIEWS, more: dvMore, hooks: dvHooks, picked: dvPicked, computers: () => computers, rows: () => dvAll(), at: () => dvAt, grid: () => dvGrid(),
       failed: () => dvFailed, reading: () => !computersRead && !dvFailed,

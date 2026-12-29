@@ -37,7 +37,7 @@ public static class AlertsApi
             return Results.BadRequest(new { error = problem });
         }
 
-        log.Record(context, "sensors", "alerts.rule", $"Changed the alert rule {key}");
+        log.Record(context, "sensors", "alerts.rule", $"Changed the alert rule {Alerts.NameOf(key)}");
         return Results.Ok(View(alerts, sensors));
     }
 

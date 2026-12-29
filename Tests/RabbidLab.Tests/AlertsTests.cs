@@ -47,6 +47,20 @@ public sealed class AlertsTests : IDisposable
     private static async Task Add(HttpClient admin, object sensor) => (await admin.PostAsJsonAsync("/api/sensors", sensor)).EnsureSuccessStatusCode();
 
     [Fact]
+    public async Task The_activity_log_names_a_built_in_alert_the_way_the_page_does()
+    {
+        var admin = await app.SignedIn();
+        var assets = Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server", "wwwroot", "Assets");
+        var page = await File.ReadAllTextAsync(Path.Combine(assets, "built-in-alerts.js"));
+
+        (await admin.PostAsJsonAsync("/api/alerts/rules/seat.offline", new { on = true })).EnsureSuccessStatusCode();
+        var log = await admin.GetStringAsync("/api/activity/find");
+
+        Assert.Contains("Changed the alert rule Computer stopped checking in", log);
+        Assert.All(Alerts.Keys, key => Assert.Contains($"name: '{Alerts.NameOf(key)}'", page));
+    }
+
+    [Fact]
     public async Task A_sensor_behind_one_thats_down_waits_and_alerts_only_if_its_still_down_once_that_one_is_back()
     {
         var admin = await app.SignedIn();

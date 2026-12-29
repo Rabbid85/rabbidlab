@@ -2,6 +2,15 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.640 (2026-12-29)
+
+- The activity report pages are rewritten to our code rules: the Summary, the print preview and Settings, Reports.
+- Their Actions menus work like the ones on every other list.
+- An exported list of sent reports or notification channels has the full date. Notification channels wrote Today or Yesterday since 1.1.639.
+- The activity log uses the name of an alert when its rule is changed, such as Computer stopped checking in. It wrote an internal name.
+- The Summary shows 100% in full.
+- There is no new client in this version.
+
 ## 1.1.639 (2026-12-29)
 
 - Used by on a notification channel now counts alert types and alerts too, and Delete warns about them. It only counted sensors and links before.

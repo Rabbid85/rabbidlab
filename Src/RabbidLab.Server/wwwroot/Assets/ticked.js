@@ -59,6 +59,12 @@
       }
     });
 
+    table.addEventListener('keydown', ({ key, target }) => {
+      if (key === 'Enter' && target.matches('[data-row]')) {
+        open(target.dataset.row);
+      }
+    });
+
     return { picked, rows: pickedRows, draw, clear, openActions };
   }
 
