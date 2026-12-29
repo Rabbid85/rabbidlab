@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.620 (2026-12-29)
+
+- Overview: Clear temp files… opens with Clear temp files selected. It opened with List services before.
+- Run script: a role that can run a script but not see its text no longer gets an Edit a copy that does nothing.
+- Scripts: the Category filter works.
+- There is no new client in this version.
+
 ## 1.1.619 (2026-12-29)
 
 - Software, Software groups, Device policies and Watched programs: tick rows and the Actions button is there now, to install, export or delete several at once. It was hidden before.

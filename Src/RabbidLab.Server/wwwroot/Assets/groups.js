@@ -82,7 +82,7 @@
   };
   const save = async (on, to, reason) => {
     try {
-      const said = await D.confirmed(() => send('/api/clients/group', { clients: on.map((c) => c.id), group: to || null, reason }));
+      const said = await send('/api/clients/group', { clients: on.map((c) => c.id), group: to || null, reason });
       await again();
       await D.reload();
       D.panelAgain();

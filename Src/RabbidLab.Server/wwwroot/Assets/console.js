@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.620', [
+    'Overview: Clear temp files… opens with Clear temp files selected. It opened with List services before.',
+    'Run script: a role that can run a script but not see its text no longer gets an Edit a copy that does nothing.',
+    'Scripts: the Category filter works.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.619', [
     'Software, Software groups, Device policies and Watched programs: tick rows and the Actions button is there now, to install, export or delete several at once. It was hidden before.',
     'Closing the Confirm it is you window no longer says something was deleted when nothing was.',
@@ -2112,6 +2118,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.620': ['2026-12-29', 'fix', 'Clear temp files from Overview', 'clear-temp.jpg'],
   '1.1.619': ['2026-12-29', 'fix', 'Actions on more lists', 'list-actions.jpg'],
   '1.1.618': ['2026-12-29', 'fix', 'New software keeps up with you', 'software-page.jpg'],
   '1.1.617': ['2026-12-29', 'feature', 'What your bot does, in a channel', 'bot-notify.jpg'],

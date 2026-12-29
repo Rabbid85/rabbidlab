@@ -3,7 +3,6 @@
   const R = window.RabbidLab;
   const { $, esc, svg, has, panel, toast, sure, get, send, head, section, strip, qa, say, nameCell } = R;
   const may = () => has('jobs.manage');
-  const confirmed = (act) => R.devices.confirmed(act);
   const GOING = { preparing: 'Running Sysprep', capturing: 'Capturing', uploading: 'Saving' };
 
   let on = false;
@@ -77,26 +76,12 @@
     sure(one ? `${list[0].state ? 'Remove' : 'Delete'} ${list[0].name}?` : `Delete ${list.length} images?`,
       `${one && list[0].state ? 'What was saved of it is deleted.' : `The ${one ? 'file is' : 'files are'} deleted from the image folder. This cannot be undone.`}${going ? ' A capture under way is stopped, and the reference computer still has to be set up again.' : ''}`,
       one && list[0].state ? 'Remove' : 'Delete', async () => {
-        let failed = '';
-        try {
-          await confirmed(async () => {
-            for (const i of list) {
-              try {
-                await send(`/api/imaging/images/${encodeURIComponent(i.id)}/delete`);
-              } catch (e) {
-                if (e.cancelled || e.answer?.confirm) throw e;
-                failed ||= e.message;
-              }
-            }
-          });
-        } catch (e) {
-          if (e.cancelled) return;
-          failed ||= e.message;
-        }
+        const { done, problem } = await R.sendEach(list, (i) => send(`/api/imaging/images/${encodeURIComponent(i.id)}/delete`));
+        if (!done && !problem) return;
         if (panel.is('image')) panel.close();
         await load().catch(() => {});
-        if (failed) toast('Could not delete every image.', failed, { tone: 'warn' });
-        else toast(one ? `${list[0].name} was deleted.` : `${list.length} images were deleted.`);
+        if (problem) toast('Could not delete every image.', problem, { tone: 'warn' });
+        else toast(one ? `${list[0].name} was deleted.` : `${done} images were deleted.`);
       });
   };
   $('im-img-table').addEventListener('click', (e) => {
@@ -177,7 +162,7 @@
     const name = $('im-cap-name').value.trim();
     $('im-cap-go').disabled = true;
     try {
-      await confirmed(() => send('/api/imaging/images/capture', { client: c.id, name, confirm: $('im-cap-type').value }));
+      await send('/api/imaging/images/capture', { client: c.id, name, confirm: $('im-cap-type').value });
       $('im-cap-dialog').close();
       toast(`Capturing ${name} from ${c.computer}.`, 'Its progress is in the list.');
       await load();
@@ -196,7 +181,7 @@
   $('im-if-cancel').addEventListener('click', () => $('im-if-dialog').close());
   $('im-if-go').addEventListener('click', async () => {
     try {
-      await confirmed(() => send('/api/imaging/images/folder', { folder: $('im-if-path').value }));
+      await send('/api/imaging/images/folder', { folder: $('im-if-path').value });
       $('im-if-dialog').close();
       await load();
       toast('Image folder saved.', data.folder);

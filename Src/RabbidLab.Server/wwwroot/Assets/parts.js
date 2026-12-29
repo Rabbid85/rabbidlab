@@ -80,6 +80,20 @@
   const mins = (m) => (m === 60 ? '1 hour' : m === 1 ? '1 minute' : `${m} minutes`);
   const sameText = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
+  function duration(seconds) {
+    if (seconds < 60) {
+      return `${Math.round(seconds * 10) / 10} s`;
+    }
+    return `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`;
+  }
+
+  // the pressed one in a row of buttons, by its data- value
+  function press(row, name, value) {
+    for (const button of row.querySelectorAll(`[data-${name}]`)) {
+      button.setAttribute('aria-pressed', String(button.dataset[name] === String(value)));
+    }
+  }
+
   // Whether a client's version is older than one that can do something.
   const below = (version, than) => {
     const [a, b] = [version || '0', than].map((v) => v.split('.').map(Number));
@@ -118,5 +132,5 @@
     pressedHalf = null;
   }, true);
 
-  Object.assign(R, { head, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, sameText, below, BRAKE, stored, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, software, nameCell, modified, manyOrNone });
+  Object.assign(R, { head, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, sameText, below, BRAKE, stored, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, software, nameCell, modified, manyOrNone, duration, press });
 })();

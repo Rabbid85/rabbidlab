@@ -818,7 +818,7 @@
 
     let saved;
     try {
-      saved = await devices.confirmed(() => send('/api/devices/apps', valuesToSave()));
+      saved = await send('/api/devices/apps', valuesToSave());
     } catch (error) {
       if (editor === opened) {
         R.doing(button);

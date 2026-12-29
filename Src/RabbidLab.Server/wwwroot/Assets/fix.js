@@ -133,7 +133,7 @@
     st.sending = true;
     R.doing($('fix-go'), 'Sending');
     try {
-      const then = await D.confirmed(() => kind.send(on));
+      const then = await kind.send(on);
       box.close();
       await then();
     } catch (e) {

@@ -245,7 +245,7 @@
     problem('');
     R.doing(button, 'Exporting');
     try {
-      const got = await R.devices.confirmed(() => send(path(mine.t.id, '/export'), { file: mine.file, installers: mine.installers }));
+      const got = await send(path(mine.t.id, '/export'), { file: mine.file, installers: mine.installers });
       const a = document.createElement('a');
       a.href = got.link;
       a.download = '';

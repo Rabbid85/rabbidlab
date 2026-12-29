@@ -356,7 +356,7 @@
       noun: 'package',
       lead: deleteText(items),
       sendOne: async (item) => {
-        await D.confirmed(() => send(`/api/devices/apps/${encodeURIComponent(item.id)}/delete`));
+        await send(`/api/devices/apps/${encodeURIComponent(item.id)}/delete`);
         list.picked.delete(item.id);
         delete scripts[item.id];
       },

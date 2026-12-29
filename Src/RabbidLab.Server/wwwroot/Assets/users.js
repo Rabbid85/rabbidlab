@@ -2930,7 +2930,7 @@
   // Turns read-only on (confirming it's you first) or off, then every Active Directory page reads again.
   const readOnly = async (on) => {
     try {
-      await R.devices.confirmed(() => R.send('/api/ad/read-only', { on }));
+      await R.send('/api/ad/read-only', { on });
     } catch (err) {
       if (!err.cancelled) R.toast('Could not change read-only mode.', err.message, { tone: 'warn' });
       return;
@@ -3308,7 +3308,7 @@
   $('as-rotate').addEventListener('click', async () => {
     R.doing($('as-rotate'), 'Changing');
     try {
-      const answer = await R.devices.confirmed(() => R.send('/api/ad/service/password', {}));
+      const answer = await R.send('/api/ad/service/password', {});
       R.toast('Password changed.', `Next change on ${R.when(answer.next)}.`);
       saChanged(answer);
     } catch (err) {
@@ -3348,7 +3348,7 @@
     $('svcfix-go').disabled = true;
     R.busy($('svcfix-dialog'), `${$('svcfix-go').textContent}…`);
     try {
-      const answer = await R.devices.confirmed(() => R.send('/api/ad/service/repair', { username: $('svcfix-user').value.trim(), password: $('svcfix-password').value, accountPassword: $('svcfix-account-password').value }));
+      const answer = await R.send('/api/ad/service/repair', { username: $('svcfix-user').value.trim(), password: $('svcfix-password').value, accountPassword: $('svcfix-account-password').value });
       fixClose();
       const now = answer.state;
       if (now?.problem) R.toast(`${was.account} still cannot sign in.`, now.problemText, { tone: 'warn' });

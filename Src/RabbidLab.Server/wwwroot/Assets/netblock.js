@@ -100,7 +100,7 @@
       for (const c of list) {
         try {
           // Who is asking is confirmed once, before the first; a cancel there stops it all.
-          const said = await D.confirmed(() => send(`/api/clients/${encodeURIComponent(c.id)}/block`, { why }));
+          const said = await send(`/api/clients/${encodeURIComponent(c.id)}/block`, { why });
           (said.state === 'waiting' ? waits : done).push(c);
         } catch (e) {
           if (e.cancelled) return;
@@ -124,7 +124,7 @@
     const [done, waits, failed] = [[], [], []];
     for (const c of list) {
       try {
-        const said = await D.confirmed(() => send(`/api/clients/${encodeURIComponent(c.id)}/unblock`));
+        const said = await send(`/api/clients/${encodeURIComponent(c.id)}/unblock`);
         (said.state === 'waiting' ? waits : done).push(c);
       } catch (e) {
         if (e.cancelled) break;

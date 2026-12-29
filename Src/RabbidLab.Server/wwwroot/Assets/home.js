@@ -22,7 +22,7 @@
     down: { tone: 'bad', icon: 'server', name: 'Servers offline', one: 'Server offline', about: 'Not connected to Rabbid Lab', none: 'servers offline', has: (c) => c.winServer && off(c),
       fix: { label: 'Wake', perm: 'seats.actions', run: (on) => D.wake(on).then(sent) } },
     disk: { tone: 'bad', icon: 'disk', name: 'Disks almost full', one: 'Disk almost full', about: 'Less than 15% free on C:', none: 'full disks', has: disk,
-      fix: { label: 'Clear temp files…', perm: 'seats.scripts.run', run: (on) => D.run('script', on, 'clear-temp'), kind: 'script', pick: 'clear-temp' } },
+      fix: { label: 'Clear temp files…', perm: 'seats.scripts.run', run: (on) => D.run('script', on, 'builtin-clear-temp'), kind: 'script', pick: 'builtin-clear-temp' } },
     antivirus: { tone: 'bad', icon: 'shield', name: 'Antivirus off', about: 'Windows says it is not protected', none: 'computers with antivirus off', has: (c) => c.inventory?.antivirus === false },
     failed: { tone: 'bad', icon: 'alert', name: 'Jobs failed', one: 'Job failed', about: 'Not run again or marked as resolved', none: 'failed jobs', has: (c) => jobs.failed.includes(c.id) },
     updates: { tone: 'warn', icon: 'download', name: 'Updates missing', about: 'Windows updates that are not installed yet', none: 'missing updates', has: updates,

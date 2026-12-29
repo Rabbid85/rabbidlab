@@ -108,9 +108,9 @@
     doing($('co-try'), 'Trying');
     say('co-dlg-problem', '');
     try {
-      await R.devices.confirmed(() => send('/api/settings/signin/company/setup', {
+      await send('/api/settings/signin/company/setup', {
         kind, tenant: $('co-tenant').value, domain: $('co-domain').value, clientId: $('co-client').value, secret: $('co-secret').value,
-      }));
+      });
       $('co-secret').value = '';
       $('co-secret').placeholder = 'Saved. Leave empty to keep it';
       if (!win) throw new Error('The browser blocked the window. Allow pop-ups for this console, then select Try it again.');
@@ -128,7 +128,7 @@
     const replacing = !!now.live;
     doing($('co-on'), replacing ? 'Saving' : 'Turning on');
     try {
-      await R.devices.confirmed(() => send('/api/settings/signin/company/on', {}));
+      await send('/api/settings/signin/company/on', {});
       $('co-dialog').close();
       toast(replacing ? `${NAME[kind]} sign-in is saved.` : `${NAME[kind]} sign-in is on.`,
         replacing ? 'The accounts set to it stay set to it.' : 'Nobody is switched yet. Set who uses it in Roles and people, under People.');
@@ -151,7 +151,7 @@
     const was = now.live;
     sure(`Turn off ${was.name} sign-in?`, 'Every account set to it signs in with its password and the code from the authenticator app again, from its next sign-in. Nobody is signed out now, and nobody stays set to it.', 'Turn off', async () => {
       try {
-        await R.devices.confirmed(() => send('/api/settings/signin/company/off', {}));
+        await send('/api/settings/signin/company/off', {});
         toast(`${was.name} sign-in is off.`, 'Every AD account signs in with its password and code from its next sign-in.');
 
       } catch (e) {

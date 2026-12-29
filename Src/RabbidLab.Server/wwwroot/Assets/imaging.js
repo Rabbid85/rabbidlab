@@ -161,7 +161,7 @@
       noun: 'setup',
       lead: `${what}. Their blocks stay, for other setups. Nothing changes on any computer.`,
       sendOne: async (setup) => {
-        await R.devices.confirmed(() => send(`/api/imaging/setups/${encodeURIComponent(setup.id)}/delete`));
+        await send(`/api/imaging/setups/${encodeURIComponent(setup.id)}/delete`);
         picked.delete(setup.id);
       },
       after: async () => {
@@ -223,7 +223,7 @@
     if (on.length > BRAKE) body.count = Number($('im-run-count').value) || 0;
     R.doing($('im-run-go'), 'Starting');
     try {
-      const r = await R.devices.confirmed(() => send(`/api/imaging/setups/${encodeURIComponent(running.id)}/run`, body));
+      const r = await send(`/api/imaging/setups/${encodeURIComponent(running.id)}/run`, body);
       $('im-run-dialog').close();
       if (r.problem) toast(`${running.name} did not run.`, r.problem, { tone: 'warn' });
       else toast(`${running.name} started.`, `On ${R.names(on)}. `);
@@ -381,7 +381,7 @@
     const body = { id: ed.setup.id, name: ed.setup.name.trim(), about: ed.setup.about || '', image: ed.setup.image, blocks: ed.blocks.map((b) => ({ id: b.id, name: b.name.trim(), steps: stepsOf(b.rows) })) };
     R.doing(button, 'Saving');
     try {
-      const r = await R.devices.confirmed(() => send('/api/imaging/setups', body));
+      const r = await send('/api/imaging/setups', body);
       const fresh = !ed.setup.id;
       ed = null;
       await load();

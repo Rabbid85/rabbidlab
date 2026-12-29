@@ -166,7 +166,7 @@
       st.busy[mark(r)] = busy;
       draw();
       try {
-        await D.confirmed(() => change(r));
+        await change(r);
         done++;
       } catch (e) {
         wrong = e;
@@ -262,7 +262,7 @@
     Object.assign(s, { at: -1, busy: true });
     drawShell();
     try {
-      const said = await D.confirmed(() => send(url('shell'), { command, folder: s.folder, ...(who === 'system' ? {} : { as: 'user', user: who }) }));
+      const said = await send(url('shell'), { command, folder: s.folder, ...(who === 'system' ? {} : { as: 'user', user: who }) });
       if (said.output) s.lines.push(['out', said.output]);
       if (said.warning) s.lines.push(['note', said.warning]);
       else if (said.exit) s.lines.push(['note', `Exit code ${said.exit}.`]);

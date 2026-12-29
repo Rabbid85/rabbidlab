@@ -1,73 +1,8 @@
-// Automation's Scripts page (its list is devices.js's, D.home) and Workflows page, one list of what runs on computers (workflows.js) and for people (person-jobs.js).
-// Jobs is jobs.js's and the Queue queue.js's. Each page redraws when devices.js, workflows.js or person-jobs.js says a list changed (rabbidlab:devlist).
+// Automation's Workflows page: one list of what runs on computers (workflows.js) and for people (person-jobs.js)
 (() => {
   const R = window.RabbidLab;
   const { $, esc, has, panel, toast, sure, oops, nameCell } = R;
-  const D = () => R.devices.home;
   const on = (page) => R.where()[0] === page && !(page === 'workflows' && R.where()[2]?.[0]); // a workflow's own page is workflows.js's
-
-  // A list of devices.js's on a page: its filter bar, the grid's tools (Group by and the count) and the grid, drawn from what was read last.
-  const lists = {};
-  const listOn = (key, ids) => (lists[key] ||= {
-    bar: R.filter.bar({ el: $(ids.fbar), store: 'rabbidlab.automation', key, grid: () => D()[key].grid(), noun: D()[key].noun, rows: () => D()[key].rows(), redraw: () => drawList(key, ids) }),
-  });
-  const drawList = (key, ids) => {
-    const { bar } = listOn(key, ids);
-    const grid = D()[key].grid();
-    bar.draw();
-    grid.tools($(ids.tools), $(ids.rows));
-    // shown: the rows as the grid has them, when a list shows one thing in several places (a script in two categories).
-    grid.draw((D()[key].shown || D()[key].rows)().filter(bar.test()));
-    R.devices.mark?.();
-  };
-  const read = async (key, problem) => {
-    try {
-      await D()[key].load();
-      R.say(problem, '');
-    } catch (e) {
-      R.say(problem, e.message);
-    }
-  };
-
-  // --- Scripts ---
-  const SCRIPTS = { fbar: 'sp-fbar', tools: 'sp-tools', rows: 'sp-rows' };
-  const drawScripts = () => {
-    const all = D().scripts.rows();
-    const builtIn = all.filter((s) => s.builtIn).length;
-    $('rail-scripts').textContent = all.length || '';
-    if (!on('scripts')) return;
-    $('sp-n-all').textContent = all.length;
-    $('sp-n-mine').textContent = all.length - builtIn;
-    $('sp-n-built').textContent = builtIn;
-    $('sp-n-used').textContent = all.filter((s) => s.jobs.length).length;
-    $('sp-new').hidden = !D().scripts.adds();
-    $('sp-run').hidden = !all.some(D().scripts.runs);
-    drawList('scripts', SCRIPTS);
-    [...D().scripts.picked].forEach((id) => { if (!all.some((s) => s.id === id)) D().scripts.picked.delete(id); });
-    drawScriptTicks();
-  };
-  const drawScriptTicks = () => {
-    const { picked } = D().scripts;
-    R.grid.ticks($('dv-scripts'), 'scTick', picked);
-    $('sp-act').disabled = !picked.size;
-    $('sp-act').dataset.tip = picked.size ? '' : 'Select scripts first';
-    $('sp-act').querySelector('.cnt').hidden = !picked.size;
-    $('sp-act').querySelector('.cnt').textContent = picked.size;
-    D().scripts.grid().recount();
-  };
-  // The ones ticked, in the order of the list.
-  const pickedScripts = () => D().scripts.rows().filter((s) => D().scripts.picked.has(s.id));
-  $('dv-scripts').addEventListener('click', (e) => { if (R.grid.tick(e, $('dv-scripts'), 'scTick', D().scripts.picked)) drawScriptTicks(); });
-  $('sp-new').addEventListener('click', () => D().scripts.add());
-  $('sp-run').addEventListener('click', () => D().scripts.run(pickedScripts().filter(D().scripts.runs).map((s) => s.id)));
-  $('sp-act').addEventListener('click', () => {
-    const all = pickedScripts();
-    const mine = all.filter(D().scripts.runs);
-    R.actions.open($('sp-act'), {
-      items: [{ act: 'run', label: 'Run…', hint: String(mine.length), disabled: !mine.length }, { act: 'copy', label: 'Duplicate', disabled: all.length !== 1 || !D().scripts.copies(all[0].id) }],
-      pick: (act) => (act === 'run' ? D().scripts.run(mine.map((s) => s.id)) : D().scripts.copy(all[0].id)),
-    });
-  });
 
   // --- Workflows ---
   // Each kind gives its rows in the same shape (listed) and does what is asked of them by id: open, edit, run, turn, del. A workflow's category is what it runs on.
@@ -186,15 +121,10 @@
   // --- When they show, and while they are open ---
   const readWorkflows = () => Promise.all(seenKinds().map((k) => k.of().load().catch(() => {})));
   document.addEventListener('rabbidlab:devlist', (e) => {
-    if (e.detail === 'scripts') drawScripts();
     if (e.detail === 'flows' || e.detail === 'people') drawWorkflows();
   });
   document.addEventListener('rabbidlab:show', async (e) => {
-    if (e.detail[0] === 'scripts' && e.detail[2]?.[0] !== 'run') {
-      drawScripts();
-      await read('scripts', 'sp-problem');
-      drawScripts();
-    } else if (on('workflows')) {
+    if (on('workflows')) {
       drawWorkflows();
       await readWorkflows();
       drawWorkflows();
@@ -203,21 +133,22 @@
   // Every 30 seconds while open: the list is read again, and drawn when it changed since it was last drawn.
   let seen = '';
   R.live({
-    page: () => (on('scripts') && D().scripts.can()) || on('workflows'),
+    page: () => on('workflows'),
     every: 30000,
     read: async () => {
-      if (on('workflows')) { await readWorkflows(); return JSON.stringify(workflows()); }
-      await D().scripts.load();
-      return JSON.stringify(D().scripts.rows());
+      await readWorkflows();
+      return JSON.stringify(workflows());
     },
     now: () => seen,
-    draw: (got) => { seen = got; if (on('scripts')) drawScripts(); else drawWorkflows(); },
-    areas: () => [$('dv-scripts'), $('wf-table')],
+    draw: (got) => {
+      seen = got;
+      drawWorkflows();
+    },
+    areas: () => [$('wf-table')],
   });
   // The counts in the sidebar, once someone who may see them is signed in.
   document.addEventListener('rabbidlab:me', () => {
     if (has('seats.workflows')) R.workflows.load().then(drawWorkflows).catch(() => {});
-    if (D()?.scripts.can() && !D().scripts.rows().length) D().scripts.load().then(drawScripts).catch(() => {});
   });
 
   // On Overview (home-pages.js).
@@ -227,17 +158,5 @@
     read: async () => { await readWorkflows(); return workflows().map((w) => ({ id: w.key, name: w.name, icon: kindOf(w).icon, trigger: w.trigger, state: stateOf(w), last: w.last })); },
     rows: (got) => got.toSorted((a, b) => Date.parse(b.last || 0) - Date.parse(a.last || 0)).map((w) => ({ id: w.id, icon: w.icon, name: w.name, v: [w.trigger, w.state, w.last ? { at: w.last } : 'Never run'] })),
     go: (key) => { const [category, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)]; KINDS[category].of().show(id); },
-  });
-  const wentHow = (j) => { const bad = (j.states.failed || 0) + (j.states.refused || 0) + (j.states.noanswer || 0); return j.states.running || j.states.waiting ? 'Running' : bad ? `Failed on ${bad} of ${j.computers}` : 'Completed'; };
-  R.homePart('scripts', {
-    group: 'Automation', title: 'Scripts', icon: 'code', about: 'The scripts that run most, one click away', can: () => has('seats.scripts.run') || has('seats.scripts.edit') || has('seats.workflows'), open: ['Scripts', '#scripts'],
-    cols: ['Script', 'Last run', 'Ran on', 'When'], none: 'No scripts yet.', every: 60000,
-    read: async () => {
-      const [, jobs] = await Promise.all([D().scripts.load(), R.get('/api/devices/jobs').catch(() => [])]);
-      return D().scripts.rows().map((s) => { const ran = jobs.filter((j) => j.kind === 'script' && j.title === s.name).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)); return { id: s.id, name: s.name, n: ran.length, runs: D().scripts.runs(s), last: ran[0] }; });
-    },
-    rows: (got) => got.toSorted((a, b) => b.n - a.n || a.name.localeCompare(b.name)).map((s) => ({ id: s.id, runs: s.runs, tone: s.last && wentHow(s.last).startsWith('Failed') ? 'bad' : '', name: s.name,
-      v: s.last ? [wentHow(s.last), s.last.computers === 1 ? s.last.names[0] : { text: R.many(s.last.computers), n: s.last.computers }, { at: s.last.at }] : ['Not run yet', '', ''] })),
-    go: (id, r) => { if (r.runs) D().scripts.run([id]); else location.hash = '#scripts'; },
   });
 })();

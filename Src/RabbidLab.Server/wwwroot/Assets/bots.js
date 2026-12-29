@@ -103,7 +103,7 @@
   // A change to the open bot: sent, read back and shown. Whatever was refused is put back as it was.
   const change = async (rest, body, title, text = '') => {
     try {
-      await R.devices.confirmed(() => send(path(rest), body || {}));
+      await send(path(rest), body || {});
       if (title) toast(title, text);
       return true;
     } catch (e) {
@@ -477,7 +477,7 @@
       const more = hit('add').dataset.btAdd === 'more';
       try {
         const { platform, token, server, hooks, tell } = made;
-        const is = await R.devices.confirmed(() => send('/api/bots', platform === 'teams' ? { platform, name: made.name, hooks, tell } : { platform, token, server, tell }));
+        const is = await send('/api/bots', platform === 'teams' ? { platform, name: made.name, hooks, tell } : { platform, token, server, tell });
         made = null;
         await load();
         if (more) startNew(platform); else location.hash = `#bots/${is.id}`;
@@ -551,7 +551,7 @@
     if (hit('remove')) {
       sure(`Remove ${bot.name}?`, `Rabbid Lab forgets the bot and its token. Its posts stay in ${bot.serverName}.${bot.rules.agree ? ' New members can no longer agree to the rules, so turn off New members must agree first.' : ''}`, 'Remove', async () => {
         try {
-          await R.devices.confirmed(() => send(path('/delete'), {}));
+          await send(path('/delete'), {});
           toast(`${bot.name} was removed.`);
           bot = null;
           await load();
@@ -729,7 +729,7 @@
   $('bt-tok-cancel').addEventListener('click', () => $('bt-tok-dialog').close());
   $('bt-tok-go').addEventListener('click', async () => {
     try {
-      await R.devices.confirmed(() => send(path('/token'), { token: $('bt-tok-new').value }));
+      await send(path('/token'), { token: $('bt-tok-new').value });
       $('bt-tok-dialog').close();
       toast('Token replaced.');
       await reload();

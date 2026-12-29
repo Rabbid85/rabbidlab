@@ -210,7 +210,7 @@
 
     R.doing($('ins-go'), 'Sending');
     try {
-      const job = await D.confirmed(() => send('/api/devices/run', body));
+      const job = await send('/api/devices/run', body);
       $('ins-dialog').close();
       D.more.installs.acts.clear();
       toast('Installation requested.', `${request.name || D.packageNames(packages)} on ${names(computers)}.`);

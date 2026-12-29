@@ -115,7 +115,7 @@
       noun: 'program',
       lead: `${what} at their next check-in. What was seen stays in each computer's activity and on the Alerts page.`,
       sendOne: async (program) => {
-        await D.confirmed(() => send(`/api/devices/watch/${encodeURIComponent(program.id)}/delete`));
+        await send(`/api/devices/watch/${encodeURIComponent(program.id)}/delete`);
         picked.delete(program.id);
       },
       after: async () => {
@@ -264,7 +264,7 @@
       start: $('wp-start').checked, install: $('wp-install').checked, arrive: $('wp-arrive').checked, end: $('wp-end').checked, block: $('wp-block').checked };
     R.doing($('wp-save'), 'Saving');
     try {
-      const made = await D.confirmed(() => send('/api/devices/watch', form));
+      const made = await send('/api/devices/watch', form);
       $('wp-dialog').close();
       await load();
       D.draw();

@@ -13,7 +13,7 @@
 
   // --- Running one: add, remove or a test page, as a job on the computers given ---------------------------------
   const runPrinter = async (on, printer, count) => {
-    const made = await D.confirmed(() => send('/api/devices/run', { kind: 'printer', clients: on.map((c) => c.id), printer, ...(count ? { count } : {}) }));
+    const made = await send('/api/devices/run', { kind: 'printer', clients: on.map((c) => c.id), printer, ...(count ? { count } : {}) });
     D.openJob(made.id);
     if (D.at() === 'jobs') D.reload();
     return made;

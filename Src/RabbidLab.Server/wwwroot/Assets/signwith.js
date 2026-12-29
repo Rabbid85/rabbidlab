@@ -25,7 +25,7 @@
 
   // Sends the change and says what happened. Answers who changed; throws when it was not made.
   const set = async (co, people, way) => {
-    const got = await R.devices.confirmed(() => send('/api/settings/signin/company/people', { usernames: people.map((x) => x.name), with: way }));
+    const got = await send('/api/settings/signin/company/people', { usernames: people.map((x) => x.name), with: way });
     const moved = people.filter((x) => got.changed.some((u) => same(u, x.name)));
     const many = moved.length > 1;
     if (!moved.length) toast('Nothing changed.', `${people.length > 1 ? 'They already sign' : `${shown(people[0])} already signs`} in with ${way === 'company' ? co.name : 'a password and a code'}.`);

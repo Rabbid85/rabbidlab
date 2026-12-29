@@ -153,7 +153,6 @@
     + `${s.text ? `<details class="qu-what"><summary>${esc(s.limits)}</summary><pre class="code-box">${esc(s.text)}</pre></details>` : ''}</span><small>${esc(stepWord(s, r))}</small></li>`;
   const PC = { waiting: 'Queued', running: 'Running', done: 'Completed', failed: 'Failed', refused: 'Rejected', noanswer: 'No response', cancelled: 'Cancelled', expired: 'Was off' };
   const bad = (c) => ['failed', 'refused', 'noanswer'].includes(c.state);
-  const secs = (s) => (s < 60 ? `${Math.round(s * 10) / 10} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`);
   // What a computer wrote shows by itself for the first few that failed, or when there are only a few computers.
   const opened = (id, c, i) => c.steps.length > 0 && (wide.has(`${id}:${c.client}`) !== (shown.computers.length <= 3 || (bad(c) && i < 3)));
   const pcLine = (id, c, i) => {
@@ -163,7 +162,7 @@
     const on = opened(id, c, i);
     const wrote = on ? c.steps.map((s) => {
       const out = outputs[`${s.device}:${c.client}`];
-      return `<p class="job-step"><b>${esc(s.title)}</b><small>${s.timedOut ? 'timed out' : `exit code ${s.exit ?? 'unknown'}`} · ${secs(s.seconds)}</small></p>${out ? `<pre class="code-box">${esc((out[s.i] || '').trim() || 'No output.')}</pre>` : ''}`;
+      return `<p class="job-step"><b>${esc(s.title)}</b><small>${s.timedOut ? 'timed out' : `exit code ${s.exit ?? 'unknown'}`} · ${R.duration(s.seconds)}</small></p>${out ? `<pre class="code-box">${esc((out[s.i] || '').trim() || 'No output.')}</pre>` : ''}`;
     }).join('') : '';
     return `<div class="qu-pc${bad(c) ? ' bad' : ''}"><b>${esc(c.name)}</b><span>${esc(words)}</span>${c.steps.length ? `<button type="button" class="small" data-qu-out="${esc(c.client)}">${on ? 'Hide output' : 'Show output'}</button>` : ''}${wrote ? `<div>${wrote}</div>` : ''}</div>`;
   };

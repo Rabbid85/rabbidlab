@@ -181,7 +181,7 @@
   // Saves one part of a policy, then says what changed and how many computers follow. here: this server does it itself, so nothing waits for a check-in.
   const change = async (p, body, said, here = false) => {
     try {
-      await D.confirmed(() => send(`/api/devices/policies/${encodeURIComponent(p.id)}`, body));
+      await send(`/api/devices/policies/${encodeURIComponent(p.id)}`, body);
       await again();
       toast(`${p.name} was changed.`, `${said} ${gets(find(p.id) || p, here)}`);
     } catch (e) {
@@ -215,7 +215,7 @@
         items: [...none0, ...(none0.length ? ['-'] : []), ...seen().map((x) => ({ act: x.id, label: x.name, hint: g.policy === x.id ? 'Now' : x.mine < 2 ? 'View only' : '', disabled: g.policy === x.id || x.mine < 2 }))],
         pick: async (act) => {
           try {
-            await D.confirmed(() => send('/api/devices/policies/use', { group: g.id, policy: act || null }));
+            await send('/api/devices/policies/use', { group: g.id, policy: act || null });
             await again();
             toast(act ? `${g.name} uses ${name(act)}.` : up ? `${g.name} uses the same as ${up.name} again.` : `${g.name} has no policy of its own.`,
               g.computers ? `${many(g.computers)} ${g.computers === 1 ? 'gets' : 'get'} it at the next check-in, within 5 minutes.` : 'It holds no computers yet.');

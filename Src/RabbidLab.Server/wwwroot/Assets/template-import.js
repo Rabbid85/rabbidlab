@@ -232,7 +232,7 @@
     R.doing(button, 'Importing');
     const its = Object.fromEntries(asked().map((a) => [a.key, answers[a.key] || []]).filter(([, v]) => v.length));
     try {
-      await R.devices.confirmed(() => send(url('/run'), { picks: [...picks], answers: its }));
+      await send(url('/run'), { picks: [...picks], answers: its });
       if (im !== mine) return;
       went = new Set(going().keys());
       picks = new Set();

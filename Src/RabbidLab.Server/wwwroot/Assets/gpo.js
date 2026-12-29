@@ -104,7 +104,7 @@
     };
     R.busy(where, what);
     try {
-      return await D.confirmed(attempt);
+      return await attempt();
     } finally {
       R.busy(where, '');
     }
@@ -121,7 +121,7 @@
     const download = s.command.startsWith('Add-WindowsCapability') ? ' It is downloaded from Windows Update.' : '';
     sure('Install Group Policy Management?', `Runs as SYSTEM on ${s.machine}, the ${R.app()} server. This can take a few minutes.${download}`, 'Install', async () => {
       try {
-        await D.confirmed(() => send('/api/gpo/gpmc/install', {}));
+        await send('/api/gpo/gpmc/install', {});
       } catch (e) {
         return oops(e);
       }

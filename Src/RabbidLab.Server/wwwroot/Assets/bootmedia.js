@@ -6,7 +6,6 @@
   const LISTS = ['setups', 'computers', 'images', 'boot'];
   const VIA = { usb: 'USB drive', iso: 'ISO file', network: 'Network boot' };
   const may = () => has('jobs.manage');
-  const confirmed = (act) => R.devices.confirmed(act);
 
   let at = null; // the list shown; null on a setup's page
   let boot = null; // /api/imaging/boot
@@ -127,7 +126,7 @@
     const name = $('im-ap-name').value.trim().toUpperCase();
     R.doing($('im-ap-go'), 'Approving');
     try {
-      await confirmed(() => send(`/api/imaging/new/${encodeURIComponent(c.id)}/approve`, { setup: $('im-ap-setup').value, name, disk: $('im-ap-disk').value ? Number($('im-ap-disk').value) : null }));
+      await send(`/api/imaging/new/${encodeURIComponent(c.id)}/approve`, { setup: $('im-ap-setup').value, name, disk: $('im-ap-disk').value ? Number($('im-ap-disk').value) : null });
       $('im-ap-dialog').close();
       if (panel.is('newpc')) panel.close();
       toast(`${name} is approved.`, `It is being set up with ${$('im-ap-setup').selectedOptions[0].textContent}.`);
@@ -244,7 +243,7 @@
   };
   const begin = async (what) => {
     try {
-      await confirmed(() => send(what === 'adk' ? '/api/imaging/boot/adk' : '/api/imaging/boot/make'));
+      await send(what === 'adk' ? '/api/imaging/boot/adk' : '/api/imaging/boot/make');
       want = what;
       await readBoot();
       following.now();
@@ -328,7 +327,7 @@
     const pc = $('im-usb-pc').selectedOptions[0].textContent;
     $('im-usb-go').disabled = true;
     try {
-      const { job } = await confirmed(() => send('/api/imaging/boot/usb', { client: $('im-usb-pc').value, drive: d.drive, size: d.size, only2023: !!$('im-usb-for').value }));
+      const { job } = await send('/api/imaging/boot/usb', { client: $('im-usb-pc').value, drive: d.drive, size: d.size, only2023: !!$('im-usb-for').value });
       $('im-usb-dialog').close();
       follow(job, `${d.drive} on ${pc.replace(' (this computer)', '')}`);
     } catch (e) {
