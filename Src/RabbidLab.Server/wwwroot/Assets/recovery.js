@@ -1,101 +1,180 @@
-// The recovery file, in Settings > Devices (Recovery.cs): the server's identity and every computer's uninstall code in one passphrase-encrypted file. Made here, and restored here into a rebuilt server.
+// Settings > Devices, the recovery file: what a rebuilt server needs to get its computers back
 (() => {
   const R = window.RabbidLab;
-  const { $, has, toast, send, get, say, when } = R;
-  if (!$('rc-make')) return;
+  const { $, count, doing, get, has, say, send, toast, when } = R;
 
-  let min = 12;
-  // Under Make a recovery file: when one was last made, and how the computers have changed since.
-  const load = async () => {
-    if (!has('seats.recovery')) return;
+  const MAX_FILE = 20 * 1024 * 1024;
+  let minLength = 12;
+  let chosen = ''; // the file's text once we know it's a recovery file
+
+  // --- when the last one was made ---
+  function lastText(last) {
+    if (!last.at) {
+      return 'None has been made yet.';
+    }
+    const made = `Last made ${when(last.at)} by ${last.by || 'someone'}, with ${count(last.computers, 'computer')}.`;
+    return last.now === last.computers ? made : `${made} There are ${last.now} now: make a new one.`;
+  }
+
+  async function load() {
+    if (!has('seats.recovery')) {
+      return;
+    }
+
     try {
-      const s = await get('/api/recovery');
-      min = s.minPassphrase || 12;
-      $('rc-last').textContent = !s.at ? 'None has been made yet.'
-        : `Last made ${when(s.at)} by ${s.by || 'someone'}, with ${s.computers} computer${s.computers === 1 ? '' : 's'}.${s.now !== s.computers ? ` There are ${s.now} now: make a new one.` : ''}`;
+      const last = await get('/api/recovery');
+      minLength = last.minPassphrase;
+      $('rc-last').textContent = lastText(last);
     } catch {
       $('rc-last').textContent = '';
     }
-  };
-  document.addEventListener('rabbidlab:show', (e) => { if (e.detail[0] === 'settings') load(); });
-  document.addEventListener('rabbidlab:me', load);
+  }
 
-  // --- Make: passphrase twice, then the browser saves the file ---
-  $('rc-make').addEventListener('click', () => {
-    $('rc-pass').value = $('rc-pass2').value = '';
-    $('rc-pass').placeholder = `At least ${min} characters`;
+  document.addEventListener('rabbidlab:me', load);
+  document.addEventListener('rabbidlab:show', (event) => {
+    if (event.detail[0] === 'settings') {
+      load();
+    }
+  });
+
+  // Enter does what the button does
+  function enterPresses(box, button) {
+    $(box).addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !$(button).disabled) {
+        $(button).click();
+      }
+    });
+  }
+
+  // --- making one ---
+  function openMake() {
+    $('rc-pass').value = '';
+    $('rc-pass2').value = '';
+    $('rc-pass').placeholder = `At least ${minLength} characters`;
     say('rc-make-problem', '');
     $('rc-make-dialog').showModal();
     $('rc-pass').focus();
-  });
-  $('rc-make-cancel').addEventListener('click', () => $('rc-make-dialog').close());
-  for (const id of ['rc-pass', 'rc-pass2']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') $('rc-make-go').click(); });
-  $('rc-make-go').addEventListener('click', async () => {
-    const [a, b] = [$('rc-pass').value, $('rc-pass2').value];
-    if (a.length < min) { say('rc-make-problem', `Enter a passphrase of at least ${min} characters.`); $('rc-pass').focus(); return; }
-    if (a !== b) { say('rc-make-problem', 'The two passphrases are not the same.'); $('rc-pass2').focus(); return; }
-    R.doing($('rc-make-go'), 'Making');
+  }
+
+  async function make() {
+    const passphrase = $('rc-pass').value;
+    if (passphrase.length < minLength) {
+      say('rc-make-problem', `Enter a passphrase of at least ${minLength} characters.`);
+      $('rc-pass').focus();
+      return;
+    }
+    if (passphrase !== $('rc-pass2').value) {
+      say('rc-make-problem', 'The two passphrases are not the same.');
+      $('rc-pass2').focus();
+      return;
+    }
+
+    doing($('rc-make-go'), 'Making');
     try {
-      const made = await send('/api/recovery/make', { passphrase: a });
+      const made = await send('/api/recovery/make', { passphrase });
       R.saveFile(made.name, [made.file], 'application/json');
       $('rc-make-dialog').close();
-      $('rc-pass').value = $('rc-pass2').value = '';
       toast('Recovery file downloaded.', 'Keep it and its passphrase somewhere other than this server.');
       load();
-    } catch (e) {
-      if (!e.cancelled) say('rc-make-problem', e.message);
+    } catch (error) {
+      if (!error.cancelled) {
+        say('rc-make-problem', error.message);
+      }
     }
-    R.doing($('rc-make-go'));
-  });
+    doing($('rc-make-go'));
+  }
 
-  // --- Restore: the file, what it is, its passphrase ---
-  let text = ''; // the chosen file's text
-  $('rc-restore').addEventListener('click', () => {
-    text = '';
-    $('rc-file').value = '';
-    $('rc-open').value = '';
+  // the passphrase doesn't stay behind in a closed window
+  $('rc-make-dialog').addEventListener('close', () => {
+    $('rc-pass').value = '';
+    $('rc-pass2').value = '';
+  });
+  $('rc-make').addEventListener('click', openMake);
+  $('rc-make-cancel').addEventListener('click', () => $('rc-make-dialog').close());
+  $('rc-make-go').addEventListener('click', make);
+  enterPresses('rc-pass', 'rc-make-go');
+  enterPresses('rc-pass2', 'rc-make-go');
+
+  // --- restoring from one ---
+  function forgetFile() {
+    chosen = '';
     $('rc-what').textContent = 'No file chosen.';
     $('rc-restore-go').disabled = true;
     say('rc-restore-problem', '');
+  }
+
+  function openRestore() {
+    forgetFile();
+    $('rc-file').value = '';
     $('rc-restore-dialog').showModal();
-  });
-  $('rc-restore-cancel').addEventListener('click', () => $('rc-restore-dialog').close());
-  $('rc-file').addEventListener('change', async () => {
-    const file = $('rc-file').files[0];
-    text = '';
-    $('rc-restore-go').disabled = true;
-    say('rc-restore-problem', '');
-    if (!file) return;
-    if (file.size > 20 * 1024 * 1024) { $('rc-what').textContent = 'No file chosen.'; say('rc-restore-problem', 'That file is too large to be a recovery file.'); return; }
+  }
+
+  // the server can tell whose file it is without the passphrase
+  async function chooseFile() {
+    const [file] = $('rc-file').files;
+    forgetFile();
+    if (!file) {
+      return;
+    }
+    if (file.size > MAX_FILE) {
+      say('rc-restore-problem', 'That file is too large to be a recovery file.');
+      return;
+    }
+
     try {
-      const read = await file.text();
-      // What the file says of itself, before its passphrase: which server made it, when, and how many computers.
-      const it = await send('/api/recovery/look', { file: read });
-      text = read;
-      $('rc-what').textContent = `${file.name}: made ${when(it.made)} on ${it.server}, with ${it.computers} computer${it.computers === 1 ? '' : 's'}.`;
+      const text = await file.text();
+      const about = await send('/api/recovery/look', { file: text });
+      if ($('rc-file').files[0] !== file) {
+        return;
+      }
+
+      chosen = text;
+      $('rc-what').textContent = `${file.name}: made ${when(about.made)} on ${about.server}, with ${count(about.computers, 'computer')}.`;
       $('rc-restore-go').disabled = false;
       $('rc-open').focus();
-    } catch (e) {
-      $('rc-what').textContent = 'No file chosen.';
-      say('rc-restore-problem', e.message);
+    } catch (error) {
+      say('rc-restore-problem', error.message);
     }
-  });
-  $('rc-open').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('rc-restore-go').disabled) $('rc-restore-go').click(); });
-  $('rc-restore-go').addEventListener('click', async () => {
-    if (!text) return;
-    if (!$('rc-open').value) { say('rc-restore-problem', "Enter the file's passphrase."); $('rc-open').focus(); return; }
-    R.doing($('rc-restore-go'), 'Restoring');
+  }
+
+  function restoredText({ added, here }) {
+    const already = here ? `, ${here} already here` : '';
+    const text = `${count(added, 'computer')} added${already}.`;
+    if (!added) {
+      return text;
+    }
+    const wait = added === 1 ? 'It shows as offline until its client checks in.' : 'They show as offline until their clients check in.';
+    return `${text} ${wait}`;
+  }
+
+  async function restore() {
+    const passphrase = $('rc-open').value;
+    if (!passphrase) {
+      say('rc-restore-problem', "Enter the file's passphrase.");
+      $('rc-open').focus();
+      return;
+    }
+
+    doing($('rc-restore-go'), 'Restoring');
     try {
-      const done = await send('/api/recovery/restore', { file: text, passphrase: $('rc-open').value });
-      R.doing($('rc-restore-go'));
+      const restored = await send('/api/recovery/restore', { file: chosen, passphrase });
       $('rc-restore-dialog').close();
-      $('rc-open').value = '';
-      text = '';
-      toast('Recovery file restored.', `${done.added} computer${done.added === 1 ? '' : 's'} added${done.here ? `, ${done.here} already here` : ''}.${done.added ? ` ${done.added === 1 ? 'It shows' : 'They show'} as offline until ${done.added === 1 ? 'its client checks' : 'their clients check'} in.` : ''}`);
+      toast('Recovery file restored.', restoredText(restored));
       load();
-    } catch (e) {
-      if (!e.cancelled) say('rc-restore-problem', e.message);
-      R.doing($('rc-restore-go'));
+    } catch (error) {
+      if (!error.cancelled) {
+        say('rc-restore-problem', error.message);
+      }
     }
+    doing($('rc-restore-go'));
+  }
+
+  $('rc-restore-dialog').addEventListener('close', () => {
+    $('rc-open').value = '';
   });
+  $('rc-restore').addEventListener('click', openRestore);
+  $('rc-restore-cancel').addEventListener('click', () => $('rc-restore-dialog').close());
+  $('rc-file').addEventListener('change', chooseFile);
+  $('rc-restore-go').addEventListener('click', restore);
+  enterPresses('rc-open', 'rc-restore-go');
 })();

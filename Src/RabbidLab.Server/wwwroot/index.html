@@ -163,6 +163,8 @@
 <script src="Assets/netjob.js" defer></script>
 <script src="Assets/network.js" defer></script>
 <script src="Assets/search.js" defer></script>
+<script src="Assets/note-text.js" defer></script>
+<script src="Assets/note-editor.js" defer></script>
 <script src="Assets/notes.js" defer></script>
 <script src="Assets/tools.js" defer></script>
 <script src="Assets/tool-list.js" defer></script>
@@ -177,6 +179,7 @@
 <script src="Assets/drives.js" defer></script>
 <script src="Assets/screen.js" defer></script>
 <script src="Assets/deploy.js" defer></script>
+<script src="Assets/deploy-panel.js" defer></script>
 <script src="Assets/dock.js" defer></script>
 <script src="Assets/waiting.js" defer></script>
 <script src="Assets/fix.js" defer></script>
@@ -799,8 +802,7 @@
       </section>
       <section class="ds-sec"><h3 class="ds-h">Where requests go</h3>
         <div class="ds-row"><div class="ds-l"><b>Send to</b><span>Through the notifications under Alerts, Notifications. An email gets the title, what they wrote, the computer's details and the pictures of its screens.</span></div>
-          <div class="ds-r hr-to"><span class="hr-chips" id="hr-chips"></span><button type="button" class="ds-btn" id="hr-add" aria-haspopup="menu" aria-expanded="false"><svg><use href="#i-plus"/></svg>Add</button>
-            <div class="hr-menu" id="hr-menu" role="menu" hidden></div></div></div>
+          <div class="ds-r hr-to"><span class="hr-chips" id="hr-chips"></span><button type="button" class="ds-btn" id="hr-add" aria-haspopup="menu" aria-expanded="false"><svg><use href="#i-plus"/></svg>Add</button></div></div>
         <div class="ds-row"><div class="ds-l"><b>Also an alert in <span data-app>Rabbid Lab</span></b><span>Written in Alert history, with the computer and who asked, so a request isn't lost if nobody reads the email.</span></div>
           <div class="ds-r"><input type="checkbox" class="switch" id="hr-alert" role="switch" aria-label="Also an alert"></div></div>
         <div class="ds-row"><div class="ds-l"><b>Subject</b><span>{title} is what they wrote as the title; {computer} and {user} work too.</span></div>

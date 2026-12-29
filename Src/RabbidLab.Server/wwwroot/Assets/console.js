@@ -1,5 +1,14 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.625', [
+    'Notes: what other people add or change shows by itself while the Notes tab is open.',
+    'Notes: the Code button works again, and the box at the left of the toolbar always shows the kind of line you are on.',
+    'Activity on a computer refreshes by itself. Before, changing the dates twice quickly could leave it loading.',
+    'Decommissioned computers can be selected. Recommission, export or remove several at once under Actions.',
+    'Deploy the client shows the new status right after you click Deploy or Stop deploying. Before, it could show the old one for up to a minute.',
+    'Help requests: New notification is at the top of the list under Add.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.624', [
     'Tools: work you start stays on the computer you started it on. Before, if you opened another computer while files were being deleted or uploaded, the rest was sent to that computer.',
     'Tools: an upload that takes longer than 10 minutes finishes. Before, it stopped partway and asked you to verify your identity.',
@@ -2149,6 +2158,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.625': ['2026-12-29', 'update', 'Notes and Activity refresh by themselves', 'notes-live.jpg'],
   '1.1.624': ['2026-12-29', 'fix', 'Tools stay on the right computer', 'tools-drives.jpg'],
   '1.1.623': ['2026-12-29', 'fix', 'Blocked computers open the same way', 'network-blocked.jpg'],
   '1.1.622': ['2026-12-29', 'fix', 'Paused printers stay paused', 'print-queue.jpg'],

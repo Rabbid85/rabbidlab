@@ -1,159 +1,374 @@
-// The window that Restart, Install updates and Turn on BitLocker open, from Overview and from Devices: every computer in a list to filter, sort and tick, or only the question for one computer.
+// the window Restart, Install updates and Turn on BitLocker open, a list to tick or only the question for one computer
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, get, send, toast, say, many, names, count, BRAKE, ell } = R;
   const D = R.devices;
-  const box = $('fix-dialog');
-  const TIMES = [['0', 'Now'], ['1', 'In 1 minute'], ['5', 'In 5 minutes'], ['10', 'In 10 minutes'], ['15', 'In 15 minutes'], ['30', 'In 30 minutes'], ['60', 'In 1 hour'], ['120', 'In 2 hours'], ['240', 'In 4 hours'], ['480', 'In 8 hours']];
-  $('fix-when').innerHTML = TIMES.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+  const { $, esc, send, toast, say, many, names, count, ell, muted, BRAKE } = R;
 
-  let st = null; // while the window is open: { kind, on (its computers), one (only one), picked (the ticked ones, by id), sending }
-  const off = (c) => D.stateOf(c) === 'offline';
-  const user = (c) => (off(c) ? '' : c.user || '');
-  const called = (on) => (on.length === 1 ? on[0].computer : many(on.length));
+  const WAITS = [
+    [0, 'Now'],
+    [1, 'In 1 minute'],
+    [5, 'In 5 minutes'],
+    [10, 'In 10 minutes'],
+    [15, 'In 15 minutes'],
+    [30, 'In 30 minutes'],
+    [60, 'In 1 hour'],
+    [120, 'In 2 hours'],
+    [240, 'In 4 hours'],
+    [480, 'In 8 hours'],
+  ];
 
-  // --- The three things it does ---
-  // Sends it as a job of the computers' own, and opens that job.
-  const run = (kind, sent) => async (on) => {
-    const made = await send('/api/devices/run', { kind, clients: on.map((c) => c.id), count: on.length, ...(kind === 'restart' ? { timer: Number($('fix-when').value) } : {}) });
+  const dialog = $('fix-dialog');
+  const table = $('fix-table');
+
+  // { action, name, computers, isOne, picked, isSending } while the window is open
+  let open = null;
+
+  const isOffline = (computer) => D.stateOf(computer) === 'offline';
+  const userOf = (computer) => (isOffline(computer) ? '' : computer.user || '');
+  const nameOf = (computers) => (computers.length === 1 ? computers[0].computer : many(computers.length));
+  const chosen = () => open.computers.filter((computer) => open.picked.has(computer.id));
+
+  // --- what each one does ---
+  // sends the job, gives back what to do once the window is gone
+  async function startJob(kind, computers, done, extra = {}) {
+    const job = await send('/api/devices/run', {
+      kind,
+      clients: computers.map((computer) => computer.id),
+      count: computers.length,
+      ...extra,
+    });
+
     return () => {
-      toast(sent, `On ${names(on)}.`, { action: { label: 'Queue', run: () => R.queue.open(`device:${made.id}`) } });
-      return R.waiting.on() ? null : D.openJob(made.id);
+      const openQueue = { label: 'Queue', run: () => R.queue.open(`device:${job.id}`) };
+      toast(done, `On ${names(computers)}.`, { action: openQueue });
+      if (!R.waiting.on()) {
+        D.openJob(job.id);
+      }
     };
-  };
-  const KINDS = {
-    restart: { title: (on) => `Restart ${on}?`, go: 'Restart', send: run('restart', 'Restart requested.'),
-      says: (on) => {
-        const at = $('fix-when').value;
-        const here = on.filter((c) => !off(c));
-        const n = here.filter(user).length;
-        const who = n === 1 ? `${here.find(user).user} is signed in and` : `${n} people are signed in and`;
-        const people = !here.length ? '' : !n ? 'Nobody is signed in.' : at === '0' ? `${who} ${n === 1 ? 'loses' : 'lose'} any unsaved work.` : `${who} ${n === 1 ? 'gets' : 'get'} a warning now, with time to save.`;
-        return people + D.later(on, at === '0' ? 'within 15 minutes' : 'within a day');
-      } },
-    updates: { title: (on) => `Install updates on ${on}?`, go: 'Install', send: run('updates', 'Update installation started.'),
-      says: (on) => {
-        const n = on.every((c) => c.inventory?.missing > 0) ? on.reduce((sum, c) => sum + c.inventory.missing, 0) : 0;
-        return `${n ? `${count(n, 'update')} will be` : 'All missing updates are'} downloaded and installed. Nothing restarts by itself.${D.later(on, 'within a day')}`;
-      } },
-    bitlocker: { title: (on) => `Turn on BitLocker on ${on}?`, go: 'Turn on',
-      says: (on) => {
-        const n = on.filter(off).length;
-        return `The Windows drive is encrypted while people keep working. The recovery key is saved in Active Directory.${n ? ` ${n === on.length ? (n === 1 ? 'The computer is' : 'The computers are') : `${n} ${n === 1 ? 'is' : 'are'}`} offline and ${n === 1 ? 'starts' : 'start'} when back online.` : ''}`;
-      },
-      // A job of its own, run once: its name has the time, as two jobs can't have the same one.
-      send: async (on) => {
-        const time = new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-        const r = await send('/api/jobs', { name: `Turn on BitLocker on ${called(on)}, ${time}`, on: true, steps: [{ kind: 'bitlocker' }], clients: on.map((c) => c.id), when: 'now', offline: 'wait', fails: 'stop', alert: true });
-        return () => (r.problem ? toast('BitLocker was not turned on.', r.problem, { tone: 'warn' }) : toast(`Turning on BitLocker on ${called(on)}.`));
-      } },
+  }
+
+  function restartWarning(computers, isNow) {
+    const online = computers.filter((computer) => !isOffline(computer));
+    const users = online.map(userOf).filter(Boolean);
+    if (!online.length) {
+      return '';
+    }
+    if (!users.length) {
+      return 'Nobody is signed in.';
+    }
+    if (users.length === 1) {
+      const what = isNow ? 'loses any unsaved work' : 'gets a warning now, with time to save';
+      return `${users[0]} is signed in and ${what}.`;
+    }
+    const what = isNow ? 'lose any unsaved work' : 'get a warning now, with time to save';
+    return `${users.length} people are signed in and ${what}.`;
+  }
+
+  const restart = {
+    title: (on) => `Restart ${on}?`,
+    button: 'Restart',
+    about(computers) {
+      const isNow = $('fix-when').value === '0';
+      return restartWarning(computers, isNow) + D.later(computers, isNow ? 'within 15 minutes' : 'within a day');
+    },
+    start: (computers) => startJob('restart', computers, 'Restart requested.', { timer: Number($('fix-when').value) }),
   };
 
-  // --- The list ---
-  const group = (c) => R.groups.name(c.group) || 'No group';
-  const since = (c) => (off(c) ? 0 : Date.parse(c.inventory?.started) || 0);
-  const grid = R.grid({
-    el: $('fix-table'), key: () => `fix-${st?.kind}`, sort: { key: 'name', dir: 1 }, picked: () => (st ? matching().filter((c) => st.picked.has(c.id)).length : 0),
-    lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-fix-tick-all aria-label="Select all"></label>',
-      cell: (c) => `<label class="tk"><input type="checkbox" data-fix-tick="${esc(c.id)}" aria-label="Select ${esc(c.computer)}"></label>` },
-    cols: () => [
-      { key: 'name', label: 'Name', w: 160, fixed: true, nofilter: true, get: (c) => c.computer, cell: (c) => `<b class="ell">${esc(c.computer)}</b>` },
-      { key: 'user', label: 'Signed in', w: 150, on: true, filter: true, get: (c) => user(c) || 'Nobody', cell: (c) => ell(user(c) || 'Nobody', user(c) ? '' : 'muted') },
-      { key: 'group', label: 'Group', w: 160, on: true, filter: true, get: group, cell: (c) => ell(group(c)) },
-      ...(st?.kind === 'updates' ? [{ key: 'missing', label: 'Updates', w: 100, on: true, nofilter: true, get: (c) => c.inventory?.missing ?? -1, cell: (c) => (c.inventory?.missing == null ? '<span class="muted">Not checked</span>' : String(c.inventory.missing)) }] : []),
-      { key: 'up', label: 'Running for', w: 115, on: true, nofilter: true, get: since, cell: (c) => (since(c) ? ell(R.howLong(c.inventory.started), 'muted') : '<span class="muted">-</span>') },
-      { key: 'state', label: 'Status', w: 100, on: true, filter: true, get: (c) => (off(c) ? 'Offline' : 'Online'), cell: (c) => ell(off(c) ? 'Offline' : 'Online', off(c) ? 'muted' : '') },
-    ],
-    empty: 'No computers match.', redraw: () => fill(),
-  });
-  const filter = R.filter.bar({ el: $('fix-fbar'), store: 'rabbidlab.fix', key: () => st?.kind, grid: () => grid, noun: 'computers', rows: () => st?.on || [], redraw: () => fill() });
-  const matching = () => st.on.filter(filter.test());
-  // The heading's tick stands for every page of what the filter shows, not only this page.
-  const ticks = () => {
-    R.grid.ticks($('fix-table'), 'fixTick', st.picked);
-    const all = $('fix-table').querySelector('[data-fix-tick-all]');
-    const [of, n] = [matching().length, matching().filter((c) => st.picked.has(c.id)).length];
-    all.checked = of > 0 && n === of;
-    all.indeterminate = n > 0 && n < of;
+  const updates = {
+    title: (on) => `Install updates on ${on}?`,
+    button: 'Install',
+    about(computers) {
+      // no number unless every one of them was checked
+      const missing = computers.map((computer) => computer.inventory?.missing || 0);
+      const total = missing.every(Boolean) ? missing.reduce((sum, each) => sum + each, 0) : 0;
+      const what = total ? `${count(total, 'update')} will be` : 'All missing updates are';
+      return `${what} downloaded and installed. Nothing restarts by itself.${D.later(computers, 'within a day')}`;
+    },
+    start: (computers) => startJob('updates', computers, 'Update installation started.'),
   };
-  const fill = () => {
-    if (!st || st.one) return;
+
+  function offlineText(offline, total) {
+    if (!offline) {
+      return '';
+    }
+    const starts = offline === 1 ? 'starts' : 'start';
+    let who = `${offline} ${offline === 1 ? 'is' : 'are'}`;
+    if (offline === total) {
+      who = total === 1 ? 'The computer is' : 'The computers are';
+    }
+    return ` ${who} offline and ${starts} when back online.`;
+  }
+
+  const bitlocker = {
+    title: (on) => `Turn on BitLocker on ${on}?`,
+    button: 'Turn on',
+    about(computers) {
+      const offline = computers.filter(isOffline).length;
+      return `The Windows drive is encrypted while people keep working. The recovery key is saved in Active Directory.${offlineText(offline, computers.length)}`;
+    },
+    async start(computers) {
+      // two jobs can't have the same name
+      const time = new Date().toLocaleString([], {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+      const started = await send('/api/jobs', {
+        name: `Turn on BitLocker on ${nameOf(computers)}, ${time}`,
+        on: true,
+        steps: [{ kind: 'bitlocker' }],
+        clients: computers.map((computer) => computer.id),
+        when: 'now',
+        offline: 'wait',
+        fails: 'stop',
+        alert: true,
+      });
+
+      return () => {
+        if (started.problem) {
+          toast('BitLocker was not turned on.', started.problem, { tone: 'warn' });
+        } else {
+          toast(`Turning on BitLocker on ${nameOf(computers)}.`);
+        }
+      };
+    },
+  };
+
+  const ACTIONS = { restart, updates, bitlocker };
+
+  // --- the list ---
+  const groupOf = (computer) => R.groups.name(computer.group) || 'No group';
+  const startedAt = (computer) => (isOffline(computer) ? 0 : Date.parse(computer.inventory?.started) || 0);
+
+  const NAME = {
+    key: 'name',
+    label: 'Name',
+    w: 160,
+    fixed: true,
+    nofilter: true,
+    get: (computer) => computer.computer,
+    cell: (computer) => `<b class="ell">${esc(computer.computer)}</b>`,
+  };
+  const USER = {
+    key: 'user',
+    label: 'Signed in',
+    w: 150,
+    on: true,
+    filter: true,
+    get: (computer) => userOf(computer) || 'Nobody',
+    cell: (computer) => (userOf(computer) ? ell(userOf(computer)) : ell('Nobody', 'muted')),
+  };
+  const GROUP = {
+    key: 'group',
+    label: 'Group',
+    w: 160,
+    on: true,
+    filter: true,
+    get: groupOf,
+    cell: (computer) => ell(groupOf(computer)),
+  };
+  const MISSING = {
+    key: 'missing',
+    label: 'Updates',
+    w: 100,
+    on: true,
+    nofilter: true,
+    get: (computer) => computer.inventory?.missing ?? -1,
+    cell: (computer) => String(computer.inventory?.missing ?? muted('Not checked')),
+  };
+  const RUNNING = {
+    key: 'up',
+    label: 'Running for',
+    w: 115,
+    on: true,
+    nofilter: true,
+    get: startedAt,
+    cell: (computer) => (startedAt(computer) ? ell(R.howLong(computer.inventory.started), 'muted') : muted('-')),
+  };
+  const STATUS = {
+    key: 'state',
+    label: 'Status',
+    w: 100,
+    on: true,
+    filter: true,
+    get: (computer) => (isOffline(computer) ? 'Offline' : 'Online'),
+    cell: (computer) => (isOffline(computer) ? ell('Offline', 'muted') : ell('Online')),
+  };
+
+  const matching = () => open.computers.filter(filter.test());
+  const pickedShown = () => matching().filter((computer) => open.picked.has(computer.id)).length;
+
+  const grid = R.grid({
+    el: table,
+    key: () => `fix-${open?.name}`,
+    sort: { key: 'name', dir: 1 },
+    picked: () => (open ? pickedShown() : 0),
+    lead: R.grid.tickColumn('fixTick'),
+    cols: () => [NAME, USER, GROUP, ...(open?.name === 'updates' ? [MISSING] : []), RUNNING, STATUS],
+    empty: 'No computers match.',
+    redraw: () => drawList(),
+  });
+
+  const filter = R.filter.bar({
+    el: $('fix-fbar'),
+    store: 'rabbidlab.fix',
+    key: () => open?.name,
+    grid: () => grid,
+    noun: 'computers',
+    rows: () => open?.computers || [],
+    redraw: () => drawList(),
+  });
+
+  // the top one is for everything the filter shows, not only this page
+  function drawTicks() {
+    R.grid.ticks(table, 'fixTick', open.picked);
+    const all = table.querySelector('[data-fix-tick-all]');
+    const shown = matching().length;
+    const picked = pickedShown();
+    all.checked = shown > 0 && picked === shown;
+    all.indeterminate = picked > 0 && picked < shown;
+  }
+
+  function drawList() {
+    if (!open || open.isOne) {
+      return;
+    }
     filter.draw();
     grid.tools($('fix-tools'), $('fix-rows'));
     grid.draw(matching());
-    ticks();
-  };
-
-  // --- What is ticked, in the question and on the button ---
-  const chosen = () => st.on.filter((c) => st.picked.has(c.id));
-  const draw = () => {
-    const on = chosen();
-    const kind = KINDS[st.kind];
-    const type = on.length > BRAKE;
-    if (on.length) $('fix-title').textContent = kind.title(called(on));
-    $('fix-says').textContent = on.length ? kind.says(on).trim() : 'Select at least one computer.';
-    $('fix-type').classList.toggle('no', !type);
-    $('fix-ask').textContent = `Type ${on.length} to confirm`;
-    $('fix-go').disabled = !on.length || (type && $('fix-typed').value.trim() !== String(on.length));
-  };
-  const open = (kind, on) => {
-    st = { kind, on, one: on.length === 1, picked: new Set(on.map((c) => c.id)) };
-    box.classList.toggle('one', st.one);
-    box.classList.toggle('few', !st.one && on.length <= BRAKE);
-    $('fix-list').hidden = $('fix-fbar').hidden = st.one;
-    $('fix-type').hidden = on.length <= BRAKE;
-    $('fix-typed').value = '';
-    $('fix-when').hidden = kind !== 'restart';
-    // Now only when nobody loses anything: someone signed in, or a computer that is offline and may have someone later, gets a warning.
-    $('fix-when').value = on.some((c) => off(c) || user(c)) ? '5' : '0';
-    $('fix-go').textContent = KINDS[kind].go;
-    say('fix-problem', '');
-    draw();
-    box.showModal();
-    if (st.one) return;
-    filter.clear();
-    grid.turn(0);
-    if (!R.groups.list().length) R.groups.load().then(fill, () => {});
-  };
-
-  $('fix-table').addEventListener('click', (e) => {
-    if (!R.grid.tick(e, $('fix-table'), 'fixTick', st.picked)) return;
-    if (e.target.matches('[data-fix-tick-all]')) matching().forEach((c) => st.picked[e.target.checked ? 'add' : 'delete'](c.id));
-    ticks();
-    grid.recount();
-    draw();
-  });
-  $('fix-when').addEventListener('change', draw);
-  $('fix-typed').addEventListener('input', draw);
-  $('fix-typed').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('fix-go').disabled) $('fix-go').click(); });
-  $('fix-cancel').addEventListener('click', () => box.close());
-  box.addEventListener('close', () => { st = null; });
-  $('fix-go').addEventListener('click', async () => {
-    const [kind, on] = [KINDS[st.kind], chosen()];
-    st.sending = true;
-    R.doing($('fix-go'), 'Sending');
-    try {
-      const then = await kind.send(on);
-      box.close();
-      await then();
-    } catch (e) {
-      if (!e.cancelled) say('fix-problem', e.message);
-    }
-    R.doing($('fix-go'));
-    if (!st) return;
-    st.sending = false;
-    draw();
-  });
-  // Who is signed in and what is online follow the computers while it is open. One that was removed leaves the list.
-  for (const e of ['computers', 'groups']) {
-    document.addEventListener(`rabbidlab:${e}`, () => {
-      if (!st || st.sending) return;
-      st.on = st.on.map((c) => D.computers().find((x) => x.id === c.id)).filter((c) => c?.approved);
-      if (!st.on.length) { box.close(); return; }
-      fill();
-      draw();
-    });
+    drawTicks();
   }
 
-  R.fix = { open, does: (kind) => kind in KINDS };
+  // --- the question and the button ---
+  function draw() {
+    const computers = chosen();
+    const hasToType = computers.length > BRAKE;
+    const isTyped = $('fix-typed').value.trim() === String(computers.length);
+
+    if (computers.length) {
+      $('fix-title').textContent = open.action.title(nameOf(computers));
+      $('fix-says').textContent = open.action.about(computers).trim();
+    } else {
+      $('fix-says').textContent = 'Select at least one computer.';
+    }
+    $('fix-type').classList.toggle('no', !hasToType);
+    $('fix-ask').textContent = `Type ${computers.length} to confirm`;
+    $('fix-go').disabled = !computers.length || (hasToType && !isTyped);
+  }
+
+  function openWindow(name, computers) {
+    const isOne = computers.length === 1;
+    const isBig = computers.length > BRAKE;
+    open = {
+      name,
+      action: ACTIONS[name],
+      computers,
+      isOne,
+      picked: new Set(computers.map((computer) => computer.id)),
+      isSending: false,
+    };
+
+    dialog.classList.toggle('one', isOne);
+    dialog.classList.toggle('few', !isOne && !isBig);
+    $('fix-list').hidden = isOne;
+    $('fix-fbar').hidden = isOne;
+    $('fix-type').hidden = !isBig;
+    $('fix-typed').value = '';
+    $('fix-when').hidden = name !== 'restart';
+    // an offline one may have someone on it by the time it's back
+    $('fix-when').value = computers.some((computer) => isOffline(computer) || userOf(computer)) ? '5' : '0';
+    $('fix-go').textContent = open.action.button;
+    say('fix-problem', '');
+    draw();
+    dialog.showModal();
+
+    if (isOne) {
+      return;
+    }
+    filter.clear();
+    grid.turn(0);
+    if (!R.groups.list().length) {
+      R.groups.load().then(drawList, () => {});
+    }
+  }
+
+  async function start() {
+    const { action } = open;
+    open.isSending = true;
+    R.doing($('fix-go'), 'Sending');
+    try {
+      const showStarted = await action.start(chosen());
+      dialog.close();
+      showStarted();
+    } catch (error) {
+      if (!error.cancelled) {
+        say('fix-problem', error.message);
+      }
+    }
+
+    R.doing($('fix-go'));
+    if (open) {
+      open.isSending = false;
+      draw();
+    }
+  }
+
+  function tick(event) {
+    if (!R.grid.tick(event, table, 'fixTick', open.picked)) {
+      return;
+    }
+
+    if (event.target.matches('[data-fix-tick-all]')) {
+      for (const computer of matching()) {
+        if (event.target.checked) {
+          open.picked.add(computer.id);
+        } else {
+          open.picked.delete(computer.id);
+        }
+      }
+    }
+    drawTicks();
+    grid.recount();
+    draw();
+  }
+
+  // who is signed in and what's online moves on while they're reading
+  function follow() {
+    if (!open || open.isSending) {
+      return;
+    }
+
+    open.computers = open.computers
+      .map((computer) => D.computers().find((now) => now.id === computer.id))
+      .filter((computer) => computer?.approved);
+    if (!open.computers.length) {
+      dialog.close();
+      return;
+    }
+    drawList();
+    draw();
+  }
+
+  $('fix-when').innerHTML = R.options(WAITS, 0);
+  table.addEventListener('click', tick);
+  $('fix-when').addEventListener('change', draw);
+  $('fix-typed').addEventListener('input', draw);
+  $('fix-typed').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !$('fix-go').disabled) {
+      $('fix-go').click();
+    }
+  });
+  $('fix-cancel').addEventListener('click', () => dialog.close());
+  $('fix-go').addEventListener('click', start);
+  dialog.addEventListener('close', () => {
+    open = null;
+  });
+  document.addEventListener('rabbidlab:computers', follow);
+  document.addEventListener('rabbidlab:groups', follow);
+
+  R.fix = {
+    open: openWindow,
+    does: (name) => name in ACTIONS,
+  };
 })();

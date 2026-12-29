@@ -627,7 +627,7 @@
   grid.tickColumn = (attr) => ({
     w: 18,
     head: tickBox(`${dataName(attr)}-all`, 'Select all'),
-    cell: (row) => tickBox(`${dataName(attr)}="${esc(row.id)}"`, `Select ${row.name}`),
+    cell: (row) => tickBox(`${dataName(attr)}="${esc(row.id)}"`, `Select ${row.name || row.computer}`),
   });
 
   grid.ticks = (table, attr, picked) => {

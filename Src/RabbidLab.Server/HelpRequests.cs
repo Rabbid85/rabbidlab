@@ -1,60 +1,61 @@
-using System.Text;
-using System.Text.Json;
-
 namespace RabbidLab.Server;
 
-/// <summary>Ask IT for help settings for computers with the client (help-requests.json). Set in Settings &gt; Help requests. Whether a computer's client shows it, and its pictures, are in the computer's device policy.</summary>
+/// <summary>Settings > Help requests, kept in help-requests.json</summary>
 public sealed class HelpSettings
 {
-    /// <summary>From before device policies: whether every client showed Ask IT for help. Read once, when the policies are made (DevicePolicies.FromSettings).</summary>
+    /// <summary>from before device policies, only read once to make them</summary>
     public bool On { get; set; } = true;
 
-    /// <summary>How to reach IT, shown to everyone above Ask IT for help. Empty: the box says only Need help?</summary>
+    /// <summary>how to reach IT, shown in the client above Ask IT for help</summary>
     public string Text { get; set; } = "";
 
-    /// <summary>The notifications (Channels) a request goes to.</summary>
+    /// <summary>ids of the notifications a request goes to</summary>
     public List<string> To { get; set; } = [];
 
-    /// <summary>Whether a request is written in Alert history too, so it isn't lost if nobody reads the email.</summary>
+    /// <summary>put it in Alert history too</summary>
     public bool Alert { get; set; } = true;
 
-    /// <summary>The subject, with {title}, {computer} and {user} filled in.</summary>
+    /// <summary>can hold {title}, {computer} and {user}</summary>
     public string Subject { get; set; } = HelpRequests.DefaultSubject;
 
-    /// <summary>From before device policies: pictures of the screens for every computer. Read once, as On is.</summary>
+    /// <summary>from before device policies, same as On</summary>
     public string Pictures { get; set; } = "all";
 
-    /// <summary>Whether the computer's details (name, user, IP address, make and model, serial number, Windows) go with it.</summary>
+    /// <summary>send the computer's details along</summary>
     public bool Details { get; set; } = true;
 }
 
 public sealed record HelpSettingsForm(string? Text, List<string>? To, bool? Alert, string? Subject, bool? Details);
 
-/// <summary>A picture of one screen, as the client sends it: a name and the PNG or JPEG as base64.</summary>
+/// <summary>one screen, Data is a PNG or JPEG in base64</summary>
 public sealed record HelpPicture(string? Name, string? Data);
 
-/// <summary>What the computer says about itself, label and value, as the client shows them under Details.</summary>
 public sealed record HelpFact(string? Label, string? Value);
 
-/// <summary>Ask IT for help, from the client: the title (required), what they wrote, who, the pictures and the facts.</summary>
+/// <summary>what the client sends</summary>
 public sealed record HelpForm(string? Title, string? Detail, string? User, List<HelpPicture>? Pictures, List<HelpFact>? Facts);
 
-/// <summary>Ask IT for help from the client: its settings, and forwarding a request to the chosen notifications (email gets the screen pictures attached), logged in Alert history when that is on. Ten per hour per computer, so a stuck button or script can't flood the help desk.</summary>
+/// <summary>Ask IT for help: the settings, and passing requests on</summary>
 public sealed class HelpRequests(DataFolder folder, Alerts alerts, Channels channels, TimeProvider clock)
 {
     public const string DefaultSubject = "Help request: {title} on {computer}";
-    public const int TitleLength = 80;
-    public const int DetailLength = 2000;
-    public const int TextLength = 400;
-    public const int SubjectLength = 160;
     public const int MostPictures = 6;
     public const int PictureBytes = 6 * 1024 * 1024;
-    public const int FactLength = 200;
-    public const int PerHour = 10;
     public static readonly string[] PictureModes = ["all", "ask", "never"];
+
+    private const int TitleLength = 80;
+    private const int DetailLength = 2000;
+    private const int TextLength = 400;
+    private const int SubjectLength = 160;
+    private const int FilledSubjectLength = 200;
+    private const int LabelLength = 40;
+    private const int ValueLength = 200;
+    private const int PerHour = 10;
 
     private readonly JsonFile<HelpSettings> file = folder.Json<HelpSettings>("help-requests.json", JsonStyle.Indented);
     private readonly Dictionary<string, Queue<DateTimeOffset>> sent = [];
+
+    // --- settings ---
 
     public HelpSettings Read()
     {
@@ -64,194 +65,264 @@ public sealed class HelpRequests(DataFolder folder, Alerts alerts, Channels chan
         }
     }
 
-    /// <summary>What the client needs to show it: on or off and whether it may send pictures, as the computer's device policy has them, and how to reach IT.</summary>
+    /// <summary>what the client needs to know to show it</summary>
     public object ForClient(DevicePolicy policy) => new { on = policy.Help, text = Read().Text, pictures = policy.Pictures };
 
-    /// <summary>The settings for the page, with the notifications there are to pick from.</summary>
+    /// <summary>the settings page</summary>
     public object View()
     {
-        var s = Read();
-        var all = channels.Picks().Select(c => new { id = c.Id, name = c.Name, kind = c.Kind, where = c.Where }).ToList();
+        var settings = Read();
         return new
         {
-            text = s.Text, to = s.To.Where(channels.Known).ToList(), alert = s.Alert, subject = s.Subject, details = s.Details,
-            notifications = all, textLength = TextLength, subjectLength = SubjectLength,
+            text = settings.Text,
+            to = Destinations(settings),
+            alert = settings.Alert,
+            subject = settings.Subject,
+            details = settings.Details,
+            notifications = channels.Picks().Select(c => new { id = c.Id, name = c.Name, kind = c.Kind, where = c.Where }),
         };
     }
 
-    /// <summary>Saves what the page sent; null leaves that part as it is. Says what's wrong instead of saving.</summary>
+    /// <summary>save what the page sent, null fields stay as they are. The answer is what's wrong, or null</summary>
     public string? Save(HelpSettingsForm form)
     {
         if (form.Text is { Length: > TextLength })
         {
             return $"How to reach IT is {TextLength} characters at most.";
         }
-        if (form.Subject is { } subject && (string.IsNullOrWhiteSpace(subject) || subject.Length > SubjectLength))
+
+        if (form.Subject is not null && (string.IsNullOrWhiteSpace(form.Subject) || form.Subject.Length > SubjectLength))
         {
             return $"The subject needs some words, {SubjectLength} characters at most.";
         }
-        if (form.To is { } to && to.FirstOrDefault(id => !channels.Known(id)) is { } unknown)
+
+        if (form.To is not null && !form.To.All(channels.Known))
         {
             return "That notification is gone. Open Help requests again and pick another.";
         }
+
         lock (file.Gate)
         {
-            var s = file.Read();
-            s.Text = form.Text?.Trim() ?? s.Text;
-            s.To = form.To is { } list ? [.. list.Distinct()] : s.To;
-            s.Alert = form.Alert ?? s.Alert;
-            s.Subject = form.Subject?.Trim() ?? s.Subject;
-            s.Details = form.Details ?? s.Details;
-            file.Save(s);
+            var settings = file.Read();
+            settings.Text = form.Text?.Trim() ?? settings.Text;
+            settings.To = form.To?.Distinct().ToList() ?? settings.To;
+            settings.Alert = form.Alert ?? settings.Alert;
+            settings.Subject = form.Subject?.Trim() ?? settings.Subject;
+            settings.Details = form.Details ?? settings.Details;
+            file.Save(settings);
         }
+
         return null;
     }
 
-    /// <summary>Forwards a request from a computer, as its device policy lets it. Returns null if sent, otherwise the reason in words for the person who asked. The computer's name comes from Devices, not from the request.</summary>
+    // --- requests ---
+
+    /// <summary>pass a request on. The answer is what to tell the person who asked, null when it went out</summary>
     public async Task<string?> Send(Client from, HelpForm form, DevicePolicy policy, CancellationToken stop)
     {
-        var s = Read();
         if (!policy.Help)
         {
             return "Ask IT for help is turned off. Contact your IT team another way.";
         }
+
         var title = OneLine(form.Title, TitleLength);
         if (title.Length == 0)
         {
             return "Add a title so IT knows what it's about.";
         }
-        if (s.To.Where(channels.Known).ToList() is not { Count: > 0 } to)
+
+        var settings = Read();
+        var destinations = Destinations(settings);
+        if (destinations.Count == 0)
         {
             return "Your IT team hasn't set up where help requests go yet. Contact them another way.";
         }
-        if (!Allowed(from.Id))
+
+        if (!TakeTurn(from.Id))
         {
             return "This computer has sent a lot of requests in the last hour. Try again later, or contact your IT team another way.";
         }
-        var user = OneLine(form.User, Clients.MaxText) is { Length: > 0 } u ? u : from.User ?? "Someone";
-        var detail = (form.Detail ?? "").Trim();
-        detail = detail.Length > DetailLength ? detail[..DetailLength] : detail;
-        var facts = new List<(string Label, string Value)> { ("Title", title), ("Asked by", user), ("Computer", from.Computer) };
-        if (detail.Length > 0)
+
+        var user = OneLine(form.User, Clients.MaxText);
+        if (user.Length == 0)
         {
-            facts.Add(("What they wrote", detail));
+            user = from.User ?? "Someone";
         }
-        if (s.Details)
-        {
-            foreach (var f in form.Facts ?? [])
-            {
-                if (OneLine(f.Label, 40) is { Length: > 0 } label && OneLine(f.Value, FactLength) is { Length: > 0 } value && label != "Computer name")
-                {
-                    facts.Add((label, value));
-                }
-            }
-        }
-        var files = policy.Pictures == "never" ? [] : Pictures(form.Pictures);
-        if (files.Count > 0)
-        {
-            facts.Add(("Pictures", files.Count == 1 ? "One screen, attached" : $"{files.Count} screens, attached"));
-        }
-        var note = new MailNote(Subject(s.Subject, title, from.Computer, user), "warn", facts, Files: files);
-        var failed = new List<string>();
-        if (s.Alert)
-        {
-            (_, failed) = await alerts.Send("help.request", note, to, stop);
-        }
-        else
-        {
-            foreach (var id in to)
-            {
-                if (await channels.Send(id, note, stop) is { } problem)
-                {
-                    failed.Add(problem);
-                }
-            }
-        }
-        return failed.Count == to.Count ? "Your request couldn't be sent to your IT team. Try again in a few minutes, or contact them another way." : null;
+
+        var pictures = policy.Pictures == "never" ? [] : ReadPictures(form.Pictures ?? []);
+        var note = new MailNote(
+            FillSubject(settings.Subject, title, from.Computer, user),
+            "warn",
+            Facts(from, form, title, user, settings.Details, pictures.Count),
+            Files: pictures);
+
+        var failed = settings.Alert
+            ? (await alerts.Send("help.request", note, destinations, stop)).Failed
+            : await SendTo(destinations, note, stop);
+
+        return failed.Count == destinations.Count
+            ? "Your request couldn't be sent to your IT team. Try again in a few minutes, or contact them another way."
+            : null;
     }
 
-    /// <summary>A test request, as one from this server's own name, to check it reaches the help desk.</summary>
+    /// <summary>a made-up request from this server. The answer is what went wrong, or null</summary>
     public async Task<string?> Test(string by, CancellationToken stop)
     {
-        var s = Read();
-        if (s.To.Where(channels.Known).ToList() is not { Count: > 0 } to)
+        const string Title = "A test help request";
+
+        var settings = Read();
+        var destinations = Destinations(settings);
+        if (destinations.Count == 0)
         {
             return "Pick where help requests go first.";
         }
-        var facts = new List<(string Label, string Value)> { ("Title", "A test help request"), ("Asked by", by), ("Computer", Environment.MachineName), ("What they wrote", "Sent from Settings, Help requests, to check it reaches you.") };
-        var note = new MailNote(Subject(s.Subject, "A test help request", Environment.MachineName, by), "test", facts);
+
+        List<(string Label, string Value)> facts =
+        [
+            ("Title", Title),
+            ("Asked by", by),
+            ("Computer", Environment.MachineName),
+            ("What they wrote", "Sent from Settings, Help requests, to check it reaches you."),
+        ];
+        var note = new MailNote(FillSubject(settings.Subject, Title, Environment.MachineName, by), "test", facts);
+
+        var failed = await SendTo(destinations, note, stop);
+        return failed.Count == 0 ? null : string.Join(" · ", failed);
+    }
+
+    private List<string> Destinations(HelpSettings settings) => [.. settings.To.Where(channels.Known)];
+
+    private async Task<List<string>> SendTo(List<string> destinations, MailNote note, CancellationToken stop)
+    {
         var failed = new List<string>();
-        foreach (var id in to)
+        foreach (var id in destinations)
         {
             if (await channels.Send(id, note, stop) is { } problem)
             {
                 failed.Add($"{channels.Name(id)}: {problem}");
             }
         }
-        return failed.Count == 0 ? null : string.Join(" · ", failed);
+
+        return failed;
     }
 
-    // Ten an hour for each computer.
-    private bool Allowed(string id)
+    // a stuck button or a script shouldn't flood the help desk
+    private bool TakeTurn(string clientId)
     {
         lock (sent)
         {
+            if (!sent.TryGetValue(clientId, out var times))
+            {
+                times = new Queue<DateTimeOffset>();
+                sent[clientId] = times;
+            }
+
             var now = clock.GetUtcNow();
-            var times = sent.TryGetValue(id, out var q) ? q : sent[id] = new Queue<DateTimeOffset>();
             while (times.Count > 0 && now - times.Peek() > TimeSpan.FromHours(1))
             {
                 times.Dequeue();
             }
+
             if (times.Count >= PerHour)
             {
                 return false;
             }
+
             times.Enqueue(now);
             return true;
         }
     }
 
-    // The pictures that are what they say: PNG or JPEG, not too big, six at most.
-    private static List<MailFile> Pictures(List<HelpPicture>? pictures)
+    // --- what the message says ---
+
+    private static List<(string Label, string Value)> Facts(
+        Client from,
+        HelpForm form,
+        string title,
+        string user,
+        bool withDetails,
+        int pictures)
+    {
+        // the name comes from Devices, the client could send any
+        List<(string Label, string Value)> facts = [("Title", title), ("Asked by", user), ("Computer", from.Computer)];
+
+        var detail = (form.Detail ?? "").Trim();
+        if (detail.Length > 0)
+        {
+            facts.Add(("What they wrote", detail.Length > DetailLength ? detail[..DetailLength] : detail));
+        }
+
+        if (withDetails)
+        {
+            facts.AddRange((form.Facts ?? [])
+                .Select(f => (Label: OneLine(f.Label, LabelLength), Value: OneLine(f.Value, ValueLength)))
+                .Where(f => f.Label.Length > 0 && f.Value.Length > 0 && f.Label != "Computer name"));
+        }
+
+        if (pictures > 0)
+        {
+            facts.Add(("Pictures", pictures == 1 ? "One screen, attached" : $"{pictures} screens, attached"));
+        }
+
+        return facts;
+    }
+
+    private static List<MailFile> ReadPictures(List<HelpPicture> pictures)
     {
         var files = new List<MailFile>();
-        foreach (var (p, i) in (pictures ?? []).Take(MostPictures).Select((p, i) => (p, i)))
+        var number = 0;
+        foreach (var picture in pictures.Take(MostPictures))
         {
-            byte[] bytes;
-            try
+            number++;
+            if (ReadPicture(picture, number) is { } file)
             {
-                bytes = Convert.FromBase64String(p.Data ?? "");
+                files.Add(file);
             }
-            catch (FormatException)
-            {
-                continue;
-            }
-            var png = bytes is [0x89, 0x50, 0x4E, 0x47, ..];
-            var jpeg = bytes is [0xFF, 0xD8, 0xFF, ..];
-            if (bytes.Length > PictureBytes || !(png || jpeg))
-            {
-                continue;
-            }
-            files.Add(new MailFile($"Screen {i + 1}.{(png ? "png" : "jpg")}", png ? "image/png" : "image/jpeg", bytes));
         }
+
         return files;
     }
 
-    private static string Subject(string template, string title, string computer, string user)
+    private static MailFile? ReadPicture(HelpPicture picture, int number)
     {
-        var text = (string.IsNullOrWhiteSpace(template) ? DefaultSubject : template).Replace("{title}", title).Replace("{computer}", computer).Replace("{user}", user);
-        return OneLine(text, 200);
+        byte[] bytes;
+        try
+        {
+            bytes = Convert.FromBase64String(picture.Data ?? "");
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+
+        if (bytes.Length > PictureBytes)
+        {
+            return null;
+        }
+
+        // go by the first bytes, not by what the client calls it
+        return bytes switch
+        {
+            [0x89, 0x50, 0x4E, 0x47, ..] => new MailFile($"Screen {number}.png", "image/png", bytes),
+            [0xFF, 0xD8, 0xFF, ..] => new MailFile($"Screen {number}.jpg", "image/jpeg", bytes),
+            _ => null,
+        };
     }
 
-    // One line of plain text: no line breaks or control characters (a subject line can't be split), cut to length.
-    private static string OneLine(string? text, int most)
+    private static string FillSubject(string template, string title, string computer, string user)
     {
-        var b = new StringBuilder();
-        foreach (var ch in (text ?? "").Trim())
-        {
-            b.Append(char.IsControl(ch) ? ' ' : ch);
-        }
-        var s = b.ToString().Trim();
-        return s.Length > most ? s[..most].TrimEnd() : s;
+        var subject = string.IsNullOrWhiteSpace(template) ? DefaultSubject : template;
+        var filled = subject
+            .Replace("{title}", title)
+            .Replace("{computer}", computer)
+            .Replace("{user}", user);
+        return OneLine(filled, FilledSubjectLength);
+    }
+
+    // a line break in a subject line could add mail headers
+    private static string OneLine(string? text, int longest)
+    {
+        var line = string.Concat((text ?? "").Select(c => char.IsControl(c) ? ' ' : c)).Trim();
+        return line.Length > longest ? line[..longest].TrimEnd() : line;
     }
 }

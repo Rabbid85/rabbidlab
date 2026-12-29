@@ -1218,6 +1218,7 @@ body.has-alarm .toasts.at-tl, body.has-alarm .toasts.at-tc, body.has-alarm .toas
 
 /* The recovery file's Restore window (recovery.js): the file's button and what the file is, on one line. */
 .rc-file { display: flex; align-items: center; gap: 12px; margin: 14px 0 4px; }
+.rc-file .ds-btn { flex: none; white-space: nowrap; }
 .rc-file span { min-width: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
 /* Your picture in place of your initials: the top bar, the account menu, Settings, Account (picture.js). */
 .avatar.has-pic { background: var(--pic) center / cover no-repeat; color: transparent; }

@@ -78,7 +78,6 @@ public sealed class NotesTests : IDisposable
         // The page reads without the X-Rabbid-Lab header (R.get sends it only with changes).
         viewer.DefaultRequestHeaders.Remove(Access.Header);
         var notes = await Read(viewer, on);
-        Assert.Equal(HttpStatusCode.OK, (await viewer.GetAsync("/api/notes/counts?kind=seat")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsJsonAsync("/api/notes", new { on, text = "No header." })).StatusCode);
         viewer.DefaultRequestHeaders.Add(Access.Header, "1");
         Assert.Single(notes);
@@ -93,10 +92,8 @@ public sealed class NotesTests : IDisposable
         var theirs = (await Read(viewer, on)).Single(n => n.GetProperty("mine").GetBoolean()).GetProperty("id").GetString()!;
         Assert.True((await viewer.PostAsJsonAsync($"/api/notes/{theirs}", new { text = "Called the user <i>twice</i>." })).IsSuccessStatusCode);
 
-        // Bad formatting is refused, and the counts say how many each thing has.
+        // Bad formatting is refused.
         Assert.Equal(HttpStatusCode.BadRequest, (await viewer.PostAsJsonAsync("/api/notes", new { on, text = "<img src=x onerror=alert(1)>" })).StatusCode);
-        var counts = await viewer.GetFromJsonAsync<Dictionary<string, int>>("/api/notes/counts?kind=seat");
-        Assert.Equal(2, counts![on]);
 
         // Whoever may act on computers deletes anyone's, and it's in the activity log.
         Assert.True((await admin.PostAsJsonAsync($"/api/notes/{theirs}/delete", new { name = "FRONT-DESK" })).IsSuccessStatusCode);
@@ -114,7 +111,6 @@ public sealed class NotesTests : IDisposable
         var devicesOnly = await Person(admin, "jreyes", "seats.view");
         Assert.Equal(HttpStatusCode.Forbidden, (await devicesOnly.GetAsync("/api/notes?on=gpo:{31B2F340-016D-11D2-945F-00C04FB984F9}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await devicesOnly.PostAsJsonAsync("/api/notes", new { on = "ad:S-1-5-21-1-2-3-1105", text = "Hi" })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await devicesOnly.GetAsync("/api/notes/counts?kind=gpo")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await devicesOnly.GetAsync("/api/notes?on=links:1")).StatusCode);
     }
 }

@@ -2,6 +2,16 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.625 (2026-12-29)
+
+- Notes: what other people add or change shows by itself while the Notes tab is open.
+- Notes: the Code button works again, and the box at the left of the toolbar always shows the kind of line you are on.
+- Activity on a computer refreshes by itself. Before, changing the dates twice quickly could leave it loading.
+- Decommissioned computers can be selected. Recommission, export or remove several at once under Actions.
+- Deploy the client shows the new status right after you click Deploy or Stop deploying. Before, it could show the old one for up to a minute.
+- Help requests: New notification is at the top of the list under Add.
+- There is no new client in this version.
+
 ## 1.1.624 (2026-12-29)
 
 - Tools: work you start stays on the computer you started it on. Before, if you opened another computer while files were being deleted or uploaded, the rest was sent to that computer.

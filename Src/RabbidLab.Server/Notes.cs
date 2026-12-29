@@ -1,17 +1,16 @@
-using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
 
-/// <summary>A note someone left on a computer, an AD object or a GPO: a little formatted text, who wrote it and when.</summary>
+/// <summary>a note on a computer, an AD object or a GPO</summary>
 public sealed class Note
 {
     public string Id { get; set; } = "";
 
-    /// <summary>What it's on: seat:{client id}, ad:{SID} or gpo:{GPO id}.</summary>
+    /// <summary>seat:{client id}, ad:{SID} or gpo:{GPO id}</summary>
     public string On { get; set; } = "";
 
-    /// <summary>The text, as the few HTML tags the editor makes (Notes.BadText).</summary>
+    /// <summary>html, only the few tags the editor makes</summary>
     public string Text { get; set; } = "";
 
     public string By { get; set; } = "";
@@ -26,70 +25,98 @@ public sealed class NotesFile
 
 public sealed record NoteForm(string? On, string? Text, string? Name = null);
 
-/// <summary>Notes (notes.json). Anyone who can see an item can read and add notes; people edit and delete their own; whoever can change that kind of item can delete anyone's.</summary>
+/// <summary>who may see what a note is on, and who may delete anyone's note there</summary>
+public sealed record NotePermissions(string See, string DeleteAny);
+
+/// <summary>all the notes, kept in notes.json</summary>
 public sealed partial class Notes(DataFolder folder, TimeProvider clock)
 {
     public const int MaxText = 10_000;
     public const int MaxOnOne = 300;
     public const int MaxAll = 20_000;
 
-    // seat:, ad: or gpo:, then letters, digits and - { } . only.
+    public const string Computer = "seat:";
+    private const string DirectoryObject = "ad:";
+
+    public const string NotSupported = "Notes are not supported on this item.";
+    private const string BadFormatting = "The note contains formatting that is not supported.";
+    public const string Gone = "Note not found. It may have been deleted.";
+
+    private static readonly HashSet<string> Tags =
+        ["b", "i", "u", "s", "code", "pre", "blockquote", "ul", "ol", "li", "br", "p", "div", "h3", "a"];
+
+    private readonly JsonFile<NotesFile> file = folder.Json<NotesFile>("notes.json", JsonStyle.Indented);
+
     [GeneratedRegex(@"^(seat|ad|gpo):[A-Za-z0-9{}.-]{1,100}$")]
     private static partial Regex OnShape();
 
-    // A tag: its name and what follows it inside the brackets.
-    [GeneratedRegex(@"<(/?)([a-zA-Z0-9]+)([^<>]*)>")]
+    [GeneratedRegex(@"<(?<close>/?)(?<name>[a-zA-Z0-9]+)(?<rest>[^<>]*)>")]
     private static partial Regex Tag();
+
+    [GeneratedRegex(@"<[^>]*>|&nbsp;")]
+    private static partial Regex TagOrSpace();
 
     [GeneratedRegex(@"^ href=""(https?://|mailto:)[^""<>]*""$")]
     private static partial Regex Href();
 
-    private static readonly HashSet<string> Tags = ["b", "i", "u", "s", "code", "pre", "blockquote", "ul", "ol", "li", "br", "p", "div", "h3", "a"];
-
-    private readonly JsonFile<NotesFile> file = folder.Json<NotesFile>("notes.json", JsonStyle.Indented);
-
     public static bool Fits(string? on) => on is not null && OnShape().IsMatch(on);
 
-    /// <summary>The permission that shows what a note is on, and the one that deletes anyone's notes there.</summary>
-    public static (string See, string Tidy) PermissionsFor(string on) => on.Split(':')[0] switch
+    public static NotePermissions PermissionsFor(string on)
     {
-        "seat" => (Permissions.SeatsView, Permissions.SeatsActions),
-        "ad" => (Permissions.AdView, Permissions.AdChange),
-        _ => (Permissions.GpoView, Permissions.GpoChange),
-    };
+        if (on.StartsWith(Computer, StringComparison.Ordinal))
+        {
+            return new NotePermissions(Permissions.SeatsView, Permissions.SeatsActions);
+        }
 
-    /// <summary>The activity log's area for what a note is on.</summary>
-    public static string Area(string on) => on.StartsWith("seat:", StringComparison.Ordinal) ? "clients" : "users";
+        return on.StartsWith(DirectoryObject, StringComparison.Ordinal)
+            ? new NotePermissions(Permissions.AdView, Permissions.AdChange)
+            : new NotePermissions(Permissions.GpoView, Permissions.GpoChange);
+    }
 
-    /// <summary>Why the text can't be stored, or null: only the editor's own tags and links to web or mail addresses are allowed.</summary>
+    /// <summary>where it goes in the activity log</summary>
+    public static string Area(string on) => on.StartsWith(Computer, StringComparison.Ordinal) ? "clients" : "users";
+
+    /// <summary>what's wrong with the text, null when it's fine. Everyone else's browser shows this html, so be strict</summary>
     public static string? BadText(string? text)
     {
-        if (string.IsNullOrWhiteSpace(Regex.Replace(text ?? "", "<[^>]*>|&nbsp;", "")))
+        if (text is null || string.IsNullOrWhiteSpace(TagOrSpace().Replace(text, "")))
         {
             return "Enter the note text.";
         }
-        if (text!.Length > MaxText)
+
+        if (text.Length > MaxText)
         {
             return $"Notes can be up to {MaxText:N0} characters.";
         }
-        if (text.Any(c => char.IsControl(c) && c is not '\n' and not '\r' and not '\t'))
+
+        if (text.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')))
         {
             return "The note contains characters that are not allowed.";
         }
-        foreach (Match m in Tag().Matches(text))
+
+        if (!Tag().Matches(text).All(IsAllowed))
         {
-            var name = m.Groups[2].Value.ToLowerInvariant();
-            var rest = m.Groups[3].Value;
-            var ok = Tags.Contains(name) && (rest.Length == 0 || (name == "a" && m.Groups[1].Value.Length == 0 && Href().IsMatch(rest)));
-            if (!ok)
-            {
-                return "The note contains formatting that is not supported.";
-            }
+            return BadFormatting;
         }
-        // Outside the tags, < and > only as &lt; and &gt;.
-        return Tag().Replace(text, "").IndexOfAny(['<', '>']) >= 0 ? "The note contains formatting that is not supported." : null;
+
+        // a real < in the text comes in as &lt;
+        return Tag().Replace(text, "").IndexOfAny(['<', '>']) >= 0 ? BadFormatting : null;
     }
 
+    private static bool IsAllowed(Match tag)
+    {
+        var name = tag.Groups["name"].Value.ToLowerInvariant();
+        var rest = tag.Groups["rest"].Value;
+        if (!Tags.Contains(name))
+        {
+            return false;
+        }
+
+        var isOpeningLink = name == "a" && tag.Groups["close"].Length == 0;
+        return rest.Length == 0 || (isOpeningLink && Href().IsMatch(rest));
+    }
+
+    /// <summary>the notes on one thing, newest first</summary>
     public IReadOnlyList<Note> On(string on)
     {
         lock (file.Gate)
@@ -98,218 +125,246 @@ public sealed partial class Notes(DataFolder folder, TimeProvider clock)
         }
     }
 
-    /// <summary>How many notes each thing has, for the ones starting with prefix (seat:, ad: or gpo:).</summary>
-    public IReadOnlyDictionary<string, int> Counts(string prefix)
-    {
-        lock (file.Gate)
-        {
-            return file.Read().Notes.Where(n => n.On.StartsWith(prefix, StringComparison.Ordinal)).GroupBy(n => n.On).ToDictionary(g => g.Key, g => g.Count());
-        }
-    }
-
     public Note? Find(string id)
     {
         lock (file.Gate)
         {
-            return file.Read().Notes.FirstOrDefault(n => n.Id == id);
+            return file.Read().Notes.Find(n => n.Id == id);
         }
     }
 
-    public (Note? Note, string? Problem) Add(string on, string text, string by)
+    public (Note? Note, string? Problem) Add(string on, string? text, string by)
     {
-        if (!Fits(on))
+        var problem = Fits(on) ? BadText(text) : NotSupported;
+        if (problem is not null)
         {
-            return (null, "Notes are not supported on this item.");
+            return (null, problem);
         }
-        if (BadText(text) is { } bad)
-        {
-            return (null, bad);
-        }
+
         lock (file.Gate)
         {
-            var f = file.Read();
-            if (f.Notes.Count(n => n.On == on) >= MaxOnOne)
+            var saved = file.Read();
+            if (saved.Notes.Count(n => n.On == on) >= MaxOnOne)
             {
                 return (null, $"This item has the maximum of {MaxOnOne} notes. Delete some first.");
             }
-            if (f.Notes.Count >= MaxAll)
+
+            if (saved.Notes.Count >= MaxAll)
             {
                 return (null, $"The maximum of {MaxAll:N0} notes has been reached. Delete some first.");
             }
-            var note = new Note { Id = Ids.New(), On = on, Text = text, By = by, At = clock.GetUtcNow().UtcDateTime };
-            f.Notes.Add(note);
-            file.Save(f);
+
+            var note = new Note
+            {
+                Id = Ids.New(),
+                On = on,
+                Text = text!,
+                By = by,
+                At = clock.GetUtcNow().UtcDateTime,
+            };
+            saved.Notes.Add(note);
+            file.Save(saved);
             return (note, null);
         }
     }
 
-    public (Note? Note, string? Problem) Change(string id, string text)
+    public (Note? Note, string? Problem) Change(string id, string? text)
     {
-        if (BadText(text) is { } bad)
+        if (BadText(text) is { } problem)
         {
-            return (null, bad);
+            return (null, problem);
         }
+
         lock (file.Gate)
         {
-            var f = file.Read();
-            if (f.Notes.FirstOrDefault(n => n.Id == id) is not { } note)
+            var saved = file.Read();
+            var note = saved.Notes.Find(n => n.Id == id);
+            if (note is null)
             {
-                return (null, "Note not found. It may have been deleted.");
+                return (null, Gone);
             }
-            (note.Text, note.Changed) = (text, clock.GetUtcNow().UtcDateTime);
-            file.Save(f);
+
+            note.Text = text!;
+            note.Changed = clock.GetUtcNow().UtcDateTime;
+            file.Save(saved);
             return (note, null);
         }
     }
 
-    public Note? Delete(string id)
+    public void Delete(string id)
     {
         lock (file.Gate)
         {
-            var f = file.Read();
-            if (f.Notes.FirstOrDefault(n => n.Id == id) is not { } note)
+            var saved = file.Read();
+            if (saved.Notes.RemoveAll(n => n.Id == id) > 0)
             {
-                return null;
+                file.Save(saved);
             }
-            f.Notes.Remove(note);
-            file.Save(f);
-            return note;
         }
     }
 }
 
-/// <summary>/api/notes: read, add, change and delete notes, each change in the activity log.</summary>
 public static class NotesApi
 {
     public static void MapNotesApi(this WebApplication app)
     {
-        // The notes on one thing, newest first, each saying whether this person may change or delete it.
         app.MapGet("/api/notes", (string? on, HttpContext context, Notes notes) =>
         {
             if (!Notes.Fits(on))
             {
-                return Results.BadRequest(new { error = "Notes are not supported on this item." });
+                return NotSupported();
             }
-            // A read: the role decides, as for every list (the header is only for changes).
-            var (see, tidy) = Notes.PermissionsFor(on!);
-            if (!Access.Can(context, see))
-            {
-                return Access.NotAllowed();
-            }
-            if (OnComputer(context, on!, DeviceGroups.View) is { } hidden)
-            {
-                return hidden;
-            }
-            var me = ActivityLog.Who(context);
-            var all = Access.Can(context, tidy);
-            return Results.Ok(notes.On(on!).Select(n => new { id = n.Id, text = n.Text, by = n.By, at = n.At, changed = n.Changed, mine = Same(n.By, me), canDelete = all || Same(n.By, me) }));
-        });
 
-        // How many notes each thing of one kind has, for the tab counts and the lists.
-        app.MapGet("/api/notes/counts", (string? kind, HttpContext context, Notes notes) =>
-        {
-            if (kind is not ("seat" or "ad" or "gpo"))
-            {
-                return Results.BadRequest(new { error = "Specify seat, ad or gpo." });
-            }
-            if (!Access.Can(context, Notes.PermissionsFor(kind + ":x").See))
+            var permissions = Notes.PermissionsFor(on!);
+            if (!Access.Can(context, permissions.See))
             {
                 return Access.NotAllowed();
             }
-            var counts = notes.Counts(kind + ":");
-            // Not the computers their roles have no level for.
-            var hidden = kind == "seat" ? DeviceGroups.HiddenIds(context) : [];
-            return Results.Ok(hidden.Count == 0 ? counts : counts.Where(c => !hidden.Contains(c.Key["seat:".Length..])).ToDictionary(c => c.Key, c => c.Value));
+
+            if (RefuseComputer(context, on!, DeviceGroups.View) is { } refused)
+            {
+                return refused;
+            }
+
+            var deletesAny = Access.Can(context, permissions.DeleteAny);
+            return Results.Ok(notes.On(on!).Select(note => new
+            {
+                id = note.Id,
+                text = note.Text,
+                by = note.By,
+                at = note.At,
+                changed = note.Changed,
+                mine = IsTheirs(context, note),
+                canDelete = deletesAny || IsTheirs(context, note),
+            }));
         });
 
         app.MapPost("/api/notes", (NoteForm form, HttpContext context, Notes notes, ActivityLog log) =>
         {
             if (!Notes.Fits(form.On))
             {
-                return Results.BadRequest(new { error = "Notes are not supported on this item." });
+                return NotSupported();
             }
-            if ((Access.RefuseUnless(context, Notes.PermissionsFor(form.On!).See) ?? OnComputer(context, form.On!, DeviceGroups.Change)) is { } refused)
+
+            var on = form.On!;
+            var refused = Access.RefuseUnless(context, Notes.PermissionsFor(on).See) ?? RefuseComputer(context, on, DeviceGroups.Change);
+            if (refused is not null)
             {
                 return refused;
             }
-            var (note, problem) = notes.Add(form.On!, form.Text ?? "", ActivityLog.Who(context));
+
+            var (note, problem) = notes.Add(on, form.Text, ActivityLog.Who(context));
             if (note is null)
             {
                 return Results.BadRequest(new { error = problem });
             }
-            log.Record(context, Notes.Area(note.On), "note.add", $"Added a note on {Named(form.Name, note.On)}");
+
+            log.Record(context, Notes.Area(on), "note.add", $"Added a note on {NameOf(form, on)}");
             return Results.Ok(new { id = note.Id });
         });
 
-        // Only its writer changes a note.
         app.MapPost("/api/notes/{id}", (string id, NoteForm form, HttpContext context, Notes notes, ActivityLog log) =>
         {
             if (Access.Refuse(context) is { } refused)
             {
                 return refused;
             }
-            if (notes.Find(id) is not { } was)
+
+            if (notes.Find(id) is not { } note)
             {
-                return Results.NotFound(new { error = "Note not found. It may have been deleted." });
+                return NotFound();
             }
-            if (!Access.Can(context, Notes.PermissionsFor(was.On).See) || !Same(was.By, ActivityLog.Who(context)))
+
+            if (!Access.Can(context, Notes.PermissionsFor(note.On).See) || !IsTheirs(context, note))
             {
-                return Results.Json(new { error = "Only the author of a note can edit it." }, statusCode: StatusCodes.Status403Forbidden);
+                return Forbidden("Only the author of a note can edit it.");
             }
-            if (OnComputer(context, was.On, DeviceGroups.Change) is { } beyond)
+
+            if (RefuseComputer(context, note.On, DeviceGroups.Change) is { } wrongGroup)
             {
-                return beyond;
+                return wrongGroup;
             }
-            var (note, problem) = notes.Change(id, form.Text ?? "");
-            if (note is null)
+
+            var (changed, problem) = notes.Change(id, form.Text);
+            if (changed is null)
             {
                 return Results.BadRequest(new { error = problem });
             }
-            log.Record(context, Notes.Area(note.On), "note.change", $"Changed a note on {Named(form.Name, note.On)}");
+
+            log.Record(context, Notes.Area(note.On), "note.change", $"Changed a note on {NameOf(form, note.On)}");
             return Results.Ok();
         });
 
-        // Its writer deletes a note, and so does whoever may change that kind of thing.
         app.MapPost("/api/notes/{id}/delete", (string id, NoteForm? form, HttpContext context, Notes notes, ActivityLog log) =>
         {
             if (Access.Refuse(context) is { } refused)
             {
                 return refused;
             }
-            if (notes.Find(id) is not { } was)
+
+            if (notes.Find(id) is not { } note)
             {
-                return Results.NotFound(new { error = "Note not found. It may have been deleted." });
+                return NotFound();
             }
-            var (see, tidy) = Notes.PermissionsFor(was.On);
-            if (!Access.Can(context, see) || !(Same(was.By, ActivityLog.Who(context)) || Access.Can(context, tidy)))
+
+            var permissions = Notes.PermissionsFor(note.On);
+            var isTheirs = IsTheirs(context, note);
+            if (!Access.Can(context, permissions.See) || !(isTheirs || Access.Can(context, permissions.DeleteAny)))
             {
-                return Results.Json(new { error = "Only the author, or a user with permission to edit the item, can delete a note." }, statusCode: StatusCodes.Status403Forbidden);
+                return Forbidden("Only the author, or a user with permission to edit the item, can delete a note.");
             }
-            if (OnComputer(context, was.On, DeviceGroups.Change) is { } beyond)
+
+            if (RefuseComputer(context, note.On, DeviceGroups.Change) is { } wrongGroup)
             {
-                return beyond;
+                return wrongGroup;
             }
+
             notes.Delete(id);
-            log.Record(context, Notes.Area(was.On), "note.delete", $"Deleted {(Same(was.By, ActivityLog.Who(context)) ? "their" : $"{was.By}'s")} note on {Named(form?.Name, was.On)}");
+            var whose = isTheirs ? "their" : $"{note.By}'s";
+            log.Record(context, Notes.Area(note.On), "note.delete", $"Deleted {whose} note on {NameOf(form, note.On)}");
             return Results.Ok();
         });
     }
 
-    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    private static IResult NotSupported() => Results.BadRequest(new { error = Notes.NotSupported });
 
-    /// <summary>A note on a computer follows the computer's group (DeviceGroups.cs): read where their roles see the computer, and written where their level is View, run and change. The answer to send when it doesn't reach, or null.</summary>
-    private static IResult? OnComputer(HttpContext context, string on, int level)
+    private static IResult NotFound() => Results.NotFound(new { error = Notes.Gone });
+
+    private static IResult Forbidden(string error) => Results.Json(new { error }, statusCode: StatusCodes.Status403Forbidden);
+
+    private static bool IsTheirs(HttpContext context, Note note) =>
+        string.Equals(note.By, ActivityLog.Who(context), StringComparison.OrdinalIgnoreCase);
+
+    // notes on a computer follow its group, same as everything else on it
+    private static IResult? RefuseComputer(HttpContext context, string on, int level)
     {
-        var clients = context.RequestServices.GetRequiredService<Clients>();
-        if (!on.StartsWith("seat:", StringComparison.Ordinal) || (clients.Find(on["seat:".Length..]) ?? clients.FindGone(on["seat:".Length..])) is not { } c)
+        if (!on.StartsWith(Notes.Computer, StringComparison.Ordinal))
         {
             return null;
         }
-        return !DeviceGroups.Sees(context, c) ? DeviceGroups.Gone() : DeviceGroups.CanAt(context, Permissions.SeatsView, c, level) ? null
-            : Results.Json(new { error = $"Your roles can read the notes on {c.Computer}. Writing one takes View, run and change in its group." }, statusCode: StatusCodes.Status403Forbidden);
+
+        var id = on[Notes.Computer.Length..];
+        var clients = context.RequestServices.GetRequiredService<Clients>();
+        if ((clients.Find(id) ?? clients.FindGone(id)) is not { } client)
+        {
+            return null;
+        }
+
+        if (!DeviceGroups.Sees(context, client))
+        {
+            return DeviceGroups.Gone();
+        }
+
+        return DeviceGroups.CanAt(context, Permissions.SeatsView, client, level)
+            ? null
+            : Forbidden($"Your roles can read the notes on {client.Computer}. Writing one takes View, run and change in its group.");
     }
 
-    // The name the page gave, for the log, or what it's on when it gave none.
-    private static string Named(string? name, string on) =>
-        name?.Trim() is { Length: > 0 and <= 120 } n && !n.Any(char.IsControl) ? n : on;
+    // the page sends the name along, it's only for the log
+    private static string NameOf(NoteForm? form, string on)
+    {
+        var name = form?.Name?.Trim();
+        var isUsable = name is { Length: > 0 and <= 120 } && !name.Any(char.IsControl);
+        return isUsable ? name! : on;
+    }
 }

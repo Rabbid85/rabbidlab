@@ -183,7 +183,6 @@ public sealed class GroupsTests : IDisposable
         Assert.Equal(["SHOP-PC"], (await List(desk)).Select(c => c.GetProperty("computer").GetString()));
         Assert.DoesNotContain("FS01", await desk.GetStringAsync("/api/windows/computers"));
         Assert.DoesNotContain("FS01", await desk.GetStringAsync("/api/devices/jobs"));
-        Assert.DoesNotContain(fs, await desk.GetStringAsync("/api/notes/counts?kind=seat"));
         Assert.Equal(0, (await Group(desk, "servers")).GetProperty("computers").GetInt32());
         foreach (var hidden in new[] { await desk.GetAsync($"/api/clients/{fs}/inventory"), await desk.GetAsync($"/api/clients/{fs}/activity"), await desk.GetAsync($"/api/clients/{fs}/tools/processes"),
             await desk.GetAsync($"/api/windows/{fs}/accounts"), await desk.GetAsync($"/api/notes?on=seat:{fs}"), await desk.GetAsync($"/api/devices/jobs/{job}"), await Restart(desk, fs) })

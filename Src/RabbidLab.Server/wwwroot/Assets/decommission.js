@@ -1,128 +1,350 @@
-// Decommissioned computers on Devices: a tab next to Computers. A computer that left is kept here with what is known about it; it comes back by Recommission while its client has not been told to uninstall, and after that by installing the client on it again (Clients.cs). Plugs into console.js through RabbidLab.devices.
+// Devices, Decommissioned: computers that left, with what we know about them until someone removes them
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
-  const { $, esc, svg, has, panel, toast, sure, get, send, section, when, closeX, nameCell } = R;
+  const { $, esc, svg, ell, muted, has, panel, toast, sure, get, send, when, many, names, nameCell } = R;
 
-  let gone = null; // /api/clients/gone: [{ id, computer, os, version, lastSeen, joined, group, decommissioned, by, left, inventory }]
-  let on = null; // the one open in the side panel
-  // Read again, the open panel follows: drawn as it is now, or closed when its computer has come back or been removed.
-  const load = async () => {
-    gone = await get('/api/clients/gone');
-    if (panel.is('gone')) draw();
-  };
-  const again = async () => {
+  let gone = null;
+
+  const find = (id) => rows().find((computer) => computer.id === id);
+  // grids and ticks want a name
+  const named = (computer) => ({ ...computer, name: computer.computer });
+  const rows = () => gone || [];
+  const isHere = () => R.where()[0] === 'seats' && has('seats.view');
+  const iconOf = (computer) => (/server/i.test(computer.os || '') ? 'server' : 'laptop');
+
+  // once its client was told to uninstall there's nothing left to call off
+  function canBringBack(computer) {
+    return !computer.left && has('seats.decommission') && D.reaches('seats.decommission', computer);
+  }
+
+  function canRemove(computer) {
+    return has('seats.remove') && D.reaches('seats.remove', computer);
+  }
+
+  function modelOf(computer) {
+    const { manufacturer, model } = computer.inventory || {};
+    return [manufacturer, model].filter(Boolean).join(' ');
+  }
+
+  // --- the list ---
+  function clientCell(computer) {
+    return computer.left
+      ? '<span class="state offline">Told to uninstall</span>'
+      : '<span class="state waiting">Still installed</span>';
+  }
+
+  const COLUMNS = [
+    {
+      key: 'computer',
+      label: 'Computer',
+      w: 180,
+      fixed: true,
+      get: (computer) => computer.name,
+      cell: (computer) => nameCell(iconOf(computer), computer.name),
+    },
+    {
+      key: 'os',
+      label: 'Operating system',
+      w: 200,
+      on: true,
+      get: (computer) => computer.os || '',
+    },
+    {
+      key: 'when',
+      label: 'Decommissioned',
+      w: 150,
+      on: true,
+      get: (computer) => R.toMs(computer.decommissioned),
+      text: (computer) => when(computer.decommissioned),
+      cell: (computer) => ell(when(computer.decommissioned)),
+    },
+    {
+      key: 'by',
+      label: 'By',
+      w: 130,
+      on: true,
+      get: (computer) => computer.by || '',
+    },
+    {
+      key: 'client',
+      label: 'Client',
+      w: 150,
+      on: true,
+      get: (computer) => (computer.left ? 'Told to uninstall' : 'Still installed'),
+      cell: clientCell,
+    },
+    {
+      key: 'seen',
+      label: 'Last seen',
+      w: 140,
+      get: (computer) => R.toMs(computer.lastSeen),
+      text: (computer) => when(computer.lastSeen),
+      cell: (computer) => muted(when(computer.lastSeen)),
+    },
+    {
+      key: 'model',
+      label: 'Model',
+      w: 190,
+      get: modelOf,
+    },
+    {
+      key: 'serial',
+      label: 'Serial number',
+      w: 140,
+      get: (computer) => computer.inventory?.serial || '',
+    },
+  ];
+
+  function emptyText() {
+    if (!gone) {
+      return 'Could not load the list.';
+    }
+    return 'No decommissioned computers. Decommission is under Actions on a computer: its client is uninstalled and its history is kept here.';
+  }
+
+  let madeGrid = null;
+
+  function grid() {
+    madeGrid ||= R.grid({
+      el: $('dv-gone'),
+      key: 'decommissioned',
+      sort: { key: 'computer', dir: 1 },
+      cols: COLUMNS,
+      lead: R.grid.tickColumn('goneTick'),
+      picked: () => list.rows().length,
+      row: (computer) => ` data-row="gone:${esc(computer.id)}"`,
+      empty: emptyText,
+      loading: () => !gone && !D.failed(),
+      redraw: () => D.draw(),
+    });
+    return madeGrid;
+  }
+
+  const list = R.tickedList({
+    table: $('dv-gone'),
+    attr: 'goneTick',
+    grid,
+    rows,
+    file: 'decommissioned-ticked',
+    changed: () => D.drawPicked(),
+    open: (row) => {
+      if (panel.shows('devices', row)) {
+        panel.close();
+      } else {
+        openComputer(find(row.slice('gone:'.length)));
+      }
+    },
+  });
+
+  function openActions(button) {
+    const ticked = list.rows();
+    const back = ticked.filter(canBringBack);
+    const removable = ticked.filter(canRemove);
+
+    list.openActions(button, {
+      first: [{ act: 'back', label: 'Recommission…', hint: String(back.length), disabled: !back.length }, '-'],
+      last: [{ act: 'remove', label: 'Remove from Devices…', hint: String(removable.length), danger: true, disabled: !removable.length }],
+      pick: (act) => {
+        if (act === 'back') {
+          askBringBack(back);
+        } else {
+          askRemove(removable);
+        }
+      },
+    });
+  }
+
+  // --- reading ---
+  function take(read) {
+    gone = read;
+    for (const id of list.picked) {
+      if (!find(id)) {
+        list.picked.delete(id);
+      }
+    }
+  }
+
+  const read = async () => (await get('/api/clients/gone')).map(named);
+
+  async function load() {
+    take(await read());
+  }
+
+  // its own list is read by Devices, this is for the number on the tab
+  const live = R.live({
+    page: () => isHere() && R.where()[2][0] !== 'gone',
+    every: 30000,
+    read,
+    now: () => gone,
+    draw: (answer) => {
+      take(answer);
+      D.draw();
+    },
+  });
+  document.addEventListener('rabbidlab:show', live.now);
+
+  async function reload() {
     await load().catch(() => {});
     D.draw();
-  };
-  // Decommission and its Undo happen on Computers (devices.js): this list follows.
-  D.hooks.goneChanged = again;
-  const one = (id) => (gone || []).find((c) => c.id === id);
-  const may = (c) => has('seats.decommission') && D.reaches('seats.decommission', c);
-  // Its client: still on the computer until it checks in and is told to uninstall.
-  const client = (c) => (c.left ? `Told to uninstall ${when(c.left)}` : 'Still installed. It is told to uninstall when the computer is next on');
-  const fact = (label, value) => `<div class="dw-fact"><span class="l">${esc(label)}</span><span class="v">${esc(value || 'Unknown')}</span></div>`;
+  }
 
-  let g = null;
-  const grid = () => (g ||= R.grid({
-    el: $('dv-gone'), key: 'decommissioned', sort: { key: 'computer', dir: 1 },
-    cols: [
-      { key: 'computer', label: 'Computer', w: 180, fixed: true, get: (c) => c.computer, cell: (c) => nameCell(/server/i.test(c.os || '') ? 'server' : 'laptop', c.computer) },
-      { key: 'os', label: 'Operating system', w: 200, on: true, get: (c) => c.os || '' },
-      { key: 'when', label: 'Decommissioned', w: 150, on: true, get: (c) => +new Date(c.decommissioned), text: (c) => when(c.decommissioned), cell: (c) => `<span class="ell">${esc(when(c.decommissioned))}</span>` },
-      { key: 'by', label: 'By', w: 130, on: true, get: (c) => c.by || '' },
-      { key: 'client', label: 'Client', w: 150, on: true, get: (c) => (c.left ? 'Told to uninstall' : 'Still installed'),
-        cell: (c) => `<span class="state ${c.left ? 'offline' : 'waiting'}">${c.left ? 'Told to uninstall' : 'Still installed'}</span>` },
-      { key: 'seen', label: 'Last seen', w: 140, get: (c) => +new Date(c.lastSeen), text: (c) => when(c.lastSeen), cell: (c) => `<span class="muted">${esc(when(c.lastSeen))}</span>` },
-      { key: 'model', label: 'Model', w: 190, get: (c) => [c.inventory?.manufacturer, c.inventory?.model].filter(Boolean).join(' ') },
-      { key: 'serial', label: 'Serial number', w: 140, get: (c) => c.inventory?.serial || '' },
-    ],
-    // Recommission is on the row while it still can be done.
-    tail: () => ((gone || []).some((c) => !c.left && may(c)) ? { w: 124, cell: (c) => `<span class="acts">${!c.left && may(c) ? '<button type="button" class="small" data-gone-back>Recommission</button>' : ''}</span>` } : null),
-    row: (c) => ` data-gone="${esc(c.id)}" tabindex="0"`, rowClass: (c) => (panel.shows('gone', c.id) ? 'dw-on' : ''),
-    empty: () => D.more.gone.empty(), loading: () => !gone && !D.failed(),
-    redraw: () => D.draw(),
-  }));
+  // Decommission and its Undo are over on Computers
+  D.hooks.goneChanged = reload;
 
-  D.lists.gone = ['Decommissioned', 'power', 'Computers taken out of use. What is known about each is kept until it is removed.'];
+  // --- bringing them back and removing them ---
+  const nameOrCount = (computers) => (computers.length === 1 ? computers[0].name : many(computers.length));
+
+  async function change(computers, action, did, about) {
+    const { done, problem } = await R.sendEach(computers, async (computer) => {
+      await send(`/api/clients/${encodeURIComponent(computer.id)}/${action}`);
+      list.picked.delete(computer.id);
+    });
+
+    // they closed Confirm it's you
+    if (!done && !problem) {
+      return;
+    }
+
+    if (problem) {
+      const which = computers.length === 1 ? computers[0].name : `${computers.length - done} of ${many(computers.length)}`;
+      toast(`Could not complete the action on ${which}.`, problem, { tone: 'warn' });
+    } else {
+      toast(`${nameOrCount(computers)} ${computers.length === 1 ? 'was' : 'were'} ${did}.`, about);
+    }
+    D.reload();
+    reload();
+  }
+
+  function askBringBack(computers) {
+    const isOne = computers.length === 1;
+    const lead = isOne
+      ? 'For a computer that is staying after all. The uninstall is called off, and it goes back into Computers with its jobs, notes, activity and inventory.'
+      : `${names(computers)}. For computers that are staying after all. The uninstall is called off, and they go back into Computers with their jobs, notes, activity and inventory.`;
+    const about = isOne
+      ? 'It is back in Computers. Its client was not uninstalled.'
+      : 'They are back in Computers. Their clients were not uninstalled.';
+
+    sure(`Recommission ${nameOrCount(computers)}?`, lead, 'Recommission', () => change(computers, 'recommission', 'recommissioned', about), { safe: true });
+  }
+
+  function askRemove(computers) {
+    const isOne = computers.length === 1;
+    const installed = computers.filter((computer) => !computer.left).length;
+    let lead = isOne
+      ? 'Everything kept about it is deleted: its jobs, notes, activity and inventory.'
+      : `${names(computers)}. Everything kept about them is deleted: their jobs, notes, activity and inventory.`;
+    if (installed) {
+      lead += isOne
+        ? ' Its client stays installed and asks to be approved again.'
+        : ' A client that is still installed asks to be approved again.';
+    }
+
+    sure(`Remove ${nameOrCount(computers)} from Devices?`, lead, 'Remove', () => {
+      change(computers, 'remove', 'removed', `What was kept about ${isOne ? 'it' : 'them'} is deleted.`);
+    });
+  }
+
+  // --- one of them in the panel ---
+  let shown = null;
+  const isShown = () => !!shown && panel.shows('devices', `gone:${shown.id}`);
+
+  function buttonsHtml(computer) {
+    const buttons = [];
+    if (canBringBack(computer)) {
+      buttons.push(`<button type="button" class="small" data-gone-back>${svg('refresh')}Recommission…</button>`);
+    }
+    if (canRemove(computer)) {
+      buttons.push(`<button type="button" class="small danger" data-gone-remove>${svg('trash')}Remove from Devices…</button>`);
+    }
+    return buttons.length ? `<div class="dw-bar">${buttons.join('')}</div>` : '';
+  }
+
+  function howItComesBack(computer) {
+    if (computer.left) {
+      return 'Install the client on it again. It then waits for approval, with its history.';
+    }
+    return 'Recommission it while its client is still installed: the uninstall is called off and it goes back into Computers as it was. '
+      + 'Once its client has been told to uninstall, install the client on it again.';
+  }
+
+  function openComputer(computer) {
+    shown = computer;
+    const text = (words) => `<p class="dw-how">${esc(words)}</p>`;
+    const client = computer.left
+      ? `Told to uninstall ${when(computer.left)}`
+      : 'Still installed. It is told to uninstall when the computer is next on';
+
+    panel.body.innerHTML = R.head(iconOf(computer), computer.name, modelOf(computer) || computer.os || 'Computer')
+      + buttonsHtml(computer)
+      + R.strip([
+        ['State', '<span class="state offline">Decommissioned</span>'],
+        ['Operating system', esc(computer.os || 'Unknown')],
+        ['Group', esc(R.groups.name(computer.group) || 'Unknown')],
+      ])
+      + R.section('Details', R.facts([
+        ['Decommissioned', esc(when(computer.decommissioned) + (computer.by ? ` by ${computer.by}` : ''))],
+        ['Its client', esc(client)],
+        ['Last seen', esc(when(computer.lastSeen))],
+        ['First connected', esc(when(computer.joined))],
+        ['Client version', esc(computer.version || 'Unknown')],
+        ['Serial number', esc(computer.inventory?.serial || 'Unknown')],
+        ['Client ID', `<span class="mono">${esc(computer.id)}</span>`],
+      ], 'wide'))
+      + R.section('Kept', text('Its jobs, notes, activity and inventory are kept as they were. '
+        + 'They show on the computer again when it comes back, and are deleted when it is removed.'))
+      + R.section('Restore', text(howItComesBack(computer)));
+    panel.open('devices', `gone:${computer.id}`);
+    D.mark();
+  }
+
+  // the open one follows the list, and closes once it's back or removed
+  function drawAfter() {
+    list.draw();
+    if (!isShown()) {
+      return;
+    }
+
+    const now = find(shown.id);
+    if (!now) {
+      panel.close();
+    } else if (JSON.stringify(now) !== JSON.stringify(shown)) {
+      openComputer(now);
+    }
+  }
+
+  panel.el.addEventListener('click', (event) => {
+    if (!isShown()) {
+      return;
+    }
+    if (event.target.closest('[data-gone-back]')) {
+      askBringBack([shown]);
+    } else if (event.target.closest('[data-gone-remove]')) {
+      askRemove([shown]);
+    }
+  });
+
+  D.lists.gone = [
+    'Decommissioned',
+    'power',
+    'Computers taken out of use. What is known about each is kept until it is removed.',
+  ];
   D.more.gone = {
     under: 'computers',
     tabs: (make) => make('#seats/gone', D.at() === 'gone', 'power', 'Decommissioned', gone ? gone.length : ''),
     table: 'dv-gone',
     grid,
-    rows: () => gone || [],
+    rows,
     count: () => (gone ? gone.length : ''),
     can: () => has('seats.view'),
-    load,
     noun: 'computers',
-    empty: () => (!gone ? 'Could not load the list.' : 'No decommissioned computers. Decommission is under Actions on a computer: its client is uninstalled and its history is kept here.'),
+    load,
+    empty: emptyText,
+    acts: {
+      can: () => has('seats.decommission') || has('seats.remove'),
+      count: () => list.rows().length,
+      open: openActions,
+    },
   };
-
-  // --- One of them in the side panel: what it was, where its client stands, and the two things left to do with it ---
-  const draw = () => {
-    const c = one(on);
-    if (!c) {
-      if (panel.is('gone')) panel.close();
-      return;
-    }
-    const inv = c.inventory || {};
-    const acts = (!c.left && may(c) ? `<button type="button" class="small" data-gone-back>${svg('refresh')}Recommission…</button>` : '')
-      + (has('seats.remove') && D.reaches('seats.remove', c) ? `<button type="button" class="small danger" data-gone-remove>${svg('trash')}Remove from Devices…</button>` : '');
-    panel.body.innerHTML = `<div class="dw-head"><span class="pic dw-pic">${svg(/server/i.test(c.os || '') ? 'server' : 'laptop')}</span><div class="dw-name"><h2 id="dw-title">${esc(c.computer)}</h2>`
-      + `<p>${esc([inv.manufacturer, inv.model].filter(Boolean).join(' ') || c.os || 'Computer')}</p></div>${closeX}</div>`
-      + (acts ? `<div class="dw-bar">${acts}</div>` : '')
-      + `<div class="dw-strip"><div><span class="l">State</span><span class="v"><span class="state offline">Decommissioned</span></span></div><div><span class="l">Operating system</span><span class="v">${esc(c.os || 'Unknown')}</span></div>`
-      + `<div><span class="l">Group</span><span class="v">${esc(R.groups?.name(c.group) || 'Unknown')}</span></div></div>`
-      + section('Details', `<div class="dw-facts">${fact('Decommissioned', `${when(c.decommissioned)}${c.by ? ` by ${c.by}` : ''}`)}${fact('Its client', client(c))}${fact('Last seen', when(c.lastSeen))}`
-        + `${fact('First connected', when(c.joined))}${fact('Client version', c.version)}${fact('Serial number', inv.serial)}${fact('Client ID', c.id)}</div>`)
-      + section('Kept', '<p class="dw-how">Its jobs, notes, activity and inventory are kept as they were. They show on the computer again when it comes back, and are deleted when it is removed.</p>')
-      + section('Restore', `<p class="dw-how">${esc(c.left ? 'Install the client on it again. It then waits for approval, with its history.'
-        : 'Recommission it while its client is still installed: the uninstall is called off and it goes back into Computers as it was. Once its client has been told to uninstall, install the client on it again.')}</p>`);
-    R.paint(panel.body);
-  };
-  const open = (id) => {
-    on = id;
-    draw();
-    panel.open('gone', id);
-    D.draw();
-  };
-  const act = async (c, what, bold, text) => {
-    try {
-      await send(`/api/clients/${encodeURIComponent(c.id)}/${what}`);
-      if (panel.shows('gone', c.id)) panel.close();
-      toast(bold, text);
-    } catch (err) {
-      toast(`Could not complete the action on ${c.computer}.`, err.message, { tone: 'warn' });
-    }
-    await again();
-    D.reload();
-  };
-  const back = (c) => sure(`Recommission ${c.computer}?`, 'For a computer that is staying after all. The uninstall is called off, and it goes back into Computers with its jobs, notes, activity and inventory.', 'Recommission',
-    () => act(c, 'recommission', `${c.computer} was recommissioned.`, 'It is back in Computers. Its client was not uninstalled.'), { safe: true });
-  const remove = (c) => sure(`Remove ${c.computer} from Devices?`, `Everything kept about it is deleted: its jobs, notes, activity and inventory.${c.left ? '' : ' Its client stays installed and asks to be approved again.'}`, 'Remove',
-    () => act(c, 'remove', `${c.computer} was removed.`, 'What was kept about it is deleted.'));
-
-  $('dv-gone').addEventListener('click', (e) => {
-    const c = one(e.target.closest('[data-gone]')?.dataset.gone);
-    if (!c) return;
-    if (e.target.closest('[data-gone-back]')) back(c);
-    else if (panel.shows('gone', c.id)) panel.close();
-    else open(c.id);
-  });
-  $('dv-gone').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-gone]')) e.target.click(); });
-  panel.el.addEventListener('click', (e) => {
-    const c = panel.is('gone') ? one(on) : null;
-    if (!c) return;
-    if (e.target.closest('[data-gone-back]')) back(c);
-    else if (e.target.closest('[data-gone-remove]')) remove(c);
-  });
-  panel.el.addEventListener('close', () => { if (D.at() === 'gone') D.draw(); });
-  // Its panel belongs to its tab: gone with another list or page. Its count beside the tab is read as Devices opens, and every half minute while another of its lists shows (its own list reads itself).
-  const here = () => R.where()[0] === 'seats' && has('seats.view');
-  document.addEventListener('rabbidlab:show', () => {
-    if (panel.is('gone') && !(here() && D.at() === 'gone')) panel.close();
-    if (here()) again();
-  });
-  setInterval(() => { if (here() && D.at() !== 'gone' && !document.hidden) again(); }, 30000);
-
+  D.onDraw('gone', drawAfter);
 })();
