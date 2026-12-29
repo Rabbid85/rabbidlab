@@ -1,181 +1,376 @@
-// What a script asks for when it is run (ScriptOptions.cs): a list of services, one of a few, any of a few, a number or a text. Drawn and kept here for every place that runs a script:
-// the job page (jobs.js), Run script and workflows (devices.js) and Imaging's setups (imaging.js). A step's values are { option: [values] }, as the server keeps them.
+// What a script asks for before it runs: services, one of a few, any of a few, a number or a text
 (() => {
   const R = window.RabbidLab;
-  const { esc, svg, count, send } = R;
-  const SHOWN = 'services.shown'; // the services' display names, beside their names
-  const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+  const { esc, svg, count, send, lowerFirst, options } = R;
 
-  // The values a script starts with. A step saved before the script had options has none: it gets what the script did then.
-  const start = (script, saved) => {
-    if (!script?.options?.length) return null;
-    return Object.fromEntries([...script.options.map((o) => [o.key, [...(saved === undefined ? o.value : saved?.[o.key] ?? (saved ? o.value : o.before))]]), ...(saved?.[SHOWN] ? [[SHOWN, [...saved[SHOWN]]]] : [])]);
-  };
+  // the display names of the picked services are saved under this
+  const SHOWN = 'services.shown';
+  const SERVICES_KEPT_MS = 60000;
 
-  // What the script does with these values, as ScriptOptions.Title says it.
-  const title = (script, set) => {
-    if (!script?.says || !set) return script?.name || '';
-    let words = script.says;
-    for (const o of script.options) {
-      if (!words.includes(`{${o.key}}`)) continue;
-      const values = ((o.kind === 'services' && set[SHOWN]) || set[o.key] || []).map((v) => String(v).trim()).filter(Boolean);
-      if (!values.length) return script.name;
-      words = words.replace(`{${o.key}}`, () => (values.length > 2 ? `${values[0]} and ${values.length - 1} more services` : values.join(' and ')));
+  // --- a script and the values picked for it ---
+  const findOption = (script, key) => script.options.find((option) => option.key === key);
+
+  function startValue({ key, value, before }, saved) {
+    if (saved === undefined) {
+      return value;
     }
-    return words;
-  };
+    // a step saved before the script had options keeps doing what it did
+    return saved ? saved[key] ?? value : before;
+  }
 
-  // What is still to be filled in, or nothing.
-  const missing = (script, set) => {
-    for (const o of script?.options || []) {
-      const values = set?.[o.key] || [];
-      const value = String(values[0] ?? '').trim();
-      if (o.kind === 'services' && !values.length) return 'Select at least one service.';
-      if (o.kind === 'ticks' && !values.length) return `Select at least one under ${o.label}.`;
-      if (o.kind === 'text' && !value) return `Enter the ${lower(o.label)}.`;
-      if (o.kind === 'text' && o.pattern && !new RegExp(o.pattern).test(value)) return `The ${lower(o.label)} is not valid.${o.hint ? ` Example: ${o.hint}` : ''}`;
-      if (o.kind === 'number' && !(/^\d+$/.test(value) && Number(value) >= o.least && Number(value) <= o.most)) return `Enter a number from ${o.least} to ${o.most} under ${o.label}.`;
+  function start(script, saved) {
+    if (!script?.options?.length) {
+      return null;
     }
-    return '';
-  };
+    const values = script.options.map((option) => [option.key, [...startValue(option, saved)]]);
+    if (saved?.[SHOWN]) {
+      values.push([SHOWN, [...saved[SHOWN]]]);
+    }
+    return Object.fromEntries(values);
+  }
 
-  // How long it may run, in minutes: some choices take longer.
-  const minutes = (script, set) => {
-    const o = script?.options?.find((x) => x.minutes.length);
-    return (o && o.minutes[o.choices.indexOf(set?.[o.key]?.[0])]) || script?.minutes || null;
-  };
-  const asks = (script) => (script?.options || []).map((o) => o.label).join(', ');
+  // "Restart {services}" with the names filled in, the server words it the same way
+  function title(script, values) {
+    if (!script?.says || !values) {
+      return script?.name || '';
+    }
 
-  // --- The services on the computers a script is for, asked of them now (ServicesApi.cs) and kept for a minute ---
-  const KEEP = 60000;
-  const read = new Map(); // the computers, as text -> { at, data, problem }
-  const shownNow = new Set(); // the option lists on screen, told when services arrive
-  const load = (where) => {
+    let text = script.says;
+    for (const { key, kind } of script.options) {
+      const mark = `{${key}}`;
+      if (!text.includes(mark)) {
+        continue;
+      }
+      const picked = (kind === 'services' && values[SHOWN]) || values[key] || [];
+      const names = picked.map((name) => String(name).trim()).filter(Boolean);
+      if (!names.length) {
+        return script.name;
+      }
+      const words = names.length > 2 ? `${names[0]} and ${names.length - 1} more services` : names.join(' and ');
+      // a name can have a $ in it, so no plain string here
+      text = text.replace(mark, () => words);
+    }
+    return text;
+  }
+
+  function textProblem({ label, pattern, hint }, value) {
+    if (!value) {
+      return `Enter the ${lowerFirst(label)}.`;
+    }
+    if (!pattern || new RegExp(pattern).test(value)) {
+      return '';
+    }
+    return `The ${lowerFirst(label)} is not valid.${hint ? ` Example: ${hint}` : ''}`;
+  }
+
+  function numberProblem({ label, least, most }, value) {
+    const isInRange = /^\d+$/.test(value) && Number(value) >= least && Number(value) <= most;
+    return isInRange ? '' : `Enter a number from ${least} to ${most} under ${label}.`;
+  }
+
+  function optionProblem(option, picked) {
+    const value = String(picked[0] ?? '').trim();
+    switch (option.kind) {
+      case 'services':
+        return picked.length ? '' : 'Select at least one service.';
+      case 'ticks':
+        return picked.length ? '' : `Select at least one under ${option.label}.`;
+      case 'text':
+        return textProblem(option, value);
+      case 'number':
+        return numberProblem(option, value);
+      default:
+        return '';
+    }
+  }
+
+  function missing(script, values) {
+    const problems = (script?.options || []).map((option) => optionProblem(option, values?.[option.key] || []));
+    return problems.find(Boolean) || '';
+  }
+
+  // some choices take longer than others
+  function minutes(script, values) {
+    const option = script?.options?.find((one) => one.minutes.length);
+    const picked = option && option.choices.indexOf(values?.[option.key]?.[0]);
+    return option?.minutes[picked] || script?.minutes || null;
+  }
+
+  const asks = (script) => (script?.options || []).map((option) => option.label).join(', ');
+
+  // --- the services on the computers it runs on ---
+  const answers = new Map();
+  const listeners = new Set();
+
+  function servicesOn(where) {
     const key = JSON.stringify(where);
-    const had = read.get(key);
-    if (had && (!had.at || Date.now() - had.at < KEEP)) return had;
-    const now = { at: 0, data: had?.data || null, problem: '' };
-    read.set(key, now);
-    send('/api/devices/services', where).then((d) => { now.data = d; }).catch((e) => { now.problem = e.message; }).finally(() => {
-      now.at = Date.now();
-      shownNow.forEach((redraw) => redraw());
-    });
-    return now;
-  };
+    const known = answers.get(key);
+    if (known && (known.isReading || Date.now() - known.readAt < SERVICES_KEPT_MS)) {
+      return known;
+    }
 
-  const finds = new WeakMap(); // a step's values -> { q: what is typed in Find a service, first: what was selected when the list was drawn }
-  const findOf = (set) => { if (!finds.has(set)) finds.set(set, { q: '', first: [...(set.services || [])] }); return finds.get(set); };
-  const state = (s) => {
-    if (!s.on) return ['', ''];
-    if (s.on === 1) return [`${s.stopped ? 'Stopped' : 'Running'} on ${s.computer}`, s.down];
-    if (!s.stopped) return [`Running on all ${s.on}`, false];
-    return [s.stopped === 1 ? `Stopped on ${s.computer}` : `Stopped on ${s.stopped} of ${s.on}`, s.down];
-  };
-  const service = (key, s, on, note) => {
-    const [words, down] = note ? [note, false] : state(s);
-    return `<label class="so-sv"><input type="checkbox" data-so-sv="${esc(key)}" value="${esc(s.name)}" data-shown="${esc(s.display)}"${on ? ' checked' : ''}><b>${esc(s.display)}</b><span class="so-sn">${esc(s.name)}</span>`
-      + `<span class="so-run${down ? ' bad' : ''}">${esc(words)}</span></label>`;
-  };
-  const serviceRows = (key, set, where) => {
-    const got = load(where);
-    const { q, first } = findOf(set);
-    if (!got.data) return got.at ? `<p class="so-none">${esc(got.problem || 'Could not read the services.')}</p>` : `<div class="so-none" aria-label="Reading the services">${R.skeleton.html('rows', 3)}</div>`;
-    const t = q.trim().toLowerCase();
-    const all = got.data.services;
-    const has = (name) => all.some((s) => s.name.toLowerCase() === name.toLowerCase());
-    const fits = (s) => `${s.display} ${s.name}`.toLowerCase().includes(t);
-    // Selected ones these computers do not have stay in the list, so they can be cleared.
-    const gone = (set.services || []).map((name, i) => ({ name, display: set[SHOWN]?.[i] || name })).filter((s) => !has(s.name) && fits(s));
-    const rows = all.filter(fits).sort((a, b) => first.includes(b.name) - first.includes(a.name));
-    const typed = t && !has(q.trim()) && !gone.some((s) => s.name.toLowerCase() === t) && !/[\\/*?]/.test(q)
-      ? service(key, { name: q.trim(), display: q.trim() }, false, 'Use this service name') : '';
-    return gone.map((s) => service(key, s, true, got.data.heard ? 'Not on these computers' : '')).join('') + rows.map((s) => service(key, s, set.services.includes(s.name))).join('') + typed;
-  };
-  // Which computers the list is from, when it is not all of them.
-  const heardFrom = (where) => {
-    const d = read.get(JSON.stringify(where))?.data;
-    if (!d || d.heard >= d.of) return '';
-    if (!d.heard) return 'None of these computers could be asked, so these are services Windows usually has. Type a name to use another one.';
-    return `${count(d.of - d.heard, 'computer')} could not be asked, so services only found there are missing. Type a name to use one.`;
-  };
+    const answer = { isReading: true, readAt: 0, data: known?.data || null, problem: '' };
+    answers.set(key, answer);
+    readServices(where, answer);
+    return answer;
+  }
 
-  // The options of one root (a page or a window). of(key) gives { script, set } of the step with that key, where() the computers it is for, changed(key) says a value changed.
-  const on = (root, { of, where, changed }) => {
-    const option = (key, set, o) => {
-      const at = `data-so="${esc(key)}" data-opt="${esc(o.key)}" aria-label="${esc(o.label)}"`;
-      const value = set[o.key]?.[0] ?? '';
-      if (o.kind === 'services') {
-        return `<div class="so-o wide"><span>${esc(o.label)}</span><div class="so-svcs"><label class="so-find">${svg('search')}<input data-so-find="${esc(key)}" value="${esc(findOf(set).q)}" placeholder="Find a service" autocomplete="off" spellcheck="false" aria-label="Find a service"></label>`
-          + `<div class="so-list" data-so-list="${esc(key)}">${serviceRows(key, set, where())}</div></div><p class="so-note" data-so-note${heardFrom(where()) ? '' : ' hidden'}>${esc(heardFrom(where()))}</p></div>`;
+  async function readServices(where, answer) {
+    try {
+      answer.data = await send('/api/devices/services', where);
+    } catch (error) {
+      answer.problem = error.message;
+    }
+    answer.isReading = false;
+    answer.readAt = Date.now();
+    listeners.forEach((redraw) => redraw());
+  }
+
+  function unheardText(where) {
+    const data = answers.get(JSON.stringify(where))?.data;
+    if (!data || data.heard >= data.of) {
+      return '';
+    }
+    if (!data.heard) {
+      return 'None of these computers could be asked, so these are services Windows usually has. Type a name to use another one.';
+    }
+    return `${count(data.of - data.heard, 'computer')} could not be asked, so services only found there are missing. Type a name to use one.`;
+  }
+
+  function stateText({ on, stopped, computer }) {
+    if (!on) {
+      return '';
+    }
+    if (on === 1) {
+      return `${stopped ? 'Stopped' : 'Running'} on ${computer}`;
+    }
+    if (!stopped) {
+      return `Running on all ${on}`;
+    }
+    return stopped === 1 ? `Stopped on ${computer}` : `Stopped on ${stopped} of ${on}`;
+  }
+
+  function serviceRow(key, service, isPicked, note = '') {
+    const isBad = !note && service.stopped > 0 && service.down;
+    return `
+      <label class="so-sv">
+        <input type="checkbox" data-so-sv="${esc(key)}" value="${esc(service.name)}" data-shown="${esc(service.display)}"${isPicked ? ' checked' : ''}>
+        <b>${esc(service.display)}</b>
+        <span class="so-sn">${esc(service.name)}</span>
+        <span class="so-run${isBad ? ' bad' : ''}">${esc(note || stateText(service))}</span>
+      </label>`;
+  }
+
+  // what's typed in Find a service, and what was picked when the list was first drawn
+  const searches = new WeakMap();
+
+  function searchOf(values) {
+    if (!searches.has(values)) {
+      searches.set(values, { text: '', pickedFirst: [...(values.services || [])] });
+    }
+    return searches.get(values);
+  }
+
+  function serviceRows(key, values, where) {
+    const { data, isReading, problem } = servicesOn(where);
+    if (!data) {
+      return isReading
+        ? `<div class="so-none" aria-label="Reading the services">${R.skeleton.html('rows', 3)}</div>`
+        : `<p class="so-none">${esc(problem || 'Could not read the services.')}</p>`;
+    }
+
+    const { text, pickedFirst } = searchOf(values);
+    const name = text.trim();
+    const typed = name.toLowerCase();
+    const names = new Set(data.services.map((service) => service.name.toLowerCase()));
+    const matches = (service) => `${service.display} ${service.name}`.toLowerCase().includes(typed);
+
+    // picked ones these computers don't have stay, or nobody could clear them
+    const gone = values.services
+      .map((service, index) => ({ name: service, display: values[SHOWN]?.[index] || service }))
+      .filter((service) => !names.has(service.name.toLowerCase()) && matches(service));
+    const found = data.services
+      .filter(matches)
+      .sort((a, b) => pickedFirst.includes(b.name) - pickedFirst.includes(a.name));
+    const isNew = typed && !names.has(typed) && !gone.some((service) => service.name.toLowerCase() === typed) && !/[\\/*?]/.test(name);
+
+    return [
+      ...gone.map((service) => serviceRow(key, service, true, data.heard ? 'Not on these computers' : '')),
+      ...found.map((service) => serviceRow(key, service, values.services.includes(service.name))),
+      isNew ? serviceRow(key, { name, display: name }, false, 'Use this service name') : '',
+    ].join('');
+  }
+
+  // --- drawing the options ---
+  function servicesOption(key, values, option, where) {
+    const note = unheardText(where);
+    return `
+      <div class="so-o wide">
+        <span>${esc(option.label)}</span>
+        <div class="so-svcs">
+          <label class="so-find">
+            ${svg('search')}
+            <input data-so-find="${esc(key)}" value="${esc(searchOf(values).text)}" placeholder="Find a service" autocomplete="off" spellcheck="false" aria-label="Find a service">
+          </label>
+          <div class="so-list" data-so-list="${esc(key)}">${serviceRows(key, values, where)}</div>
+        </div>
+        <p class="so-note" data-so-note${note ? '' : ' hidden'}>${esc(note)}</p>
+      </div>`;
+  }
+
+  function ticksOption(key, values, option) {
+    const boxes = option.choices.map((choice) => `
+      <label class="so-tick">
+        <input type="checkbox" data-so-tick="${esc(key)}" data-opt="${esc(option.key)}" value="${esc(choice)}"${values[option.key].includes(choice) ? ' checked' : ''}>
+        ${esc(choice)}
+      </label>`);
+    return `
+      <div class="so-o wide">
+        <span>${esc(option.label)}</span>
+        <div class="so-ticks">${boxes.join('')}</div>
+      </div>`;
+  }
+
+  function boxOption(key, values, option) {
+    const attributes = `data-so="${esc(key)}" data-opt="${esc(option.key)}" aria-label="${esc(option.label)}"`;
+    const value = values[option.key]?.[0] ?? '';
+    let box;
+    if (option.kind === 'pick') {
+      box = `<select ${attributes}>${options(option.choices.map((choice) => [choice, choice]), value)}</select>`;
+    } else if (option.kind === 'number') {
+      box = `
+        <span class="so-num">
+          <input type="number" ${attributes} min="${option.least}" max="${option.most}" value="${esc(value)}">
+          ${esc(option.unit || '')}
+        </span>`;
+    } else {
+      box = `<input ${attributes} value="${esc(value)}" maxlength="200" placeholder="${esc(option.hint || '')}" autocomplete="off" spellcheck="false">`;
+    }
+    return `
+      <div class="so-o">
+        <span>${esc(option.label)}</span>
+        ${box}
+      </div>`;
+  }
+
+  // --- changing them ---
+  function tickService(values, box) {
+    const names = values.services;
+    // steps saved before the display names were kept
+    const shown = values[SHOWN]?.length === names.length ? values[SHOWN] : [...names];
+    const index = names.indexOf(box.value);
+    if (box.checked && index < 0) {
+      names.push(box.value);
+      shown.push(box.dataset.shown);
+    }
+    if (!box.checked && index >= 0) {
+      names.splice(index, 1);
+      shown.splice(index, 1);
+    }
+    values[SHOWN] = shown;
+  }
+
+  function tickChoice({ script, set: values }, box) {
+    const { key, choices } = findOption(script, box.dataset.opt);
+    values[key] = choices.filter((choice) => (choice === box.value ? box.checked : values[key].includes(choice)));
+  }
+
+  // root is a page or a window. of(key) gives a step's { script, set }, where() its computers, changed(key) runs after a change
+  function on(root, { of, where, changed }) {
+    const listsIn = () => root.querySelectorAll('[data-so-list]');
+
+    function optionHtml(key, values, option) {
+      switch (option.kind) {
+        case 'services':
+          return servicesOption(key, values, option, where());
+        case 'ticks':
+          return ticksOption(key, values, option);
+        default:
+          return boxOption(key, values, option);
       }
-      if (o.kind === 'ticks') {
-        return `<div class="so-o wide"><span>${esc(o.label)}</span><div class="so-ticks">${o.choices.map((c) => `<label class="so-tick"><input type="checkbox" data-so-tick="${esc(key)}" data-opt="${esc(o.key)}" value="${esc(c)}"${set[o.key].includes(c) ? ' checked' : ''}>${esc(c)}</label>`).join('')}</div></div>`;
+    }
+
+    function html(key) {
+      const { script, set: values } = of(key) || {};
+      if (!script?.options?.length || !values) {
+        return '';
       }
-      const control = o.kind === 'pick' ? `<select ${at}>${o.choices.map((c) => `<option${c === value ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>`
-        : o.kind === 'number' ? `<span class="so-num"><input type="number" ${at} min="${o.least}" max="${o.most}" value="${esc(value)}">${esc(o.unit || '')}</span>`
-          : `<input ${at} value="${esc(value)}" maxlength="200" placeholder="${esc(o.hint || '')}" autocomplete="off" spellcheck="false">`;
-      return `<div class="so-o"><span>${esc(o.label)}</span>${control}</div>`;
-    };
-    const html = (key) => {
-      const { script, set } = of(key) || {};
-      return script?.options?.length && set ? `<div class="so-opts">${script.options.map((o) => option(key, set, o)).join('')}</div>` : '';
-    };
-    // Draws each services list again where it is, scrolled as it was.
-    const lists = () => root.querySelectorAll('[data-so-list]').forEach((el) => {
-      const step = of(el.dataset.soList);
-      if (!step?.set) return;
-      const top = el.scrollTop;
-      const focused = el.contains(document.activeElement) ? document.activeElement.value : null;
-      el.innerHTML = serviceRows(el.dataset.soList, step.set, where());
-      el.scrollTop = top;
-      if (focused !== null) [...el.querySelectorAll('input')].find((x) => x.value === focused)?.focus({ preventScroll: true });
-      const note = el.closest('.so-o').querySelector('[data-so-note]');
-      note.textContent = heardFrom(where());
+      return `<div class="so-opts">${script.options.map((option) => optionHtml(key, values, option)).join('')}</div>`;
+    }
+
+    // keeps the scroll and the box they're on
+    function redrawList(list) {
+      const key = list.dataset.soList;
+      const step = of(key);
+      if (!step?.set) {
+        return;
+      }
+
+      const scroll = list.scrollTop;
+      const focused = list.contains(document.activeElement) ? document.activeElement.value : null;
+      list.innerHTML = serviceRows(key, step.set, where());
+      list.scrollTop = scroll;
+      if (focused !== null) {
+        const box = [...list.querySelectorAll('input')].find((input) => input.value === focused);
+        box?.focus({ preventScroll: true });
+      }
+
+      const note = list.closest('.so-o').querySelector('[data-so-note]');
+      note.textContent = unheardText(where());
       note.hidden = !note.textContent;
-    });
-    shownNow.add(lists);
-    root.addEventListener('change', (e) => {
-      const t = e.target;
-      const key = t.dataset?.soSv ?? t.dataset?.soTick ?? t.dataset?.so;
+    }
+
+    const again = () => listsIn().forEach(redrawList);
+    listeners.add(again);
+
+    // a redraw of the whole page would scroll every list back up
+    function keep(draw) {
+      const scrolls = [...listsIn()].map((list) => [list.dataset.soList, list.scrollTop]);
+      draw();
+      for (const [key, scroll] of scrolls) {
+        const list = root.querySelector(`[data-so-list="${CSS.escape(key)}"]`);
+        if (list) {
+          list.scrollTop = scroll;
+        }
+      }
+    }
+
+    root.addEventListener('change', ({ target }) => {
+      const { soSv, soTick, so, opt } = target.dataset;
+      const key = soSv ?? soTick ?? so;
       const step = key === undefined ? null : of(key);
-      if (!step) return;
-      const { script, set } = step;
-      if (t.dataset.soSv !== undefined) {
-        const names = set.services;
-        const shown = set[SHOWN]?.length === names.length ? set[SHOWN] : [...names];
-        const i = names.indexOf(t.value);
-        if (t.checked && i < 0) { names.push(t.value); shown.push(t.dataset.shown); }
-        if (!t.checked && i >= 0) { names.splice(i, 1); shown.splice(i, 1); }
-        set[SHOWN] = shown;
-      } else if (t.dataset.soTick !== undefined) {
-        const o = script.options.find((x) => x.key === t.dataset.opt);
-        set[o.key] = o.choices.filter((c) => (c === t.value ? t.checked : set[o.key].includes(c)));
+      if (!step) {
+        return;
+      }
+
+      if (soSv !== undefined) {
+        tickService(step.set, target);
+      } else if (soTick !== undefined) {
+        tickChoice(step, target);
       } else {
-        set[t.dataset.opt] = [t.value.trim()];
+        step.set[opt] = [target.value.trim()];
       }
       changed(key);
     });
-    root.addEventListener('input', (e) => {
-      const t = e.target;
-      if (t.dataset?.soFind !== undefined) {
-        const step = of(t.dataset.soFind);
-        findOf(step.set).q = t.value;
-        t.closest('.so-svcs').querySelector('[data-so-list]').innerHTML = serviceRows(t.dataset.soFind, step.set, where());
-      } else if (t.dataset?.so !== undefined && t.tagName === 'INPUT') {
-        const step = of(t.dataset.so);
-        if (!step) return;
-        step.set[t.dataset.opt] = [t.value.trim()];
-        changed(t.dataset.so);
+
+    root.addEventListener('input', ({ target }) => {
+      const { soFind, so, opt } = target.dataset;
+      if (soFind !== undefined) {
+        const { set: values } = of(soFind);
+        searchOf(values).text = target.value;
+        target.closest('.so-svcs').querySelector('[data-so-list]').innerHTML = serviceRows(soFind, values, where());
+        return;
+      }
+
+      const step = so !== undefined && target.tagName === 'INPUT' ? of(so) : null;
+      if (step) {
+        step.set[opt] = [target.value.trim()];
+        changed(so);
       }
     });
-    // Draws with every services list left where it was scrolled.
-    const keep = (draw) => {
-      const tops = [...root.querySelectorAll('[data-so-list]')].map((el) => [el.dataset.soList, el.scrollTop]);
-      draw();
-      tops.forEach(([key, top]) => { const el = root.querySelector(`[data-so-list="${CSS.escape(key)}"]`); if (el) el.scrollTop = top; });
-    };
-    return { html, keep, again: lists };
-  };
+
+    return { html, keep, again };
+  }
 
   R.scriptOpts = { start, title, missing, minutes, asks, on };
 })();

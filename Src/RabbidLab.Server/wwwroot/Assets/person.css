@@ -84,7 +84,7 @@ button.pj-tok:hover { background: color-mix(in srgb, var(--accent) 34%, transpar
 .prun-due.scheduled svg, .prun-due.running svg { color: var(--amber); }
 .prun-due.failed svg { color: var(--red); }
 
-/* A workflow for people (workflows.js): a job on it, with its day. */
+/* a job of a workflow for people, with its day */
 .wp-job.wp-day { grid-template-columns: 16px 30px minmax(0, 1fr) 160px auto auto 28px; }
 
 @media (max-width: 720px) {

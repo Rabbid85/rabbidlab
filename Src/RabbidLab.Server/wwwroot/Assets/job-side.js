@@ -153,22 +153,20 @@
     return `Done by ${R.clock(new Date(2000, 0, 1, hours, minutes + total))} at the latest`;
   }
 
-  function timelineLine(line, when) {
-    const howLong = `${J.howLong(line.limit)}${line.onComputer ? '' : ', on this server'}`;
+  function timelineRow({ time = '', name, note = '', icon = '', style = '' }) {
     return `
-      <li>
-        <span class="jb-tt">${esc(when)}</span>
-        <b>${esc(line.name)}</b>
-        <small>${esc(line.note ?? howLong)}</small>
-        ${svg(line.icon)}
+      <li class="${style}">
+        <span class="jb-tt">${esc(time)}</span>
+        <b>${esc(name)}</b>
+        ${note ? `<small>${esc(note)}</small>` : ''}
+        ${icon ? svg(icon) : ''}
       </li>`;
   }
 
-  const plainLine = (text, style) => `
-    <li class="${style}">
-      <span class="jb-tt"></span>
-      <b>${esc(text)}</b>
-    </li>`;
+  function stepRow(line, time) {
+    const howLong = `${J.howLong(line.limit)}${line.onComputer ? '' : ', on this server'}`;
+    return timelineRow({ time, name: line.name, note: line.note ?? howLong, icon: line.icon });
+  }
 
   function timelineCard(job, form) {
     if (!job.steps.length) {
@@ -181,11 +179,11 @@
     const start = J.hasTime(job) ? J.timeText(job.at) : 'Start';
     return `
       <ol class="jb-tl">
-        ${lines.slice(0, most).map((line, index) => timelineLine(line, index ? 'then' : start)).join('')}
-        ${left > 0 ? plainLine(`and ${count(left, form.timelineMore || 'more step')}`, 'jb-gap') : ''}
-        ${plainLine(endText(job, lines), 'end')}
+        ${lines.slice(0, most).map((line, index) => stepRow(line, index ? 'then' : start)).join('')}
+        ${left > 0 ? timelineRow({ name: `and ${count(left, form.timelineMore || 'more step')}`, style: 'jb-gap' }) : ''}
+        ${timelineRow({ name: endText(job, lines) })}
       </ol>`;
   }
 
-  Object.assign(J, { erasedBy, isMissingComputers, computersCard, timelineCard });
+  Object.assign(J, { note, timelineRow, erasedBy, isMissingComputers, computersCard, timelineCard });
 })();

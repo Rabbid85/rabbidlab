@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.631 (2026-12-29)
+
+- The side panel of a workflow for computers follows changes other people make while it is open.
+- If enabling or deleting several workflows stops partway, the list shows which ones were changed.
+- Deleting one workflow from the list no longer talks about several.
+- Cleaned up the code for the Workflows page, choosing computers and script options.
+- There is no new client in this version.
+
 ## 1.1.630 (2026-12-29)
 
 - The Queue side panel no longer says No output while the output of a computer is still loading.

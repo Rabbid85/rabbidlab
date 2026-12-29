@@ -5,7 +5,6 @@
   const { esc, count, listed, software } = R;
 
   const SHOWN = 8;
-  const NO_MATCH = 9;
 
   const isGroup = (step) => step.kind === 'swgroup';
   const isAdded = (kind, id) => J.page.job.steps.some((step) => step.kind === kind && step.pick === id);
@@ -76,7 +75,7 @@
   // --- Add software ---
   // by name first, then by publisher
   function search(text) {
-    const { rank } = R.places;
+    const { rank, NO_MATCH } = R.places;
     const typed = text.trim().toLowerCase();
     const groups = J.catalog.swgroups.filter((group) => !typed || rank(typed, group.name) < NO_MATCH);
     if (!typed) {

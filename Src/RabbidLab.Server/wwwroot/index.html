@@ -104,10 +104,12 @@
 <script src="Assets/job-side.js" defer></script>
 <script src="Assets/job-forms.js" defer></script>
 <script src="Assets/job-page.js" defer></script>
-<script src="Assets/workflows.js" defer></script>
+<script src="Assets/computer-workflows.js" defer></script>
+<script src="Assets/workflow-parts.js" defer></script>
+<script src="Assets/workflow-page.js" defer></script>
 <script src="Assets/queue.js" defer></script>
 <script src="Assets/queue-panel.js" defer></script>
-<script src="Assets/automation.js" defer></script>
+<script src="Assets/workflows.js" defer></script>
 <script src="Assets/apps.js" defer></script>
 <script src="Assets/chattext.js" defer></script>
 <script src="Assets/bots.js" defer></script>
@@ -1506,7 +1508,7 @@
   </div>
   </section>
 
-  <!-- Workflows under Automation: one list of the ones for computers (workflows.js) and for people (person-jobs.js), drawn by automation.js. #workflows/new and #workflows/<id> are a workflow's own page (workflows.js). -->
+  <!-- Automation, Workflows. the list is workflows.js, the page of one workflow-page.js -->
   <section class="page home flows-page" id="page-workflows" data-page="workflows" data-title="Workflows" hidden>
     <div id="wf-list-view">
       <header class="ptop" id="wf-top">
@@ -1646,7 +1648,7 @@
     <div class="jb-edit" id="im-reimage" hidden></div>
   </section>
 
-  <!-- Scripts under Automation: the library that jobs and people run on computers (devices.js draws it, automation.js keeps the page). -->
+  <!-- Automation, Scripts -->
   <section class="page home scripts-page" id="page-scripts" data-page="scripts" data-title="Scripts" hidden>
     <header class="ptop" id="sp-top">
       <h1>Scripts</h1>

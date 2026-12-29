@@ -1,106 +1,305 @@
-// The computers a job (jobs.js) or a workflow for computers (workflows.js) is for: the Add computers or groups list, a line for each one added, the Run on condition, and the card at the side with the
-// computers that come out of it. cat() gives the groups and computers (JobsApi.GroupRows, ComputerRows). A job or workflow here has all, groups, clients, if and ifText.
+// Which computers a job or a workflow runs on: the list to add them, the condition, and who comes out of it
 (() => {
   const R = window.RabbidLab;
-  const { esc, svg, count, toast } = R;
+  const { esc, svg, count, toast, options } = R;
 
-  // The conditions, as RunsOn.cs keeps them. Three of them take a text.
-  const IF = [['always', 'Every one of them'], ['name', 'Computers named'], ['windows', 'OS name contains'], ['notwindows', 'OS name does not contain'], ['nobody', 'Computers with no user signed in']];
-  const narrows = (j) => ['name', 'windows', 'notwindows'].includes(j.if);
-  const matcher = (j) => {
-    const text = (j.ifText || '').trim().toLowerCase();
-    if (j.if === 'name') {
-      const like = new RegExp(`^${text.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`, 'i');
-      return (c) => like.test(c.computer);
+  const CONDITIONS = [
+    ['always', 'Every one of them'],
+    ['name', 'Computers named'],
+    ['windows', 'OS name contains'],
+    ['notwindows', 'OS name does not contain'],
+    ['nobody', 'Computers with no user signed in'],
+  ];
+  const WITH_TEXT = ['name', 'windows', 'notwindows'];
+  const MAX_SHOWN = 100;
+  const MAX_ADDED = 500;
+  const MAX_ON_CARD = 7;
+  const NO_MATCH = 9;
+
+  const needsText = (job) => WITH_TEXT.includes(job.if);
+  const typedText = (job) => (job.ifText || '').trim();
+
+  // * and ? like in a file name, everything else is plain text
+  function namePattern(text) {
+    const pattern = text
+      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*/g, '.*')
+      .replace(/\?/g, '.');
+    return new RegExp(`^${pattern}$`, 'i');
+  }
+
+  function conditionOf(job) {
+    const text = typedText(job).toLowerCase();
+    const hasOs = (computer) => (computer.os || '').toLowerCase().includes(text);
+    switch (job.if) {
+      case 'name': {
+        const pattern = namePattern(text);
+        return (computer) => pattern.test(computer.computer);
+      }
+      case 'windows':
+        return hasOs;
+      case 'notwindows':
+        return (computer) => !hasOs(computer);
+      case 'nobody':
+        return (computer) => !computer.user;
+      default:
+        return () => true;
     }
-    if (j.if === 'windows') return (c) => (c.os || '').toLowerCase().includes(text);
-    if (j.if === 'notwindows') return (c) => !(c.os || '').toLowerCase().includes(text);
-    return j.if === 'nobody' ? (c) => !c.user : () => true;
+  }
+
+  // lower is better: starts with it, a word starts with it, has it somewhere
+  function rank(typed, name) {
+    const text = String(name || '').toLowerCase();
+    if (text.startsWith(typed)) {
+      return 0;
+    }
+    if (text.split(/[\s.+-]+/).some((word) => word.startsWith(typed))) {
+      return 1;
+    }
+    return text.includes(typed) ? 2 : NO_MATCH;
+  }
+
+  function byRank(places, rankOf) {
+    return places
+      .map((place) => ({ place, rank: rankOf(place) }))
+      .filter((match) => match.rank < NO_MATCH)
+      .sort((a, b) => a.rank - b.rank)
+      .map((match) => match.place);
+  }
+
+  function userText({ online, user }, nobody) {
+    if (!online) {
+      return 'Off';
+    }
+    return user ? `${user} is signed in` : nobody;
+  }
+
+  const countOff = (computers) => computers.filter((computer) => !computer.online).length;
+
+  function countText(computers) {
+    const off = countOff(computers);
+    return `${count(computers.length, 'computer')}${off ? ` · ${off} off` : ''}`;
+  }
+
+  function card(computers) {
+    const off = countOff(computers);
+    const left = computers.length - MAX_ON_CARD;
+    const rows = computers.slice(0, MAX_ON_CARD).map((computer) => `
+      <div class="jb-pc">
+        <b class="ell">${esc(computer.computer)}</b>
+        <span class="ell">${esc(userText(computer, 'Online'))}</span>
+      </div>`);
+    return `
+      <p class="jb-wsum">
+        <b>${esc(count(computers.length, 'computer'))}</b>
+        <span>${computers.length - off} online · ${off} off</span>
+      </p>
+      ${rows.length ? `<div class="jb-pcs">${rows.join('')}</div>` : ''}
+      ${left > 0 ? `<p class="jb-more">and ${left} more</p>` : ''}`;
+  }
+
+  function condition(job) {
+    const isName = job.if === 'name';
+    const text = !needsText(job) ? '' : `
+      <input data-pl-text value="${esc(job.ifText || '')}" maxlength="100" placeholder="${isName ? 'SHOP-*' : 'Server'}" autocomplete="off" spellcheck="false" aria-label="${isName ? 'Name, where * is a wildcard' : 'Text'}">`;
+    return `
+      <div class="jb-sentence jb-cond">
+        <span>Run on</span>
+        <select data-pl-if aria-label="Which of them">${options(CONDITIONS, job.if)}</select>
+        ${text}
+      </div>`;
+  }
+
+  // what the condition still needs
+  function unmet(job) {
+    if (!needsText(job) || typedText(job)) {
+      return '';
+    }
+    return job.if === 'name' ? 'Enter a computer name, for example SHOP-*.' : 'Enter the text to look for in the OS name.';
+  }
+
+  // a key is 'all', g:<group id> or p:<computer id>
+  function listOf(job, key) {
+    return key.startsWith('g:') ? job.groups : job.clients;
+  }
+
+  const idOf = (key) => key.slice(2);
+  const has = (job, key) => (key === 'all' ? job.all : listOf(job, key).includes(idOf(key)));
+
+  // false when it's full
+  function toggle(job, key) {
+    if (key === 'all') {
+      job.all = !job.all;
+      return true;
+    }
+
+    const ids = listOf(job, key);
+    const index = ids.indexOf(idOf(key));
+    if (index >= 0) {
+      ids.splice(index, 1);
+      return true;
+    }
+    if (ids.length >= MAX_ADDED) {
+      toast(`You can add up to ${MAX_ADDED} computers one by one.`, 'Add a group for more.', { tone: 'warn' });
+      return false;
+    }
+    ids.push(idOf(key));
+    return true;
+  }
+
+  // catalog() has the groups and computers they can pick from
+  R.places = (catalog) => {
+    const findGroup = (id) => catalog().groups.find((group) => group.id === id);
+    const findComputer = (id) => catalog().computers.find((computer) => computer.id === id);
+    const groupName = (id) => findGroup(id)?.name;
+
+    const allPlace = () => ({
+      key: 'all',
+      icon: 'devices',
+      name: 'All computers',
+      about: countText(catalog().computers),
+      parents: [],
+    });
+
+    const groupPlace = (group) => ({
+      key: `g:${group.id}`,
+      icon: 'folder',
+      name: group.name,
+      about: countText(catalog().computers.filter((computer) => computer.chain.includes(group.id))),
+      parents: group.parent ? [group.parent] : [],
+    });
+
+    const computerPlace = (computer) => ({
+      key: `p:${computer.id}`,
+      icon: /server/i.test(computer.os || '') ? 'server' : 'monitor',
+      name: computer.computer,
+      about: `${computer.os || 'Windows'} · ${userText(computer, 'Nobody signed in')}`,
+      parents: computer.chain,
+      computer,
+    });
+
+    // what already covers it, all computers or a group it's in
+    function coveredBy(job, place) {
+      if (place.key === 'all') {
+        return '';
+      }
+      if (job.all) {
+        return 'All computers';
+      }
+      const group = place.parents.find((id) => job.groups.includes(id));
+      return groupName(group) || '';
+    }
+
+    function of(job) {
+      return [
+        ...(job.all ? [allPlace()] : []),
+        ...job.groups.map(findGroup).filter(Boolean).map(groupPlace),
+        ...job.clients.map(findComputer).filter(Boolean).map(computerPlace),
+      ];
+    }
+
+    function on(job) {
+      const isAdded = ({ id, chain }) => job.all || job.clients.includes(id) || chain.some((group) => job.groups.includes(group));
+      return catalog().computers.filter(isAdded).filter(conditionOf(job));
+    }
+
+    // --- the list to add from ---
+    function findGroups(typed, { only, erases }) {
+      if (only) {
+        return [];
+      }
+      const all = erases ? [] : [allPlace()];
+      return byRank([...all, ...catalog().groups.map(groupPlace)], (place) => rank(typed, place.name));
+    }
+
+    // by name first, then by who's signed in or the group it's in
+    function findComputers(typed, { erases }) {
+      const computers = catalog().computers.filter((computer) => !erases || !computer.never);
+      const places = computers.map(computerPlace).sort((a, b) => a.name.localeCompare(b.name));
+      return byRank(places, (place) => {
+        const about = `${place.computer.user || ''} ${place.parents.map(groupName).join(' ')}`;
+        return Math.min(rank(typed, place.name), about.toLowerCase().includes(typed) ? 3 : NO_MATCH);
+      });
+    }
+
+    function offer(job, place, isNested) {
+      const isAdded = has(job, place.key);
+      const covered = isAdded ? '' : coveredBy(job, place);
+      const isIn = isAdded || covered;
+      return `
+        <button type="button" class="jb-ci${isIn ? ' in' : ''}${isNested ? ' jb-deep' : ''}" data-pl-add="${esc(place.key)}"${covered ? ' disabled' : ''}>
+          ${svg(place.icon)}
+          <span>
+            <b>${esc(place.name)}</b>
+            <small>${esc(covered ? `In ${covered}` : place.about)}</small>
+          </span>
+          ${isIn ? svg('check', 'jb-cck') : '<i></i>'}
+        </button>`;
+    }
+
+    const heading = (name, places) => (places.length ? `<p class="jb-cg">${name}<small>${places.length}</small></p>` : '');
+    const listNote = (text) => `<p class="jb-cnone">${text}</p>`;
+
+    // only: no groups. erases: nothing that would erase a server
+    function offers(job, text, { only = false, erases = false } = {}) {
+      const typed = text.trim().toLowerCase();
+      const groups = findGroups(typed, { only, erases });
+      const computers = findComputers(typed, { erases });
+      if (typed && !groups.length && !computers.length) {
+        return listNote(`Nothing matches “${esc(text.trim())}”.`);
+      }
+
+      const left = computers.length - MAX_SHOWN;
+      return [
+        heading('Groups', groups),
+        ...groups.map((place) => offer(job, place, !typed && place.parents.length > 0)),
+        only ? '' : heading('Computers', computers),
+        ...computers.slice(0, MAX_SHOWN).map((place) => offer(job, place, false)),
+        left > 0 ? listNote(`${left} more. Keep typing to narrow the list.`) : '',
+        catalog().computers.length ? '' : listNote('No approved computers yet.'),
+      ].join('');
+    }
+
+    function button(job, isOpen, rules = {}) {
+      const name = rules.only ? 'Add computers' : 'Add computers or groups';
+      const find = rules.only ? 'Find a computer or a person' : 'Find a computer, a group or a person';
+      const menu = !isOpen ? '' : `
+        <div class="jb-menu">
+          <label class="jb-find">
+            ${svg('search')}
+            <input data-pl-find placeholder="${find}" autocomplete="off" spellcheck="false" aria-label="${find}">
+          </label>
+          <div class="jb-clist" data-pl-list>${offers(job, '', rules)}</div>
+        </div>`;
+      return `
+        <button type="button" class="jb-add" data-pl-open aria-expanded="${isOpen}">${svg('plus')}${name}</button>
+        ${menu}`;
+    }
+
+    // --- the ones added ---
+    function aboutLine(job, place, erases) {
+      if (erases && place.computer?.never) {
+        return `${place.computer.never}, so it is not reimaged`;
+      }
+      const covered = coveredBy(job, place);
+      return covered ? `Already in ${covered}` : place.about;
+    }
+
+    function lines(job, { erases = false, empty = '' } = {}) {
+      const rows = of(job).map((place) => `
+        <li class="jb-step jb-pcl">
+          <span class="jb-sic">${svg(place.icon)}</span>
+          <div class="jb-sb">
+            <b>${esc(place.name)}</b>
+            <span class="muted ell">${esc(aboutLine(job, place, erases))}</span>
+          </div>
+          <button type="button" class="icon" data-pl-x="${esc(place.key)}" aria-label="Remove ${esc(place.name)}" data-tip="Remove">${svg('x')}</button>
+        </li>`);
+      return rows.join('') || `<li class="jb-none">No computers yet. ${empty || 'Select Add computers or groups.'}</li>`;
+    }
+
+    return { of, on, has, toggle, offers, button, lines, condition, unmet, card };
   };
 
-  // How well a name answers what is typed: 0 when it starts with it, 9 when it does not have it.
-  const rank = (q, t) => { const x = String(t || '').toLowerCase(); return x.startsWith(q) ? 0 : x.split(/[\s.+-]+/).some((w) => w.startsWith(q)) ? 1 : x.includes(q) ? 2 : 9; };
-
-  const SHOW = 100; // computers the list holds before "more"
-  const MOST = 500; // computers added one by one
-
-  R.places = (cat) => {
-    const aboutPc = (c) => [c.os || 'Windows', !c.online ? 'Off' : c.user ? `${c.user} is signed in` : 'Nobody signed in'].join(' · ');
-    const aboutPcs = (list) => { const off = list.filter((c) => !c.online).length; return `${count(list.length, 'computer')}${off ? ` · ${off} off` : ''}`; };
-    // What can be added, each with a key: every computer ('all'), a group and the groups inside it ('g:' and its id), or one computer ('p:' and its id).
-    const everyPc = () => ({ key: 'all', icon: 'devices', name: 'All computers', about: aboutPcs(cat().computers), up: [] });
-    const groupPlace = (g) => ({ key: `g:${g.id}`, icon: 'folder', name: g.name, about: aboutPcs(cat().computers.filter((c) => c.chain.includes(g.id))), up: g.parent ? [g.parent] : [] });
-    const pcPlace = (c) => ({ key: `p:${c.id}`, icon: /server/i.test(c.os || '') ? 'server' : 'monitor', name: c.computer, about: aboutPc(c), up: c.chain, pc: c });
-    const nameOfGroup = (id) => cat().groups.find((g) => g.id === id)?.name;
-    const has = (job, key) => (key === 'all' ? job.all : (key[0] === 'g' ? job.groups : job.clients).includes(key.slice(2)));
-    // What already brings one along: All computers, or a group of the job that it is in.
-    const broughtBy = (job, place) => (place.key === 'all' ? '' : job.all ? 'All computers' : nameOfGroup(place.up.find((g) => job.groups.includes(g))) || '');
-    const of = (job) => [...(job.all ? [everyPc()] : []), ...job.groups.map((id) => cat().groups.find((g) => g.id === id)).filter(Boolean).map(groupPlace),
-      ...job.clients.map((id) => cat().computers.find((c) => c.id === id)).filter(Boolean).map(pcPlace)];
-    // The groups, then the computers, found by name, by who is signed in or by group. Names that start with what is typed come first.
-    // One that reimages is not offered every computer or a server (erases), and Reimage computers takes no groups (only).
-    const offers = (job, text, { only = false, erases = false } = {}) => {
-      const q = text.trim().toLowerCase();
-      const found = (list, also = () => 9) => list.map((p) => ({ p, at: Math.min(rank(q, p.name), also(p)) })).filter((x) => x.at < 9).sort((a, b) => a.at - b.at).map((x) => x.p);
-      const groups = only ? [] : found([...(erases ? [] : [everyPc()]), ...cat().groups.map(groupPlace)]);
-      const pcs = found(cat().computers.filter((c) => !(erases && c.never)).map(pcPlace).sort((a, b) => a.name.localeCompare(b.name)),
-        (p) => (`${p.pc.user || ''} ${p.up.map(nameOfGroup).join(' ')}`.toLowerCase().includes(q) ? 3 : 9));
-      if (q && !groups.length && !pcs.length) return `<p class="jb-cnone">Nothing matches “${esc(text.trim())}”.</p>`;
-      const offer = (p) => {
-        const added = has(job, p.key);
-        const by = added ? '' : broughtBy(job, p);
-        return `<button type="button" class="jb-ci${added || by ? ' in' : ''}${!q && !p.pc && p.up.length ? ' jb-deep' : ''}" data-pl-add="${esc(p.key)}"${by ? ' disabled' : ''}>${svg(p.icon)}<span><b>${esc(p.name)}</b><small>${esc(by ? `In ${by}` : p.about)}</small></span>`
-          + `${added || by ? svg('check', 'jb-cck') : '<i></i>'}</button>`;
-      };
-      const heading = (name, list) => (only || !list.length ? '' : `<p class="jb-cg">${name}<small>${list.length}</small></p>`);
-      return heading('Groups', groups) + groups.map(offer).join('') + heading('Computers', pcs) + pcs.slice(0, SHOW).map(offer).join('')
-        + (pcs.length > SHOW ? `<p class="jb-cnone">${pcs.length - SHOW} more. Keep typing to narrow the list.</p>` : cat().computers.length ? '' : '<p class="jb-cnone">No approved computers yet.</p>');
-    };
-    return {
-      of, has, offers,
-      // The computers it comes down to, each once.
-      on: (job) => cat().computers.filter((c) => job.all || job.clients.includes(c.id) || c.chain.some((g) => job.groups.includes(g))).filter(matcher(job)),
-
-      // A line for each one added, groups first. erases: it reimages, so a server says that it is left alone.
-      lines: (job, { erases = false, empty = '' } = {}) => of(job).map((p) => {
-        const by = broughtBy(job, p);
-        return `<li class="jb-step jb-pcl"><span class="jb-sic">${svg(p.icon)}</span><div class="jb-sb"><b>${esc(p.name)}</b>`
-          + `<span class="muted ell">${esc(erases && p.pc?.never ? `${p.pc.never}, so it is not reimaged` : by ? `Already in ${by}` : p.about)}</span></div>`
-          + `<button type="button" class="icon" data-pl-x="${esc(p.key)}" aria-label="Remove ${esc(p.name)}" data-tip="Remove">${svg('x')}</button></li>`;
-      }).join('') || `<li class="jb-none">No computers yet. ${empty || 'Select Add computers or groups.'}</li>`,
-
-      // Add computers or groups, and its list when it is open.
-      button: (job, open, how = {}) => {
-        const [name, find] = how.only ? ['Add computers', 'Find a computer or a person'] : ['Add computers or groups', 'Find a computer, a group or a person'];
-        return `<button type="button" class="jb-add" data-pl-open aria-expanded="${open}">${svg('plus')}${name}</button>`
-          + (open ? `<div class="jb-menu"><label class="jb-find">${svg('search')}<input data-pl-find placeholder="${find}" autocomplete="off" spellcheck="false" aria-label="${find}"></label><div class="jb-clist" data-pl-list>${offers(job, '', how)}</div></div>` : '');
-      },
-      // Adds one, or takes it out when it is there. False when no more can be added.
-      toggle: (job, key) => {
-        if (key === 'all') { job.all = !job.all; return true; }
-        const list = key[0] === 'g' ? job.groups : job.clients;
-        const at = list.indexOf(key.slice(2));
-        if (at >= 0) list.splice(at, 1);
-        else if (list.length < MOST) list.push(key.slice(2));
-        else { toast(`You can add up to ${MOST} computers one by one.`, 'Add a group for more.', { tone: 'warn' }); return false; }
-        return true;
-      },
-
-      // Which of them: [Computers named] [SHOP-*].
-      condition: (job) => `<div class="jb-sentence jb-cond"><span>Run on</span><select data-pl-if aria-label="Which of them">${IF.map(([k, label]) => `<option value="${k}"${k === job.if ? ' selected' : ''}>${label}</option>`).join('')}</select>`
-        + `${narrows(job) ? `<input data-pl-text value="${esc(job.ifText || '')}" maxlength="100" placeholder="${job.if === 'name' ? 'SHOP-*' : 'Server'}" autocomplete="off" spellcheck="false" aria-label="${job.if === 'name' ? 'Name, where * is a wildcard' : 'Text'}">` : ''}</div>`,
-      // What the condition still needs, in words.
-      unmet: (job) => (!narrows(job) || (job.ifText || '').trim() ? '' : job.if === 'name' ? 'Enter a computer name, for example SHOP-*.' : 'Enter the text to look for in the OS name.'),
-
-      // The card at the side: how many, and the first of them with who is signed in.
-      card: (list) => {
-        const off = list.filter((c) => !c.online).length;
-        return `<p class="jb-wsum"><b>${esc(count(list.length, 'computer'))}</b><span>${list.length - off} online · ${off} off</span></p>`
-          + (list.length ? `<div class="jb-pcs">${list.slice(0, 7).map((c) => `<div class="jb-pc"><b class="ell">${esc(c.computer)}</b>`
-            + `<span class="ell">${esc(!c.online ? 'Off' : c.user ? `${c.user} is signed in` : 'Online')}</span></div>`).join('')}</div>` : '')
-          + (list.length > 7 ? `<p class="jb-more">and ${list.length - 7} more</p>` : '');
-      },
-    };
-  };
-  R.places.rank = rank;
+  Object.assign(R.places, { rank, NO_MATCH });
 })();
