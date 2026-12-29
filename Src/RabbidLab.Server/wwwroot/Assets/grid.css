@@ -17,7 +17,7 @@
 .gp-pages { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .gp-pages button { min-width: 30px; height: 30px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: none; color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .gp-pages button:hover:not(:disabled, [aria-current]) { background: color-mix(in srgb, var(--text) 8%, transparent); }
-.gp-pages button[aria-current="page"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--title); }
+.gp-pages button[aria-current="page"] { border-color: var(--row-on); background: var(--row-on); color: var(--title); }
 .gp-pages button:disabled { opacity: .4; cursor: default; }
 .gp-gap { padding: 0 2px; }
 
@@ -253,13 +253,12 @@ body.col-moving, body.col-moving * { cursor: grabbing !important; user-select: n
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat; }
 .gbar .gby:not(:has(:checked)) + .gby-pick { display: none; }
 /* On, it reads "× Group by: Department ▾": the left half turns it off, the right half picks the columns. */
-.gbar .gby:has(:checked) { padding-right: 2px; border-color: var(--accent-line); border-right: 0; border-radius: 8px 0 0 8px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-soft); }
+.gbar .gby:has(:checked) { padding-right: 2px; border-color: var(--row-on); border-right: 0; border-radius: 8px 0 0 8px; background: var(--row-on); color: var(--title); }
 .gbar .gby:has(:checked)::before { width: 12px; height: 12px;
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E"); }
 .gbar .gby:has(:checked) span::after { content: ":"; }
-.gbar .gby:has(:checked) + .gby-pick { height: 32px; margin-left: -8px; padding: 0 10px 0 4px; border: 1px solid var(--accent-line); border-left: 0; border-radius: 0 8px 8px 0;
-  background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--title); }
-.gbar .gby:has(:checked) + .gby-pick:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.gbar .gby:has(:checked) + .gby-pick { height: 32px; margin-left: -8px; padding: 0 10px 0 4px; border: 1px solid var(--row-on); border-left: 0; border-radius: 0 8px 8px 0;
+  background: var(--row-on); color: var(--title); }
 .gbar .gby-pick .chev { stroke: var(--accent-soft); }
 .gbar .gcount { margin-left: 4px; color: #8B90A5; font-size: 12.5px; }
 .gbar .vswitch { margin: 0; }
@@ -299,7 +298,7 @@ body.col-moving, body.col-moving * { cursor: grabbing !important; user-select: n
 .fchips { display: contents; }
 .fchip { display: inline-flex; align-items: center; gap: 6px; height: 32px; max-width: 340px; padding: 0 11px; border: 1px solid transparent; border-radius: 8px; background: #1A1D2B; color: var(--text); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .fchip:hover { background: #222536; }
-.fchip.set { border-color: var(--accent-line); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-soft); }
+.fchip.set { border-color: var(--row-on); background: var(--row-on); color: var(--title); }
 .fchip.set > span::after { content: ":"; }
 .fchip b { min-width: 0; color: var(--title); font-weight: 700; }
 .fchip svg { flex: none; width: 14px; height: 14px; }

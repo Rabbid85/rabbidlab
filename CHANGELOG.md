@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.644 (2026-12-29)
+
+- The row you click fills with light grey and dark words, and the one under the mouse with dark grey. It was purple before.
+- This is on every page that had the purple fill: Overview, Links, Admin portals, alerts, notifications, packages, computer tools and list filters.
+- Every part of Overview is one card, with rows that reach its edges and smaller corners.
+- There is no new client in this version.
+
 ## 1.1.643 (2026-12-29)
 
 - The Links and Admin portals pages are rewritten to our code rules.

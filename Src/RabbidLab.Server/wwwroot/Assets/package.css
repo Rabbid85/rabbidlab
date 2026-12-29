@@ -15,8 +15,8 @@
 .pk-kind > span { display: grid; gap: 2px; min-width: 0; }
 .pk-kind b { color: var(--title); font-size: 13.5px; font-weight: 600; }
 .pk-kind small { color: var(--muted); font-size: 12px; line-height: 16px; }
-.pk-kind:hover:not(:disabled) { background: #1A1D2B; }
-.pk-kind.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.pk-kind:hover:not(:disabled) { background: var(--row-over); }
+.pk-kind.on { background: var(--row-on); }
 .pk-kind.on > svg:first-child { color: var(--accent-soft); }
 .pk-kind:disabled { opacity: .5; cursor: default; }
 .pk-tick { visibility: hidden; width: 14px; height: 14px; margin-top: 2px; color: var(--accent-soft); }
@@ -48,8 +48,8 @@
 .pk-ln > span { display: grid; gap: 1px; min-width: 0; }
 .pk-ln b { color: var(--title); font-size: 13px; font-weight: 500; }
 .pk-ln small { color: var(--muted); font-size: 12px; line-height: 16px; }
-.pk-ln:hover { background: #1A1D2B; }
-.pk-ln.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.pk-ln:hover { background: var(--row-over); }
+.pk-ln.on { background: var(--row-on); }
 .pk-ln.on > svg:first-child { color: var(--accent-soft); }
 
 /* Success codes and additional files: a chip each with × to remove it, then Add. */

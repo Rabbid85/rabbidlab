@@ -505,8 +505,9 @@ dialog.drawer:not(:modal) { z-index: 60; }
 .pk-list { height: min(52vh, 440px); margin-top: 10px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: #0F111A; }
 .pk-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 14px; border-top: 1px solid var(--line); cursor: pointer; }
 .pk-row:first-child { border-top: 0; }
-.pk-row:hover { background: #151827; }
-.pk-row:has(input:checked) { background: color-mix(in srgb, var(--accent) 9%, #0F111A); }
+.pk-row:hover { background: var(--row-over); }
+.pk-row:has(input:checked) { background: var(--row-on); }
+.pk-row:has(input:checked) .pic { background: rgba(0, 0, 0, .14); color: var(--row-ink); }
 .pk-row .pic { flex: none; width: 28px; height: 28px; }
 .pk-row .pic svg { width: 15px; height: 15px; }
 .pk-text { display: grid; flex: 1; min-width: 0; }

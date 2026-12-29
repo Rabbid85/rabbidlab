@@ -196,10 +196,10 @@
   transition: background .15s, border-color .15s;
 }
 .le-figs .lfig + .lfig::before { left: -1px; }
-.le-figs .lfig:hover { background: var(--win-on); }
+.le-figs .lfig:hover { background: var(--row-over); }
 .le-figs .lfig[aria-expanded="true"] {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: var(--row-on);
+  background: var(--row-on);
 }
 .le-figs .lfig.ladd { align-content: center; border: 1px dashed var(--line-strong); color: var(--muted); }
 .le-figs .lfig.ladd:hover { border-color: var(--accent); color: var(--title); }

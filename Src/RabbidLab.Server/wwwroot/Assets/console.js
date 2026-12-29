@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.644', [
+    'The row you click fills with light grey and dark words, and the one under the mouse with dark grey. It was purple before.',
+    'This is on every page that had the purple fill: Overview, Links, Admin portals, alerts, notifications, packages, computer tools and list filters.',
+    'Every part of Overview is one card, with rows that reach its edges and smaller corners.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.643', [
     'The Links and Admin portals pages are rewritten to our code rules.',
     'Paste several addresses into Add a link and it switches to Bulk add with the list filled in.',
@@ -2313,6 +2319,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.644': ['2026-12-29', 'update', 'Clicked rows are easy to see', 'clickedrow.jpg'],
   '1.1.643': ['2026-12-29', 'fix', 'Links and Admin portals', 'linkspages.jpg'],
   '1.1.642': ['2026-12-29', 'fix', 'Links refresh and import', 'linksserver.jpg'],
   '1.1.641': ['2026-12-29', 'update', 'Activity log reads less', 'activityserver.jpg'],

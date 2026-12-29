@@ -15,8 +15,9 @@
   text-align: left;
   cursor: pointer;
 }
-.chan:hover { border-color: #3A3E55; background: #131624; }
-.chan.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, #0F111A); }
+.chan:hover { border-color: #3A3E55; background: var(--row-over); }
+.chan.on { border-color: var(--row-on); background: var(--row-on); }
+.chan.on .chan-ic { color: var(--row-ink); }
 .chan > span:not(.chan-ic) { display: grid; min-width: 0; }
 .chan b { color: var(--title); font-size: 13.5px; font-weight: 650; }
 .chan small {

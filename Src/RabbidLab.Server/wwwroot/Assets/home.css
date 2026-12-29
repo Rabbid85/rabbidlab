@@ -4,18 +4,25 @@
 .hm button { font: inherit; }
 .hm [hidden] { display: none; }
 .hm .grow { flex: 1; }
-/* A part: its name over a thin line, and nothing around it */
+/* A part: its name over a card. Rows fill the card from edge to edge. The line over a row is as wide as the card, also where rows stand side by side. */
+.hm { --round: 6px; }
 .hm-sec { min-width: 0; }
-.hm-sec > header { display: flex; align-items: center; gap: 16px; height: 40px; margin-bottom: 8px; border-bottom: 1px solid var(--line-strong); }
+.hm-sec > [data-hm]:not(.hm-band, :empty, :has(.gcard)) { overflow: hidden; border: 1px solid var(--line); border-radius: var(--round); background: var(--panel); }
+.hm .gcard { margin-top: 0; border-radius: var(--round); }
+.hm-health > .gcard { border-top: 0; border-radius: 0 0 var(--round) var(--round); }
+.hm-sec > [data-hm][aria-busy="true"] { padding-inline: 10px; }
+.hm :is(.hm-near, .hm-fine, .hm-news, .hm-srv button, .hm-links a) { position: relative; }
+.hm :is(.hm-near, .hm-fine, .hm-news, .hm-srv button, .hm-links a)::before { content: ""; position: absolute; top: -1px; left: 0; width: 100vw; height: 1px; background: var(--line); }
+.hm :is(.hm-near, .hm-news, .hm-srv button, .hm-links a):focus-visible { outline-offset: -2px; }
+.hm-sec > header { display: flex; align-items: center; gap: 16px; height: 40px; }
 .hm-sec > header h2 { flex: none; margin: 0; color: var(--title); font-size: 15px; line-height: 20px; font-weight: 700; }
 .hm-says { color: var(--muted); font-size: 13px; }
 /* The first heading of each column stands on one line with the others */
 .bd-lay > div > .bd-part:first-child header { height: var(--hm-h, 48px); padding-bottom: 6px; }
-.hm-none { margin: 0; padding: 10px; color: var(--muted); font-size: 13.5px; line-height: 20px; }
+.hm-none { margin: 0; padding: 12px 14px; color: var(--muted); font-size: 13.5px; line-height: 20px; }
 
 /* The computers: how many are how beside the name, and the colours as the line under it */
-.hm-health > header { margin-bottom: 0; border-bottom: 0; }
-.hm-band { display: flex; gap: 2px; height: 6px; }
+.hm-band { display: flex; gap: 2px; height: 6px; overflow: hidden; border-radius: var(--round) var(--round) 0 0; }
 .hm-band:not(:has(button:not([hidden]))) { background: var(--line-strong); }
 .hm .hm-band button { flex: 1 1 0; min-width: 6px; height: 6px; padding: 0; border: 0; border-radius: 0; background: var(--ok); transition: flex-grow .6s cubic-bezier(.3, .7, .2, 1), opacity .2s; }
 .hm .hm-band .bad, .hm-key .bad i { background: var(--red); }
@@ -27,19 +34,20 @@
 .hm .hm-key button[hidden] { display: none; }
 .hm-key i { width: 10px; height: 10px; border-radius: 3px; background: var(--ok); }
 .hm-key b { color: var(--title); font-weight: 700; font-variant-numeric: tabular-nums; }
-.hm .hm-key button:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.hm .hm-key button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.hm .hm-key button:is(:hover, [aria-pressed="true"]) { background: none; text-decoration: underline; text-underline-offset: 4px; }
 /* The heading and the foot of the list have the numbers, so its bar shows none */
 .hm header .gbar { flex: none; flex-wrap: nowrap; padding: 0; }
 .hm header .gcount { display: none; }
 html[data-theme="light"] .hm header .gbar :is(.small, .gby:not(:has(:checked))) { background: var(--win); border-color: var(--win-edge); }
 .hm .gcard > .fbar { margin: 0; border: 0; border-radius: 0; background: none; }
 .hm .fbar :is(.fchip, .tlink) { font-size: 13px; font-weight: 600; }
+.hm :is(.gbar, .fbar) :is(.small, .gby:not(:has(:checked)), .vswitch, .fcombo, .fchip, .gcols) { border-radius: var(--round); }
 .hm [data-hm-pc], .hm .tr:is([data-hm-user], [data-hm-row]) { cursor: pointer; }
 /* A long list scrolls in its own place, so what is under it stays in sight */
 .bd-mid > .bd-part:has(~ .bd-part) [data-hm="pcs"] .gcard > .table.adt, .bd-mid .hm-sec > div > .gcard > .table.adt, .hm-found > .gcard > .table.adt { max-height: 470px; overflow: auto; }
 /* A part with a search box */
-.hm-sec > div > .bd-find { width: auto; max-width: 420px; margin: 4px 0 10px; }
+.hm-sec > div > .bd-find { width: auto; max-width: 420px; margin: 12px 14px; }
+.hm-sec > div:has(.gcard) > .bd-find { margin: 0 0 10px; }
 
 /* What to do about an account, in words */
 .hm .hm-do { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; height: 30px; margin: 0; padding: 0; border: 0; background: none; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
@@ -49,9 +57,9 @@ html[data-theme="light"] .hm header .gbar :is(.small, .gby:not(:has(:checked))) 
 .hm header .gbar > .small:disabled:has(.hm-spin) { opacity: 1; }
 
 /* A line: its picture, its name over what it says, and a number, a time or something to do at the end */
-.hm .hm-near { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin: 0; padding: 6px 10px; border: 0; border-radius: 6px; background: none; text-align: left; }
-.hm button.hm-near:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.hm .hm-near.on { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.hm .hm-near { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin: 0; padding: 7px 14px; border: 0; border-radius: 0; background: none; text-align: left; }
+.hm button.hm-near:not(:disabled):hover { background: var(--row-over); }
+.hm .hm-near.on { background: var(--row-on); }
 .hm .hm-near:disabled { opacity: 1; cursor: default; }
 :is(.hm-near, .hm-kind) > i:not(.hm-spin) { display: grid; flex: none; place-items: center; width: 18px; height: 18px; color: var(--accent-soft); }
 [data-hm="needs"] .hm-near > i:not(.hm-spin, .bad, .warn), .hm-kind > i { color: var(--muted); }
@@ -64,8 +72,8 @@ html[data-theme="light"] .hm header .gbar :is(.small, .gby:not(:has(:checked))) 
 .hm-near small { color: var(--muted); font-size: 12.5px; line-height: 16px; font-weight: 400; overflow-wrap: anywhere; }
 .hm-near em { color: var(--title); font-size: 15px; font-weight: 700; font-style: normal; font-variant-numeric: tabular-nums; }
 .hm-near time { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
-.hm-fine { display: flex; align-items: center; gap: 12px; min-height: 40px; margin: 0; padding: 4px 10px; color: var(--muted); font-size: 13px; line-height: 19px; }
-.hm-fine i { display: grid; flex: none; place-items: center; width: 18px; color: var(--ok); }
+.hm-fine { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 40px; margin: 0; padding: 10px 14px; color: var(--muted); font-size: 12.5px; line-height: 17px; }
+.hm-fine i { display: grid; place-items: center; width: 18px; color: var(--ok); }
 .hm-fine svg { width: 16px; height: 16px; }
 .hm-kind { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .hm-kind svg { width: 17px; height: 17px; }
@@ -89,19 +97,19 @@ html[data-theme="light"] .hm header .gbar :is(.small, .gby:not(:has(:checked))) 
 .hm-bar.warn u { background: var(--amber); }
 .hm-bar.bad u { background: var(--red); }
 .hm-bar em { color: var(--title); font-size: 13px; font-style: normal; font-variant-numeric: tabular-nums; text-align: right; }
-.hm .hm-srv > :is(p, button) { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 62px); align-items: center; gap: 12px; width: 100%; margin: 0; }
-.hm-srv p { min-height: 24px; padding: 0 10px; color: var(--muted); font-size: 12px; white-space: nowrap; }
-.hm .hm-srv button { min-height: 44px; padding: 4px 10px; border: 0; border-radius: 6px; background: none; color: var(--muted); text-align: left; }
-.hm .hm-srv button:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.hm .hm-srv > :is(p, button) { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 58px); align-items: center; gap: 10px; width: 100%; margin: 0; }
+.hm-srv p { min-height: 32px; padding: 0 14px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.hm .hm-srv button { min-height: 44px; padding: 4px 14px; border: 0; border-radius: 0; background: none; color: var(--muted); text-align: left; }
+.hm .hm-srv button:hover { background: var(--row-over); }
 .hm-srv b { color: var(--title); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
 .hm-srv .hm-bar { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 4px; padding: 0; }
 .hm-srv .hm-bar em { min-height: 15px; font-size: 12.5px; line-height: 15px; text-align: left; }
-.hm-more { margin: 8px 10px 0; }
+.hm-more { margin: 8px 14px 12px; }
 
 /* Links */
-.hm-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 16px; }
-.hm-links a { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 48px; padding: 6px 10px; border-radius: 6px; text-decoration: none; }
-.hm-links a:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.hm-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.hm-links a { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 48px; padding: 6px 14px; text-decoration: none; }
+.hm-links a:hover { background: var(--row-over); }
 .hm-links a > :first-child { display: grid; place-items: center; width: 26px; height: 26px; overflow: hidden; border-radius: 6px; color: var(--muted); }
 .hm-links :is(img, svg) { width: 24px; height: 24px; object-fit: contain; }
 .hm-links .hm-logo.letter { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
@@ -116,6 +124,7 @@ html[data-theme="light"] .hm header .gbar :is(.small, .gby:not(:has(:checked))) 
 .hm-note:is(:hover, :focus) { border-color: var(--line-strong); }
 
 /* Running now: the ring, what its colours are, and each job */
+[data-hm="run"] { padding: 12px 14px; }
 .hm-ring { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 26px; }
 .hm-ring > div { position: relative; }
 .hm-ring svg { display: block; width: 132px; height: 132px; transform: rotate(-90deg); }
@@ -140,8 +149,7 @@ html[data-theme="light"] .hm header .gbar :is(.small, .gby:not(:has(:checked))) 
 .hm-jobs > a { padding: 9px 0 0 29px; border-top: 1px solid var(--line); font-size: 13px; }
 .hm-spin { justify-self: center; width: 15px; height: 15px; border: 2px solid color-mix(in srgb, var(--accent-soft) 28%, transparent); border-top-color: var(--accent-soft); border-radius: 50%; animation: spin .9s linear infinite; }
 
-.hm-news { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 11px; min-height: 46px; padding: 6px 0; border-top: 1px solid var(--line); text-decoration: none; }
-.hm-news:first-child { border-top: 0; }
+.hm-news { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 11px; min-height: 46px; padding: 6px 14px; text-decoration: none; }
 .hm-news i { display: grid; place-items: center; color: var(--accent-soft); }
 .hm-news i.bad { color: var(--red); }
 .hm-news i.warn { color: var(--amber); }
@@ -153,9 +161,8 @@ html[data-theme="light"] .hm header .gbar :is(.small, .gby:not(:has(:checked))) 
 .hm :is(.hm-jobs button, .hm-news):hover span { color: var(--accent-soft); }
 
 /* The same parts are a few across in the middle */
-.bd-mid :is([data-hm="needs"], [data-hm="next"], [data-hm="certs"]):not([aria-busy="true"]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 0 24px; }
-.bd-mid [data-hm="news"]:not([aria-busy="true"]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 0 32px; }
-.bd-mid .hm-news { border-top: 0; }
+.bd-mid :is([data-hm="needs"], [data-hm="next"], [data-hm="certs"]):not([aria-busy="true"]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+.bd-mid [data-hm="news"]:not([aria-busy="true"]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
 .bd-mid .hm-ring { max-width: 460px; }
 
 /* A narrow list keeps its search, and its heading goes over two lines when it has to */

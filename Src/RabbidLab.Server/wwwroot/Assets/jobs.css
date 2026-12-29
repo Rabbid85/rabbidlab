@@ -364,7 +364,7 @@ meter.jb-bar.run::-webkit-meter-optimum-value { background: var(--accent-soft); 
   font-weight: 600;
   cursor: pointer;
 }
-.jb-add:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.jb-add:hover { background: var(--row-over); }
 .jb-add svg { width: 14px; height: 14px; }
 .jb-menu {
   position: absolute;

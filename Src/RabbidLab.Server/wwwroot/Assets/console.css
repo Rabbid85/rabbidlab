@@ -6,11 +6,19 @@
   --ok: #5FD4A0; --red: #FF6B7D; --amber: #F2BE6B;
   /* Windows, menus, the side panel and toasts have the colours of a list on a page. --field: the boxes you type in. */
   --win: var(--panel); --win-edge: var(--line-strong); --win-on: #1A1D2B; --field: #0C0E17;
+  /* A row or button under the mouse, the one that is chosen, and the words on it. */
+  --row-over: #242424; --row-on: #B8B8B8; --row-ink: #0A0B12;
   --ember: linear-gradient(90deg, #FF8A3D, #E8542F); /* primary buttons, progress bars */
   /* Banner squares and second glow, derived from the accent. With Ember they are the original orange, amber, purple and green. */
   --tile-a: var(--accent); --tile-b: var(--accent-soft); --tile-c: hsl(from var(--accent-soft) calc(h + 15) s l);
   --tile-d: hsl(from var(--accent) calc(h + 270) s l); --tile-e: hsl(from var(--accent) calc(h + 140) calc(s * .7) l);
 }
+/* The chosen row or button is light, so everything on it is dark, and pointing at it changes nothing. */
+:is(.hm-near.on, .dp-row[aria-current="true"], .ea-areas button[aria-current="true"], .ea-ev[aria-current="true"], .chan.on, .gp-pages button[aria-current="page"],
+  .gby:has(:checked), .gby:has(:checked) + .gby-pick, .fchip.set, .lfig[aria-expanded="true"], .tl-quiet[aria-pressed="true"], #page-links .dnav a[aria-current],
+  .pk-kind.on, .pk-ln.on, .pp-ropt:has(input:checked), .pk-row:has(input:checked), .tools-nav button.on, .tools-ev.on, .tools-node.on, .tools-root.on) {
+  --row-over: var(--row-on); --title: var(--row-ink); --text: var(--row-ink); --muted: var(--row-ink); --ok: var(--row-ink);
+  --amber: var(--row-ink); --red: var(--row-ink); --accent-soft: var(--row-ink); color: var(--row-ink); }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
 /* The window never scrolls: the top bar and rail stay put and only .main scrolls, so nothing changes width when a scroll bar appears and short pages have no empty strip on the right. */
@@ -1188,7 +1196,8 @@ input::-ms-reveal { display: none; }
 .dp-row { display: grid; grid-template-columns: minmax(110px, 180px) minmax(110px, 190px) 136px minmax(0, 1fr) 16px; align-items: center; gap: 14px; min-height: 48px; padding: 6px 8px; border: 0;
   border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
 .dp-row:first-child { border-top: 0; }
-.dp-row:hover, .dp-row[aria-current="true"] { background: color-mix(in srgb, var(--accent-line) 8%, transparent); }
+.dp-row:hover { background: var(--row-over); }
+.dp-row[aria-current="true"] { background: var(--row-on); }
 .dp-row b { overflow: hidden; color: var(--title); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .dp-row > span { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .dp-row .ubadge { justify-self: start; margin: 0; overflow: visible; }

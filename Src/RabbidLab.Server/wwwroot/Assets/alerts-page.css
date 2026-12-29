@@ -164,8 +164,8 @@
 .ea-areas button svg { flex: none; width: 16px; height: 16px; }
 .ea-areas button span { flex: 1; min-width: 0; }
 .ea-areas button small { color: var(--muted); font-size: 12px; font-weight: 500; }
-.ea-areas button:hover { background: rgba(255, 255, 255, .04); color: var(--title); }
-.ea-areas button[aria-current="true"] { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--title); }
+.ea-areas button:hover { background: var(--row-over); color: var(--title); }
+.ea-areas button[aria-current="true"] { background: var(--row-on); color: var(--title); }
 
 @media (max-width: 1000px) {
   .ea-split { grid-template-columns: minmax(0, 1fr); }
@@ -243,8 +243,8 @@ button.ea-ev {
   text-align: left;
   cursor: pointer;
 }
-button.ea-ev:hover, button.ea-ev:focus-visible { outline: 0; background: rgba(255, 255, 255, .05); }
-button.ea-ev[aria-current="true"] { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+button.ea-ev:hover, button.ea-ev:focus-visible { outline: 0; background: var(--row-over); }
+button.ea-ev[aria-current="true"] { background: var(--row-on); }
 button.ea-ev:disabled { cursor: default; background: none; }
 button.ea-ev:disabled b, button.ea-ev:disabled .ea-pic { color: var(--muted); }
 button.ea-ev > span:last-child { display: grid; gap: 2px; min-width: 0; }
