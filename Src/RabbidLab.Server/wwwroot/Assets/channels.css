@@ -1,0 +1,63 @@
+/* where an alert can go: email, discord, teams and so on */
+.chans { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.chan {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: auto;
+  min-height: 52px;
+  padding: 8px 26px 8px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #0F111A;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.chan:hover { border-color: #3A3E55; background: #131624; }
+.chan.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, #0F111A); }
+.chan > span:not(.chan-ic) { display: grid; min-width: 0; }
+.chan b { color: var(--title); font-size: 13.5px; font-weight: 650; }
+.chan small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.chan-tick {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+}
+.chan-tick svg { width: 10px; height: 10px; }
+.chan.on .chan-tick { display: grid; }
+.chan-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #1E2132;
+  color: #B8BCCB;
+}
+.chan-ic svg { width: 18px; height: 18px; }
+.chan-ic b { font: 800 16px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+.chan-ic.email { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-soft); }
+.chan-ic.discord { background: rgba(88, 101, 242, .2); color: #8F9BFF; }
+.chan-ic.teams { background: rgba(98, 100, 167, .22); color: #A5A7EC; }
+.chan-ic.console { background: rgba(200, 50, 74, .22); color: #FF8A97; }
+.chan-ic.slack { background: rgba(224, 30, 90, .16); color: #F06292; }
+.chan-ic.ntfy { background: rgba(51, 133, 116, .22); color: #5FD3B6; }
+.chan-ic.webhook { background: rgba(127, 178, 255, .16); color: #7FB2FF; }
+.ch-kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 6px 0 16px; }

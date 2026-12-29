@@ -28,7 +28,6 @@
   };
   // The list's Services column: a tag for each service that can be opened, once each.
   const tagsOf = (d) => (d.online ? [...new Map(waysOf(d).filter((w) => w.tag !== 'SFTP').map((w) => [w.tag, w])).values()] : []);
-  const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* not kept, then */ } };
 
   let data = null; // /api/network
   let problem = '';
@@ -788,7 +787,7 @@
   $('net-scan').addEventListener('click', () => { if (!$('net-scan').disabled) scanNow(); });
   $('net-fold').addEventListener('click', () => {
     stripsOpen = !stripsOpen;
-    keep('rabbidlab.network.strips', stripsOpen ? 'open' : 'shut');
+    R.store('rabbidlab.network.strips', stripsOpen ? 'open' : 'shut');
     if (data) drawStrips(stripRows);
   });
   $('net-strips').addEventListener('click', (e) => {
@@ -801,7 +800,7 @@
     const v = e.target.closest('[data-net-view]');
     if (!v || v.dataset.netView === view) return;
     view = v.dataset.netView;
-    keep('rabbidlab.network.view', view);
+    R.store('rabbidlab.network.view', view);
     mapDrawn = '';
     draw();
   });

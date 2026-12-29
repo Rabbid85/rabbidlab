@@ -17,6 +17,9 @@
 <link rel="stylesheet" href="Assets/viewmenu.css">
 <link rel="stylesheet" href="Assets/links.css">
 <link rel="stylesheet" href="Assets/sensors.css">
+<link rel="stylesheet" href="Assets/sensor-window.css">
+<link rel="stylesheet" href="Assets/sensor-form.css">
+<link rel="stylesheet" href="Assets/channels.css">
 <link rel="stylesheet" href="Assets/alerts.css">
 <link rel="stylesheet" href="Assets/wiki.css">
 <link rel="stylesheet" href="Assets/notes.css">
@@ -135,7 +138,17 @@
 <script src="Assets/portal-catalog.js" defer></script>
 <script src="Assets/portals.js" defer></script>
 <script src="Assets/cloud.js" defer></script>
+<script src="Assets/sensor-words.js" defer></script>
+<script src="Assets/sensor-charts.js" defer></script>
+<script src="Assets/sensor-card.js" defer></script>
+<script src="Assets/sensor-views.js" defer></script>
 <script src="Assets/sensors.js" defer></script>
+<script src="Assets/sensor-window-parts.js" defer></script>
+<script src="Assets/sensor-window.js" defer></script>
+<script src="Assets/sensor-fields.js" defer></script>
+<script src="Assets/sensor-form.js" defer></script>
+<script src="Assets/sensor-alerts.js" defer></script>
+<script src="Assets/sensor-logins.js" defer></script>
 <script src="Assets/wiki.js" defer></script>
 <script src="Assets/directory.js" defer></script>
 <script src="Assets/sync.js" defer></script>
@@ -925,7 +938,6 @@
       <p class="hint problem" id="lc-checks-problem" hidden></p>
     </section>
 
-    <!-- Sensors: the credentials sensors sign in with. When sensors alert is in Alert rules (sensors.js). -->
     <section class="sub" data-sub="sensors" data-title="Sensors" hidden>
       <header class="sub-head"><h2>Sensors</h2><p>Credentials that sensors use to sign in. When and where sensors alert is set in Alert rules.</p></header>
       <section class="ds-sec" data-sec="credentials" data-can="sensors.edit"><h3 class="ds-h">Saved credentials</h3>
@@ -1330,7 +1342,6 @@
     </section>
   </section>
 
-  <!-- Sensors: checks on a timer. The top says how they are doing (sensors.js). -->
   <section class="page home" id="page-sensors" data-page="sensors" data-title="Sensors" hidden>
     <header class="ptop" id="sn-top">
       <h1>Sensors</h1><em class="ptop-state" id="sn-state" hidden></em>
@@ -1339,12 +1350,10 @@
         <div><b id="sn-week"><i class="sk sk-num"></i></b><span>Uptime (7 days)</span></div>
         <div class="after"><b id="sn-last"><i class="sk sk-num"></i></b><span>Last check</span></div>
       </div>
-      <!-- Commands at the right end, as on Links. With no sensors only the gear shows; the empty card has Add. -->
       <div class="cmdbar tl-cmds" id="sn-tools" role="toolbar" aria-label="Sensors" data-dock="sn-view sn-add">
         <button type="button" class="cmd tl-main" id="sn-add" data-can="sensors.edit"><svg><use href="#i-plus"/></svg><span>Add a sensor</span></button>
         <button type="button" class="cmd tl-plain" id="sn-newgroup" data-can="sensors.edit"><span>New group</span></button>
         <i class="tl-sep"></i>
-        <!-- The view: one button, the view you're on; it opens the four, each with a small picture of your own sensors that way (sensors.js, viewmenu.js). -->
         <button type="button" class="cmd vm-pick" id="sn-view" popovertarget="sn-view-menu" aria-haspopup="listbox" aria-expanded="false" aria-label="View: Tiles"><svg><use href="#i-view-tiles"/></svg><span>Tiles</span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
         <div class="gear-menu vm-menu" id="sn-view-menu" popover></div>
         <button type="button" class="cmd-gear" id="sn-gear" data-can="sensors.alerts sensors.edit" data-tip="Alerts and settings" aria-label="Alert rules, notifications and sensor settings" popovertarget="sn-gear-menu"><svg><use href="#i-gear"/></svg></button>
@@ -1357,11 +1366,9 @@
     </header>
     <section class="sn-body">
       <div id="sn-fbar" hidden></div>
-      <!-- Down the left as Devices has it: the sensors by state and by kind (a pick is the filter bar's State or Sensor type chip), and the gear's tools (sensors.js). -->
       <div class="lp-dir sn-dir">
       <nav class="dnav lists lp-nav sn-nav" id="sn-nav" aria-label="Sensors" hidden></nav>
       <div class="lp-main">
-      <!-- The Map view's Colour by, with what the colours mean (sensors.js). -->
       <div class="sn-mapbar" id="sn-mapbar" hidden></div>
       <div id="sn-list" data-skel="tiles:6"></div>
 
@@ -2243,7 +2250,7 @@
       <div class="role-picks" id="ln-roles" hidden></div>
       <p class="hint ld-who-hint" id="ln-who-hint"></p></div>
   </div>
-  <!-- Alert when it is down: a sensor checks the link and alerts, with the same alert rows as a sensor (filled by sensors.js, sent by links.js). -->
+  <!-- filled by sensor-alerts.js, saved by links.js -->
   <div class="form two sd-form ld-alerts one" id="ln-alerts" hidden>
     <div class="sd-div wide"><b>Alerts</b><i></i></div>
     <div class="wide al-rows" id="ln-watch"></div>
@@ -2299,14 +2306,12 @@
     <span class="pk-count" id="cat-n">None selected</span><button type="button" id="cat-cancel">Cancel</button><button type="button" class="primary" id="cat-go" disabled>Add links</button></div>
 </dialog>
 
-<!-- A sensor: what to check, where, how often, and which alert rule it uses. -->
 <dialog class="dialog sd-dialog" id="sensor-dialog" aria-labelledby="sd-title">
   <h2 id="sd-title">Add a sensor</h2>
   <p class="dialog-lead">Select a check type. Checks run on this server, or through the client on a computer in Devices.</p>
   <div class="devstrip sd-dev" id="sd-dev"><b>DEV</b><span>Test sensor:</span><button type="button" class="small" data-fill="up">Working sensor</button>
     <button type="button" class="small" data-fill="down">Failing sensor</button><span class="grow">Test sensors run every 5 seconds, send no alerts and are deleted 30 seconds after they are added.</span></div>
   <div class="sd-grid">
-    <!-- The kinds of check, in groups, like Active Directory's pages. The selected one is marked (filled by sensors.js). -->
     <nav class="dnav sd-types" id="sd-types" aria-label="Check type"><label class="side-find sd-find"><svg><use href="#i-search"/></svg><input type="search" id="sd-find" placeholder="Find a check" aria-label="Find a check" autocomplete="off" spellcheck="false"></label><div id="sd-type-list"></div></nav>
     <div class="sd-pane" id="sd-pane">
       <div class="sd-head"><b id="sd-kind-name"></b><span id="sd-kind-about"></span></div>
@@ -2410,10 +2415,7 @@
     <button type="button" id="ty-cancel">Cancel</button><button type="button" class="primary" id="ty-save">Add alert type</button></div>
 </dialog>
 
-
-<!-- One sensor: how it is, its last hour, and what happened to it. -->
-<!-- One sensor in a window: its name and state along the top with one Actions and the ×, its parts down the left as the side panel lists them, the one open at the right (sensors.js). -->
-<dialog class="dialog sv-win" id="sview-dialog" aria-labelledby="sv-title">
+<dialog class="dialog sv-win" id="sview-dialog" data-live aria-labelledby="sv-title">
   <header class="sv-top"><div class="sv-name"><h2 id="sv-title"></h2><p id="sv-what"></p></div>
     <span class="sv-acts-at"><button type="button" class="small" id="sv-acts" aria-haspopup="menu" aria-expanded="false" data-can="sensors.edit sensors.alerts">Actions<svg class="chev"><use href="#i-chevron-down"/></svg></button>
       <div class="sv-menu" id="sv-menu" role="menu" hidden></div></span>

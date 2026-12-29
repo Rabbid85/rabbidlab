@@ -843,7 +843,7 @@
   $('ppl-expand').checked = expand;
   $('ppl-expand').addEventListener('change', (e) => {
     expand = e.target.checked;
-    try { localStorage.setItem(EXPAND, expand ? '1' : '0'); } catch { /* not kept, then */ }
+    R.store(EXPAND, expand ? '1' : '0');
     drawTab();
   });
   // A view under the open list.

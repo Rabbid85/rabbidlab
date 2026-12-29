@@ -409,6 +409,14 @@ input.switch:not(:checked)::before, input.switch:checked::after { background: #0
 input.switch:hover:not(:disabled):not(:checked)::after, input.switch:hover:not(:disabled):checked::before { color: var(--title); }
 input.switch:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
 input.switch:disabled { opacity: .45; cursor: default; }
+/* a form styles every input like a text box, this puts the switch back */
+.form input.switch, .ds-r input.switch {
+  width: 104px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+}
 
 /* A typed-in box outside a form, and buttons in a row. */
 input.pick, .row select { height: 34px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px;

@@ -1,5 +1,16 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.635', [
+    'Editing a sensor on a computer your roles do not cover no longer moves it to another computer.',
+    'Switching the type in Add a sensor after Check now no longer leaves you with a sensor that watches nothing.',
+    'A trusted certificate now only counts for the address it came from.',
+    'Closing the sensor form during Check now no longer makes it pop open again.',
+    'The window of a sensor now updates while it is open.',
+    'If the sensor form cannot read your computers or saved credentials, it says why.',
+    'The console no longer asks for sensors every minute while you are on another page.',
+    'Cleaned up the code of the Sensors page.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.634', [
     'A sensor that goes down, comes back with a warning and goes down again now sends an alert the second time too.',
     'The same goes for a sensor that goes down again while its back up message waits for quiet hours to end.',
@@ -2241,6 +2252,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.635': ['2026-12-29', 'fix', 'Sensors stay on their computer', 'sensoredit.jpg'],
   '1.1.634': ['2026-12-29', 'fix', 'No more missed sensor alerts', 'sensorfix.jpg'],
   '1.1.633': ['2026-12-29', 'fix', 'Safer jobs for people', 'person-run.jpg'],
   '1.1.632': ['2026-12-29', 'update', 'Jobs for people cleaned up', 'person-job.jpg'],

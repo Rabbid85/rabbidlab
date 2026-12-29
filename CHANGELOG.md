@@ -2,6 +2,18 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.635 (2026-12-29)
+
+- Editing a sensor on a computer your roles do not cover no longer moves it to another computer.
+- Switching the type in Add a sensor after Check now no longer leaves you with a sensor that watches nothing.
+- A trusted certificate now only counts for the address it came from.
+- Closing the sensor form during Check now no longer makes it pop open again.
+- The window of a sensor now updates while it is open.
+- If the sensor form cannot read your computers or saved credentials, it says why.
+- The console no longer asks for sensors every minute while you are on another page.
+- Cleaned up the code of the Sensors page.
+- There is no new client in this version.
+
 ## 1.1.634 (2026-12-29)
 
 - A sensor that goes down, comes back with a warning and goes down again now sends an alert the second time too.
