@@ -400,7 +400,7 @@ public static class DashboardApi
             if (seesLinks)
             {
                 await links.States(context.RequestAborted, sensors.Has); // checks the ones that are due, which reads their certificates
-                found.AddRange(LinksApi.SeenBy(context, links).Select(l => (Host(l.Url), SiteCerts.Of(l.Url, now))));
+                found.AddRange(LinkViews.SeenBy(context, links).Select(l => (Host(l.Url), SiteCerts.Of(l.Url, now))));
             }
             if (seesSensors)
             {

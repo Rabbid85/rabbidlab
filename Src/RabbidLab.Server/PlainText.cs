@@ -15,6 +15,9 @@ public static class PlainText
         return line.Length > longest ? line[..longest] : line;
     }
 
+    /// <summary>null when there's nothing in it</summary>
+    public static string? Trimmed(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
     public static string LowerFirst(string text) =>
         text.Length == 0 ? "" : char.ToLowerInvariant(text[0]) + text[1..];
 

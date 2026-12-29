@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.642 (2026-12-29)
+
+- The server side of Links is rewritten to our code rules.
+- Refresh icons now says when a site did not respond. Some links were counted as fine before.
+- Importing links is one save instead of one for every link.
+- The activity log says how many links had their alerts turned on or off, not just a number.
+- There is no new client in this version.
+
 ## 1.1.641 (2026-12-29)
 
 - The server side of the activity log and the activity reports is rewritten to our code rules.

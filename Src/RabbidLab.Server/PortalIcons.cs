@@ -1,76 +1,51 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
 
-/// <summary>Admin portal icons as fetched: when, and each site's icon as a data: URL (null if it gave none).</summary>
+/// <summary>data: URLs by host, null for a site without one</summary>
 public sealed class PortalIconsFile
 {
     public DateTime? Pulled { get; set; }
     public Dictionary<string, string?> Icons { get; set; } = [];
 }
 
-/// <summary>A site in the admin portals catalogue: its host, and the first address the catalogue has there.</summary>
-public sealed record PortalSite(string Host, string Url);
+/// <summary>Stamp changes when the picture does, it's in the address so browsers can keep it forever</summary>
+public sealed record PortalIcon(string Stamp, string Type, byte[] Bytes);
 
-/// <summary>The catalogue's sites and the internet they are on, so a test can stand in for both.</summary>
-public interface IPortalSites
-{
-    /// <summary>Each site in the catalogue, once.</summary>
-    IReadOnlyList<PortalSite> Sites();
-
-    /// <summary>The site's icon as a data: URL; null when it gives none or doesn't answer.</summary>
-    Task<string?> Icon(string url, CancellationToken stop);
-}
-
-/// <summary>The catalogue is the page's own file (Assets/portal-catalog.js), so there is one list of portals. Each site is read as Add a link reads one (Links.Look): never this server or link-local, 12 seconds max.</summary>
-public sealed partial class PortalSites(IWebHostEnvironment env) : IPortalSites
-{
-    private readonly Lazy<IReadOnlyList<PortalSite>> sites = new(() =>
-    {
-        var file = env.WebRootFileProvider.GetFileInfo("Assets/portal-catalog.js");
-        if (!file.Exists)
-        {
-            return [];
-        }
-        using var reader = new StreamReader(file.CreateReadStream());
-        return From(reader.ReadToEnd());
-    });
-
-    [GeneratedRegex(@"'(https://[^'\s]+)'")]
-    private static partial Regex Address();
-
-    public IReadOnlyList<PortalSite> Sites() => sites.Value;
-
-    public async Task<string?> Icon(string url, CancellationToken stop) => (await Links.Look(url, stop)).Icon;
-
-    /// <summary>Sites from the catalogue text: every quoted https address, one per host, named as the page names it.</summary>
-    public static IReadOnlyList<PortalSite> From(string catalogue) => [.. Address().Matches(catalogue).Select(m => m.Groups[1].Value)
-        .Where(u => Uri.TryCreate(u, UriKind.Absolute, out _)).Select(u => (Url: u, At: new Uri(u)))
-        .Select(s => new PortalSite(s.At.IsDefaultPort ? s.At.Host : $"{s.At.Host}:{s.At.Port}", s.Url)).DistinctBy(s => s.Host)];
-}
-
-/// <summary>Admin portal icons (Links &gt; Admin portals). Each catalogue site is asked for its icon, six at a time, cached in portal-icons.json for 30 days. An icon shared by four or more sites isn't counted as the site's own.</summary>
+/// <summary>the icons on Links, Admin portals. We ask each site once and keep them in portal-icons.json</summary>
 public sealed class PortalIcons(DataFolder folder, TimeProvider clock, IPortalSites sites, ILogger<PortalIcons> log)
 {
     public static readonly TimeSpan KeptFor = TimeSpan.FromDays(30);
     public static readonly TimeSpan TriedAgainAfter = TimeSpan.FromDays(1);
+
+    /// <summary>twenty Microsoft sites with the same icon tell you nothing</summary>
     public const int SharedBy = 4;
+
     private const int AtOnce = 6;
-    private static readonly TimeSpan PullFor = TimeSpan.FromMinutes(5);
-    // Pictures only: whatever else a site sends as its icon is never served from here.
-    private static readonly string[] Types = ["image/png", "image/x-icon", "image/vnd.microsoft.icon", "image/jpeg", "image/gif", "image/webp", "image/svg+xml"];
+    private const int SaveEvery = 12;
+    private static readonly TimeSpan PullTimeout = TimeSpan.FromMinutes(5);
+
+    // whatever else a site sends, we never pass it on
+    private static readonly string[] Types =
+    [
+        "image/png",
+        "image/x-icon",
+        "image/vnd.microsoft.icon",
+        "image/jpeg",
+        "image/gif",
+        "image/webp",
+        "image/svg+xml",
+    ];
+
     private readonly JsonFile<PortalIconsFile> file = folder.Json<PortalIconsFile>("portal-icons.json", JsonStyle.Compact);
     private readonly Lock gate = new();
     private Task pull = Task.CompletedTask;
-    private (PortalIconsFile From, Dictionary<string, Kept> Own)? made;
+    private PortalIconsFile? readFrom;
+    private Dictionary<string, PortalIcon> own = [];
 
-    private sealed record Kept(string Stamp, string Type, byte[] Bytes);
-
-    /// <summary>The pull under way, or one that is done: for a test to wait on.</summary>
+    /// <summary>for tests to wait on</summary>
     public Task Pulling
     {
         get
@@ -82,73 +57,75 @@ public sealed class PortalIcons(DataFolder folder, TimeProvider clock, IPortalSi
         }
     }
 
-    /// <summary>Sites with their own icon, each with its stamp (in the icon's URL, so the browser caches until it changes), and whether a fetch is still running. Calling this starts the fetch when due.</summary>
-    public (IReadOnlyDictionary<string, string> Icons, bool Pulling) Now()
-    {
-        Start();
-        var own = Own();
-        lock (gate)
-        {
-            return (own.ToDictionary(p => p.Key, p => p.Value.Stamp), !pull.IsCompleted);
-        }
-    }
-
-    /// <summary>One site's own icon, as the picture it is; null when it has none.</summary>
-    public (string Type, byte[] Bytes)? Get(string host) => Own().TryGetValue(host, out var icon) ? (icon.Type, icon.Bytes) : null;
-
-    private void Start()
+    /// <summary>the stamps by host, and starts asking the sites when it's time</summary>
+    public (IReadOnlyDictionary<string, string> Stamps, bool IsPulling) Now()
     {
         lock (gate)
         {
-            if (!pull.IsCompleted)
-            {
-                return;
-            }
-            var all = sites.Sites();
-            var f = file.Read();
-            var stale = f.Pulled is not { } at || clock.GetUtcNow().UtcDateTime - at >= (f.Icons.Values.Any(i => i is not null) ? KeptFor : TriedAgainAfter);
-            // In between, only a site the catalogue has gained is asked.
-            IReadOnlyList<PortalSite> todo = stale ? all : [.. all.Where(s => !f.Icons.ContainsKey(s.Host))];
-            if (todo.Count > 0)
-            {
-                pull = Task.Run(() => Pull(todo, all));
-            }
+            StartWhenDue();
+            return (Own().ToDictionary(icon => icon.Key, icon => icon.Value.Stamp), !pull.IsCompleted);
         }
     }
 
-    private async Task Pull(IReadOnlyList<PortalSite> todo, IReadOnlyList<PortalSite> all)
+    public PortalIcon? Get(string host)
     {
-        var got = new ConcurrentDictionary<string, string?>();
+        lock (gate)
+        {
+            return Own().GetValueOrDefault(host);
+        }
+    }
+
+    private void StartWhenDue()
+    {
+        if (!pull.IsCompleted)
+        {
+            return;
+        }
+
+        var all = sites.Sites();
+        var saved = file.Read();
+        var keep = saved.Icons.Values.Any(icon => icon is not null) ? KeptFor : TriedAgainAfter;
+        var isOld = saved.Pulled is null || clock.GetUtcNow().UtcDateTime - saved.Pulled >= keep;
+
+        // until then only the ones that were added to the catalogue
+        var toAsk = isOld ? all : [.. all.Where(site => !saved.Icons.ContainsKey(site.Host))];
+        if (toAsk.Count > 0)
+        {
+            pull = Task.Run(() => Pull(toAsk, all));
+        }
+    }
+
+    private async Task Pull(IReadOnlyList<PortalSite> toAsk, IReadOnlyList<PortalSite> all)
+    {
+        var icons = new ConcurrentDictionary<string, string?>();
         try
         {
-            using var stop = new CancellationTokenSource(PullFor);
-            var done = 0;
-            await Parallel.ForEachAsync(todo, new ParallelOptions { MaxDegreeOfParallelism = AtOnce, CancellationToken = stop.Token }, async (site, cancel) =>
+            using var timeout = new CancellationTokenSource(PullTimeout);
+            var options = new ParallelOptions { MaxDegreeOfParallelism = AtOnce, CancellationToken = timeout.Token };
+            await Parallel.ForEachAsync(toAsk, options, async (site, stop) =>
             {
-                string? icon = null;
-                try
+                icons[site.Host] = await IconOf(site, stop);
+
+                // so the page can show the first ones already
+                if (icons.Count % SaveEvery == 0)
                 {
-                    icon = await sites.Icon(site.Url, cancel);
-                }
-                catch (Exception e) when (e is HttpRequestException or IOException or InvalidOperationException or UriFormatException)
-                {
-                    // Nothing from this one: its letter stays.
-                }
-                got[site.Host] = Parse(icon) is null ? null : icon;
-                // Kept as they come, so the page shows the first ones while the rest are asked.
-                if (Interlocked.Increment(ref done) % 12 == 0)
-                {
-                    Keep(got, all, whole: false);
+                    Save(icons, all, isDone: false);
                 }
             });
         }
         catch (OperationCanceledException)
         {
-            // Out of time: what came is kept.
+            // took too long, we keep what we have
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            log.LogWarning(e, "The admin portals' icons could not be saved");
+            return;
+        }
+
         try
         {
-            Keep(got, all, whole: true);
+            Save(icons, all, isDone: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -156,66 +133,92 @@ public sealed class PortalIcons(DataFolder folder, TimeProvider clock, IPortalSi
         }
     }
 
-    // Merges new results into what is stored. A site that gave nothing keeps its old icon; a site no longer in the catalogue is dropped. whole: every site was asked, so record the time.
-    private void Keep(ConcurrentDictionary<string, string?> got, IReadOnlyList<PortalSite> all, bool whole)
+    private async Task<string?> IconOf(PortalSite site, CancellationToken stop)
+    {
+        try
+        {
+            var icon = await sites.Icon(site.Url, stop);
+            return Parse(icon) is null ? null : icon;
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or InvalidOperationException or UriFormatException)
+        {
+            return null;
+        }
+    }
+
+    // a site that gives nothing this time keeps its old one
+    private void Save(ConcurrentDictionary<string, string?> icons, IReadOnlyList<PortalSite> all, bool isDone)
     {
         lock (gate)
         {
-            var was = file.Read();
-            var icons = new Dictionary<string, string?>();
-            foreach (var s in all)
+            var old = file.Read();
+            var saved = new PortalIconsFile { Pulled = isDone ? clock.GetUtcNow().UtcDateTime : old.Pulled };
+            foreach (var host in all.Select(site => site.Host))
             {
-                var asked = got.TryGetValue(s.Host, out var icon);
-                if (asked || whole || was.Icons.ContainsKey(s.Host))
+                if (isDone || icons.ContainsKey(host) || old.Icons.ContainsKey(host))
                 {
-                    icons[s.Host] = icon ?? was.Icons.GetValueOrDefault(s.Host);
+                    saved.Icons[host] = icons.GetValueOrDefault(host) ?? old.Icons.GetValueOrDefault(host);
                 }
             }
-            file.Save(new PortalIconsFile { Pulled = whole ? clock.GetUtcNow().UtcDateTime : was.Pulled, Icons = icons });
+            file.Save(saved);
         }
     }
 
-    // The icons that are a site's own, read from the file once each time it changes.
-    private Dictionary<string, Kept> Own()
+    // only worked out again when the file changed
+    private Dictionary<string, PortalIcon> Own()
     {
-        var f = file.Read();
-        lock (gate)
+        var saved = file.Read();
+        if (ReferenceEquals(readFrom, saved))
         {
-            if (made is { } m && ReferenceEquals(m.From, f))
-            {
-                return m.Own;
-            }
-            var all = f.Icons.Select(p => (Host: p.Key, Icon: Parse(p.Value))).Where(p => p.Icon is not null)
-                .Select(p => (p.Host, Icon: new Kept(Convert.ToHexString(SHA256.HashData(p.Icon!.Value.Bytes))[..16].ToLowerInvariant(), p.Icon.Value.Type, p.Icon.Value.Bytes))).ToList();
-            var shared = all.GroupBy(p => p.Icon.Stamp).Where(g => g.Count() >= SharedBy).Select(g => g.Key).ToHashSet();
-            var own = all.Where(p => !shared.Contains(p.Icon.Stamp)).ToDictionary(p => p.Host, p => p.Icon, StringComparer.OrdinalIgnoreCase);
-            made = (f, own);
             return own;
         }
+
+        var icons = new Dictionary<string, PortalIcon>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (host, data) in saved.Icons)
+        {
+            if (Parse(data) is { } icon)
+            {
+                icons[host] = icon;
+            }
+        }
+
+        var shared = icons.Values
+            .CountBy(icon => icon.Stamp)
+            .Where(stamp => stamp.Value >= SharedBy)
+            .Select(stamp => stamp.Key)
+            .ToHashSet();
+        foreach (var host in icons.Keys.Where(host => shared.Contains(icons[host].Stamp)).ToList())
+        {
+            icons.Remove(host);
+        }
+
+        own = icons;
+        readFrom = saved;
+        return own;
     }
 
-    // A data: URL as its type and bytes; null unless it is one of the picture types.
-    private static (string Type, byte[] Bytes)? Parse(string? icon)
+    // such as data:image/png;base64,iVBORw0
+    private static PortalIcon? Parse(string? data)
     {
-        if (icon is null || !icon.StartsWith("data:", StringComparison.Ordinal))
+        if (data?.StartsWith("data:", StringComparison.Ordinal) != true || data.Split(',', 2) is not [var start, var content])
         {
             return null;
         }
-        var comma = icon.IndexOf(',');
-        if (comma < 0)
-        {
-            return null;
-        }
-        var head = icon[5..comma].Split(';', StringSplitOptions.TrimEntries);
-        var type = head[0].ToLowerInvariant();
+
+        var parts = start["data:".Length..].Split(';', StringSplitOptions.TrimEntries);
+        var type = parts[0].ToLowerInvariant();
         if (!Types.Contains(type))
         {
             return null;
         }
+
         try
         {
-            var bytes = head.Contains("base64", StringComparer.OrdinalIgnoreCase) ? Convert.FromBase64String(icon[(comma + 1)..]) : Encoding.UTF8.GetBytes(Uri.UnescapeDataString(icon[(comma + 1)..]));
-            return bytes.Length == 0 ? null : (type, bytes);
+            var bytes = parts.Contains("base64", StringComparer.OrdinalIgnoreCase)
+                ? Convert.FromBase64String(content)
+                : Encoding.UTF8.GetBytes(Uri.UnescapeDataString(content));
+            var stamp = Convert.ToHexString(SHA256.HashData(bytes))[..16].ToLowerInvariant();
+            return bytes.Length == 0 ? null : new PortalIcon(stamp, type, bytes);
         }
         catch (FormatException)
         {

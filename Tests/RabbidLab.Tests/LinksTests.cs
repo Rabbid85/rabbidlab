@@ -268,7 +268,7 @@ public sealed class LinksTests : IDisposable
     {
         var links = app.Services.GetRequiredService<Links>();
         // Port 9 on this computer refuses at once, so a check of it is quick and leaves a state behind.
-        var (own, _) = links.Save(null, new LinkForm("Home NAS", "http://127.0.0.1:9", null, null, null, null, Who: "me"), "test", owner: "local:tom");
+        var (own, _) = links.Save(null, new LinkForm("Home NAS", "http://127.0.0.1:9", null, null, null, null, Who: "me"), new LinkSaver("test", Owner: "local:tom"));
 
         Assert.True(links.Hide("local:tom", own!.Id, true));
         var hiddenForTom = links.HiddenOf("local:tom");
@@ -289,7 +289,7 @@ public sealed class LinksTests : IDisposable
     {
         var links = app.Services.GetRequiredService<Links>();
         // Port 9 on this computer refuses at once, so it is retried sooner than the interval.
-        links.Save(null, new LinkForm("Refuses", "http://127.0.0.1:9", null, null, null, null), "test");
+        links.Save(null, new LinkForm("Refuses", "http://127.0.0.1:9", null, null, null, null), new LinkSaver("test"));
 
         var first = await links.States(CancellationToken.None);
         app.Clock.Advance(TimeSpan.FromSeconds(3));
@@ -389,7 +389,7 @@ public sealed class LinksTests : IDisposable
     {
         var links = app.Services.GetRequiredService<Links>();
         var seen = new List<int> { links.Revision };
-        var (link, _) = links.Save(null, new LinkForm("NAS", "https://nas", null, null, null, null), "test");
+        var (link, _) = links.Save(null, new LinkForm("NAS", "https://nas", null, null, null, null), new LinkSaver("test"));
         seen.Add(links.Revision);
         links.AddGroup("Storage");
         seen.Add(links.Revision);
@@ -409,9 +409,9 @@ public sealed class LinksTests : IDisposable
 
         var up = await DevTools.Look("https://up-07.rabbidlab.test", CancellationToken.None);
         var down = await DevTools.Look("down-03.rabbidlab.test", CancellationToken.None);
-        var (test, _) = links.Save(null, new LinkForm("Test 07", "https://up-07.rabbidlab.test", null, null, null, null), "test", testing: true);
-        var (gone, _) = links.Save(null, new LinkForm("Down", "https://down-03.rabbidlab.test", null, null, null, null), "test", testing: true);
-        var (plain, _) = links.Save(null, new LinkForm("Plain", "https://up-08.rabbidlab.test", null, null, null, null), "test");
+        var (test, _) = links.Save(null, new LinkForm("Test 07", "https://up-07.rabbidlab.test", null, null, null, null), new LinkSaver("test", Testing: true));
+        var (gone, _) = links.Save(null, new LinkForm("Down", "https://down-03.rabbidlab.test", null, null, null, null), new LinkSaver("test", Testing: true));
+        var (plain, _) = links.Save(null, new LinkForm("Plain", "https://up-08.rabbidlab.test", null, null, null, null), new LinkSaver("test"));
         var states = (await links.States(CancellationToken.None)).States;
         app.Clock.Advance(TimeSpan.FromSeconds(31));
         var left = links.All().Select(l => l.Name).ToList();
@@ -436,8 +436,8 @@ public sealed class LinksTests : IDisposable
         });
 
         // The stand-in site is on this computer, which a real lookup doesn't read: unguarded, for the test.
-        var look = await Links.Look($"http://127.0.0.1:{site.Port}", CancellationToken.None, guarded: false);
-        var nothing = await Links.Look("http://127.0.0.1:1", CancellationToken.None, guarded: false);
+        var look = await SiteReader.Look($"http://127.0.0.1:{site.Port}", new LookOptions(Guarded: false), CancellationToken.None);
+        var nothing = await SiteReader.Look("http://127.0.0.1:1", new LookOptions(Guarded: false), CancellationToken.None);
 
         Assert.Equal("My NAS & more", look.Name);
         Assert.Equal("Shares", look.Description);
@@ -459,7 +459,7 @@ public sealed class LinksTests : IDisposable
             ["/images/favicon.png"] = ("image/png", png),
         });
 
-        var look = await Links.Look($"http://127.0.0.1:{site.Port}", CancellationToken.None, guarded: false);
+        var look = await SiteReader.Look($"http://127.0.0.1:{site.Port}", new LookOptions(Guarded: false), CancellationToken.None);
 
         Assert.Equal("data:image/png;base64," + Convert.ToBase64String(png), look.Icon);
     }
@@ -474,8 +474,8 @@ public sealed class LinksTests : IDisposable
         using var site = new TinySite(new() { ["/"] = ("text/html", page), ["/assets/favicons/apple-touch-icon.png"] = ("image/png", black), ["/assets/images/truenas_ondark_favicon.png"] = ("image/png", white) });
         using var older = new TinySite(new() { ["/"] = ("text/html", page), ["/assets/favicons/apple-touch-icon.png"] = ("image/png", black) });
 
-        var look = await Links.Look($"http://127.0.0.1:{site.Port}", CancellationToken.None, guarded: false);
-        var without = await Links.Look($"http://127.0.0.1:{older.Port}", CancellationToken.None, guarded: false);
+        var look = await SiteReader.Look($"http://127.0.0.1:{site.Port}", new LookOptions(Guarded: false), CancellationToken.None);
+        var without = await SiteReader.Look($"http://127.0.0.1:{older.Port}", new LookOptions(Guarded: false), CancellationToken.None);
 
         Assert.Equal("data:image/png;base64," + Convert.ToBase64String(white), look.Icon);
         Assert.Equal("/assets/images/truenas_ondark_favicon.png", look.IconFrom);
@@ -509,7 +509,7 @@ public sealed class LinksTests : IDisposable
             ["/big.ico"] = ("image/x-icon", ico),
         });
 
-        var look = await Links.Look($"http://127.0.0.1:{site.Port}", CancellationToken.None, guarded: false, describe: true);
+        var look = await SiteReader.Look($"http://127.0.0.1:{site.Port}", new LookOptions(Guarded: false, Describe: true), CancellationToken.None);
 
         Assert.Equal("Calls and chat", look.Description);
         Assert.Equal("data:image/png;base64," + Convert.ToBase64String(png), look.Icon);
@@ -623,9 +623,9 @@ public sealed class LinksTests : IDisposable
             ["/i.ico"] = ("image/x-icon", [0, 0, 1, 0, 1, 0, 16, 16]),
         });
 
-        var sent = await Links.Look($"http://127.0.0.1:{sends.Port}", CancellationToken.None, guarded: false);
-        var launched = await Links.Look($"http://127.0.0.1:{launcher.Port}", CancellationToken.None, guarded: false);
-        var plain = await Links.Look($"http://127.0.0.1:{broken.Port}", CancellationToken.None, guarded: false);
+        var sent = await SiteReader.Look($"http://127.0.0.1:{sends.Port}", new LookOptions(Guarded: false), CancellationToken.None);
+        var launched = await SiteReader.Look($"http://127.0.0.1:{launcher.Port}", new LookOptions(Guarded: false), CancellationToken.None);
+        var plain = await SiteReader.Look($"http://127.0.0.1:{broken.Port}", new LookOptions(Guarded: false), CancellationToken.None);
 
         Assert.Equal("Host client", sent.Name);
         Assert.Equal("data:image/png;base64," + Convert.ToBase64String(png), sent.Icon);
@@ -653,7 +653,7 @@ public sealed class LinksTests : IDisposable
             ["/favicon.ico"] = ("image/png", own),
         });
 
-        var look = await Links.Look($"http://127.0.0.1:{helpdesk.Port}", CancellationToken.None, guarded: false);
+        var look = await SiteReader.Look($"http://127.0.0.1:{helpdesk.Port}", new LookOptions(Guarded: false), CancellationToken.None);
 
         Assert.Null(look.Name);
         Assert.Equal("data:image/png;base64," + Convert.ToBase64String(own), look.Icon);
@@ -670,7 +670,7 @@ public sealed class LinksTests : IDisposable
     [InlineData("192.168.2.23", "192.168.2.24", false)]
     [InlineData("192.168.2.23", "truenas.amw.com", false)]
     public void A_page_that_ends_up_under_another_name_is_the_same_site_only_under_the_same_domain(string from, string to, bool same) =>
-        Assert.Equal(same, Links.SameSite(from, to));
+        Assert.Equal(same, SiteAddress.IsSameSite(from, to));
 
     [Fact]
     public void Known_products_are_recognised_by_name_host_name_or_page()
@@ -692,8 +692,8 @@ public sealed class LinksTests : IDisposable
     {
         using var site = new TinySite(new() { ["/"] = ("text/html", "<html><head><title>Pi-hole - dns01</title><meta name=\"description\" content=\"Network-wide ad blocking\"></head></html>"u8.ToArray()) });
 
-        var plain = await Links.Look($"http://127.0.0.1:{site.Port}", CancellationToken.None, guarded: false);
-        var described = await Links.Look($"http://127.0.0.1:{site.Port}", CancellationToken.None, guarded: false, describe: true);
+        var plain = await SiteReader.Look($"http://127.0.0.1:{site.Port}", new LookOptions(Guarded: false), CancellationToken.None);
+        var described = await SiteReader.Look($"http://127.0.0.1:{site.Port}", new LookOptions(Guarded: false, Describe: true), CancellationToken.None);
 
         Assert.Equal("Network-wide ad blocking", plain.Description);
         Assert.Equal("Pi-hole DNS filtering", described.Description);
@@ -726,17 +726,17 @@ public sealed class LinksTests : IDisposable
     {
         using var site = new TinySite(new() { ["/"] = ("text/html", "<html><head><title>Something private</title></head></html>"u8.ToArray()) });
 
-        var here = await Links.Look($"http://127.0.0.1:{site.Port}", CancellationToken.None);
-        var byName = await Links.Look($"http://localhost:{site.Port}", CancellationToken.None);
+        var here = await SiteReader.Look($"http://127.0.0.1:{site.Port}", new LookOptions(), CancellationToken.None);
+        var byName = await SiteReader.Look($"http://localhost:{site.Port}", new LookOptions(), CancellationToken.None);
 
         Assert.Contains("on this server", here.Problem);
         Assert.Equal("127.0.0.1", here.Name); // the host as typed, nothing the site says
         Assert.Contains("on this server", byName.Problem);
         Assert.Equal("localhost", byName.Name);
         // Refused: this computer, the link-local ranges (where cloud metadata lives) and "any address".
-        Assert.All(new[] { "127.0.0.1", "127.8.9.10", "::1", "::ffff:127.0.0.1", "169.254.169.254", "fe80::1", "0.0.0.0", "::" }, a => Assert.True(Links.Refused(IPAddress.Parse(a)), a));
+        Assert.All(new[] { "127.0.0.1", "127.8.9.10", "::1", "::ffff:127.0.0.1", "169.254.169.254", "fe80::1", "0.0.0.0", "::" }, a => Assert.True(SiteAddress.IsRefused(IPAddress.Parse(a)), a));
         // Read: the rest of the LAN, which is what Links is for.
-        Assert.All(new[] { "192.0.2.10", "198.51.100.7", "fd12:3456::1", "8.8.8.8" }, a => Assert.False(Links.Refused(IPAddress.Parse(a)), a));
+        Assert.All(new[] { "192.0.2.10", "198.51.100.7", "fd12:3456::1", "8.8.8.8" }, a => Assert.False(SiteAddress.IsRefused(IPAddress.Parse(a)), a));
     }
 
     [Fact]
@@ -747,6 +747,47 @@ public sealed class LinksTests : IDisposable
         Assert.Null(Links.Clean("javascript:alert(1)"));
         Assert.Null(Links.Clean("data:text/html,hi"));
         Assert.Null(Links.Clean(""));
+    }
+
+    [Fact]
+    public async Task An_imported_file_adds_what_is_new_and_counts_the_rest()
+    {
+        var admin = await app.SignedIn();
+        (await admin.PostAsJsonAsync("/api/links", new { url = "https://here", name = "Here", group = "Network" })).EnsureSuccessStatusCode();
+
+        var done = await Json(await admin.PostAsJsonAsync("/api/links/import", new
+        {
+            kind = "rabbidlab-links",
+            groups = new[] { "network", "Empty" },
+            links = new object[]
+            {
+                new { url = "https://here" },
+                new { url = "https://new", group = "Fresh" },
+                new { url = "https://new" },
+                new { url = "javascript:alert(1)" },
+            },
+        }));
+
+        Assert.Equal(1, done.GetProperty("links").GetInt32());
+        Assert.Equal(2, done.GetProperty("groups").GetInt32());
+        Assert.Equal(2, done.GetProperty("skipped").GetInt32());
+        Assert.Equal(1, done.GetProperty("refused").GetInt32());
+        Assert.False(done.GetProperty("checks").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_refresh_says_so_the_first_time_a_site_does_not_answer()
+    {
+        var links = app.Services.GetRequiredService<Links>();
+        var icon = "data:image/png;base64,AAAA";
+        var (link, _) = links.Save(null, new LinkForm("Quiet", "http://127.0.0.1:1", null, null, null, icon), new LinkSaver("test"));
+        links.All().Single().IconFrom = null; // saved by an old version
+
+        var first = await links.Refresh(link!.Id, CancellationToken.None, guarded: false);
+
+        Assert.Empty(first!.Changed);
+        Assert.Contains("did not respond", first.Problem);
+        Assert.Equal(icon, first.Link.Icon);
     }
 
     /// <summary>A web server on a real port, answering GETs for the paths it's given.</summary>

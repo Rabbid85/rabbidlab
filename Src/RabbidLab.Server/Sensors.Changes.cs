@@ -214,7 +214,7 @@ public sealed partial class Sensors
         {
             return problem;
         }
-        Regroup(old, Grouping.Clean(to));
+        Regroup(old, PlainText.Trimmed(to));
         return null;
     });
 

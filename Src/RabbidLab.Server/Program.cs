@@ -159,7 +159,6 @@ builder.Services.AddSync();
 builder.Services.AddSingleton<Links>();
 builder.Services.AddSingleton<LinkOpens>();
 builder.Services.AddSingleton<LinkLayouts>();
-// The admin portals' own icons, pulled from their sites once and kept (PortalIcons.cs).
 builder.Services.AddSingleton<IPortalSites, PortalSites>();
 builder.Services.AddSingleton<PortalIcons>();
 
@@ -379,6 +378,8 @@ app.MapPeopleApi();
 app.MapQueueApi();
 app.MapChangesApi();
 app.MapLinksApi();
+app.MapLinkGroupsApi();
+app.MapPortalIconsApi();
 app.MapCloudApi();
 app.MapConnectedAppsApi();
 app.MapBotsApi();

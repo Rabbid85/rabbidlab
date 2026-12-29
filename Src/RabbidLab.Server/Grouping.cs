@@ -1,102 +1,110 @@
 namespace RabbidLab.Server;
 
-/// <summary>Named groups in an order someone chose, for Links and Sensors. Names match whatever their capitals.</summary>
+/// <summary>the groups on Links and Sensors, in the order someone put them. Capitals don't matter</summary>
 public static class Grouping
 {
-    public const int Most = 100;
     public static readonly StringComparer Same = StringComparer.OrdinalIgnoreCase;
 
-    /// <summary>The groups in order: the saved ones, then any still in use that an older file never listed.</summary>
-    public static List<string> Known(IEnumerable<string>? saved, IEnumerable<string?> used)
+    private const int Most = 100;
+    private const int MostName = 40;
+    private const string BadName = "Enter a group name of up to 40 characters.";
+
+    /// <summary>older files have groups in use that aren't on the list, those go last</summary>
+    public static List<string> Known(IEnumerable<string> saved, IEnumerable<string?> used)
     {
-        var known = new List<string>(saved ?? []);
-        foreach (var g in used.OfType<string>().OrderBy(g => g, Same))
-        {
-            if (!known.Contains(g, Same))
-            {
-                known.Add(g);
-            }
-        }
-        return known;
+        var groups = saved.ToList();
+        var missing = used.OfType<string>().Distinct(Same).Except(groups, Same).Order(Same);
+        groups.AddRange(missing);
+        return groups;
     }
 
-    public static string? Clean(string? name) => string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+    private static int IndexOf(List<string> groups, string? name) =>
+        groups.FindIndex(group => Same.Equals(group, PlainText.Trimmed(name)));
 
-    /// <summary>Adds a group at the end; the answer is why it can't be.</summary>
-    public static string? Add(List<string> known, string? name)
+    /// <summary>gives back what's wrong, or null</summary>
+    public static string? Add(List<string> groups, string? name)
     {
-        if (Clean(name) is not { Length: <= 40 } group)
+        if (PlainText.Trimmed(name) is not { Length: <= MostName } group)
         {
-            return "Enter a group name of up to 40 characters.";
+            return BadName;
         }
-        if (known.Contains(group, Same))
+        if (groups.Contains(group, Same))
         {
             return $"A group named {group} already exists.";
         }
-        if (known.Count >= Most)
+        if (groups.Count >= Most)
         {
             return $"The limit of {Most} groups has been reached.";
         }
-        known.Add(group);
+        groups.Add(group);
         return null;
     }
 
-    /// <summary>Renames a group where it stands. Old is the name it had, for moving what was in it.</summary>
-    public static string? Rename(List<string> known, string? name, string? to, out string old)
+    /// <summary>old is how it was spelled, to find what's in it</summary>
+    public static string? Rename(List<string> groups, string? name, string? to, out string old)
     {
         old = "";
-        if (Clean(to) is not { Length: <= 40 } next)
+        if (PlainText.Trimmed(to) is not { Length: <= MostName } renamed)
         {
-            return "Enter a group name of up to 40 characters.";
+            return BadName;
         }
-        var at = known.FindIndex(g => Same.Equals(g, Clean(name)));
-        if (at < 0)
+
+        var index = IndexOf(groups, name);
+        if (index < 0)
         {
             return "The group no longer exists.";
         }
-        if (known.Where((_, i) => i != at).Contains(next, Same))
+
+        // the same name with other capitals is fine
+        var other = IndexOf(groups, renamed);
+        if (other >= 0 && other != index)
         {
-            return $"A group named {next} already exists.";
+            return $"A group named {renamed} already exists.";
         }
-        old = known[at];
-        known[at] = next;
+
+        old = groups[index];
+        groups[index] = renamed;
         return null;
     }
 
-    /// <summary>Takes a group off the list; false when it isn't there. Old is the name as it was spelled.</summary>
-    public static bool Remove(List<string> known, string? name, out string old)
+    /// <summary>false when there's no such group</summary>
+    public static bool Remove(List<string> groups, string? name, out string old)
     {
-        var at = known.FindIndex(g => Same.Equals(g, Clean(name)));
-        old = at < 0 ? "" : known[at];
-        if (at >= 0)
+        var index = IndexOf(groups, name);
+        if (index < 0)
         {
-            known.RemoveAt(at);
+            old = "";
+            return false;
         }
-        return at >= 0;
+
+        old = groups[index];
+        groups.RemoveAt(index);
+        return true;
     }
 
-    /// <summary>The groups in a new order. One left out keeps its place after the ones named.</summary>
-    public static List<string> Order(List<string> known, IReadOnlyList<string>? names)
+    /// <summary>the ones that aren't in names go last</summary>
+    public static List<string> Order(List<string> groups, IReadOnlyList<string>? names)
     {
-        var next = (names ?? []).Select(n => known.FirstOrDefault(g => Same.Equals(g, Clean(n)))).OfType<string>().Distinct(Same).ToList();
-        next.AddRange(known.Where(g => !next.Contains(g, Same)));
-        return next;
+        var indexes = (names ?? []).Select(name => IndexOf(groups, name)).Where(index => index >= 0);
+        return [.. indexes.Select(index => groups[index]).Union(groups, Same)];
     }
 
-    /// <summary>The group a new item names: the one that's there in its own spelling, or a new one added at the end.</summary>
-    public static (string? Group, string? Problem) Join(List<string> known, string? name)
+    /// <summary>the group in its own spelling, a new one goes last</summary>
+    public static (string? Group, string? Problem) Join(List<string> groups, string? name)
     {
-        if (Clean(name) is not { } group)
+        if (PlainText.Trimmed(name) is not { } group)
         {
             return (null, null);
         }
-        if (known.FirstOrDefault(g => Same.Equals(g, group)) is { } spelled)
+
+        var index = IndexOf(groups, group);
+        if (index >= 0)
         {
-            return (spelled, null);
+            return (groups[index], null);
         }
-        return Add(known, group) is { } problem ? (null, problem) : (group, null);
+        return Add(groups, group) is { } problem ? (null, problem) : (group, null);
     }
 }
 
-/// <summary>A change to the groups: create or delete (Name), rename (Name to To), or reorder (Names).</summary>
+/// <summary>Name to add or delete, Name and To to rename, Names for a new order</summary>
 public sealed record GroupForm(string? Name, string? To, List<string>? Names);
