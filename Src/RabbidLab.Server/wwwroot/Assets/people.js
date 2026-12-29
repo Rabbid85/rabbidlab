@@ -935,7 +935,7 @@
           rp.pol = null;
           rp.scr = null;
           await scriptsAgain(); // their own level for a script may be what they just changed
-          await R.groups?.again();
+          await R.groups.reload();
           await R.policies?.reload(); // their own level for a policy may be what they just changed
           await refresh();
         }
@@ -1417,7 +1417,7 @@
           policies: nr.pol.policies, newPolicies: nr.pol.newPolicies,
           scriptCategories: nr.scr.cats, scriptDefault: nr.scr.def, scriptOwn: nr.scr.own,
           ...(from.startsWith('role:') && nr.perms.size ? { copy: from.slice(5) } : {}) });
-        await R.groups?.again();
+        await R.groups.reload();
         $('newrole-dialog').close();
         await refresh();
         if (tab !== 'roles') location.hash = '#settings/people';

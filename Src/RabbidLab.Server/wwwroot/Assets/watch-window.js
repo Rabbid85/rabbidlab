@@ -80,8 +80,7 @@
   }
 
   function groupChoices() {
-    const groups = R.groups.list().map((group) => [group.id, `${group.parent ? '\u00a0\u00a0\u00a0' : ''}${group.name}`]);
-    return [['', 'All computers'], ...groups];
+    return [['', 'All computers'], ...R.groups.options()];
   }
 
   function alertNote(program) {

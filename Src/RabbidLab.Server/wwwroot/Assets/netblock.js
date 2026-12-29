@@ -1,206 +1,475 @@
-// Network block and unblock on Devices (NetBlocks.cs; the client's NetBlock.cs does the work): in both Actions menus, as a switch in a computer's panel, and as a Blocked tab. An offline computer is unblocked when it is back.
+// Devices, network block: the Actions items, the note and switch in a computer's panel, and the Blocked list
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
-  const { $, esc, svg, has, panel, toast, sure, send, say, when, nameCell, toMs } = R;
+  const { $, esc, svg, has, panel, toast, sure, send, say, when, toMs } = R;
+  const { nameCell, ell, muted, listed, many } = R;
 
-  const can = () => has('seats.block');
-  const reaches = (c) => D.reaches?.('seats.block', c) ?? can();
-  const pcNames = (list) => (list.length === 1 ? list[0].computer : list.length === 2 ? `${list[0].computer} and ${list[1].computer}` : `${list.length} computers`);
-  // A blocked computer in a word: in place, waiting for the computer to hear, or an unblock waiting for it.
-  const word = (c) => (!c.blocked ? '' : c.blocked.unblocking ? 'Unblock waiting' : c.blocked.seen ? 'Network blocked' : 'Block waiting');
-  const pill = (c) => (!c.blocked ? '' : `<span class="state ${c.blocked.seen && !c.blocked.unblocking ? 'bad' : 'waiting'}">${word(c)}</span>`);
-  const since = (c) => `${when(c.blocked.since)}, by ${c.blocked.by || 'someone'}.${c.blocked.why ? ` ${c.blocked.why}` : ''}`;
-  // Whether a blocked computer still reaches Rabbid Lab: that is how it is unblocked from here.
-  const away = (c) => (c.blocked.unblocking ? 'Unblock is waiting. It is unblocked as soon as it is back in contact.'
-    : c.blocked.seen ? `It has not reached ${R.app()} since ${when(c.lastSeen)}, so it cannot be unblocked from here yet.` : 'It is blocked as soon as it is back in contact.');
-  D.hooks.netState = pill;
+  const FIRST_CLIENT = '1.1.506'; // older ones can't block
+  const NOBODY_BLOCKED = 'No computer is blocked.';
 
-  // --- Actions menus (drawn by devices.js): Block for unblocked computers, Unblock for blocked ones ---
-  const isBlocked = (computer) => !!computer.blocked && !computer.blocked.unblocking;
+  const canBlock = () => has('seats.block');
+  const canBlockThis = (computer) => D.reaches('seats.block', computer);
   const isReady = (computer) => computer.approved && !computer.server;
+  const isBlocked = (computer) => !!computer.blocked && !computer.blocked.unblocking;
+  const isTooOld = (computer) => !computer.thisServer && !computer.canBlock;
 
+  // blocked, and we can still talk to it
+  const isInReach = (computer) => computer.online && computer.blocked.seen && !computer.blocked.unblocking;
+
+  function computersWord(computers) {
+    return computers.length < 3 ? listed(computers.map((computer) => computer.computer)) : many(computers.length);
+  }
+
+  // --- in words ---
+  function stateWord({ blocked }) {
+    if (blocked.unblocking) {
+      return 'Unblock waiting';
+    }
+    return blocked.seen ? 'Network blocked' : 'Block waiting';
+  }
+
+  function blockedByText({ blocked }) {
+    const reason = blocked.why ? ` ${blocked.why}` : '';
+    return `${when(blocked.since)}, by ${blocked.by || 'someone'}.${reason}`;
+  }
+
+  function waitingText({ blocked, lastSeen }) {
+    if (blocked.unblocking) {
+      return 'Unblock is waiting. It is unblocked as soon as it is back in contact.';
+    }
+    return blocked.seen
+      ? `It has not reached ${R.app()} since ${when(lastSeen)}, so it cannot be unblocked from here yet.`
+      : 'It is blocked as soon as it is back in contact.';
+  }
+
+  function tooOldText(computers) {
+    return `${computersWord(computers)} ${computers.length === 1 ? 'has a client' : 'have clients'} older than ${FIRST_CLIENT}`;
+  }
+
+  // --- Actions ---
   D.addAction({
     act: 'block',
     menu: 'Network',
     label: 'Block network…',
-    can: (computers) => can() && computers.some((computer) => isReady(computer) && !isBlocked(computer)),
+    can: (computers) => canBlock() && computers.some((computer) => isReady(computer) && !isBlocked(computer)),
     run: (computers) => askBlock(computers),
   });
   D.addAction({
     act: 'unblock',
     menu: 'Network',
     label: 'Unblock network…',
-    can: (computers) => can() && computers.some((computer) => isReady(computer) && isBlocked(computer)),
+    can: (computers) => canBlock() && computers.some((computer) => isReady(computer) && isBlocked(computer)),
     run: (computers) => askUnblock(computers),
   });
 
-  // --- A computer's panel: the state under its facts, and the switch under Network (console.js draws the panel) ---
-  D.hooks.seatNote = (c) => (!c.blocked ? '' : `<div class="nb-note">${svg('lock')}<div><b>${word(c)}</b><p>${esc(since(c))}</p>`
-    + `<p>${esc(c.online && c.blocked.seen && !c.blocked.unblocking ? `This computer is cut off from the network and the internet. It is still connected to ${R.app()}.` : away(c))}</p></div>`
-    + (reaches(c) && !c.blocked.unblocking ? '<button type="button" class="small" data-nb-unblock>Unblock network</button>' : '') + '</div>');
-  D.hooks.seatNet = (c) => {
-    if (c.server || !c.approved || (!can() && !c.blocked)) return '';
-    const on = !!c.blocked && !c.blocked.unblocking;
-    const why = c.thisServer ? `Off. The ${R.app()} server cannot be blocked.` : !c.canBlock ? `Off. Its client is older than 1.1.506 and cannot block the network. It updates itself.`
-      : c.blocked ? `${on ? 'On' : 'Turning off'}. ${since(c)}${c.online && c.blocked.seen && !c.blocked.unblocking ? '' : ` ${away(c)}`}` : 'Off. This computer can reach the network and the internet.';
-    return `<div class="nb-sw"><div><b>Block network</b><span>${esc(why)}</span></div>`
-      + `<input type="checkbox" class="switch" role="switch" data-nb-sw aria-label="Block network"${on ? ' checked' : ''}${!reaches(c) || c.thisServer || (!c.canBlock && !c.blocked) || c.blocked?.unblocking ? ' disabled' : ''}></div>`;
+  // --- a computer's panel ---
+  D.hooks.netState = (computer) => {
+    if (!computer.blocked) {
+      return '';
+    }
+    const isInPlace = isBlocked(computer) && computer.blocked.seen;
+    return `<span class="state ${isInPlace ? 'bad' : 'waiting'}">${stateWord(computer)}</span>`;
   };
-  const open = () => (panel.is('seats') ? D.rows().find((c) => c.id === panel.key) : null);
-  panel.el.addEventListener('click', (e) => {
-    if (e.target.closest('[data-nb-unblock]') && open()) askUnblock([open()]);
-  });
-  panel.el.addEventListener('change', (e) => {
-    const sw = e.target.closest('[data-nb-sw]');
-    const c = sw && open();
-    if (!c) return;
-    // The switch goes back until the window is answered: the panel is drawn again with what is so.
-    const back = () => D.panelAgain();
-    if (sw.checked) askBlock([c], back);
-    else askUnblock([c], back);
+
+  D.hooks.seatNote = (computer) => {
+    if (!computer.blocked) {
+      return '';
+    }
+
+    const text = isInReach(computer)
+      ? `This computer is cut off from the network and the internet. It is still connected to ${R.app()}.`
+      : waitingText(computer);
+    const canUnblock = canBlockThis(computer) && isBlocked(computer);
+
+    return `
+      <div class="dw-note nb-note">
+        ${svg('lock')}
+        <div>
+          <b>${stateWord(computer)}</b>
+          <p>${esc(blockedByText(computer))}</p>
+          <p>${esc(text)}</p>
+        </div>
+        ${canUnblock ? '<button type="button" class="small" data-nb-unblock>Unblock network</button>' : ''}
+      </div>`;
+  };
+
+  function switchText(computer) {
+    if (computer.thisServer) {
+      return `Off. The ${R.app()} server cannot be blocked.`;
+    }
+    if (!computer.canBlock) {
+      return `Off. Its client is older than ${FIRST_CLIENT} and cannot block the network. It updates itself.`;
+    }
+    if (!computer.blocked) {
+      return 'Off. This computer can reach the network and the internet.';
+    }
+
+    const state = isBlocked(computer) ? 'On' : 'Turning off';
+    const waiting = isInReach(computer) ? '' : ` ${waitingText(computer)}`;
+    return `${state}. ${blockedByText(computer)}${waiting}`;
+  }
+
+  D.hooks.seatNet = (computer) => {
+    if (!isReady(computer) || (!canBlock() && !computer.blocked)) {
+      return '';
+    }
+
+    const isStuck = computer.thisServer || (computer.blocked ? computer.blocked.unblocking : !computer.canBlock);
+    const checked = isBlocked(computer) ? ' checked' : '';
+    const disabled = isStuck || !canBlockThis(computer) ? ' disabled' : '';
+
+    return `
+      <div class="nb-sw">
+        <div>
+          <b>Block network</b>
+          <span>${esc(switchText(computer))}</span>
+        </div>
+        <input type="checkbox" class="switch" role="switch" data-nb-sw aria-label="Block network"${checked}${disabled}>
+      </div>`;
+  };
+
+  panel.el.addEventListener('click', (event) => {
+    const computer = event.target.closest('[data-nb-unblock]') && D.computerInPanel();
+    if (computer) {
+      askUnblock([computer]);
+    }
   });
 
-  // --- Blocking: the question, one line, a reason, and three short lines on what else happens ---
-  let asking = null; // { list, back } while the window is open
-  const few = (list) => {
-    const one = list.length === 1;
-    const someone = list.filter((c) => c.user);
-    return [someone.length ? ['users', one ? `${someone[0].user} is told that IT blocked it.` : 'People signed in are told that IT blocked it.'] : null,
-      ['refresh', 'It stays through a restart.'], ['lock', 'With no server: its code, or an administrator after 24 hours.']].filter(Boolean);
-  };
-  const askBlock = (on, back = () => {}) => {
-    const pcs = on.filter((c) => c.approved && !c.server);
-    const old = pcs.filter((c) => !c.thisServer && !c.canBlock);
-    const list = pcs.filter((c) => !c.thisServer && c.canBlock && (!c.blocked || c.blocked.unblocking) && reaches(c));
-    if (!list.length) {
-      back();
-      toast('Nothing to block.', pcs.some((c) => c.thisServer) && pcs.length === 1 ? `${pcs[0].computer} is the ${R.app()} server. It cannot be blocked.`
-        : old.length ? `${pcNames(old)} ${old.length === 1 ? 'has a client' : 'have clients'} older than 1.1.506, which cannot block the network. Clients update themselves.` : 'The selected computers are blocked already, or in a group where your roles cannot block.', { tone: 'warn' });
+  panel.el.addEventListener('change', (event) => {
+    const box = event.target.closest('[data-nb-sw]');
+    const computer = box && D.computerInPanel();
+    if (!computer) {
       return;
     }
-    const one = list.length === 1;
-    asking = { list, back, went: false };
-    $('nb-title').textContent = `Block the network on ${one ? list[0].computer : `${list.length} computers`}?`;
-    $('nb-lead').textContent = `${one ? 'It is' : 'They are'} cut off from the network and the internet. ${one ? 'It stays' : 'They stay'} connected to ${R.app()}.`;
+
+    // the switch flips back by itself until they answer the window
+    if (box.checked) {
+      askBlock([computer], D.panelAgain);
+    } else {
+      askUnblock([computer], D.panelAgain);
+    }
+  });
+
+  // --- sending it ---
+  async function sendToAll(computers, path, body) {
+    const result = { done: [], waiting: [], failed: [], problem: '', isCancelled: false };
+
+    for (const computer of computers) {
+      try {
+        const { state } = await send(`/api/clients/${encodeURIComponent(computer.id)}/${path}`, body);
+        const answered = state === 'waiting' ? result.waiting : result.done;
+        answered.push(computer);
+      } catch (error) {
+        if (error.cancelled) {
+          result.isCancelled = true;
+          break;
+        }
+        result.failed.push(computer);
+        result.problem ||= error.message;
+      }
+    }
+
+    return result;
+  }
+
+  async function showResult() {
+    D.picked.clear();
+    await D.reload();
+  }
+
+  function sayFailed(what, { failed, problem }) {
+    if (failed.length) {
+      const where = failed.length === 1 ? failed[0].computer : many(failed.length);
+      toast(`Could not ${what} the network on ${where}.`, problem, { tone: 'warn' });
+    }
+  }
+
+  // --- the Block window ---
+  let request = null; // { computers, putBack, isSent }
+
+  function sayNothingToBlock(ready, tooOld) {
+    let reason = 'The selected computers are blocked already, or in a group where your roles cannot block.';
+    if (ready.length === 1 && ready[0].thisServer) {
+      reason = `${ready[0].computer} is the ${R.app()} server. It cannot be blocked.`;
+    } else if (tooOld.length) {
+      reason = `${tooOldText(tooOld)}, which cannot block the network. Clients update themselves.`;
+    }
+    toast('Nothing to block.', reason, { tone: 'warn' });
+  }
+
+  function skippedText(ready, tooOld) {
+    const skipped = [];
+    const server = ready.find((computer) => computer.thisServer);
+    if (server) {
+      skipped.push(`${server.computer} is the ${R.app()} server. It is not blocked.`);
+    }
+    if (tooOld.length) {
+      skipped.push(`${tooOldText(tooOld)} and ${tooOld.length === 1 ? 'is' : 'are'} not blocked.`);
+    }
+    return skipped.join(' ');
+  }
+
+  function notesHtml(computers) {
+    const user = computers.find((computer) => computer.user)?.user;
+    const who = computers.length === 1 ? `${user} is` : 'People signed in are';
+
+    const notes = [
+      user && ['users', `${who} told that IT blocked it.`],
+      ['refresh', 'It stays through a restart.'],
+      ['lock', 'With no server: its code, or an administrator after 24 hours.'],
+    ].filter(Boolean);
+
+    return notes.map(([icon, text]) => `
+      <li>
+        ${svg(icon)}
+        <span>${esc(text)}</span>
+      </li>`).join('');
+  }
+
+  function askBlock(selected, putBack = () => {}) {
+    const ready = selected.filter(isReady);
+    const tooOld = ready.filter(isTooOld);
+    const computers = ready.filter((computer) => (
+      !computer.thisServer && computer.canBlock && !isBlocked(computer) && canBlockThis(computer)
+    ));
+    if (!computers.length) {
+      putBack();
+      sayNothingToBlock(ready, tooOld);
+      return;
+    }
+
+    const isOne = computers.length === 1;
+    const controller = computers.find((computer) => computer.dc);
+    const skipped = skippedText(ready, tooOld);
+
+    request = { computers, putBack, isSent: false };
+    $('nb-title').textContent = `Block the network on ${isOne ? computers[0].computer : many(computers.length)}?`;
+    $('nb-lead').textContent = isOne
+      ? `It is cut off from the network and the internet. It stays connected to ${R.app()}.`
+      : `They are cut off from the network and the internet. They stay connected to ${R.app()}.`;
     $('nb-why').value = '';
-    $('nb-few').innerHTML = few(list).map(([icon, text]) => `<li>${svg(icon)}<span>${esc(text)}</span></li>`).join('');
-    const dc = list.find((c) => c.dc);
-    say('nb-dc', dc ? `${dc.computer} is a domain controller. While it is blocked, computers cannot sign in to the domain through it, and it does not replicate.` : '');
-    const skipped = [pcs.find((c) => c.thisServer) ? `${pcs.find((c) => c.thisServer).computer} is the ${R.app()} server. It is not blocked.` : '',
-      old.length ? `${pcNames(old)} ${old.length === 1 ? 'has a client' : 'have clients'} older than 1.1.506 and ${old.length === 1 ? 'is' : 'are'} not blocked.` : ''].filter(Boolean).join(' ');
+    $('nb-few').innerHTML = notesHtml(computers);
     $('nb-skip').textContent = skipped;
     $('nb-skip').hidden = !skipped;
+    say('nb-dc', controller
+      ? `${controller.computer} is a domain controller. While it is blocked, computers cannot sign in to the domain through it, and it does not replicate.`
+      : '');
     say('nb-problem', '');
+
     $('nb-dialog').showModal();
     $('nb-why').focus();
-  };
-  $('nb-cancel').addEventListener('click', () => $('nb-dialog').close());
-  $('nb-dialog').addEventListener('close', () => { if (asking && !asking.went) asking.back(); });
-  $('nb-why').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('nb-go').click(); });
-  $('nb-go').addEventListener('click', async () => {
-    if (!asking) return;
-    const { list } = asking;
-    const why = $('nb-why').value.trim();
+  }
+
+  async function block() {
     R.doing($('nb-go'), 'Blocking');
-    const [done, waits, failed] = [[], [], []];
     try {
-      for (const c of list) {
-        try {
-          // Who is asking is confirmed once, before the first; a cancel there stops it all.
-          const said = await send(`/api/clients/${encodeURIComponent(c.id)}/block`, { why });
-          (said.state === 'waiting' ? waits : done).push(c);
-        } catch (e) {
-          if (e.cancelled) return;
-          failed.push([c, e.message]);
-        }
+      const result = await sendToAll(request.computers, 'block', { why: $('nb-why').value.trim() });
+      if (result.isCancelled) {
+        return;
       }
-      asking.went = true;
+
+      request.isSent = true;
       $('nb-dialog').close();
-      D.picked.clear();
-      await D.reload();
-      if (failed.length) toast(failed.length === 1 ? `Could not block the network on ${failed[0][0].computer}.` : `Could not block the network on ${failed.length} computers.`, failed[0][1], { tone: 'warn' });
-      if (done.length) toast(`Network blocked on ${pcNames(done)}.`, `${done.length === 1 ? 'It is' : 'They are'} still connected to ${R.app()}.`);
-      if (waits.length) toast(`${pcNames(waits)} ${waits.length === 1 ? 'is' : 'are'} out of contact.`, `${waits.length === 1 ? 'It is' : 'They are'} blocked as soon as ${waits.length === 1 ? 'it is' : 'they are'} back.`);
+      await showResult();
+      sayBlocked(result);
     } finally {
       R.doing($('nb-go'));
     }
+  }
+
+  function sayBlocked(result) {
+    const { done, waiting } = result;
+
+    sayFailed('block', result);
+    if (done.length) {
+      toast(`Network blocked on ${computersWord(done)}.`, `${done.length === 1 ? 'It is' : 'They are'} still connected to ${R.app()}.`);
+    }
+    if (waiting.length === 1) {
+      toast(`${waiting[0].computer} is out of contact.`, 'It is blocked as soon as it is back.');
+    } else if (waiting.length) {
+      toast(`${computersWord(waiting)} are out of contact.`, 'They are blocked as soon as they are back.');
+    }
+  }
+
+  $('nb-go').addEventListener('click', block);
+  $('nb-cancel').addEventListener('click', () => $('nb-dialog').close());
+  $('nb-why').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      $('nb-go').click();
+    }
+  });
+  $('nb-dialog').addEventListener('close', () => {
+    if (!request.isSent) {
+      request.putBack();
+    }
   });
 
-  // --- Unblocking: at once for an online computer; an offline one is unblocked when it is back, and its code is shown ---
-  const unblock = async (list) => {
-    const [done, waits, failed] = [[], [], []];
-    for (const c of list) {
-      try {
-        const said = await send(`/api/clients/${encodeURIComponent(c.id)}/unblock`);
-        (said.state === 'waiting' ? waits : done).push(c);
-      } catch (e) {
-        if (e.cancelled) break;
-        failed.push([c, e.message]);
-      }
-    }
-    D.picked.clear();
-    await D.reload();
-    if (failed.length) toast(failed.length === 1 ? `Could not unblock the network on ${failed[0][0].computer}.` : `Could not unblock the network on ${failed.length} computers.`, failed[0][1], { tone: 'warn' });
-    if (done.length) toast(`Network unblocked on ${pcNames(done)}.`);
-    if (waits.length) toast(`${pcNames(waits)} ${waits.length === 1 ? 'is' : 'are'} unblocked as soon as ${waits.length === 1 ? 'it is' : 'they are'} back in contact.`);
-  };
-  const askUnblock = async (on, back = () => {}) => {
-    const list = on.filter((c) => c.blocked && !c.blocked.unblocking && reaches(c));
-    if (!list.length) {
-      back();
-      return;
-    }
-    const one = list.length === 1;
-    // One that is out of contact: when it is unblocked, and how it is brought back at the computer meanwhile.
-    if (one && !list[0].online) {
-      const c = list[0];
-      let code = '';
-      if (has('seats.remove')) {
-        try {
-          code = (await send(`/api/clients/${encodeURIComponent(c.id)}/code`)).code || '';
-        } catch {
-          // Shown under Uninstall lock in its panel instead.
-        }
-      }
-      sure(`Unblock the network on ${c.computer}?`, `${c.computer} has not reached ${R.app()} since ${when(c.lastSeen)}, so it cannot be unblocked from here yet. It is unblocked as soon as it is back in contact. `
-        + `To unblock it now, at the computer: open ${R.app()} Client, click Unblock with a code and enter its uninstall code${code ? ', below' : ' (shown in its panel to whoever may remove computers)'}. `
-        + 'Without the code, an administrator of the computer can unblock it there 24 hours after it was last in contact.', 'Unblock when it is back', () => unblock([c]), { safe: true, code });
-      back();
-      return;
-    }
-    sure(`Unblock the network on ${one ? list[0].computer : `${list.length} computers`}?`,
-      `${one ? 'The computer' : pcNames(list)} can reach the network and the internet again.${one && list[0].blocked.why ? ` It was blocked for this reason: ${list[0].blocked.why}` : ''}`, 'Unblock network', () => unblock(list), { safe: true });
-    back();
-  };
+  // --- unblocking ---
+  async function unblock(computers) {
+    const result = await sendToAll(computers, 'unblock');
+    const { done, waiting } = result;
+    await showResult();
 
-  // --- The Blocked tab next to Computers: every blocked computer, and whether it still reaches Rabbid Lab ---
-  const rows = () => D.computers().filter((c) => c.blocked);
-  const contact = (c) => (c.blocked.unblocking ? ['waiting', 'Unblock waiting'] : !c.blocked.seen ? ['waiting', 'Block waiting'] : c.online ? ['online', 'Connected'] : ['waiting', 'No contact']);
-  let G = null;
-  const grid = () => (G ||= R.grid({
-    el: $('dv-blocked'), key: 'blocked', sort: { key: 'since', dir: -1 },
-    cols: [
-      { key: 'computer', label: 'Computer', w: 190, fixed: true, get: (c) => c.computer, cell: (c) => nameCell(/server/i.test(c.os || '') ? 'server' : 'laptop', c.computer) },
-      { key: 'since', label: 'Blocked since', w: 170, on: true, nofilter: true, get: (c) => toMs(c.blocked.since), text: (c) => c.blocked.since, cell: (c) => `<span class="ell">${esc(when(c.blocked.since))}</span>` },
-      { key: 'by', label: 'Blocked by', w: 150, on: true, filter: true, get: (c) => c.blocked.by || '' },
-      { key: 'why', label: 'Reason', w: 320, on: true, nofilter: true, get: (c) => c.blocked.why || '', cell: (c) => (c.blocked.why ? `<span class="ell">${esc(c.blocked.why)}</span>` : '<span class="muted">No reason given</span>') },
-      { key: 'contact', label: R.app(), w: 150, on: true, filter: true, get: (c) => contact(c)[1], cell: (c) => `<span class="state ${contact(c)[0]}">${contact(c)[1]}</span>` },
-      { key: 'user', label: 'Signed in', w: 130, get: (c) => c.user || '' },
-    ],
-    row: (c) => ` data-row="blocked:${esc(c.id)}"`,
-    empty: () => D.more.blocked.empty(), loading: () => D.reading(),
-    redraw: () => D.draw(),
-  }));
-  D.lists.blocked = ['Blocked', 'lock', `Cut off from the network and the internet. A computer that still reaches ${R.app()} is unblocked from here.`];
+    sayFailed('unblock', result);
+    if (done.length) {
+      toast(`Network unblocked on ${computersWord(done)}.`);
+    }
+    if (waiting.length === 1) {
+      toast(`${waiting[0].computer} is unblocked as soon as it is back in contact.`);
+    } else if (waiting.length) {
+      toast(`${computersWord(waiting)} are unblocked as soon as they are back in contact.`);
+    }
+  }
+
+  async function readCode(computer) {
+    if (!has('seats.remove')) {
+      return '';
+    }
+    try {
+      const { code } = await send(`/api/clients/${encodeURIComponent(computer.id)}/code`);
+      return code || '';
+    } catch {
+      return ''; // the window says where else to find it
+    }
+  }
+
+  async function askUnblockOffline(computer) {
+    const name = computer.computer;
+    const code = await readCode(computer);
+    const whereIsCode = code ? ', below' : ' (shown in its panel to whoever may remove computers)';
+
+    const lead = [
+      `${name} has not reached ${R.app()} since ${when(computer.lastSeen)}, so it cannot be unblocked from here yet.`,
+      'It is unblocked as soon as it is back in contact.',
+      `To unblock it now, at the computer: open ${R.app()} Client, click Unblock with a code and enter its uninstall code${whereIsCode}.`,
+      'Without the code, an administrator of the computer can unblock it there 24 hours after it was last in contact.',
+    ].join(' ');
+
+    sure(`Unblock the network on ${name}?`, lead, 'Unblock when it is back', () => unblock([computer]), { safe: true, code });
+  }
+
+  async function askUnblock(selected, putBack = () => {}) {
+    const computers = selected.filter((computer) => isBlocked(computer) && canBlockThis(computer));
+    const only = computers.length === 1 ? computers[0] : null;
+
+    if (only && !only.online) {
+      await askUnblockOffline(only);
+    } else if (computers.length) {
+      const reason = only?.blocked.why ? ` It was blocked for this reason: ${only.blocked.why}` : '';
+      const lead = `${only ? 'The computer' : computersWord(computers)} can reach the network and the internet again.${reason}`;
+      const where = only ? only.computer : many(computers.length);
+      sure(`Unblock the network on ${where}?`, lead, 'Unblock network', () => unblock(computers), { safe: true });
+    }
+    putBack();
+  }
+
+  // --- the Blocked list, a tab next to Computers ---
+  const blockedComputers = () => D.computers().filter((computer) => computer.blocked);
+
+  function contactWord(computer) {
+    if (!isBlocked(computer) || !computer.blocked.seen) {
+      return stateWord(computer);
+    }
+    return computer.online ? 'Connected' : 'No contact';
+  }
+
+  function contactCell(computer) {
+    const word = contactWord(computer);
+    return `<span class="state ${word === 'Connected' ? 'online' : 'waiting'}">${word}</span>`;
+  }
+
+  const COLUMNS = [
+    {
+      key: 'computer',
+      label: 'Computer',
+      w: 190,
+      fixed: true,
+      get: (computer) => computer.computer,
+      cell: (computer) => nameCell(/server/i.test(computer.os || '') ? 'server' : 'laptop', computer.computer),
+    },
+    {
+      key: 'since',
+      label: 'Blocked since',
+      w: 170,
+      on: true,
+      nofilter: true,
+      get: (computer) => toMs(computer.blocked.since),
+      text: (computer) => computer.blocked.since,
+      cell: (computer) => ell(when(computer.blocked.since)),
+    },
+    {
+      key: 'by',
+      label: 'Blocked by',
+      w: 150,
+      on: true,
+      filter: true,
+      get: (computer) => computer.blocked.by || '',
+    },
+    {
+      key: 'why',
+      label: 'Reason',
+      w: 320,
+      on: true,
+      nofilter: true,
+      get: (computer) => computer.blocked.why || '',
+      cell: (computer) => (computer.blocked.why ? ell(computer.blocked.why) : muted('No reason given')),
+    },
+    {
+      key: 'contact',
+      label: R.app(),
+      w: 150,
+      on: true,
+      filter: true,
+      get: contactWord,
+      cell: contactCell,
+    },
+    {
+      key: 'user',
+      label: 'Signed in',
+      w: 130,
+      get: (computer) => computer.user || '',
+    },
+  ];
+
+  let blockedGrid = null;
+  function grid() {
+    blockedGrid ||= R.grid({
+      el: $('dv-blocked'),
+      key: 'blocked',
+      sort: { key: 'since', dir: -1 },
+      cols: COLUMNS,
+      row: (computer) => ` data-row="${esc(computer.id)}"`,
+      empty: NOBODY_BLOCKED,
+      loading: () => D.reading(),
+      redraw: () => D.draw(),
+    });
+    return blockedGrid;
+  }
+
+  D.lists.blocked = [
+    'Blocked',
+    'lock',
+    `Cut off from the network and the internet. A computer that still reaches ${R.app()} is unblocked from here.`,
+  ];
   D.more.blocked = {
     under: 'computers',
-    tabs: (make) => make('#seats/blocked', D.at() === 'blocked', 'lock', 'Blocked', D.reading() ? '' : rows().length),
-    table: 'dv-blocked', grid, rows, count: () => rows().length || '', can: () => has('seats.view'), noun: 'computers', load: async () => {}, every: 10000,
-    empty: () => 'No computer is blocked.',
+    tabs: (tab) => tab('#seats/blocked', D.at() === 'blocked', 'lock', 'Blocked', D.reading() ? '' : blockedComputers().length),
+    table: 'dv-blocked',
+    grid,
+    rows: blockedComputers,
+    count: () => blockedComputers().length || '',
+    can: () => has('seats.view'),
+    noun: 'computers',
+    load: async () => {},
+    every: 10000,
+    empty: () => NOBODY_BLOCKED,
   };
-  $('dv-blocked').addEventListener('click', (e) => {
-    const row = e.target.closest('[data-row]');
-    if (row) D.open(row.dataset.row.slice(8));
+
+  $('dv-blocked').addEventListener('click', (event) => {
+    const row = event.target.closest('[data-row]');
+    if (row) {
+      D.open(row.dataset.row);
+    }
   });
 })();

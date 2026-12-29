@@ -83,6 +83,9 @@
   const isPending = (computer) => !computer.approved && !computer.rejected;
   const isOff = (computer) => isReady(computer) && !computer.online;
 
+  // rows, not computers: this server is in there without a client too
+  D.computerInPanel = () => D.rows().find((computer) => panel.shows('seats', computer.id));
+
   // { act, menu, label, can(computers), run(computers) } from printers, packages and blocking
   const addedActions = [];
   D.addAction = (action) => addedActions.push(action);
@@ -481,7 +484,7 @@
 
   panel.el.addEventListener('click', (event) => {
     const button = event.target.closest('[data-dv-menu]');
-    const computer = button && panel.is('seats') && D.rows().find((c) => c.id === panel.key);
+    const computer = button && D.computerInPanel();
     if (computer) {
       openMenu(button, [computer], true);
     }

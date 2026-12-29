@@ -13,3 +13,5 @@ html[data-theme] .jb-edit :is(.fadd, .bt-hash) input { border: 0; background: no
 /* A chat platform's own colour and the white on it are the same in every theme. */
 html[data-theme] :is(.bt-pic.bt-discord, .bt-by i) { background: #5865F2; color: #fff; }
 html[data-theme] :is(.bt-pic, .bt-av) { color: #fff; }
+/* white on the red button too, the generator turns it dark in Light */
+html[data-theme] :is(button, #prun-go).danger.solid { color: #fff; }

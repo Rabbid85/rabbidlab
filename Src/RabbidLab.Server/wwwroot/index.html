@@ -129,7 +129,10 @@
 <script src="Assets/script-window.js" defer></script>
 <script src="Assets/run-window.js" defer></script>
 <script src="Assets/wmi.js" defer></script>
+<script src="Assets/fields.js" defer></script>
 <script src="Assets/groups.js" defer></script>
+<script src="Assets/group-settings.js" defer></script>
+<script src="Assets/field-settings.js" defer></script>
 <script src="Assets/policies.js" defer></script>
 <script src="Assets/policy-window.js" defer></script>
 <script src="Assets/devact.js" defer></script>
@@ -138,7 +141,6 @@
 <script src="Assets/account-tab.js" defer></script>
 <script src="Assets/local-admins.js" defer></script>
 <script src="Assets/decommission.js" defer></script>
-<script src="Assets/fields.js" defer></script>
 
 <script src="Assets/printer-window.js" defer></script>
 <script src="Assets/printer-tab.js" defer></script>
@@ -913,13 +915,13 @@
         <div class="ds-row"><div class="ds-l"><b>Require approval for new computers</b><span>New computers show as Pending approval until an admin approves them. When this is off, they connect immediately.</span></div>
           <div class="ds-r"><input type="checkbox" class="switch" id="seat-approve" role="switch" aria-label="Require approval for new computers" disabled></div></div>
       </section>
-      <!-- Groups: every computer is in one, and a role has a level in each. Made here, set on the role, and a computer is moved from Devices (groups.js, DeviceGroups.cs). -->
+      <!-- Groups: every computer is in one, and a role has a level in each. Made here, set on the role, and a computer is moved from Devices (group-settings.js, DeviceGroups.cs). -->
       <section class="ds-sec" data-sec="groups" data-can="seats.settings"><h3 class="ds-h">Groups</h3>
         <p class="fld-lead">Every computer is in one group. It gets its group by itself from what it is, and can be moved by hand from Devices. What a role may do in a group is set on the role, in Roles and people. A group of its own starts with nobody in it but Administrator.</p>
         <div class="gcard"><div class="gbar"><button type="button" class="small" id="grp-new"><svg><use href="#i-plus"/></svg>New group</button><div id="grp-tools"></div><span id="grp-rows"></span></div>
           <div class="table adt drows" id="grp-table"></div></div>
       </section>
-      <!-- Fields: what you want to know about a computer that it cannot tell by itself. Made here, filled in on the computer (fields.js, Fields.cs). -->
+      <!-- Fields: what you want to know about a computer that it cannot tell by itself. Made here, filled in on the computer (field-settings.js, Fields.cs). -->
       <section class="ds-sec" data-sec="fields" data-can="seats.fields.manage"><h3 class="ds-h">Fields</h3>
         <p class="fld-lead">A field is something you want to know about a computer that it cannot tell you by itself: its asset tag, where it stands, when its warranty ends. It shows on the computer's Summary tab, where it is filled in, and is a column you can turn on in Devices.</p>
         <div class="gcard"><div class="gbar"><button type="button" class="small" id="fld-new"><svg><use href="#i-plus"/></svg>New field</button><div id="fld-tools"></div><span id="fld-rows"></span></div>

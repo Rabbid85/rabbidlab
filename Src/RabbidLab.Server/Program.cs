@@ -101,6 +101,7 @@ builder.Services.AddSingleton<Clients>();
 builder.Services.AddSingleton<ClientRollout>();
 // The groups computers are in, and each role's level in them (DeviceGroups.cs).
 builder.Services.AddSingleton<DeviceGroups>();
+builder.Services.AddSingleton<BlockRequests>();
 // The device policy each group uses, and each role's level for it (DevicePolicies.cs).
 builder.Services.AddSingleton<DevicePolicies>();
 builder.Services.AddSingleton<ServerIdentity>();

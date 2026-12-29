@@ -1,5 +1,13 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.623', [
+    'A computer with a blocked network has the same side panel as every other computer. Its tabs were in two rows at the top and scrolled out of sight.',
+    'Lists of computers load faster when there are many computers and groups.',
+    'Settings, Devices says when it could not load the groups or the fields. Before, it kept showing the loading rows.',
+    'Changing a secret field that is empty, and leaving it empty, no longer says it was saved.',
+    'The Light theme has white text on red buttons, such as Block network and Delete. A link in a field is white and underlined, or black in Light.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.622', [
     'Printers: after you select Pause printing, the printer stays marked as Paused and you can select Resume printing. Before, it went back to Ready within a minute.',
     'Printers: Print jobs keeps refreshing every 5 seconds after you open another list and come back. An open printer or print job also updates while you look at it.',
@@ -2132,6 +2140,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.623': ['2026-12-29', 'fix', 'Blocked computers open the same way', 'network-blocked.jpg'],
   '1.1.622': ['2026-12-29', 'fix', 'Paused printers stay paused', 'print-queue.jpg'],
   '1.1.621': ['2026-12-29', 'fix', 'A faster Local admins', 'local-admins.jpg'],
   '1.1.620': ['2026-12-29', 'fix', 'Clear temp files from Overview', 'clear-temp.jpg'],

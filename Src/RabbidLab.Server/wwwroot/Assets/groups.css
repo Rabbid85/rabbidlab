@@ -23,7 +23,6 @@
 .grp-warn { color: var(--amber); }
 .grp-new-dialog { width: min(480px, calc(100vw - 32px)); }
 .grp-facts { margin: 14px 0 0; }
-.grp-facts:empty { display: none; }
 
 /* In the list of groups, one inside another sits under it, set in. */
 .who.grp-in { padding-left: 26px; }

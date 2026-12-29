@@ -16,6 +16,11 @@
     tabs.sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
   };
 
+  // Summary, under Details, in the order the scripts load
+  const cards = [];
+  D.addCard = (draw) => cards.push(draw);
+  D.hooks.seatCards = (computer) => cards.map((draw) => draw(computer)).join('');
+
   D.hooks.seatTabs = (computer) => tabs
     .filter((tab) => tab.can(computer))
     .map((tab) => [tab.key, tab.label, tab.count ? tab.count(computer, inventoryOf(computer)) : '']);

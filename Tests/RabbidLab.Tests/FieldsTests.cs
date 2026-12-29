@@ -60,6 +60,17 @@ public sealed class FieldsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_list_without_choices_is_turned_down_and_leaves_nothing_behind()
+    {
+        var admin = await app.SignedIn();
+        var answer = await admin.PostAsJsonAsync("/api/devices/fields", new { name = "Location", kind = "list", on = "all", options = new[] { " " } });
+        Assert.Equal(HttpStatusCode.BadRequest, answer.StatusCode);
+
+        var got = await Json(await admin.GetAsync("/api/devices/fields"));
+        Assert.Empty(got.GetProperty("fields").EnumerateArray());
+    }
+
+    [Fact]
     public async Task A_field_is_made_filled_in_on_a_computer_changed_and_cleared()
     {
         var admin = await app.SignedIn();
@@ -107,7 +118,7 @@ public sealed class FieldsTests : IDisposable
     [InlineData("text", "two\nlines", null)]
     [InlineData("text", "", "")]
     public void A_value_is_kept_as_its_kind_takes_it(string kind, string typed, string? kept) =>
-        Assert.Equal(kept, Fields.Read(new Field { Name = "It", Kind = kind, Options = ["Front office"] }, typed).Kept);
+        Assert.Equal(kept, Fields.Read(new Field { Name = "It", Kind = kind, Options = ["Front office"] }, typed).Value);
 
     [Fact]
     public async Task A_secret_field_is_never_listed_and_is_shown_only_to_roles_that_may_each_time_logged()

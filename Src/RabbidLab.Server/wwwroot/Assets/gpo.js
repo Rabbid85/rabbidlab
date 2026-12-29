@@ -1049,7 +1049,7 @@
   panel.el.addEventListener('click', (e) => {
     if (!panel.is('seats')) return;
     if (e.target.closest('[data-gp-update]')) {
-      const c = D.rows().find((y) => y.id === panel.key);
+      const c = D.computerInPanel();
       if (c) D.run('gpupdate', [c]);
     }
     const o = e.target.closest('[data-gpo-open-pc]');

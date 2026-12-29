@@ -2,6 +2,15 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.623 (2026-12-29)
+
+- A computer with a blocked network has the same side panel as every other computer. Its tabs were in two rows at the top and scrolled out of sight.
+- Lists of computers load faster when there are many computers and groups.
+- Settings, Devices says when it could not load the groups or the fields. Before, it kept showing the loading rows.
+- Changing a secret field that is empty, and leaving it empty, no longer says it was saved.
+- The Light theme has white text on red buttons, such as Block network and Delete. A link in a field is white and underlined, or black in Light.
+- There is no new client in this version.
+
 ## 1.1.622 (2026-12-29)
 
 - Printers: after you select Pause printing, the printer stays marked as Paused and you can select Resume printing. Before, it went back to Ready within a minute.

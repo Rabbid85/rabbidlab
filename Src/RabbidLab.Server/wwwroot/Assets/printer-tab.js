@@ -113,7 +113,7 @@
 
   panel.el.addEventListener('click', (event) => {
     const button = event.target.closest('[data-pr-add], [data-pr-test], [data-pr-remove]');
-    const computer = button && panel.is('seats') && D.rows().find((c) => c.id === panel.key);
+    const computer = button && D.computerInPanel();
     if (!computer) {
       return;
     }
