@@ -69,7 +69,7 @@ public sealed class LdapPagingTests : IDisposable
         {
             var managed = new LdapConnection();
             await managed.ConnectAsync("127.0.0.1", server.Port, Stop);
-            return new Ldap.ManagedLdap(managed, BaseDn, false);
+            return new ManagedLdap(managed, BaseDn, false);
         }
 
         var windows = new Protocols.LdapConnection(new Protocols.LdapDirectoryIdentifier("127.0.0.1", server.Port))
@@ -78,6 +78,6 @@ public sealed class LdapPagingTests : IDisposable
         };
         windows.SessionOptions.ProtocolVersion = 3;
         windows.SessionOptions.ReferralChasing = Protocols.ReferralChasingOptions.None;
-        return new Ldap.WindowsLdap(windows, BaseDn);
+        return new WindowsLdap(windows, BaseDn);
     }
 }

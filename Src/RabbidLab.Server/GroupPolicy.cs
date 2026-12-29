@@ -224,7 +224,7 @@ public sealed partial class DirectoryTools : IGroupPolicy
 
     public async Task<GroupPolicyView> GroupPolicy(CancellationToken stop)
     {
-        var f = Ready();
+        var f = GetSetup();
         using var ldap = await Open(stop);
         var b = ldap.BaseDn;
         var gpos = (await ldap.Find(Policies(b), "(objectClass=groupPolicyContainer)", true, GpoAttributes, Ldap.WholeDomain, stop)).Select(Gpo).OfType<GpoView>()
@@ -250,7 +250,7 @@ public sealed partial class DirectoryTools : IGroupPolicy
         var version = r.Number("versionNumber") ?? 0;
         return new GpoView(cn.ToUpperInvariant(), r.Text("displayName") ?? cn, (int) ((r.Number("flags") ?? 0) & 3), (int) (version & 0xFFFF), (int) ((version >> 16) & 0xFFFF),
             GpoLinks.Guid().Match(r.Text("gPCWQLFilter") ?? "") is { Success: true } w ? w.Value.ToUpperInvariant() : null,
-            When(r.Text("whenCreated")), When(r.Text("whenChanged")),
+            ReadTime(r.Text("whenCreated")), ReadTime(r.Text("whenChanged")),
             !string.IsNullOrWhiteSpace(r.Text("gPCMachineExtensionNames")), !string.IsNullOrWhiteSpace(r.Text("gPCUserExtensionNames")));
     }
 
@@ -324,7 +324,7 @@ public sealed partial class DirectoryTools : IGroupPolicy
     public string PlaceName(string dn)
     {
         var domain = Load().Domain ?? "";
-        var path = Ldap.Path(dn ?? "", BaseOf(domain)).Replace(" / ", "/", StringComparison.Ordinal);
+        var path = Ldap.Path(dn ?? "", BaseDnOf(domain)).Replace(" / ", "/", StringComparison.Ordinal);
         return path.Length == 0 ? domain : $"{domain}/{path}";
     }
 
@@ -532,7 +532,7 @@ public sealed partial class DirectoryTools : IGroupPolicy
     // Runs as Rabbid Lab's own account, or the login given. If rights are missing and no login was given, the page asks for one.
     private async Task<T> Change<T>(GpoLogin login, Func<ILdap, DirectoryToolsFile, Task<T>> work, CancellationToken stop)
     {
-        var f = Ready();
+        var f = GetSetup();
         if (f.ReadOnly && !login.Given)
         {
             throw new GpoNeedsLogin(ReadOnlyNeedsAdmin);
@@ -569,7 +569,7 @@ public sealed partial class DirectoryTools : IGroupPolicy
     {
         try
         {
-            return await open(f.Domain!, await Host(f.Domain!, stop), login.Username!.Trim(), login.Password ?? "", stop)
+            return await openAs(f.Domain!, await FindHost(f.Domain!, stop), login.Username!.Trim(), login.Password ?? "", stop)
                 ?? throw new GpoNeedsLogin("The username or password is incorrect.");
         }
         catch (DirectoryProblem e)
@@ -698,12 +698,12 @@ public sealed partial class DirectoryTools : IGroupPolicy
     // As Rabbid Lab's own account, or the login given (checked first, since Windows only tries it once it's used).
     private async Task<T> Gpm<T>(GpoLogin login, Func<GpmcTarget, Task<T>> work, CancellationToken stop, bool reads = false)
     {
-        var f = Ready();
+        var f = GetSetup();
         if (!Gpmc.Here)
         {
             throw new ToolProblem(NoGpmcHere, StatusCodes.Status501NotImplemented);
         }
-        var host = await Host(f.Domain!, stop);
+        var host = await FindHost(f.Domain!, stop);
         GpmcTarget target;
         if (login.Given)
         {

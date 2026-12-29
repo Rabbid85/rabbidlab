@@ -56,7 +56,7 @@ public sealed partial class DirectoryTools
 
     public async Task<ClientDeployView> ClientDeploy(CancellationToken stop)
     {
-        var settings = Ready();
+        var settings = GetSetup();
         var deployed = Deployed();
         string? name = null;
         var isLinked = false;
@@ -86,7 +86,7 @@ public sealed partial class DirectoryTools
     public async Task<string> DeployClient(ClientInstaller installer, GpoLogin login, string by, CancellationToken stop)
     {
         var server = ServerAddress(installer.Server);
-        var settings = Ready();
+        var settings = GetSetup();
         var account = SysvolLogin(settings, login);
 
         var gpo = await ClientGpo(login, stop);

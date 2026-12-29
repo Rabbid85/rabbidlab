@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using static RabbidLab.Server.AccountFlags;
 
 namespace RabbidLab.Server;
 
@@ -101,7 +102,7 @@ public static partial class SyncCompare
             .Select(g => g.OrderByDescending(v => v.Version).ThenByDescending(v => v.At).First()).ToList();
         var newest = held.OrderByDescending(s => s.Attrs.Values.Sum(a => (long) a.Version) + s.Values.Values.Sum(v => (long) v.Version)).First();
         var kind = Kind(newest.Row.Texts("objectClass"));
-        var created = When(newest.Row.Text("whenCreated")) >= since;
+        var created = ReadTime(newest.Row.Text("whenCreated")) >= since;
         var attrs = newestAttrs.Where(a => a.At >= since && !Noise.Contains(a.Name) && !(kind == "computer" && Password.Contains(a.Name))).ToList();
         var values = newestValues.Where(v => v.At >= since).ToList();
         if (attrs.Count == 0 && values.Count == 0 && !created)
@@ -110,7 +111,7 @@ public static partial class SyncCompare
         }
         var latest = attrs.Select(a => (a.At, a.Dsa)).Concat(values.Select(v => (v.At, v.Dsa))).OrderByDescending(x => x.At).FirstOrDefault();
         var on = Server(latest.Dsa);
-        var at = latest.At == default ? When(newest.Row.Text("whenCreated")) ?? since : latest.At;
+        var at = latest.At == default ? ReadTime(newest.Row.Text("whenCreated")) ?? since : latest.At;
         var places = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var dc in allDcs)
         {
@@ -229,7 +230,7 @@ public static partial class SyncCompare
         return s.ToString();
     }
 
-    public static DateTime? When(string? generalized) =>
+    public static DateTime? ReadTime(string? generalized) =>
         DateTime.TryParseExact(generalized, "yyyyMMddHHmmss.0Z", CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var at) ? at : null;
 
     private static string Place(string dn, string baseDn)
@@ -277,20 +278,20 @@ public sealed partial class DirectoryTools
         var dcs = rows.Select(r => new SyncDc((r.Text("cn") ?? Ldap.Name(r.Dn)).ToUpperInvariant(), r.Text("dNSHostName") ?? r.Text("cn") ?? "",
                 r.Texts("serverReferenceBL").Select(Site).FirstOrDefault(s => s is not null), ((r.Number("userAccountControl") ?? 0) & 0x04000000) != 0))
             .Where(d => d.Host.Length > 0).OrderBy(d => d.ReadOnly).ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        return (Ready().Domain!, dcs);
+        return (GetSetup().Domain!, dcs);
     }
 
     /// <summary>The account and password the sync uses on each DC. Null in read-only mode, which can't sync.</summary>
     public (string User, string Password)? SyncLogin()
     {
-        var f = Ready();
+        var f = GetSetup();
         return f.ReadOnly || secrets.TryDecrypt(f.Password) is not { } password ? null : ($"{f.Account}@{f.Domain}", password);
     }
 
     /// <summary>What changed since then, read on every DC: each lists its recent changes (its own and replicated in), then each is asked for the ones it didn't list, so a DC missing one shows it.</summary>
     public async Task<SyncScan> SyncScan(IReadOnlyList<SyncDc> dcs, DateTime since, CancellationToken stop)
     {
-        var f = Ready();
+        var f = GetSetup();
         var stamp = since.ToString("yyyyMMddHHmmss.0Z", CultureInfo.InvariantCulture);
         var filter = $"(&(whenChanged>={stamp})(|(&(objectCategory=person)(objectClass=user))(objectCategory=group)(objectCategory=computer)(objectClass=organizationalUnit)(objectClass=contact)))";
         var unreadable = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -387,7 +388,7 @@ public sealed partial class DirectoryTools
             return await AsComputer!(f.Domain!, host, stop) ?? throw new ToolProblem($"Could not read {host} as this computer.");
         }
         var password = secrets.TryDecrypt(f.Password) ?? throw new ToolProblem("The stored service account password could not be decrypted on this server. Enter the service account again in Settings > Active Directory.", StatusCodes.Status409Conflict);
-        return await open(f.Domain!, host, $"{f.Account}@{f.Domain}", password, stop) ?? throw new ToolProblem($"{host} turned down {f.Account}'s password.");
+        return await openAs(f.Domain!, host, $"{f.Account}@{f.Domain}", password, stop) ?? throw new ToolProblem($"{host} turned down {f.Account}'s password.");
     }
 
     // The site from a serverReferenceBL: Lab-Site for CN=DC01,CN=Servers,CN=Lab-Site,CN=Sites,CN=Configuration,…

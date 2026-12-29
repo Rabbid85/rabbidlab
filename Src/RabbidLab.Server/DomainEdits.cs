@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.Versioning;
 using System.Text;
 using System.Text.RegularExpressions;
+using static RabbidLab.Server.AccountFlags;
 
 namespace RabbidLab.Server;
 
@@ -165,7 +166,7 @@ public sealed partial class DirectoryTools
 
     public async Task<List<AdSetting>> SetDomainSetting(string key, string value, string username, string password, CancellationToken stop)
     {
-        var f = Ready();
+        var f = GetSetup();
         var spec = Edits.GetValueOrDefault(key) ?? throw new ToolProblem("This setting cannot be changed here.");
         var v = (value ?? "").Trim().ToLowerInvariant();
         long n = spec.Kind == "switch"
@@ -176,7 +177,7 @@ public sealed partial class DirectoryTools
         {
             throw new ToolProblem("Sign in as a domain admin to change this setting. These credentials are used once and are not stored.");
         }
-        using var ldap = await open(f.Domain!, await Host(f.Domain!, stop), username.Trim(), password, stop) ?? throw new ToolProblem("The username or password is incorrect.");
+        using var ldap = await openAs(f.Domain!, await FindHost(f.Domain!, stop), username.Trim(), password, stop) ?? throw new ToolProblem("The username or password is incorrect.");
         try
         {
             switch (key)
@@ -188,7 +189,7 @@ public sealed partial class DirectoryTools
                 {
                     var sid = (await ldap.Find(ldap.BaseDn, "(objectClass=*)", false, ["objectSid"], 1, stop)).FirstOrDefault()?.Bytes("objectSid")
                         ?? throw new ToolProblem("Active Directory did not return the domain SID.");
-                    var guest = (await ldap.Find(ldap.BaseDn, $"(objectSid={Sid(sid)}-501)", true, ["userAccountControl"], 1, stop)).FirstOrDefault()
+                    var guest = (await ldap.Find(ldap.BaseDn, $"(objectSid={SidText(sid)}-501)", true, ["userAccountControl"], 1, stop)).FirstOrDefault()
                         ?? throw new ToolProblem("The Guest account was not found.");
                     var flags = guest.Number("userAccountControl") ?? (NormalAccount | Disabled);
                     flags = n == 1 ? flags & ~Disabled : flags | Disabled;

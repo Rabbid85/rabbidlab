@@ -1,3 +1,5 @@
+using static RabbidLab.Server.AccountFlags;
+
 namespace RabbidLab.Server;
 
 /// <summary>State is installed, pending (nobody approved it yet), failed or none</summary>
@@ -94,7 +96,7 @@ public sealed partial class DirectoryTools
             CommonName(row),
             row.Text("operatingSystem"),
             (flags & DomainController) != 0,
-            FileTime(row.Number("lastLogonTimestamp")),
+            ReadFileTime(row.Number("lastLogonTimestamp")),
             DeployState(client, log),
             client?.Version,
             client?.LastSeen,
@@ -112,10 +114,6 @@ public sealed partial class DirectoryTools
 
         return log is { Status: not null and not 0 } ? "failed" : "none";
     }
-
-    private static bool IsDisabled(LdapRow row) => ((row.Number("userAccountControl") ?? 0) & Disabled) != 0;
-
-    private static string CommonName(LdapRow row) => row.Text("cn") ?? Ldap.Name(row.Dn);
 
     private static string LogKey(string computer) => computer.ToUpperInvariant();
 
@@ -136,7 +134,7 @@ public sealed partial class DirectoryTools
 
     private async Task<RemoteFileEnd?> ReadLogFile(string name, string host, GpoLogin login, CancellationToken stop)
     {
-        var settings = Ready();
+        var settings = GetSetup();
         if (settings.ReadOnly && !login.Given)
         {
             throw new GpoNeedsLogin(NeedsLocalAdmin);

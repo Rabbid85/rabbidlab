@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.645', [
+    'The Active Directory code on the server is rewritten to our code rules. The pages work as before.',
+    'A crash or power loss can no longer blank the Active Directory setup. It keeps a backup copy now.',
+    'The note that a list stops at 1,000 no longer shows by mistake when your roles cover several OUs.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.644', [
     'The row you click fills with light grey and dark words, and the one under the mouse with dark grey. It was purple before.',
     'This is on every page that had the purple fill: Overview, Links, Admin portals, alerts, notifications, packages, computer tools and list filters.',
@@ -2319,6 +2325,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.645': ['2026-12-29', 'fix', 'Active Directory setup keeps a backup', 'adbackup.jpg'],
   '1.1.644': ['2026-12-29', 'update', 'Clicked rows are easy to see', 'clickedrow.jpg'],
   '1.1.643': ['2026-12-29', 'fix', 'Links and Admin portals', 'linkspages.jpg'],
   '1.1.642': ['2026-12-29', 'fix', 'Links refresh and import', 'linksserver.jpg'],

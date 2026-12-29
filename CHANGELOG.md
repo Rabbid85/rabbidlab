@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.645 (2026-12-29)
+
+- The Active Directory code on the server is rewritten to our code rules. The pages work as before.
+- A crash or power loss can no longer blank the Active Directory setup. It keeps a backup copy now.
+- The note that a list stops at 1,000 no longer shows by mistake when your roles cover several OUs.
+- There is no new client in this version.
+
 ## 1.1.644 (2026-12-29)
 
 - The row you click fills with light grey and dark words, and the one under the mouse with dark grey. It was purple before.

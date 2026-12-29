@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using static RabbidLab.Server.AccountFlags;
 
 namespace RabbidLab.Server;
 
@@ -138,7 +139,7 @@ public sealed partial class DirectoryTools
     public async Task<(List<AdPrinter> Printers, bool More)> Printers(CancellationToken stop)
     {
         using var ldap = await Open(stop);
-        Ready();
+        GetSetup();
         var rows = await ldap.Find(ldap.BaseDn, "(objectCategory=printQueue)", true,
             ["printerName", "shortServerName", "serverName", "uNCName", "driverName", "location", "description", "portName"], Limit, stop);
         var printers = rows.Select(r => new AdPrinter(r.Text("printerName") ?? r.Text("cn") ?? "", r.Text("shortServerName") ?? r.Text("serverName"), r.Text("uNCName"),
@@ -152,7 +153,7 @@ public sealed partial class DirectoryTools
     public async Task<List<AdServer>> PrintServerCandidates(CancellationToken stop)
     {
         using var ldap = await Open(stop);
-        Ready();
+        GetSetup();
         var found = new Dictionary<string, AdServer>(StringComparer.OrdinalIgnoreCase);
         var servers = await ldap.Find(ldap.BaseDn, "(&(objectCategory=computer)(operatingSystem=*Server*))", true,
             ["name", "dNSHostName", "userAccountControl", "lastLogonTimestamp"], Ldap.WholeDomain, stop);
@@ -184,7 +185,7 @@ public sealed partial class DirectoryTools
     public async Task<List<AdSetting>> DomainSettings(CancellationToken stop)
     {
         using var ldap = await Open(stop);
-        var account = Ready().Account;
+        var account = GetSetup().Account;
         var list = new List<AdSetting>();
         var rootDse = (await ldap.Find("", "(objectClass=*)", false, ["configurationNamingContext", "schemaNamingContext", "domainFunctionality", "forestFunctionality", "rootDomainNamingContext"], 1, stop)).FirstOrDefault();
         var config = rootDse?.Text("configurationNamingContext");
@@ -236,12 +237,12 @@ public sealed partial class DirectoryTools
         // Accounts: Guest, and how long since krbtgt's password changed.
         if (head.Bytes("objectSid") is { } sid)
         {
-            var domainSid = Sid(sid);
+            var domainSid = SidText(sid);
             var guest = (await ldap.Find(ldap.BaseDn, $"(objectSid={domainSid}-501)", true, ["userAccountControl"], 1, stop)).FirstOrDefault();
             var guestOn = guest is not null && ((guest.Number("userAccountControl") ?? 2) & Disabled) == 0;
             Add("guest", "Accounts", "Guest account", guest is null ? "Not found" : guestOn ? "Enabled" : "Disabled", "Disabled", guestOn ? "bad" : "good", "The Guest account allows sign-in without a password.", guestOn ? 1 : 0);
             var krbtgt = (await ldap.Find(ldap.BaseDn, $"(objectSid={domainSid}-502)", true, ["pwdLastSet"], 1, stop)).FirstOrDefault();
-            var set = FileTime(krbtgt?.Number("pwdLastSet"));
+            var set = ReadFileTime(krbtgt?.Number("pwdLastSet"));
             var age = set is { } at ? (int) (DateTime.UtcNow - at).TotalDays : (int?) null;
             Add("krbtgt", "Accounts", "krbtgt password last changed", set is { } s ? $"{age} days ago ({s:yyyy-MM-dd})" : "Could not be read", "Within 180 days",
                 age is null ? "unknown" : age <= 180 ? "good" : "warn", "The krbtgt account signs every Kerberos ticket. Reset its password twice, a day apart, to invalidate old tickets.");
@@ -286,7 +287,7 @@ public sealed partial class DirectoryTools
                     "Gives every computer a unique local admin password and rotates it, so one leaked password does not expose every computer.");
             }
         }
-        await HealthChecks(ldap, rootDse, config, head.Bytes("objectSid") is { } sidBytes ? Sid(sidBytes) : null, list, stop);
+        await HealthChecks(ldap, rootDse, config, head.Bytes("objectSid") is { } sidBytes ? SidText(sidBytes) : null, list, stop);
         return list;
     }
 
@@ -306,22 +307,6 @@ public sealed partial class DirectoryTools
     private static int? Days(long? interval) => interval is null or long.MinValue or 0 ? null : (int) (Math.Abs(interval.Value) / 864_000_000_000);
 
     private static int? Minutes(long? interval) => interval is null or long.MinValue ? null : (int) (Math.Abs(interval.Value) / 600_000_000);
-
-    /// <summary>A SID as text, such as S-1-5-21-…</summary>
-    public static string Sid(byte[] b)
-    {
-        var authority = 0L;
-        for (var i = 2; i < 8; i++)
-        {
-            authority = (authority << 8) | b[i];
-        }
-        var s = new StringBuilder($"S-{b[0]}-{authority}");
-        for (var i = 0; i < b[1]; i++)
-        {
-            s.Append('-').Append(BitConverter.ToUInt32(b, 8 + (i * 4)));
-        }
-        return s.ToString();
-    }
 
     // --- AD audit: recent changes ---
 
@@ -350,7 +335,7 @@ public sealed partial class DirectoryTools
                 ["objectClass", "objectGUID", "msDS-LastKnownRDN", "lastKnownParent", "whenChanged"], 500, stop);
             more |= gone.Count >= 500;
             changes.AddRange(gone.Where(g => !g.Dn.StartsWith("CN=Deleted Objects,", StringComparison.OrdinalIgnoreCase) && !DnsPartition(g.Dn)).Select(g => new AdChange(g.Dn, g.Text("msDS-LastKnownRDN") ?? Ldap.Name(g.Dn),
-                KindOf(g), g.Text("lastKnownParent") is { } p ? Ldap.Path(p, ldap.BaseDn) : "", When(g.Text("whenChanged")) ?? DateTime.UtcNow, "deleted", [], GuidOf(g))));
+                KindOf(g), g.Text("lastKnownParent") is { } p ? Ldap.Path(p, ldap.BaseDn) : "", ReadTime(g.Text("whenChanged")) ?? DateTime.UtcNow, "deleted", [], GuidOf(g))));
         }
         catch (LdapRefused)
         {
@@ -362,8 +347,8 @@ public sealed partial class DirectoryTools
     public async Task<AdChange?> ChangesOf(string dn, int days, CancellationToken stop)
     {
         using var ldap = await Open(stop);
-        var at = Inside(dn, ldap.BaseDn);
-        Reached(at);
+        var at = CheckDomain(dn, ldap.BaseDn);
+        CheckReach(at);
         try
         {
             var row = (await ldap.Find(at, "(objectClass=*)", false, AuditRead, 1, stop)).FirstOrDefault();
@@ -378,8 +363,8 @@ public sealed partial class DirectoryTools
     // One object's changes since then, attribute by attribute; null when only sign-ins and housekeeping changed.
     private static AdChange? ChangeOf(LdapRow r, DateTime since, string baseDn)
     {
-        var changed = When(r.Text("whenChanged")) ?? DateTime.UtcNow;
-        var made = When(r.Text("whenCreated"));
+        var changed = ReadTime(r.Text("whenChanged")) ?? DateTime.UtcNow;
+        var made = ReadTime(r.Text("whenCreated"));
         var kind = KindOf(r);
         var attributes = r.TextsInRanges("msDS-ReplAttributeMetaData").Select(SyncCompare.Attribute).Where(m => m.Name.Length > 0 && m.At >= since).ToList();
         // A computer changes its own password every 30 days; a person's password change shows as pwdLastSet.
@@ -416,24 +401,12 @@ public sealed partial class DirectoryTools
     private static bool DnsPartition(string dn) =>
         dn.Contains(",DC=DomainDnsZones,", StringComparison.OrdinalIgnoreCase) || dn.Contains(",DC=ForestDnsZones,", StringComparison.OrdinalIgnoreCase);
 
-    private static DateTime? When(string? generalized) =>
-        DateTime.TryParseExact(generalized, "yyyyMMddHHmmss.0Z", CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var at) ? at : null;
-
-    private static string KindOf(LdapRow r) => KindOf(r.Texts("objectClass").ToList());
-
-    private static string KindOf(List<string> classes)
-    {
-        bool Is(string c) => classes.Contains(c, StringComparer.OrdinalIgnoreCase);
-        return Is("computer") ? "computer" : Is("group") ? "group" : Is("user") ? "user" : Is("organizationalUnit") ? "ou"
-            : Is("container") || Is("builtinDomain") || Is("lostAndFound") || Is("domainDNS") ? "container" : "other";
-    }
-
     // --- Recycle Bin ---
 
     public async Task<RecycleState> RecycleBin(CancellationToken stop)
     {
         using var ldap = await Open(stop);
-        var cantLook = $"Access denied. {Ready().Account} cannot read the Deleted Objects container. By default, only Domain Admins can.";
+        var cantLook = $"Access denied. {GetSetup().Account} cannot read the Deleted Objects container. By default, only Domain Admins can.";
         var config = (await ldap.Find("", "(objectClass=*)", false, ["configurationNamingContext"], 1, stop)).FirstOrDefault()?.Text("configurationNamingContext") ?? "";
         var (on, _, lifetime) = await RecycleSettings(ldap, config, stop);
         var items = new List<DeletedObject>();
@@ -446,7 +419,7 @@ public sealed partial class DirectoryTools
             more = rows.Count >= Limit;
             items = [.. rows.Where(r => !r.Dn.StartsWith("CN=Deleted Objects,", StringComparison.OrdinalIgnoreCase)).Select(r => new DeletedObject(r.Dn,
                 r.Text("msDS-LastKnownRDN") ?? Ldap.Name(r.Dn).Split('\n')[0], KindOf(r), r.Text("lastKnownParent") is { } p ? Ldap.Path(p, ldap.BaseDn) : null,
-                When(r.Text("whenChanged")), r.Text("sAMAccountName"))).OrderByDescending(d => d.Deleted)];
+                ReadTime(r.Text("whenChanged")), r.Text("sAMAccountName"))).OrderByDescending(d => d.Deleted)];
             // Seeing nothing at all, not even the container, means it may not look.
             if (rows.Count == 0 && (await ldap.FindDeleted($"CN=Deleted Objects,{ldap.BaseDn}", "(objectClass=*)", false, ["cn"], 1, stop)).Count == 0)
             {
@@ -464,23 +437,26 @@ public sealed partial class DirectoryTools
 
     public async Task<string> Restore(string dn, CancellationToken stop)
     {
-        using var ldap = await Open(stop);
-        var f = Ready();
+        using var ad = await OpenSession(stop);
+        var ldap = ad.Connection;
         var bin = $"CN=Deleted Objects,{ldap.BaseDn}";
         var at = dn?.Trim() ?? "";
         // Asked for by its own DN, so a full Recycle Bin can't hide it. The bin itself isn't something to restore.
         var row = (Ldap.Under(at, bin) && !Ldap.Under(bin, at)
                 ? (await ldap.FindDeleted(at, "(isDeleted=TRUE)", false, RestoreAttributes, 1, stop)).FirstOrDefault() : null)
             ?? throw new ToolProblem("The object is no longer in the Recycle Bin.", StatusCodes.Status404NotFound);
-        var back = await RestoreRow(ldap, f, row, stop);
+        var back = await RestoreRow(ad, row);
         var kind = KindOf(row);
-        Cannot(Noted(row, kind) with { Dn = back, Name = Ldap.Name(back) }, NoUndoRestore(kind == "ou" ? "OU" : kind),
-            new ChangeStep("Location", ["Recycle Bin"], [PathIn(Ldap.Parent(back), ldap.BaseDn, f.Domain!)]));
+        var noun = kind == "ou" ? "OU" : kind;
+        NoteNoUndo(
+            ToChanged(row, kind) with { Dn = back, Name = Ldap.Name(back) },
+            $"Undoing a restore would delete the {noun} again. Delete the {noun} instead.",
+            new ChangeStep("Location", ["Recycle Bin"], [ad.PlaceName(Ldap.Parent(back))]));
         return back;
     }
 
     /// <summary>A deleted object back where it was, by its last known name and parent; its DN now.</summary>
-    private static async Task<string> RestoreRow(ILdap ldap, DirectoryToolsFile f, LdapRow row, CancellationToken stop)
+    private static async Task<string> RestoreRow(AdSession ad, LdapRow row)
     {
         var name = row.Text("msDS-LastKnownRDN") ?? throw new ToolProblem("Active Directory did not return the object's original name.");
         var parent = row.Text("lastKnownParent") ?? throw new ToolProblem("Active Directory did not return the object's original location.");
@@ -489,18 +465,18 @@ public sealed partial class DirectoryTools
             throw new ToolProblem($"The original location ({Ldap.Name(parent)}) is also deleted. Restore it first.");
         }
         var newDn = $"{(KindOf(row) == "ou" ? "OU" : "CN")}={Ldap.Escape(name)},{parent}";
-        InScope(newDn, f, ldap.BaseDn);
+        CheckScope(ad, newDn);
         try
         {
-            await ldap.Restore(row.Dn, newDn, stop);
+            await ad.Connection.Restore(row.Dn, newDn, ad.Stop);
         }
         catch (LdapRefused e)
         {
             throw new ToolProblem(e.Code switch
             {
-                LdapRefused.InsufficientRights => $"Access denied. {f.Account} does not have permission to restore deleted objects. This requires the Reanimate Tombstones right, which Domain Admins have.",
-                LdapRefused.EntryExists => $"An object named {name} already exists in {Ldap.Path(parent, ldap.BaseDn)}. Rename or move that object first.",
-                LdapRefused.NoSuchObject => $"{Ldap.Path(parent, ldap.BaseDn)} no longer exists. Restore it first.",
+                LdapRefused.InsufficientRights => $"Access denied. {ad.Account} does not have permission to restore deleted objects. This requires the Reanimate Tombstones right, which Domain Admins have.",
+                LdapRefused.EntryExists => $"An object named {name} already exists in {ad.PathOf(parent)}. Rename or move that object first.",
+                LdapRefused.NoSuchObject => $"{ad.PathOf(parent)} no longer exists. Restore it first.",
                 _ => $"Active Directory returned an error: {e.Message}.",
             });
         }
@@ -509,8 +485,8 @@ public sealed partial class DirectoryTools
 
     public async Task EnableRecycleBin(string username, string password, CancellationToken stop)
     {
-        var f = Ready();
-        using var ldap = await open(f.Domain!, await Host(f.Domain!, stop), username, password, stop) ?? throw new ToolProblem("The username or password is incorrect.");
+        var f = GetSetup();
+        using var ldap = await SignInAs(f.Domain!, username, password, stop);
         var config = (await ldap.Find("", "(objectClass=*)", false, ["configurationNamingContext"], 1, stop)).FirstOrDefault()?.Text("configurationNamingContext")
             ?? throw new ToolProblem("Active Directory did not return its configuration partition.");
         try
@@ -522,14 +498,14 @@ public sealed partial class DirectoryTools
             throw new ToolProblem(e.Code == LdapRefused.InsufficientRights ? $"Access denied. {Ldap.Account(username)} does not have permission. Enabling the AD Recycle Bin requires an Enterprise Admin." : e.Code == LdapRefused.AttributeExists
                 ? "The AD Recycle Bin is already enabled." : $"Active Directory returned an error: {e.Message}. The forest functional level must be Windows Server 2008 R2 or later.");
         }
-        Cannot(new ChangedObject(ldap.BaseDn, null, f.Domain!, "domain"), "The AD Recycle Bin cannot be disabled after it is enabled.", new ChangeStep("AD Recycle Bin", ["Disabled"], ["Enabled"]));
+        NoteNoUndo(new ChangedObject(ldap.BaseDn, null, f.Domain!, "domain"), "The AD Recycle Bin cannot be disabled after it is enabled.", new ChangeStep("AD Recycle Bin", ["Disabled"], ["Enabled"]));
     }
 
     // --- Attribute browser ---
 
     public async Task<List<AdMember>> FindAnything(string? search, CancellationToken stop)
     {
-        var match = Match(search, "cn", "ou", "sAMAccountName", "displayName", "name");
+        var match = MatchFilter(search, "cn", "ou", "sAMAccountName", "displayName", "name");
         if (match.Length == 0)
         {
             return [];
@@ -549,39 +525,39 @@ public sealed partial class DirectoryTools
     public async Task<AdPlace> Browse(string? dn, CancellationToken stop)
     {
         using var ldap = await Open(stop);
-        Reached(string.IsNullOrWhiteSpace(dn) ? ldap.BaseDn : Inside(dn, ldap.BaseDn));
-        return await PlaceOf(ldap, dn, Ready().Domain!, stop);
+        CheckReach(string.IsNullOrWhiteSpace(dn) ? ldap.BaseDn : CheckDomain(dn, ldap.BaseDn));
+        return await PlaceOf(ldap, dn, GetSetup().Domain!, stop);
     }
 
     public async Task<AdPlace> BrowseAs(string? domain, string username, string password, string? dn, CancellationToken stop)
     {
-        var d = Clean(domain) ?? Domain ?? throw new ToolProblem("Enter the domain name, for example amw.com.");
-        using var ldap = await open(d, await Host(d, stop), username, password, stop) ?? throw new ToolProblem("The username or password is incorrect.");
+        var d = PickDomain(domain);
+        using var ldap = await SignInAs(d, username, password, stop);
         return await PlaceOf(ldap, dn, d, stop);
     }
 
     // Use one I have: accounts to pick from, read as the computer account. With a search: matches in the domain. With a place: accounts in that OU. Neither: ones that look like service accounts. Never krbtgt or Guest.
     public async Task<List<AdAccountHit>> LookAccounts(string? domain, string? q, string? place, CancellationToken stop)
     {
-        var d = Clean(domain) ?? Domain ?? throw new ToolProblem("Enter the domain name, for example amw.com.");
+        var d = PickDomain(domain);
         var cant = $"This server cannot read {d} with its computer account. Enter the account name instead.";
-        using var ldap = await Ldap.OpenAnonymous(d, await Host(d, stop), stop) ?? throw new ToolProblem(cant);
+        using var ldap = await Ldap.OpenAnonymous(d, await FindHost(d, stop), stop) ?? throw new ToolProblem(cant);
         string[] wanted = ["objectClass", "sAMAccountName", "displayName", "description", "userAccountControl", "isCriticalSystemObject"];
         try
         {
             List<LdapRow> rows;
             if (!string.IsNullOrWhiteSpace(place) && string.IsNullOrWhiteSpace(q))
             {
-                rows = [.. (await ldap.FindChildren(Inside(place, ldap.BaseDn), wanted, 1000, stop))
+                rows = [.. (await ldap.FindChildren(CheckDomain(place, ldap.BaseDn), wanted, 1000, stop))
                     .Where(r => r.Texts("objectClass").Contains("user", StringComparer.OrdinalIgnoreCase) && !r.Texts("objectClass").Contains("computer", StringComparer.OrdinalIgnoreCase))];
             }
             else
             {
                 var text = q?.Trim() ?? "";
-                var match = text.Length == 0 ? "(|(sAMAccountName=svc*)(description=*service*))" : Match(text, "sAMAccountName", "displayName", "cn");
+                var match = text.Length == 0 ? "(|(sAMAccountName=svc*)(description=*service*))" : MatchFilter(text, "sAMAccountName", "displayName", "cn");
                 rows = await ldap.Find(ldap.BaseDn, $"(&(objectCategory=person)(objectClass=user)(!(isCriticalSystemObject=TRUE))(!(sAMAccountName=$*))(!(sAMAccountName=SM_*))(!(sAMAccountName=HealthMailbox*)){match})", true, wanted, 50, stop);
             }
-            return [.. rows.Where(r => Pickable(r))
+            return [.. rows.Where(r => r.Text("sAMAccountName") is { Length: > 0 } sam && !IsSystemAccount(r, sam))
                 .Select(r => new AdAccountHit(r.Text("sAMAccountName")!, r.Text("displayName"), r.Text("description"), Ldap.Path(Ldap.Parent(r.Dn), ldap.BaseDn),
                     ((r.Number("userAccountControl") ?? 0) & 2) == 0))
                 .OrderBy(h => h.Username, StringComparer.OrdinalIgnoreCase)];
@@ -592,18 +568,15 @@ public sealed partial class DirectoryTools
         }
     }
 
-    private static bool Pickable(LdapRow r) => r.Text("sAMAccountName") is { Length: > 0 } sam && r.Text("isCriticalSystemObject") != "TRUE"
-        && !sam.StartsWith('$') && !sam.StartsWith("SM_", StringComparison.OrdinalIgnoreCase) && !sam.StartsWith("HealthMailbox", StringComparison.OrdinalIgnoreCase);
-
     // Browse… for the service account: every OU and container, as Pick an OU lists them, read as this server.
     public async Task<List<AdOu>> LookPlaces(string? domain, CancellationToken stop)
     {
-        var d = Clean(domain) ?? Domain ?? throw new ToolProblem("Enter the domain name, for example amw.com.");
+        var d = PickDomain(domain);
         var cant = $"This server cannot read {d} with its computer account. Enter the account name instead.";
-        using var ldap = await Ldap.OpenAnonymous(d, await Host(d, stop), stop) ?? throw new ToolProblem(cant);
+        using var ldap = await Ldap.OpenAnonymous(d, await FindHost(d, stop), stop) ?? throw new ToolProblem(cant);
         try
         {
-            return await PlacesIn(ldap, ldap.BaseDn, stop);
+            return await ReadPlaces(ldap, ldap.BaseDn, stop);
         }
         catch (LdapRefused)
         {
@@ -613,7 +586,7 @@ public sealed partial class DirectoryTools
 
     private static async Task<AdPlace> PlaceOf(ILdap ldap, string? dn, string domain, CancellationToken stop)
     {
-        var at = string.IsNullOrWhiteSpace(dn) ? ldap.BaseDn : Inside(dn, ldap.BaseDn);
+        var at = string.IsNullOrWhiteSpace(dn) ? ldap.BaseDn : CheckDomain(dn, ldap.BaseDn);
         var top = string.Equals(at, ldap.BaseDn, StringComparison.OrdinalIgnoreCase);
         var rows = await ldap.FindChildren(at, ["objectClass", "name", "description", "displayName"], Limit, stop);
         var items = rows.Select(r =>
@@ -627,8 +600,8 @@ public sealed partial class DirectoryTools
     public async Task<AdObject> Attributes(string dn, CancellationToken stop)
     {
         using var ldap = await Open(stop);
-        Reached(Inside(dn, ldap.BaseDn));
-        return await AttributesOf(ldap, Inside(dn, ldap.BaseDn), stop);
+        CheckReach(CheckDomain(dn, ldap.BaseDn));
+        return await AttributesOf(ldap, CheckDomain(dn, ldap.BaseDn), stop);
     }
 
     // Every attribute the object may have (allowedAttributes), set or not, with its type. Editable = writable by the service account (allowedAttributesEffective), typeable, and in scope.
@@ -642,7 +615,7 @@ public sealed partial class DirectoryTools
         var writable = new HashSet<string>(allowed?.Texts("allowedAttributesEffective") ?? [], StringComparer.OrdinalIgnoreCase);
         await Describe(ldap, set.Keys.Concat(may), stop);
         // Editable only where the caller's roles let them edit attributes, which may be less than where they can look.
-        var inScope = Ldap.Under(at, Ready().Scope!);
+        var inScope = Ldap.Under(at, GetSetup().Scope!);
         var roleReaches = Caller.Current is not { } caller || caller.Roles.Reach(caller.Who, Permissions.AdAttributes) is not { } reach || reach.Any(r => Ldap.Under(at, r));
         // Why it can't be edited here, or null when it can: the page greys out Edit… and says this.
         string? WhyNot(string name) =>
@@ -675,11 +648,12 @@ public sealed partial class DirectoryTools
 
     public async Task<AdObject> SetAttribute(string dn, string name, List<string?> values, CancellationToken stop)
     {
-        using var ldap = await Open(stop);
-        var f = Ready();
-        var at = Inside(dn, ldap.BaseDn);
-        InScope(at, f, ldap.BaseDn);
-        await Ranked(ldap, at, stop);
+        using var ad = await OpenSession(stop);
+        var ldap = ad.Connection;
+        var f = ad.Setup;
+        var at = CheckDomain(dn, ldap.BaseDn);
+        CheckScope(ad, at);
+        await CheckRank(ad, at);
         if (!AttributeName().IsMatch(name))
         {
             throw new ToolProblem("That is not a valid attribute name.");
@@ -688,7 +662,7 @@ public sealed partial class DirectoryTools
         {
             foreach (var v in values.Where(v => !string.IsNullOrWhiteSpace(v)))
             {
-                Unclaimed(v!.Trim(), group: null);
+                CheckNotInRole(v!.Trim(), isGroup: null);
             }
         }
         await Describe(ldap, [name], stop);
@@ -721,7 +695,7 @@ public sealed partial class DirectoryTools
                     : $"Active Directory rejected the change: {e.Message}.");
             }
             var was = now.Texts(name).ToList();
-            if (!SameValues(name, was, clean))
+            if (!IsSame(name, was, clean))
             {
                 Note(now, KindOf(now), SetStep(name, name, was, [.. clean]));
             }
@@ -877,7 +851,7 @@ public sealed partial class DirectoryTools
     {
         if (name.Equals("objectSid", StringComparison.OrdinalIgnoreCase) || name.Equals("sIDHistory", StringComparison.OrdinalIgnoreCase) || name.Equals("securityIdentifier", StringComparison.OrdinalIgnoreCase))
         {
-            return v.Length >= 8 ? Sid(v) : Convert.ToHexString(v);
+            return SidText(v) ?? Convert.ToHexString(v);
         }
         if (v.Length == 16 && name.Contains("guid", StringComparison.OrdinalIgnoreCase))
         {
@@ -900,7 +874,7 @@ public sealed partial class DirectoryTools
         {
             return ft is 0 or long.MaxValue ? $"{text} (never)" : ft > 0 && ft < DateTime.MaxValue.ToFileTimeUtc() ? $"{text} ({DateTime.FromFileTimeUtc(ft):yyyy-MM-dd HH:mm} UTC)" : text;
         }
-        if (When(text) is { } at)
+        if (ReadTime(text) is { } at)
         {
             return $"{at:yyyy-MM-dd HH:mm:ss} UTC";
         }

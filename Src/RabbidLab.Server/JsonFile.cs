@@ -74,6 +74,19 @@ public sealed class JsonFile<T>(string path, JsonSerializerOptions options, ILog
         }
     }
 
+    /// <summary>the backup copy goes too, or it would come right back</summary>
+    public void Delete()
+    {
+        lock (Gate)
+        {
+            File.Delete(path);
+            File.Delete(path + ".bak");
+            value = new T();
+            good = false;
+            Broken = false;
+        }
+    }
+
     private T Load()
     {
         var name = Path.GetFileName(path);

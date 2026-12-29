@@ -1,0 +1,162 @@
+namespace RabbidLab.Server;
+
+/// <summary>the AD setup as the pages see it</summary>
+public sealed record DirectoryToolsState(
+    string Domain,
+    string Account,
+    string Scope,
+    string ScopeName,
+    string NewUsers,
+    string NewUsersName,
+    bool Made,
+    string? By,
+    DateTime? At,
+    string NewGroups = "",
+    string NewGroupsName = "",
+    string NewComputers = "",
+    string NewComputersName = "",
+    bool ReadOnly = false,
+    string Kind = "delegated",
+    bool Rotates = false,
+    DateTime? PasswordSet = null,
+    DateTime? PasswordNext = null,
+    string? Problem = null,
+    string? ProblemText = null,
+    DateTime? Tested = null,
+    IReadOnlyList<AdGroupRef>? NewUserGroups = null,
+    string LeaverOu = "",
+    string LeaverOuName = "",
+    string ArchiveShare = "");
+
+/// <summary>Fixed says why nothing new can go in here, like Builtin</summary>
+public sealed record AdOu(string Dn, string Name, string Path, string? Fixed = null);
+
+public sealed record AdGroupRef(string Dn, string Name);
+
+public sealed record AdGroup(
+    string Dn,
+    string Name,
+    string? Description,
+    string Where,
+    string Scope = "Global",
+    bool Security = true,
+    int Members = 0,
+    bool MoreMembers = false,
+    bool Protected = false,
+    bool System = false,
+    List<AdGroupRef>? Groups = null,
+    string? Email = null,
+    string? Notes = null,
+    string? Username = null,
+    string? ManagedBy = null,
+    DateTime? Created = null,
+    DateTime? Changed = null,
+    string? Sid = null);
+
+/// <summary>Kind is user, group, computer or other</summary>
+public sealed record AdMember(
+    string Dn,
+    string Name,
+    string Kind,
+    string? Username,
+    string Where);
+
+public sealed record AdComputer(
+    string Name,
+    string Dn,
+    string Where,
+    string? Host,
+    string? Os,
+    string? OsVersion,
+    string? Description,
+    bool Enabled,
+    bool Controller,
+    DateTime? LastSignIn,
+    DateTime? Created,
+    List<AdGroupRef>? Groups = null,
+    string? Location = null,
+    string? Username = null,
+    string? ServicePack = null,
+    DateTime? Changed = null,
+    DateTime? PasswordSet = null,
+    string? ManagedBy = null,
+    int Spns = 0,
+    string? Sid = null,
+    DateTime? LapsExpires = null,
+    bool Delegation = false,
+    string? Encryption = null);
+
+public sealed record AdUser(
+    string Username,
+    string? Name,
+    string? Upn,
+    string? Email,
+    string? Title,
+    string? Description,
+    string Dn,
+    string Where,
+    bool Enabled,
+    bool Locked,
+    bool NeverExpires,
+    bool MustChange,
+    bool Protected,
+    bool Service,
+    bool System,
+    DateTime? LastSignIn,
+    DateTime? PasswordSet,
+    DateTime? Created,
+    List<AdGroupRef> Groups,
+    string? Department = null,
+    string? Manager = null,
+    DateTime? PasswordExpires = null,
+    DateTime? AccountExpires = null,
+    string? ManagerDn = null,
+    string? First = null,
+    string? Last = null,
+    string? Office = null,
+    string? Phone = null,
+    string? Company = null,
+    bool Sensitive = false,
+    bool Smartcard = false,
+    bool Reversible = false,
+    bool DesOnly = false,
+    bool NoPreauth = false,
+    AdUserMore? More = null);
+
+/// <summary>the columns nobody has on by default</summary>
+public sealed record AdUserMore(
+    string? Initials,
+    string? Mobile,
+    string? IpPhone,
+    string? Fax,
+    string? Street,
+    string? City,
+    string? State,
+    string? PostalCode,
+    string? Country,
+    string? EmployeeId,
+    string? EmployeeNumber,
+    string? EmployeeType,
+    string? HomeFolder,
+    string? HomeDrive,
+    string? ProfilePath,
+    string? LogonScript,
+    string? WebPage,
+    string? Notes,
+    DateTime? Changed,
+    int? BadPasswords,
+    DateTime? LastBadPassword,
+    int? Logons,
+    string? Sid,
+    bool NoPasswordNeeded,
+    bool Delegation,
+    List<string> Aliases,
+    Dictionary<string, string> Custom);
+
+/// <summary>locked out since At, or its password runs out At</summary>
+public sealed record AccountToHelp(
+    string Username,
+    string? Name,
+    bool Locked,
+    DateTime? At,
+    int? Wrong = null);

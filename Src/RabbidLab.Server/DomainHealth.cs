@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using static RabbidLab.Server.AccountFlags;
 
 namespace RabbidLab.Server;
 
@@ -11,8 +12,6 @@ public sealed partial class DirectoryTools
     private const string People = "(objectCategory=person)(objectClass=user)";
     private const string Enabled = "(!(userAccountControl:1.2.840.113556.1.4.803:=2))";
     private const int FoundListed = 50;
-    private const int TrustedForDelegation = 0x80000;
-    private const int DomainController = 0x2000;
 
     // Where each check sits, and whose check it is.
     private static readonly Dictionary<string, (string Area, string Source)> Placed = new()
@@ -55,7 +54,7 @@ public sealed partial class DirectoryTools
     {
         var now = DateTime.UtcNow;
         async Task<List<AdMember>> Hits(string filter, string? root = null) =>
-            [.. (await ldap.Find(root ?? ldap.BaseDn, filter, true, MemberAttributes, Limit, stop)).Where(r => !DnsPartition(r.Dn)).Select(r => Member(r, ldap.BaseDn))];
+            [.. (await ldap.Find(root ?? ldap.BaseDn, filter, true, MemberAttributes, Limit, stop)).Where(r => !DnsPartition(r.Dn)).Select(r => ToMember(r, ldap.BaseDn))];
         void Found(string key, string name, List<AdMember> hits, (string One, string Many) noun, string rec, string why, string fix, string? act = null, string tone = "bad") =>
             list.Add(new AdSetting(key, "", name, hits.Count == 0 ? "None" : Many(hits.Count, noun.One, noun.Many), rec, hits.Count == 0 ? "good" : tone, why)
             { Found = [.. hits.Take(FoundListed)], Fix = hits.Count == 0 ? null : fix, Act = hits.Count == 0 ? null : act });
@@ -68,7 +67,7 @@ public sealed partial class DirectoryTools
             }
             catch (LdapRefused)
             {
-                list.Add(new AdSetting(key, "", name, "Could not be read", "", "unknown", $"{Ready().Account} does not have permission to read the data this check needs."));
+                list.Add(new AdSetting(key, "", name, "Could not be read", "", "unknown", $"{GetSetup().Account} does not have permission to read the data this check needs."));
             }
         }
         var accounts = ("account", "accounts");
@@ -92,7 +91,7 @@ public sealed partial class DirectoryTools
             await Try("builtin", "Built-in Administrator used recently", async () =>
             {
                 var admin = (await ldap.Find(ldap.BaseDn, $"(objectSid={domainSid}-500)", true, ["lastLogonTimestamp", "userAccountControl"], 1, stop)).FirstOrDefault();
-                var last = FileTime(admin?.Number("lastLogonTimestamp"));
+                var last = ReadFileTime(admin?.Number("lastLogonTimestamp"));
                 var days = last is { } l ? (int) (now - l).TotalDays : (int?) null;
                 list.Add(new AdSetting("builtin", "", "Built-in Administrator used recently", days is null ? "Never" : days == 0 ? "Today" : $"{days} days ago", "Not used. Each admin has a personal account",
                     days is not null && days <= 30 ? "warn" : "good", "Its name and SID are well known, so it is the first account attackers try.")
@@ -216,7 +215,7 @@ public sealed partial class DirectoryTools
                     var addresses = dc.Text("dNSHostName") is { } host ? await Addresses(host, stop) : [];
                     if (addresses.Count > 0 && !addresses.Any(ip => nets.Any(n => InSubnet(ip, n))))
                     {
-                        outside.Add(Member(dc, ldap.BaseDn) with { Where = $"No subnet defined for {string.Join(", ", addresses)}" });
+                        outside.Add(ToMember(dc, ldap.BaseDn) with { Where = $"No subnet defined for {string.Join(", ", addresses)}" });
                     }
                 }
                 Found("subnets", "Domain controllers in an AD subnet", outside, ("controller", "controllers"), "All in a defined subnet",
@@ -253,12 +252,12 @@ public sealed partial class DirectoryTools
         await Try("trusts", "Trusts", async () =>
         {
             var trusts = await ldap.Find($"CN=System,{ldap.BaseDn}", "(objectClass=trustedDomain)", true, ["cn", "trustAttributes", "trustDirection", "whenChanged"], 50, stop);
-            var risky = trusts.Where(t => ((t.Number("trustAttributes") ?? 0) & 0xC) == 0 || When(t.Text("whenChanged")) is { } w && (now - w).TotalDays > 45).ToList();
+            var risky = trusts.Where(t => ((t.Number("trustAttributes") ?? 0) & 0xC) == 0 || ReadTime(t.Text("whenChanged")) is { } w && (now - w).TotalDays > 45).ToList();
             list.Add(new AdSetting("trusts", "", "Trusts", trusts.Count == 0 ? "None" : Many(trusts.Count, "trust", "trusts"), "Only required trusts, with SID filtering", risky.Count == 0 ? "good" : "warn",
                 "Each trust is a path in from another domain. Review trusts unused for 45 days or without SID filtering.")
             {
                 Found = [.. trusts.Select(t => new AdMember(t.Dn, t.Text("cn") ?? Ldap.Name(t.Dn), "trust", null,
-                    (((t.Number("trustAttributes") ?? 0) & 0xC) == 0 ? "SID filtering disabled" : "SID filtering enabled") + (When(t.Text("whenChanged")) is { } w && (now - w).TotalDays > 45 ? "; unused for 45+ days" : "")))],
+                    (((t.Number("trustAttributes") ?? 0) & 0xC) == 0 ? "SID filtering disabled" : "SID filtering enabled") + (ReadTime(t.Text("whenChanged")) is { } w && (now - w).TotalDays > 45 ? "; unused for 45+ days" : "")))],
                 Fix = risky.Count == 0 ? null : "Remove unneeded trusts and enable SID filtering (netdom trust /quarantine).",
             });
         });

@@ -783,8 +783,8 @@ public sealed class DirectoryToolsTests : IDisposable
         await Connect();
         var none = CancellationToken.None;
 
-        await tools.SetNewUsers($"OU=People,{Lab}", none);
-        var outside = await Refused(() => tools.SetNewUsers(Other, none));
+        await tools.SetNewPlace("users", $"OU=People,{Lab}", none);
+        var outside = await Refused(() => tools.SetNewPlace("users", Other, none));
         ad.Fail = op =>
         {
             if (op.StartsWith($"find OU=People,{Lab}", StringComparison.Ordinal))
@@ -793,12 +793,67 @@ public sealed class DirectoryToolsTests : IDisposable
             }
             return null;
         };
-        var raced = await Refused(() => tools.SetNewUsers($"OU=People,{Lab}", none));
+        var raced = await Refused(() => tools.SetNewPlace("users", $"OU=People,{Lab}", none));
 
         Assert.Contains("can only create users in Lab", outside.Message);
         Assert.Equal(StatusCodes.Status409Conflict, raced.Status);
         Assert.Null(tools.State());
         Assert.False(File.Exists(Path.Combine(data, "directory-tools.json")));
+    }
+
+    [Fact]
+    public async Task The_list_only_says_it_was_cut_when_one_OU_had_too_many()
+    {
+        await Connect("DC=amw,DC=com");
+        string[] ous = ["OU=North,DC=amw,DC=com", "OU=South,DC=amw,DC=com"];
+        foreach (var ou in ous)
+        {
+            for (var i = 0; i < 600; i++)
+            {
+                Hire($"{ou[3]}{i}", $"{ou[3]} {i}", ou);
+            }
+        }
+
+        var hr = await InRole(await app.SignedIn(), "HR", "hr1", ["ad.view"], ous);
+        As(hr, Permissions.AdView);
+        var (all, isCut) = await tools.Users(CancellationToken.None);
+        for (var i = 600; i < 1001; i++)
+        {
+            Hire($"N{i}", $"N {i}", ous[0]);
+        }
+
+        var (_, isCutNow) = await tools.Users(CancellationToken.None);
+        Caller.Set(null);
+
+        // 1,200 people and every one of them is there
+        Assert.Equal(1200, all.Count);
+        Assert.False(isCut);
+        Assert.True(isCutNow);
+    }
+
+    [Fact]
+    public async Task A_blanked_setup_file_comes_back_from_its_backup_and_a_disconnect_removes_both()
+    {
+        var none = CancellationToken.None;
+        var file = Path.Combine(data, "directory-tools.json");
+        await Connect();
+        await tools.SetNewPlace("users", $"OU=People,{Lab}", none);
+        File.WriteAllText(file, "");
+
+        var services = app.Services;
+        using var again = new DirectoryTools(
+            services.GetRequiredService<DataFolder>(),
+            services.GetRequiredService<SettingsStore>(),
+            services.GetRequiredService<Accounts>(),
+            app.Finder,
+            ad.Open);
+
+        Assert.Equal("svc-existing", again.State()?.Account);
+
+        again.Disconnect();
+        Assert.Null(again.State());
+        Assert.False(File.Exists(file));
+        Assert.False(File.Exists(file + ".bak"));
     }
 
     [Fact]

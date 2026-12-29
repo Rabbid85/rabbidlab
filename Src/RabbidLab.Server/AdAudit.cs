@@ -393,11 +393,11 @@ public static class AuditView
     }
 
     // Where something is, readably: Staff / Sales, or the domain's name at the top.
-    private static string Where(string dn) => Ldap.Path(Ldap.Parent(dn), BaseOf(dn));
+    private static string Where(string dn) => Ldap.Path(Ldap.Parent(dn), BaseDnOf(dn));
 
-    private static string Place(string dn) => Ldap.Path(dn, BaseOf(dn)) is { Length: > 0 } path ? path : DomainOf(dn);
+    private static string Place(string dn) => Ldap.Path(dn, BaseDnOf(dn)) is { Length: > 0 } path ? path : DomainOf(dn);
 
-    private static string BaseOf(string dn) => string.Join(',', Ldap.Split(dn).Where(p => p.StartsWith("DC=", StringComparison.OrdinalIgnoreCase)));
+    private static string BaseDnOf(string dn) => string.Join(',', Ldap.Split(dn).Where(p => p.StartsWith("DC=", StringComparison.OrdinalIgnoreCase)));
 
     private static string DomainOf(string dn) => string.Join('.', Ldap.Split(dn).Where(p => p.StartsWith("DC=", StringComparison.OrdinalIgnoreCase)).Select(p => p[3..]));
 }

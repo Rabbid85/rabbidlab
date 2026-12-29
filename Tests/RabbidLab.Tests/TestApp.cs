@@ -679,7 +679,6 @@ public sealed class FakeDirectoryTools : IDirectoryTools
 
     public void Disconnect() => state = null;
 
-    public Task SetNewUsers(string dn, CancellationToken stop) => Task.CompletedTask;
 
     /// <summary>What was set in Settings, Active Directory, by its kind.</summary>
     public Dictionary<string, string> Settings { get; } = [];
