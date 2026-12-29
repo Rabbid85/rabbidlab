@@ -1,5 +1,11 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.651', [
+    'Reloading a page shows the loading icon again, until the page is ready. The grey outline of the page is gone.',
+    'The icon stays until the page has its data, for up to 4 seconds. It used to give up after 1.5 seconds and show a page that was still loading.',
+    'Opening a page that has not been read yet shows grey placeholders, as before.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.650', [
     'The code of the Active Directory windows is rewritten to our code rules: new user, new group, new computer, passwords, Browse for an OU and the service account. They look and work as before, except for the fixes below.',
     'Browse for an OU: a locked one, such as Domain Controllers, can no longer be picked with a double-click or Enter.',
@@ -2361,6 +2367,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.651': ['2026-12-29', 'update', 'The loading icon is back on a reload', 'reloadicon.jpg'],
   '1.1.650': ['2026-12-29', 'fix', 'A locked OU cannot be picked', 'oupick.jpg'],
   '1.1.649': ['2026-12-29', 'feature', 'Watched programs are blocked automatically', 'alarmactions.jpg'],
   '1.1.648': ['2026-12-29', 'update', 'Clicked rows are slate', 'slaterow.jpg'],
@@ -3060,13 +3067,7 @@ const RELEASE_INFO = {
   const PREVIEW = 'rabbidlab.preview';
   const previewing = sessionStorage.getItem(PREVIEW) || '';
   const previewHeaders = previewing ? { 'X-Rabbid-Lab-Preview': encodeURIComponent(previewing) } : {};
-  const reload = window.RabbidLabReload;
-  function leave(address) {
-    reload.forget();
-    location.replace(address);
-  }
   const previewAs = (id, hash = '') => {
-    reload.forget();
     if (id) sessionStorage.setItem(PREVIEW, id);
     else sessionStorage.removeItem(PREVIEW);
     if (hash) history.replaceState(null, '', hash);
@@ -3128,7 +3129,7 @@ const RELEASE_INFO = {
   // Back to the sign-in page, which returns here after.
   const toSignIn = (idle) => {
     try { if (location.hash.length > 1) sessionStorage.setItem('rabbidlab.back', location.hash); } catch { /* none */ }
-    leave(idle ? `/signin.html?idle=${idleMin}` : '/signin.html');
+    location.replace(idle ? `/signin.html?idle=${idleMin}` : '/signin.html');
   };
   const idleTell = () => {
     idleTold = Date.now();
@@ -3176,7 +3177,7 @@ const RELEASE_INFO = {
   $('idle-out').addEventListener('click', async () => {
     idleGone = true;
     await plainFetch('/api/signout', { method: 'POST', headers }).catch(() => {});
-    leave('/signin.html');
+    location.replace('/signin.html');
   });
   idleTell(); // opening the page counts
   setInterval(idleCheck, 1000);
@@ -3398,11 +3399,7 @@ const RELEASE_INFO = {
     const a = [...$('set-find').closest('nav').querySelectorAll(':scope > a[data-sub]')].find((x) => !x.hidden && x.offsetParent);
     if (a) location.hash = a.getAttribute('href');
   });
-  if (document.body.classList.contains('reloading')) {
-    show(); // reload.js has the right links up already
-  } else {
-    apply();
-  }
+  apply();
 
   // Dev's Developer tools: the switch in Settings > Developer and the DEV buttons it shows in Add a link and Add a sensor. Also Skip MFA this time: the checkbox on the sign-in page (Dev only).
   const devTools = async (change) => {
@@ -5474,12 +5471,11 @@ const RELEASE_INFO = {
   document.addEventListener('DOMContentLoaded', () => {
     notes();
     drawBrand(); // the lab's name and icon as this browser last saw them, before the server answers
-    // Startup: the rail and page stay hidden (body.booting) until sign-in has answered and the first reads are back. After sign-in or an update the opening screen shows. The page is revealed after 1.5 s (2.5 s with the opening screen).
+    // Startup: the rail and page stay hidden (body.booting) until sign-in has answered and the first reads are back. After sign-in or an update the opening screen shows. A page that takes over 4 s to read shows with its placeholders.
     const bootShow = setTimeout(() => boot.show(), 400);
     const started = () => {
       clearTimeout(bootShow);
       document.body.classList.remove('booting');
-      reload.done();
       setTimeout(() => $('boot-wait')?.remove(), 300);
       boot.finish();
       readAhead();
@@ -5490,16 +5486,28 @@ const RELEASE_INFO = {
         started();
       }
     }, 15000);
-    const startWhenQuiet = () => {
+    function isStillReading() {
+      const placeholders = document.querySelectorAll('.main .page:not([hidden]) .sk');
+      return [...placeholders].some((placeholder) => placeholder.offsetWidth > 0);
+    }
+
+    function startWhenQuiet() {
       const from = Date.now();
       let quiet = 0;
-      const look = () => {
+
+      function look() {
         quiet = pending ? 0 : quiet + 1;
-        if (quiet >= 2 || Date.now() - from > (boot.shown ? 2500 : 1500)) started();
-        else setTimeout(look, 25);
-      };
+        const waited = Date.now() - from;
+        // a slow read for some other page doesn't hold this one up
+        const isPageReady = waited > 1500 && !isStillReading();
+        if (quiet >= 2 || isPageReady || waited > 4000) {
+          started();
+        } else {
+          setTimeout(look, 25);
+        }
+      }
       look();
-    };
+    }
     // The account chip: initials and name, with a menu saying how this session signed in.
     const signedIn = (s) => {
       const u = s.user;
@@ -5568,7 +5576,6 @@ const RELEASE_INFO = {
       }
 
       // one hiccup only gets the loading screen
-      document.body.classList.remove('reloading');
       const words = document.querySelector('#boot-wait .boot-words span');
       if (words) {
         words.textContent = `Connecting to ${lostHost()}`;
@@ -5609,7 +5616,7 @@ const RELEASE_INFO = {
     });
     $('signout').addEventListener('click', async () => {
       await plainFetch('/api/signout', { method: 'POST', headers }).catch(() => {});
-      leave('/signin.html');
+      location.replace('/signin.html');
     });
     status().catch(() => {});
     $('viewas-stop').addEventListener('click', () => previewAs(''));
@@ -6786,7 +6793,7 @@ const RELEASE_INFO = {
     busy($('mypw-dialog'), 'Changing your password…');
     try {
       await send('/api/me/password', { current: $('mypw-current').value, password: $('mypw-new').value });
-      leave('/signin.html');
+      location.replace('/signin.html');
     } catch (err) {
       say('mypw-problem', err.message);
       busy($('mypw-dialog'), '');

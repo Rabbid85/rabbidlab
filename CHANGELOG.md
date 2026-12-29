@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.651 (2026-12-29)
+
+- Reloading a page shows the loading icon again, until the page is ready. The grey outline of the page is gone.
+- The icon stays until the page has its data, for up to 4 seconds. It used to give up after 1.5 seconds and show a page that was still loading.
+- Opening a page that has not been read yet shows grey placeholders, as before.
+- There is no new client in this version.
+
 ## 1.1.650 (2026-12-29)
 
 - The code of the Active Directory windows is rewritten to our code rules: new user, new group, new computer, passwords, Browse for an OU and the service account. They look and work as before, except for the fixes below.
