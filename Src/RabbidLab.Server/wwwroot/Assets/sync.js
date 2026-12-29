@@ -351,4 +351,13 @@
     load(true);
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && where()[0] === 'sync' && data) load(); });
+
+  // On Overview (home-pages.js).
+  R.homePart('sync', {
+    group: 'Directory', title: 'Sync', icon: 'refresh', about: 'Each domain controller, and whether it is in sync', can: () => has('ad.view') && !R.me()?.adScoped, open: ['Sync', '#sync'],
+    cols: ['Domain controller', 'State', 'Site'], none: 'No domain controllers were found.', every: 60000, read: () => get('/api/sync'),
+    rows: (got) => [...got.dcs.map((d) => [d.name, d, d.label, d.site]), ...(got.m365 ? [['Microsoft 365', got.m365, m365Label(got.m365), got.m365.server]] : [])]
+      .map(([name, d, label, site]) => ({ id: name, tone: d.s === 'bad' ? 'bad' : ['wait', 'run'].includes(d.s) ? 'warn' : '', icon: d === got.m365 ? 'cloud' : 'server', name, v: [label, site] })),
+    go: () => { location.hash = '#sync'; },
+  });
 })();

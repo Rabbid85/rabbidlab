@@ -3,6 +3,7 @@
   const R = window.RabbidLab;
   const { esc, svg } = R;
   const COLS = ['left', 'mid', 'right'];
+  const GROUPS = ['Overview', 'Lab', 'Devices', 'Directory', 'Microsoft cloud', 'Apps', 'Alerts', 'Automation', 'Help', 'Settings']; // as in the sidebar
   const PLAY = 240; // ms a part takes to slide to its new place
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const main = () => document.querySelector('.main');
@@ -100,7 +101,7 @@
     };
   };
 
-  // o: { el (the page's body), top (its heading), edit, acts, shelf (their elements), parts: { id: { title, icon, about, can() } }, start() (the layout nobody changed), html(id), changed() after parts moved, editing(on), cancelled(), save(layout) which also says so }
+  // o: { el (the page's body), top (its heading), edit, acts, shelf (their elements), parts: { id: { group (in the shelf), page, title, icon, about, can(), peek() (what it has now: [[tone, name, what it says]], a sentence, or undefined while it is read) } }, looked(id) when the shelf shows a part's peek, start() (the layout nobody changed), html(id), changed() after parts moved, editing(on), cancelled(), save(layout) which also says so }
   R.board = (o) => {
     let saved = {}; // as the server has it, with what this person's roles don't show
     let was = null; // the layout when editing started
@@ -119,11 +120,43 @@
     const settle = () => {
       const lay = col('mid').parentElement;
       for (const c of COLS) lay.classList.toggle(`no-${c}`, !was && !items(col(c)).length);
-      const off = layout().off;
-      o.shelf.querySelector('p').textContent = off.length ? 'Drag one to where you want it. Drag something up here to take it off.' : 'Everything is on it. Drag something up here to take it off.';
-      o.shelf.lastElementChild.innerHTML = off.map((id) => `<button type="button" data-bd-add="${id}">${svg(o.parts[id].icon)}<span><b>${esc(o.parts[id].title)}</b><small>${esc(o.parts[id].about)}</small></span></button>`).join('');
+      if (was) drawShelf();
       o.changed();
     };
+
+    // --- The shelf: every part that is not on the page, under its group, and beside them what the one pointed at has now ---
+    const find = o.shelf.querySelector('input');
+    const [names, look] = ['.bd-cols', '.bd-look'].map((x) => o.shelf.querySelector(x));
+    let looked = '';
+    b.looking = () => (was ? looked : '');
+    b.look = () => {
+      look.hidden = !looked;
+      if (!looked) return;
+      const { title, about, peek } = o.parts[looked];
+      const [h, p, rows] = look.children;
+      [h.textContent, p.textContent] = [title, `${about}.`];
+      const got = peek();
+      if (got === undefined || got === null) { R.skeleton(rows, 'rows', 3); return; }
+      rows.removeAttribute('aria-busy');
+      rows.innerHTML = typeof got === 'string' ? `<p>${esc(got)}</p>` : got.map(([tone, name, says]) => `<span><b>${esc(name)}</b><em class="${tone || ''}">${esc(says)}</em></span>`).join('');
+    };
+    const lookAt = (id) => {
+      looked = id;
+      names.querySelectorAll('[data-bd-add]').forEach((x) => x.classList.toggle('at', x.dataset.bdAdd === id));
+      b.look();
+      if (id) o.looked(id);
+    };
+    const drawShelf = () => {
+      const q = find.value.trim().toLowerCase();
+      const off = layout().off;
+      const hits = off.filter((id) => { const p = o.parts[id]; return `${p.title} ${p.about} ${p.page || ''} ${p.group}`.toLowerCase().includes(q); });
+      const title = (id) => o.parts[id].title;
+      const groups = GROUPS.map((g) => [g, hits.filter((id) => o.parts[id].group === g).sort((x, y) => title(x).localeCompare(title(y)))]).filter(([, xs]) => xs.length);
+      names.innerHTML = groups.map(([g, xs]) => `<div><h3>${g}</h3>${xs.map((id) => `<button type="button" data-bd-add="${id}">${face(id)}</button>`).join('')}</div>`).join('') || `<p>${off.length ? 'No matches.' : 'Everything is on your dashboard.'}</p>`;
+      lookAt(hits.includes(looked) ? looked : groups[0]?.[1][0] || '');
+    };
+    find.addEventListener('input', drawShelf);
+    for (const type of ['pointerover', 'focusin']) names.addEventListener(type, (e) => { const id = e.target.closest('[data-bd-add]')?.dataset.bdAdd; if (id && id !== looked) lookAt(id); });
     // Everything slides from where it stood to where it stands now.
     const change = (how) => {
       const all = () => [...o.el.querySelectorAll('.bd-lay [data-bd-part]')];
@@ -168,6 +201,7 @@
       o.top.classList.toggle('bd-top', on);
       o.acts.hidden = !on;
       o.shelf.hidden = !on;
+      find.value = '';
       o.el.querySelectorAll('.bd-x, .bd-foot').forEach((x) => x.remove());
       if (on) for (const c of COLS) col(c).insertAdjacentHTML('beforeend', '<p class="bd-foot">Nothing here. Drag something in.</p>');
       o.el.querySelectorAll('[data-bd-part]').forEach((p) => {
@@ -224,9 +258,10 @@
     o.shelf.addEventListener('click', (e) => {
       const id = e.target.closest('[data-bd-add]')?.dataset.bdAdd;
       if (!id) return;
+      find.value = '';
       const tall = (c) => items(c).reduce((n, p) => n + p.offsetHeight, 0);
       change(() => put(id, COLS.map(col).sort((x, y) => tall(x) - tall(y))[0]));
-      part(id).scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+      part(id).scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
       part(id).focus({ preventScroll: true });
     });
     o.el.addEventListener('click', (e) => { const x = e.target.closest('[data-bd-off]'); if (x) change(() => put(x.dataset.bdOff, col('off'))); });

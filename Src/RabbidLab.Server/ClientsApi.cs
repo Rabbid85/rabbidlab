@@ -188,7 +188,8 @@ public static class ClientsApi
             var title = (form.Title ?? "").Trim();
             log.Record($"The client on {c.Computer}", ActivityLog.Address(context), "clients", "client.help",
                 $"Help request from {c.Computer}: {(title.Length > 60 ? title[..60] + "…" : title)}", problem is null ? "ok" : "failed", problem);
-            activity.Note(c.Id, DeviceActivity.Help, problem is null ? "Help request" : "Help request not sent", problem ?? (title.Length > 120 ? title[..120] + "…" : title), c.User, bad: problem is not null);
+            activity.Note(c.Id, DeviceActivity.Help, problem is null ? "Help request" : "Help request not sent",
+                string.Join(". ", new[] { title.Length > 120 ? title[..120] + "…" : title, problem }.Where(s => !string.IsNullOrEmpty(s))), c.User, bad: problem is not null);
             return problem is null ? Results.Ok() : Results.Json(new { error = problem }, statusCode: StatusCodes.Status400BadRequest);
         });
 

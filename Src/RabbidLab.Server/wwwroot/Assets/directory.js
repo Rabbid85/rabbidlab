@@ -920,6 +920,7 @@
   const locked = (o) => (!R.has('ad.attributes') || o.attributes.some((a) => a.editable) ? ''
     : o.attributes.map((a) => a.why).find((w) => w && /scope|roles|service account/i.test(w)) || '');
   R.attrs = { menu: openMenu, export: exportAttrs, locked, href: (dn) => `#attrs/${enc(parentOf(dn))}/${enc(dn)}` };
+  const opened = R.recent('attrs');
   const showAttrs = async () => {
     const [, , rest] = R.where();
     const at = dec(rest[0]);
@@ -951,6 +952,7 @@
       place = here;
       placeAt = at;
       object = picked;
+      if (at) opened.add({ id: object.dn, kind: object.kind || 'other', name: object.name, where: parts(object.dn).slice(1).filter((p) => !/^DC=/i.test(p)).map((p) => p.slice(p.indexOf('=') + 1)).reverse().join('/') });
       if (!same) drawPlace();
       markPlace();
       drawObject();
@@ -982,5 +984,28 @@
     place = null;
     people = null;
     show(R.where()[0]);
+  });
+
+  // On Overview (home-pages.js).
+  R.homePart('org', {
+    group: 'Directory', page: 'Active Directory', title: 'Org chart', icon: 'org', about: 'Managers, and how many people report to them', can: () => R.has('ad.view'), open: ['Org chart', '#org'],
+    cols: ['Manager', 'Title', 'Reports'], none: 'No users yet.', every: 300000,
+    read: async () => {
+      const users = (await R.keep('/api/ad/users', 60000)).users.filter((u) => !u.system && u.enabled);
+      const known = new Map(users.map((u) => [keyOf(u.dn), { id: keyOf(u.dn), name: nameOf(u), title: u.title, n: 0 }]));
+      const bosses = users.map((u) => u.managerDn && known.get(keyOf(u.managerDn)));
+      bosses.forEach((b) => { if (b) b.n++; });
+      return { managers: [...known.values()].filter((m) => m.n), alone: bosses.filter((b) => !b).length };
+    },
+    rows: (got) => [...got.managers.toSorted((a, b) => b.n - a.n || a.name.localeCompare(b.name)).map((m) => ({ id: m.id, name: m.name, v: [m.title, { text: R.count(m.n, 'person', 'people'), n: m.n }] })),
+      ...(got.alone ? [{ id: '', tone: 'warn', name: 'No manager set', v: ['Users without one', { text: R.count(got.alone, 'person', 'people'), n: got.alone }] }] : [])],
+    go: (key) => { if (key) R.after('#org', () => org.o, () => orgFocus(key)); else location.hash = '#org'; },
+  });
+  R.homePart('attrs', {
+    group: 'Directory', page: 'Active Directory', title: 'Attribute browser', icon: 'columns', about: 'Look up the attributes of an object', can: () => R.has('ad.view') && !R.me()?.adScoped, open: ['Attribute browser', '#attrs'],
+    cols: ['Object', 'Type', 'Where'], find: 'Name of an object', none: 'The objects you open are listed here.', now: () => opened.list(),
+    search: (q) => R.get(`/api/ad/object/find?q=${enc(q)}`).then((xs) => xs.map((x) => ({ id: x.dn, kind: x.kind, name: x.name, where: x.where }))),
+    rows: (got) => got.map((x) => ({ id: x.id, name: x.name, v: [x.kind === 'ou' ? 'OU' : x.kind.charAt(0).toUpperCase() + x.kind.slice(1), x.where] })), side: (x) => [x.v.filter(Boolean).join(', ')],
+    go: (id) => { location.hash = R.attrs.href(id); },
   });
 })();

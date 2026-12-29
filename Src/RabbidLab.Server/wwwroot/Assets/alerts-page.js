@@ -785,4 +785,12 @@
   };
   const waiting = () => data?.fired.filter((f) => f.state === 'new').map((f) => ({ ...f, kind: kindOf(f) }));
   R.alerts = { waiting, ack, openFired: (id) => openFired(firedOf(id)), seeFired: () => { tab = 'fired'; picked.clear(); location.hash = '#alerts'; }, can: may, me: openMe, about, pane, edit: async (id) => { if (!data) await load(); if (ruleOf(id)) openBuild(ruleOf(id)); } };
+
+  // On Overview (home-pages.js).
+  R.homePart('alerts', {
+    group: 'Alerts', title: 'Alerts', icon: 'bell', about: 'The ones nobody has acknowledged', can: may, open: ['Alerts', '#alerts'],
+    cols: ['Alert', 'Where', 'Group', 'When'], none: 'Every alert is acknowledged.', on: ['alerts', 'computers', 'groups'],
+    now: () => data && R.waiting.lists.alerts.rows().sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map(({ id, tone, icon, name, where, group, at }) => ({ id, tone, icon, name, v: [where, group, { at }] })),
+    rows: (got) => got, go: (id) => R.alerts.openFired(id),
+  });
 })();

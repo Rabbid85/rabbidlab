@@ -1136,4 +1136,22 @@
     drawn0?.();
     if (D.at() === 'gplocal') drawLocalTicks();
   };
+
+  // On Overview (home-pages.js).
+  R.homePart('gpo', {
+    group: 'Directory', title: 'Group Policy', icon: 'policy', about: 'The policies that changed last', can: () => has('gpo.view'), open: ['Group Policy', '#gpo'],
+    cols: ['GPO', 'Linked to', 'Status', 'Modified'], none: 'No GPOs yet.', every: 60000, read: () => get('/api/gpo'),
+    rows: (got) => got.gpos.toSorted((a, b) => new Date(b.changed || 0) - new Date(a.changed || 0)).map((g) => {
+      const n = got.places.reduce((sum, p) => sum + p.links.filter((l) => l.gpo === g.id).length, 0);
+      return { id: g.id, tone: n ? '' : 'warn', name: g.name, v: [{ text: n ? `Linked to ${plural(n, 'location')}` : 'Not linked', n }, statusOf(g)[0], { at: g.changed }] };
+    }),
+    go: (id) => R.openGpo(id),
+  });
+  R.homePart('gplocal', {
+    group: 'Devices', page: 'Devices', title: 'Group Policy results', icon: 'list', about: 'Each computer, the ones with errors first', can: () => has('seats.view'), open: ['results', '#seats/gplocal'],
+    cols: ['Computer', 'Status', 'Signed-in user', 'Last refresh'], none: 'No computer has reported its Group Policy yet.', on: ['computers'],
+    now: () => (D.reading() ? null : D.computers().filter((c) => c.approved && !c.server && G(c)).map((c) => ({ id: c.id, name: c.computer, errors: G(c).errors || 0, who: G(c).who, at: G(c).refreshed }))),
+    rows: (got) => got.sort((a, b) => b.errors - a.errors || a.name.localeCompare(b.name)).map((c) => ({ id: c.id, tone: c.errors ? 'bad' : '', icon: 'monitor', name: c.name, v: [{ text: c.errors ? plural(c.errors, 'error') : 'No errors', n: c.errors }, c.who, { at: c.at }] })),
+    go: (id) => D.open(id, 'gp'),
+  });
 })();

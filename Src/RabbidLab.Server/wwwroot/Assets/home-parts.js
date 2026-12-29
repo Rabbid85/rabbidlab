@@ -1,4 +1,4 @@
-// What Overview can hold besides the computers, what needs you and what runs: the servers' readings, the next jobs, accounts that need help, links, certificates and a note. Each is a table or a few across in the middle, and lines at a side. home.js puts them on the page.
+// What Overview can hold besides the computers, what needs you and what runs: the servers' readings, the next jobs, accounts that need help, links, certificates and a note. Each is a table or a few across in the middle, and lines at a side. The parts that belong to one page are in home-pages.js. home.js puts them all on the page.
 (() => {
   const R = window.RabbidLab;
   const { esc, svg, has, get, live, many, count } = R;
@@ -37,20 +37,23 @@
         t = el.querySelector('.table');
         grid = R.grid({ el: t, key: `overview-${o.key}`, sort: o.sort, cols: () => cols, row: o.row, empty: o.empty, redraw: () => draw(el) });
       }
-      cols = fit(o.cols(), t.clientWidth, { less: o.less });
+      const wide = t.clientWidth;
+      cols = fit(o.cols(), wide, { less: o.less });
       grid.draw(o.rows());
+      // Its rows brought a scroll bar, which takes room from the columns.
+      if (t.clientWidth < wide) { cols = fit(o.cols(), t.clientWidth, { less: o.less }); grid.draw(o.rows()); }
       o.after?.(t);
     };
     return draw;
   };
 
-  // at(id): where a part is while Overview shows it, { el (its body), wide (it is in the middle) }, or null.
-  const make = (at) => {
-    // Read while the part is on the page. What couldn't be read the first time says why; later the last answer stays.
-    const reads = (id, url, every, draw) => {
+  // at(id): where a part is while Overview shows it, { el (its body), wide (it is in the middle) }, or null. looking(id): the shelf shows a few of its rows. seen(id): they changed.
+  const make = ({ at, looking, seen }) => {
+    // Read (an address, or a function) while the part is on the page or looked at. What couldn't be read the first time says why; later the last answer stays.
+    const reads = (id, from, every, draw) => {
       let last;
-      const l = live({ page: () => !!at(id), every, now: () => last, draw: (got) => { last = got; draw(); },
-        read: () => get(url).then((rows) => ({ rows }), (e) => { if (last?.rows) throw e; return { problem: e.message }; }) });
+      const l = live({ page: () => !!at(id) || looking(id), every, now: () => last, draw: (got) => { last = got; draw(); seen(id); },
+        read: () => (typeof from === 'function' ? from() : get(from)).then((rows) => ({ rows }), (e) => { if (last?.rows) throw e; return { problem: e.message }; }) });
       return { now: () => last, again: l.now };
     };
     // Its body, emptied when it went from the middle to a side or back. Waiting for its first answer, or saying what went wrong, it has nothing to draw.
@@ -65,6 +68,12 @@
       if (r.now()) put(p.el, none(r.now().problem));
       else if (!p.el.firstChild) R.skeleton(p.el, 'rows', 3);
       return null;
+    };
+    // The first three rows of a part for the shelf: undefined until it was read, or in words why there are none. row(x): [tone, name, what it says].
+    const peek = (r, rows, row, fine) => () => {
+      if (r && !r.now()?.rows) return r.now()?.problem;
+      const xs = rows();
+      return xs && (xs.length ? xs.slice(0, 3).map(row) : fine);
     };
 
     // --- Servers ---
@@ -163,24 +172,25 @@
 
     // --- Links: the ones opened last, and always the ones that are down ---
     const DOWN = { down: 'Down', late: 'Not responding' };
+    const worst = () => [...R.links.answers()].sort((a, b) => (b.tone === 'down') - (a.tone === 'down') || (b.last || '').localeCompare(a.last || ''));
+    const says = (l) => DOWN[l.tone] || (l.tone === 'up' ? `Up, ${l.ms} ms` : l.tone === 'wait' ? 'Checking' : l.host);
     const drawLinks = () => {
       const p = body('links');
       if (!p) return;
-      const all = R.links.answers();
-      if (!all) { if (!p.el.firstChild) R.skeleton(p.el, 'rows', 3); return; }
-      const most = p.wide ? 12 : FEW;
-      const shown = [...all].sort((a, b) => (b.tone === 'down') - (a.tone === 'down') || (b.last || '').localeCompare(a.last || '')).slice(0, most);
-      const says = (l) => DOWN[l.tone] || (l.tone === 'up' ? `Up, ${l.ms} ms` : l.tone === 'wait' ? 'Checking' : l.host);
+      if (!R.links.answers()) { if (!p.el.firstChild) R.skeleton(p.el, 'rows', 3); return; }
+      const shown = worst().slice(0, p.wide ? 12 : FEW);
       put(p.el, shown.length ? `<div class="hm-links">${shown.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" data-hm-link="${esc(l.id)}">${l.face}<span><b>${esc(l.name)}</b><small class="${DOWN[l.tone] ? 'bad' : ''}">${esc(says(l))}</small></span></a>`).join('')}</div>` : none('No links yet.'));
       R.paint(p.el);
     };
 
     // --- Certificates ---
+    const near = (c) => (c.days < 14 ? 'bad' : c.days < 30 ? 'warn' : '');
+    const left = (c) => (c.days < 0 ? 'Expired' : c.days ? `In ${count(c.days, 'day')}` : 'Today');
     const drawCerts = () => {
       const p = body('certs', certs);
       if (!p) return;
-      put(p.el, certs.now().rows.slice(0, p.wide ? 12 : FEW).map((c) => line({ tag: 'div', icon: 'certificate', tone: c.days < 14 ? 'bad' : c.days < 30 ? 'warn' : '', name: c.name, sub: c.by,
-        end: `<time>${c.days < 0 ? 'Expired' : c.days ? `In ${count(c.days, 'day')}` : 'Today'}</time>` })).join('') || none('No certificates have been read yet.'));
+      put(p.el, certs.now().rows.slice(0, p.wide ? 12 : FEW).map((c) => line({ tag: 'div', icon: 'certificate', tone: near(c), name: c.name, sub: c.by,
+        end: `<time>${left(c)}</time>` })).join('') || none('No certificates have been read yet.'));
     };
     const certs = reads('certs', '/api/dashboard/certificates', 600000, drawCerts);
 
@@ -220,9 +230,21 @@
       certs: { title: 'Certificates', icon: 'certificate', about: 'The ones that expire first', can: () => has('links.view') || has('sensors.view'), open: ['Sensors', '#sensors', 'sensors.view'], draw: drawCerts, again: certs.again },
       note: { title: 'Note', icon: 'edit', about: 'Your own text', can: () => true, draw: drawNote },
     };
-    document.addEventListener('rabbidlab:links', drawLinks);
-    return { parts, seesJobs, openNext, help, setNote: (text) => { if (note === kept) { note = kept = text; drawNote(); } } };
+    const [first, words] = [(c) => ['cpu', 'memory', 'disk'].map((k) => [k, used(c, k)]).sort((a, b) => b[1] - a[1])[0], { cpu: 'Processor', memory: 'Memory', disk: 'Disk' }];
+    const looks = {
+      servers: ['Lab', peek(null, () => (D.reading() || !loads.now() ? undefined : servers()), (c) => { const [k, n] = first(c); return [off(c) || n >= 92 ? 'bad' : n >= 80 ? 'warn' : '', c.computer, off(c) ? 'Offline' : n == null ? '-' : `${words[k]} ${n}%`]; }, 'No servers yet.')],
+      next: ['Automation', peek(nexts, () => nexts.now().rows.rows, (r) => ['', r.name, R.jobs.nextText({ on: true, next: r.at })], 'Nothing is scheduled.')],
+      people: ['Directory', peek(people, () => people.now().rows, (a) => [tone(a), called(a), what(a)], FINE)],
+      links: ['Lab', peek(null, () => R.links.answers() && worst(), (l) => [DOWN[l.tone] ? 'bad' : '', l.name, says(l)], 'No links yet.')],
+      certs: ['Lab', peek(certs, () => certs.now().rows, (c) => [near(c), c.name, left(c)], 'No certificates have been read yet.')],
+      note: ['Overview', () => (R.me().preview ? 'Everyone writes their own note here.' : note.trim() ? note.trim().split('\n').slice(0, 3).map((x) => ['', x, '']) : 'Only you see what you write here.')],
+    };
+    for (const [id, [group, look]] of Object.entries(looks)) Object.assign(parts[id], { group, peek: look });
+    document.addEventListener('rabbidlab:links', () => { drawLinks(); seen('links'); });
+    const pages = R.homePages({ at, looking, seen, reads, body });
+    Object.assign(parts, pages.parts);
+    return { parts, openRow: pages.open, seesJobs, openNext, help, setNote: (text) => { if (note === kept) { note = kept = text; drawNote(); } } };
   };
 
-  R.homeParts = { make, fit, line, put };
+  R.homeParts = { make, fit, line, put, none, ell, listOf };
 })();

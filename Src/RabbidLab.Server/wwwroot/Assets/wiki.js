@@ -3,6 +3,7 @@
   const R = window.RabbidLab;
   const { $, esc } = R;
   let articles = null; // [{ key, title, group, html, text }]
+  const read = R.recent('wiki');
 
   const load = async () => {
     if (articles) return;
@@ -49,6 +50,7 @@
       return;
     }
     draw(rest[0]);
+    if (rest[0] && articles.some((a) => a.key === rest[0])) read.add({ id: rest[0] });
   };
 
   $('wiki-find').addEventListener('input', () => {
@@ -57,5 +59,16 @@
   });
   document.addEventListener('rabbidlab:show', (e) => {
     if (e.detail[0] === 'wiki') show();
+  });
+
+  // On Overview (home-pages.js): the articles read last here, or the first ones.
+  const listed = (xs) => xs.map(({ key, title, group }) => ({ key, title, group, at: read.list().find((r) => r.id === key)?.at }));
+  R.homePart('wiki', {
+    group: 'Help', title: 'Wiki', icon: 'book', about: 'Search it, or go back to what you read last', can: () => true, open: ['Wiki', '#wiki'],
+    cols: ['Article', 'Part', 'Read'], find: 'Search the wiki', none: 'No articles yet.', every: 60000,
+    read: async () => { await load(); const last = read.list().map((r) => articles.find((a) => a.key === r.id)).filter(Boolean); return listed([...last, ...articles.filter((a) => !last.includes(a))]); },
+    search: async (q) => { const has = (s) => s.toLowerCase().includes(q.toLowerCase()); return listed([...articles.filter((a) => has(a.title)), ...articles.filter((a) => !has(a.title) && has(a.text))]); },
+    rows: (got) => got.map((a) => ({ id: a.key, name: a.title, v: [a.group, a.at ? { at: a.at } : ''] })),
+    go: (key) => { location.hash = `#wiki/${key}`; },
   });
 })();

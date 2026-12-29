@@ -965,6 +965,7 @@
   });
   // The domain checks that failed, for Overview: undefined until they are read, null when they can't be.
   let failedChecks;
+  let checks = null; // every check, as last read
   R.failedChecks = () => failedChecks;
   R.checkDomain = async () => {
     lists.domain = await R.get('/api/ad/domain');
@@ -972,7 +973,8 @@
     return lists.domain;
   };
   const noteDomain = () => {
-    failedChecks = lists.domain.filter((s) => s.tone === 'bad');
+    checks = lists.domain;
+    failedChecks = checks.filter((s) => s.tone === 'bad');
     document.dispatchEvent(new CustomEvent('rabbidlab:domain'));
   };
   // The checks are read in the background after sign-in, not only when Domain health is opened.
@@ -2195,8 +2197,11 @@
     }
     $('dw-body').scrollTop = scroll;
   };
+  const opened = R.recent('ad');
+  const KIND_OPENED = { users: 'user', groups: 'group', computers: 'computer' };
   const openDrawer = (k, x) => {
     const key = String(AD[k].key(x));
+    if (KIND_OPENED[k]) opened.add({ id: `${k}|${key}`, kind: KIND_OPENED[k], name: x.name || key, where: x.where });
     // Someone being offboarded opens on where that is.
     if (dw.kind !== k || dw.key !== key) Object.assign(dw, { tab: k === 'users' && R.offboard?.active(x.username) ? 'offboarding' : 'overview', members: null, membersFor: '', picks: new Set() });
     dw.kind = k;
@@ -3453,5 +3458,53 @@
     } else {
       lastAdPage = null;
     }
+  });
+
+  // On Overview (home-pages.js). Some are only for who sees the whole domain.
+  const whole = () => can('ad.view') && !R.me()?.adScoped;
+  const keyIn = (x) => (x.kind === 'user' ? x.username : x.kind === 'group' ? x.dn : x.name);
+  R.homePart('dirfind', {
+    group: 'Directory', page: 'Active Directory', title: 'Find in Active Directory', icon: 'users', about: 'Search users, groups and computers', can: () => can('ad.view'), open: ['Users', '#ad/users'],
+    cols: ['Name', 'Type', 'OU'], find: 'Find a user, group or computer', none: 'What you open in Active Directory is listed here.', now: () => opened.list(),
+    search: (q) => R.get(`/api/ad/find?q=${encodeURIComponent(q)}`).then((xs) => xs.filter((x) => PAGE_OF[x.kind]).map((x) => ({ id: `${PAGE_OF[x.kind]}|${keyIn(x)}`, kind: x.kind, name: x.name, where: x.where }))),
+    rows: (got) => got.map((x) => ({ id: x.id, icon: KIND_ICON[x.kind], name: x.name, v: [kindWord(x.kind), x.where] })), side: (x) => [x.v.filter(Boolean).join(', ')],
+    go: (id) => R.adOpen(id.slice(0, id.indexOf('|')), id.slice(id.indexOf('|') + 1)),
+  });
+  const newest = () => R.keep('/api/ad/audit/newest', 20000);
+  const didTo = (c) => {
+    const [was, now] = [c.old || [], c.new || []];
+    const [added, gone] = [now.filter((x) => !was.includes(x)), was.filter((x) => !now.includes(x))];
+    const said = (word, xs) => (xs.length ? `${word} ${xs.length > 2 ? count(xs.length, 'member') : listOf(xs)}` : '');
+    return [said('Added', added), said('Removed', gone)].filter(Boolean).join(', ') || 'Members changed';
+  };
+  R.homePart('adgroups', {
+    group: 'Directory', page: 'Active Directory', title: 'Groups', icon: 'users', about: 'The groups whose members changed last', can: whole, open: ['Groups', '#ad/groups'],
+    cols: ['Group', 'Change', 'By', 'When'], none: 'No group has changed lately.', every: 60000, read: () => newest().then((n) => n.groups),
+    rows: (got) => got.map((c) => ({ id: c.id, key: c.dn, name: c.name, v: [didTo(c), c.by || 'Unknown', { at: c.at }] })), go: (id, r) => R.adOpen('groups', r.key),
+  });
+  R.homePart('audit', {
+    group: 'Directory', page: 'Active Directory', title: 'AD audit', icon: 'history', about: 'What changed in the directory, and by whom', can: whole, open: ['AD audit', '#ad/audit'],
+    cols: ['Object', 'Change', 'By', 'When'], none: 'Nothing has changed lately.', every: 60000, read: () => newest().then((n) => n.changes),
+    rows: (got) => got.map((c) => ({ id: c.id, tone: c.what === 'deleted' ? 'warn' : '', icon: KIND_ICON[c.kind], name: c.name, v: [c.what === 'changed' ? `${c.label} changed` : `${kindWord(c.kind)} ${(WHAT_WORD[c.what] || c.what).toLowerCase()}`, c.by || 'Unknown', { at: c.at }] })),
+    go: (id) => R.adOpen('audit', id),
+  });
+  R.homePart('stale', {
+    group: 'Directory', page: 'Active Directory', title: 'Unused computers', icon: 'monitor', about: 'Not signed in for 90 days', can: () => can('ad.view'), open: ['Computers', '#ad/computers'],
+    cols: ['Computer', 'OU', 'Last sign-in'], none: 'Every computer signed in within the last 90 days.', every: 600000,
+    read: () => R.get('/api/ad/computers').then((n) => n.computers.filter((c) => c.enabled && stale(c.lastSignIn)).map((c) => ({ name: c.name, where: c.where, last: c.lastSignIn }))),
+    rows: (got) => got.toSorted((a, b) => time(a.last) - time(b.last)).map((c) => ({ id: c.name, tone: 'warn', name: c.name, v: [c.where, c.last ? { at: c.last } : 'Never'] })), go: (id) => R.adOpen('computers', id),
+  });
+  R.homePart('recycle', {
+    group: 'Directory', page: 'Active Directory', title: 'Recycle Bin', icon: 'trash', about: 'Deleted objects you can restore', can: whole, open: ['Recycle Bin', '#ad/recycle'],
+    cols: ['Object', 'Type', 'Deleted from', 'When'], none: (got) => got.problem || (got.on ? 'The Recycle Bin is empty.' : 'The Recycle Bin is turned off.'), every: 300000, read: () => R.get('/api/ad/recycle'),
+    rows: (got) => got.items.toSorted((a, b) => time(b.deleted) - time(a.deleted)).map((d) => ({ id: d.dn, icon: KIND_ICON[d.kind], name: d.name, v: [kindWord(d.kind), d.wasIn, { at: d.deleted }] })), go: (id) => R.adOpen('recycle', id),
+  });
+  const RESULT = { bad: 'Failed', warn: 'Warning', info: 'Info', unknown: 'Unknown', good: 'Passed' };
+  R.homePart('domain', {
+    group: 'Directory', title: 'Domain health', icon: 'shield', about: 'Every check, the failed ones first', can: whole, open: ['Domain health', '#ad/domain'],
+    cols: ['Check', 'Result', 'Now', 'Recommended'], none: 'No checks yet.', on: ['domain'], now: () => checks || (failedChecks === null ? { problem: 'The domain could not be checked.' } : null),
+    rows: (got) => got.toSorted((a, b) => Object.keys(RESULT).indexOf(a.tone) - Object.keys(RESULT).indexOf(b.tone) || a.name.localeCompare(b.name))
+      .map((s) => ({ id: s.key, tone: ['bad', 'warn'].includes(s.tone) ? s.tone : '', name: s.name, v: [RESULT[s.tone], s.now, s.recommended] })), side: (r) => [r.v[1] || '-', r.v[0]],
+    go: (id) => R.adOpen('domain', id),
   });
 })();

@@ -35,9 +35,11 @@
 html[data-theme="light"] .hm header .gbar :is(.small, .gby:not(:has(:checked))) { background: var(--win); border-color: var(--win-edge); }
 .hm .gcard > .fbar { margin: 0; border: 0; border-radius: 0; background: none; }
 .hm .fbar :is(.fchip, .tlink) { font-size: 13px; font-weight: 600; }
-.hm [data-hm-pc], .hm .tr[data-hm-user] { cursor: pointer; }
+.hm [data-hm-pc], .hm .tr:is([data-hm-user], [data-hm-row]) { cursor: pointer; }
 /* A long list scrolls in its own place, so what is under it stays in sight */
-.bd-mid > .bd-part:has(~ .bd-part) [data-hm="pcs"] .gcard > .table.adt { max-height: 470px; overflow: auto; }
+.bd-mid > .bd-part:has(~ .bd-part) [data-hm="pcs"] .gcard > .table.adt, .bd-mid .hm-sec > div > .gcard > .table.adt, .hm-found > .gcard > .table.adt { max-height: 470px; overflow: auto; }
+/* A part with a search box */
+.hm-sec > div > .bd-find { width: auto; max-width: 420px; margin: 4px 0 10px; }
 
 /* What to do about an account, in words */
 .hm .hm-do { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; height: 30px; margin: 0; padding: 0; border: 0; background: none; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
@@ -166,5 +168,8 @@ html[data-theme="light"] .hm header .gbar :is(.small, .gby:not(:has(:checked))) 
   .hm .fcombo { flex: 1; min-width: 0; }
 }
 /* In one column the left's parts stand side by side where there is room */
-@container hm (max-width: 1150px) { .hm:not(.bd-on) .bd-left { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); } }
+@container hm (max-width: 1150px) {
+  .hm:not(.bd-on) .bd-left { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+  .hm:not(.bd-on) .bd-left > .bd-part:first-child header { height: 40px; padding-bottom: 0; }
+}
 @media (prefers-reduced-motion: reduce) { .hm-band button, .hm-ring circle, .hm-bar u { transition: none; } .hm-spin { animation: none; } }

@@ -661,4 +661,13 @@
       D.open(b.dataset.accPc, 'accounts');
     }
   });
+
+  // On Overview (home-pages.js).
+  R.homePart('admins', {
+    group: 'Devices', page: 'Devices', title: 'Local admins', icon: 'crown', about: 'Who is an administrator, and on how many computers', can: () => has('windows.view') && has('seats.view'), open: ['Local admins', '#seats/admins'],
+    cols: ['Member', 'Administrator of', 'Type', 'State'], none: 'No computer has reported its administrators yet.', every: 300000,
+    read: async () => { await loadAdm(); return memberList().map((r) => ({ id: r.key, name: r.name, type: r.type, on: r.on.length, state: stateText(memberState(r)) })); },
+    rows: (got) => got.toSorted((a, b) => b.on - a.on || a.name.localeCompare(b.name)).map((r) => ({ id: r.id, name: r.name, v: [{ text: onText(r.on), n: r.on }, r.type, r.state] })),
+    go: (key) => R.after('#seats/admins', () => D.at() === 'admins' && adm, () => { tab = 'members'; D.draw(); if (!panel.shows('admins', key)) openRow(key); }),
+  });
 })();

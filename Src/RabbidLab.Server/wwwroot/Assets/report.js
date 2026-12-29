@@ -616,4 +616,12 @@
   // While it's open: read again every 30 seconds, so a scheduled report shows up when it goes.
   R.live({ page: () => where()[0] === 'settings' && where()[1] === 'reports' && has('activity.view'), every: 30000, read: () => get('/api/reports'), now: () => rp,
     draw: (got) => { rp = got; rpDraw(); }, areas: () => [$('rp-sent')] });
+
+  // On Overview (home-pages.js).
+  R.homePart('reports', {
+    group: 'Settings', title: 'Reports', icon: 'csv', about: 'The last reports, and who got them', can: () => has('activity.view'), open: ['Reports', '#settings/reports'],
+    cols: ['Period', 'Result', 'Sent to', 'Sent'], none: 'No reports have been sent yet.', every: 60000, read: () => get('/api/reports'),
+    rows: (got) => got.sent.toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at)).map((r) => ({ id: r.id, tone: { failed: 'bad', partial: 'warn' }[r.outcome] || '', name: r.period, v: [OUT[r.outcome]?.[0] || 'Failed', and(r.to), { at: r.at }] })),
+    go: (id) => R.after('#settings/reports', () => sentRows().some((r) => r.id === id), () => openSent(id)),
+  });
 })();

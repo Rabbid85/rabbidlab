@@ -952,4 +952,13 @@
       toast('Network reset.', 'The next scan finds the devices again.');
     });
   });
+
+  // On Overview (home-pages.js).
+  R.homePart('net', {
+    group: 'Lab', title: 'Network', icon: 'radar', about: 'The devices on your network, the newest first', can: () => has('network.view'), open: ['Network', '#network'],
+    cols: ['Device', 'IP address', 'Type', 'Last seen'], none: 'No devices have been found yet.', every: 30000, read: () => get('/api/network'),
+    rows: (got) => got.devices.toSorted((a, b) => b.isNew - a.isNew || Date.parse(b.first) - Date.parse(a.first))
+      .map((d) => ({ id: d.id, tone: d.isNew ? 'warn' : '', icon: kindOf(d)[1], name: nameOf(d), v: [d.ip, kindOf(d)[0], d.online ? 'Now' : { at: d.last }] })),
+    go: (id) => R.openNetwork(id),
+  });
 })();

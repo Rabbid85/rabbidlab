@@ -362,4 +362,12 @@
     if (at === 'boot') readBoot().catch(oops);
     readPcs().catch(() => {});
   });
+
+  // On Overview (home-pages.js).
+  R.homePart('imaging', {
+    group: 'Lab', title: 'Imaging', icon: 'disk', about: 'Computers being set up, and the last ones', can: () => has('jobs.view') || has('jobs.manage'), open: ['Imaging', '#imaging'],
+    cols: ['Computer', 'Status', 'Setup', 'Started'], none: 'No computer is being set up.', every: 10000, read: () => get('/api/imaging/new'),
+    rows: (got) => [...got.waiting, ...got.installs].map((c) => ({ id: c.id, tone: { bad: 'bad', run: 'warn', waiting: 'warn' }[stateOf(c)[0]] || '', icon: 'laptop', name: nameOf(c), v: [stateOf(c)[1], c.setupName, { at: c.started }] })),
+    go: (id) => R.after('#imaging/computers', () => news, () => { const c = rowsNow().find((x) => x.id === id); if (c) openPc(c); }),
+  });
 })();

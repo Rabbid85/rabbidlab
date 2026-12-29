@@ -54,7 +54,34 @@ public sealed record DashboardViewer(string Key, string Name, IReadOnlyList<(str
 /// <summary>The dashboards of Overview (dashboards.json): each person's own, the ones with a name, and the ones made for a role. The page knows what each part shows.</summary>
 public sealed class Dashboards(DataFolder folder, Roles roles)
 {
-    public static readonly IReadOnlySet<string> Parts = new HashSet<string> { "pcs", "needs", "run", "news", "servers", "next", "people", "links", "certs", "note" };
+    /// <summary>Every page of the sidebar with its parts, by name. A page without one fails the tests.</summary>
+    public static readonly IReadOnlyDictionary<string, string[]> Pages = new Dictionary<string, string[]>
+    {
+        ["overview"] = ["needs", "news", "note"],
+        ["links"] = ["links", "certs"],
+        ["sensors"] = ["sensors", "servers"],
+        ["seats"] = ["pcs", "sessions", "software", "printers", "devpol", "gplocal", "admins", "wmi", "asks"],
+        ["imaging"] = ["imaging"],
+        ["network"] = ["net"],
+        ["ad"] = ["people", "dirfind", "adgroups", "stale", "org", "attrs", "audit", "recycle"],
+        ["gpo"] = ["gpo"],
+        ["domain"] = ["domain"],
+        ["sync"] = ["sync"],
+        ["entra"] = ["entra"],
+        ["exchange"] = ["exchange"],
+        ["m365"] = ["m365"],
+        ["azure"] = ["azure"],
+        ["apps"] = ["apps"],
+        ["bots"] = ["bots"],
+        ["alerts"] = ["alerts"],
+        ["queue"] = ["queue", "run"],
+        ["jobs"] = ["jobs", "next"],
+        ["workflows"] = ["flows"],
+        ["scripts"] = ["scripts"],
+        ["wiki"] = ["wiki"],
+        ["settings"] = ["updates", "roles", "signins", "reports"],
+    };
+    public static readonly IReadOnlySet<string> Parts = Pages.Values.SelectMany(p => p).ToHashSet();
     public const int LongestNote = 5000;
     public const int LongestName = 40;
     public const int MostNamed = 20;
@@ -279,9 +306,13 @@ public sealed class ServerLoads(ClientCommands commands)
 /// <summary>A certificate on Overview: whose it is, who issued it, and in how many days it runs out (below 0 once it has).</summary>
 public sealed record CertificateRow(string Name, string By, int Days);
 
+/// <summary>A help request on Overview: who asked, what for, and on which computer.</summary>
+public sealed record HelpRow(string Client, string Computer, string? Person, string Text, bool Sent, DateTime At);
+
 public static class DashboardApi
 {
     private const int MostCertificates = 12;
+    private const int MostRequests = 50;
 
     public static void MapDashboardApi(this WebApplication app)
     {
@@ -336,6 +367,22 @@ public static class DashboardApi
             var mine = clients.All().Where(c => c.Approved is not null && c.Os?.Contains("Server", StringComparison.OrdinalIgnoreCase) == true && DeviceGroups.Sees(context, c)).ToList();
             await loads.Refresh(mine, TimeSpan.FromSeconds(3));
             return Results.Ok(mine.Select(c => new { id = c.Id, load = loads.Of(c.Id) }).Where(x => x.load is not null).ToDictionary(x => x.id, x => x.load));
+        });
+
+        // What people asked for from their computers in the last 30 days, on the computers this person sees. The activity log says which computers have any to read.
+        app.MapGet("/api/dashboard/requests", (HttpContext context, Clients clients, DeviceActivity activity, ActivityLog log, TimeProvider clock) =>
+        {
+            if (!Access.Can(context, Permissions.SeatsView))
+            {
+                return Access.NotAllowed();
+            }
+            var now = clock.GetUtcNow().UtcDateTime;
+            var since = now.AddDays(-30);
+            var asked = log.Find(new ActivityFilter(null, null, "Help request from", since, false, 1000)).Entries.Where(e => e.Action == "client.help").Select(e => e.By).ToHashSet();
+            return Results.Ok(clients.All().Where(c => asked.Contains($"The client on {c.Computer}") && c.Approved is not null && DeviceGroups.Sees(context, c))
+                .SelectMany(c => activity.Read(c.Id, since, now).Where(e => e.Kind == DeviceActivity.Help)
+                    .Select(e => new HelpRow(c.Id, c.Computer, e.By, e.Detail ?? e.Title, e.Tone != "bad", e.At)))
+                .OrderByDescending(r => r.At).Take(MostRequests));
         });
 
         // The certificates of the links and sensors this person sees, the ones that run out first.

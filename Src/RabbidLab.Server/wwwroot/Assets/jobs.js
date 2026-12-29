@@ -1260,4 +1260,14 @@
   });
   // The count beside Jobs in the rail, once someone who can see jobs is signed in.
   document.addEventListener('rabbidlab:me', () => { if ((seesJobs() || has('ad.view')) && !data) load(); });
+
+  // On Overview (home-pages.js).
+  R.homePart('jobs', {
+    group: 'Automation', title: 'Jobs', icon: 'history', about: 'Your jobs, when each ran and runs next', can: () => seesJobs() || has('ad.view'), open: ['Jobs', '#jobs'],
+    cols: ['Job', 'Last run', 'Runs on', 'Next run'], none: 'No jobs yet.', every: 30000,
+    read: async () => { await load(); return rows().map((j) => ({ id: `${j.person ? 'person' : 'job'}|${j.id}`, icon: iconOf(j), name: j.name, last: resultOf(j), on: whereWords(j), text: nextText(j), at: j.on && j.next })); },
+    rows: (got) => got.toSorted((a, b) => (b.last === 'Failed') - (a.last === 'Failed') || (Date.parse(a.at) || Infinity) - (Date.parse(b.at) || Infinity) || a.name.localeCompare(b.name))
+      .map((j) => ({ id: j.id, tone: j.last === 'Failed' ? 'bad' : j.last === 'Running' ? 'warn' : '', icon: j.icon, name: j.name, v: [j.last, j.on, { text: j.text, n: Date.parse(j.at) || '' }] })),
+    go: (id) => { const [kind, key] = id.split('|'); if (kind === 'person') R.personJobs.open(key); else show(key); },
+  });
 })();

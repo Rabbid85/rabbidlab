@@ -58,7 +58,7 @@
       name.hidden = !named;
       name.parentElement.querySelector('h1').hidden = named;
       gone.hidden = !named || at.id === 'new';
-      shelf.querySelector('h2').textContent = at.kind === 'own' && !seen() ? 'Not on your dashboard' : at.id === 'new' ? 'Not on this dashboard' : at.kind === 'role' ? `Not on the ${at.name} dashboard` : `Not on ${title(at)}`;
+      shelf.querySelector('h2').textContent = at.kind === 'own' && !seen() ? 'Add to your dashboard' : at.id === 'new' ? 'Add to this dashboard' : at.kind === 'role' ? `Add to the ${at.name} dashboard` : `Add to ${title(at)}`;
       if (named) {
         [called.value, open.checked] = [at.name, !!at.open];
         requestAnimationFrame(() => called.focus());

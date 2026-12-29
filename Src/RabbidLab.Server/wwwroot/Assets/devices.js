@@ -216,6 +216,7 @@
     const values = [...$('wq-on').options].map((o) => o.value);
     $('wq-on').value = values.includes(was) ? was : ticked ? 'ticked' : 'online';
   };
+  const ran = R.recent('wmi');
   let wqAsking = 0;
   const runWmi = async () => {
     const on = wqTargets();
@@ -257,6 +258,7 @@
       Object.assign(wq, { names: heads, kinds, rows, cls, space, asked: true,
         problems: j.results.filter((r) => !r.ok || r.more).map((r) => [r.computer || 'Unknown computer', r.ok ? `Showing the first ${r.rows.length.toLocaleString()} rows. Add a WHERE clause to narrow the results.` : r.error]) });
       buildCols();
+      ran.add({ id: JSON.stringify([space, query]), name: cls || 'Query', computers: on.length, rows: rows.length });
       if (panel.is('devices') && String(panel.key).startsWith('wmi:')) panel.close();
     } catch (e) {
       if (mine === wqAsking) oops(e);
@@ -1205,4 +1207,19 @@
   D.later = later;
   D.wake = wake;
   D.approve = approve;
+
+  // On Overview (home-pages.js): the queries this person ran last here, or the built-in ones before the first.
+  R.homePart('wmi', {
+    group: 'Devices', page: 'Devices', title: 'WMI query', icon: 'search', about: 'Your last queries, to run again', can: () => has('seats.wmi') && has('seats.view'), open: ['WMI query', '#seats/wmi'],
+    cols: ['Query', 'Computers', 'Rows', 'Ran'], none: 'No queries yet.', now: () => ran.list(),
+    rows: (got) => (got.length ? got.map((q) => ({ id: q.id, name: q.name, v: [{ text: many(q.computers), n: q.computers }, { text: q.rows.toLocaleString(), n: q.rows }, { at: q.at }] }))
+      : WQ_EXAMPLES.map(([name, space, query]) => ({ id: JSON.stringify([space, query]), name, v: ['Built-in query', '', ''] }))),
+    go: (id) => R.after('#seats/wmi', () => D.at() === 'wmi', () => {
+      const [space, query] = JSON.parse(id);
+      $('wq-space').value = space || 'root\\cimv2';
+      $('wq-text').value = query;
+      $('wq-examples').value = '';
+      $('wq-text').focus({ preventScroll: true });
+    }),
+  });
 })();

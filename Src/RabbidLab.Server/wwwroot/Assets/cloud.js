@@ -769,4 +769,25 @@
     },
     areas: () => [showing() ? $(`cl-${showing()}-table`) : null],
   });
+
+  // On Overview (home-pages.js): the first list of each page.
+  const homePart = (id, list, p) => {
+    const l = SERVICES[id].lists[list];
+    R.homePart(id, {
+      group: 'Microsoft cloud', title: SERVICES[id].name, icon: SERVICES[id].icon, can: canSee, open: [SERVICES[id].name, `#${id}`], every: 300000, ...p,
+      read: async () => ((await get('/api/cloud')).connected ? { list: await get(l.path) } : {}), none: (got) => (got.list ? p.none : 'Microsoft 365 is not connected yet.'),
+      rows: (got) => p.sort(got.list || []).map((x) => ({ id: keyOf(l, x), ...p.row(x) })),
+      go: (key) => R.after(`#${id}/${list}`, () => all(l).some((x) => keyOf(l, x) === key), () => openRow(id, list, key)),
+    });
+  };
+  const byName = (a, b) => (a.name || '').localeCompare(b.name || '');
+  const bare = (u) => u.enabled && !u.guest && !u.licenses;
+  homePart('entra', 'users', { about: 'Users and their licences, the ones without first', cols: ['User', 'Licences', 'Account', 'Source'], none: 'No users yet.', sort: (xs) => xs.toSorted((a, b) => bare(b) - bare(a) || byName(a, b)),
+    row: (u) => ({ tone: bare(u) ? 'warn' : '', icon: 'user', name: u.name || u.upn, v: [{ text: u.licenses ? plural(u.licenses, 'licence') : 'No licence', n: u.licenses || 0 }, u.guest ? 'Guest' : u.enabled ? 'Enabled' : 'Disabled', u.synced ? 'Synced from AD' : 'Cloud only'] }) });
+  homePart('exchange', 'mailboxes', { about: 'Mailboxes, the ones that forward mail first', cols: ['Mailbox', 'Forwarding', 'Email address', 'Type'], none: 'No mailboxes yet.', sort: (xs) => xs.toSorted((a, b) => !!b.forwarding - !!a.forwarding || byName(a, b)),
+    row: (m) => ({ tone: m.forwarding ? 'warn' : '', name: m.name || m.address, v: [m.forwarding ? `Forwards to ${m.forwarding.replace(/^smtp:/i, '')}` : 'Not forwarded', m.address, m.kind] }) });
+  homePart('m365', 'licences', { icon: 'license', about: 'Licences in use, and how many are left', cols: ['Licence', 'In use', 'Left'], none: 'No licences yet.', sort: (xs) => xs.toSorted((a, b) => (a.total - a.used) - (b.total - b.used) || byName(a, b)),
+    row: (s) => ({ tone: s.total && s.used >= s.total ? 'bad' : '', name: s.name || s.part, v: [{ text: `${s.used.toLocaleString()} of ${s.total.toLocaleString()}`, n: s.used }, { text: s.used >= s.total ? 'None left' : `${(s.total - s.used).toLocaleString()} left`, n: s.total - s.used }] }) });
+  homePart('azure', 'machines', { about: 'Virtual machines, running or stopped', cols: ['Virtual machine', 'Status', 'Size', 'Location'], none: 'No virtual machines yet.', sort: (xs) => xs.toSorted((a, b) => (b.power === 'Running') - (a.power === 'Running') || byName(a, b)),
+    row: (v) => ({ tone: v.power === 'Stopped, still billed' ? 'warn' : '', icon: 'server', name: v.name, v: [v.power || 'Unknown', v.size, v.location] }) });
 })();

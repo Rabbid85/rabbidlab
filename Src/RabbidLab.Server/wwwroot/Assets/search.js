@@ -51,6 +51,7 @@
     };
     setTimeout(look, 60);
   };
+  R.after = after;
   const openPc = (id) => after('#seats', () => (R.devices.computers().some((c) => c.id === id) ? document.body : null), () => R.devices.open(id));
   // What a result does, as data, so a recent one can do it again after a reload.
   const run = (go) => {

@@ -1229,4 +1229,14 @@
     areas: () => [$('sn-list')],
   });
   document.addEventListener('rabbidlab:me', () => { if (can('sensors.view') && R.where()[0] !== 'sensors') refresh(); });
+
+  // On Overview (home-pages.js).
+  const FIRST = ['down', 'warn', 'wait', 'new', 'paused', 'up'];
+  R.homePart('sensors', {
+    group: 'Lab', title: 'Sensors', icon: 'activity', about: 'Every sensor, the ones that are down first', can: () => can('sensors.view'), open: ['Sensors', '#sensors'],
+    cols: ['Sensor', 'Status', 'Reading', 'Checked'], none: 'No sensors yet.', every: 15000, read: () => R.get('/api/sensors'),
+    rows: (got) => got.sensors.toSorted((a, b) => FIRST.indexOf(a.status) - FIRST.indexOf(b.status) || a.name.localeCompare(b.name))
+      .map((s) => ({ id: s.id, tone: s.status === 'down' ? 'bad' : ['warn', 'wait'].includes(s.status) ? 'warn' : '', name: s.name, v: [WORD[s.status], said(s), { at: s.checked }] })),
+    go: (id) => R.after('#sensors', () => answered, () => open(id)),
+  });
 })();

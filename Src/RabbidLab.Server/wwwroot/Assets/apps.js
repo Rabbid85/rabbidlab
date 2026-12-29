@@ -568,4 +568,12 @@
   R.live({ page: onPage, every: 30000, read: () => get('/api/apps'), now: () => data, draw: (got) => { data = got; draw(); }, areas: () => [$('ap-list'), $('ap-rules')] });
   // The count in the sidebar from the start.
   document.addEventListener('rabbidlab:me', () => { if (has('apps.view') && !data) load(); });
+
+  // On Overview (home-pages.js).
+  R.homePart('apps', {
+    group: 'Apps', title: 'Connected apps', icon: 'plug', about: 'Each app, and when it last synced', can: () => has('apps.view'), open: ['Connected apps', '#apps'],
+    cols: ['App', 'Status', 'Accounts matched', 'Last sync'], none: 'No apps are connected yet.', every: 60000, read: () => get('/api/apps'),
+    rows: (got) => got.apps.map((a) => ({ id: a.id, tone: { red: 'bad', amber: 'warn' }[stateOf(a)[1]] || '', name: a.name, v: [stateOf(a)[0], `${n(a, 'matched')} of ${a.accounts.length - n(a, 'np')}`, a.lastSync ? { at: a.lastSync } : 'Never'] })),
+    go: (id) => R.after('#apps', () => appOf(id), () => { pane = 'access'; openApp(appOf(id)); }),
+  });
 })();

@@ -151,6 +151,7 @@
 <script src="Assets/fix.js" defer></script>
 <script src="Assets/board.js" defer></script>
 <script src="Assets/home-parts.js" defer></script>
+<script src="Assets/home-pages.js" defer></script>
 <script src="Assets/dashboards.js" defer></script>
 <script src="Assets/home.js" defer></script>
 <script src="Assets/ovinfo.js" defer></script>
@@ -394,7 +395,10 @@
       <button type="button" class="bd-btn" id="hm-copy" hidden><svg><use href="#i-copy"/></svg><span></span></button>
       <div class="bd-acts" id="hm-acts" hidden><button type="button" class="bd-word" id="hm-delete" hidden>Delete</button><button type="button" class="bd-word" data-bd-reset>Start over</button><button type="button" class="bd-btn" data-bd-cancel>Cancel</button><button type="button" class="primary bd-btn" data-bd-save>Save</button></div>
     </header>
-    <section class="bd-shelf" id="hm-shelf" hidden><header><h2>Not on your dashboard</h2><p></p></header><div></div></section>
+    <section class="bd-shelf" id="hm-shelf" hidden>
+      <header><h2>Add to your dashboard</h2><p>Drag it to where you want it, or click it.</p><span class="grow"></span><label class="bd-find"><svg><use href="#i-search"/></svg><input type="search" placeholder="Find a part" aria-label="Find a part" autocomplete="off" spellcheck="false"></label></header>
+      <div class="bd-all"><div class="bd-roll"><div class="bd-cols"></div></div><aside class="bd-look"><h3></h3><p></p><div></div></aside></div>
+    </section>
     <div class="hm" id="hm"></div>
   </section>
 

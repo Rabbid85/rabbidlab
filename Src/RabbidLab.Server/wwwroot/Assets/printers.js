@@ -301,6 +301,7 @@
     { key: 'model', label: 'Model', type: 'choice', get: (p) => p.device?.model || '' }, { key: 'pages', label: 'Pages printed', type: 'number', get: (p) => p.device?.pages }]]];
   // Printer SNMP data, loaded after the list so the list never waits on a printer. Cells fill in when it arrives; printers still answering are re-read shortly, for a couple of minutes at most.
   let supplyTimer = 0;
+  let answers = null; // the read of them under way
   let supplyTries = 0;
   const supplies = async (ask = false) => {
     clearTimeout(supplyTimer);
@@ -333,7 +334,7 @@
       if (tab === 'jobs') await loadJobs();
       merge();
       supplyTries = 0;
-      supplies(ask);
+      answers = supplies(ask);
       // Servers still answering: read again shortly. The server calls a search over after 90 seconds, so this ends.
       clearTimeout(followTimer);
       if (adp?.scanning && D.at() === 'printers') {
@@ -760,4 +761,19 @@
   });
   // Refresh on this list also re-asks the servers (allowed once a minute). Captured first, so the read Refresh starts carries the flag.
   $('dv-refresh').addEventListener('click', () => { if (D.at() === 'printers') again = true; }, true);
+
+  // On Overview (home-pages.js).
+  const keyOf = (p) => `${p.name}\n${p.address || ''}`;
+  R.homePart('printers', {
+    group: 'Devices', page: 'Devices', title: 'Printers', icon: 'printer', about: 'Status, toner and what is waiting', can: () => has('seats.view'), open: ['Printers', '#seats/printers'],
+    cols: ['Printer', 'Status', 'Toner', 'Waiting'], none: 'No printers have been found yet.', every: 60000,
+    read: async () => {
+      await D.more.printers.load();
+      await answers;
+      return rows.map((p) => ({ id: keyOf(p), name: p.name, status: p.status || probs(p), bad: !!p.status, ready: !!p.found, toner: toner(p), jobs: p.jobs }));
+    },
+    rows: (got) => got.toSorted((a, b) => b.bad - a.bad || !!b.status - !!a.status || a.name.localeCompare(b.name))
+      .map((p) => ({ id: p.id, tone: p.bad ? 'bad' : p.status ? 'warn' : '', name: p.name, v: [p.status || (p.ready ? 'Ready' : ''), p.toner, p.jobs ? many(p.jobs, 'document') : p.ready ? 'Nothing' : ''] })),
+    go: (id) => R.after('#seats/printers', () => D.at() === 'printers' && rows.some((p) => keyOf(p) === id), () => openPrinter(rows.find((p) => keyOf(p) === id), id)),
+  });
 })();

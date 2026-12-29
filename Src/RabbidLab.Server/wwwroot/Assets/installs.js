@@ -298,4 +298,13 @@
     drawn0?.();
     if (D.at() === 'installs') drawTicks();
   };
+
+  // On Overview (home-pages.js).
+  R.homePart('software', {
+    group: 'Devices', page: 'Devices', title: 'Software', icon: 'box', about: 'Packages, and how many computers have each', can: () => has('seats.view') && can(), open: ['Software', '#seats/installs'],
+    cols: ['Package', 'Installed on', 'Type', 'Changed'], none: 'No packages yet.', every: 60000, read: () => get('/api/devices/apps'),
+    rows: (got) => got.toSorted((a, b) => b.on.length - a.on.length || byName(a, b)).map((a) => ({ id: a.id, name: a.name, v: [{ text: onText(a.on.length), n: a.on.length }, TYPE_SHORT[a.type] || a.type, { at: a.changed }] })),
+    side: (r) => [r.v[0].n ? `On ${r.v[0].text}` : 'Not installed on any computer', r.v[2]],
+    go: (id) => R.after('#seats/installs', () => appOf(id), () => D.showApp(id)),
+  });
 })();

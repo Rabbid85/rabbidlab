@@ -8,7 +8,7 @@
   const onPage = () => R.where()[0] === 'overview';
   // Where a part is while the page is shown: { el, wide }, or null.
   const at = (id) => { const c = onPage() && board.at(id); return c ? { el: box.querySelector(`[data-hm="${id}"]`), wide: c === 'mid' } : null; };
-  const more = R.homeParts.make(at);
+  const more = R.homeParts.make({ at, looking: (id) => onPage() && board.looking() === id, seen: (id) => { if (board.looking() === id) board.look(); } });
   const { seesJobs } = more;
 
   // --- What is wrong with a computer ---
@@ -42,6 +42,7 @@
     const wrong = c.approved ? Object.keys(ISSUES).filter((k) => ISSUES[k].has(c)) : ['waiting'];
     return { id: c.id, c, wrong, tone: wrong.some((k) => ISSUES[k].tone === 'bad') ? 'bad' : wrong.length ? 'warn' : off(c) ? 'off' : 'ok' };
   });
+  const worstFirst = () => [...pcs].sort((a, b) => RANK[a.tone] - RANK[b.tone] || b.wrong.length - a.wrong.length);
   const todo = (x) => x.wrong.map((k) => ISSUES[k].one || ISSUES[k].name).join(', ');
   const group = (x) => R.groups.name(x.c.group) || 'No group';
 
@@ -63,16 +64,17 @@
   let [grid, filter, area] = [null, null, null];
   let fitted = [];
   const part = (k) => box.querySelector(`[data-hm="${k}"]`);
-  const link = ([label, hash, perm]) => (has(perm) ? `<span class="grow"></span><a class="golink" href="${hash}">Open ${label}${svg('right')}</a>` : '');
+  const link = ([label, hash, perm]) => (!perm || has(perm) ? `<span class="grow"></span><a class="golink" href="${hash}">Open ${label}${svg('right')}</a>` : '');
   const sec = (title, inside, end = '') => `<section class="hm-sec"><header><h2>${title}</h2>${end}</header>${inside}</section>`;
   const START = { left: ['run', 'news'], mid: ['pcs', 'servers'], right: ['needs', 'next'] };
   // Someone whose roles show none of those starts with the links.
   const startOf = () => (Object.values(START).flat().some((id) => PARTS[id].can()) ? START : { left: [], mid: ['links'], right: [] });
   const PARTS = {
-    pcs: { title: 'Computers', icon: 'monitor', about: 'Every computer, the worst first', can: () => has('seats.view') },
-    needs: { title: 'What needs you', icon: 'alert', about: 'Problems, alerts and new devices', can: () => seesAny() },
-    run: { title: 'Running now', icon: 'play', about: 'Jobs that are running and how far they are', can: seesJobs },
-    news: { title: 'Recent activity', icon: 'activity', about: 'What was done last, and by whom', can: () => has('activity.view') },
+    pcs: { title: 'Computers', icon: 'monitor', about: 'Every computer, the worst first', can: () => has('seats.view'), group: 'Devices',
+      peek: () => (D.reading() ? undefined : pcs.length ? worstFirst().slice(0, 3).map((x) => [x.tone === 'off' ? '' : x.tone, x.c.computer, todo(x) || WORD[x.tone]]) : 'No computers yet.') },
+    needs: { title: 'What needs you', icon: 'alert', about: 'Problems, alerts and new devices', can: () => seesAny(), group: 'Overview', peek: () => (has('seats.view') && D.reading() ? undefined : waits().length ? waits().slice(0, 3) : 'Nothing needs doing.') },
+    run: { title: 'Running now', icon: 'play', about: 'Jobs that are running and how far they are', can: seesJobs, group: 'Automation', peek: () => (jobs.running.length ? jobs.running.slice(0, 3).map((j) => ['', j.name, ` of ${all(j)}`]) : 'No jobs are running.') },
+    news: { title: 'Recent activity', icon: 'activity', about: 'What was done last, and by whom', can: () => has('activity.view'), group: 'Overview', peek: () => news && (news.length ? news.slice(0, 3).map((e) => [e.result === 'ok' ? '' : e.result === 'warning' ? 'warn' : 'bad', e.title, clock(e.at)]) : 'No activity yet.') },
     ...more.parts,
   };
   const HTML = {
@@ -90,7 +92,7 @@
   const board = R.board({
     el: box, top: box.parentElement.querySelector('.ptop'), edit: $('hm-edit'), acts: $('hm-acts'), shelf: $('hm-shelf'), parts: PARTS, start: startOf,
     html: (id) => (HTML[id] ? HTML[id]() : sec(PARTS[id].title, `<div data-hm="${id}"></div>`, PARTS[id].open ? link(PARTS[id].open) : '')),
-    changed: () => { drawAll(); readNew(); }, editing: boards.editing, cancelled: boards.cancelled, save: boards.saved,
+    changed: () => { drawAll(); readNew(); }, looked: (id) => read1(id), editing: boards.editing, cancelled: boards.cancelled, save: boards.saved,
   });
 
   const shown = () => pcs.filter((x) => !picked || x.tone === picked || x.wrong.includes(picked));
@@ -157,8 +159,7 @@
       return;
     }
     if (!place.wide) {
-      const rank = (x) => RANK[x.tone];
-      put(part('few-rows'), [...pcs].sort((a, b) => rank(a) - rank(b) || b.wrong.length - a.wrong.length).slice(0, 8).map((x) => line({ cls: 'hm-pc', at: `data-hm-pc="${esc(x.id)}"`, pic: `<i class="${x.tone}"></i>`, name: x.c.computer, sub: todo(x) || WORD[x.tone] })).join('') || '<p class="hm-none">No computers yet.</p>');
+      put(part('few-rows'), worstFirst().slice(0, 8).map((x) => line({ cls: 'hm-pc', at: `data-hm-pc="${esc(x.id)}"`, pic: `<i class="${x.tone}"></i>`, name: x.c.computer, sub: todo(x) || WORD[x.tone] })).join('') || '<p class="hm-none">No computers yet.</p>');
       return;
     }
     if (picked && !shown().length) { picked = ''; drawLab(); }
@@ -215,6 +216,9 @@
     const xs = a.read();
     return near({ ...a, name: R.waiting.lists[id].name, n: xs.length, who: names([...new Set(xs)]), at: main ? `data-hm-look="${id}"` : `data-hm-area="${id}"`, on: main ? see === id : undefined });
   }).join('');
+  // The same lines in short, for the shelf.
+  const waits = () => [...(has('seats.view') ? Object.keys(ISSUES).filter((k) => having(k).length).map((k) => [ISSUES[k].tone, ISSUES[k].name, names(having(k).map((c) => c.computer))]) : []),
+    ...Object.entries(AREAS).filter(([, a]) => a.can() && a.read()?.length).map(([id, a]) => [a.tone, R.waiting.lists[id].name, String(a.read().length)])];
   const drawNeeds = () => {
     const place = at('needs');
     if (!place) return;
@@ -340,7 +344,8 @@
   const drawAll = () => { drawComputers(); drawJobs(); drawNews(); for (const p of Object.values(more.parts)) p.draw(); };
   // What a part shows is read when it comes onto the page, and again each time the page opens.
   const been = new Set();
-  const readNew = () => { for (const [id, p] of Object.entries(more.parts)) if (p.again && at(id) && !been.has(id)) { been.add(id); p.again(); } };
+  const read1 = (id) => { const p = more.parts[id]; if (p?.again && !been.has(id)) { been.add(id); p.again(); } };
+  const readNew = () => { for (const id of Object.keys(more.parts)) if (at(id)) read1(id); };
   // The lists follow the room they have.
   let wide = 0;
   const sized = new ResizeObserver(([e]) => {
@@ -386,6 +391,7 @@
     if (on('queue')) { location.hash = '#queue'; return; }
     if (on('seats')) { location.hash = '#seats'; return; }
     if (on('area')) { R.waiting.open(on('area').dataset.hmArea); return; }
+    if (on('row')) { more.openRow(on('row').dataset.hmRow); return; }
     if (on('job')) { R.queue.open(on('job').dataset.hmJob); return; }
     if (on('next')) { more.openNext(on('next').dataset.hmNext); return; }
     if (on('help')) { more.help(on('help').dataset.hmHelp, on('help')); return; }
@@ -396,7 +402,8 @@
   const openUser = (username) => { panel.backTo('Back to Overview', () => { location.hash = '#overview'; }); R.adOpenUser(username); };
   box.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
-    if (e.target.matches('.tr[data-hm-pc]')) open(e.target.dataset.hmPc);
+    if (e.target.matches('.tr[data-hm-row]')) more.openRow(e.target.dataset.hmRow);
+    else if (e.target.matches('.tr[data-hm-pc]')) open(e.target.dataset.hmPc);
     else if (e.target.matches('.tr[data-hm-user]')) openUser(e.target.dataset.hmUser);
   });
 })();

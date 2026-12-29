@@ -219,4 +219,25 @@
     if (has('seats.workflows')) R.workflows.load().then(drawWorkflows).catch(() => {});
     if (D()?.scripts.can() && !D().scripts.rows().length) D().scripts.load().then(drawScripts).catch(() => {});
   });
+
+  // On Overview (home-pages.js).
+  R.homePart('flows', {
+    group: 'Automation', title: 'Workflows', icon: 'org', about: 'What starts each one, and when it last ran', can: () => seenKinds().length > 0, open: ['Workflows', '#workflows'],
+    cols: ['Workflow', 'Starts', 'State', 'Last run'], none: 'No workflows yet.', every: 60000,
+    read: async () => { await readWorkflows(); return workflows().map((w) => ({ id: w.key, name: w.name, icon: kindOf(w).icon, trigger: w.trigger, state: stateOf(w), last: w.last })); },
+    rows: (got) => got.toSorted((a, b) => Date.parse(b.last || 0) - Date.parse(a.last || 0)).map((w) => ({ id: w.id, icon: w.icon, name: w.name, v: [w.trigger, w.state, w.last ? { at: w.last } : 'Never run'] })),
+    go: (key) => { const [category, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)]; KINDS[category].of().show(id); },
+  });
+  const wentHow = (j) => { const bad = (j.states.failed || 0) + (j.states.refused || 0) + (j.states.noanswer || 0); return j.states.running || j.states.waiting ? 'Running' : bad ? `Failed on ${bad} of ${j.computers}` : 'Completed'; };
+  R.homePart('scripts', {
+    group: 'Automation', title: 'Scripts', icon: 'code', about: 'The scripts that run most, one click away', can: () => has('seats.scripts.run') || has('seats.scripts.edit') || has('seats.workflows'), open: ['Scripts', '#scripts'],
+    cols: ['Script', 'Last run', 'Ran on', 'When'], none: 'No scripts yet.', every: 60000,
+    read: async () => {
+      const [, jobs] = await Promise.all([D().scripts.load(), R.get('/api/devices/jobs').catch(() => [])]);
+      return D().scripts.rows().map((s) => { const ran = jobs.filter((j) => j.kind === 'script' && j.title === s.name).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)); return { id: s.id, name: s.name, n: ran.length, runs: D().scripts.runs(s), last: ran[0] }; });
+    },
+    rows: (got) => got.toSorted((a, b) => b.n - a.n || a.name.localeCompare(b.name)).map((s) => ({ id: s.id, runs: s.runs, tone: s.last && wentHow(s.last).startsWith('Failed') ? 'bad' : '', name: s.name,
+      v: s.last ? [wentHow(s.last), s.last.computers === 1 ? s.last.names[0] : { text: R.many(s.last.computers), n: s.last.computers }, { at: s.last.at }] : ['Not run yet', '', ''] })),
+    go: (id, r) => { if (r.runs) D().scripts.run([id]); else location.hash = '#scripts'; },
+  });
 })();

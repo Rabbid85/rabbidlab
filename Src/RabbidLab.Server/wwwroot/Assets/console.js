@@ -1,5 +1,12 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.615', [
+    'Every page in the sidebar has a part for Overview now: Wiki, Workflows, Queue, Scripts, Sensors, Active Directory, Microsoft 365 and the rest, 37 new ones.',
+    'Edit dashboard lists them all at once, grouped like the sidebar, with a box to find one. Point at a part to see what it shows right now.',
+    'You only see the parts of pages you can open.',
+    'A help request that could not be sent keeps what the person asked for.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.614', [
     'Preview as has the roles at the left and the people with that role at the right, so it works with 90 people or 900. The first line at the right is the role itself.',
     'Type a name or a username in the box at the top to find a person in any role. Someone with more than one role is under each of them.',
@@ -2082,6 +2089,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.615': ['2026-12-28', 'feature', 'Every page on your dashboard', 'every-part.jpg'],
   '1.1.614': ['2026-12-28', 'update', 'Preview as: the role, then the person', 'preview-roles.jpg'],
   '1.1.613': ['2026-12-28', 'fix', 'The background stays during an update', 'update-background.jpg'],
   '1.1.612': ['2026-12-28', 'feature', 'Named dashboards, and a real preview', 'overview-dashboards.jpg'],
@@ -5051,9 +5059,8 @@ const RELEASE_INFO = {
     $('upd-new-title').textContent = `What's new in ${newest}`;
     $('upd-new-text').textContent = first[0];
   };
-  // A version on the dashboard's What's new card opens What's new at it, lit up for a moment.
+  // What's new opened at one version (R.showRelease, for Overview) lights it up for a moment.
   let wnAt = '';
-  document.addEventListener('click', (e) => { const a = e.target.closest?.('[data-wn]'); if (a) wnAt = a.dataset.wn; });
   document.addEventListener('rabbidlab:show', (e) => {
     const card = e.detail[0] === 'whats-new' && wnAt ? document.getElementById(`wn-${wnAt}`) : null;
     wnAt = '';
@@ -6704,6 +6711,7 @@ const RELEASE_INFO = {
     palette: window.RabbidLabColours.roles, me: () => meInfo,
     // For what needs you (needs.js): the version this person may install now, or null, and installing it.
     updateReady: () => (last?.status === 'available' && mayInstall(last) ? last.available : null), installUpdate: () => post('/api/update/install'),
+    showRelease: (v) => { wnAt = v; location.hash = '#whats-new'; },
     activityKinds: AL_KINDS, activityKind: (area) => AREA_KIND[area] || 'admin', // the Activity log's kinds, for report.js
     // The Devices page API for devices.js: lists, ticked rows, redraw and reload. failed() is why the last read failed, so a list stops waiting; reading() is true until computers are first loaded.
     devices: { lists: DV, views: DV_VIEWS, more: dvMore, hooks: dvHooks, picked: dvPicked, computers: () => computers, rows: () => dvAll(), at: () => dvAt, grid: () => dvGrid(),

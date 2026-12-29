@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
 using RabbidLab.Shared;
@@ -146,7 +147,7 @@ public sealed class DashboardTests : IDisposable
         var admin = await Admin();
         var ad = await With(admin, "accounts", "ad.view");
         var seats = await With(admin, "desk", "seats.view");
-        string[] all = ["/api/dashboard/servers", "/api/dashboard/certificates", "/api/queue/next", "/api/ad/help"];
+        string[] all = ["/api/dashboard/servers", "/api/dashboard/certificates", "/api/queue/next", "/api/ad/help", "/api/dashboard/requests", "/api/ad/audit/newest"];
 
         async Task<string> Allowed(HttpClient who) => string.Join(" ", (await Task.WhenAll(all.Select(async a => (a, (await who.GetAsync(a)).StatusCode)))).Where(x => x.StatusCode != HttpStatusCode.Forbidden).Select(x => x.a.Split('/')[^1]));
 
@@ -154,6 +155,44 @@ public sealed class DashboardTests : IDisposable
         Assert.Contains("help", await Allowed(ad));
         Assert.DoesNotContain("help", await Allowed(seats));
         Assert.Contains("servers", await Allowed(seats));
+        Assert.Contains("newest", await Allowed(ad));
+        Assert.DoesNotContain("requests", await Allowed(ad));
+        Assert.Contains("requests", await Allowed(seats));
+        Assert.DoesNotContain("newest", await Allowed(seats));
+    }
+
+    [Fact]
+    public void Every_page_of_the_sidebar_has_a_part_and_every_part_is_drawn()
+    {
+        var web = Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server", "wwwroot");
+        var pages = Regex.Matches(File.ReadAllText(Path.Combine(web, "index.html")), "<a href=\"#[^\"]*\" data-page=\"([\\w-]+)\"").Select(m => m.Groups[1].Value).ToHashSet();
+        Assert.True(pages.Count > 20);
+        // A new page: give it a part (R.homePart at the end of its script) and name it in Dashboards.Pages.
+        Assert.All(pages, p => Assert.NotEmpty(Dashboards.Pages.GetValueOrDefault(p, [])));
+        Assert.Empty(Dashboards.Pages.Keys.Except(pages));
+
+        var scripts = Directory.GetFiles(Path.Combine(web, "Assets"), "*.js").ToDictionary(f => Path.GetFileName(f), File.ReadAllText);
+        var drawn = scripts.Values.SelectMany(s => Regex.Matches(s, @"\bhomePart\('(\w+)'").Select(m => m.Groups[1].Value))
+            .Concat(Regex.Matches(scripts["home.js"] + scripts["home-parts.js"], @"(?m)^ +(?:parts\.)?(\w+)(?:: | = )\{\s*title: ").Select(m => m.Groups[1].Value)).ToList();
+        Assert.Equal(Dashboards.Parts.Order(), drawn.Order());
+    }
+
+    [Fact]
+    public async Task A_help_request_shows_with_what_was_asked_and_only_for_the_computers_a_person_sees()
+    {
+        var admin = await Admin();
+        var (id, shop) = await Computer("SHOP-1", "Windows 11 Pro");
+        await Computer("SHOP-2", "Windows 11 Pro");
+        await shop.PostAsJsonAsync("/api/clients/help", new { title = "The printer is stuck" }); // there is no mail server here, so it is kept as not sent
+
+        var asked = Assert.Single((await admin.GetFromJsonAsync<JsonElement>("/api/dashboard/requests")).EnumerateArray());
+        Assert.Equal((id, "SHOP-1", false), (asked.GetProperty("client").GetString(), asked.GetProperty("computer").GetString(), asked.GetProperty("sent").GetBoolean()));
+        Assert.StartsWith("The printer is stuck. ", asked.GetProperty("text").GetString());
+
+        var role = (await Json(await admin.PostAsJsonAsync("/api/roles", new { name = "Servers only", color = "#5FD4A0" }))).GetProperty("id").GetString()!;
+        (await admin.PostAsJsonAsync($"/api/roles/{role}", new { name = "Servers only", color = "#5FD4A0", permissions = new[] { "seats.view" }, levels = new Dictionary<string, int> { ["workstations"] = 0 }, newGroups = 0 })).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync("/api/accounts", new { username = "servers", password = "user password", roles = new[] { role } })).EnsureSuccessStatusCode();
+        Assert.Empty((await (await app.SignedIn("servers", "user password")).GetFromJsonAsync<JsonElement>("/api/dashboard/requests")).EnumerateArray());
     }
 
     [Fact]

@@ -120,9 +120,9 @@
     const [list, one] = await Promise.all([get('/api/queue'), id ? get(url(id)).catch(() => null) : null]);
     return { rows: list.rows, id, one };
   };
+  const inOrder = (xs) => { const now = Date.now(); return xs.sort((a, b) => ORDER[a.state] - ORDER[b.state] || Math.abs(new Date(a.at) - now) - Math.abs(new Date(b.at) - now)); }; // nearest to now first
   const take = (got) => {
-    const now = Date.now();
-    rows = got.rows.sort((a, b) => ORDER[a.state] - ORDER[b.state] || Math.abs(new Date(a.at) - now) - Math.abs(new Date(b.at) - now)); // nearest to now first
+    rows = inOrder(got.rows);
     R.say('qu-problem', '');
     draw();
     if (!got.id || !panel.shows('queue', got.id)) return;
@@ -322,4 +322,12 @@
   ['rabbidlab:queue', 'rabbidlab:undone'].forEach((name) => document.addEventListener(name, () => { if (onPage()) load(); else if (sees()) readCount().then((got) => drawCount(got.count)).catch(() => {}); }));
   document.addEventListener('rabbidlab:me', () => { if (sees() && !onPage()) readCount().then((got) => { counted = got; drawCount(got.count); }).catch(() => {}); });
   R.queue = { open: (id) => { openNext = id; location.hash = '#queue'; }, icon };
+
+  // On Overview (home-pages.js).
+  R.homePart('queue', {
+    group: 'Automation', title: 'Queue', icon: 'list', about: 'What is running, waiting and done', can: sees, open: ['Queue', '#queue'],
+    cols: ['Job', 'Status', 'Runs on', 'Date'], none: 'Nothing has run yet, and nothing is scheduled.', every: 10000, read: () => get('/api/queue').then((got) => got.rows),
+    rows: (got) => inOrder([...got]).map((r) => ({ id: r.id, tone: r.state === 'failed' ? 'bad' : ['running', 'queued'].includes(r.state) ? 'warn' : '', icon: icon(r), name: r.name, v: [status(r), r.on, { at: r.at }] })),
+    go: (id) => R.queue.open(id),
+  });
 })();

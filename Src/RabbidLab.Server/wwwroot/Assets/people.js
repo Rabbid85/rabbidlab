@@ -1510,4 +1510,15 @@
     },
     areas: () => [$('pp-roles-table'), $('ppl-table'), $('pp-people-table'), $('pp-local-table')],
   });
+
+  // On Overview (home-pages.js).
+  R.homePart('roles', {
+    group: 'Settings', title: 'Roles and people', icon: 'user', about: 'Each role, and who was added last', can: () => R.has('access.view'), open: ['Roles and people', '#settings/people'],
+    cols: ['Role', 'People', 'Added last', 'When'], none: 'No roles yet.', every: 60000, read: () => R.get('/api/roles'),
+    rows: (got) => got.roles.map((r) => {
+      const last = r.members.toSorted((a, b) => Date.parse(b.added || 0) - Date.parse(a.added || 0))[0];
+      return { id: r.id, name: r.name, v: [{ text: r.id === 'user' ? 'Everyone' : r.members.length ? plural(r.members.length, 'member') : 'Nobody', n: r.members.length }, last ? last.display || last.name : '', last?.added ? { at: last.added } : ''] };
+    }),
+    go: (id) => { location.hash = `#settings/people/role/${encodeURIComponent(id)}`; },
+  });
 })();

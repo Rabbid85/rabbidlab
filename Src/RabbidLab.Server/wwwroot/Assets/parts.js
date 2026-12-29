@@ -41,6 +41,16 @@
   const saved = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
   const save = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* not kept, then */ } };
 
+  // What this person opened last in this browser, the newest first: { id, name, ... }, with when. Nothing is kept during a preview.
+  const recent = (kind) => {
+    const key = () => `rabbidlab.recent.${kind}.${R.me()?.username || ''}`;
+    const list = () => saved(key()) || [];
+    return { list, add: (x) => { if (!R.me()?.preview) save(key(), [{ ...x, at: new Date().toISOString() }, ...list().filter((y) => y.id !== x.id)].slice(0, 12)); } };
+  };
+  // A page's part on Overview. The page says what it has, and home-pages.js draws it.
+  const pageParts = {};
+  const homePart = (id, p) => { pageParts[id] = p; };
+
   // A change that failed says so, unless it was only cancelled.
   const oops = (e) => { if (!e.cancelled) toast('The operation failed.', e.message, { tone: 'warn' }); };
 
@@ -56,5 +66,5 @@
     pressedHalf = null;
   }, true);
 
-  Object.assign(R, { head, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, sameText, below, BRAKE, stored, saved, save, oops });
+  Object.assign(R, { head, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, sameText, below, BRAKE, stored, saved, save, recent, pageParts, homePart, oops });
 })();

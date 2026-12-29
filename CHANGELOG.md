@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.615 (2026-12-28)
+
+- Every page in the sidebar has a part for Overview now: Wiki, Workflows, Queue, Scripts, Sensors, Active Directory, Microsoft 365 and the rest, 37 new ones.
+- Edit dashboard lists them all at once, grouped like the sidebar, with a box to find one. Point at a part to see what it shows right now.
+- You only see the parts of pages you can open.
+- A help request that could not be sent keeps what the person asked for.
+- There is no new client in this version.
+
 ## 1.1.614 (2026-12-28)
 
 - Preview as has the roles at the left and the people with that role at the right, so it works with 90 people or 900. The first line at the right is the role itself.

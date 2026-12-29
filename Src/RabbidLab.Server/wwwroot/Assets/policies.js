@@ -343,4 +343,13 @@
     const p = panel.is('devices') && String(panel.key).startsWith('policy:') && find(String(panel.key).slice(7));
     if (p?.mine && JSON.stringify([p, data.groups, data.workflows, data.alert]) !== drawnAs) openPolicy(p, true);
   };
+
+  // On Overview (home-pages.js).
+  R.homePart('devpol', {
+    group: 'Devices', page: 'Devices', title: 'Device policies', icon: 'policy', about: 'Each policy and the computers that get it', can: () => has('seats.view'), open: ['Device policies', '#seats/policies'],
+    cols: ['Policy', 'Computers', 'Used by', 'Changed'], none: 'No device policies yet.', every: 60000,
+    read: async () => { await load(); return seen().map((p) => ({ id: p.id, name: p.name, computers: p.computers, used: used(p), changed: p.changed })); },
+    rows: (got) => got.toSorted((a, b) => b.computers - a.computers || a.name.localeCompare(b.name)).map((p) => ({ id: p.id, name: p.name, v: [{ text: many(p.computers), n: p.computers }, p.used, { at: p.changed }] })),
+    go: (id) => R.after('#seats/policies', () => D.at() === 'policies' && find(id), () => openPolicy(find(id))),
+  });
 })();

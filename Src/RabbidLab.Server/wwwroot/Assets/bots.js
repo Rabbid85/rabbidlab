@@ -774,4 +774,12 @@
   // While something is being written, nothing is drawn over it.
   R.live({ page: () => onPage() && !!bot && open() === bot.id, every: 10000, read: () => get(path()), now: () => bot, draw: (got) => { bot = got; drawBot(); }, hold: () => !!draft || Object.keys(unsaved).length > 0 || !!document.activeElement?.closest('.bt-trap [data-bt-typed]'), areas: () => [$('bt-body')] });
   document.addEventListener('rabbidlab:me', () => { if (has('bots.view') && !data) load(); });
+
+  // On Overview (home-pages.js).
+  R.homePart('bots', {
+    group: 'Apps', title: 'Bots', icon: 'bot', about: 'Each bot, running or not', can: () => has('bots.view'), open: ['Bots', '#bots'],
+    cols: ['Bot', 'Status', 'Connected to', 'Last activity'], none: 'No bots yet.', every: 30000, read: () => get('/api/bots'),
+    rows: (got) => got.bots.map((b) => ({ id: b.id, tone: { red: 'bad', amber: 'warn' }[STATE[b.state][1]] || '', name: b.name, v: [STATE[b.state][0], b.serverName, b.last ? { at: b.last.at } : 'None'] })),
+    go: (id) => { location.hash = `#bots/${encodeURIComponent(id)}`; },
+  });
 })();

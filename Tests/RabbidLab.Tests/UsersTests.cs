@@ -414,7 +414,7 @@ public sealed class UsersTests : IDisposable
         (await admin.PostAsJsonAsync($"/api/roles/{hr}", new { name = "HR", color = "#5FD4A0", permissions = new[] { "ad.view", "ad.password" }, scope = new[] { "OU=People,DC=amw,DC=com" } })).EnsureSuccessStatusCode();
 
         Assert.True((await Json(await hr1.GetAsync("/api/ad"))).GetProperty("scoped").GetBoolean());
-        foreach (var path in new[] { "/api/ad/domain", "/api/ad/audit", "/api/ad/recycle", "/api/ad/object/find?q=x" })
+        foreach (var path in new[] { "/api/ad/domain", "/api/ad/audit", "/api/ad/audit/newest", "/api/ad/recycle", "/api/ad/object/find?q=x" })
         {
             var refused = await hr1.GetAsync(path);
             Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
@@ -470,7 +470,7 @@ public sealed class UsersTests : IDisposable
         (await admin.PostAsJsonAsync("/api/accounts", new { username = "nobody1", password = "user password" })).EnsureSuccessStatusCode();
         var user = await SignIn("nobody1", "user password");
 
-        foreach (var path in new[] { "/api/ad/domain", "/api/ad/audit", "/api/ad/recycle", "/api/ad/browse", "/api/ad/object?dn=DC=amw,DC=com", "/api/ad/printers", "/api/ad/printers?again=true" })
+        foreach (var path in new[] { "/api/ad/domain", "/api/ad/audit", "/api/ad/audit/newest", "/api/ad/recycle", "/api/ad/browse", "/api/ad/object?dn=DC=amw,DC=com", "/api/ad/printers", "/api/ad/printers?again=true" })
         {
             Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync(path)).StatusCode);
             Assert.Equal(HttpStatusCode.Conflict, (await viewer.GetAsync(path)).StatusCode); // allowed, but there's no AD account yet
