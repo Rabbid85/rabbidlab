@@ -115,7 +115,7 @@ public sealed partial class CompanySignIn(DataFolder folder, IDataProtectionProv
         }
         if (kind == Google && !DomainShape().IsMatch(domain?.Trim().ToLowerInvariant() ?? ""))
         {
-            return "Enter your Workspace domain, such as amw.com.";
+            return "Enter your Workspace domain, such as contoso.com.";
         }
         var id = clientId?.Trim() ?? "";
         if (kind == Microsoft ? !Guid.TryParse(id, out _) : !GoogleClientShape().IsMatch(id))

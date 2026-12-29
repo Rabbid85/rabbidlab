@@ -110,7 +110,28 @@
 <script src="Assets/service-account-repair.js" defer></script>
 <script src="Assets/directory-settings.js" defer></script>
 <script src="Assets/ou-picker.js" defer></script>
-<script src="Assets/users.js" defer></script>
+<script src="Assets/directory-parts.js" defer></script>
+<script src="Assets/directory-changes.js" defer></script>
+<script src="Assets/directory-membership.js" defer></script>
+<script src="Assets/directory-users.js" defer></script>
+<script src="Assets/directory-groups.js" defer></script>
+<script src="Assets/directory-computers.js" defer></script>
+<script src="Assets/directory-audit.js" defer></script>
+<script src="Assets/recycle-bin.js" defer></script>
+<script src="Assets/domain-health.js" defer></script>
+<script src="Assets/dc-settings-page.js" defer></script>
+<script src="Assets/directory-history.js" defer></script>
+<script src="Assets/directory-attributes.js" defer></script>
+<script src="Assets/directory-details.js" defer></script>
+<script src="Assets/directory-panel.js" defer></script>
+<script src="Assets/object-picker.js" defer></script>
+<script src="Assets/directory-edit.js" defer></script>
+<script src="Assets/directory-group-commands.js" defer></script>
+<script src="Assets/directory-commands.js" defer></script>
+<script src="Assets/directory-menu.js" defer></script>
+<script src="Assets/directory-views.js" defer></script>
+<script src="Assets/directory-top.js" defer></script>
+<script src="Assets/directory-page.js" defer></script>
 <script src="Assets/new-account-window.js" defer></script>
 <script src="Assets/new-group-window.js" defer></script>
 <script src="Assets/directory-home.js" defer></script>
@@ -1434,7 +1455,7 @@
 
   <!-- Active Directory: users, groups and computers, each with its views down the left, changed as Rabbid Lab's AD account. -->
   <section class="page home dir-top people-page dir-page" id="page-ad" data-page="ad" data-title="Active Directory" hidden>
-    <!-- The top of every directory page (Active Directory, Domain health, Org chart, Attribute browser). console.js moves it to the open one and users.js fills it. -->
+    <!-- The top of every directory page (Active Directory, Domain health, Org chart, Attribute browser). console.js moves it to the open one and directory-top.js fills it. -->
     <header class="ptop" id="dir-top">
       <h1 id="dir-title">Active Directory</h1>
       <div class="ptop-nums" id="dir-stats"></div>
@@ -1467,7 +1488,7 @@
       <a href="#attrs" data-adpage="attrs" data-can="ad.view" data-whole><svg><use href="#i-list"/></svg><span>Attribute browser</span></a>
       <a href="#ad/audit" data-adpage="audit" data-can="ad.view ad.connect" data-whole><svg><use href="#i-history"/></svg><span>AD audit</span></a>
       <a href="#ad/recycle" data-adpage="recycle" data-can="ad.view ad.connect" data-whole><svg><use href="#i-trash"/></svg><span>Recycle Bin</span></a>
-      <!-- The open page's views (users.js puts them under its entry), and what narrows them. -->
+      <!-- The open page's views (directory-views.js puts them under its entry), and what narrows them. -->
       <div class="dkids" id="dir-views"></div>
       <div class="dir-acct" id="dir-acct-row" hidden><svg><use href="#i-key"/></svg><span id="dir-acct"></span>
         <button type="button" class="icon" id="dir-settings" data-can="ad.connect" title="Service account" aria-label="Service account"><svg><use href="#i-gear"/></svg></button></div>
@@ -2394,7 +2415,7 @@
     <div class="sd-div wide"><b>DNS</b><i></i></div>
     <div class="wide al-rows" id="nm-dns"></div>
     <div class="wide nm-rec" id="nm-rec" hidden><code id="nm-rec-text"></code><button type="button" class="ds-btn ds-ibtn" id="nm-rec-copy" data-tip="Copy" aria-label="Copy the record"><svg><use href="#i-copy"/></svg></button></div>
-    <div id="nm-user-wrap"><label for="nm-user">Username</label><input id="nm-user" placeholder="AMW\administrator" autocomplete="off" spellcheck="false"></div>
+    <div id="nm-user-wrap"><label for="nm-user">Username</label><input id="nm-user" placeholder="CONTOSO\administrator" autocomplete="off" spellcheck="false"></div>
     <div id="nm-pw-wrap"><label for="nm-pw">Password</label><input id="nm-pw" type="password" autocomplete="new-password"></div>
     <p class="ds-note wide" id="nm-lock"><svg><use href="#i-lock"/></svg><span>These credentials are used once for this change and are not stored. The account must be a member of DnsAdmins or Domain Admins.</span></p>
     <div class="sd-div wide" id="nm-cert-head"><b>Certificate</b><i></i></div>
@@ -2567,7 +2588,7 @@
 </div>
 
 <!-- A user's menu (row ⋯, right-click, or Actions over ticked users): categories that open to the side. -->
-<!-- One user, group or computer, in a panel from the right (users.js draws it). -->
+<!-- One user, group or computer, in a panel from the right (directory-panel.js draws it). -->
 <dialog class="drawer" id="side-panel" aria-labelledby="dw-title"><button type="button" class="backlink dw-from" id="dw-from" hidden><svg><use href="#i-back"/></svg><span></span></button><div class="dw-body" id="dw-body"></div><div class="dw-grip" role="separator" aria-orientation="vertical" aria-label="Panel width" tabindex="0" data-tip="Drag to resize"></div><button type="button" class="dw-hide" aria-label="Hide panel" data-tip="Hide panel"><svg><use href="#i-right"/></svg></button><span class="dw-tab" aria-hidden="true"></span></dialog>
 <div class="gear-menu cmd-menu" id="cmd-menu" popover role="menu"></div>
 <!-- Columns: which ones the list shows; Users, Groups and Computers each keep their own. -->
@@ -2993,7 +3014,7 @@
   <h2 id="gpo-l-title">Sign in as a domain admin</h2>
   <p class="dialog-lead" id="gpo-l-lead"></p>
   <div class="form">
-    <label for="gpo-l-user">Username</label><input id="gpo-l-user" autocomplete="username" spellcheck="false" placeholder="AMW\admin">
+    <label for="gpo-l-user">Username</label><input id="gpo-l-user" autocomplete="username" spellcheck="false" placeholder="CONTOSO\administrator">
     <label for="gpo-l-password">Password</label><input id="gpo-l-password" type="password" autocomplete="current-password">
   </div>
   <p class="hint">These credentials are used for this change and any others in the next 15 minutes, then cleared. They are held in this tab only and are never stored.</p>
@@ -3013,7 +3034,7 @@
     <div class="copybox" role="button" tabindex="0"><code id="co-back"></code><i><svg><use href="#i-copy"/></svg><span>Click to copy</span></i></div></div>
   <div class="co-fields">
     <div class="form-in" id="co-tenant-row"><label for="co-tenant">Tenant ID</label><input class="ds-input" id="co-tenant" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Directory (tenant) ID"></div>
-    <div class="form-in" id="co-domain-row"><label for="co-domain">Workspace domain</label><input class="ds-input" id="co-domain" maxlength="253" autocomplete="off" spellcheck="false" placeholder="amw.com"></div>
+    <div class="form-in" id="co-domain-row"><label for="co-domain">Workspace domain</label><input class="ds-input" id="co-domain" maxlength="253" autocomplete="off" spellcheck="false" placeholder="contoso.com"></div>
     <div class="form-in"><label for="co-client">Client ID</label><input class="ds-input" id="co-client" maxlength="120" autocomplete="off" spellcheck="false"></div>
     <div class="form-in co-wide"><label for="co-secret">Client secret</label><input class="ds-input" id="co-secret" type="password" maxlength="512" autocomplete="off" spellcheck="false"></div>
   </div>

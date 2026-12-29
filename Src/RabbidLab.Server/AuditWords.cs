@@ -25,7 +25,7 @@ public static class AuditWords
         (AccountFlags.TrustedToAuthenticate, "trusted to authenticate for delegation"),
     ];
 
-    // same words as users.js
+    // same words as directory-users.js
     private static readonly Dictionary<string, string> Labels = new(StringComparer.OrdinalIgnoreCase)
     {
         ["displayName"] = "Display name",

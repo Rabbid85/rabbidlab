@@ -635,7 +635,7 @@ public sealed partial class DirectoryTools : IGroupPolicy
     public async Task SetGpoApply(string id, string trustee, bool apply, GpoLogin login, CancellationToken stop)
     {
         var g = await FindGpo(id, stop);
-        var who = Words.Blank(trustee) ?? throw new ToolProblem("Enter a group, user or computer, for example AMW\\G-Workstations.");
+        var who = Words.Blank(trustee) ?? throw new ToolProblem("Enter a group, user or computer, for example CONTOSO\\G-Workstations.");
         await Gpm(login, async t =>
         {
             await Gpmc.SetApply(t, g.Id, who, apply, stop);

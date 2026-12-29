@@ -2,6 +2,18 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.652 (2026-12-29)
+
+- The code of the Active Directory lists, menus and side panel is rewritten to our code rules. They look and work as before, except for the fixes below.
+- Exporting selected users, groups or computers keeps the order of the list.
+- Exporting the attributes of an object: a value that starts with = is saved as text, so Excel does not run it as a formula.
+- Copying the members of a group: when they cannot be read, it says so. It used to say the group had no members.
+- A list that could not be read shows its error on its own page. It could show up on another Active Directory page.
+- Choosing groups or members: a slow answer for a window you closed can no longer fill the next one.
+- Copying a name or an email address also works when the browser blocks the clipboard.
+- Examples in boxes and messages use contoso.com.
+- There is no new client in this version.
+
 ## 1.1.651 (2026-12-29)
 
 - Reloading a page shows the loading icon again, until the page is ready. The grey outline of the page is gone.

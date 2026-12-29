@@ -165,6 +165,19 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
   }
 
+  function csvCell(value) {
+    // excel runs anything that starts like a formula, the quote stops it
+    const text = String(value ?? '').replace(/^[=+\-@\t\r]/, "'$&");
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  }
+
+  // the first line is the headings
+  function saveCsv(name, lines) {
+    const text = lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
+    // without the mark at the start excel gets the accents wrong
+    saveFile(`${name}.csv`, [`\uFEFF${text}`], 'text/csv');
+  }
+
   // Whether a client's version is older than one that can do something.
   const below = (version, than) => {
     const [a, b] = [version || '0', than].map((v) => v.split('.').map(Number));
@@ -204,5 +217,5 @@
     pressedHalf = null;
   }, true);
 
-  Object.assign(R, { head, pictureHead, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, daysFromToday, dayWord, dayAndTime, lowerFirst, upperFirst, sameText, below, BRAKE, stored, store, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, newChoice, halfHours, software, nameCell, modified, manyOrNone, copyName, duration, press, copyText, saveFile });
+  Object.assign(R, { head, pictureHead, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, daysFromToday, dayWord, dayAndTime, lowerFirst, upperFirst, sameText, below, BRAKE, stored, store, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, newChoice, halfHours, software, nameCell, modified, manyOrNone, copyName, duration, press, copyText, saveFile, saveCsv });
 })();

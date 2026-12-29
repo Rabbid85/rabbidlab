@@ -195,7 +195,7 @@
       + `<section class="dw-sec"><div class="dw-sec-head"><h3>Description</h3></div><p class="dw-how">${esc(s.about)}</p></section>`
       + fix;
   };
-  // The panel's controls. again(names) re-reads those computers (users.js then redraws the list and panel).
+  // The panel's controls. again(names) re-reads those computers (dc-settings-page.js then redraws the list and panel).
   const click = (e, s, rs, again, kind) => {
     if (e.target.closest('[data-dcs-recheck]')) {
       // DCs are read again here; servers and PCs send their own with their next inventory.

@@ -466,7 +466,7 @@ dialog.drawer::backdrop { background: rgba(5, 6, 10, .55); }
 .dw-list .mrow { padding: 7px 6px; }
 .dw-list .tk { display: grid; place-items: center; width: 18px; flex: none; cursor: pointer; }
 .dw-list .tk input { margin: 0; }
-/* Attributes in the panel: Find and Show empty over the grid (users.js dwAttrs). */
+/* Attributes in the panel: Find and Show empty over the grid (directory-attributes.js). */
 .dwa-bar { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
 .dwa-bar .side-find { flex: 1; min-width: 0; margin: 0; }
 .dwa-all { display: inline-flex; align-items: center; gap: 7px; flex: none; color: #B8BCCB; font-size: 13px; cursor: pointer; }

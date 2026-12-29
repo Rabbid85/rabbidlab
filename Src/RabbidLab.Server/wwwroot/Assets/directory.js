@@ -1,4 +1,4 @@
-// Org chart (#org) and Attribute browser (#attrs/<place>/<object>, each an encoded DN), read as Rabbid Lab's AD account. console.js shares helpers as window.RabbidLab; users.js provides the service account setup card.
+// Org chart (#org) and Attribute browser (#attrs/<place>/<object>, each an encoded DN), read as Rabbid Lab's AD account. console.js shares helpers as window.RabbidLab; service-account-card.js has the service account setup card.
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, say, initials, closeX, section } = R;
@@ -838,7 +838,7 @@
     'Large integer': 'A 64-bit integer. Times such as accountExpires are 100-nanosecond intervals since 1601; 0 or 9223372036854775807 means never.',
     Integer: 'An integer.',
     'Numeric string': 'Digits and spaces.',
-    'Distinguished name': 'A full distinguished name, such as CN=Name,OU=Users,DC=amw,DC=com.',
+    'Distinguished name': 'A full distinguished name, such as CN=Name,OU=Users,DC=contoso,DC=com.',
     'Object identifier': 'An OID, such as 1.2.840.113556.1.4.1.',
   };
   const openEdit = (a) => {
@@ -896,17 +896,12 @@
   $('at-copy-dn').addEventListener('click', () => object && R.copyText(object.dn, 'the distinguished name'));
   // Export CSV: every attribute with a value, a row each value, the way ADSI Edit's lists copy out.
   const exportAttrs = (o) => {
-    const cell = (s) => `"${String(s).replace(/"/g, '""')}"`;
-    const lines = [['Attribute', 'Value', 'Type'].map(cell).join(',')];
-    o.attributes.filter((a) => a.set && !a.hidden).forEach((a) => a.values.forEach((v) => lines.push([a.name, v, a.type].map(cell).join(','))));
-    R.saveFile(`${o.name.replace(/[\\/:*?"<>|]/g, '_')} attributes.csv`, [`﻿${lines.join('\r\n')}\r\n`], 'text/csv');
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+    const withValue = o.attributes.filter((attribute) => attribute.set && !attribute.hidden);
+    const lines = withValue.flatMap(({ name, values, type }) => values.map((value) => [name, value, type]));
+    R.saveCsv(`${o.name.replace(/[\\/:*?"<>|]/g, '_')} attributes`, [['Attribute', 'Value', 'Type'], ...lines]);
   };
   $('at-export').addEventListener('click', () => { if (object) exportAttrs(object); });
-  // The AD side panel's Attributes tab (users.js) uses the same menu, Edit and Export. locked(): why nothing on an object can be edited (scope, role or the service account's rights), or '' if something can.
+  // The AD side panel's Attributes tab (directory-attributes.js) uses the same menu, Edit and Export. locked(): why nothing on an object can be edited (scope, role or the service account's rights), or '' if something can.
   const locked = (o) => (!R.has('ad.attributes') || o.attributes.some((a) => a.editable) ? ''
     : o.attributes.map((a) => a.why).find((w) => w && /scope|roles|service account/i.test(w)) || '');
   R.attrs = { menu: openMenu, export: exportAttrs, locked, href: (dn) => `#attrs/${enc(parentOf(dn))}/${enc(dn)}` };

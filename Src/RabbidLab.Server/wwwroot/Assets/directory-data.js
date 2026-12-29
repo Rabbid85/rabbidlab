@@ -8,7 +8,11 @@
   const KIND_PAGES = { user: 'users', group: 'groups', computer: 'computers' };
   const CHANGE_WORDS = { made: 'Created', changed: 'Modified', moved: 'Moved', deleted: 'Deleted', restored: 'Restored' };
 
-  const lists = {}; // by page: users, groups, computers and so on
+  const pages = {}; // what each list is made of. directory-users.js, directory-groups.js and the others fill it
+  const lists = {}; // what was read last, by page
+  const more = {}; // by page, true when AD had more than it sent
+  const totals = {}; // by page, how many it had when it was last read
+  const open = { page: 'users', view: 'all', tab: '', problem: '' }; // problem is why it couldn't be read
   let places = null;
   let infoAsked = null;
 
@@ -86,6 +90,15 @@
     return place?.path || directory.info.state.domain;
   }
 
+  // right under the domain, AD gives no folder
+  const whereOf = (row) => row.where || directory.info.state.domain;
+
+  const keyOf = (page, row) => String(pages[page].key(row));
+
+  function find(page, key) {
+    return (lists[page] || []).find((row) => sameText(keyOf(page, row), key));
+  }
+
   // names in a DN can hold a comma, written as \,
   function parentOf(dn) {
     return String(dn).match(/^(?:[^,\\]|\\.)*,(.*)$/)?.[1] || '';
@@ -117,7 +130,11 @@
 
   const directory = {
     info: null, // the answer of /api/ad, state is the account
+    pages,
     lists,
+    more,
+    totals,
+    open,
     KIND_ICONS,
     KIND_PAGES,
     CHANGE_WORDS,
@@ -127,6 +144,9 @@
     accountChanged,
     fillPlaces,
     placePath,
+    whereOf,
+    keyOf,
+    find,
     parentOf,
     nameOf,
     isDomain,

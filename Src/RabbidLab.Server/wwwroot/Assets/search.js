@@ -217,7 +217,7 @@
     switch (x.group) {
       case 'Pages': return [['Section', x.hint], ['Shortcut', x.key ? `G then ${x.key.toUpperCase()}` : 'None']];
       case 'Users': case 'Groups': case 'Computers': {
-        // What the search answered with, and more when the list it is in has been read (users.js).
+        // What the search answered with, and more when the list it is in has been read (directory-page.js).
         const full = R.adPeek?.(x.go.page, x.go.key);
         return [...(x.group === 'Users' ? [['Logon name', o.username || x.go.key]] : []),
           ...(full && x.group !== 'Groups' ? [['Status', full.locked ? 'Locked out' : full.enabled === false ? 'Disabled' : 'Enabled'], ['Last sign-in', full.lastSignIn ? R.when(full.lastSignIn) : 'Never']] : []),

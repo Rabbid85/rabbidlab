@@ -346,14 +346,9 @@
     g.table = (list, cls = '') => `<div class="table dgrid ${density()}${cls ? ` ${cls}` : ''}">${body(list).html}</div>`;
     // Downloads the given rows as CSV, with the visible columns in display order. A column's text() is what exports when get() is only for sorting.
     g.csv = (list, file) => {
-      const cell = (v) => {
-        // A leading quote keeps Excel from running a value that starts like a formula.
-        const s = (v === null || v === undefined ? '' : String(v)).replace(/^[=+\-@\t\r]/, "'$&");
-        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-      };
       const shown = g.shown();
-      const text = [shown.map((c) => cell(c.label)).join(','), ...g.sorted(list).map((x) => shown.map((c) => cell(c.text ? c.text(x) : c.get(x))).join(','))].join('\r\n');
-      R.saveFile(`${file}.csv`, [`\uFEFF${text}`], 'text/csv');
+      const lines = g.sorted(list).map((row) => shown.map((column) => (column.text ? column.text(row) : column.get(row))));
+      R.saveCsv(file, [shown.map((column) => column.label), ...lines]);
     };
     // Columns: a tick for each column that can be hidden, and Reset (picker.js draws it).
     g.menu = (button) => {
@@ -624,10 +619,10 @@
     return `<label class="tk"><input type="checkbox" ${attributes} aria-label="${esc(label)}"></label>`;
   }
 
-  grid.tickColumn = (attr, nameOf = (row) => row.name || row.computer) => ({
+  grid.tickColumn = (attr, nameOf = (row) => row.name || row.computer, keyOf = (row) => row.id) => ({
     w: 18,
     head: tickBox(`${dataName(attr)}-all`, 'Select all'),
-    cell: (row) => tickBox(`${dataName(attr)}="${esc(row.id)}"`, `Select ${nameOf(row)}`),
+    cell: (row) => tickBox(`${dataName(attr)}="${esc(keyOf(row))}"`, `Select ${nameOf(row)}`),
   });
 
   grid.ticks = (table, attr, picked) => {

@@ -1,5 +1,16 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.652', [
+    'The code of the Active Directory lists, menus and side panel is rewritten to our code rules. They look and work as before, except for the fixes below.',
+    'Exporting selected users, groups or computers keeps the order of the list.',
+    'Exporting the attributes of an object: a value that starts with = is saved as text, so Excel does not run it as a formula.',
+    'Copying the members of a group: when they cannot be read, it says so. It used to say the group had no members.',
+    'A list that could not be read shows its error on its own page. It could show up on another Active Directory page.',
+    'Choosing groups or members: a slow answer for a window you closed can no longer fill the next one.',
+    'Copying a name or an email address also works when the browser blocks the clipboard.',
+    'Examples in boxes and messages use contoso.com.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.651', [
     'Reloading a page shows the loading icon again, until the page is ready. The grey outline of the page is gone.',
     'The icon stays until the page has its data, for up to 4 seconds. It used to give up after 1.5 seconds and show a page that was still loading.',
@@ -2367,6 +2378,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.652': ['2026-12-29', 'fix', 'Selected users export in the order of the list', 'selectedusers.jpg'],
   '1.1.651': ['2026-12-29', 'update', 'The loading icon is back on a reload', 'reloadicon.jpg'],
   '1.1.650': ['2026-12-29', 'fix', 'A locked OU cannot be picked', 'oupick.jpg'],
   '1.1.649': ['2026-12-29', 'feature', 'Watched programs are blocked automatically', 'alarmactions.jpg'],
@@ -3259,7 +3271,7 @@ const RELEASE_INFO = {
     });
     sub.querySelectorAll('.ds-sec[data-sec]').forEach((s) => { s.hidden = !!one && s.dataset.sec !== one; });
     sub.classList.toggle('one-sec', !!one);
-    // Active Directory's pages are listed down the left of whichever is open, with its views (users.js). Domain health is its own area with its own sidebar entry. Devices, Group Policy and the Microsoft cloud pages use the same layout with their own top and list.
+    // Active Directory's pages are listed down the left of whichever is open, with its views (directory-views.js). Domain health is its own area with its own sidebar entry. Devices, Group Policy and the Microsoft cloud pages use the same layout with their own top and list.
     const dir = now.classList.contains('dir-top') && now.id !== 'page-seats' && now.id !== 'page-gpo' && !now.classList.contains('cloud-page');
     const domain = now.dataset.page === 'ad' && (rest[0] === 'domain' || rest[0] === 'dcs'); // its checks, and its settings on each DC
     if (now.dataset.page !== 'ad') $('dir-rail').classList.remove('lists'); // Find, views and filters are for the pages that list things
@@ -4107,12 +4119,16 @@ const RELEASE_INFO = {
       undo(es.map(alChange).filter((c) => c?.undo).map((c) => c.id), { host: $('activity-list') }).then((a) => { if (a) { al.picked.clear(); alDraw(); } });
     } else if (b.dataset.alDo === 'export') {
       // The same columns as Export, for the ticked entries only.
-      const cell = (v) => {
-        const s = String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&");
-        return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-      };
-      const rows = es.map((x) => [new Date(x.at).toISOString().replace('T', ' ').slice(0, 19), x.by, x.from, x.area, x.title, x.result, x.detail].map(cell).join(','));
-      window.RabbidLab.saveFile('rabbidlab-activity-selected.csv', [`﻿Time (UTC),User,From,Area,Action,Result,Details\r\n${rows.join('\r\n')}\r\n`], 'text/csv');
+      const lines = es.map((entry) => [
+        new Date(entry.at).toISOString().replace('T', ' ').slice(0, 19),
+        entry.by,
+        entry.from,
+        entry.area,
+        entry.title,
+        entry.result,
+        entry.detail,
+      ]);
+      window.RabbidLab.saveCsv('rabbidlab-activity-selected', [['Time (UTC)', 'User', 'From', 'Area', 'Action', 'Result', 'Details'], ...lines]);
     } else {
       al.picked.clear();
       alDraw();
