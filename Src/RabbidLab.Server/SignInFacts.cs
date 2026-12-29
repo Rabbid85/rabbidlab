@@ -43,7 +43,7 @@ public sealed class SignInFacts
         reader.ReadTickets(events);
 
         var facts = new List<AlertFact>();
-        foreach (var entry in events.Where(entry => entry.Id != 4769))
+        foreach (var entry in events.Where(entry => entry.Id != SecurityQueries.ServiceTicket))
         {
             if (entry.Get("TargetUserName") is { } user && !user.EndsWith('$') && reader.Read(entry, user) is { } fact)
             {
@@ -55,7 +55,7 @@ public sealed class SignInFacts
 
     private void ReadTickets(IReadOnlyList<SecurityEvent> events)
     {
-        foreach (var entry in events.Where(entry => entry.Id == 4769 && Status(entry) == "0x0"))
+        foreach (var entry in events.Where(entry => entry.Id == SecurityQueries.ServiceTicket && Status(entry) == "0x0"))
         {
             var user = entry.Get("TargetUserName")?.Split('@')[0];
             var address = Address(entry);
@@ -77,23 +77,25 @@ public sealed class SignInFacts
 
     private AlertFact? Read(SecurityEvent entry, string user)
     {
-        if (entry.Id == 4740)
+        if (entry.Id == SecurityQueries.LockedOut)
         {
             return LockedOut(entry, user);
         }
 
         var address = Address(entry);
         var computer = address is null ? null : nameOf(address) ?? address;
-        if (entry.Id == 4776)
+        if (entry.Id == SecurityQueries.NtlmSignIn)
         {
             computer = entry.Get("Workstation");
         }
 
-        if (entry.Id == 4768 && Status(entry) == "0x0")
+        if (entry.Id == SecurityQueries.FirstTicket && Status(entry) == "0x0")
         {
             return address is null ? null : SignedIn(entry, user, address, computer);
         }
-        if (entry.Id is not (4768 or 4771 or 4776) || !Failures.TryGetValue(Status(entry), out var failure))
+
+        var isSignIn = entry.Id is SecurityQueries.FirstTicket or SecurityQueries.FirstTicketFailed or SecurityQueries.NtlmSignIn;
+        if (!isSignIn || !Failures.TryGetValue(Status(entry), out var failure))
         {
             return null;
         }
@@ -124,7 +126,7 @@ public sealed class SignInFacts
         bool IsClose(string who, string where, DateTime when) =>
             where == address
             && who.Equals(user, StringComparison.OrdinalIgnoreCase)
-            && (when - entry.At).Duration() <= SecurityEvents.Near;
+            && (when - entry.At).Duration() <= SecurityQueries.Near;
 
         var own = tickets
             .Where(ticket => IsClose(ticket.User, ticket.Address, ticket.At))

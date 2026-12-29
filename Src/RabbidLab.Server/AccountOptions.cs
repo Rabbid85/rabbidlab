@@ -97,4 +97,5 @@ public static class AccountFlags
     public const int NotDelegated = 0x100000;
     public const int DesKeysOnly = 0x200000;
     public const int NoPreauthNeeded = 0x400000;
+    public const int TrustedToAuthenticate = 0x1000000;
 }

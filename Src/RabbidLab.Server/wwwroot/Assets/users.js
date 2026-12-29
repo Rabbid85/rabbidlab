@@ -457,7 +457,7 @@
     col('op', 'Operation', 280, (c) => toMs(c.at), { nofilter: true, nosort: true, cell: (c) => `<span class="ell">${esc(plainSay(opRows(c)))}</span>`, text: (c) => plainSay(opRows(c)),
       group: {
         key: (c) => c.op,
-        rank: (c) => -time(c.at),
+        rank: (c) => -toMs(c.at),
         head: (xs) => `${xs[0].by ? `<span class="pic user small">${esc(initials(xs[0].by))}</span>` : `<span class="pic small">${svg('server')}</span>`}<span class="ell dir-op-say">${opSay(xs)}</span>`,
         side: (xs) => `<span class="dir-op-side"><span>${esc(stamp(xs[0].at))}</span>${xs[0].dc ? `<span class="dir-op-dc">${esc(xs[0].dc)}</span>` : ''}</span>`,
         cls: (xs) => `dir-op${xs.some(freshRow) ? ' dir-audit-in' : ''}`,

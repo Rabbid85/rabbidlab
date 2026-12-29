@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.646 (2026-12-29)
+
+- The AD audit page shows its list again. It has been empty since 1.1.619.
+- Domain health: one check that may not be read no longer takes the whole page down. It says Could not be read.
+- Deleted objects no longer show leftover text such as DEL: in their names.
+- The code behind the AD audit, Domain health, the Recycle Bin and the attribute browser is rewritten to our code rules.
+- There is no new client in this version.
+
 ## 1.1.645 (2026-12-29)
 
 - The Active Directory code on the server is rewritten to our code rules. The pages work as before.

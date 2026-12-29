@@ -1,3 +1,5 @@
+using static RabbidLab.Server.DomainFilters;
+
 namespace RabbidLab.Server;
 
 /// <summary>the AD bits offboarding needs that the Users page has no button for</summary>

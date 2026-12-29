@@ -110,7 +110,7 @@ public sealed partial class DirectoryTools
         }
 
         var config = await ad.Connection.ReadConfigDn(ad.Stop) ?? "";
-        var (hasRecycleBin, _, _) = await RecycleSettings(ad.Connection, config, ad.Stop);
+        var (hasRecycleBin, _, _) = await ReadRecycleSettings(ad.Connection, config, ad.Stop);
         var changed = ToChanged(row, kind);
         var parent = Ldap.Parent(row.Dn);
         var place = ad.PlaceName(parent);

@@ -83,12 +83,12 @@ public sealed class AuditTests : IDisposable
         Xml(5136, record, at, ("OpCorrelationID", op), ("SubjectUserName", "pnair"), ("SubjectDomainName", "AMW"), ("ObjectDN", dn), ("ObjectGUID", $"{{{GregGuid}}}"),
             ("ObjectClass", "user"), ("AttributeLDAPDisplayName", attribute), ("AttributeValue", value), ("OperationType", added ? "%%14674" : "%%14675"));
 
-    private static List<SecurityEvent> Parse(params string[] xml) => [.. xml.Select(x => SecurityEvents.Parse(x, "DC01")).OfType<SecurityEvent>()];
+    private static List<SecurityEvent> Parse(params string[] xml) => [.. xml.Select(x => SecurityEvent.Parse(x, "DC01")).OfType<SecurityEvent>()];
 
     [Fact]
     public void A_5136_is_read_from_its_XML()
     {
-        var e = SecurityEvents.Parse(Sample, "DC01");
+        var e = SecurityEvent.Parse(Sample, "DC01");
 
         Assert.NotNull(e);
         Assert.Equal(5136, e.Id);
@@ -98,8 +98,8 @@ public sealed class AuditTests : IDisposable
         Assert.Equal("pnair", e.Get("SubjectUserName"));
         Assert.Equal(Greg, e.Get("ObjectDN"));
         Assert.Null(e.Get("AppCorrelationID")); // "-" is nothing
-        Assert.Null(SecurityEvents.Parse("<Event><System>", "DC01"));
-        Assert.Null(SecurityEvents.Parse("<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System /></Event>", "DC01"));
+        Assert.Null(SecurityEvent.Parse("<Event><System>", "DC01"));
+        Assert.Null(SecurityEvent.Parse("<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System /></Event>", "DC01"));
     }
 
     [Fact]
@@ -218,18 +218,18 @@ public sealed class AuditTests : IDisposable
     [Fact]
     public void Values_are_shown_in_words()
     {
-        Assert.Equal("Disabled", AuditView.Show("userAccountControl", "514"));
-        Assert.Equal("Enabled, password never expires", AuditView.Show("userAccountControl", "66048"));
-        Assert.Equal("Security, Global", AuditView.Show("groupType", "-2147483646"));
-        Assert.Equal("Distribution, Universal", AuditView.Show("groupType", "8"));
-        Assert.Equal("Must change password at next sign-in", AuditView.Show("pwdLastSet", "0"));
-        Assert.Equal("Never", AuditView.Show("accountExpires", "9223372036854775807"));
-        Assert.Equal("2026-11-17 14:03 UTC", AuditView.Show("pwdLastSet", new DateTime(2026, 11, 17, 14, 3, 0, DateTimeKind.Utc).ToFileTimeUtc().ToString()));
-        Assert.Equal("Lena Ortiz", AuditView.Show("manager", "CN=Lena Ortiz,OU=IT,OU=Staff,DC=amw,DC=com"));
-        Assert.Equal("(hidden)", AuditView.Show("unicodePwd", "secret"));
-        Assert.Equal("Job title", AuditView.Label("title", ["a"], ["b"]));
-        Assert.Equal("Custom attribute 7", AuditView.Label("extensionAttribute7", [], ["x"]));
-        Assert.Equal("msDS-cloudExtensionAttribute1", AuditView.Label("msDS-cloudExtensionAttribute1", [], ["x"]));
+        Assert.Equal("Disabled", AuditWords.Show("userAccountControl", "514"));
+        Assert.Equal("Enabled, password never expires", AuditWords.Show("userAccountControl", "66048"));
+        Assert.Equal("Security, Global", AuditWords.Show("groupType", "-2147483646"));
+        Assert.Equal("Distribution, Universal", AuditWords.Show("groupType", "8"));
+        Assert.Equal("Must change password at next sign-in", AuditWords.Show("pwdLastSet", "0"));
+        Assert.Equal("Never", AuditWords.Show("accountExpires", "9223372036854775807"));
+        Assert.Equal("2026-11-17 14:03 UTC", AuditWords.Show("pwdLastSet", new DateTime(2026, 11, 17, 14, 3, 0, DateTimeKind.Utc).ToFileTimeUtc().ToString()));
+        Assert.Equal("Lena Ortiz", AuditWords.Show("manager", "CN=Lena Ortiz,OU=IT,OU=Staff,DC=amw,DC=com"));
+        Assert.Equal("(hidden)", AuditWords.Show("unicodePwd", "secret"));
+        Assert.Equal("Job title", AuditWords.Label("title", ["a"], ["b"]));
+        Assert.Equal("Custom attribute 7", AuditWords.Label("extensionAttribute7", [], ["x"]));
+        Assert.Equal("msDS-cloudExtensionAttribute1", AuditWords.Label("msDS-cloudExtensionAttribute1", [], ["x"]));
     }
 
     [Fact]
@@ -288,7 +288,22 @@ public sealed class AuditTests : IDisposable
     {
         var read = DateTime.UtcNow.AddHours(-6);
         AuditDcState State(string state = AuditDcState.Read) => new() { State = state, FirstRead = read, LastRead = DateTime.UtcNow, Problem = state == "denied" ? "Access denied." : null };
-        AuditRow Row(string dc, DateTime at, int? ev) => new($"{dc}{at.Ticks}", at, null, null, false, Greg, "Greg Sutton", "user", "", null, "title", "Job title", null, ["x"], dc, "op", "changed", ev);
+        AuditRow Row(string dc, DateTime at, int? recorded) => new()
+        {
+            Id = $"{dc}{at.Ticks}",
+            At = at,
+            Dn = Greg,
+            Name = "Greg Sutton",
+            Kind = "user",
+            Where = "",
+            Attribute = "title",
+            Label = "Job title",
+            New = ["x"],
+            Dc = dc,
+            Op = "op",
+            What = "changed",
+            Event = recorded,
+        };
         var rows = new List<AuditRow>
         {
             Row("DC01", DateTime.UtcNow.AddHours(-1), 5136), // recorded
@@ -327,8 +342,8 @@ public sealed class AuditTests : IDisposable
         Assert.Equal(["d", "e"], after30);
         Assert.Equal(["d", "e"], reopened);
         Assert.Equal(2, mended); // a cut-off or zero-filled line is skipped
-        Assert.Equal(90, AuditCollector.Keeps(45));
-        Assert.Equal(365, AuditCollector.Keeps(365));
+        Assert.Equal(90, AuditCollector.ToKeepDays(45));
+        Assert.Equal(365, AuditCollector.ToKeepDays(365));
     }
 
     [Fact]
@@ -424,7 +439,7 @@ public sealed class AuditTests : IDisposable
         Assert.All(asked, a => Assert.Contains("Data[@Name='IpAddress']='::ffff:192.168.2.186'", a.Query));
         var fact = Assert.Single(batches.SelectMany(b => SignInFacts.From(b, _ => null)));
         Assert.Equal("mwiles signed in from MEGAN-PC", fact.Title);
-        Assert.Null(SecurityEvents.Tickets("' or '1'='1", at, at)); // only an address goes into the question
+        Assert.Null(SecurityQueries.Tickets("' or '1'='1", at, at)); // only an address goes into the question
     }
 
     [Fact]
@@ -554,24 +569,24 @@ public sealed partial class FakeSecurityLog : ISecurityLog
 
     public List<(string Host, string Query)> Asked { get; } = [];
 
-    public Task<IReadOnlyList<string>> Read(string host, AuditLogin login, string query, int most, CancellationToken stop)
+    public Task<IReadOnlyList<string>> Read(AuditLogin login, LogQuestion question, CancellationToken stop)
     {
         lock (Asked)
         {
-            Asked.Add((host, query));
+            Asked.Add((question.Host, question.Query));
         }
-        if (Fails.TryGetValue(host, out var problem))
+        if (Fails.TryGetValue(question.Host, out var problem))
         {
             return Task.FromException<IReadOnlyList<string>>(problem);
         }
-        if (query.Contains("EventRecordID<=", StringComparison.Ordinal))
+        if (question.Query.Contains("EventRecordID<=", StringComparison.Ordinal))
         {
             return Task.FromResult<IReadOnlyList<string>>([]); // never cleared
         }
-        var after = After().Match(query) is { Success: true } m ? long.Parse(m.Groups[1].Value) : 0;
-        var ids = Ids().Matches(query).Select(x => x.Groups[1].Value).ToHashSet();
-        IReadOnlyList<string> found = [.. (Logs.GetValueOrDefault(host) ?? []).Where(x => long.Parse(Record().Match(x).Groups[1].Value) > after
-            && ids.Contains(EventId().Match(x).Groups[1].Value)).Take(most)];
+        var after = After().Match(question.Query) is { Success: true } m ? long.Parse(m.Groups[1].Value) : 0;
+        var ids = Ids().Matches(question.Query).Select(x => x.Groups[1].Value).ToHashSet();
+        IReadOnlyList<string> found = [.. (Logs.GetValueOrDefault(question.Host) ?? []).Where(x => long.Parse(Record().Match(x).Groups[1].Value) > after
+            && ids.Contains(EventId().Match(x).Groups[1].Value)).Take(question.Most)];
         return Task.FromResult(found);
     }
 

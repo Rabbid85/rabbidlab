@@ -1,4 +1,5 @@
 using static RabbidLab.Server.AccountFlags;
+using static RabbidLab.Server.DomainFilters;
 
 namespace RabbidLab.Server;
 

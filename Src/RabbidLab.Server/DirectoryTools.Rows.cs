@@ -164,7 +164,7 @@ public sealed partial class DirectoryTools
             Encryption: DescribeEncryption(row.Number("msDS-SupportedEncryptionTypes")));
     }
 
-    private static AdMember ToMember(LdapRow row, string baseDn)
+    internal static AdMember ToMember(LdapRow row, string baseDn)
     {
         var kind = KindOf(row) is var known and ("computer" or "group" or "user") ? known : "other";
         var username = row.Text("sAMAccountName");
@@ -299,10 +299,10 @@ public sealed partial class DirectoryTools
     }
 
     // 0 and the biggest number both mean never
-    private static DateTime? ReadFileTime(long? value) =>
+    internal static DateTime? ReadFileTime(long? value) =>
         value is > 0 and < long.MaxValue ? DateTime.FromFileTimeUtc(value.Value) : null;
 
-    private static DateTime? ReadTime(string? value)
+    internal static DateTime? ReadTime(string? value)
     {
         const DateTimeStyles Utc = DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal;
         return DateTime.TryParseExact(value, "yyyyMMddHHmmss.0Z", CultureInfo.InvariantCulture, Utc, out var time) ? time : null;

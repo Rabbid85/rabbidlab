@@ -881,11 +881,11 @@ public sealed class DirectoryToolsTests : IDisposable
     [Fact]
     public void The_audit_names_who_only_when_the_log_names_the_object_as_a_whole_word()
     {
-        Assert.True(DirectoryExtrasApi.Mentions("Made the AD group IT", "IT"));
-        Assert.True(DirectoryExtrasApi.Mentions("Changed who's in Lab Staff: added jreyes", "lab staff"));
-        Assert.False(DirectoryExtrasApi.Mentions("Deleted the AD account smith", "IT"));
-        Assert.False(DirectoryExtrasApi.Mentions("Made the AD group ITs", "IT"));
-        Assert.False(DirectoryExtrasApi.Mentions("anything", ""));
+        Assert.True(OwnChanges.Mentions("Made the AD group IT", "IT"));
+        Assert.True(OwnChanges.Mentions("Changed who's in Lab Staff: added jreyes", "lab staff"));
+        Assert.False(OwnChanges.Mentions("Deleted the AD account smith", "IT"));
+        Assert.False(OwnChanges.Mentions("Made the AD group ITs", "IT"));
+        Assert.False(OwnChanges.Mentions("anything", ""));
     }
 
     [Fact]
