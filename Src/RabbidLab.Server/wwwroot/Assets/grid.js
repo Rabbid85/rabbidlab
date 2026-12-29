@@ -606,7 +606,19 @@
   };
 
   // Ticks for every list that has them. attr is the boxes' data attribute in camelCase (gpoTick for data-gpo-tick; the heading box adds All). picked is a Set of ticked keys. ticks(): syncs the boxes to picked, marks each row, and sets the heading box to all, some or none.
-  const tickBoxes = (table, attr) => [...table.querySelectorAll(`[data-${attr.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}]`)];
+  const tickBoxes = (table, attr) => [...table.querySelectorAll(`[${dataName(attr)}]`)];
+  const dataName = (attr) => `data-${attr.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+
+  function tickBox(attributes, label) {
+    return `<label class="tk"><input type="checkbox" ${attributes} aria-label="${esc(label)}"></label>`;
+  }
+
+  grid.tickColumn = (attr) => ({
+    w: 18,
+    head: tickBox(`${dataName(attr)}-all`, 'Select all'),
+    cell: (row) => tickBox(`${dataName(attr)}="${esc(row.id)}"`, `Select ${row.name}`),
+  });
+
   grid.ticks = (table, attr, picked) => {
     const boxes = tickBoxes(table, attr);
     boxes.forEach((b) => {

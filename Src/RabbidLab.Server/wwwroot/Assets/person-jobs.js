@@ -116,7 +116,7 @@
         + `<div>${R.personRun.timeline(p)}<p class="pj-by"><span>${esc(`Started by ${p.by}`)}</span>${undo && p.canChange ? `<button type="button" class="dw-link" data-pj-undo="${esc(p.id)}">${svg('restart')}Undo run</button>` : ''}</p></div></details>`;
     }).join('')}</div>`;
   };
-  const modified = (x) => (x.by ? section('Modified', `<ul class="does"><li><b>When</b><span>${esc(when(x.changed))}</span></li><li><b>By</b><span>${esc(x.by)}</span></li></ul>`) : '');
+  const modified = (x) => (x.by ? R.modified(x.changed, x.by) : '');
   // Draws a panel, keeping how far it was scrolled and which runs were open when it is drawn again.
   const put = (kind, id, html, again) => {
     const top = panel.body.scrollTop;

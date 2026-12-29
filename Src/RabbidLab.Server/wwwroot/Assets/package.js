@@ -947,6 +947,11 @@
 
     const appId = id === 'new' ? null : decodeURIComponent(id);
 
+    // the console shows the page again whenever it rereads roles
+    if (editor && editor.software.id === appId) {
+      return;
+    }
+
     // might be one somebody else just added
     if (!devices.apps().length || (appId && !devices.app(appId))) {
       try {
@@ -959,7 +964,7 @@
 
     const app = appId ? devices.app(appId) : null;
     if (appId && (!app || app.builtIn)) {
-      toast(app ? 'Built-in apps cannot be edited.' : 'That package no longer exists.', '', { tone: 'warn' });
+      toast(app ? 'Built-in packages cannot be edited.' : 'That package no longer exists.', '', { tone: 'warn' });
       location.hash = '#seats/installs';
       return;
     }

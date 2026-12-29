@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace RabbidLab.Server;
@@ -180,7 +179,7 @@ public sealed class Imaging(SetupStore store, TimeProvider clock, Jobs jobs, Ima
                 var block = f.Blocks.FirstOrDefault(x => x.Id == b.Id);
                 if (block is null)
                 {
-                    block = new SetupBlock { Id = NewId() };
+                    block = new SetupBlock { Id = Ids.New() };
                     f.Blocks.Add(block);
                 }
                 var steps = b.Steps!.Select(jobs.Kept).ToList();
@@ -192,7 +191,7 @@ public sealed class Imaging(SetupStore store, TimeProvider clock, Jobs jobs, Ima
             }
             if (setup is null)
             {
-                setup = new Setup { Id = make ?? NewId() };
+                setup = new Setup { Id = make ?? Ids.New() };
                 f.Setups.Add(setup);
             }
             var about = form.About?.Trim();
@@ -275,5 +274,4 @@ public sealed class Imaging(SetupStore store, TimeProvider clock, Jobs jobs, Ima
         }
     }
 
-    private static string NewId() => Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
 }

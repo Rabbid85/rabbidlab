@@ -2,7 +2,7 @@
 // and /import/<id>/settings asks for what is different at every company. The page is on the job page's frame (jobs.css); company-templates.js draws the list it is reached from.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, get, send, panel, toast, when, say, section, closeX } = R;
+  const { $, esc, svg, has, get, send, panel, toast, when, say, section, closeX, nameCell } = R;
 
   const KINDS = { job: ['Job', 'history'], flow: ['Workflow', 'org'], script: ['Script', 'code'], app: ['Software package', 'box'], swgroup: ['Software group', 'folder'], setup: ['Setup', 'devices'],
     group: ['Device group', 'devices'], policy: ['Device policy', 'policy'], role: ['Role', 'shield'], alert: ['Alert type', 'bell'] };
@@ -118,7 +118,7 @@
     lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-ti-tick-all aria-label="Select all"></label>',
       cell: (r) => (canPick(r) ? `<label class="tk"><input type="checkbox" data-ti-tick="${esc(r.key)}" aria-label="Select ${esc(r.name)}"${picks.has(r.key) ? ' checked' : ''}></label>` : '') },
     cols: [
-      { key: 'name', label: 'Name', w: 240, fixed: true, get: (r) => r.name, cell: (r) => `<div class="who"><span class="pic">${svg(KINDS[r.kind][1])}</span><b class="ell">${esc(r.name)}</b></div>` },
+      { key: 'name', label: 'Name', w: 240, fixed: true, get: (r) => r.name, cell: (r) => nameCell(KINDS[r.kind][1], r.name) },
       { key: 'kind', label: 'Type', w: 130, on: true, get: (r) => KINDS[r.kind][0] },
       { key: 'state', label: 'Status', w: 130, on: true, get: (r) => rank.get(r.key), word: (r) => STATES[r.state][0], cell: (r) => `<span class="ti-st ${STATES[r.state][1]}">${STATES[r.state][0]}</span>` },
       { key: 'what', label: 'What is different', w: 430, on: true, nofilter: true, get: (r) => says(r, keysNow), cell: (r) => `<span class="ell">${esc(says(r, keysNow))}</span>` },

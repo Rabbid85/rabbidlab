@@ -1,7 +1,7 @@
 // Bots (Bots.cs): Discord, Slack and Teams bots that run on this server. #bots is the list, #bots/new asks which bot to add, #bots/new/<platform> sets it up, and #bots/<id>/<section> is a bot's own page with its features down the left.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, head, strip, qa, say, muted, settingRow } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, head, strip, qa, say, muted, settingRow, nameCell } = R;
   const PLATFORM = {
     discord: ['Discord', 'Notifications, rules, welcome messages, a honeypot, posts, commands and members.', 'Server', 'The server this bot works in.'],
     slack: ['Slack', 'Notifications and posts.', 'Workspace', 'The workspace this bot works in.'],
@@ -37,7 +37,6 @@
   const path = (rest = '') => `/api/bots/${encodeURIComponent(bot.id)}${rest}`;
   const badge = (b) => `<span class="ubadge ${STATE[b.state][1]}">${STATE[b.state][0]}</span>`;
   const pic = (p) => `<span class="pic bt-pic bt-${p}">${R.marks[p]}</span>`;
-  const who = (icon, name) => `<div class="who"><span class="pic">${svg(icon)}</span><b class="ell">${esc(name)}</b></div>`;
   const button = (attr, icon, label, main = false) => `<button type="button" class="small${main ? ' primary' : ''}" ${attr}>${icon ? svg(icon) : ''}${label}</button>`;
   const linkButton = (href, label, main = false, attr = '') => `<a class="button small${main ? ' primary' : ''}" href="${esc(href)}" target="_blank" rel="noopener" ${attr}>${label}</a>`;
   const lock = () => (may() ? '' : ' disabled');
@@ -143,7 +142,7 @@
       lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-bt-tick-all aria-label="Select all"></label>', cell: (x) => tickBox(x.id, x.name) },
       cols: colsOf(key).map(([k, label, w, icon, words], i) => {
         const text = (x) => (words ? words(x) : TIMES.includes(k) ? (x[k] ? R.when(x[k]) : '') : x[k] || '');
-        return { key: k, label, w, on: true, fixed: !i, nofilter: TIMES.includes(k), get: (x) => (TIMES.includes(k) ? new Date(x[k] || 0).getTime() : text(x)), text, cell: (x) => (icon ? who(icon, text(x)) : muted(text(x))) };
+        return { key: k, label, w, on: true, fixed: !i, nofilter: TIMES.includes(k), get: (x) => (TIMES.includes(k) ? new Date(x[k] || 0).getTime() : text(x)), text, cell: (x) => (icon ? nameCell(icon, text(x)) : muted(text(x))) };
       }),
       row: (x) => ` data-bt-item="${esc(x.id)}" tabindex="0"`, rowClass: (x) => `${picked.has(x.id) ? 'picked' : ''}${panel.shows(`bot-${key}`, x.id) ? ' dw-on' : ''}`,
       empty: () => l.empty, loading: () => !!l.loading?.(), redraw: () => drawItems(key),

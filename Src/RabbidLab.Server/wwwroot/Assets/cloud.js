@@ -1,11 +1,10 @@
 // Microsoft cloud: Entra ID, Exchange, Microsoft 365 and Azure (/api/cloud, CloudApi.cs), each laid out like Active Directory. Until the tenant is connected every page is its name and the Connect card. Read-only for now.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, get, send, toast, sure, panel, head, day, stamp, badge, muted, facts, section, none, count: plural, stat, since } = R;
+  const { $, esc, svg, has, get, send, toast, sure, panel, head, day, stamp, badge, muted, facts, section, none, count: plural, stat, since, nameCell, toMs } = R;
 
-  const time = (iso) => (iso ? new Date(iso).getTime() : 0);
   const mono = (text) => `<span class="mono muted ell">${esc(text || '')}</span>`;
-  const who = (icon, name) => `<div class="who"><span class="pic">${svg(icon)}</span><b class="ell">${esc(name || '')}</b></div>`;
+  const who = (icon, name) => nameCell(icon, name || '');
   const ENTRA = 'https://entra.microsoft.com/#view';
   const EXO = 'https://admin.exchange.microsoft.com/#';
 
@@ -21,7 +20,7 @@
     { key: 'title', label: 'Job title', w: 160, get: (u) => u.title || '' },
     { key: 'department', label: 'Department', w: 150, get: (u) => u.department || '' },
     { key: 'mail', label: 'Email', w: 230, get: (u) => u.mail || '' },
-    { key: 'created', label: 'Created', w: 120, get: (u) => time(u.created), text: (u) => u.created || '', cell: (u) => esc(day(u.created)) },
+    { key: 'created', label: 'Created', w: 120, get: (u) => toMs(u.created), text: (u) => u.created || '', cell: (u) => esc(day(u.created)) },
     { key: 'id', label: 'Object ID', w: 290, get: (u) => u.id, cell: (u) => mono(u.id) },
   ];
   const licences = { key: 'licenses', label: 'Licences', w: 100, on: true, get: (u) => u.licenses, cell: (u) => (u.licenses ? esc(String(u.licenses)) : badge('None', 'amber')) };
@@ -50,7 +49,7 @@
             { key: 'members', label: 'Membership', w: 120, on: true, get: (g) => (g.dynamic ? 'Dynamic' : 'Assigned') },
             { key: 'source', label: 'Source', w: 140, on: true, get: (g) => (g.synced ? 'Synced from AD' : 'Cloud only') },
             { key: 'description', label: 'Description', w: 260, get: (g) => g.description || '' },
-            { key: 'created', label: 'Created', w: 120, get: (g) => time(g.created), text: (g) => g.created || '', cell: (g) => esc(day(g.created)) },
+            { key: 'created', label: 'Created', w: 120, get: (g) => toMs(g.created), text: (g) => g.created || '', cell: (g) => esc(day(g.created)) },
             { key: 'id', label: 'Object ID', w: 290, get: (g) => g.id, cell: (g) => mono(g.id) },
           ],
           open: (g) => `${ENTRA}/Microsoft_AAD_IAM/GroupDetailsMenuBlade/~/Overview/groupId/${g.id}`,
@@ -60,17 +59,17 @@
           sort: { key: 'name', dir: 1 },
           views: [['all', 'All devices', () => true], ['joined', 'Microsoft Entra joined', (d) => d.join === 'Microsoft Entra joined'], ['hybrid', 'Hybrid joined', (d) => d.join === 'Hybrid joined'],
             ['registered', 'Registered', (d) => d.join === 'Registered'], ['noncompliant', 'Not compliant', (d) => d.compliant === false, 'amber'],
-            ['stale', 'No sign-in for 90 days', (d) => !d.seen || Date.now() - time(d.seen) > 90 * 86400000, 'amber']],
+            ['stale', 'No sign-in for 90 days', (d) => !d.seen || Date.now() - toMs(d.seen) > 90 * 86400000, 'amber']],
           cols: [
             { key: 'name', label: 'Name', w: 200, fixed: true, get: (d) => d.name || '', cell: (d) => who('laptop', d.name) },
             { key: 'os', label: 'Operating system', w: 190, on: true, get: (d) => d.os || '' },
             { key: 'join', label: 'Join type', w: 170, on: true, get: (d) => d.join || '' },
             { key: 'compliant', label: 'Compliant', w: 110, on: true, get: (d) => (d.compliant == null ? 'Not evaluated' : d.compliant ? 'Yes' : 'No'),
               cell: (d) => (d.compliant == null ? muted('Not evaluated') : d.compliant ? badge('Yes', 'green') : badge('No', 'amber')) },
-            { key: 'seen', label: 'Last sign-in', w: 130, on: true, get: (d) => time(d.seen), text: (d) => d.seen || '', cell: (d) => (d.seen ? esc(since(d.seen)) : muted('Never')) },
+            { key: 'seen', label: 'Last sign-in', w: 130, on: true, get: (d) => toMs(d.seen), text: (d) => d.seen || '', cell: (d) => (d.seen ? esc(since(d.seen)) : muted('Never')) },
             { key: 'enabled', label: 'Account', w: 110, on: true, get: (d) => (d.enabled ? 'Enabled' : 'Disabled'), cell: (d) => on(d.enabled) },
             { key: 'managed', label: 'Managed', w: 100, get: (d) => (d.managed ? 'Yes' : 'No') },
-            { key: 'registered', label: 'Registered', w: 120, get: (d) => time(d.registered), text: (d) => d.registered || '', cell: (d) => esc(day(d.registered)) },
+            { key: 'registered', label: 'Registered', w: 120, get: (d) => toMs(d.registered), text: (d) => d.registered || '', cell: (d) => esc(day(d.registered)) },
             { key: 'id', label: 'Object ID', w: 290, get: (d) => d.id, cell: (d) => mono(d.id) },
           ],
           open: (d) => `${ENTRA}/Microsoft_AAD_Devices/DeviceDetailsMenuBlade/~/Properties/objectId/${d.id}`,
@@ -110,7 +109,7 @@
             { key: 'archive', label: 'Archive', w: 100, get: (m) => (m.archive === 'Active' ? 'Active' : 'None') },
             { key: 'litigation', label: 'Litigation hold', w: 120, get: (m) => (m.litigation ? 'On' : 'Off') },
             { key: 'alias', label: 'Alias', w: 140, get: (m) => m.alias || '' },
-            { key: 'created', label: 'Created', w: 120, get: (m) => time(m.created), text: (m) => m.created || '', cell: (m) => esc(day(m.created)) },
+            { key: 'created', label: 'Created', w: 120, get: (m) => toMs(m.created), text: (m) => m.created || '', cell: (m) => esc(day(m.created)) },
           ],
           tabs: (m) => [['addresses', 'Email addresses', (m.addresses || []).length, () => ((m.addresses || []).length
             ? facts(m.addresses.map((a) => [a, a.toLowerCase() === String(m.address).toLowerCase() ? badge('Primary', 'green') : muted('Alias')])) : none('No other addresses.'))]],
@@ -162,9 +161,9 @@
             { key: 'sender', label: 'Sender', w: 220, on: true, get: (q) => q.sender || '' },
             { key: 'to', label: 'Recipient', w: 220, on: true, get: (q) => (q.to || []).join(', ') },
             { key: 'why', label: 'Reason', w: 120, on: true, get: (q) => q.why || '' },
-            { key: 'received', label: 'Received', w: 160, on: true, get: (q) => time(q.received), text: (q) => q.received || '', cell: (q) => esc(stamp(q.received)) },
+            { key: 'received', label: 'Received', w: 160, on: true, get: (q) => toMs(q.received), text: (q) => q.received || '', cell: (q) => esc(stamp(q.received)) },
             { key: 'released', label: 'Released', w: 100, on: true, get: (q) => (q.released ? 'Yes' : 'No'), cell: (q) => (q.released ? badge('Yes', 'green') : muted('No')) },
-            { key: 'expires', label: 'Deleted on', w: 130, get: (q) => time(q.expires), text: (q) => q.expires || '', cell: (q) => esc(day(q.expires)) },
+            { key: 'expires', label: 'Deleted on', w: 130, get: (q) => toMs(q.expires), text: (q) => q.expires || '', cell: (q) => esc(day(q.expires)) },
           ],
           key: (q) => q.id,
           open: () => 'https://security.microsoft.com/quarantine',

@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace RabbidLab.Server;
@@ -216,7 +215,7 @@ public sealed class Workflows(DataFolder folder, TimeProvider clock, Jobs jobs, 
                 {
                     return (null, $"You can have up to {MaxWorkflows} workflows.");
                 }
-                w = new Workflow { Id = make ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(), Unpublished = true };
+                w = new Workflow { Id = make ?? Ids.New(), Unpublished = true };
                 f.Workflows.Add(w);
             }
             var draft = new WorkflowDraft

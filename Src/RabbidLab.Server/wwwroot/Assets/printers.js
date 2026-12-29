@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
-  const { $, esc, svg, has, panel, toast, sure, get, send, say, BRAKE, many, names, chip, section, none, oops, closeX, below } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, say, BRAKE, many, names, chip, section, none, oops, closeX, below, nameCell } = R;
 
   const NEEDS = '1.1.190'; // the first client that reports its printers
   const KIND = { tcpip: 'TCP/IP', lpr: 'LPR', ipp: 'IPP', wsd: 'WSD', share: 'Shared', universal: 'Universal Print', virtual: 'Virtual', local: 'Local' };
@@ -250,7 +250,7 @@
   const printersGrid = () => (printersG ||= R.grid({
     el: $('dv-printers'), key: 'printers', sort: { key: 'name', dir: 1 },
     cols: [
-      { key: 'name', label: 'Printer', w: 240, fixed: true, get: (p) => p.name, cell: (p) => `<div class="who"><span class="pic">${svg('printer')}</span><b class="ell">${esc(p.name)}</b></div>` },
+      { key: 'name', label: 'Printer', w: 240, fixed: true, get: (p) => p.name, cell: (p) => nameCell('printer', p.name) },
       { key: 'server', label: 'Print server', w: 130, on: true, get: (p) => p.server || '', cell: (p) => `<span class="ell">${esc(p.server || '')}</span>` },
       { key: 'address', label: 'Address', w: 125, on: true, get: addr, cell: (p) => `<span class="mono muted ell">${esc(addr(p))}</span>` },
       // A queue its server listed with nothing wrong is Ready; one only computers have says nothing.
@@ -282,7 +282,7 @@
   const serversGrid = () => (serversG ||= R.grid({
     el: $('dv-pservers'), key: 'pservers', sort: { key: 'printers', dir: -1 },
     cols: [
-      { key: 'server', label: 'Server', w: 220, fixed: true, get: (s) => s.server, cell: (s) => `<div class="who"><span class="pic">${svg('server')}</span><b class="ell">${esc(s.server)}</b></div>` },
+      { key: 'server', label: 'Server', w: 220, fixed: true, get: (s) => s.server, cell: (s) => nameCell('server', s.server) },
       { key: 'host', label: 'Full name', w: 230, on: true, get: (s) => s.host, cell: (s) => `<span class="mono muted ell">${esc(s.host)}</span>` },
       { key: 'printers', label: 'Printers', w: 100, on: true, get: (s) => s.printers },
       { key: 'status', label: 'Status', w: 380, on: true, get: (s) => s.problem || 'OK', cell: (s) => `<span class="ell${s.problem ? '' : ' muted'}">${esc(s.problem || 'OK')}</span>` },
@@ -474,7 +474,7 @@
   const rowActs = (j) => (manage() ? `<span class="pq-acts">${j.state === 'Paused' ? jobBtn('resume', j, 'play', 'Resume') : jobBtn('pause', j, 'pause', 'Pause')}${jobBtn('restart', j, 'restart', 'Restart')}${jobBtn('cancel', j, 'x', 'Cancel')}</span>` : '');
   const tickBox = (attr, key, label, on) => `<label class="tk"><input type="checkbox" ${attr}="${esc(key)}" aria-label="Select ${esc(label)}"${on ? ' checked' : ''}></label>`;
   const JOB_COLS = (withPrinter) => [
-    { key: 'document', label: 'Document', w: 200, fixed: true, get: (j) => j.document, cell: (j) => `<div class="who"><span class="pic">${svg('printer')}</span><b class="ell">${esc(j.document)}</b></div>` },
+    { key: 'document', label: 'Document', w: 200, fixed: true, get: (j) => j.document, cell: (j) => nameCell('printer', j.document) },
     ...(withPrinter ? [{ key: 'printer', label: 'Printer', w: 150, on: true, get: (j) => j.printer, cell: (j) => `<span class="ell">${esc(j.printer)}</span>` }] : []),
     { key: 'state', label: 'Status', w: 125, on: true, get: (j) => j.state, cell: stateCell },
     { key: 'pages', label: 'Pages', w: 140, on: true, get: (j) => j.pages, text: (j) => `${j.printed} of ${j.pages}`, cell: pagesCell },

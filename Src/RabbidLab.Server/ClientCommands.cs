@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
@@ -43,7 +42,7 @@ public sealed class ClientCommands
     /// <summary>The client's answer, or null when it didn't answer in time.</summary>
     public async Task<AccountAnswer?> Send(string client, AccountOrder order, CancellationToken stop)
     {
-        order.Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
+        order.Id = Ids.New();
         var job = new Job(client, order, new TaskCompletionSource<AccountAnswer>(TaskCreationOptions.RunContinuationsAsynchronously));
         Lane lane;
         lock (gate)

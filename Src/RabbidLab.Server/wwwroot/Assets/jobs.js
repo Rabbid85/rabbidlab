@@ -4,7 +4,7 @@
 // Scripts' Run scripts is it at #scripts/run, with Scripts in the place of Steps, and Imaging's Reimage computers is it at #imaging/reimage, with a setup.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge, listed, BRAKE, formPart, options, software } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge, listed, BRAKE, formPart, options, software, nameCell } = R;
 
   // --- Words ---
 
@@ -162,7 +162,7 @@
     lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-jb-tick-all aria-label="Select all"></label>', cell: tick },
     cols: [
       { key: 'name', label: 'Name', w: 220, fixed: true, get: (j) => j.name,
-        cell: (j) => `<div class="who"><span class="pic">${svg(iconOf(j))}</span><b class="ell">${esc(j.name)}</b></div>` },
+        cell: (j) => nameCell(iconOf(j), j.name) },
       { key: 'kind', label: 'First step', w: 150, get: (j) => (j.person ? 'People' : KINDS[j.steps[0]?.kind]?.group || '') },
       { key: 'steps', label: 'Steps', w: 220, on: true, get: (j) => stepsWords(j), cell: (j) => `<span class="ell">${esc(stepsWords(j))}</span>` },
       { key: 'where', label: 'Runs on', w: 160, on: true, get: (j) => whereWords(j) },
@@ -495,7 +495,6 @@
   const SHOW = 8; // packages Add software lists before "more"
   const appOf = (id) => catalog.apps.find((a) => a.id === id);
   const groupOf = (id) => catalog.swgroups.find((g) => g.id === id);
-  const appIcon = (a) => (a?.type === 'script' ? 'code' : a?.type === 'winget' ? 'download' : 'box');
   // What installs, in order: each group's packages where the group is. A package on its own and in a group installs twice; the second time finds it there.
   const packagesOf = (job) => job.steps.flatMap((s) => (s.kind === 'swgroup' ? groupOf(s.pick)?.apps || [] : [s.pick])).map(appOf).filter(Boolean);
   const inGroupOnPage = (job, appId) => job.steps.map((s) => s.kind === 'swgroup' && groupOf(s.pick)).find((g) => g && g.apps.includes(appId));
@@ -532,7 +531,7 @@
     }
     const a = appOf(s.pick);
     const also = inGroupOnPage(editing.job, s.pick);
-    return { icon: appIcon(a), name: a?.name || '(deleted app)', what: also ? `Also in ${also.name}` : [software.shortTypes[a?.type], a?.version || (a?.type === 'winget' ? 'Latest' : '')].filter(Boolean).join(' · ') };
+    return { icon: software.icon(a?.type), name: a?.name || '(deleted app)', what: also ? `Also in ${also.name}` : [software.shortTypes[a?.type], a && software.version(a)].filter(Boolean).join(' · ') };
   };
   // Add software: every software group, and the packages that match what is typed, by name first, then publisher. The whole library is never listed.
   const { rank } = R.places;
@@ -556,7 +555,7 @@
       + `<p class="jb-cg">Packages<small>${q ? apps.length : catalog.apps.length}</small></p>`
       + (!q ? '<p class="jb-cnone">Type a name or publisher to find a package.</p>'
         : !apps.length ? `<p class="jb-cnone">No packages match “${esc(text.trim())}”.</p>`
-          : apps.slice(0, SHOW).map((a) => swOffer('install', a.id, appIcon(a), a.name, [a.publisher, software.shortTypes[a.type], a.version].filter(Boolean).join(' · '))).join('')
+          : apps.slice(0, SHOW).map((a) => swOffer('install', a.id, software.icon(a?.type), a.name, [a.publisher, software.shortTypes[a.type], a.version].filter(Boolean).join(' · '))).join('')
             + (apps.length > SHOW ? `<p class="jb-cnone">${apps.length - SHOW} more. Keep typing to narrow the list.</p>` : ''));
   };
   // Adds a package or group at the end, or takes it out when it is already on the page.
@@ -779,7 +778,7 @@
     if (!job.steps.length) return `<p class="jb-more">${editing?.install ? 'Add software to see a run.' : editing?.run ? 'Add a script to see a run.' : 'Add a step to see a run.'}</p>`;
     const timed = TIMED.includes(job.when);
     const start = timed ? timeOf(job.at) : 'Start';
-    const lines = editing?.install ? packagesOf(job).map((a) => ({ name: `Install ${a.name}`, limit: a.minutes ?? null, icon: appIcon(a), here: true }))
+    const lines = editing?.install ? packagesOf(job).map((a) => ({ name: `Install ${a.name}`, limit: a.minutes ?? null, icon: software.icon(a?.type), here: true }))
       : job.steps.flatMap((s) => (s.kind === 'reimage' ? reimageLines(s) : [{ name: pickName(s), limit: limitOf(s), icon: editing?.run ? scriptIcon(scriptOf(s.pick)) : KINDS[s.kind].icon, here: onComputers(s.kind) }]));
     const known = lines.every((l) => l.limit !== null);
     const total = lines.reduce((sum, l) => sum + (l.limit || 0), 0);

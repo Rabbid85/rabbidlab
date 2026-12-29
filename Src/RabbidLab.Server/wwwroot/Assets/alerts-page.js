@@ -1,7 +1,7 @@
 // Alerts page (EventAlerts.cs). Tabs: Everything that can happen, Rules, Fired, Where alerts go. New alert and a rule's side panel set its name, count, conditions and Then. Alert me about this user (users.js) is per person.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, count, listed: list, section, none, oops, closeX, settingRow } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, count, listed: list, section, none, oops, closeX, settingRow, nameCell } = R;
   const may = () => has('sensors.alerts');
   const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
   const SEV = { critical: ['Critical', 'red'], warning: ['Warning', 'amber'], info: ['Info', 'grey'] };
@@ -156,7 +156,8 @@
     types: () => R.grid({
       el: $('ea-list'), key: 'eatypes2', sort: { key: 'name', dir: 1 },
       cols: [
-        { key: 'name', label: 'Alert type', w: 300, fixed: true, get: (t) => t.name, cell: (t) => `<div class="who"><span class="pic">${svg('message')}</span><b class="ell">${esc(t.name)}</b>${t.id === data.start ? '<span class="muted ea-start">New ones start with it</span>' : ''}</div>` },
+        { key: 'name', label: 'Alert type', w: 300, fixed: true, get: (t) => t.name,
+          cell: (t) => nameCell('message', t.name, t.id === data.start ? '<span class="muted ea-start">New ones start with it</span>' : '') },
         { key: 'after', label: 'Alert after', w: 130, on: true, get: (t) => t.after, text: (t) => waits(t.after), cell: (t) => esc(waits(t.after)) },
         { key: 'again', label: 'Reminders', w: 180, on: true, get: (t) => t.again, text: (t) => reminds(t.again), cell: (t) => esc(reminds(t.again)) },
         { key: 'back', label: 'Recovery alert', w: 130, on: true, get: (t) => (t.back ? 0 : 1), text: (t) => (t.back ? 'Yes' : 'No'), cell: (t) => (t.back ? 'Yes' : 'No') },

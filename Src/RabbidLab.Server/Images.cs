@@ -172,7 +172,7 @@ public sealed partial class Images(DataFolder folder, TimeProvider clock)
             {
                 return (null, null, $"An image of {from.Computer} is already being captured.");
             }
-            var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
+            var id = Ids.New();
             var slug = NotPlain().Replace(name, "-").Trim('-');
             var c = new ImageCapture
             {

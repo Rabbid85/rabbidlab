@@ -17,6 +17,7 @@ public sealed class SharedPartsTests
             "(title, body) => `<section class=\"dw-sec\"><div class=\"dw-sec-head\"><h3>${title}</h3></div>${body}</section>`;",
             "boxes.indexOf(box)", // a list's ticks: grid.js tick and ticks
             "=> `<section class=\"jb-part\"", "<div class=\"ds-r\">${right}</div>",
+            "<div class=\"who\"><span class=\"pic\">${svg(", "(iso ? new Date(iso).getTime() : 0);",
         ];
         string[] owners = ["parts.js", "console.js", "grid.js"];
         foreach (var file in Directory.GetFiles(Path.Combine(Web, "Assets"), "*.js").Where(f => !owners.Contains(Path.GetFileName(f))))
@@ -89,6 +90,18 @@ public sealed class SharedPartsTests
         foreach (var file in Directory.GetFiles(server, "*.cs").Where(f => !owners.Contains(Path.GetFileName(f))))
         {
             Assert.False(File.ReadAllText(file).Contains("new(JsonSerializerDefaults", StringComparison.Ordinal), $"{Path.GetFileName(file)} makes its own json settings, use JsonStyle");
+        }
+    }
+
+    [Fact]
+    public void Ids_are_made_in_one_place()
+    {
+        // this one is a stamp and not an id
+        string[] owners = ["Ids.cs", "CompanySignIn.cs"];
+        var server = Path.Combine(ReleaseKeyTests.Root(), "Src", "RabbidLab.Server");
+        foreach (var file in Directory.GetFiles(server, "*.cs").Where(f => !owners.Contains(Path.GetFileName(f))))
+        {
+            Assert.False(File.ReadAllText(file).Contains("RandomNumberGenerator.GetBytes(8)", StringComparison.Ordinal), $"{Path.GetFileName(file)} makes its own ids, use Ids.New()");
         }
     }
 

@@ -63,7 +63,7 @@ public sealed class NewComputers(TimeProvider clock)
             {
                 return null;
             }
-            var made = new NewComputer(Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(), Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), serial,
+            var made = new NewComputer(Ids.New(), Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), serial,
                 Clean(form.Maker, 64), Clean(form.Model, 64), mac, form.Memory is > 0 and < 1L << 50 ? form.Memory : null,
                 form.Via is "usb" or "iso" or "network" ? form.Via : null, address, now)
             {

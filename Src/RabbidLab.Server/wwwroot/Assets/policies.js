@@ -3,7 +3,7 @@
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
-  const { $, esc, svg, get, send, toast, sure, has, many, listed, head, section, say, doing, qa, strip, none, when, panel } = R;
+  const { $, esc, svg, get, send, toast, sure, has, many, listed, head, section, say, doing, qa, strip, none, when, panel, nameCell, toMs } = R;
 
   // Each part that is one choice: its name in the panel, its choices as [value, the words in the list, the words in the box and the table], and its name where there is less room (a column, a list of facts).
   const lockWords = (days) => (days ? `Released after ${days} days offline` : 'Never released');
@@ -48,7 +48,6 @@
   const ran = (p) => (!flows().length ? 'None yet' : runs(p).length === flows().length ? `All ${flows().length}` : runs(p).length ? `${runs(p).length} of ${flows().length}` : 'None');
   // What a change means for its computers: their clients take it at the next check-in, or for what this server does itself (workflows, the alert), it counts from now.
   const gets = (p, here = false) => (!p.computers ? 'No computer uses it yet.' : here ? `It counts for ${many(p.computers)} from now.` : `${many(p.computers)} ${p.computers === 1 ? 'gets' : 'get'} it at the next check-in, within 5 minutes.`);
-  const ms = (iso) => (iso ? new Date(iso).getTime() : 0);
 
   // --- The list -------------------------------------------------------------------------------------------------
   const picked = new Set(); // the ticked policies, by id
@@ -59,15 +58,16 @@
   const grid = () => (G ||= R.grid({
     el: $('dv-policies'), key: 'policies', sort: { key: 'name', dir: 1 }, lead: () => lead,
     cols: [
-      { key: 'name', label: 'Policy', w: 210, fixed: true, get: (p) => p.name, cell: (p) => `<div class="who"><span class="pic">${svg('policy')}</span><b class="ell">${esc(p.name)}</b></div>` },
+      { key: 'name', label: 'Policy', w: 210, fixed: true, get: (p) => p.name, cell: (p) => nameCell('policy', p.name) },
       { key: 'used', label: 'Used by', w: 230, on: true, get: used, cell: (p) => `<span class="ell${p.groups.length ? '' : ' muted'}">${esc(used(p))}</span>` },
       { key: 'computers', label: 'Computers', w: 110, on: true, nofilter: true, get: (p) => p.computers },
       { key: 'flows', label: 'Workflows', w: 120, on: true, nofilter: true, get: (p) => runs(p).length, text: ran, cell: (p) => `<span class="ell">${esc(ran(p))}</span>` },
       part('watch', 170, true), part('offline', 160), part('help', 160), part('pictures', 170), part('unlock', 220),
       { key: 'who', label: 'Changed by', w: 130, get: (p) => p.by || '' },
-      { key: 'changed', label: 'Modified', w: 150, nofilter: true, get: (p) => ms(p.changed), text: (p) => p.changed || '', cell: (p) => `<span class="muted">${esc(p.changed ? when(p.changed) : '')}</span>` },
+      { key: 'changed', label: 'Modified', w: 150, nofilter: true, get: (p) => toMs(p.changed), text: (p) => p.changed || '', cell: (p) => `<span class="muted">${esc(p.changed ? when(p.changed) : '')}</span>` },
     ],
     row: (p) => ` data-row="policy:${esc(p.id)}"`,
+    picked: () => pickedRows().length,
     empty: () => D.more.policies.empty(), loading: () => !data && !D.failed(),
     redraw: () => D.draw(),
   }));

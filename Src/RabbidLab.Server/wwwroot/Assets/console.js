@@ -1,5 +1,12 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.619', [
+    'Software, Software groups, Device policies and Watched programs: tick rows and the Actions button is there now, to install, export or delete several at once. It was hidden before.',
+    'Closing the Confirm it is you window no longer says something was deleted when nothing was.',
+    'A software group or package you are typing in stays as it is when your roles are read again.',
+    'A software group that saved no longer shows an error when only the list could not be read again.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.618', [
     'New software and Edit software: the page no longer jumps out from under you while it reads the installer.',
     'Switches and command lines stay with the installer type they were typed for, so an MSI no longer gets the switches of an EXE.',
@@ -2105,6 +2112,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.619': ['2026-12-29', 'fix', 'Actions on more lists', 'list-actions.jpg'],
   '1.1.618': ['2026-12-29', 'fix', 'New software keeps up with you', 'software-page.jpg'],
   '1.1.617': ['2026-12-29', 'feature', 'What your bot does, in a channel', 'bot-notify.jpg'],
   '1.1.616': ['2026-12-28', 'feature', 'A welcome channel for your Discord server', 'bot-welcome.jpg'],
@@ -2741,6 +2749,7 @@ const RELEASE_INFO = {
   const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
   const stamp = (iso) => (iso ? new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
   const when = (iso) => stamp(iso) || 'never';
+  const toMs = (iso) => (iso ? new Date(iso).getTime() : 0);
   const since = (iso) => {
     if (!iso) return '';
     const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
@@ -4866,7 +4875,6 @@ const RELEASE_INFO = {
   };
   // The Devices lists are data grids (grid.js), created on first draw. Columns and Export in the bar act on the one being shown.
   const dvGrid = () => (dvMore[dvAt]?.grid || { computers: seatsGrid, sessions: sessionsGrid }[dvAt])();
-  const ms = (iso) => (iso ? new Date(iso).getTime() : 0);
   let seatsEmpty = '';
   let seatsG = null;
   // Client is a default column since 1.1.186: add it once to a column list someone already customised, keeping the rest.
@@ -4919,9 +4927,9 @@ const RELEASE_INFO = {
         cell: (c) => (!c.inventory ? '<span class="muted">-</span>' : c.inventory.restartNeeded ? '<span class="state waiting">Required</span>' : '<span class="muted">No</span>') },
       { key: 'disk', label: 'Free on C:', w: 75, on: true, get: (c) => c.inventory?.disk ?? -1, text: (c) => (c.inventory?.disk == null ? '' : `${c.inventory.disk}%`),
         cell: (c) => (c.inventory?.disk == null ? '<span class="muted">-</span>' : `<span class="${c.inventory.disk < 15 ? 'old' : ''}">${c.inventory.disk}%</span>`) },
-      { key: 'uptime', label: 'Uptime', w: 80, get: (c) => ms(c.inventory?.started), text: (c) => (c.inventory?.started ? howLong(c.inventory.started) : ''),
+      { key: 'uptime', label: 'Uptime', w: 80, get: (c) => toMs(c.inventory?.started), text: (c) => (c.inventory?.started ? howLong(c.inventory.started) : ''),
         cell: (c) => `<span class="muted">${c.inventory?.started ? esc(howLong(c.inventory.started)) : '-'}</span>` },
-      { key: 'lastSeen', label: 'Last seen', w: 80, get: (c) => ms(c.lastSeen), text: (c) => c.lastSeen || '', cell: (c) => `<span class="muted">${esc(ago(c.lastSeen))}</span>` },
+      { key: 'lastSeen', label: 'Last seen', w: 80, get: (c) => toMs(c.lastSeen), text: (c) => c.lastSeen || '', cell: (c) => `<span class="muted">${esc(ago(c.lastSeen))}</span>` },
       // The client's version, or Not installed for this server without it.
       { key: 'version', label: 'Client', w: 95, on: true, get: (c) => (c.server ? '' : c.version), text: (c) => (c.server ? 'Not installed' : c.version || ''),
         cell: (c) => (c.server ? '<span class="muted">Not installed</span>'
@@ -4961,8 +4969,8 @@ const RELEASE_INFO = {
       { key: 'roles', label: 'Roles', w: 130, on: true, get: (s) => rolesOf(s).map((r) => r.name).join(', '), cell: (s) => `<span class="chips-in">${rolesOf(s).map(chip).join('')}</span>` },
       { key: 'using', label: 'Device', w: 155, on: true, get: (s) => s.device, cell: (s) => `<span class="ell">${esc(s.device)}</span>` },
       { key: 'address', label: 'Address', w: 110, on: true, get: (s) => addr(s.address), cell: (s) => `<span class="mono muted ell">${esc(addr(s.address))}</span>` },
-      { key: 'started', label: 'Signed in', w: 135, on: true, get: (s) => ms(s.started), text: (s) => s.started || '', cell: (s) => `<span class="muted">${esc(when(s.started))}</span>` },
-      { key: 'lastSeen', label: 'Last seen', w: 75, on: true, get: (s) => ms(s.lastSeen), text: (s) => s.lastSeen || '', cell: (s) => `<span class="muted">${esc(ago(s.lastSeen))}</span>` },
+      { key: 'started', label: 'Signed in', w: 135, on: true, get: (s) => toMs(s.started), text: (s) => s.started || '', cell: (s) => `<span class="muted">${esc(when(s.started))}</span>` },
+      { key: 'lastSeen', label: 'Last seen', w: 75, on: true, get: (s) => toMs(s.lastSeen), text: (s) => s.lastSeen || '', cell: (s) => `<span class="muted">${esc(ago(s.lastSeen))}</span>` },
     ],
     // The end of the row is an icon with a hint: a tick for the session this page is in, Sign out for the others.
     tail: { w: 60, cell: (s) => `<span class="acts">${s.current ? `<span class="sess-here" data-tip="Current session" aria-label="Current session">${svg('user-check')}</span>`
@@ -6726,7 +6734,7 @@ const RELEASE_INFO = {
     box.insertAdjacentHTML('afterbegin', backLink(to));
     box.firstElementChild.addEventListener('click', run);
   };
-  window.RabbidLab = { app: () => product, backLink, wayBack, topState, num, $, esc, svg, say, initials, when, daysAgo, day, clock, stamp, since, howLong, ymd, fld, send, get, keep, forget, has, paint, where, previewAs, previewing, previewHeaders, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
+  window.RabbidLab = { app: () => product, backLink, wayBack, topState, num, $, esc, svg, say, initials, when, toMs, daysAgo, day, clock, stamp, since, howLong, ymd, fld, send, get, keep, forget, has, paint, where, previewAs, previewing, previewHeaders, option, dropdown, sure, newLabel, busy, doing, refresh, live, groupTools, skeleton, toast, undo, stepper, panel, closeX, editButton,
     palette: window.RabbidLabColours.roles, me: () => meInfo,
     // For what needs you (needs.js): the version this person may install now, or null, and installing it.
     updateReady: () => (last?.status === 'available' && mayInstall(last) ? last.available : null), installUpdate: () => post('/api/update/install'),

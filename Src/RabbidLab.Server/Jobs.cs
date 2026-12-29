@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace RabbidLab.Server;
@@ -196,7 +195,7 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
             }
             if (job is null)
             {
-                job = new Job { Id = make ?? NewId(), Made = clock.GetUtcNow().UtcDateTime };
+                job = new Job { Id = make ?? Ids.New(), Made = clock.GetUtcNow().UtcDateTime };
                 f.Jobs.Add(job);
             }
             Fill(job, form);
@@ -587,5 +586,4 @@ public sealed class Jobs(DataFolder folder, TimeProvider clock, DeviceScripts sc
         }
     }
 
-    private static string NewId() => Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
 }

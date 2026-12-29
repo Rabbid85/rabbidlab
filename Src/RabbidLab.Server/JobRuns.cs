@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace RabbidLab.Server;
@@ -417,7 +416,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         var parts = job.Steps.SelectMany(s => s.Kind == Jobs.Reimage && setups.Find(s.Pick) is { } setup ? [s, .. setups.Steps(setup)] : new[] { s }).ToList();
         var run = new JobRun
         {
-            Id = NewId(),
+            Id = Ids.New(),
             Job = job.Id,
             Name = job.Name,
             By = by,
@@ -1019,7 +1018,7 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
     {
         history.Add(new JobRun
         {
-            Id = NewId(),
+            Id = Ids.New(),
             Job = job.Id,
             Name = job.Name,
             By = BySchedule,
@@ -1046,7 +1045,6 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         return false;
     }
 
-    private static string NewId() => Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
 }
 
 /// <summary>Moves jobs on every half minute, and as soon as a computer reports back.</summary>

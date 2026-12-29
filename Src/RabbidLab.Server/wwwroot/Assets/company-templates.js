@@ -2,7 +2,7 @@
 // (#settings/templates/new, /<id>) and its export page (/<id>/export), both on the job page's frame (jobs.css).
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, get, send, panel, toast, sure, when, say, section, qa, closeX, formPart } = R;
+  const { $, esc, svg, has, get, send, panel, toast, sure, when, say, section, qa, closeX, formPart, nameCell, toMs } = R;
 
   const EXT = '.rabbidlab';
   // Each kind of thing: one, many and its icon, in the order they are listed.
@@ -18,7 +18,6 @@
   const onPage = () => at()[0] === 'settings' && at()[1] === 'templates' && has('templates.manage');
   const path = (id, rest = '') => `/api/templates/${encodeURIComponent(id)}${rest}`;
   const find = (id) => data?.templates.find((t) => t.id === id);
-  const ms = (iso) => (iso ? new Date(iso).getTime() : 0);
   const size = (n) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1048576))} MB`);
   const go = (rest = '') => { location.hash = `#settings/templates${rest}`; };
 
@@ -43,14 +42,13 @@
   // --- The list ---
   const box = (attr, id, name, on) => `<label class="tk"><input type="checkbox" ${attr}="${esc(id)}" aria-label="Select ${esc(name)}"${on ? ' checked' : ''}></label>`;
   const all = (attr) => `<label class="tk"><input type="checkbox" ${attr} aria-label="Select all"></label>`;
-  const who = (icon, name) => `<div class="who"><span class="pic">${svg(icon)}</span><b class="ell">${esc(name)}</b></div>`;
   const G = R.grid({
     el: $('ct-table'), key: 'company-templates', sort: { key: 'name', dir: 1 },
     lead: { w: 18, head: all('data-ct-tick-all'), cell: (t) => box('data-ct-tick', t.id, t.name, picked.has(t.id)) },
     cols: [
-      { key: 'name', label: 'Name', w: 220, fixed: true, get: (t) => t.name, cell: (t) => who('save', t.name) },
+      { key: 'name', label: 'Name', w: 220, fixed: true, get: (t) => t.name, cell: (t) => nameCell('save', t.name) },
       { key: 'about', label: 'Description', w: 380, on: true, nofilter: true, get: (t) => t.about || '', cell: (t) => `<span class="ell">${esc(t.about || '')}</span>` },
-      { key: 'changed', label: 'Changed', w: 150, on: true, nofilter: true, get: (t) => ms(t.changed), text: (t) => t.changed, cell: (t) => `<span class="muted">${esc(when(t.changed))}</span>` },
+      { key: 'changed', label: 'Changed', w: 150, on: true, nofilter: true, get: (t) => toMs(t.changed), text: (t) => t.changed, cell: (t) => `<span class="muted">${esc(when(t.changed))}</span>` },
       { key: 'by', label: 'By', w: 130, on: true, get: (t) => t.by || '' },
     ],
     row: (t) => ` data-ct-row="${esc(t.id)}" tabindex="0"`, rowClass: (t) => (picked.has(t.id) ? 'picked' : ''),
@@ -164,11 +162,11 @@
     el: () => $('ct-things'), key: 'template-things', sort: { key: 'name', dir: 1 }, group: { on: true, keys: ['kind'] },
     lead: { w: 18, head: all('data-ctp-tick-all'), cell: (t) => box('data-ctp-tick', t.key, t.name, ed.picks.has(t.key)) },
     cols: [
-      { key: 'name', label: 'Name', w: 270, fixed: true, get: (t) => t.name, cell: (t) => who(KINDS[t.kind][2], t.name) },
+      { key: 'name', label: 'Name', w: 270, fixed: true, get: (t) => t.name, cell: (t) => nameCell(KINDS[t.kind][2], t.name) },
       { key: 'kind', label: 'Type', w: 140, get: (t) => KINDS[t.kind][0], group: { rank: (t) => ORDER.indexOf(t.kind), head: (xs) => `<span class="ell">${KINDS[xs[0].kind][1]}</span>` } },
       { key: 'in', label: 'In the file', w: 250, on: true, get: (t) => inFile(t, keysNow), cell: (t) => { const s = inFile(t, keysNow); return `<span class="ell${s === 'No' ? ' muted' : ''}">${esc(s)}</span>`; } },
       { key: 'does', label: 'Contents', w: 320, nofilter: true, get: (t) => t.lines.join(', '), cell: (t) => `<span class="ell muted">${esc(t.lines.join(', '))}</span>` },
-      { key: 'changed', label: 'Changed', w: 150, nofilter: true, get: (t) => ms(t.changed), cell: (t) => `<span class="muted">${esc(when(t.changed))}</span>` },
+      { key: 'changed', label: 'Changed', w: 150, nofilter: true, get: (t) => toMs(t.changed), cell: (t) => `<span class="muted">${esc(when(t.changed))}</span>` },
     ],
     row: (t) => ` data-ct-thing="${esc(t.key)}"`, rowClass: (t) => (ed.picks.has(t.key) ? 'picked' : ''),
     empty: () => (ed?.find ? `Nothing matches "${ed.find}".` : 'Nothing to put in a template yet. Make a job, a script or a software package first.'), redraw: () => fill(),

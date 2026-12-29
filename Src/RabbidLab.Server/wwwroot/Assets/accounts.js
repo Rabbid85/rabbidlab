@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
-  const { $, esc, svg, has, panel, toast, sure, get, send, chip, section, qa, none, day, listed: and, oops, closeX, below } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, chip, section, qa, none, day, listed: and, oops, closeX, below, toMs } = R;
 
   const NEEDS = '1.1.183'; // the first client that reads and changes Administrators
   const KIND = { local: 'Local account', localgroup: 'Local group', user: 'Domain user', group: 'Domain group', computer: 'Domain computer', wellknown: 'Windows group', unknown: 'Unknown account' };
@@ -420,7 +420,6 @@
     return r.unread ? 'Members not available' : d && v ? 'Direct and through groups' : d ? 'Direct' : 'Through groups';
   };
   const who = (kind, text) => `<div class="who">${pic(kind, '')}<b class="ell">${esc(text)}</b></div>`;
-  const ms = (iso) => (iso ? new Date(iso).getTime() : 0);
   // Ticks, like every list: what's ticked goes to Actions.
   const picked = new Set();
   const canTick = () => has('windows.change') || has('windows.delete');
@@ -434,7 +433,7 @@
       { key: 'type', label: 'Type', w: 140, on: true, get: (r) => r.type },
       { key: 'on', label: 'Administrator of', w: 140, on: true, get: (r) => r.on.length, text: (r) => onText(r.on.length), cell: (r) => esc(onText(r.on.length)) },
       { key: 'state', label: 'State', w: 90, on: true, get: (r) => stateText(memberState(r)), cell: (r) => stateCell(memberState(r)) },
-      { key: 'last', label: 'Last sign-in', w: 130, on: true, get: (r) => ms(localOf(r)?.lastSignIn), text: (r) => localOf(r)?.lastSignIn || '',
+      { key: 'last', label: 'Last sign-in', w: 130, on: true, get: (r) => toMs(localOf(r)?.lastSignIn), text: (r) => localOf(r)?.lastSignIn || '',
         cell: (r) => `<span class="muted">${r.kind !== 'local' ? '-' : localOf(r)?.lastSignIn ? esc(day(localOf(r).lastSignIn)) : 'Never'}</span>` },
       { key: 'sid', label: 'SID', w: 300, get: (r) => r.sid || '', cell: (r) => `<span class="mono muted ell">${esc(r.sid || '')}</span>` },
     ],

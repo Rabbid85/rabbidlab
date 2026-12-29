@@ -3,7 +3,7 @@
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
-  const { $, esc, svg, send, get, toast, sure, panel, when, has, say, BRAKE, many, names, oops, qa, section, none, closeX } = R;
+  const { $, esc, svg, send, get, toast, sure, panel, when, has, say, BRAKE, many, names, oops, qa, section, none, closeX, toMs } = R;
 
   const NEEDS = '1.1.168'; // the first client that takes jobs
   const canScripts = () => has('seats.scripts.run') || has('seats.scripts.edit');
@@ -20,7 +20,6 @@
   const LANG = { powershell: 'PowerShell', cmd: 'Command' };
   const head = (icon, title, sub) => `<div class="dw-head"><span class="pic dw-pic">${svg(icon)}</span><div class="dw-name"><h2 id="dw-title">${esc(title)}</h2><p>${sub}</p></div>`
     + `${closeX}</div>`;
-  const facts = (rows) => `<ul class="does">${rows.filter(Boolean).map(([k, v]) => `<li><b>${esc(k)}</b><span>${esc(v)}</span></li>`).join('')}</ul>`;
   const pill = ([tone, label]) => `<span class="state ${tone}">${esc(label)}</span>`;
   const pressed = (seg, attr, value) => seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[attr] === value)));
 
@@ -82,7 +81,6 @@
   const JOB_ICON = { job: 'history', script: 'code', restart: 'restart', updates: 'updates', workflow: 'org', printer: 'printer', check: 'refresh', lock: 'lock', signout: 'logout', shutdown: 'power', message: 'message', client: 'download', gpupdate: 'policy', install: 'box' };
   const STATE = { waiting: ['waiting', 'Pending'], running: ['run', 'Running'], done: ['online', 'Completed'], failed: ['bad', 'Failed'], refused: ['bad', 'Rejected'],
     noanswer: ['bad', 'No response'], cancelled: ['offline', 'Cancelled'], expired: ['offline', 'Expired'] };
-  const ms = (iso) => (iso ? new Date(iso).getTime() : 0);
 
   let scriptsG = null;
   // Script categories (ScriptAccess.cs): the list, someone's own level in each, and which levels they may give. A script in several categories is a row under each, saying where else it is.
@@ -110,7 +108,7 @@
       { key: 'language', label: 'Language', w: 100, on: true, get: (s) => LANG[s.language] },
       { key: 'about', label: 'Description', w: 280, on: true, get: (s) => s.about || '', cell: (s) => `<span class="ell muted">${esc(s.about || '')}</span>` },
       { key: 'asks', label: 'Options', w: 170, on: true, get: (s) => R.scriptOpts.asks(s), cell: (s) => (s.options.length ? `<span class="ell">${esc(R.scriptOpts.asks(s))}</span>` : '<span class="muted">None</span>') },
-      { key: 'changed', label: 'Modified', w: 150, on: true, get: (s) => ms(s.changed), text: (s) => s.changed || '', cell: (s) => `<span class="muted">${esc(when(s.changed))}</span>` },
+      { key: 'changed', label: 'Modified', w: 150, on: true, get: (s) => toMs(s.changed), text: (s) => s.changed || '', cell: (s) => `<span class="muted">${esc(when(s.changed))}</span>` },
       { key: 'by', label: 'By', w: 110, on: true, get: (s) => (s.builtIn ? 'Built-in' : s.by || '') },
       { key: 'minutes', label: 'Time limit', w: 100, get: (s) => s.minutes, text: (s) => `${s.minutes} min`, cell: (s) => `<span class="muted">${s.minutes} min</span>` },
       { key: 'jobs', label: 'Jobs', w: 180, get: (s) => s.jobs.join(', ') },
@@ -368,7 +366,7 @@
     const n = own ? own.count() : D.picked.size;
     D.grid().recount?.(); // 3/7 Items selected
     const act = $('dv-act');
-    act.hidden = own ? !own.can() : !canPick();
+    act.hidden = own ? !own.can() : D.at() !== 'computers' || !canPick();
     act.disabled = !n;
     act.querySelector('.cnt').hidden = !n;
     act.querySelector('.cnt').textContent = n.toLocaleString();
@@ -943,7 +941,7 @@
       + section('Allowed roles', whoRuns(s))
       + section('Script', s.text != null ? `<pre class="code-box">${esc(s.text)}</pre>` : '<p class="dw-how">Your roles run this script without seeing what is in it.</p>')
       + (s.jobs.length ? section(`Used by jobs <small>${s.jobs.length}</small>`, `<div class="dw-list">${s.jobs.map((w) => `<div class="mrow"><span class="pic small">${svg('history')}</span><div class="two"><b>${esc(w)}</b></div></div>`).join('')}</div>`) : '')
-      + section('Modified', facts([['When', when(s.changed)], s.by && ['By', s.by]]));
+      + R.modified(s.changed, s.by);
     panel.open('devices', `script:${s.id}`);
     mark();
   };

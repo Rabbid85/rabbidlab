@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
-  const { $, esc, svg, has, panel, toast, sure, send, say, when } = R;
+  const { $, esc, svg, has, panel, toast, sure, send, say, when, nameCell, toMs } = R;
 
   const can = () => has('seats.block');
   const reaches = (c) => D.reaches?.('seats.block', c) ?? can();
@@ -168,14 +168,13 @@
 
   // --- The Blocked tab next to Computers: every blocked computer, and whether it still reaches Rabbid Lab ---
   const rows = () => D.computers().filter((c) => c.blocked);
-  const ms = (iso) => (iso ? new Date(iso).getTime() : 0);
   const contact = (c) => (c.blocked.unblocking ? ['waiting', 'Unblock waiting'] : !c.blocked.seen ? ['waiting', 'Block waiting'] : c.online ? ['online', 'Connected'] : ['waiting', 'No contact']);
   let G = null;
   const grid = () => (G ||= R.grid({
     el: $('dv-blocked'), key: 'blocked', sort: { key: 'since', dir: -1 },
     cols: [
-      { key: 'computer', label: 'Computer', w: 190, fixed: true, get: (c) => c.computer, cell: (c) => `<div class="who"><span class="pic">${svg(/server/i.test(c.os || '') ? 'server' : 'laptop')}</span><b class="ell">${esc(c.computer)}</b></div>` },
-      { key: 'since', label: 'Blocked since', w: 170, on: true, nofilter: true, get: (c) => ms(c.blocked.since), text: (c) => c.blocked.since, cell: (c) => `<span class="ell">${esc(when(c.blocked.since))}</span>` },
+      { key: 'computer', label: 'Computer', w: 190, fixed: true, get: (c) => c.computer, cell: (c) => nameCell(/server/i.test(c.os || '') ? 'server' : 'laptop', c.computer) },
+      { key: 'since', label: 'Blocked since', w: 170, on: true, nofilter: true, get: (c) => toMs(c.blocked.since), text: (c) => c.blocked.since, cell: (c) => `<span class="ell">${esc(when(c.blocked.since))}</span>` },
       { key: 'by', label: 'Blocked by', w: 150, on: true, filter: true, get: (c) => c.blocked.by || '' },
       { key: 'why', label: 'Reason', w: 320, on: true, nofilter: true, get: (c) => c.blocked.why || '', cell: (c) => (c.blocked.why ? `<span class="ell">${esc(c.blocked.why)}</span>` : '<span class="muted">No reason given</span>') },
       { key: 'contact', label: R.app(), w: 150, on: true, filter: true, get: (c) => contact(c)[1], cell: (c) => `<span class="state ${contact(c)[0]}">${contact(c)[1]}</span>` },

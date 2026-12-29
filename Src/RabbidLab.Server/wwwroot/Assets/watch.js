@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
-  const { $, esc, svg, has, panel, toast, sure, get, send, say, when, head, section, strip, facts, none, many, below, oops } = R;
+  const { $, esc, svg, has, panel, toast, get, send, say, when, head, section, strip, facts, none, many, below, oops, nameCell, toMs } = R;
 
   const can = () => has('seats.view');
   const canEdit = () => has('seats.watch');
@@ -29,7 +29,6 @@
   const does = (p) => [p.end && 'End the program', p.block && 'Block network'].filter(Boolean).join(', ') || 'Nothing';
   const whenSeen = (p) => [p.start && 'it starts', p.install && 'it is installed', p.arrive && 'its file arrives'].filter(Boolean);
   const either = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`);
-  const ms = (iso) => (iso ? new Date(iso).getTime() : 0);
   const sent = (p) => (!p.sendTo.length ? '<span class="muted">Nobody</span>' : `<span class="ell wp-sent${p.loud ? ' loud' : ''}">${p.loud ? SIREN : ''}${esc(p.sendTo.join(', '))}</span>`);
   // The approved computers whose client is older than the first one that looks for programs.
   const older = () => D.computers().filter((c) => c.approved && below(c.version, got?.needs || '0'));
@@ -43,7 +42,7 @@
     el: $('dv-watch'), key: 'watch', sort: { key: 'name', dir: 1 }, lead: () => lead,
     rowClass: (p) => (p.on ? '' : 'off'),
     cols: [
-      { key: 'name', label: 'Program', w: 190, fixed: true, get: (p) => p.name, cell: (p) => `<div class="who"><span class="pic">${svg('shield')}</span><b class="ell">${esc(p.name)}</b></div>` },
+      { key: 'name', label: 'Program', w: 190, fixed: true, get: (p) => p.name, cell: (p) => nameCell('shield', p.name) },
       { key: 'state', label: 'State', w: 95, on: true, filter: true, get: (p) => (p.on ? 0 : 1), text: (p) => (p.on ? 'Watching' : 'Off'),
         cell: (p) => (p.on ? '<span class="state online">Watching</span>' : '<span class="state offline">Off</span>') },
       { key: 'by', label: 'Matched by', w: 200, on: true, filter: true, get: (p) => by(p.matches[0].by), text: (p) => p.matches.map((m) => by(m.by)).join(', '),
@@ -53,12 +52,13 @@
       { key: 'does', label: 'On the computer', w: 140, on: true, filter: true, get: does, cell: (p) => `<span class="ell${p.end || p.block ? '' : ' muted'}">${does(p)}</span>` },
       { key: 'to', label: 'Send to', w: 210, on: true, nofilter: true, get: (p) => p.sendTo.join(', '), cell: sent },
       { key: 'seen', label: 'Seen', w: 70, on: true, nofilter: true, get: (p) => p.seen, cell: (p) => (p.seen ? `<span class="num wp-hot">${p.seen.toLocaleString()}</span>` : '<span class="muted">0</span>') },
-      { key: 'last', label: 'Last seen', w: 150, on: true, nofilter: true, get: (p) => ms(p.last), text: (p) => p.last || '', cell: (p) => (p.last ? `<span class="ell">${esc(when(p.last))}</span>` : '<span class="muted">Never</span>') },
+      { key: 'last', label: 'Last seen', w: 150, on: true, nofilter: true, get: (p) => toMs(p.last), text: (p) => p.last || '', cell: (p) => (p.last ? `<span class="ell">${esc(when(p.last))}</span>` : '<span class="muted">Never</span>') },
       { key: 'lastOn', label: 'Last seen on', w: 140, get: (p) => p.lastOn || '' },
       { key: 'who', label: 'Changed by', w: 130, get: (p) => p.by || '' },
-      { key: 'changed', label: 'Modified', w: 150, nofilter: true, get: (p) => ms(p.changed), text: (p) => p.changed || '', cell: (p) => `<span class="muted">${esc(when(p.changed))}</span>` },
+      { key: 'changed', label: 'Modified', w: 150, nofilter: true, get: (p) => toMs(p.changed), text: (p) => p.changed || '', cell: (p) => `<span class="muted">${esc(when(p.changed))}</span>` },
     ],
     row: (p) => ` data-row="watch:${esc(p.id)}"`,
+    picked: () => pickedRows().length,
     empty: () => D.more.watch.empty(), loading: () => !got && !D.failed(),
     redraw: () => D.draw(),
   }));
@@ -97,14 +97,7 @@
 
   // Start or stop watching for some, one request each; the list is read again once.
   const setOn = async (rows, on) => {
-    let failed = '';
-    for (const p of rows) {
-      try {
-        await send(`/api/devices/watch/${encodeURIComponent(p.id)}/on`, { on });
-      } catch (e) {
-        failed ||= e.message;
-      }
-    }
+    const { problem: failed } = await R.sendEach(rows, (p) => send(`/api/devices/watch/${encodeURIComponent(p.id)}/on`, { on }));
     await load().catch(() => {});
     D.draw();
     if (shown && programOf(shown.id) && panel.shows('devices', `watch:${shown.id}`)) openProgram(programOf(shown.id));
@@ -113,27 +106,27 @@
     else toast(on ? (one ? `${rows[0].name} is watched.` : `${rows.length} programs are watched.`) : (one ? `${rows[0].name} is no longer watched.` : `${rows.length} programs are no longer watched.`),
       'Each computer follows at its next check-in, within 5 minutes.');
   };
-  const remove = (rows) => {
-    if (!rows.length) return;
-    const one = rows.length === 1;
-    sure(one ? `Delete ${rows[0].name}?` : `Delete ${rows.length} programs?`, `${one ? 'Clients stop looking for it' : `${rows.map((p) => p.name).join(', ')}. Clients stop looking for them`} at their next check-in. What was seen stays in each computer's activity and on the Alerts page.`, 'Delete', async () => {
-      let failed = '';
-      for (const p of rows) {
-        try {
-          await D.confirmed(() => send(`/api/devices/watch/${encodeURIComponent(p.id)}/delete`));
-          picked.delete(p.id);
-        } catch (e) {
-          if (e.cancelled) break;
-          failed ||= e.message;
+  function remove(programs) {
+    const names = programs.map((program) => program.name).join(', ');
+    const what = programs.length === 1 ? 'Clients stop looking for it' : `${names}. Clients stop looking for them`;
+
+    R.deleteRows({
+      rows: programs,
+      noun: 'program',
+      lead: `${what} at their next check-in. What was seen stays in each computer's activity and on the Alerts page.`,
+      sendOne: async (program) => {
+        await D.confirmed(() => send(`/api/devices/watch/${encodeURIComponent(program.id)}/delete`));
+        picked.delete(program.id);
+      },
+      after: async () => {
+        if (panel.is('devices') && String(panel.key).startsWith('watch:')) {
+          panel.close();
         }
-      }
-      if (panel.is('devices') && String(panel.key).startsWith('watch:')) panel.close();
-      await load().catch(() => {});
-      D.draw();
-      if (failed) toast(one ? `Could not delete ${rows[0].name}.` : 'Could not delete some programs.', failed, { tone: 'warn' });
-      else toast(one ? 'Program deleted.' : `${rows.length} programs deleted.`, one ? rows[0].name : '');
+        await load().catch(oops);
+        D.draw();
+      },
     });
-  };
+  }
   // What Actions does with the ticked programs (actions.js).
   const openActs = (button) => {
     const rows = pickedRows();
@@ -176,7 +169,7 @@
         + `${p.block ? ` When it starts or is running, the client blocks the computer's network at once; it is unblocked under Devices, Blocked. A domain controller and the ${esc(R.app())} server are never blocked this way.` : ''}</p>`
         + (old.length ? `<p class="dw-how">${many(old.length)} ${old.length === 1 ? 'has' : 'have'} a client older than ${esc(got.needs)} and ${old.length === 1 ? 'does' : 'do'} not look for programs until the client updates.</p>` : ''))
       + section(`Seen <small>${seen.length}</small>`, seen.length ? `<div class="wp-hits"><div><span>Computer</span><span>Signed in</span><span>When</span><span>What</span><span>What was done</span></div>${seen.map(hit).join('')}</div>` : none('Not seen on any computer.'))
-      + section('Modified', facts([['When', esc(when(p.changed))], p.by ? ['By', esc(p.by)] : null]));
+      + R.modified(p.changed, p.by);
     panel.open('devices', `watch:${p.id}`);
     D.mark?.();
   };

@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
-using System.Security.Cryptography;
 using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
@@ -148,7 +147,7 @@ public sealed class Dashboards(DataFolder folder, Roles roles)
             }
             else
             {
-                next.Id = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+                next.Id = Ids.New();
             }
             Put(next, form);
             f.Named = [.. f.Named.Where(d => d.Id != next.Id), next];

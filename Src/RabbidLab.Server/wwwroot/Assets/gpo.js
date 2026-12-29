@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
-  const { $, esc, svg, has, get, send, toast, sure, panel, head, day, stamp, badge, muted, facts, section, none, count: plural, oops, stat, since } = R;
+  const { $, esc, svg, has, get, send, toast, sure, panel, head, day, stamp, badge, muted, facts, section, none, count: plural, oops, stat, since, nameCell } = R;
 
   const rows2 = (items) => `<div class="dw-list seat-list">${items.map(([a, b, right = '', attr = '']) => `<div class="mrow${attr ? ' acc-row' : ''}" ${attr}><div class="two"><b>${esc(a)}</b><small>${esc(b)}</small></div>${right}</div>`).join('')}</div>`;
   const WEEK = 7 * 86400000;
@@ -172,13 +172,13 @@
   // --- The page: four lists down the left, one grid ---
   const VIEWS = [['all', 'All GPOs', () => true], ['linked', 'Linked', (g) => linksOf(g.id).length > 0], ['unlinked', 'Not linked', (g) => !linksOf(g.id).length, 'amber'],
     ['off', 'Settings disabled', (g) => g.status !== 0], ['recent', 'Modified this week', (g) => g.changed && Date.now() - new Date(g.changed) < WEEK]];
-  const place = (p) => `<div class="who"><span class="pic">${svg(p.domain ? 'globe' : 'folder')}</span><b class="ell">${esc(p.name)}</b></div>`;
+  const place = (p) => nameCell(p.domain ? 'globe' : 'folder', p.name);
   const LISTS = {
     gpos: {
       name: 'Group Policy Objects', icon: 'policy', noun: 'GPOs', make: () => has('gpo.change') && 'New GPO',
       rows: () => (gp?.gpos || []).filter((VIEWS.find((v) => v[0] === view) || VIEWS[0])[2]), sort: { key: 'name', dir: 1 }, key: (g) => g.id,
       cols: [
-        { key: 'name', label: 'GPO', w: 240, fixed: true, get: (g) => g.name, cell: (g) => `<div class="who"><span class="pic">${svg('policy')}</span><b class="ell">${esc(g.name)}</b></div>` },
+        { key: 'name', label: 'GPO', w: 240, fixed: true, get: (g) => g.name, cell: (g) => nameCell('policy', g.name) },
         { key: 'status', label: 'Status', w: 175, on: true, get: (g) => statusOf(g)[0], cell: (g) => badge(...statusOf(g)) },
         { key: 'links', label: 'Linked to', w: 110, on: true, get: (g) => linksOf(g.id).length, text: (g) => linksOf(g.id).map((l) => l.place.path).join('; '),
           cell: (g) => (linksOf(g.id).length ? esc(plural(linksOf(g.id).length, 'location')) : badge('Not linked', 'amber')) },
@@ -205,7 +205,7 @@
       name: 'WMI filters', icon: 'filter', noun: 'filters', make: () => has('gpo.change') && 'New WMI filter',
       rows: () => gp?.filters || [], sort: { key: 'name', dir: 1 }, key: (w) => w.id,
       cols: [
-        { key: 'name', label: 'Filter', w: 200, fixed: true, get: (w) => w.name, cell: (w) => `<div class="who"><span class="pic">${svg('filter')}</span><b class="ell">${esc(w.name)}</b></div>` },
+        { key: 'name', label: 'Filter', w: 200, fixed: true, get: (w) => w.name, cell: (w) => nameCell('filter', w.name) },
         { key: 'query', label: 'Query', w: 420, on: true, get: (w) => w.query, cell: (w) => `<span class="mono muted ell">${esc(w.query)}</span>` },
         { key: 'used', label: 'Used by', w: 100, on: true, get: (w) => usedBy(w).length, text: (w) => usedBy(w).map((g) => g.name).join('; '), cell: (w) => esc(plural(usedBy(w).length, 'GPO')) },
         { key: 'changed', label: 'Modified', w: 120, on: true, get: (w) => (w.changed ? new Date(w.changed).getTime() : 0), text: (w) => w.changed || '', cell: (w) => esc(day(w.changed)) },
@@ -217,7 +217,7 @@
       name: 'Backups', icon: 'history', noun: 'backups', make: () => has('gpo.change') && 'Back up all GPOs',
       rows: () => gp?.backups || [], sort: { key: 'at', dir: -1 }, key: (b) => b.id,
       cols: [
-        { key: 'name', label: 'GPO', w: 230, fixed: true, get: (b) => b.name, cell: (b) => `<div class="who"><span class="pic">${svg('policy')}</span><b class="ell">${esc(b.name)}</b></div>` },
+        { key: 'name', label: 'GPO', w: 230, fixed: true, get: (b) => b.name, cell: (b) => nameCell('policy', b.name) },
         { key: 'at', label: 'Backed up', w: 170, on: true, get: (b) => new Date(b.at).getTime(), text: (b) => b.at, cell: (b) => esc(stamp(b.at)) },
         { key: 'by', label: 'By', w: 120, on: true, get: (b) => b.by || '' },
         { key: 'comment', label: 'Comment', w: 280, on: true, get: (b) => b.comment || '' },
@@ -1080,7 +1080,7 @@
     lead: () => (has('seats.actions') ? { w: 18, head: '<label class="tk"><input type="checkbox" data-gpl-tick-all aria-label="Select all"></label>',
       cell: (c) => `<label class="tk"><input type="checkbox" data-gpl-tick="${esc(c.id)}" aria-label="Select ${esc(c.computer)}"></label>` } : null),
     cols: [
-      { key: 'computer', label: 'Computer', w: 165, fixed: true, get: (c) => c.computer, cell: (c) => `<div class="who"><span class="pic">${svg('monitor')}</span><b class="ell">${esc(c.computer)}</b></div>` },
+      { key: 'computer', label: 'Computer', w: 165, fixed: true, get: (c) => c.computer, cell: (c) => nameCell('monitor', c.computer) },
       { key: 'refreshed', label: 'Last refresh', w: 120, on: true, get: (c) => (G(c)?.refreshed ? new Date(G(c).refreshed).getTime() : 0), text: (c) => G(c)?.refreshed || '',
         cell: (c) => (G(c) ? esc(since(G(c).refreshed) || 'Unknown') : muted('Not reported yet')) },
       { key: 'cgpos', label: 'Computer GPOs', w: 120, on: true, get: (c) => G(c)?.computer ?? '', cell: (c) => (G(c)?.computer == null ? dash : esc(G(c).computer)) },

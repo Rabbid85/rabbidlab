@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -118,7 +117,7 @@ public sealed class CompanyTemplates(DataFolder folder, TimeProvider clock)
                 {
                     return (null, $"You can have up to {Most} templates.");
                 }
-                template = new CompanyTemplate { Id = NewId() };
+                template = new CompanyTemplate { Id = Ids.New() };
                 f.Templates.Add(template);
             }
             (template.Name, template.About, template.Picks) = (name, about.Length == 0 ? null : about, picks);
@@ -147,7 +146,7 @@ public sealed class CompanyTemplates(DataFolder folder, TimeProvider clock)
             {
                 name = $"{start} copy {n}";
             }
-            var made = new CompanyTemplate { Id = NewId(), Name = name, About = from.About, Picks = [.. from.Picks], By = by, Changed = clock.GetUtcNow().UtcDateTime };
+            var made = new CompanyTemplate { Id = Ids.New(), Name = name, About = from.About, Picks = [.. from.Picks], By = by, Changed = clock.GetUtcNow().UtcDateTime };
             f.Templates.Add(made);
             file.Save(f);
             return (made, null);
@@ -169,7 +168,6 @@ public sealed class CompanyTemplates(DataFolder folder, TimeProvider clock)
         }
     }
 
-    private static string NewId() => Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
 }
 
 /// <summary>The installers of packages, on their file shares, read by the server as its own account.</summary>

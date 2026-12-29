@@ -1,7 +1,7 @@
 // Connected apps (ConnectedApps.cs): the apps, and the access rules that give AD group members groups and roles in them. An app opens in the side panel. Review changes lists every difference before anything changes.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, count, listed: list, none, oops, closeX } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, count, listed: list, none, oops, closeX, nameCell } = R;
   const some = (xs, more = 2) => (xs.length <= more ? list(xs) : `${xs.slice(0, more).join(', ')} and ${xs.length - more} more`);
   const section = (title, body, right = '') => `<section class="dw-sec"><div class="dw-sec-head"><h3>${title}</h3>${right ? `<span class="dw-sec-do">${right}</span>` : ''}</div>${body}</section>`;
   const onPage = () => R.where()[0] === 'apps';
@@ -61,7 +61,7 @@
   const rulesGrid = () => (GR ||= R.grid({
     el: $('ap-rules'), key: 'apprules', sort: { key: 'ad', dir: 1 }, lead: { ...lead, cell: (r) => tick(r.id, r.adName) },
     cols: [
-      { key: 'ad', label: 'Members of', w: 200, fixed: true, get: (r) => r.adName, cell: (r) => `<div class="who"><span class="pic">${svg('users')}</span><b class="ell">${esc(r.adName)}</b></div>` },
+      { key: 'ad', label: 'Members of', w: 200, fixed: true, get: (r) => r.adName, cell: (r) => nameCell('users', r.adName) },
       { key: 'gives', label: 'Get', w: 360, on: true, get: (r) => gives(r).map(([a, names]) => `${a.name}: ${names.join(', ')}`).join(' · '),
         cell: (r) => `<span class="ell">${esc(gives(r).map(([a, names]) => `${a.name}: ${list(names)}`).join(' · '))}</span>` },
       { key: 'mode', label: 'Given', w: 140, on: true, get: (r) => (r.mode === 'auto' ? 'Automatically' : 'After approval') },

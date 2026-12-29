@@ -131,7 +131,7 @@ public sealed partial class Installs(DataFolder folder, TimeProvider clock)
         lock (file.Gate)
         {
             var f = file.Read();
-            (install.Id, install.TokenHash, install.State, install.Started, install.Heard) = (Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(), HashOf(token), Waiting, Utc, Utc);
+            (install.Id, install.TokenHash, install.State, install.Started, install.Heard) = (Ids.New(), HashOf(token), Waiting, Utc, Utc);
             f.Installs.Insert(0, install);
             var old = f.Installs.Where(i => !Going(i)).Where((i, n) => n >= Keep || i.Finished < Utc - KeepFor).ToList();
             f.Installs.RemoveAll(old.Contains);

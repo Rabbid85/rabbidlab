@@ -2,7 +2,7 @@
 // Jobs is jobs.js's and the Queue queue.js's. Each page redraws when devices.js, workflows.js or person-jobs.js says a list changed (rabbidlab:devlist).
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, oops } = R;
+  const { $, esc, has, panel, toast, sure, oops, nameCell } = R;
   const D = () => R.devices.home;
   const on = (page) => R.where()[0] === page && !(page === 'workflows' && R.where()[2]?.[0]); // a workflow's own page is workflows.js's
 
@@ -86,7 +86,7 @@
     lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-wf-tick-all aria-label="Select all"></label>',
       cell: (w) => `<label class="tk"><input type="checkbox" data-wf-tick="${esc(w.key)}" aria-label="Select ${esc(w.name)}"${pickedFlows.has(w.key) ? ' checked' : ''}></label>` },
     cols: [
-      { key: 'name', label: 'Name', w: 220, fixed: true, get: (w) => w.name, cell: (w) => `<div class="who"><span class="pic">${svg(kindOf(w).icon)}</span><b class="ell">${esc(w.name)}</b></div>` },
+      { key: 'name', label: 'Name', w: 220, fixed: true, get: (w) => w.name, cell: (w) => nameCell(kindOf(w).icon, w.name) },
       { key: 'category', label: 'Category', w: 110, on: true, filter: true, get: (w) => w.category },
       { key: 'trigger', label: 'Trigger', w: 200, on: true, get: (w) => w.trigger, cell: (w) => `<span class="ell">${esc(w.trigger)}</span>` },
       { key: 'where', label: 'Runs on', w: 180, on: true, get: (w) => w.where, cell: (w) => `<span class="ell">${esc(w.where)}</span>` },

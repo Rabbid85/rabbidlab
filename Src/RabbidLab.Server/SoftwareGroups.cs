@@ -1,16 +1,13 @@
-using System.Security.Cryptography;
-using System.Text.Json;
-
 namespace RabbidLab.Server;
 
-/// <summary>A software group: packages from the Software page that install together, in order, such as the software a team needs.</summary>
+/// <summary>packages that install together, in order</summary>
 public sealed class SoftwareGroup
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public string? About { get; set; }
 
-    /// <summary>Package ids, in the order they install.</summary>
+    /// <summary>package ids, first one installs first</summary>
     public List<string> Apps { get; set; } = [];
 
     public string? By { get; set; }
@@ -24,14 +21,14 @@ public sealed class SoftwareGroupsFile
 
 public sealed record SoftwareGroupForm(string? Id, string? Name, string? About, List<string>? Apps);
 
-/// <summary>Software groups (software-groups.json). Installing one is the same job as installing its packages from Software, one step for each, in its order.</summary>
+/// <summary>the software groups, saved in software-groups.json</summary>
 public sealed class SoftwareGroups(DataFolder folder, DeviceApps apps, TimeProvider clock)
 {
     public const int MaxGroups = 100;
     public const int MaxName = 80;
     public const int MaxAbout = 200;
 
-    /// <summary>A group installs as one job, so it holds no more packages than a job installs at once.</summary>
+    // a group installs as one job
     public const int MaxApps = DeviceApps.MostAtOnce;
 
     private readonly JsonFile<SoftwareGroupsFile> file = folder.Json<SoftwareGroupsFile>("software-groups.json", JsonStyle.Indented);
@@ -52,90 +49,99 @@ public sealed class SoftwareGroups(DataFolder folder, DeviceApps apps, TimeProvi
         }
     }
 
-    /// <summary>Adds a group, or changes the one with this id.</summary>
-    public (SoftwareGroup? Group, string? Problem) Save(SoftwareGroupForm form, string by, string? make = null)
+    /// <summary>add a group or change the one with this id</summary>
+    public (SoftwareGroup? Group, string? Problem) Save(SoftwareGroupForm form, string by, string? newId = null)
     {
         var name = form.Name?.Trim() ?? "";
-        if (name.Length is 0 or > MaxName || name.Any(char.IsControl))
+        List<string> packages = [.. (form.Apps ?? []).Distinct()];
+        if (BadForm(name, packages) is { } problem)
         {
-            return (null, name.Length == 0 ? "Name is required." : $"Names can be up to {MaxName} characters.");
+            return (null, problem);
         }
-        List<string> ids = [.. (form.Apps ?? []).Distinct()];
-        if (ids.Count == 0)
-        {
-            return (null, "Add at least one package.");
-        }
-        if (ids.Count > MaxApps)
-        {
-            return (null, $"A software group can have up to {MaxApps} packages.");
-        }
-        if (ids.Any(id => apps.Find(id) is null))
-        {
-            return (null, "One of the packages no longer exists. Reload the page and try again.");
-        }
-        var about = string.Concat((form.About ?? "").Where(c => !char.IsControl(c))).Trim();
+
         lock (file.Gate)
         {
-            var f = file.Read();
-            if (f.Groups.FirstOrDefault(g => g.Id != form.Id && string.Equals(g.Name, name, StringComparison.OrdinalIgnoreCase)) is not null)
+            var saved = file.Read();
+            if (saved.Groups.Any(g => g.Id != form.Id && string.Equals(g.Name, name, StringComparison.OrdinalIgnoreCase)))
             {
                 return (null, $"A software group named {name} already exists.");
             }
-            var group = f.Groups.FirstOrDefault(g => g.Id == form.Id);
+
+            var group = saved.Groups.FirstOrDefault(g => g.Id == form.Id);
             if (group is null)
             {
                 if (!string.IsNullOrEmpty(form.Id))
                 {
                     return (null, "That software group no longer exists.");
                 }
-                if (f.Groups.Count >= MaxGroups)
+                if (saved.Groups.Count >= MaxGroups)
                 {
                     return (null, $"You can have up to {MaxGroups} software groups.");
                 }
-                group = new SoftwareGroup { Id = make ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant() };
-                f.Groups.Add(group);
+
+                group = new SoftwareGroup { Id = newId ?? Ids.New() };
+                saved.Groups.Add(group);
             }
-            (group.Name, group.About, group.Apps) = (name, about.Length == 0 ? null : about.Length > MaxAbout ? about[..MaxAbout] : about, ids);
-            (group.By, group.Changed) = (by, clock.GetUtcNow().UtcDateTime);
-            file.Save(f);
+
+            group.Name = name;
+            group.About = PlainText.Line(form.About, MaxAbout);
+            group.Apps = packages;
+            group.By = by;
+            group.Changed = clock.GetUtcNow().UtcDateTime;
+            file.Save(saved);
             return (group, null);
         }
+    }
+
+    private string? BadForm(string name, List<string> packages)
+    {
+        if (name.Length == 0)
+        {
+            return "Name is required.";
+        }
+        if (name.Length > MaxName || name.Any(char.IsControl))
+        {
+            return $"Names can be up to {MaxName} characters.";
+        }
+        if (packages.Count == 0)
+        {
+            return "Add at least one package.";
+        }
+        if (packages.Count > MaxApps)
+        {
+            return $"A software group can have up to {MaxApps} packages.";
+        }
+        return packages.Any(id => apps.Find(id) is null) ? "One of the packages no longer exists. Reload the page and try again." : null;
     }
 
     public SoftwareGroup? Delete(string id)
     {
         lock (file.Gate)
         {
-            var f = file.Read();
-            if (f.Groups.FirstOrDefault(g => g.Id == id) is not { } group)
+            var saved = file.Read();
+            if (saved.Groups.FirstOrDefault(g => g.Id == id) is not { } group)
             {
                 return null;
             }
-            f.Groups.Remove(group);
-            file.Save(f);
+
+            saved.Groups.Remove(group);
+            file.Save(saved);
             return group;
         }
     }
 
-    /// <summary>Takes a deleted package out of every group it was in. Gives back the groups it left.</summary>
-    public IReadOnlyList<SoftwareGroup> Forget(string appId)
+    /// <summary>take a deleted package out of every group, gives back the groups that had it</summary>
+    public IReadOnlyList<SoftwareGroup> Forget(string packageId)
     {
         lock (file.Gate)
         {
-            var f = file.Read();
-            List<SoftwareGroup> left = [];
-            foreach (var g in f.Groups)
+            var saved = file.Read();
+            var had = saved.Groups.Where(g => g.Apps.Remove(packageId)).ToList();
+            if (had.Count > 0)
             {
-                if (g.Apps.Remove(appId))
-                {
-                    left.Add(g);
-                }
+                file.Save(saved);
             }
-            if (left.Count > 0)
-            {
-                file.Save(f);
-            }
-            return left;
+            return had;
         }
     }
 }

@@ -2,7 +2,7 @@
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
-  const { $, esc, svg, has, panel, toast, sure, get, send, section, when, closeX } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, section, when, closeX, nameCell } = R;
 
   let gone = null; // /api/clients/gone: [{ id, computer, os, version, lastSeen, joined, group, decommissioned, by, left, inventory }]
   let on = null; // the one open in the side panel
@@ -27,7 +27,7 @@
   const grid = () => (g ||= R.grid({
     el: $('dv-gone'), key: 'decommissioned', sort: { key: 'computer', dir: 1 },
     cols: [
-      { key: 'computer', label: 'Computer', w: 180, fixed: true, get: (c) => c.computer, cell: (c) => `<div class="who"><span class="pic">${svg(/server/i.test(c.os || '') ? 'server' : 'laptop')}</span><b class="ell">${esc(c.computer)}</b></div>` },
+      { key: 'computer', label: 'Computer', w: 180, fixed: true, get: (c) => c.computer, cell: (c) => nameCell(/server/i.test(c.os || '') ? 'server' : 'laptop', c.computer) },
       { key: 'os', label: 'Operating system', w: 200, on: true, get: (c) => c.os || '' },
       { key: 'when', label: 'Decommissioned', w: 150, on: true, get: (c) => +new Date(c.decommissioned), text: (c) => when(c.decommissioned), cell: (c) => `<span class="ell">${esc(when(c.decommissioned))}</span>` },
       { key: 'by', label: 'By', w: 130, on: true, get: (c) => c.by || '' },

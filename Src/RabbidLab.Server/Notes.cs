@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -137,7 +136,7 @@ public sealed partial class Notes(DataFolder folder, TimeProvider clock)
             {
                 return (null, $"The maximum of {MaxAll:N0} notes has been reached. Delete some first.");
             }
-            var note = new Note { Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(), On = on, Text = text, By = by, At = clock.GetUtcNow().UtcDateTime };
+            var note = new Note { Id = Ids.New(), On = on, Text = text, By = by, At = clock.GetUtcNow().UtcDateTime };
             f.Notes.Add(note);
             file.Save(f);
             return (note, null);

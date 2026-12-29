@@ -2,7 +2,7 @@
 // and Boot media, which makes the USB drive, the ISO and the boot image (BootApi.cs). Setups is imaging.js, Images is images.js.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, oops, head, section, strip, qa, say } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, oops, head, section, strip, qa, say, nameCell } = R;
   const LISTS = ['setups', 'computers', 'images', 'boot'];
   const VIA = { usb: 'USB drive', iso: 'ISO file', network: 'Network boot' };
   const may = () => has('jobs.manage');
@@ -36,7 +36,7 @@
     lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-pc-tick-all aria-label="Select all"></label>',
       cell: (c) => `<label class="tk"><input type="checkbox" data-pc-tick="${esc(c.id)}" aria-label="Select ${esc(nameOf(c))}"${picked.has(c.id) ? ' checked' : ''}></label>` },
     cols: [
-      { key: 'serial', label: 'Computer', w: 200, fixed: true, get: nameOf, cell: (c) => `<div class="who"><span class="pic">${svg('laptop')}</span><b class="ell">${esc(nameOf(c))}</b></div>` },
+      { key: 'serial', label: 'Computer', w: 200, fixed: true, get: nameOf, cell: (c) => nameCell('laptop', nameOf(c)) },
       { key: 'model', label: 'Model', w: 170, on: true, get: modelOf },
       { key: 'state', label: 'State', w: 210, on: true, get: (c) => stateOf(c)[1], cell: (c) => `<span class="state ${stateOf(c)[0]}"${whyOf(c) ? ` data-tip="${esc(whyOf(c))}"` : ''}>${esc(stateOf(c)[1])}</span>` },
       { key: 'setup', label: 'Setup', w: 150, on: true, get: (c) => c.setupName || '',

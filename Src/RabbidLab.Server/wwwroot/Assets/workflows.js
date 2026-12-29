@@ -3,7 +3,7 @@
 // the jobs. For computers, changes are a draft until they are published.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge, listed, when, BRAKE, formPart } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge, listed, when, BRAKE, formPart, modified } = R;
 
   const WHEN = [['approved', 'A new computer is approved'], ['online', 'A computer comes online'], ['updates', 'A computer is missing Windows updates'], ['restart', 'A computer has a restart pending'],
     ['disk', 'Low free space on C:']];
@@ -51,7 +51,7 @@
           + `${starts(w.draft)}${jobs(w.draft)}<div class="seat-acts">${publish}<button type="button" class="small" data-wp-discard>${svg('x')}Discard the draft</button></div>`) : '')
       + section(`${w.draft ? 'Published jobs' : 'Jobs'} <small>${w.jobs.length}</small>`, jobs(w))
       + section('Last run', w.lastRun ? `<ul class="does"><li><b>When</b><span>${esc(when(w.lastRun))}</span></li></ul>${w.lastJobRun ? `<div class="seat-acts"><button type="button" class="small" data-wp-last>${svg('list')}Open in Queue</button></div>` : ''}` : none('Not run yet.'))
-      + section('Modified', `<ul class="does"><li><b>When</b><span>${esc(when(w.changed))}</span></li>${w.by ? `<li><b>By</b><span>${esc(w.by)}</span></li>` : ''}</ul>`);
+      + modified(w.changed, w.by);
     panel.open('workflow', w.id);
   };
   // From the Queue, and from a job's side panel: the workflow on its own page, open in the panel.

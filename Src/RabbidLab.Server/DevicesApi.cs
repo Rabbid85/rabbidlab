@@ -252,124 +252,6 @@ public static class DevicesApi
             return Results.Ok();
         });
 
-        // Apps on the Installs page with the computers that have each (from Installed apps). People who can edit workflows see them too: jobs install them.
-        app.MapGet("/api/devices/apps", (HttpContext context, DeviceApps apps, Clients clients, Inventories inventories, Jobs jobs) =>
-        {
-            if (!Seeing(context, Permissions.SeatsInstalls, Permissions.Workflows))
-            {
-                return Access.NotAllowed();
-            }
-            List<(Client Client, IReadOnlyDictionary<string, DeviceProgram> Has)> on = !Access.Can(context, Permissions.SeatsView) ? []
-                : [.. clients.All().Where(c => c.Approved is not null && DeviceGroups.Can(context, Permissions.SeatsView, c)).Select(c => (c, apps.On(inventories.Get(c.Id))))];
-            var all = jobs.All();
-            return Results.Ok(apps.All().Select(a => new
-            {
-                id = a.Id, name = a.Name, publisher = a.Publisher, about = a.About, category = a.Category, winget = a.Winget, shows = a.Shows, builtIn = a.BuiltIn, by = a.By, changed = a.Changed,
-                type = a.Type, version = a.Version, path = a.Path, framework = a.Framework, switches = a.Switches, command = a.Command, detect = a.Detect, timeLimit = DeviceApps.TimeLimitOf(a),
-                codes = a.Codes, restart = a.Restart, uninstall = a.Uninstall, steps = a.Steps ?? [], files = a.Files ?? [],
-                commandLine = a.Type == DeviceApps.Winget ? null : string.IsNullOrEmpty(a.Command) ? PackageScripts.CommandLine(a) : a.Command,
-                extensions = a.Extensions.Select(e => new { id = e.Id, name = e.Name }),
-                on = on.Where(x => x.Has.ContainsKey(a.Id)).Select(x => new { id = x.Client.Id, computer = x.Client.Computer, version = x.Has[a.Id].Version })
-                    .OrderBy(x => x.computer, StringComparer.OrdinalIgnoreCase),
-                jobs = all.Where(j => j.Steps.Any(s => s.Kind == Jobs.Install && s.Pick == a.Id)).Select(j => j.Name),
-            }));
-        });
-
-        // What installing one runs, to the letter. Asked for when its panel opens, not with the list.
-        app.MapGet("/api/devices/apps/{id}/script", (string id, HttpContext context, DeviceApps apps) =>
-            !Seeing(context, Permissions.SeatsInstalls, Permissions.Workflows) ? Access.NotAllowed()
-            : apps.Find(id) is not { } a ? Results.NotFound(new { error = "That app no longer exists." })
-            : Results.Ok(new { text = DeviceApps.Step(a).Text, minutes = DeviceApps.TimeLimitOf(a) }));
-
-        // An MSI, EXE or script package holds command lines that run as SYSTEM, so making or changing one also needs Edit scripts. Changing one that was such a package does too.
-        app.MapPost("/api/devices/apps", (AppForm form, HttpContext context, DeviceApps apps, Confirmations confirm, ActivityLog log) =>
-        {
-            var code = (form.Type ?? DeviceApps.Winget) != DeviceApps.Winget || apps.Find(form.Id) is { Type: not DeviceApps.Winget };
-            if ((Access.RefuseUnless(context, Permissions.SeatsInstalls) ?? (code ? Access.RefuseUnless(context, Permissions.ScriptsEdit) : null) ?? confirm.Refuse(context)) is { } refused)
-            {
-                return refused;
-            }
-            var (made, problem) = apps.Save(form, ActivityLog.Who(context));
-            if (made is null)
-            {
-                return Results.BadRequest(new { error = problem });
-            }
-            log.Record(context, "clients", "app.save", $"{(string.IsNullOrEmpty(form.Id) ? "Added" : "Changed")} the package {made.Name} on Software", "ok",
-                made.Type == DeviceApps.Winget ? $"winget {made.Winget}" : $"{made.Type.ToUpperInvariant()} {made.Path}");
-            return Results.Ok(new { id = made.Id });
-        });
-
-        // What an installer on a share says about itself (an MSI's product code, name, version and manufacturer; an EXE's version resource), read by the server as its own account.
-        app.MapPost("/api/devices/apps/read", async (ReadForm form, HttpContext context, CancellationToken stop) =>
-        {
-            if ((Access.RefuseUnless(context, Permissions.SeatsInstalls) ?? Access.RefuseUnless(context, Permissions.ScriptsEdit)) is { } refused)
-            {
-                return refused;
-            }
-            var (read, problem) = await PackageScripts.ReadAsync(form.Path ?? "", stop);
-            return read is null ? Results.BadRequest(new { error = problem }) : Results.Ok(read);
-        });
-
-        app.MapPost("/api/devices/apps/{id}/delete", (string id, HttpContext context, DeviceApps apps, SoftwareGroups groups, Jobs jobs, Confirmations confirm, ActivityLog log) =>
-        {
-            if ((Access.RefuseUnless(context, Permissions.SeatsInstalls) ?? confirm.Refuse(context)) is { } refused)
-            {
-                return refused;
-            }
-            if (BuiltInApps.Is(id))
-            {
-                return Results.BadRequest(new { error = "Built-in apps cannot be deleted." });
-            }
-            if (jobs.Installing(id) is { Count: > 0 } used)
-            {
-                return Results.BadRequest(new { error = $"The job {used[0].Name} installs this package. Remove the package from the job first." });
-            }
-            if (apps.Delete(id) is not { } gone)
-            {
-                return Results.NotFound(new { error = "That app no longer exists." });
-            }
-            var left = groups.Forget(id);
-            log.Record(context, "clients", "app.delete", $"Deleted the package {gone.Name} from Software", "ok",
-                left.Count == 0 ? null : $"Removed from the software groups {string.Join(", ", left.Select(g => g.Name))}");
-            return Results.Ok();
-        });
-
-        // Software groups: packages that install together, in order (SoftwareGroups.cs).
-        app.MapGet("/api/devices/swgroups", (HttpContext context, SoftwareGroups groups) =>
-            !Access.Can(context, Permissions.SeatsInstalls) ? Access.NotAllowed()
-            : Results.Ok(groups.All().Select(g => new { id = g.Id, name = g.Name, about = g.About, apps = g.Apps, by = g.By, changed = g.Changed })));
-
-        app.MapPost("/api/devices/swgroups", (SoftwareGroupForm form, HttpContext context, SoftwareGroups groups, DeviceApps apps, ActivityLog log) =>
-        {
-            if (Access.RefuseUnless(context, Permissions.SeatsInstalls) is { } refused)
-            {
-                return refused;
-            }
-            var was = groups.Find(form.Id)?.Name;
-            var (made, problem) = groups.Save(form, ActivityLog.Who(context));
-            if (made is null)
-            {
-                return Results.BadRequest(new { error = problem });
-            }
-            log.Record(context, "clients", "swgroup.save", was is null ? $"Made the software group {made.Name}" : $"Changed the software group {made.Name}", "ok",
-                string.Join(", ", made.Apps.Select(a => apps.Find(a)?.Name)));
-            return Results.Ok(new { id = made.Id });
-        });
-
-        app.MapPost("/api/devices/swgroups/{id}/delete", (string id, HttpContext context, SoftwareGroups groups, ActivityLog log) =>
-        {
-            if (Access.RefuseUnless(context, Permissions.SeatsInstalls) is { } refused)
-            {
-                return refused;
-            }
-            if (groups.Delete(id) is not { } gone)
-            {
-                return Results.NotFound(new { error = "That software group no longer exists." });
-            }
-            log.Record(context, "clients", "swgroup.delete", $"Deleted the software group {gone.Name}", "ok", "Its packages stay in Software.");
-            return Results.Ok();
-        });
-
         // Runs a library script, a script typed in, a restart, Windows updates or app installs on the computers picked.
         app.MapPost("/api/devices/run", (RunForm form, HttpContext context, Clients clients, DeviceScripts scripts, DeviceApps apps, DeviceJobs jobs, Confirmations confirm, ActivityLog log) =>
         {
@@ -419,11 +301,11 @@ public static class DevicesApi
                 List<DeviceApp> picked = [.. ids.Select(apps.Find).OfType<DeviceApp>()];
                 if (picked.Count == 0 || picked.Count != ids.Count)
                 {
-                    return Results.BadRequest(new { error = picked.Count == 0 ? "Select an app to install." : "One of the selected apps no longer exists." });
+                    return Results.BadRequest(new { error = picked.Count == 0 ? "Select a package to install." : "One of the selected packages no longer exists." });
                 }
                 if (picked.Count > DeviceApps.MostAtOnce)
                 {
-                    return Results.BadRequest(new { error = $"You can install up to {DeviceApps.MostAtOnce} apps at a time." });
+                    return Results.BadRequest(new { error = $"You can install up to {DeviceApps.MostAtOnce} packages at a time." });
                 }
                 steps = [.. picked.Select(DeviceApps.Step)];
                 installed = DeviceApps.Names(picked);
@@ -930,8 +812,6 @@ public sealed record CategoryForm(string? Name);
 public sealed record CategoriesForm(List<string>? Categories);
 
 public sealed record OwnForm(bool Own);
-
-public sealed record ReadForm(string? Path);
 
 public sealed record ScriptLevelForm(string? Role, int Level);
 

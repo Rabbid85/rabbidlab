@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.619 (2026-12-29)
+
+- Software, Software groups, Device policies and Watched programs: tick rows and the Actions button is there now, to install, export or delete several at once. It was hidden before.
+- Closing the Confirm it is you window no longer says something was deleted when nothing was.
+- A software group or package you are typing in stays as it is when your roles are read again.
+- A software group that saved no longer shows an error when only the list could not be read again.
+- There is no new client in this version.
+
 ## 1.1.618 (2026-12-29)
 
 - New software and Edit software: the page no longer jumps out from under you while it reads the installer.

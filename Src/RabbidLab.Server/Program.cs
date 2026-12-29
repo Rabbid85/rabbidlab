@@ -337,6 +337,7 @@ app.MapRegistryApi();
 app.MapDrivesApi();
 app.MapScreenApi();
 app.MapDevicesApi();
+app.MapSoftwareApi();
 app.MapJobsApi();
 app.MapImagingApi();
 app.MapBootApi();

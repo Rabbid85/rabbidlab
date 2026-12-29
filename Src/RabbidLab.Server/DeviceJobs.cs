@@ -291,7 +291,7 @@ public sealed class DeviceScripts(DataFolder folder, TimeProvider clock)
                 {
                     return (null, $"The script library is limited to {MaxScripts} scripts.");
                 }
-                script = new DeviceScript { Id = make ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant() };
+                script = new DeviceScript { Id = make ?? Ids.New() };
                 f.Scripts.Add(script);
             }
             var note = about?.Trim() ?? "";
@@ -460,7 +460,7 @@ public sealed class DeviceJobs(DataFolder folder, TimeProvider clock, ClientComm
     {
         var job = new DeviceJob
         {
-            Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(),
+            Id = Ids.New(),
             At = Now, By = by, Kind = kind, Title = title, Script = script, Workflow = workflow, Expires = Now + life, Steps = [.. steps],
             Targets = [.. on.DistinctBy(c => c.Id).Select(c => new JobTarget { Client = c.Id, Computer = c.Computer, Secret = secrets?.GetValueOrDefault(c.Id) })],
         };

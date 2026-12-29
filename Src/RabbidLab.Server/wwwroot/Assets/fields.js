@@ -3,7 +3,7 @@
 (() => {
   const R = window.RabbidLab;
   const D = R.devices;
-  const { $, esc, svg, has, get, send, toast, sure, say, section, doing, day, muted } = R;
+  const { $, esc, svg, has, get, send, toast, sure, say, section, doing, day, muted, nameCell } = R;
   const KINDS = [['text', 'Text', 'One line of text'], ['number', 'Number', 'Sorts as a number'], ['date', 'Date', 'Picked from a calendar'], ['list', 'List', 'One of the choices you give'],
     ['yesno', 'Yes or no', 'Yes, no or empty'], ['link', 'Link', 'An address that opens'], ['secret', 'Secret', 'Dots until Show']];
   const kindName = (k) => KINDS.find(([x]) => x === k)?.[1] || k;
@@ -151,7 +151,7 @@
   const grid = () => (g ||= R.grid({
     el: $('fld-table'), key: 'fields', sort: { key: 'name', dir: 1 }, headButton: false,
     cols: [
-      { key: 'name', label: 'Field', w: 220, fixed: true, get: (f) => f.name, cell: (f) => `<div class="who"><span class="pic">${svg(f.kind === 'secret' ? 'lock' : 'tag')}</span><b class="ell">${esc(f.name)}</b></div>` },
+      { key: 'name', label: 'Field', w: 220, fixed: true, get: (f) => f.name, cell: (f) => nameCell(f.kind === 'secret' ? 'lock' : 'tag', f.name) },
       { key: 'kind', label: 'Kind', w: 130, on: true, get: (f) => kindName(f.kind) },
       { key: 'on', label: 'On', w: 150, on: true, get: (f) => onName(f.on) },
       { key: 'filled', label: 'Filled in', w: 130, on: true, get: filled, text: (f) => `${filled(f)} computers`, cell: (f) => `<span class="ell">${filled(f) === 1 ? '1 computer' : `${filled(f)} computers`}</span>` },

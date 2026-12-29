@@ -22,6 +22,17 @@
 
   const ell = (text, cls = '') => `<span class="ell ${cls}">${esc(text)}</span>`;
 
+  function nameCell(icon, name, note = '') {
+    return `<div class="who"><span class="pic">${svg(icon)}</span><b class="ell">${esc(name)}</b>${note}</div>`;
+  }
+
+  function modified(changed, by) {
+    return section('Modified', facts([
+      ['When', esc(R.when(changed))],
+      by && ['By', esc(by)],
+    ]));
+  }
+
   function settingRow(name, about, control) {
     return `
       <div class="ds-row">
@@ -56,11 +67,14 @@
     shortTypes: { winget: 'winget', msi: 'MSI', exe: 'EXE', script: 'Script' },
     restarts: { required: 'Restart only if the installer requires it', never: 'Never restart', always: 'Always restart after install' },
     detections: { product: 'MSI product code', file: 'File', registry: 'Registry key', script: 'Detection script' },
+    icon: (type) => ({ script: 'code', winget: 'download' }[type] || 'box'),
+    version: (item) => item.version || (item.type === 'winget' ? 'Latest' : ''),
   };
 
   // Wording helpers: a number with its noun, computers counted and named, a list in words, minutes, and case-insensitive text comparison.
   const count = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
   const many = (n, one = 'computer') => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`;
+  const manyOrNone = (n) => (n ? many(n) : 'None');
   const names = (list) => (list.length <= 4 ? list.map((c) => c.computer).join(', ') : many(list.length));
   const listed = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
   const mins = (m) => (m === 60 ? '1 hour' : m === 1 ? '1 minute' : `${m} minutes`);
@@ -104,5 +118,5 @@
     pressedHalf = null;
   }, true);
 
-  Object.assign(R, { head, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, sameText, below, BRAKE, stored, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, software });
+  Object.assign(R, { head, section, strip, facts, qa, none, badge, chip, muted, stat, letter, colour, count, many, names, listed, mins, sameText, below, BRAKE, stored, saved, save, recent, pageParts, homePart, oops, ell, settingRow, formPart, options, software, nameCell, modified, manyOrNone });
 })();

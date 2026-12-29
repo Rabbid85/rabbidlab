@@ -4,7 +4,7 @@
 // Images is images.js, and Reimage computers (#imaging/reimage) is a job, made in jobs.js.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, count, oops, head, section, strip, qa, none, badge, BRAKE, formPart, options } = R;
+  const { $, esc, svg, has, panel, toast, get, send, count, oops, head, section, strip, qa, none, badge, BRAKE, formPart, options, nameCell } = R;
 
   // What a step does in a setup: its group in Add a step, its picture, its name, and a sentence.
   const KINDS = {
@@ -64,7 +64,7 @@
     el: $('im-table'), key: 'imaging', sort: { key: 'name', dir: 1 },
     lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-im-tick-all aria-label="Select all"></label>', cell: tick },
     cols: [
-      { key: 'name', label: 'Name', w: 220, fixed: true, get: (s) => s.name, cell: (s) => `<div class="who"><span class="pic">${svg('disk')}</span><b class="ell">${esc(s.name)}</b></div>` },
+      { key: 'name', label: 'Name', w: 220, fixed: true, get: (s) => s.name, cell: (s) => nameCell('disk', s.name) },
       { key: 'image', label: 'Image', w: 180, on: true, get: (s) => imageOf(s)?.name || 'None', cell: (s) => `<span class="ell${imageOf(s) ? '' : ' muted'}">${esc(imageOf(s)?.name || 'None')}</span>` },
       { key: 'blocks', label: 'Blocks', w: 320, on: true, get: blocksWords, cell: (s) => `<span class="ell">${esc(blocksWords(s))}</span>` },
       { key: 'steps', label: 'Steps', w: 90, on: true, get: (s) => s.steps },
@@ -153,27 +153,26 @@
     else if (e.target.closest('[data-im-run]')) openRun(shown);
     else if (e.target.closest('[data-im-del]')) remove([shown]);
   });
-  const remove = (list) => {
-    if (!list.length) return;
-    const one = list.length === 1;
-    sure(one ? `Delete ${list[0].name}?` : `Delete ${list.length} setups?`, `${one ? 'The setup is deleted' : 'The setups are deleted'}. Their blocks stay, for other setups. Nothing changes on any computer.`, 'Delete', async () => {
-      let failed = '';
-      for (const s of list) {
-        try {
-          await R.devices.confirmed(() => send(`/api/imaging/setups/${encodeURIComponent(s.id)}/delete`));
-          picked.delete(s.id);
-        } catch (e) {
-          if (e.cancelled) break;
-          failed ||= e.message;
+  function remove(setups) {
+    const what = setups.length === 1 ? 'The setup is deleted' : 'The setups are deleted';
+
+    R.deleteRows({
+      rows: setups,
+      noun: 'setup',
+      lead: `${what}. Their blocks stay, for other setups. Nothing changes on any computer.`,
+      sendOne: async (setup) => {
+        await R.devices.confirmed(() => send(`/api/imaging/setups/${encodeURIComponent(setup.id)}/delete`));
+        picked.delete(setup.id);
+      },
+      after: async () => {
+        if (panel.is('setup')) {
+          panel.close();
         }
-      }
-      if (panel.is('setup')) panel.close();
-      await load().catch(() => {});
-      draw();
-      if (failed) toast(one ? `Could not delete ${list[0].name}.` : 'Could not delete some setups.', failed, { tone: 'warn' });
-      else toast(one ? 'Setup deleted.' : `${list.length} setups deleted.`, one ? list[0].name : '');
+        await load().catch(oops);
+        draw();
+      },
     });
-  };
+  }
 
   // --- Run on computers ---
   let running = null; // the setup the Run window is for

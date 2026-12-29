@@ -1,7 +1,7 @@
 // Active Directory (#ad/<users|groups|computers>/<view>), changed as Rabbid Lab's AD account, plus the New account and password dialogs used by a computer's Accounts tab on Devices (accounts.js). console.js shares helpers as window.RabbidLab.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, say, initials, sure, has: can, daysAgo: ago, day, chip, badge, clock, count, fld, ymd, sameText: same, closeX, listed: listOf } = R;
+  const { $, esc, svg, say, initials, sure, has: can, daysAgo: ago, day, chip, badge, clock, count, fld, ymd, sameText: same, closeX, listed: listOf, nameCell, toMs } = R;
   const ADMINS = 'S-1-5-32-544';
   const DAY = 86400000;
   const days = (iso) => Math.floor((new Date(iso) - Date.now()) / DAY);
@@ -291,7 +291,6 @@
 
   const dateCell = (iso) => (iso ? esc(day(iso)) : '<span class="muted">Never</span>');
   const endOf = (iso) => (iso ? esc(day(new Date(new Date(iso) - 1))) : '<span class="muted">Never</span>');
-  const time = (iso) => (iso ? new Date(iso).getTime() : 0);
   // key, heading, width, the value (for sorting, and the cell unless it has its own), and options: on (shown by default), fixed (always shown), cell. Width is in pixels, or the default for that column. Sized so the default columns fit without horizontal scroll.
   const DEFAULT_PX = { name: 180, username: 165, upn: 230, email: 210, department: 140, title: 150, company: 140, office: 120, phone: 120, manager: 160,
     where: 145, description: 240, lastSignIn: 105, passwordSet: 130, passwordExpires: 130, accountExpires: 130, created: 110, status: 100, type: 110, scope: 120,
@@ -318,11 +317,11 @@
     col('manager', 'Manager', 'minmax(130px, 1fr)', (u) => u.manager),
     col('where', 'Organizational unit', 'minmax(140px, 1fr)', (u) => u.where || ad.state.domain),
     col('description', 'Description', 'minmax(160px, 1.4fr)', (u) => u.description),
-    col('lastSignIn', 'Last sign-in', '110px', (u) => time(u.lastSignIn), { on: true, cell: (u) => esc(ago(u.lastSignIn)) }),
-    col('passwordSet', 'Password last set', '130px', (u) => time(u.passwordSet), { cell: (u) => dateCell(u.passwordSet) }),
-    col('passwordExpires', 'Password expires', '130px', (u) => time(u.passwordExpires), { cell: (u) => (u.neverExpires ? '<span class="muted">Never</span>' : dateCell(u.passwordExpires)) }),
-    col('accountExpires', 'Account expires', '130px', (u) => time(u.accountExpires), { cell: (u) => endOf(u.accountExpires) }),
-    col('created', 'Created', '110px', (u) => time(u.created), { cell: (u) => dateCell(u.created) }),
+    col('lastSignIn', 'Last sign-in', '110px', (u) => toMs(u.lastSignIn), { on: true, cell: (u) => esc(ago(u.lastSignIn)) }),
+    col('passwordSet', 'Password last set', '130px', (u) => toMs(u.passwordSet), { cell: (u) => dateCell(u.passwordSet) }),
+    col('passwordExpires', 'Password expires', '130px', (u) => toMs(u.passwordExpires), { cell: (u) => (u.neverExpires ? '<span class="muted">Never</span>' : dateCell(u.passwordExpires)) }),
+    col('accountExpires', 'Account expires', '130px', (u) => toMs(u.accountExpires), { cell: (u) => endOf(u.accountExpires) }),
+    col('created', 'Created', '110px', (u) => toMs(u.created), { cell: (u) => dateCell(u.created) }),
     col('status', 'Status', '150px', (u) => (u.locked ? 0 : !u.enabled ? 2 : 1), { on: true, filter: true, cell: (u) => userStatus(u) }),
     // One thing per column: what kind of account it is, apart from its status.
     col('role', 'Role', '150px', (u) => (u.service ? 0 : u.protected ? 1 : 2), { on: true,
@@ -355,8 +354,8 @@
     col('memberOf', 'Member of', '110px', (u) => (u.groups || []).length, { cell: (u) => groupsCell(u.groups) }),
     col('logons', 'Logon count', '115px', (u) => u.more?.logons ?? ''),
     col('badPasswords', 'Bad password count', '150px', (u) => u.more?.badPasswords ?? ''),
-    col('lastBadPassword', 'Last bad password', '145px', (u) => time(u.more?.lastBadPassword), { cell: (u) => dateCell(u.more?.lastBadPassword) }),
-    col('changed', 'Changed', '110px', (u) => time(u.more?.changed), { cell: (u) => dateCell(u.more?.changed) }),
+    col('lastBadPassword', 'Last bad password', '145px', (u) => toMs(u.more?.lastBadPassword), { cell: (u) => dateCell(u.more?.lastBadPassword) }),
+    col('changed', 'Changed', '110px', (u) => toMs(u.more?.changed), { cell: (u) => dateCell(u.more?.changed) }),
     col('sid', 'SID', 'minmax(230px, 1.2fr)', (u) => u.more?.sid, { cell: (u) => mono(u.more?.sid) }),
     col('dn', 'Distinguished name', 'minmax(260px, 1.6fr)', (u) => u.dn, { cell: (u) => mono(u.dn) }),
     yesCol('enabled', 'Enabled', (u) => u.enabled),
@@ -373,7 +372,7 @@
     ...Array.from({ length: 15 }, (_, i) => col(`ext${i + 1}`, `Custom attribute ${i + 1}`, 'minmax(130px, 1fr)', (u) => u.more?.custom?.[i + 1])),
   ];
   AD.groups.cols = [
-    col('name', 'Group', 'minmax(220px, 1.8fr)', (g) => g.name, { fixed: true, cell: (g) => `<div class="who"><span class="pic">${svg('users')}</span><b class="ell">${esc(g.name)}</b></div>` }),
+    col('name', 'Group', 'minmax(220px, 1.8fr)', (g) => g.name, { fixed: true, cell: (g) => nameCell('users', g.name) }),
     col('type', 'Group type', '150px', (g) => (g.security ? 'Security' : 'Distribution'), { on: true,
       cell: (g) => (g.security ? 'Security' : 'Distribution') }),
     col('privileged', 'Privileged', '110px', (g) => (g.protected ? 0 : 1), { on: true, cell: (g) => (g.protected ? badge('Privileged', 'amber') : '<span class="muted">-</span>') }),
@@ -386,22 +385,22 @@
     col('username', 'Pre-Windows 2000 name', 'minmax(170px, 1fr)', (g) => g.username, { cell: (g) => mono(g.username) }),
     col('managedBy', 'Managed by', 'minmax(140px, 1fr)', (g) => g.managedBy),
     col('memberOf', 'Member of', '110px', (g) => (g.groups || []).length, { cell: (g) => groupsCell(g.groups) }),
-    col('created', 'Created', '110px', (g) => time(g.created), { cell: (g) => dateCell(g.created) }),
-    col('changed', 'Changed', '110px', (g) => time(g.changed), { cell: (g) => dateCell(g.changed) }),
+    col('created', 'Created', '110px', (g) => toMs(g.created), { cell: (g) => dateCell(g.created) }),
+    col('changed', 'Changed', '110px', (g) => toMs(g.changed), { cell: (g) => dateCell(g.changed) }),
     col('sid', 'SID', 'minmax(230px, 1.2fr)', (g) => g.sid, { cell: (g) => mono(g.sid) }),
     col('dn', 'Distinguished name', 'minmax(260px, 1.6fr)', (g) => g.dn, { cell: (g) => mono(g.dn) }),
     yesCol('system', 'Built-in', (g) => g.system),
   ];
   AD.computers.cols = [
-    col('name', 'Computer', 'minmax(200px, 1.4fr)', (c) => c.name, { fixed: true, cell: (c) => `<div class="who"><span class="pic">${svg(server(c) ? 'server' : 'laptop')}</span><b class="ell">${esc(c.name)}</b></div>` }),
+    col('name', 'Computer', 'minmax(200px, 1.4fr)', (c) => c.name, { fixed: true, cell: (c) => nameCell(server(c) ? 'server' : 'laptop', c.name) }),
     col('os', 'Operating system', 'minmax(170px, 1.2fr)', (c) => c.os, { on: true }),
     col('osVersion', 'OS version', '120px', (c) => c.osVersion),
     col('host', 'DNS host name', 'minmax(170px, 1fr)', (c) => c.host),
     col('where', 'Organizational unit', 'minmax(140px, 1fr)', (c) => c.where || ad.state.domain, { on: true }),
     col('description', 'Description', 'minmax(160px, 1.2fr)', (c) => c.description),
     col('location', 'Location', 'minmax(120px, 1fr)', (c) => c.location),
-    col('lastSignIn', 'Last sign-in', '110px', (c) => time(c.lastSignIn), { on: true, cell: (c) => esc(ago(c.lastSignIn)) }),
-    col('created', 'Created', '110px', (c) => time(c.created), { cell: (c) => dateCell(c.created) }),
+    col('lastSignIn', 'Last sign-in', '110px', (c) => toMs(c.lastSignIn), { on: true, cell: (c) => esc(ago(c.lastSignIn)) }),
+    col('created', 'Created', '110px', (c) => toMs(c.created), { cell: (c) => dateCell(c.created) }),
     col('status', 'Status', '150px', (c) => (!c.enabled ? 2 : stale(c.lastSignIn) ? 1 : 0), { on: true, filter: true, cell: (c) => pcStatus(c) }),
     // One thing per column: what the computer is, apart from its status.
     col('role', 'Role', '150px', (c) => (c.controller ? 0 : server(c) ? 1 : 2), { on: true, cell: (c) => esc(c.controller ? 'Domain controller' : server(c) ? 'Server' : 'Workstation') }),
@@ -409,9 +408,9 @@
     col('servicePack', 'Service pack', '120px', (c) => c.servicePack),
     col('managedBy', 'Managed by', 'minmax(140px, 1fr)', (c) => c.managedBy),
     col('memberOf', 'Member of', '110px', (c) => (c.groups || []).length, { cell: (c) => groupsCell(c.groups) }),
-    col('passwordSet', 'Password last set', '140px', (c) => time(c.passwordSet), { cell: (c) => dateCell(c.passwordSet) }),
-    col('changed', 'Changed', '110px', (c) => time(c.changed), { cell: (c) => dateCell(c.changed) }),
-    col('lapsExpires', 'LAPS password expires', '170px', (c) => time(c.lapsExpires), { cell: (c) => (c.lapsExpires ? dateCell(c.lapsExpires) : '<span class="muted">No LAPS password</span>') }),
+    col('passwordSet', 'Password last set', '140px', (c) => toMs(c.passwordSet), { cell: (c) => dateCell(c.passwordSet) }),
+    col('changed', 'Changed', '110px', (c) => toMs(c.changed), { cell: (c) => dateCell(c.changed) }),
+    col('lapsExpires', 'LAPS password expires', '170px', (c) => toMs(c.lapsExpires), { cell: (c) => (c.lapsExpires ? dateCell(c.lapsExpires) : '<span class="muted">No LAPS password</span>') }),
     col('spns', 'Service principal names', '180px', (c) => c.spns ?? 0),
     col('encryption', 'Kerberos encryption', 'minmax(150px, 1fr)', (c) => c.encryption || ''),
     col('sid', 'SID', 'minmax(230px, 1.2fr)', (c) => c.sid, { cell: (c) => mono(c.sid) }),
@@ -422,7 +421,7 @@
   ];
 
   AD.domain.cols = [
-    col('name', 'Check', 300, (s) => s.name, { fixed: true, cell: (s) => `<div class="who"><span class="pic">${svg(AREA_ICON[s.area] || 'shield')}</span><b class="ell">${esc(s.name)}</b></div>` }),
+    col('name', 'Check', 300, (s) => s.name, { fixed: true, cell: (s) => nameCell(AREA_ICON[s.area] || 'shield', s.name) }),
     col('area', 'Area', 170, (s) => Object.keys(AREA_ICON).indexOf(s.area), { cell: (s) => esc(s.area) }),
     col('now', 'Current', 200, (s) => s.now, { on: true }),
     col('recommended', 'Recommended', 210, (s) => s.recommended, { on: true, cell: (s) => `<span class="muted ell">${esc(s.recommended)}</span>` }),
@@ -433,7 +432,7 @@
   // One row per setting, the same width with 900 computers as with 2: how many comply and the first of those that don't, for the kind of computer in the open view.
   const dcsOf = (s) => R.dcSettings.of(s, hk());
   AD.dcs.cols = [
-    col('name', 'Setting', 240, (s) => s.name, { fixed: true, cell: (s) => `<div class="who"><span class="pic">${svg('shield')}</span><b class="ell">${esc(s.name)}</b></div>` }),
+    col('name', 'Setting', 240, (s) => s.name, { fixed: true, cell: (s) => nameCell('shield', s.name) }),
     col('severity', 'Severity', 90, (s) => R.dcSettings.sevRank(s) * 1000 - dcsOf(s).off.length, { on: true, filter: true, cell: (s) => R.dcSettings.sevCell(s), text: (s) => s.severity }),
     col('current', 'Current', 172, (s) => R.dcSettings.current(s, hk()), { on: true, cell: (s) => R.dcSettings.currentCell(s, hk()) }),
     col('recommended', 'Recommended', 124, (s) => s.recommended, { on: true, cell: (s) => `<span class="muted ell">${esc(s.recommended)}</span>` }),
@@ -448,7 +447,7 @@
   const newText = (c) => (c.new == null ? 'Not read' : c.new.join('; '));
   AD.audit.cols = [
     // Sized so the columns that show at first fit the page without scrolling sideways.
-    col('when', 'When', 112, (c) => time(c.at), { on: true, cell: (c) => esc(stamp(c.at)) }),
+    col('when', 'When', 112, (c) => toMs(c.at), { on: true, cell: (c) => esc(stamp(c.at)) }),
     col('by', 'Modified by', 104, (c) => c.by || '', { on: true, filter: true, cell: (c) => (c.by ? `<span class="ell">${esc(c.by)}</span>` : '<span class="muted">Unknown</span>') }),
     col('name', 'Object', 132, (c) => c.name, { fixed: true, filter: true, cell: (c) => `<div class="who">${auditPic(c)}<b class="ell">${esc(c.name)}</b></div>` }),
     col('label', 'Attribute', 104, (c) => c.label, { on: true, filter: true }),
@@ -462,7 +461,7 @@
     col('attribute', 'LDAP name', 170, (c) => c.attribute, { cell: (c) => mono(c.attribute) }),
     col('event', 'Event ID', 100, (c) => c.event || 0, { cell: (c) => (c.event ? esc(String(c.event)) : '<span class="muted">None</span>'), text: (c) => c.event || '' }),
     // Group by Operation (on by default) puts each operation's rows under a sentence that says what was done.
-    col('op', 'Operation', 280, (c) => time(c.at), { nofilter: true, nosort: true, cell: (c) => `<span class="ell">${esc(plainSay(opRows(c)))}</span>`, text: (c) => plainSay(opRows(c)),
+    col('op', 'Operation', 280, (c) => toMs(c.at), { nofilter: true, nosort: true, cell: (c) => `<span class="ell">${esc(plainSay(opRows(c)))}</span>`, text: (c) => plainSay(opRows(c)),
       group: {
         key: (c) => c.op,
         rank: (c) => -time(c.at),
@@ -473,11 +472,11 @@
     col('dn', 'Distinguished name', 320, (c) => c.dn, { cell: (c) => mono(c.dn) }),
   ];
   AD.recycle.cols = [
-    col('name', 'Name', 240, (d) => d.name, { fixed: true, cell: (d) => `<div class="who"><span class="pic">${svg(KIND_ICON[d.kind] || 'folder')}</span><b class="ell">${esc(d.name)}</b></div>` }),
+    col('name', 'Name', 240, (d) => d.name, { fixed: true, cell: (d) => nameCell(KIND_ICON[d.kind] || 'folder', d.name) }),
     col('username', 'Logon name', 160, (d) => d.username),
     col('kind', 'Type', 110, (d) => d.kind, { on: true, cell: (d) => esc(kindWord(d.kind)) }),
     col('wasIn', 'Last known location', 220, (d) => d.wasIn || ad.state.domain, { on: true }),
-    col('deleted', 'Deleted', 130, (d) => time(d.deleted), { on: true, cell: (d) => esc(d.deleted ? ago(d.deleted) : '-') }),
+    col('deleted', 'Deleted', 130, (d) => toMs(d.deleted), { on: true, cell: (d) => esc(d.deleted ? ago(d.deleted) : '-') }),
     col('dn', 'Distinguished name', 320, (d) => d.dn),
   ];
   // How each page sorts until a heading is clicked.
@@ -3492,12 +3491,12 @@
     group: 'Directory', page: 'Active Directory', title: 'Unused computers', icon: 'monitor', about: 'Not signed in for 90 days', can: () => can('ad.view'), open: ['Computers', '#ad/computers'],
     cols: ['Computer', 'OU', 'Last sign-in'], none: 'Every computer signed in within the last 90 days.', every: 600000,
     read: () => R.get('/api/ad/computers').then((n) => n.computers.filter((c) => c.enabled && stale(c.lastSignIn)).map((c) => ({ name: c.name, where: c.where, last: c.lastSignIn }))),
-    rows: (got) => got.toSorted((a, b) => time(a.last) - time(b.last)).map((c) => ({ id: c.name, tone: 'warn', name: c.name, v: [c.where, c.last ? { at: c.last } : 'Never'] })), go: (id) => R.adOpen('computers', id),
+    rows: (got) => got.toSorted((a, b) => toMs(a.last) - toMs(b.last)).map((c) => ({ id: c.name, tone: 'warn', name: c.name, v: [c.where, c.last ? { at: c.last } : 'Never'] })), go: (id) => R.adOpen('computers', id),
   });
   R.homePart('recycle', {
     group: 'Directory', page: 'Active Directory', title: 'Recycle Bin', icon: 'trash', about: 'Deleted objects you can restore', can: whole, open: ['Recycle Bin', '#ad/recycle'],
     cols: ['Object', 'Type', 'Deleted from', 'When'], none: (got) => got.problem || (got.on ? 'The Recycle Bin is empty.' : 'The Recycle Bin is turned off.'), every: 300000, read: () => R.get('/api/ad/recycle'),
-    rows: (got) => got.items.toSorted((a, b) => time(b.deleted) - time(a.deleted)).map((d) => ({ id: d.dn, icon: KIND_ICON[d.kind], name: d.name, v: [kindWord(d.kind), d.wasIn, { at: d.deleted }] })), go: (id) => R.adOpen('recycle', id),
+    rows: (got) => got.items.toSorted((a, b) => toMs(b.deleted) - toMs(a.deleted)).map((d) => ({ id: d.dn, icon: KIND_ICON[d.kind], name: d.name, v: [kindWord(d.kind), d.wasIn, { at: d.deleted }] })), go: (id) => R.adOpen('recycle', id),
   });
   const RESULT = { bad: 'Failed', warn: 'Warning', info: 'Info', unknown: 'Unknown', good: 'Passed' };
   R.homePart('domain', {

@@ -1,7 +1,7 @@
 // Imaging's Images (#imaging/images): Windows captured from a reference computer (Images.cs, ImagesApi.cs). The list with the captures under way, Capture an image, an image's side panel, and where images are saved.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, head, section, strip, qa, say } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, head, section, strip, qa, say, nameCell } = R;
   const may = () => has('jobs.manage');
   const confirmed = (act) => R.devices.confirmed(act);
   const GOING = { preparing: 'Running Sysprep', capturing: 'Capturing', uploading: 'Saving' };
@@ -20,7 +20,7 @@
     lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-img-tick-all aria-label="Select all"></label>',
       cell: (i) => `<label class="tk"><input type="checkbox" data-img-tick="${esc(i.id)}" aria-label="Select ${esc(i.name)}"${picked.has(i.id) ? ' checked' : ''}></label>` },
     cols: [
-      { key: 'name', label: 'Image', w: 180, fixed: true, get: (i) => i.name, cell: (i) => `<div class="who"><span class="pic">${svg('disk')}</span><b class="ell">${esc(i.name)}</b></div>` },
+      { key: 'name', label: 'Image', w: 180, fixed: true, get: (i) => i.name, cell: (i) => nameCell('disk', i.name) },
       { key: 'state', label: 'State', w: 150, on: true, get: (i) => stateOf(i)[1], cell: (i) => `<span class="state ${stateOf(i)[0]}">${esc(stateOf(i)[1])}</span>` },
       { key: 'os', label: 'Windows', w: 150, on: true, get: (i) => i.os || '' },
       { key: 'size', label: 'Size', w: 80, on: true, nofilter: true, get: (i) => i.size || 0, text: (i) => (i.size ? size(i.size) : ''), cell: (i) => (i.size ? size(i.size) : '') },

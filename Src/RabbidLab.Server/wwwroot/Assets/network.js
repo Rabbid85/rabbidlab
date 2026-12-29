@@ -2,7 +2,7 @@
 // Scan now and each range as a strip of its addresses; below it the list or Map. Settings > Lab > Network has the SNMP community and Reset.
 (() => {
   const R = window.RabbidLab;
-  const { $, esc, svg, has, panel, toast, sure, get, send, stored: read, count, oops, section, qa, facts, strip, closeX, badge } = R;
+  const { $, esc, svg, has, panel, toast, sure, get, send, stored: read, count, oops, section, qa, facts, strip, closeX, badge, nameCell, toMs } = R;
 
   const KIND = { router: ['Router', 'router'], switch: ['Switch', 'switch'], ap: ['Access point', 'wifi'], server: ['Server', 'server'], pc: ['PC', 'laptop'],
     printer: ['Printer', 'printer'], camera: ['Camera', 'camera'], phone: ['Phone or tablet', 'phone'], nas: ['NAS', 'disk'], iot: ['Smart device', 'chip'], unknown: ['Unknown', 'unknown'] };
@@ -49,10 +49,9 @@
   const devOf = (id) => data?.devices.find((d) => d.id === id);
   const ipNum = (ip) => String(ip).split('.').reduce((n, p) => n * 256 + Number(p), 0);
   const ipOf = (n) => [16777216, 65536, 256, 1].map((m) => Math.floor(n / m) % 256).join('.');
-  const ms = (iso) => (iso ? new Date(iso).getTime() : 0);
   const ago = (iso) => {
     if (!iso) return 'Never';
-    const s = Math.round((Date.now() - ms(iso)) / 1000);
+    const s = Math.round((Date.now() - toMs(iso)) / 1000);
     if (s < 60) return 'Just now';
     if (s < 3600) return `${Math.floor(s / 60)} min ago`;
     if (s < 86400) return `${count(Math.floor(s / 3600), 'hour')} ago`;
@@ -85,8 +84,8 @@
       cell: (d) => (d.isNew ? '<span class="ubadge net-new">New</span>' : d.online ? '<span class="state">Online</span>' : '<span class="state offline">Offline</span>') },
     { key: 'managed', label: 'Management', w: 124, on: true, filter: true, get: (d) => (d.managed ? 0 : noClient(d) ? 1 : 2), text: (d) => (d.managed ? 'Managed' : 'Unmanaged'),
       cell: (d) => (d.managed ? '<span class="state">Managed</span>' : noClient(d) ? '<span class="state waiting" data-tip="Windows, without the Rabbid Lab client">Unmanaged</span>' : '<span class="muted">Unmanaged</span>') },
-    { key: 'first', label: 'First seen', w: 120, on: true, get: (d) => ms(d.first), text: (d) => d.first, cell: (d) => `<span class="muted ell">${esc(ago(d.first))}</span>` },
-    { key: 'last', label: 'Last seen', w: 120, on: true, get: (d) => -ms(d.last), text: (d) => d.last, cell: (d) => `<span class="muted ell">${esc(ago(d.last))}</span>` },
+    { key: 'first', label: 'First seen', w: 120, on: true, get: (d) => toMs(d.first), text: (d) => d.first, cell: (d) => `<span class="muted ell">${esc(ago(d.first))}</span>` },
+    { key: 'last', label: 'Last seen', w: 120, on: true, get: (d) => -toMs(d.last), text: (d) => d.last, cell: (d) => `<span class="muted ell">${esc(ago(d.last))}</span>` },
     { key: 'os', label: 'Operating system', w: 170, get: (d) => d.os || '' },
     { key: 'ports', label: 'Open ports', w: 170, nofilter: true, get: (d) => d.ports.length, text: (d) => d.ports.join(', '), cell: (d) => (d.ports.length ? `<span class="mono muted ell">${esc(d.ports.join(', '))}</span>` : '<span class="muted">None</span>') },
     { key: 'from', label: 'Name from', w: 100, get: (d) => (d.custom && d.name !== d.reported ? 'Edited' : d.nameFrom || '') },
@@ -284,13 +283,13 @@
       return;
     }
     const g = beamOf(r, sc);
-    const since = ms(sc.started);
+    const since = toMs(sc.started);
     strip.querySelectorAll('[data-n]').forEach((c, i) => {
       const a = Number(c.dataset.n);
       const d = c.dataset.netCell ? devOf(c.dataset.netCell) : null;
       const reached = i < g.shown;
       const up = answered(a, s.per);
-      const named = !!d && d.online && ms(d.last) >= since;
+      const named = !!d && d.online && toMs(d.last) >= since;
       c.classList.toggle('ahead', !reached || (!!d && d.online && !up && !named));
       c.classList.toggle('found', reached && up && !d);
       if (reached && up && !g.popped.has(c.dataset.n)) pop(c, g); // it answered after the beam had passed
@@ -358,14 +357,14 @@
     const pinging = mine && !sc.identifying;
     const naming = mine && sc.identifying;
     const done = Math.min(r.at || 0, s.n);
-    const since = sc ? ms(sc.started) : 0;
+    const since = sc ? toMs(sc.started) : 0;
     sec.querySelectorAll('[data-n]').forEach((c, i) => {
       const a = Number(c.dataset.n);
       const ahead = pinging && a - s.first >= Math.ceil(done / per) * per;
       c.classList.toggle('ahead', ahead);
       // Each device is identified as soon as the ping finds it, so behind the line it waits only until it's asked.
       const d = c.dataset.netCell ? devOf(c.dataset.netCell) : null;
-      const waits = mine && !ahead && !!d && d.online && ms(d.last) < since;
+      const waits = mine && !ahead && !!d && d.online && toMs(d.last) < since;
       if (d && !waits && was.has(d.id)) {
         c.classList.remove('settle');
         void c.offsetWidth;
@@ -531,9 +530,9 @@
   };
   const finished = (sc) => {
     ended = sc;
-    const since = ms(sc.started);
+    const since = toMs(sc.started);
     const on = data.devices.filter((d) => d.online && sc.ranges.includes(d.range)).length;
-    const fresh = data.devices.filter((d) => d.isNew && ms(d.first) >= since).length;
+    const fresh = data.devices.filter((d) => d.isNew && toMs(d.first) >= since).length;
     toast('Scan complete.', `${count(on, 'device')} answered. ${fresh ? `${count(fresh, 'new device')} found.` : 'No new devices found.'}`);
   };
   const load = async () => {
@@ -834,7 +833,7 @@
     lead: { w: 18, head: '<label class="tk"><input type="checkbox" data-net-jtick-all aria-label="Select all"></label>',
       cell: (j) => `<label class="tk"><input type="checkbox" data-net-jtick="${esc(j.id)}" aria-label="Select ${esc(j.name)}"${jpicked.has(j.id) ? ' checked' : ''}></label>` },
     cols: [
-      { key: 'name', label: 'Name', w: 200, fixed: true, get: (j) => j.name, cell: (j) => `<div class="who"><span class="pic">${svg('radar')}</span><b class="ell">${esc(j.name)}</b></div>` },
+      { key: 'name', label: 'Name', w: 200, fixed: true, get: (j) => j.name, cell: (j) => nameCell('radar', j.name) },
       { key: 'what', label: 'Ranges', w: 220, on: true, get: (j) => j.steps.map(scanWords).join(' → ') },
       { key: 'when', label: 'When', w: 190, on: true, get: (j) => R.jobs.whenWords(j) },
       { key: 'next', label: 'Next run', w: 140, on: true, get: (j) => R.jobs.nextText(j) },
