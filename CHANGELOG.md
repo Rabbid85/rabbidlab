@@ -2,6 +2,15 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.622 (2026-12-29)
+
+- Printers: after you select Pause printing, the printer stays marked as Paused and you can select Resume printing. Before, it went back to Ready within a minute.
+- Printers: Print jobs keeps refreshing every 5 seconds after you open another list and come back. An open printer or print job also updates while you look at it.
+- The side panel of a computer updates its software, updates, printers and Group Policy while it is open, such as after a job added a printer.
+- Add printer opens at once. It no longer waits for the list of drivers.
+- Devices reads a list once when you open it, not twice.
+- There is no new client in this version.
+
 ## 1.1.621 (2026-12-29)
 
 - Local admins opens faster when there are many computers and domain users.

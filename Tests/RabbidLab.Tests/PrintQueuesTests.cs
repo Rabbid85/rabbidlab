@@ -98,6 +98,23 @@ public sealed class PrintQueuesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_paused_printer_and_its_waiting_jobs_show_in_the_list_at_once()
+    {
+        await Found();
+        var admin = await SignedIn();
+        queues.SpoolerRuns = true;
+
+        await admin.GetFromJsonAsync<JsonElement>("/api/devices/printers/jobs");
+        (await admin.PostAsJsonAsync("/api/devices/printers/queue", new { share = Front, action = "pause" })).EnsureSuccessStatusCode();
+        var paused = Assert.Single(host.Services.GetRequiredService<PrintServers>().Known().Printers);
+        (await admin.PostAsJsonAsync("/api/devices/printers/queue", new { share = Front, action = "resume" })).EnsureSuccessStatusCode();
+        var resumed = Assert.Single(host.Services.GetRequiredService<PrintServers>().Known().Printers);
+
+        Assert.Equal(("Paused", 2), (paused.Status, paused.Jobs));
+        Assert.Null(resumed.Status);
+    }
+
+    [Fact]
     public async Task What_Windows_refuses_is_said_plainly_and_changes_need_Manage_print_queues()
     {
         await Found();
@@ -189,6 +206,7 @@ public sealed class PrintQueuesTests : IDisposable
         public Dictionary<string, List<PrintJob>> Queue { get; } = new(StringComparer.OrdinalIgnoreCase);
         public List<(int, string, string)> Done { get; } = [];
         public string? Refuse { get; set; }
+        public bool SpoolerRuns { get; set; }
         public int Reads { get; private set; }
 
         public (List<PrintJob> Jobs, string? Problem) Jobs(string share)
@@ -207,7 +225,8 @@ public sealed class PrintQueuesTests : IDisposable
             return null;
         }
 
-        public string? Printer(string share, string action, string user, string password) => Refuse ?? "The spooler on print01 is not running.";
+        public string? Printer(string share, string action, string user, string password) =>
+            Refuse ?? (SpoolerRuns ? null : "The spooler on print01 is not running.");
     }
 
     /// <summary>A log that answers with the events the test put in, after the record asked for.</summary>

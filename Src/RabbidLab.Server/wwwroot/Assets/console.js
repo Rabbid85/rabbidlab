@@ -1,5 +1,13 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.622', [
+    'Printers: after you select Pause printing, the printer stays marked as Paused and you can select Resume printing. Before, it went back to Ready within a minute.',
+    'Printers: Print jobs keeps refreshing every 5 seconds after you open another list and come back. An open printer or print job also updates while you look at it.',
+    'The side panel of a computer updates its software, updates, printers and Group Policy while it is open, such as after a job added a printer.',
+    'Add printer opens at once. It no longer waits for the list of drivers.',
+    'Devices reads a list once when you open it, not twice.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.621', [
     'Local admins opens faster when there are many computers and domain users.',
     'Local admins: closing Confirm it is you stops there. It no longer goes on to say that changes failed.',
@@ -2124,6 +2132,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.622': ['2026-12-29', 'fix', 'Paused printers stay paused', 'print-queue.jpg'],
   '1.1.621': ['2026-12-29', 'fix', 'A faster Local admins', 'local-admins.jpg'],
   '1.1.620': ['2026-12-29', 'fix', 'Clear temp files from Overview', 'clear-temp.jpg'],
   '1.1.619': ['2026-12-29', 'fix', 'Actions on more lists', 'list-actions.jpg'],
@@ -5298,11 +5307,9 @@ const RELEASE_INFO = {
         dvFailed = '';
         seatProblem('');
       }
-      const opened = at !== dvAt && !!dvMore[at];
       dvAt = at;
       dvView = dvAt === 'computers' && DV_VIEWS.some((v) => v && v[0] === view) ? view : 'all';
       drawSeats();
-      if (opened) seats(); // its list is read as it opens
     });
     $('dv-export').addEventListener('click', () => dvGrid().csv(dvShown, `devices-${dvAt === 'computers' ? `computers-${dvView}` : dvAt}`));
     $('dv-refresh').addEventListener('click', () => refresh($('dv-refresh'), $('dv-lib'), 'Refreshing…', seats));
@@ -5351,6 +5358,7 @@ const RELEASE_INFO = {
     let seatDrawn = { html: '', head: null }; // the panel as drawn last
     let seatCode = null; // its uninstall code once Show code was clicked: { code, held }
     let seatTab = 'summary'; // Summary, Software or Updates
+    let seatInvFrom = ''; // when its client sent the one we have
     let seatInv = null; // its whole inventory once the server answered: { inventory }, where inventory is null when it has sent none
     const markSeat = () => document.querySelectorAll('#page-seats [data-client], #page-seats [data-thing]').forEach((el) => el.classList.toggle('dw-on', panel.shows('seats', el.dataset.client || el.dataset.thing)));
     panel.el.addEventListener('close', markSeat);
@@ -5508,19 +5516,27 @@ const RELEASE_INFO = {
       markSeat();
       dvHooks.seatOpened?.(c);
       if (c.server) return;
-      // Its inventory, fetched once as the panel opens: software and updates here, plus the other tabs' counts (printers.js, gpo.js).
-      get(`/api/clients/${encodeURIComponent(c.id)}/inventory`).then((got) => {
-        if (seat?.id !== c.id) return;
-        seatInv = got;
-        dvHooks.seatInventory?.(c, got);
-        if (panel.shows('seats', c.id)) drawSeat();
-      }).catch((err) => {
-        if (seat?.id !== c.id) return;
-        seatInv = { inventory: null, error: err.message };
-        dvHooks.seatInventory?.(c, seatInv); // the tabs that wait on it stop waiting
-        if (panel.shows('seats', c.id)) drawSeat();
-      });
+      readSeatInventory(c);
     };
+
+    // software and updates here, printers and Group Policy in their own tabs
+    async function readSeatInventory(computer) {
+      seatInvFrom = computer.inventory?.received;
+      const answer = await get(`/api/clients/${encodeURIComponent(computer.id)}/inventory`)
+        .catch((error) => ({ inventory: null, error: error.message }));
+
+      // another computer by now, or it was read before and that's still better than an error
+      if (seat?.id !== computer.id || (answer.error && seatInv)) {
+        return;
+      }
+
+      seatInv = answer;
+      dvHooks.seatInventory?.(computer, answer);
+      if (panel.shows('seats', computer.id)) {
+        drawSeat();
+      }
+    }
+
     // The list was reloaded: the open computer shows its current data, or closes if it is gone. Install the client here: the server installs it on itself and its row becomes the client's within a minute or two.
     let hereStarted = false;
     const installHere = async () => {
@@ -5558,6 +5574,11 @@ const RELEASE_INFO = {
       seat = c;
       drawSeat();
       markSeat();
+
+      // its client sent a new one while the panel was open
+      if (!c.server && c.inventory?.received !== seatInvFrom) {
+        readSeatInventory(c);
+      }
     };
     panel.el.addEventListener('click', copyClick);
     panel.el.addEventListener('click', async (e) => {

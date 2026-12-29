@@ -17,15 +17,23 @@
   D.hooks.netState = pill;
 
   // --- Actions menus (drawn by devices.js): Block for unblocked computers, Unblock for blocked ones ---
-  D.hooks.netItems = (E, on) => {
-    if (!can()) return [];
-    const pcs = on.filter((c) => c.approved && !c.server);
-    if (!pcs.length) return [];
-    const cut = pcs.filter((c) => c.blocked && !c.blocked.unblocking);
-    return ['-', ...(cut.length < pcs.length ? [E('block', 'Block network…')] : []), ...(cut.length ? [E('unblock', 'Unblock network…')] : [])];
-  };
-  const act0 = D.hooks.act;
-  D.hooks.act = (act, on) => (act === 'block' ? (askBlock(on), true) : act === 'unblock' ? (askUnblock(on), true) : act0?.(act, on) || false);
+  const isBlocked = (computer) => !!computer.blocked && !computer.blocked.unblocking;
+  const isReady = (computer) => computer.approved && !computer.server;
+
+  D.addAction({
+    act: 'block',
+    menu: 'Network',
+    label: 'Block network…',
+    can: (computers) => can() && computers.some((computer) => isReady(computer) && !isBlocked(computer)),
+    run: (computers) => askBlock(computers),
+  });
+  D.addAction({
+    act: 'unblock',
+    menu: 'Network',
+    label: 'Unblock network…',
+    can: (computers) => can() && computers.some((computer) => isReady(computer) && isBlocked(computer)),
+    run: (computers) => askUnblock(computers),
+  });
 
   // --- A computer's panel: the state under its facts, and the switch under Network (console.js draws the panel) ---
   D.hooks.seatNote = (c) => (!c.blocked ? '' : `<div class="nb-note">${svg('lock')}<div><b>${word(c)}</b><p>${esc(since(c))}</p>`

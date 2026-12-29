@@ -228,18 +228,11 @@
   $('ins-cancel').addEventListener('click', () => $('ins-dialog').close());
   $('ins-go').addEventListener('click', install);
 
-  const itemsBefore = D.hooks.actItems;
-  D.hooks.actItems = (item) => {
-    const items = itemsBefore?.(item) || [];
-    return has('seats.installs') ? [...items, item('install', 'Install software…')] : items;
-  };
-
-  const actBefore = D.hooks.act;
-  D.hooks.act = (act, computers) => {
-    if (act === 'install') {
-      openWindow({ on: computers });
-      return true;
-    }
-    return actBefore?.(act, computers) || false;
-  };
+  D.addAction({
+    act: 'install',
+    menu: 'Install',
+    label: 'Install software…',
+    can: () => has('seats.installs'),
+    run: (computers) => openWindow({ on: computers }),
+  });
 })();

@@ -992,30 +992,16 @@
   // --- Devices: a Group Policy tab per computer, and the Group Policy list ---
   const NEEDS = '1.1.211';
   const WHY = { security: 'Denied by security filtering', wmi: 'Denied by WMI filter', disabled: 'Settings disabled in the GPO', link: 'Link disabled', empty: 'No settings' };
-  const inv = {}; // computer id -> { data } | { error } | { loading }
-  const loadInv = async (id) => {
-    inv[id] = { loading: true };
-    try {
-      inv[id] = { data: (await get(`/api/clients/${encodeURIComponent(id)}/inventory`)).inventory?.groupPolicy || null, at: Date.now() };
-    } catch (e) {
-      inv[id] = { error: e.message };
-    }
-    if (panel.shows('seats', id)) D.panelAgain();
-  };
   // GPO names from the domain when they're known (a filtered-out GPO comes back from gpresult as its ID).
   const gpoName = (x) => (gp ? gpoOf(x.id)?.name : null) || (x.name && !/^\{[0-9A-F-]+\}$/i.test(x.name) ? x.name : x.id === 'LOCALGPO' ? 'Local Group Policy' : x.name || x.id);
   const linkWords = (x) => (x.link === 'Local' ? 'Local Group Policy' : x.link ? `Linked to ${x.link}` : '');
   const gpRows = (list2, why) => rows2(list2.map((x) => [gpoName(x), why ? WHY[x.why] || 'Not applied' : linkWords(x), gp && gpoOf(x.id) ? svg('right', 'acc-go') : '', gp && gpoOf(x.id) && has('gpo.view') ? `data-gpo-open-pc="${esc(x.id)}"` : '']));
   // Its count is how many GPOs applied, to the computer and to whoever was signed in.
   const appliedCount = (p) => (p.computer?.applied.length || 0) + (p.user?.applied.length || 0);
-  const gpPane = (c) => {
-    const got = inv[c.id];
-    if (!got || (got.loading && !got.data)) {
-      if (!got) loadInv(c.id);
-      return '<div data-seat-skel></div>';
-    }
-    if (got.error) return `<p class="hint problem">${esc(got.error)}</p>`;
-    const p = got.data;
+  const gpPane = (c, read) => {
+    if (!read) return '<div data-seat-skel></div>';
+    if (read.error) return `<p class="hint problem">${esc(read.error)}</p>`;
+    const p = read.inventory?.groupPolicy;
     const run = has('seats.actions') ? `<button type="button" class="small" data-gp-update>${svg('refresh')}Run gpupdate</button>` : '';
     if (!p) {
       const old = c.version && c.version.localeCompare(NEEDS, undefined, { numeric: true }) < 0;
@@ -1045,27 +1031,18 @@
     key: 'gp',
     label: 'Group Policy',
     can: (computer) => computer.approved && !computer.server,
-    count: (computer) => {
-      const { data, loading: isLoading } = inv[computer.id] || { loading: true };
-      if (isLoading) {
+    count: (computer, read) => {
+      if (!read) {
         return null;
       }
-      return data ? appliedCount(data) : '–';
+      const results = read.inventory?.groupPolicy;
+      return results ? appliedCount(results) : '–';
     },
     draw: gpPane,
-    opened: (computer) => {
-      const readAt = inv[computer.id]?.at || 0;
-      if (Date.now() - readAt > 60000) {
-        delete inv[computer.id];
-      }
+    opened: () => {
       // for the names of the GPOs
       if (has('gpo.view') && !gp && !loading) {
         load();
-      }
-    },
-    inventory: (computer, inventory) => {
-      if (!inv[computer.id]?.data) {
-        inv[computer.id] = { data: inventory?.groupPolicy || null, at: Date.now() };
       }
     },
   });

@@ -83,6 +83,16 @@
   const isPending = (computer) => !computer.approved && !computer.rejected;
   const isOff = (computer) => isReady(computer) && !computer.online;
 
+  // { act, menu, label, can(computers), run(computers) } from printers, packages and blocking
+  const addedActions = [];
+  D.addAction = (action) => addedActions.push(action);
+
+  function addedItems(menu, computers) {
+    return addedActions
+      .filter((action) => action.menu === menu && action.can(computers))
+      .map((action) => item(action.act, action.label));
+  }
+
   function actionItems(computers) {
     if (!computers.some((computer) => computer.approved)) {
       return [];
@@ -103,15 +113,16 @@
       canAct && item('updates', 'Windows updates…'),
       canAct && item('check', 'Check for updates…'),
       canAct && item('client', 'Update client…', behind),
-      ...(D.hooks.actItems?.(item) || []),
+      ...addedItems('Install', computers),
     ];
+    const network = addedItems('Network', computers);
 
     return [
       ...subMenu('Power', power),
       ...subMenu('Sessions', sessions),
       ...subMenu('Run', run),
       ...subMenu('Install', install),
-      ...(D.hooks.netItems?.(item, computers) || []),
+      ...(network.length ? ['-', ...network] : []),
     ];
   }
 
@@ -230,11 +241,14 @@
       case 'wmi':
         D.wmi.open(inPanel ? computers[0] : null);
         break;
-      default:
-        // printers, packages and blocking the network are in their own files
-        if (!D.hooks.act?.(act, computers)) {
+      default: {
+        const added = addedActions.find((action) => action.act === act);
+        if (added) {
+          added.run(computers);
+        } else {
           D.run(act, computers);
         }
+      }
     }
   }
 

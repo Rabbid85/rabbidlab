@@ -111,6 +111,11 @@ public sealed class PrintQueues(IPrintQueueProbe probe, IPrintLog printLog, Prin
         {
             kept[p.Share] = read;
         }
+
+        if (problem is null)
+        {
+            servers.Update(p.Share, printer => printer with { Jobs = jobs.Count });
+        }
         return read;
     }
 
@@ -159,9 +164,14 @@ public sealed class PrintQueues(IPrintQueueProbe probe, IPrintLog printLog, Prin
     public async Task<string?> Printer(SharedPrinter p, string action)
     {
         var (user, password) = Login();
-        var said = await Task.Run(() => probe.Printer(p.Share, action, user, password));
+        var problem = await Task.Run(() => probe.Printer(p.Share, action, user, password));
         Forget(p);
-        return said;
+
+        if (problem is null && action != "purge")
+        {
+            servers.Update(p.Share, printer => printer with { Status = action == "pause" ? "Paused" : null });
+        }
+        return problem;
     }
 
     private void Forget(SharedPrinter p)

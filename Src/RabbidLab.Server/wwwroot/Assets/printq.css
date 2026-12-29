@@ -1,4 +1,4 @@
-/* Print queues (printers.js): a job's state with its icon, how far it printed, and the row's own buttons. */
+/* Print queues (print-jobs.js, print-queue.js): a job's state with its icon, how far it printed, and the row's own buttons. */
 .pq-state { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--text); }
 .pq-state svg { flex: none; width: 14px; height: 14px; color: var(--muted); }
 .pq-state.bad svg { color: var(--red); }

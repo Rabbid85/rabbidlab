@@ -1151,7 +1151,7 @@ input::-ms-reveal { display: none; }
 .dp-log-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 @media (max-width: 900px) { .dp-row { grid-template-columns: minmax(0, 1fr) 136px 16px; } .dp-row > span:not(.ubadge) { display: none; } }
 .seats-page[data-at="deploy"] #dv-tabs small { display: none; }
-/* Devices, Printers (printers.js): what is wrong with a printer, in a cell and listed in its panel. */
+/* Devices, Printers (printers.js, printer-panel.js): what is wrong with a printer, in a cell and listed in its panel. */
 .pr-bad { color: var(--amber); }
 .pr-probs { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.45; }
 .pr-probs li { display: flex; align-items: flex-start; gap: 9px; color: var(--text); }

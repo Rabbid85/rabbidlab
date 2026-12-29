@@ -57,6 +57,22 @@ public sealed class PrintServers(IPrintServerProbe probe, TimeProvider? clock = 
         }
     }
 
+    /// <summary>a queue was read or paused just now, the answers here can be hours old</summary>
+    public void Update(string share, Func<SharedPrinter, SharedPrinter> change)
+    {
+        lock (gate)
+        {
+            foreach (var (_, printers) in answers.Values)
+            {
+                var index = printers.FindIndex(printer => string.Equals(printer.Share, share, StringComparison.OrdinalIgnoreCase));
+                if (index >= 0)
+                {
+                    printers[index] = change(printers[index]);
+                }
+            }
+        }
+    }
+
     /// <summary>How long a read waits for a search that's under way.</summary>
     public TimeSpan Wait { get; init; } = TimeSpan.FromSeconds(8);
 

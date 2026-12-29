@@ -316,16 +316,22 @@ public sealed class JobRunner(Jobs jobs, JobHistory history, DeviceScripts scrip
         }
     }
 
+    private readonly Lock ticking = new();
+
     /// <summary>Every half minute: runs under way go on, jobs whose time has come start, and failed runs due to be tried again are.</summary>
     public void Tick()
     {
-        foreach (var quiet in installs.Sweep().Where(i => i.New))
+        // two ticks at once would start the same job twice
+        lock (ticking)
         {
-            log.Record(quiet.By, null, "clients", "imaging.install", $"Could not install Windows on {quiet.Computer}", "failed", quiet.Problem);
+            foreach (var quiet in installs.Sweep().Where(i => i.New))
+            {
+                log.Record(quiet.By, null, "clients", "imaging.install", $"Could not install Windows on {quiet.Computer}", "failed", quiet.Problem);
+            }
+            MoveOnAll();
+            StartDueJobs();
+            RetryFailedRuns();
         }
-        MoveOnAll();
-        StartDueJobs();
-        RetryFailedRuns();
     }
 
     /// <summary>Wakes the worker early, because a computer reported back.</summary>

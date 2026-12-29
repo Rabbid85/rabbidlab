@@ -36,6 +36,8 @@ public sealed class QueueTests : IDisposable
 
     private JobRunner Engine => app.Services.GetRequiredService<JobRunner>();
 
+    private JobHistory History => app.Services.GetRequiredService<JobHistory>();
+
     private static async Task<JsonElement> Json(HttpResponseMessage r)
     {
         Assert.True(r.IsSuccessStatusCode, await r.Content.ReadAsStringAsync());
@@ -268,6 +270,27 @@ public sealed class QueueTests : IDisposable
         foreach (var taken in await Take(pc))
         {
             await Report(pc, taken, 0);
+        }
+    }
+
+    [Fact]
+    public async Task Two_ticks_at_once_start_a_due_job_once()
+    {
+        var admin = await Admin();
+        var (_, pc) = await Computer("PRN01", "Windows Server 2022 Standard");
+        var job = await Job(admin, new { name = "Watch the spooler", steps = Refresh, all = true, when = "m5" });
+        Engine.Tick();
+        await Drain(pc);
+        Engine.Tick();
+
+        for (var i = 0; i < 4; i++)
+        {
+            var before = History.Of(job).Count;
+            await Later(admin, 5);
+            Parallel.For(0, 8, _ => Engine.Tick());
+            Assert.Equal(before + 1, History.Of(job).Count);
+            await Drain(pc);
+            Engine.Tick();
         }
     }
 

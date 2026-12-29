@@ -5,7 +5,12 @@
   const ORDER = ['activity', 'jobs', 'accounts', 'printers', 'gp', 'notes', 'tools'];
   const tabs = [];
 
-  // key, label, can and draw. count, opened, inventory and left if it needs them
+  // the open computer's inventory, console.js reads it
+  let answer = null;
+  const inventoryOf = (computer) => (answer?.id === computer.id ? answer : null);
+
+  // key, label, can and draw. count, opened and left if it needs them
+  // draw and count also get { inventory, error }, null while it's being read
   D.addTab = (tab) => {
     tabs.push(tab);
     tabs.sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
@@ -13,7 +18,7 @@
 
   D.hooks.seatTabs = (computer) => tabs
     .filter((tab) => tab.can(computer))
-    .map((tab) => [tab.key, tab.label, tab.count ? tab.count(computer) : '']);
+    .map((tab) => [tab.key, tab.label, tab.count ? tab.count(computer, inventoryOf(computer)) : '']);
 
   D.hooks.seatPane = (computer, key) => {
     for (const tab of tabs) {
@@ -23,7 +28,7 @@
     }
 
     const open = tabs.find((tab) => tab.key === key && tab.can(computer));
-    return open ? open.draw(computer) : null;
+    return open ? open.draw(computer, inventoryOf(computer)) : null;
   };
 
   D.hooks.seatOpened = (computer) => {
@@ -32,10 +37,7 @@
     }
   };
 
-  // the panel reads the inventory anyway, so a tab gets its count from it before it's opened
-  D.hooks.seatInventory = (computer, answer) => {
-    for (const tab of tabs) {
-      tab.inventory?.(computer, answer?.inventory);
-    }
+  D.hooks.seatInventory = (computer, { inventory, error }) => {
+    answer = { id: computer.id, inventory, error };
   };
 })();
