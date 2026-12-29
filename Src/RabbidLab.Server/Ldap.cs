@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using Novell.Directory.Ldap;
+using Novell.Directory.Ldap.Controls;
 using Protocols = System.DirectoryServices.Protocols;
 
 namespace RabbidLab.Server;
@@ -102,6 +103,12 @@ public delegate Task<ILdap?> LdapOpener(string domain, string host, string usern
 
 public static class Ldap
 {
+    /// <summary>the most AD sends in one answer, anything over it is read in pages</summary>
+    public const int PageSize = 1000;
+
+    /// <summary>for when half a list is worse than a slow one</summary>
+    public const int WholeDomain = 100_000;
+
     /// <summary>The attributes that come back as bytes.</summary>
     private static readonly HashSet<string> Binary = new(StringComparer.OrdinalIgnoreCase) { "objectSid", "objectGUID", "nTSecurityDescriptor", "tokenGroups", "dNSProperty" };
 
@@ -300,7 +307,7 @@ public static class Ldap
 
     // --- Windows: System.DirectoryServices.Protocols with Negotiate ---
 
-    private sealed class WindowsLdap(Protocols.LdapConnection ldap, string baseDn) : ILdap
+    internal sealed class WindowsLdap(Protocols.LdapConnection ldap, string baseDn) : ILdap
     {
         public string BaseDn { get; } = baseDn;
 
@@ -360,13 +367,13 @@ public static class Ldap
 
         public Task<List<LdapRow>> Find(string root, string filter, bool subtree, string[] attributes, int limit, CancellationToken stop) =>
             Task.Run(() => Search(root, filter, subtree ? Protocols.SearchScope.Subtree : Protocols.SearchScope.Base, attributes, limit,
-                attributes.Contains("nTSecurityDescriptor", StringComparer.OrdinalIgnoreCase) ? [new Protocols.SecurityDescriptorFlagControl(Protocols.SecurityMasks.Dacl)] : []), stop);
+                attributes.Contains("nTSecurityDescriptor", StringComparer.OrdinalIgnoreCase) ? [new Protocols.SecurityDescriptorFlagControl(Protocols.SecurityMasks.Dacl)] : [], stop), stop);
 
         public Task<List<LdapRow>> FindDeleted(string root, string filter, bool subtree, string[] attributes, int limit, CancellationToken stop) =>
-            Task.Run(() => Search(root, filter, subtree ? Protocols.SearchScope.Subtree : Protocols.SearchScope.Base, attributes, limit, new Protocols.ShowDeletedControl()), stop);
+            Task.Run(() => Search(root, filter, subtree ? Protocols.SearchScope.Subtree : Protocols.SearchScope.Base, attributes, limit, [new Protocols.ShowDeletedControl()], stop), stop);
 
         public Task<List<LdapRow>> FindChildren(string dn, string[] attributes, int limit, CancellationToken stop) =>
-            Task.Run(() => Search(dn, "(objectClass=*)", Protocols.SearchScope.OneLevel, attributes, limit), stop);
+            Task.Run(() => Search(dn, "(objectClass=*)", Protocols.SearchScope.OneLevel, attributes, limit, [], stop), stop);
 
         public Task Add(string dn, IReadOnlyDictionary<string, object[]> attributes, CancellationToken stop) =>
             Send(new Protocols.AddRequest(dn, [.. attributes.Select(a => new Protocols.DirectoryAttribute(a.Key, a.Value))]), stop);
@@ -429,23 +436,50 @@ public static class Ldap
             }
         }, stop);
 
-        private List<LdapRow> Search(string root, string filter, Protocols.SearchScope scope, string[] attributes, int limit, params Protocols.DirectoryControl[] controls)
+        private List<LdapRow> Search(string root, string filter, Protocols.SearchScope scope, string[] attributes, int limit, Protocols.DirectoryControl[] controls, CancellationToken stop)
         {
-            var request = new Protocols.SearchRequest(root, filter, scope, attributes) { SizeLimit = limit };
+            var request = new Protocols.SearchRequest(root, filter, scope, attributes);
             request.Controls.AddRange(controls);
-            if (Ask(request, "searched") is not Protocols.SearchResponse response)
+
+            if (limit <= PageSize)
             {
-                return [];
+                request.SizeLimit = limit;
+                return Ask(request, "searched") is Protocols.SearchResponse only ? [.. Entries(only)] : [];
             }
-            return [.. response.Entries.Cast<Protocols.SearchResultEntry>().Select(e =>
+
+            var page = new Protocols.PageResultRequestControl(PageSize);
+            request.Controls.Add(page);
+
+            var rows = new List<LdapRow>();
+            while (rows.Count < limit && Ask(request, "searched") is Protocols.SearchResponse response)
+            {
+                rows.AddRange(Entries(response));
+                stop.ThrowIfCancellationRequested();
+
+                // an empty cookie means that was the last page
+                page.Cookie = response.Controls.OfType<Protocols.PageResultResponseControl>().FirstOrDefault()?.Cookie ?? [];
+                if (page.Cookie.Length == 0)
+                {
+                    break;
+                }
+            }
+
+            return [.. rows.Take(limit)];
+        }
+
+        private static IEnumerable<LdapRow> Entries(Protocols.SearchResponse response)
+        {
+            foreach (Protocols.SearchResultEntry entry in response.Entries)
             {
                 var values = new Dictionary<string, object[]>(StringComparer.OrdinalIgnoreCase);
-                foreach (string name in e.Attributes.AttributeNames)
+                foreach (string name in entry.Attributes.AttributeNames)
                 {
-                    values[name] = Binary.Contains(name) ? e.Attributes[name].GetValues(typeof(byte[])) : e.Attributes[name].GetValues(typeof(string));
+                    var type = Binary.Contains(name) ? typeof(byte[]) : typeof(string);
+                    values[name] = entry.Attributes[name].GetValues(type);
                 }
-                return new LdapRow(e.DistinguishedName, values);
-            })];
+
+                yield return new LdapRow(entry.DistinguishedName, values);
+            }
         }
 
         /// <summary>Sends one request. A search cut at the size limit returns what it has; a missing search base returns null.</summary>
@@ -507,7 +541,7 @@ public static class Ldap
 
     // --- Docker and Linux: the managed client ---
 
-    private sealed class ManagedLdap(LdapConnection ldap, string baseDn, bool secure) : ILdap
+    internal sealed class ManagedLdap(LdapConnection ldap, string baseDn, bool secure) : ILdap
     {
         private enum Transport
         {
@@ -666,46 +700,70 @@ public static class Ldap
 
         private async Task<List<LdapRow>> Search(string root, int scope, string filter, string[] attributes, int limit, LdapControl? control, CancellationToken stop)
         {
-            var constraints = new LdapSearchConstraints { MaxResults = limit, ReferralFollowing = false };
-            if (control is not null)
-            {
-                constraints.SetControls(control);
-            }
             var rows = new List<LdapRow>();
-            try
+            byte[] cookie = [];
+
+            do
             {
-                var results = await ldap.SearchAsync(root, scope, filter, attributes, false, constraints, stop);
-                while (await results.HasMoreAsync(stop))
+                var constraints = new LdapSearchConstraints { ReferralFollowing = false };
+                if (limit <= PageSize)
                 {
-                    try
-                    {
-                        var e = await results.NextAsync(stop);
-                        var values = new Dictionary<string, object[]>(StringComparer.OrdinalIgnoreCase);
-                        foreach (var a in e.GetAttributeSet().Values)
-                        {
-                            values[a.Name] = Binary.Contains(a.Name) ? a.ByteValueArray.Cast<object>().ToArray() : a.StringValueArray.Cast<object>().ToArray();
-                        }
-                        rows.Add(new LdapRow(e.Dn, values));
-                    }
-                    catch (LdapReferralException)
-                    {
-                        // Another domain's part of the forest.
-                    }
-                    catch (LdapException e) when (e.ResultCode == LdapException.SizeLimitExceeded)
-                    {
-                        break;
-                    }
+                    constraints.MaxResults = limit;
+                    constraints.SetControls(control is null ? [] : [control]);
+                }
+                else
+                {
+                    constraints.MaxResults = 0;
+                    var page = new SimplePagedResultsControl(PageSize, cookie);
+                    constraints.SetControls(control is null ? [page] : [control, page]);
+                }
+
+                try
+                {
+                    var results = await ldap.SearchAsync(root, scope, filter, attributes, false, constraints, stop);
+                    await ReadInto(rows, results, stop);
+
+                    // an empty cookie means that was the last page
+                    cookie = results.ResponseControls?.OfType<SimplePagedResultsControl>().FirstOrDefault()?.Cookie ?? [];
+                }
+                catch (LdapException e) when (e.ResultCode == LdapException.NoSuchObject)
+                {
+                    return [];
+                }
+                catch (Exception e) when (Failed(e) is { } failed)
+                {
+                    throw failed;
                 }
             }
-            catch (LdapException e) when (e.ResultCode == LdapException.NoSuchObject)
+            while (cookie.Length > 0 && rows.Count < limit);
+
+            return [.. rows.Take(limit)];
+        }
+
+        private static async Task ReadInto(List<LdapRow> rows, ILdapSearchResults results, CancellationToken stop)
+        {
+            while (await results.HasMoreAsync(stop))
             {
-                return [];
+                try
+                {
+                    var entry = await results.NextAsync(stop);
+                    var values = new Dictionary<string, object[]>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var attribute in entry.GetAttributeSet().Values)
+                    {
+                        values[attribute.Name] = Binary.Contains(attribute.Name) ? [.. attribute.ByteValueArray] : [.. attribute.StringValueArray];
+                    }
+
+                    rows.Add(new LdapRow(entry.Dn, values));
+                }
+                catch (LdapReferralException)
+                {
+                    // another domain's part of the forest
+                }
+                catch (LdapException e) when (e.ResultCode == LdapException.SizeLimitExceeded)
+                {
+                    return;
+                }
             }
-            catch (Exception e) when (Failed(e) is { } failed)
-            {
-                throw failed;
-            }
-            return rows;
         }
 
         private static LdapAttribute Attribute(string name, object[] values)

@@ -243,7 +243,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
     private const int DesKeysOnly = 0x200000;
     private const int PasswordNotRequired = 0x20;
     private const int NoPreauthNeeded = 0x400000;
-    private const int Limit = 1000; // the most Active Directory sends without paging
+    private const int Limit = Ldap.PageSize;
     private const string NeedsLdaps = "Active Directory sets passwords only over an encrypted connection (LDAPS or StartTLS), and this connection is not encrypted. In Docker, install a certificate on the domain controllers that this computer trusts.";
 
     private static readonly string[] UserAttributes = ["sAMAccountName", "displayName", "userPrincipalName", "mail", "title", "description",
@@ -1215,7 +1215,7 @@ public sealed partial class DirectoryTools(DataFolder folder, SettingsStore secr
     private static async Task<List<AdOu>> PlacesIn(ILdap ldap, string root, CancellationToken stop)
     {
         var rows = await ldap.Find(root, "(&(|(objectClass=organizationalUnit)(objectClass=container)(objectClass=builtinDomain))(!(showInAdvancedViewOnly=TRUE)))",
-            true, ["ou", "cn", "objectClass"], Limit, stop);
+            true, ["ou", "cn", "objectClass"], Ldap.WholeDomain, stop);
         return [.. rows.Where(r => !r.Dn.EndsWith($",CN=System,{ldap.BaseDn}", StringComparison.OrdinalIgnoreCase))
             .Select(r => new AdOu(r.Dn, r.Text("ou") ?? r.Text("cn") ?? Ldap.Name(r.Dn), Ldap.Path(r.Dn, ldap.BaseDn), Fixed(r, ldap.BaseDn)))
             .OrderBy(p => p.Path, StringComparer.OrdinalIgnoreCase)];

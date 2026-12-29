@@ -341,14 +341,14 @@ public sealed class GroupPolicyTests : IDisposable
         // The stand-in records changes without making them: the domain's links as last written.
         void Linked() => ad.Rows.Find(r => r.Dn == Domain)!.Values["gPLink"] = [(string) ad.Mods.Last(m => m.Dn == Domain && m.Mod.Attribute == "gPLink").Mod.Values[0]];
 
-        var id = await tools.DeployClient("https://helpdesk.amw.com:8420/", "ABCD12", [1, 2, 3], None, "admin", Stop);
+        var id = await tools.DeployClient(new ClientInstaller([1, 2, 3], "https://helpdesk.amw.com:8420/", "ABCD12"), None, "admin", Stop);
         Linked();
         var root = $@"\\amw.com\SYSVOL\amw.com\Policies\{id}";
         var dn = $"CN={id},{Policies}";
         var task = System.Text.Encoding.UTF8.GetString(files.Files[$@"{root}\Machine\Preferences\ScheduledTasks\ScheduledTasks.xml"]);
         var reg = System.Text.Encoding.UTF8.GetString(files.Files[$@"{root}\Machine\Preferences\Registry\Registry.xml"]);
         var deployed = await tools.ClientDeploy(Stop);
-        var again = await tools.DeployClient("https://helpdesk.amw.com:8420", "ABCD12", [4, 5], None, "admin", Stop);
+        var again = await tools.DeployClient(new ClientInstaller([4, 5], "https://helpdesk.amw.com:8420", "ABCD12"), None, "admin", Stop);
         await tools.StopClientDeploy(None, Stop);
         Linked();
         var stopped = await tools.ClientDeploy(Stop);
@@ -378,7 +378,7 @@ public sealed class GroupPolicyTests : IDisposable
     [Fact]
     public void The_GPO_s_extension_list_keeps_what_it_had_and_stays_sorted()
     {
-        var names = GpoText.AddExtensions("[{827D319E-6EAC-11D2-A4EA-00C04F79F83A}{803E14A0-B4FB-11D0-A0D0-00A0C90F574B}]",
+        var names = GpoExtensions.Add("[{827D319E-6EAC-11D2-A4EA-00C04F79F83A}{803E14A0-B4FB-11D0-A0D0-00A0C90F574B}]",
             [("{AADCED64-746C-4633-A97C-D61349046527}", "{CAB54552-DEEA-4691-817E-ED4A4D1AFC72}")]);
 
         Assert.Equal("[{00000000-0000-0000-0000-000000000000}{CAB54552-DEEA-4691-817E-ED4A4D1AFC72}][{827D319E-6EAC-11D2-A4EA-00C04F79F83A}{803E14A0-B4FB-11D0-A0D0-00A0C90F574B}]"

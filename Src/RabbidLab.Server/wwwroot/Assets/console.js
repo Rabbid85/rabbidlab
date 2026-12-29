@@ -1,5 +1,12 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.626', [
+    'Deploy the client lists every computer in the domain. Before, it stopped at 1,000 without saying so.',
+    'Group Policy shows every GPO, OU and link in a domain with more than 1,000 of them. Deleting a GPO removes all of its links.',
+    'The list of locations in Active Directory and the search for print servers are complete in large domains too.',
+    'Reading the install log of one computer no longer reads the whole domain again.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.625', [
     'Notes: what other people add or change shows by itself while the Notes tab is open.',
     'Notes: the Code button works again, and the box at the left of the toolbar always shows the kind of line you are on.',
@@ -2158,6 +2165,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.626': ['2026-12-29', 'update', 'Large domains are read in full', 'large-domains.jpg'],
   '1.1.625': ['2026-12-29', 'update', 'Notes and Activity refresh by themselves', 'notes-live.jpg'],
   '1.1.624': ['2026-12-29', 'fix', 'Tools stay on the right computer', 'tools-drives.jpg'],
   '1.1.623': ['2026-12-29', 'fix', 'Blocked computers open the same way', 'network-blocked.jpg'],

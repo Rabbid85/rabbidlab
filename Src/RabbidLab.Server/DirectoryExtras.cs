@@ -155,7 +155,7 @@ public sealed partial class DirectoryTools
         Ready();
         var found = new Dictionary<string, AdServer>(StringComparer.OrdinalIgnoreCase);
         var servers = await ldap.Find(ldap.BaseDn, "(&(objectCategory=computer)(operatingSystem=*Server*))", true,
-            ["name", "dNSHostName", "userAccountControl", "lastLogonTimestamp"], Limit, stop);
+            ["name", "dNSHostName", "userAccountControl", "lastLogonTimestamp"], Ldap.WholeDomain, stop);
         foreach (var r in servers)
         {
             var disabled = long.TryParse(r.Text("userAccountControl"), CultureInfo.InvariantCulture, out var uac) && (uac & 2) != 0;
@@ -167,7 +167,7 @@ public sealed partial class DirectoryTools
             }
         }
         // A computer that published a printer shares printers, whatever Windows it runs.
-        var queues = await ldap.Find(ldap.BaseDn, "(objectCategory=printQueue)", true, ["shortServerName", "serverName"], Limit, stop);
+        var queues = await ldap.Find(ldap.BaseDn, "(objectCategory=printQueue)", true, ["shortServerName", "serverName"], Ldap.WholeDomain, stop);
         foreach (var r in queues)
         {
             if (r.Text("serverName") is { Length: > 0 } host)

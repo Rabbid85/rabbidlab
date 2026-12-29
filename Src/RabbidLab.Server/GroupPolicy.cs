@@ -48,7 +48,7 @@ public interface IGroupPolicy
     Task<ClientDeployView> ClientDeploy(CancellationToken stop);
 
     /// <summary>Puts the client on every computer through the Rabbid Lab Client GPO; its ID.</summary>
-    Task<string> DeployClient(string server, string? fingerprint, byte[] msi, GpoLogin login, string by, CancellationToken stop);
+    Task<string> DeployClient(ClientInstaller installer, GpoLogin login, string by, CancellationToken stop);
 
     /// <summary>Takes the Rabbid Lab Client GPO's link off the domain: no new installs.</summary>
     Task StopClientDeploy(GpoLogin login, CancellationToken stop);
@@ -227,14 +227,14 @@ public sealed partial class DirectoryTools : IGroupPolicy
         var f = Ready();
         using var ldap = await Open(stop);
         var b = ldap.BaseDn;
-        var gpos = (await ldap.Find(Policies(b), "(objectClass=groupPolicyContainer)", true, GpoAttributes, Limit, stop)).Select(Gpo).OfType<GpoView>()
+        var gpos = (await ldap.Find(Policies(b), "(objectClass=groupPolicyContainer)", true, GpoAttributes, Ldap.WholeDomain, stop)).Select(Gpo).OfType<GpoView>()
             .OrderBy(g => g.Name, StringComparer.OrdinalIgnoreCase).ToList();
         var places = new List<GpoPlaceView>();
         if ((await ldap.Find(b, "(objectClass=*)", false, ["gPLink", "gPOptions"], 1, stop)).FirstOrDefault() is { } root)
         {
             places.Add(Place(root, b, f.Domain!, true));
         }
-        places.AddRange((await ldap.Find(b, "(objectClass=organizationalUnit)", true, ["gPLink", "gPOptions"], Limit, stop))
+        places.AddRange((await ldap.Find(b, "(objectClass=organizationalUnit)", true, ["gPLink", "gPOptions"], Ldap.WholeDomain, stop))
             .Select(r => Place(r, b, f.Domain!, false)).OrderBy(p => p.Path, StringComparer.OrdinalIgnoreCase));
         var filters = (await ldap.Find(Som(b), "(objectClass=msWMI-Som)", true, FilterAttributes, Limit, stop)).Select(Filter).OfType<WmiFilterView>()
             .OrderBy(w => w.Name, StringComparer.OrdinalIgnoreCase).ToList();
@@ -615,7 +615,7 @@ public sealed partial class DirectoryTools : IGroupPolicy
         await BackupGpo(g.Id, "Automatic backup before deletion", login, by, stop);
         await Change(login, async (ldap, f) =>
         {
-            foreach (var t in await ldap.Find(ldap.BaseDn, $"(gPLink=*{ActiveDirectory.Escape(g.Id)}*)", true, ["gPLink"], Limit, stop))
+            foreach (var t in await ldap.Find(ldap.BaseDn, $"(gPLink=*{ActiveDirectory.Escape(g.Id)}*)", true, ["gPLink"], Ldap.WholeDomain, stop))
             {
                 var links = GpoLinks.Parse(t.Text("gPLink")).Where(e => !string.Equals(e.Gpo, g.Id, StringComparison.OrdinalIgnoreCase)).ToList();
                 await ldap.Modify(t.Dn, [new(LdapChange.Replace, "gPLink", GpoLinks.Build(links))], stop);

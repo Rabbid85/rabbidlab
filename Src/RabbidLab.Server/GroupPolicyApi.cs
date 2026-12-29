@@ -147,14 +147,15 @@ public static class GroupPolicyApi
             }
             // Use the key fingerprint, as everywhere else: valid at every console address. Up to 1.1.445 the cert's own was given, and a computer sent to an added address could install but never connect.
             var fingerprint = ClientFiles.KeyFingerprint(config);
-            var id = await gp.DeployClient(form.Server ?? "", fingerprint, await File.ReadAllBytesAsync(ClientFiles.Msi, context.RequestAborted), form.Login, ActivityLog.Who(context), context.RequestAborted);
+            var installer = new ClientInstaller(await File.ReadAllBytesAsync(ClientFiles.Msi, context.RequestAborted), form.Server, fingerprint);
+            var id = await gp.DeployClient(installer, form.Login, ActivityLog.Who(context), context.RequestAborted);
             log.Record(context, "users", "gpo.client", $"Deployed client version {Product.ClientVersion} to all computers with the GPO {DirectoryTools.ClientGpoName}, using server {form.Server}");
             return Results.Ok(new { id });
         }));
 
         // Every computer in the domain, with or without the client, from AD and the clients that check in.
         app.MapGet("/api/gpo/client/computers", (HttpContext context, DirectoryTools tools, Clients clients) => Gpo(context, Permissions.GpoView, async () =>
-            Access.Can(context, Permissions.SeatsAdd) ? Results.Ok(await tools.DeployComputers(clients.All(), clients.IsOnline, context.RequestAborted)) : Access.NotAllowed(), change: false));
+            Access.Can(context, Permissions.SeatsAdd) ? Results.Ok(await tools.DeployComputers(new KnownClients(clients.All(), clients.IsOnline), context.RequestAborted)) : Access.NotAllowed(), change: false));
 
         // Reads one computer's install log from that computer as a local admin. Asks for a login if Rabbid Lab's own account isn't one; it is used once and not stored. Confirmed and logged, like deploying.
         app.MapPost("/api/gpo/client/log", (InstallLogForm form, HttpContext context, DirectoryTools tools, Clients clients, ActivityLog log) => Gpo(context, Permissions.GpoChange, async () =>
@@ -163,7 +164,7 @@ public static class GroupPolicyApi
             {
                 return refused;
             }
-            var answer = await tools.ReadInstallLog(form.Computer ?? "", form.Login, ActivityLog.Who(context), clients.All(), clients.IsOnline, context.RequestAborted);
+            var answer = await tools.ReadInstallLog(form, ActivityLog.Who(context), new KnownClients(clients.All(), clients.IsOnline), context.RequestAborted);
             log.Record(context, "users", "gpo.client.log", $"Read the client install log on {answer.Computer.Name}");
             return Results.Ok(answer);
         }));

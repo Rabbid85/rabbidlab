@@ -2,6 +2,14 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.626 (2026-12-29)
+
+- Deploy the client lists every computer in the domain. Before, it stopped at 1,000 without saying so.
+- Group Policy shows every GPO, OU and link in a domain with more than 1,000 of them. Deleting a GPO removes all of its links.
+- The list of locations in Active Directory and the search for print servers are complete in large domains too.
+- Reading the install log of one computer no longer reads the whole domain again.
+- There is no new client in this version.
+
 ## 1.1.625 (2026-12-29)
 
 - Notes: what other people add or change shows by itself while the Notes tab is open.

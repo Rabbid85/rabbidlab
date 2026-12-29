@@ -1,11 +1,9 @@
 using System.Globalization;
 using System.Text;
-using System.Text.Json;
-using System.Xml.Linq;
 
 namespace RabbidLab.Server;
 
-/// <summary>The client deployed with Group Policy: the GPO Rabbid Lab made for it, and what it gives computers.</summary>
+/// <summary>client-deploy.json</summary>
 public sealed class ClientDeployFile
 {
     public string? Gpo { get; set; }
@@ -14,37 +12,147 @@ public sealed class ClientDeployFile
     public string? By { get; set; }
     public DateTime? At { get; set; }
 
-    /// <summary>What each computer's install log said when last read, keyed by upper-case computer name (ClientDeployStatus.cs).</summary>
+    /// <summary>by computer name in capitals</summary>
     public Dictionary<string, InstallLogRead>? Logs { get; set; }
 }
 
-/// <summary>What the Deploy page shows: whether Group Policy Management is here, and the deployment if there is one.</summary>
-public sealed record ClientDeployView(bool Gpmc, string? Domain, string? Gpo, string? Name, bool Linked, string? Server, string? Version, string? By, DateTime? At,
-    string ClientPath, string ThisVersion);
+public sealed record ClientDeployView(
+    bool Gpmc,
+    string? Domain,
+    string? Gpo,
+    string? Name,
+    bool Linked,
+    string? Server,
+    string? Version,
+    string? By,
+    DateTime? At,
+    string ClientPath,
+    string ThisVersion);
 
-/// <summary>Deploy form: the address computers reach the server at, and a domain admin login if Rabbid Lab's own account isn't allowed (never stored).</summary>
+/// <summary>the login is for when the service account can't touch Group Policy, never saved</summary>
 public sealed record ClientDeployForm(string? Server, string? Username = null, string? Password = null)
 {
     public GpoLogin Login => new(Username, Password);
 }
 
-/// <summary>One-click client deployment: a GPO (Rabbid Lab Client) with the MSI in SYSVOL, a GPP immediate task that installs it silently as SYSTEM, and an ASR exclusion for the client exe. Linked at the domain.</summary>
+/// <summary>the installer, and what it gets told: the server's address and its key</summary>
+public sealed record ClientInstaller(byte[] Msi, string? Server, string? Fingerprint);
+
 public sealed partial class DirectoryTools
 {
     public const string ClientGpoName = "Rabbid Lab Client";
-
-    /// <summary>Where the installer puts the client, which the task looks for and Defender lets run.</summary>
     public const string ClientExe = @"C:\Program Files\Rabbid Lab Client\RabbidLab-Client.exe";
 
-
-    // Group Policy Preferences' own extensions: Scheduled Tasks and Registry, each with the tool that edits them.
-    private static readonly (string Cse, string Tool)[] DeployExtensions =
+    // Preferences for Scheduled Tasks and Registry, each with the GUID of the editor for it
+    private static readonly (string Extension, string Editor)[] DeployExtensions =
     [
         ("{AADCED64-746C-4633-A97C-D61349046527}", "{CAB54552-DEEA-4691-817E-ED4A4D1AFC72}"),
         ("{B087BE9D-ED37-454F-AF9C-04291E351182}", "{BEE07A6A-EC9F-4659-B8C9-0B1937907C83}"),
     ];
 
     private readonly JsonFile<ClientDeployFile> deploy = folder.Json<ClientDeployFile>("client-deploy.json", JsonStyle.Indented);
+
+    private sealed record GpoFiles(string Gpo, string Folder, (string User, string Password) Account);
+
+    public async Task<ClientDeployView> ClientDeploy(CancellationToken stop)
+    {
+        var settings = Ready();
+        var deployed = Deployed();
+        string? name = null;
+        var isLinked = false;
+
+        if (deployed.Gpo is not null)
+        {
+            using var ldap = await Open(stop);
+            name = (await FindPolicy(ldap, deployed.Gpo, stop))?.Text("displayName");
+            isLinked = name is not null && await DomainLink(ldap, deployed.Gpo, stop) is { } link && !IsOff(link);
+        }
+
+        return new ClientDeployView(
+            Gpmc.Here,
+            settings.Domain,
+            name is null ? null : deployed.Gpo,
+            name,
+            isLinked,
+            deployed.Server,
+            deployed.Version,
+            deployed.By,
+            deployed.At,
+            ClientExe,
+            Product.ClientVersion);
+    }
+
+    /// <summary>makes the GPO or updates ours, then links it. Computers pick it up on their next policy refresh</summary>
+    public async Task<string> DeployClient(ClientInstaller installer, GpoLogin login, string by, CancellationToken stop)
+    {
+        var server = ServerAddress(installer.Server);
+        var settings = Ready();
+        var account = SysvolLogin(settings, login);
+
+        var gpo = await ClientGpo(login, stop);
+        var files = new GpoFiles(gpo, $@"\\{settings.Domain}\SYSVOL\{settings.Domain}\Policies\{gpo}", account);
+        await WriteClientGpo(files, installer with { Server = server }, stop);
+        await Change(login, (ldap, _) => BumpClientGpo(ldap, files, stop), stop);
+        await LinkClientGpo(gpo, login, stop);
+
+        lock (deploy.Gate)
+        {
+            // the old logs go too, every computer tries again after this
+            deploy.Save(new ClientDeployFile
+            {
+                Gpo = gpo,
+                Server = server,
+                Version = Product.ClientVersion,
+                By = by,
+                At = DateTime.UtcNow,
+            });
+        }
+
+        return gpo;
+    }
+
+    /// <summary>takes the link off the domain, whoever has the client keeps it</summary>
+    public async Task StopClientDeploy(GpoLogin login, CancellationToken stop)
+    {
+        var gpo = Deployed().Gpo ?? throw new ToolProblem("The client is not deployed by Group Policy.");
+
+        using var ldap = await Open(stop);
+        if (await DomainLink(ldap, gpo, stop) is not null)
+        {
+            await Link(gpo, ldap.BaseDn, new GpoLinkChange(Remove: true), login, stop);
+        }
+    }
+
+    private static string ServerAddress(string? typed)
+    {
+        if (!Uri.TryCreate(typed?.Trim(), UriKind.Absolute, out var address) || address.Scheme is not ("https" or "http"))
+        {
+            throw new ToolProblem("Select the address that computers use to connect to this server.");
+        }
+
+        if (address.Scheme != "https")
+        {
+            throw new ToolProblem("The client connects only over https://. Select this server's https:// address.");
+        }
+
+        return address.GetLeftPart(UriPartial.Authority);
+    }
+
+    private static async Task<LdapRow?> FindPolicy(ILdap ldap, string gpo, CancellationToken stop)
+    {
+        string[] attributes = ["displayName", "versionNumber", "gPCMachineExtensionNames"];
+        var rows = await ldap.Find($"CN={gpo},{Policies(ldap.BaseDn)}", "(objectClass=groupPolicyContainer)", false, attributes, 1, stop);
+        return rows.FirstOrDefault();
+    }
+
+    private static async Task<GpoLinks.Entry?> DomainLink(ILdap ldap, string gpo, CancellationToken stop)
+    {
+        var rows = await ldap.Find(ldap.BaseDn, "(objectClass=*)", false, ["gPLink"], 1, stop);
+        return GpoLinks.Parse(rows.FirstOrDefault()?.Text("gPLink"))
+            .FirstOrDefault(link => string.Equals(link.Gpo, gpo, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool IsOff(GpoLinks.Entry link) => (link.Flags & GpoLinks.Disabled) != 0;
 
     private ClientDeployFile Deployed()
     {
@@ -54,215 +162,96 @@ public sealed partial class DirectoryTools
         }
     }
 
-    public async Task<ClientDeployView> ClientDeploy(CancellationToken stop)
+    private async Task<string> ClientGpo(GpoLogin login, CancellationToken stop)
     {
-        var d = Deployed();
-        var f = Ready();
-        string? name = null;
-        var linked = false;
-        if (d.Gpo is not null)
-        {
-            using var ldap = await Open(stop);
-            name = (await ldap.Find($"CN={d.Gpo},CN=Policies,CN=System,{ldap.BaseDn}", "(objectClass=groupPolicyContainer)", false, ["displayName"], 1, stop)).FirstOrDefault()?.Text("displayName");
-            var top = (await ldap.Find(ldap.BaseDn, "(objectClass=*)", false, ["gPLink"], 1, stop)).FirstOrDefault();
-            linked = name is not null && GpoLinks.Parse(top?.Text("gPLink")).Any(e => string.Equals(e.Gpo, d.Gpo, StringComparison.OrdinalIgnoreCase) && (e.Flags & GpoLinks.Disabled) == 0);
-        }
-        return new ClientDeployView(Gpmc.Here, f.Domain, name is null ? null : d.Gpo, name, linked, d.Server, d.Version, d.By, d.At, ClientExe, Product.ClientVersion);
-    }
-
-    /// <summary>Creates the GPO (or updates Rabbid Lab's own), writes the MSI, task and Defender exclusion, bumps the version so computers reread it, and links it at the domain. Nothing installs until each computer refreshes policy.</summary>
-    public async Task<string> DeployClient(string server, string? fingerprint, byte[] msi, GpoLogin login, string by, CancellationToken stop)
-    {
-        if (!Uri.TryCreate(server.Trim(), UriKind.Absolute, out var address) || address.Scheme is not ("https" or "http"))
-        {
-            throw new ToolProblem("Select the address that computers use to connect to this server.");
-        }
-        if (address.Scheme != "https")
-        {
-            throw new ToolProblem("The client connects only over https://. Select this server's https:// address.");
-        }
-        var f = Ready();
-        var (user, password) = SysvolLogin(f, login);
-        var d = Deployed();
-        string? id = null;
-        if (d.Gpo is not null)
-        {
-            using var ldap = await Open(stop);
-            id = (await ldap.Find($"CN={d.Gpo},CN=Policies,CN=System,{ldap.BaseDn}", "(objectClass=groupPolicyContainer)", false, ["cn"], 1, stop)).Count > 0 ? d.Gpo : null;
-        }
-        if (id is null)
-        {
-            using (var ldap = await Open(stop))
-            {
-                await Taken(ldap, ClientGpoName, null, stop);
-            }
-            id = await Gpm(login, t => Gpmc.Create(t, ClientGpoName, stop), stop);
-        }
-        var root = $@"\\{f.Domain}\SYSVOL\{f.Domain}\Policies\{id}";
-        var msiPath = $@"{root}\Machine\Rabbid Lab\RabbidLab-Client.msi";
-        var now = DateTime.Now;
-        await Sysvol.Write(msiPath, msi, user, password, stop);
-        await Sysvol.Write($@"{root}\Machine\Preferences\ScheduledTasks\ScheduledTasks.xml", GpoXml.InstallTask(msiPath, address.GetLeftPart(UriPartial.Authority), fingerprint, now), user, password, stop);
-        await Sysvol.Write($@"{root}\Machine\Preferences\Registry\Registry.xml", GpoXml.AsrExclusion(ClientExe, now), user, password, stop);
-        // GPT.INI and the GPO's version in Active Directory go up together, so every computer reads it again.
-        await Change(login, async (ldap, _) =>
-        {
-            var dn = $"CN={id},CN=Policies,CN=System,{ldap.BaseDn}";
-            var gpo = (await ldap.Find(dn, "(objectClass=groupPolicyContainer)", false, ["versionNumber", "gPCMachineExtensionNames"], 1, stop)).FirstOrDefault()
-                ?? throw new ToolProblem("The GPO was not found in Active Directory. Wait a minute for replication and try again.");
-            byte[] ini;
-            try
-            {
-                ini = await Sysvol.Read($@"{root}\GPT.INI", user, password, stop);
-            }
-            catch (ToolProblem)
-            {
-                ini = Encoding.ASCII.GetBytes("[General]\r\nVersion=0\r\n");
-            }
-            var (text, encoding) = GpoText.Decode(ini);
-            var (bumped, version) = GpoText.BumpGpt(text, (int) (gpo.Number("versionNumber") ?? 0));
-            await Sysvol.Write($@"{root}\GPT.INI", GpoText.Encode(bumped, encoding), user, password, stop);
-            await ldap.Modify(dn,
-            [
-                new(LdapChange.Replace, "gPCMachineExtensionNames", GpoText.AddExtensions(gpo.Text("gPCMachineExtensionNames"), DeployExtensions)),
-                new(LdapChange.Replace, "versionNumber", version.ToString(CultureInfo.InvariantCulture)),
-            ], stop);
-        }, stop);
-        // Linked at the domain, so every computer gets it.
         using (var ldap = await Open(stop))
         {
-            var top = (await ldap.Find(ldap.BaseDn, "(objectClass=*)", false, ["gPLink"], 1, stop)).FirstOrDefault();
-            var link = GpoLinks.Parse(top?.Text("gPLink")).FirstOrDefault(e => string.Equals(e.Gpo, id, StringComparison.OrdinalIgnoreCase));
-            if (link is null)
+            if (Deployed().Gpo is { } gpo && await FindPolicy(ldap, gpo, stop) is not null)
             {
-                await Link(id, ldap.BaseDn, new GpoLinkChange(Add: true), login, stop);
+                return gpo;
             }
-            else if ((link.Flags & GpoLinks.Disabled) != 0)
-            {
-                await Link(id, ldap.BaseDn, new GpoLinkChange(Enabled: true), login, stop);
-            }
+
+            await Taken(ldap, ClientGpoName, null, stop);
         }
-        lock (deploy.Gate)
-        {
-            // Written whole: the install logs read before are of the last deployment, and every computer now tries again.
-            deploy.Save(new ClientDeployFile { Gpo = id, Server = address.GetLeftPart(UriPartial.Authority), Version = Product.ClientVersion, By = by, At = DateTime.UtcNow });
-        }
-        return id;
+
+        return await Gpm(login, target => Gpmc.Create(target, ClientGpoName, stop), stop);
     }
 
-    /// <summary>Stops new installs: the GPO's link at the domain is turned off. Computers keep the client they have.</summary>
-    public async Task StopClientDeploy(GpoLogin login, CancellationToken stop)
+    private async Task WriteClientGpo(GpoFiles files, ClientInstaller installer, CancellationToken stop)
     {
-        var d = Deployed();
-        if (d.Gpo is null)
+        var now = DateTime.Now;
+        var msiPath = $@"{files.Folder}\Machine\Rabbid Lab\RabbidLab-Client.msi";
+        Task Write(string path, byte[] bytes) => Sysvol.Write(path, bytes, files.Account.User, files.Account.Password, stop);
+
+        await Write(msiPath, installer.Msi);
+        await Write($@"{files.Folder}\Machine\Preferences\ScheduledTasks\ScheduledTasks.xml", GpoXml.InstallTask(msiPath, installer, now));
+        await Write($@"{files.Folder}\Machine\Preferences\Registry\Registry.xml", GpoXml.AsrExclusion(ClientExe, now));
+    }
+
+    // computers only reread a GPO when its version goes up, in GPT.INI and in AD
+    private async Task BumpClientGpo(ILdap ldap, GpoFiles files, CancellationToken stop)
+    {
+        var policy = await FindPolicy(ldap, files.Gpo, stop)
+            ?? throw new ToolProblem("The GPO was not found in Active Directory. Wait a minute for replication and try again.");
+
+        var path = $@"{files.Folder}\GPT.INI";
+        var (user, password) = files.Account;
+        byte[] ini;
+        try
         {
-            throw new ToolProblem("The client is not deployed by Group Policy.");
+            ini = await Sysvol.Read(path, user, password, stop);
         }
+        catch (ToolProblem)
+        {
+            // brand new GPO, not there yet
+            ini = Encoding.ASCII.GetBytes("[General]\r\nVersion=0\r\n");
+        }
+
+        var (text, encoding) = GpoText.Decode(ini);
+        var (bumped, version) = GpoText.BumpGpt(text, (int) (policy.Number("versionNumber") ?? 0));
+        await Sysvol.Write(path, GpoText.Encode(bumped, encoding), user, password, stop);
+
+        var extensions = GpoExtensions.Add(policy.Text("gPCMachineExtensionNames"), DeployExtensions);
+        await ldap.Modify(
+            policy.Dn,
+            [
+                new(LdapChange.Replace, "gPCMachineExtensionNames", extensions),
+                new(LdapChange.Replace, "versionNumber", version.ToString(CultureInfo.InvariantCulture)),
+            ],
+            stop);
+    }
+
+    private async Task LinkClientGpo(string gpo, GpoLogin login, CancellationToken stop)
+    {
         using var ldap = await Open(stop);
-        var top = (await ldap.Find(ldap.BaseDn, "(objectClass=*)", false, ["gPLink"], 1, stop)).FirstOrDefault();
-        if (GpoLinks.Parse(top?.Text("gPLink")).Any(e => string.Equals(e.Gpo, d.Gpo, StringComparison.OrdinalIgnoreCase)))
+        var link = await DomainLink(ldap, gpo, stop);
+        if (link is null)
         {
-            await Link(d.Gpo, ldap.BaseDn, new GpoLinkChange(Remove: true), login, stop);
+            await Link(gpo, ldap.BaseDn, new GpoLinkChange(Add: true), login, stop);
+        }
+        else if (IsOff(link))
+        {
+            await Link(gpo, ldap.BaseDn, new GpoLinkChange(Enabled: true), login, stop);
         }
     }
 
-    /// <summary>Who SYSVOL is written as: the login given, or Rabbid Lab's own account.</summary>
-    private (string User, string Password) SysvolLogin(DirectoryToolsFile f, GpoLogin login) =>
-        login.Given ? (login.Username!.Trim(), login.Password ?? "")
-        : f.ReadOnly ? throw new GpoNeedsLogin(ReadOnlyNeedsAdmin)
-        : ($"{f.Account}@{f.Domain}", secrets.TryDecrypt(f.Password) ?? throw new ToolProblem("The service account password cannot be decrypted on this server. Set up the service account again.", StatusCodes.Status409Conflict));
-}
-
-/// <summary>Group Policy Preferences files, as Group Policy Management writes them.</summary>
-public static class GpoXml
-{
-    /// <summary>GPP immediate task, run as SYSTEM at each policy refresh: if the client isn't installed, msiexec installs it silently from the GPO folder, pointed at this server. Does nothing once it is installed.</summary>
-    public static byte[] InstallTask(string msi, string server, string? fingerprint, DateTime now)
+    // the login they typed, or the service account
+    private (string User, string Password) SysvolLogin(DirectoryToolsFile settings, GpoLogin login)
     {
-        var args = $"/c if not exist \"{DirectoryTools.ClientExe}\" msiexec.exe /i \"{msi}\" /qn /norestart /l*v \"%windir%\\Temp\\RabbidLab-Client-install.log\" SERVER={server}"
-            + (string.IsNullOrEmpty(fingerprint) ? "" : $" FINGERPRINT={fingerprint}");
-        // Unique task name per deployment. GPP only creates the task and skips it if one with that name exists, and Server 2016 keeps the task after it runs, so a failed install never retried.
-        var name = $"Install the Rabbid Lab client {now:yyyyMMdd-HHmmss}";
-        var doc = new XElement("ScheduledTasks", new XAttribute("clsid", "{CC63F200-7309-4ba0-B154-A71CD118DBCC}"),
-            new XElement("ImmediateTaskV2",
-                new XAttribute("clsid", "{9756B581-76EC-4169-9AFC-0CA8D43ADB5F}"), new XAttribute("name", name), new XAttribute("image", "0"),
-                new XAttribute("changed", Changed(now)), new XAttribute("uid", Uid()), new XAttribute("userContext", "0"), new XAttribute("removePolicy", "0"),
-                new XElement("Properties", new XAttribute("action", "C"), new XAttribute("name", name), new XAttribute("runAs", @"NT AUTHORITY\System"), new XAttribute("logonType", "S4U"),
-                    new XElement("Task", new XAttribute("version", "1.3"),
-                        new XElement("RegistrationInfo", new XElement("Author", Product.Title), new XElement("Description", "Installs the Rabbid Lab client on computers that do not have it.")),
-                        new XElement("Principals", new XElement("Principal", new XAttribute("id", "Author"),
-                            new XElement("UserId", @"NT AUTHORITY\System"), new XElement("LogonType", "S4U"), new XElement("RunLevel", "HighestAvailable"))),
-                        new XElement("Settings",
-                            new XElement("IdleSettings", new XElement("Duration", "PT10M"), new XElement("WaitTimeout", "PT1H"), new XElement("StopOnIdleEnd", "false"), new XElement("RestartOnIdle", "false")),
-                            new XElement("MultipleInstancesPolicy", "IgnoreNew"), new XElement("DisallowStartIfOnBatteries", "false"), new XElement("StopIfGoingOnBatteries", "false"),
-                            new XElement("AllowHardTerminate", "true"), new XElement("StartWhenAvailable", "true"), new XElement("RunOnlyIfNetworkAvailable", "false"),
-                            new XElement("AllowStartOnDemand", "true"), new XElement("Enabled", "true"), new XElement("Hidden", "false"), new XElement("RunOnlyIfIdle", "false"),
-                            new XElement("WakeToRun", "false"), new XElement("ExecutionTimeLimit", "PT1H"), new XElement("Priority", "7"), new XElement("DeleteExpiredTaskAfter", "PT0S")),
-                        new XElement("Triggers", new XElement("TimeTrigger",
-                            new XElement("StartBoundary", "%LocalTimeXmlEx%"), new XElement("EndBoundary", "%LocalTimeXmlEx%"), new XElement("Enabled", "true"))),
-                        new XElement("Actions", new XAttribute("Context", "Author"),
-                            new XElement("Exec", new XElement("Command", "cmd.exe"), new XElement("Arguments", args)))))));
-        return Bytes(doc);
-    }
-
-    /// <summary>ASR exclusion for the client exe, as the Defender policy writes it to the registry.</summary>
-    public static byte[] AsrExclusion(string path, DateTime now)
-    {
-        XElement Item(string key, string name, string type, string value, string image) => new("Registry",
-            new XAttribute("clsid", "{9CD4B2F4-923D-47f5-A062-E897DD1DAD50}"), new XAttribute("name", name), new XAttribute("status", name), new XAttribute("image", image),
-            new XAttribute("changed", Changed(now)), new XAttribute("uid", Uid()),
-            new XElement("Properties", new XAttribute("action", "U"), new XAttribute("displayDecimal", type == "REG_DWORD" ? "1" : "0"), new XAttribute("default", "0"),
-                new XAttribute("hive", "HKEY_LOCAL_MACHINE"), new XAttribute("key", key), new XAttribute("name", name), new XAttribute("type", type), new XAttribute("value", value)));
-        var doc = new XElement("RegistrySettings", new XAttribute("clsid", "{A3CCFC41-DFDB-43a5-8D26-0FE8B954DA51}"),
-            Item(@"SOFTWARE\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR", "ExploitGuard_ASR_ASROnlyExclusions", "REG_DWORD", "00000001", "17"),
-            Item(@"SOFTWARE\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\ASROnlyExclusions", path, "REG_SZ", "0", "7"));
-        return Bytes(doc);
-    }
-
-    private static string Changed(DateTime now) => now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-
-    private static string Uid() => $"{{{Guid.NewGuid().ToString().ToUpperInvariant()}}}";
-
-    private static byte[] Bytes(XElement root)
-    {
-        var text = new XDocument(new XDeclaration("1.0", "utf-8", null), root).Declaration + root.ToString(SaveOptions.DisableFormatting);
-        return Encoding.UTF8.GetBytes(text);
-    }
-}
-
-public static partial class GpoText
-{
-    private const string AllTools = "{00000000-0000-0000-0000-000000000000}";
-
-    /// <summary>gPCMachineExtensionNames with these extensions added: one [{extension}{tool}...] group each, sorted as GPMC keeps them, with the {00000000-...} group first.</summary>
-    public static string AddExtensions(string? existing, IEnumerable<(string Cse, string Tool)> add)
-    {
-        var groups = new SortedDictionary<string, SortedSet<string>>(StringComparer.OrdinalIgnoreCase);
-        void Put(string cse, string? tool)
+        if (login.Given)
         {
-            if (!groups.TryGetValue(cse, out var tools))
-            {
-                groups[cse] = tools = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-            }
-            if (tool is not null)
-            {
-                tools.Add(tool);
-            }
+            return (login.Username!.Trim(), login.Password ?? "");
         }
-        foreach (System.Text.RegularExpressions.Match g in System.Text.RegularExpressions.Regex.Matches(existing ?? "", @"\[([^\]]*)\]"))
+
+        if (settings.ReadOnly)
         {
-            var ids = System.Text.RegularExpressions.Regex.Matches(g.Groups[1].Value, @"\{[0-9A-Fa-f-]{36}\}").Select(m => m.Value.ToUpperInvariant()).ToList();
-            if (ids.Count > 0)
-            {
-                Put(ids[0], null);
-                ids.Skip(1).ToList().ForEach(t => Put(ids[0], t));
-            }
+            throw new GpoNeedsLogin(ReadOnlyNeedsAdmin);
         }
-        foreach (var (cse, tool) in add)
-        {
-            Put(cse.ToUpperInvariant(), tool.ToUpperInvariant());
-            Put(AllTools, tool.ToUpperInvariant());
-        }
-        return string.Concat(groups.Select(g => $"[{g.Key}{string.Concat(g.Value)}]"));
+
+        var password = secrets.TryDecrypt(settings.Password)
+            ?? throw new ToolProblem(
+                "The service account password cannot be decrypted on this server. Set up the service account again.",
+                StatusCodes.Status409Conflict);
+        return ($"{settings.Account}@{settings.Domain}", password);
     }
 }

@@ -120,7 +120,7 @@ public sealed class ClientDeployStatusTests : IDisposable
         await Connect();
 
         // The stand-in directory has computers of its own; these four are this test's.
-        var list = (await tools.DeployComputers(clients, c => c.Id == "a", Stop)).Where(c => c.Name is "DC01" or "PC01" or "PC02" or "OLD01").ToList();
+        var list = (await tools.DeployComputers(new KnownClients(clients, c => c.Id == "a"), Stop)).Where(c => c.Name is "DC01" or "PC01" or "PC02" or "OLD01").ToList();
 
         Assert.Equal(["DC01", "PC01", "PC02"], list.Select(c => c.Name)); // OLD01 is disabled
         Assert.Equal(["none", "installed", "pending"], list.Select(c => c.State));
@@ -138,8 +138,8 @@ public sealed class ClientDeployStatusTests : IDisposable
         await Connect();
         remote.Files[@"\\dc01.amw.com\ADMIN$\Temp\RabbidLab-Client-install.log"] = Whole(Failed);
 
-        var dc = (await tools.ReadInstallLog("dc01$", None, "admin", clients, _ => false, Stop)).Computer;
-        var listed = (await tools.DeployComputers(clients, _ => false, Stop)).First(c => c.Name == "DC01");
+        var dc = (await tools.ReadInstallLog(new InstallLogForm("dc01$"), "admin", new KnownClients(clients, _ => false), Stop)).Computer;
+        var listed = (await tools.DeployComputers(new KnownClients(clients, _ => false), Stop)).First(c => c.Name == "DC01");
 
         Assert.Equal(("svc-existing@amw.com", "right"), (remote.Asked[0].User, remote.Asked[0].Password));
         Assert.Equal("failed", dc.State);
@@ -155,8 +155,8 @@ public sealed class ClientDeployStatusTests : IDisposable
     {
         await Connect();
 
-        var pc = (await tools.ReadInstallLog("PC02", None, "admin", [], _ => false, Stop)).Computer;
-        var missing = await Assert.ThrowsAsync<ToolProblem>(() => tools.ReadInstallLog(@"evil.example\share", new GpoLogin(@"AMW\admin", "secret"), "admin", clients, _ => false, Stop));
+        var pc = (await tools.ReadInstallLog(new InstallLogForm("PC02"), "admin", new KnownClients([], _ => false), Stop)).Computer;
+        var missing = await Assert.ThrowsAsync<ToolProblem>(() => tools.ReadInstallLog(new InstallLogForm(@"evil.example\share", @"AMW\admin", "secret"), "admin", new KnownClients(clients, _ => false), Stop));
 
         Assert.Equal("none", pc.State);
         Assert.NotNull(pc.Log);
@@ -172,11 +172,11 @@ public sealed class ClientDeployStatusTests : IDisposable
         await Connect();
         remote.Denied = true;
 
-        var ask = await Assert.ThrowsAsync<GpoNeedsLogin>(() => tools.ReadInstallLog("DC01", None, "admin", clients, _ => false, Stop));
-        var refused = await Assert.ThrowsAsync<ToolProblem>(() => tools.ReadInstallLog("DC01", new GpoLogin(@"AMW\helpdesk", "pw"), "admin", clients, _ => false, Stop));
+        var ask = await Assert.ThrowsAsync<GpoNeedsLogin>(() => tools.ReadInstallLog(new InstallLogForm("DC01"), "admin", new KnownClients(clients, _ => false), Stop));
+        var refused = await Assert.ThrowsAsync<ToolProblem>(() => tools.ReadInstallLog(new InstallLogForm("DC01", @"AMW\helpdesk", "pw"), "admin", new KnownClients(clients, _ => false), Stop));
         remote.Denied = false;
         remote.Files[@"\\dc01.amw.com\ADMIN$\Temp\RabbidLab-Client-install.log"] = Whole(Failed);
-        var read = (await tools.ReadInstallLog("DC01", new GpoLogin(@"AMW\admin", "secret"), "admin", clients, _ => false, Stop)).Computer;
+        var read = (await tools.ReadInstallLog(new InstallLogForm("DC01", @"AMW\admin", "secret"), "admin", new KnownClients(clients, _ => false), Stop)).Computer;
 
         Assert.Contains("used once", ask.Message);
         Assert.Contains("not saved", ask.Message);
@@ -187,12 +187,56 @@ public sealed class ClientDeployStatusTests : IDisposable
     }
 
     [Fact]
+    public async Task A_domain_with_more_than_a_thousand_computers_is_listed_in_full()
+    {
+        await Connect();
+        foreach (var number in Enumerable.Range(1, 1500))
+        {
+            ad.Add(
+                $"CN=LAB{number},OU=Lab,{Domain}",
+                ("objectClass", "computer"),
+                ("objectCategory", "computer"),
+                ("cn", $"LAB{number}"),
+                ("userAccountControl", "4096"));
+        }
+
+        var computers = await tools.DeployComputers(new KnownClients(clients, _ => false), Stop);
+
+        Assert.Equal(1500, computers.Count(computer => computer.Name.StartsWith("LAB", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task A_disabled_computer_is_left_alone()
+    {
+        await Connect();
+
+        var problem = await Assert.ThrowsAsync<ToolProblem>(
+            () => tools.ReadInstallLog(new InstallLogForm("OLD01"), "admin", new KnownClients(clients, _ => false), Stop));
+
+        Assert.Equal("The computer OLD01 is disabled in Active Directory.", problem.Message);
+        Assert.Empty(remote.Asked);
+    }
+
+    [Fact]
+    public async Task Reading_a_log_answers_with_the_client_on_that_computer()
+    {
+        await Connect();
+
+        var computer = (await tools.ReadInstallLog(new InstallLogForm("PC01"), "admin", new KnownClients(clients, _ => true), Stop)).Computer;
+
+        Assert.Equal("installed", computer.State);
+        Assert.Equal("1.1.444", computer.Version);
+        Assert.True(computer.Online);
+        Assert.Null(computer.Advice);
+    }
+
+    [Fact]
     public async Task A_computer_that_is_off_says_what_it_needs()
     {
         await Connect();
         remote.Unreachable = true;
 
-        var problem = await Assert.ThrowsAsync<ToolProblem>(() => tools.ReadInstallLog("PC01", None, "admin", clients, _ => false, Stop));
+        var problem = await Assert.ThrowsAsync<ToolProblem>(() => tools.ReadInstallLog(new InstallLogForm("PC01"), "admin", new KnownClients(clients, _ => false), Stop));
 
         Assert.StartsWith("Could not connect to PC01: The network path was not found.", problem.Message);
         Assert.Contains("File and Printer Sharing", problem.Message);
