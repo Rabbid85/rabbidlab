@@ -1,49 +1,13 @@
 namespace RabbidLab.Server;
 
-/// <summary>Every 15 minutes, checks that the devices found by scan jobs set to watch them still answer, and reads the toner and other supplies of the printers among them.</summary>
-public sealed class NetworkWatch(Jobs jobs, NetworkScan scan, PrinterDevices printers, ILogger<NetworkWatch> logger) : BackgroundService
-{
-    public static readonly TimeSpan Every = TimeSpan.FromMinutes(15);
+public sealed record NetSettingsForm(string? Community);
 
-    protected override async Task ExecuteAsync(CancellationToken stop)
-    {
-        while (!stop.IsCancellationRequested)
-        {
-            try
-            {
-                await Task.Delay(Every, stop);
-                await Once(stop);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (Exception e)
-            {
-                logger.LogWarning(e, "Could not check the watched network devices");
-            }
-        }
-    }
+public sealed record NetEditForm(string? Name, string? Kind);
 
-    /// <summary>One check of every watched device.</summary>
-    public async Task Once(CancellationToken stop)
-    {
-        var watched = ScanSteps.Of(jobs.Scanning().Where(j => j.On)).Where(s => s.Watch).SelectMany(s => s.Targets).Select(t => t.Cidr).ToHashSet();
-        var answered = await scan.Check(watched, stop);
-        if (answered.Count == 0)
-        {
-            return;
-        }
-        var (read, _) = await printers.Read(answered.Select(p => p.Ip), again: false, stop);
-        foreach (var printer in answered)
-        {
-            if (read.FirstOrDefault(r => r.Ip == printer.Ip) is { Answered: true } said)
-            {
-                scan.Supplies(printer.Id, said.Supplies);
-            }
-        }
-    }
-}
+public sealed record NetIdsForm(List<string>? Ids);
+
+/// <summary>Range is one we scanned before, Scan is what was chosen in Scan now</summary>
+public sealed record NetScanForm(string? Range, ScanStep? Scan = null);
 
 public static class NetworkApi
 {
@@ -54,168 +18,188 @@ public static class NetworkApi
         services.AddHostedService<NetworkWatch>();
     }
 
-    /// <summary>What the Network page reads: everything found, the ranges the turned-on scan jobs cover, how a scan is going, and the scan jobs themselves.</summary>
-    private static object Page(HttpContext context)
-    {
-        var jobs = context.RequestServices.GetRequiredService<Jobs>();
-        var scanning = jobs.Scanning();
-        var seesJobs = JobPermissions.CanSee(context);
-        return context.RequestServices.GetRequiredService<NetworkScan>().View(Access.Can(context, Permissions.NetworkSettings), ScanSteps.Covered(scanning.Where(j => j.On)),
-            new
-            {
-                any = scanning.Count > 0,
-                list = seesJobs ? scanning.Select(j => JobRows.Of(context, j)) : null,
-                canMake = Access.Can(context, Permissions.JobsManage) && Access.Can(context, Permissions.NetworkScan),
-            });
-    }
-
-    // What the scan jobs scan, and what Scan now scanned last.
-    private static IEnumerable<ScanStep> Steps(Jobs jobs, NetworkScan scan) => ScanSteps.Of(jobs.Scanning()).Concat(scan.Chosen is { } chosen ? [chosen] : []);
-
     public static void MapNetworkApi(this WebApplication app)
     {
-        // Everything found on the network, the ranges the scan jobs cover, how a scan is going, and the scan jobs.
-        app.MapGet("/api/network", (HttpContext context) => Access.Can(context, Permissions.NetworkView) ? Results.Ok(Page(context)) : Access.NotAllowed());
+        app.MapGet("/api/network", Read);
+        app.MapGet("/api/network/offer", Offer);
 
-        // Scan now scans the ranges chosen for it, once and without a job. A range's own button scans that range now, with the settings it was last chosen with.
-        app.MapPost("/api/network/scan", (NetScanForm form, HttpContext context, NetworkScan scan, Jobs jobs, ActivityLog log) =>
-        {
-            if (Access.RefuseUnless(context, Permissions.NetworkScan) is { } refused)
-            {
-                return refused;
-            }
-            var one = !string.IsNullOrWhiteSpace(form.Range);
-            if (!one && (form.Scan is null || form.Scan.Targets.Count == 0))
-            {
-                return Results.BadRequest(new { error = "Choose the ranges to scan." });
-            }
-            if (!one && ScanSteps.Problem(form.Scan) is { } problem)
-            {
-                return Results.BadRequest(new { error = problem });
-            }
-            var step = one ? Steps(jobs, scan).FirstOrDefault(s => s.Targets.Any(t => t.Cidr == form.Range)) : ScanSteps.Kept(form.Scan!);
-            if (step is null)
-            {
-                return Results.BadRequest(new { error = "That range is no longer scanned. Select Scan now to choose it." });
-            }
-            if (!scan.Start(ActivityLog.Who(context), ScanSteps.Ranges(step).Where(r => !one || r.Cidr == form.Range).ToList(), ScanSteps.Options(step)))
-            {
-                return Results.Conflict(new { error = "A scan is already running." });
-            }
-            if (!one)
-            {
-                step.Watch = false; // only a job watches between its runs
-                scan.Choose(step);
-            }
-            log.Record(context, "network", "network.scan", $"Scanned {(one ? form.Range : ScanSteps.Label(step.Targets))}");
-            return Results.Ok(Page(context));
-        });
+        app.MapPost("/api/network/scan", Scan);
+        app.MapPost("/api/network/rescan", Rescan);
+        app.MapPost("/api/network/known", Known);
+        app.MapPost("/api/network/forget", Forget);
+        app.MapPost("/api/network/reset", Reset);
+        app.MapPost("/api/network/devices/{id}", Edit);
+        app.MapPost("/api/network/settings", Settings);
+    }
 
-        // The ranges a scan can choose from: this server's own networks (a VPN connection marked), each Active Directory site's subnets, and ranges typed in before.
-        app.MapGet("/api/network/offer", async (HttpContext context, INetProbe probe, DirectoryTools directory, NetworkScan scan, Jobs jobs, CancellationToken stop) =>
-        {
-            if (!Access.Can(context, Permissions.NetworkScan))
-            {
-                return Access.NotAllowed();
-            }
-            string? siteProblem = null;
-            List<AdSite> sites = [];
-            try
-            {
-                sites = await directory.SiteSubnets(stop);
-            }
-            catch (ToolProblem e)
-            {
-                siteProblem = e.Message;
-            }
-            var typed = Steps(jobs, scan).SelectMany(s => s.Targets).Where(t => t.Site is null).DistinctBy(t => t.Cidr).ToList();
-            object Range(string cidr, string name, string? from, bool vpn = false) => new { cidr = NetworkScan.Normal(cidr) ?? cidr, name, size = NetworkScan.Size(cidr), from, vpn, scannable = NetworkScan.Normal(cidr) is not null };
-            return Results.Ok(new
-            {
-                server = Environment.MachineName,
-                groups = new[] { new { key = "This server", about = $"{Environment.MachineName}'s own networks", ranges = probe.LocalNetworks().Select(n => Range(n.Cidr, n.Name, n.From, n.Vpn)).ToList() } }
-                    .Concat(sites.Select(s => new { key = s.Name, about = s.About ?? "Active Directory site", ranges = s.Subnets.Select(n => Range(n.Cidr, n.About ?? n.Cidr, $"Active Directory site {s.Name}")).ToList() }))
-                    .Concat(typed.Count == 0 ? [] : [new { key = ScanSteps.TypedGroup, about = "Typed in by hand", ranges = typed.Select(t => Range(t.Cidr, t.Name, "Typed in")).ToList() }]),
-                siteProblem,
-            });
-        });
+    private static IResult Bad(string problem) => Results.BadRequest(new { error = problem });
 
-        app.MapPost("/api/network/rescan", async (NetIdsForm form, HttpContext context, NetworkScan scan) =>
+    // every change answers with the whole page
+    private static IResult Page(HttpContext context)
+    {
+        var jobs = context.RequestServices.GetRequiredService<Jobs>().Scanning();
+        var scan = context.RequestServices.GetRequiredService<NetworkScan>();
+        var covered = ScanSteps.Covered(jobs.Where(job => job.On));
+        return Results.Ok(scan.View(Access.Can(context, Permissions.NetworkSettings), covered, new
         {
-            if (Access.RefuseUnless(context, Permissions.NetworkScan) is { } refused)
-            {
-                return refused;
-            }
-            await scan.Rescan(form.Ids ?? [], context.RequestAborted);
-            return Results.Ok(Page(context));
-        });
+            any = jobs.Count > 0,
+            list = JobPermissions.CanSee(context) ? jobs.Select(job => JobRows.Of(context, job)) : null,
+            canMake = Access.Can(context, Permissions.JobsManage) && Access.Can(context, Permissions.NetworkScan),
+        }));
+    }
 
-        app.MapPost("/api/network/known", (NetIdsForm form, HttpContext context, NetworkScan scan) =>
-        {
-            if (Access.RefuseUnless(context, Permissions.NetworkScan) is { } refused)
-            {
-                return refused;
-            }
-            scan.Known(form.Ids ?? []);
-            return Results.Ok(Page(context));
-        });
+    // what the jobs scan, and what Scan now scanned last
+    private static IEnumerable<ScanStep> Steps(Jobs jobs, NetworkScan scan)
+    {
+        var steps = ScanSteps.Of(jobs.Scanning());
+        return scan.Chosen is { } chosen ? steps.Append(chosen) : steps;
+    }
 
-        app.MapPost("/api/network/forget", (NetIdsForm form, HttpContext context, NetworkScan scan, ActivityLog log) =>
-        {
-            if (Access.RefuseUnless(context, Permissions.NetworkScan) is { } refused)
-            {
-                return refused;
-            }
-            scan.Forget(form.Ids ?? []);
-            log.Record(context, "network", "network.forget", $"Removed {form.Ids?.Count ?? 0} devices from Network");
-            return Results.Ok(Page(context));
-        });
+    private static IResult Read(HttpContext context) =>
+        Access.Can(context, Permissions.NetworkView) ? Page(context) : Access.NotAllowed();
 
-        app.MapPost("/api/network/reset", (HttpContext context, NetworkScan scan, ActivityLog log) =>
+    private static async Task<IResult> Offer(
+        HttpContext context,
+        INetProbe probe,
+        DirectoryTools directory,
+        NetworkScan scan,
+        Jobs jobs,
+        CancellationToken stop)
+    {
+        if (!Access.Can(context, Permissions.NetworkScan))
         {
-            if (Access.RefuseUnless(context, Permissions.NetworkSettings) is { } refused)
-            {
-                return refused;
-            }
-            if (scan.Reset() is not { } removed)
-            {
-                return Results.Conflict(new { error = "A scan is running. Reset Network when it has finished." });
-            }
-            log.Record(context, "network", "network.reset", $"Reset Network: removed {removed} devices");
-            return Results.Ok(Page(context));
-        });
+            return Access.NotAllowed();
+        }
+        return Results.Ok(await NetworkOffer.Read(probe, directory, Steps(jobs, scan).SelectMany(step => step.Targets), stop));
+    }
 
-        app.MapPost("/api/network/devices/{id}", (string id, NetEditForm form, HttpContext context, NetworkScan scan, ActivityLog log) =>
+    private static IResult Scan(NetScanForm form, HttpContext context, NetworkScan scan, Jobs jobs, ActivityLog log)
+    {
+        if (Access.RefuseUnless(context, Permissions.NetworkScan) is { } refused)
         {
-            if (Access.RefuseUnless(context, Permissions.NetworkScan) is { } refused)
-            {
-                return refused;
-            }
-            try
-            {
-                var d = scan.Edit(id, form);
-                if (d is null)
-                {
-                    return Results.NotFound(new { error = "That device is no longer in the list." });
-                }
-                log.Record(context, "network", "network.edit", $"Edited {d.Custom ?? d.Name ?? d.Ip} ({d.Ip}) in Network");
-                return Results.Ok(Page(context));
-            }
-            catch (ToolProblem e)
-            {
-                return Results.BadRequest(new { error = e.Message });
-            }
-        });
+            return refused;
+        }
+        return string.IsNullOrWhiteSpace(form.Range)
+            ? ScanChosen(form.Scan, context, scan, log)
+            : ScanRange(form.Range, context, scan, Steps(jobs, scan), log);
+    }
 
-        app.MapPost("/api/network/settings", (NetSettingsForm form, HttpContext context, NetworkScan scan, ActivityLog log) =>
+    private static IResult ScanChosen(ScanStep? chosen, HttpContext context, NetworkScan scan, ActivityLog log)
+    {
+        if (chosen?.Targets is not { Count: > 0 })
         {
-            if (Access.RefuseUnless(context, Permissions.NetworkSettings) is { } refused)
+            return Bad("Choose the ranges to scan.");
+        }
+        if (ScanSteps.Problem(chosen) is { } problem)
+        {
+            return Bad(problem);
+        }
+
+        var step = ScanSteps.Kept(chosen);
+        step.Watch = false; // only a job watches between its runs
+        if (!scan.Start(ActivityLog.Who(context), ScanSteps.Ranges(step), ScanSteps.Options(step)))
+        {
+            return AlreadyRunning();
+        }
+        scan.Choose(step);
+        log.Record(context, "network", "network.scan", $"Scanned {ScanSteps.Label(step.Targets)}");
+        return Page(context);
+    }
+
+    // one range again, the way it was scanned before
+    private static IResult ScanRange(string cidr, HttpContext context, NetworkScan scan, IEnumerable<ScanStep> steps, ActivityLog log)
+    {
+        var step = steps.FirstOrDefault(step => step.Targets.Any(target => target.Cidr == cidr));
+        if (step is null)
+        {
+            return Bad("That range is no longer scanned. Select Scan now to choose it.");
+        }
+
+        var range = ScanSteps.Ranges(step).Where(range => range.Cidr == cidr).ToList();
+        if (!scan.Start(ActivityLog.Who(context), range, ScanSteps.Options(step)))
+        {
+            return AlreadyRunning();
+        }
+        log.Record(context, "network", "network.scan", $"Scanned {cidr}");
+        return Page(context);
+    }
+
+    private static IResult AlreadyRunning() => Results.Conflict(new { error = "A scan is already running." });
+
+    private static async Task<IResult> Rescan(NetIdsForm form, HttpContext context, NetworkScan scan)
+    {
+        if (Access.RefuseUnless(context, Permissions.NetworkScan) is { } refused)
+        {
+            return refused;
+        }
+        await scan.Rescan(form.Ids ?? [], context.RequestAborted);
+        return Page(context);
+    }
+
+    private static IResult Known(NetIdsForm form, HttpContext context, NetworkScan scan)
+    {
+        if (Access.RefuseUnless(context, Permissions.NetworkScan) is { } refused)
+        {
+            return refused;
+        }
+        scan.Known(form.Ids ?? []);
+        return Page(context);
+    }
+
+    private static IResult Forget(NetIdsForm form, HttpContext context, NetworkScan scan, ActivityLog log)
+    {
+        if (Access.RefuseUnless(context, Permissions.NetworkScan) is { } refused)
+        {
+            return refused;
+        }
+        var removed = scan.Forget(form.Ids ?? []);
+        log.Record(context, "network", "network.forget", $"Removed {PlainText.Count(removed, "device", "devices")} from Network");
+        return Page(context);
+    }
+
+    private static IResult Reset(HttpContext context, NetworkScan scan, ActivityLog log)
+    {
+        if (Access.RefuseUnless(context, Permissions.NetworkSettings) is { } refused)
+        {
+            return refused;
+        }
+        if (scan.Reset() is not { } removed)
+        {
+            return Results.Conflict(new { error = "A scan is running. Reset Network when it has finished." });
+        }
+        log.Record(context, "network", "network.reset", $"Reset Network: removed {PlainText.Count(removed, "device", "devices")}");
+        return Page(context);
+    }
+
+    private static IResult Edit(string id, NetEditForm form, HttpContext context, NetworkScan scan, ActivityLog log)
+    {
+        if (Access.RefuseUnless(context, Permissions.NetworkScan) is { } refused)
+        {
+            return refused;
+        }
+        try
+        {
+            if (scan.Edit(id, form) is not { } device)
             {
-                return refused;
+                return Results.NotFound(new { error = "That device is no longer in the list." });
             }
-            scan.SetCommunity(form.Community);
-            log.Record(context, "network", "network.settings", "Changed the SNMP community Network asks devices with");
-            return Results.Ok(Page(context));
-        });
+            log.Record(context, "network", "network.edit", $"Edited {device.Custom ?? device.Name ?? device.Ip} ({device.Ip}) in Network");
+            return Page(context);
+        }
+        catch (ToolProblem problem)
+        {
+            return Bad(problem.Message);
+        }
+    }
+
+    private static IResult Settings(NetSettingsForm form, HttpContext context, NetworkScan scan, ActivityLog log)
+    {
+        if (Access.RefuseUnless(context, Permissions.NetworkSettings) is { } refused)
+        {
+            return refused;
+        }
+        scan.SetCommunity(form.Community);
+        log.Record(context, "network", "network.settings", "Changed the SNMP community Network asks devices with");
+        return Page(context);
     }
 }

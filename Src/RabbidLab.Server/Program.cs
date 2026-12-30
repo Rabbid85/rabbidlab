@@ -196,7 +196,7 @@ builder.Services.AddSingleton<Watching>();
 builder.Services.AddSingleton<Recovery>();
 // security settings of each computer, on Domain health
 builder.Services.AddDcSettings();
-// Network: every device on the network ranges, found by a ping sweep and identified (NetworkScan.cs).
+// finds and identifies devices on the network
 builder.Services.AddNetworkScan();
 builder.Services.AddSingleton<UserKeys>();
 // Each person's own Overview, and how busy the servers on it are (Dashboard.cs).

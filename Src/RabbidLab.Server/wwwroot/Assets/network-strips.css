@@ -1,0 +1,265 @@
+/* Network: the card with the strips, and a scan going over them */
+.net-sbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.net-sbar .grow { flex: 1; }
+.net-sbar > .gcols { width: 32px; height: 32px; border-radius: 8px; }
+.net-strips-card:has(> .net-strips:empty) .net-sbar { border-bottom: 0; }
+.net-scan {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 13px;
+}
+.net-scan svg { width: 15px; height: 15px; }
+.net-scan.turning svg { animation: spin 1.1s linear infinite; }
+.net-scan.turning:disabled { opacity: 1; }
+.net-when { color: #8B90A5; font-size: 12.5px; white-space: nowrap; }
+.net-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  color: #8B90A5;
+  font-size: 12px;
+}
+.net-key span { display: inline-flex; align-items: center; gap: 5px; }
+.net-key i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--t);
+}
+.net-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 9px 0 11px;
+  font-size: 12.5px;
+}
+.net-fold[hidden] { display: none; }
+.net-fold .chev { width: 13px; height: 13px; transition: transform .15s; }
+.net-fold[aria-expanded="true"] .chev { transform: rotate(180deg); }
+
+/* a range: its name, the strip, how many answer and scan again */
+.net-strips { display: grid; padding: 6px 14px 10px; }
+.net-strips:empty { display: none; }
+.net-none { margin: 10px 0; color: var(--muted); }
+.net-srow {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr) 160px 32px;
+  align-items: center;
+  gap: 14px;
+  min-height: 46px;
+}
+.net-srow.alone { grid-template-columns: 190px minmax(0, 1fr) 160px auto; }
+.net-srow + .net-srow { border-top: 1px solid #171A27; }
+.net-srow .gcols { width: 30px; height: 30px; }
+.net-srow .gcols:disabled { opacity: .35; cursor: default; }
+.net-slabel {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.net-slabel b {
+  overflow: hidden;
+  color: var(--title);
+  font-size: 13.5px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+.net-slabel .mono { color: var(--muted); font-size: 12px; }
+.net-sside {
+  display: grid;
+  gap: 2px;
+  color: #8B90A5;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.net-sprog { color: var(--accent-soft); font: 600 12px Consolas, "Cascadia Mono", monospace; }
+.net-sprog:empty { display: none; }
+.net-nth {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* overflow-x keeps the beam's tail inside */
+.net-strip {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 1px;
+  height: 26px;
+  overflow-x: clip;
+}
+.net-strip.fine { gap: 0; }
+
+/* a tick */
+.net-u {
+  position: relative;
+  display: block;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--t) 85%, #000);
+  cursor: pointer;
+  transition: opacity .6s ease;
+}
+.net-u.free { background: #2A2F42; cursor: default; }
+.net-u.off { opacity: .35; }
+.net-u.dim { opacity: .15; }
+/* or button:hover paints it dark */
+.net-u:not(.free):hover { background: color-mix(in srgb, var(--t) 85%, #000); filter: brightness(1.35); }
+.net-u.on { z-index: 1; box-shadow: 0 0 0 2px #fff; }
+.net-u.ahead:not(.free):not(.dim) { opacity: .38; filter: saturate(.45); }
+.net-u.free.found { --t: #8B90A5; background: #8B90A5; }
+
+/* the beam, and the line behind it */
+.net-beam {
+  position: absolute;
+  top: -7px;
+  bottom: -7px;
+  left: var(--x, 0%);
+  z-index: 3;
+  width: 3px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 12px 3px color-mix(in srgb, var(--accent-soft) 85%, transparent), 0 0 3px 1px #fff;
+  pointer-events: none;
+}
+.net-beam::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 3px;
+  bottom: 7px;
+  width: 130px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--accent) 18%, transparent) 60%,
+    color-mix(in srgb, var(--accent-soft) 46%, transparent)
+  );
+}
+.net-track {
+  position: absolute;
+  right: 0;
+  bottom: -6px;
+  left: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: #1E2233;
+  pointer-events: none;
+}
+.net-track b {
+  display: block;
+  width: var(--x, 0%);
+  height: 100%;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.net-beam[hidden],
+.net-track[hidden] { display: none; }
+
+/* what a tick does when the beam gets to it, when we know what it is, and at the end */
+.net-u.blip { animation: net-blip .55s ease-out; }
+.net-u.pop { z-index: 2; animation: net-pop .85s cubic-bezier(.2, .8, .3, 1); }
+.net-u.lock { animation: net-lock .6s ease-out; }
+.net-u.wave { animation: net-wave .7s ease-out var(--w, 0ms) both; }
+.net-u.arrive { z-index: 2; animation: net-found 1.9s cubic-bezier(.2, .7, .3, 1) var(--arrive-at, 0ms) both; }
+.net-flag {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  z-index: 4;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--amber);
+  color: #14110A;
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: net-flagged 2.6s ease-out both;
+}
+@keyframes net-blip {
+  0% { background: #6570A0; }
+  100% { background: #2A2F42; }
+}
+@keyframes net-pop {
+  0% { transform: none; background: #fff; box-shadow: 0 0 0 0 transparent; }
+  18% { transform: scaleY(1.8); background: #fff; box-shadow: 0 0 12px 3px color-mix(in srgb, var(--t) 85%, transparent); }
+  55% {
+    transform: scaleY(1.15);
+    background: color-mix(in srgb, var(--t) 70%, #fff);
+    box-shadow: 0 0 8px 1px color-mix(in srgb, var(--t) 55%, transparent);
+  }
+  100% { transform: none; box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes net-lock {
+  0% { filter: brightness(1.9) saturate(1.3); }
+  100% { filter: none; }
+}
+@keyframes net-wave {
+  0% { transform: none; filter: none; }
+  30% { transform: scaleY(1.4); filter: brightness(1.9); }
+  100% { transform: none; filter: none; }
+}
+@keyframes net-found {
+  0% {
+    opacity: 0;
+    transform: scaleY(0);
+    background: #fff;
+    box-shadow: 0 0 0 0 transparent;
+  }
+  14% {
+    opacity: 1;
+    transform: scaleY(1.2);
+    background: #fff;
+    box-shadow: 0 0 10px 2px color-mix(in srgb, var(--t) 90%, transparent);
+  }
+  40% {
+    transform: none;
+    background: color-mix(in srgb, var(--t) 60%, #fff);
+    box-shadow: 0 0 8px 1px color-mix(in srgb, var(--t) 60%, transparent);
+  }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes net-flagged {
+  0% { opacity: 0; transform: translate(-50%, 6px); }
+  12%, 75% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -4px); }
+}
+
+@media (max-width: 900px) {
+  .net-srow { grid-template-columns: minmax(0, 1fr) 32px; gap: 6px 10px; padding: 8px 0; }
+  .net-slabel { grid-row: 1; grid-column: 1; }
+  .net-srow .gcols { grid-row: 1; grid-column: 2; }
+  .net-strip { grid-row: 2; grid-column: 1 / -1; }
+  .net-sside { grid-row: 3; grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .net-u { transition: none; }
+  .net-u.blip,
+  .net-u.pop,
+  .net-u.lock,
+  .net-u.wave,
+  .net-u.arrive,
+  .net-flag,
+  .net-scan.turning svg { animation: none; }
+}

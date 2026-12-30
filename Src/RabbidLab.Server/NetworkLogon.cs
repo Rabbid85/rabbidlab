@@ -5,29 +5,38 @@ using Microsoft.Win32.SafeHandles;
 
 namespace RabbidLab.Server;
 
-/// <summary>Runs work over the network as another account (the service account, or an admin's login). Windows uses the credentials for outbound connections only (shares, print servers, SYSVOL), not locally. The only place Rabbid Lab does this.</summary>
+/// <summary>reaches shares, print servers and SYSVOL as another account</summary>
 [SupportedOSPlatform("windows")]
 public static class NetworkLogon
 {
-    /// <summary>Runs work as username (DOMAIN\user, user@domain or a bare name). refused: the message if Windows rejects the login.</summary>
+    // LOGON32_LOGON_NEW_CREDENTIALS, only used for connections out
+    private const int NewCredentials = 9;
+    private const int WinNt50 = 3;
+
+    /// <summary>takes DOMAIN\user, user@domain or just a name, refused is what to say when Windows won't have it</summary>
     public static T Run<T>(string username, string password, Func<T> work, string refused)
     {
-        var at = username.IndexOf('\\');
-        var (user, domain) = at > 0 ? (username[(at + 1)..], username[..at]) : (username, (string?) null);
+        var slash = username.IndexOf('\\');
+        var domain = slash > 0 ? username[..slash] : null;
+        var user = slash > 0 ? username[(slash + 1)..] : username;
         if (!LogonUser(user, domain, password, NewCredentials, WinNt50, out var token))
         {
             throw new ToolProblem(refused);
         }
+
         using (token)
         {
             return WindowsIdentity.RunImpersonated(token, work);
         }
     }
 
-    private const int NewCredentials = 9; // LOGON32_LOGON_NEW_CREDENTIALS: the login is used for connections out, not here
-    private const int WinNt50 = 3;
-
     [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "LogonUserW")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool LogonUser(string user, string? domain, string password, int type, int provider, out SafeAccessTokenHandle token);
+    private static extern bool LogonUser(
+        string user,
+        string? domain,
+        string password,
+        int type,
+        int provider,
+        out SafeAccessTokenHandle token);
 }

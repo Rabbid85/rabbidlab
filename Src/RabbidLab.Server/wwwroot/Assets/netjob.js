@@ -45,14 +45,9 @@
       return null;
     }
 
-    const address = parts.reduce((total, part) => total * 256 + part, 0);
-    const size = 2 ** (32 - bits);
-    const start = Math.floor(address / size) * size;
-    const network = [16777216, 65536, 256, 1].map((unit) => Math.floor(start / unit) % 256);
-    return `${network.join('.')}/${bits}`;
+    const { toText, readRange } = R.network.address;
+    return `${toText(readRange(text).start)}/${bits}`;
   }
-
-  const sizeOf = (cidr) => 2 ** (32 - Number(cidr.split('/')[1])) - 2;
 
   // the server says it the same way, ScanSteps.Label
   function label(targets) {
@@ -70,7 +65,7 @@
     return {
       cidr,
       name: cidr,
-      size: sizeOf(cidr),
+      size: R.network.address.readRange(cidr).count,
       from,
       vpn: false,
       scannable: true,

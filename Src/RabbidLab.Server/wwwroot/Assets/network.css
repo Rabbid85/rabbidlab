@@ -1,14 +1,8 @@
-/* Network (network.js): its top, a small card of address strips with Scan now on its bar, the filter bar, then the list card. */
+/* Network: the page, its list and the side panel */
 .net-body { display: grid; gap: 14px; padding: 16px var(--side) 40px; }
 .net-body > .gcard { margin-top: 0; }
-.net-page .tk { display: grid; place-items: center; align-self: stretch; cursor: pointer; }
-.net-page .tk input { margin: 0; accent-color: var(--accent); }
-#net-table .tr:not(.th):not(.grp) { cursor: pointer; }
-#net-table .tr:not(.th):not(.grp):hover { background: #151827; }
-#net-table .tr.picked { background: #141827; }
-#net-table .tr.dw-on { background: #171B2C; }
-#net-table .tr:hover .at-more, #net-table .at-more:focus-visible { opacity: 1; }
-/* Each type's colour, by data-net-kind. CSP blocks style attributes, so it can't come from the markup. */
+
+/* each kind has its color, the strips and the map use it too */
 [data-net-kind="router"] { --t: #FF8A3D; }
 [data-net-kind="switch"] { --t: #F2BE6B; }
 [data-net-kind="ap"] { --t: #6FA8FF; }
@@ -21,179 +15,101 @@
 [data-net-kind="iot"] { --t: #46C2C9; }
 [data-net-kind="unknown"] { --t: #8B90A5; }
 .pic.net-pic { background: color-mix(in srgb, var(--t) 15%, transparent); color: var(--t); }
+
 .ubadge.net-new { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-soft); }
-.table.dgrid .tr > div > .ubadge.net-new { color: var(--title); }
-.table.dgrid .tr > div > .ubadge.net-new::before, .dw-strip .ubadge.net-new::before { content: "+"; background: var(--accent-soft); }
+.table.dgrid .tr > div > .ubadge.net-new,
 .dw-strip .ubadge.net-new { color: var(--title); }
+.table.dgrid .tr > div > .ubadge.net-new::before,
+.dw-strip .ubadge.net-new::before { content: "+"; background: var(--accent-soft); }
 
-/* The strips' bar: Scan now (it turns while a scan runs), when it last scanned, the key, the gear. */
-.net-sbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-.net-sbar .grow { flex: 1; }
-.net-scan { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; }
-.net-scan svg { width: 15px; height: 15px; }
-.net-scan.turning svg { animation: spin 1.1s linear infinite; }
-.net-scan.turning:disabled { opacity: 1; }
-.net-when { color: #8B90A5; font-size: 12.5px; white-space: nowrap; }
-.net-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: #8B90A5; font-size: 12px; }
-.net-key span { display: inline-flex; align-items: center; gap: 5px; }
-.net-key i { width: 9px; height: 9px; border-radius: 2px; background: var(--t); }
-.net-sbar > .gcols { width: 32px; height: 32px; border-radius: 8px; }
-
-/* Each range: its name, one thin strip of its addresses, how many answer, and ↻ to scan it alone. */
-.net-strips { display: grid; padding: 6px 14px 10px; }
-/* One line until it scans: no strips, no line under the bar; Show ranges opens them all. */
-.net-strips:empty { display: none; }
-.net-strips-card:has(> .net-strips:empty) .net-sbar { border-bottom: 0; }
-.net-fold { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 9px 0 11px; font-size: 12.5px; }
-.net-fold[hidden] { display: none; }
-.net-fold .chev { width: 13px; height: 13px; transition: transform .15s; }
-.net-fold[aria-expanded="true"] .chev { transform: rotate(180deg); }
-/* The range being pinged, by itself: which range of the scan it is where its scan button would be. */
-.net-srow.alone { grid-template-columns: 190px minmax(0, 1fr) 160px auto; }
-.net-nth { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.net-none { margin: 10px 0; color: var(--muted); }
-.net-srow { display: grid; grid-template-columns: 190px minmax(0, 1fr) 160px 32px; align-items: center; gap: 14px; min-height: 46px; }
-.net-srow + .net-srow { border-top: 1px solid #171A27; }
-.net-slabel { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
-.net-slabel b { overflow: hidden; color: var(--title); font-size: 13.5px; font-weight: 650; text-overflow: ellipsis; }
-.net-slabel .mono { color: var(--muted); font-size: 12px; }
-.net-strip { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 1px; height: 26px; }
-.net-strip.fine { gap: 0; }
-.net-sside { display: grid; gap: 2px; color: #8B90A5; font-size: 12px; white-space: nowrap; }
-.net-sprog { color: var(--accent-soft); font: 600 12px Consolas, "Cascadia Mono", monospace; }
-.net-sprog:empty { display: none; }
-.net-srow .gcols { width: 30px; height: 30px; }
-.net-srow .gcols:disabled { opacity: .35; cursor: default; }
-@media (max-width: 900px) {
-  .net-srow { grid-template-columns: minmax(0, 1fr) 32px; gap: 6px 10px; padding: 8px 0; }
-  .net-slabel { grid-row: 1; grid-column: 1; }
-  .net-srow .gcols { grid-row: 1; grid-column: 2; }
-  .net-strip { grid-row: 2; grid-column: 1 / -1; }
-  .net-sside { grid-row: 3; grid-column: 1 / -1; }
-}
-
-/* A tick: coloured by what answered, dark where nothing did, faint when it stopped answering. */
-.net-u { position: relative; display: block; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 1px; background: color-mix(in srgb, var(--t) 85%, #000); cursor: pointer; transition: opacity .2s; }
-.net-u.free { background: #2A2F42; cursor: default; }
-.net-u.off { opacity: .35; }
-.net-u.dim { opacity: .15; }
-.net-u:not(.free):hover { background: color-mix(in srgb, var(--t) 85%, #000); filter: brightness(1.35); } /* its own colour, brighter: every button:hover would paint it dark */
-.net-u.on { z-index: 1; box-shadow: 0 0 0 2px #fff; }
-/* A scan on a strip (network.js, the beam): a bright head moves to where the ping has got to, with a line filling behind it. An answering device flashes and settles into its colour; a free address blinks; a new device shows New briefly. */
-.net-strip { position: relative; overflow-x: clip; } /* the beam's tail stays inside the strip */
-.net-u { transition: opacity .6s ease; }
-.net-u.ahead:not(.free):not(.dim) { opacity: .38; filter: saturate(.45); }
-.net-u.free.found { --t: #8B90A5; background: #8B90A5; }
-.net-beam { position: absolute; top: -7px; bottom: -7px; left: var(--x, 0%); z-index: 3; width: 3px; margin-left: -2px; border-radius: 2px; background: #fff;
-  box-shadow: 0 0 12px 3px color-mix(in srgb, var(--accent-soft) 85%, transparent), 0 0 3px 1px #fff; pointer-events: none; }
-.net-beam::before { content: ""; position: absolute; top: 7px; right: 3px; bottom: 7px; width: 130px;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 18%, transparent) 60%, color-mix(in srgb, var(--accent-soft) 46%, transparent)); }
-.net-track { position: absolute; right: 0; bottom: -6px; left: 0; height: 2px; border-radius: 1px; background: #1E2233; pointer-events: none; }
-.net-track b { display: block; width: var(--x, 0%); height: 100%; border-radius: 1px; background: var(--accent); }
-.net-beam[hidden], .net-track[hidden] { display: none; }
-.net-u.blip { animation: net-blip .55s ease-out; }
-@keyframes net-blip { 0% { background: #6570A0; } 100% { background: #2A2F42; } }
-.net-u.pop { z-index: 2; animation: net-pop .85s cubic-bezier(.2, .8, .3, 1); }
-@keyframes net-pop {
-  0% { transform: none; background: #fff; box-shadow: 0 0 0 0 transparent; }
-  18% { transform: scaleY(1.8); background: #fff; box-shadow: 0 0 12px 3px color-mix(in srgb, var(--t) 85%, transparent); }
-  55% { transform: scaleY(1.15); background: color-mix(in srgb, var(--t) 70%, #fff); box-shadow: 0 0 8px 1px color-mix(in srgb, var(--t) 55%, transparent); }
-  100% { transform: none; box-shadow: 0 0 0 0 transparent; }
-}
-.net-u.lock { animation: net-lock .6s ease-out; }
-@keyframes net-lock { 0% { filter: brightness(1.9) saturate(1.3); } 100% { filter: none; } }
-.net-u.wave { animation: net-wave .7s ease-out var(--w, 0ms) both; }
-@keyframes net-wave { 0% { transform: none; filter: none; } 30% { transform: scaleY(1.4); filter: brightness(1.9); } 100% { transform: none; filter: none; } }
-.net-flag { position: absolute; bottom: calc(100% + 7px); z-index: 4; padding: 1px 7px; border-radius: 6px; background: var(--amber); color: #14110A; font-size: 11px; font-weight: 750; white-space: nowrap;
-  pointer-events: none; transform: translateX(-50%); animation: net-flagged 2.6s ease-out both; }
-@keyframes net-flagged { 0% { opacity: 0; transform: translate(-50%, 6px); } 12%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -4px); } }
-/* The map's own (below): a cell being asked breathes, and brightens once as it's done. */
-@keyframes net-asking { 0%, 100% { opacity: .4; } 50% { opacity: .9; } }
-@keyframes net-settle { 0% { filter: brightness(1.9); } 100% { filter: none; } }
-.net-u.arrive { z-index: 2; animation: net-found 1.9s cubic-bezier(.2, .7, .3, 1) var(--arrive-at, 0ms) both; }
-@keyframes net-found {
-  0% { opacity: 0; transform: scaleY(0); background: #fff; box-shadow: 0 0 0 0 transparent; }
-  14% { opacity: 1; transform: scaleY(1.2); background: #fff; box-shadow: 0 0 10px 2px color-mix(in srgb, var(--t) 90%, transparent); }
-  40% { transform: none; background: color-mix(in srgb, var(--t) 60%, #fff); box-shadow: 0 0 8px 1px color-mix(in srgb, var(--t) 60%, transparent); }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .net-u.blip, .net-u.pop, .net-u.lock, .net-u.wave, .net-u.arrive, .net-flag, .net-scan.turning svg { animation: none; }
-  .net-u { transition: none; }
-}
-
-/* The list's bar: List or Map; Group by and Compact or Relaxed are only for the list. */
-.seg.net-vseg { margin: 0; }
-.net-vseg button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; font-size: 12.5px; }
-.net-vseg svg { width: 14px; height: 14px; }
-.net-card.map #net-tools .gby, .net-card.map #net-tools .gby-pick, .net-card.map #net-rows { display: none; }
-
-/* Map: a key with a chip per type, then each range's addresses, numbered. */
-.net-maps { display: grid; gap: 16px; padding: 12px 16px 18px; border-top: 1px solid var(--line); }
-.net-mkey { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.net-mkey .grow { flex: 1; }
-.net-k { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border: 1px solid #232838; border-radius: 6px; background: transparent; color: var(--text); font-size: 12.5px; cursor: pointer; }
-.net-k i { width: 9px; height: 9px; border-radius: 3px; background: var(--t); }
-.net-k small { color: #8B90A5; font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.net-k:hover { border-color: #353B50; }
-.net-k.on { border-color: var(--t); background: color-mix(in srgb, var(--t) 14%, transparent); color: var(--title); }
-.net-k.dim { opacity: .5; }
-.net-k2 { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; color: #8B90A5; font-size: 12px; }
-.net-k2 i { width: 14px; height: 10px; border-radius: 3px; }
-.net-k2 i.off { box-shadow: inset 0 0 0 1.5px #8B90A5; }
-.net-k2 i.new { box-shadow: inset 0 0 0 2px #FF8A3D; }
-.net-range { display: grid; gap: 8px; }
-.net-rhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.net-rhead b { color: var(--title); font-size: 13.5px; font-weight: 650; }
-.net-rhead .mono { color: var(--muted); font-size: 12px; }
-.net-rhead small { color: #8B90A5; font-size: 12px; }
-.net-rprog { color: var(--accent-soft); font: 600 12px Consolas, "Cascadia Mono", monospace; }
-.net-block { margin: 2px 0 -2px; color: var(--muted); font-size: 11.5px; }
-.net-grid { display: grid; grid-template-columns: repeat(32, minmax(0, 1fr)); gap: 3px; }
-.net-n { position: relative; display: grid; place-items: center; min-width: 0; height: 20px; padding: 0; border: 0; border-radius: 4px; background: color-mix(in srgb, var(--t) 88%, #000);
-  color: #0B0D14; font: 700 10.5px Consolas, "Cascadia Mono", monospace; font-variant-numeric: tabular-nums; cursor: pointer; transition: opacity .2s; }
-.net-n.free { background: transparent; color: #5C6380; font-weight: 500; cursor: default; }
-.net-n.off { background: transparent; color: var(--t); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--t) 75%, transparent); }
-.net-n.new { box-shadow: 0 0 0 2px #FF8A3D; }
-.net-n.dim { opacity: .18; }
-.net-n:not(.free):hover { background: color-mix(in srgb, var(--t) 88%, #000); filter: brightness(1.25); }
-.net-n.off:hover { background: transparent; }
-.net-n.on { z-index: 1; box-shadow: 0 0 0 2px #fff; }
-.net-n { transition: opacity .6s ease; }
-.net-n.ahead { opacity: .28; }
-.net-n.waiting { opacity: .4; }
-.net-n.asking { animation: net-asking 2.4s ease-in-out var(--d, 0s) infinite; }
-.net-n.settle { animation: net-settle .9s ease-out; }
-.net-n.arrive { z-index: 2; animation: net-nfound 1.9s cubic-bezier(.2, .7, .3, 1) var(--arrive-at, 0ms) both; }
-@keyframes net-nfound {
-  0% { opacity: 0; transform: scale(.6); background: #fff; box-shadow: 0 0 0 0 transparent; }
-  12% { opacity: 1; transform: scale(1.12); background: #fff; box-shadow: 0 0 16px 4px color-mix(in srgb, var(--t) 90%, transparent); }
-  40% { transform: none; background: color-mix(in srgb, var(--t) 60%, #fff); box-shadow: 0 0 12px 2px color-mix(in srgb, var(--t) 60%, transparent); }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .net-n.asking, .net-n.settle, .net-n.arrive { animation: none; }
-  .net-n.asking { opacity: .75; }
-  .net-n { transition: none; }
-}
-
-/* The side panel: open ports, a line each. */
-/* A device's open ports as a grid: a row for each way in, what it opens, and the same button at the end of each. */
-.net-ways { display: grid; }
-.net-way { display: grid; grid-template-columns: 56px minmax(0, 200px) minmax(0, 1fr) 76px; align-items: center; gap: 14px; min-height: 40px; padding: 0 6px; border-top: 1px solid var(--line); font-size: 13.5px; }
-.net-way.th { min-height: 32px; border-top: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
-.net-way b { overflow: hidden; color: var(--title); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
-.net-pnum { color: var(--muted); font-size: 12.5px; }
-.net-opens { overflow: hidden; color: var(--text); font-size: 12.5px; white-space: nowrap; text-overflow: ellipsis; }
-.dw-body .dw-sec .net-way .small { justify-content: center; height: 28px; padding: 0; font-size: 12.5px; }
-/* The list's Services column: a tag for each service that can be opened. */
-.net-tags { display: inline-flex; gap: 5px; }
-.net-tag { height: 22px; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 11.5px; font-weight: 650; cursor: pointer; }
-.net-tag:hover { border-color: var(--accent); background: none; color: var(--title); }
-
-/* Settings > Network: the SNMP community box. */
-#ns-community { width: 200px; }
-
-/* Scanned by: the jobs that scan the network (network.js), a card of the app's grid like the list's. */
+/* the jobs that scan it */
 .net-sbyh { color: var(--title); font-size: 13.5px; font-weight: 650; white-space: nowrap; }
 .net-sby .gbar > .grow { flex: 1; }
+
+/* the list */
+.net-page .tk {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  cursor: pointer;
+}
+.net-page .tk input { margin: 0; accent-color: var(--accent); }
+#net-table .tr:not(.th):not(.grp) { cursor: pointer; }
+#net-table .tr:not(.th):not(.grp):hover { background: #151827; }
+#net-table .tr.picked { background: #141827; }
+#net-table .tr.dw-on { background: #171B2C; }
+#net-table .tr:hover .at-more,
+#net-table .at-more:focus-visible { opacity: 1; }
+.net-tags { display: inline-flex; gap: 5px; }
+.net-tag {
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.net-tag:hover { border-color: var(--accent); background: none; color: var(--title); }
+
+/* List or Map, grouping and row height are only for the list */
+.seg.net-vseg { margin: 0; }
+.net-vseg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+.net-vseg svg { width: 14px; height: 14px; }
+.net-card.map #net-tools .gby,
+.net-card.map #net-tools .gby-pick,
+.net-card.map #net-rows { display: none; }
+
+/* side panel, the open ports */
+.net-ways { display: grid; }
+.net-way {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 200px) minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: 14px;
+  min-height: 40px;
+  padding: 0 6px;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.net-way.th {
+  min-height: 32px;
+  border-top: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.net-way b {
+  overflow: hidden;
+  color: var(--title);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.net-pnum { color: var(--muted); font-size: 12.5px; }
+.net-opens {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dw-body .dw-sec .net-way .small {
+  justify-content: center;
+  height: 28px;
+  padding: 0;
+  font-size: 12.5px;
+}
+
+/* settings */
+#ns-community { width: 200px; }

@@ -1,5 +1,19 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.655', [
+    'The code of Network is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.',
+    'A device is only called a smart device when the vendor really makes them. Anything made by a company with Engineering or Manufacturing in its name was one, because of the word ring.',
+    'Devices from MikroTik, Amazon and LIFX are recognized by their vendor.',
+    'Scan again no longer shows a device as offline when it blocks ping and only answers on a port such as HTTPS or SSH.',
+    'Scan again on many devices is much faster: up to 24 are asked at the same time.',
+    'A device whose address now belongs to another device is shown as offline.',
+    'A job that waits for a scan to finish no longer reports the number of devices of the scan before it.',
+    'Copying the address of a file share also works when the console is opened over http.',
+    'Settings, Network: Ranges and Schedule in the menu led nowhere. Scanning takes their place.',
+    'Saving a device that was removed in the meantime says so.',
+    'The New sign over the first addresses of a range is no longer cut off.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.654', [
     'The code of the org chart, the Attribute browser and On each computer is rewritten to our code rules. They look and work as before, except for the fixes below.',
     'On each computer opens again when a computer is in Devices twice, such as a reinstalled PC.',
@@ -2405,6 +2419,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.655': ['2026-12-29', 'fix', 'Network recognizes devices better', 'networktypes.jpg'],
   '1.1.654': ['2026-12-29', 'fix', 'The org chart opens with two managers in a loop', 'orgchart.jpg'],
   '1.1.653': ['2026-12-29', 'feature', 'Sensors shows the whole device', 'sensordevices.jpg'],
   '1.1.652': ['2026-12-29', 'fix', 'Selected users export in the order of the list', 'selectedusers.jpg'],

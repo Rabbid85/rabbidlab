@@ -58,6 +58,8 @@
 <link rel="stylesheet" href="Assets/template-import.css">
 <link rel="stylesheet" href="Assets/alerts-page.css">
 <link rel="stylesheet" href="Assets/network.css">
+<link rel="stylesheet" href="Assets/network-strips.css">
+<link rel="stylesheet" href="Assets/network-map.css">
 <link rel="stylesheet" href="Assets/netjob.css">
 <link rel="stylesheet" href="Assets/cloud.css">
 <link rel="stylesheet" href="Assets/search.css">
@@ -273,7 +275,18 @@
 <script src="Assets/netblock.js" defer></script>
 <script src="Assets/recovery.js" defer></script>
 <script src="Assets/gpo.js" defer></script>
+<script src="Assets/network-address.js" defer></script>
+<script src="Assets/network-words.js" defer></script>
+<script src="Assets/network-data.js" defer></script>
 <script src="Assets/netjob.js" defer></script>
+<script src="Assets/network-actions.js" defer></script>
+<script src="Assets/network-list.js" defer></script>
+<script src="Assets/network-strips.js" defer></script>
+<script src="Assets/network-beam.js" defer></script>
+<script src="Assets/network-map.js" defer></script>
+<script src="Assets/network-panel.js" defer></script>
+<script src="Assets/network-jobs.js" defer></script>
+<script src="Assets/network-settings.js" defer></script>
 <script src="Assets/network.js" defer></script>
 <script src="Assets/search.js" defer></script>
 <script src="Assets/note-text.js" defer></script>
@@ -612,8 +625,7 @@
       <a href="#settings/help" data-sub="help" data-can="seats.settings"><svg><use href="#i-message"/></svg><span>Help requests</span></a>
       <a href="#settings/network" data-sub="network" data-can="network.settings"><svg><use href="#i-radar"/></svg><span>Network</span></a>
       <div class="dkids" data-kids="network">
-        <a href="#settings/network/ranges" data-sub="network" data-sec="ranges"><span class="nm">Ranges</span></a>
-        <a href="#settings/network/schedule" data-sub="network" data-sec="schedule"><span class="nm">Schedule</span></a>
+        <a href="#settings/network/scanning" data-sub="network" data-sec="scanning"><span class="nm">Scanning</span></a>
         <a href="#settings/network/identify" data-sub="network" data-sec="identify"><span class="nm">Identifying devices</span></a>
         <a href="#settings/network/new" data-sub="network" data-sec="new" data-can="sensors.alerts"><span class="nm">New devices</span></a>
         <a href="#settings/network/danger" data-sub="network" data-sec="danger"><span class="nm">Danger zone</span></a>
@@ -1097,26 +1109,60 @@
       <p class="hint problem" id="keys-problem" hidden></p>
     </section>
 
-    <!-- Network: where scanning is set (scan jobs), the SNMP community, and Reset (network.js). -->
+    <!-- Network -->
     <section class="sub" data-sub="network" data-title="Network" hidden>
-      <header class="sub-head"><h2>Network</h2><p>How the network scan identifies devices. Which ranges are scanned, and when, is set in scan jobs. Changes are saved immediately.</p></header>
-      <section class="ds-sec" data-sec="scanning"><h3 class="ds-h">Scanning</h3>
-        <div class="ds-row"><div class="ds-l"><b>Scan jobs</b><span id="ns-jobs">Scan jobs decide which ranges are scanned, when, and how.</span></div>
-          <div class="ds-r"><a class="ds-btn" href="#jobs" data-can="jobs.view jobs.manage">Open Jobs</a></div></div>
+      <header class="sub-head">
+        <h2>Network</h2>
+        <p>How the network scan identifies devices. Which ranges are scanned, and when, is set in scan jobs. Changes are saved immediately.</p>
+      </header>
+      <section class="ds-sec" data-sec="scanning">
+        <h3 class="ds-h">Scanning</h3>
+        <div class="ds-row">
+          <div class="ds-l">
+            <b>Scan jobs</b>
+            <span id="ns-jobs">Scan jobs decide which ranges are scanned, when, and how.</span>
+          </div>
+          <div class="ds-r"><a class="ds-btn" href="#jobs" data-can="jobs.view jobs.manage">Open Jobs</a></div>
+        </div>
       </section>
-      <section class="ds-sec" data-sec="identify"><h3 class="ds-h">Identifying devices</h3>
-        <div class="ds-row"><div class="ds-l"><b>SNMP community</b><span>Read-only community string used to ask switches, access points and printers what they are. Windows computers are not asked. The default is public.</span></div>
-          <div class="ds-r"><input id="ns-community" class="ds-input" maxlength="64" autocomplete="off" spellcheck="false" aria-label="SNMP community"></div></div>
-        <div class="ds-row"><div class="ds-l"><b>What a scan asks</b><span>A ping, a few common ports, the DNS and NetBIOS names, the MAC address vendor and SNMP. Nothing on a device is changed.</span></div>
-          <div class="ds-r"><a class="ds-btn" href="#wiki/network">Open the Wiki</a></div></div>
+      <section class="ds-sec" data-sec="identify">
+        <h3 class="ds-h">Identifying devices</h3>
+        <div class="ds-row">
+          <div class="ds-l">
+            <b>SNMP community</b>
+            <span>Read-only community string used to ask switches, access points and printers what they are. Windows computers are not asked. The default is public.</span>
+          </div>
+          <div class="ds-r">
+            <input id="ns-community" class="ds-input" maxlength="64" autocomplete="off" spellcheck="false" aria-label="SNMP community">
+          </div>
+        </div>
+        <div class="ds-row">
+          <div class="ds-l">
+            <b>What a scan asks</b>
+            <span>A ping, a few common ports, the DNS and NetBIOS names, the MAC address vendor and SNMP. Nothing on a device is changed.</span>
+          </div>
+          <div class="ds-r"><a class="ds-btn" href="#wiki/network">Open the Wiki</a></div>
+        </div>
       </section>
-      <section class="ds-sec" data-sec="new" data-can="sensors.alerts"><h3 class="ds-h">New devices</h3>
-        <div class="ds-row"><div class="ds-l"><b>Alert when a new device joins</b><span>Set up in Alerts, under Network. Devices found by the first scan are not new.</span></div>
-          <div class="ds-r"><a class="ds-btn" href="#alerts">Open Alerts</a></div></div>
+      <section class="ds-sec" data-sec="new" data-can="sensors.alerts">
+        <h3 class="ds-h">New devices</h3>
+        <div class="ds-row">
+          <div class="ds-l">
+            <b>Alert when a new device joins</b>
+            <span>Set up in Alerts, under Network. Devices found by the first scan are not new.</span>
+          </div>
+          <div class="ds-r"><a class="ds-btn" href="#alerts">Open Alerts</a></div>
+        </div>
       </section>
-      <section class="ds-sec" data-sec="danger"><h3 class="ds-h danger">Danger zone</h3>
-        <div class="ds-row"><div class="ds-l"><b>Reset Network</b><span>Removes every discovered device, with any name or type set by hand. The next scan finds them again and marks none as new. The scan jobs stay.</span></div>
-          <div class="ds-r"><button type="button" class="ds-btn danger" id="ns-reset">Reset</button></div></div>
+      <section class="ds-sec" data-sec="danger">
+        <h3 class="ds-h danger">Danger zone</h3>
+        <div class="ds-row">
+          <div class="ds-l">
+            <b>Reset Network</b>
+            <span>Removes every discovered device, with any name or type set by hand. The next scan finds them again and marks none as new. The scan jobs stay.</span>
+          </div>
+          <div class="ds-r"><button type="button" class="ds-btn danger" id="ns-reset">Reset</button></div>
+        </div>
       </section>
       <p class="hint problem" id="ns-problem" hidden></p>
     </section>
@@ -1294,7 +1340,7 @@
     <div class="jb-edit pk-edit si-edit" id="si-edit" hidden></div>
   </section>
 
-  <!-- Network: everything that answers on the network ranges, pinged and identified like a network scanner (network.js, NetworkScan.cs). A small card of address strips with Scan now on its bar, then the list or the map. -->
+  <!-- Network -->
   <section class="page home net-page" id="page-network" data-page="network" data-title="Network" hidden>
     <header class="ptop" id="net-top">
       <h1>Network</h1>
@@ -1305,37 +1351,50 @@
         <div><b id="net-n-noclient"><i class="sk sk-num"></i></b><span>Windows without the client</span></div>
       </div>
     </header>
-    <!-- Until the first scan or scan job, the page waits under this box (network.js). -->
+    <!-- over the page until something was scanned -->
     <div class="dgate" id="net-gate" hidden></div>
     <div class="net-body">
-      <!-- Scanned by: the jobs that scan the network (Automation, Jobs), in the app's grid with Actions, All jobs and New scan job. -->
       <section class="gcard net-sby" id="net-sby" hidden>
         <div class="gbar">
-          <button type="button" class="small" id="net-jact" aria-haspopup="menu" disabled data-tip="Select jobs first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
-          <b class="net-sbyh">Scanned by</b><div id="net-jtools"></div><span id="net-jrows"></span><span class="grow"></span>
+          <button type="button" class="small" id="net-jact" aria-haspopup="menu" disabled data-tip="Select jobs first">
+            Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg>
+          </button>
+          <b class="net-sbyh">Scanned by</b>
+          <div id="net-jtools"></div>
+          <span id="net-jrows"></span>
+          <span class="grow"></span>
           <button type="button" class="small" id="net-alljobs" data-can="jobs.view jobs.manage">All jobs</button>
           <button type="button" class="small primary" id="net-newjob" hidden><svg><use href="#i-plus"/></svg>New scan job</button>
         </div>
         <div class="table adt drows" id="net-jobs"></div>
       </section>
-      <!-- The address strips: each range one thin strip of its addresses, coloured by what answered, swept by the ping. -->
       <section class="gcard net-strips-card">
         <div class="net-sbar">
-          <button type="button" class="small primary net-scan" id="net-scan" data-can="network.scan"><svg><use href="#i-radar"/></svg><span>Scan now</span></button>
+          <button type="button" class="small primary net-scan" id="net-scan" data-can="network.scan">
+            <svg><use href="#i-radar"/></svg><span>Scan now</span>
+          </button>
           <span class="net-when" id="net-when"></span>
-          <button type="button" class="small net-fold" id="net-fold" aria-expanded="false" hidden><span>Show ranges</span><svg class="chev"><use href="#i-chevron-down"/></svg></button><span class="grow"></span>
+          <button type="button" class="small net-fold" id="net-fold" aria-expanded="false" hidden>
+            <span>Show ranges</span><svg class="chev"><use href="#i-chevron-down"/></svg>
+          </button>
+          <span class="grow"></span>
           <div class="net-key" id="net-key"></div>
-          <a class="gcols" href="#settings/network" id="net-gear" data-can="network.settings" data-tip="Network settings" aria-label="Network settings"><svg><use href="#i-gear"/></svg></a>
+          <a class="gcols" href="#settings/network" id="net-gear" data-can="network.settings"
+            data-tip="Network settings" aria-label="Network settings"><svg><use href="#i-gear"/></svg></a>
         </div>
         <div class="net-strips" id="net-strips"></div>
       </section>
       <div id="net-fbar"></div>
-      <!-- The list, or Map: every address of every range, numbered (List or Map on the card's bar). -->
       <div class="gcard net-card" id="net-card">
         <div class="gbar">
-          <button type="button" class="small" id="net-act" aria-haspopup="menu" disabled data-tip="Select devices first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
+          <button type="button" class="small" id="net-act" aria-haspopup="menu" disabled data-tip="Select devices first">
+            Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg>
+          </button>
           <div id="net-tools"></div>
-          <div class="seg net-vseg" role="group" aria-label="View"><button type="button" data-net-view="list" aria-pressed="true"><svg><use href="#i-view-list"/></svg>List</button><button type="button" data-net-view="map" aria-pressed="false"><svg><use href="#i-view-icons"/></svg>Map</button></div>
+          <div class="seg net-vseg" role="group" aria-label="View">
+            <button type="button" data-net-view="list" aria-pressed="true"><svg><use href="#i-view-list"/></svg>List</button>
+            <button type="button" data-net-view="map" aria-pressed="false"><svg><use href="#i-view-icons"/></svg>Map</button>
+          </div>
           <span id="net-rows"></span>
         </div>
         <div class="net-maps" id="net-maps" hidden></div>
@@ -3006,16 +3065,25 @@
 <!-- After G: the letters it waits for. -->
 <div class="search-chord" id="search-chord" role="status" hidden></div>
 
-<!-- A device on Network: a name and type of our own over what the scan detected (network.js). -->
+<!-- rename a device on Network -->
 <dialog class="dialog" id="net-edit" aria-labelledby="net-edit-title">
   <h2 id="net-edit-title">Edit device</h2>
   <p class="dialog-lead" id="net-edit-lead">A name and type of your own. Later scans keep them. Clear the name to show the detected name again.</p>
   <div class="form two">
-    <div><label for="net-edit-name">Name</label><input id="net-edit-name" maxlength="64" autocomplete="off" spellcheck="false"></div>
-    <div><label for="net-edit-kind">Type</label><select id="net-edit-kind"></select></div>
+    <div>
+      <label for="net-edit-name">Name</label>
+      <input id="net-edit-name" maxlength="64" autocomplete="off" spellcheck="false">
+    </div>
+    <div>
+      <label for="net-edit-kind">Type</label>
+      <select id="net-edit-kind"></select>
+    </div>
   </div>
   <p class="hint problem" id="net-edit-problem" role="alert" hidden></p>
-  <div class="dialog-foot"><button type="button" id="net-edit-cancel">Cancel</button><button type="button" class="primary" id="net-edit-save">Save</button></div>
+  <div class="dialog-foot">
+    <button type="button" id="net-edit-cancel">Cancel</button>
+    <button type="button" class="primary" id="net-edit-save">Save</button>
+  </div>
 </dialog>
 
 <!-- A script in the library: its name, what it's written in, how long it may run, and the script. -->
