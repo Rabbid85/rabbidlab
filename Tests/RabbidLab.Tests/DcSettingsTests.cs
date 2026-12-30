@@ -101,7 +101,7 @@ public sealed class DcSettingsTests : IDisposable
         Assert.False(spool.GetProperty("values").GetProperty("DC01").GetProperty("ok").GetBoolean());
         Assert.True(spool.GetProperty("values").GetProperty("DC02").GetProperty("ok").GetBoolean());
         Assert.Equal(JsonValueKind.Null, Setting(first, "kerb").GetProperty("values").GetProperty("DC01").GetProperty("ok").ValueKind); // not said: not read
-        Assert.Equal(DcSettings.All.Count, first.GetProperty("settings").GetArrayLength());
+        Assert.Equal(DcSettingList.All.Count, first.GetProperty("settings").GetArrayLength());
         Assert.Equal("Disabled", Setting(one, "spool").GetProperty("values").GetProperty("DC01").GetProperty("value").GetString()); // read again
         Assert.Equal("Disabled", Setting(one, "spool").GetProperty("values").GetProperty("DC02").GetProperty("value").GetString()); // kept from the first read
         Assert.Equal(["DC01", "DC02"], probe.Asked.Take(2).Order());
@@ -168,6 +168,37 @@ public sealed class DcSettingsTests : IDisposable
         Assert.Equal("server", DcSettings.KindOf("Windows Server 2025 Datacenter"));
         Assert.Equal("pc", DcSettings.KindOf("Windows 11 Enterprise"));
         Assert.Equal(new DcValue("Legacy Microsoft LAPS", true), DcRules.MemberLaps(null, 1));
+    }
+
+    [Fact]
+    public async Task A_dc_with_the_client_is_listed_once_after_the_service_account_is_gone()
+    {
+        var ad = new FakeAuditDirectory { Login = new AuditLogin("contoso.com", "svc-lab", "pass", [new SyncDc("DC01", "dc01.contoso.com", "HQ", false)]) };
+        var computers = new FakeComputers();
+        computers.Machines.Add(new ClientComputer("dc01", "Windows Server 2025 Standard", new DeviceHardening()));
+        var settings = new DcSettings(Folder(), ad, computers, new FakeDcProbe(), new FakeClock(), NullLogger<DcSettings>.Instance);
+        await settings.View(again: true, null, CancellationToken.None);
+
+        ad.Login = null;
+        var view = Json(await settings.View(again: false, null, CancellationToken.None));
+
+        Assert.Equal("dc", Assert.Single(view.GetProperty("computers").EnumerateArray()).GetProperty("kind").GetString());
+    }
+
+    [Fact]
+    public async Task A_reinstalled_pc_that_is_in_devices_twice_shows_its_newest_settings()
+    {
+        var clock = new FakeClock();
+        var now = clock.GetUtcNow().UtcDateTime;
+        var computers = new FakeComputers();
+        computers.Machines.Add(new ClientComputer("PC01", "Windows 11 Pro", new DeviceHardening { Checked = now, SmbSigning = true }));
+        computers.Machines.Add(new ClientComputer("pc01", "Windows 11 Pro", new DeviceHardening { Checked = now.AddDays(-9), SmbSigning = false }));
+        var settings = new DcSettings(Folder(), new FakeAuditDirectory(), computers, new FakeDcProbe(), clock, NullLogger<DcSettings>.Instance);
+
+        var view = Json(await settings.View(again: false, null, CancellationToken.None));
+
+        Assert.Single(view.GetProperty("computers").EnumerateArray());
+        Assert.Equal("Required", Setting(view, "smb").GetProperty("values").GetProperty("PC01").GetProperty("value").GetString());
     }
 
     private static JsonElement Json(object view) => JsonSerializer.SerializeToElement(view, new JsonSerializerOptions(JsonSerializerDefaults.Web));

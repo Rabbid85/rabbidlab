@@ -1,4 +1,4 @@
-// Domain health, On each computer: the list of settings. What's in it and its side panel are dc-settings.js
+// Domain health, On each computer: the list of settings. What's in it and its side panel are dc-settings-banner.js and dc-settings-panel.js
 (() => {
   const R = window.RabbidLab;
   const { $, count, nameCell, say } = R;
@@ -17,7 +17,7 @@
 
   // the views are the kinds of computer
   const kind = () => (open.page === 'dcs' ? open.view : 'all');
-  const resultOf = (setting) => dcSettings.of(setting, kind());
+  const resultOf = (setting) => dcSettings.resultOf(setting, kind());
   const goodOf = (setting) => `${resultOf(setting).good.length} of ${resultOf(setting).total}`;
 
   function goodOrder(setting) {
@@ -107,10 +107,10 @@
         fixed: true,
         cell: (setting) => nameCell('shield', setting.name),
       }),
-      column('severity', 'Severity', 90, (setting) => dcSettings.sevRank(setting) * 1000 - resultOf(setting).off.length, {
+      column('severity', 'Severity', 90, (setting) => dcSettings.severityOrder(setting) * 1000 - resultOf(setting).off.length, {
         on: true,
         filter: true,
-        cell: dcSettings.sevCell,
+        cell: dcSettings.severityCell,
         text: (setting) => setting.severity,
       }),
       column('current', 'Current', 172, (setting) => dcSettings.current(setting, kind()), {
@@ -128,11 +128,11 @@
       }),
       column('off', 'Not compliant on', 190, (setting) => -resultOf(setting).off.length, {
         on: true,
-        cell: (setting) => dcSettings.few(resultOf(setting).off),
+        cell: (setting) => dcSettings.namesCell(resultOf(setting).off),
         text: (setting) => resultOf(setting).off.join(', '),
       }),
       column('unread', 'Could not be read on', 220, (setting) => -resultOf(setting).unread.length, {
-        cell: (setting) => dcSettings.few(resultOf(setting).unread),
+        cell: (setting) => dcSettings.namesCell(resultOf(setting).unread),
         text: (setting) => resultOf(setting).unread.join(', '),
       }),
       column('readFrom', 'Read from', 260, (setting) => setting.readFrom, { cell: (setting) => mutedCell(setting.readFrom) }),

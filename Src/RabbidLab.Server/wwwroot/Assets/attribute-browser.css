@@ -1,0 +1,72 @@
+/* the Attribute browser, and the Attributes tab of the side panel */
+.attrs-side .crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+}
+.attrs-side .crumbs a { color: var(--muted); }
+.attrs-side .crumbs a:last-child { color: var(--title); font-weight: 600; }
+.attrs-side .crumbs span { color: #3A3E55; }
+.attrs-side a svg:last-child:not(:first-child) {
+  width: 13px;
+  height: 13px;
+  margin-left: auto;
+  color: #3A3E55;
+}
+#at-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.at-find { margin-bottom: 10px; }
+.table.attrs .tr:not(.th) { align-items: start; padding-top: 7px; padding-bottom: 7px; }
+.table.attrs .tr.unset .mono { color: #5E6380; }
+.table.attrs .ty { color: #6D7290; font-size: 12.5px; }
+.table.attrs .tr:hover .at-more { opacity: 1; }
+.at-tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+.at-tools[hidden] { display: none; }
+.at-hide {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.gear-menu.at-menu {
+  position: fixed;
+  width: 230px;
+  inset: auto;
+  margin: 0;
+}
+.table.attrs .tr .mono { color: var(--muted); }
+
+/* what Find found */
+.at-found { color: var(--muted); font-size: 12.5px; }
+.attrs-side .nm small {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  color: #6D7290;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.attrs-side .nm small:empty { display: none; }
+.attrs-side #at-items a:has(.nm small:not(:empty)) {
+  height: auto;
+  min-height: 46px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}

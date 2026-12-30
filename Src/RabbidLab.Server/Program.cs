@@ -194,7 +194,7 @@ builder.Services.AddPrintQueues();
 builder.Services.AddEventAlerts();
 builder.Services.AddSingleton<Watching>();
 builder.Services.AddSingleton<Recovery>();
-// Domain health › On each DC: security settings read from each domain controller (DcSettings.cs).
+// security settings of each computer, on Domain health
 builder.Services.AddDcSettings();
 // Network: every device on the network ranges, found by a ping sweep and identified (NetworkScan.cs).
 builder.Services.AddNetworkScan();

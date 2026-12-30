@@ -1,4 +1,4 @@
-// the Attributes tab: everything AD has on one object. The Attribute browser is directory.js
+// the Attributes tab: everything AD has on one object
 (() => {
   const R = window.RabbidLab;
   const { $, esc, svg, muted } = R;
@@ -116,7 +116,7 @@
     }).draw(object.attributes.filter((attribute) => (showsEmpty || attribute.set) && isFound(attribute)));
   }
 
-  // --- a row's menu, which directory.js has: Copy, Edit and Clear ---
+  // --- a row's menu, from attribute-menu.js ---
   function openMenu(name, x, y, page, row) {
     R.attrs.menu(name, x, y, {
       get: () => object,

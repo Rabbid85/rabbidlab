@@ -112,91 +112,28 @@ button.danger.solid:hover { background: #DB4860; }
 .dir-banner b { color: var(--title); }
 .dir-banner .warn { flex-basis: 100%; color: var(--amber); }
 
-/* Org chart (directory.js): the organisation as a small isometric city on a stage that can be dragged and zoomed. Uses the console's colours, with the accent for the line traced to the top. */
-.page.org-page { max-width: none; }
-.org-stage {
-  position: relative; height: max(520px, calc(100dvh - 515px)); margin-top: 12px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; cursor: grab; touch-action: none;
-  background-color: #0D0F18;
-  background-image: repeating-linear-gradient(30deg, rgba(230, 232, 242, .03) 0 1px, transparent 1px 44px), repeating-linear-gradient(150deg, rgba(230, 232, 242, .03) 0 1px, transparent 1px 44px);
+/* the button at the end of a row, it shows while the pointer is on the row */
+.at-more {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #6D7290;
+  opacity: 0;
 }
-.org-stage.is-dragging { cursor: grabbing; }
-.org-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
-#org-tools > .small svg { width: 15px; height: 15px; }
-#org-tools .bar-note { margin: 0 4px 8px 0; }
-#org-wait:empty { display: none; }
-@supports (anchor-name: --a) {
-  #org-export { anchor-name: --org-export; }
-  #org-export-menu { position-anchor: --org-export; }
-}
-/* Find's matches, under it in the list down the left. */
-#page-org .dnav > .org-matches.rail-own[data-on="org"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; margin: 6px 0 4px; padding: 5px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel); }
-.org-match { display: grid; gap: 1px; padding: 7px 9px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.org-match:hover, .org-match:focus-visible { background: #1A1D2B; outline: none; }
-.org-match b { color: var(--title); font-weight: 600; }
-.org-match small, .org-nomatch { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.org-nomatch { margin: 4px 8px; }
-/* The ground: team and department platforms, and the slab under each building, lit from the right. */
-.org-plat { fill: rgba(230, 232, 242, .035); stroke: var(--line-strong); stroke-width: 1; }
-.org-plat-l { fill: #07080D; }
-.org-plat-r { fill: #090A11; }
-.org-district.is-chain .org-plat { fill: color-mix(in srgb, var(--accent) 7%, transparent); stroke: color-mix(in srgb, var(--accent) 55%, transparent); }
-.org-slab { fill: #1A1D2B; stroke: var(--line-strong); stroke-width: 1; }
-.org-slab-l { fill: #111320; }
-.org-slab-r { fill: #151827; }
-/* Buildings: three faces, a door, and for managers a sign with their initials. The line to the top is the accent. */
-.org-top { fill: #33384F; }
-.org-left { fill: #1B1E2C; }
-.org-right { fill: #262A3C; }
-.org-door { fill: color-mix(in srgb, var(--accent) 65%, var(--panel)); }
-.org-node { cursor: pointer; outline: none; }
-.org-node:hover .org-top { fill: color-mix(in srgb, var(--accent) 30%, #33384F); }
-.org-node.is-chain .org-top { fill: var(--accent); }
-.org-node.is-chain .org-left { fill: color-mix(in srgb, var(--accent) 60%, #000); }
-.org-node.is-chain .org-right { fill: color-mix(in srgb, var(--accent) 80%, #000); }
-.org-node.is-chain .org-door { fill: #11131D; }
-.org-node.is-selected .org-slab, .org-node:focus-visible .org-slab { stroke: var(--accent); stroke-width: 2; }
-.org-stem { stroke: #4A4F69; stroke-width: 1.5; }
-.org-sign { fill: var(--panel); stroke: #4A4F69; stroke-width: 1; }
-.org-sign-text { fill: var(--title); font-size: 11px; font-weight: 700; }
-.org-node.is-chain .org-sign { fill: var(--accent); stroke: none; }
-.org-node.is-chain .org-sign-text { fill: #fff; }
-.org-link { fill: none; stroke: #3A3E55; stroke-width: 1.5; stroke-dasharray: 5 5; }
-.org-link.is-chain { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: none; }
-/* Names, with a halo of the stage's colour so they read over anything behind them. */
-.org-label { cursor: pointer; }
-.org-name, .org-title, .org-dept { paint-order: stroke; stroke: #0D0F18; stroke-width: 4px; stroke-linejoin: round; }
-.org-name { fill: var(--title); font-size: 12.5px; font-weight: 600; }
-.org-title { fill: var(--muted); font-size: 11px; }
-.org-label.is-chain .org-name { fill: var(--accent-soft); }
-.org-dept { fill: var(--title); font-size: 15px; font-weight: 700; }
-.org-dept-n { fill: var(--muted); font-weight: 500; }
-.org-more { cursor: pointer; }
-.org-more rect { fill: var(--panel); stroke: #3A3E55; stroke-width: 1; }
-.org-more text { fill: var(--accent-soft); font-size: 11px; font-weight: 600; }
-.org-more:hover rect { stroke: var(--accent); }
-
-/* The attribute browser. */
-.attrs-side .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 10px; font-size: 12.5px; }
-.attrs-side .crumbs a { color: var(--muted); }
-.attrs-side .crumbs a:last-child { color: var(--title); font-weight: 600; }
-.attrs-side .crumbs span { color: #3A3E55; }
-.attrs-side a svg:last-child:not(:first-child) { width: 13px; height: 13px; margin-left: auto; color: #3A3E55; }
-#at-items { display: flex; flex-direction: column; gap: 2px; max-height: 70vh; overflow-y: auto; }
-.at-find { margin-bottom: 10px; }
-.table.attrs .tr:not(.th) { align-items: start; padding-top: 7px; padding-bottom: 7px; }
-/* Every attribute the object may have: unset ones are dimmed (Hide empty removes them). The menu button shows on the hovered row. */
-.table.attrs .tr.unset .mono { color: #5E6380; }
-.table.attrs .ty { color: #6D7290; font-size: 12.5px; }
-.at-more { display: grid; place-items: center; width: 28px; height: 28px; margin-top: -4px; padding: 0; border: 0; border-radius: 7px; background: none; color: #6D7290; opacity: 0; }
-.table.attrs .tr:hover .at-more, .at-more:focus-visible { opacity: 1; }
+.at-more:focus-visible { opacity: 1; }
 .at-more:hover { background: #1A1D2B; color: #fff; }
 .at-more svg { width: 16px; height: 16px; }
-.at-tools { display: flex; align-items: center; gap: 14px; margin-left: auto; }
-.at-tools[hidden] { display: none; }
-.at-hide { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; cursor: pointer; }
-.gear-menu.at-menu { position: fixed; width: 230px; inset: auto; margin: 0; }
-.table.attrs .tr .mono { color: var(--muted); }
-.table.attrs .vals { display: grid; gap: 2px; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+
+/* the Attribute browser and the org chart have a Find of their own, on top of the list on the left */
+.dnav > .rail-own { display: none; }
+#page-attrs .dnav > .rail-own[data-on="attrs"], #page-org .dnav > .rail-own[data-on="org"] { display: flex; }
+:is(#page-attrs, #page-org) .dnav > .rail-own ~ .rail-label:first-of-type { margin-top: 30px; }
 
 /* Service account setup: the two kinds, the questions for the selected one, the domain admin warning, the sign-in and its test, a flat footer */
 .dialog.dset { width: min(940px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; overflow: auto; }
@@ -555,14 +492,6 @@ dialog.drawer:not(:modal) { z-index: 60; }
 .dw-how { margin: 0 0 12px; color: var(--text); font-size: 13.5px; line-height: 1.55; }
 .chips-in + .dw-how { margin-top: 10px; }
 
-/* The Attribute browser's and Org chart's find boxes sit at the top of the left list, where the lists have Find, each on its own page. */
-.dnav > .rail-own { display: none; }
-#page-attrs .dnav > .rail-own[data-on="attrs"], #page-org .dnav > .rail-own[data-on="org"] { display: flex; }
-:is(#page-attrs, #page-org) .dnav > .rail-own ~ .rail-label:first-of-type { margin-top: 30px; }
-.at-found { color: var(--muted); font-size: 12.5px; }
-.attrs-side .nm small { display: block; margin-top: 1px; overflow: hidden; color: #6D7290; font-size: 11.5px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
-.attrs-side .nm small:empty { display: none; }
-.attrs-side #at-items a:has(.nm small:not(:empty)) { height: auto; min-height: 46px; padding-top: 6px; padding-bottom: 6px; }
 .flt-num .stepper { height: 36px; }
 .dws-seg { margin: 0; }
 .dws-seg button { height: 34px; padding: 0 18px; font-size: 13px; }

@@ -14,6 +14,8 @@
 <link rel="stylesheet" href="Assets/grid.css">
 <link rel="stylesheet" href="Assets/people.css">
 <link rel="stylesheet" href="Assets/users.css">
+<link rel="stylesheet" href="Assets/org-chart.css">
+<link rel="stylesheet" href="Assets/attribute-browser.css">
 <link rel="stylesheet" href="Assets/viewmenu.css">
 <link rel="stylesheet" href="Assets/links.css">
 <link rel="stylesheet" href="Assets/link-cards.css">
@@ -100,7 +102,6 @@
 <script src="Assets/person-parts.js" defer></script>
 <script src="Assets/offboard.js" defer></script>
 <script src="Assets/given.js" defer></script>
-<script src="Assets/dc-settings.js" defer></script>
 <script src="Assets/directory-data.js" defer></script>
 <script src="Assets/ou-tree.js" defer></script>
 <script src="Assets/domain-checks.js" defer></script>
@@ -121,6 +122,9 @@
 <script src="Assets/directory-audit.js" defer></script>
 <script src="Assets/recycle-bin.js" defer></script>
 <script src="Assets/domain-health.js" defer></script>
+<script src="Assets/dc-settings.js" defer></script>
+<script src="Assets/dc-settings-banner.js" defer></script>
+<script src="Assets/dc-settings-panel.js" defer></script>
 <script src="Assets/dc-settings-page.js" defer></script>
 <script src="Assets/directory-history.js" defer></script>
 <script src="Assets/directory-attributes.js" defer></script>
@@ -137,6 +141,15 @@
 <script src="Assets/new-account-window.js" defer></script>
 <script src="Assets/new-group-window.js" defer></script>
 <script src="Assets/directory-home.js" defer></script>
+<script src="Assets/org-chart-people.js" defer></script>
+<script src="Assets/org-chart-layout.js" defer></script>
+<script src="Assets/org-chart-draw.js" defer></script>
+<script src="Assets/org-chart-export.js" defer></script>
+<script src="Assets/org-chart-stage.js" defer></script>
+<script src="Assets/org-chart-panel.js" defer></script>
+<script src="Assets/org-chart.js" defer></script>
+<script src="Assets/attribute-menu.js" defer></script>
+<script src="Assets/attribute-browser.js" defer></script>
 <script src="Assets/person-jobs.js" defer></script>
 <script src="Assets/person-panel.js" defer></script>
 <script src="Assets/person-steps.js" defer></script>
@@ -220,7 +233,6 @@
 <script src="Assets/sensor-alerts.js" defer></script>
 <script src="Assets/sensor-logins.js" defer></script>
 <script src="Assets/wiki.js" defer></script>
-<script src="Assets/directory.js" defer></script>
 <script src="Assets/sync.js" defer></script>
 <script src="Assets/devices.js" defer></script>
 <script src="Assets/device-tabs.js" defer></script>
@@ -1476,10 +1488,10 @@
     <nav class="dnav" id="dir-rail" aria-label="Active Directory">
       <!-- Placeholders while the setup cover is up (console.css), like the page behind it. -->
       <div class="dnav-sk" aria-hidden="true"><i class="sk sk-head"></i><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span><i class="sk sk-head"></i><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span><span><i class="sk sq"></i><i class="sk"></i></span></div>
-      <!-- The Attribute browser's find box at the top of the list: anything in the domain by name, shown in place of the tree (directory.js). -->
+      <!-- the Attribute browser's Find, over the tree (attribute-browser.js) -->
       <label class="side-find rail-own" data-on="attrs"><svg><use href="#i-search"/></svg><input type="search" id="at-obj" placeholder="Find" aria-label="Find a user, group, computer or OU" autocomplete="off" spellcheck="false"></label>
       <label class="side-find rail-own" data-on="org"><svg><use href="#i-search"/></svg><input type="search" id="org-find" placeholder="Find a person" aria-label="Find a person" autocomplete="off" spellcheck="false"></label>
-      <!-- Who matches what's typed in the org chart's Find; picking one goes to them on the chart (directory.js). -->
+      <!-- who Find found on the org chart (org-chart.js) -->
       <div class="org-matches rail-own" data-on="org" id="org-matches" hidden></div>
       <p class="rail-label">Browse</p>
       <a href="#ad/users" data-adpage="users" data-can="ad.view ad.connect"><svg><use href="#i-user"/></svg><span>Users</span><small data-n="users"></small></a>
@@ -1567,12 +1579,11 @@
     </div>
   </section>
 
-  <!-- Org chart: who reports to whom, from each person's Manager in Active Directory (directory.js). -->
+  <!-- the org chart (org-chart.js) -->
   <section class="page home dir-top org-page" id="page-org" data-page="org" data-title="Org chart" hidden>
   <div class="dir-area">
     <div class="dgate" id="org-setup" hidden></div>
     <div class="dmain">
-    <!-- The chart's bar: Reporting lines or By department, how many people, then moving around it and downloading it. -->
     <div class="dbar" id="org-tools" hidden>
       <div class="tabs2" id="org-tabs"></div><span class="grow"></span>
       <span class="bar-note" id="org-count"></span>
@@ -1589,7 +1600,7 @@
       </div>
     </div>
     <p class="hint" id="org-note" hidden></p>
-    <!-- The chart itself: drag to move, scroll to zoom, click a person (directory.js draws it). -->
+    <!-- drag to move, scroll to zoom (org-chart-stage.js) -->
     <div id="org-wait"></div>
     <div class="org-stage" id="org-stage" hidden><svg class="org-svg" id="org-svg" role="img" aria-label="Org chart"></svg></div>
     <p class="hint problem" id="org-problem" hidden></p>
@@ -1816,7 +1827,7 @@
     <div class="jb-edit" id="bt-make" hidden></div>
   </section>
 
-  <!-- Attribute browser: the directory as a tree, and every attribute of whatever's picked (directory.js). -->
+  <!-- the Attribute browser (attribute-browser.js) -->
   <section class="page home dir-top people-page attrs-page" id="page-attrs" data-page="attrs" data-title="Attribute browser" hidden>
   <div class="dir-area">
     <div class="dgate" id="at-setup" hidden></div>
@@ -2607,7 +2618,7 @@
   <p id="updlg-now"></p>
 </dialog>
 
-<!-- The Attribute browser's menu for one attribute: on its … button or a right-click (directory.js). -->
+<!-- the menu on one attribute (attribute-menu.js) -->
 <div class="gear-menu at-menu" id="at-menu" popover>
   <div class="am-links" id="at-menu-change"><button type="button" class="am-link" data-at="edit"><svg><use href="#i-edit"/></svg>Edit…</button>
     <button type="button" class="am-link" data-at="clear"><svg><use href="#i-x"/></svg>Clear value</button></div>

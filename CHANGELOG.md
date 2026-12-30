@@ -2,6 +2,21 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.654 (2026-12-29)
+
+- The code of the org chart, the Attribute browser and On each computer is rewritten to our code rules. They look and work as before, except for the fixes below.
+- On each computer opens again when a computer is in Devices twice, such as a reinstalled PC.
+- On each computer no longer says it is reading for ever when the service account is removed during a read.
+- On each computer: the side panel no longer cuts off the date under Last read.
+- Org chart: it also opens when two people are each the manager of the other. It stayed empty in companies of up to 80 people.
+- Org chart: it no longer opens tiny or off to the side when you left the page while it was loading.
+- Org chart: the results of Find close when you click a button on the chart.
+- Org chart: a chart downloaded in the evening no longer has the date of tomorrow in its name.
+- Attribute browser: saving an attribute no longer goes back to the object you were on before.
+- Attribute browser: when an object cannot be loaded, Copy DN and Export no longer use the one before it.
+- Attribute browser: an error from Find goes away once a search works.
+- There is no new client in this version.
+
 ## 1.1.653 (2026-12-29)
 
 - Sensors opens on Devices: every device with its pools or datastores, memory, CPU, disks with their temperature, hardware, VMs and apps. It takes the place of the tiles. Rows, Map and Charts are still under View.
