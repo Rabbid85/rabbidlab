@@ -1,0 +1,57 @@
+/* drives: what a drive is, and how full */
+.drv-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.drv-name svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--accent-soft);
+}
+.drv-name > span { display: grid; min-width: 0; }
+.drv-name b { color: var(--title); font-weight: 600; }
+.drv-name small { color: var(--muted); font-size: 11.5px; }
+.drv-free {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.drv-free i {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  min-width: 40px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line-strong);
+}
+.drv-free i b {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--p, 0%);
+  border-radius: 3px;
+  background: var(--accent);
+}
+.drv-free i.low b { background: var(--red, #f87171); }
+.drv-parts {
+  display: grid;
+  margin: 12px 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.drv-parts label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.drv-parts label:first-child { border-top: 0; }

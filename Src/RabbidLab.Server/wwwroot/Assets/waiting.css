@@ -1,21 +1,59 @@
-/* The alerts, failed checks and new devices (waiting.js), in the middle of Overview or in a window. The window's size, list and foot are fix.css. */
-.wt-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.wt-name i { display: grid; flex: none; place-items: center; width: 20px; height: 20px; color: var(--muted); }
+/* what is waiting (alerts, failed checks, new devices), in the middle of Overview or in a window. its size, list and foot are fix.css */
+.wt-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.wt-name i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+}
 .wt-name i.bad { color: var(--red); }
 .wt-name i.warn { color: var(--amber); }
 .wt-name svg { width: 18px; height: 18px; }
 .wt-name b { color: var(--title); font-weight: 600; }
 .tr[data-wt-row] { cursor: pointer; }
-.dgrid .wt-do { height: 28px; margin: 0; padding: 0; border: 0; background: none; color: var(--title); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.dgrid .wt-do {
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--title);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
 .dgrid .wt-do:hover { text-decoration: underline; text-underline-offset: 3px; }
-.wt-doing { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13.5px; white-space: nowrap; }
+.wt-doing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
 .wt-doing .hm-spin { width: 13px; height: 13px; }
-.fx-foot .wt-page { padding: 0; border: 0; background: none; font-family: inherit; }
+.fx-foot .wt-page {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+}
 .wt-win #wait-go { min-width: 158px; font-variant-numeric: tabular-nums; }
-/* Under the window a line's fix opens, it waits out of sight. */
+/* out of sight while the window that fixes a line is open */
 body:has(:is(#fix-dialog, #run-dialog)[open]) .wt-win { visibility: hidden; }
 body:has(:is(#fix-dialog, #run-dialog)[open]) .wt-win::backdrop { background: none; }
 
-/* The way back at the top of the side panel */
+/* the way back at the top of the side panel */
 .backlink.dw-from { height: 22px; margin: 22px 28px 0; }
 .dw-from:not([hidden]) + .dw-body { height: calc(100% - 44px); }

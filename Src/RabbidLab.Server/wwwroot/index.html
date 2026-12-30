@@ -46,6 +46,13 @@
 <link rel="stylesheet" href="Assets/watch.css">
 <link rel="stylesheet" href="Assets/netblock.css">
 <link rel="stylesheet" href="Assets/tools.css">
+<link rel="stylesheet" href="Assets/command-line.css">
+<link rel="stylesheet" href="Assets/event-log.css">
+<link rel="stylesheet" href="Assets/tool-tree.css">
+<link rel="stylesheet" href="Assets/files.css">
+<link rel="stylesheet" href="Assets/registry.css">
+<link rel="stylesheet" href="Assets/drives.css">
+<link rel="stylesheet" href="Assets/screen.css">
 <link rel="stylesheet" href="Assets/sync.css">
 <link rel="stylesheet" href="Assets/report.css">
 <link rel="stylesheet" href="Assets/dc-settings.css">
@@ -77,7 +84,9 @@
 <link rel="stylesheet" href="Assets/search.css">
 <link rel="stylesheet" href="Assets/pagetop.css">
 <link rel="stylesheet" href="Assets/board.css">
+<link rel="stylesheet" href="Assets/board-shelf.css">
 <link rel="stylesheet" href="Assets/home.css">
+<link rel="stylesheet" href="Assets/home-parts.css">
 <link rel="stylesheet" href="Assets/fix.css">
 <link rel="stylesheet" href="Assets/waiting.css">
 <link rel="stylesheet" href="Assets/news.css">
@@ -93,6 +102,7 @@
 <link rel="stylesheet" href="Assets/themes.css">
 <link rel="stylesheet" href="Assets/theme-fixes.css">
 <script src="Assets/palette.js" defer></script>
+<script src="Assets/backdrop-kinds.js" defer></script>
 <script src="Assets/backdrop.js" defer></script>
 <script src="Assets/skeleton.js" defer></script>
 <script src="Assets/console.js" defer></script>
@@ -205,6 +215,7 @@
 <script src="Assets/give-access-window.js" defer></script>
 <script src="Assets/review-access-window.js" defer></script>
 <script src="Assets/chattext.js" defer></script>
+<script src="Assets/chattext-box.js" defer></script>
 <script src="Assets/bots.js" defer></script>
 <script src="Assets/bot-list.js" defer></script>
 <script src="Assets/bot-lists.js" defer></script>
@@ -388,12 +399,25 @@
 <script src="Assets/deploy.js" defer></script>
 <script src="Assets/deploy-panel.js" defer></script>
 <script src="Assets/dock.js" defer></script>
+<script src="Assets/home-parts.js" defer></script>
+<script src="Assets/home-issues.js" defer></script>
+<script src="Assets/waiting-lists.js" defer></script>
 <script src="Assets/waiting.js" defer></script>
 <script src="Assets/fix.js" defer></script>
+<script src="Assets/board-drag.js" defer></script>
+<script src="Assets/board-shelf.js" defer></script>
 <script src="Assets/board.js" defer></script>
-<script src="Assets/home-parts.js" defer></script>
-<script src="Assets/home-pages.js" defer></script>
 <script src="Assets/dashboards.js" defer></script>
+<script src="Assets/home-computers.js" defer></script>
+<script src="Assets/home-needs.js" defer></script>
+<script src="Assets/home-jobs.js" defer></script>
+<script src="Assets/home-activity.js" defer></script>
+<script src="Assets/home-servers.js" defer></script>
+<script src="Assets/home-accounts.js" defer></script>
+<script src="Assets/home-links.js" defer></script>
+<script src="Assets/home-note.js" defer></script>
+<script src="Assets/home-page-parts.js" defer></script>
+<script src="Assets/home-pages.js" defer></script>
 <script src="Assets/home.js" defer></script>
 <script src="Assets/ovinfo.js" defer></script>
 </head>
@@ -630,25 +654,64 @@
     <span id="here-text">This computer is not connected. Download the client and run it. It already knows this server.</span>
     <a class="button small primary" id="here-download" href="/api/clients/download" download><svg><use href="#i-download"/></svg><span>Download the client</span></a>
     <button type="button" class="link" id="here-later">Not now</button></div>
-  <!-- Overview (home.js, home-parts.js): what each person put on it. Edit dashboard, the shelf and dragging are board.js. -->
+  <!-- Overview: what each person put on it (home.js). The columns and the shelf of parts are board.js and board-shelf.js. -->
   <section class="page home" id="page-overview" data-page="overview" data-title="Overview" hidden>
-    <header class="ptop"><h1>Overview</h1>
+    <header class="ptop">
+      <h1>Overview</h1>
       <!-- The date and the time (ovinfo.js). -->
       <div class="ovw-end" data-ovw-end>
         <span class="ovw-date" data-ovw="date"></span>
         <b data-ovw="time"></b>
       </div>
       <!-- Which dashboard is shown, previewing someone else's, and the name of one while it is edited (dashboards.js). -->
-      <div class="bd-name" id="hm-name" hidden><label>Name<input type="text" class="ds-input" id="hm-called" maxlength="40" autocomplete="off" spellcheck="false"></label><label><input type="checkbox" id="hm-open">Everyone can use it</label></div>
-      <button type="button" class="bd-btn bd-which" id="hm-which" aria-haspopup="listbox" aria-label="Dashboard" hidden><span></span><svg class="chev"><use href="#i-chevron-down"/></svg></button>
-      <button type="button" class="bd-btn" id="hm-preview" aria-haspopup="listbox" hidden><svg><use href="#i-eye"/></svg>Preview as<svg class="chev"><use href="#i-chevron-down"/></svg></button>
-      <button type="button" class="bd-btn" id="hm-edit" hidden><svg><use href="#i-edit"/></svg>Edit dashboard</button>
-      <button type="button" class="bd-btn" id="hm-copy" hidden><svg><use href="#i-copy"/></svg><span></span></button>
-      <div class="bd-acts" id="hm-acts" hidden><button type="button" class="bd-word" id="hm-delete" hidden>Delete</button><button type="button" class="bd-word" data-bd-reset>Start over</button><button type="button" class="bd-btn" data-bd-cancel>Cancel</button><button type="button" class="primary bd-btn" data-bd-save>Save</button></div>
+      <div class="bd-name" id="hm-name" hidden>
+        <label>Name<input type="text" class="ds-input" id="hm-called" maxlength="40" autocomplete="off" spellcheck="false"></label>
+        <label><input type="checkbox" id="hm-open">Everyone can use it</label>
+      </div>
+      <button type="button" class="bd-btn bd-which" id="hm-which" aria-haspopup="listbox" aria-label="Dashboard" hidden>
+        <span></span>
+        <svg class="chev"><use href="#i-chevron-down"/></svg>
+      </button>
+      <button type="button" class="bd-btn" id="hm-preview" aria-haspopup="listbox" hidden>
+        <svg><use href="#i-eye"/></svg>
+        Preview as
+        <svg class="chev"><use href="#i-chevron-down"/></svg>
+      </button>
+      <button type="button" class="bd-btn" id="hm-edit" hidden>
+        <svg><use href="#i-edit"/></svg>
+        Edit dashboard
+      </button>
+      <button type="button" class="bd-btn" id="hm-copy" hidden>
+        <svg><use href="#i-copy"/></svg>
+        <span></span>
+      </button>
+      <div class="bd-acts" id="hm-acts" hidden>
+        <button type="button" class="bd-word" id="hm-delete" hidden>Delete</button>
+        <button type="button" class="bd-word" data-bd-reset>Start over</button>
+        <button type="button" class="bd-btn" data-bd-cancel>Cancel</button>
+        <button type="button" class="primary bd-btn" data-bd-save>Save</button>
+      </div>
     </header>
     <section class="bd-shelf" id="hm-shelf" hidden>
-      <header><h2>Add to your dashboard</h2><p>Drag it to where you want it, or click it.</p><span class="grow"></span><label class="bd-find"><svg><use href="#i-search"/></svg><input type="search" placeholder="Find a part" aria-label="Find a part" autocomplete="off" spellcheck="false"></label></header>
-      <div class="bd-all"><div class="bd-roll"><div class="bd-cols"></div></div><aside class="bd-look"><h3></h3><p></p><div></div></aside></div>
+      <header>
+        <h2>Add to your dashboard</h2>
+        <p>Drag it to where you want it, or click it.</p>
+        <span class="grow"></span>
+        <label class="bd-find">
+          <svg><use href="#i-search"/></svg>
+          <input type="search" placeholder="Find a part" aria-label="Find a part" autocomplete="off" spellcheck="false">
+        </label>
+      </header>
+      <div class="bd-all">
+        <div class="bd-roll">
+          <div class="bd-cols"></div>
+        </div>
+        <aside class="bd-look">
+          <h3></h3>
+          <p></p>
+          <div></div>
+        </aside>
+      </div>
     </section>
     <div class="hm" id="hm"></div>
   </section>
@@ -2943,8 +3006,22 @@
   <h2 id="wait-title"></h2>
   <p class="fx-says" id="wait-sub"></p>
   <div id="wait-fbar"></div>
-  <div class="gcard"><div class="gbar"><div id="wait-tools"></div><span id="wait-rows"></span></div><div class="table adt drows" id="wait-table"></div></div>
-  <div class="fx-foot"><button type="button" class="golink wt-page" id="wait-page"><span></span><svg><use href="#i-right"/></svg></button><span class="grow"></span><button type="button" id="wait-close">Close</button><button type="button" class="primary" id="wait-go"></button></div>
+  <div class="gcard">
+    <div class="gbar">
+      <div id="wait-tools"></div>
+      <span id="wait-rows"></span>
+    </div>
+    <div class="table adt drows" id="wait-table"></div>
+  </div>
+  <div class="fx-foot">
+    <button type="button" class="golink wt-page" id="wait-page">
+      <span></span>
+      <svg><use href="#i-right"/></svg>
+    </button>
+    <span class="grow"></span>
+    <button type="button" id="wait-close">Close</button>
+    <button type="button" class="primary" id="wait-go"></button>
+  </div>
 </dialog>
 
 <!-- Restart, Install updates and Turn on BitLocker (fix.js): the computers in a list, or only the question for one. -->

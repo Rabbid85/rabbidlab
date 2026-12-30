@@ -1,0 +1,373 @@
+/* Overview: what the lines, bars and rings in its parts look like */
+
+/* a line is a picture, a name over what it says, and a number, a time or something to do at the end */
+.hm .hm-near {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+.hm button.hm-near:not(:disabled):hover { background: var(--row-over); }
+.hm .hm-near.on { background: var(--row-on); }
+.hm .hm-near:disabled { opacity: 1; cursor: default; }
+:is(.hm-near, .hm-kind) > i:not(.hm-spin) {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--accent-soft);
+}
+[data-hm="needs"] .hm-near > i:not(.hm-spin, .bad, .warn), .hm-kind > i { color: var(--icon); }
+:is(.hm-near, .hm-kind) > i.bad { color: var(--red); }
+:is(.hm-near, .hm-kind) > i.warn { color: var(--amber); }
+.hm-near > i svg { width: 18px; height: 18px; }
+.hm-near > .hm-spin { width: 14px; height: 14px; }
+.hm-near > span { display: grid; min-width: 0; }
+.hm-near b {
+  color: var(--title);
+  font-size: 13.5px;
+  line-height: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.hm-near small {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.hm-near em {
+  color: var(--title);
+  font-size: 15px;
+  font-weight: 700;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.hm-near time { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.hm-fine {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  margin: 0;
+  padding: 10px 14px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.hm-fine i {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  color: var(--ok);
+}
+.hm-fine svg { width: 16px; height: 16px; }
+.hm-kind {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.hm-kind svg { width: 17px; height: 17px; }
+
+/* the colour in front of a computer is how it is doing */
+.hm-who i {
+  flex: none;
+  width: 4px;
+  height: 24px;
+  background: var(--ok);
+}
+.hm-who i.bad { background: var(--red); }
+.hm-who i.warn { background: var(--amber); }
+.hm-who i.off { background: color-mix(in srgb, var(--muted) 60%, transparent); }
+/* the same in a part at a side */
+.hm .hm-pc { grid-template-columns: 4px minmax(0, 1fr); }
+.hm .hm-pc > i { width: 4px; height: 26px; background: var(--ok); }
+.hm .hm-pc > i.bad { background: var(--red); }
+.hm .hm-pc > i.warn { background: var(--amber); }
+.hm .hm-pc > i.off { background: color-mix(in srgb, var(--muted) 60%, transparent); }
+
+/* servers: how full, amber from 80 percent and red from 92 */
+.hm-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 10px;
+  padding-right: 12px;
+}
+.hm-bar i {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line-strong);
+}
+.hm-bar u {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  transition: width .8s ease;
+}
+.hm-bar.warn u { background: var(--amber); }
+.hm-bar.bad u { background: var(--red); }
+.hm-bar em {
+  color: var(--title);
+  font-size: 13px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.hm .hm-srv > :is(p, button) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, 58px);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+}
+.hm-srv p {
+  min-height: 32px;
+  padding: 0 14px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.hm .hm-srv button {
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  text-align: left;
+}
+.hm .hm-srv button:hover { background: var(--row-over); }
+.hm-srv b {
+  color: var(--title);
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.hm-srv .hm-bar {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0;
+}
+.hm-srv .hm-bar em {
+  min-height: 15px;
+  font-size: 12.5px;
+  line-height: 15px;
+  text-align: left;
+}
+.hm-more { margin: 8px 14px 12px; }
+
+/* links */
+.hm-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.hm-links a {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 14px;
+  text-decoration: none;
+}
+.hm-links a:hover { background: var(--row-over); }
+.hm-links a > :first-child {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  overflow: hidden;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.hm-links :is(img, svg) { width: 24px; height: 24px; object-fit: contain; }
+.hm-links .hm-logo.letter { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+.hm-links .hm-logo.letter b { color: inherit; font-weight: 750; }
+.hm-links a > :last-child { display: grid; min-width: 0; }
+.hm-links b {
+  color: var(--title);
+  font-size: 13.5px;
+  line-height: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.hm-links small {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+.hm-links small.bad { color: var(--red); }
+
+/* the note */
+.hm-note {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  margin: 0;
+  padding: 10px 12px;
+  resize: vertical;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 21px;
+}
+.hm-note:is(:hover, :focus) { border-color: var(--line-strong); }
+
+/* running now: the ring, what its colours are, and each job */
+[data-hm="run"] { padding: 12px 14px; }
+.hm-ring {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  align-items: center;
+  gap: 26px;
+}
+.hm-ring > div { position: relative; }
+.hm-ring svg {
+  display: block;
+  width: 132px;
+  height: 132px;
+  transform: rotate(-90deg);
+}
+.hm-ring circle {
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 17;
+  transition: stroke-dasharray .6s ease, stroke-dashoffset .6s ease;
+}
+.hm-ring circle.running { stroke: var(--accent-soft); }
+.hm-ring circle.queued { stroke: color-mix(in srgb, var(--muted) 45%, transparent); }
+.hm-ring circle.failed { stroke: var(--red); }
+.hm-ring p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  margin: 0;
+  text-align: center;
+}
+.hm-ring p b {
+  color: var(--title);
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.hm-ring p span { color: var(--muted); font-size: 12px; line-height: 15px; }
+.hm-ring ul { margin: 0; padding: 0; list-style: none; }
+.hm-ring li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  height: 27px;
+  color: var(--text);
+  font-size: 13px;
+}
+.hm-ring li i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--ok);
+}
+.hm-ring li.running i { background: var(--accent-soft); }
+.hm-ring li.queued i { background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.hm-ring li.failed i { background: var(--red); }
+.hm-ring li b { color: var(--title); font-weight: 650; font-variant-numeric: tabular-nums; }
+.hm-jobs { display: grid; margin-top: 12px; }
+.hm .hm-jobs button {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  min-height: 36px;
+  padding: 7px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: var(--title);
+  font-size: 13.5px;
+  text-align: left;
+}
+.hm-jobs span { overflow-wrap: anywhere; }
+.hm-jobs b {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.hm-jobs > a { padding: 9px 0 0 29px; border-top: 1px solid var(--line); font-size: 13px; }
+.hm-spin {
+  justify-self: center;
+  width: 15px;
+  height: 15px;
+  border: 2px solid color-mix(in srgb, var(--accent-soft) 28%, transparent);
+  border-top-color: var(--accent-soft);
+  border-radius: 50%;
+  animation: spin .9s linear infinite;
+}
+
+/* recent activity */
+.hm-news {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  min-height: 46px;
+  padding: 6px 14px;
+  text-decoration: none;
+}
+.hm-news i { display: grid; place-items: center; color: var(--accent-soft); }
+.hm-news i.bad { color: var(--red); }
+.hm-news i.warn { color: var(--amber); }
+.hm-news i svg { width: 17px; height: 17px; }
+.hm-news > span { display: grid; min-width: 0; }
+.hm-news b {
+  color: var(--title);
+  font-size: 13.5px;
+  line-height: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.hm-news small { color: var(--muted); font-size: 12.5px; line-height: 16px; }
+.hm-news time {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hm :is(.hm-jobs button, .hm-news):hover span { color: var(--accent-soft); }
+
+/* in the middle there is room for a few across */
+.bd-mid :is([data-hm="needs"], [data-hm="next"], [data-hm="certs"], [data-hm="news"]):not([aria-busy="true"]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+}
+.bd-mid .hm-ring { max-width: 460px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-ring circle, .hm-bar u { transition: none; }
+  .hm-spin { animation: none; }
+}

@@ -2,6 +2,23 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.662 (2026-12-29)
+
+- The code of Overview, its dashboards and the built-in scripts is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.
+- Unlock on Overview works again when an account is still locked after you press it.
+- Times such as 7 min ago keep counting while Overview is open.
+- Escape while you drag a part puts it back for good. It could still land somewhere else.
+- A part that you take off and put back gets fresh data.
+- Parts you point at on the shelf no longer stay empty, and a running job shows how many computers are done.
+- The bars of the servers no longer start from zero at every update.
+- Overview asks for less: no readings when every server is offline, and no jobs or activity when no part shows them.
+- The list of dashboards and Edit appear by themselves when the server could not answer at first.
+- Recent activity says why it could not be read, and Running now no longer says that no jobs are running before it knows.
+- The list of new devices follows a changed type or vendor.
+- In the message box of the bots, Bold shows the right state around headings, and web addresses with brackets are no longer cut off.
+- Screen readers no longer hear that Overview is still loading, and the line of computer states no longer slides when reduced motion is on.
+- Three scripts no longer say the last 1 days or the last 1 hours.
+
 ## 1.1.661 (2026-12-29)
 
 - The code of Connected apps and Company templates is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.

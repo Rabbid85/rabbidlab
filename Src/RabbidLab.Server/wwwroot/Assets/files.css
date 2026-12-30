@@ -1,0 +1,47 @@
+/* files: a hidden or system file is grey, This PC lists the drives */
+.files-name, .reg-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--title);
+  font: inherit;
+  text-align: left;
+}
+button.files-name, .reg-name { cursor: pointer; }
+button.files-name:hover b, .reg-name:hover b { text-decoration: underline; }
+.files-name svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--accent-soft);
+}
+.files-name b, .reg-name b { font-weight: 600; }
+.table .tr[data-dim] .files-name, .table .tr[data-dim] .muted, .table .tr[data-dim] .tools-num { opacity: .5; }
+.files-drives { display: grid; gap: 8px; }
+.files-drive {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.files-drive:hover { border-color: var(--accent-line); }
+.files-drive svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--accent-soft);
+}
+.files-drive span { display: grid; gap: 2px; }
+.files-drive b { color: var(--title); font-weight: 600; }
+.files-drive small { color: var(--muted); font-size: 12px; }

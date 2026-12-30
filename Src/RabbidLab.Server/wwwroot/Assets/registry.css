@@ -1,0 +1,35 @@
+/* registry: ab is text, 01 is numbers and bytes. a value that just changed glows once */
+.reg-ic {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 16px;
+  border-radius: 4px;
+  background: color-mix(in srgb, #f87171 18%, transparent);
+  color: #fca5a5;
+  font: 700 9.5px/1 "Cascadia Mono", Consolas, monospace;
+}
+.reg-ic.n { background: color-mix(in srgb, #60a5fa 18%, transparent); color: #93c5fd; }
+.reg-type { color: var(--muted); font: 12px "Cascadia Mono", Consolas, monospace; }
+.reg-data { display: block; color: var(--text); font: 12.5px "Cascadia Mono", Consolas, monospace; }
+.reg-data.unset { color: var(--muted); font-family: inherit; font-style: italic; }
+.table .tr[data-flash] { animation: reg-glow 1.8s ease-out; }
+@keyframes reg-glow {
+  0%, 30% { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+}
+.reg-pick { margin: 24px 0; text-align: center; }
+.reg-num { display: flex; align-items: center; gap: 10px; }
+.reg-num .ds-input { flex: 1; font-family: "Cascadia Mono", Consolas, monospace; }
+.reg-num .seg { flex: none; margin: 0; }
+.reg-win #reg-data { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+.reg-area { width: 100%; min-height: 90px; resize: vertical; }
+.reg-keep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.reg-keep svg { flex: none; width: 14px; height: 14px; }

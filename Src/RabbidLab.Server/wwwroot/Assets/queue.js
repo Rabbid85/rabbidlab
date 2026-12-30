@@ -636,6 +636,7 @@
   R.queue = {
     open,
     act,
+    canSee,
     icon: iconOf,
     actions: ACTIONS,
     states: STATES,

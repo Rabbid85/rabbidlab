@@ -200,7 +200,7 @@ builder.Services.AddDcSettings();
 // finds and identifies devices on the network
 builder.Services.AddNetworkScan();
 builder.Services.AddSingleton<UserKeys>();
-// Each person's own Overview, and how busy the servers on it are (Dashboard.cs).
+// each person's own Overview, and how busy the servers on it are
 builder.Services.AddSingleton<Dashboards>();
 builder.Services.AddSingleton<ServerLoads>();
 builder.Services.AddSingleton<Pictures>();

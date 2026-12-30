@@ -1,0 +1,64 @@
+/* the command line: a tab for SYSTEM and for each signed-in person, then what was typed and what came back */
+.tools-runs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  margin: 0 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.tools-runs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  margin-bottom: -1px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.tools-runs button:hover { background: none; color: var(--title); }
+.tools-runs button[aria-selected="true"] { border-color: var(--accent-line); color: var(--title); }
+.tools-runs svg { width: 15px; height: 15px; }
+
+/* it grows with what is in it, so only the panel scrolls */
+.tools-term {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 320px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #05060A;
+  color: #D4D7E2;
+  font: 13px/1.55 "Cascadia Mono", Consolas, monospace;
+  cursor: text;
+}
+.tools-l-in { color: #FFFFFF; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tools-l-out { margin-bottom: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tools-l-note { margin-bottom: 8px; color: #8B90A8; }
+.tools-l-err {
+  margin-bottom: 8px;
+  color: #FF8A97;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tools-term form { display: flex; align-items: center; gap: 8px; }
+.tools-term form span { color: #FFFFFF; white-space: nowrap; }
+.tools-term input {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  border-radius: 0;
+  background: none;
+  color: #FFFFFF;
+  font: inherit;
+}
