@@ -62,7 +62,10 @@
 <link rel="stylesheet" href="Assets/apps.css">
 <link rel="stylesheet" href="Assets/chattext.css">
 <link rel="stylesheet" href="Assets/bots.css">
+<link rel="stylesheet" href="Assets/bot-editor.css">
 <link rel="stylesheet" href="Assets/bot-welcome.css">
+<link rel="stylesheet" href="Assets/bot-trap.css">
+<link rel="stylesheet" href="Assets/bot-add.css">
 <link rel="stylesheet" href="Assets/company-templates.css">
 <link rel="stylesheet" href="Assets/template-import.css">
 <link rel="stylesheet" href="Assets/alerts-page.css">
@@ -197,8 +200,19 @@
 <script src="Assets/apps.js" defer></script>
 <script src="Assets/chattext.js" defer></script>
 <script src="Assets/bots.js" defer></script>
+<script src="Assets/bot-list.js" defer></script>
+<script src="Assets/bot-lists.js" defer></script>
 <script src="Assets/bot-notify.js" defer></script>
+<script src="Assets/bot-editor.js" defer></script>
+<script src="Assets/bot-rules.js" defer></script>
 <script src="Assets/bot-welcome.js" defer></script>
+<script src="Assets/bot-trap.js" defer></script>
+<script src="Assets/bot-posts.js" defer></script>
+<script src="Assets/bot-members.js" defer></script>
+<script src="Assets/bot-channels.js" defer></script>
+<script src="Assets/bot-settings.js" defer></script>
+<script src="Assets/bot-add.js" defer></script>
+<script src="Assets/bot-page.js" defer></script>
 <script src="Assets/company-templates.js" defer></script>
 <script src="Assets/template-import.js" defer></script>
 <script src="Assets/channels.js" defer></script>
@@ -1908,7 +1922,7 @@
     </div>
   </section>
 
-  <!-- Bots: Discord, Slack and Teams bots that run on this server (bots.js, Bots.cs). #bots is the list, #bots/new adds one, #bots/<id> is a bot's own page. -->
+  <!-- Bots: Discord, Slack and Teams bots that run on this server. #bots is the list, #bots/new adds one, #bots/<id> is a bot's own page -->
   <section class="page home bots-page" id="page-bots" data-page="bots" data-title="Bots" hidden>
     <div id="bt-list-view">
       <header class="ptop" id="bt-top">
@@ -1923,8 +1937,12 @@
         <div id="bt-fbar"></div>
         <div class="gcard">
           <div class="gbar">
-            <button type="button" class="small" id="bt-act" aria-haspopup="menu" disabled data-tip="Select rows first">Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg></button>
-            <div id="bt-tools"></div><span id="bt-rows"></span><span class="grow"></span>
+            <button type="button" class="small" id="bt-act" aria-haspopup="menu" disabled data-tip="Select rows first">
+              Actions<b class="cnt" hidden></b><svg class="chev"><use href="#i-chevron-down"/></svg>
+            </button>
+            <div id="bt-tools"></div>
+            <span id="bt-rows"></span>
+            <span class="grow"></span>
             <button type="button" class="small primary" id="bt-new" hidden><svg><use href="#i-plus"/></svg>Add bot</button>
           </div>
           <div class="table adt drows" id="bt-table" data-skel="rows:4"></div>
@@ -1933,8 +1951,17 @@
       </div>
     </div>
     <div class="dir-top" id="bt-one" hidden>
-      <header class="bt-head"><div class="bt-title" id="bt-title"></div><div class="bt-acts"><button type="button" class="small" id="bt-restart" hidden><svg><use href="#i-restart"/></svg>Restart</button><button type="button" class="small" id="bt-power" hidden></button></div></header>
-      <div class="dir-area"><nav class="dnav lists" id="bt-nav" aria-label="Bot"></nav><div class="dmain"><div class="bt-body" id="bt-body"></div></div></div>
+      <header class="bt-head">
+        <div class="bt-title" id="bt-title"></div>
+        <div class="bt-acts">
+          <button type="button" class="small" id="bt-restart" hidden><svg><use href="#i-restart"/></svg>Restart</button>
+          <button type="button" class="small" id="bt-power" hidden></button>
+        </div>
+      </header>
+      <div class="dir-area">
+        <nav class="dnav lists" id="bt-nav" aria-label="Bot"></nav>
+        <div class="dmain"><div class="bt-body" id="bt-body"></div></div>
+      </div>
     </div>
     <div class="jb-edit" id="bt-make" hidden></div>
   </section>
@@ -2311,29 +2338,65 @@
   <p class="hint problem" id="prun-problem" hidden></p>
   <div class="dialog-foot"><button type="button" id="prun-cancel">Cancel</button><button type="button" class="primary" id="prun-go">Run</button></div>
 </dialog>
-<!-- Bots: kick, time out or ban a member, a new channel, and a new token (bots.js). -->
+<!-- Bots: kick, time out or ban a member, a new channel, and a new token (bot-members.js, bot-channels.js, bot-settings.js) -->
 <dialog class="dialog" id="bt-act-dialog" aria-labelledby="bt-act-title">
   <h2 id="bt-act-title"></h2>
   <p class="dialog-lead" id="bt-act-lead"></p>
   <div class="form">
-    <div id="bt-act-time"><label for="bt-act-minutes">For</label><select id="bt-act-minutes"><option value="5">5 minutes</option><option value="60" selected>1 hour</option><option value="1440">1 day</option><option value="10080">1 week</option></select></div>
-    <div id="bt-act-clean"><label for="bt-act-hours">Delete their messages</label><select id="bt-act-hours"><option value="0">None</option><option value="1">Last hour</option><option value="24">Last 24 hours</option><option value="168">Last 7 days</option></select></div>
-    <label for="bt-act-reason">Reason (optional)</label><input id="bt-act-reason" maxlength="400" autocomplete="off">
+    <div id="bt-act-time">
+      <label for="bt-act-minutes">For</label>
+      <select id="bt-act-minutes">
+        <option value="5">5 minutes</option>
+        <option value="60" selected>1 hour</option>
+        <option value="1440">1 day</option>
+        <option value="10080">1 week</option>
+      </select>
+    </div>
+    <div id="bt-act-clean">
+      <label for="bt-act-hours">Delete their messages</label>
+      <select id="bt-act-hours">
+        <option value="0">None</option>
+        <option value="1">Last hour</option>
+        <option value="24">Last 24 hours</option>
+        <option value="168">Last 7 days</option>
+      </select>
+    </div>
+    <label for="bt-act-reason">Reason (optional)</label>
+    <input id="bt-act-reason" maxlength="400" autocomplete="off">
   </div>
   <p class="hint problem" id="bt-act-problem" role="alert" hidden></p>
-  <div class="dialog-foot"><button type="button" id="bt-act-cancel">Cancel</button><button type="button" class="primary" id="bt-act-go"></button></div>
+  <div class="dialog-foot">
+    <button type="button" id="bt-act-cancel">Cancel</button>
+    <button type="button" class="primary" id="bt-act-go"></button>
+  </div>
 </dialog>
 <dialog class="dialog" id="bt-ch-dialog" aria-labelledby="bt-ch-title">
   <h2 id="bt-ch-title">New channel</h2>
-  <div class="form"><label for="bt-ch-name">Name</label><input id="bt-ch-name" maxlength="100" autocomplete="off"><div id="bt-ch-hook" hidden><label for="bt-ch-url">Webhook address</label><input id="bt-ch-url" maxlength="500" placeholder="https://" autocomplete="off" spellcheck="false"></div></div>
+  <div class="form">
+    <label for="bt-ch-name">Name</label>
+    <input id="bt-ch-name" maxlength="100" autocomplete="off">
+    <div id="bt-ch-hook" hidden>
+      <label for="bt-ch-url">Webhook address</label>
+      <input id="bt-ch-url" maxlength="500" placeholder="https://" autocomplete="off" spellcheck="false">
+    </div>
+  </div>
   <p class="hint problem" id="bt-ch-problem" role="alert" hidden></p>
-  <div class="dialog-foot"><button type="button" id="bt-ch-cancel">Cancel</button><button type="button" class="primary" id="bt-ch-go">Create</button></div>
+  <div class="dialog-foot">
+    <button type="button" id="bt-ch-cancel">Cancel</button>
+    <button type="button" class="primary" id="bt-ch-go">Create</button>
+  </div>
 </dialog>
 <dialog class="dialog" id="bt-tok-dialog" aria-labelledby="bt-tok-title">
   <h2 id="bt-tok-title">Replace the bot token</h2>
-  <div class="form"><label for="bt-tok-new">New token</label><input id="bt-tok-new" type="password" autocomplete="off" spellcheck="false"></div>
+  <div class="form">
+    <label for="bt-tok-new">New token</label>
+    <input id="bt-tok-new" type="password" autocomplete="off" spellcheck="false">
+  </div>
   <p class="hint problem" id="bt-tok-problem" role="alert" hidden></p>
-  <div class="dialog-foot"><button type="button" id="bt-tok-cancel">Cancel</button><button type="button" class="primary" id="bt-tok-go">Replace</button></div>
+  <div class="dialog-foot">
+    <button type="button" id="bt-tok-cancel">Cancel</button>
+    <button type="button" class="primary" id="bt-tok-go">Replace</button>
+  </div>
 </dialog>
 <!-- Connected apps: connect an app or change its connection, give access with a rule, and review pending changes (apps.js). -->
 <dialog class="dialog ap-dialog" id="ap-connect" aria-labelledby="ap-connect-title">

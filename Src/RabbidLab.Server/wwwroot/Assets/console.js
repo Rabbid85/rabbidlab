@@ -1,5 +1,21 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.660', [
+    'The code of Bots is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.',
+    'A bot no longer slows down in a busy Discord server.',
+    'A bot that was removed from its Discord server says so, and works again when it is added back. It used to show Connecting for ever and hold up the other bots.',
+    'A bot whose token was reset, or whose members intent was turned off, says why it stopped.',
+    'A short outage at Discord while a bot signs in is tried again. It used to ask you to change a setting.',
+    'A command that Discord does not answer says why, and a honeypot ban that fails is in the activity log.',
+    'The rules cannot go in the honeypot channel, and a token that another bot uses is refused.',
+    'The page of a bot updates by itself from the first time you open it, and only waits while you type.',
+    'A change always goes to the bot you have open. It could go to the one you had open before.',
+    'A double click no longer posts, adds a bot, makes a channel or bans someone twice.',
+    'When one of several selected items cannot be deleted, the rest still are.',
+    'Two people added quickly to the Never banned list are both kept.',
+    'Members are read again each time you open the page, and stay in the list when that fails.',
+    'Enter opens the selected row.',
+  ]],
   ['1.1.659', [
     'The code of Roles and people is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.',
     'Script levels you changed but did not save no longer carry over to the next role you open.',
@@ -2473,6 +2489,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.660': ['2026-12-29', 'fix', 'Bots say why they stopped, and keep up in busy servers', 'bots660.jpg'],
   '1.1.659': ['2026-12-29', 'fix', 'Roles and people stays up to date while you edit', 'roles659.jpg'],
   '1.1.658': ['2026-12-29', 'fix', 'Captures carry on after a dropped connection', 'imaging658.jpg'],
   '1.1.657': ['2026-12-29', 'fix', 'Microsoft cloud keeps itself up to date', 'cloudlive.jpg'],

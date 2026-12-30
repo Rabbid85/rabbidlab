@@ -1,135 +1,183 @@
-/* Bots (bots.js): the list, a bot's own page with its features down the left, the preview of a post, and New bot. */
+/* bots: the list, the frame of a bot's page, and the boxes and lines its pages are made of */
 .bt-pic { color: #fff; }
 .bt-pic.bt-discord { background: #5865F2; }
 .bt-pic.bt-slack { background: #611F69; }
 .bt-pic.bt-teams { background: #4B53BC; }
 .bt-pic svg { width: 16px; height: 16px; }
-#bt-one .bt-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 40px var(--side) 0; }
+
+/* a bot's page: its name, then its pages down the left */
+#bt-one .bt-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 40px var(--side) 0;
+}
 #bt-one .small svg { width: 14px; height: 14px; }
-.bt-title { display: grid; justify-items: start; gap: 6px; min-width: 0; }
-.bt-h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.bt-h1 h1 { margin: 0; color: var(--title); font-size: 26px; line-height: 32px; }
+.bt-title {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+}
+.bt-h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.bt-h1 h1 {
+  margin: 0;
+  color: var(--title);
+  font-size: 26px;
+  line-height: 32px;
+}
 .bt-h1 > span:last-child { color: var(--muted); font-size: 13px; }
 .bt-body { display: grid; gap: 14px; min-width: 0; }
-.bt-sh { display: flex; align-items: center; gap: 16px; min-height: 44px; }
+.bt-sh {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+}
 .bt-sh > div { flex: 1; min-width: 0; }
-.bt-sh h2 { margin: 0; color: var(--title); font-size: 18px; line-height: 24px; }
-.bt-sh p { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 18px; }
-.bt-off { display: grid; place-items: center; min-height: 160px; margin: 0; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 13.5px; }
-.bt-body .ds-sec { padding: 12px 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.bt-sh h2 {
+  margin: 0;
+  color: var(--title);
+  font-size: 18px;
+  line-height: 24px;
+}
+.bt-sh p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.bt-off {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.bt-body .ds-sec {
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
 .bt-body .ds-row + .ds-row { border-top: 1px solid var(--line); }
 .bt-body .ds-r select { width: 220px; }
-.bt-nr { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; border-top: 1px solid var(--line); }
-.bt-nr > span { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13.5px; }
+
+/* the notifications: a line for each thing that happens, and its channel */
+.bt-nr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+}
+.bt-nr > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
 .bt-nr > span svg { width: 16px; height: 16px; }
 .bt-nr > span b { font-weight: 500; }
 .bt-nr.on > span b { color: var(--title); }
 .bt-nr select { width: 220px; }
-.bt-g { margin: 16px 0 6px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
-.bt-g:first-child { margin-top: 0; }
-.bt-say { margin: 0; color: var(--muted); font-size: 13px; line-height: 19px; }
-.bt-foot { display: flex; justify-content: flex-end; gap: 8px; }
-
-/* Writing: one card, the form at the left and the post at the right. Each half scrolls by itself, so Save and the post stay in sight. */
-.bt-half.jb-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; height: clamp(640px, calc(100vh - 300px), 960px); margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-.bt-half > section { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; padding: 16px 18px 18px; }
-.bt-half > section + section { border-left: 1px solid var(--line); }
-.bt-half h3 { margin: 0; color: var(--title); font-size: 14px; font-weight: 600; line-height: 20px; }
-.bt-grow { flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
-.bt-half .bt-grow textarea { height: 100%; resize: none; }
-.bt-grow .cht { grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; }
-.bt-grow .cht-foot { order: -1; }
-.bt-grow .cht-box { min-height: 0; max-height: none; }
-.bt-pre { flex: 1; min-height: 0; overflow-y: auto; border-radius: 6px; outline: 0; background: #1a1a1e; }
-@media (max-width: 1100px) {
-  .bt-half.jb-edit { grid-template-columns: minmax(0, 1fr); height: auto; }
-  .bt-half > section + section { border-top: 1px solid var(--line); border-left: 0; }
-  .bt-grow { flex: none; height: 460px; }
+.bt-g {
+  margin: 16px 0 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
 }
-.bt-f { display: grid; justify-items: start; gap: 6px; margin: 0; }
+.bt-g:first-child { margin-top: 0; }
+
+/* a box with its label over it */
+.bt-f {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin: 0;
+}
 .bt-f > span { color: var(--muted); font-size: 12.5px; font-weight: 600; }
 .bt-f > :is(input, textarea) { width: 100%; }
 .bt-f > select { min-width: 260px; }
-.bt-f > small, .bt-tick small { color: var(--muted); font-size: 12.5px; line-height: 17px; }
-.bt-tick { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 10px; margin: 0; cursor: pointer; }
-.bt-tick input { margin-top: 2px; }
-.bt-tick span { display: grid; gap: 1px; }
-.bt-tick b { color: var(--title); font-size: 13.5px; font-weight: 600; }
-.bt-msg { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; padding: 14px 12px; border-radius: 6px; background: #1a1a1e; color: #dfe0e2; font-size: 13px; line-height: 18px; }
-.bt-av { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #6d3bd6; color: #fff; font-weight: 600; }
-.bt-by { display: flex; align-items: center; gap: 6px; margin: 0; }
-.bt-by b, .bt-embed h4, .bt-embed p b { color: #f3f3f4; font-weight: 600; }
-.bt-by i { padding: 0 4px; border-radius: 3px; background: #5865F2; color: #fff; font-size: 10px; font-style: normal; font-weight: 600; line-height: 15px; }
-.bt-embed { display: grid; gap: 8px; margin-top: 4px; padding: 9px 12px 11px; border: 1px solid #2e2e34; border-left: 4px solid #9B59FF; border-radius: 4px; background: #242429; }
-.bt-embed h4 { margin: 0; font-size: 14px; }
-.bt-embed p { margin: 0; overflow-wrap: anywhere; }
-/* What the marks look like in Discord. */
-.bt-embed .cht-text { overflow-wrap: anywhere; }
-.bt-rule + .bt-rule { margin-top: 10px; }
-.bt-rule > b, .bt-embed .cht-text :is(b, h1, h2, h3) { color: #f3f3f4; font-weight: 600; }
-.bt-embed .cht-text h6 { color: #94959c; }
-.bt-embed .cht-text blockquote { border-left-color: #4a4a52; }
-.bt-embed .cht-text a { color: #7ba7ff; }
-.bt-embed .cht-text :is(sub, sup) { background: #38383f; }
-.bt-agree { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 7px; background: #00863a; color: #fff; font-weight: 500; }
-.bt-text, .bt-text p { margin: 0; color: var(--text); font-size: 13px; line-height: 19px; overflow-wrap: anywhere; }
-
-/* New bot */
-#bt-make { width: 100%; max-width: 860px; }
-#bt-new-tell { margin-top: 14px; }
-#bt-make .pw-wrap { width: 100%; max-width: 480px; }
-:is(#bt-act-dialog, #bt-ch-dialog) .form > div { display: grid; justify-items: start; gap: 6px; }
-:is(#bt-act-dialog, #bt-ch-dialog) .form > div[hidden] { display: none; }
-.bt-found { display: flex; align-items: center; gap: 12px; }
-.bt-found > div { display: grid; gap: 1px; }
-.bt-found b { color: var(--title); font-size: 14px; font-weight: 600; }
-.bt-found small { color: var(--muted); font-size: 12.5px; }
-.bt-found .grow { flex: 1; }
-#bt-make .small svg { width: 14px; height: 14px; }
+.bt-f > small { color: var(--muted); font-size: 12.5px; line-height: 17px; }
+.bt-say {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 19px;
+}
+.bt-foot { display: flex; justify-content: flex-end; gap: 8px; }
+.bt-foot .small svg { width: 14px; height: 14px; }
 .bt-acts { display: flex; gap: 8px; }
 button:is(.bt-acts *, .bt-foot *) { display: inline-flex; align-items: center; gap: 6px; }
-.bt-foot .small svg { width: 14px; height: 14px; }
-#bt-ch-url { width: 100%; }
 
-/* Add bot: which bot, and the channels of a Teams bot */
-.bt-which { display: grid; gap: 6px; }
-.bt-which a { display: grid; grid-template-columns: 32px minmax(0, 1fr) 16px; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: rgb(0 0 0 / .18); color: inherit; text-decoration: none; }
-.bt-which a:is(:hover, :focus-visible) { border-color: rgb(255 255 255 / .2); }
-.bt-which a > span:not(.pic) { display: grid; gap: 1px; }
-.bt-which b { color: var(--title); font-size: 13.5px; font-weight: 600; }
-.bt-which small { color: var(--muted); font-size: 12.5px; line-height: 17px; }
-.bt-which a > svg { width: 16px; height: 16px; color: var(--muted); rotate: -90deg; }
-.bt-which a:hover > svg { color: var(--title); }
-.bt-hooks { display: grid; gap: 8px; }
-.bt-hooks > * { display: grid; grid-template-columns: 200px minmax(0, 1fr) 28px; align-items: center; gap: 8px; margin: 0; }
-.bt-hooks > p { color: var(--muted); font-size: 12.5px; font-weight: 600; }
-.bt-x { display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
+/* the bot in a preview, and a small x */
+.bt-msg {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 10px;
+  padding: 14px 12px;
+  border-radius: 6px;
+  background: #1a1a1e;
+  color: #dfe0e2;
+  font-size: 13px;
+  line-height: 18px;
+}
+.bt-av {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #6d3bd6;
+  color: #fff;
+  font-weight: 600;
+}
+.bt-by {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.bt-by b { color: #f3f3f4; font-weight: 600; }
+.bt-by i {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #5865F2;
+  color: #fff;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 15px;
+}
+.bt-x {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
 .bt-x:hover { color: var(--title); }
 .bt-x svg { width: 14px; height: 14px; }
 
-/* The honeypot: a card of parts, each with what it is for at the left and its boxes at the right */
-.bt-trap.jb-edit { max-width: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-.bt-trap section { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); align-items: center; gap: 14px 36px; padding: 20px; }
-.bt-trap section + section { border-top: 1px solid var(--line); }
-.bt-trap h4 { margin: 0 0 4px; color: var(--title); font-size: 14.5px; font-weight: 600; line-height: 20px; }
-.bt-trap section > div > p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 18px; }
-.bt-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 14px 18px; }
-.bt-cells .bt-f { justify-items: stretch; min-width: 0; }
-.bt-cells .bt-f > div { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; }
-.bt-cells .bt-f > div > :is(select, input) { flex: 1; width: 0; min-width: 0; }
-.bt-cells .bt-f > div > select { white-space: nowrap; }
-.bt-cells .bt-f > div > select[data-bt-at] { flex: 0 0 104px; }
-.bt-cells .bt-f button.small { display: inline-flex; flex: none; align-items: center; gap: 6px; }
-.bt-cells .small svg { width: 14px; height: 14px; }
-.bt-cells .bt-two { grid-column: span 2; }
-.bt-cells .bt-wide { grid-column: 1 / -1; }
-.bt-words { flex: 1; min-width: 0; }
-.bt-spared { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 32px; }
-.bt-spared .fadd { flex: 0 0 300px; }
-.bt-spared .np-chip { padding-left: 8px; }
-.bt-spared .np-chip > svg { width: 13px; height: 13px; color: var(--muted); }
-.bt-hash { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 32px; margin: 0; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); }
-.bt-hash:focus-within { border-color: var(--accent); }
-.bt-hash i { color: var(--muted); font-style: normal; }
-.bt-hash input:not([type="checkbox"]) { flex: 1; min-width: 0; height: 30px; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; }
-@media (max-width: 1300px) { .bt-trap section { grid-template-columns: minmax(0, 1fr); } .bt-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* the windows over a member and a channel */
+:is(#bt-act-dialog, #bt-ch-dialog) .form > div { display: grid; justify-items: start; gap: 6px; }
+:is(#bt-act-dialog, #bt-ch-dialog) .form > div[hidden] { display: none; }
+#bt-ch-url { width: 100%; }

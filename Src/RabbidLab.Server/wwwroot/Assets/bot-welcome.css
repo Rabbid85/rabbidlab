@@ -1,4 +1,4 @@
-/* A bot's Welcome page (bot-welcome.js). The two halves and the boxes are the bot pages' own (bots.css). */
+/* a bot's Welcome page. The two halves and the boxes are the other pages' own (bots.css, bot-editor.css) */
 .bw-page.jb-edit { height: clamp(460px, calc(100vh - 300px), 960px); }
 .bw-page .bw-form { gap: 16px; overflow-y: auto; }
 .bw-top, .bw-boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
@@ -6,7 +6,12 @@
 .bw-page .bt-f > div > select { width: 100%; white-space: nowrap; }
 .bw-lines { border-top: 1px solid var(--line); }
 .bw-line { border-bottom: 1px solid var(--line); }
-.bw-head { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.bw-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
 .bw-head > :is(button, span) {
   display: flex;
   flex: 1;
@@ -27,16 +32,28 @@
 .bw-head > span { padding-left: 24px; }
 .bw-head b { color: var(--muted); font-size: 13.5px; font-weight: 600; }
 .bw-head button b { color: var(--title); }
-.bw-head > button svg { flex: none; width: 14px; height: 14px; rotate: -90deg; transition: rotate .15s; }
+.bw-head > button svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  rotate: -90deg;
+  transition: rotate .15s;
+}
 .bw-head > [aria-expanded="true"] svg { rotate: 0deg; }
 .bw-boxes { padding: 2px 0 18px 24px; }
 .bw-text { grid-column: 1 / -1; }
 .bw-text .cht-box { min-height: 62px; }
-.bw-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.bw-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
 .bw-add small { margin-right: 4px; color: var(--muted); font-size: 12.5px; }
 .bw-add button.small { display: inline-flex; align-items: center; gap: 6px; }
 
-/* The channels, in Discord's own colors in every theme */
+/* the channels, in Discord's own colors in every theme */
 .bw-discord { color: #82838b; }
 .bw-discord section + section { margin-top: 16px; border-top: 1px solid #2a2a2f; }
 .bw-discord h4 {
@@ -49,13 +66,25 @@
   line-height: 44px;
 }
 .bw-discord h4 i { margin-right: 6px; color: #82838b; font-style: normal; }
-.bw-discord em { display: block; padding: 22px 16px; font-size: 13px; font-style: normal; text-align: center; }
+.bw-discord em {
+  display: block;
+  padding: 22px 16px;
+  font-size: 13px;
+  font-style: normal;
+  text-align: center;
+}
 .bw-discord .bt-msg { padding: 10px 16px; border-radius: 0; background: none; }
 .bw-discord .in { animation: bw-in .3s ease-out both; }
 @keyframes bw-in { from { opacity: 0; transform: translateY(12px); } }
 .bw-discord .cht-text { overflow-wrap: anywhere; }
 .bw-discord :is(b, h1, h2, h3) { color: #f3f3f4; font-weight: 600; }
-.bw-at { padding: 0 3px; border-radius: 3px; background: rgb(88 101 242 / .3); color: #c9cdfb; font-weight: 500; }
+.bw-at {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgb(88 101 242 / .3);
+  color: #c9cdfb;
+  font-weight: 500;
+}
 .bw-own {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
@@ -66,7 +95,12 @@
   font-size: 13px;
   line-height: 18px;
 }
-.bw-own svg { justify-self: center; width: 16px; height: 16px; color: #3ba55d; }
+.bw-own svg {
+  justify-self: center;
+  width: 16px;
+  height: 16px;
+  color: #3ba55d;
+}
 .bw-boost svg { color: #ff73fa; }
 
 @media (max-width: 1300px) {

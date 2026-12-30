@@ -1,10 +1,11 @@
-// Which channel hears about what (Bots.Tell.cs): a bot's Notifications page, and the same list while a bot is added.
+// which channel hears about what: a bot's Notifications page, and the same list while a bot is added
 (() => {
   const R = window.RabbidLab;
+  const B = R.bots;
   const { esc, svg, toast } = R;
-  const { page, open: openBot, events, change, channelPick, channelName } = R.bots;
 
-  const OWN = 'bot'; // in place of an event: everything the bot does itself
+  // in place of an event: everything the bot does itself
+  const OWN = 'bot';
   const MIXED = 'mixed';
   const GROUP_ICON = { Jobs: 'history', Workflows: 'org', Alerts: 'alert', Devices: 'devices' };
   const OWN_ICON = {
@@ -16,75 +17,93 @@
     'bot.problem': 'alert',
   };
 
-  const isOwn = (event) => event.id in OWN_ICON;
-  const eventsOf = (platform) => events().filter((event) => platform === 'discord' || !event.onlyDiscord);
+  const isOwn = (event) => Object.hasOwn(OWN_ICON, event.id);
+  const eventsOf = (platform) => B.events().filter((event) => platform === 'discord' || !event.onlyDiscord);
   const ownOf = (platform) => eventsOf(platform).filter(isOwn);
 
-  // --- The list ---
-  const row = (id, name, icon, select, isOn) => `
-    <div class="bt-nr${isOn ? ' on' : ''}">
-      <span>${icon}<b>${esc(name)}</b></span>
-      <div class="ds-r">${select(`data-bt-tell="${id}" aria-label="Channel for ${esc(name)}"`)}</div>
-    </div>`;
+  function row(id, name, icon, pick) {
+    return `
+      <div class="bt-nr${pick.isOn ? ' on' : ''}">
+        <span>${icon}<b>${esc(name)}</b></span>
+        <div class="ds-r">
+          ${B.channelPick({ ...pick, attributes: `data-bt-tell="${id}" aria-label="Channel for ${esc(name)}"`, none: 'Not sent' })}
+        </div>
+      </div>`;
+  }
 
-  const list = ({ platform, tell }, channels, canMake = false) => {
+  // canMake: the bot is connected, so it can make a channel for it
+  function listOf({ platform, tell }, channels, canMake = false) {
+    const mark = platform === 'teams' ? '' : '#';
     const makes = canMake && platform === 'discord' && channels ? '<option value="new">New channel</option>' : '';
-    const pick = (value, extra) => (attributes) => channelPick(attributes, value, 'Not sent', channels, extra);
 
-    const eventRow = (event) => {
+    function eventRow(event) {
       const icon = svg(OWN_ICON[event.id] || GROUP_ICON[event.group]);
-      return row(event.id, event.name, icon, pick(tell[event.id], isOwn(event) ? makes : ''), !!tell[event.id]);
-    };
-    const allRow = () => {
+      const value = tell[event.id];
+      return row(event.id, event.name, icon, { value, channels, mark, first: isOwn(event) ? makes : '', isOn: Boolean(value) });
+    }
+
+    function allRow() {
       const chosen = [...new Set(ownOf(platform).map((event) => tell[event.id]))];
       const isMixed = chosen.length > 1;
       const mixed = isMixed ? `<option value="${MIXED}" selected>Different channels</option>` : '';
-      return row(OWN, 'All of these', '', pick(isMixed ? '' : chosen[0], mixed + makes), true);
-    };
+      return row(OWN, 'All of these', '', { value: isMixed ? '' : chosen[0], channels, mark, first: mixed + makes, isOn: true });
+    }
 
     const groups = Object.entries(Object.groupBy(eventsOf(platform), (event) => event.group));
-    return groups.map(([group, those]) => `
+    return groups.map(([group, events]) => `
       <h4 class="bt-g">${group}</h4>
-      ${isOwn(those[0]) ? allRow() : ''}
-      ${those.map(eventRow).join('')}`).join('');
-  };
+      ${isOwn(events[0]) ? allRow() : ''}
+      ${events.map(eventRow).join('')}`).join('');
+  }
 
-  // A bot that is still being added: kept until Add bot.
-  const put = ({ platform, tell }, id, channel) => {
-    if (channel === MIXED) return;
+  // for a bot that is still being added, it is kept until Add bot
+  function put({ platform, tell }, id, channel) {
+    if (channel === MIXED) {
+      return;
+    }
+
     const ids = id === OWN ? ownOf(platform).map((event) => event.id) : [id];
-    ids.forEach((one) => {
-      if (channel) tell[one] = channel;
-      else delete tell[one];
-    });
-  };
+    for (const one of ids) {
+      if (channel) {
+        tell[one] = channel;
+      } else {
+        delete tell[one];
+      }
+    }
+  }
 
-  // --- A bot that is there ---
-  const save = async (id, select) => {
-    const channel = select.value;
-    if (channel === MIXED) return;
-
-    const where = select.selectedOptions[0].textContent;
-    const saved = await change('/tell', { event: id, channel });
-    if (!saved) return;
-
-    const first = id === OWN ? ownOf(openBot().platform)[0].id : id;
+  function saySaved(id, channel, where) {
     if (channel === 'new') {
-      toast('Channel made.', `The bot made #${channelName(openBot().tell[first])}. Only administrators can see it.`);
-      return;
-    }
-    if (id === OWN) {
+      const first = id === OWN ? ownOf(B.open().platform)[0].id : id;
+      const made = B.channelName(B.open().tell[first]);
+      toast('Channel made.', `The bot made #${made}. Only administrators can see it.`);
+    } else if (id === OWN) {
       toast('Saved.', channel ? `Everything the bot does is posted in ${where}.` : 'Nothing the bot does is posted.');
+    } else {
+      const { name } = B.events().find((event) => event.id === id);
+      toast('Saved.', `${name}: ${channel ? `posted in ${where}` : 'not sent'}.`);
+    }
+  }
+
+  B.page.addEventListener('change', async ({ target }) => {
+    const { btTell } = target.dataset;
+    if (!btTell || !target.closest('#bt-body') || target.value === MIXED) {
       return;
     }
-    const { name } = events().find((event) => event.id === id);
-    toast('Saved.', `${name}: ${channel ? `posted in ${where}` : 'not sent'}.`);
-  };
 
-  page.addEventListener('change', (e) => {
-    const { btTell } = e.target.dataset;
-    if (btTell && e.target.closest('#bt-body')) save(btTell, e.target);
+    const channel = target.value;
+    const where = target.selectedOptions[0].textContent;
+    if (await B.change('/tell', { event: btTell, channel })) {
+      saySaved(btTell, channel, where);
+    }
   });
 
-  R.bots.pages.notify = { list, put };
+  function draw(body) {
+    body.insertAdjacentHTML('beforeend', `
+      <section class="ds-sec">${listOf(B.open(), B.open().channels, true)}</section>
+      <p class="bt-say">Alerts follow the same rules and quiet hours as everywhere else in Rabbid Lab.</p>`);
+  }
+
+  B.pages.notify = { draw };
+  B.notify = { listOf, put };
 })();

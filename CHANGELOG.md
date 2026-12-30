@@ -2,6 +2,23 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.660 (2026-12-29)
+
+- The code of Bots is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.
+- A bot no longer slows down in a busy Discord server.
+- A bot that was removed from its Discord server says so, and works again when it is added back. It used to show Connecting for ever and hold up the other bots.
+- A bot whose token was reset, or whose members intent was turned off, says why it stopped.
+- A short outage at Discord while a bot signs in is tried again. It used to ask you to change a setting.
+- A command that Discord does not answer says why, and a honeypot ban that fails is in the activity log.
+- The rules cannot go in the honeypot channel, and a token that another bot uses is refused.
+- The page of a bot updates by itself from the first time you open it, and only waits while you type.
+- A change always goes to the bot you have open. It could go to the one you had open before.
+- A double click no longer posts, adds a bot, makes a channel or bans someone twice.
+- When one of several selected items cannot be deleted, the rest still are.
+- Two people added quickly to the Never banned list are both kept.
+- Members are read again each time you open the page, and stay in the list when that fails.
+- Enter opens the selected row.
+
 ## 1.1.659 (2026-12-29)
 
 - The code of Roles and people is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.

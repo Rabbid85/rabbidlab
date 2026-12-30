@@ -1,0 +1,47 @@
+/* Add bot: which bot, connecting it, and the channels of a Teams bot */
+#bt-make { width: 100%; max-width: 860px; }
+#bt-make .jb-part + .jb-part { margin-top: 14px; }
+#bt-make .pw-wrap { width: 100%; max-width: 480px; }
+#bt-make .small svg { width: 14px; height: 14px; }
+
+.bt-found { display: flex; align-items: center; gap: 12px; }
+.bt-found > div { display: grid; gap: 1px; }
+.bt-found b { color: var(--title); font-size: 14px; font-weight: 600; }
+.bt-found small { color: var(--muted); font-size: 12.5px; }
+.bt-found .grow { flex: 1; }
+
+.bt-which { display: grid; gap: 6px; }
+.bt-which a {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: rgb(0 0 0 / .18);
+  color: inherit;
+  text-decoration: none;
+}
+.bt-which a:is(:hover, :focus-visible) { border-color: rgb(255 255 255 / .2); }
+.bt-which a > span:not(.pic) { display: grid; gap: 1px; }
+.bt-which b { color: var(--title); font-size: 13.5px; font-weight: 600; }
+.bt-which small { color: var(--muted); font-size: 12.5px; line-height: 17px; }
+.bt-which a > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  rotate: -90deg;
+}
+.bt-which a:hover > svg { color: var(--title); }
+
+.bt-hooks { display: grid; gap: 8px; }
+.bt-hooks > * {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.bt-hooks > p { color: var(--muted); font-size: 12.5px; font-weight: 600; }

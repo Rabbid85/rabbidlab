@@ -2,15 +2,19 @@ using System.Text.Json;
 
 namespace RabbidLab.Server;
 
-/// <summary>--add-bot: adds a bot from a command prompt on the server, for an administrator there. The token is typed or piped in, so it is never on a command line.</summary>
+/// <summary>--add-bot: an administrator on the server adds a bot. The token is typed or piped in, never on a command line</summary>
 public static class BotCommandLine
 {
-    private sealed record Waiting(string Platform, string Token);
+    private const string By = "Command line";
+    private const int MostLooks = 90;
+    private static readonly TimeSpan LookAgain = TimeSpan.FromMilliseconds(500);
 
-    // In the data folder, which only administrators and the service can open. The running server takes it away again.
-    private static string Handover(DataFolder folder) => Path.Combine(folder.Path, "bot-add.json");
+    private sealed record WaitingBot(string Platform, string Token);
 
-    /// <summary>--add-bot [discord or slack]. Returns the exit code, or null to start normally.</summary>
+    // only administrators and the service can open the data folder
+    private static string HandoverFile(DataFolder folder) => Path.Combine(folder.Path, "bot-add.json");
+
+    /// <summary>gives back the exit code, or null to start normally</summary>
     public static int? AddBotCommand(this WebApplication app, string[] args)
     {
         var at = Array.IndexOf(args, "--add-bot");
@@ -18,79 +22,95 @@ public static class BotCommandLine
         {
             return null;
         }
+
         var platform = at + 1 < args.Length ? args[at + 1].ToLowerInvariant() : Bots.Discord;
         if (platform is not (Bots.Discord or Bots.Slack))
         {
-            Console.Error.WriteLine("Specify discord or slack: --add-bot discord");
-            return 1;
+            return Fail("Specify discord or slack: --add-bot discord");
         }
+
         if (!Console.IsInputRedirected)
         {
             Console.Write("Paste the bot token and press Enter: ");
         }
-        var token = Console.ReadLine()?.Trim();
-        if (string.IsNullOrEmpty(token))
+        if (PlainText.Trimmed(Console.ReadLine()) is not { } token)
         {
-            Console.Error.WriteLine("No token was given.");
-            return 1;
+            return Fail("No token was given.");
         }
-        var file = Handover(app.Services.GetRequiredService<DataFolder>());
+
+        var file = HandoverFile(app.Services.GetRequiredService<DataFolder>());
         try
         {
-            // Under another name first, so the server never reads half of it.
-            File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(new Waiting(platform, token)));
+            // under another name first, so the server never reads half of it
+            File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(new WaitingBot(platform, token)));
             File.Move(file + ".tmp", file, overwrite: true);
         }
         catch (Exception e) when (e is UnauthorizedAccessException or IOException)
         {
-            Console.Error.WriteLine($"The token could not be handed over: {e.Message} Run this as an administrator.");
-            return 1;
+            return Fail($"The token could not be handed over: {e.Message} Run this as an administrator.");
         }
-        // The service encrypts with keys only it has, so it does the adding.
-        for (var i = 0; i < 90; i++)
+        return WaitForServer(file);
+    }
+
+    // the service encrypts with keys only it has, so it does the adding
+    private static int WaitForServer(string file)
+    {
+        for (var looks = 0; looks < MostLooks; looks++)
         {
             if (!File.Exists(file))
             {
                 Console.WriteLine($"{Product.Name} has the token. The bot is under Bots, or the activity log says why it is not.");
                 return 0;
             }
-            Thread.Sleep(500);
+            Thread.Sleep(LookAgain);
         }
+
         File.Delete(file);
-        Console.Error.WriteLine($"{Product.Name} is not running, so the bot was not added.");
+        return Fail($"{Product.Name} is not running, so the bot was not added.");
+    }
+
+    private static int Fail(string why)
+    {
+        Console.Error.WriteLine(why);
         return 1;
     }
 
-    /// <summary>Adds the bot that is waiting, if one is.</summary>
+    /// <summary>add the bot that is waiting, if one is</summary>
     public static async Task Take(DataFolder folder, Bots bots, ActivityLog activity, CancellationToken stop)
     {
-        var file = Handover(folder);
-        if (!File.Exists(file))
+        if (await ReadWaiting(HandoverFile(folder), stop) is not { } waiting)
         {
             return;
         }
-        Waiting? waiting;
+
         try
         {
-            waiting = JsonSerializer.Deserialize<Waiting>(await File.ReadAllTextAsync(file, stop));
-        }
-        catch (JsonException)
-        {
-            waiting = null;
-        }
-        File.Delete(file);
-        if (waiting is null)
-        {
-            return;
-        }
-        try
-        {
-            var bot = await bots.Add(waiting.Platform, waiting.Token, null, null, null, "Command line", stop);
-            activity.Record("Command line", null, "bots", "bots.add", $"Added the bot {bot.Name}", "ok");
+            var bot = await bots.Add(new NewBot(waiting.Platform, waiting.Token), By, stop);
+            activity.Record(By, null, "bots", "bots.add", $"Added the bot {bot.Name}", "ok");
         }
         catch (BotProblem e)
         {
-            activity.Record("Command line", null, "bots", "bots.add", "A bot could not be added", "failed", e.Message);
+            activity.Record(By, null, "bots", "bots.add", "A bot could not be added", "failed", e.Message);
+        }
+    }
+
+    // the token never stays on disk, readable or not
+    private static async Task<WaitingBot?> ReadWaiting(string file, CancellationToken stop)
+    {
+        if (!File.Exists(file))
+        {
+            return null;
+        }
+
+        var text = await File.ReadAllTextAsync(file, stop);
+        File.Delete(file);
+        try
+        {
+            return JsonSerializer.Deserialize<WaitingBot>(text);
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 }

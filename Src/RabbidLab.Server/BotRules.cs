@@ -2,66 +2,92 @@ using System.Text.RegularExpressions;
 
 namespace RabbidLab.Server;
 
-/// <summary>A rule, or a closing line without a name or number.</summary>
+/// <summary>a rule, or a closing line, which has no name and no number</summary>
 public sealed record BotRule(string Name, string Text);
 
-/// <summary>A server's rules: typed as plain text with an empty line between them, posted as one numbered list.</summary>
+/// <summary>a server's rules: typed as plain text with an empty line between them, posted as one numbered list</summary>
 public static partial class BotRules
 {
-    // Discord's limit for the text of one post.
-    private const int Most = 4096;
+    // Discord's limit for the text of one post
+    private const int Longest = 4096;
 
-    /// <summary>The first line of each rule is its name. A number typed in front of it is left out, as the post has its own. A part between stars is a closing line, not a rule.</summary>
-    public static List<BotRule> Read(string text) => [.. EmptyLines().Split(text.ReplaceLineEndings("\n").Trim()).Where(r => r.Length > 0).Select(ReadOne)];
+    /// <summary>typed text to rules, the first line of each is its name</summary>
+    public static List<BotRule> Read(string text)
+    {
+        var parts = EmptyLines().Split(text.ReplaceLineEndings("\n").Trim());
+        return [.. parts.Where(part => part.Length > 0).Select(ReadOne)];
+    }
 
     private static BotRule ReadOne(string part)
     {
-        if (part.Length > 2 && part[0] == '*' && part[1] != '*' && !char.IsWhiteSpace(part[1]) && part[^1] == '*')
+        if (IsClosingLine(part))
         {
             return new BotRule("", part);
         }
+
         var lines = part.Split('\n', 2);
-        return new BotRule(Bare(lines[0].Trim()), lines.Length > 1 ? lines[1].Trim() : "");
+        return new BotRule(BareName(lines[0].Trim()), lines.Length > 1 ? lines[1].Trim() : "");
     }
 
-    // The post makes a name bold and numbers it, so what was typed for either is left out, and so is the mark of a heading or a list.
-    private static string Bare(string name) => TypedNumber().Replace(LineMark().Replace(Marked().Replace(name, "$2"), ""), "");
+    // *a part between stars*, but not **bold** and not a list
+    private static bool IsClosingLine(string part) =>
+        part.Length > 2 && part[0] == '*' && part[^1] == '*' && part[1] != '*' && !char.IsWhiteSpace(part[1]);
 
-    /// <summary>The post turned back into the text it was typed as.</summary>
-    public static string Write(IEnumerable<BotRule> rules) =>
-        string.Join("\n\n", rules.Select(r => r.Name.Length == 0 ? r.Text : r.Text.Length == 0 ? Bare(r.Name) : $"{Bare(r.Name)}\n{r.Text}"));
+    // the post adds its own number and bold, so what was typed for them goes
+    private static string BareName(string name)
+    {
+        var unmarked = Marked().Replace(name, "$2");
+        return TypedNumber().Replace(LineMark().Replace(unmarked, ""), "");
+    }
 
-    /// <summary>The name with its number, as the post shows it.</summary>
+    /// <summary>rules back to the text they were typed as</summary>
+    public static string Write(IEnumerable<BotRule> rules) => Join(rules, BareName);
+
+    /// <summary>each name with its number in front, as the post shows it</summary>
     public static IEnumerable<BotRule> Numbered(IEnumerable<BotRule> rules)
     {
         var number = 0;
-        foreach (var r in rules)
+        foreach (var rule in rules)
         {
-            yield return r.Name.Length > 0 ? r with { Name = $"{++number}. {r.Name}" } : r;
+            yield return rule.Name.Length > 0 ? rule with { Name = $"{++number}. {rule.Name}" } : rule;
         }
     }
 
-    /// <summary>The rules as the text of the post: each name bold with its number, and its text on the line below. Read takes it back.</summary>
-    public static string Post(IEnumerable<BotRule> rules) =>
-        string.Join("\n\n", Numbered(rules).Select(r => r.Name.Length == 0 ? r.Text : r.Text.Length == 0 ? $"**{r.Name}**" : $"**{r.Name}**\n{r.Text}"));
+    /// <summary>the text of the post, which Read takes back</summary>
+    public static string Post(IEnumerable<BotRule> rules) => Join(Numbered(rules), name => $"**{name}**");
 
-    /// <summary>What Discord would refuse in these rules, or null.</summary>
+    private static string Join(IEnumerable<BotRule> rules, Func<string, string> showName) => string.Join("\n\n", rules.Select(rule =>
+    {
+        if (rule.Name.Length == 0)
+        {
+            return rule.Text;
+        }
+        return rule.Text.Length == 0 ? showName(rule.Name) : $"{showName(rule.Name)}\n{rule.Text}";
+    }));
+
+    /// <summary>what Discord would refuse in these rules, or null</summary>
     public static string? Problem(IReadOnlyList<BotRule> rules)
     {
         if (rules.Count == 0)
         {
             return "Write the rules first.";
         }
+
         var length = Post(rules).Length;
-        return length > Most ? $"The rules are too long for one post. Discord allows {Most:N0} characters, and these have {length:N0}." : null;
+        return length <= Longest
+            ? null
+            : $"The rules are too long for one post. Discord allows {Longest:N0} characters, and these have {length:N0}.";
     }
 
-    /// <summary>Turns #name into a link to that channel. A name the server doesn't have stays as it was typed.</summary>
-    public static string LinkChannels(string text, IReadOnlyDictionary<string, string> channels) =>
-        ChannelName().Replace(text, m => channels.TryGetValue(m.Groups[1].Value, out var id) ? $"<#{id}>" : m.Value);
+    /// <summary>#name to a link to that channel, a name the server doesn't have stays as typed</summary>
+    public static string LinkChannels(string text, IReadOnlyDictionary<string, string> channels) => ChannelName().Replace(
+        text,
+        found => channels.TryGetValue(found.Groups[1].Value, out var id) ? $"<#{id}>" : found.Value);
 
-    /// <summary>The other way: a link to a channel as #name.</summary>
-    public static string NameChannels(string text, Func<string, string?> name) => ChannelLink().Replace(text, m => name(m.Groups[1].Value) is { } n ? $"#{n}" : m.Value);
+    /// <summary>the other way, a link to a channel as #name</summary>
+    public static string NameChannels(string text, Func<string, string?> nameOf) => ChannelLink().Replace(
+        text,
+        found => nameOf(found.Groups[1].Value) is { } name ? $"#{name}" : found.Value);
 
     [GeneratedRegex(@"\n[ \t]*\n\s*")]
     private static partial Regex EmptyLines();

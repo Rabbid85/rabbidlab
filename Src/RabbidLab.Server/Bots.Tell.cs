@@ -1,12 +1,6 @@
 namespace RabbidLab.Server;
 
-/// <summary>Something a channel can be told about. OnlyDiscord: only a Discord bot does it.</summary>
-public sealed record BotEvent(string Id, string Group, string Name, bool OnlyDiscord = false);
-
-/// <summary>Something to tell about: which event (Bots.Events), what to say, and the bot that did it, if one did.</summary>
-public sealed record BotNews(string Event, BotMessage Message, string? Bot = null);
-
-// What a bot tells its channels: what Rabbid Lab does, and what the bot does itself.
+// what a bot tells its channels: what Rabbid Lab does, and what the bot does itself
 public sealed partial class Bots
 {
     public const string Trapped = "bot.honeypot";
@@ -16,7 +10,7 @@ public sealed partial class Bots
     public const string Edited = "bot.changed";
     public const string Broken = "bot.problem";
 
-    /// <summary>In place of an event: everything the bot does itself.</summary>
+    /// <summary>in place of an event: everything the bot does itself</summary>
     public const string Own = "bot";
     private const string OwnGroup = "This bot";
 
@@ -28,7 +22,7 @@ public sealed partial class Bots
     public const string AlertOver = "alert.over";
     public const string PcWaiting = "computer.waiting";
 
-    /// <summary>What a channel can be told about, in the order the page lists it.</summary>
+    /// <summary>in the order the page lists them</summary>
     public static readonly BotEvent[] Events =
     [
         new(Trapped, OwnGroup, "Honeypot", OnlyDiscord: true),
@@ -47,105 +41,122 @@ public sealed partial class Bots
     ];
 
     private const int KeepLog = 200;
+    private static readonly TimeSpan LookAgain = TimeSpan.FromMilliseconds(500);
+    private const int MostLooks = 40;
 
-    /// <summary>A bot did something. BotsWorker passes it on to Tell.</summary>
+    /// <summary>a bot did something, BotsWorker passes it on to Tell</summary>
     public event Action<BotNews>? Did;
 
-    private static bool CanTell(string platform, BotEvent e) => !e.OnlyDiscord || platform == Discord;
+    private static bool CanTell(string platform, BotEvent news) => !news.OnlyDiscord || platform == Discord;
 
-    /// <summary>Keeps what the bot did in its activity log, and tells its channel. Without news, it is a change to the bot.</summary>
-    public string Wrote(string id, string by, string text, BotNews? news = null)
+    /// <summary>keep what the bot did in its log and tell its channel. Without news it counts as a change to the bot</summary>
+    public void Wrote(string id, string by, string text, BotNews? news = null)
     {
-        Keep(id, by, text);
+        KeepInLog(id, by, text);
         var where = by == Product.Title ? $"By {by}." : $"By {by}, in {Product.Title}.";
         news ??= new BotNews(Edited, new BotMessage(text, where));
         Did?.Invoke(news with { Bot = id });
-        return text;
     }
 
-    /// <summary>The same for something that went wrong. Shown: what the channel gets to read, when that is not the same.</summary>
+    /// <summary>the same for something that went wrong. Shown is what the channel reads, when that isn't the same</summary>
     public void Failed(string id, string what, string why, string? shown = null)
     {
-        Keep(id, Product.Title, $"{what}. {why}", "failed");
+        KeepFailure(id, what, why);
         Did?.Invoke(new BotNews(Broken, new BotMessage(shown ?? what, why, "bad"), id));
     }
 
-    private void Keep(string id, string by, string text, string result = "ok") => Change(id, b =>
-    {
-        b.Log.Insert(0, new BotLogLine(Now, by, text, result));
-        if (b.Log.Count > KeepLog)
-        {
-            b.Log.RemoveRange(KeepLog, b.Log.Count - KeepLog);
-        }
-    });
+    private void KeepFailure(string id, string what, string why) => KeepInLog(id, Product.Title, $"{what}. {why}", "failed");
 
-    /// <summary>Posts the news in the channel each bot has for it.</summary>
+    private void KeepInLog(string id, string by, string text, string result = "ok")
+    {
+        var line = new BotLogLine(Now, by, text, result);
+        Change(id, bot => bot.Log = [line, .. bot.Log.Take(KeepLog - 1)]);
+    }
+
+    /// <summary>post the news in the channel each bot has for it</summary>
     public async Task Tell(BotNews news)
     {
-        var bots = All().Where(b => b.On && b.Features.Contains(Notify) && (news.Bot ?? b.Id) == b.Id);
-        foreach (var b in bots.Where(b => b.Tell.ContainsKey(news.Event)))
+        foreach (var bot in All(bot => Tells(bot, news)))
         {
-            if (news.Bot is not null && !await IsConnected(b.Id))
+            // a bot that isn't connected has its own news in its log
+            if (news.Bot is null || await IsConnected(bot.Id))
             {
-                continue; // its activity log has it
-            }
-            try
-            {
-                await Line(b.Id).Post(b.Tell[news.Event], news.Message);
-            }
-            catch (BotProblem e)
-            {
-                var what = $"Could not post “{news.Message.Title}”";
-                if (news.Bot is null)
-                {
-                    Failed(b.Id, what, e.Message);
-                }
-                else
-                {
-                    Keep(b.Id, Product.Title, $"{what}. {e.Message}", "failed"); // telling this too would never end
-                }
+                await Tell(bot, news);
             }
         }
     }
 
-    // Right after a restart the bot is still connecting.
+    private static bool Tells(Bot bot, BotNews news) =>
+        bot.On && bot.Features.Contains(Notify) && bot.Tell.ContainsKey(news.Event) && (news.Bot is null || news.Bot == bot.Id);
+
+    private async Task Tell(Bot bot, BotNews news)
+    {
+        try
+        {
+            await Line(bot.Id).Post(bot.Tell[news.Event], news.Message);
+        }
+        catch (BotProblem e)
+        {
+            var what = $"Could not post “{news.Message.Title}”";
+            if (news.Bot is null)
+            {
+                Failed(bot.Id, what, e.Message);
+                return;
+            }
+
+            // telling its own channel about this would go round for ever
+            KeepFailure(bot.Id, what, e.Message);
+        }
+    }
+
+    // right after a restart the bot is still connecting
     private async Task<bool> IsConnected(string id)
     {
-        for (var tries = 0; tries < 40 && Find(id) is { } b && StateOf(b).State == "connecting"; tries++)
+        for (var looks = 0; looks < MostLooks && Find(id) is { } bot && StateOf(bot).State == "connecting"; looks++)
         {
-            await Task.Delay(500);
+            await Task.Delay(LookAgain);
         }
-        return Find(id) is { } now && StateOf(now).State == "online";
+        return Connected(id) is not null;
     }
 
-    /// <summary>Saves which channel hears about an event, or about all the bot does (Own). NewChannel makes one.</summary>
+    /// <summary>save which channel hears about an event, or about everything the bot does itself</summary>
     public async Task SetTell(string id, string? what, string? channel, string by)
     {
         var platform = Get(id).Platform;
-        var events = Events.Where(e => (e.Id == what || (what == Own && e.Group == OwnGroup)) && CanTell(platform, e)).ToList();
+        var isOwn = what == Own;
+        var events = Events
+            .Where(news => news.Id == what || (isOwn && news.Group == OwnGroup))
+            .Where(news => CanTell(platform, news))
+            .ToList();
         if (events.Count == 0 || (channel == NewChannel && events[0].Group != OwnGroup))
         {
             throw new BotProblem("Select what to post.");
         }
+
+        var to = string.IsNullOrEmpty(channel) ? null : channel;
         var where = "not sent";
-        if (!string.IsNullOrEmpty(channel))
+        if (to is not null)
         {
             var line = Line(id);
-            channel = channel == NewChannel ? await line.NewLogChannel(by) : channel;
-            CheckChannel(line, channel);
-            where = $"posted in #{NameOf(line, channel)}";
-        }
-        Change(id, b =>
-        {
-            foreach (var e in events)
+            if (to == NewChannel)
             {
-                b.Tell.Remove(e.Id);
-                if (!string.IsNullOrEmpty(channel))
+                to = await line.NewLogChannel(by);
+            }
+            CheckChannel(line, to);
+            where = $"posted in #{ChannelName(line, to)}";
+        }
+
+        Change(id, bot =>
+        {
+            foreach (var news in events)
+            {
+                bot.Tell.Remove(news.Id);
+                if (to is not null)
                 {
-                    b.Tell[e.Id] = channel;
+                    bot.Tell[news.Id] = to;
                 }
             }
         });
-        Wrote(id, by, $"{(what == Own ? "Everything the bot does" : events[0].Name)}: {where}");
+        Wrote(id, by, $"{(isOwn ? "Everything the bot does" : events[0].Name)}: {where}");
     }
 }

@@ -1,0 +1,99 @@
+/* writing as the bot: the form at the left and the post at the right. Each half scrolls by itself, so Save and the post stay in sight */
+.bt-half.jb-edit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: none;
+  height: clamp(640px, calc(100vh - 300px), 960px);
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.bt-half > section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px 18px 18px;
+}
+.bt-half > section + section { border-left: 1px solid var(--line); }
+.bt-half h3 {
+  margin: 0;
+  color: var(--title);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.bt-grow { flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
+.bt-half .bt-grow textarea { height: 100%; resize: none; }
+.bt-grow .cht { grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; }
+.bt-grow .cht-foot { order: -1; }
+.bt-grow .cht-box { min-height: 0; max-height: none; }
+.bt-pre {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-radius: 6px;
+  outline: 0;
+  background: #1a1a1e;
+}
+@media (max-width: 1100px) {
+  .bt-half.jb-edit { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .bt-half > section + section { border-top: 1px solid var(--line); border-left: 0; }
+  .bt-grow { flex: none; height: 460px; }
+}
+
+.bt-tick {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  margin: 0;
+  cursor: pointer;
+}
+.bt-tick input { margin-top: 2px; }
+.bt-tick span { display: grid; gap: 1px; }
+.bt-tick b { color: var(--title); font-size: 13.5px; font-weight: 600; }
+.bt-tick small { color: var(--muted); font-size: 12.5px; line-height: 17px; }
+
+/* the post, in Discord's own colors in every theme */
+.bt-embed h4, .bt-embed p b { color: #f3f3f4; font-weight: 600; }
+.bt-embed {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 9px 12px 11px;
+  border: 1px solid #2e2e34;
+  border-left: 4px solid #9B59FF;
+  border-radius: 4px;
+  background: #242429;
+}
+.bt-embed h4 { margin: 0; font-size: 14px; }
+.bt-embed p { margin: 0; overflow-wrap: anywhere; }
+.bt-embed .cht-text { overflow-wrap: anywhere; }
+.bt-rule + .bt-rule { margin-top: 10px; }
+.bt-rule > b, .bt-embed .cht-text :is(b, h1, h2, h3) { color: #f3f3f4; font-weight: 600; }
+.bt-embed .cht-text h6 { color: #94959c; }
+.bt-embed .cht-text blockquote { border-left-color: #4a4a52; }
+.bt-embed .cht-text a { color: #7ba7ff; }
+.bt-embed .cht-text :is(sub, sup) { background: #38383f; }
+.bt-agree {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 6px 14px;
+  border-radius: 7px;
+  background: #00863a;
+  color: #fff;
+  font-weight: 500;
+}
+
+/* the text of a post in the side panel */
+.bt-text, .bt-text p {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+}

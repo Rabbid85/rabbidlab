@@ -1,55 +1,36 @@
 namespace RabbidLab.Server;
 
-/// <summary>Where the welcome messages go, or who can type there. Only one of the two is sent.</summary>
-public sealed record BotWelcomeForm(string? Channel = null, string? Typers = null);
-
-public sealed record BotGreetingForm(bool On, string? By = null, string? Text = null, string? Channel = null);
-
+// the welcome messages of a bot
 public static partial class BotsApi
 {
-    private static object WelcomeView(BotWelcome welcome, int members) => new
+    private static Task<IResult> SetWelcome(string id, BotWelcomeForm form, HttpContext context, Bots bots) => Change(context, async by =>
     {
-        welcome.Channel,
-        welcome.Typers,
-        members,
-        messages = BotWelcome.Kinds.Select(kind =>
+        if (form.Typers is not null)
         {
-            var message = welcome.Of(kind);
-            return new
+            await bots.SetWelcomeTypers(id, form.Typers, by);
+        }
+        else
+        {
+            await bots.SetWelcomeChannel(id, form.Channel ?? "", by);
+        }
+        Record(context, "welcome", $"Changed the welcome channel of the bot {bots.Get(id).Name}");
+    });
+
+    private static Task<IResult> SetGreeting(string id, string kind, BotGreetingForm form, HttpContext context, Bots bots)
+    {
+        return Change(context, Save);
+
+        async Task Save(string by)
+        {
+            var message = new BotGreeting
             {
-                kind,
-                message.On,
-                message.By,
-                message.Text,
-                message.Channel,
-                native = BotWelcome.Native.Contains(kind),
-                example = WelcomeWords.First(kind),
+                On = form.On,
+                By = form.By ?? "",
+                Text = form.Text ?? "",
+                Channel = form.Channel,
             };
-        }),
-    };
-
-    private static void MapWelcome(WebApplication app)
-    {
-        app.MapPost("/api/bots/{id}/welcome", (string id, BotWelcomeForm form, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: false, async by =>
-        {
-            if (form.Typers is not null)
-            {
-                await bots.SetWelcomeTypers(id, form.Typers, by);
-            }
-            else
-            {
-                await bots.SetWelcomeChannel(id, form.Channel ?? "", by);
-            }
-            log.Record(context, "bots", "bots.welcome", $"Changed the welcome channel of the bot {bots.Get(id).Name}");
-            return new { };
-        }));
-
-        app.MapPost("/api/bots/{id}/welcome/{kind}", (string id, string kind, BotGreetingForm form, HttpContext context, Bots bots, ActivityLog log) => Changing(context, confirm: false, async by =>
-        {
-            var message = new BotGreeting { On = form.On, By = form.By ?? "", Text = form.Text ?? "", Channel = form.Channel };
             var did = await bots.SetGreeting(id, kind, message, by);
-            log.Record(context, "bots", "bots.welcome", $"Changed a welcome message of the bot {bots.Get(id).Name}", detail: did);
-            return new { };
-        }));
+            Record(context, "welcome", $"Changed a welcome message of the bot {bots.Get(id).Name}", did);
+        }
     }
 }
