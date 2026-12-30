@@ -20,22 +20,7 @@ public sealed class NetworkApiTests : AppTests
     private static object Choose(params string[] cidrs) =>
         new { scan = new { targets = cidrs.Select(cidr => new { cidr, name = cidr }), pings = 2, watch = true } };
 
-    private static async Task<JsonElement> Read(HttpResponseMessage answer)
-    {
-        answer.EnsureSuccessStatusCode();
-        return await answer.Json();
-    }
-
-    private static async Task<string?> ErrorOf(HttpResponseMessage answer) =>
-        await answer.Error();
-
-    private async Task Finish()
-    {
-        while (scan.Busy)
-        {
-            await Task.Delay(20);
-        }
-    }
+    private Task Finish() => Wait.Until(() => !scan.Busy, "the scan to finish");
 
     private async Task<string> FindDevice()
     {
@@ -51,10 +36,10 @@ public sealed class NetworkApiTests : AppTests
     {
         var admin = await App.SignedIn();
 
-        await Read(await admin.PostAsJsonAsync("/api/network/scan", Choose("10.10.1.0/30", "10.10.2.0/30")));
+        await admin.PostAsJsonAsync("/api/network/scan", Choose("10.10.1.0/30", "10.10.2.0/30")).Ok();
         await Finish();
         var page = await admin.GetJson("/api/network");
-        await Read(await admin.PostAsJsonAsync("/api/network/scan", new { range = "10.10.2.0/30" }));
+        await admin.PostAsJsonAsync("/api/network/scan", new { range = "10.10.2.0/30" }).Ok();
         await Finish();
         var afterOneRange = await admin.GetJson("/api/network");
         var offer = await admin.GetJson("/api/network/offer");
@@ -88,7 +73,7 @@ public sealed class NetworkApiTests : AppTests
         var answer = await admin.PostAsync("/api/network/scan", new StringContent(form, null, "application/json"));
 
         Assert.Equal(HttpStatusCode.BadRequest, answer.StatusCode);
-        Assert.StartsWith(problem, await ErrorOf(answer));
+        Assert.StartsWith(problem, await answer.Error());
         Assert.False(scan.Busy);
     }
 
@@ -97,7 +82,7 @@ public sealed class NetworkApiTests : AppTests
     {
         var admin = await App.SignedIn();
         App.Net.Hold = new TaskCompletionSource();
-        await Read(await admin.PostAsJsonAsync("/api/network/scan", Choose("10.10.1.0/30")));
+        await admin.PostAsJsonAsync("/api/network/scan", Choose("10.10.1.0/30")).Ok();
 
         var second = await admin.PostAsJsonAsync("/api/network/scan", Choose("10.10.2.0/30"));
         var reset = await admin.PostAsJsonAsync("/api/network/reset", new { });
@@ -116,9 +101,9 @@ public sealed class NetworkApiTests : AppTests
         var address = $"/api/network/devices/{id}";
 
         var answer = await admin.PostAsJsonAsync(address, new { name = " Front desk ", kind = "printer" });
-        var edited = (await Read(answer)).GetProperty("devices")[0];
-        var restored = (await Read(await admin.PostAsJsonAsync(address, new { name = "", kind = "" }))).GetProperty("devices")[0];
-        var sameAsFound = (await Read(await admin.PostAsJsonAsync(address, new { name = "gw" }))).GetProperty("devices")[0];
+        var edited = (await answer.Json()).GetProperty("devices")[0];
+        var restored = (await admin.PostAsJsonAsync(address, new { name = "", kind = "" }).Json()).GetProperty("devices")[0];
+        var sameAsFound = (await admin.PostAsJsonAsync(address, new { name = "gw" }).Json()).GetProperty("devices")[0];
         var wrongKind = await admin.PostAsJsonAsync(address, new { kind = "toaster" });
         var gone = await admin.PostAsJsonAsync("/api/network/devices/nobody", new { name = "x" });
 
@@ -129,7 +114,7 @@ public sealed class NetworkApiTests : AppTests
         Assert.Equal("gw", restored.Text("name"));
         Assert.False(restored.Is("custom"));
         Assert.False(sameAsFound.Is("custom"));
-        Assert.Equal("Pick a type from the list.", await ErrorOf(wrongKind));
+        Assert.Equal("Pick a type from the list.", await wrongKind.Error());
         Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
     }
 
@@ -142,14 +127,14 @@ public sealed class NetworkApiTests : AppTests
         var id = scan.Devices().Single(d => d.Is("isNew")).Text("id");
         var admin = await App.SignedIn();
 
-        var known = await Read(await admin.PostAsJsonAsync("/api/network/known", new { ids = new[] { id } }));
-        var left = await Read(await admin.PostAsJsonAsync("/api/network/forget", new { ids = new[] { id } }));
+        var known = await admin.PostAsJsonAsync("/api/network/known", new { ids = new[] { id } }).Json();
+        var left = await admin.PostAsJsonAsync("/api/network/forget", new { ids = new[] { id } }).Json();
 
         Assert.DoesNotContain(known.Items("devices"), d => d.Is("isNew"));
         Assert.Equal("10.10.1.1", Assert.Single(left.Items("devices")).Text("ip"));
         Assert.Equal("Removed 1 device from Network", LastLogged("network.forget"));
 
-        await Read(await admin.PostAsJsonAsync("/api/network/reset", new { }));
+        await admin.PostAsJsonAsync("/api/network/reset", new { }).Ok();
         Assert.Equal("Reset Network: removed 1 device", LastLogged("network.reset"));
     }
 
@@ -162,7 +147,7 @@ public sealed class NetworkApiTests : AppTests
             new("10.8.0.0/24", "Work VPN", "VPN connection on LAB01, address 10.8.0.6", true),
         ];
         var admin = await App.SignedIn();
-        var made = await Read(await admin.PostAsJsonAsync("/api/roles", new { name = "Viewer", color = "#5FD4A0" }));
+        var made = await admin.PostAsJsonAsync("/api/roles", new { name = "Viewer", color = "#5FD4A0" }).Json();
         var role = made.Text("id");
         var viewerRole = new { name = "Viewer", color = "#5FD4A0", permissions = new[] { "network.view" } };
         await admin.PostAsJsonAsync($"/api/roles/{role}", viewerRole).Ok();
@@ -170,7 +155,7 @@ public sealed class NetworkApiTests : AppTests
         await admin.PostAsJsonAsync("/api/accounts", account).Ok();
         var viewer = await App.SignedIn("viewer1", "user password");
 
-        var seen = await Read(await viewer.GetAsync("/api/network"));
+        var seen = await viewer.GetAsync("/api/network").Json();
         Assert.Equal(JsonValueKind.Null, seen.GetProperty("jobs").GetProperty("list").ValueKind);
         Assert.Equal(JsonValueKind.Null, seen.GetProperty("community").ValueKind);
         Assert.Equal(HttpStatusCode.Forbidden, await viewer.GetAsync("/api/network/offer").Status());
@@ -180,8 +165,8 @@ public sealed class NetworkApiTests : AppTests
             Assert.Equal(HttpStatusCode.Forbidden, await viewer.PostAsJsonAsync($"/api/network/{action}", new { }).Status());
         }
 
-        var settings = await Read(await admin.PostAsJsonAsync("/api/network/settings", new { community = " lab-read " }));
-        var emptied = await Read(await admin.PostAsJsonAsync("/api/network/settings", new { community = "" }));
+        var settings = await admin.PostAsJsonAsync("/api/network/settings", new { community = " lab-read " }).Json();
+        var emptied = await admin.PostAsJsonAsync("/api/network/settings", new { community = "" }).Json();
         var server = (await admin.GetJson("/api/network/offer")).GetProperty("groups")[0];
         Assert.Equal("lab-read", settings.Text("community"));
         Assert.Equal("public", emptied.Text("community"));

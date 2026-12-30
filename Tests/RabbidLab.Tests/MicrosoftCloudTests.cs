@@ -24,11 +24,14 @@ public sealed class MicrosoftCloudTests : AppTests
         return JsonNode.Parse(text)!;
     }
 
-    // What the browser does after Connect: Microsoft's sign-in sends it back to this computer with a code (or with an error), and the state the connect made.
+    // Microsoft sends the browser back here with a code or an error, and the state Connect made
     private static async Task<HttpResponseMessage> Back(string url, string? code = "good-code", string? state = null, string? host = null)
     {
         var asked = QueryHelpers.ParseQuery(new Uri(url).Query);
-        var back = $"{asked["redirect_uri"]}/?{(code is null ? "error=access_denied&error_description=AADSTS65004%3A+User+declined+to+consent" : $"code={code}")}&state={Uri.EscapeDataString(state ?? asked["state"].ToString())}";
+        var answer = code is null
+            ? "error=access_denied&error_description=AADSTS65004%3A+User+declined+to+consent"
+            : $"code={code}";
+        var back = $"{asked["redirect_uri"]}/?{answer}&state={Uri.EscapeDataString(state ?? asked["state"].ToString())}";
         using var browser = new HttpClient();
         using var request = new HttpRequestMessage(HttpMethod.Get, back);
         if (host is not null)
@@ -41,21 +44,10 @@ public sealed class MicrosoftCloudTests : AppTests
 
     private async Task<JsonNode> Finished(HttpClient admin)
     {
-        for (var i = 0; i < 400; i++)
-        {
-            var now = await Json(await admin.GetAsync("/api/cloud"));
-            if (now["connecting"]?["finished"]?.GetValue<bool>() == true)
-            {
-                return now;
-            }
-
-            await Task.Delay(20);
-        }
-
-        throw new TimeoutException("Connecting Microsoft cloud never finished.");
+        await Wait.Until(() => App.Services.GetRequiredService<MicrosoftCloud>().Connecting is { Finished: true }, "connecting to finish");
+        return await Json(await admin.GetAsync("/api/cloud"));
     }
 
-    // Connect, sign in at the pretend Microsoft, come back with the code, and wait for the server to finish setting up.
     private async Task<HttpClient> Connected()
     {
         var admin = await App.SignedIn();
@@ -73,7 +65,6 @@ public sealed class MicrosoftCloudTests : AppTests
         Assert.Null(now["connecting"]?["problem"]?.GetValue<string>());
         Assert.True(now["connected"]!.GetValue<bool>());
 
-        // Every step was counted, and the count is the one the page is told.
         Assert.Equal(now["connecting"]!["of"]!.GetValue<int>(), now["connecting"]!["at"]!.GetValue<int>());
 
         return admin;
@@ -85,7 +76,7 @@ public sealed class MicrosoftCloudTests : AppTests
         var admin = await App.SignedIn();
         var url = (await Json(await admin.PostAsJsonAsync("/api/cloud/connect", new { })))["url"]!.GetValue<string>();
 
-        // Microsoft's own sign-in page, authorization code with PKCE, back to this computer and nowhere else.
+        // their own sign-in page with PKCE, and back to this computer only
         Assert.StartsWith("https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize?", url);
 
         var asked = QueryHelpers.ParseQuery(new Uri(url).Query);
@@ -96,13 +87,13 @@ public sealed class MicrosoftCloudTests : AppTests
         Assert.Matches("^http://localhost:[0-9]+$", asked["redirect_uri"].ToString());
         Assert.True(asked["state"].ToString().Length >= 32);
 
-        // Asking again while it waits gives the same sign-in, not a second listener.
+        // asking again doesn't open a second listener
         Assert.Equal(url, (await Json(await admin.PostAsJsonAsync("/api/cloud/connect", new { })))["url"]!.GetValue<string>());
 
         await Back(url);
         Assert.True((await Finished(admin))["connected"]!.GetValue<bool>());
 
-        // The code was traded with the secret half of the challenge, as a public client: no password, no secret, and never a device code.
+        // a public client has no secret, and it's never a device code
         var trade = App.Microsoft.Sent("POST", "/organizations/oauth2/v2.0/token").Single(
             b => b.Contains("grant_type=authorization_code", StringComparison.Ordinal));
         var sent = QueryHelpers.ParseQuery(trade);
@@ -117,7 +108,7 @@ public sealed class MicrosoftCloudTests : AppTests
         Assert.DoesNotContain("client_secret", trade);
         Assert.Empty(App.Microsoft.Sent("POST", "devicecode"));
 
-        // The listener is gone once the sign-in came back.
+        // the listener is gone after one answer
         await Assert.ThrowsAnyAsync<HttpRequestException>(() => Back(url));
     }
 
@@ -127,7 +118,7 @@ public sealed class MicrosoftCloudTests : AppTests
         var admin = await App.SignedIn();
         var url = (await Json(await admin.PostAsJsonAsync("/api/cloud/connect", new { })))["url"]!.GetValue<string>();
 
-        // Another site's page, or a code of someone else's, does not know the state. A page under another name is not this computer's.
+        // another site's page doesn't know the state, and another name isn't this computer
         Assert.Equal(HttpStatusCode.BadRequest, await Back(url, state: "guessed").Status());
         Assert.Equal(HttpStatusCode.BadRequest, await Back(url, host: "rabbidlab.example.com").Status());
         Assert.Empty(App.Microsoft.Sent("POST", "/organizations/oauth2/v2.0/token"));
@@ -135,7 +126,6 @@ public sealed class MicrosoftCloudTests : AppTests
         var still = await Json(await admin.GetAsync("/api/cloud"));
         Assert.False(still["connecting"]!["finished"]!.GetValue<bool>());
 
-        // The real one still works afterwards.
         await Back(url);
         Assert.True((await Finished(admin))["connected"]!.GetValue<bool>());
     }
@@ -162,7 +152,7 @@ public sealed class MicrosoftCloudTests : AppTests
     {
         var admin = await App.SignedIn();
 
-        // Reached through a proxy, as from another computer, Microsoft's answer could not come back here: nothing is started.
+        // through a proxy the browser is somewhere else, Microsoft's answer would never get here
         using var far = new HttpRequestMessage(HttpMethod.Post, "/api/cloud/connect") { Content = JsonContent.Create(new { }) };
         far.Headers.Add("Via", "1.1 proxy");
         var away = await admin.SendAsync(far);
@@ -175,21 +165,20 @@ public sealed class MicrosoftCloudTests : AppTests
         Assert.True((await Json(await admin.PostAsJsonAsync("/api/cloud/cancel", new { })))["cancelled"]!.GetValue<bool>());
         Assert.Null((await Json(await admin.GetAsync("/api/cloud")))["connecting"]);
 
-        for (var i = 0; ; i++)
-        {
-            try
+        await Wait.Until(
+            async () =>
             {
-                await Back(url);
-                Assert.True(i < 100, "The listener stayed open after Cancel.");
-
-                await Task.Delay(20);
-            }
-            catch (HttpRequestException)
-            {
-                break;
-            }
-        }
-
+                try
+                {
+                    await Back(url);
+                    return false;
+                }
+                catch (HttpRequestException)
+                {
+                    return true;
+                }
+            },
+            "the listener to close after Cancel");
         Assert.Empty(App.Microsoft.Sent("POST", "/organizations/oauth2/v2.0/token"));
     }
 
@@ -209,7 +198,7 @@ public sealed class MicrosoftCloudTests : AppTests
             MicrosoftCloud.GraphPermissions,
             p => p.Contains("ReadWrite", StringComparison.Ordinal) && p != "Application.ReadWrite.OwnedBy");
 
-        // The app registration: a certificate to sign in with, only the read permissions, and Exchange as an app.
+        // signs in with a certificate and only gets to read
         var made = JsonNode.Parse(App.Microsoft.SentTo("POST", "https://graph.microsoft.com/v1.0/applications").Single())!;
         Assert.Equal("AsymmetricX509Cert", made["keyCredentials"]![0]!["type"]!.GetValue<string>());
         Assert.False(string.IsNullOrEmpty(made["keyCredentials"]![0]!["key"]!.GetValue<string>()));
@@ -233,7 +222,7 @@ public sealed class MicrosoftCloudTests : AppTests
             MicrosoftCloud.AzureReader,
             App.Microsoft.Sent("PUT", "subscriptions/sub-1/providers/Microsoft.Authorization/roleAssignments").Single());
 
-        // Kept: the app and its certificate, encrypted. Not kept: the admin's tokens.
+        // the admin's tokens are never kept
         var file = File.ReadAllText(Path.Combine(Data, "cloud.json"));
         Assert.Contains("app-id", file);
         Assert.DoesNotContain(FakeMicrosoft.AdminToken, file);
@@ -268,7 +257,7 @@ public sealed class MicrosoftCloudTests : AppTests
         Assert.Equal(2, users[0]!["licenses"]!.GetValue<int>());
         Assert.True(users[1]!["synced"]!.GetValue<bool>());
 
-        // The app signed in with a signed statement carrying its certificate's thumbprint, never a secret.
+        // signed with the certificate, there is no secret
         var signIn = App.Microsoft.Sent("POST", "/tenant-1/oauth2/v2.0/token").First();
         Assert.Contains("grant_type=client_credentials", signIn);
         Assert.Contains("client_id=app-id", signIn);
@@ -280,7 +269,7 @@ public sealed class MicrosoftCloudTests : AppTests
         Assert.False(string.IsNullOrEmpty(head["x5t"]!.GetValue<string>()));
         Assert.All(App.Microsoft.Bearers("graph.microsoft.com/v1.0/users"), t => Assert.Equal(FakeMicrosoft.AppToken, t));
 
-        // Exchange Online's cmdlets, anchored to the tenant's onmicrosoft.com domain.
+        // Exchange wants the onmicrosoft.com domain, not the company's
         var boxes = await Json(await admin.GetAsync("/api/cloud/exchange/mailboxes"));
         Assert.Equal("Shared", boxes[0]!["kind"]!.GetValue<string>());
         Assert.Equal(
@@ -353,11 +342,7 @@ public sealed class MicrosoftCloudTests : AppTests
 
         await Json(await admin.PostAsJsonAsync("/api/cloud/disconnect", new { }));
         goOn.SetResult();
-        for (var i = 0; i < 400 && !connecting.Finished; i++)
-        {
-            await Task.Delay(20);
-        }
-
+        await Wait.Until(() => connecting.Finished, "connecting to end");
         Assert.Equal("Connecting was cancelled.", connecting.Problem);
         Assert.False((await Json(await admin.GetAsync("/api/cloud")))["connected"]!.GetValue<bool>());
 
@@ -376,7 +361,7 @@ public sealed class MicrosoftCloudTests : AppTests
         App.Microsoft.NotYet = 2; // Microsoft needs a moment to know a new app
         var admin = await App.SignedIn();
 
-        // The script: what Connect would do, for an administrator to run themselves, carrying only the public half of a certificate made here.
+        // a script does what Connect would, with only the public half of the certificate in it
         var first = await Json(await admin.PostAsJsonAsync("/api/cloud/manual/script", new { }));
         var script = first["script"]!.GetValue<string>();
         Assert.Contains("AsymmetricX509Cert", script);
@@ -390,9 +375,8 @@ public sealed class MicrosoftCloudTests : AppTests
         // the same certificate until it is used
         Assert.Equal(script, (await Json(await admin.PostAsJsonAsync("/api/cloud/manual/script", new { })))["script"]!.GetValue<string>());
         Assert.False(
-            string.IsNullOrEmpty(JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "cloud.json")))!["pending"]?.GetValue<string>()));
+            string.IsNullOrEmpty(Saved("cloud.json")["pending"]?.GetValue<string>()));
 
-        // Two IDs, nothing else.
         Assert.Equal(
             HttpStatusCode.BadRequest,
             await admin.PostAsJsonAsync("/api/cloud/manual", new { tenant = "contoso.com", app = made }).Status());
@@ -408,17 +392,16 @@ public sealed class MicrosoftCloudTests : AppTests
         Assert.True(now["exchange"]!.GetValue<bool>());
         Assert.Equal(1, now["subscriptions"]!.GetValue<int>());
 
-        // It signed in as the app, with the certificate, in that tenant. No administrator's sign-in came near the server.
+        // no administrator's sign-in came near the server
         Assert.All(App.Microsoft.Sent("POST", $"/{tenant}/oauth2/v2.0/token"), b => Assert.Contains($"client_id={made}", b));
         Assert.True(App.Microsoft.Sent("POST", $"/{tenant}/oauth2/v2.0/token").Count >= 3);
         Assert.Empty(App.Microsoft.Sent("POST", "/organizations/oauth2/v2.0/token"));
         Assert.Empty(App.Microsoft.Sent("POST", "https://graph.microsoft.com/v1.0/applications"));
 
-        var file = JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "cloud.json")))!;
+        var file = Saved("cloud.json");
         Assert.Null(file["pending"]?.GetValue<string>());
         Assert.Equal(made, file["appId"]!.GetValue<string>());
 
-        // The lists read through it, and Disconnect deletes the app by its App ID.
         Assert.Equal(3, (await Json(await admin.GetAsync("/api/cloud/entra/users"))).AsArray().Count);
         Assert.Null((await Json(await admin.PostAsJsonAsync("/api/cloud/disconnect", new { })))["problem"]?.GetValue<string>());
         Assert.Single(App.Microsoft.Sent("DELETE", $"graph.microsoft.com/v1.0/applications(appId='{made}')"));
@@ -432,7 +415,7 @@ public sealed class MicrosoftCloudTests : AppTests
         App.Services.GetRequiredService<MicrosoftCloud>().SettleTries = 2;
         var admin = await App.SignedIn();
 
-        // Not before the script was shown: there is no certificate to sign in with.
+        // no script yet, so no certificate either
         var early = await admin.PostAsJsonAsync("/api/cloud/manual", new
         {
             tenant = "11111111-2222-3333-4444-555555555555",
@@ -452,7 +435,7 @@ public sealed class MicrosoftCloudTests : AppTests
 
         // the script still works
         Assert.False(
-            string.IsNullOrEmpty(JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "cloud.json")))!["pending"]?.GetValue<string>()));
+            string.IsNullOrEmpty(Saved("cloud.json")["pending"]?.GetValue<string>()));
     }
 
     [Fact]
@@ -470,10 +453,8 @@ public sealed class MicrosoftCloudTests : AppTests
         Assert.False(now["exchange"]!.GetValue<bool>());
 
         var notes = now["notes"]!.AsArray().Select(note => note!.GetValue<string>()).ToList();
-        Assert.Contains(
-            notes,
-            note =>
-                note.StartsWith("Exchange: the Global Reader role could not be given (Could not reach Microsoft", StringComparison.Ordinal));
+        const string Exchange = "Exchange: the Global Reader role could not be given (Could not reach Microsoft";
+        Assert.Contains(notes, note => note.StartsWith(Exchange, StringComparison.Ordinal));
         Assert.Contains(notes, note => note.StartsWith("Azure: Could not reach Microsoft", StringComparison.Ordinal));
     }
 

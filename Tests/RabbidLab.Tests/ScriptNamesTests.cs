@@ -54,7 +54,8 @@ public sealed partial class ScriptNamesTests
 
     // function x, const x, get x, , x =, x => and methods
     [GeneratedRegex(
-        @"(?:\b(?:function\s*\*?|const|let|var|class|get)\s+|,\s*(?=[\w$]+\s*=)|(?=[\w$]+\s*=>)|^\s*(?:async\s+)?(?=[\w$]+\([^)]*\)\s*\{))([\w$]+)",
+        @"(?:\b(?:function\s*\*?|const|let|var|class|get)\s+|,\s*(?=[\w$]+\s*=)|(?=[\w$]+\s*=>)"
+            + @"|^\s*(?:async\s+)?(?=[\w$]+\([^)]*\)\s*\{))([\w$]+)",
         RegexOptions.Multiline)]
     private static partial Regex Names();
 

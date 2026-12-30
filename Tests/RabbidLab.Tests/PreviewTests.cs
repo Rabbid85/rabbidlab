@@ -6,16 +6,6 @@ namespace RabbidLab.Tests;
 
 public sealed class PreviewTests : AppTests
 {
-    private static async Task<JsonElement> Json(HttpResponseMessage response)
-    {
-        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
-
-        var said = await response.Content.ReadAsStringAsync();
-        return said.Length == 0 ? default : JsonSerializer.Deserialize<JsonElement>(said);
-    }
-
-    private static Task<JsonElement> Read(HttpClient who, string path) => who.GetJson(path);
-
     private static void As(HttpClient admin, string? whom)
     {
         admin.DefaultRequestHeaders.Remove(Previews.Header);
@@ -25,27 +15,27 @@ public sealed class PreviewTests : AppTests
         }
     }
 
-    // Someone with a role of their own: their page, and the role's id.
     private async Task<(HttpClient Page, string Role)> With(HttpClient admin, string name, object role)
     {
-        var id = (await Json(await admin.PostAsJsonAsync("/api/roles", new { name = $"{name}s", color = "#5FD4A0" }))).Text("id");
-        await Json(await admin.PostAsJsonAsync($"/api/roles/{id}", role));
-        await Json(await admin.PostAsJsonAsync("/api/accounts", new { username = name, password = "user password", roles = new[] { id } }));
+        var id = await admin.PostAsJsonAsync("/api/roles", new { name = $"{name}s", color = "#5FD4A0" }).Id();
+        await admin.PostAsJsonAsync($"/api/roles/{id}", role).Ok();
+        await admin.PostAsJsonAsync("/api/accounts", new { username = name, password = "user password", roles = new[] { id } }).Ok();
         return (await App.SignedIn(name, "user password"), id);
     }
 
-    private static string Can(JsonElement signin) => string.Join(" ", signin.GetProperty("user").Items("can").Select(x => x.GetString()));
+    private static async Task<JsonElement> FirstLayout(HttpClient page) =>
+        (await page.GetJson("/api/me/dashboard")).GetProperty("boards")[0].GetProperty("layout");
+
+    private static string Can(JsonElement signin) => string.Join(" ", signin.GetProperty("user").Texts("can"));
 
     [Fact]
     public async Task A_preview_answers_every_page_as_it_answers_the_person()
     {
         var admin = await App.Admin();
-        foreach (var (computer, os) in new[] { ("FS01", "Windows Server 2022 Standard"), ("ACCT-01", "Windows 11 Pro") })
-        {
-            await Json(await App.CreateClient().PostAsJsonAsync("/api/clients/join", new { computer, os, version = "1.1.597" }));
-        }
+        await App.Join("FS01", "Windows Server 2022 Standard");
+        await App.Join("ACCT-01");
 
-        // Workstations only: a server is not theirs to know of.
+        // a server is not theirs to know of
         var (desk, role) = await With(admin, "desk", new
         {
             name = "desks",
@@ -86,20 +76,19 @@ public sealed class PreviewTests : AppTests
         {
             As(admin, whom);
             Assert.Equal(own, await Answers(admin));
-            Assert.Equal(Can(await Read(desk, "/api/signin")), Can(await Read(admin, "/api/signin")));
+            Assert.Equal(Can(await desk.GetJson("/api/signin")), Can(await admin.GetJson("/api/signin")));
 
-            var computers = (await Read(admin, "/api/clients")).EnumerateArray().Select(c => c.Text("computer"));
+            var computers = (await admin.GetJson("/api/clients")).EnumerateArray().Select(c => c.Text("computer"));
             Assert.Equal(["ACCT-01"], computers);
             Assert.Equal(HttpStatusCode.Forbidden, await admin.PostAsJsonAsync("/api/clients/settings", new { approve = true }).Status());
         }
 
-        var said = (await Read(admin, "/api/signin")).GetProperty("user");
+        var said = (await admin.GetJson("/api/signin")).GetProperty("user");
         Assert.Equal(("admin", "desks", false), (said.Text("username"), said.GetProperty("preview").Text("name"), said.Is("previews")));
 
-        // Without the header it is the administrator again.
         As(admin, null);
-        Assert.Equal(2, (await Read(admin, "/api/clients")).GetArrayLength());
-        Assert.Equal(JsonValueKind.Null, (await Read(admin, "/api/signin")).GetProperty("user").GetProperty("preview").ValueKind);
+        Assert.Equal(2, (await admin.GetJson("/api/clients")).GetArrayLength());
+        Assert.Equal(JsonValueKind.Null, (await admin.GetJson("/api/signin")).GetProperty("user").GetProperty("preview").ValueKind);
     }
 
     [Fact]
@@ -120,10 +109,10 @@ public sealed class PreviewTests : AppTests
         }
 
         As(admin, $"role:{role}");
-        var list = await Read(admin, "/api/preview"); // still answered, to go from one to another
+        var list = await admin.GetJson("/api/preview"); // still answered, to go from one to another
         var person = Assert.Single(list.Items("people"));
         Assert.Equal(("desk", "desk"), (person.Text("name"), person.Text("username")));
-        Assert.Contains($"role:{role}", person.Items("roles").Select(r => r.GetString()));
+        Assert.Contains($"role:{role}", person.Texts("roles"));
         Assert.Contains($"role:{role}", list.GetProperty("roles").ToString());
     }
 
@@ -137,26 +126,35 @@ public sealed class PreviewTests : AppTests
             color = "#5FD4A0",
             permissions = new[] { "links.view", "links.own" },
         });
-        await Json(await desk.PostAsJsonAsync("/api/me/dashboard/note", new { text = "My own business" }));
-        await Json(await desk.PostAsJsonAsync("/api/links", new
+        await desk.PostAsJsonAsync("/api/me/dashboard/note", new { text = "My own business" }).Ok();
+        await desk.PostAsJsonAsync("/api/links", new
         {
             name = "Private place",
             url = "https://private.contoso.com",
             who = "me",
-        }));
-        Assert.Contains("Private place", (await Read(desk, "/api/links")).ToString());
+        }).Ok();
+        Assert.Contains("Private place", (await desk.GetJson("/api/links")).ToString());
 
         As(admin, "person:local:desk");
-        Assert.Equal(JsonValueKind.Null, (await Read(admin, "/api/me/dashboard")).GetProperty("note").ValueKind);
-        Assert.DoesNotContain("Private place", (await Read(admin, "/api/links")).ToString());
+        Assert.Equal(JsonValueKind.Null, (await admin.GetJson("/api/me/dashboard")).GetProperty("note").ValueKind);
+        Assert.DoesNotContain("Private place", (await admin.GetJson("/api/links")).ToString());
 
-        foreach (var (path, form) in new (string, object)[] { ("/api/me/dashboard/note", new { text = "x" }), ("/api/me/dashboard/shown", new { id = "me" }), ("/api/me/keys", new { keys = new { } }), ("/api/me/password", new { current = "a", password = "b" }),
-            ("/api/mfa/off", new { code = "1" }), ("/api/links/layout", new { }), ("/api/links", new { name = "Theirs", url = "https://x.contoso.com", who = "me" }) })
+        var theirs = new Dictionary<string, object>
+        {
+            ["/api/me/dashboard/note"] = new { text = "x" },
+            ["/api/me/dashboard/shown"] = new { id = "me" },
+            ["/api/me/keys"] = new { keys = new { } },
+            ["/api/me/password"] = new { current = "a", password = "b" },
+            ["/api/mfa/off"] = new { code = "1" },
+            ["/api/links/layout"] = new { },
+            ["/api/links"] = new { name = "Theirs", url = "https://x.contoso.com", who = "me" },
+        };
+        foreach (var (path, form) in theirs)
         {
             Assert.Equal(HttpStatusCode.Forbidden, await admin.PostAsJsonAsync(path, form).Status());
         }
 
-        Assert.Equal("My own business", (await Read(desk, "/api/me/dashboard")).Text("note"));
+        Assert.Equal("My own business", (await desk.GetJson("/api/me/dashboard")).Text("note"));
     }
 
     [Fact]
@@ -165,38 +163,36 @@ public sealed class PreviewTests : AppTests
         var admin = await App.Admin();
         var (desk, role) = await With(admin, "desk", new { name = "desks", color = "#5FD4A0", permissions = new[] { "links.view" } });
         As(admin, $"role:{role}");
-        await Json(await admin.PostAsJsonAsync("/api/me/dashboard", new { mid = new[] { "links" }, right = new[] { "note" } }));
+        await admin.PostAsJsonAsync("/api/me/dashboard", new { mid = new[] { "links" }, right = new[] { "note" } }).Ok();
         Assert.Equal(
             HttpStatusCode.BadRequest,
             await admin.PostAsJsonAsync("/api/me/dashboard", new { id = "new", name = "Second", mid = new[] { "links" } }).Status());
 
-        // Whoever has the role opens on it, and can't change it.
-        var theirs = await Read(desk, "/api/me/dashboard");
+        // everyone with the role opens on it
+        var theirs = await desk.GetJson("/api/me/dashboard");
         var board = theirs.Items("boards").Single(b => b.Text("id") == $"role:{role}");
         Assert.Equal(($"role:{role}", "desks", false), (theirs.Text("shown"), board.Text("name"), board.Is("edit")));
         Assert.Equal(
             HttpStatusCode.BadRequest,
             await desk.PostAsJsonAsync("/api/me/dashboard", new { id = $"role:{role}", name = "desks", mid = new[] { "note" } }).Status());
 
-        // A person's own, once an administrator arranged it, is what they open on.
+        // one arranged for the person wins from the role's
         As(admin, "person:local:desk");
-        await Json(await admin.PostAsJsonAsync("/api/me/dashboard", new { mid = new[] { "note" } }));
-        theirs = await Read(desk, "/api/me/dashboard");
-        Assert.Equal(
-            ("me", "[\"note\"]"),
-            (theirs.Text("shown"), theirs.GetProperty("boards")[0].GetProperty("layout").GetProperty("mid").ToString()));
+        await admin.PostAsJsonAsync("/api/me/dashboard", new { mid = new[] { "note" } }).Ok();
+        theirs = await desk.GetJson("/api/me/dashboard");
+        Assert.Equal("me", theirs.Text("shown"));
+        Assert.Equal(["note"], (await FirstLayout(desk)).Texts("mid"));
 
         As(admin, null);
-        Assert.Equal(JsonValueKind.Null, (await Read(admin, "/api/me/dashboard")).GetProperty("boards")[0].GetProperty("layout").ValueKind);
+        Assert.Equal(JsonValueKind.Null, (await FirstLayout(admin)).ValueKind);
 
-        var log = (await Read(admin, "/api/activity/find?count=20")).ToString();
+        var log = (await admin.GetJson("/api/activity/find?count=20")).ToString();
         Assert.Contains("Changed the dashboard of the role desks", log);
         Assert.Contains("Changed a dashboard of desk", log);
 
-        // Put back to how it started.
         As(admin, $"role:{role}");
-        await Json(await admin.PostAsJsonAsync("/api/me/dashboard", new { }));
-        Assert.DoesNotContain($"role:{role}", (await Read(desk, "/api/me/dashboard")).ToString());
+        await admin.PostAsJsonAsync("/api/me/dashboard", new { }).Ok();
+        Assert.DoesNotContain($"role:{role}", (await desk.GetJson("/api/me/dashboard")).ToString());
     }
 
     [Fact]
@@ -204,21 +200,20 @@ public sealed class PreviewTests : AppTests
     {
         var admin = await App.Admin();
         var (desk, role) = await With(admin, "desk", new { name = "desks", color = "#5FD4A0", permissions = new[] { "links.view" } });
-        await Json(await admin.PostAsJsonAsync("/api/me/dashboard", new { mid = new[] { "pcs" } }));
+        await admin.PostAsJsonAsync("/api/me/dashboard", new { mid = new[] { "pcs" } }).Ok();
         As(admin, "person:local:desk");
-        var had = await Json(await admin.PostAsJsonAsync("/api/me/dashboard/copy", new
+        var had = await admin.PostAsJsonAsync("/api/me/dashboard/copy", new
         {
             left = new[] { "news" },
             mid = new[] { "links" },
             right = Array.Empty<string>(),
-        }));
-        Assert.Equal(JsonValueKind.Null, (await Read(desk, "/api/me/dashboard")).GetProperty("boards")[0].GetProperty("layout").ValueKind);
+        }).Json();
+        Assert.Equal(JsonValueKind.Null, (await FirstLayout(desk)).ValueKind);
 
         As(admin, null);
-        string Mid(JsonElement all) => all.GetProperty("boards")[0].GetProperty("layout").GetProperty("mid").ToString();
-        Assert.Equal("[\"links\"]", Mid(await Read(admin, "/api/me/dashboard")));
+        Assert.Equal(["links"], (await FirstLayout(admin)).Texts("mid"));
 
-        await Json(await admin.PostAsJsonAsync("/api/me/dashboard/copy", had));
-        Assert.Equal("[\"pcs\"]", Mid(await Read(admin, "/api/me/dashboard")));
+        await admin.PostAsJsonAsync("/api/me/dashboard/copy", had).Ok();
+        Assert.Equal(["pcs"], (await FirstLayout(admin)).Texts("mid"));
     }
 }

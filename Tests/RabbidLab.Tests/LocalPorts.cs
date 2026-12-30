@@ -6,10 +6,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Keeps a console started in a test on this computer: Windows Firewall asks about any program that listens for others.</summary>
+/// <summary>keeps a console on this computer, Windows Firewall asks about any program that listens for others</summary>
 internal static class LocalPorts
 {
-    /// <summary>Swaps each socket the console listens on for one on 127.0.0.1 with the same port.</summary>
+    /// <summary>every socket it listens on becomes one on 127.0.0.1 with the same port</summary>
     public static void ListenHereOnly(this WebApplicationBuilder builder) =>
         builder.Services.PostConfigure<SocketTransportOptions>(sockets =>
         {

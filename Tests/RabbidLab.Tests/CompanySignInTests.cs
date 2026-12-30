@@ -20,8 +20,6 @@ public sealed class CompanySignInTests : AppTests
         company = App.Company;
     }
 
-    // --- Setting it up ---
-
     private async Task<HttpClient> Admin()
     {
         var admin = App.Page();
@@ -119,10 +117,11 @@ public sealed class CompanySignInTests : AppTests
         var claims = Claims(kind, who, query["nonce"]!, mfa);
         change?.Invoke(claims);
         company.Next = claims;
-        return await browser.GetAsync($"/api/signin/company/back?code=code-{Guid.NewGuid():N}&state={Uri.EscapeDataString(query["state"]!)}");
+        var state = Uri.EscapeDataString(query["state"]!);
+        return await browser.GetAsync($"/api/signin/company/back?code=code-{Guid.NewGuid():N}&state={state}");
     }
 
-    // What the sign-in page sends once the Use at your own risk notice was accepted in it.
+    // the sign-in page sends this once the notice was accepted
     private static readonly object Accepted = new { notice = RiskNotice.Wording };
 
     [Fact]
@@ -131,7 +130,7 @@ public sealed class CompanySignInTests : AppTests
         var admin = await Admin();
         await admin.PostAsJsonAsync("/api/settings/signin/company/setup", MsSetup()).Ok();
 
-        // Not before Try it.
+        // not before Try it
         Assert.Equal(HttpStatusCode.BadRequest, await admin.PostAsJsonAsync("/api/settings/signin/company/on", new { }).Status());
 
         var start = await admin.GetAsync("/api/signin/company/start?try=1");
@@ -146,7 +145,7 @@ public sealed class CompanySignInTests : AppTests
         var back = await admin.GetAsync($"/api/signin/company/back?code=abc&state={Uri.EscapeDataString(query["state"]!)}");
         Assert.Equal("/signin.html?tried=1", back.Headers.Location!.OriginalString);
 
-        // PKCE: the verifier sent with the code is the one the challenge was made from.
+        // the verifier has to be the one the challenge was made from
         var form = System.Web.HttpUtility.ParseQueryString(company.Forms.Last());
         Assert.Equal(
             query["code_challenge"],
@@ -164,13 +163,13 @@ public sealed class CompanySignInTests : AppTests
 
         await admin.PostAsJsonAsync("/api/settings/signin/company/on", new { }).Ok();
 
-        // Turning it on switched nobody.
+        // turning it on switches nobody
         Assert.Equal(0, (await admin.GetJson("/api/settings/signin/company")).Number("set"));
 
         await Set(admin, "company", "acole");
         Assert.Equal(1, (await admin.GetJson("/api/settings/signin/company")).Number("set"));
 
-        // Someone signing in: the button, then Microsoft, then in. The page is not told who is set to it.
+        // the page isn't told who is set to it
         var page = App.RawPage();
         var signin = await page.GetJson("/api/signin");
         Assert.Equal("microsoft", signin.GetProperty("company").Text("kind"));
@@ -210,7 +209,7 @@ public sealed class CompanySignInTests : AppTests
         Assert.Equal("code", step.Text("mfa"));
         Assert.Equal("Microsoft", step.Text("company"));
 
-        // Not signed in until the code.
+        // not signed in until the code
         Assert.Equal(JsonValueKind.Null, (await browser.GetJson("/api/signin")).GetProperty("user").ValueKind);
         Assert.Equal(
             HttpStatusCode.Unauthorized,
@@ -228,7 +227,7 @@ public sealed class CompanySignInTests : AppTests
         var admin = await On(MsSetup());
         await admin.PostAsJsonAsync("/api/accounts", new { username = "helpdesk", password = "local pass 1" }).Ok();
 
-        // jreyes was left on his password: it works, and Microsoft is refused for him.
+        // jreyes still uses a password, so Microsoft is refused
         Assert.Equal(
             HttpStatusCode.OK,
             await App.RawPage().PostAsJsonAsync("/api/signin", new { username = "jreyes", password = "user pass" }).Status());
@@ -240,14 +239,14 @@ public sealed class CompanySignInTests : AppTests
         Assert.Contains("signs in with its password and code", await response.Error());
         Assert.Equal(JsonValueKind.Null, (await browser.GetJson("/api/signin")).GetProperty("user").ValueKind);
 
-        // acole is set to it: his password is refused before it goes to the domain.
+        // acole is set to it, so the password never goes to the domain
         var sent = App.Directory.SignIns;
         var refused = await App.RawPage().PostAsJsonAsync("/api/signin", new { username = "ACole", password = "domain pass" });
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
         Assert.True((await refused.Refusal()).Is("company"));
         Assert.Equal(sent, App.Directory.SignIns);
 
-        // Under another spelling (the first part of a UPN that is not the logon name) the right password is answered like a wrong one, so it can't be tested that way.
+        // the right password under another spelling is answered like a wrong one, or it could be tried out
         App.Directory.Upns["first.admin"] = "acole";
         var spelled = await App.RawPage().PostAsJsonAsync("/api/signin", new { username = "first.admin", password = "domain pass" });
         Assert.Equal(HttpStatusCode.Unauthorized, spelled.StatusCode);
@@ -281,7 +280,7 @@ public sealed class CompanySignInTests : AppTests
             usernames = new[] { "JReyes", "acole", "jreyes" },
             with = "password",
         });
-        Assert.Equal(new[] { "jreyes", "acole" }, (await back.Json()).Items("changed").Select(u => u.GetString()));
+        Assert.Equal(new[] { "jreyes", "acole" }, (await back.Json()).Texts("changed"));
         Assert.Equal(
             HttpStatusCode.OK,
             await App.RawPage().PostAsJsonAsync("/api/signin", new { username = "jreyes", password = "user pass" }).Status());
@@ -293,7 +292,6 @@ public sealed class CompanySignInTests : AppTests
             "password",
             (await admin.GetJson("/api/roles")).Items("people").First(p => p.Text("username") == "jreyes").Text("signIn"));
 
-        // Each change is in the activity log, by account.
         var log = await (await admin.GetAsync("/api/activity")).Content.ReadAsStringAsync();
         Assert.Contains("Set jreyes to sign in with Microsoft 365", log);
         Assert.Contains("Set jreyes to sign in with a password and a code", log);
@@ -305,7 +303,7 @@ public sealed class CompanySignInTests : AppTests
     {
         var admin = await On(MsSetup(), "jreyes");
 
-        // jreyes (User only) signs in with Microsoft and may not change anyone's, his own included.
+        // jreyes is only a User
         var browser = Browser(new CookieContainer());
         await Round(browser, "/api/signin/company/start", "jreyes");
         await browser.PostAsJsonAsync("/api/signin/company", Accepted).Ok();
@@ -317,7 +315,6 @@ public sealed class CompanySignInTests : AppTests
                 with = "password",
             }).Status());
 
-        // An administrator who has not confirmed who they are is asked to first.
         var unconfirmed = Browser(new CookieContainer());
 
         await Round(unconfirmed, "/api/signin/company/start", "acole");
@@ -330,7 +327,7 @@ public sealed class CompanySignInTests : AppTests
         Assert.Equal(HttpStatusCode.Forbidden, ask.StatusCode);
         Assert.True((await ask.Refusal()).TryGetProperty("confirm", out _));
 
-        // Someone who never signed in here, a local account, and nonsense are all refused, and nothing changes.
+        // never signed in here, a local account, and nonsense
         await admin.PostAsJsonAsync("/api/accounts", new { username = "helpdesk", password = "local pass 1" }).Ok();
         foreach (var body in new object[]
         {
@@ -347,7 +344,7 @@ public sealed class CompanySignInTests : AppTests
 
         Assert.Equal(2, (await admin.GetJson("/api/settings/signin/company")).Number("set"));
 
-        // Off: nothing to set, and nobody stays set for when it is turned on again.
+        // off, and nobody is still set to it when it comes back on
         await admin.PostAsJsonAsync("/api/settings/signin/company/off", new { }).Ok();
         Assert.Equal(
             HttpStatusCode.BadRequest,
@@ -391,7 +388,7 @@ public sealed class CompanySignInTests : AppTests
             c.Features.Set<Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature>(new HasBody());
         });
 
-        // The password was right: on to the code, as before it was on.
+        // the password was right, so on to the code
         Assert.Equal(200, r.Response.StatusCode);
     }
 
@@ -402,7 +399,7 @@ public sealed class CompanySignInTests : AppTests
         await admin.PostAsJsonAsync("/api/settings/signin/company/off", new { }).Ok();
         Assert.Equal(JsonValueKind.Null, (await App.RawPage().GetJson("/api/signin")).GetProperty("company").ValueKind);
 
-        // acole was set to it: with it off, his password works again.
+        // acole was set to it, with it off the password works again
         Assert.Equal(
             HttpStatusCode.OK,
             await App.RawPage().PostAsJsonAsync("/api/signin", new { username = "acole", password = "domain pass" }).Status());
@@ -432,13 +429,13 @@ public sealed class CompanySignInTests : AppTests
         var query = System.Web.HttpUtility.ParseQueryString(start.Headers.Location!.Query);
         company.Next = Claims("microsoft", "acole", query["nonce"]!);
 
-        // Someone else's browser brought back with this state: no cookie of its own, so nothing.
+        // someone else's browser with this state, it has no cookie for it
         var other = Browser(new CookieContainer());
         var back = await other.GetAsync($"/api/signin/company/back?code=abc&state={Uri.EscapeDataString(query["state"]!)}");
         Assert.Equal("/signin.html?company=gone", back.Headers.Location!.OriginalString);
         Assert.Equal(HttpStatusCode.BadRequest, await other.PostAsJsonAsync("/api/signin/company", Accepted).Status());
 
-        // The right browser still finishes its own, once: the state is then used up.
+        // the right browser still finishes, once
         var state = Uri.EscapeDataString(query["state"]!);
         Assert.Equal(
             "/signin.html?company=1",
@@ -488,18 +485,18 @@ public sealed class CompanySignInTests : AppTests
         var expected = new ExpectedToken(["https://accounts.google.com"], GClient, "n1", now);
         Assert.NotNull(IdToken.Check(company.Mint(body), JsonElement.Parse(company.Keys().ToJsonString()), expected).Claims);
 
-        // alg none, no signature.
+        // alg none, no signature
         var none = FakeCompany.B64(Encoding.UTF8.GetBytes("{\"alg\":\"none\",\"kid\":\"k1\"}"))
             + "."
             + FakeCompany.B64(Encoding.UTF8.GetBytes(body.ToJsonString()))
             + ".";
         Assert.Null(IdToken.Check(none, JsonElement.Parse(company.Keys().ToJsonString()), expected).Claims);
 
-        // Signed by a key nobody listed, under a listed key's id.
+        // signed by a stranger under a listed key's id
         using var stranger = RSA.Create(2048);
         Assert.Null(IdToken.Check(company.Mint(body, stranger), JsonElement.Parse(company.Keys().ToJsonString()), expected).Claims);
 
-        // A changed body under the old signature.
+        // changed body, old signature
         var parts = company.Mint(body).Split('.');
         body["aud"] = "someone-else";
         Assert.Null(
@@ -527,12 +524,12 @@ public sealed class CompanySignInTests : AppTests
         await Round(browser, "/api/signin/company/start", "jreyes");
         Assert.Equal(HttpStatusCode.OK, await browser.PostAsJsonAsync("/api/signin/company", Accepted).Status());
 
-        // The email changed at Google: still jreyes, by Google's ID for the account.
+        // the email changed at Google, its ID for the account didn't
         var again = Browser(new CookieContainer());
         await Round(again, "/api/signin/company/start", "jreyes", c => c["email"] = "jordan.reyes@contoso.com");
         Assert.Equal("jreyes", (await again.PostAsJsonAsync("/api/signin/company", Accepted).Json()).GetProperty("user").Text("username"));
 
-        // Another Google account with jreyes's email gets nothing: jreyes already signs in with one.
+        // another Google account with the email jreyes had
         var other = Browser(new CookieContainer());
         await Round(other, "/api/signin/company/start", "jreyes", c => c["sub"] = "999999");
         Assert.Contains("another Google account", await other.PostAsJsonAsync("/api/signin/company", Accepted).Error());
@@ -582,7 +579,7 @@ public sealed class CompanySignInTests : AppTests
     {
         await On(MsSetup(), "jreyes");
 
-        // jreyes signs in (User only) and may not change it.
+        // jreyes is only a User
         var browser = Browser(new CookieContainer());
         await Round(browser, "/api/signin/company/start", "jreyes");
         await browser.PostAsJsonAsync("/api/signin/company", Accepted).Ok();
@@ -614,7 +611,7 @@ public sealed class CompanySignInTests : AppTests
     }
 }
 
-// TestServer's SendAsync otherwise takes a request as one without a body.
+// a test server says a request has no body unless told otherwise
 internal sealed class HasBody : Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature
 {
     public bool CanHaveBody => true;

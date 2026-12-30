@@ -308,7 +308,7 @@ public sealed class FakeMicrosoft : HttpMessageHandler
 
 internal static class FakeJson
 {
-    // Graph's paging link is "@odata.nextLink", which an anonymous object can't be named.
+    // Graph calls it @odata.nextLink, an anonymous object can't
     public static JsonNode Renamed(this object value)
     {
         var node = System.Text.Json.JsonSerializer.SerializeToNode(value)!.AsObject();

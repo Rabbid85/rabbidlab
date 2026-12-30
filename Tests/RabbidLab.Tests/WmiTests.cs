@@ -29,7 +29,6 @@ public sealed class WmiTests : AppTests
         });
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
 
-        // The order carried the query and the namespace it runs in.
         var order = await served;
         Assert.Equal(AccountOrder.Wmi, order.Text("action"));
         Assert.Equal(@"root\cimv2", order.Text("space"));
@@ -45,12 +44,10 @@ public sealed class WmiTests : AppTests
         Assert.Equal("date", mine.GetProperty("kinds")[1].GetString());
         Assert.Equal("Dell Inc.", mine.GetProperty("rows")[0][0].GetString());
 
-        // An older client isn't asked; one that isn't listening says so.
         Assert.False(results[1].Is("ok"));
         Assert.Contains("1.1.173", results[1].Text("error"));
         Assert.Contains("isn't connected", results[2].Text("error"));
 
-        // Each query is in the activity log, with what was asked.
         var log = await admin.GetJson("/api/activity");
         Assert.Contains("Ran a WMI query on 3 computers", log.GetRawText());
         Assert.Contains("Win32_BIOS", log.GetRawText());
@@ -62,7 +59,8 @@ public sealed class WmiTests : AppTests
         var admin = await App.Admin();
         var (id, client) = await App.Join("SHOP-PC");
         var served = await App.Answer(id, client, o => new { id = o.Text("id"), ok = false, error = "Class not found in root\\cimv2." });
-        var response = await admin.PostAsJsonAsync("/api/devices/wmi", new { clients = new[] { id }, query = "SELECT * FROM Win32_Nothing" });
+        var asked = new { clients = new[] { id }, query = "SELECT * FROM Win32_Nothing" };
+        var response = await admin.PostAsJsonAsync("/api/devices/wmi", asked);
         await served;
         var one = (await response.Json()).GetProperty("results")[0];
         Assert.False(one.Is("ok"));
@@ -90,7 +88,7 @@ public sealed class WmiTests : AppTests
     [Fact]
     public async Task Only_reads_only_this_computers_namespaces_and_only_with_the_right()
     {
-        // What may be asked, on both sides (the client checks again).
+        // the client checks this again
         Assert.Null(WmiAsk.BadQuery("select * from Win32_BIOS"));
         Assert.Null(WmiAsk.BadQuery("ASSOCIATORS OF {Win32_Service.Name='Spooler'}"));
         Assert.Null(WmiAsk.BadQuery("REFERENCES OF {Win32_Service.Name='Spooler'}"));
@@ -129,7 +127,6 @@ public sealed class WmiTests : AppTests
             HttpStatusCode.BadRequest,
             await admin.PostAsJsonAsync("/api/devices/wmi", new { clients = many, query = "SELECT * FROM Win32_BIOS" }).Status());
 
-        // Someone whose roles don't have it gets nowhere.
         App.Services.GetRequiredService<Accounts>().Add("mlopez", "user password", Roles.User);
         var user = App.Page();
         await user.PostAsJsonAsync("/api/signin", new { username = "mlopez", password = "user password" }).Ok();

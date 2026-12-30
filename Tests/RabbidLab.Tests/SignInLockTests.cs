@@ -10,7 +10,7 @@ public sealed class SignInLockTests : AppTests
     private static Task<HttpResponseMessage> Try(HttpClient page, string username, string password, string? code = null) =>
         page.PostAsJsonAsync("/api/signin", new { username, password, code });
 
-    // Read as text: an answer is looked at more than once here, and its stream only reads once.
+    // as text, its stream only reads once and some answers are looked at twice
     private static async Task<JsonElement> Said(HttpResponseMessage answer) =>
         JsonDocument.Parse(await answer.Content.ReadAsStringAsync()).RootElement;
 
@@ -79,7 +79,7 @@ public sealed class SignInLockTests : AppTests
         Assert.Equal(HttpStatusCode.Forbidden, right.StatusCode); // the right password, and nothing is looked at
         Assert.True(await Locked(right));
 
-        // A name that isn't an account locks the same way, so the answer never says which names exist.
+        // a made-up name locks the same way, or the answer would say which names exist
         Assert.Equal(tenth.StatusCode, madeUp.StatusCode);
         Assert.True(await Locked(madeUp));
         Assert.Equal(right.StatusCode, madeUpAgain.StatusCode);
@@ -87,15 +87,14 @@ public sealed class SignInLockTests : AppTests
             (await Said(right)).Text("error").Replace("mlopez", "X"),
             (await Said(madeUpAgain)).Text("error").Replace("Hunter2-My-Password", "X"));
 
-        // Settings lists the account, and only counts the other: what was typed there may be a password.
-        var admin = await App.SignedIn(); // signed in now: the waits above took longer than a session lasts
+        // the other name is only counted, someone may have typed a password there
+        var admin = await App.SignedIn(); // the waits above took longer than a session lasts
         var list = await admin.GetJson("/api/settings/signin/locks");
         Assert.Equal(["mlopez"], list.Items("locked").Select(l => l.Text("name")));
         Assert.Equal(1, list.Number("others"));
         Assert.DoesNotContain("hunter2", File, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Hunter2", System.IO.File.ReadAllText(Path.Combine(Data, "activity.jsonl")));
 
-        // Only someone who may change roles unlocks, from the console's own page.
         var key = list.GetProperty("locked")[0].Text("key");
         Assert.Equal(
             HttpStatusCode.Unauthorized,
@@ -272,14 +271,14 @@ public sealed class SignInLockTests : AppTests
             locks.Wrong(new WrongTry("local:admin", "10.0.0.5") { IsKnown = true });
         }
 
-        // Rabbid Lab started again: the same file, and the same lock.
+        // started again on the same file
         var folder = App.Services.GetRequiredService<DataFolder>();
         using (var again = new SignInLocks(folder, App.Services.GetRequiredService<SettingsStore>(), App.Clock))
         {
             Assert.Equal(LockState.Locked, again.Check("local:admin").State);
         }
 
-        // --unlock is another process, and changes the file as it is: the running one sees that.
+        // --unlock is another process, the running one has to notice
         Assert.Equal(0, SignInLocks.UnlockInFile(folder, ["local:mlopez", "ad:mlopez"]));
         Assert.Equal(1, SignInLocks.UnlockInFile(folder, ["local:admin", "ad:admin"]));
         Assert.Equal(LockState.Open, locks.Check("local:admin").State);
@@ -295,7 +294,7 @@ public sealed class SignInLockTests : AppTests
         App.Clock.Advance(TimeSpan.FromSeconds(3));
         var next = await Try(page, "admin", "wrong again");
 
-        // One was checked (whichever came first) and the rest were told to wait, so the count moved by one, not ten.
+        // one was checked and the rest were told to wait, so the count moved by one
         Assert.Equal(1, together.Count(r => r.StatusCode != HttpStatusCode.TooManyRequests));
         Assert.Equal(9, together.Count(r => r.StatusCode == HttpStatusCode.TooManyRequests));
         Assert.InRange(await Wait(next), 2, 4);

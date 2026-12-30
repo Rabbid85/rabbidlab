@@ -17,7 +17,8 @@ public class GpmcSetupTests
         var heard = new List<int>();
         var ended = await GpmcSetup.Install(
             "foreach ($p in 10, 45, 100) { Write-Progress -Activity 'Installing' -PercentComplete $p; Start-Sleep -Milliseconds 900 }; "
-                + "Write-Warning 'You must restart this server to finish the installation process.'; [pscustomobject]@{ Success = $true; RestartNeeded = 'Yes' }",
+                + "Write-Warning 'You must restart this server to finish the installation process.'; "
+                + "[pscustomobject]@{ Success = $true; RestartNeeded = 'Yes' }",
             p =>
             {
                 lock (heard)
@@ -44,7 +45,7 @@ public class GpmcSetupTests
             return;
         }
 
-        // The capability's answer on Windows 10 and 11: no Success, and RestartNeeded as true or false.
+        // Windows 10 and 11 answer without Success, and RestartNeeded is true or false
         var ended = await GpmcSetup.Install("[pscustomobject]@{ Online = $true; RestartNeeded = $false }", _ => { }, Limit);
 
         Assert.True(ended.Ok, ended.Text);

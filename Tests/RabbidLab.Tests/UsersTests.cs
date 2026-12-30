@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
@@ -14,42 +13,19 @@ public sealed class UsersTests : AppTests
         bool letIn = true,
         bool https = true)
     {
-        var joined = await App.CreateClient().PostAsJsonAsync("/api/clients/join", new
-        {
-            computer = "CONTOSO-LT-022",
-            os = "Windows 11 Pro",
-            version,
-        }).Json();
-        var id = joined.Text("id");
+        var (id, secret) = await App.JoinWithSecret("CONTOSO-LT-022", version: version);
         if (letIn)
         {
-            await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+            await admin.Approve(id);
         }
 
         var client = App.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
         {
             BaseAddress = new Uri(https ? "https://localhost" : "http://localhost"),
         });
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{joined.Text("secret")}");
+        client.AsComputer(id, secret);
         await client.PostAsJsonAsync("/api/clients/checkin", new { computer = "CONTOSO-LT-022", os = "Windows 11 Pro", version }).Ok();
         return (id, client);
-    }
-
-    private async Task<JsonElement> Serve(string id, HttpClient client, Func<JsonElement, object> answer)
-    {
-        var next = client.PostAsync("/api/clients/next", null);
-        var commands = App.Services.GetRequiredService<ClientCommands>();
-        while (!commands.Listening(id) && !next.IsCompleted)
-        {
-            await Task.Delay(10);
-        }
-
-        var response = await next;
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-
-        var order = await response.Json();
-        await client.PostAsJsonAsync("/api/clients/done", answer(order)).Ok();
-        return order;
     }
 
     private async Task<(JsonElement Order, HttpResponseMessage Page)> Ask(
@@ -58,23 +34,9 @@ public sealed class UsersTests : AppTests
         Func<Task<HttpResponseMessage>> page,
         Func<JsonElement, object> answer)
     {
-        var served = Serve(id, client, answer);
-        var commands = App.Services.GetRequiredService<ClientCommands>();
-        while (!commands.Listening(id))
-        {
-            await Task.Delay(10);
-        }
-
+        var served = await App.Answer(id, client, answer);
         var said = await page();
         return (await served, said);
-    }
-
-    private async Task<HttpClient> SignIn(string username, string password)
-    {
-        var page = App.Page();
-        await page.PostAsJsonAsync("/api/signin", new { username, password }).Ok();
-        await page.Confirm(password);
-        return page;
     }
 
     private static async Task<string> Role(HttpClient admin, string name, params string[] permissions)
@@ -151,13 +113,7 @@ public sealed class UsersTests : AppTests
         var admin = await App.SignedIn();
         var (id, client) = await Seat(admin, https: false);
         using var gone = new CancellationTokenSource();
-        var next = client.PostAsync("/api/clients/next", null, gone.Token);
-        var commands = App.Services.GetRequiredService<ClientCommands>();
-        while (!commands.Listening(id))
-        {
-            await Task.Delay(10);
-        }
-
+        var next = await App.Listen(id, client, gone.Token);
         var reset = await admin.PostAsJsonAsync($"/api/windows/{id}/accounts/kiosk/password", new { password = "Not over HTTP 1" });
         var made = await admin.PostAsJsonAsync($"/api/windows/{id}/accounts", new { name = "kiosk2" }); // a password made here, same thing
 
@@ -299,7 +255,7 @@ public sealed class UsersTests : AppTests
             locals = new[] { new { name = "kiosk", enabled = false, neverExpires = true } },
         }).Ok();
 
-        // An older client's inventory (no admins) keeps the list it had.
+        // an older client sends no admins, so the list stays
         await client.PostAsJsonAsync("/api/clients/inventory", new { model = "OptiPlex 7090" }).Ok();
 
         var all = await admin.GetJson("/api/devices/admins");
@@ -427,7 +383,7 @@ public sealed class UsersTests : AppTests
         }).Ok();
         var help = await Role(admin, "Help desk", "windows.view", "ad.view", "ad.password");
         await admin.PostAsJsonAsync("/api/accounts", new { username = "mlopez", password = "user password", roles = new[] { help } }).Ok();
-        var desk = await SignIn("mlopez", "user password");
+        var desk = await App.SignedIn("mlopez", "user password");
 
         Assert.Equal(HttpStatusCode.OK, await desk.GetAsync("/api/windows/server/accounts").Status());
         Assert.Equal(
@@ -455,7 +411,7 @@ public sealed class UsersTests : AppTests
         }).Ok();
         var hr = await Role(admin, "HR", "ad.view", "ad.password");
         await admin.PostAsJsonAsync("/api/accounts", new { username = "hr1", password = "user password", roles = new[] { hr } }).Ok();
-        var hr1 = await SignIn("hr1", "user password");
+        var hr1 = await App.SignedIn("hr1", "user password");
 
         Assert.Equal(
             HttpStatusCode.OK,
@@ -507,7 +463,7 @@ public sealed class UsersTests : AppTests
         var admin = await App.SignedIn();
         var help = await Role(admin, "Viewer", "ad.view", "gpo.view");
         await admin.PostAsJsonAsync("/api/accounts", new { username = "mlopez", password = "user password", roles = new[] { help } }).Ok();
-        var viewer = await SignIn("mlopez", "user password");
+        var viewer = await App.SignedIn("mlopez", "user password");
 
         var seen = await viewer.GetJson("/api/gpo/gpmc");
         var refused = await viewer.PostAsJsonAsync("/api/gpo/gpmc/install", new { });
@@ -525,7 +481,7 @@ public sealed class UsersTests : AppTests
         var admin = await App.SignedIn();
         var help = await Role(admin, "Viewer", "ad.view");
         await admin.PostAsJsonAsync("/api/accounts", new { username = "mlopez", password = "user password", roles = new[] { help } }).Ok();
-        var viewer = await SignIn("mlopez", "user password");
+        var viewer = await App.SignedIn("mlopez", "user password");
 
         var refused = await viewer.PostAsJsonAsync("/api/ad/read-only", new { on = true });
         var unconfirmed = await (await App.SignedIn(confirmed: false)).PostAsJsonAsync("/api/ad/read-only", new { on = true });
@@ -544,9 +500,9 @@ public sealed class UsersTests : AppTests
         var admin = await App.SignedIn();
         var help = await Role(admin, "Viewer", "ad.view");
         await admin.PostAsJsonAsync("/api/accounts", new { username = "mlopez", password = "user password", roles = new[] { help } }).Ok();
-        var viewer = await SignIn("mlopez", "user password");
+        var viewer = await App.SignedIn("mlopez", "user password");
         await admin.PostAsJsonAsync("/api/accounts", new { username = "nobody1", password = "user password" }).Ok();
-        var user = await SignIn("nobody1", "user password");
+        var user = await App.SignedIn("nobody1", "user password");
 
         foreach (var path in new[]
         {
@@ -577,7 +533,7 @@ public sealed class UsersTests : AppTests
         var admin = await App.SignedIn();
         var (id, client) = await Seat(admin);
 
-        // The seat added the account to Administrators but found no group called Typo: done, with a warning.
+        // the client found no group called Typo, the rest was done
         var (order, page) = await Ask(
             id,
             client,
@@ -662,12 +618,12 @@ public sealed class UsersTests : AppTests
         Assert.True(Dacl.CannotChangePassword(on));
         Assert.False(Dacl.CannotChangePassword(off));
 
-        // Denies first, for Everyone and SELF; the old allow is gone and the rest stay in order.
+        // denies go first
         Assert.Equal([6, 6, 5, 5], Aces(on).Select(a => (int) a[0]));
         Assert.Equal(mine, Aces(on)[2]);
         Assert.Equal(inherited, Aces(on)[3]);
 
-        // Off: allows after the explicit entries, before the inherited one.
+        // allows go after the explicit entries and before the inherited one
         Assert.Equal(4, Aces(off).Count);
         Assert.Equal(mine, Aces(off)[0]);
         Assert.Equal([5, 5], Aces(off).Skip(1).Take(2).Select(a => (int) a[0]));
@@ -697,7 +653,7 @@ public sealed class UsersTests : AppTests
         Assert.NotNull(DirectoryTools.BadName("averyveryverylongusername"));
     }
 
-    // A self-relative security descriptor: header, DACL, owner.
+    // header, DACL, owner
     private static byte[] Descriptor(byte[] owner, params byte[][] aces)
     {
         var size = 8 + aces.Sum(a => a.Length);

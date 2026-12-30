@@ -6,7 +6,7 @@ using RabbidLab.Server;
 namespace RabbidLab.Tests;
 
 /// <summary>the Windows debloat scripts on a practice copy of the registry. nothing here touches this computer's own Windows</summary>
-public sealed class DebloatTests : IDisposable
+public sealed class DebloatTests : FolderTests
 {
     private const string Debloat = "builtin-debloat";
     private const string Undo = "builtin-debloat-undo";
@@ -17,7 +17,6 @@ public sealed class DebloatTests : IDisposable
     private const string Proxy = @"\Microsoft\Windows\Autochk\Proxy";
 
     private readonly string practice = @"Software\RabbidLabTests-" + Guid.NewGuid().ToString("N");
-    private readonly string folder = Path.Combine(Path.GetTempPath(), "rabbidlab-debloat-" + Guid.NewGuid().ToString("N"));
 
     // a task is a value under Tasks, 1 when it's on. Sense runs when $sense says so, nothing else does
     private const string StandIns = """
@@ -44,23 +43,14 @@ public sealed class DebloatTests : IDisposable
 
         """;
 
-    public DebloatTests() => Directory.CreateDirectory(folder);
-
-    public void Dispose()
+    public override void Dispose()
     {
         if (OperatingSystem.IsWindows())
         {
             Registry.CurrentUser.DeleteSubKeyTree(practice, throwOnMissingSubKey: false);
         }
 
-        try
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-        catch (IOException)
-        {
-            // the virus scanner can still be reading a script
-        }
+        base.Dispose();
     }
 
     [Fact]
@@ -190,7 +180,6 @@ public sealed class DebloatTests : IDisposable
         Assert.Equal(4, Start("WSAIFabricSvc"));
     }
 
-    // --- the practice registry ---
     [SupportedOSPlatform("windows")]
     private void Set(string key, params (string Name, object Value)[] values)
     {
@@ -237,7 +226,7 @@ public sealed class DebloatTests : IDisposable
         var script = (StandIns + text).Replace(@"HKLM:\", $@"HKCU:\{practice}\");
         Assert.DoesNotContain("HKLM", script);
 
-        var file = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".ps1");
+        var file = Path.Combine(Data, Guid.NewGuid().ToString("N") + ".ps1");
         await File.WriteAllTextAsync(file, $"$sense = ${(hasSense ? "true" : "false")}\r\n{script}");
 
         var start = new ProcessStartInfo("powershell.exe", $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{file}\"")

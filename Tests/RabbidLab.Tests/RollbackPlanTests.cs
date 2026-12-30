@@ -37,7 +37,7 @@ public sealed class RollbackPlanTests
             Installing = installing,
         };
 
-    // Runs the task as Windows does, every 5 minutes, until it does something other than wait and count. The minute it happened, or null.
+    // like the task, every 5 minutes until it does more than wait, null when it never does
     private static (RollbackStep Step, int Minute)? RunUntil(
         Func<int, RollbackView> view,
         int minutes = 24 * 60,
@@ -73,10 +73,10 @@ public sealed class RollbackPlanTests
     [Fact]
     public void A_client_the_update_removed_is_put_back()
     {
-        // 1.1.444: the old client was removed and the new one never installed.
+        // the old client was removed and the new one never installed
         Assert.Equal((RollbackStep.RollBack, 20), RunUntil(m => At(m, installed: null, running: false, service: false, reachable: false)));
 
-        // Its program file had no version.
+        // its program file had no version
         Assert.Equal((RollbackStep.RollBack, 20), RunUntil(m => At(m, installed: "0.0.0", running: false)));
     }
 
@@ -85,7 +85,7 @@ public sealed class RollbackPlanTests
     {
         Assert.Null(RunUntil(m => At(m, reachable: false), minutes: 7 * 24 * 60));
 
-        // Counting starts again where it was once the server answers.
+        // starts counting again once the server answers
         Assert.Equal((RollbackStep.RollBack, 620), RunUntil(m => At(m, reachable: m > 600)));
     }
 
@@ -94,7 +94,7 @@ public sealed class RollbackPlanTests
     {
         Assert.Equal((RollbackStep.Done, 5), RunUntil(m => At(m, installed: null, running: false, service: false, unlocked: true)));
 
-        // Unlocked, but the client is still there and broken: that one is put back.
+        // unlocked, but still there and broken
         Assert.Equal((RollbackStep.RollBack, 20), RunUntil(m => At(m, running: false, unlocked: true)));
     }
 
@@ -128,11 +128,12 @@ public sealed class RollbackPlanTests
     public void Looks_right_after_each_other_count_once()
     {
         var state = State();
-        (state.Looks, state.Looked) = (3, Start.AddMinutes(15));
+        state.Looks = 3;
+        state.Looked = Start.AddMinutes(15);
         Assert.Equal(RollbackStep.Wait, RollbackPlan.Next(state, At(16)));
         Assert.Equal(RollbackStep.RollBack, RollbackPlan.Next(state, At(20)));
 
-        // The clock was set back.
+        // the clock was set back
         Assert.Equal(RollbackStep.RollBack, RollbackPlan.Next(state, At(-600)));
     }
 
@@ -142,7 +143,7 @@ public sealed class RollbackPlanTests
         Assert.True(RollbackPlan.Settles(State(), "1.1.570", Start.AddMinutes(6)));
         Assert.True(RollbackPlan.Settles(State(), "1.1.571", Start.AddMinutes(6)));
 
-        // Still the previous one, with the installer about to start.
+        // still the old one, the installer is about to start
         Assert.False(RollbackPlan.Settles(State(), "1.1.569", Start.AddMinutes(6)));
         Assert.True(RollbackPlan.Settles(State(), "1.1.569", Start.AddMinutes(61)));
         Assert.True(RollbackPlan.Settles(State(back: true), "1.1.569", Start.AddMinutes(20)));
@@ -158,7 +159,7 @@ public sealed class RollbackPlanTests
         Assert.True(proof.Add(true, TimeSpan.FromMinutes(11)));
     }
 
-    // A check-in every 5 minutes confirms the update before the task would roll it back.
+    // it checks in every 5 minutes, that has to come before the task gives up
     [Fact]
     public void A_working_client_is_confirmed_before_the_rollback()
     {
@@ -171,7 +172,8 @@ public sealed class RollbackPlanTests
     public void What_is_kept_reads_back_the_same_and_half_a_file_does_not()
     {
         var state = State(back: true);
-        (state.Looks, state.Looked) = (2, Start.AddMinutes(10));
+        state.Looks = 2;
+        state.Looked = Start.AddMinutes(10);
         var read = RollbackState.Parse(state.ToString())!;
         Assert.Equal(state.ToString(), read.ToString());
         Assert.Equal(

@@ -24,15 +24,9 @@ public sealed class GroupPolicyTests : AppTests
     public GroupPolicyTests()
     {
         var s = App.Services;
-        tools = new DirectoryTools(
-            s.GetRequiredService<DataFolder>(),
-            s.GetRequiredService<SettingsStore>(),
-            s.GetRequiredService<Accounts>(),
-            App.Finder,
-            ad.Open)
-        {
-            Gpmc = gpmc,
-        };
+        tools = Own(App.Services.ToolsOn(ad.Open));
+        tools.Gpmc = gpmc;
+
         static string Link(string id, int flags) => $"[{GpoLinks.PathOf(id, Domain)};{flags}]";
         ad.Rows.Find(r => r.Dn == Domain)!.Values["gPLink"] = [Link(Ddp, 0)];
         var lab = ad.Rows.Find(r => r.Dn == Lab)!.Values;
@@ -67,23 +61,19 @@ public sealed class GroupPolicyTests : AppTests
             ("msWMI-ChangeDate", "20260101120000.000000-000"));
     }
 
-    public override void Dispose()
-    {
-        tools.Dispose();
-        base.Dispose();
-    }
-
     private Task Connect() =>
         tools.Connect(new SetupForm("contoso.com", "svc-existing", "right", Existing: true, null, null, Domain), "admin", Stop);
 
-    // The gPLink last written to a place, in link order.
+    // what was last written to a place, in link order
     private List<GpoLinks.Entry> Written(string dn) =>
         GpoLinks.Parse((string) ad.Mods.Last(m => m.Dn == dn && m.Mod.Attribute == "gPLink").Mod.Values[0]);
 
     [Fact]
     public void Links_read_in_the_order_they_apply_and_go_back_as_they_were()
     {
-        var raw = $"[LDAP://cn={Firewall},cn=policies,cn=system,{Domain};0][LDAP://CN={Drives},CN=Policies,CN=System,{Domain};3][LDAP://cn={{11111111-2222-3333-4444-555555555555}},cn=policies,cn=system,DC=other,DC=net;1]";
+        var raw = $"[LDAP://cn={Firewall},cn=policies,cn=system,{Domain};0]"
+            + $"[LDAP://CN={Drives},CN=Policies,CN=System,{Domain};3]"
+            + "[LDAP://cn={11111111-2222-3333-4444-555555555555},cn=policies,cn=system,DC=other,DC=net;1]";
         var links = GpoLinks.Parse(raw);
 
         Assert.Equal(["{11111111-2222-3333-4444-555555555555}", Drives, Firewall], links.Select(l => l.Gpo));
@@ -200,10 +190,9 @@ public sealed class GroupPolicyTests : AppTests
             Stop);
         Assert.Contains(ad.Mods, m => m.Mod.Attribute == "msWMI-Name" && (string) m.Mod.Values[0] == "Windows 11");
 
-        Assert.Contains(
-            "WMI filter named laptops already exists",
-            (await Assert.ThrowsAsync<ToolProblem>(
-                () => tools.SaveWmiFilter(new WmiFilterEdit(null, "laptops", null, "SELECT 1 FROM X", null), None, "acole", Stop))).Message);
+        var again = new WmiFilterEdit(null, "laptops", null, "SELECT 1 FROM X", null);
+        var taken = await Assert.ThrowsAsync<ToolProblem>(() => tools.SaveWmiFilter(again, None, "acole", Stop));
+        Assert.Contains("WMI filter named laptops already exists", taken.Message);
         await Assert.ThrowsAsync<ToolProblem>(
             () => tools.SaveWmiFilter(new WmiFilterEdit(null, "Bad", null, "DELETE FROM Win32_Battery", null), None, "acole", Stop));
         await Assert.ThrowsAsync<ToolProblem>(
@@ -232,7 +221,7 @@ public sealed class GroupPolicyTests : AppTests
             () => tools.SetBlocked(Lab, false, new GpoLogin(@"CONTOSO\acole", "wrong"), Stop));
         Assert.Contains("incorrect", wrong.Message);
 
-        // A login that signs in but isn't allowed either is said plainly, not asked for again.
+        // signs in fine but isn't allowed either, so it's said and not asked for again
         var refused = await Assert.ThrowsAsync<ToolProblem>(
             () => tools.SetBlocked(Lab, false, new GpoLogin(@"CONTOSO\acole", "right"), Stop));
         Assert.Contains("acole does not have permission", refused.Message);
@@ -262,7 +251,7 @@ public sealed class GroupPolicyTests : AppTests
             "GPO named c-firewall already exists",
             (await Assert.ThrowsAsync<ToolProblem>(() => tools.NewGpo("c-firewall", null, null, None, Stop))).Message);
 
-        // Kept first, then its links go, then the GPO.
+        // a copy is kept first, then the links go, then the GPO
         gpmc.Calls.Clear();
         await tools.DeleteGpo(Drives, None, "acole", Stop);
         Assert.Equal([$"backup {Drives} Automatic backup before deletion", $"delete {Drives}"], gpmc.Calls);
@@ -275,7 +264,7 @@ public sealed class GroupPolicyTests : AppTests
             "required by Windows",
             (await Assert.ThrowsAsync<ToolProblem>(() => tools.DeleteGpo(Ddp, None, "acole", Stop))).Message);
 
-        // Restoring keeps what it has now too, when it's still there.
+        // what's there now is kept before the old one goes back
         gpmc.Calls.Clear();
         await tools.RestoreGpo(kept.Id, None, "acole", Stop);
         Assert.Equal(
@@ -310,8 +299,12 @@ public sealed class GroupPolicyTests : AppTests
 
         Assert.Contains(
             detail.Computer,
-            s =>
-                s is { Name: "Minimum password length", Value: "14 characters", Area: "Security Settings › Account Policies › Password Policy" });
+            s => s is
+            {
+                Name: "Minimum password length",
+                Value: "14 characters",
+                Area: "Security Settings › Account Policies › Password Policy",
+            });
         Assert.Contains(
             detail.Computer,
             s => s.Name == "Configure Automatic Updates"
@@ -428,7 +421,7 @@ public sealed class GroupPolicyTests : AppTests
         var files = new FakeSysvol();
         tools.Sysvol = files;
 
-        // The stand-in records changes without making them: the domain's links as last written.
+        // the fake only notes a change, so the links are put in by hand
         void Linked() => ad.Rows.Find(r => r.Dn == Domain)!.Values["gPLink"] = [
             (string) ad.Mods.Last(m => m.Dn == Domain && m.Mod.Attribute == "gPLink").Mod.Values[0],
         ];
@@ -471,7 +464,7 @@ public sealed class GroupPolicyTests : AppTests
             ad.Mods.Where(m => m.Dn == dn && m.Mod.Attribute == "versionNumber").Select(m => (string) m.Mod.Values[0]));
         Assert.Equal(id, again); // the same GPO, brought up to date
 
-        // Each deployment's task has a name of its own, so one left on a computer never stops the next from being made.
+        // a task of its own for each deployment, one left on a computer would stop the next from being made
         Assert.Matches(@"name=""Install the Rabbid Lab client \d{8}-\d{6}""", task);
         Assert.Equal([4, 5], files.Files[$@"{root}\Machine\Rabbid Lab\RabbidLab-Client.msi"]);
         Assert.True(deployed.Linked);
@@ -488,7 +481,8 @@ public sealed class GroupPolicyTests : AppTests
             [("{AADCED64-746C-4633-A97C-D61349046527}", "{CAB54552-DEEA-4691-817E-ED4A4D1AFC72}")]);
 
         Assert.Equal(
-            "[{00000000-0000-0000-0000-000000000000}{CAB54552-DEEA-4691-817E-ED4A4D1AFC72}][{827D319E-6EAC-11D2-A4EA-00C04F79F83A}{803E14A0-B4FB-11D0-A0D0-00A0C90F574B}]"
+            "[{00000000-0000-0000-0000-000000000000}{CAB54552-DEEA-4691-817E-ED4A4D1AFC72}]"
+                + "[{827D319E-6EAC-11D2-A4EA-00C04F79F83A}{803E14A0-B4FB-11D0-A0D0-00A0C90F574B}]"
                 + "[{AADCED64-746C-4633-A97C-D61349046527}{CAB54552-DEEA-4691-817E-ED4A4D1AFC72}]",
             names);
     }

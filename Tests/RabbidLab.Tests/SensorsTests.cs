@@ -75,11 +75,11 @@ public sealed class SensorsTests : AppTests
         admin = await App.SignedIn();
         var series = Named(await admin.GetJson("/api/sensors"), "idrac-esxi02").GetProperty("series");
 
-        // The hottest of what it said each time. A part that only says words has none, and neither has one it does not watch.
+        // one that only says words has no temperature, and neither has a part nobody watches
         Assert.Equal(new[] { 38.0, 61.0 }, series.Items("temps").Select(n => n.GetDouble()));
         Assert.Equal(new[] { "temps" }, series.EnumerateObject().Select(p => p.Name));
 
-        // Past an hour they are gone.
+        // gone after an hour
         App.Probe.Finds[target] = new Probe(false, Note: "No reply");
         App.Clock.Advance(TimeSpan.FromMinutes(61));
         await sensors.Tick(CancellationToken.None);
@@ -177,7 +177,7 @@ public sealed class SensorsTests : AppTests
     [Fact]
     public async Task A_web_page_can_need_a_good_status_or_text_and_a_name_an_address()
     {
-        using var site = new LinksTests.TinySite(new() { ["/"] = ("text/html", "<h1>Welcome to the NAS</h1>"u8.ToArray()) });
+        using var site = new FakeSite(new() { ["/"] = ("text/html", "<h1>Welcome to the NAS</h1>"u8.ToArray()) });
         var probe = new NetworkProbe(TimeProvider.System);
         Task<Probe> Web(string path, string? expect, string? text = null) => probe.Check(
             new Sensor { Kind = "web", Target = $"http://127.0.0.1:{site.Port}{path}", Expect = expect, Text = text },
@@ -232,7 +232,7 @@ public sealed class SensorsTests : AppTests
     public async Task Hardware_is_read_over_Redfish_and_only_what_is_watched_counts()
     {
         static (string, byte[]) J(string json) => ("application/json", Encoding.UTF8.GetBytes(json));
-        using var bmc = new LinksTests.TinySite(
+        using var bmc = new FakeSite(
             new()
             {
                 ["/redfish/v1/Systems"] = J("""{"Members":[{"@odata.id":"/redfish/v1/Systems/S1"}]}"""),
@@ -261,7 +261,7 @@ public sealed class SensorsTests : AppTests
                 ["/d1"] = J("""{"Name":"Disk 0","Status":{"Health":"OK"}}"""),
                 ["/d2"] = J("""{"Name":"Disk 1","Status":{"Health":"Warning"}}"""),
             });
-        using var nothing = new LinksTests.TinySite(new());
+        using var nothing = new FakeSite(new());
         var login = new Login("monitor", "secret");
 
         var all = await Redfish.Check(new Sensor { Kind = "hw", Target = $"http://127.0.0.1:{bmc.Port}" }, login, CancellationToken.None);
@@ -330,7 +330,7 @@ public sealed class SensorsTests : AppTests
     public async Task Storage_is_read_from_TrueNAS_and_Synology()
     {
         static (string, byte[]) J(string json) => ("application/json", Encoding.UTF8.GetBytes(json));
-        using var truenas = new LinksTests.TinySite(
+        using var truenas = new FakeSite(
             new()
             {
                 ["/api/v2.0/system/info"] = J("""{"version":"TrueNAS-SCALE-24.10.1","hostname":"truenas"}"""),
@@ -342,7 +342,7 @@ public sealed class SensorsTests : AppTests
                         "status":"DEGRADED","children":[{"type":"DISK","status":"ONLINE"},{"type":"DISK","status":"FAULTED"}]}]}}]
                         """),
             });
-        using var synology = new LinksTests.TinySite(
+        using var synology = new FakeSite(
             new()
             {
                 ["/webapi/auth.cgi"] = J("""{"success":true,"data":{"sid":"abc"}}"""),
@@ -355,7 +355,7 @@ public sealed class SensorsTests : AppTests
                         {"id":"sata2","status":"normal","smart_status":"normal"}]}}
                         """),
             });
-        using var refused = new LinksTests.TinySite(new() { ["/webapi/auth.cgi"] = J("""{"success":false,"error":{"code":400}}""") });
+        using var refused = new FakeSite(new() { ["/webapi/auth.cgi"] = J("""{"success":false,"error":{"code":400}}""") });
         var key = new Login(null, "1-abc");
         var dsm = new Login("monitor", "secret");
 
@@ -500,7 +500,7 @@ public sealed class SensorsTests : AppTests
             new Sensor { Kind = "svc", Seat = client.Id, Service = "Spooler", Target = "PC1" },
             CancellationToken.None);
 
-        // The client: takes two orders and answers them as Windows would.
+        // the client, answering two orders like Windows would
         var serving = Task.Run(async () =>
         {
             for (var i = 0; i < 2; i++)
@@ -527,11 +527,7 @@ public sealed class SensorsTests : AppTests
                         });
             }
         });
-        for (var wait = 0; !commands.Listening(client.Id) && wait < 50; wait++)
-        {
-            await Task.Delay(20);
-        }
-
+        await Wait.Until(() => commands.Listening(client.Id), "the client to listen");
         var service = await probe.Check(
             new Sensor { Kind = "svc", Seat = client.Id, Service = "Spooler", Target = "PC1" },
             CancellationToken.None);
@@ -593,7 +589,7 @@ public sealed class SensorsTests : AppTests
         await App.Minutes();
         var fresh = await (await App.SignedIn()).GetJson("/api/sensors");
 
-        // One lost reply isn't down. Two are, but Normal waits five minutes before it emails.
+        // one lost reply isn't down, and Normal waits five minutes before it emails
         App.Probe.Finds["192.0.2.27"] = down;
         await App.Minutes();
         var once = Named(await (await App.SignedIn()).GetJson("/api/sensors"), "ESXi 3").Text("status");
@@ -608,7 +604,7 @@ public sealed class SensorsTests : AppTests
         await App.Minutes();
         var back = App.Mail.Sent.Select(m => m.Subject).ToList();
 
-        // Down and straight back: nobody is emailed about it, either way.
+        // down and straight back emails nobody
         App.Probe.Finds["192.0.2.27"] = down;
         await App.Minutes(3);
         App.Probe.Finds.Remove("192.0.2.27");
@@ -619,7 +615,7 @@ public sealed class SensorsTests : AppTests
             .Select(e => e.Text("what"))
             .ToList();
 
-        // Critical emails as soon as it's down, and again every hour. Quiet never emails.
+        // Critical emails at once and every hour, Quiet never does
         App.Probe.Finds["192.0.2.1"] = down;
         App.Probe.Finds["192.0.2.40"] = down;
         await App.Minutes(2);
@@ -684,7 +680,6 @@ public sealed class SensorsTests : AppTests
         var admin = await App.SignedIn();
         static string[] Names(JsonElement answer, string list, string field) =>
             [.. answer.Items(list).Select(e => e.GetProperty(field).GetString() ?? "")];
-        static string[] Texts(JsonElement answer) => [.. answer.Items("groups").Select(g => g.GetString() ?? "")];
         var noAddress = await admin.PostAsJsonAsync("/api/sensors", new { kind = "ping", target = " " });
         var notAName = await admin.PostAsJsonAsync("/api/sensors", new { kind = "ping", target = "https://nas/" });
         var noPort = await admin.PostAsJsonAsync("/api/sensors", new { kind = "port", target = "nas" });
@@ -718,12 +713,12 @@ public sealed class SensorsTests : AppTests
         Assert.All([noAddress, notAName, noPort, notAPage], r => Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode));
         Assert.Equal("http://192.0.2.23/", Named(web, "192.0.2.23").Text("target"));
         Assert.True(tried.Is("ok"));
-        Assert.Equal(["Storage", "Network"], Texts(made));
-        Assert.Equal(["Network", "Storage"], Texts(ordered));
+        Assert.Equal(["Storage", "Network"], made.Texts("groups"));
+        Assert.Equal(["Network", "Storage"], ordered.Texts("groups"));
         Assert.Equal(["NAS", "NAS"], Names(renamed, "sensors", "group"));
-        Assert.Equal(["Network"], Texts(deleted));
+        Assert.Equal(["Network"], deleted.Texts("groups"));
         Assert.Equal(2, deleted.Items("sensors").Count); // kept, with no group
         Assert.All([unseen, refused, groupRefused, mailRefused, alertRefused], r => Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode));
-        Assert.Equal(["Network"], Texts(after)); // the viewer could not make one
+        Assert.Equal(["Network"], after.Texts("groups")); // the viewer could not make one
     }
 }

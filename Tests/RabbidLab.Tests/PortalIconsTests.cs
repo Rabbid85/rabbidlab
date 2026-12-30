@@ -27,7 +27,7 @@ public sealed class PortalIconsTests : AppTests
     [Fact]
     public async Task Each_site_is_asked_once_and_only_an_icon_of_its_own_is_served()
     {
-        // Four sites give the same picture, as twenty Microsoft sites do: it tells none of them apart.
+        // one picture for four sites tells none of them apart, like Microsoft's
         foreach (var host in new[] { "a.example", "b.example", "c.example", "d.example" })
         {
             Site(host, Png("the same mark"));
@@ -114,8 +114,13 @@ public sealed class PortalIconsTests : AppTests
     [Fact]
     public void The_sites_are_the_catalogue_pages_own_list()
     {
-        var some = PortalSites.From(
-            "G('m365', 'Microsoft 365', [\n ['Admin', 'https://admin.microsoft.com', 'Manage.'],\n ['Users', 'https://admin.microsoft.com/#/users', 'Add.'],\n ['Tool', 'https://Tools.Example:8443/x', \"It's one\"],\n]);");
+        var some = PortalSites.From("""
+            G('m365', 'Microsoft 365', [
+             ['Admin', 'https://admin.microsoft.com', 'Manage.'],
+             ['Users', 'https://admin.microsoft.com/#/users', 'Add.'],
+             ['Tool', 'https://Tools.Example:8443/x', "It's one"],
+            ]);
+            """);
         var env = App.Services.GetRequiredService<IWebHostEnvironment>();
         using var reader = new StreamReader(env.WebRootFileProvider.GetFileInfo("Assets/portal-catalog.js").CreateReadStream());
         var real = PortalSites.From(reader.ReadToEnd());

@@ -61,7 +61,6 @@ public sealed class RiskNoticeTests : AppTests
         var log = await (await admin.GetAsync("/api/activity")).Content.ReadAsStringAsync();
         Assert.Contains("Accepted the Use at your own risk notice", log);
 
-        // Next time: the password and the code, and straight in.
         var again = App.RawPage();
         var first = await again.PostAsJsonAsync("/api/signin", new { username = "mlopez", password = "user password" }).Json();
         var after = await again.PostAsJsonAsync("/api/signin/mfa", new
@@ -106,7 +105,7 @@ public sealed class RiskNoticeTests : AppTests
         Assert.True(await SignedIn(page));
         Assert.Contains("on the sign-in page", await (await admin.GetAsync("/api/activity")).Content.ReadAsStringAsync());
 
-        // Older words than the notice's own don't count: the notice comes after the password.
+        // older words don't count, the notice still comes after the password
         var other = App.RawPage();
         await admin.PostAsJsonAsync("/api/accounts", new
         {
@@ -134,7 +133,7 @@ public sealed class RiskNoticeTests : AppTests
     [Fact]
     public async Task A_new_wording_says_which_sections_changed_since_the_one_accepted()
     {
-        // pkhan accepted an older wording in which sections 2 and 5 read differently.
+        // pkhan accepted other words in sections 2 and 5
         var older = RiskNotice.Prints.Select((p, i) => i is 1 or 4 ? "000000000000" : p).ToList();
         File.WriteAllText(Path.Combine(Data, "risk-notice.json"), JsonSerializer.Serialize(new
         {
@@ -159,7 +158,7 @@ public sealed class RiskNoticeTests : AppTests
         Assert.Equal([1, 4], notice.Items("changed").Select(c => c.GetInt32()));
         Assert.Equal(RiskNotice.Prints[0], notice.GetProperty("sections")[0].Text("print"));
 
-        // An account that never accepted any: nothing before, nothing marked.
+        // never accepted any, so nothing is marked
         var (_, fresh) = await PastTheCode(admin, "lbrown");
         Assert.False(fresh.GetProperty("notice").Is("before"));
         Assert.Empty(fresh.GetProperty("notice").Items("changed"));
@@ -177,7 +176,7 @@ public sealed class RiskNoticeTests : AppTests
         Assert.False(await SignedIn(page));
         Assert.Equal(HttpStatusCode.Unauthorized, await page.GetAsync("/api/status").Status());
 
-        // The ticket is gone with it: accepting afterwards takes signing in again.
+        // the ticket went with it
         Assert.Equal(HttpStatusCode.BadRequest, await page.PostAsJsonAsync("/api/signin/notice", new { ticket, accept = true }).Status());
         Assert.False(await SignedIn(page));
         Assert.Contains(
@@ -199,7 +198,7 @@ public sealed class RiskNoticeTests : AppTests
         var first = await page.PostAsJsonAsync("/api/signin", new { username = "desk1", password = "user password" }).Json();
         var codeTicket = first.Text("ticket");
 
-        // The password's ticket can't skip the code by going straight to the notice.
+        // the password's ticket can't skip the code
         Assert.Equal(
             HttpStatusCode.BadRequest,
             await page.PostAsJsonAsync("/api/signin/notice", new { ticket = codeTicket, accept = true }).Status());
@@ -209,7 +208,7 @@ public sealed class RiskNoticeTests : AppTests
         var said = await page.PostAsJsonAsync("/api/signin/mfa", new { ticket = codeTicket, code = App.MfaCode("desk1") }).Json();
         var noticeTicket = said.Text("ticket");
 
-        // And the notice's ticket isn't a code ticket either.
+        // and the notice's ticket isn't a code ticket
         Assert.Equal(
             HttpStatusCode.BadRequest,
             await page.PostAsJsonAsync("/api/signin/mfa", new { ticket = noticeTicket, code = App.MfaCode("desk1") }).Status());

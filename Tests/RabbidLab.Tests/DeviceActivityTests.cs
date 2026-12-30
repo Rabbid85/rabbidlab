@@ -21,9 +21,9 @@ public sealed class DeviceActivityTests : AppTests
     {
         var admin = await App.SignedIn();
         var (other, _) = await App.Join("DC01");
-        await admin.PostAsync($"/api/clients/{other}/approve", null).Ok();
+        await admin.Approve(other);
         var (id, client) = await App.Join();
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
         await CheckIn(client).Ok();
         await client.PostAsJsonAsync("/api/clients/checkin", new
         {
@@ -48,7 +48,7 @@ public sealed class DeviceActivityTests : AppTests
     {
         var admin = await App.SignedIn();
         var (id, client) = await App.Join(version: "1.1.451");
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
         await CheckIn(client).Ok();
         await CheckIn(client, "1.1.453").Ok();
 
@@ -72,18 +72,17 @@ public sealed class DeviceActivityTests : AppTests
     {
         var admin = await App.SignedIn();
         var (id, client) = await App.Join();
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
         await CheckIn(client).Ok();
         var seen = App.Clock.GetUtcNow().UtcDateTime;
 
-        // A restart: its client says it is stopping and is back a minute later. Nothing is written.
+        // a restart says goodbye and is back a minute later, that's not worth a line
         await client.PostAsync("/api/clients/bye", null).Ok();
         App.Clock.Advance(TimeSpan.FromMinutes(1));
         await CheckIn(client).Ok();
         admin = await App.SignedIn();
         var afterRestart = (await Activity(admin, id)).Select(Title).ToList();
 
-        // Then twenty minutes with no check-in.
         seen = App.Clock.GetUtcNow().UtcDateTime;
         App.Clock.Advance(TimeSpan.FromMinutes(20));
         await CheckIn(client).Ok();
@@ -144,7 +143,10 @@ public sealed class DeviceActivityTests : AppTests
             client,
             With(("Google Chrome", "131.0"), ("Notepad++", "8.6")),
             With(("Google Chrome", "131.0"), ("Notepad++", "8.6")));
-        activity.Inventory(client, With(("Google Chrome", "131.0"), ("Notepad++", "8.6")), With(("Google Chrome", "132.0"), ("7-Zip", "24.08")));
+        activity.Inventory(
+            client,
+            With(("Google Chrome", "131.0"), ("Notepad++", "8.6")),
+            With(("Google Chrome", "132.0"), ("7-Zip", "24.08")));
         var entries = activity.Read(client.Id, DateTime.MinValue, DateTime.MaxValue);
 
         Assert.Equal(2, entries.Count);
@@ -159,7 +161,7 @@ public sealed class DeviceActivityTests : AppTests
     {
         var admin = await App.SignedIn();
         var (id, client) = await App.Join(version: "1.1.570");
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
         foreach (var version in new[] { "1.1.571", "1.1.570", "1.1.570" })
         {
             await CheckIn(client, version).Ok();
@@ -177,7 +179,7 @@ public sealed class DeviceActivityTests : AppTests
     {
         var admin = await App.SignedIn();
         var (id, client) = await App.Join(version: "1.0.0");
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
         for (var i = 0; i < 2; i++)
         {
             var said = await client.PostAsJsonAsync("/api/clients/checkin", new
@@ -243,7 +245,7 @@ public sealed class DeviceActivityTests : AppTests
         foreach (var name in new[] { "SHOP-PC1", "SHOP-PC2", "SHOP-PC3", "SHOP-PC4" })
         {
             var (id, client) = await App.Join(name, "1.0.0");
-            await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+            await admin.Approve(id);
             pcs.Add(client);
         }
 
@@ -266,7 +268,7 @@ public sealed class DeviceActivityTests : AppTests
     {
         var admin = await App.SignedIn();
         var (id, client) = await App.Join(version: Product.ClientVersion);
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
 
         var said = await CheckIn(client, Product.ClientVersion).Json();
 

@@ -6,7 +6,7 @@ namespace RabbidLab.Tests;
 
 public sealed class PicturesTests : AppTests
 {
-    // The smallest PNG there is: one transparent pixel.
+    // one transparent pixel, the smallest there is
     private const string Png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
     [Fact]
@@ -18,12 +18,12 @@ public sealed class PicturesTests : AppTests
         Assert.Equal(JsonValueKind.Null, first.GetProperty("picture").ValueKind);
         Assert.False(first.Is("cloud"));
 
-        // My own picture with none chosen, Microsoft 365 with no connection, or a source that is not one: refused with why.
+        // nothing chosen yet, no connection to Microsoft, and no such source
         Assert.Equal(HttpStatusCode.BadRequest, await client.PostAsJsonAsync("/api/me/picture", new { source = "own" }).Status());
         Assert.Equal(HttpStatusCode.BadRequest, await client.PostAsJsonAsync("/api/me/picture", new { source = "cloud" }).Status());
         Assert.Equal(HttpStatusCode.BadRequest, await client.PostAsJsonAsync("/api/me/picture", new { source = "theirs" }).Status());
 
-        // Text called a PNG, an SVG, a PNG called a JPEG, and one too large are not pictures it keeps.
+        // not what they say they are, or too large
         var text = "data:image/png;base64," + Convert.ToBase64String("not a picture at all"u8.ToArray());
         var svg = "data:image/svg+xml;base64," + Convert.ToBase64String("<svg xmlns='http://www.w3.org/2000/svg'/>"u8.ToArray());
         var large = "data:image/png;base64,"
@@ -40,7 +40,7 @@ public sealed class PicturesTests : AppTests
         Assert.Equal(Png, (await saved.Json()).Text("picture"));
         Assert.Equal(Png, (await client.GetJson("/api/me/picture")).Text("picture"));
 
-        // No picture shows none but keeps the one chosen, so choosing My own picture again brings it back.
+        // no picture still keeps the chosen one for later
         var none = await client.PostAsJsonAsync("/api/me/picture", new { source = "none" }).Json();
         Assert.Equal(JsonValueKind.Null, none.GetProperty("picture").ValueKind);
         Assert.True(none.Is("own"));

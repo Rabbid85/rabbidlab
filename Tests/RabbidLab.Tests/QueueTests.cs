@@ -15,7 +15,7 @@ public sealed class QueueTests : AppTests
 
     private static string Of(JsonElement row, string name) => row.GetProperty(name).GetString() ?? "";
 
-    private static string Can(JsonElement row) => string.Join(" ", row.Items("can").Select(x => x.GetString()));
+    private static string Can(JsonElement row) => string.Join(" ", row.Texts("can"));
 
     private static async Task<List<JsonElement>> Rows(HttpClient page) => [.. (await page.GetJson("/api/queue")).Items("rows")];
 
@@ -88,7 +88,6 @@ public sealed class QueueTests : AppTests
         Assert.Contains(rows, r => Of(r, "state") == "failed" && Of(r, "on") == "SHOP-2" && Can(r) == "retry resolve");
         Assert.Contains(rows, r => Of(r, "state") == "retried" && Of(r, "detail") == "by admin" && Can(r) == "again");
 
-        // Marked as resolved, it is no longer under Failed and says who said so.
         await Do(admin, rows.Single(r => Of(r, "state") == "failed"), "resolve").Ok();
         rows = await Rows(admin);
         Assert.Equal(["by admin", "marked as resolved by admin"], rows.Select(r => Of(r, "detail")).Order());
@@ -103,7 +102,7 @@ public sealed class QueueTests : AppTests
             string.Join(
                 "; ",
                 now.Items("running").Select(j => $"{Of(j, "name")} {N(j, "done")}/{N(j, "running")}/{N(j, "queued")}/{N(j, "failed")}")),
-            [.. now.Items("failed").Select(x => x.GetString()!)]);
+            now.Texts("failed"));
     }
 
     [Fact]
@@ -112,17 +111,12 @@ public sealed class QueueTests : AppTests
         var admin = await App.Admin();
         var (one, key) = await App.Join("SHOP-1");
         var (two, _) = await App.Join("SHOP-2");
-        async Task<string> Work() =>
-            string.Join(
-                "; ",
-                (await admin.GetJson("/api/queue/now"))
-                    .Items("work")
-                    .Select(
-                        row =>
-                            $"{Of(row, "kind")} {row.GetProperty("done")} of {row.GetProperty("of")} {row.GetProperty("running")} {string.Join(",", row.Items("left").Select(x => x.GetString()))}"));
+        static string Line(JsonElement row) =>
+            $"{Of(row, "kind")} {row.Number("done")} of {row.Number("of")} {row.Is("running")} {string.Join(",", row.Texts("left"))}";
+        async Task<string> Work() => string.Join("; ", (await admin.GetJson("/api/queue/now")).Items("work").Select(Line));
         Assert.Equal("", await Work());
 
-        // Sent, and no computer has started it yet: Now leaves it out, the button does not.
+        // sent but not started, so Now leaves it out and the button doesn't
         await Job(admin, new
         {
             name = "Restart both",
@@ -157,7 +151,7 @@ public sealed class QueueTests : AppTests
         });
         Assert.Equal("", (await Now(admin)).Jobs); // no computer has started it
 
-        // Done with the first of two steps isn't done with the job.
+        // one step of two isn't done
         var first = Assert.Single(await one.TakeJobs());
         Assert.Equal("Two parts 0/1/2/0", (await Now(admin)).Jobs);
 
@@ -170,7 +164,7 @@ public sealed class QueueTests : AppTests
         await Do(admin, Assert.Single(await Rows(admin)), "stop").Ok();
         Assert.Equal("", (await Now(admin)).Jobs);
 
-        // Failed on one computer, until it works there.
+        // stays failed until it works on that computer
         var refresh = await Job(admin, new { name = "Refresh", steps = Refresh, clients = new[] { two }, when = "hand", run = true });
         await broken.ReportJob((await broken.TakeJobs()).Single(), 1).Ok();
         Engine.Tick();
@@ -183,7 +177,6 @@ public sealed class QueueTests : AppTests
         Engine.Tick();
         Assert.Empty((await Now(admin)).Failed);
 
-        // Someone who sees neither jobs nor people has nothing to ask for.
         Assert.Equal(HttpStatusCode.Forbidden, await (await Pat(admin, ["seats.view"], [])).GetAsync("/api/queue/now").Status());
     }
 
@@ -216,7 +209,7 @@ public sealed class QueueTests : AppTests
     [Fact]
     public async Task A_job_that_runs_many_times_a_day_is_one_line_with_how_many_times()
     {
-        // The day the server is in changes at midnight, so start early in a day.
+        // the day changes at midnight, so start early in one
         while (App.Clock.GetLocalNow().Hour is 23)
         {
             App.Clock.Advance(TimeSpan.FromMinutes(10));
@@ -236,14 +229,15 @@ public sealed class QueueTests : AppTests
             Engine.Tick();
         }
 
-        // The server's own timer can send the last run a moment after the tick above.
-        for (var i = 0; i < 40 && (await Rows(admin)).Any(r => Of(r, "state") is "queued" or "running"); i++)
-        {
-            await Task.Delay(25);
-            await Drain(pc);
-            Engine.Tick();
-        }
-
+        // the last run can go out a moment later
+        await Wait.Until(
+            async () =>
+            {
+                await Drain(pc);
+                Engine.Tick();
+                return !(await Rows(admin)).Any(r => Of(r, "state") is "queued" or "running");
+            },
+            "every run to end");
         var rows = await Rows(admin);
         var done = Assert.Single(rows, r => Of(r, "state") == "done");
         Assert.Matches("^[34] times today$", Of(done, "detail"));
@@ -292,7 +286,8 @@ public sealed class QueueTests : AppTests
         var date = App.Clock.GetLocalNow().AddDays(3).ToString("yyyy-MM-dd");
         var once = await Job(admin, new { name = "One time", steps = Refresh, all = true, when = "once", at = "02:00", date });
         var rows = await Rows(admin);
-        var (nightly, one) = (rows.Single(r => Of(r, "name") == "Nightly"), rows.Single(r => Of(r, "name") == "One time"));
+        var nightly = rows.Single(r => Of(r, "name") == "Nightly");
+        var one = rows.Single(r => Of(r, "name") == "One time");
         Assert.Equal(("now skip", "now cancel"), (Can(nightly), Can(one)));
 
         await Do(admin, nightly, "skip").Ok();
@@ -303,7 +298,6 @@ public sealed class QueueTests : AppTests
         var off = (await admin.GetJson("/api/jobs")).Items("jobs").Single(j => Of(j, "id") == once);
         Assert.False(off.Is("on"));
 
-        // The time that was skipped comes and goes.
         App.Services.GetRequiredService<Jobs>();
         App.Clock.Advance(nightly.GetProperty("at").GetDateTime() - App.Clock.GetUtcNow().UtcDateTime);
         Engine.Tick();

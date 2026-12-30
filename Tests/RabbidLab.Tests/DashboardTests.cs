@@ -27,11 +27,8 @@ public sealed class DashboardTests : AppTests
 
     private static JsonValueKind LayoutKind(JsonElement overview) => Board(overview).GetProperty("layout").ValueKind;
 
-    private static string Parts(JsonElement overview, string column, string id = "me")
-    {
-        var parts = Board(overview, id).GetProperty("layout").Items(column);
-        return string.Join(" ", parts.Select(part => part.GetString()));
-    }
+    private static string Parts(JsonElement overview, string column, string id = "me") =>
+        string.Join(" ", Board(overview, id).GetProperty("layout").Texts(column));
 
     private Task<HttpClient> With(HttpClient admin, string name, params string[] permissions) => InRole(admin, name, new
     {
@@ -49,7 +46,6 @@ public sealed class DashboardTests : AppTests
         return await App.SignedIn(name, "user password");
     }
 
-    // --- dashboards ---
     [Fact]
     public async Task Each_person_has_their_own_overview_and_it_is_kept()
     {
@@ -176,7 +172,6 @@ public sealed class DashboardTests : AppTests
         Assert.Equal("servers", Parts(overview, "mid", "0123456789abcdef"));
     }
 
-    // --- the parts ---
     [Fact]
     public async Task Each_part_reads_only_what_the_person_may_see()
     {
@@ -267,18 +262,15 @@ public sealed class DashboardTests : AppTests
         var (desk, _) = await App.Join("ACCT-01", "Windows 11 Pro");
         using var stop = new CancellationTokenSource();
         var answering = Answer(serverClient, stop.Token);
-        var commands = App.Services.GetRequiredService<ClientCommands>();
-        for (var tries = 0; tries < 300 && !commands.Listening(server); tries++)
-        {
-            await Task.Delay(10);
-        }
-
-        var loads = await admin.GetJson("/api/dashboard/servers");
-        for (var tries = 0; tries < 5 && !loads.TryGetProperty(server, out _); tries++)
-        {
-            loads = await admin.GetJson("/api/dashboard/servers");
-        }
-
+        await Wait.Until(() => App.IsListening(server), "the server's client to listen");
+        JsonElement loads = default;
+        await Wait.Until(
+            async () =>
+            {
+                loads = await admin.GetJson("/api/dashboard/servers");
+                return loads.TryGetProperty(server, out _);
+            },
+            "the server's load");
         await stop.CancelAsync();
         await answering;
 

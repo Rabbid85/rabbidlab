@@ -15,9 +15,7 @@ public sealed class DataFolderTests : FolderTests
         public string Name { get; set; } = "";
     }
 
-    private string Path_(string name) => Path.Combine(Data, name);
-
-    private JsonFile<Thing> File_(bool watch = false) => new(Path_("thing.json"), Json, null, watch);
+    private JsonFile<Thing> File_(bool watch = false) => new(At("thing.json"), Json, null, watch);
 
     [Fact]
     public void Saving_keeps_the_copy_before_as_a_backup()
@@ -29,8 +27,8 @@ public sealed class DataFolderTests : FolderTests
         file.Save(new Thing { Name = "second" });
 
         Assert.Equal("second", File_().Read().Name);
-        Assert.Contains("first", File.ReadAllText(Path_("thing.json.bak")));
-        Assert.False(File.Exists(Path_("thing.json.tmp")));
+        Assert.Contains("first", File.ReadAllText(At("thing.json.bak")));
+        Assert.False(File.Exists(At("thing.json.tmp")));
     }
 
     [Theory]
@@ -42,16 +40,16 @@ public sealed class DataFolderTests : FolderTests
         var file = File_();
         file.Save(new Thing { Name = "first" });
         file.Save(new Thing { Name = "second" });
-        File.WriteAllText(Path_("thing.json"), broken);
+        File.WriteAllText(At("thing.json"), broken);
 
         var again = File_();
         Assert.Equal("first", again.Read().Name);
         Assert.False(again.Broken);
 
-        // The broken file never becomes the backup copy.
+        // the broken file never becomes the backup
         again.Save(new Thing { Name = "third" });
         Assert.Equal("third", File_().Read().Name);
-        Assert.Contains("first", File.ReadAllText(Path_("thing.json.bak")));
+        Assert.Contains("first", File.ReadAllText(At("thing.json.bak")));
     }
 
     [Fact]
@@ -60,7 +58,7 @@ public sealed class DataFolderTests : FolderTests
         var file = File_();
         file.Save(new Thing { Name = "first" });
         file.Save(new Thing { Name = "second" });
-        File.Delete(Path_("thing.json"));
+        File.Delete(At("thing.json"));
 
         Assert.Equal("first", File_().Read().Name);
     }
@@ -68,8 +66,8 @@ public sealed class DataFolderTests : FolderTests
     [Fact]
     public void With_no_copy_that_can_be_read_it_starts_empty_and_says_it_is_broken()
     {
-        File.WriteAllText(Path_("thing.json"), "{ broken");
-        File.WriteAllText(Path_("thing.json.bak"), "not json either");
+        File.WriteAllText(At("thing.json"), "{ broken");
+        File.WriteAllText(At("thing.json.bak"), "not json either");
 
         var file = File_();
         Assert.Equal("", file.Read().Name);
@@ -79,7 +77,7 @@ public sealed class DataFolderTests : FolderTests
 
         Assert.False(file.Broken);
         Assert.Equal("mended", File_().Read().Name);
-        Assert.Equal("{ broken", File.ReadAllText(Path_("thing.json.broken"))); // kept for whoever wants to mend it
+        Assert.Equal("{ broken", File.ReadAllText(At("thing.json.broken"))); // kept for whoever wants to mend it
     }
 
     [Fact]
@@ -89,11 +87,10 @@ public sealed class DataFolderTests : FolderTests
         file.Save(new Thing { Name = "first" });
         Assert.Equal("first", file.Read().Name);
 
-        File.WriteAllText(Path_("thing.json"), """{"name":"written elsewhere"}""");
-        File.SetLastWriteTimeUtc(Path_("thing.json"), DateTime.UtcNow.AddSeconds(5));
-        await Task.Delay(1100); // it looks once a second at most
+        File.WriteAllText(At("thing.json"), """{"name":"written elsewhere"}""");
+        File.SetLastWriteTimeUtc(At("thing.json"), DateTime.UtcNow.AddSeconds(5));
 
-        Assert.Equal("written elsewhere", file.Read().Name);
+        await Wait.Until(() => file.Read().Name == "written elsewhere", "the file to be read again");
     }
 
     [Fact]
@@ -104,8 +101,8 @@ public sealed class DataFolderTests : FolderTests
             return;
         }
 
-        // Made the way any folder is: with whatever the folder above lets in.
-        File.WriteAllText(Path_("accounts.json"), "{}");
+        // made like any folder, so whatever the one above lets in gets in
+        File.WriteAllText(At("accounts.json"), "{}");
         Assert.False(new DirectoryInfo(Data).GetAccessControl().AreAccessRulesProtected);
 
         using var app = new TestApp(Data);
@@ -113,9 +110,9 @@ public sealed class DataFolderTests : FolderTests
 
         var rules = new DirectoryInfo(folder.Path).GetAccessControl();
         Assert.True(rules.AreAccessRulesProtected); // nothing comes down from the folder above any more
-        Assert.Equal("{}", File.ReadAllText(Path_("accounts.json"))); // and Rabbid Lab itself still gets in
+        Assert.Equal("{}", File.ReadAllText(At("accounts.json"))); // and Rabbid Lab itself still gets in
 
-        File.WriteAllText(Path_("new.txt"), "x");
+        File.WriteAllText(At("new.txt"), "x");
     }
 
     [Fact]
@@ -132,8 +129,8 @@ public sealed class DataFolderTests : FolderTests
 
         var recent = log.Recent(25);
 
-        Assert.True(File.Exists(Path_("activity.1.jsonl")));
-        Assert.True(new FileInfo(Path_("activity.jsonl")).Length < 4400);
+        Assert.True(File.Exists(At("activity.1.jsonl")));
+        Assert.True(new FileInfo(At("activity.jsonl")).Length < 4400);
 
         // newest first, across both files
         Assert.Equal(Enumerable.Range(0, 25).Select(i => $"Entry {100 - i}"), recent.Select(e => e.Title));
@@ -151,7 +148,7 @@ public sealed class DataFolderTests : FolderTests
         var lastHour = new ActivityFilter(Since: DateTime.UtcNow.AddHours(-1));
         Assert.Equal(["New", "Old"], log.FindAll(lastHour).Select(entry => entry.Title));
 
-        File.SetLastWriteTimeUtc(Path_("activity.1.jsonl"), DateTime.UtcNow.AddDays(-2));
+        File.SetLastWriteTimeUtc(At("activity.1.jsonl"), DateTime.UtcNow.AddDays(-2));
         Assert.Equal(["New"], log.FindAll(lastHour).Select(entry => entry.Title));
         Assert.Equal(["New", "Old"], log.FindAll(new ActivityFilter()).Select(entry => entry.Title));
     }

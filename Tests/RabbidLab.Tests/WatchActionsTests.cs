@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
@@ -29,10 +28,7 @@ public sealed class WatchActionsTests : AppTests
 
     private async Task<(HttpClient Client, string Id)> Computer(string computer, string os = "Windows 11 Pro")
     {
-        var joined = await App.CreateClient().PostAsJsonAsync("/api/clients/join", new { computer, os, version = "1.1.649" }).Json();
-        var id = joined.Text("id");
-        var client = App.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{joined.Text("secret")}");
+        var (id, client) = await App.Join(computer, os, "1.1.649");
         return (client, id);
     }
 
@@ -92,38 +88,6 @@ public sealed class WatchActionsTests : AppTests
         "/api/clients/checkin", new { computer, os = "Windows 11 Pro", version = "1.1.649" })
         .Json()).GetProperty("watch");
 
-    private async Task<Task<List<JsonElement>>> Answering(string id, HttpClient pc, int count, Func<JsonElement, object> answer)
-    {
-        var commands = App.Services.GetRequiredService<ClientCommands>();
-        var next = pc.PostAsync("/api/clients/next", null);
-        while (!commands.Listening(id) && !next.IsCompleted)
-        {
-            await Task.Delay(10);
-        }
-
-        return Serve();
-
-        async Task<List<JsonElement>> Serve()
-        {
-            var orders = new List<JsonElement>();
-            while (true)
-            {
-                var order = await next.Json();
-                orders.Add(order);
-                if (orders.Count < count)
-                {
-                    next = pc.PostAsync("/api/clients/next", null);
-                }
-
-                await pc.PostAsJsonAsync("/api/clients/done", answer(order)).Ok();
-                if (orders.Count == count)
-                {
-                    return orders;
-                }
-            }
-        }
-    }
-
     private static object Running(JsonElement order, params string[][] rows) => new
     {
         id = order.Text("id"),
@@ -143,7 +107,7 @@ public sealed class WatchActionsTests : AppTests
         Assert.True(seen.Is("canEnd"));
         Assert.False(seen.Is("canAllow"));
 
-        var served = await Answering(id, pc, 2, order => order.Text("action") == AccountOrder.Processes
+        var served = await App.Answer(id, pc, 2, order => order.Text("action") == AccountOrder.Processes
             ? Running(
                 order,
                 ["AnyDesk.exe", "4312", @"CONTOSO\priya", "1", "1", AnyDesk],
@@ -173,7 +137,7 @@ public sealed class WatchActionsTests : AppTests
         await Report(pc, ByCommand(program, 9120, "638000000000000000"));
         var seen = await OnBar(admin);
 
-        var served = await Answering(id, pc, 1, order => Done(order));
+        var served = await App.Answer(id, pc, 1, order => Done(order));
         await End(admin, seen).Ok();
         var order = Assert.Single(await served);
         Assert.Equal(("9120", "638000000000000000"), (order.Text("name"), order.Text("started")));
@@ -196,7 +160,7 @@ public sealed class WatchActionsTests : AppTests
         await Report(pc, ByCommand(program, 9120, "638000000000000000"));
         var seen = await OnBar(admin);
 
-        var served = await Answering(id, pc, 1, order => Done(order, AccountAnswer.Gone));
+        var served = await App.Answer(id, pc, 1, order => Done(order, AccountAnswer.Gone));
         var answer = await End(admin, seen).Json();
         await served;
 

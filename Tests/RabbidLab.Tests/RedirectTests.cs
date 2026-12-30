@@ -18,7 +18,7 @@ public sealed class RedirectTests
     [Fact]
     public void A_port_another_program_listens_on_is_taken()
     {
-        // How another console's redirect holds the port: one IPv6 socket that takes IPv4 too.
+        // another console holds the port like this, one IPv6 socket that takes IPv4 too
         using var other = new Socket(AddressFamily.InterNetworkV6, SocketType.Stream, ProtocolType.Tcp) { DualMode = true };
         other.Bind(new IPEndPoint(IPAddress.IPv6Any, 0));
 
@@ -59,7 +59,7 @@ public sealed class RedirectTests
         builder.Configuration["Kestrel:Endpoints:Console:Url"] = "http://127.0.0.1:0";
         var plan = builder.AddRedirectPort();
 
-        // The port is held from here on: nothing else can take it before the server listens on it.
+        // held from here on, so nothing takes the port first
         using (var other = new Socket(AddressFamily.InterNetworkV6, SocketType.Stream, ProtocolType.Tcp) { DualMode = true })
         {
             Assert.Throws<SocketException>(() => other.Bind(new IPEndPoint(IPAddress.IPv6Any, port)));

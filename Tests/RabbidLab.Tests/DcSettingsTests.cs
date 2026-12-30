@@ -58,7 +58,7 @@ public sealed class DcSettingsTests : FolderTests
         Assert.Null(SmbMessages.RequiresSigning(Reply(0x3, 0xC0000022)));
         Assert.Null(SmbMessages.RequiresSigning([]));
 
-        // How a Windows Server DC with SMBv1 on answered NT LM 0.12: 17 words, dialect 0.
+        // a real answer with SMBv1 on, 17 words and dialect 0
         var smb1 = Convert.FromHexString(
             "FF534D4272000000009801400000000000000000000000000000FFFE000000001100000F320001000441000000000100" + new string('0', 94));
         Assert.True(SmbMessages.AcceptsSmb1(smb1));
@@ -97,7 +97,7 @@ public sealed class DcSettingsTests : FolderTests
         Assert.Equal(["DC01", "DC02"], probe.Asked.Take(2).Order());
         Assert.Equal("DC01", probe.Asked[^1]);
         Assert.True(one.Is("account"));
-        Assert.Contains(@"SYSTEM\CurrentControlSet\Services\NTDS\Parameters", one.Items("paths").Select(p => p.GetString()));
+        Assert.Contains(@"SYSTEM\CurrentControlSet\Services\NTDS\Parameters", one.Texts("paths"));
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public sealed class DcSettingsTests : FolderTests
         Assert.Equal("TLS 1.1 enabled", tls.Text("value"));
         Assert.False(tls.Is("ok"));
         Assert.Equal(at, view.Items("computers").Single(c => c.Text("name") == "FS01").GetProperty("at").GetDateTime());
-        Assert.Equal(["server", "pc"], Setting(view, "lapsm").Items("kinds").Select(k => k.GetString()));
+        Assert.Equal(["server", "pc"], Setting(view, "lapsm").Texts("kinds"));
         Assert.Equal("server", DcSettings.KindOf("Windows Server 2025 Datacenter"));
         Assert.Equal("pc", DcSettings.KindOf("Windows 11 Enterprise"));
         Assert.Equal(new DcValue("Legacy Microsoft LAPS", true), DcRules.MemberLaps(null, 1));

@@ -31,7 +31,7 @@ public sealed class ActivityTests : AppTests
         Assert.Equal("Set a new password for Priya Raman", lbrooks.GetProperty("entries")[0].Text("title"));
         Assert.Equal((1, 1), (problems.Number("total"), problems.Number("problems")));
         Assert.Equal(0, later.Number("total"));
-        Assert.Contains("jsmith", seats.Items("people").Select(p => p.GetString()));
+        Assert.Contains("jsmith", seats.Texts("people"));
     }
 
     [Fact]

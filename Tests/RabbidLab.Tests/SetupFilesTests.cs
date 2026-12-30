@@ -4,22 +4,9 @@ using RabbidLab.Setup;
 namespace RabbidLab.Tests;
 
 /// <summary>how Setup replaces the program's files, and what it leaves when it removes them</summary>
-public sealed class SetupFilesTests : IDisposable
+public sealed class SetupFilesTests : FolderTests
 {
-    private readonly string folder = Path.Combine(Path.GetTempPath(), "rabbidlab-setup-" + Guid.NewGuid().ToString("N"));
     private readonly List<string> log = [];
-
-    public SetupFilesTests() => Directory.CreateDirectory(folder);
-
-    public void Dispose()
-    {
-        if (Directory.Exists(folder))
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-    }
-
-    private string At(string name) => Path.Combine(folder, name);
 
     private void Write(string name, string text)
     {
@@ -27,13 +14,13 @@ public sealed class SetupFilesTests : IDisposable
         File.WriteAllText(At(name), text);
     }
 
-    private string[] FilesLeft() => [.. Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
-        .Select(file => Path.GetRelativePath(folder, file).Replace('\\', '/'))
+    private string[] FilesLeft() => [.. Directory.GetFiles(Data, "*", SearchOption.AllDirectories)
+        .Select(file => Path.GetRelativePath(Data, file).Replace('\\', '/'))
         .Order(StringComparer.Ordinal)];
 
     private FileSwap Update()
     {
-        var swap = new FileSwap(folder, log.Add);
+        var swap = new FileSwap(Data, log.Add);
         foreach (var name in new[] { "a.dll", "wwwroot/new/page.js", "b.dll" })
         {
             swap.Add(name, path => File.WriteAllText(path, "new"));
@@ -99,17 +86,17 @@ public sealed class SetupFilesTests : IDisposable
     public void Only_an_empty_folder_or_an_earlier_installation_is_taken()
     {
         Assert.Null(ProgramFolder.Problem(At("new")));
-        Assert.Null(ProgramFolder.Problem(folder));
+        Assert.Null(ProgramFolder.Problem(Data));
 
         // left by an installation that did not finish
         Write("Setup/install.log", "log");
-        Assert.Null(ProgramFolder.Problem(folder));
+        Assert.Null(ProgramFolder.Problem(Data));
 
         Write("notes.txt", "mine");
-        Assert.Contains("already contains other files", ProgramFolder.Problem(folder));
+        Assert.Contains("already contains other files", ProgramFolder.Problem(Data));
 
         Write("RabbidLab.Server.exe", "server");
-        Assert.Null(ProgramFolder.Problem(folder));
+        Assert.Null(ProgramFolder.Problem(Data));
     }
 
     [Fact]
@@ -132,12 +119,12 @@ public sealed class SetupFilesTests : IDisposable
         Write("wwwroot/mine.txt", "mine");
         using var payload = Payload("RabbidLab.Server.dll", "RabbidLab.Server.exe", "wwwroot/index.html");
 
-        Assert.Contains("not part of Rabbid Lab", ProgramFolder.Remove(folder, payload, log.Add));
+        Assert.Contains("not part of Rabbid Lab", ProgramFolder.Remove(Data, payload, log.Add));
         Assert.Equal(["wwwroot/mine.txt"], FilesLeft());
 
         File.Delete(At("wwwroot/mine.txt"));
-        Assert.Null(ProgramFolder.Remove(folder, payload, log.Add));
-        Assert.False(Directory.Exists(folder));
+        Assert.Null(ProgramFolder.Remove(Data, payload, log.Add));
+        Assert.False(Directory.Exists(Data));
     }
 
     [Theory]

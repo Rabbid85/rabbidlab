@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
@@ -13,7 +12,7 @@ public sealed class WatchingTests : AppTests
     [Fact]
     public void Nothing_Rabbid_Lab_ships_holds_a_text_its_starting_list_looks_for()
     {
-        // If a client found one of these texts in the server, or in the installer that carries the server and console files, it would flag Rabbid Lab as one of the listed tools and kill the installer as it starts.
+        // a client that found one of these in our own files would kill our installer
         var texts = App.Services
             .GetRequiredService<Watching>()
             .All()
@@ -31,7 +30,7 @@ public sealed class WatchingTests : AppTests
             root = root.Parent;
         }
 
-        // The console's files and the notes ship as they are, so they are read as plain text whatever their type.
+        // these ship as they are, so they're read as text whatever they are
         var carried = Directory.EnumerateFiles(
             Path.Combine(root!.FullName, "Src", "RabbidLab.Server", "wwwroot"),
             "*",
@@ -50,14 +49,11 @@ public sealed class WatchingTests : AppTests
         Assert.Empty(carried);
     }
 
-    // A computer that joined and was approved, as its client: PC-SHOP, a workstation, unless told otherwise.
+    // joined and approved, and its client
     private async Task<(HttpClient Client, string Id)> Computer(HttpClient admin, string computer = "PC-SHOP", string os = "Windows 11 Pro")
     {
-        var joined = await App.CreateClient().PostAsJsonAsync("/api/clients/join", new { computer, os, version = "1.1.505" }).Json();
-        var id = joined.Text("id");
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
-        var client = App.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{joined.Text("secret")}");
+        var (id, client) = await App.Join(computer, os, "1.1.505");
+        await admin.Approve(id);
         return (client, id);
     }
 
@@ -81,7 +77,7 @@ public sealed class WatchingTests : AppTests
         Assert.Contains(mimikatz.Items("matches"), m => m.Text("by") == "inside" && m.Text("value") == "mimikatz*");
         Assert.Contains(mimikatz.Items("matches"), m => m.Text("by") == "text");
         Assert.Contains(mimikatz.Items("matches"), m => m.Text("by") == "cmd");
-        Assert.Contains("Console banner", mimikatz.Items("sendTo").Select(x => x.GetString()));
+        Assert.Contains("Console banner", mimikatz.Texts("sendTo"));
         Assert.True(mimikatz.Is("loud"));
 
         var rule = Assert.Single(rules);
@@ -324,7 +320,7 @@ public sealed class WatchingTests : AppTests
         var loud = banners.Open();
         var fired = (await admin.GetJson("/api/event-alerts")).Items("fired").OrderBy(f => f.GetProperty("at").GetDateTime()).ToList();
 
-        Assert.Equal(["IT team"], anydesk.Items("sendTo").Select(x => x.GetString()));
+        Assert.Equal(["IT team"], anydesk.Texts("sendTo"));
         Assert.False(anydesk.Is("loud"));
         Assert.True(Program(view, "Rubeus").Is("loud"));
         Assert.Equal(0, quiet);
@@ -341,15 +337,7 @@ public sealed class WatchingTests : AppTests
     {
         var admin = await App.SignedIn();
         var (pc, _) = await Computer(admin);
-        var waiting = await App.CreateClient().PostAsJsonAsync("/api/clients/join", new
-        {
-            computer = "PC-NEW",
-            os = "Windows 11 Pro",
-            version = "1.1.505",
-        }).Json();
-        var pending = App.CreateClient();
-        pending.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-            "RabbidLab-Client", $"{waiting.Text("id")}:{waiting.Text("secret")}");
+        var (_, pending) = await App.Join("PC-NEW");
         var mimikatz = Program(await admin.GetJson("/api/devices/watch"), "Mimikatz").Text("id");
         var role = await admin.PostAsJsonAsync("/api/roles", new { name = "Help desk", color = "#5FD4A0" }).Id();
         await admin.PostAsJsonAsync($"/api/roles/{role}", new

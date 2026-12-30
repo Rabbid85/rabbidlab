@@ -16,7 +16,6 @@ public sealed class ScriptOptionsTests : AppTests
     private static Dictionary<string, List<string>> Chosen(params (string Key, string[] Values)[] chosen) =>
         chosen.ToDictionary(option => option.Key, option => option.Values.ToList());
 
-    // --- what goes into the script ---
     [Fact]
     public void What_was_chosen_goes_on_top_of_the_script_as_quoted_variables_and_names_the_step()
     {
@@ -80,8 +79,7 @@ public sealed class ScriptOptionsTests : AppTests
         Assert.Null(Problem("test-connection", ("address", ["fs01.contoso.com"]), ("port", ["443"])));
     }
 
-    // --- the built-in ones ---
-    // with awkward values in their options, read by the powershell the clients run them with
+    // awkward values, read by the powershell clients run them with
     [Fact]
     public async Task Windows_PowerShell_can_read_every_built_in_script()
     {
@@ -142,7 +140,6 @@ public sealed class ScriptOptionsTests : AppTests
         }
     }
 
-    // --- the services to choose from ---
     [Fact]
     public async Task The_services_of_the_computers_a_script_runs_on_are_listed_with_where_they_are_stopped()
     {
@@ -150,13 +147,8 @@ public sealed class ScriptOptionsTests : AppTests
         var (shop, shopClient) = await App.Join("SHOP-PC");
         var (help, helpClient) = await App.Join("HELP-PC");
         await App.Join("OFF-PC");
-        var commands = App.Services.GetRequiredService<ClientCommands>();
         var answers = Task.WhenAll(AnswerServices(shopClient, "Running"), AnswerServices(helpClient, "Stopped"));
-        for (var tries = 0; tries < 500 && !(commands.Listening(shop) && commands.Listening(help)); tries++)
-        {
-            await Task.Delay(10);
-        }
-
+        await Wait.Until(() => App.IsListening(shop) && App.IsListening(help), "both clients to listen");
         var list = await admin.PostAsJsonAsync("/api/devices/services", new { groups = new[] { DeviceGroups.Workstations } }).Json();
         await answers;
 
@@ -203,7 +195,6 @@ public sealed class ScriptOptionsTests : AppTests
         }).Ok();
     }
 
-    // --- in a job ---
     [Theory]
     [InlineData("goon", true)]
     [InlineData("stop", false)]

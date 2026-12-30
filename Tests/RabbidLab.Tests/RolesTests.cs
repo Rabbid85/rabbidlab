@@ -18,14 +18,6 @@ public sealed class RolesTests : AppTests
         return id;
     }
 
-    private async Task<HttpClient> SignIn(string username, string password)
-    {
-        var page = App.Page();
-        await page.PostAsJsonAsync("/api/signin", new { username, password }).Ok();
-        await page.Confirm(password);
-        return page;
-    }
-
     [Fact]
     public async Task The_groups_from_before_roles_become_Administrator_and_User()
     {
@@ -36,8 +28,8 @@ public sealed class RolesTests : AppTests
                 "stamp": "S1" } }
                 """);
 
-        var acole = await SignIn("acole", "domain pass");
-        var jreyes = await SignIn("jreyes", "user pass");
+        var acole = await App.SignedIn("acole", "domain pass");
+        var jreyes = await App.SignedIn("jreyes", "user pass");
 
         Assert.Equal(["admin", "user"], Ids(await acole.GetJson("/api/signin")));
         Assert.Equal(["user"], Ids(await jreyes.GetJson("/api/signin")));
@@ -76,7 +68,7 @@ public sealed class RolesTests : AppTests
         Assert.True(blank.IsSuccessStatusCode); // a role with nothing in it grants nothing
 
         made.EnsureSuccessStatusCode();
-        Assert.Equal(["ad.password", "seats.view"], desk.Items("permissions").Select(p => p.GetString()).Order());
+        Assert.Equal(["ad.password", "seats.view"], desk.Texts("permissions").Order());
         Assert.Equal("First-line support", desk.Text("about"));
         Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
         Assert.DoesNotContain(roles, r => r.Text("name") == "Odd one"); // refused permissions leave no half-made role
@@ -88,7 +80,7 @@ public sealed class RolesTests : AppTests
         var admin = await App.SignedIn();
         var help = await Make(admin, "Help desk", "seats.view", "activity.view");
         await admin.PostAsJsonAsync("/api/accounts", new { username = "mlopez", password = "user password", roles = new[] { help } }).Ok();
-        var mlopez = await SignIn("mlopez", "user password");
+        var mlopez = await App.SignedIn("mlopez", "user password");
 
         Assert.Equal([help, "user"], Ids(await mlopez.GetJson("/api/signin")));
         Assert.Equal(HttpStatusCode.OK, await mlopez.GetAsync("/api/activity").Status());
@@ -96,7 +88,7 @@ public sealed class RolesTests : AppTests
         Assert.Equal(HttpStatusCode.Forbidden, await mlopez.PostAsJsonAsync("/api/update/settings", new { automatic = false }).Status());
         Assert.Equal(HttpStatusCode.Forbidden, await mlopez.GetAsync("/api/roles").Status());
 
-        // Taking a permission away counts straight away, without signing in again.
+        // counts right away, also for who is signed in
         await admin.PostAsJsonAsync($"/api/roles/{help}", new
         {
             name = "Help desk",
@@ -114,7 +106,7 @@ public sealed class RolesTests : AppTests
         var peer = await Make(admin, "Desk two", "seats.view");
         await admin.PostAsJsonAsync("/api/accounts", new { username = "mlopez", password = "user password", roles = new[] { help } }).Ok();
         await admin.PostAsJsonAsync("/api/accounts", new { username = "intern", password = "intern password" }).Ok();
-        var mlopez = await SignIn("mlopez", "user password");
+        var mlopez = await App.SignedIn("mlopez", "user password");
 
         var ownRole = await mlopez.PostAsJsonAsync($"/api/roles/{help}", new
         {
@@ -199,7 +191,7 @@ public sealed class RolesTests : AppTests
         var logged = await admin.GetStringAsync("/api/activity");
         App.Dispose();
 
-        // As 1.1.541 wrote an assignment given for an hour.
+        // the way 1.1.541 wrote a role given for an hour
         var path = Path.Combine(Data, "roles.json");
         File.WriteAllText(
             path,
@@ -240,14 +232,14 @@ public sealed class RolesTests : AppTests
             ends,
             reason = "Covering for Sam",
         }).Ok();
-        var temp = await SignIn("temp", "temp password");
+        var temp = await App.SignedIn("temp", "temp password");
 
         var mine = (await temp.GetJson("/api/me/roles")).Items("roles");
         var held = mine[0];
         var through = held.GetProperty("through")[0];
 
         Assert.Equal([desk, "user"], mine.Select(r => r.Text("id"))); // not Other: they do not have it
-        Assert.Equal(["ad.password", "ad.view"], held.Items("permissions").Select(p => p.GetString()).Order());
+        Assert.Equal(["ad.password", "ad.view"], held.Texts("permissions").Order());
         Assert.Equal(("local", "temp", "Lab"), (through.Text("kind"), through.Text("name"), through.GetProperty("scope")[0].Text("path")));
         Assert.Equal(ends, through.GetProperty("ends").GetDateTime().ToUniversalTime());
         Assert.False(through.TryGetProperty("reason", out _)); // why it was given stays in Roles and people
@@ -272,7 +264,7 @@ public sealed class RolesTests : AppTests
         var refused = await App.Page().PostAsJsonAsync("/api/signin", new { username = "jreyes", password = "user pass" });
         var missing = await setup.PostAsJsonAsync("/api/roles/user/members", new { kind = "group", name = "Nobody Here" });
         await setup.PostAsJsonAsync("/api/roles/user/members", new { kind = "group", name = "Domain Users" }).Ok();
-        var jreyes = await SignIn("jreyes", "user pass");
+        var jreyes = await App.SignedIn("jreyes", "user pass");
         await setup.PostAsJsonAsync("/api/roles/user/members/remove", new { kind = "group", name = "Domain Users" }).Ok();
 
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
@@ -313,19 +305,17 @@ public sealed class RolesTests : AppTests
             roles = new[] { "admin" },
         }).Ok();
         await admin.PostAsJsonAsync("/api/accounts", new { username = "kiosk", password = "kiosk password" }).Ok();
-        var mlopez = await SignIn("mlopez", "user password");
+        var mlopez = await App.SignedIn("mlopez", "user password");
 
-        // Above them, or beside them: refused.
+        // above them, or beside them
         var takeOver = await mlopez.PostAsJsonAsync("/api/accounts/admin/password", new { password = "taken over!" });
         var removeAdmin = await mlopez.PostAsync("/api/accounts/spare/remove", null);
         var besideThem = await mlopez.PostAsJsonAsync("/api/accounts/peer/password", new { password = "taken over!" });
 
-        // In no role but User, and their own password: allowed.
         var below = await mlopez.PostAsJsonAsync("/api/accounts/kiosk/password", new { password = "new kiosk pass" });
         var removeBelow = await mlopez.PostAsync("/api/accounts/kiosk/remove", null);
         var own = await mlopez.PostAsJsonAsync("/api/accounts/mlopez/password", new { password = "my new password" });
 
-        // An administrator manages every role.
         var byAdmin = await admin.PostAsJsonAsync("/api/accounts/peer/password", new { password = "set by admin" });
         var removeByAdmin = await admin.PostAsync("/api/accounts/spare/remove", null);
 
@@ -339,8 +329,8 @@ public sealed class RolesTests : AppTests
         Assert.Equal(HttpStatusCode.OK, byAdmin.StatusCode);
         Assert.Equal(HttpStatusCode.OK, removeByAdmin.StatusCode);
 
-        await SignIn("admin", "correct horse"); // still the administrator's own password
-        await SignIn("peer", "set by admin");
+        await App.SignedIn("admin", "correct horse"); // still the administrator's own password
+        await App.SignedIn("peer", "set by admin");
     }
 
     [Fact]
@@ -348,9 +338,9 @@ public sealed class RolesTests : AppTests
     {
         var admin = await App.SignedIn();
         await admin.PostAsJsonAsync("/api/accounts", new { username = "kiosk", password = "kiosk password" }).Ok();
-        var kiosk = await SignIn("kiosk", "kiosk password");
-        var elsewhere = await SignIn("kiosk", "kiosk password");
-        var windows = await SignIn(@".\localadmin", "windows pass");
+        var kiosk = await App.SignedIn("kiosk", "kiosk password");
+        var elsewhere = await App.SignedIn("kiosk", "kiosk password");
+        var windows = await App.SignedIn(@".\localadmin", "windows pass");
 
         var wrong = await kiosk.PostAsJsonAsync("/api/me/password", new { current = "not it", password = "a new password" });
         var tooShort = await kiosk.PostAsJsonAsync("/api/me/password", new { current = "kiosk password", password = "short" });
@@ -369,7 +359,7 @@ public sealed class RolesTests : AppTests
         Assert.Equal(HttpStatusCode.Unauthorized, there.StatusCode);
         Assert.Equal(HttpStatusCode.OK, adminStill.StatusCode);
 
-        await SignIn("kiosk", "a new password");
+        await App.SignedIn("kiosk", "a new password");
         Assert.Equal(
             HttpStatusCode.Unauthorized,
             await App.Page().PostAsJsonAsync("/api/signin", new { username = "kiosk", password = "kiosk password" }).Status());
@@ -400,7 +390,7 @@ public sealed class RolesTests : AppTests
             return Ids(await page.GetJson("/api/signin"));
         }
 
-        // Everyone in the domain is a user again, and nobody an administrator because of it.
+        // everyone in the domain is a user again, that made nobody an administrator
         Assert.Equal(["user"], await RolesOf("acole", "domain pass"));
         Assert.Equal(["user"], await RolesOf("jreyes", "user pass"));
         Assert.Equal(["user"], await RolesOf(@".\kiosk", "kiosk password"));
@@ -422,7 +412,7 @@ public sealed class RolesTests : AppTests
 
         File.WriteAllText(Path.Combine(Data, "roles.json"), "{ \"roles\": [ {");
 
-        // The copy from before the last change: acole is still the administrator.
+        // the copy from before the last change, acole is still an administrator in it
         using (var again = new TestApp(Data))
         {
             var page = again.Page();
@@ -451,50 +441,49 @@ public sealed class RolesTests : AppTests
         var remover = await Make(admin, "Remover", "seats.remove");
         App.Dispose();
 
-        // As a version before the split wrote it: no version, and Change alone.
-        var path = Path.Combine(Data, "roles.json");
-
-        // Run scripts was a permission then, given by hand.
-        var file = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
-        file["roles"]!.AsArray().First(r => r!["id"]!.GetValue<string>() == scripts)!["permissions"]!.AsArray().Add("seats.scripts.run");
-        File.WriteAllText(
-            path,
-            file.ToJsonString(new JsonSerializerOptions { WriteIndented = true })
-                .Replace("\"version\": 14,", "")
-                .Replace(",\n      \"seats.installs\"", "")
-                .Replace(",\r\n      \"seats.installs\"", ""));
-        File.Delete(path + ".bak");
-
-        using var again = new TestApp(Data);
-        var page = again.Page();
-        await page.PostAsJsonAsync("/api/signin", new { username = "admin", password = "correct horse" }).Ok();
+        // from before the split, with no version, and Run scripts was a permission of its own then
+        Rewrite("roles.json", file =>
+        {
+            file.AsObject().Remove("version");
+            foreach (var role in file["roles"]!.AsArray())
+            {
+                var permissions = role!["permissions"]!.AsArray();
+                permissions.RemoveAll(p => p!.GetValue<string>() == "seats.installs");
+                if (role["id"]!.GetValue<string>() == scripts)
+                {
+                    permissions.Add("seats.scripts.run");
+                }
+            }
+        });
+        Restart();
+        var page = await App.SignedIn();
         var all = (await page.GetJson("/api/roles")).Items("roles");
-        var roles = all.ToDictionary(r => r.Text("id"), r => r.Items("permissions").Select(p => p.GetString()).ToList());
+        var roles = all.ToDictionary(r => r.Text("id"), r => r.Texts("permissions"));
 
-        // v3 upgrade: Group Policy view for roles that see all of AD, full access for roles that set up the AD account.
+        // who saw all of AD sees Group Policy too, who set up the AD account may do everything there
         Assert.Equal(["ad.change", "ad.enable", "ad.groups", "ad.password", "ad.view", "gpo.view"], roles[old]);
         Assert.Equal(["ad.view", "gpo.view"], roles[viewer]);
         Assert.Equal(["ad.connect", "ad.view", "gpo.change", "gpo.delete", "gpo.link", "gpo.view"], roles[setup]);
 
-        // v4 upgrade: Install apps for roles that run scripts. v5: Network view for roles that see computers. v7: they saw the computers that wait too, and still do.
-        // v14: Run scripts is no longer a permission: the role runs every category instead.
+        // running scripts became installing apps, seeing computers became the network and the waiting ones too
         Assert.Equal(["network.view", "seats.installs", "seats.new", "seats.view"], roles[scripts]);
+
+        // Run scripts is gone, the role runs every category instead
         Assert.Equal(ScriptAccess.Run, all.Single(r => r.Text("id") == scripts).Number("scriptDefault"));
 
-        // v7: a role that removed computers can reject and decommission them, which each do less.
+        // removing became reject and decommission as well, both do less
         Assert.Equal(["seats.decommission", "seats.new", "seats.reject", "seats.remove"], roles[remover]);
         Assert.DoesNotContain("seats.installs", roles[viewer]);
         Assert.DoesNotContain("network.view", roles[viewer]);
 
-        // Once upgraded it stays as it's set: taking one away isn't undone at the next start.
+        // upgraded once, a permission taken away stays away
         await page.PostAsJsonAsync($"/api/roles/{old}", new
         {
             name = "Old desk",
             color = "#5FD4A0",
             permissions = new[] { "ad.view", "ad.change" },
         }).Ok();
-        Assert.Contains("\"version\": 14", File.ReadAllText(path));
-
+        Assert.Equal(14, Saved("roles.json")["version"]!.GetValue<int>());
     }
 
     [Fact]
@@ -504,7 +493,7 @@ public sealed class RolesTests : AppTests
         var desk = await Make(admin, "Desk", "ad.view");
         App.Dispose();
 
-        // As 1.1.546 wrote it: version 12, and Turn on panic mode, which is gone.
+        // the way 1.1.546 wrote it, with a permission that's gone
         var path = Path.Combine(Data, "roles.json");
         File.WriteAllText(
             path,
@@ -516,7 +505,7 @@ public sealed class RolesTests : AppTests
         await page.PostAsJsonAsync("/api/signin", new { username = "admin", password = "correct horse" }).Ok();
         var role = (await page.GetJson("/api/roles")).Items("roles").Single(r => r.Text("id") == desk);
 
-        Assert.Equal(["ad.view"], role.Items("permissions").Select(p => p.GetString()));
+        Assert.Equal(["ad.view"], role.Texts("permissions"));
 
         await page.PostAsJsonAsync($"/api/roles/{desk}", new { name = "Desk", color = "#5FD4A0", permissions = new[] { "ad.view" } }).Ok();
     }
@@ -536,10 +525,10 @@ public sealed class RolesTests : AppTests
         string[] desks = ["ad.view", "ad.password"];
         await admin.PostAsJsonAsync($"/api/roles/{lead}", Form("Lead", leads, lab)).Ok();
 
-        // One inside another is the same as the outer one alone.
+        // one OU inside another is the outer one
         await admin.PostAsJsonAsync($"/api/roles/{desk}", Form("Desk", desks, $"OU=People,{lab}", $"OU=Temps,OU=People,{lab}")).Ok();
         await admin.PostAsJsonAsync("/api/accounts", new { username = "lead1", password = "user password", roles = new[] { lead } }).Ok();
-        var lead1 = await SignIn("lead1", "user password");
+        var lead1 = await App.SignedIn("lead1", "user password");
 
         var notAnOu = await admin.PostAsJsonAsync($"/api/roles/{desk}", Form("Desk", desks, "People"));
         var elsewhere = await lead1.PostAsJsonAsync($"/api/roles/{desk}", Form("Desk", desks, "OU=Other,DC=contoso,DC=com"));
@@ -561,7 +550,7 @@ public sealed class RolesTests : AppTests
         Assert.Equal([lab], roles.Reach(who, "ad.password"));
         Assert.Null(roles.Reach(new Who(RabbidLab.Server.SignIn.Local, "admin", null, []), "ad.password"));
 
-        // A second role without a scope that allows the same thing makes it everywhere.
+        // a second role that allows it everywhere wins
         var wide = await Make(admin, "Wide", "ad.password");
         await admin.PostAsJsonAsync($"/api/roles/{wide}/members", new { kind = "local", name = "lead1" }).Ok();
         Assert.Null(roles.Reach(who, "ad.password"));

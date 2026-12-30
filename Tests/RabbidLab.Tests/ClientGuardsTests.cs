@@ -21,7 +21,7 @@ public sealed partial class ClientGuardsTests
     [Fact]
     public void The_installer_sets_no_permissions_on_the_data_folder()
     {
-        // Permissions set on a path are set on wherever a link planted at that path leads: the service makes the folder.
+        // a link planted at the path would get the permissions, so the service makes the folder
         var wxs = Client("Installer", "Package.wxs");
         Assert.DoesNotContain("<PermissionEx", wxs);
         Assert.DoesNotContain("<CreateFolder", wxs);
@@ -30,7 +30,7 @@ public sealed partial class ClientGuardsTests
     [Fact]
     public void The_windows_never_name_the_server()
     {
-        // Whoever sits at a managed computer isn't told where its server is.
+        // people at a managed computer aren't told where its server is
         var folder = ClientPath("RabbidLab.Client");
         var windows = Directory.GetFiles(folder, "*Window*.cs")
             .Concat(new[] { "Connect.cs", "Tray.cs", "Toast.cs", "StatusText.cs", "ComputerFacts.cs" }.Select(
@@ -47,7 +47,7 @@ public sealed partial class ClientGuardsTests
     [Fact]
     public void What_only_the_service_reads_is_kept_where_only_it_can()
     {
-        // The errors it has to tell, Group Policy's results and the installer's log aren't for everyone signed in.
+        // not everyone signed in may read these
         var all = string.Concat(new[] { "Problems.cs", "GroupPolicy.cs", "Updater.cs" }.Select(f => Client("RabbidLab.Client", f)));
         Assert.DoesNotMatch(Open(), all);
         Assert.Contains("Folder.Kept(\"problems.json\")", all);
@@ -85,7 +85,7 @@ public sealed partial class ClientGuardsTests
     [Fact]
     public void The_installer_refuses_REINSTALL_when_it_is_not_the_one_installed()
     {
-        // The same client version is built again for each release. REINSTALL with another build of it removes the client and installs nothing.
+        // reinstalling another build of the same version removes the client and installs nothing
         Assert.Contains("Condition=\"Installed OR NOT REINSTALL\"", Client("Installer", "Package.wxs"));
         Assert.Contains("installed == Removal.ProductCode(msi)", Client("RabbidLab.Client", "Updater.cs"));
     }
@@ -93,7 +93,6 @@ public sealed partial class ClientGuardsTests
     [Fact]
     public void The_client_has_a_version_of_its_own_that_the_build_checks()
     {
-        // The release the client last changed in, so never newer than this one.
         Assert.True(Version.Parse(RabbidLab.Server.Product.ClientVersion) <= Version.Parse(RabbidLab.Server.Product.Version));
 
         var build = File.ReadAllText(ClientPath("..", "..", "Installer", "build.ps1"));
@@ -109,16 +108,15 @@ public sealed partial class ClientGuardsTests
     public void Every_build_checks_that_its_client_can_check_in()
     {
         var build = File.ReadAllText(ClientPath("..", "..", "Installer", "build.ps1"));
-        var (check, package) = (
-            build.IndexOf("check-client.ps1", StringComparison.Ordinal),
-            build.IndexOf("CreateFromDirectory($publish", StringComparison.Ordinal));
+        var check = build.IndexOf("check-client.ps1", StringComparison.Ordinal);
+        var package = build.IndexOf("CreateFromDirectory($publish", StringComparison.Ordinal);
         Assert.True(check > 0 && check < package, "The client has to check in with the server before the installer is made.");
     }
 
     [Fact]
     public void The_client_connects_only_over_https()
     {
-        // Over http there is no certificate to tell the server by, and its scripts run here as SYSTEM.
+        // over http nothing proves it's the server, and its scripts run here as SYSTEM
         var connect = Client("RabbidLab.Client", "Connect.cs");
         Assert.DoesNotContain("address.Scheme != \"http\"", connect);
         Assert.Contains("address.Scheme != \"https\"", connect);
@@ -129,7 +127,7 @@ public sealed partial class ClientGuardsTests
     [Fact]
     public void No_link_or_web_page_can_start_the_client()
     {
-        // As Datto's agent: the installer knows its server, and nothing a web page can open hands the client one.
+        // only the installer names the server, a web page can't hand the client one
         Assert.DoesNotContain("URL Protocol", Client("Installer", "Package.wxs"));
         Assert.DoesNotContain("rabbidlab:", Client("RabbidLab.Client", "Program.cs"));
         Assert.DoesNotContain("Parse(", Client("RabbidLab.Client", "Connect.cs"));
@@ -139,7 +137,7 @@ public sealed partial class ClientGuardsTests
     [Fact]
     public void The_installer_from_the_console_knows_its_server_and_never_moves_a_connected_computer()
     {
-        // The installer leaves its own file name; the service takes a server from it only where there is none.
+        // the installer leaves its file name, the service only reads a server from it when it has none
         Assert.Contains("Name=\"Package\" Type=\"string\" Value=\"[OriginalDatabase]\"", Client("Installer", "Package.wxs"));
         Assert.Contains("if (Settings.Adopt())", Client("RabbidLab.Client", "ClientService.cs"));
 
@@ -149,7 +147,7 @@ public sealed partial class ClientGuardsTests
             settings);
         Assert.Contains("if (hasServer || FromName(package) is not { } named)", settings);
 
-        // The server's download name must be one the client can parse: the same pattern, taken from the client's source.
+        // the pattern comes from the client's source, it has to read what the server writes
         var pattern = new Regex(NamedIn().Match(settings).Groups[1].Value);
         var key = new string('A', 62) + "1F";
 
@@ -161,12 +159,12 @@ public sealed partial class ClientGuardsTests
         Assert.True(match.Success);
         Assert.Equal(("rabbidlab.contoso.com", "8421", key), (match.Groups[1].Value, match.Groups[2].Value, match.Groups[3].Value));
 
-        // The usual port is written too, and a server with no key of its own (behind a proxy) gives none.
+        // behind a proxy the server has no key of its own to give
         match = pattern.Match(RabbidLab.Server.ClientFiles.DownloadName(
             "1.1.439", "https", new Microsoft.AspNetCore.Http.HostString("lab.example.com"), null));
         Assert.Equal(("lab.example.com", "443", false), (match.Groups[1].Value, match.Groups[2].Value, match.Groups[3].Success));
 
-        // Never over http, and never an address that can't be a file name: those get the plain name with no server in it.
+        // http and addresses a file name can't hold get the plain name
         Assert.Equal(
             "RabbidLab-Client-1.1.439.msi",
             RabbidLab.Server.ClientFiles.DownloadName(
@@ -179,7 +177,7 @@ public sealed partial class ClientGuardsTests
             RabbidLab.Server.ClientFiles.DownloadName("1.1.439", "https", new Microsoft.AspNetCore.Http.HostString("[::1]", 8421), key));
         Assert.DoesNotMatch(pattern, "RabbidLab-Client-1.1.439.msi");
 
-        // A fingerprint that is not whole names no server at all.
+        // half a fingerprint names no server
         Assert.DoesNotMatch(pattern, "RabbidLab-Client-1.1.439@lab.example.com@8421@ABCDEF.msi");
     }
 
@@ -189,7 +187,7 @@ public sealed partial class ClientGuardsTests
     [Fact]
     public void The_client_that_ships_reads_nothing_from_the_environment()
     {
-        // Its folder and server come only from the installer and Group Policy. The override variables are for debug builds only.
+        // the override variables are for debug builds only
         foreach (var file in Directory.GetFiles(Path.GetDirectoryName(ClientPath("RabbidLab.Client", "Settings.cs"))!, "*.cs"))
         {
             var debug = false;

@@ -115,7 +115,7 @@ public sealed class PersonJobsTests : PeopleTestsBase
             Step("expire", ("date", "2026-12-31")));
 
         var ran = Stages((await Run(admin, new { job, users = new[] { "jreyes" } }))[0])[0];
-        var changes = ran.Items("changes").Select(c => c.GetString()).ToList();
+        var changes = ran.Texts("changes");
 
         Assert.Equal("failed", ran.Text("state"));
         Assert.Equal(["done", "done", "failed", ""], ran.Items("steps").Select(s => s.Text("state")));
@@ -229,7 +229,8 @@ public sealed class PersonJobsTests : PeopleTestsBase
         var admin = await App.SignedIn();
         var job = await Job(admin, "Close it", [], Step("disable"));
         var both = await Run(admin, new { job, users = new[] { "jreyes", "john.smith" }, when = InDays(2) });
-        var (first, second) = (both[0].Text("id"), both[1].Text("id"));
+        var first = both[0].Text("id");
+        var second = both[1].Text("id");
 
         await admin.PostAsync($"/api/people/plans/{first}/cancel", null).Ok();
         var now = await admin.PostAsync($"/api/people/plans/{second}/run", null);
@@ -377,7 +378,8 @@ public sealed class PersonJobsTests : PeopleTestsBase
         Assert.Equal("failed", step.State);
         Assert.Equal(
             "Signing out of WS-01. This is in the Queue."
-                + " Jordan Reyes is signed in to 1 computer that the roles of helper do not cover. Someone with access to it can retry this.",
+                + " Jordan Reyes is signed in to 1 computer that the roles of helper do not cover."
+                + " Someone with access to it can retry this.",
             step.Detail);
 
         var target = Assert.Single(App.Services.GetRequiredService<DeviceJobs>().Read(jobs => jobs.Single()).Targets);

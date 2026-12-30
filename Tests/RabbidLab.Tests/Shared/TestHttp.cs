@@ -38,6 +38,15 @@ internal static class TestHttp
 
     public static async Task<string> Error(this HttpResponseMessage response) => (await response.Refusal()).Text("error");
 
+    /// <summary>what is wrong with what was sent</summary>
+    public static async Task<string> Refused(this Task<HttpResponseMessage> request)
+    {
+        var response = await request;
+        var error = await response.Error();
+        Assert.True(response.StatusCode == HttpStatusCode.BadRequest, $"{(int) response.StatusCode}: {error}");
+        return error;
+    }
+
     /// <summary>everything a refusal says</summary>
     public static async Task<JsonElement> Refusal(this Task<HttpResponseMessage> request) => await (await request).Refusal();
 

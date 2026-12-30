@@ -22,7 +22,6 @@ public sealed class UserKeysTests : AppTests
         Assert.Equal(new Dictionary<string, string> { ["network"] = "x", ["users"] = "u", ["whats-new"] = "-" }, await Keys(saved));
         Assert.Equal("x", (await Keys(await client.GetAsync("/api/me/keys")))["network"]);
 
-        // The same letter twice, more than one letter, or a page key that isn't one, is refused with why.
         var twice = await client.PostAsJsonAsync("/api/me/keys", new
         {
             keys = new Dictionary<string, string> { ["network"] = "u", ["users"] = "u" },

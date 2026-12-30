@@ -86,7 +86,8 @@ public sealed class BootMediaTests : AppTests
         var admin = await App.Admin();
         var pc = App.CreateClient();
         var hello = await Hello(pc, "ABC1234").Json();
-        var (id, secret) = (hello.Text("id"), hello.Text("secret"));
+        var id = hello.Text("id");
+        var secret = hello.Text("secret");
 
         var listed = await admin.GetStringAsync("/api/imaging/new");
         Assert.Contains("ABC1234", listed);
@@ -114,7 +115,8 @@ public sealed class BootMediaTests : AppTests
         var admin = await App.Admin();
         var pc = App.CreateClient();
         var hello = await Hello(pc, "ABC1234").Json();
-        var (id, secret) = (hello.Text("id"), hello.Text("secret"));
+        var id = hello.Text("id");
+        var secret = hello.Text("secret");
 
         await admin.PostAsync($"/api/imaging/new/{id}/remove", null).Ok();
         Assert.Equal("removed", (await pc.PostAsJsonAsync("/api/imaging/start/still", new { id, secret }).Json()).Text("state"));

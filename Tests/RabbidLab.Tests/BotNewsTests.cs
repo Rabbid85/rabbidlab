@@ -76,8 +76,9 @@ public sealed class BotNewsTests : BotsTestBase
     {
         var id = await AddBot(new Dictionary<string, string> { [Bots.Edited] = "10" });
         Line.Online = false;
+        var looks = Line.Looks;
         Store.Wrote(id, "Avery", "Bot restarted");
-        await Task.Delay(200);
+        await Until(() => Line.Looks > looks || !Line.Posts.IsEmpty);
         Assert.Empty(Line.Posts);
 
         Line.Online = true;
@@ -99,21 +100,24 @@ public sealed class BotNewsTests : BotsTestBase
         await Until(() => Store.Get(id).Log.Count == 3);
         await Store.Tell(Nightly);
         await Until(() => Store.Get(id).Log.Count == 5);
-
-        await Task.Delay(300);
-        Assert.Equal(5, Store.Get(id).Log.Count);
         Assert.Equal("Could not post “Rules changed”. That channel no longer exists.", Store.Get(id).Log[2].Text);
+
+        // news goes out in order, so one that went round would be written down before the second of these
+        foreach (var lines in new[] { 7, 9 })
+        {
+            Store.Wrote(id, "Avery", "Rules changed");
+            await Until(() => Store.Get(id).Log.Count >= lines);
+        }
+
+        Assert.Equal(9, Store.Get(id).Log.Count);
     }
 
     [Fact]
     public async Task What_happens_in_Rabbid_Lab_reaches_the_bot()
     {
         await AddBot(new Dictionary<string, string> { [Bots.PcWaiting] = "10" });
-        var approve = await Admin.PostAsJsonAsync("/api/clients/settings", new { approve = true });
-        approve.EnsureSuccessStatusCode();
-        var computer = new { computer = "PC-01", os = "Windows 11 Pro", version = "1.1.564" };
-        var joined = await App.CreateClient().PostAsJsonAsync("/api/clients/join", computer);
-        joined.EnsureSuccessStatusCode();
+        await Admin.PostAsJsonAsync("/api/clients/settings", new { approve = true }).Ok();
+        await App.Join("PC-01");
 
         await Until(() => !Line.Posts.IsEmpty);
         var (channel, message) = Assert.Single(Line.Posts);

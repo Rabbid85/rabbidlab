@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
@@ -9,57 +8,21 @@ namespace RabbidLab.Tests;
 public sealed class RecoveryTests : AppTests
 {
     private const string Passphrase = "correct horse battery staple";
-    private readonly string rebuilt = Path.Combine(Path.GetTempPath(), "rabbidlab-recovery-new-" + Guid.NewGuid().ToString("N"));
 
-    public RecoveryTests()
+    // joined and approved, with the uninstall code Devices shows
+    private async Task<(string Id, string Secret, string Code)> Computer(HttpClient admin, string computer)
     {
-        Directory.CreateDirectory(rebuilt);
-    }
-
-    public override void Dispose()
-    {
-        foreach (var dir in new[] { Data, rebuilt })
-        {
-            try
-            {
-                Directory.Delete(dir, recursive: true);
-            }
-            catch (IOException)
-            {
-                // Left for the temp folder's own cleanup.
-            }
-        }
-
-        base.Dispose();
-    }
-
-    // A computer that joined and was approved; its id, its secret, and its uninstall code as Devices shows it.
-    private static async Task<(string Id, string Secret, string Code)> Computer(TestApp on, HttpClient admin, string computer)
-    {
-        var joined = await on.CreateClient().PostAsJsonAsync("/api/clients/join", new
-        {
-            computer,
-            os = "Windows 11 Pro",
-            version = "1.1.509",
-        }).Json();
-        var id = joined.Text("id");
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        var (id, secret) = await App.JoinWithSecret(computer);
+        await admin.Approve(id);
         var code = (await admin.PostAsync($"/api/clients/{id}/code", null).Json()).Text("code");
-        return (id, joined.Text("secret"), code);
-    }
-
-    private static HttpClient As(TestApp on, string id, string secret)
-    {
-        var client = on.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{secret}");
-        return client;
+        return (id, secret, code);
     }
 
     [Fact]
     public async Task The_file_is_made_under_a_passphrase_and_nothing_else_opens_it()
     {
         var admin = await App.SignedIn();
-        var (id, _, code) = await Computer(App, admin, "PC-SHOP");
+        var (id, _, code) = await Computer(admin, "PC-SHOP");
 
         var weak = await admin.PostAsJsonAsync("/api/recovery/make", new { passphrase = "too short" });
         var made = await admin.PostAsJsonAsync("/api/recovery/make", new { passphrase = Passphrase }).Json();
@@ -68,7 +31,7 @@ public sealed class RecoveryTests : AppTests
         var (wrong, _, wrongWhy) = Recovery.Open(file, "another passphrase entirely");
         var (changed, _, changedWhy) = Recovery.Open(file.Replace("\"computers\": 1", "\"computers\": 9"), Passphrase);
 
-        // One byte of the sealed part changed.
+        // one byte of the sealed part
         var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         var parts = JsonSerializer.Deserialize<RecoveryFile>(file, web)!;
         var bytes = Convert.FromBase64String(parts.Data);
@@ -89,7 +52,7 @@ public sealed class RecoveryTests : AppTests
         Assert.Equal(code.Replace("-", ""), computer.Code!.Replace("-", ""));
         Assert.Equal(1, read!.Computers);
 
-        // Nothing in the file says what is in it without the passphrase.
+        // sealed, nothing in the file says what's in it
         Assert.DoesNotContain(computer.Code!, file);
         Assert.DoesNotContain(computer.SecretHash, file);
         Assert.DoesNotContain(contents.Identity[..40], file);
@@ -111,34 +74,34 @@ public sealed class RecoveryTests : AppTests
     public async Task A_new_server_that_restores_the_file_is_the_lost_one_to_its_computers()
     {
         var admin = await App.SignedIn();
-        var (id, secret, code) = await Computer(App, admin, "PC-SHOP");
-        var (other, _, _) = await Computer(App, admin, "PC-ACCOUNTING");
+        var (id, secret, code) = await Computer(admin, "PC-SHOP");
+        var (other, _, _) = await Computer(admin, "PC-ACCOUNTING");
         var identity = App.Services.GetRequiredService<ServerIdentity>().Public();
         var file = (await admin.PostAsJsonAsync("/api/recovery/make", new { passphrase = Passphrase }).Json()).Text("file");
 
-        using var next = new TestApp(rebuilt);
+        using var next = new TestApp(Directory.CreateDirectory(At("rebuilt")).FullName);
         var owner = await next.SignedIn();
-        var stranger = await As(next, id, secret).PostAsJsonAsync("/api/clients/checkin", new
+        var stranger = await next.ClientOf(id, secret).PostAsJsonAsync("/api/clients/checkin", new
         {
             computer = "PC-SHOP",
             os = "Windows 11 Pro",
-            version = "1.1.509",
+            version = "1.1.650",
         });
         var before = next.Services.GetRequiredService<ServerIdentity>().Public();
         var wrong = await owner.PostAsJsonAsync("/api/recovery/restore", new { file, passphrase = "not the passphrase at all" });
         var restored = await owner.PostAsJsonAsync("/api/recovery/restore", new { file, passphrase = Passphrase }).Json();
         var after = next.Services.GetRequiredService<ServerIdentity>().Public();
-        var known = await As(next, id, secret).PostAsJsonAsync("/api/clients/checkin", new
+        var known = await next.ClientOf(id, secret).PostAsJsonAsync("/api/clients/checkin", new
         {
             computer = "PC-SHOP",
             os = "Windows 11 Pro",
-            version = "1.1.509",
+            version = "1.1.650",
         }).Json();
         var listed = (await owner.GetJson("/api/clients")).EnumerateArray().ToList();
         var codeThere = (await owner.PostAsync($"/api/clients/{id}/code", null).Json()).Text("code");
         var again = await owner.PostAsJsonAsync("/api/recovery/restore", new { file, passphrase = Passphrase }).Json();
 
-        // The identity is kept on the new server, so it is still the lost one after a restart.
+        // after a restart it's still the lost server
         var kept = next.Services.GetRequiredService<ServerIdentity>().Sign("0123456789abcdef0123456789abcdef", "AB12");
 
         Assert.Equal(HttpStatusCode.Unauthorized, stranger.StatusCode);

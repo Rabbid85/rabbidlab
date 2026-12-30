@@ -18,16 +18,11 @@ public sealed class ConnectedAppsTests : AppTests
     public ConnectedAppsTests()
     {
         var s = App.Services;
-        tools = new DirectoryTools(
-            s.GetRequiredService<DataFolder>(),
-            s.GetRequiredService<SettingsStore>(),
-            s.GetRequiredService<Accounts>(),
-            App.Finder,
-            ad.Open);
+        tools = Own(App.Services.ToolsOn(ad.Open));
         log = s.GetRequiredService<ActivityLog>();
         apps = new ConnectedApps(s.GetRequiredService<DataFolder>(), s.GetRequiredService<SettingsStore>(), [there], tools, App.Clock, log);
 
-        // Jordan, Pat and Avery are in Lab Staff; Jane is not.
+        // Jane is the one who isn't in Lab Staff
         Person("jreyes", "jreyes@contoso.com", staff: true);
         Person("pat", "pat@contoso.com", staff: true);
         Person("acole", "acole@contoso.com", staff: true);
@@ -45,12 +40,6 @@ public sealed class ConnectedAppsTests : AppTests
             new AppGroup { Id = "g1", Name = "Editors", Type = "Role", Members = ["a2"] },
             new AppGroup { Id = "g2", Name = "Viewers", Type = "Role" },
         ]);
-    }
-
-    public override void Dispose()
-    {
-        tools.Dispose();
-        base.Dispose();
     }
 
     private void Person(string sam, string mail, bool staff)
@@ -98,7 +87,7 @@ public sealed class ConnectedAppsTests : AppTests
         Assert.Equal("the token", signedInWith);
         Assert.Equal("jreyes", match.UserOf("a1"));
         Assert.Equal("jsmith", match.UserOf("a2"));
-        Assert.True(match.IsTorn("acole")); // two accounts claim Avery: neither is his until one is picked
+        Assert.True(match.IsTorn("acole")); // two accounts claim Avery, one has to be picked
         Assert.Null(match.UserOf("a3"));
         Assert.Null(match.UserOf("admin"));
         Assert.Equal("The token was refused.", refused.Message);

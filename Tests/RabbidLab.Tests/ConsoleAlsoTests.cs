@@ -16,7 +16,6 @@ public sealed class ConsoleAlsoTests : FolderTests
 {
     public ConsoleAlsoTests() => Directory.CreateDirectory(Data);
 
-    // A port nothing has right now.
     private static int FreePort()
     {
         using var probe = new TcpListener(IPAddress.Loopback, 0);
@@ -24,7 +23,7 @@ public sealed class ConsoleAlsoTests : FolderTests
         return ((IPEndPoint) probe.LocalEndpoint).Port;
     }
 
-    // A console like Setup's: one HTTPS endpoint in Kestrel's settings, with a certificate of its own.
+    // like Setup's console, one HTTPS endpoint with a certificate of its own
     private WebApplicationBuilder Console(int port)
     {
         using var key = RSA.Create(2048);
@@ -52,7 +51,8 @@ public sealed class ConsoleAlsoTests : FolderTests
             return;
         }
 
-        var (main, second) = (FreePort(), FreePort());
+        var main = FreePort();
+        var second = FreePort();
         var builder = Console(main);
         var also = builder.PlanAlso(() => true, second);
         builder.AddAlso(also);

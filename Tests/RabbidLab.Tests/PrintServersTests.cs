@@ -15,18 +15,7 @@ public sealed class PrintServersTests : AppTests
     public PrintServersTests()
     {
         var services = App.Services;
-        tools = new DirectoryTools(
-            services.GetRequiredService<DataFolder>(),
-            services.GetRequiredService<SettingsStore>(),
-            services.GetRequiredService<Accounts>(),
-            App.Finder,
-            ad.Open);
-    }
-
-    public override void Dispose()
-    {
-        tools.Dispose();
-        base.Dispose();
+        tools = Own(App.Services.ToolsOn(ad.Open));
     }
 
     private static string FileTime(int daysAgo) => DateTime.UtcNow.AddDays(-daysAgo).ToFileTimeUtc().ToString(CultureInfo.InvariantCulture);
@@ -183,7 +172,7 @@ public sealed class PrintServersTests : AppTests
         Assert.Equal(["The queue reports: Offline."], rows["Front-Office"].Problems);
         Assert.Equal(4, rows["Front-Office"].Jobs);
 
-        // The second queue at one address, and the one printer its server left out of Active Directory.
+        // a second queue at one address, and one its server left out of AD
         Assert.Equal(
             [
                 "Same IP address as Front-Office on PRINT01. This is likely one printer shared twice.",
@@ -191,10 +180,10 @@ public sealed class PrintServersTests : AppTests
             ],
             rows["Front-Office-Colour"].Problems);
 
-        // PRINT02 lists nothing in Active Directory at all: not listing is how it's run, not a problem.
+        // PRINT02 lists nothing in AD, that's how it's run and not a problem
         Assert.Empty(rows["Lab"].Problems);
 
-        // PRINT01 answered and doesn't share it any more; PRINT09 wasn't asked, so nothing is said.
+        // PRINT09 wasn't asked, so nothing is said about it
         Assert.Equal(
             ["Published in Active Directory, but PRINT01 no longer shares it. The directory listing is stale."],
             rows["Old-Plotter"].Problems);
@@ -255,7 +244,7 @@ public sealed class PrintServersTests : AppTests
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            // The Server service is off here.
+            // the Server service is off here
         }
     }
 }

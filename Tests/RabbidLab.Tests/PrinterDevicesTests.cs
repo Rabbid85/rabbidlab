@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json;
 using RabbidLab.Server;
 
@@ -7,19 +6,10 @@ namespace RabbidLab.Tests;
 
 public sealed class PrinterDevicesTests : AppTests
 {
-    // A computer that joined, was approved and sent the printers it has.
     private async Task Computer(HttpClient admin, params object[] printers)
     {
-        var joined = await App.CreateClient().PostAsJsonAsync("/api/clients/join", new
-        {
-            computer = "CONTOSO-LT-022",
-            os = "Windows 11 Pro",
-            version = "1.1.190",
-        }).Json();
-        var (id, secret) = (joined.Text("id"), joined.Text("secret"));
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
-        var client = App.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{secret}");
+        var (id, client) = await App.Join("CONTOSO-LT-022");
+        await admin.Approve(id);
         await client.PostAsJsonAsync("/api/clients/inventory", new { model = "OptiPlex 7090", printers }).Ok();
     }
 
@@ -123,6 +113,15 @@ public sealed class PrinterDevicesTests : AppTests
     [InlineData("wsd", null, "WSD-6d91", "Second floor", null)]
     [InlineData("tcpip", "8.8.8.8", "IP_8.8.8.8", null, null)] // out on the internet: not asked
     [InlineData("virtual", null, "PORTPROMPT:", null, null)]
-    public void A_printers_own_address_comes_from_its_port_or_its_location(string kind, string? address, string? port, string? location, string? ip) =>
-        Assert.Equal(ip, PrinterDevices.IpOf(new DevicePrinter { Name = "P", Kind = kind, Address = address, Port = port, Location = location }));
+    public void A_printers_own_address_comes_from_its_port_or_its_location(
+        string kind,
+        string? address,
+        string? port,
+        string? location,
+        string? ip)
+    {
+        var printer = new DevicePrinter { Name = "P", Kind = kind, Address = address, Port = port, Location = location };
+
+        Assert.Equal(ip, PrinterDevices.IpOf(printer));
+    }
 }

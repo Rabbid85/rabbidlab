@@ -30,17 +30,11 @@ public sealed class ClientDeployStatusTests : AppTests
     public ClientDeployStatusTests()
     {
         var s = App.Services;
-        tools = new DirectoryTools(
-            s.GetRequiredService<DataFolder>(),
-            s.GetRequiredService<SettingsStore>(),
-            s.GetRequiredService<Accounts>(),
-            App.Finder,
-            ad.Open)
-        {
-            Remote = remote,
-            Sysvol = new FakeSysvol(),
-            Gpmc = new FakeGpmc(),
-        };
+        tools = Own(App.Services.ToolsOn(ad.Open));
+        tools.Remote = remote;
+        tools.Sysvol = new FakeSysvol();
+        tools.Gpmc = new FakeGpmc();
+
         void Computer(string name, int flags, string os) => ad.Add($"CN={name},OU=Lab,{Domain}",
             ("objectClass", "computer"),
             ("objectCategory", "computer"),
@@ -53,12 +47,6 @@ public sealed class ClientDeployStatusTests : AppTests
         Computer("PC01", 0x1000, "Windows 11 Pro");
         Computer("PC02", 0x1000, "Windows 11 Pro");
         Computer("OLD01", 0x1002, "Windows 10 Pro"); // disabled
-    }
-
-    public override void Dispose()
-    {
-        tools.Dispose();
-        base.Dispose();
     }
 
     private Task Connect() =>
@@ -112,7 +100,7 @@ public sealed class ClientDeployStatusTests : AppTests
     [Fact]
     public void The_end_of_a_long_log_is_read_without_its_cut_first_line_and_the_net_check_says_what_to_install()
     {
-        // As read from the middle of the file: no byte order mark, and the first line is part of one.
+        // read from the middle of the file, so no byte order mark and half a first line
         var bytes = Utf16(
             [
                 "of a line that was cut",
@@ -133,7 +121,7 @@ public sealed class ClientDeployStatusTests : AppTests
     {
         await Connect();
 
-        // The stand-in directory has computers of its own; these four are this test's.
+        // the fake directory comes with computers of its own
         var list = (await tools.DeployComputers(new KnownClients(clients, c => c.Id == "a"), Stop)).Where(
             c => c.Name is "DC01" or "PC01" or "PC02" or "OLD01").ToList();
 
@@ -256,7 +244,8 @@ public sealed class ClientDeployStatusTests : AppTests
     {
         await Connect();
 
-        var computer = (await tools.ReadInstallLog(new InstallLogForm("PC01"), "admin", new KnownClients(clients, _ => true), Stop)).Computer;
+        var known = new KnownClients(clients, _ => true);
+        var computer = (await tools.ReadInstallLog(new InstallLogForm("PC01"), "admin", known, Stop)).Computer;
 
         Assert.Equal("installed", computer.State);
         Assert.Equal("1.1.444", computer.Version);

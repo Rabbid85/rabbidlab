@@ -24,7 +24,7 @@ public sealed class GivenTests : AppTests
 
     private static ChangedObject User(string dn = Jo, string? guid = Guid) => new(dn, guid, "Jo Reyes", "user");
 
-    // The undo holds the reverse of what was done: Remove is what was added, Add what was removed.
+    // an undo is the change backwards, Remove is what was added
     private static ChangeStep Groups(string[] added, string[] removed) =>
         new("Member of", [], [], new StepUndo("groups", Add: [.. removed], Remove: [.. added]));
 

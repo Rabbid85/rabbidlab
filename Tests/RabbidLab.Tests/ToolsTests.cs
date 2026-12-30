@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
 using RabbidLab.Shared;
@@ -99,7 +98,7 @@ public sealed class ToolsTests : AppTests
             HttpStatusCode.Forbidden,
             await viewer.PostAsJsonAsync($"/api/clients/{pc}/tools/processes/end", new { pid = 4312, name = "chrome.exe" }).Status());
 
-        // A server is in Servers, where this role only views: its tools are not for it, to look at or to change.
+        // their role only views Servers
         var above = await desk.GetAsync($"/api/clients/{dc}/tools/processes");
         Assert.Equal(HttpStatusCode.Forbidden, above.StatusCode);
         Assert.Contains("Servers", await above.Error());
@@ -107,7 +106,6 @@ public sealed class ToolsTests : AppTests
             HttpStatusCode.Forbidden,
             await desk.PostAsJsonAsync($"/api/clients/{dc}/tools/processes/end", new { pid = 4312, name = "chrome.exe" }).Status());
 
-        // It changes the computer, so who's asking is confirmed first.
         var cold = await App.SignedIn(confirmed: false);
         var asked = await cold.PostAsJsonAsync($"/api/clients/{pc}/tools/processes/end", new { pid = 4312, name = "chrome.exe" });
         Assert.Equal(HttpStatusCode.Forbidden, asked.StatusCode);
@@ -126,7 +124,7 @@ public sealed class ToolsTests : AppTests
         var entry = Assert.Single(Logged("tools.process.end"));
         Assert.Equal(("desk", "Ended chrome.exe on SHOP-PC", "ok", "PID 4312"), (entry.By, entry.Title, entry.Result, entry.Detail));
 
-        // What the computer refuses comes back in its own words, and is logged as failed.
+        // what the computer says is passed on as it is
         served = await App.Answer(pc, client, o => new
         {
             id = o.Text("id"),
@@ -172,7 +170,6 @@ public sealed class ToolsTests : AppTests
         var desk = await With(admin, "desk", 2, "seats.view", "seats.processes", "seats.services");
         var shell = await With(admin, "shell", 2, "seats.view", "seats.shell");
 
-        // Its own permission, the level in the computer's group, and a fresh confirmation.
         Assert.Equal(
             HttpStatusCode.Forbidden,
             await desk.PostAsJsonAsync($"/api/clients/{pc}/tools/shell", new { command = "whoami" }).Status());
@@ -226,7 +223,7 @@ public sealed class ToolsTests : AppTests
         var (pc, client) = await App.Join("SHOP-PC", version: "1.1.462");
         var (before, _) = await App.Join("OLD-PC", version: "1.1.461");
 
-        // The client before it would run it as SYSTEM, so it is not asked.
+        // an older client would run it as SYSTEM
         var early = await admin.PostAsJsonAsync($"/api/clients/{before}/tools/shell", new
         {
             command = "whoami",
@@ -260,7 +257,7 @@ public sealed class ToolsTests : AppTests
             (@"Ran a command on SHOP-PC as CONTOSO\maya", "whoami"),
             (Logged("tools.shell")[0].Title, Logged("tools.shell")[0].Detail));
 
-        // As SYSTEM nothing says user, and the log names nobody.
+        // as SYSTEM the client names no user
         served = await App.Answer(pc, client, o => new { id = o.Text("id"), ok = true, detail = @"nt authority\system", exit = 0 });
         await admin.PostAsJsonAsync($"/api/clients/{pc}/tools/shell", new { command = "whoami" }).Ok();
         Assert.False((await served).TryGetProperty("space", out var space) && space.GetString() == "user");
@@ -277,7 +274,6 @@ public sealed class ToolsTests : AppTests
         var desk = await With(admin, "desk", 2, "seats.view", "seats.processes");
         var reader = await With(admin, "reader", 2, "seats.view", "seats.events");
 
-        // Its own permission, the level in the computer's group, and a client that can.
         Assert.Equal(HttpStatusCode.Forbidden, await desk.GetAsync($"/api/clients/{pc}/tools/events").Status());
         Assert.Equal(HttpStatusCode.Forbidden, await reader.GetAsync($"/api/clients/{dc}/tools/events").Status());
 
@@ -285,7 +281,7 @@ public sealed class ToolsTests : AppTests
         Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
         Assert.Contains("1.1.462", await early.Error());
 
-        // Asked for nothing in particular: every log, warnings and worse, the last 24 hours. A read, so no confirmation.
+        // nothing asked for gives every log, warnings and worse, the last day
         var served = await App.Answer(pc, client, o => new
         {
             id = o.Text("id"),
@@ -321,7 +317,7 @@ public sealed class ToolsTests : AppTests
             (first.Text("log"), first.Text("level"), first.Text("source"), first.Number("id")));
         Assert.Equal((true, "The Security log could not be read."), (got.Is("more"), got.Text("warning")));
 
-        // Only the logs, levels and times there are: anything else is left out, or the usual is used.
+        // what it doesn't know is left out
         served = await App.Answer(pc, client, o => new { id = o.Text("id"), ok = true, rows = Array.Empty<string[]>() });
         await reader.GetAsync($"/api/clients/{pc}/tools/events?logs=security,Setup&levels=4,2,9&hours=168").Ok();
         order = await served;

@@ -18,7 +18,21 @@ public sealed class EventAlertsTests : AppTests
         List<string> now,
         string account = "CONTOSO\\priya",
         string correlation = "op1") =>
-        new($"DC01:{correlation}", DateTime.UtcNow, "DC01", 5136, correlation, what, dn, null, kind, attribute, old, now, account, "Priya Nair");
+        new(
+            $"DC01:{correlation}",
+            DateTime.UtcNow,
+            "DC01",
+            5136,
+            correlation,
+            what,
+            dn,
+            null,
+            kind,
+            attribute,
+            old,
+            now,
+            account,
+            "Priya Nair");
 
     [Fact]
     public void The_activity_log_becomes_what_alerts_are_about()
@@ -72,7 +86,7 @@ public sealed class EventAlertsTests : AppTests
                 && f.Title == "The user Tom Becker was disabled"
                 && f.Text.StartsWith("By Rabbid Lab", StringComparison.Ordinal));
 
-        // Changed elsewhere: once per operation, and never for the service account.
+        // changed outside Rabbid Lab, once per operation and never for the service account
         Assert.Equal(2, facts.Count(f => f.Event == "ad.outside"));
     }
 
@@ -162,7 +176,7 @@ public sealed class EventAlertsTests : AppTests
         Assert.Equal(1, await alerts.Handle(fact, CancellationToken.None));
         Assert.Equal(["discord"], App.Hooks.Sent.Select(s => s.Kind));
 
-        // On call gets every Critical alert, whatever else it is sent to. A Warning one does not reach it.
+        // On call gets every Critical alert whatever else it's sent to
         Assert.Equal(
             HttpStatusCode.BadRequest,
             await page.PostAsJsonAsync($"/api/channels/{phone}/level", new { level = "loud" }).Status());
@@ -177,7 +191,6 @@ public sealed class EventAlertsTests : AppTests
         Assert.Equal(1, await alerts.Handle(fact with { Subject = "lchen" }, CancellationToken.None));
         Assert.Equal(["discord"], App.Hooks.Sent.Select(s => s.Kind));
 
-        // A notification that is deleted comes off the alerts it was selected for.
         await page.PostAsJsonAsync($"/api/channels/{chat}/delete", new { }).Ok();
         Assert.Empty(alerts.Rule(id)!.To);
     }
@@ -185,42 +198,29 @@ public sealed class EventAlertsTests : AppTests
     [Fact]
     public void An_alert_from_before_keeps_sending_where_its_alert_types_sent()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "rabbidlab-alerts-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
         File.WriteAllText(
-            Path.Combine(folder, "alerts.json"),
+            At("alerts.json"),
             """
             { "seeded": true, "typed": true, "startType": "t1", "types": [ { "id": "t1", "name": "Default", "after": 5, "to": ["a"] },
             { "id": "t2", "name": "Critical", "after": 0, "to": ["a", "b"] } ], "rules": {} }
             """);
         File.WriteAllText(
-            Path.Combine(folder, "channels.json"),
+            At("channels.json"),
             """
             { "mailMoved": true, "channels": [ { "id": "a", "kind": "discord", "name": "Lab alerts" },
             { "id": "b", "kind": "ntfy", "name": "On call" } ] }
             """);
-        File.WriteAllText(Path.Combine(folder, "alert-rules.json"), """
+        File.WriteAllText(At("alert-rules.json"), """
             { "seeded": true, "serviceAccount": true, "rules": [
               { "id": "one", "event": "signin.fail", "severity": "warning", "types": ["t1", "gone"], "on": true },
               { "id": "two", "event": "signin.lock", "severity": "critical", "types": ["t1", "t2"], "on": true } ] }
             """);
-        using (var other = new TestApp(folder))
-        {
-            var rules = other.Services.GetRequiredService<EventAlerts>().Rules();
-            Assert.Equal(["a"], rules.Single(r => r.Id == "one").To);
-            Assert.Equal(["a", "b"], rules.Single(r => r.Id == "two").To);
-            Assert.All(rules, r => Assert.Null(r.Types));
-            Assert.DoesNotContain("\"types\"", File.ReadAllText(Path.Combine(folder, "alert-rules.json")), StringComparison.Ordinal);
-        }
 
-        try
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-        catch (IOException)
-        {
-            // Left for the temp folder's own cleanup.
-        }
+        var rules = App.Services.GetRequiredService<EventAlerts>().Rules();
+        Assert.Equal(["a"], rules.Single(r => r.Id == "one").To);
+        Assert.Equal(["a", "b"], rules.Single(r => r.Id == "two").To);
+        Assert.All(rules, r => Assert.Null(r.Types));
+        Assert.DoesNotContain("\"types\"", File.ReadAllText(At("alert-rules.json")), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -242,7 +242,7 @@ public sealed class EventAlertsTests : AppTests
         Assert.Equal(1, await alerts.Handle(added, CancellationToken.None));
         Assert.Equal(0, await alerts.Handle(added with { Group = "VPN users" }, CancellationToken.None));
 
-        // Our own condition on a starting alert: not when Priya Nair makes the change.
+        // a condition of our own on an alert that's there to start with
         var (saved, problem) = alerts.Save(
             "p-admins",
             new EventRuleForm(Conditions: [.. admins.Conditions, new RuleCondition { Field = "by", Op = "isnot", Value = "Priya Nair" }]),
@@ -254,7 +254,7 @@ public sealed class EventAlertsTests : AppTests
         Assert.Equal(0, await alerts.Handle(added, CancellationToken.None));
         Assert.Equal(1, await alerts.Handle(added with { By = "Tom Becker" }, CancellationToken.None));
 
-        // Anything older than 15 minutes (as a first Security log read returns) feeds learning but never alerts.
+        // a first read of the Security log is full of old news, it teaches but never alerts
         Assert.Equal(0, await alerts.Handle(added with { By = "Tom Becker", At = DateTime.UtcNow.AddHours(-3) }, CancellationToken.None));
     }
 
@@ -351,7 +351,7 @@ public sealed class EventAlertsTests : AppTests
         Assert.Null(learning.See("newbie", "PC9", now)); // not learned yet: nothing is unusual
     }
 
-    // A service ticket (4769) as a DC logs it: who it was given to, for which service, at which address.
+    // a service ticket (4769) as a DC logs it
     private static SecurityEvent Ticket(string user, string service, string ip, DateTime at, string dc = "DC02") => new(
         4769,
         2,
@@ -377,7 +377,7 @@ public sealed class EventAlertsTests : AppTests
         var at = new DateTime(2026, 11, 27, 14, 34, 45, DateTimeKind.Utc);
         const string pc = "192.0.2.186";
 
-        // Real events from a DC: a sign-in at 9:34 (three TGTs and a service ticket for the PC itself), and at 10:51 a TGT Windows requested itself, with tickets only for the DCs.
+        // from a real DC: a sign-in at 9:34, and at 10:51 a ticket Windows asked for by itself
         var facts = SignInFacts.From(
             [
                 First("mcole", pc, at),
@@ -397,7 +397,7 @@ public sealed class EventAlertsTests : AppTests
             ("ad.signin", "mcole signed in from MAYA-PC", "MAYA-PC", pc, (DateTime?) at),
             (one.Event, one.Title, one.Computer, one.Address, one.At));
 
-        // A service ticket for a file server is not one for the computer being signed in on, whether the address is known from the computer's own tickets or has to be resolved by name.
+        // a ticket for a file server says nothing about the computer someone sits at
         Assert.Empty(
             SignInFacts.From([First("mcole", pc, at), Ticket("mcole", "FS01$", pc, at), Ticket("MAYA-PC$", "DC02$", pc, at)], _ => null));
         Assert.Empty(SignInFacts.From(
@@ -409,10 +409,10 @@ public sealed class EventAlertsTests : AppTests
             _ => null,
             (name, ip) => name == "MAYA-PC" && ip == pc));
 
-        // With nothing to say which computer the address is, it is not told as a sign-in.
+        // nothing says which computer the address is
         Assert.Empty(SignInFacts.From([First("mcole", pc, at), Ticket("mcole", "MAYA-PC$", pc, at)], _ => null));
 
-        // Another sign-in a while later is another.
+        // a while later it counts as another sign-in
         Assert.Equal(
             2,
             SignInFacts.From(

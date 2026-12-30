@@ -11,18 +11,14 @@ namespace RabbidLab.Tests;
 public sealed class AppConnectorTests : AppTests
 {
     private static readonly CancellationToken None = CancellationToken.None;
-    private readonly FakeAppWeb web = new();
+    private readonly FakeAppWeb web;
     private readonly AppLink desk = new(new Dictionary<string, string> { ["url"] = FakeAppWeb.Scim }, "scim token");
+
+    public AppConnectorTests() => web = Own(new FakeAppWeb());
 
     private ScimConnector Scim => new(new AppHttp(web));
 
     private GoogleConnector Google => new(new AppHttp(web), App.Clock);
-
-    public override void Dispose()
-    {
-        web.Dispose();
-        base.Dispose();
-    }
 
     private static AppLink GoogleLink(string key)
     {

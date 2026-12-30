@@ -5,25 +5,10 @@ using RabbidLab.Client;
 namespace RabbidLab.Tests;
 
 /// <summary>what the client can tell about a file, that's how it knows a watched program</summary>
-public sealed class WatchFilesTests : IDisposable
+public sealed class WatchFilesTests : FolderTests
 {
     // how every Windows program starts
     private static readonly byte[] Program = "MZ"u8.ToArray();
-    private readonly string dir = Path.Combine(Path.GetTempPath(), "rabbidlab-watchfiles-" + Guid.NewGuid().ToString("N"));
-
-    public WatchFilesTests() => Directory.CreateDirectory(dir);
-
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(dir, recursive: true);
-        }
-        catch (IOException)
-        {
-            // Windows clears the temp folder in time
-        }
-    }
 
     [Theory]
     [InlineData("mimikatz*.exe", "MimiKatz_x64.EXE", true)]
@@ -43,7 +28,7 @@ public sealed class WatchFilesTests : IDisposable
     public void Text_inside_a_program_is_found_plain_or_two_bytes_a_letter_in_any_case_and_across_the_parts_it_is_read_in()
     {
         // it's read a megabyte at a time, the first text ends three bytes into the second one
-        var path = Path.Combine(dir, "tool.bin");
+        var path = At("tool.bin");
         using (var file = File.Create(path))
         {
             file.Write(Program);
@@ -71,9 +56,9 @@ public sealed class WatchFilesTests : IDisposable
     [Fact]
     public void Text_is_looked_for_in_programs_only_so_a_script_or_a_note_that_names_a_tool_is_not_the_tool()
     {
-        var script = Path.Combine(dir, "notes.ps1");
+        var script = At("notes.ps1");
         File.WriteAllText(script, "# How to spot Watched-Marker-One on a computer");
-        var program = Path.Combine(dir, "notes.exe");
+        var program = At("notes.exe");
         File.WriteAllBytes(program, [.. Program, .. Encoding.ASCII.GetBytes(" How to spot Watched-Marker-One on a computer")]);
         var need = new FileNeed { Texts = ["watched-marker-one"], TextsKey = "1" };
 
@@ -90,7 +75,7 @@ public sealed class WatchFilesTests : IDisposable
     [Fact]
     public void A_file_that_changes_is_read_again_one_that_is_gone_says_nothing_and_one_on_another_computer_is_never_opened()
     {
-        var path = Path.Combine(dir, "a.exe");
+        var path = At("a.exe");
         File.WriteAllBytes(path, [.. Program, .. Encoding.ASCII.GetBytes("nothing to see")]);
         var need = new FileNeed { Hash = true, Texts = ["watched-text-here"], TextsKey = "1" };
 
@@ -108,7 +93,7 @@ public sealed class WatchFilesTests : IDisposable
     [Fact]
     public void A_file_somebody_has_to_themselves_is_looked_at_again_once_they_let_go()
     {
-        var path = Path.Combine(dir, "busy.exe");
+        var path = At("busy.exe");
         File.Copy(Path.Combine(Environment.SystemDirectory, "where.exe"), path);
         var need = new FileNeed { Signer = true, Hash = true, Texts = ["where"], TextsKey = "1" };
 
@@ -131,7 +116,7 @@ public sealed class WatchFilesTests : IDisposable
     [Fact]
     public void Who_signed_a_program_is_known_once_nobody_is_writing_to_it_anymore()
     {
-        var path = Path.Combine(dir, "signed.bin");
+        var path = At("signed.bin");
         File.Copy(typeof(object).Assembly.Location, path);
         var need = new FileNeed { Signer = true };
 
@@ -151,7 +136,7 @@ public sealed class WatchFilesTests : IDisposable
     [InlineData("var")]
     public void A_big_file_without_a_signature_still_gets_its_hash_from_the_first_byte_on(string start)
     {
-        var path = Path.Combine(dir, "big.bin");
+        var path = At("big.bin");
         using (var file = File.Create(path))
         {
             file.Write(Encoding.ASCII.GetBytes(start));
@@ -173,7 +158,7 @@ public sealed class WatchFilesTests : IDisposable
     [InlineData(null, null)]
     public void Where_a_file_came_from_is_what_Windows_wrote_down(string? mark, string? source)
     {
-        var path = Path.Combine(dir, "download.exe");
+        var path = At("download.exe");
         File.WriteAllBytes(path, Program);
         if (mark is not null)
         {

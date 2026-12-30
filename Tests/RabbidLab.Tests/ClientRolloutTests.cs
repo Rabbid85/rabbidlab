@@ -29,7 +29,7 @@ public sealed class ClientRolloutTests : AppTests
         }
     }
 
-    // A check-in with this version, and the version the server names to it.
+    // what the server tells a computer that checks in with this version
     private string? Told(string name, string version = Old, string? failed = null) => Told(name, version, failed, out _);
 
     private string? Told(string name, string version, string? failed, out int? missing)
@@ -43,7 +43,7 @@ public sealed class ClientRolloutTests : AppTests
 
     private void Later(TimeSpan by) => App.Clock.Advance(by);
 
-    // These computers take the new client and keep checking in with it.
+    // these take the new client and keep checking in
     private void Works(params string[] names)
     {
         foreach (var name in names)
@@ -225,7 +225,6 @@ public sealed class ClientRolloutTests : AppTests
         Assert.Equal(New, Told("PC-1", Old, failed: New));
         Assert.Equal(Old, Told("PC-3"));
 
-        // The one that went back works on the second try, so the others get it again.
         Told("PC-1", New);
         Later(ClientRollout.SteadyAfter);
         Told("PC-1", New);

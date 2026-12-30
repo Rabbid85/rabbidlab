@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
@@ -18,9 +17,7 @@ public sealed class ClientsTests : AppTests
 
     private async Task<HttpResponseMessage> CheckIn(string id, string secret, string? user = @"CONTOSO\jreyes")
     {
-        var client = App.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{secret}");
-        return await client.PostAsJsonAsync("/api/clients/checkin", new
+        return await App.ClientOf(id, secret).PostAsJsonAsync("/api/clients/checkin", new
         {
             computer = "CONTOSO-LT-022",
             os = "Windows 11 Pro",
@@ -36,7 +33,7 @@ public sealed class ClientsTests : AppTests
 
         var (id, secret, approved) = await Join();
         var waiting = await CheckIn(id, secret).Json();
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
         var letIn = await CheckIn(id, secret).Json();
         var listed = Assert.Single((await admin.GetJson("/api/clients")).EnumerateArray());
 
@@ -78,7 +75,6 @@ public sealed class ClientsTests : AppTests
         var told = await CheckIn(id, secret).Json();
         var listed = Assert.Single((await admin.GetJson("/api/clients")).EnumerateArray());
 
-        // The same computer asking to join again is turned away, and no second row appears.
         var again = await App.CreateClient().PostAsJsonAsync("/api/clients/join", new
         {
             computer = "contoso-lt-022",
@@ -93,15 +89,13 @@ public sealed class ClientsTests : AppTests
         Assert.True((await again.Refusal()).Is("rejected"));
         Assert.Single((await admin.GetJson("/api/clients")).EnumerateArray());
 
-        // Rejecting is for a computer that waits: not twice.
         Assert.Equal(HttpStatusCode.NotFound, await admin.PostAsync($"/api/clients/{id}/reject", null).Status());
 
         await admin.PostAsync($"/api/clients/{id}/allow", null).Ok();
         Assert.False((await CheckIn(id, secret).Json()).Is("rejected"));
 
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
 
-        // Nor for one that has been let in.
         Assert.Equal(HttpStatusCode.NotFound, await admin.PostAsync($"/api/clients/{id}/reject", null).Status());
         Assert.True((await CheckIn(id, secret).Json()).Is("approved"));
     }
@@ -111,7 +105,7 @@ public sealed class ClientsTests : AppTests
     {
         var admin = await App.SignedIn();
         var (id, secret, _) = await Join();
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
         await CheckIn(id, secret).Ok();
 
         await admin.PostAsync($"/api/clients/{id}/decommission", null).Ok();
@@ -121,18 +115,18 @@ public sealed class ClientsTests : AppTests
         Assert.Equal("CONTOSO-LT-022", gone.Text("computer"));
         Assert.Equal(JsonValueKind.Null, gone.GetProperty("left").ValueKind);
 
-        // What was kept about it can still be read, and nothing can be done to it as a computer in Devices.
+        // its history can still be read, but it's no computer in Devices any more
         Assert.Equal(HttpStatusCode.OK, await admin.GetAsync($"/api/clients/{id}/activity").Status());
         Assert.Equal(HttpStatusCode.NotFound, await admin.PostAsJsonAsync($"/api/clients/{id}/removal", new { allow = true }).Status());
 
-        // Recommissioned before its client was told: back as it was, with the secret it had.
+        // brought back before its client was told, so its secret still works
         await admin.PostAsync($"/api/clients/{id}/recommission", null).Ok();
         var back = await CheckIn(id, secret).Json();
         Assert.True(back.Is("approved"));
         Assert.False(back.Is("uninstall"));
         Assert.Empty((await admin.GetJson("/api/clients/gone")).EnumerateArray());
 
-        // Decommissioned again: its client is told to uninstall each time it checks in, and from then on it only comes back by being installed again.
+        // this time its client was told, so only installing it again brings it back
         await admin.PostAsync($"/api/clients/{id}/decommission", null).Ok();
         var order = await CheckIn(id, secret).Json();
         Assert.True(order.Is("uninstall"));
@@ -143,7 +137,7 @@ public sealed class ClientsTests : AppTests
             Assert.Single((await admin.GetJson("/api/clients/gone")).EnumerateArray()).GetProperty("left").ValueKind);
         Assert.Equal(HttpStatusCode.Conflict, await admin.PostAsync($"/api/clients/{id}/recommission", null).Status());
 
-        // The client installed again: the same computer, pending approval, with a new secret. The old one no longer works.
+        // installed again it's the same computer with a new secret
         var (id2, secret2, approved) = await Join();
         Assert.Equal(id, id2);
         Assert.False(approved);
@@ -165,9 +159,9 @@ public sealed class ClientsTests : AppTests
     {
         var admin = await App.SignedIn();
         var (id, _, _) = await Join();
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
 
-        // A computer that waits is not decommissioned: it is rejected or removed.
+        // a waiting computer is rejected or removed instead
         var (waiting, _, _) = await Join("CONTOSO-LT-023");
         Assert.Equal(HttpStatusCode.NotFound, await admin.PostAsync($"/api/clients/{waiting}/decommission", null).Status());
 
@@ -186,34 +180,30 @@ public sealed class ClientsTests : AppTests
         var admin = await App.SignedIn();
         var (waiting, _, _) = await Join("CONTOSO-LT-030");
         var (inside, _, _) = await Join("CONTOSO-LT-031");
-        await admin.PostAsync($"/api/clients/{inside}/approve", null).Ok();
+        await admin.Approve(inside);
 
-        // View computers alone: the one that waits is not shown.
         var viewer = await admin.AddPersonWith("viewer", "seats.view");
         Assert.Equal(new[] { "CONTOSO-LT-031" }, (await viewer.GetJson("/api/clients")).EnumerateArray().Select(c => c.Text("computer")));
         Assert.Equal(HttpStatusCode.Forbidden, await viewer.PostAsync($"/api/clients/{waiting}/reject", null).Status());
         Assert.Equal(HttpStatusCode.Forbidden, await viewer.PostAsync($"/api/clients/{inside}/decommission", null).Status());
 
-        // Approve new computers brings View new computers with it, and neither rejects nor decommissions.
+        // Approve new computers also shows them
         var desk = await admin.AddPersonWith("desk", "seats.view", "seats.approve");
         Assert.Contains(
             "seats.new",
             (await admin.GetJson("/api/roles"))
                 .Items("roles")
                 .First(r => r.Text("name") == "desks")
-                .Items("permissions")
-                .Select(p => p.GetString()));
+                .Texts("permissions"));
         Assert.Equal(2, (await desk.GetJson("/api/clients")).GetArrayLength());
         Assert.Equal(HttpStatusCode.Forbidden, await desk.PostAsync($"/api/clients/{waiting}/reject", null).Status());
         Assert.Equal(HttpStatusCode.Forbidden, await desk.PostAsync($"/api/clients/{inside}/decommission", null).Status());
 
-        // Each of the two with its own permission.
         var keeper = await admin.AddPersonWith("keeper", "seats.view", "seats.reject", "seats.decommission");
         await keeper.PostAsync($"/api/clients/{waiting}/reject", null).Ok();
         await keeper.PostAsync($"/api/clients/{inside}/decommission", null).Ok();
         await keeper.PostAsync($"/api/clients/{inside}/recommission", null).Ok();
 
-        // Removing stays its own.
         Assert.Equal(HttpStatusCode.Forbidden, await keeper.PostAsync($"/api/clients/{inside}/remove", null).Status());
     }
 
@@ -222,7 +212,7 @@ public sealed class ClientsTests : AppTests
     {
         var admin = await App.SignedIn();
         var (id, secret, _) = await Join();
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
 
         var locked = await CheckIn(id, secret).Json();
         var allowedBy = await admin.PostAsJsonAsync($"/api/clients/{id}/removal", new { allow = true }).Json();
@@ -314,9 +304,7 @@ public sealed class ClientsTests : AppTests
             os = new string('o', 5000),
             version = new string('v', 5000),
         }).Json();
-        var client = App.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-            "RabbidLab-Client", $"{joined.Text("id")}:{joined.Text("secret")}");
+        var client = App.ClientOf(joined.Text("id"), joined.Text("secret"));
 
         await client.PostAsJsonAsync("/api/clients/checkin", new
         {
@@ -339,21 +327,12 @@ public sealed class ClientsTests : AppTests
         var admin = await App.SignedIn();
         await admin.LetComputersIn();
         var (id, secret, _) = await Join();
-        var client = App.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{secret}");
-        var commands = App.Services.GetRequiredService<ClientCommands>();
-
-        var waiting = client.PostAsync("/api/clients/next", null);
-        while (!commands.Listening(id))
-        {
-            await Task.Delay(10);
-        }
-
+        var waiting = await App.Listen(id, App.ClientOf(id, secret));
         await admin.PostAsync($"/api/clients/{id}/remove", null).Ok();
         var ended = await waiting.WaitAsync(TimeSpan.FromSeconds(10)); // not the 50 seconds it would otherwise be held
 
         Assert.Equal(HttpStatusCode.NoContent, ended.StatusCode);
-        Assert.False(commands.Listening(id));
+        Assert.False(App.IsListening(id));
     }
 
     [Fact]
@@ -368,12 +347,10 @@ public sealed class ClientsTests : AppTests
         Assert.Equal(HttpStatusCode.Forbidden, await user.GetAsync("/api/clients/settings").Status());
         Assert.Equal(HttpStatusCode.Forbidden, await user.PostAsJsonAsync("/api/clients/settings", new { approve = false }).Status());
     }
-    // A check-in as clients send it since uninstall codes: the hash of the check value it holds, and when the code was typed.
+    // a check-in with the hash of the check value the client holds, and when the code was typed
     private async Task<JsonElement> CheckInSaying(string id, string secret, string? code = null, string? codeUsed = null)
     {
-        var client = App.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{secret}");
-        var response = await client.PostAsJsonAsync("/api/clients/checkin", new
+        var response = await App.ClientOf(id, secret).PostAsJsonAsync("/api/clients/checkin", new
         {
             computer = "CONTOSO-LT-022",
             os = "Windows 11 Pro",
@@ -408,7 +385,7 @@ public sealed class ClientsTests : AppTests
         Assert.NotEqual(code, others);
         Assert.Equal(30, first.Number("unlockAfterDays"));
 
-        // The computer's side: only the right code passes the check, typed however.
+        // what the computer does with a typed code
         Assert.True(RabbidLab.Client.UninstallCode.Matches(code, check));
         Assert.True(RabbidLab.Client.UninstallCode.Matches(" " + code.ToLowerInvariant().Replace("-", " "), check));
         Assert.False(RabbidLab.Client.UninstallCode.Matches(others, check));
@@ -460,12 +437,10 @@ public sealed class ClientsTests : AppTests
     {
         var admin = await App.SignedIn();
         var (id, secret, _) = await Join();
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
         await CheckInSaying(id, secret);
-        var client = App.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{secret}");
-        var stranger = App.CreateClient();
-        stranger.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:not-its-secret");
+        var client = App.ClientOf(id, secret);
+        var stranger = App.ClientOf(id, "not-its-secret");
         async Task<bool> Online() => (await admin.GetJson("/api/clients"))[0].Is("online");
 
         var before = await Online();
@@ -488,7 +463,7 @@ public sealed class ClientsTests : AppTests
     {
         var admin = await App.SignedIn();
         var (id, secret, _) = await Join();
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
         await admin.PostAsJsonAsync($"/api/clients/{id}/removal", new { allow = true, now = true }).Ok();
         static bool Allowed(JsonElement answer) =>
             answer.TryGetProperty("removalUntil", out var until) && until.ValueKind == JsonValueKind.String;
@@ -506,8 +481,7 @@ public sealed class ClientsTests : AppTests
     {
         var admin = await App.SignedIn();
         var (id, secret, _) = await Join();
-        var client = App.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{secret}");
+        var client = App.ClientOf(id, secret);
         object Problem(string area, string message, int count) => new { area, message, at = DateTime.UtcNow.ToString("o"), count };
         async Task Send(params object[] problems) => (await client.PostAsJsonAsync("/api/clients/checkin", new
         {
@@ -518,11 +492,11 @@ public sealed class ClientsTests : AppTests
         })).EnsureSuccessStatusCode();
         JsonElement Errors(JsonElement list) => list[0].GetProperty("problems");
 
-        // Waiting for approval: not kept, so a computer nobody let in can't fill the list.
+        // a computer nobody let in can't fill the list
         await Send(Problem("update", "Could not download client 1.1.203 from the server.", 1));
         Assert.Equal(0, Errors(await admin.GetJson("/api/clients")).GetArrayLength());
 
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
         await Send(
             Problem("windows-update", "Windows Update scan failed: busy (0x80240016)", 2),
             Problem("inventory", new string('x', 1000), 1));
@@ -539,13 +513,8 @@ public sealed class ClientsTests : AppTests
         Assert.Contains("Cleared the errors on CONTOSO-LT-022", await (await admin.GetAsync("/api/activity")).Content.ReadAsStringAsync());
     }
 
-    // A computer's inventory, as its client sends it.
-    private async Task<HttpResponseMessage> SendInventory(string id, string secret, object inventory)
-    {
-        var client = App.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{secret}");
-        return await client.PostAsJsonAsync("/api/clients/inventory", inventory);
-    }
+    private Task<HttpResponseMessage> SendInventory(string id, string secret, object inventory) =>
+        App.ClientOf(id, secret).PostAsJsonAsync("/api/clients/inventory", inventory);
 
     private static object Inventory(string chrome, bool missing) => new
     {
@@ -581,7 +550,7 @@ public sealed class ClientsTests : AppTests
         var admin = await App.SignedIn();
         var (id, secret, _) = await Join();
         var waiting = await SendInventory(id, secret, Inventory("131.0", true));
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
 
         await SendInventory(id, secret, Inventory("131.0", true)).Ok();
         var row = (await admin.GetJson("/api/clients"))[0].GetProperty("inventory");
@@ -599,7 +568,7 @@ public sealed class ClientsTests : AppTests
         Assert.Equal("KB5046617", whole.GetProperty("missing")[0].Text("kb"));
         Assert.True(File.Exists(Path.Combine(Data, "Inventory", id + ".json")));
 
-        // Windows Update history by name, then a restarted client that hasn't scanned yet: the last answer and history stay.
+        // a client that just restarted hasn't scanned yet, the last answer and the history stay
         await SendInventory(id, secret, new
         {
             model = "OptiPlex 7090",
@@ -630,7 +599,7 @@ public sealed class ClientsTests : AppTests
     {
         var admin = await App.SignedIn();
         var (id, secret, _) = await Join();
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
         var gpo = (int policies, string? why) => new
         {
             id = $"{{{policies:D8}-0000-0000-0000-000000000000}}",
@@ -684,8 +653,8 @@ public sealed class ClientsTests : AppTests
         var admin = await App.SignedIn();
         var (one, oneSecret, _) = await Join();
         var (two, twoSecret, _) = await Join("CONTOSO-LT-023");
-        await admin.PostAsync($"/api/clients/{one}/approve", null).Ok();
-        await admin.PostAsync($"/api/clients/{two}/approve", null).Ok();
+        await admin.Approve(one);
+        await admin.Approve(two);
         await SendInventory(one, oneSecret, Inventory("131.0", true)).Ok();
         await SendInventory(two, twoSecret, Inventory("130.2", false)).Ok();
 
@@ -697,7 +666,7 @@ public sealed class ClientsTests : AppTests
         var chrome = software.EnumerateArray().Single(s => s.Text("name") == "Google Chrome");
         Assert.Equal(2, software.GetArrayLength());
         Assert.Equal(2, chrome.Items("computers").Count);
-        Assert.Equal(["130.2", "131.0"], chrome.Items("versions").Select(v => v.GetString()));
+        Assert.Equal(["130.2", "131.0"], chrome.Texts("versions"));
 
         var cumulative = updates.EnumerateArray().Single(u => u.Text("kb") == "KB5046617");
         Assert.Single(cumulative.Items("missing"));
@@ -711,7 +680,7 @@ public sealed class ClientsTests : AppTests
     {
         var admin = await App.SignedIn();
         var (id, secret, _) = await Join();
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        await admin.Approve(id);
         App.Services.GetRequiredService<Accounts>().Add("mlopez", "user password", Roles.User);
         var user = App.Page();
         await user.PostAsJsonAsync("/api/signin", new { username = "mlopez", password = "user password" }).Ok();

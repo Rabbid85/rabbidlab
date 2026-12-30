@@ -10,11 +10,7 @@ internal static class NetworkScanSteps
     public static async Task RunNow(this NetworkScan scan, string cidr, ScanOptions? options = null)
     {
         Assert.True(scan.Start("admin", RangeOf(cidr), options));
-
-        while (scan.Busy)
-        {
-            await Task.Delay(20);
-        }
+        await Wait.Until(() => !scan.Busy, "the scan to finish");
     }
 
     public static List<NetRange> RangeOf(string cidr) => [new() { Name = "Lab", Cidr = cidr }];

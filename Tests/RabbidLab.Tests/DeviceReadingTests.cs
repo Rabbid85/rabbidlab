@@ -168,7 +168,7 @@ public sealed class DeviceReadingTests
     {
         static (string, byte[]) J(string json) => ("application/json", Encoding.UTF8.GetBytes(json));
         const string api = "/proxy/network/integration/v1";
-        using var console = new LinksTests.TinySite(
+        using var console = new FakeSite(
             new()
             {
                 [$"{api}/info"] = J("""{"applicationVersion":"9.5.21"}"""),
@@ -200,7 +200,6 @@ public sealed class DeviceReadingTests
         Assert.Equal(["2, 1 on Wi-Fi", "0 of 1 online", "1 of 1 online", "1 device"], device.Facts.Select(fact => fact.Value));
     }
 
-    // --- which checks are one device ---
     private static Sensor Make(string id, string kind, string target, string? partOf = null) =>
         new() { Id = id, Kind = kind, Target = target, PartOf = partOf };
 

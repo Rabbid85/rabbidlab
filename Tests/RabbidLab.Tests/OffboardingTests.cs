@@ -179,7 +179,7 @@ public sealed class OffboardingTests : PeopleTestsBase
         ad.Fail = null;
         admin = await App.SignedIn();
         var row = (await Queue(admin)).Single(r => r.Text("state") == "failed");
-        Assert.Equal(["retry", "resolve", "cancel"], row.Items("can").Select(c => c.GetString()));
+        Assert.Equal(["retry", "resolve", "cancel"], row.Texts("can"));
 
         await admin.PostAsync($"/api/people/plans/{id}/run", null).Ok();
         var retried = await Leaving(admin);

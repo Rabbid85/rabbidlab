@@ -14,7 +14,7 @@ public sealed class ReportsTests : AppTests
 
     private ActivityLog Log => App.Services.GetRequiredService<ActivityLog>();
 
-    // An entry from some other time, written into the log as Record would have.
+    // into the log the way Record writes it, but at another time
     private void Past(DateTime utc, string by, string area, string title, string result = "ok", string? detail = null) =>
         File.AppendAllText(
             Path.Combine(Data, "activity.jsonl"),
@@ -54,7 +54,7 @@ public sealed class ReportsTests : AppTests
             (4, 0, 4, 1),
             (lbrooks.Number("total"), lbrooks.Number("signIns"), lbrooks.Number("changes"), lbrooks.Number("problems")));
 
-        // By area, most first: two links, then the device and the setting.
+        // most first
         Assert.Equal(["lab", "seats", "admin"], lbrooks.Items("areas").Select(a => a.Text("kind")));
         Assert.Equal("Links and sensors", lbrooks.GetProperty("areas")[0].Text("name"));
         Assert.Equal(3, some.Number("total"));
@@ -105,7 +105,7 @@ public sealed class ReportsTests : AppTests
         Assert.Equal(new DateTime(2026, 12, 28, 23, 0, 0), ReportSchedule.Next(monthly, new DateTime(2026, 12, 1)));
         Assert.Equal(new DateTime(2027, 2, 28, 23, 0, 0), ReportSchedule.Last(monthly, new DateTime(2027, 3, 1)));
 
-        // The server was off from Nov 10 to Nov 25: two Mondays went by, and only the latest goes.
+        // off for two Mondays, only the latest one goes
         Assert.Equal(
             new DateTime(2026, 11, 23, 8, 0, 0),
             ReportSchedule.Due(weekly, new DateTime(2026, 11, 25, 10, 0, 0), new DateTime(2026, 11, 9, 8, 0, 5)));
@@ -171,9 +171,10 @@ public sealed class ReportsTests : AppTests
         var admin = await App.SignedIn();
         var team = await admin.AddMail("IT team");
 
-        // Two hours on, so the next day's run is still over an hour away after the three tries, whatever the time now.
+        // two hours on, so the next run is still over an hour away after three tries
         var hour = Local(App.Clock.GetUtcNow().UtcDateTime).AddHours(2).Hour;
-        await admin.PostAsJsonAsync("/api/reports/activity", new { on = true, every = "daily", hour, covers = 1, to = new[] { team } }).Ok();
+        var daily = new { on = true, every = "daily", hour, covers = 1, to = new[] { team } };
+        await admin.PostAsJsonAsync("/api/reports/activity", daily).Ok();
         App.Mail.Fails = "Could not connect to smtp.contoso.com: Connection refused";
         App.Clock.Advance(TimeSpan.FromDays(1));
 
@@ -300,7 +301,11 @@ public sealed class ReportsTests : AppTests
         Assert.All(bad, r => Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode));
 
         var savedActivity = saved.GetProperty("activity");
-        Assert.Equal((true, "monthly", 1, 7, 30), (savedActivity.Is("on"), savedActivity.Text("every"), savedActivity.Number("day"), savedActivity.Number("hour"), savedActivity.Number("covers")));
+        Assert.True(savedActivity.Is("on"));
+        Assert.Equal("monthly", savedActivity.Text("every"));
+        Assert.Equal(1, savedActivity.Number("day"));
+        Assert.Equal(7, savedActivity.Number("hour"));
+        Assert.Equal(30, savedActivity.Number("covers"));
         Assert.Equal("Monthly on the 1st at 7:00 AM", savedActivity.Text("words"));
         Assert.EndsWith("at 7:00 AM", savedActivity.Text("next"));
 

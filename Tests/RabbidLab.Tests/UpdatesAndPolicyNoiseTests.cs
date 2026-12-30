@@ -1,23 +1,13 @@
-using System.Net.Http.Headers;
 using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
 public sealed class UpdatesAndPolicyNoiseTests : AppTests
 {
-    // A computer that joined, was approved and sent this inventory. Gives its id.
     private async Task<string> Computer(HttpClient admin, object inventory)
     {
-        var joined = await App.CreateClient().PostAsJsonAsync("/api/clients/join", new
-        {
-            computer = "SRV01-VM-GEN-01",
-            os = "Windows Server 2022",
-            version = "1.1.236",
-        }).Json();
-        var (id, secret) = (joined.Text("id"), joined.Text("secret"));
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
-        var client = App.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{secret}");
+        var (id, client) = await App.Join("SRV01-VM-GEN-01", "Windows Server 2022");
+        await admin.Approve(id);
         await client.PostAsJsonAsync("/api/clients/inventory", inventory).Ok();
         return id;
     }

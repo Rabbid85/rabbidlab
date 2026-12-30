@@ -6,27 +6,11 @@ using RabbidLab.Updater;
 
 namespace RabbidLab.Tests;
 
-public sealed class GitHubUpdateSourceTests : IDisposable
+public sealed class GitHubUpdateSourceTests : FolderTests
 {
-    private readonly string folder = Path.Combine(Path.GetTempPath(), "rabbidlab-github-" + Guid.NewGuid().ToString("N"));
-    private readonly Host host;
+    private readonly FakeUpdateHost host;
 
-    public GitHubUpdateSourceTests()
-    {
-        Directory.CreateDirectory(folder);
-        host = new Host(folder);
-    }
-
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-        catch (IOException)
-        {
-        }
-    }
+    public GitHubUpdateSourceTests() => host = new FakeUpdateHost(Data, "0.5.0");
 
     private const string Repository = "https://github.com/Rabbid85/rabbidlab";
 
@@ -54,7 +38,7 @@ public sealed class GitHubUpdateSourceTests : IDisposable
         Assert.Null(source.Problem);
         Assert.NotNull(source.CheckedAt);
 
-        // Where it installs itself (a Windows service): the installer's offer.
+        // a Windows service installs updates itself, so it gets the installer
         Assert.Equal(
             new UpdateOffer(
                 "9.1.0",
@@ -72,7 +56,7 @@ public sealed class GitHubUpdateSourceTests : IDisposable
                     CancellationToken.None));
         Assert.Single(github.Asked); // never asked for
 
-        // Where it doesn't (Docker): the Docker download's version, and nothing to fetch.
+        // Docker can't, so there's nothing to fetch
         host.CanInstall = false;
         await source.Check(CancellationToken.None);
         Assert.Equal(new UpdateOffer("9.0.5", 0, "", "", null), source.Offer);
@@ -187,22 +171,5 @@ public sealed class GitHubUpdateSourceTests : IDisposable
     private sealed class Clients(HttpMessageHandler handler) : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
-    }
-
-    private sealed class Host(string folder) : IUpdateHost
-    {
-        public string Version => "0.5.0";
-
-        public string Folder => folder;
-
-        public bool CanInstall { get; set; } = true;
-
-        public bool Automatic { get; set; } = true;
-
-        public string ProductName { get; set; } = "Rabbid Lab";
-
-        public void Record(UpdateAttempt attempt)
-        {
-        }
     }
 }

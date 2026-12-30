@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
@@ -8,7 +7,6 @@ namespace RabbidLab.Tests;
 
 public sealed class NetBlocksTests : AppTests
 {
-    // A computer that joined and was approved, as its client. version: the client version, which must be new enough to block.
     private async Task<(HttpClient Client, string Id)> Computer(
         HttpClient admin,
         string computer = "PC-SHOP",
@@ -17,14 +15,13 @@ public sealed class NetBlocksTests : AppTests
     {
         var joined = await Caller(here).PostAsJsonAsync("/api/clients/join", new { computer, os = "Windows 11 Pro", version }).Json();
         var id = joined.Text("id");
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
-        var client = Caller(here);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{joined.Text("secret")}");
+        await admin.Approve(id);
+        var client = Caller(here).AsComputer(id, joined.Text("secret"));
         (await CheckIn(client, computer, version)).Is("approved");
         return (client, id);
     }
 
-    // A client from another computer, or with here from this one (the server's own address).
+    // here is a client on the server itself
     private HttpClient Caller(bool here) =>
         here
             ? new HttpClient(App.Server.CreateHandler(c => c.Connection.RemoteIpAddress = IPAddress.Loopback))
@@ -54,24 +51,9 @@ public sealed class NetBlocksTests : AppTests
         dc,
     }).Json();
 
-    // The computer listens and answers its next order as its client would; the order it was given.
-    private async Task<Task<JsonElement>> Listening(string id, HttpClient client, bool ok = true, string? error = null)
-    {
-        var next = client.PostAsync("/api/clients/next", null);
-        var commands = App.Services.GetRequiredService<ClientCommands>();
-        while (!commands.Listening(id) && !next.IsCompleted)
-        {
-            await Task.Delay(10);
-        }
-
-        return Serve();
-        async Task<JsonElement> Serve()
-        {
-            var order = await next.Json();
-            await client.PostAsJsonAsync("/api/clients/done", new { id = order.Text("id"), ok, error }).Ok();
-            return order;
-        }
-    }
+    // answers its next order like a client, and gives back the order
+    private Task<Task<JsonElement>> Listening(string id, HttpClient client, bool ok = true, string? error = null) =>
+        App.Answer(id, client, order => new { id = order.Text("id"), ok, error });
 
     private static async Task<JsonElement> Listed(HttpClient admin, string id) =>
         (await admin.GetJson("/api/clients")).EnumerateArray().Single(c => c.Text("id") == id);
@@ -142,7 +124,7 @@ public sealed class NetBlocksTests : AppTests
         Assert.Equal("waiting", opening.Text("state"));
         Assert.True(waiting.GetProperty("blocked").Is("unblocking"));
 
-        // Still blocked when it is back: told to unblock, and kept until it says it has.
+        // told again until it says it did
         Assert.False(back.Is("block"));
         Assert.True(stillListed.GetProperty("blocked").Is("unblocking"));
         Assert.Equal(JsonValueKind.Null, gone.GetProperty("blocked").ValueKind);
@@ -156,13 +138,13 @@ public sealed class NetBlocksTests : AppTests
         var served = await Listening(id, pc);
         await admin.PostAsJsonAsync($"/api/clients/{id}/block", new { }).Ok();
         await served;
-        var since = App.Clock.GetUtcNow().UtcDateTime.AddSeconds(-5).ToString("o"); // when its client blocked it, before the unblock
+        var since = App.Clock.GetUtcNow().UtcDateTime.AddSeconds(-5).ToString("o"); // blocked before the unblock
         App.Clock.Advance(TimeSpan.FromSeconds(30));
 
         var answer = await CheckIn(pc, opened: "code");
         var after = await Listed(admin, id);
 
-        // A check-in that still says blocked, from before the unblock: not a new block.
+        // an old check-in that still says blocked isn't a new block
         var stale = await CheckIn(pc, blocked: true, since: since);
         var still = await Listed(admin, id);
         var log = await admin.GetStringAsync("/api/activity");
@@ -282,7 +264,7 @@ public sealed class NetBlocksTests : AppTests
         Assert.Equal(HttpStatusCode.BadRequest, itself.StatusCode);
         Assert.Contains("cannot be blocked", await itself.Content.ReadAsStringAsync());
 
-        // Another computer that only says the server's name is not the server: it can be blocked.
+        // another computer with the server's name isn't the server
         Assert.True((await Listed(admin, server)).Is("thisServer"));
         Assert.False((await Listed(admin, namedLikeIt)).Is("thisServer"));
         Assert.Equal(HttpStatusCode.Forbidden, notAllowed.StatusCode);

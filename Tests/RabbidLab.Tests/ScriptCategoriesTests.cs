@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
 
@@ -194,22 +193,21 @@ public sealed class ScriptCategoriesTests : AppTests
         }).Ok();
         App.Dispose();
 
-        // As 1.1.551 wrote it: version 13, and Run scripts given by hand.
-        var path = Path.Combine(Data, "roles.json");
-        var file = JsonNode.Parse(File.ReadAllText(path))!;
-        file["version"] = 13;
-        file["roles"]!.AsArray().First(r => r!["id"]!.GetValue<string>() == runner)!["permissions"]!.AsArray().Add("seats.scripts.run");
-        File.WriteAllText(path, file.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-        File.Delete(path + ".bak");
-
+        // the way 1.1.551 wrote it, Run scripts was given by hand
+        Rewrite("roles.json", file =>
+        {
+            file["version"] = 13;
+            var role = file["roles"]!.AsArray().First(r => r!["id"]!.GetValue<string>() == runner)!;
+            role["permissions"]!.AsArray().Add("seats.scripts.run");
+        });
         Restart();
-        var page = App.Page();
-        await page.PostAsJsonAsync("/api/signin", new { username = "admin", password = "correct horse" }).Ok();
-        var (run, write) = (await RoleOf(page, runner), await RoleOf(page, writer));
+        var page = await App.SignedIn();
+        var run = await RoleOf(page, runner);
+        var write = await RoleOf(page, writer);
 
         Assert.Equal(ScriptAccess.Run, run.Number("scriptDefault"));
-        Assert.DoesNotContain("seats.scripts.run", run.Items("permissions").Select(p => p.GetString()));
+        Assert.DoesNotContain("seats.scripts.run", run.Texts("permissions"));
         Assert.Equal(ScriptAccess.Delete, write.Number("scriptDefault"));
-        Assert.Contains("seats.scripts.edit", write.Items("permissions").Select(p => p.GetString()));
+        Assert.Contains("seats.scripts.edit", write.Texts("permissions"));
     }
 }

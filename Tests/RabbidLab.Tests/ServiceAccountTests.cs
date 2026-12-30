@@ -16,24 +16,13 @@ public sealed class ServiceAccountTests : AppTests
     public ServiceAccountTests()
     {
         var services = App.Services;
-        tools = new DirectoryTools(
-            services.GetRequiredService<DataFolder>(),
-            services.GetRequiredService<SettingsStore>(),
-            services.GetRequiredService<Accounts>(),
-            App.Finder,
-            ad.Open);
+        tools = Own(App.Services.ToolsOn(ad.Open));
 
-        // The domain's own SID (S-1-5-21-1-2-3), and Domain Admins under it with RID 512.
+        // Domain Admins has RID 512 under the domain's SID
         Row("DC=contoso,DC=com").Values["objectSid"] =
         [new byte[] { 1, 4, 0, 0, 0, 0, 0, 5, 21, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0 }];
         ad.Add(Admins, ("objectClass", "group"), ("objectCategory", "group"), ("cn", "Domain Admins"), ("sAMAccountName", "Domain Admins"),
             ("objectSid", new byte[] { 1, 5, 0, 0, 0, 0, 0, 5, 21, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 0, 2, 0, 0 }));
-    }
-
-    public override void Dispose()
-    {
-        tools.Dispose();
-        base.Dispose();
     }
 
     private FakeLdap.Item Row(string dn) => ad.Rows.First(r => string.Equals(r.Dn, dn, StringComparison.OrdinalIgnoreCase));
@@ -171,7 +160,7 @@ public sealed class ServiceAccountTests : AppTests
         var enabled = await tools.Repair(new RepairForm("acole", "right", null), None);
         svc.Values["userAccountControl"] = ["512"]; // the stand-in notes changes without making them
 
-        // Its owner changes the password: the one kept is turned away, the new one signs in.
+        // someone changes its password, so the kept one stops working
         ad.AnyPassword = true;
         ad.Refuse = (name, password) => name.StartsWith("svc-existing", StringComparison.Ordinal) && password == "right";
         var rejected = await tools.Check(None);

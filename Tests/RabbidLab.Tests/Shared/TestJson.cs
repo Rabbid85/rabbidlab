@@ -12,4 +12,6 @@ internal static class TestJson
     public static bool Is(this JsonElement json, string name) => json.GetProperty(name).GetBoolean();
 
     public static List<JsonElement> Items(this JsonElement json, string name) => [.. json.GetProperty(name).EnumerateArray()];
+
+    public static List<string> Texts(this JsonElement json, string name) => [.. json.Items(name).Select(item => item.GetString()!)];
 }

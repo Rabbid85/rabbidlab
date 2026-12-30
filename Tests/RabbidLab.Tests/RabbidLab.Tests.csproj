@@ -29,7 +29,6 @@
   <ItemGroup>
     <!-- How the client knows its server (Pin.cs), tested against the certificates the server makes. -->
     <Compile Include="..\..\Src\Client\RabbidLab.Client\Pin.cs" Link="Client\Pin.cs" />
-    <Compile Include="..\..\Src\Client\RabbidLab.Client\UninstallCode.cs" Link="Client\UninstallCode.cs" />
     <!-- When the client rolls an update back (RollbackPlan.cs). -->
     <Compile Include="..\..\Src\Client\RabbidLab.Client\RollbackPlan.cs" Link="Client\RollbackPlan.cs" />
     <!-- What the client keeps of a script's output (JobOutput.cs) and a typed command's (ShellOutput.cs). -->

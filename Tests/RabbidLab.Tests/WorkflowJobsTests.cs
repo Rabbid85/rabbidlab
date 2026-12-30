@@ -42,7 +42,8 @@ public sealed class WorkflowJobsTests : AppTests
         Restart();
 
         var workflow = Assert.Single(Get<Workflows>().All());
-        Assert.Equal(("w1", "New computer", true, "approved", "name", "SHOP-*"), (workflow.Id, workflow.Name, workflow.On, workflow.When, workflow.If, workflow.IfText));
+        Assert.Equal(("w1", "New computer", true), (workflow.Id, workflow.Name, workflow.On));
+        Assert.Equal(("approved", "name", "SHOP-*"), (workflow.When, workflow.If, workflow.IfText));
         Assert.Equal(["workstations"], workflow.Groups!);
         Assert.Equal(["New computer (2)", "Tidy up", "New computer (3)"], Get<Workflows>().JobNames(workflow.Steps));
 
@@ -56,7 +57,7 @@ public sealed class WorkflowJobsTests : AppTests
             [(Jobs.Updates, null), (Jobs.Restart, Jobs.IfPending), (Jobs.Restart, Jobs.Always)],
             Named("New computer (3)").Steps.Select(s => (s.Kind, s.Pick)));
 
-        // Nothing is left to do the next time.
+        // the second start has nothing left to do
         Restart();
         Assert.Equal(4, Get<Jobs>().All().Count);
         Assert.Equal(3, Assert.Single(Get<Workflows>().All()).Steps.Count);
@@ -108,7 +109,9 @@ public sealed class WorkflowJobsTests : AppTests
             "workflows.json",
             $$"""
             { "workflows": [
-              {{Trigger}} "steps": [ { "kind": "updates" } ], "draft": { "name": "New shop computer", "when": "approved", "days": [], "if": "always", "steps": [ { "kind": "updates" } ] } },
+              {{Trigger}} "steps": [ { "kind": "updates" } ],
+                "draft": { "name": "New shop computer", "when": "approved", "days": [], "if": "always",
+                "steps": [ { "kind": "updates" } ] } },
               { "id": "w2", "name": "Nightly", "on": true, "when": "schedule", "days": [0],
               "time": "02:00", "if": "always", "steps": [ { "kind": "updates" } ],
                 "draft": { "name": "On sign-on", "when": "online", "days": [], "if": "always", "steps": [ { "kind": "restart" } ] } },
@@ -119,12 +122,12 @@ public sealed class WorkflowJobsTests : AppTests
             """);
         Restart();
 
-        // A draft that only changed the name and the computers runs the same job.
+        // only the name and the computers changed, so it's the same job
         var first = Get<Workflows>().Find("w1")!;
         Assert.Equal((false, first.Steps[0].Job), (first.Unpublished, first.Draft!.Steps[0].Job));
         Assert.Equal(2, Workflows.Changes(first) - (first.Draft.Groups is null ? 1 : 0));
 
-        // The published schedule is a job, and the draft that was to replace it is a workflow still to be published.
+        // the schedule was published and its draft wasn't
         Assert.True(Named("Nightly").On);
 
         var second = Get<Workflows>().Find("w2")!;

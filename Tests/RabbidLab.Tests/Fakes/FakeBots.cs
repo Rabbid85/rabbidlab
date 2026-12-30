@@ -53,10 +53,22 @@ public sealed class FakeBotLine(string token, string? refuses) : IBotLine
     private const string NewChannelId = "13";
 
     private int lastPost = 100;
+    private int looks;
 
     public string Token => token;
 
-    public bool Online { get; set; }
+    public bool Online
+    {
+        get
+        {
+            Interlocked.Increment(ref looks);
+            return field;
+        }
+        set;
+    }
+
+    /// <summary>how often somebody looked whether it is online</summary>
+    public int Looks => looks;
 
     public string? Problem { get; private set; }
 

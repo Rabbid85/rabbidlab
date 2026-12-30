@@ -14,8 +14,8 @@ public sealed class FakeUpdateSource : IUpdateSource
 
     public Task Check(CancellationToken cancel)
     {
-        Checks++;
         CheckedAt = DateTime.UtcNow;
+        Checks++;
         return Task.CompletedTask;
     }
 

@@ -97,10 +97,9 @@ public sealed class SensorChecksTests : AppTests
         await App.Minutes(2);
         var whileHanging = (Status("Old NAS"), Status("Switch"));
         hanging.SetResult(new Probe(true, 40_000));
-        await Task.Delay(100);
 
         Assert.Equal(("new", "down"), whileHanging);
-        Assert.Equal("up", Status("Old NAS"));
+        await Wait.Until(() => Status("Old NAS") == "up", "the late answer to be kept");
     }
 
     [Fact]
@@ -115,12 +114,17 @@ public sealed class SensorChecksTests : AppTests
         var edited = new { kind = "ping", target = "192.0.2.9", name = "NAS" };
         await admin.PostAsJsonAsync($"/api/sensors/{id}", edited).Ok();
         hanging.SetResult(Dead);
-        await Task.Delay(100);
-        var after = Status("NAS");
-        await App.Minutes(1);
 
-        Assert.Equal("new", after);
-        Assert.Equal("up", Status("NAS"));
+        // it is only checked again once the old answer has come in
+        await Wait.Until(
+            async () =>
+            {
+                await App.Minutes(1);
+                return Status("NAS") == "up";
+            },
+            "the next check");
+        var samples = JsonSerializer.SerializeToElement(Sensors.Detail(id), JsonSerializerOptions.Web).Items("samples");
+        Assert.All(samples, sample => Assert.Equal(5, sample.Number("ms")));
     }
 
     [Fact]
@@ -142,7 +146,7 @@ public sealed class SensorChecksTests : AppTests
     public async Task A_web_page_instead_of_a_device_says_so(string kind)
     {
         var page = ("text/html", "<html><body>Welcome<br></body></html>"u8.ToArray());
-        using var site = new LinksTests.TinySite(new() { ["/redfish/v1/Systems"] = page, ["/sdk"] = page });
+        using var site = new FakeSite(new() { ["/redfish/v1/Systems"] = page, ["/sdk"] = page });
         var sensor = new Sensor { Kind = kind, Target = $"http://127.0.0.1:{site.Port}", Typed = new Login("monitor", "secret") };
 
         var found = await new NetworkProbe(TimeProvider.System).Check(sensor, CancellationToken.None);

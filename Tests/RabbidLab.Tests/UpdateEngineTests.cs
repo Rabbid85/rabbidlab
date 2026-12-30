@@ -7,30 +7,19 @@ using RabbidLab.Updater;
 
 namespace RabbidLab.Tests;
 
-public sealed class UpdateEngineTests : IDisposable
+public sealed class UpdateEngineTests : FolderTests
 {
-    private readonly string folder = Path.Combine(Path.GetTempPath(), "rabbidlab-engine-" + Guid.NewGuid().ToString("N"));
     private readonly RSA release = RSA.Create(2048);
     private readonly FakeRunner runner = new();
     private readonly Source source = new();
-    private readonly Host host;
+    private readonly FakeUpdateHost host;
 
-    public UpdateEngineTests()
-    {
-        Directory.CreateDirectory(folder);
-        host = new Host(folder);
-    }
+    public UpdateEngineTests() => host = new FakeUpdateHost(Data, "3.1.4");
 
-    public void Dispose()
+    public override void Dispose()
     {
         release.Dispose();
-        try
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-        catch (IOException)
-        {
-        }
+        base.Dispose();
     }
 
     private UpdateEngine Engine(Action<UpdateOptions>? change = null, IInstallerRunner? other = null)
@@ -156,7 +145,7 @@ public sealed class UpdateEngineTests : IDisposable
 
         // Setup could not replace a file and started the old version again
         File.AppendAllText(
-            Path.Combine(folder, "Updates", "update-3.2.0.log"),
+            At("Updates", "update-3.2.0.log"),
             "FAILED: System.IO.IOException: The process cannot access the file 'C:\\Program Files\\Rabbid Lab\\clrjit.dll' because it is being used by another process.\r\n   at System.IO.__Error.WinIOError()\r\nStarted the service again.\r\n");
 
         // it says what went wrong instead of just offering it again
@@ -187,7 +176,7 @@ public sealed class UpdateEngineTests : IDisposable
         Assert.Equal(UpdateStatus.Failed, state.Status);
         Assert.Contains("larger than the release", state.Message);
         Assert.Empty(runner.Runs);
-        Assert.True(new FileInfo(Path.Combine(folder, "Updates", "RabbidLab-Setup-3.2.0.exe.part")).Length <= installer.Length);
+        Assert.True(new FileInfo(At("Updates", "RabbidLab-Setup-3.2.0.exe.part")).Length <= installer.Length);
     }
 
     [Fact]
@@ -209,7 +198,7 @@ public sealed class UpdateEngineTests : IDisposable
     [Fact]
     public void Old_installers_and_their_logs_are_deleted_when_it_starts()
     {
-        var updates = Path.Combine(folder, "Updates");
+        var updates = At("Updates");
         Directory.CreateDirectory(updates);
         string[] kept =
         [
@@ -272,9 +261,9 @@ public sealed class UpdateEngineTests : IDisposable
         Assert.Equal("3.1.4", state.Version); // the host's version, never the engine library's own
 
         var run = Assert.Single(runner.Runs);
-        Assert.Equal(Path.Combine(folder, "Updates", "RabbidLab-Setup-3.2.0.exe"), run.Installer);
+        Assert.Equal(At("Updates", "RabbidLab-Setup-3.2.0.exe"), run.Installer);
         Assert.Equal(installer, File.ReadAllBytes(run.Installer));
-        Assert.Equal(Path.Combine(folder, "Updates", "update-3.2.0.log"), run.Log);
+        Assert.Equal(At("Updates", "update-3.2.0.log"), run.Log);
         Assert.Equal(new UpdateAttempt("3.2.0", null), Assert.Single(host.Attempts)); // installed by itself: the host hears of it
     }
 
@@ -297,8 +286,8 @@ public sealed class UpdateEngineTests : IDisposable
     {
         var installer = "pretend installer"u8.ToArray();
         Offer("3.2.0", installer);
-        Directory.CreateDirectory(Path.Combine(folder, "Updates"));
-        File.WriteAllBytes(Path.Combine(folder, "Updates", "RabbidLab-Setup-3.2.0.exe"), installer);
+        Directory.CreateDirectory(At("Updates"));
+        File.WriteAllBytes(At("Updates", "RabbidLab-Setup-3.2.0.exe"), installer);
 
         Assert.Equal(UpdateStatus.Installing, (await Engine().TryNow(CancellationToken.None)).Status);
         Assert.Equal(0, source.Fetches);
@@ -334,7 +323,7 @@ public sealed class UpdateEngineTests : IDisposable
         Assert.Equal(UpdateStatus.Failed, state.Status);
         Assert.Contains("the download stalled after", state.Message);
         Assert.Empty(runner.Runs);
-        Assert.False(File.Exists(Path.Combine(folder, "Updates", "RabbidLab-Setup-3.2.0.exe")));
+        Assert.False(File.Exists(At("Updates", "RabbidLab-Setup-3.2.0.exe")));
         Assert.Contains("stalled", Assert.Single(host.Attempts).Problem);
     }
 
@@ -393,11 +382,7 @@ public sealed class UpdateEngineTests : IDisposable
         using var stop = new CancellationTokenSource();
         var engine = Engine();
         var stopped = engine.TryNow(stop.Token);
-        while (engine.State.Status != UpdateStatus.Downloading)
-        {
-            await Task.Delay(10);
-        }
-
+        await Wait.Until(() => engine.State.Status == UpdateStatus.Downloading, "the download to start");
         stop.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => stopped);
 
@@ -452,7 +437,7 @@ public sealed class UpdateEngineTests : IDisposable
         Assert.Equal(new UpdateAttempt("3.2.0", why), Assert.Single(host.Attempts)); // not recorded as installed
 
         // Setup never ran, so the engine writes it
-        Assert.Contains($"FAILED: {why}", File.ReadAllText(Path.Combine(folder, "Updates", "update-3.2.0.log")));
+        Assert.Contains($"FAILED: {why}", File.ReadAllText(At("Updates", "update-3.2.0.log")));
 
         // not tried again yet, and still saying why, after a restart too
         var later = await engine.TryNow(CancellationToken.None);
@@ -466,7 +451,7 @@ public sealed class UpdateEngineTests : IDisposable
     public async Task An_installation_that_failed_says_what_Setup_wrote_in_its_log()
     {
         Offer("3.2.0", "pretend installer"u8.ToArray());
-        var updates = Path.Combine(folder, "Updates");
+        var updates = At("Updates");
         Directory.CreateDirectory(updates);
         File.WriteAllText(Path.Combine(updates, "last-try.txt"), "3.2.0");
         File.WriteAllText(
@@ -514,7 +499,7 @@ public sealed class UpdateEngineTests : IDisposable
         var version = Regex.Match(project, "<Version>(.+?)</Version>").Groups[1].Value;
         Assert.Equal(version, Product.Version);
 
-        var data = Path.Combine(folder, "console");
+        var data = At("console");
         Directory.CreateDirectory(data);
         using var app = new TestApp(data);
         Assert.Equal(version, app.Services.GetRequiredService<UpdateEngine>().State.Version);
@@ -588,23 +573,6 @@ public sealed class UpdateEngineTests : IDisposable
             await read(body, cancel);
             return true;
         }
-    }
-
-    private sealed class Host(string folder) : IUpdateHost
-    {
-        public List<UpdateAttempt> Attempts { get; } = [];
-
-        public string Version => "3.1.4";
-
-        public string Folder => folder;
-
-        public bool CanInstall { get; set; } = true;
-
-        public bool Automatic { get; set; } = true;
-
-        public string ProductName { get; set; } = "Rabbid Lab";
-
-        public void Record(UpdateAttempt attempt) => Attempts.Add(attempt);
     }
 
     private sealed class StalledStream : Stream

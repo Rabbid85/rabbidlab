@@ -9,13 +9,17 @@ public sealed class FieldsTests : AppTests
 {
     private async Task<string> Computer(HttpClient admin, string name = "PC-FRONTDESK", string os = "Windows 11 Pro")
     {
-        var joined = await App.CreateClient().PostAsJsonAsync("/api/clients/join", new { computer = name, os, version = "1.1.538" }).Json();
-        var id = joined.Text("id");
-        await admin.PostAsync($"/api/clients/{id}/approve", null).Ok();
+        var (id, _) = await App.Join(name, os);
+        await admin.Approve(id);
         return id;
     }
 
-    private static async Task<string> Field(HttpClient admin, string name, string kind = "text", string on = "all", params string[] options) =>
+    private static async Task<string> Field(
+        HttpClient admin,
+        string name,
+        string kind = "text",
+        string on = "all",
+        params string[] options) =>
         await admin.PostAsJsonAsync("/api/devices/fields", new { name, kind, on, options }).Id();
 
     private static Task<HttpResponseMessage> Set(HttpClient page, string computer, string field, string value) =>
@@ -70,18 +74,17 @@ public sealed class FieldsTests : AppTests
         Assert.Equal(new[] { "Asset tag", "Location" }, got.Items("fields").Select(f => f.Text("name")));
         Assert.Equal("CONTOSO-0142", got.GetProperty("values").GetProperty(pc).Text(tag));
 
-        // A list's value is kept as the choice is written.
+        // kept the way the choice is written
         Assert.Equal("Accounting", got.GetProperty("values").GetProperty(pc).Text(place));
 
         await Set(admin, pc, tag, "").Ok();
         Assert.False((await admin.GetJson("/api/devices/fields")).GetProperty("values").GetProperty(pc).TryGetProperty(tag, out _));
 
-        // What changed, from what to what, is in the activity log.
         var log = await (await admin.GetAsync("/api/activity")).Content.ReadAsStringAsync();
         Assert.Contains("Changed Asset tag on PC-FRONTDESK", log);
         Assert.Contains("Empty to CONTOSO-0142", log);
 
-        // Renamed and its choices changed; its kind stays, and a name is used once.
+        // the kind can't change, and a name is used once
         await admin.PostAsJsonAsync("/api/devices/fields", new
         {
             id = place,
@@ -92,12 +95,11 @@ public sealed class FieldsTests : AppTests
         }).Ok();
         var changed = (await admin.GetJson("/api/devices/fields")).Items("fields").First(f => f.Text("id") == place);
         Assert.Equal("list", changed.Text("kind"));
-        Assert.Equal(new[] { "Shop floor" }, changed.Items("options").Select(o => o.GetString()));
+        Assert.Equal(new[] { "Shop floor" }, changed.Texts("options"));
         Assert.Equal(
             HttpStatusCode.BadRequest,
             await admin.PostAsJsonAsync("/api/devices/fields", new { name = "asset TAG", kind = "text", on = "all" }).Status());
 
-        // Deleted, every computer's value for it goes too.
         await admin.PostAsync($"/api/devices/fields/{place}/delete", null).Ok();
         Assert.DoesNotContain("Accounting", (await admin.GetJson("/api/devices/fields")).GetRawText());
     }
@@ -125,14 +127,14 @@ public sealed class FieldsTests : AppTests
         var bios = await Field(admin, "BIOS password", "secret");
         await Set(admin, pc, bios, "Harbor-Slate-88").Ok();
 
-        // The list says it is filled in, and nothing more. Neither does the log, nor the file.
+        // the list, the log and the file never have the value
         var listed = await admin.GetJson("/api/devices/fields");
         Assert.Equal(JsonValueKind.True, listed.GetProperty("values").GetProperty(pc).GetProperty(bios).ValueKind);
         Assert.DoesNotContain("Harbor-Slate-88", listed.GetRawText());
         Assert.DoesNotContain("Harbor-Slate-88", await (await admin.GetAsync("/api/activity")).Content.ReadAsStringAsync());
         Assert.DoesNotContain("Harbor-Slate-88", File.ReadAllText(Path.Combine(Data, "fields.json")));
 
-        // Help desk fills fields in, a secret one too, but cannot show it.
+        // filling in a secret isn't seeing it
         var desk = await With(admin, "desk", "seats.view", "seats.fields");
         Assert.Equal(HttpStatusCode.Forbidden, await desk.PostAsync($"/api/clients/{pc}/fields/{bios}/show", null).Status());
 
@@ -142,14 +144,13 @@ public sealed class FieldsTests : AppTests
         var shown = await keeper.PostAsync($"/api/clients/{pc}/fields/{bios}/show", null);
         Assert.Equal("Maple-Drift-31", (await shown.Json()).Text("value"));
 
-        // Seeing is not changing.
+        // seeing isn't changing
         Assert.Equal(HttpStatusCode.Forbidden, await Set(keeper, pc, bios, "x").Status());
 
         var log = await (await admin.GetAsync("/api/activity")).Content.ReadAsStringAsync();
         Assert.Contains("Viewed BIOS password on PC-FRONTDESK", log);
         Assert.DoesNotContain("Maple-Drift-31", log);
 
-        // A field that is not secret has nothing to show.
         var tag = await Field(admin, "Asset tag");
         await Set(admin, pc, tag, "CONTOSO-0142").Ok();
         Assert.Equal(HttpStatusCode.NotFound, await admin.PostAsync($"/api/clients/{pc}/fields/{tag}/show", null).Status());
@@ -164,20 +165,12 @@ public sealed class FieldsTests : AppTests
         var rack = await Field(admin, "Rack position", "text", "servers");
         var tag = await Field(admin, "Asset tag");
 
-        // A field on servers is not on a workstation.
         await Set(admin, server, rack, "Rack 1, U14").Ok();
         Assert.Equal(HttpStatusCode.BadRequest, await Set(admin, pc, rack, "Rack 1, U15").Status());
 
-        // A computer that waits to be let in has no fields yet.
-        var waiting = await App.CreateClient().PostAsJsonAsync("/api/clients/join", new
-        {
-            computer = "LT-NEW07",
-            os = "Windows 11 Pro",
-            version = "1.1.538",
-        }).Id();
+        var (waiting, _) = await App.Join("LT-NEW07");
         Assert.Equal(HttpStatusCode.NotFound, await Set(admin, waiting, tag, "x").Status());
 
-        // View computers reads the fields; changing them and making them are each their own permission.
         var viewer = await With(admin, "viewer", "seats.view");
         Assert.Equal("Rack 1, U14", (await viewer.GetJson("/api/devices/fields")).GetProperty("values").GetProperty(server).Text(rack));
         Assert.Equal(HttpStatusCode.Forbidden, await Set(viewer, pc, tag, "CONTOSO-1").Status());
@@ -186,12 +179,10 @@ public sealed class FieldsTests : AppTests
             await viewer.PostAsJsonAsync("/api/devices/fields", new { name = "Owner", kind = "text", on = "all" }).Status());
         Assert.Equal(HttpStatusCode.Forbidden, await viewer.PostAsync($"/api/devices/fields/{tag}/delete", null).Status());
 
-        // A role that only views Servers does not change a field on a server.
         var desk = await With(admin, "desk", "seats.view", "seats.fields");
         await Set(desk, pc, tag, "CONTOSO-0142").Ok();
         Assert.Equal(HttpStatusCode.Forbidden, await Set(desk, server, tag, "CONTOSO-0077").Status());
 
-        // Removed from Devices, a computer's values go with it.
         await admin.PostAsync($"/api/clients/{pc}/remove", null).Ok();
         Assert.False((await admin.GetJson("/api/devices/fields")).GetProperty("values").TryGetProperty(pc, out _));
     }

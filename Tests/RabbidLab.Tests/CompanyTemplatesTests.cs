@@ -8,43 +8,21 @@ namespace RabbidLab.Tests;
 
 public sealed class CompanyTemplatesTests : AppTests
 {
-    private const string Msi = @"\\contoso-fs01\software\Forti\FortiClient.msi";
-    private const string Mst = @"\\contoso-fs01\software\Forti\Company.mst";
+    public CompanyTemplatesTests() => App.AddInstallers();
 
-    public CompanyTemplatesTests()
+    // a job for somebody who leaves, with an OU of this company in it
+    private string LeaveJob()
     {
-        (App.Installers.Files[Msi], App.Installers.Files[Mst]) = ("the installer", "the transform");
+        var (job, problem) = App.Services.GetRequiredService<PersonJobs>().SaveJob(
+            new PersonJobForm(null, "Close the account", null, [],
+            [
+                new PersonStep { Kind = "disable" },
+                new PersonStep { Kind = "move", Values = new() { ["ou"] = "OU=Former,DC=contoso,DC=com" } },
+            ]),
+            "admin");
+        Assert.Null(problem);
+        return job!.Id;
     }
-
-    private static async Task<string> Id(Task<HttpResponseMessage> saving) => await saving.Id();
-
-    private static async Task<string> Refused(HttpResponseMessage r)
-    {
-        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
-
-        return await r.Error();
-    }
-
-    private static Task<string> Script(HttpClient admin, string name) => Id(admin.PostAsJsonAsync("/api/devices/scripts", new
-    {
-        name,
-        language = "powershell",
-        text = "Write-Output 'Cleaned'",
-        minutes = 5,
-    }));
-
-    private static Task<string> Package(HttpClient admin) => Id(admin.PostAsJsonAsync("/api/devices/apps", new
-    {
-        name = "FortiClient",
-        type = "msi",
-        path = Msi,
-        version = "7.4",
-        switches = "/qn",
-        files = new[] { Mst },
-        detect = new { type = "product", value = "{0DC51760-4FB7-41F3-8967-D3DEC9D320EB}" },
-    }));
-
-    private static List<string> Texts(JsonElement list) => [.. list.EnumerateArray().Select(x => x.GetString()!)];
 
     private async Task<(string File, Dictionary<string, string> Entries, string Link)> Export(
         HttpClient admin,
@@ -70,58 +48,33 @@ public sealed class CompanyTemplatesTests : AppTests
     [Fact]
     public async Task What_a_job_needs_goes_along_and_nothing_of_this_company_gets_in_the_file()
     {
-        var admin = await App.SignedIn();
-        await admin.LetComputersIn();
-        var pc = await App.CreateClient().PostAsJsonAsync("/api/clients/join", new
-        {
-            computer = "CONTOSO-PC7",
-            os = "Windows 11 Pro",
-            version = "1.1.579",
-        }).Id();
-        var script = await Script(admin, "Clear temp files");
-        await Script(admin, "Left at home");
-        var package = await Package(admin);
-        var group = await Id(admin.PostAsJsonAsync("/api/devices/swgroups", new
-        {
-            name = "Office PCs",
-            apps = new[] { package, "builtin-7zip" },
-        }));
-        var job = await Id(admin.PostAsJsonAsync("/api/jobs", new
+        var admin = await App.Admin();
+        var (pc, _) = await App.Join("CONTOSO-PC7");
+        var script = await admin.AddScript("Clear temp files");
+        await admin.AddScript("Left at home");
+        var package = await admin.AddPackage();
+        var group = await admin.AddSoftwareGroup(package);
+        var job = await admin.PostAsJsonAsync("/api/jobs", new
         {
             name = "Set up a workstation",
             steps = new object[] { new { kind = "script", pick = script }, new { kind = "swgroup", pick = group } },
             clients = new[] { pc },
             when = "hand",
-        }));
-        var people = App.Services.GetRequiredService<PersonJobs>();
-        var (leave, problem) = people.SaveJob(
-            new PersonJobForm(null, "Close the account", null, [],
-            [
-                new PersonStep { Kind = "disable" },
-                new PersonStep { Kind = "move", Values = new() { ["ou"] = "OU=Former,DC=contoso,DC=com" } },
-            ]),
-            "admin");
-        Assert.Null(problem);
-
-        var role = await Id(admin.PostAsJsonAsync("/api/roles", new
+        }).Id();
+        var role = await admin.PostAsJsonAsync("/api/roles", new
         {
             name = "Help desk",
             color = "#5FD4A0",
             permissions = new[] { "seats.view" },
-        }));
-        await admin.PostAsJsonAsync("/api/accounts", new
-        {
-            username = "contoso-pat",
-            password = "user password",
-            roles = new[] { role },
-        }).Ok();
+        }).Id();
+        await admin.AddPerson("contoso-pat", role);
 
-        var id = await Id(admin.PostAsJsonAsync("/api/templates", new
+        var id = await admin.PostAsJsonAsync("/api/templates", new
         {
             name = "Small office",
             about = "Up to 25 people",
-            picks = new[] { $"job:{job}", $"pjob:{leave!.Id}", $"role:{role}", "job:no-such-job" },
-        }));
+            picks = new[] { $"job:{job}", $"pjob:{LeaveJob()}", $"role:{role}", "job:no-such-job" },
+        }).Id();
         var (file, entries, link) = await Export(admin, id);
 
         Assert.Equal("Small office.rabbidlab", file);
@@ -144,9 +97,9 @@ public sealed class CompanyTemplatesTests : AppTests
             Assert.DoesNotContain(ours, setup, StringComparison.OrdinalIgnoreCase);
         }
 
-        // What is saved here is as it was, and the link works once.
+        // nothing here changed, and the link is used up
         Assert.Equal([pc], App.Services.GetRequiredService<Jobs>().Find(job)!.Clients!);
-        Assert.Equal(Msi, App.Services.GetRequiredService<DeviceApps>().Find(package)!.Path);
+        Assert.Equal(TestTemplates.Msi, App.Services.GetRequiredService<DeviceApps>().Find(package)!.Path);
         Assert.Equal(HttpStatusCode.NotFound, await admin.GetAsync(link).Status());
         Assert.Contains(
             App.Services.GetRequiredService<ActivityLog>().Recent(10),
@@ -157,15 +110,15 @@ public sealed class CompanyTemplatesTests : AppTests
     public async Task Installers_can_be_left_out_and_one_that_cannot_be_read_is_named()
     {
         var admin = await App.SignedIn();
-        var package = await Package(admin);
-        var id = await Id(admin.PostAsJsonAsync("/api/templates", new { name = "Retail", picks = new[] { $"app:{package}" } }));
+        var package = await admin.AddPackage();
+        var id = await admin.PostAsJsonAsync("/api/templates", new { name = "Retail", picks = new[] { $"app:{package}" } }).Id();
         var one = Assert.Single((await admin.GetJson($"/api/templates/{id}/installers")).EnumerateArray());
         Assert.Equal("the installerthe transform".Length, one.GetProperty("size").GetInt64());
         Assert.Equal(JsonValueKind.Null, one.GetProperty("problem").ValueKind);
 
-        App.Installers.Files.Remove(Mst);
+        App.Installers.Files.Remove(TestTemplates.Mst);
         one = Assert.Single((await admin.GetJson($"/api/templates/{id}/installers")).EnumerateArray());
-        Assert.Contains(Mst, one.Text("problem"));
+        Assert.Contains(TestTemplates.Mst, one.Text("problem"));
 
         var (file, entries, _) = await Export(admin, id, installers: false, file: "Retail: 2026/12.rabbidlab");
         Assert.Equal("Retail 202612.rabbidlab", file);
@@ -181,32 +134,32 @@ public sealed class CompanyTemplatesTests : AppTests
     public async Task Templates_are_made_changed_duplicated_and_deleted()
     {
         var admin = await App.SignedIn();
-        var script = $"script:{await Script(admin, "Clear temp files")}";
-        Assert.Equal("Name is required.", await Refused(await admin.PostAsJsonAsync("/api/templates", new
+        var script = $"script:{await admin.AddScript("Clear temp files")}";
+        Assert.Equal("Name is required.", await admin.PostAsJsonAsync("/api/templates", new
         {
             name = " ",
             picks = new[] { script },
-        })));
-        Assert.Contains("at least one", await Refused(await admin.PostAsJsonAsync("/api/templates", new
+        }).Refused());
+        Assert.Contains("at least one", await admin.PostAsJsonAsync("/api/templates", new
         {
             name = "Empty",
             picks = new[] { "script:gone" },
-        })));
+        }).Refused());
 
-        var id = await Id(admin.PostAsJsonAsync("/api/templates", new { name = "Small office", picks = new[] { script } }));
-        Assert.Contains("already exists", await Refused(await admin.PostAsJsonAsync("/api/templates", new
+        var id = await admin.PostAsJsonAsync("/api/templates", new { name = "Small office", picks = new[] { script } }).Id();
+        Assert.Contains("already exists", await admin.PostAsJsonAsync("/api/templates", new
         {
             name = "small OFFICE",
             picks = new[] { script },
-        })));
+        }).Refused());
 
-        Assert.Equal(id, await Id(admin.PostAsJsonAsync("/api/templates", new
+        Assert.Equal(id, await admin.PostAsJsonAsync("/api/templates", new
         {
             id,
             name = "Medical office",
             about = "Front desk",
             picks = new[] { script },
-        })));
+        }).Id());
 
         var copy = await admin.PostAsync($"/api/templates/{id}/copy", null).Json();
         Assert.Equal("Medical office copy", copy.Text("name"));
@@ -215,7 +168,7 @@ public sealed class CompanyTemplatesTests : AppTests
         Assert.Equal(HttpStatusCode.NotFound, await admin.PostAsync($"/api/templates/{id}/delete", null).Status());
 
         var left = Assert.Single((await admin.GetJson("/api/templates")).Items("templates"));
-        Assert.Equal([script], Texts(left.GetProperty("picks")));
+        Assert.Equal([script], left.Texts("picks"));
         Assert.Equal("admin", left.Text("by"));
     }
 
@@ -223,20 +176,18 @@ public sealed class CompanyTemplatesTests : AppTests
     public async Task Only_people_who_manage_templates_see_them_and_an_export_asks_who_you_are()
     {
         var admin = await App.SignedIn();
-        var id = await Id(admin.PostAsJsonAsync("/api/templates", new
+        var id = await admin.PostAsJsonAsync("/api/templates", new
         {
             name = "Small office",
-            picks = new[] { $"script:{await Script(admin, "Clear temp files")}" },
-        }));
-        var role = await Id(admin.PostAsJsonAsync("/api/roles", new
+            picks = new[] { $"script:{await admin.AddScript("Clear temp files")}" },
+        }).Id();
+        var role = await admin.PostAsJsonAsync("/api/roles", new
         {
             name = "Script people",
             color = "#5FD4A0",
             permissions = new[] { "seats.scripts.edit" },
-        }));
-        await admin.PostAsJsonAsync("/api/accounts", new { username = "sam", password = "user password", roles = new[] { role } }).Ok();
-        var sam = App.Page();
-        await sam.PostAsJsonAsync("/api/signin", new { username = "sam", password = "user password" }).Ok();
+        }).Id();
+        var sam = await admin.AddPerson("sam", role);
 
         Assert.Equal(HttpStatusCode.Forbidden, await sam.GetAsync("/api/templates").Status());
         Assert.Equal(HttpStatusCode.Forbidden, await sam.PostAsJsonAsync($"/api/templates/{id}/export", new { }).Status());

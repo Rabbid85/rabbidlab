@@ -8,15 +8,21 @@ public sealed class SyncTests
     private static readonly DateTime Since = new(2026, 11, 21, 14, 0, 0, DateTimeKind.Utc);
 
     private static string Attr(string name, int version, string at, string dc) =>
-        $"<DS_REPL_ATTR_META_DATA><pszAttributeName>{name}</pszAttributeName><dwVersion>{version}</dwVersion><ftimeLastOriginatingChange>{at}</ftimeLastOriginatingChange>"
-        + $"<uuidLastOriginatingDsaInvocationID>x</uuidLastOriginatingDsaInvocationID><pszLastOriginatingDsaDN>CN=NTDS Settings,CN={dc},CN=Servers,CN=Lab-Site,CN=Sites,CN=Configuration,{BaseDn}</pszLastOriginatingDsaDN></DS_REPL_ATTR_META_DATA>";
+        $"<DS_REPL_ATTR_META_DATA><pszAttributeName>{name}</pszAttributeName>"
+        + $"<dwVersion>{version}</dwVersion>"
+        + $"<ftimeLastOriginatingChange>{at}</ftimeLastOriginatingChange>"
+        + "<uuidLastOriginatingDsaInvocationID>x</uuidLastOriginatingDsaInvocationID>"
+        + $"<pszLastOriginatingDsaDN>{Settings(dc)}</pszLastOriginatingDsaDN></DS_REPL_ATTR_META_DATA>";
+
+    private static string Settings(string dc) =>
+        $"CN=NTDS Settings,CN={dc},CN=Servers,CN=Lab-Site,CN=Sites,CN=Configuration,{BaseDn}";
 
     private static string Member(string who, int version, string at, bool gone = false) =>
         $"<DS_REPL_VALUE_META_DATA><pszAttributeName>member</pszAttributeName><pszObjectDn>CN={who},OU=Staff,{BaseDn}</pszObjectDn>"
-            + $"<cbData>0</cbData>"
+        + "<cbData>0</cbData>"
         + $"<ftimeDeleted>{(gone ? at : "1601-01-01T00:00:00Z")}</ftimeDeleted><dwVersion>{version}</dwVersion>"
         + $"<ftimeLastOriginatingChange>{at}</ftimeLastOriginatingChange>"
-        + $"<pszLastOriginatingDsaDN>CN=NTDS Settings,CN=DC01,CN=Servers,CN=Lab-Site,CN=Sites,CN=Configuration,{BaseDn}</pszLastOriginatingDsaDN></DS_REPL_VALUE_META_DATA>";
+        + $"<pszLastOriginatingDsaDN>{Settings("DC01")}</pszLastOriginatingDsaDN></DS_REPL_VALUE_META_DATA>";
 
     private static LdapRow Row(
         string kind,

@@ -47,7 +47,7 @@ public sealed class MfaTests : AppTests
     [Fact]
     public void The_codes_are_the_ones_every_authenticator_app_shows()
     {
-        // RFC 6238, appendix B: the SHA-1 secret, and the last six digits of its codes.
+        // RFC 6238 appendix B has these, we show the last six digits
         var secret = Totp.Encode(Encoding.ASCII.GetBytes("12345678901234567890"));
         string At(long seconds) => Totp.Code(secret, Totp.Step(DateTimeOffset.FromUnixTimeSeconds(seconds)));
         var now = DateTimeOffset.FromUnixTimeSeconds(1111111109);
@@ -119,7 +119,7 @@ public sealed class MfaTests : AppTests
         Assert.False(first.TryGetProperty("setup", out _));
         Assert.False(await SignedIn(page));
 
-        // The code the first sign-in typed was taken then; a wrong one and no ticket get nowhere either.
+        // the first sign-in used that code up
         Assert.Equal(
             HttpStatusCode.Unauthorized,
             await page.PostAsJsonAsync("/api/signin/mfa", new { ticket, code = Code(secret) }).Status());
@@ -131,21 +131,21 @@ public sealed class MfaTests : AppTests
             await page.PostAsJsonAsync("/api/signin/mfa", new { ticket = "nope", code = Code(secret) }).Status());
         Assert.False(await SignedIn(page));
 
-        App.Clock.Advance(TimeSpan.FromSeconds(60)); // past the codes the first sign-in and its Confirm it's you took
+        App.Clock.Advance(TimeSpan.FromSeconds(60)); // past the codes the first sign-in and its confirmation used
         var code = Code(secret);
         var second = await page.PostAsJsonAsync("/api/signin/mfa", new { ticket, code });
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
         Assert.Equal("admin", (await second.Json()).GetProperty("user").Text("username"));
         Assert.True(await SignedIn(page));
 
-        // The ticket is spent, and so is the code: another browser with the password and that same code stays out.
+        // a code works once, also for another browser that saw it
         Assert.Equal(HttpStatusCode.BadRequest, await page.PostAsJsonAsync("/api/signin/mfa", new { ticket, code }).Status());
 
         var other = App.RawPage();
         var again = (await Password(other, "admin", "correct horse").Json()).Text("ticket");
         Assert.Equal(HttpStatusCode.Unauthorized, await other.PostAsJsonAsync("/api/signin/mfa", new { ticket = again, code }).Status());
 
-        // A ticket is good for ten minutes.
+        // a ticket is good for ten minutes
         App.Clock.Advance(TimeSpan.FromMinutes(11));
         Assert.Equal(
             HttpStatusCode.BadRequest,
@@ -179,7 +179,7 @@ public sealed class MfaTests : AppTests
         Assert.True(await SignedIn(mlopez));
         Assert.Equal(JsonValueKind.Null, (await mlopez.GetJson("/api/mfa")).GetProperty("admins").ValueKind); // not theirs to see
 
-        // A ticket to set up with, got with the password before the account had MFA, can't replace the app set up since.
+        // a ticket from before the account had MFA can't replace the app set up since
         await admin.PostAsJsonAsync("/api/accounts", new
         {
             username = "kiosk1",
@@ -202,7 +202,6 @@ public sealed class MfaTests : AppTests
         Assert.Equal(HttpStatusCode.BadRequest, stolen.StatusCode);
         Assert.False(await SignedIn(kiosk));
 
-        // From then on it's the code, and the roles page shows who has it.
         App.Clock.Advance(TimeSpan.FromSeconds(30));
         var next = App.RawPage();
         var asked = await Password(next, "mlopez").Json();
@@ -214,7 +213,7 @@ public sealed class MfaTests : AppTests
         var roles = await admin.GetJson("/api/roles");
         Assert.Equal(JsonValueKind.String, roles.Items("people").First(p => p.Text("username") == "mlopez").GetProperty("mfa").ValueKind);
 
-        // There's no role switch to turn it off.
+        // roles have no switch for it any more
         var off = await admin.PostAsJsonAsync("/api/roles/admin/mfa", new { on = false });
         Assert.Equal(HttpStatusCode.BadRequest, off.StatusCode);
         Assert.Contains("required for everyone", await off.Error());
@@ -236,23 +235,22 @@ public sealed class MfaTests : AppTests
         Assert.Equal(HttpStatusCode.TooManyRequests, await admin.PostAsJsonAsync("/api/mfa/off", new { code = Code(secret) }).Status());
         Assert.Equal(JsonValueKind.String, (await admin.GetJson("/api/mfa")).GetProperty("since").ValueKind);
 
-        // Once the wait is over, a code from the old app takes it off this session's account...
         App.Clock.Advance(TimeSpan.FromMinutes(11));
         await Password(admin, "admin", "correct horse").Ok();
         App.Clock.Advance(TimeSpan.FromSeconds(30));
         Assert.Equal(HttpStatusCode.OK, await admin.PostAsJsonAsync("/api/mfa/off", new { code = Code(secret) }).Status());
         Assert.Equal(JsonValueKind.Null, (await admin.GetJson("/api/mfa")).GetProperty("since").ValueKind);
 
-        // ...and a new sign-in has to set one up again: it's required.
+        // it's required, so a new sign-in sets one up again
         Assert.Equal("setup", (await Password(App.RawPage(), "admin", "correct horse").Json()).Text("mfa"));
 
-        // The new phone, from Settings: the first code has to be the new secret's.
+        // a new phone starts with a code from the new secret
         var again = (await admin.PostAsJsonAsync("/api/mfa/setup", new { }).Json()).Text("secret");
         Assert.NotEqual(secret, again);
         Assert.Equal(HttpStatusCode.BadRequest, await admin.PostAsJsonAsync("/api/mfa/on", new { code = Wrong(again) }).Status());
         Assert.Equal(HttpStatusCode.OK, await admin.PostAsJsonAsync("/api/mfa/on", new { code = Code(again) }).Status());
 
-        // With it on, a new app can't take the old one's place without a code from the old one.
+        // taking over from the old app needs a code from the old app
         Assert.Equal(HttpStatusCode.BadRequest, await admin.PostAsJsonAsync("/api/mfa/on", new { code = Code(again) }).Status());
         Assert.Equal(HttpStatusCode.BadRequest, await admin.PostAsJsonAsync("/api/mfa/setup", new { }).Status());
     }
@@ -293,7 +291,7 @@ public sealed class MfaTests : AppTests
         Assert.Equal(24, given.Number("hours"));
         Assert.DoesNotContain(oneTime.Replace("-", ""), File.ReadAllText(Path.Combine(Data, "mfa.json"))); // only its hash
 
-        // desk1's old authenticator no longer works. Enrolling a new one needs the password, the one-time code and the new app's code.
+        // enrolling again takes the password, the one-time code and the new app's code
         var page = App.RawPage();
         var first = await Password(page, "desk1").Json();
         var ticket = first.Text("ticket");
@@ -317,12 +315,12 @@ public sealed class MfaTests : AppTests
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
         Assert.True(await SignedIn(page));
 
-        // The code is used up: from now on it's just the new app's code.
+        // the one-time code is used up
         App.Clock.Advance(TimeSpan.FromSeconds(30));
         Assert.Equal("code", (await Password(App.RawPage(), "desk1").Json()).Text("mfa"));
         Assert.Equal("code", (await Password(App.RawPage(), "admin", "correct horse").Json()).Text("mfa"));
 
-        // --reset-mfa does this for an account nobody else can reset: it takes the same kind of one-time code.
+        // --reset-mfa is for an account nobody else can reset
         var mfa = App.Services.GetRequiredService<Mfa>();
         Assert.Single(mfa.WithName("ADMIN"));
 
@@ -340,7 +338,7 @@ public sealed class MfaTests : AppTests
         object Desk() => new { source = "local", username = "desk1" };
         var first = (await admin.PostAsJsonAsync("/api/mfa/reset", Desk()).Json()).Text("code");
 
-        // A day later nobody used the code. The password alone must not enrol a new app: that is what MFA is there to prevent.
+        // the password alone must not enrol a new app a day later
         App.Clock.Advance(Mfa.ResetLife + TimeSpan.FromMinutes(1));
         var closed = await Password(App.RawPage(), "desk1");
         Assert.Equal(HttpStatusCode.Forbidden, closed.StatusCode);
@@ -350,7 +348,6 @@ public sealed class MfaTests : AppTests
         Assert.False(said.TryGetProperty("ticket", out _));
         Assert.False(said.TryGetProperty("setup", out _));
 
-        // It shows as expired, and can be reset again from the console or the server.
         admin = await App.SignedIn();
         var people = (await admin.GetJson("/api/roles")).Items("people");
         Assert.Equal("expired", people.Single(p => p.Text("username") == "desk1").Text("mfaReset"));
@@ -361,7 +358,6 @@ public sealed class MfaTests : AppTests
 
         var oneTime = (await again.Json()).Text("code");
 
-        // The new code opens it; the one that ran out doesn't.
         var page = App.RawPage();
         var open = await Password(page, "desk1").Json();
         var ticket = open.Text("ticket");

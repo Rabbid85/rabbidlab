@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.Versioning;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,19 +21,13 @@ public sealed class PrintQueuesTests : AppTests
         [
             new SharedPrinter("Front office", "PRINT01", Front, "HP PCL6", null, null, "IP_10.10.1.20", false, "10.10.1.20"),
         ]);
-        host = App.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+        host = Own(App.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
         {
-            s.RemoveAll<IPrintQueueProbe>();
-            s.AddSingleton<IPrintQueueProbe>(queues);
-            s.RemoveAll<IPrintLog>();
-            s.AddSingleton<IPrintLog>(printLog);
-            s.RemoveAll<IServiceLogin>();
-            s.AddSingleton<IServiceLogin>(new FakeLogin());
-            foreach (var worker in s.Where(d => d.ImplementationType == typeof(PrintHistoryWorker)).ToList())
-            {
-                s.Remove(worker);
-            }
-        }));
+            s.Swap<IPrintQueueProbe>(queues);
+            s.Swap<IPrintLog>(printLog);
+            s.Swap<IServiceLogin>(new FakeLogin());
+            s.RemoveWorkers(typeof(PrintHistoryWorker));
+        })));
         queues.Queue[Front] =
         [
             new PrintJob(7, "Payroll summary.xlsx", "gsutton", "GREG-LT", "Queued", 6, 0, DateTime.UtcNow, 1),
@@ -40,15 +35,9 @@ public sealed class PrintQueuesTests : AppTests
         ];
     }
 
-    public override void Dispose()
-    {
-        host.Dispose();
-        base.Dispose();
-    }
-
     private PrintHistory History => host.Services.GetRequiredService<PrintHistory>();
 
-    // The print servers as found: PRINT01 shares Front office.
+    // as if a scan had found PRINT01
     private Task Found() => host.Services.GetRequiredService<PrintServers>().Read(
         () => Task.FromResult<List<AdServer>>([new("PRINT01", "print01.contoso.com")]),
         again: true,
@@ -197,6 +186,7 @@ public sealed class PrintQueuesTests : AppTests
     }
 
     [Fact]
+    [SupportedOSPlatform("windows")]
     public void A_jobs_status_bits_read_as_one_word()
     {
         Assert.Equal("Queued", WindowsPrintQueueProbe.State(0));
@@ -207,7 +197,8 @@ public sealed class PrintQueuesTests : AppTests
     }
 
     private static string Event(long record, DateTime at, string document, string owner, string computer, string printer, int pages) =>
-        $"<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><EventID>307</EventID><TimeCreated SystemTime=\"{at:yyyy-MM-ddTHH:mm:ss.fffffffZ}\"/>"
+        "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><EventID>307</EventID>"
+        + $"<TimeCreated SystemTime=\"{at:yyyy-MM-ddTHH:mm:ss.fffffffZ}\"/>"
         + $"<EventRecordID>{record}</EventRecordID></System><UserData>"
         + $"<DocumentPrinted xmlns=\"http://manifests.microsoft.com/win/2005/08/windows/printing/spooler/core/events\">"
         + $"<Param1>5</Param1><Param2>{document}</Param2><Param3>{owner}</Param3><Param4>{computer}</Param4><Param5>{printer}</Param5>"

@@ -4,10 +4,10 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Sign out when idle: a session nobody clicks, types or scrolls in ends, however often its page checks in.</summary>
+/// <summary>a session nobody clicks, types or scrolls in ends, however often its page checks in</summary>
 public sealed class IdleTests : AppTests
 {
-    /// <summary>The page asking by itself, every minute for this long: what an open tab nobody touches does.</summary>
+    /// <summary>what an open tab nobody touches does, it asks once a minute</summary>
     private async Task Polling(HttpClient page, int minutes)
     {
         foreach (var _ in Enumerable.Range(0, minutes))
@@ -30,7 +30,7 @@ public sealed class IdleTests : AppTests
         var page = await App.SignedIn();
         Assert.Equal(30, (await page.GetJson("/api/signin")).Number("idle"));
 
-        // 30 minutes and the minute's slack for the page's report: still signed in.
+        // the page reports once a minute, so there's a minute of slack
         await Polling(page, 31);
         App.Clock.Advance(TimeSpan.FromMinutes(1));
 
@@ -52,7 +52,7 @@ public sealed class IdleTests : AppTests
 
         await Polling(page, 25); // 125 minutes in, 25 since the last click
 
-        // Without the page's header, it isn't the page saying so.
+        // without the page's header it's not the page saying so
         page.DefaultRequestHeaders.Remove("X-Rabbid-Lab");
         Assert.Equal(HttpStatusCode.Forbidden, await page.PostAsync("/api/sessions/active", null).Status());
     }
@@ -64,11 +64,10 @@ public sealed class IdleTests : AppTests
         Assert.Equal(30, (await admin.GetJson("/api/settings/signin")).Number("idle"));
         Assert.Equal(HttpStatusCode.BadRequest, await admin.PostAsJsonAsync("/api/settings/signin", new { idle = 7 }).Status());
 
-        // Never: three hours of nothing.
         await admin.PostAsJsonAsync("/api/settings/signin", new { idle = 0 }).Ok();
         await Polling(admin, 180);
 
-        // 15 minutes, counted from the last click.
+        // counted from the last click
         await admin.PostAsync("/api/sessions/active", null).Ok();
         await admin.PostAsJsonAsync("/api/settings/signin", new { idle = 15 }).Ok();
         await Polling(admin, 16);
@@ -80,7 +79,6 @@ public sealed class IdleTests : AppTests
         Assert.Contains("Set Sign out when idle to 15 minutes", log);
         Assert.Contains("Signed out after 15 minutes of inactivity", log);
 
-        // Only someone who can change roles changes it.
         App.Services.GetRequiredService<Accounts>().Add("mlopez", "user password", Roles.User);
         var user = App.Page();
         await user.PostAsJsonAsync("/api/signin", new { username = "mlopez", password = "user password" }).Ok();

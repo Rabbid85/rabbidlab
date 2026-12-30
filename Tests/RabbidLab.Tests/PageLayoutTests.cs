@@ -8,7 +8,7 @@ public sealed class PageLayoutTests
     [Fact]
     public void The_lists_on_Links_and_Sensors_start_and_end_where_the_top_of_the_page_does()
     {
-        // 1.1.433 removed Overview's News block and its styles, which these lists had borrowed their side margins from, so they ran to the edge of the sidebar until 1.1.441. They now have their own rule.
+        // without margins of its own the list runs to the edge of the sidebar
         Assert.Contains(".sn-body { padding: 16px var(--side) 26px; }", Web("Assets", "sensors.css"));
 
         var page = Web("index.html");

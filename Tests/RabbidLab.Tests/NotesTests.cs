@@ -40,7 +40,7 @@ public sealed class NotesTests : AppTests
 
         var viewer = await admin.AddPersonWith("mlopez", "seats.view");
 
-        // The page reads without the X-Rabbid-Lab header (R.get sends it only with changes).
+        // the page only sends the header with changes
         viewer.DefaultRequestHeaders.Remove(Access.Header);
         var notes = await Read(viewer, on);
         Assert.Equal(HttpStatusCode.Forbidden, await viewer.PostAsJsonAsync("/api/notes", new { on, text = "No header." }).Status());
@@ -51,7 +51,6 @@ public sealed class NotesTests : AppTests
         Assert.False(notes[0].Is("mine"));
         Assert.False(notes[0].Is("canDelete"));
 
-        // They add their own, but can't change or delete the admin's.
         Assert.True((await viewer.PostAsJsonAsync("/api/notes", new { on, text = "Called the user." })).IsSuccessStatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, await viewer.PostAsJsonAsync($"/api/notes/{id}", new { text = "Changed." }).Status());
         Assert.Equal(HttpStatusCode.Forbidden, await viewer.PostAsJsonAsync($"/api/notes/{id}/delete", new { }).Status());
@@ -60,12 +59,10 @@ public sealed class NotesTests : AppTests
         Assert.True(
             (await viewer.PostAsJsonAsync($"/api/notes/{theirs}", new { text = "Called the user <i>twice</i>." })).IsSuccessStatusCode);
 
-        // Bad formatting is refused.
         Assert.Equal(
             HttpStatusCode.BadRequest,
             await viewer.PostAsJsonAsync("/api/notes", new { on, text = "<img src=x onerror=alert(1)>" }).Status());
 
-        // Whoever may act on computers deletes anyone's, and it's in the activity log.
         Assert.True((await admin.PostAsJsonAsync($"/api/notes/{theirs}/delete", new { name = "FRONT-DESK" })).IsSuccessStatusCode);
         Assert.Single(await Read(admin, on));
 

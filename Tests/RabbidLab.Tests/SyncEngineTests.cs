@@ -40,13 +40,9 @@ public sealed class SyncEngineTests : AppTests
 
         replicator = new FakeReplicator(dcs);
         log = services.GetRequiredService<ActivityLog>();
-        tools = new DirectoryTools(
-            services.GetRequiredService<DataFolder>(),
-            services.GetRequiredService<SettingsStore>(),
-            services.GetRequiredService<Accounts>(),
-            App.Finder,
+        tools = Own(App.Services.ToolsOn(
             (domain, host, username, password, stop) =>
-                dcs.GetValueOrDefault(host, dcs["DC1"]).Open(domain, host, username, password, stop));
+                dcs.GetValueOrDefault(host, dcs["DC1"]).Open(domain, host, username, password, stop)));
         sync = new SyncEngine(
             tools,
             replicator,
@@ -55,12 +51,6 @@ public sealed class SyncEngineTests : AppTests
             log,
             services.GetRequiredService<DataFolder>(),
             NullLogger<SyncEngine>.Instance);
-    }
-
-    public override void Dispose()
-    {
-        tools.Dispose();
-        base.Dispose();
     }
 
     [Fact]
@@ -212,13 +202,7 @@ public sealed class SyncEngineTests : AppTests
         return await View();
     }
 
-    private async Task WaitForLog()
-    {
-        for (var tries = 0; tries < 500 && !Logged().Any(); tries++)
-        {
-            await Task.Delay(20);
-        }
-    }
+    private Task WaitForLog() => Wait.Until(() => Logged().Any(), "the sync to be written down");
 
     private async Task<JsonElement> View() => JsonSerializer.SerializeToElement(await sync.View(true, None), JsonStyle.Compact);
 

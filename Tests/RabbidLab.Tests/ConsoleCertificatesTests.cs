@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Builder;
@@ -10,9 +11,16 @@ using RabbidLab.Server;
 
 namespace RabbidLab.Tests;
 
+[SupportedOSPlatform("windows")]
 public sealed class ConsoleCertificatesTests : FolderTests
 {
-    private const X509ChainStatusFlags NameLimits = X509ChainStatusFlags.HasNotPermittedNameConstraint | X509ChainStatusFlags.HasExcludedNameConstraint | X509ChainStatusFlags.InvalidNameConstraints | X509ChainStatusFlags.HasNotDefinedNameConstraint | X509ChainStatusFlags.HasNotSupportedNameConstraint;
+    private const X509ChainStatusFlags NameLimits =
+        X509ChainStatusFlags.HasNotPermittedNameConstraint
+        | X509ChainStatusFlags.HasExcludedNameConstraint
+        | X509ChainStatusFlags.InvalidNameConstraints
+        | X509ChainStatusFlags.HasNotDefinedNameConstraint
+        | X509ChainStatusFlags.HasNotSupportedNameConstraint;
+
     private readonly string keyName = "rabbidlab-test-" + Guid.NewGuid().ToString("N");
     private readonly X509Certificate2 own = Own("CN=Rabbid Lab test", "localhost");
     private readonly List<string> trusted = [];
@@ -31,7 +39,7 @@ public sealed class ConsoleCertificatesTests : FolderTests
         base.Dispose();
     }
 
-    // The store as the console uses it, but with a key of this user's and trust that is only noted.
+    // the key is this user's, and trusting a certificate is only noted
     private StoreNamesCertificate Store(string? domain = "contoso.com", TimeProvider? clock = null) => new(
         () => own,
         () => domain,
@@ -78,7 +86,7 @@ public sealed class ConsoleCertificatesTests : FolderTests
         Assert.Null(store.For("localhost"));
         Assert.Null(store.For("other.contoso.com"));
 
-        // The client: the key's fingerprint, or the fingerprint of the very certificate it's shown, and nothing else.
+        // the client takes the key's fingerprint or this certificate's, nothing else
         Assert.True(Pin.Matches(full.RawData, key));
         Assert.True(Pin.Matches(bare.RawData, key));
         Assert.True(Pin.Matches(own.RawData, key));
@@ -259,7 +267,7 @@ public sealed class ConsoleCertificatesTests : FolderTests
         Assert.Equal(X509ChainStatusFlags.NoError, Check(full, made.Authority!));
     }
 
-    // What Windows makes of a certificate when it trusts only this authority.
+    // what Windows says when it trusts only this authority
     private static X509ChainStatusFlags Check(X509Certificate2 cert, X509Certificate2 authority)
     {
         using var chain = new X509Chain();
@@ -270,7 +278,7 @@ public sealed class ConsoleCertificatesTests : FolderTests
         return chain.ChainStatus.Aggregate(X509ChainStatusFlags.NoError, (all, s) => all | s.Status);
     }
 
-    // A certificate for an IP address, signed with the authority's key, as someone who stole the key might make.
+    // what someone with a stolen key might make
     private X509Certificate2 SignedForAddress(X509Certificate2 authority, RSA key)
     {
         var request = new CertificateRequest(new X500DistinguishedName("CN=Console addresses"), own.PublicKey, HashAlgorithmName.SHA256);
@@ -286,7 +294,7 @@ public sealed class ConsoleCertificatesTests : FolderTests
             [0x01, 0x02, 0x03]);
     }
 
-    // A self-signed certificate like the console's own, with a key Windows can serve it with.
+    // self-signed like the console's own, Windows needs the key in its store to serve it
     private static X509Certificate2 Own(string subject, string name)
     {
         using var rsa = RSA.Create(2048);
@@ -299,7 +307,7 @@ public sealed class ConsoleCertificatesTests : FolderTests
         return X509CertificateLoader.LoadPkcs12(made.Export(X509ContentType.Pfx, ""), "", X509KeyStorageFlags.Exportable);
     }
 
-    // The certificate the console shows a browser that asks for this name.
+    // the certificate a browser asking for this name gets
     private static async Task<X509Certificate2> Served(int port, string name)
     {
         using var tcp = new TcpClient();

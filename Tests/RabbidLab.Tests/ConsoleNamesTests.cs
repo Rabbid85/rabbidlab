@@ -229,7 +229,7 @@ public sealed class ConsoleNamesTests : AppTests
         await server.StopAsync();
     }
 
-    // A self-signed certificate for a name, with a key Windows can serve it with.
+    // self-signed, Windows needs the key in its store to serve it
     private static X509Certificate2 Certificate(string subject, string name)
     {
         using var rsa = RSA.Create(2048);
@@ -242,7 +242,7 @@ public sealed class ConsoleNamesTests : AppTests
         return X509CertificateLoader.LoadPkcs12(made.Export(X509ContentType.Pfx, ""), "", X509KeyStorageFlags.Exportable);
     }
 
-    // The certificate the console shows a browser that asks for this name.
+    // the certificate a browser asking for this name gets
     private static async Task<string> Served(int port, string name)
     {
         using var tcp = new TcpClient();

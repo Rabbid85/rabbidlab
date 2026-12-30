@@ -1,7 +1,5 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
 
@@ -9,18 +7,7 @@ namespace RabbidLab.Tests;
 
 public sealed class PoliciesTests : AppTests
 {
-    private async Task<(string Id, string Secret)> Joined(string computer, string os)
-    {
-        var j = await App.CreateClient().PostAsJsonAsync("/api/clients/join", new { computer, os, version = "1.1.540" }).Json();
-        return (j.Text("id"), j.Text("secret"));
-    }
-
-    private HttpClient As((string Id, string Secret) computer)
-    {
-        var client = App.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{computer.Id}:{computer.Secret}");
-        return client;
-    }
+    private HttpClient As((string Id, string Secret) computer) => App.ClientOf(computer.Id, computer.Secret);
 
     private async Task<JsonElement> CheckIn((string Id, string Secret) computer, string name, string os) =>
         await As(computer).PostAsJsonAsync("/api/clients/checkin", new { computer = name, os, version = "1.1.540" }).Json();
@@ -64,24 +51,22 @@ public sealed class PoliciesTests : AppTests
     private static async Task<string> Copy(HttpClient page, string name, string from) =>
         await page.PostAsJsonAsync("/api/devices/policies", new { name, from }).Id();
 
-    private static string[] Ids(JsonElement list) => [.. list.EnumerateArray().Select(x => x.GetString()!)];
-
     [Fact]
     public async Task There_are_two_policies_to_start_with_and_a_computer_gets_the_one_of_its_group()
     {
         var admin = await App.Admin();
-        var fs = await Joined("FS01", "Windows Server 2022 Standard");
-        var pc = await Joined("SHOP-PC", "Windows 11 Pro");
+        var fs = await App.JoinWithSecret("FS01", "Windows Server 2022 Standard");
+        var pc = await App.JoinWithSecret("SHOP-PC");
 
-        // One for Servers and one for Workstations, both set as a new install is, and the groups inside those two use the same.
+        // a new install has one for Servers and one for Workstations
         var got = await Read(admin);
         Assert.Equal(["Servers", "Workstations"], got.Items("policies").Select(p => p.Text("name")));
 
         var servers = await Policy(admin, "servers");
         Assert.Equal(("end", 15, true, "all", 30), (servers.Text("watch"), servers.Number("offline"), servers.Is("help"),
             servers.Text("pictures"), servers.Number("unlock")));
-        Assert.Equal(["servers"], Ids(servers.GetProperty("groups")));
-        Assert.Equal(["servers", "dcs"], Ids(servers.GetProperty("reach")));
+        Assert.Equal(["servers"], servers.Texts("groups"));
+        Assert.Equal(["servers", "dcs"], servers.Texts("reach"));
         Assert.Equal(1, servers.Number("computers"));
         Assert.Equal(
             ("workstations", "workstations"),
@@ -91,9 +76,9 @@ public sealed class PoliciesTests : AppTests
         var listed = (await admin.GetJson("/api/clients")).EnumerateArray().ToDictionary(c => c.Text("computer"), c => c.Text("policy"));
         Assert.Equal(("servers", "workstations"), (listed["FS01"], listed["SHOP-PC"]));
 
-        // What the Servers policy sets reaches the server at its check-in, and nothing else.
         await Change(admin, "servers", new { help = false, pictures = "never", unlock = 0, watch = "off" }).Ok();
-        var (server, shop) = (await CheckIn(fs, "FS01", "Windows Server 2022 Standard"), await CheckIn(pc, "SHOP-PC", "Windows 11 Pro"));
+        var server = await CheckIn(fs, "FS01", "Windows Server 2022 Standard");
+        var shop = await CheckIn(pc, "SHOP-PC", "Windows 11 Pro");
         Assert.Equal((0, false, "never", 0), (server.Number("unlockAfterDays"), server.GetProperty("help").Is("on"),
             server.GetProperty("help").Text("pictures"), server.GetProperty("watch").Items("programs").Count));
         Assert.Equal(
@@ -105,14 +90,14 @@ public sealed class PoliciesTests : AppTests
             "turned off",
             await As(pc).PostAsJsonAsync("/api/clients/help", new { title = "The printer is stuck" }).Error());
 
-        // Only report: the client still looks, and neither ends a program nor blocks the network over one.
+        // report still looks for programs, it just doesn't end them
         await Change(admin, "workstations", new { watch = "report" }).Ok();
         var reported = (await CheckIn(pc, "SHOP-PC", "Windows 11 Pro")).GetProperty("watch");
         Assert.NotEqual(shop.GetProperty("watch").Text("stamp"), reported.Text("stamp"));
         Assert.NotEmpty(reported.Items("programs"));
         Assert.All(reported.Items("programs"), p => Assert.False(p.Is("end") || p.Is("block")));
 
-        // The installer says what removing this server means for the clients left behind from the longest lock in use: one policy never releases it.
+        // the installer goes by the longest lock in use, one policy here never releases it
         Assert.Equal(0, App.Services.GetRequiredService<Clients>().UnlockAfterDays);
         Assert.Contains(
             App.Services.GetRequiredService<ActivityLog>().Recent(50),
@@ -127,11 +112,11 @@ public sealed class PoliciesTests : AppTests
     public async Task A_group_inside_another_uses_its_policy_until_it_has_its_own_and_a_group_of_its_own_leaves_each_computer_what_it_is()
     {
         var admin = await App.Admin();
-        var pc = await Joined("CEO-PC", "Windows 11 Pro");
-        var server = await Joined("CEO-SRV", "Windows Server 2022 Standard");
+        var pc = await App.JoinWithSecret("CEO-PC");
+        var server = await App.JoinWithSecret("CEO-SRV", "Windows Server 2022 Standard");
         await Change(admin, "servers", new { unlock = 0 }).Ok();
 
-        // A group of its own was given no policy: the workstation in it keeps Workstations' policy and the server Servers'.
+        // a group without a policy leaves each computer with the one of where it was
         var ceo = await admin.PostAsJsonAsync("/api/devices/groups", new { name = "CEO computers" }).Id();
         await admin.PostAsJsonAsync("/api/clients/group", new { clients = new[] { pc.Id, server.Id }, group = ceo }).Ok();
         Assert.Equal(
@@ -143,12 +128,11 @@ public sealed class PoliciesTests : AppTests
                 (await CheckIn(pc, "CEO-PC", "Windows 11 Pro")).Number("unlockAfterDays"),
                 (await CheckIn(server, "CEO-SRV", "Windows Server 2022 Standard")).Number("unlockAfterDays")));
 
-        // A copy starts with what it was copied from and no group. Given to the group, both computers get it.
         var hands = await Copy(admin, "Hands off", "workstations");
         Assert.Contains(
             "already exists",
             await admin.PostAsJsonAsync("/api/devices/policies", new { name = "hands OFF", from = "servers" }).Error());
-        Assert.Empty(Ids((await Policy(admin, hands)).GetProperty("reach")));
+        Assert.Empty((await Policy(admin, hands)).Texts("reach"));
 
         await Change(admin, hands, new { unlock = 60, help = false }).Ok();
         await Use(admin, ceo, hands).Ok();
@@ -159,14 +143,13 @@ public sealed class PoliciesTests : AppTests
                 (await CheckIn(server, "CEO-SRV", "Windows Server 2022 Standard")).Number("unlockAfterDays")));
         Assert.Equal(2, (await Policy(admin, hands)).Number("computers"));
 
-        // Laptops follows Workstations until it is given its own, and goes back when that is taken away.
+        // goes back to following Workstations
         await Use(admin, "laptops", hands).Ok();
         Assert.Equal((hands, hands), ((await Group(admin, "laptops")).Text("policy"), (await Group(admin, "laptops")).Text("gets")));
 
         await Use(admin, "laptops", null).Ok();
         Assert.Equal("workstations", (await Group(admin, "laptops")).Text("gets"));
 
-        // Servers and Workstations always have one, a policy in use is not deleted, and a deleted group leaves it.
         Assert.Contains("always has a policy", await Use(admin, "servers", null).Error());
         Assert.Contains("is used by CEO computers", await admin.PostAsync($"/api/devices/policies/{hands}/delete", null).Error());
 
@@ -178,7 +161,7 @@ public sealed class PoliciesTests : AppTests
             App.Services.GetRequiredService<ActivityLog>().Recent(50),
             e => e.Action == "policy.use" && e.Title == "Gave CEO computers the device policy Hands off");
 
-        // Giving a group another policy changes everything its computers get at once, so it takes confirming who's asking.
+        // changes a whole group at once, so it's confirmed
         var cold = await App.SignedIn(confirmed: false);
         var asked = await Use(cold, "laptops", "servers");
         Assert.Equal(HttpStatusCode.Forbidden, asked.StatusCode);
@@ -189,26 +172,26 @@ public sealed class PoliciesTests : AppTests
     public async Task A_workflow_runs_only_where_the_policy_has_it_ticked()
     {
         var admin = await App.Admin();
-        await Joined("FS01", "Windows Server 2022 Standard");
-        var pc = await Joined("SHOP-PC", "Windows 11 Pro");
+        await App.JoinWithSecret("FS01", "Windows Server 2022 Standard");
+        var pc = await App.JoinWithSecret("SHOP-PC");
         var flow = await admin.AddWorkflow("Restarts", "restart", on: true, new { kind = "restart" });
         async Task<JsonElement> Run() => await admin.PostAsync($"/api/devices/workflows/{flow}/run", null).Json();
 
-        // A workflow made later is ticked in every policy, and named there with its jobs.
+        // a new workflow is on in every policy
         Assert.Equal(2, (await Run()).Number("computers"));
 
         var named = (await Read(admin)).Items("workflows").Single();
         Assert.Equal(("Restarts", "Restarts"), (named.Text("name"), named.GetProperty("jobs")[0].GetString()));
 
-        // Unticked in Servers, it leaves the server alone, run by hand too.
+        // off means off, also by hand
         await Change(admin, "servers", new { workflow = flow, runs = false }).Ok();
-        Assert.Equal([flow], Ids((await Policy(admin, "servers")).GetProperty("off")));
+        Assert.Equal([flow], (await Policy(admin, "servers")).Texts("off"));
 
         var ran = await Run();
         Assert.Equal(1, ran.Number("computers"));
         Assert.Equal([pc.Id], App.Services.GetRequiredService<JobHistory>().Find(ran.Text("id"))!.Everyone());
 
-        // Ticking it makes it run on those computers: that takes Manage workflows, being able to do its steps there by hand, and confirming. Unticking takes none of the last two.
+        // turning it on is running it there: their own steps, their own right, confirmed. Off takes none of that
         var desk = await admin.AddPerson("desk",
             await Role(
                 admin,
@@ -232,7 +215,7 @@ public sealed class PoliciesTests : AppTests
         var cold = await App.SignedIn(confirmed: false);
         Assert.True((await Change(cold, "servers", new { workflow = flow, runs = true }).Refusal()).TryGetProperty("confirm", out _));
 
-        // A group gets a policy that would start a workflow there only from someone who could run it there.
+        // the policy would start a workflow there, so only someone who could run it may give it
         var copy = await Copy(admin, "Everything runs", "workstations");
         await admin.PostAsJsonAsync(
             $"/api/roles/{(await admin.GetJson("/api/roles")).Items("roles").Single(r => r.Text("name") == "Desk").Text("id")}",
@@ -246,9 +229,8 @@ public sealed class PoliciesTests : AppTests
 
         await Use(desk, "laptops", copy).Ok();
 
-        // A deleted workflow leaves every policy.
         await admin.PostAsync($"/api/devices/workflows/{flow}/delete", null).Ok();
-        Assert.Empty(Ids((await Policy(admin, "servers")).GetProperty("off")));
+        Assert.Empty((await Policy(admin, "servers")).Texts("off"));
     }
 
     [Fact]
@@ -259,12 +241,12 @@ public sealed class PoliciesTests : AppTests
         var none = await admin.AddPerson("none", await Role(admin, "Nones", [], 0, TestPeople.Everywhere, "seats.view", "seats.settings"));
         var views = await admin.AddPerson("views",
             await Role(admin, "Viewers", new() { ["servers"] = 1 }, 0, TestPeople.Everywhere, "seats.view"));
-        var edits = await admin.AddPerson("edits",
-            await Role(admin, "Editors", new() { ["servers"] = 2, [spare] = 2, ["workstations"] = 0 }, 2, TestPeople.Everywhere, "seats.view"));
+        var editors = new Dictionary<string, int> { ["servers"] = 2, [spare] = 2, ["workstations"] = 0 };
+        var edits = await admin.AddPerson("edits", await Role(admin, "Editors", editors, 2, TestPeople.Everywhere, "seats.view"));
         var all = await admin.AddPerson("all",
             await Role(admin, "Owners", new() { [spare] = 3 }, 0, TestPeople.Everywhere, "seats.view", "seats.watch"));
 
-        // No access: not listed, and answered as if it weren't there. View: seen, not changed.
+        // no access answers as if it weren't there
         Assert.Empty((await Read(none)).Items("policies"));
         Assert.False((await Read(none)).Is("canMake"));
         Assert.Equal(HttpStatusCode.NotFound, await Change(none, "servers", new { help = false }).Status());
@@ -275,7 +257,6 @@ public sealed class PoliciesTests : AppTests
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
         Assert.Contains("can view Servers and cannot change it", await refused.Error());
 
-        // View and edit: its parts and its name, but watched programs only with Change watched programs, and no deleting.
         await Change(edits, "servers", new { help = false, name = "Server room" }).Ok();
         Assert.Equal(("Server room", false), ((await Policy(admin, "servers")).Text("name"), (await Policy(admin, "servers")).Is("help")));
         Assert.Contains("Change watched programs", await Change(edits, "servers", new { watch = "off" }).Error());
@@ -283,7 +264,7 @@ public sealed class PoliciesTests : AppTests
         Assert.Equal(HttpStatusCode.Forbidden, await edits.PostAsync($"/api/devices/policies/{spare}/delete", null).Status());
         Assert.Equal(HttpStatusCode.NotFound, await edits.PostAsync("/api/devices/policies/workstations/delete", null).Status());
 
-        // Whoever may edit policies made later makes them, from one they can see.
+        // they copy one they can see
         Assert.True((await Read(edits)).Is("canMake"));
 
         var made = await Copy(edits, "Night shift", "servers");
@@ -295,7 +276,6 @@ public sealed class PoliciesTests : AppTests
             HttpStatusCode.Forbidden,
             await all.PostAsJsonAsync("/api/devices/policies", new { name = "Mine", from = spare }).Status());
 
-        // View, edit and delete: watched programs with the permission for it, and the policy itself. A deleted policy leaves every role.
         await Change(all, spare, new { watch = "report" }).Ok();
         var cold = await App.SignedIn(confirmed: false);
         Assert.True((await Change(cold, spare, new { watch = "off" }).Refusal()).TryGetProperty("confirm", out _));
@@ -306,7 +286,7 @@ public sealed class PoliciesTests : AppTests
             (await admin.GetJson("/api/roles")).Items("roles"),
             r => Assert.False(r.GetProperty("policies").TryGetProperty(spare, out _)));
 
-        // People who see roles get every policy's name, to set a level for it, and nothing of what one they cannot see sets.
+        // names only, to set levels with
         var roles = await admin.AddPerson("roles", await Role(admin, "Role keepers", [], 0, [], "access.view"));
         var bare = (await Read(roles)).Items("policies").First();
         Assert.Equal(0, bare.Number("mine"));
@@ -341,7 +321,7 @@ public sealed class PoliciesTests : AppTests
         Assert.Equal(HttpStatusCode.BadRequest, await Levels(leader, new() { ["nothing"] = 1 }).Status());
         Assert.Equal(HttpStatusCode.BadRequest, await Levels(leader, new() { ["workstations"] = 4 }).Status());
 
-        // The roles list carries each role's levels, and the page is told the highest it may give for new policies.
+        // the page is told the highest level it may give
         var listed = await leader.GetJson("/api/roles");
         var role = listed.Items("roles").Single(r => r.Text("id") == desk);
         Assert.Equal(
@@ -351,7 +331,7 @@ public sealed class PoliciesTests : AppTests
                 role.Number("newPolicies"),
                 listed.GetProperty("me").Number("newPolicies")));
 
-        // More for a policy is a grant: it takes Confirm it's you. Less does not.
+        // more is a grant and is confirmed, less isn't
         var cold = await App.SignedIn(confirmed: false);
         var raise = await Levels(cold, new() { ["workstations"] = 3, ["servers"] = 1 });
         Assert.Equal(HttpStatusCode.Forbidden, raise.StatusCode);
@@ -364,7 +344,6 @@ public sealed class PoliciesTests : AppTests
                 && e.Detail?.StartsWith("Device policies: ") == true
                 && e.Detail.Contains("Workstations from View and edit to View"));
 
-        // Your roles says which policies a role reaches.
         await admin.PostAsJsonAsync($"/api/roles/{desk}/members", new { kind = "local", name = "lead" }).Ok();
         var mine = (await leader.GetJson("/api/me/roles")).Items("roles").Single(r => r.Text("id") == desk).GetProperty("policies");
         Assert.Equal(("Workstations", 1), (mine[0].Text("name"), mine[0].Number("level")));
@@ -381,13 +360,13 @@ public sealed class PoliciesTests : AppTests
         var both = await admin.AddPerson("both",
             await Role(admin, "Boths", new() { [same] = 2, [quiet] = 2, ["workstations"] = 2 }, 0, TestPeople.Everywhere, "seats.view"));
 
-        // Edit on the policy it would get is not enough: the group would leave a policy that is not theirs to change, one they cannot even see.
+        // the group would leave a policy they can't even see
         var away = await Use(one, "laptops", same);
         Assert.Equal(HttpStatusCode.Forbidden, away.StatusCode);
         Assert.Contains("a policy your roles cannot see", await away.Error());
         Assert.Equal(HttpStatusCode.NotFound, await Use(one, "laptops", quiet).Status());
 
-        // With both, a policy that sets the same is given freely. One that changes what the clients do about watched programs takes Change watched programs.
+        // the same settings are given freely, another answer to watched programs takes its own permission
         await Use(both, "laptops", same).Ok();
         Assert.Contains("Change watched programs", await Use(both, "laptops", quiet).Error());
         Assert.Equal(same, (await Group(admin, "laptops")).Text("policy"));
@@ -400,10 +379,10 @@ public sealed class PoliciesTests : AppTests
         var admin = await App.Admin();
         var me = await admin.AddMail();
         await admin.PostAsJsonAsync("/api/alerts/rules/seat.offline", new { on = true, back = true, to = new[] { me } }).Ok();
-        await Joined("FS01", "Windows Server 2022 Standard");
-        await Joined("SHOP-PC", "Windows 11 Pro");
-        await Joined("TILL-PC", "Windows 11 Pro");
-        var laptop = await Joined("SALES-LT", "Windows 11 Pro");
+        await App.JoinWithSecret("FS01", "Windows Server 2022 Standard");
+        await App.JoinWithSecret("SHOP-PC");
+        await App.JoinWithSecret("TILL-PC");
+        var laptop = await App.JoinWithSecret("SALES-LT");
         await As(laptop).PostAsJsonAsync("/api/clients/checkin", new
         {
             computer = "SALES-LT",
@@ -412,13 +391,13 @@ public sealed class PoliciesTests : AppTests
             laptop = true,
         }).Ok();
 
-        // Servers after 5 minutes, workstations after an hour, and laptops never: they are closed and carried about.
+        // laptops are closed and carried about, so never
         await Change(admin, "servers", new { offline = 5 }).Ok();
         await Change(admin, "workstations", new { offline = 60 }).Ok();
         await Use(admin, "laptops", await Copy(admin, "Laptops", "workstations")).Ok();
         await Change(admin, (await Group(admin, "laptops")).Text("policy"), new { offline = 0 }).Ok();
 
-        // The alert itself is still turned on and sent from Alerts; the page says whether it is, beside each policy's time.
+        // the alert is still turned on in Alerts, the page only says whether it is
         var alert = (await Read(admin)).GetProperty("alert");
         Assert.Equal((true, "Me"), (alert.Is("on"), alert.GetProperty("to")[0].GetString()));
 
@@ -456,22 +435,14 @@ public sealed class PoliciesTests : AppTests
         var me = await admin.AddMail();
         await admin.PostAsJsonAsync("/api/alerts/rules/seat.offline", new { on = true, to = new[] { me } }).Ok();
         await admin.PostAsJsonAsync("/api/help-requests", new { text = "Call 555-0100" }).Ok();
-        var pc = await Joined("SHOP-PC", "Windows 11 Pro");
+        var pc = await App.JoinWithSecret("SHOP-PC");
         App.Services.GetRequiredService<Clients>().Flush();
         App.Dispose();
 
-        // The files as 1.1.539 wrote them: no policies, roles at version 9, the lock never released, Ask IT for help off with pictures only when ticked, and a quiet computer alerted on after 30 minutes.
-        static void Rewrite(string path, Action<JsonNode> change)
-        {
-            var node = JsonNode.Parse(File.ReadAllText(path))!;
-            change(node);
-            File.WriteAllText(path, node.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            File.Delete(path + ".bak");
-        }
-
+        // the files the way 1.1.539 wrote them, before there were policies
         File.Delete(Path.Combine(Data, "policies.json"));
         File.Delete(Path.Combine(Data, "policies.json.bak"));
-        Rewrite(Path.Combine(Data, "roles.json"), file =>
+        Rewrite("roles.json", file =>
         {
             file["version"] = 9;
             foreach (var role in file["roles"]!.AsArray())
@@ -480,13 +451,13 @@ public sealed class PoliciesTests : AppTests
                 role.AsObject().Remove("newPolicies");
             }
         });
-        Rewrite(Path.Combine(Data, "clients.json"), f => f["unlockAfterDays"] = 0);
-        Rewrite(Path.Combine(Data, "help-requests.json"), file =>
+        Rewrite("clients.json", file => file["unlockAfterDays"] = 0);
+        Rewrite("help-requests.json", file =>
         {
             file["on"] = false;
             file["pictures"] = "ask";
         });
-        Rewrite(Path.Combine(Data, "alerts.json"), f => f["rules"]!["seat.offline"]!["limit"] = 30);
+        Rewrite("alerts.json", file => file["rules"]!["seat.offline"]!["limit"] = 30);
         Restart();
         admin = await App.SignedIn();
 
@@ -507,7 +478,7 @@ public sealed class PoliciesTests : AppTests
                 told.GetProperty("help").Text("pictures"),
                 told.GetProperty("help").Text("text")));
 
-        // Whoever changed the Devices settings views and edits every policy, the ones made later too. Nobody else got a level.
+        // whoever changed the Devices settings gets every policy, nobody else gets one
         var roles = (await admin.GetJson("/api/roles")).Items("roles").ToDictionary(r => r.Text("id"), r => r.Number("newPolicies"));
         Assert.Equal((2, 0, 3), (roles[keeper], roles[desk], roles["admin"]));
         Assert.Contains("\"version\": 14", File.ReadAllText(Path.Combine(Data, "roles.json")));

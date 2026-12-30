@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace RabbidLab.Tests;
 
-/// <summary>Settings, Console address: where the console opens, and its certificate.</summary>
+/// <summary>where the console opens, and its certificate</summary>
 public sealed class ConsoleAddressTests : AppTests
 {
     [Fact]

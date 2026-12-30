@@ -38,7 +38,8 @@ public sealed class RolePermissionsTests : AppTests
 
     private static Task<HttpResponseMessage> Ask(HttpClient page, string request)
     {
-        var (method, path) = (request.Split(' ')[0], request.Split(' ')[1]);
+        var method = request.Split(' ')[0];
+        var path = request.Split(' ')[1];
         return method == "GET" ? page.GetAsync(path) : page.PostAsJsonAsync(path, new { });
     }
 
@@ -227,9 +228,9 @@ public sealed class RolePermissionsTests : AppTests
         var person = await SignIn("lead", true, lead);
 
         var copy = await RoleOf(admin, await Make(person, new { name = "Copy", copy = strong }));
-        int Number(string name, string? at = null) => (at is null ? copy.GetProperty(name) : copy.GetProperty(name).GetProperty(at)).GetInt32();
+        int Number(string name, string? at = null) => at is null ? copy.Number(name) : copy.GetProperty(name).Number(at);
 
-        Assert.Equal(["seats.view"], copy.Items("permissions").Select(key => key.GetString())); // ad.view reaches further than Lead does
+        Assert.Equal(["seats.view"], copy.Texts("permissions")); // ad.view reaches further than Lead does
         Assert.Equal((1, 2, 1), (Number("levels", "servers"), Number("levels", "workstations"), Number("newGroups")));
         Assert.Equal((1, 1), (Number("policies", "servers"), Number("newPolicies")));
         Assert.Equal((1, 1), (Number("scriptCategories", "Domain"), Number("scriptDefault")));
@@ -359,7 +360,8 @@ public sealed class RolePermissionsTests : AppTests
 
         Assert.Equal("catalog scoped roles people company local domain machine windowsAdmins me", Names(answer));
         Assert.Equal(
-            "id name about color tier levels newGroups policies newPolicies scriptCategories scriptDefault scriptOwn permissions scope mfa members builtIn manage",
+            "id name about color tier levels newGroups policies newPolicies"
+                + " scriptCategories scriptDefault scriptOwn permissions scope mfa members builtIn manage",
             Names(answer.GetProperty("roles")[0]));
         Assert.Equal("kind name display added addedBy scope ends reason", Names(answer.GetProperty("roles")[0].GetProperty("members")[0]));
         Assert.Equal(

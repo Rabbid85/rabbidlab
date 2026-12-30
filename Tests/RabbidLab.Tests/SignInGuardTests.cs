@@ -54,7 +54,7 @@ public sealed class SignInGuardTests : AppTests
         await App.SignedIn();
         HttpResponseMessage last = null!;
 
-        // A request without the page's own header is refused as usual and not counted, so another site can't burn a visitor's quota.
+        // not counted, or another site could use up a visitor's tries
         var bare = App.CreateClient();
         for (var i = 0; i < SignInFlood.PerMinute + 5; i++)
         {

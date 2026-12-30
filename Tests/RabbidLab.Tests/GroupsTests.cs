@@ -1,7 +1,5 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using RabbidLab.Server;
 
@@ -9,12 +7,6 @@ namespace RabbidLab.Tests;
 
 public sealed class GroupsTests : AppTests
 {
-    private async Task<(string Id, string Secret)> Joined(string computer, string os)
-    {
-        var j = await App.CreateClient().PostAsJsonAsync("/api/clients/join", new { computer, os, version = "1.1.539" }).Json();
-        return (j.Text("id"), j.Text("secret"));
-    }
-
     private async Task<string> Computer(string computer, string os) => (await App.Join(computer, os)).Id;
 
     private static async Task<string> Role(
@@ -56,30 +48,26 @@ public sealed class GroupsTests : AppTests
     public async Task A_computer_goes_in_the_group_that_what_it_is_gives_it()
     {
         var admin = await App.Admin();
-        var (dc, dcSecret) = await Joined("DC01", "Windows Server 2016 Standard");
-        var (lt, ltSecret) = await Joined("SALES-LT", "Windows 11 Pro");
+        var (dc, dcClient) = await App.Join("DC01", "Windows Server 2016 Standard");
+        var (lt, ltClient) = await App.Join("SALES-LT");
         var pc = await Computer("SHOP-PC", "Windows 11 Pro");
 
-        // A Windows Server is in Servers and everything else in Workstations, until its client says more.
+        // until the client says more, it's a server or it isn't
         Assert.Equal(("servers", "workstations", "workstations"),
             ((await Listed(admin, dc)).Text("group"), (await Listed(admin, lt)).Text("group"), (await Listed(admin, pc)).Text("group")));
 
-        async Task CheckIn(string id, string secret, object said)
-        {
-            var client = App.CreateClient();
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("RabbidLab-Client", $"{id}:{secret}");
-            await client.PostAsJsonAsync("/api/clients/checkin", said).Ok();
-        }
+        var isController = new { computer = "DC01", os = "Windows Server 2016 Standard", version = "1.1.650", dc = true };
+        await dcClient.PostAsJsonAsync("/api/clients/checkin", isController).Ok();
+        var isLaptop = new { computer = "SALES-LT", os = "Windows 11 Pro", version = "1.1.650", laptop = true };
+        await ltClient.PostAsJsonAsync("/api/clients/checkin", isLaptop).Ok();
 
-        await CheckIn(dc, dcSecret, new { computer = "DC01", os = "Windows Server 2016 Standard", version = "1.1.539", dc = true });
-        await CheckIn(lt, ltSecret, new { computer = "SALES-LT", os = "Windows 11 Pro", version = "1.1.539", laptop = true });
-
-        var (controller, laptop) = (await Listed(admin, dc), await Listed(admin, lt));
+        var controller = await Listed(admin, dc);
+        var laptop = await Listed(admin, lt);
         Assert.Equal(("dcs", "dcs"), (controller.Text("group"), controller.Text("groupAuto")));
         Assert.Equal("laptops", laptop.Text("group"));
         Assert.Equal(JsonValueKind.Null, laptop.GetProperty("groupBy").ValueKind); // nobody put it there
 
-        // The four groups computers go into by themselves are always there, one inside another, each with its rule and what it holds.
+        // the four that fill themselves are always there
         var groups = (await admin.GetJson("/api/devices/groups")).Items("groups");
         Assert.Equal(["servers", "dcs", "workstations", "laptops"], groups.Select(g => g.Text("id")));
         Assert.Equal(
@@ -95,7 +83,6 @@ public sealed class GroupsTests : AppTests
         var server = await Computer("FS01", "Windows Server 2022 Standard");
         var pc = await Computer("SHOP-PC", "Windows 11 Pro");
 
-        // View on servers, View and run on workstations.
         var desk = await With(
             admin,
             "desk",
@@ -108,14 +95,14 @@ public sealed class GroupsTests : AppTests
             "windows.view",
             "windows.change");
 
-        // The page is told which of their device permissions work in each group. A group inside another follows it.
-        async Task<string[]> Works(string group) => [.. (await Group(desk, group)).Items("works").Select(p => p.GetString()!)];
+        // which device permissions work in a group, the page draws its buttons from this
+        async Task<List<string>> Works(string group) => (await Group(desk, group)).Texts("works");
         Assert.Equal(["seats.view", "windows.view"], await Works("servers"));
         Assert.Equal(await Works("servers"), await Works("dcs"));
         Assert.Contains("seats.actions", await Works("laptops"));
         Assert.DoesNotContain("seats.remove", await Works("workstations"));
 
-        // Run: restarts, WMI and local accounts on a workstation. Not on a server it only views.
+        // Run covers restarts, WMI and local accounts
         Assert.Equal(HttpStatusCode.OK, await Restart(desk, pc).Status());
 
         var refused = await Restart(desk, server);
@@ -138,7 +125,7 @@ public sealed class GroupsTests : AppTests
             HttpStatusCode.Forbidden,
             await desk.PostAsJsonAsync($"/api/windows/{server}/accounts/guest/enable", new { on = false }).Status());
 
-        // Change and Remove are further up than View and run, on the workstation too, whatever the role's permissions say.
+        // Change and Remove take a higher level than Run, whatever permissions the role has
         var tag = await admin.PostAsJsonAsync("/api/devices/fields", new { name = "Asset tag", kind = "text", on = "all" }).Id();
         Assert.Equal(
             HttpStatusCode.Forbidden,
@@ -149,7 +136,6 @@ public sealed class GroupsTests : AppTests
             await desk.PostAsJsonAsync("/api/notes", new { on = $"seat:{pc}", text = "Fan is loud" }).Status());
         Assert.Equal(HttpStatusCode.OK, await desk.GetAsync($"/api/notes?on=seat:{pc}").Status());
 
-        // Seeing the server is not working on it.
         Assert.Equal("FS01", (await Listed(desk, server)).Text("computer"));
         Assert.Equal(HttpStatusCode.OK, await desk.GetAsync($"/api/clients/{server}/inventory").Status());
         Assert.Equal(HttpStatusCode.OK, await Restart(admin, pc, server).Status());
@@ -189,7 +175,7 @@ public sealed class GroupsTests : AppTests
         var job = await Restart(admin, server).Id();
         await admin.PostAsJsonAsync("/api/notes", new { on = $"seat:{server}", text = "Holds the payroll share" }).Ok();
 
-        // Not in any list, and every route that names it answers as if it weren't there.
+        // every route answers as if it weren't there
         Assert.Equal(["SHOP-PC"], (await List(desk)).Select(c => c.Text("computer")));
         Assert.DoesNotContain("FS01", await desk.GetStringAsync("/api/windows/computers"));
         Assert.DoesNotContain("FS01", await desk.GetStringAsync("/api/devices/jobs"));
@@ -224,7 +210,7 @@ public sealed class GroupsTests : AppTests
         var states = (await admin.GetJson($"/api/devices/jobs/{shared}")).Items("targets");
         Assert.Equal(["cancelled", "waiting"], states.Select(target => target.Text("state")));
 
-        // A second role that sees the servers, and has no restart of its own, does not lend its level to the first role's restart.
+        // one role's level never lends itself to another role's permission
         var looks = await Role(admin, "Lookers", 2, new() { ["servers"] = 4 }, "seats.view");
         var both = await admin.AddPerson("both", runs, looks);
         Assert.Equal(["FS01", "SHOP-PC"], (await List(both)).Select(c => c.Text("computer")));
@@ -240,13 +226,13 @@ public sealed class GroupsTests : AppTests
         var role = await Role(admin, "Desk", 2, new() { ["workstations"] = 4 }, "seats.view", "seats.actions", "seats.groups");
         var desk = await admin.AddPerson("desk", role);
 
-        // It decides who runs code where, so moving a computer takes confirming who's asking.
+        // a group decides who runs code there, so moving a computer is confirmed
         var cold = await App.SignedIn(confirmed: false);
         var asked = await Move(cold, "servers", null, pc);
         Assert.Equal(HttpStatusCode.Forbidden, asked.StatusCode);
         Assert.True((await asked.Refusal()).TryGetProperty("confirm", out _));
 
-        // A group of its own starts with nobody in it but Administrator. The computer put there is gone for the help desk.
+        // a new group starts with only Administrator, so the help desk loses the computer
         var ceo = await admin.PostAsJsonAsync("/api/devices/groups", new { name = "CEO computers" }).Id();
         Assert.Equal(HttpStatusCode.OK, await Restart(desk, pc).Status());
 
@@ -260,7 +246,7 @@ public sealed class GroupsTests : AppTests
             App.Services.GetRequiredService<ActivityLog>().Recent(50),
             e => e.Action == "client.group" && e.Title == "Moved CEO-PC from Workstations to CEO computers");
 
-        // Given View and run there, the role works on it again, and still cannot move it: that takes View, run and change, where it is and where it goes.
+        // moving takes Run and change on both ends
         await Levels(admin, role, "Desk", new() { ["workstations"] = 4, [ceo] = 2 }).Ok();
         Assert.Equal(HttpStatusCode.OK, await Restart(desk, pc).Status());
         Assert.Equal(HttpStatusCode.Forbidden, await Move(desk, null, null, pc).Status());
@@ -271,7 +257,7 @@ public sealed class GroupsTests : AppTests
         Assert.Contains("Servers", await into.Error());
         Assert.Equal(HttpStatusCode.BadRequest, await Move(desk, "no-such-group", null, pc).Status());
 
-        // No group: back where it belongs by itself, with nobody's name on it.
+        // no group puts it back where it belongs
         await Move(desk, null, null, pc).Ok();
         var back = await Listed(admin, pc);
         Assert.Equal("workstations", back.Text("group"));
@@ -303,7 +289,7 @@ public sealed class GroupsTests : AppTests
         Assert.Equal(HttpStatusCode.BadRequest, await Levels(lead, desk, "Desk", new() { ["workstations"] = 2, ["nowhere"] = 1 }).Status());
         Assert.Equal(HttpStatusCode.BadRequest, await Levels(lead, desk, "Desk", new() { ["workstations"] = 5 }).Status());
 
-        // A group inside another follows it until the role has a level of its own there.
+        // a group follows the one it's in until the role has a level of its own there
         static (int Level, bool Own) Of(JsonElement group, string role) =>
             group.Items("roles").Where(r => r.Text("id") == role).Select(r => (r.Number("level"), r.Is("own"))).Single();
         Assert.Equal((2, false), Of(await Group(admin, "laptops"), desk));
@@ -312,7 +298,7 @@ public sealed class GroupsTests : AppTests
         Assert.Equal((0, true), Of(await Group(admin, "laptops"), desk));
         Assert.Equal((4, true), Of(await Group(admin, "laptops"), "admin"));
 
-        // More in a group is a grant: it takes Confirm it's you. Less does not.
+        // more is a grant and is confirmed, less isn't
         var cold = await App.SignedIn(confirmed: false);
         var raise = await Levels(cold, desk, "Desk", new() { ["workstations"] = 4 });
         Assert.Equal(HttpStatusCode.Forbidden, raise.StatusCode);
@@ -342,7 +328,7 @@ public sealed class GroupsTests : AppTests
             await admin.PostAsJsonAsync("/api/devices/groups", new { name = "Lobby", parent = kiosks }).Error());
         Assert.Equal(HttpStatusCode.BadRequest, await admin.PostAsJsonAsync("/api/devices/groups", new { name = "" }).Status());
 
-        // Inside Workstations it has Workstations' level in every role, so the help desk works on what goes in it.
+        // inside Workstations it has Workstations' level in every role
         await Move(admin, kiosks, null, pc).Ok();
         Assert.Equal(HttpStatusCode.OK, await Restart(desk, pc).Status());
 
@@ -378,9 +364,8 @@ public sealed class GroupsTests : AppTests
             "seats.actions",
             "seats.workflows");
 
-        var (restart, patch) = (
-            await admin.AddJob("Restart it", new { kind = "restart" }),
-            await admin.AddJob("Install updates", new { kind = "updates" }));
+        var restart = await admin.AddJob("Restart it", new { kind = "restart" });
+        var patch = await admin.AddJob("Install updates", new { kind = "updates" });
         Task<HttpResponseMessage> Saves(object on) => desk.PostAsJsonAsync("/api/devices/workflows", on);
         Assert.Equal(
             HttpStatusCode.Forbidden,
@@ -408,7 +393,7 @@ public sealed class GroupsTests : AppTests
         Assert.Equal(1, ran.Number("computers"));
         Assert.Equal([pc], App.Services.GetRequiredService<JobHistory>().Find(ran.Text("id"))!.Everyone());
 
-        // A group made inside one it runs on is part of it. A group of its own is not.
+        // a group inside one it runs on is part of it, a group of its own isn't
         var kiosks = await admin.PostAsJsonAsync("/api/devices/groups", new { name = "Kiosks", parent = "workstations" }).Id();
         var ceo = await admin.PostAsJsonAsync("/api/devices/groups", new { name = "CEO computers" }).Id();
         var workflow = App.Services.GetRequiredService<Workflows>().Find(mine)!;
@@ -417,7 +402,7 @@ public sealed class GroupsTests : AppTests
             App.Services.GetRequiredService<Jobs>().Reaches(workflow).Order(StringComparer.Ordinal).OrderBy(g => g == kiosks));
         Assert.DoesNotContain(ceo, App.Services.GetRequiredService<Jobs>().Reaches(workflow));
 
-        // An administrator's workflow runs in every group, and someone whose roles don't can't change it or turn it on. Turning it off is never held up.
+        // it runs where their roles don't reach, so they may only turn it off
         var theirs = await admin.PostAsJsonAsync("/api/devices/workflows", new
         {
             name = "Patch",
@@ -445,6 +430,43 @@ public sealed class GroupsTests : AppTests
         Assert.NotEqual(server, pc);
     }
 
+    // the files the way 1.1.538 wrote them, with tiers instead of groups
+    private void WriteTiers(string old, string till, string lathe)
+    {
+        File.Delete(Path.Combine(Data, "groups.json"));
+        Rewrite("roles.json", file =>
+        {
+            file["version"] = 8;
+            foreach (var role in file["roles"]!.AsArray())
+            {
+                role!.AsObject().Remove("levels");
+                role.AsObject().Remove("newGroups");
+                var permissions = role["permissions"]!.AsArray();
+                if (permissions.FirstOrDefault(p => p!.GetValue<string>() == "seats.groups") is { } renamed)
+                {
+                    permissions[permissions.IndexOf(renamed)] = "seats.tiers";
+                }
+            }
+        });
+        Rewrite("clients.json", file =>
+        {
+            void Tier(string id, int tier, string? why)
+            {
+                var client = file["clients"]!.AsArray().Single(x => x!["id"]!.GetValue<string>() == id)!;
+                client["tier"] = tier;
+                client["tierBy"] = "admin";
+                client["tierAt"] = "2026-12-01T10:00:00Z";
+                client["tierWhy"] = why;
+            }
+
+            Tier(old, 2, null); // a server someone lowered
+            Tier(till, 1, "The shop's till.");
+            Tier(lathe, 0, "Runs the lathe. Do not touch.");
+        });
+        Rewrite("workflows.json", file => file["workflows"]!.AsArray().Single()!["tier"] = 2);
+        Rewrite("watch.json", file => file["programs"]!.AsArray().Single(p => p!["name"]!.GetValue<string>() == "AnyDesk")!["tier"] = 0);
+    }
+
     [Fact]
     public async Task Tiers_become_groups_and_every_role_keeps_what_it_did()
     {
@@ -468,77 +490,26 @@ public sealed class GroupsTests : AppTests
         }).Ok();
         App.Services.GetRequiredService<Clients>().Flush();
         App.Dispose();
-
-        // The files as 1.1.538 wrote them: roles at version 8 with Change computer tiers, computers someone had put in a tier, and a workflow and a watched program for one tier.
-        static void Rewrite(string path, Action<JsonNode> change)
-        {
-            var node = JsonNode.Parse(File.ReadAllText(path))!;
-            change(node);
-            File.WriteAllText(path, node.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            File.Delete(path + ".bak");
-        }
-
-        File.Delete(Path.Combine(Data, "groups.json"));
-        Rewrite(Path.Combine(Data, "roles.json"), file =>
-        {
-            file["version"] = 8;
-            foreach (var role in file["roles"]!.AsArray())
-            {
-                role!.AsObject().Remove("levels");
-                role.AsObject().Remove("newGroups");
-                var permissions = role["permissions"]!.AsArray();
-                if (permissions.FirstOrDefault(p => p!.GetValue<string>() == "seats.groups") is { } renamed)
-                {
-                    permissions[permissions.IndexOf(renamed)] = "seats.tiers";
-                }
-            }
-        });
-        Rewrite(Path.Combine(Data, "clients.json"), file =>
-        {
-            void Tier(string id, int tier, string? why)
-            {
-                var client = file["clients"]!.AsArray().Single(x => x!["id"]!.GetValue<string>() == id)!;
-                (client["tier"], client["tierBy"], client["tierAt"], client["tierWhy"]) = (tier, "admin", "2026-12-01T10:00:00Z", why);
-            }
-
-            Tier(old, 2, null); // a server someone lowered
-            Tier(till, 1, "The shop's till.");
-            Tier(lathe, 0, "Runs the lathe. Do not touch.");
-        });
-        Rewrite(Path.Combine(Data, "workflows.json"), f => f["workflows"]!.AsArray().Single()!["tier"] = 2);
-        Rewrite(
-            Path.Combine(Data, "watch.json"),
-            f => f["programs"]!.AsArray().Single(p => p!["name"]!.GetValue<string>() == "AnyDesk")!["tier"] = 0);
-
+        WriteTiers(old, till, lathe);
         Restart();
         admin = await App.SignedIn();
-        async Task<HttpClient> As(string name)
-        {
-            var page = App.Page();
-            await page.PostAsJsonAsync("/api/signin", new { username = name, password = $"{name} password" }).Ok();
-            await page.Confirm($"{name} password");
-            return page;
-        }
+        var lead = await App.SignedIn("lead", "lead password");
+        var desk = await App.SignedIn("desk", "desk password");
 
-        var (lead, desk) = (await As("lead"), await As("desk"));
-
-        // Tier 0 is Servers, tier 2 is Workstations, and what was put in tier 1 has a group of its own. Whoever put a computer somewhere, and why, comes along.
-        string GroupOf(JsonElement c) => c.Text("group");
-        Assert.Equal(
-            ("servers", "workstations", "workstations", "tier1", "servers"),
-            (
-                GroupOf(await Listed(admin, server)),
-                GroupOf(await Listed(admin, old)),
-                GroupOf(await Listed(admin, pc)),
-                GroupOf(await Listed(admin, till)),
-                GroupOf(await Listed(admin, lathe))));
+        // tier 0 became Servers, 2 became Workstations, and tier 1 got a group of its own
+        async Task<string> GroupOf(string computer) => (await Listed(admin, computer)).Text("group");
+        Assert.Equal("servers", await GroupOf(server));
+        Assert.Equal("workstations", await GroupOf(old));
+        Assert.Equal("workstations", await GroupOf(pc));
+        Assert.Equal("tier1", await GroupOf(till));
+        Assert.Equal("servers", await GroupOf(lathe));
         Assert.Equal(
             ("admin", "The shop's till."),
             ((await Listed(admin, till)).Text("groupBy"), (await Listed(admin, till)).Text("groupWhy")));
         Assert.Equal(JsonValueKind.Null, (await Listed(admin, pc)).GetProperty("groupBy").ValueKind);
         Assert.Equal("Tier 1", (await Group(admin, "tier1")).Text("name"));
 
-        // Every role still sees every computer, and works where its tier did: tier 1 on tiers 1 and 2, tier 2 on tier 2 alone, nobody but Administrator on tier 0.
+        // each role works where its tier did, tier 0 is Administrator's alone
         Assert.Equal(5, (await List(lead)).Length);
         Assert.Equal(5, (await List(desk)).Length);
 
@@ -558,13 +529,13 @@ public sealed class GroupsTests : AppTests
             await Reach(desk));
         Assert.All(await Reach(admin), status => Assert.Equal(HttpStatusCode.OK, status));
 
-        // Change computer tiers is Change computer groups, and moves a computer between the groups the role works in.
+        // Change computer tiers became Change computer groups
         await Move(lead, "workstations", null, till).Ok();
         Assert.Equal(HttpStatusCode.Forbidden, await Move(lead, "servers", null, till).Status());
 
-        // The workflow that ran on tier 2 runs on Workstations and Laptops, and the program watched on tier 0 is watched on Servers.
+        // tier 2 is Workstations and Laptops now, tier 0 is Servers
         var saved = (await admin.GetJson("/api/devices/workflows")).EnumerateArray().Single(w => w.Text("id") == flow);
-        Assert.Equal(["workstations", "laptops"], saved.Items("groups").Select(g => g.GetString()));
+        Assert.Equal(["workstations", "laptops"], saved.Texts("groups"));
 
         var watched = (await admin.GetJson("/api/devices/watch")).Items("programs").Single(p => p.Text("name") == "AnyDesk");
         Assert.Equal("servers", watched.Text("group"));

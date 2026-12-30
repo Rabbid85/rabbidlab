@@ -131,26 +131,18 @@ public sealed class NetworkScanTests : AppTests
         Assert.True(Scan.Start("admin", NetworkScanSteps.RangeOf(Lab)));
 
         // the gateway answers, and the 96 after it are as many as go at once
-        for (var i = 0; i < 300 && Scan.Page().GetProperty("ranges")[0].Number("at") < 97; i++)
-        {
-            await Task.Delay(10);
-        }
-
+        await Wait.Until(() => Scan.Page().GetProperty("ranges")[0].Number("at") >= 97, "97 addresses to be asked");
         var held = Scan.Page();
 
         var range = held.GetProperty("ranges")[0];
         Assert.Equal(97, range.Number("at"));
         Assert.Equal(1, range.Number("done"));
-        Assert.Equal(["10.10.1.1"], held.GetProperty("scan").Items("up").Select(a => a.GetString()));
+        Assert.Equal(["10.10.1.1"], held.GetProperty("scan").Texts("up"));
         Assert.Equal(1, held.GetProperty("scan").Number("found"));
         Assert.False(Scan.Start("admin", NetworkScanSteps.RangeOf("10.10.2.0/24")));
 
         Net.Hold.SetResult();
-        for (var i = 0; i < 300 && countAtEnd < 0; i++)
-        {
-            await Task.Delay(10);
-        }
-
+        await Wait.Until(() => countAtEnd >= 0, "the scan to end");
         Assert.False(Scan.Busy);
         Assert.Equal(1, countAtEnd);
     }

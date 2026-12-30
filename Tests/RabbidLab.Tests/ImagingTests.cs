@@ -12,6 +12,8 @@ public sealed class ImagingTests : AppTests
 
     private static string Texts(JsonElement taken) => string.Join("\n----\n", taken.Items("steps").Select(s => s.Text("text")));
 
+    private static object Block(string name, params object[] steps) => new { name, steps };
+
     [Fact]
     public async Task A_setup_of_shared_blocks_runs_on_the_computers_picked_and_waits_after_a_restart()
     {
@@ -23,25 +25,15 @@ public sealed class ImagingTests : AppTests
             name = "Front office",
             blocks = new object[]
             {
-                new
-                {
-                    name = "Every computer",
-                    steps = new object[]
-                    {
-                        new { kind = "updates" },
-                        new { kind = "restart", pick = "always" },
-                        new { kind = "power", pick = "high" },
-                    },
-                },
-                new
-                {
-                    name = "Office software",
-                    steps = new object[]
-                    {
-                        new { kind = "install", pick = "builtin-7zip" },
-                        new { kind = "install", pick = "builtin-chrome" },
-                    },
-                },
+                Block(
+                    "Every computer",
+                    new { kind = "updates" },
+                    new { kind = "restart", pick = "always" },
+                    new { kind = "power", pick = "high" }),
+                Block(
+                    "Office software",
+                    new { kind = "install", pick = "builtin-7zip" },
+                    new { kind = "install", pick = "builtin-chrome" }),
             },
         }).Id();
         var listed = await admin.GetJson("/api/imaging");
@@ -60,14 +52,14 @@ public sealed class ImagingTests : AppTests
                     name = "Office software",
                     steps = new object[] { new { kind = "install", pick = "builtin-7zip" } },
                 },
-                new { name = "Locked down", steps = new object[] { new { kind = "bitlocker" }, new { kind = "apps", pick = "all" } } },
+                Block("Locked down", new { kind = "bitlocker" }, new { kind = "apps", pick = "all" }),
             },
         }).Id();
         listed = await admin.GetJson("/api/imaging");
         Assert.Equal(4, listed.Items("setups").Single(s => s.Text("name") == "Front office").Number("steps"));
 
         office = listed.Items("blocks").Single(b => b.Text("name") == "Office software");
-        Assert.Equal(["Accounting", "Front office"], office.Items("used").Select(n => n.GetString()).Order());
+        Assert.Equal(["Accounting", "Front office"], office.Texts("used").Order());
 
         // the steps after the restart wait for it
         var ran = await admin.PostAsJsonAsync($"/api/imaging/setups/{front}/run", new { clients = new[] { one } }).Json();

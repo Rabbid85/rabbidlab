@@ -100,7 +100,7 @@ public sealed class ImagesTests : AppTests
         var list = await List(admin);
         var made = Assert.Single(list.Items("images"));
         Assert.Empty(list.Items("captures"));
-        Assert.Equal(["7-Zip 24.09 (x64)", "Google Chrome"], made.Items("software").Select(s => s.GetString()));
+        Assert.Equal(["7-Zip 24.09 (x64)", "Google Chrome"], made.Texts("software"));
 
         var file = made.Text("file");
         Assert.Equal(image, await File.ReadAllBytesAsync(file));

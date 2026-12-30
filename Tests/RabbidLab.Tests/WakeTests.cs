@@ -57,7 +57,7 @@ public sealed class WakeTests : AppTests
         Assert.Equal("192.0.2.10", sent.From);
         Assert.Equal(["AA:BB:CC:65:16:51"], sent.Macs);
 
-        // A client that sends no NICs (older, or Windows wouldn't say) keeps the last ones, since Wake needs them while it is off.
+        // no NICs in the answer keeps the last ones, Wake needs them while it's off
         await garageClient.PostAsJsonAsync("/api/clients/inventory", new { disks = Array.Empty<object>() }).Ok();
         var inventory = (await admin.GetJson($"/api/clients/{garage}/inventory")).GetProperty("inventory");
         Assert.Equal("AA:BB:CC:65:16:51", inventory.GetProperty("nics")[0].Text("mac"));
@@ -72,24 +72,14 @@ public sealed class WakeTests : AppTests
         await labClient.PostAsJsonAsync("/api/clients/inventory", Card("AA:BB:CC:00:11:22", "203.0.113.20")).Ok();
         await relayClient.PostAsJsonAsync("/api/clients/inventory", Card("AA:BB:CC:00:11:33", "203.0.113.30")).Ok();
 
-        // Nobody there listening: it can't go anywhere, and says why.
         var nobody = Assert.Single(await Wake(admin, lab));
         Assert.False(nobody.Is("sent"));
         Assert.Contains("203.0.113.0/24", nobody.Text("problem"));
         Assert.Empty(App.Wake.Sent);
 
-        var next = relayClient.PostAsync("/api/clients/next", null);
-        var commands = App.Services.GetRequiredService<ClientCommands>();
-        while (!commands.Listening(relay) && !next.IsCompleted)
-        {
-            await Task.Delay(10);
-        }
-
+        var next = await App.Listen(relay, relayClient);
         var waking = Wake(admin, lab);
-        var response = await next;
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-
-        var order = await response.Json();
+        var order = await next.Json();
         Assert.Equal("wake", order.Text("action"));
         Assert.Equal("AA:BB:CC:00:11:22", order.GetProperty("macs")[0].GetString());
 

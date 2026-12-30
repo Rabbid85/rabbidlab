@@ -5,12 +5,6 @@ namespace RabbidLab.Tests;
 
 public sealed class PeopleStartTests : AppTests
 {
-    public override void Dispose()
-    {
-        App?.Dispose();
-        base.Dispose();
-    }
-
     private PersonJobs Jobs => App.Services.GetRequiredService<PersonJobs>();
 
     private PersonPlans Plans => App.Services.GetRequiredService<PersonPlans>();
@@ -67,7 +61,6 @@ public sealed class PeopleStartTests : AppTests
             [("offboard", PersonJobs.Last, 3), ("onboard", PersonJobs.First, 1)],
             Jobs.Flows().Select(w => (w.Id, w.When, w.Jobs.Count)));
 
-        // Each can be opened in its editor and saved as it is.
         foreach (var job in Jobs.Jobs())
         {
             Assert.Null(Jobs.SaveJob(new PersonJobForm(job.Id, job.Name, job.About, job.Fields, job.Steps, job.Goon), "admin").Problem);
@@ -84,7 +77,9 @@ public sealed class PeopleStartTests : AppTests
     {
         Start(("people-workflows.json", Flows));
 
-        var (starter, suspend) = (Jobs.Flow("f1")!, Jobs.Flow("f2")!); // an alert knows a workflow by its id
+        // an alert knows a workflow by its id
+        var starter = Jobs.Flow("f1")!;
+        var suspend = Jobs.Flow("f2")!;
         Assert.Equal((PersonJobs.First, true, PersonJobs.Hand, false), (starter.When, starter.On, suspend.When, suspend.On));
 
         var job = Jobs.Job(starter.Jobs.Single().Job)!;
