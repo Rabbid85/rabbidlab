@@ -1,5 +1,15 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.659', [
+    'The code of Roles and people is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.',
+    'Script levels you changed but did not save no longer carry over to the next role you open.',
+    'The page keeps updating after you open Name and tier, or close a role with unsaved permissions. What someone else changed no longer looks like your own change.',
+    'A change to a role that is refused changes nothing. Part of it could be saved later, together with the next change.',
+    'A local account is not made when it cannot have one of the roles asked for. It used to be made without that role and say nothing. Only a script that calls the server could run into this.',
+    'A role you make while another list is open keeps its side panel open.',
+    'An error goes away once the page can read the roles again.',
+    'The list of roles opens ten times faster with 900 people in it.',
+  ]],
   ['1.1.658', [
     'The code of Imaging is rewritten to our code rules: setups, images, boot media, new computers, and the server side. It looks and works as before, except for the fixes below.',
     'Setups, New computers and Images update by themselves, also when you come from another page. A capture shows its progress in the side panel.',
@@ -2463,6 +2473,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.659': ['2026-12-29', 'fix', 'Roles and people stays up to date while you edit', 'roles659.jpg'],
   '1.1.658': ['2026-12-29', 'fix', 'Captures carry on after a dropped connection', 'imaging658.jpg'],
   '1.1.657': ['2026-12-29', 'fix', 'Microsoft cloud keeps itself up to date', 'cloudlive.jpg'],
   '1.1.656': ['2026-12-29', 'fix', 'Group Policy asks for a login once', 'gpologin.jpg'],
@@ -7143,7 +7154,7 @@ const RELEASE_INFO = {
     else head.append(box);
     bar.remove();
   };
-  // The flyout (users.css): a panel with tabs lists them down its left, each with its icon, and names the one open over what it shows.
+  // The flyout (side-panel.css): a panel with tabs lists them down its left, each with its icon, and names the one open over what it shows.
   const TAB_IC = { summary: 'overview', overview: 'overview', details: 'overview', software: 'box', updates: 'updates', activity: 'activity', jobs: 'list', 'group policy': 'policy',
     printers: 'printer', accounts: 'key', notes: 'message', tools: 'wrench', members: 'users', 'effective members': 'users', 'member of': 'users', history: 'history', changes: 'history',
     attributes: 'list', links: 'link', settings: 'gear', delegation: 'shield', queue: 'list', access: 'lock', provisioning: 'refresh', permissions: 'shield', assignments: 'user-check',

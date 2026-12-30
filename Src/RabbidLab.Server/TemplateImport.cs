@@ -811,11 +811,27 @@ public sealed class TemplateImports(DataFolder folder, TemplateFiles files, Jobs
         var levels = Both(was?.Levels, r.Levels, id => DeviceGroups.Rule(id) is not null || w.C.File.Groups.Any(g => g.Id == id), id => all.Any(g => g.Id == id));
         var rules = Both(was?.Policies, r.Policies, id => w.C.File.Policies.Any(p => p.Id == id), id => every.Any(p => p.Id == id));
         var own = Both(was?.ScriptOwn, r.ScriptOwn, id => BuiltInScripts.Is(id) || w.C.File.Scripts.Any(s => s.Id == id), id => library.Any(s => s.Id == id));
-        if (was is null && roles.Create(r.Name, r.About, r.Color, null, w.Who, r.Tier, r.Id).Problem is { } problem)
+        var form = new RoleForm
+        {
+            Name = r.Name,
+            About = r.About,
+            Color = r.Color,
+            Tier = r.Tier,
+            Permissions = r.Permissions,
+            Scope = places,
+            Levels = levels,
+            NewGroups = r.NewGroups,
+            Policies = rules,
+            NewPolicies = r.NewPolicies,
+            ScriptCategories = r.ScriptCategories,
+            ScriptDefault = r.ScriptDefault,
+            ScriptOwn = own,
+        };
+        if (was is null && roles.Create(form, w.Who, r.Id).Problem is { } problem)
         {
             return problem;
         }
-        var refused = roles.Change(r.Id, r.Name, r.About, r.Color, r.Permissions, w.Who, places, r.Tier, levels, r.NewGroups, all, rules, r.NewPolicies, every, r.ScriptCategories, r.ScriptDefault, own, scripts.Categories(), library);
+        var refused = roles.Change(r.Id, form, new(all, every, scripts.Categories(), library), w.Who);
         if (refused is not null && was is null)
         {
             roles.Delete(r.Id, w.Who);

@@ -1,0 +1,109 @@
+/* New role. both sides scroll on their own, the window keeps its size */
+.dialog.nr-dialog { width: min(1080px, calc(100vw - 32px)); height: min(820px, calc(100vh - 48px)); }
+.dialog.nr-dialog[open] { display: flex; flex-direction: column; }
+
+.nr-cols {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 24px;
+  min-height: 0;
+  margin-top: 14px;
+}
+
+.nr-from {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-right: 20px;
+  border-right: 1px solid var(--line);
+}
+
+.nr-from .side-find { display: flex; flex: none; margin: 0 0 10px; }
+
+.nr-lbl {
+  margin: 0 0 8px;
+  color: var(--title);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.nr-list { flex: 1; min-height: 0; overflow-y: auto; }
+.nr-h { margin: 14px 0 6px 2px; color: var(--muted); font-size: 12.5px; }
+
+.nr-src {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  margin: 0 0 2px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nr-src:hover { background: #151827; }
+.nr-src[aria-pressed="true"] { border-color: var(--accent-line); background: #1A1D2B; }
+.nr-line { display: flex; align-items: baseline; gap: 10px; }
+
+.nr-line b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--title);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nr-line i {
+  flex: none;
+  color: #5E6380;
+  font-size: 12px;
+  font-style: normal;
+}
+
+.nr-src small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.nr-main { min-height: 0; padding-right: 6px; overflow-y: auto; }
+
+.nr-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px 20px;
+  margin: 0 0 16px;
+}
+
+.nr-top > div { display: grid; gap: 6px; align-content: start; }
+.nr-top > .nr-wide { grid-column: 1 / -1; }
+
+.nr-top input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--title);
+  font: inherit;
+  font-size: 14px;
+}
+
+.nr-top input:focus { outline: none; border-color: var(--accent-line); }
+.nr-top .form-label { margin: 0; }
+
+.nr-h4 {
+  margin: 18px 0 10px;
+  color: var(--title);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.nr-dialog .dialog-foot { flex: none; align-items: center; }
+.nr-dialog .dialog-foot .grow { flex: 1; }
+.nr-sum { color: var(--muted); font-size: 13px; }
+.nr-dialog #nr-access { margin-bottom: 18px; }

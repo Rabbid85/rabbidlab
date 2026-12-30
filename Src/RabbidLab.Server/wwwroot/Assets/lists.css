@@ -1,0 +1,121 @@
+/* every list that's a data grid */
+.adt .tr { min-width: 760px; cursor: pointer; }
+.adt .tr.th { cursor: default; }
+.adt .tr:not(.th):hover, .adt .tr:not(.th):focus-visible { background: #151827; outline: none; }
+.adt .tr > div { min-width: 0; }
+.adt .who .pic { width: 30px; height: 30px; }
+
+/* the button at the end of a row, it shows while the pointer is on the row */
+.at-more {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #6D7290;
+  opacity: 0;
+}
+
+.at-more:focus-visible { opacity: 1; }
+.at-more:hover { background: #1A1D2B; color: #fff; }
+.at-more svg { width: 16px; height: 16px; }
+
+.adt .tk {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  cursor: pointer;
+}
+
+.adt .tk input { margin: 0; }
+.adt .tr.picked { background: #141827; }
+.adt .tr-more { display: flex; justify-content: flex-end; }
+.adt .tr-more .at-more { margin-top: 0; }
+.adt .tr:hover .at-more, .adt .tr:focus-within .at-more, .adt .tr.picked .at-more { opacity: 1; }
+
+/* the menu of a row, some of it opens beside it */
+.gear-menu.cmd-menu {
+  position: fixed;
+  inset: auto;
+  width: 250px;
+  margin: 0;
+  overflow: visible;
+}
+
+.cmd-menu .am-link > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cmd-menu .am-link:disabled { opacity: .4; cursor: default; }
+.cmd-menu .am-link:disabled:hover { background: none; color: #D7DAE8; }
+.cmd-menu .am-link .chev { width: 13px; height: 13px; margin-left: auto; }
+.cmd-menu .am-link small { flex: none; }
+.cmd-sub { position: relative; }
+.cmd-sub.open > .am-link { background: #1A1D2B; color: #fff; }
+
+.gear-menu.cmd-fly {
+  position: absolute;
+  top: -7px;
+  left: calc(100% + 8px);
+  display: none;
+  width: max-content;
+  min-width: 230px;
+  max-width: 380px;
+  margin: 0;
+}
+
+.cmd-sub.left > .cmd-fly { left: auto; right: calc(100% + 8px); }
+.cmd-sub.open > .cmd-fly { display: block; }
+
+.cmd-head {
+  margin: 0;
+  padding: 13px 18px 11px;
+  color: var(--title);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.cmd-head small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.adt .who b.ell { color: var(--title); font-weight: 600; }
+.adt.dgrid.compact .tr.picked { background: #161A2B; }
+
+/* often every row in a window is ticked, the tick is enough there */
+.dialog .adt.dgrid .tr.picked:not(:hover) { background: var(--win); }
+.adt.dgrid.compact .who { gap: 9px; }
+.adt.dgrid.compact .who .pic { width: 24px; height: 24px; font-size: 9.5px; }
+.adt.dgrid.compact .who .pic svg { width: 14px; height: 14px; }
+.adt.dgrid.compact .at-more { width: 26px; height: 26px; }
+
+/* the bar over a list */
+.dbar .cnt {
+  display: inline-grid;
+  min-width: 19px;
+  height: 19px;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dbar .cnt[hidden] { display: none; }
+.dbar .small .chev { width: 12px; height: 12px; color: #8B90A5; }
+#dir-act:disabled { opacity: .45; cursor: default; }
+.cmd-head .cmd-clear { float: right; font-size: 12.5px; font-weight: 500; }

@@ -2,6 +2,17 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.659 (2026-12-29)
+
+- The code of Roles and people is rewritten to our code rules, page and server. It looks and works as before, except for the fixes below.
+- Script levels you changed but did not save no longer carry over to the next role you open.
+- The page keeps updating after you open Name and tier, or close a role with unsaved permissions. What someone else changed no longer looks like your own change.
+- A change to a role that is refused changes nothing. Part of it could be saved later, together with the next change.
+- A local account is not made when it cannot have one of the roles asked for. It used to be made without that role and say nothing. Only a script that calls the server could run into this.
+- A role you make while another list is open keeps its side panel open.
+- An error goes away once the page can read the roles again.
+- The list of roles opens ten times faster with 900 people in it.
+
 ## 1.1.658 (2026-12-29)
 
 - The code of Imaging is rewritten to our code rules: setups, images, boot media, new computers, and the server side. It looks and works as before, except for the fixes below.

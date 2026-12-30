@@ -1,0 +1,58 @@
+/* a computer in the side panel: accounts and errors */
+.acc-row { cursor: pointer; }
+.acc-row .two small { display: block; }
+.acc-chips { display: inline-flex; flex: none; gap: 6px; }
+.acc-chips:empty { display: none; }
+
+.acc-chev {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  color: #6D7290;
+}
+
+.acc-chev svg { width: 15px; height: 15px; transition: transform .15s; }
+.acc-chev.up svg { transform: rotate(180deg); }
+.acc-sub { margin-left: 36px; }
+.acc-sub .pic.small { width: 22px; height: 22px; }
+.acc-sub .pic.small svg { width: 12px; height: 12px; }
+.acc-more { margin: 8px 6px 0; }
+.acc-right { display: flex; align-items: center; gap: 8px; }
+.acc-right .seg { margin: 0; }
+.acc-add { margin: 0 0 10px; }
+.acc-head { display: flex; align-items: center; gap: 12px; }
+.acc-head h3 { margin: 0; font-size: 17px; }
+.acc-head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+
+.acc-go {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: #6D7290;
+}
+
+.acc-row:hover .acc-go { color: var(--title); }
+
+/* an error shows all of its text */
+.err-list .mrow { align-items: flex-start; }
+
+.err-list .two small {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  margin-top: 2px;
+  line-height: 1.45;
+}
+
+.err-when {
+  flex: none;
+  margin-left: 10px;
+  color: #6D7290;
+  font-size: 11.5px;
+  line-height: 1.45;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.side-find.seat-find { display: flex; width: 100%; margin: 0 0 10px; }

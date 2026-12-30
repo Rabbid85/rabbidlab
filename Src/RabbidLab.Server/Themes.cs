@@ -12,7 +12,8 @@ public static partial class Themes
     public static readonly string[] Names = ["light", "carbon", "mocha", "slate"];
 
     /// <summary>The order the pages load the style sheets in, so a theme's rules overrule each other as the originals do.</summary>
-    private static readonly string[] Order = ["console.css", "grid.css", "people.css", "users.css", "links.css", "sensors.css", "alerts.css",
+    private static readonly string[] Order = ["console.css", "grid.css", "parts.css", "people.css", "new-role.css", "device-panel.css", "service-account.css", "ou-picker.css",
+        "lists.css", "filter-window.css", "side-panel.css", "object-picker.css", "directory.css", "links.css", "sensors.css", "alerts.css",
         "wiki.css", "notes.css", "signin.css", "edition.css", "edition-dev.css"];
 
     /// <summary>Not turned: this one is made here, and the fixes are already written for the themes.</summary>

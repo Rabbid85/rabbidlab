@@ -368,9 +368,9 @@ public sealed class DirectoryToolsTests : IDisposable
         var desk = await InRole(admin, "Help desk", "desk1", ["ad.view", "ad.password", "ad.groups", "ad.create", "ad.attributes"]);
         var boss = new Who(SignIn.Local, "admin", null, []);
         var itId = roles.Snapshot().Roles.First(r => r.Name == "IT").Id;
-        Assert.Null(roles.AddMember(itId, Member.Person, "awiles", null, boss));
-        Assert.Null(roles.AddMember(itId, Member.Person, "ghost", null, boss));
-        Assert.Null(roles.AddMember(itId, Member.Group, "Lab Staff", null, boss));
+        Assert.Null(roles.AddMember(itId, new(Member.Person, "awiles"), boss));
+        Assert.Null(roles.AddMember(itId, new(Member.Person, "ghost"), boss));
+        Assert.Null(roles.AddMember(itId, new(Member.Group, "Lab Staff"), boss));
 
         As(desk, Permissions.AdPassword);
         var named = await Refused(() => tools.Password("awiles", "New pass 1", false, none));

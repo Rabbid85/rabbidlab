@@ -1,0 +1,103 @@
+/* the Filter window: field, test, value */
+.flt-join select {
+  height: 30px;
+  margin: 0 4px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background-color: var(--field);
+  color: var(--title);
+  font: inherit;
+  font-size: 13px;
+}
+
+.flt-rules { display: grid; gap: 8px; margin: 14px 0 12px; }
+
+.flt-row {
+  display: grid;
+  grid-template-columns: 210px 150px minmax(0, 1fr) 28px;
+  gap: 8px;
+  align-items: start;
+}
+
+.flt-row select, .flt-row input[type="text"], .flt-num input {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background-color: var(--field);
+  color: var(--title);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.flt-row select:focus, .flt-row input:focus { outline: none; border-color: var(--accent-line); }
+.flt-row select:disabled { opacity: .45; }
+
+.flt-num {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.flt-num input { width: 96px; }
+
+.flt-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--field);
+}
+
+.flt-tokens:focus-within { border-color: var(--accent-line); }
+
+.flt-row .flt-tokens input {
+  flex: 1;
+  width: auto;
+  min-width: 110px;
+  height: 26px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+}
+
+.flt-x { opacity: 1; margin: 4px 0 0; }
+.flt-empty { margin: 4px 0; }
+.flt-add { display: inline-flex; align-items: center; gap: 7px; }
+.flt-add svg { width: 15px; height: 15px; }
+#flt-dialog .dialog-foot { align-items: center; }
+#flt-clear { margin-right: 14px; }
+.flt-count { margin-right: auto; color: var(--muted); font-size: 13px; }
+
+/* Save filter */
+.fsave-what {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--field);
+  font-size: 13px;
+}
+
+.fsave-what span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.fsave-what b { color: var(--title); font-weight: 600; overflow-wrap: anywhere; }
+#fsave-note { margin: 10px 0 0; }
+.flt-num .stepper { height: 36px; }
