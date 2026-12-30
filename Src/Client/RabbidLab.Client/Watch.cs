@@ -75,7 +75,7 @@ internal static class Watch
         return !isOurs && BlockedFiles.Block(new BlockedFile { Program = program.Id, Path = path, Hash = file.Hash });
     }
 
-    /// <summary>the client is leaving, or on its own for too long: nothing stays blocked</summary>
+    /// <summary>the client is uninstalled, or on its own for too long: nothing stays blocked</summary>
     public static void LetGo() => BlockedFiles.Keep(_ => false);
 
     /// <summary>tells it from another one that got the same id later</summary>

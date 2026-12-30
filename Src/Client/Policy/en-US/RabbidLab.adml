@@ -10,7 +10,7 @@
       <string id="Server">Server address</string>
       <string id="Server_Help">The address of the Rabbid Lab server this computer connects to. Example: https://rabbidlab.example.com:8420
 
-The client connects to this server. After an admin approves the computer under Devices, the client checks in every minute. This setting overrides the SERVER value passed to the installer.</string>
+The client connects to this server. After an admin approves the computer under Devices, the client keeps a connection open to the server and checks in every 5 minutes. This setting overrides the SERVER value passed to the installer.</string>
       <string id="CertificateFingerprint">Server certificate fingerprint</string>
       <string id="CertificateFingerprint_Help">The SHA-256 fingerprint of the server's public key. Copy it from Add computers on the Devices page in Rabbid Lab. The fingerprint of the server's HTTPS certificate also works.
 

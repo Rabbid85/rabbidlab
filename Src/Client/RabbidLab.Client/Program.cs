@@ -65,6 +65,8 @@ internal static class Program
                 return BlockedWindow.RunAsAdministrator();
             case "--check-in":
                 return CheckIn();
+            case Leaving.Argument:
+                return Leaving.Run();
             default:
                 return ShowUsage();
         }

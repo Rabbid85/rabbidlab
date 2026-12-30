@@ -48,8 +48,6 @@
   overflow-wrap: anywhere;
 }
 
-.wiki-body a { color: #B98BE0; }
-
 .wiki-body .tip {
   padding: 9px 12px;
   border: 1px solid var(--line-strong);

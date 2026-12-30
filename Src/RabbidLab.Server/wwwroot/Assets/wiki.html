@@ -63,6 +63,35 @@
   </ul>
   <p>The top bar has <b>Search</b> (Ctrl+K), the version, the activity log, What's new, GitHub and Support info. The flask beside your name lists what needs you. Your name opens your account, your active sessions, Appearance and <b>Sign out</b>. <b>Collapse</b>, at the bottom of the navigation pane, reduces it to icons.</p>
 </article>
+<article data-key="search" data-group="Getting started" data-title="Search and keyboard shortcuts">
+  <p>Press <b>Ctrl+K</b> or <b>/</b> on any page, or select the search box in the top bar. Search finds pages, people, groups, computers, devices on the network, links, sensors and settings, and can start a few actions such as <b>Scan the network</b>, <b>Add a link</b> or <b>Sign out</b>. You see only what your roles allow.</p>
+  <ul>
+    <li>Type a part of a name, an address or a page. Active Directory is searched from the second letter on.</li>
+    <li>The up and down arrow keys move through the results, and Enter opens the one that is highlighted.</li>
+    <li>The right side shows details of the highlighted result and what you can do with it, such as <b>Reset password…</b> on a user. The right arrow key moves there, and the left arrow key back.</li>
+    <li>Before you type anything, the last three things you opened from search are at the top.</li>
+  </ul>
+  <h3>Go to a page with two keys</h3>
+  <p>Press <b>G</b>, then the letter of a page: G then D opens Devices, G then U opens Users. <a href="#settings/keys">Settings &gt; Keyboard shortcuts</a> lists the letter of each page you can open, where you can change it or leave it empty. The letters are saved for your account, so they work on any computer you sign in from. <b>Reset</b> puts back the defaults.</p>
+</article>
+<article data-key="appearance" data-group="Getting started" data-title="Themes and appearance">
+  <p><a href="#settings/appearance">Settings &gt; Appearance</a> has settings for everyone and settings for you alone. Each heading there says which it is: <b>Everyone</b> or <b>Just you</b>.</p>
+  <h3>Just you</h3>
+  <ul>
+    <li><b>Theme:</b> Dark, Light, Carbon, Mocha or Slate, or System, which is Light or Dark by what Windows is set to.</li>
+    <li><b>Layout:</b> pages at the full width of the window, or centered in a column.</li>
+    <li><b>Opening screen:</b> what plays as the console opens after you sign in or after an update. It never plays when you refresh the page.</li>
+    <li><b>Toasts:</b> how the message after an action looks, where it appears and how long it stays.</li>
+  </ul>
+  <p>These four are saved in the browser you use. Under <b>Your look</b>, the <b>System</b> button makes them follow the lab's look instead, until you change one of them.</p>
+  <h3>Everyone</h3>
+  <ul>
+    <li><b>Your lab:</b> the console's name, tagline and icon, and the <a href="#wiki/client">name on people's computers</a>.</li>
+    <li><b>Colors:</b> the accent colour of the main buttons, the logo dot and the browser tab icon.</li>
+    <li><b>Sign-in page:</b> its background, the card and its size, and the quote on it. You can add up to 50 quotes of your own.</li>
+    <li><b>Save as the lab's</b>, under Your look, saves your own theme, layout, opening screen and toasts as the ones everyone on System gets.</li>
+  </ul>
+</article>
 
 <article data-key="overview" data-group="Getting started" data-title="Overview">
   <p>Overview shows how the computers in <a href="#seats">Devices</a> are doing and what is running. You see only the parts your roles allow.</p>
@@ -217,9 +246,9 @@
   <p>A device policy decides what reaches the computers of a group. Open <a href="#seats/policies">Device policies</a> under Devices. A policy holds:</p>
   <ul>
     <li>The workflows that run.</li>
-    <li>What the client does about watched programs.</li>
+    <li>What the client does about <a href="#wiki/watched-programs">watched programs</a>.</li>
     <li>After how long a computer that stops checking in is alerted on.</li>
-    <li>Whether the client shows Ask IT for help, and sends pictures of the screens with a request.</li>
+    <li>Whether the client shows <a href="#wiki/help-requests">Ask IT for help</a>, and sends pictures of the screens with a request.</li>
     <li>Whether the uninstall lock is released after 30 days offline.</li>
   </ul>
   <p>Each group uses one policy, and a group inside another uses the same until it is given its own. A change is saved as you make it and reaches the computers at their next check-in, within 5 minutes.</p>
@@ -279,6 +308,71 @@
   </ul>
   <p>What is running is first, then what is queued, what failed, what runs next and what has finished, nearest to now first. Select a heading to sort another way, or <b>Group by</b> Status or Date. Use the column <b>For</b> to see only computers or only people. You see the jobs, computers and people that your roles cover.</p>
 </article>
+<article data-key="imaging" data-group="Computers" data-title="Setups: set up computers in blocks">
+  <p><a href="#imaging">Imaging</a> sets up computers the same way each time. A <b>setup</b> is a list of steps, and optionally an image: the Windows a computer gets first. You need the <b>Manage jobs</b> permission, and your roles must allow each step you add.</p>
+  <h3>Make a setup</h3>
+  <ol>
+    <li>Open <a href="#imaging">Imaging</a> and select <b>New setup</b>. Enter a name.</li>
+    <li>Under <b>Image</b>, select one if the setup installs Windows. Without an image, it runs only on computers that already have Windows and the client. See <a href="#wiki/images">Capture an image</a>.</li>
+    <li>Under <b>Blocks</b>, select <b>Add a block</b>. A block is a group of steps that more than one setup can use: pick one you have, or <b>New block</b>.</li>
+    <li>In the block, select <b>Add a step</b>: Windows updates, a restart, removing built-in apps, BitLocker, the power plan, Group Policy, software, a script or a message. Blocks run from top to bottom, and so do their steps.</li>
+    <li>Select <b>Save</b>. <b>Timeline</b> on the right shows how long the steps can take at the most.</li>
+  </ol>
+  <p class="tip">Changing a block changes it in every setup that uses it. Each block says which other setups it is in.</p>
+  <h3>Use a setup</h3>
+  <p>Select a setup to open it in the panel on the right.</p>
+  <ul>
+    <li><b>Run on computers…</b> runs its steps on computers that have Windows and the client. The image is not installed, and nothing is erased. A computer that is off runs it when it is back online, within a day.</li>
+    <li><b>Reimage computers…</b> erases computers and installs Windows on them again from the image, then runs the steps.</li>
+    <li>A new computer with no Windows gets a setup when you approve it. See <a href="#wiki/new-computers">New computers and boot media</a>.</li>
+  </ul>
+  <h3>Reimage computers</h3>
+  <p>A reimaged computer keeps its name and its group in Devices. Before anything is erased, the client checks that the computer can be reimaged. If one check fails, nothing is changed and the run says why:</p>
+  <ul>
+    <li>It runs Windows 10 or Windows 11. Servers are never reimaged.</li>
+    <li>It is on a network cable and is not running on its battery.</li>
+    <li>Windows is on an internal disk that is large enough for the image, with 2 GB free.</li>
+  </ul>
+  <p>On the page you choose what happens to the files of its users. <b>Erase them</b>, or <b>Copy them to a shared folder first</b>: each computer copies them with its own account, so give Domain Computers permission to change files in that folder. AppData is not copied, and neither are files that are only in OneDrive. If the copy fails, the computer is not erased.</p>
+  <p>You also choose what happens if someone is signed in: warn them and start in 15 minutes, skip that computer, or start right away.</p>
+</article>
+<article data-key="new-computers" data-group="Computers" data-title="New computers and boot media">
+  <p>Boot media starts a computer that has no Windows yet, or a different one, and connects it to this server. Nothing on the computer is changed until someone approves it.</p>
+  <h3>Make the boot media</h3>
+  <p>Boot media can be made when <span data-app>Rabbid Lab</span> runs on Windows and the console uses HTTPS. It is Windows PE with an imaging tool in it. It holds no password, and it trusts only this server's certificate.</p>
+  <ol>
+    <li>Open <a href="#imaging/boot">Imaging &gt; Boot media</a>. The first time, select <b>Install the ADK</b>. Microsoft's Windows ADK and its Windows PE add-on are downloaded from Microsoft and installed on this server. They take several GB.</li>
+    <li>Pick what you need. The first one you select makes the media, which takes several minutes.
+      <ul>
+        <li><b>Make a USB drive…</b> makes it on a USB drive in any online computer that has the client. Everything on the drive is erased.</li>
+        <li><b>Download the ISO</b> is for a virtual machine, or for a USB tool of your own.</li>
+        <li><b>Download the boot image</b> is a WIM file for Windows Deployment Services or another network boot server you already have.</li>
+      </ul>
+    </li>
+  </ol>
+  <p class="tip">If a computer refuses the drive with a Secure Boot message, select the second entry for the USB drive in its boot menu. Microsoft signs its boot files with a certificate from 2011 and one from 2023, and the drive has a partition for each. The ISO is one or the other: choose when you download it.</p>
+  <h3>Set up a new computer</h3>
+  <ol>
+    <li>Connect it to the network and start it from the boot media. It appears under <a href="#imaging/computers">Imaging &gt; New computers</a> as <b>Waiting for approval</b>, with its serial number, model and disks.</li>
+    <li>Select <b>Approve…</b>. Pick a setup that has an image, enter the computer's name, and pick the disk to erase if it has more than one. You are asked to verify your identity. Approving takes the permissions <b>Manage jobs</b> and <b>Approve new computers</b>.</li>
+    <li>The list shows how far it is: the disk is erased, Windows is installed, then the setup runs its steps. Leave it plugged in and on the network cable.</li>
+  </ol>
+  <p>The computer is then in <a href="#seats">Devices</a> under its name, already approved. Windows asks for its first account when it starts.</p>
+  <p>A computer that stops responding while it waits can be approved again after you start it from the boot media once more. Finished and failed computers stay in the list for a week.</p>
+</article>
+<article data-key="images" data-group="Computers" data-title="Capture an image">
+  <p>An image is Windows with what every computer needs, taken once from a <b>reference computer</b>. A setup installs it on new and reimaged computers.</p>
+  <p>Use a virtual machine as the reference computer, with no VM tools on it, so that the image has no drivers of its own. It needs Windows 10 or Windows 11 and the client. Take a checkpoint first: capturing runs Sysprep, which resets Windows on it. It leaves its domain, and its next start asks to set it up again.</p>
+  <ol>
+    <li>Install Windows on the reference computer, with the software and updates every computer gets. Turn BitLocker off.</li>
+    <li>Capturing uses the boot image. If it has not been made for this version of <span data-app>Rabbid Lab</span> yet, download it once under <a href="#wiki/new-computers">Boot media</a>.</li>
+    <li>Open <a href="#imaging/images">Imaging &gt; Images</a> and select <b>Capture an image</b>. Pick the reference computer and enter a name. If it is not a virtual machine, type its name to confirm.</li>
+    <li>The list shows how far it is: Running Sysprep, Capturing, Saving, then Ready.</li>
+    <li>Select the image under <b>Image</b> on a setup's page.</li>
+  </ol>
+  <p><b>Image folder…</b> sets where new images are saved: a folder on this server or a share. For a share, give this server's computer account permission to change files on it. Images you already have stay where they are.</p>
+  <p class="tip">Deleting an image deletes its file, and this cannot be undone.</p>
+</article>
 
 <article data-key="client" data-group="Computers" data-title="The Rabbid Lab client">
   <p>The client is a Windows service with a tray icon. It checks in every 5 minutes, and keeps a connection open in between so it shows online and jobs start at once. It reports the signed-in user, updates itself when the server has a newer client, and makes the local account changes you request on a computer's Accounts tab in <a href="#seats">Devices</a>.</p>
@@ -303,6 +397,7 @@
     <li><b>Uninstall now</b> makes the client uninstall itself within a minute. The computer then shows as Offline: select <b>Actions</b> &gt; <b>Remove from Devices</b> to remove it from the list.</li>
     <li>Or select <b>Allow for an hour</b> so that a user on the computer can uninstall the client. <b>Lock again</b> ends that period early.</li>
   </ol>
+  <p>If the client had blocked the network or programs on the computer, uninstalling it unblocks them. This requires client 1.1.674 or later. To keep the computer's history, <a href="#wiki/decommission">decommission</a> it instead.</p>
   <h3>When the computer cannot reach the server</h3>
   <ul>
     <li><b>Uninstall code.</b> Each computer has its own code. Select <b>Show code</b> under Uninstall code in the same panel. On the computer, open Rabbid Lab Client, select <b>Uninstall</b> and enter the code. Uninstalling is then allowed for one hour, with no connection required. Showing and using a code are both recorded in the activity log, and using a code is also recorded in the computer's Windows event log.</li>
@@ -319,6 +414,130 @@
   </ul>
   <p>If you deployed the client with Group Policy, delete the <b>Rabbid Lab Client</b> GPO first. Otherwise it reinstalls the client wherever it is missing.</p>
   <p>A locked computer cannot connect to a different server until it is unlocked. The lock blocks the standard ways of removing the client. An administrator on the computer can still remove it manually, and the computer then shows as Offline.</p>
+</article>
+<article data-key="decommission" data-group="Computers" data-title="Decommission a computer">
+  <p>Decommission a computer that is leaving. Its client is uninstalled, and what is known about it is kept.</p>
+  <ol>
+    <li>Select the computer in <a href="#seats">Devices</a>, then select <b>Actions</b> &gt; <b>Decommission…</b>.</li>
+    <li>Its client is told to uninstall at its next check-in, within 5 minutes. If the computer is off, that happens when it is next on.</li>
+    <li>It moves to <a href="#seats/gone">Decommissioned</a>, a tab beside Computers, with its jobs, notes, activity and inventory.</li>
+  </ol>
+  <h3>Bring it back</h3>
+  <ul>
+    <li><b>Still installed</b> in the Client column: select <b>Recommission…</b>. The uninstall is called off, and the computer goes back to Computers as it was.</li>
+    <li><b>Told to uninstall:</b> install the client on it again. It then waits for approval, and has its history.</li>
+  </ul>
+  <h3>Decommission or remove</h3>
+  <p><b>Remove from Devices…</b> deletes everything kept about a computer and does not uninstall its client. A client that is still installed connects again and needs approval. Use it for a computer you no longer need any record of.</p>
+</article>
+<article data-key="watched-programs" data-group="Computers" data-title="Watched programs">
+  <p>Every client looks for the programs on this list, and tells you when it sees one. It can also block the program or the computer's network. The list is under <a href="#seats/watch">Devices &gt; Watched programs</a>, a tab beside Computers. A few well-known tools for stealing passwords are on it from the start, and are blocked.</p>
+  <h3>Add a program</h3>
+  <ol>
+    <li>Select <b>New program</b>, enter a name, and pick all computers or one group.</li>
+    <li>Under <b>Match by</b>, say how to recognize it: its file name, the name in the file's properties, who signed it, text inside the file, its SHA-256 hash, text on its command line, or its name under Installed apps. With several, one match is enough. A file name is the easiest to get around, because a renamed copy no longer matches.</li>
+    <li>Under <b>Seen when</b>, tick when to look: when it starts, when it is installed, or when its file arrives on the computer.</li>
+    <li>Under <b>Then, on the computer</b>, tick <b>Block the program</b>, <b>Block the computer's network</b>, both or neither. With neither, the client only reports it.</li>
+  </ol>
+  <p>Computers follow at their next check-in, within 5 minutes.</p>
+  <h3>What blocking does</h3>
+  <ul>
+    <li><b>Block the program:</b> the client ends it and blocks its file, so it cannot be started again. If only its command line matched, the client ends it and blocks no file, because that file is usually PowerShell.</li>
+    <li><b>Block the computer's network:</b> when the program starts or is running, the computer is cut off at once. See <a href="#wiki/block-network">Block a computer's network</a>. Domain controllers and the <span data-app>Rabbid Lab</span> server are never cut off this way.</li>
+    <li>Uninstalling the client unblocks both, from client 1.1.674 on.</li>
+  </ul>
+  <h3>When one is seen</h3>
+  <p>A red bar at the top of the console says what was seen, where and by whom, and what the client did. Its <b>Actions</b> can end the program, block the network, or allow it. Where the alert is sent is set on the <a href="#alerts">Alerts</a> page. Select a program in the list for every time it was seen.</p>
+  <p><b>False alarm?</b> Select <b>Allow this program…</b> in the bar, for that computer or for all of them. It allows that exact file, and another version of it is not allowed. The program's panel lists what is allowed, where you can take it back.</p>
+  <p class="tip">A group's <a href="#wiki/device-policies">device policy</a> can turn blocking off, so that its computers only report, or stop looking altogether.</p>
+</article>
+<article data-key="block-network" data-group="Computers" data-title="Block a computer's network">
+  <p>Blocking cuts a computer off from the network and the internet, for example while you look into a suspected infection. It stays connected to <span data-app>Rabbid Lab</span>, so you can still work on it and unblock it. You need the <b>Block network</b> permission.</p>
+  <ol>
+    <li>Select the computer in <a href="#seats">Devices</a>, then select <b>Actions</b> &gt; <b>Block network…</b>. The switch <b>Block network</b> in its panel does the same.</li>
+    <li>Enter a reason if you want one, and select <b>Block network</b>. Whoever is signed in is told that IT blocked it.</li>
+    <li>To end it, select <b>Unblock network</b> in its panel. <a href="#seats/blocked">Blocked</a>, a tab beside Computers, lists every blocked computer, with who blocked it and why.</li>
+  </ol>
+  <ul>
+    <li>The block stays through a restart.</li>
+    <li>A computer that is out of contact is blocked, or unblocked, as soon as it is back.</li>
+    <li>A blocked domain controller cannot sign anyone in and does not replicate. The window warns you first.</li>
+    <li>The <span data-app>Rabbid Lab</span> server cannot be blocked.</li>
+  </ul>
+  <h3>When the computer cannot reach the server</h3>
+  <ul>
+    <li><b>With its code:</b> open <b>Rabbid Lab Client</b> on the computer, select <b>Unblock with a code</b> and enter its <a href="#wiki/client-uninstall">uninstall code</a>.</li>
+    <li><b>As an administrator of the computer:</b> 24 hours after it was last in contact, no code is needed.</li>
+    <li>When the uninstall lock is released, 30 days after the last contact unless its device policy says otherwise, the computer is unblocked by itself. Uninstalling the client also unblocks it, from client 1.1.674 on.</li>
+  </ul>
+</article>
+<article data-key="help-requests" data-group="Computers" data-title="Ask IT for help">
+  <p>People can ask IT for help from the client on their computer. They select the tray icon, then <b>Ask IT for help</b>, and write a title and more detail. Pictures of their screens can go with it. The request is sent as an email or to another channel, and can also be an alert.</p>
+  <h3>Set it up</h3>
+  <ol>
+    <li>Add a channel for it in <a href="#settings/notifications">Settings &gt; Notifications</a>, such as an email to your help desk.</li>
+    <li>Open <a href="#settings/help">Settings &gt; Help requests</a>. Under <b>Send to</b>, add the channel. Until there is one, a request cannot be sent, and the person is told to contact you another way.</li>
+    <li>Under <b>How to reach IT</b>, enter a phone number, an email address or your hours. Everyone sees it above the button.</li>
+    <li>Select <b>Preview the email</b> to see what arrives, and <b>Send a test</b> to check that it does.</li>
+  </ol>
+  <h3>Choose which computers have it</h3>
+  <p>Whether the client shows the button, and whether pictures of the screens go with a request, is set in each group's <a href="#wiki/device-policies">device policy</a>.</p>
+  <h3>What is sent</h3>
+  <ul>
+    <li>The title, what the person wrote, and up to six pictures of their screens.</li>
+    <li>With <b>This computer's details</b> on: its name, who is signed in, its IP address, make and model, serial number, Windows and the client's version.</li>
+    <li>With <b>Also an alert</b> on, each request is also in Alert history, so it is not lost if nobody reads the email.</li>
+  </ul>
+  <p>A computer can send 10 requests an hour. Each one is recorded in the activity log.</p>
+</article>
+<article data-key="fields" data-group="Computers" data-title="Fields: asset tags, locations and more">
+  <p>A field is something you want to know about a computer that it cannot tell you by itself, such as its asset tag, where it stands or when its warranty ends.</p>
+  <h3>Make a field</h3>
+  <ol>
+    <li>Open <a href="#settings/seats/fields">Settings &gt; Devices &gt; Fields</a> and select <b>New field</b>.</li>
+    <li>Enter a name and pick its kind: Text, Number, Date, List, Yes or no, Link or Secret. The kind cannot be changed later. For a list, type one choice on each line.</li>
+    <li>Pick whether it is on every computer or on one group, and select <b>Create field</b>.</li>
+  </ol>
+  <h3>Fill it in</h3>
+  <p>Select a computer in <a href="#seats">Devices</a>. Its fields are on the Summary tab. A change is saved when you press Enter or leave the box. Each field that is not secret is also a column you can turn on in the list with Choose columns.</p>
+  <h3>Secret fields</h3>
+  <p>A secret, such as a BIOS password, is stored encrypted and shown as dots. <b>Show</b> shows it for 30 seconds. It takes the <b>See secret fields</b> permission, and each time is recorded in the activity log.</p>
+  <p class="tip">Deleting a field deletes what every computer had in it. There can be up to 50 fields.</p>
+</article>
+<article data-key="wmi" data-group="Computers" data-title="WMI query">
+  <p><a href="#seats/wmi">Devices &gt; WMI query</a> reads any WMI data from up to 50 online computers at a time, and shows the answers in one list. It only reads: nothing on a computer is changed.</p>
+  <ol>
+    <li>Under <b>Computers</b>, pick all online computers, one computer, or the ones you selected in the Computers list.</li>
+    <li>Pick one of the <b>Built-in queries</b>, such as Drives and free space or BitLocker status, or type a WQL query of your own. <b>Classes…</b> lists the classes on a computer. Selecting one there writes a query for all of its properties.</li>
+    <li>Select <b>Run</b> or press Ctrl+Enter.</li>
+  </ol>
+  <p>The list can be sorted, filtered and exported like any other. Computers that did not answer are listed above it with the reason. If a computer returns too many rows, add a WHERE clause to narrow the results.</p>
+  <p>A query runs as SYSTEM on each computer and is stopped after 30 seconds. It takes the <b>Query computers with WMI</b> permission, and is recorded in the activity log.</p>
+  <p class="tip">Use it to test the query of a <a href="#wiki/gpo-wmi">WMI filter</a> before a GPO uses the filter.</p>
+</article>
+<article data-key="printers" data-group="Computers" data-title="Printers and print jobs">
+  <p><a href="#seats/printers">Devices &gt; Printers</a> lists the printers shared by your print servers together with those added on computers. It shows each printer's status and toner, the computers that have it, and its problems, such as a printer that is still listed in Active Directory but no longer shared.</p>
+  <h3>Where the list comes from</h3>
+  <ul>
+    <li><b>Print servers</b> are found in Active Directory. They are asked over File and Printer Sharing (port 445) with this server's own computer account, not the service account. What they said is kept for up to 6 hours: use the refresh button to ask again.</li>
+    <li><b>Toner, model, serial number and pages printed</b> come from the printer itself over SNMP, with the community <code>public</code>. If a printer has SNMP turned off or uses another community, they are empty.</li>
+    <li><b>Printers on computers</b> come from the client with its inventory.</li>
+  </ul>
+  <h3>Add or remove a printer on computers</h3>
+  <ol>
+    <li>Select the computers in <a href="#seats">Devices</a>, then select <b>Actions</b> &gt; <b>Install</b> &gt; <b>Add printer…</b>. For one computer, its <b>Printers</b> tab has <b>Add printer</b>.</li>
+    <li>Pick how the computers reach the printer: an IP address (IPP, with no driver to download), a TCP/IP port or LPR with a driver, a printer shared by a print server, or a device address.</li>
+    <li>Select <b>Add</b>. It runs as a job and is added for everyone who uses the computer. A shared printer appears at each person's next sign-in.</li>
+  </ol>
+  <p>On a computer's Printers tab, <b>Test page</b> prints one, and a printer can be removed there. <b>Remove from all computers</b> is in the printer's own panel.</p>
+  <h3>Print jobs</h3>
+  <p>The <b>Print jobs</b> tab lists the documents waiting on every print server. Pause, resume, restart or cancel them, or open a printer to pause it or cancel all of its jobs. This takes the <b>Manage print queues</b> permission. Give the <a href="#wiki/dir-setup">service account</a> <b>Manage documents</b> on the printers, because the change is made with it.</p>
+  <p>A printer's panel also lists its finished jobs. For that, do two things on each print server:</p>
+  <ul>
+    <li>Turn on its log: <code>wevtutil sl Microsoft-Windows-PrintService/Operational /e:true</code></li>
+    <li>Add the service account to the <b>Event Log Readers</b> group.</li>
+  </ul>
+  <p>Finished jobs are kept for 30 days. <a href="#settings/seats/printhist">Settings &gt; Devices &gt; Print jobs</a> changes it to between 5 and 90 days.</p>
 </article>
 
 <article data-key="dir-setup" data-group="Active Directory" data-title="Set up the AD service account">
@@ -486,7 +705,7 @@
 </article>
 
 <article data-key="dir-domain" data-group="Active Directory" data-title="Domain health">
-  <p><a href="#ad/domain">Domain health</a> has its own entry in the navigation pane, under Directory. It checks the domain's configuration and objects against Microsoft, PingCastle and Defender for Identity recommendations. The checks are grouped into areas: passwords and lockout, privileged accounts, Kerberos and delegation, stale objects, domain and forest, domain controllers, certificates (AD CS), trusts and DNS. All data is read over LDAP with the <span data-app>Rabbid Lab</span> service account, so nothing is installed on the domain controllers.</p>
+  <p><a href="#ad/domain">Domain health</a> has its own entry in the navigation pane, under Directory. It checks the domain's configuration and objects against Microsoft, PingCastle and Defender for Identity recommendations. The checks are grouped into areas: passwords and lockout, privileged accounts, Kerberos and delegation, stale objects, domain and forest, domain controllers, certificates (AD CS), trusts and DNS. All data is read over LDAP with the <span data-app>Rabbid Lab</span> service account, so nothing is installed on the domain controllers. For the settings on the computers themselves, see <a href="#wiki/dir-computers-settings">Security settings on each computer</a>.</p>
   <ol>
     <li>Open <a href="#ad/domain/off">Failed</a> first. These checks need fixing.</li>
     <li>Select a check to open it in the panel on the right. It shows the current value, the recommended value and why it matters, and the affected objects (accounts, computers, groups, templates, trusts or zones).</li>
@@ -496,6 +715,44 @@
     <li>Under <b>Change setting</b>, enter the new value, sign in as a domain admin (the credentials are used once and are not stored) and select Save. Password and lockout settings are saved in the Default Domain Policy, as Group Policy Management does, and applied to the domain immediately. The machine account quota, Guest and the tombstone lifetime are set in Active Directory itself (the tombstone lifetime requires an Enterprise Admin).</li>
   </ol>
   <p class="tip">"Unknown" means the <span data-app>Rabbid Lab</span> service account does not have permission to read that check, which is normal for fine-grained password policies. "Info" is not a problem, only information. The Source column (add it with Choose columns) shows which PingCastle rule or guidance each check is based on.</p>
+</article>
+<article data-key="dir-computers-settings" data-group="Active Directory" data-title="Security settings on each computer">
+  <p>Domain health also checks 11 security settings on the computers themselves, such as SMB signing, SMBv1, LDAP signing, Print Spooler on domain controllers, TLS 1.0 and Windows LAPS. A setting can be right in a GPO and still not be in effect on a computer. <a href="#ad/dcs">On each computer</a> shows what each one really has.</p>
+  <ul>
+    <li><b>Domain controllers</b> are read over the network with the service account.</li>
+    <li><b>Servers and PCs</b> send theirs through the client with their inventory, once a day and after a job runs on them.</li>
+  </ul>
+  <ol>
+    <li>On the left, pick all computers, domain controllers, servers or PCs.</li>
+    <li>Select a setting. The panel shows its value on every computer, the ones that are not compliant first, and why it matters.</li>
+    <li><b>Recommended action</b> names the GPO, the path, the policy setting and the value. <b>Copy path</b> copies them. <span data-app>Rabbid Lab</span> does not change the setting for you.</li>
+    <li>After you change the GPO, wait for the computers to apply it or run <code>gpupdate /force</code> on them, then select <b>Re-check</b>. It reads domain controllers again right away.</li>
+  </ol>
+  <h3>Could not be read</h3>
+  <p>The line above the list gives the reason and what to do about it:</p>
+  <ul>
+    <li>The service account cannot read the registry. <b>Copy the paths</b> copies the registry paths to add to <b>Network access: Remotely accessible registry paths and subpaths</b> in a GPO.</li>
+    <li>The Remote Registry service is not running. Set it to Automatic with a GPO.</li>
+    <li>The domain controller cannot be reached on port 445.</li>
+  </ul>
+  <p>Settings are read only when <span data-app>Rabbid Lab</span> runs on Windows.</p>
+</article>
+<article data-key="sync" data-group="Active Directory" data-title="Sync domain controllers and Microsoft 365">
+  <p><a href="#sync">Sync</a> shows whether each change in Active Directory has reached every domain controller, and Microsoft 365 if you use Entra Connect. It also starts a sync, so you do not have to wait for the next one.</p>
+  <h3>Read the page</h3>
+  <ul>
+    <li>The first list has each domain controller and its state. Select one for the changes it is missing, or for the error and what to do about it.</li>
+    <li><b>Recent changes</b> lists the changes of the last day, with where each was made and how many domain controllers have it. Select one for its state on each.</li>
+  </ul>
+  <h3>Start a sync</h3>
+  <ul>
+    <li><b>Sync DCs</b> replicates every domain controller with every other. This requires <span data-app>Rabbid Lab</span> on Windows.</li>
+    <li><b>Sync Microsoft 365</b> starts Entra Connect on its server. That server needs the <span data-app>Rabbid Lab</span> client, and has to be online.</li>
+    <li><b>Sync all</b> does both: the domain controllers first, then Microsoft 365, so that nothing is missed.</li>
+  </ul>
+  <p>A <b>Delta</b> sync sends only what changed, usually in under a minute. A <b>Full</b> sync reads every object again and can take hours in a large domain. Use it after you change sync rules or filtering, or when sync is stuck.</p>
+  <p>Starting a sync requires the service account, and the permission <b>Edit properties and account options</b>. If replication is denied, give the service account <b>Replication Synchronization</b> on the domain, Configuration and Schema partitions.</p>
+  <p class="tip">With Entra Cloud Sync, only <b>Sync DCs</b> is shown. Cloud Sync runs by itself about every 2 minutes.</p>
 </article>
 
 <article data-key="dir-audit" data-group="Active Directory" data-title="AD audit">
@@ -769,7 +1026,7 @@
     <li>Select <b>Create role</b>. It is created in the tier below your own and opens in the side panel. Its tier can be changed on <b>Name and tier</b>.</li>
     <li>Select <b>Give this role</b> to give it to people.</li>
   </ol>
-  <p>The <b>Roles</b> tab lists every role by tier, with how many permissions each has and how many people it reaches. Administrators also have <b>Preview as</b>: pick a role at the left, then the role itself or a person who has it at the right, or type a name. The console then has the same pages, computers and buttons as theirs until you select <b>Stop</b>. Changes you make in a preview are real, and logged under your name. Someone's own note and the links only they see are not shown.</p>
+  <p>The <b>Roles</b> tab lists every role by tier, with how many permissions each has and how many people it reaches. Administrators also have <b>Preview as</b>: pick a role at the left, then the role itself or a person who has it at the right, or type a name. The console then has the same pages, computers and buttons as theirs until you select <b>Stop</b>. Changes you make in a preview are real, and logged under your name. Someone's own note and the links only they see are not shown. <a href="#settings/viewas">Settings &gt; Role preview</a> has the same button.</p>
 </article>
 
 <article data-key="mfa" data-group="Access" data-title="Multi-factor authentication (MFA)">
@@ -812,7 +1069,44 @@
     <li>Enter a username and a password of at least 8 characters, and select <b>Create account</b>. It has the User role.</li>
     <li>Select <b>Give a role</b> in its panel to give it more roles.</li>
   </ol>
+  <p>For Active Directory accounts, see also <a href="#wiki/company-signin">Sign in with Microsoft 365 or Google</a>.</p>
   <p>To sign in with a local account when AD is set up, select <b>Use a local account instead</b> on the sign-in page, or type <code>.\</code> before the username.</p>
+</article>
+<article data-key="company-signin" data-group="Access" data-title="Sign in with Microsoft 365 or Google">
+  <p>Active Directory accounts can sign in to <span data-app>Rabbid Lab</span> with Microsoft 365 or Google Workspace instead of a password. Only your own tenant or Workspace is accepted. Local accounts keep their password and code. Only an administrator can set this up, and Active Directory has to be set up first.</p>
+  <ol>
+    <li>Open the console at its HTTPS address. Microsoft and Google send people back only to an HTTPS address.</li>
+    <li>In <a href="#settings/signin">Settings &gt; Sign-in</a>, under <b>Company accounts sign in with</b>, select <b>Microsoft 365</b> or <b>Google Workspace</b>.</li>
+    <li>Follow the steps in the window. You register an app of your own at Microsoft or Google with the redirect URI shown, then enter its IDs and its secret.</li>
+    <li>Select <b>Try it</b> and sign in with your own account. The window says which AD account you came back as.</li>
+    <li>Select <b>Turn on</b>, within 30 minutes of trying it.</li>
+    <li>Turning it on switches nobody. In <a href="#settings/people">Roles and people</a>, set which accounts sign in this way.</li>
+  </ol>
+  <h3>Who is who</h3>
+  <ul>
+    <li><b>Microsoft 365:</b> the account must be synced from Active Directory. It is matched by its SID, so a cloud-only account cannot sign in.</li>
+    <li><b>Google Workspace:</b> the first time, the account is matched by its email address in Active Directory. From then on it is matched by Google's own ID, so a changed address cannot move it to someone else.</li>
+  </ul>
+  <h3>What stays the same</h3>
+  <ul>
+    <li>Roles and lockout still come from <span data-app>Rabbid Lab</span>. An account with no role cannot sign in.</li>
+    <li>If Microsoft or Google does not say that a second step was done, <span data-app>Rabbid Lab</span> asks for its own <a href="#wiki/mfa">code</a>.</li>
+    <li>An account that is set to it no longer uses its password here, except on the server itself.</li>
+  </ul>
+  <p class="tip">The client secret expires at Microsoft. Before it does, select <b>Change…</b> in the same place and enter a new one, or these accounts cannot sign in.</p>
+</article>
+<article data-key="signin-settings" data-group="Access" data-title="Session timeout and account lockout">
+  <p>Both are in <a href="#settings/signin">Settings &gt; Sign-in</a> and apply to everyone.</p>
+  <h3>Session timeout</h3>
+  <p><b>Sign out when idle</b> signs people out after a time with no clicks, key presses or scrolling in any open tab. It is 30 minutes unless you change it, and people are warned one minute before.</p>
+  <h3>Account lockout</h3>
+  <ul>
+    <li>Each failed sign-in adds a longer delay before the next attempt, up to 5 minutes.</li>
+    <li>After 10 failed attempts, the account is locked out of <span data-app>Rabbid Lab</span> until someone unlocks it. <b>Lock after</b> changes the number to 3 or 5. This is not the lockout in Active Directory.</li>
+    <li>Locked-out accounts are listed under <b>Locked out</b>. Before you unlock one, confirm that its owner made the attempts. Unlocking takes the <b>Unlock sign-ins</b> permission.</li>
+    <li>A locked-out administrator can still sign in with the password and an authenticator code together, or on the server itself.</li>
+  </ul>
+  <p>If nobody can sign in, see <a href="#wiki/locked-out">No one can sign in</a>.</p>
 </article>
 
 <article data-key="sessions" data-group="Access" data-title="View active sessions">
@@ -946,6 +1240,27 @@
   </ul>
   <p><b>Send test</b> in the dialog sends a test message to the channel. <b>Send test</b> in a channel's side panel, or in the menu at the end of its row, does the same. Select several channels and use <b>Actions</b> to test them all at once. Passwords and secrets are stored encrypted on this server.</p>
 </article>
+<article data-key="alerts" data-group="Alerts" data-title="The Alerts page">
+  <p><a href="#alerts">Alerts</a> decides what you are told about, and lists what has fired. For how to set up email and other channels, see <a href="#wiki/sensor-alerts">Alerts and email</a>.</p>
+  <ul>
+    <li><b>Everything that can happen</b> lists each thing there can be an alert for, by area: sensors and links, devices, the network, printers, domain sign-ins, Active Directory, connected apps and <span data-app>Rabbid Lab</span> itself. Turn one on here.</li>
+    <li><b>Rules</b> lists the alerts you have, with who gets each one and how often it fired in the last 7 days.</li>
+    <li><b>Fired</b> lists what happened. <b>Acknowledge</b> marks one as seen.</li>
+    <li><b>Where alerts go</b> has the notification channels and the alert types of sensors and links.</li>
+  </ul>
+  <h3>Make an alert</h3>
+  <ol>
+    <li>Select <b>New alert</b> and pick what can happen.</li>
+    <li>Under <b>Only when</b>, narrow it down: only some computers or accounts, only at certain hours, or only after it happens a number of times in some minutes.</li>
+    <li>Pick its severity (Critical, Warning or Info) and the channels to send it to.</li>
+    <li>Pick whether it waits until quiet hours end. Quiet hours are set in <a href="#settings/alerts/quiet">Settings &gt; Alert rules</a>.</li>
+    <li>Select <b>Add the alert</b>. <b>Send test</b> in its panel sends one marked as a test.</li>
+  </ol>
+  <h3>Run a workflow</h3>
+  <p>An alert about a user can also run a workflow on that user. It never runs by itself: it waits under <b>Fired</b> until someone selects <b>Approve and run</b> or dismisses it.</p>
+  <h3>Domain sign-ins and directory changes</h3>
+  <p>These come from the Security logs of the domain controllers, so they need the <a href="#wiki/dir-audit">AD audit</a> to be set up. The page says when a log cannot be read. Alerts for unusual sign-ins first learn what is usual for each account, and fire only after that.</p>
+</article>
 
 <article data-key="network" data-group="Network" data-title="How a network scan works">
   <p><b>Network</b> lists every device that answers on the ranges you scan. Nothing is pinged or probed until someone selects <b>Scan now</b> or makes a scan job. A scan only reads the network: nothing on a device is changed.</p>
@@ -1060,4 +1375,22 @@
     <li><code>activity.jsonl</code>: the activity log.</li>
     <li><code>Keys</code>: the encryption keys. Without them, encrypted data cannot be read on another computer.</li>
   </ul>
+</article>
+<article data-key="recovery-file" data-group="Maintenance" data-title="Recovery file">
+  <p>Every client trusts one server: the one it was approved by. If that server is lost and built again without its data, the clients do not accept the new one, and each has to be removed and installed again. A recovery file prevents this.</p>
+  <h3>Make one</h3>
+  <ol>
+    <li>Open <a href="#settings/seats/recovery">Settings &gt; Devices &gt; Recovery file</a> and select <b>Make a file…</b></li>
+    <li>Enter a passphrase of at least 12 characters, twice, and select <b>Download</b>.</li>
+    <li>Keep the file and the passphrase somewhere other than this server.</li>
+  </ol>
+  <p>It holds this server's identity and the uninstall code of each computer, encrypted with the passphrase. <span data-app>Rabbid Lab</span> does not keep the passphrase, and nobody can open the file without it. Anyone who has both can stand in for this server, so keep them apart.</p>
+  <p class="tip">Make a new one after you add computers. The page shows when the last one was made and whether the number of computers has changed since.</p>
+  <h3>Restore it</h3>
+  <ol>
+    <li>Install <span data-app>Rabbid Lab</span> on the new server and sign in.</li>
+    <li>Open the same page, select <b>Restore…</b>, choose the file and enter its passphrase.</li>
+    <li>The computers are listed as Offline, and connect at their next check-in. They have to find the new server at the address they already use, so give it the same name or IP address.</li>
+  </ol>
+  <p>It is not a backup of <span data-app>Rabbid Lab</span>: roles, jobs, sensors and settings are not in it. For those, back up the <a href="#wiki/data">data folder</a>.</p>
 </article>

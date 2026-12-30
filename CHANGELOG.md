@@ -2,6 +2,13 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.674 (2026-12-30)
+
+- Uninstalling the client unblocks the programs and the network it had blocked. They stayed blocked before. The client has a new version for this, 1.1.674.
+- The wiki has 18 new articles, such as Printers, Setups, Sync, Alerts, Capture an image and Sign in with Microsoft 365 or Google.
+- Wiki: links in lists are white and underlined, like every other link. They were purple.
+- Group Policy: the help text of the check-in setting says 5 minutes, as the client does.
+
 ## 1.1.673 (2026-12-30)
 
 - The script that removes the client without its server also unblocks the programs the client had blocked, and removes the rollback task and the kept copy of the client from before the last update.

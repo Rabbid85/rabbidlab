@@ -93,7 +93,7 @@ input:autofill, textarea:autofill, select:autofill { filter: none; }
 a { color: #9E59CF; text-decoration: none; }
 a:hover { text-decoration: underline; }
 
-p a:not([class]) {
+p a:not([class]), .wiki-body li a:not([class]) {
   color: var(--title);
   text-decoration: underline;
   text-decoration-thickness: 1px;

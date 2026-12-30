@@ -1,5 +1,11 @@
 // What is new in each version. The newest is on top, and the notes match CHANGELOG.md word for word.
 const RELEASE_NOTES = [
+  ['1.1.674', [
+    'Uninstalling the client unblocks the programs and the network it had blocked. They stayed blocked before. The client has a new version for this, 1.1.674.',
+    'The wiki has 18 new articles, such as Printers, Setups, Sync, Alerts, Capture an image and Sign in with Microsoft 365 or Google.',
+    'Wiki: links in lists are white and underlined, like every other link. They were purple.',
+    'Group Policy: the help text of the check-in setting says 5 minutes, as the client does.',
+  ]],
   ['1.1.673', [
     'The script that removes the client without its server also unblocks the programs the client had blocked, and removes the rollback task and the kept copy of the client from before the last update.',
     'Your picture: the see-through parts of a PNG stay see-through. Before, they turned black.',
@@ -2629,6 +2635,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.674': ['2026-12-30', 'update', 'The wiki has 18 new articles', 'wiki-printers.jpg'],
   '1.1.673': ['2026-12-30', 'fix', 'A see-through picture stays see-through', 'own-picture.jpg'],
   '1.1.672': ['2026-12-30', 'fix', 'Arrow keys work in every Actions menu', 'actions-menu.jpg'],
   '1.1.671': ['2026-12-30', 'fix', 'Jobs run on the night the clocks change', 'job-schedule.jpg'],

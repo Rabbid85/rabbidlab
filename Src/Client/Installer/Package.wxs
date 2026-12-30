@@ -101,9 +101,13 @@
                   ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;Add-MpPreference -AttackSurfaceReductionOnlyExclusions '[#ClientExe]'&quot;" />
     <CustomAction Id="ForgetInDefender" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="no" Return="ignore"
                   ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;Remove-MpPreference -AttackSurfaceReductionOnlyExclusions '[#ClientExe]'&quot;" />
+    <!-- Programs and the network the client had blocked, unblocked before it goes. The services are stopped by then. -->
+    <CustomAction Id="Unblock" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="no" Return="ignore"
+                  ExeCommand="&quot;[INSTALLFOLDER]RabbidLab-Client.exe&quot; --leaving" />
     <InstallExecuteSequence>
       <Custom Action="RemovalLocked" After="AppSearch" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND NOT REMOVALALLOWED" />
       <Custom Action="AllowInDefender" Before="StartServices" Condition="NOT Installed AND NOT REMOVE" />
+      <Custom Action="Unblock" Before="ForgetInDefender" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="ForgetInDefender" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="StartTray" After="InstallFinalize" Condition="NOT REMOVE AND UILevel &gt; 2" />
     </InstallExecuteSequence>

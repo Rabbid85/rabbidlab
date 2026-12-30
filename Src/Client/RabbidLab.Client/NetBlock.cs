@@ -132,6 +132,15 @@ internal static class NetBlock
         }
     }
 
+    /// <summary>the client is being uninstalled, and nothing else could unblock this computer</summary>
+    public static void Leave()
+    {
+        if (Blocked && Unblock(null) is null)
+        {
+            Journal.Write("This computer's network was unblocked: the Rabbid Lab client is being uninstalled.");
+        }
+    }
+
     /// <summary>true once after a block came or went, the next check-in is right away then</summary>
     public static bool TakeChanged() => Interlocked.Exchange(ref hasChanged, 0) == 1;
 
