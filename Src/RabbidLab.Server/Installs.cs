@@ -372,7 +372,7 @@ public sealed partial class Installs(DataFolder folder, TimeProvider clock)
                 {{(signedIn == Skip ? $"if ($who) {{ \"$($who -join ', ') is signed in, so it was skipped. Nothing was changed.\"; exit {WasSignedIn} }}" : "")}}
                 $suspended = $false
                 try {
-                    {{BootOnce.Download(servers, ticket, hash)}}
+                    {{BootOnce.Download(new BootDownload(servers, ticket, hash))}}
                     'Downloaded the boot image.'
                     {{(signedIn == Warn ? Warning(files is not null) : "")}}
                     {{(files is null ? "" : CopyFiles(files))}}

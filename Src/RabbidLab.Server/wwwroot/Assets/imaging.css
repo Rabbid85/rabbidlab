@@ -1,57 +1,171 @@
-/* Imaging (imaging.js): a setup's page on the job page's frame (jobs.css), with its blocks as cards, each with its steps; the side panel's blocks; the timeline at the side. */
+/* Imaging: a setup's page sits on the job page (jobs.css), these are its own parts */
 .im-blocks { display: grid; gap: 12px; }
-.im-block { display: grid; gap: 10px; padding: 12px 14px 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: rgb(0 0 0 / .14); }
-.im-bh { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.im-block {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: rgb(0 0 0 / .14);
+}
+
+.im-bh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
 .im-bh .grow { flex: 1; }
-.im-bh small { overflow: hidden; color: var(--muted); font-size: 12.5px; white-space: nowrap; text-overflow: ellipsis; }
+.im-bh small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .jb-edit .im-bname { width: 260px; height: 32px; font-weight: 600; }
+
 .im-step { align-items: start; }
 .im-step > .jb-n, .im-step > .jb-sic { margin-top: 2px; }
-.im-sb { display: grid; justify-items: start; gap: 6px; min-width: 0; }
+
+.im-sb {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+}
 .im-sb > b { color: var(--title); font-size: 13px; font-weight: 600; }
 .im-sb select { min-width: 240px; max-width: 100%; }
 .im-sb input { width: min(420px, 100%); }
-.im-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.im-chip { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 4px 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: rgb(0 0 0 / .2);
-  color: var(--title); font-size: 13px; font-weight: 500; }
-.im-chip button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
+
+.im-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.im-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: rgb(0 0 0 / .2);
+  color: var(--title);
+  font-size: 13px;
+  font-weight: 500;
+}
+.im-chip button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
 .im-chip button:hover { background: #1A1D2B; color: var(--title); }
 .im-chip svg { width: 12px; height: 12px; }
 .im-chips .jb-addw { position: relative; }
 
-/* At the side: a computer set up with it, step by step, then how long it takes at the most. */
-.im-tl { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.im-tl li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 10px; color: var(--title); font-size: 13px; }
-.im-tl b { overflow: hidden; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.im-tl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.im-tl li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--title);
+  font-size: 13px;
+}
+.im-tl b {
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .im-tl small { color: var(--muted); font-size: 12px; }
-.im-done { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--title); font-size: 13px; font-weight: 600; }
+
+.im-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--title);
+  font-size: 13px;
+  font-weight: 600;
+}
 .im-done svg { width: 14px; height: 14px; color: var(--green, #5FD4A0); }
 
-/* The side panel: each block with its steps. */
-.im-pblock p { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; }
+.im-pblock p {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 4px;
+}
 .im-pblock p b { color: var(--title); font-size: 13px; }
 .im-pblock p small { color: var(--muted); font-size: 12px; }
 .im-pblock + .im-pblock { margin-top: 10px; }
 .imaging-page .jb-edit .hint.problem { margin: 0 0 14px; }
-.im-psteps { display: grid; gap: 3px; margin: 0; padding: 0 0 0 18px; color: var(--text); font-size: 13px; line-height: 18px; }
+.im-psteps {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0 0 0 18px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 18px;
+}
 .im-sb .muted, .im-say { color: var(--muted); font-size: 12.5px; line-height: 18px; }
 .im-say { margin: 0; }
-.im-image { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+.im-image {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
 .im-image select { width: min(340px, 100%); }
 .im-image .muted { font-size: 12.5px; }
 
-/* Boot media: one card under another; and a new computer's details in its panel (bootmedia.js). */
 #im-list-view { min-width: 0; }
 #im-ie-title, #im-if-dialog .dialog-lead, #im-cap-lead { margin-bottom: 14px; }
 #im-cap-sure { margin-top: 14px; }
 #im-fbar { margin-top: 0; }
+
 .im-stack { position: relative; display: grid; gap: 14px; }
 .im-stack .dp-card, .im-stack .hint { margin: 0; }
-.im-under { max-width: 760px; margin: 2px 2px 0; color: var(--muted); font-size: 12.5px; line-height: 18px; }
+
+.im-under {
+  max-width: 760px;
+  margin: 2px 2px 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
 .im-list { display: grid; gap: 14px; min-width: 0; }
 .im-list > .gcard { margin-top: 0; }
+
 .im-facts { display: grid; gap: 10px; margin: 0; }
-.im-facts > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; font-size: 13px; }
+.im-facts > div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 12px;
+  font-size: 13px;
+}
 .im-facts dt { color: var(--muted); }
 .im-facts dd { margin: 0; color: var(--title); overflow-wrap: anywhere; }
 .im-stack[hidden], .im-list[hidden] { display: none; }

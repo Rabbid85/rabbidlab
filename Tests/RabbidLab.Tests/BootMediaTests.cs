@@ -207,6 +207,21 @@ public sealed class BootMediaTests : IDisposable
     }
 
     [Fact]
+    public async Task What_a_new_computer_says_about_itself_is_cleaned_up()
+    {
+        var pc = app.CreateClient();
+        var disks = new object?[] { null, new { number = 0, name = "Samsung\u0007 SSD", size = 512 }, new { number = -1, name = "Bad", size = 512 }, new { number = 1, name = "Empty", size = 0 } };
+        var hello = await pc.PostAsJsonAsync("/api/imaging/start/hello", new { serial = " ABC\n123 ", maker = new string('x', 90), memory = -5, via = "pigeon", disks });
+        Assert.Equal(HttpStatusCode.OK, hello.StatusCode);
+
+        var computer = Assert.Single(app.Services.GetRequiredService<NewComputers>().All());
+        Assert.Equal(("ABC123", 64), (computer.Serial, computer.Maker!.Length));
+        Assert.Null(computer.Memory);
+        Assert.Null(computer.Via);
+        Assert.Equal([new HelloDisk(0, "Samsung SSD", 512)], computer.Disks!);
+    }
+
+    [Fact]
     public async Task Someone_who_only_views_jobs_sees_it_and_changes_nothing()
     {
         var admin = await Admin();

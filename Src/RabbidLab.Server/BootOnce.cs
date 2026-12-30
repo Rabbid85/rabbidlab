@@ -1,9 +1,12 @@
 namespace RabbidLab.Server;
 
-/// <summary>Starting a computer that has Windows once into Rabbid Lab imaging, from the boot image on its own drive: the parts of the PowerShell that capturing an image (Images.cs) and reimaging (Installs.cs) share. $folder is where the files go.</summary>
+/// <summary>which of the media to get, where from, and the hash it has to have</summary>
+internal sealed record BootDownload(IEnumerable<string> Servers, string Ticket, string Hash);
+
+/// <summary>powershell that starts a computer into Rabbid Lab imaging once, for captures and reimaging</summary>
 internal static class BootOnce
 {
-    /// <summary>What has to be true of any computer first. Stop-Here is the script's own way out, with nothing changed.</summary>
+    /// <summary>what any computer has to pass first, the script brings its own Stop-Here</summary>
     public static string Checks(string server) => $$"""
         $os = Get-CimInstance Win32_OperatingSystem
         if ($os.ProductType -ne 1) { Stop-Here '{{server}}' }
@@ -13,22 +16,32 @@ internal static class BootOnce
         if (-not (Test-Path $sdi)) { Stop-Here 'Windows is missing the file boot.sdi.' }
         """;
 
-    /// <summary>Gets the boot image into $folder, which only SYSTEM and administrators can open.</summary>
-    public static string Download(IEnumerable<string> servers, string ticket, string hash) => $$"""
-        New-Item -ItemType Directory -Force $folder | Out-Null
-        icacls.exe $folder /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+    /// <summary>the hash is what makes it safe to skip the certificate check</summary>
+    public const string TrustAnyServer = """
         Add-Type 'using System.Net; public static class RlTrust { public static void Any() { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12; ServicePointManager.ServerCertificateValidationCallback = (a, b, c, d) => true; } }'
         [RlTrust]::Any() # the file's hash is checked below
+        """;
+
+    /// <summary>$got says whether one of the servers had it, $why has the last problem</summary>
+    public static string TryServers(BootDownload download, string what, string target) => $$"""
         $got = $false
-        foreach ($server in @({{string.Join(", ", servers.Select(DeviceScripts.Quote))}})) {
-            try { (New-Object System.Net.WebClient).DownloadFile("$server/api/imaging/start/image/{{ticket}}", "$folder\boot.wim"); $got = $true; break } catch { $why = $_.Exception.Message }
+        foreach ($server in @({{string.Join(", ", download.Servers.Select(DeviceScripts.Quote))}})) {
+            try { (New-Object System.Net.WebClient).DownloadFile("$server/api/imaging/start/{{what}}/{{download.Ticket}}", {{target}}); $got = $true; break } catch { $why = $_.Exception.Message }
         }
+        """;
+
+    /// <summary>gets the boot image into $folder, which only SYSTEM and administrators can open</summary>
+    public static string Download(BootDownload image) => $$"""
+        New-Item -ItemType Directory -Force $folder | Out-Null
+        icacls.exe $folder /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+        {{TrustAnyServer}}
+        {{TryServers(image, "image", "\"$folder\\boot.wim\"")}}
         if (-not $got) { throw "The boot image could not be downloaded: $why" }
-        if ((Get-FileHash "$folder\boot.wim" -Algorithm SHA256).Hash -ne '{{hash}}') { throw 'The boot image did not download correctly.' }
+        if ((Get-FileHash "$folder\boot.wim" -Algorithm SHA256).Hash -ne '{{image.Hash}}') { throw 'The boot image did not download correctly.' }
         Copy-Item $sdi "$folder\boot.sdi"
         """;
 
-    /// <summary>A boot entry for the image, used for the next start only, and the restart.</summary>
+    /// <summary>a boot entry for the next start only, then the restart</summary>
     public static string Restart(string folder, string say) => $$"""
         function Invoke-Bcd { $said = & bcdedit.exe @args | Out-String; if ($LASTEXITCODE) { throw "bcdedit: $($said.Trim())" }; $said }
         function New-Entry { [regex]::Match((Invoke-Bcd @args), '\{[0-9a-fA-F-]{36}\}').Value }

@@ -2,6 +2,22 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.658 (2026-12-29)
+
+- The code of Imaging is rewritten to our code rules: setups, images, boot media, new computers, and the server side. It looks and works as before, except for the fixes below.
+- Setups, New computers and Images update by themselves, also when you come from another page. A capture shows its progress in the side panel.
+- Run on computers checks who is online each time you open it.
+- Opening one setup and then quickly another shows the last one you opened.
+- Saving a setup and going to another page no longer pulls you back to Imaging.
+- A capture that failed or stopped responding no longer blocks a new one with that name or computer.
+- An image that is being sent carries on after a dropped connection. It used to stop the whole capture.
+- An image that cannot be saved in the image folder says why.
+- A new computer with a disk that cannot be read is listed. It used to get an error.
+- In the USB drive window, a late answer from one computer no longer replaces the drives of the computer you selected.
+- A setup that was skipped says Skipped, not Done.
+- Enter opens the selected row in Setups, New computers and Images.
+- There is no new client in this version.
+
 ## 1.1.657 (2026-12-29)
 
 - The code of Microsoft cloud and Sync is rewritten to our code rules, page and server. They look and work as before, except for the fixes below.

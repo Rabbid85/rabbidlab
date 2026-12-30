@@ -1,5 +1,20 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.658', [
+    'The code of Imaging is rewritten to our code rules: setups, images, boot media, new computers, and the server side. It looks and works as before, except for the fixes below.',
+    'Setups, New computers and Images update by themselves, also when you come from another page. A capture shows its progress in the side panel.',
+    'Run on computers checks who is online each time you open it.',
+    'Opening one setup and then quickly another shows the last one you opened.',
+    'Saving a setup and going to another page no longer pulls you back to Imaging.',
+    'A capture that failed or stopped responding no longer blocks a new one with that name or computer.',
+    'An image that is being sent carries on after a dropped connection. It used to stop the whole capture.',
+    'An image that cannot be saved in the image folder says why.',
+    'A new computer with a disk that cannot be read is listed. It used to get an error.',
+    'In the USB drive window, a late answer from one computer no longer replaces the drives of the computer you selected.',
+    'A setup that was skipped says Skipped, not Done.',
+    'Enter opens the selected row in Setups, New computers and Images.',
+    'There is no new client in this version.',
+  ]],
   ['1.1.657', [
     'The code of Microsoft cloud and Sync is rewritten to our code rules, page and server. They look and work as before, except for the fixes below.',
     'An open Microsoft cloud page follows someone else connecting or disconnecting, without a refresh.',
@@ -2448,6 +2463,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.658': ['2026-12-29', 'fix', 'Captures carry on after a dropped connection', 'imaging658.jpg'],
   '1.1.657': ['2026-12-29', 'fix', 'Microsoft cloud keeps itself up to date', 'cloudlive.jpg'],
   '1.1.656': ['2026-12-29', 'fix', 'Group Policy asks for a login once', 'gpologin.jpg'],
   '1.1.655': ['2026-12-29', 'fix', 'Network recognizes devices better', 'networktypes.jpg'],

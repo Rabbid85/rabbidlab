@@ -157,6 +157,39 @@ public sealed class ImagingTests : IDisposable
     }
 
     [Fact]
+    public async Task What_is_wrong_with_a_setup_is_said()
+    {
+        var admin = await Admin();
+        object Block(string name, int steps = 1, string? id = null) => new { id, name, steps = Enumerable.Repeat(new { kind = "updates" }, steps) };
+        async Task<string> Problem(object form)
+        {
+            var answer = await admin.PostAsJsonAsync("/api/imaging/setups", form);
+            Assert.Equal(HttpStatusCode.BadRequest, answer.StatusCode);
+            return (await Json(answer)).GetProperty("error").GetString()!;
+        }
+
+        await Saved(await admin.PostAsJsonAsync("/api/imaging/setups", new { name = "Office", blocks = new[] { Block("Updates") } }));
+        var id = (await admin.GetFromJsonAsync<JsonElement>("/api/imaging")).GetProperty("blocks")[0].GetProperty("id").GetString();
+
+        Assert.Equal("Name is required.", await Problem(new { name = " ", blocks = new[] { Block("A") } }));
+        Assert.Equal("Names can be up to 80 characters.", await Problem(new { name = new string('x', 81), blocks = new[] { Block("A") } }));
+        Assert.Equal("The description can be up to 200 characters.", await Problem(new { name = "A", about = new string('x', 201), blocks = new[] { Block("A") } }));
+        Assert.Equal("A setup can have up to 10 blocks.", await Problem(new { name = "A", blocks = Enumerable.Range(0, 11).Select(i => Block($"B{i}")) }));
+        Assert.Equal("A block can be in a setup only once.", await Problem(new { name = "A", blocks = new[] { Block("A", id: id), Block("B", id: id) } }));
+        Assert.Equal("Each block needs a name.", await Problem(new { name = "A", blocks = new[] { Block("") } }));
+        Assert.Equal("Add at least one step to A.", await Problem(new { name = "A", blocks = new[] { Block("A", 0) } }));
+        Assert.Equal("A block can have up to 20 steps.", await Problem(new { name = "A", blocks = new[] { Block("A", 21) } }));
+        Assert.Equal("A setup can have up to 60 steps.", await Problem(new { name = "A", blocks = Enumerable.Range(0, 4).Select(i => Block($"B{i}", 20)) }));
+        Assert.Equal("That image no longer exists. Select another one.", await Problem(new { name = "A", image = "gone", blocks = new[] { Block("A") } }));
+        Assert.Equal("A setup named office already exists.", await Problem(new { name = "office", blocks = new[] { Block("A") } }));
+        Assert.Equal("That setup no longer exists.", await Problem(new { id = "gone", name = "A", blocks = new[] { Block("A") } }));
+        Assert.Equal("One of its blocks no longer exists.", await Problem(new { name = "A", blocks = new[] { Block("A", id: "gone") } }));
+        Assert.Equal("Two of its blocks have the same name.", await Problem(new { name = "A", blocks = new[] { Block("A"), Block("a ") } }));
+        Assert.Equal("Another block is named updates.", await Problem(new { name = "A", blocks = new[] { Block("updates") } }));
+        Assert.Single((await admin.GetFromJsonAsync<JsonElement>("/api/imaging")).GetProperty("setups").EnumerateArray());
+    }
+
+    [Fact]
     public async Task A_job_can_turn_on_BitLocker_set_the_power_plan_and_remove_built_in_apps()
     {
         var admin = await Admin();

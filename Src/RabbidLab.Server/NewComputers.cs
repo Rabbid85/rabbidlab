@@ -2,79 +2,124 @@ using System.Security.Cryptography;
 
 namespace RabbidLab.Server;
 
-/// <summary>A computer started from the boot media, as it said it is. Nothing on it is changed while it waits.</summary>
-public sealed record NewComputer(string Id, string Secret, string Serial, string? Maker, string? Model, string? Mac, long? Memory, string? Via, string? Address, DateTimeOffset Started)
+/// <summary>a computer started from the boot media, nothing on it changes while it waits</summary>
+public sealed record NewComputer(
+    string Id,
+    string Secret,
+    string Serial,
+    string? Maker,
+    string? Model,
+    string? Mac,
+    long? Memory,
+    string? Via,
+    string? Address,
+    DateTimeOffset Started)
 {
     public DateTimeOffset Heard { get; set; }
 
-    /// <summary>Its disks that Windows can go on. Null when its boot media is from before installing.</summary>
+    /// <summary>where Windows can go, null when the boot media is too old to say</summary>
     public IReadOnlyList<HelloDisk>? Disks { get; init; }
 
-    /// <summary>What it is approved for (Installs), and why the last try failed.</summary>
+    /// <summary>id of the install it's approved for</summary>
     public string? Install { get; set; }
+
+    /// <summary>why the last try failed</summary>
     public string? Problem { get; set; }
 
-    /// <summary>What it is, in words: its make and model.</summary>
+    /// <summary>make and model</summary>
     public string Kind => string.Join(' ', new[] { Maker, Model }.OfType<string>());
 }
 
-/// <summary>A disk in a new computer, by Windows' number for it.</summary>
+/// <summary>Number is what Windows calls the disk</summary>
 public sealed record HelloDisk(int Number, string? Name, long Size);
 
-/// <summary>What the imaging tool says about its computer.</summary>
-public sealed record HelloForm(string? Serial, string? Maker, string? Model, string? Mac, long? Memory, string? Via, List<HelloDisk>? Disks = null);
+public sealed record HelloForm(
+    string? Serial,
+    string? Maker,
+    string? Model,
+    string? Mac,
+    long? Memory,
+    string? Via,
+    List<HelloDisk>? Disks = null);
 
 public sealed record StillForm(string? Id, string? Secret);
 
-/// <summary>Computers started from the boot media, waiting (Imaging, New computers). Kept in memory: each one asks every few seconds, and says hello again after this server restarts.</summary>
+/// <summary>computers waiting to be approved. Only in memory, they say hello again after a restart</summary>
 public sealed class NewComputers(TimeProvider clock)
 {
+    public const string Waiting = "waiting";
+    private const string Removed = "removed";
+
     public const int Most = 200;
-    public static readonly TimeSpan Quiet = TimeSpan.FromSeconds(45);
-    public static readonly TimeSpan Forgotten = TimeSpan.FromHours(1);
+    private const int MostDisks = 32;
+    private const int MostDiskNumber = 1000;
+    private const int MaxText = 64;
+    private const int MaxMac = 17;
+    private const long MostMemory = 1L << 50;
+
+    private static readonly TimeSpan Quiet = TimeSpan.FromSeconds(45);
+    private static readonly TimeSpan Forgotten = TimeSpan.FromHours(1);
+    private static readonly TimeSpan RemovedKept = TimeSpan.FromDays(1);
 
     private readonly Lock gate = new();
-    private readonly List<NewComputer> all = [];
+    private readonly List<NewComputer> computers = [];
     private readonly Dictionary<string, DateTimeOffset> removed = [];
 
-    /// <summary>The ones heard from in the last hour, newest first.</summary>
+    /// <summary>newest first</summary>
     public IReadOnlyList<NewComputer> All()
     {
         lock (gate)
         {
             Sweep();
-            return [.. all.OrderByDescending(c => c.Started)];
+            return [.. computers.OrderByDescending(c => c.Started)];
         }
     }
 
-    public bool Here(NewComputer c) => clock.GetUtcNow() - c.Heard < Quiet;
+    public bool Here(NewComputer computer) => clock.GetUtcNow() - computer.Heard < Quiet;
 
-    /// <summary>A computer started and connected. One that started before gets a new entry with a new secret, so nothing said about the old one passes to it. Null when the list is full.</summary>
+    /// <summary>one that started before gets a new secret, the old one is done. Null when the list is full</summary>
     public NewComputer? Hello(HelloForm form, string? address)
     {
         var now = clock.GetUtcNow();
-        var serial = Clean(form.Serial, 64) ?? "";
-        var mac = Clean(form.Mac, 17);
+        var serial = PlainText.Line(form.Serial, MaxText) ?? "";
+        var mac = PlainText.Line(form.Mac, MaxMac);
         lock (gate)
         {
             Sweep();
-            all.RemoveAll(c => c.Serial == serial && c.Mac == mac);
-            if (all.Count >= Most)
+            computers.RemoveAll(c => c.Serial == serial && c.Mac == mac);
+            if (computers.Count >= Most)
             {
                 return null;
             }
-            var made = new NewComputer(Ids.New(), Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), serial,
-                Clean(form.Maker, 64), Clean(form.Model, 64), mac, form.Memory is > 0 and < 1L << 50 ? form.Memory : null,
-                form.Via is "usb" or "iso" or "network" ? form.Via : null, address, now)
+
+            var computer = new NewComputer(
+                Id: Ids.New(),
+                Secret: Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),
+                Serial: serial,
+                Maker: PlainText.Line(form.Maker, MaxText),
+                Model: PlainText.Line(form.Model, MaxText),
+                Mac: mac,
+                Memory: form.Memory is > 0 and < MostMemory ? form.Memory : null,
+                Via: form.Via is "usb" or "iso" or "network" ? form.Via : null,
+                Address: address,
+                Started: now)
             {
-                Heard = now, Disks = form.Disks?.Where(d => d.Number is >= 0 and < 1000 && d.Size > 0).Take(32).Select(d => d with { Name = Clean(d.Name, 64) }).ToList(),
+                Heard = now,
+                Disks = form.Disks is null ? null : DisksIn(form.Disks),
             };
-            all.Add(made);
-            return made;
+            computers.Add(computer);
+            return computer;
         }
     }
 
-    /// <summary>The computer is still there. "waiting", "removed", or null when it isn't known and has to say hello again.</summary>
+    // anyone can send this, so whatever makes no sense is left out
+    private static List<HelloDisk> DisksIn(List<HelloDisk> disks) =>
+        [.. disks
+            .Where(disk => disk is { Number: >= 0 and < MostDiskNumber, Size: > 0 })
+            .Take(MostDisks)
+            .Select(disk => disk with { Name = PlainText.Line(disk.Name, MaxText) })];
+
+    /// <summary>waiting or removed, null when it has to say hello again</summary>
     public string? Still(StillForm form)
     {
         lock (gate)
@@ -82,15 +127,17 @@ public sealed class NewComputers(TimeProvider clock)
             Sweep();
             if (removed.ContainsKey(form.Id ?? ""))
             {
-                return "removed";
+                return Removed;
             }
-            var c = all.FirstOrDefault(x => x.Id == form.Id);
-            if (c is null || !CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(c.Secret), System.Text.Encoding.UTF8.GetBytes(form.Secret ?? "")))
+
+            var computer = computers.Find(c => c.Id == form.Id);
+            if (computer is null || !SecretText.Same(computer.Secret, form.Secret ?? ""))
             {
                 return null;
             }
-            c.Heard = clock.GetUtcNow();
-            return "waiting";
+
+            computer.Heard = clock.GetUtcNow();
+            return Waiting;
         }
     }
 
@@ -99,7 +146,7 @@ public sealed class NewComputers(TimeProvider clock)
         lock (gate)
         {
             Sweep();
-            return all.FirstOrDefault(x => x.Id == id);
+            return computers.Find(c => c.Id == id);
         }
     }
 
@@ -107,33 +154,30 @@ public sealed class NewComputers(TimeProvider clock)
     {
         lock (gate)
         {
-            var c = all.FirstOrDefault(x => x.Id == id);
-            if (c is not null)
+            if (computers.Find(c => c.Id == id) is not { } computer)
             {
-                all.Remove(c);
-                removed[id] = clock.GetUtcNow();
+                return null;
             }
-            return c;
+
+            computers.Remove(computer);
+            removed[id] = clock.GetUtcNow();
+            return computer;
         }
     }
 
     private void Sweep()
     {
         var now = clock.GetUtcNow();
-        all.RemoveAll(c => now - c.Heard > Forgotten);
-        foreach (var old in removed.Where(r => now - r.Value > TimeSpan.FromDays(1)).Select(r => r.Key).ToList())
+        computers.RemoveAll(c => now - c.Heard > Forgotten);
+        foreach (var (id, at) in removed)
         {
-            removed.Remove(old);
+            if (now - at > RemovedKept)
+            {
+                removed.Remove(id);
+            }
         }
-    }
-
-    // What a computer says about itself is text from anyone: no control characters, and only so long.
-    private static string? Clean(string? text, int most)
-    {
-        var s = new string([.. (text ?? "").Where(c => !char.IsControl(c))]).Trim();
-        return s.Length == 0 ? null : s.Length > most ? s[..most] : s;
     }
 }
 
-/// <summary>How many times one address may say hello from boot media: 60 in ten minutes, enough for a room of computers behind one address.</summary>
+/// <summary>60 hellos in ten minutes from one address, enough for a room full of computers behind it</summary>
 public sealed class HelloLimiter(TimeProvider clock) : Limiter(60, clock, byAddress: true);
