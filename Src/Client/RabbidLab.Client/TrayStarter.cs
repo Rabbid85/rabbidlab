@@ -1,232 +1,180 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Runtime.InteropServices;
+using System.Linq;
 using System.Security.AccessControl;
-using System.Text;
 using System.Threading;
 
 namespace RabbidLab.Client;
 
-/// <summary>Keeps the tray icon up: every round the service starts one for any signed-in user without it. An old copy from before an update exits by itself, so it is only killed if still there a round later.</summary>
+/// <summary>keeps a tray icon up for everybody who's signed in</summary>
 internal static class TrayStarter
 {
-    // When each copy from before an update was first seen, by process id.
-    private static readonly Dictionary<int, DateTime> old = new();
-    private static readonly TimeSpan Grace = TimeSpan.FromSeconds(20);
+    private const int LongestKill = 3000;
 
-    // No icon is started before this: an update is being installed, and the new service starts them.
+    private static readonly TimeSpan LongestLeave = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan UpdateTakes = TimeSpan.FromMinutes(2);
+
+    // an icon from before an update starts the new one and leaves by itself
+    private static readonly TimeSpan OldMayStay = TimeSpan.FromSeconds(20);
+    private static readonly Dictionary<int, DateTime> OldSince = new();
+
     private static DateTime holdUntil = DateTime.MinValue;
 
-    /// <summary>Before an update: ask every tray icon to exit so nothing holds the exe. With one open, Windows Installer waited 45 seconds and flagged a restart (seen on 1.1.448). The new service restarts the icons (Ensure).</summary>
+    /// <summary>before an update, or the installer waits for the icons and then wants a restart</summary>
     public static void StepAside()
     {
-        holdUntil = DateTime.UtcNow.AddMinutes(2);
+        holdUntil = DateTime.UtcNow + UpdateTakes;
         var name = Path.GetFileNameWithoutExtension(typeof(TrayStarter).Assembly.Location);
-        foreach (var session in Open(name))
+        foreach (var session in SessionsWith(name))
         {
-            try
-            {
-                // Each icon's own signal, in its own session (Tray.LeaveName).
-                if (EventWaitHandle.TryOpenExisting($@"Session\{session}\{Tray.LeaveName}", EventWaitHandleRights.Modify, out var leave))
-                {
-                    leave.Set();
-                    leave.Dispose();
-                }
-            }
-            catch (Exception e) when (e is UnauthorizedAccessException or IOException or WaitHandleCannotBeOpenedException)
-            {
-                // That one stays: the installer waits for the file.
-            }
+            AskToLeave(session);
         }
-        // They go at once. Four seconds at most; the update goes ahead either way.
-        var until = DateTime.UtcNow.AddSeconds(4);
-        while (DateTime.UtcNow < until && Open(name).Count > 0)
+
+        // the update goes ahead either way
+        var until = DateTime.UtcNow + LongestLeave;
+        while (DateTime.UtcNow < until && SessionsWith(name).Count > 0)
         {
             Thread.Sleep(100);
         }
-    }
-
-    // The sessions with this program open in them: tray icons, and the client's windows. Not the service's own.
-    private static HashSet<int> Open(string name)
-    {
-        var sessions = new HashSet<int>();
-        foreach (var p in Process.GetProcessesByName(name))
-        {
-            using (p)
-            {
-                if (p.SessionId != 0)
-                {
-                    sessions.Add(p.SessionId);
-                }
-            }
-        }
-        return sessions;
     }
 
     public static void Ensure()
     {
         if (Settings.Read().Quiet || DateTime.UtcNow < holdUntil)
         {
-            return; // nothing for people at the computer to see, or an update is going in
-        }
-        string exe;
-        string installed; // where Windows says this service's own program file is: the installed one
-        using (var me = Process.GetCurrentProcess())
-        {
-            exe = me.MainModule.FileName;
-            installed = Where(me.Id) ?? exe;
-        }
-        var name = Path.GetFileNameWithoutExtension(exe);
-        var seen = new HashSet<int>();
-        foreach (var session in Machine.Sessions())
-        {
-            var there = false;
-            foreach (var p in Process.GetProcessesByName(name))
-            {
-                using (p)
-                {
-                    if (p.SessionId != session)
-                    {
-                        continue;
-                    }
-                    // The same file as the service's, or Windows won't say: it's left alone.
-                    if (Where(p.Id) is not { } file || string.Equals(file, installed, StringComparison.OrdinalIgnoreCase))
-                    {
-                        there = true;
-                        continue;
-                    }
-                    // From before an update: it gets a little while to start the new one and leave by itself.
-                    seen.Add(p.Id);
-                    if (!old.TryGetValue(p.Id, out var since))
-                    {
-                        old[p.Id] = since = DateTime.UtcNow;
-                    }
-                    if (DateTime.UtcNow - since < Grace)
-                    {
-                        there = true;
-                        continue;
-                    }
-                    try
-                    {
-                        p.Kill();
-                        p.WaitForExit(3000);
-                    }
-                    catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
-                    {
-                        // Gone already, or not to be ended: looked at again next round.
-                    }
-                }
-            }
-            if (!there)
-            {
-                Start(session, exe);
-            }
-        }
-        // The ones that have gone are forgotten, so a later program with the same id starts fresh.
-        foreach (var id in new List<int>(old.Keys))
-        {
-            if (!seen.Contains(id))
-            {
-                old.Remove(id);
-            }
-        }
-    }
-
-    // Current path of a running process's exe. One an installer moved aside shows a different path. Null if Windows won't say.
-    internal static string? Where(int id)
-    {
-        const int queryLimited = 0x1000;
-        var process = OpenProcess(queryLimited, false, id);
-        if (process == IntPtr.Zero)
-        {
-            return null;
-        }
-        try
-        {
-            var path = new StringBuilder(1024);
-            var size = path.Capacity;
-            return QueryFullProcessImageName(process, 0, path, ref size) ? path.ToString() : null;
-        }
-        finally
-        {
-            CloseHandle(process);
-        }
-    }
-
-    // The icon, as whoever is signed in to that session, with their own environment, on their desktop.
-    private static void Start(int session, string exe)
-    {
-        if (!WTSQueryUserToken(session, out var token))
-        {
             return;
         }
-        var environment = IntPtr.Zero;
+
+        string program;
+        string installed;
+        using (var service = Process.GetCurrentProcess())
+        {
+            program = service.MainModule.FileName;
+
+            // an installer can move the file while it runs, Windows knows where it is now
+            installed = Where(service.Id) ?? program;
+        }
+
+        var sessions = Machine.Sessions();
+        var withIcon = FindIcons(sessions, Path.GetFileNameWithoutExtension(program), installed);
+        foreach (var session in sessions.Where(session => !withIcon.Contains(session)))
+        {
+            Start(session, program);
+        }
+    }
+
+    /// <summary>where the program of this process is now, null when Windows won't say</summary>
+    internal static string? Where(int id)
+    {
+        using var process = RunningProcess.Open(id);
+        return process.Path;
+    }
+
+    // not the service's own
+    private static HashSet<int> SessionsWith(string name)
+    {
+        var sessions = new HashSet<int>();
+        foreach (var process in Process.GetProcessesByName(name))
+        {
+            using (process)
+            {
+                if (process.SessionId != 0)
+                {
+                    sessions.Add(process.SessionId);
+                }
+            }
+        }
+
+        return sessions;
+    }
+
+    private static void AskToLeave(int session)
+    {
         try
         {
-            if (!CreateEnvironmentBlock(out environment, token, false))
+            if (EventWaitHandle.TryOpenExisting($@"Session\{session}\{Tray.LeaveName}", EventWaitHandleRights.Modify, out var leave))
             {
-                environment = IntPtr.Zero;
-            }
-            var startup = new StartupInfo { Size = Marshal.SizeOf(typeof(StartupInfo)), Desktop = @"winsta0\default" };
-            var line = new StringBuilder($"\"{exe}\" --tray");
-            const int unicodeEnvironment = 0x400;
-            if (CreateProcessAsUser(token, null, line, IntPtr.Zero, IntPtr.Zero, false, environment == IntPtr.Zero ? 0 : unicodeEnvironment,
-                    environment, Path.GetDirectoryName(exe), ref startup, out var made))
-            {
-                CloseHandle(made.Thread);
-                CloseHandle(made.Process);
+                leave.Set();
+                leave.Dispose();
             }
         }
-        finally
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException or WaitHandleCannotBeOpenedException)
         {
-            if (environment != IntPtr.Zero)
-            {
-                DestroyEnvironmentBlock(environment);
-            }
-            CloseHandle(token);
+            // it stays, and the installer waits for the file
         }
     }
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct StartupInfo
+    private static HashSet<int> FindIcons(List<int> sessions, string name, string installed)
     {
-        public int Size;
-        public string? Reserved;
-        public string? Desktop;
-        public string? Title;
-        public int X, Y, XSize, YSize, XCountChars, YCountChars, FillAttribute, Flags;
-        public short ShowWindow, Reserved2Size;
-        public IntPtr Reserved2, Input, Output, Error;
+        var withIcon = new HashSet<int>();
+        var old = new HashSet<int>();
+        foreach (var process in Process.GetProcessesByName(name))
+        {
+            using (process)
+            {
+                if (!sessions.Contains(process.SessionId))
+                {
+                    continue;
+                }
+
+                var isOld = Where(process.Id) is { } path && !string.Equals(path, installed, StringComparison.OrdinalIgnoreCase);
+                if (isOld)
+                {
+                    old.Add(process.Id);
+                }
+                if (!isOld || MayStay(process.Id))
+                {
+                    withIcon.Add(process.SessionId);
+                }
+                else
+                {
+                    End(process);
+                }
+            }
+        }
+
+        // another program can get the same id later
+        foreach (var id in OldSince.Keys.Where(id => !old.Contains(id)).ToList())
+        {
+            OldSince.Remove(id);
+        }
+
+        return withIcon;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct ProcessInfo
+    private static bool MayStay(int id)
     {
-        public IntPtr Process, Thread;
-        public int ProcessId, ThreadId;
+        if (!OldSince.TryGetValue(id, out var since))
+        {
+            since = DateTime.UtcNow;
+            OldSince[id] = since;
+        }
+
+        return DateTime.UtcNow - since < OldMayStay;
     }
 
-    [DllImport("wtsapi32.dll", SetLastError = true)]
-    private static extern bool WTSQueryUserToken(int session, out IntPtr token);
+    private static void End(Process process)
+    {
+        try
+        {
+            process.Kill();
+            process.WaitForExit(LongestKill);
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        {
+            // it's gone already, or the next round tries again
+        }
+    }
 
-    [DllImport("userenv.dll", SetLastError = true)]
-    private static extern bool CreateEnvironmentBlock(out IntPtr environment, IntPtr token, bool inherit);
-
-    [DllImport("userenv.dll", SetLastError = true)]
-    private static extern bool DestroyEnvironmentBlock(IntPtr environment);
-
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool CreateProcessAsUser(IntPtr token, string? application, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes,
-        bool inherit, int flags, IntPtr environment, string? directory, ref StartupInfo startup, out ProcessInfo made);
-
-    [DllImport("kernel32.dll")]
-    private static extern bool CloseHandle(IntPtr handle);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern IntPtr OpenProcess(int access, bool inherit, int id);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
+    private static void Start(int session, string program)
+    {
+        using var person = AsUser.Open(session, out _);
+        if (person is not null)
+        {
+            AsUser.Start(person, $"\"{program}\" --tray", Path.GetDirectoryName(program)!);
+        }
+    }
 }

@@ -1,5 +1,19 @@
 // The console page: status, updates, what's new and the activity log. Changes carry the X-Rabbid-Lab header (Access.cs). Setup's What's new reads RELEASE_NOTES from this file, and the notes must match CHANGELOG.md word for word (ChangelogTests).
 const RELEASE_NOTES = [
+  ['1.1.667', [
+    'The Windows client is rewritten to our code rules and has a new version, 1.1.667. It looks and works as before, except for the fixes below.',
+    'A script that is stopped at its time limit counts as failed. Before, it could count as successful.',
+    'Renaming a registry value to other capital letters keeps the value. Before, it was deleted.',
+    'Deleting a folder no longer changes the files that a link inside the folder leads to.',
+    'A client update whose download hangs is tried again. Before, the client could wait for it forever.',
+    'A power cut no longer leaves the client without its identity or its list of watched programs.',
+    'The client no longer loads a whole file into memory to see who signed it. For large installers that saves more than 100 MB.',
+    'A file that another program has open is checked again later, and a blocked file stays blocked while it is open.',
+    'A report that the server refuses no longer holds up the reports after it.',
+    'Ask IT for help says clearly why a request was not sent.',
+    'A result that is too large to send shows a message. Before, nothing came back.',
+    'Processes shows the names of accounts again once the domain can be reached.',
+  ]],
   ['1.1.666', [
     'Setup, the updater and the imaging tool are rewritten to our code rules. They look and work as before, except for the fixes below.',
     'An update that finds a file in use puts every earlier file back. Before, the server could be left with files from two versions.',
@@ -2574,6 +2588,7 @@ const RELEASE_NOTES = [
 ];
 // Per version: its date as in CHANGELOG.md and, for newer ones, its kind (feature, fix or update), a short title, and a screenshot in Assets/news for a feature. Used by the news cards on Overview and the What's new timeline. Every new version gets a line here.
 const RELEASE_INFO = {
+  '1.1.667': ['2026-12-29', 'fix', 'Windows client', 'client-1-1-667.jpg'],
   '1.1.666': ['2026-12-29', 'fix', 'Setup and updates', 'setup-1-1-666.jpg'],
   '1.1.665': ['2026-12-29', 'update', 'Lists and search, faster and tidier', 'lists-1-1-665.jpg'],
   '1.1.664': ['2026-12-29', 'fix', 'Sign-in rewritten, with eleven fixes', 'signin664.jpg'],

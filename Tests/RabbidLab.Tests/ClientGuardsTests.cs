@@ -28,10 +28,14 @@ public sealed partial class ClientGuardsTests
     public void The_windows_never_name_the_server()
     {
         // Whoever sits at a managed computer isn't told where its server is.
-        foreach (var file in new[] { "Connect.cs", "Unlock.cs", "ClientWindow.cs", "Tray.cs", "AskWindow.cs" })
+        var folder = ClientPath("RabbidLab.Client");
+        var windows = Directory.GetFiles(folder, "*Window*.cs")
+            .Concat(new[] { "Connect.cs", "Tray.cs", "Toast.cs", "StatusText.cs", "ComputerFacts.cs" }.Select(name => Path.Combine(folder, name)))
+            .ToList();
+        Assert.True(windows.Count > 10);
+        foreach (var file in windows)
         {
-            var source = Client("RabbidLab.Client", file);
-            Assert.False(Named().IsMatch(source), $"{file} puts the server's address in what it shows.");
+            Assert.False(Named().IsMatch(File.ReadAllText(file)), $"{Path.GetFileName(file)} puts the server's address in what it shows.");
         }
     }
 
@@ -39,7 +43,7 @@ public sealed partial class ClientGuardsTests
     public void What_only_the_service_reads_is_kept_where_only_it_can()
     {
         // The errors it has to tell, Group Policy's results and the installer's log aren't for everyone signed in.
-        var all = string.Concat(new[] { "Problems.cs", "GroupPolicy.cs", "ClientService.cs" }.Select(f => Client("RabbidLab.Client", f)));
+        var all = string.Concat(new[] { "Problems.cs", "GroupPolicy.cs", "Updater.cs" }.Select(f => Client("RabbidLab.Client", f)));
         Assert.DoesNotMatch(Open(), all);
         Assert.Contains("Folder.Kept(\"problems.json\")", all);
         Assert.Contains("Folder.Kept(\"update.log\")", all);
@@ -48,19 +52,28 @@ public sealed partial class ClientGuardsTests
     [Fact]
     public void The_pipe_hangs_up_on_silence_and_the_tray_checks_whose_it_is()
     {
-        var pipe = Client("RabbidLab.Client", "Pipe.cs");
-        Assert.Contains("new Timer(_ => HangUp(pipe)", pipe); // four silent programs held every place on it
-        Assert.Contains("if (!Services(pipe))", pipe);         // a pipe another program made first is told nothing
+        // four silent programs would use up every pipe
+        Assert.Contains("new Timer(_ => HangUp(pipe)", Client("RabbidLab.Client", "Pipe.Service.cs"));
+
+        // a pipe another program made first is told nothing
+        Assert.Contains("if (IsOurService(pipe) && Exchange(pipe, ask, wait)", Client("RabbidLab.Client", "Pipe.cs"));
     }
 
     [Fact]
     public void No_update_starts_without_a_way_back()
     {
-        var service = Client("RabbidLab.Client", "ClientService.cs");
-        var (keep, install) = (service.IndexOf("Rollback.Prepare(", StringComparison.Ordinal), service.IndexOf("\"msiexec.exe\"", StringComparison.Ordinal));
+        var updater = Client("RabbidLab.Client", "Updater.cs");
+        var keep = updater.IndexOf("Rollback.Prepare(", StringComparison.Ordinal);
+        var install = updater.IndexOf(" Install(msi);", StringComparison.Ordinal);
         Assert.True(keep > 0 && install > keep, "The running client has to be kept before Windows Installer starts.");
-        Assert.True(service.IndexOf("Rollback.Confirm(status)", StringComparison.Ordinal) > service.IndexOf("await agent.Round(", StringComparison.Ordinal), "An update is confirmed only after a check-in.");
-        // The kept identity holds the computer's secret.
+        Assert.Single(Regex.Matches(updater, "WindowsTool\\.StartInstaller\\("));
+
+        var service = Client("RabbidLab.Client", "ClientService.cs");
+        var checkIn = service.IndexOf("await agent.Round(", StringComparison.Ordinal);
+        var confirm = service.IndexOf("Rollback.Confirm(status)", StringComparison.Ordinal);
+        Assert.True(checkIn > 0 && confirm > checkIn, "An update is confirmed only after a check-in.");
+
+        // it has this computer's secret in it
         Assert.Contains("Folder.Kept(\"identity.previous\")", Client("RabbidLab.Client", "Rollback.cs"));
     }
 
@@ -69,7 +82,7 @@ public sealed partial class ClientGuardsTests
     {
         // The same client version is built again for each release. REINSTALL with another build of it removes the client and installs nothing.
         Assert.Contains("Condition=\"Installed OR NOT REINSTALL\"", Client("Installer", "Package.wxs"));
-        Assert.Contains("installed == Removal.ProductCode(msi)", Client("RabbidLab.Client", "ClientService.cs"));
+        Assert.Contains("installed == Removal.ProductCode(msi)", Client("RabbidLab.Client", "Updater.cs"));
     }
 
     [Fact]
@@ -95,9 +108,9 @@ public sealed partial class ClientGuardsTests
     {
         // Over http there is no certificate to tell the server by, and its scripts run here as SYSTEM.
         var connect = Client("RabbidLab.Client", "Connect.cs");
-        Assert.DoesNotContain("u.Scheme != \"http\"", connect);
-        Assert.Contains("u.Scheme != \"https\"", connect);
-        Assert.Contains("if (s.Server is not null && !Https(s.Server))", Client("RabbidLab.Client", "Settings.cs"));
+        Assert.DoesNotContain("address.Scheme != \"http\"", connect);
+        Assert.Contains("address.Scheme != \"https\"", connect);
+        Assert.Contains("if (settings.Server is not null && !Https(settings.Server))", Client("RabbidLab.Client", "Settings.cs"));
         Assert.Contains("if (settings.Plain is not null)", Client("RabbidLab.Client", "Agent.cs"));
     }
 
@@ -118,14 +131,15 @@ public sealed partial class ClientGuardsTests
         Assert.Contains("Name=\"Package\" Type=\"string\" Value=\"[OriginalDatabase]\"", Client("Installer", "Package.wxs"));
         Assert.Contains("if (Settings.Adopt())", Client("RabbidLab.Client", "ClientService.cs"));
         var settings = Client("RabbidLab.Client", "Settings.cs");
-        Assert.Contains("if (Text(installed, \"Server\") is not null || (policy is not null && Text(policy, \"Server\") is not null) || FromName(package) is not { } named)", settings);
+        Assert.Contains("var hasServer = Text(installed, ServerValue) is not null || (policy is not null && Text(policy, ServerValue) is not null);", settings);
+        Assert.Contains("if (hasServer || FromName(package) is not { } named)", settings);
 
         // The server's download name must be one the client can parse: the same pattern, taken from the client's source.
         var pattern = new Regex(NamedIn().Match(settings).Groups[1].Value);
         var key = new string('A', 62) + "1F";
-        var m = pattern.Match(RabbidLab.Server.ClientFiles.DownloadName("1.1.439", "https", new Microsoft.AspNetCore.Http.HostString("RabbidLab.amw.com", 8421), key).Replace(".msi", " (1).msi")); // as a browser names a second download
+        var m = pattern.Match(RabbidLab.Server.ClientFiles.DownloadName("1.1.439", "https", new Microsoft.AspNetCore.Http.HostString("RabbidLab.contoso.com", 8421), key).Replace(".msi", " (1).msi")); // as a browser names a second download
         Assert.True(m.Success);
-        Assert.Equal(("rabbidlab.amw.com", "8421", key), (m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value));
+        Assert.Equal(("rabbidlab.contoso.com", "8421", key), (m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value));
         // The usual port is written too, and a server with no key of its own (behind a proxy) gives none.
         m = pattern.Match(RabbidLab.Server.ClientFiles.DownloadName("1.1.439", "https", new Microsoft.AspNetCore.Http.HostString("lab.example.com"), null));
         Assert.Equal(("lab.example.com", "443", false), (m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Success));

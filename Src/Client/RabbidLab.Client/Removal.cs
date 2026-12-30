@@ -1,6 +1,5 @@
 using System;
-using System.Diagnostics;
-using System.Globalization;
+using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -8,7 +7,7 @@ using Microsoft.Win32;
 
 namespace RabbidLab.Client;
 
-/// <summary>Why the client may be uninstalled now, or that it's locked.</summary>
+/// <summary>why the client may be uninstalled, or that it's locked</summary>
 internal enum Unlocked
 {
     Locked,
@@ -18,141 +17,145 @@ internal enum Unlocked
     Offline,
 }
 
-/// <summary>Uninstall lock. Locked once joined. Unlocked for an hour by an admin in Devices or by the uninstall code (UninstallCode), or by the offline limit (30 days by default). Written to the registry, where the MSI checks it.</summary>
+/// <summary>the uninstall lock, an admin or the code opens it for an hour and too many days without the server open it too</summary>
 internal static class Removal
 {
+    public const string CouldNotStart = "Could not start the uninstall. Use Settings > Apps > Installed apps instead.";
+
+    private const string AllowedValue = "RemovalAllowed";
+    private const string UntilValue = "RemovalUntil";
+    private const string CodeValue = "UninstallCode";
+    private const string CodeUntilValue = "CodeUnlockedUntil";
+    private const string CodeUsedValue = "CodeUsed";
+    private const string LastContactValue = "LastContact";
+    private const string OfflineDaysValue = "UnlockAfterDays";
+
     private const string Yes = "yes";
+    private const string UpgradeCode = "{C344F3AC-01E7-4D01-AB7E-C0BB0DF38689}";
+    private const uint IgnoreThisComputer = 1;
+    private const int ProductCodeLength = 39;
 
-    /// <summary>What the installer checks: set means uninstalling is allowed now.</summary>
-    public static bool Allowed => Text("RemovalAllowed") == Yes;
+    /// <summary>the installer looks at the same value</summary>
+    public static bool Allowed => ClientRegistry.Text(AllowedValue) == Yes;
 
-    /// <summary>Until when the server allowed it, when it did.</summary>
-    public static DateTime? Until => Parse(Text("RemovalUntil"));
+    /// <summary>set when the server allowed it</summary>
+    public static DateTime? Until => ClientRegistry.Time(UntilValue);
 
-    /// <summary>Until when the uninstall code allowed it, when it was typed.</summary>
-    public static DateTime? CodeUntil => Parse(Text("CodeUnlockedUntil"));
+    /// <summary>set when the code was typed here</summary>
+    public static DateTime? CodeUntil => ClientRegistry.Time(CodeUntilValue);
 
-    /// <summary>The check the server gave this computer for its uninstall code; null when it hasn't one yet.</summary>
-    public static string? CodeCheck => Text("UninstallCode");
+    /// <summary>what the typed code is checked against, the server sends it</summary>
+    public static string? CodeCheck => ClientRegistry.Text(CodeValue);
 
-    /// <summary>When the code was last typed here, for the server to be told.</summary>
-    public static string? CodeUsed => Text("CodeUsed");
+    /// <summary>when the code was last typed here, the server wants to know</summary>
+    public static string? CodeUsed => ClientRegistry.Text(CodeUsedValue);
 
-    /// <summary>This computer has checked in with a server, so it stays locked whatever becomes of its identity file.</summary>
-    public static bool Enrolled => Text("LastContact") is not null;
+    /// <summary>it has a server, so it stays locked even when its identity file is gone</summary>
+    public static bool Enrolled => LastContact is not null;
 
-    public static DateTime? Parse(string? text) =>
-        DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) ? at.ToUniversalTime() : (DateTime?) null;
+    /// <summary>when the server last answered</summary>
+    public static string? LastContact => ClientRegistry.Text(LastContactValue);
 
-    /// <summary>Called every round with whether the computer is joined and until when the server allows uninstall. Writes what the MSI reads; returns why it is allowed, or locked.</summary>
+    public static DateTime? Parse(string? text) => ClientRegistry.ParseTime(text);
+
+    /// <summary>every round, until is what the server allows. The installer goes by what this writes</summary>
     public static Unlocked Apply(bool joined, DateTime? until)
     {
-        using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-        using var key = machine.CreateSubKey(Settings.InstalledKey);
-        var now = DateTime.UtcNow;
-        var why = !joined ? Unlocked.NoServer
-            : until > now ? Unlocked.ByServer
-            : Parse(key.GetValue("CodeUnlockedUntil") as string) > now ? Unlocked.ByCode
-            : key.GetValue("UnlockAfterDays") is int days && days > 0 && Parse(key.GetValue("LastContact") as string) is { } last && now - last > TimeSpan.FromDays(days) ? Unlocked.Offline
-            : Unlocked.Locked;
-        if (why == Unlocked.Locked)
+        var reason = Unlocked.Locked;
+        ClientRegistry.Change(key =>
         {
-            key.DeleteValue("RemovalAllowed", throwOnMissingValue: false);
-        }
-        else
-        {
-            key.SetValue("RemovalAllowed", Yes, RegistryValueKind.String);
-        }
-        if (why == Unlocked.ByServer)
-        {
-            key.SetValue("RemovalUntil", until!.Value.ToString("o", CultureInfo.InvariantCulture), RegistryValueKind.String);
-        }
-        else
-        {
-            key.DeleteValue("RemovalUntil", throwOnMissingValue: false);
-        }
-        if (why != Unlocked.ByCode)
-        {
-            key.DeleteValue("CodeUnlockedUntil", throwOnMissingValue: false);
-        }
-        return why;
+            reason = ReasonIn(key, joined, until);
+            if (reason == Unlocked.Locked)
+            {
+                key.Remove(AllowedValue);
+            }
+            else
+            {
+                key.SetText(AllowedValue, Yes);
+            }
+
+            if (reason == Unlocked.ByServer)
+            {
+                key.SetTime(UntilValue, until!.Value);
+            }
+            else
+            {
+                key.Remove(UntilValue);
+            }
+
+            if (reason != Unlocked.ByCode)
+            {
+                key.Remove(CodeUntilValue);
+            }
+        });
+        return reason;
     }
 
-    /// <summary>Check-in answered: store the time, the uninstall-code check value and the offline limit. Writes only what changed.</summary>
-    public static void Reached(string? check, int? offlineDays)
+    /// <summary>the server answered a check-in, check is for the uninstall code</summary>
+    public static void Reached(string? check, int? offlineDays) => ClientRegistry.Change(key =>
     {
-        using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-        using var key = machine.CreateSubKey(Settings.InstalledKey);
-        key.SetValue("LastContact", DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture), RegistryValueKind.String);
-        if (!string.IsNullOrEmpty(check) && key.GetValue("UninstallCode") as string != check)
+        key.SetTime(LastContactValue, DateTime.UtcNow);
+        if (!string.IsNullOrEmpty(check) && key.GetValue(CodeValue) as string != check)
         {
-            key.SetValue("UninstallCode", check!, RegistryValueKind.String);
+            key.SetText(CodeValue, check!);
         }
-        if (offlineDays is { } days && !(key.GetValue("UnlockAfterDays") is int had && had == days))
+        if (offlineDays is not null && key.GetValue(OfflineDaysValue) as int? != offlineDays)
         {
-            key.SetValue("UnlockAfterDays", Math.Max(0, days), RegistryValueKind.DWord);
+            key.SetValue(OfflineDaysValue, Math.Max(0, offlineDays.Value), RegistryValueKind.DWord);
         }
-    }
+    });
 
-    /// <summary>The server can't be reached: the days without it count from now, when nothing says since when.</summary>
-    public static void Unreached()
+    /// <summary>no answer. The days without the server start now, if nothing says when it last answered</summary>
+    public static void Unreached() => ClientRegistry.Change(key =>
     {
-        using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-        using var key = machine.CreateSubKey(Settings.InstalledKey);
-        if (key.GetValue("LastContact") is not string)
+        if (key.GetValue(LastContactValue) is not string)
         {
-            key.SetValue("LastContact", DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture), RegistryValueKind.String);
+            key.SetTime(LastContactValue, DateTime.UtcNow);
         }
-    }
+    });
 
-    /// <summary>This computer left its server (removed there, or it has none): nothing of the old one is kept.</summary>
-    public static void Left()
-    {
-        using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-        using var key = machine.CreateSubKey(Settings.InstalledKey);
-        foreach (var name in new[] { "LastContact", "UninstallCode", "UnlockAfterDays", "CodeUnlockedUntil", "CodeUsed" })
-        {
-            key.DeleteValue(name, throwOnMissingValue: false);
-        }
-    }
+    /// <summary>it has no server any more, so nothing of the old one stays</summary>
+    public static void Left() => ClientRegistry.Change(key =>
+        key.Remove(LastContactValue, CodeValue, OfflineDaysValue, CodeUntilValue, CodeUsedValue));
 
-    /// <summary>Uninstall code typed by a local admin: if right, uninstall is allowed for an hour and its use is recorded for the server. Returns until when, or null if wrong.</summary>
+    /// <summary>until when it's open now, or null when the code is wrong. Takes an administrator</summary>
     public static DateTime? UnlockWith(string typed)
     {
-        using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-        using var key = machine.CreateSubKey(Settings.InstalledKey);
-        if (!UninstallCode.Matches(typed, key.GetValue("UninstallCode") as string))
+        DateTime? until = null;
+        ClientRegistry.Change(key =>
         {
-            return null;
-        }
-        var now = DateTime.UtcNow;
-        var until = now.AddHours(1);
-        key.SetValue("CodeUnlockedUntil", until.ToString("o", CultureInfo.InvariantCulture), RegistryValueKind.String);
-        key.SetValue("CodeUsed", now.ToString("o", CultureInfo.InvariantCulture), RegistryValueKind.String);
-        key.SetValue("RemovalAllowed", Yes, RegistryValueKind.String);
+            if (!UninstallCode.Matches(typed, key.GetValue(CodeValue) as string))
+            {
+                return;
+            }
+
+            var now = DateTime.UtcNow;
+            until = now.AddHours(1);
+            key.SetTime(CodeUntilValue, until.Value);
+            key.SetTime(CodeUsedValue, now);
+            key.SetText(AllowedValue, Yes);
+        });
         return until;
     }
 
-    /// <summary>The client's product code, found by its upgrade code (Package.wxs), whatever its entry in Installed apps is named.</summary>
+    /// <summary>the installed client's, null when it isn't installed</summary>
     public static string? ProductCode()
     {
-        var code = new StringBuilder(39);
+        var code = new StringBuilder(ProductCodeLength);
         return MsiEnumRelatedProducts(UpgradeCode, 0, 0, code) == 0 ? code.ToString() : null;
     }
 
-    private const string UpgradeCode = "{C344F3AC-01E7-4D01-AB7E-C0BB0DF38689}";
-
-    /// <summary>The product code in an MSI file, or null when it can't be read. The same client version has another code each time it is built.</summary>
+    /// <summary>the one in an MSI, every build has its own even for the same version</summary>
     public static string? ProductCode(string msi)
     {
-        const uint ignoreThisComputer = 1;
-        if (MsiOpenPackageEx(msi, ignoreThisComputer, out var package) != 0)
+        if (MsiOpenPackageEx(msi, IgnoreThisComputer, out var package) != 0)
         {
             return null;
         }
+
         try
         {
-            var code = new StringBuilder(39);
+            var code = new StringBuilder(ProductCodeLength);
             var length = code.Capacity;
             return MsiGetProductProperty(package, "ProductCode", code, ref length) == 0 ? code.ToString() : null;
         }
@@ -160,6 +163,51 @@ internal static class Removal
         {
             MsiCloseHandle(package);
         }
+    }
+
+    /// <summary>quiet when the server ordered it. False when it couldn't start</summary>
+    public static bool Uninstall(bool quiet)
+    {
+        if (ProductCode() is not { } code)
+        {
+            return false;
+        }
+
+        if (quiet)
+        {
+            Rollback.Cancel();
+        }
+
+        try
+        {
+            WindowsTool.StartInstaller($"/x {code} {(quiet ? "/qn" : "/qb")} /norestart", isHidden: quiet);
+            return true;
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException)
+        {
+            return false;
+        }
+    }
+
+    private static Unlocked ReasonIn(RegistryKey key, bool joined, DateTime? until)
+    {
+        var now = DateTime.UtcNow;
+        if (!joined)
+        {
+            return Unlocked.NoServer;
+        }
+        if (until > now)
+        {
+            return Unlocked.ByServer;
+        }
+        if (key.GetTime(CodeUntilValue) > now)
+        {
+            return Unlocked.ByCode;
+        }
+
+        var limit = key.GetValue(OfflineDaysValue) as int?;
+        var away = now - key.GetTime(LastContactValue);
+        return limit > 0 && away?.TotalDays > limit ? Unlocked.Offline : Unlocked.Locked;
     }
 
     [DllImport("msi.dll", CharSet = CharSet.Unicode)]
@@ -173,44 +221,4 @@ internal static class Removal
 
     [DllImport("msi.dll", CharSet = CharSet.Unicode)]
     private static extern uint MsiEnumRelatedProducts(string upgradeCode, uint reserved, uint index, StringBuilder productCode);
-
-    /// <summary>Starts the uninstall: quiet when the server ordered it, with Windows prompts from the window. False if it couldn't start.</summary>
-    public static bool Uninstall(bool quiet)
-    {
-        if (ProductCode() is not { } code)
-        {
-            return false;
-        }
-        if (quiet)
-        {
-            Rollback.Cancel();
-        }
-        try
-        {
-            var system = Environment.GetFolderPath(Environment.SpecialFolder.System);
-            using var installer = Process.Start(new ProcessStartInfo(Path.Combine(system, "msiexec.exe"), $"/x {code} {(quiet ? "/qn" : "/qb")} /norestart") { UseShellExecute = false, CreateNoWindow = quiet });
-            return installer is not null;
-        }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
-        {
-            return false;
-        }
-    }
-
-    private static string? Text(string name) => Read(key => key?.GetValue(name) as string);
-
-    // Anyone on the computer can read these; false, null or 0 when they can't be read.
-    private static T Read<T>(Func<RegistryKey?, T> read)
-    {
-        try
-        {
-            using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-            using var key = machine.OpenSubKey(Settings.InstalledKey);
-            return read(key);
-        }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
-        {
-            return read(null);
-        }
-    }
 }

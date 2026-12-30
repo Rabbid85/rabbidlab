@@ -12,119 +12,166 @@ using System.Threading.Tasks;
 
 namespace RabbidLab.Client;
 
-/// <summary>A sign-in or a sign-out, as the server takes it (api/clients/session).</summary>
+/// <summary>one sign-in or sign-out, for api/clients/session</summary>
 [DataContract]
 internal sealed class SessionReport
 {
-    [DataMember(Name = "what")] public string What { get; set; } = "";
-    [DataMember(Name = "user")] public string User { get; set; } = "";
-    [DataMember(Name = "at")] public string At { get; set; } = "";
+    /// <summary>in or out</summary>
+    [DataMember(Name = "what")]
+    public string What { get; set; } = "";
+
+    [DataMember(Name = "user")]
+    public string User { get; set; } = "";
+
+    /// <summary>ISO 8601</summary>
+    [DataMember(Name = "at")]
+    public string At { get; set; } = "";
 }
 
-/// <summary>Tells the server when someone signs in or out (console or RDP), from Windows session-change events. The user name is captured at sign-in and reused at sign-out. Lock, unlock and user switching don't count. Unsent events wait up to a day and go with the next check-in.</summary>
+/// <summary>tells the server when somebody signs in or out. Locking, unlocking and switching users don't count</summary>
 internal static class Sessions
 {
-    /// <summary>The first server that takes them.</summary>
-    private static readonly Version Since = new(1, 1, 507);
-    private static readonly Dictionary<int, string> Known = new(); // session -> who is signed in to it
+    private const int MostWaiting = 50;
+
+    // older servers don't know what to do with these
+    private static readonly Version FirstServer = new(1, 1, 507);
+
+    // Windows can't say who it was anymore once they signed out
+    private static readonly Dictionary<int, string> SignedIn = new();
     private static readonly List<SessionReport> Waiting = new();
     private static int sending;
 
-    /// <summary>As the service starts: who is signed in already. They signed in before, so nothing is told.</summary>
+    /// <summary>the service starts: whoever is here already signed in before, so nobody is told</summary>
     public static void Start()
     {
-        lock (Known)
+        lock (SignedIn)
         {
             foreach (var session in Machine.Sessions())
             {
                 if (Machine.UserOf(session) is { } user)
                 {
-                    Known[session] = user;
+                    SignedIn[session] = user;
                 }
             }
         }
     }
 
-    /// <summary>Windows says a session changed.</summary>
     public static void Changed(SessionChangeReason reason, int session)
     {
-        string? user = null;
-        var what = "";
-        lock (Known)
-        {
-            if (reason == SessionChangeReason.SessionLogon)
-            {
-                user = Machine.UserOf(session);
-                if (user is not null)
-                {
-                    Known[session] = user;
-                    what = "in";
-                }
-            }
-            else if (reason == SessionChangeReason.SessionLogoff && Known.TryGetValue(session, out user))
-            {
-                Known.Remove(session);
-                what = "out";
-            }
-        }
-        // Only a server that takes them is told; an older one would be asked the same thing for a day.
-        if (user is null || what.Length == 0 || !System.Version.TryParse(Status.Read()?.ServerVersion, out var server) || server < Since)
+        if (ReportOf(reason, session) is not { } report)
         {
             return;
         }
+
+        if (!Version.TryParse(Status.Read()?.ServerVersion, out var server) || server < FirstServer)
+        {
+            return;
+        }
+
         lock (Waiting)
         {
-            if (Waiting.Count >= 50)
+            if (Waiting.Count >= MostWaiting)
             {
                 Waiting.RemoveAt(0);
             }
-            Waiting.Add(new SessionReport { What = what, User = user, At = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) });
+
+            Waiting.Add(report);
         }
+
         _ = Send(CancellationToken.None);
     }
 
-    /// <summary>Sends what waits: at once when it happens, and again after each check-in for what could not go.</summary>
+    private static SessionReport? ReportOf(SessionChangeReason reason, int session)
+    {
+        lock (SignedIn)
+        {
+            if (reason == SessionChangeReason.SessionLogon && Machine.UserOf(session) is { } user)
+            {
+                SignedIn[session] = user;
+                return NewReport("in", user);
+            }
+
+            if (reason == SessionChangeReason.SessionLogoff && SignedIn.TryGetValue(session, out var gone))
+            {
+                SignedIn.Remove(session);
+                return NewReport("out", gone);
+            }
+        }
+
+        return null;
+    }
+
+    private static SessionReport NewReport(string what, string user) => new()
+    {
+        What = what,
+        User = user,
+        At = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+    };
+
+    /// <summary>right when it happens, and after each check-in for what couldn't go then</summary>
     public static async Task Send(CancellationToken stop)
     {
         if (Interlocked.Exchange(ref sending, 1) == 1)
         {
+            // that one picks up what was just added
             return;
         }
+
         try
         {
-            List<SessionReport> batch;
-            lock (Waiting)
-            {
-                Waiting.RemoveAll(r => DateTime.TryParse(r.At, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) && DateTime.UtcNow - at.ToUniversalTime() > TimeSpan.FromDays(1));
-                batch = Waiting.ToList();
-            }
-            var settings = Settings.Read();
-            var me = Identity.Load();
-            if (batch.Count == 0 || settings.Server is null || me is null || me.Server != settings.Server)
+            if (Next() is null)
             {
                 return;
             }
-            using var api = new ServerApi(settings.Server, settings.Fingerprint, TimeSpan.FromSeconds(20));
-            foreach (var report in batch)
+
+            var settings = Settings.Read();
+            var identity = Identity.Load();
+            if (settings.Server is null || identity is null || identity.Server != settings.Server)
             {
-                var (code, _) = await api.Post<Nothing>("api/clients/session", report, me.Key, stop).ConfigureAwait(false);
-                if (code is not (HttpStatusCode.OK or HttpStatusCode.BadRequest))
-                {
-                    return; // not this server's computer just now: tried again after the next check-in
-                }
-                lock (Waiting)
-                {
-                    Waiting.Remove(report);
-                }
+                return;
             }
+
+            await SendWaiting(settings, identity, stop).ConfigureAwait(false);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or IdentityUnreadableException)
         {
-            // The server is away: sent after the next check-in that reaches it.
+            // they go after the next check-in
         }
         finally
         {
             Interlocked.Exchange(ref sending, 0);
         }
     }
+
+    private static async Task SendWaiting(Settings settings, Identity identity, CancellationToken stop)
+    {
+        using var api = new ServerApi(settings.Server!, settings.Fingerprint, TimeSpan.FromSeconds(20));
+        while (Next() is { } report)
+        {
+            var (code, _) = await api.Post<Nothing>("api/clients/session", report, identity.Key, stop).ConfigureAwait(false);
+            if (code is not (HttpStatusCode.OK or HttpStatusCode.BadRequest))
+            {
+                return;
+            }
+
+            lock (Waiting)
+            {
+                Waiting.Remove(report);
+            }
+        }
+    }
+
+    // the oldest one, null when nothing waits
+    private static SessionReport? Next()
+    {
+        lock (Waiting)
+        {
+            Waiting.RemoveAll(report => IsOld(report.At));
+            return Waiting.FirstOrDefault();
+        }
+    }
+
+    private static bool IsOld(string at) =>
+        DateTime.TryParse(at, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var time)
+        && DateTime.UtcNow - time.ToUniversalTime() > TimeSpan.FromDays(1);
 }

@@ -1,8 +1,5 @@
 using System;
-using System.Globalization;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
 using System.Runtime.Serialization;
 using System.Security;
 using System.ServiceProcess;
@@ -10,11 +7,10 @@ using Microsoft.Win32;
 
 namespace RabbidLab.Client;
 
-/// <summary>This computer's security settings for Domain health &gt; On each computer. Raw values, null when not set; the server interprets them (DcSettings.cs).</summary>
+/// <summary>this computer's security settings as Windows has them, null when one isn't set. The server says what they mean</summary>
 [DataContract]
 internal sealed class HardeningReport
 {
-    /// <summary>When they were read, as ISO 8601.</summary>
     [DataMember(Name = "checked")] public string Checked { get; set; } = "";
     [DataMember(Name = "smbSigning", EmitDefaultValue = false)] public bool? SmbSigning { get; set; }
     [DataMember(Name = "smb1", EmitDefaultValue = false)] public bool? Smb1 { get; set; }
@@ -32,45 +28,45 @@ internal sealed class HardeningReport
     [DataMember(Name = "channelBinding", EmitDefaultValue = false)] public int? ChannelBinding { get; set; }
 }
 
-/// <summary>Reads the security settings with the inventory: registry, Print Spooler state, and how the local SMB server answers a negotiate on 445. Read-only.</summary>
+/// <summary>reads the security settings, it goes out with the inventory</summary>
 internal static class Hardening
 {
+    private const string Lsa = @"SYSTEM\CurrentControlSet\Control\Lsa";
+    private const string Spooler = @"SYSTEM\CurrentControlSet\Services\Spooler";
+    private const string DirectoryService = @"SYSTEM\CurrentControlSet\Services\NTDS\Parameters";
+    private const string Protocols = @"SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL\Protocols";
+    private const string Kerberos = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Kerberos\Parameters";
+    private const string Laps = @"SOFTWARE\Microsoft\Policies\LAPS";
+    private const string OldLaps = @"SOFTWARE\Policies\Microsoft Services\AdmPwd";
+    private const string DnsClient = @"SOFTWARE\Policies\Microsoft\Windows NT\DNSClient";
+
     public static HardeningReport Read()
     {
-        const string lsa = @"SYSTEM\CurrentControlSet\Control\Lsa";
-        const string ntds = @"SYSTEM\CurrentControlSet\Services\NTDS\Parameters";
-        const string protocols = @"SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL\Protocols";
-        const string laps = @"SOFTWARE\Microsoft\Policies\LAPS";
-        var r = new HardeningReport
+        var report = new HardeningReport
         {
-            Checked = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
-            LmLevel = Number(lsa, "LmCompatibilityLevel"),
-            SpoolerStart = Number(@"SYSTEM\CurrentControlSet\Services\Spooler", "Start"),
-            Tls10 = Number(protocols + @"\TLS 1.0\Server", "Enabled"),
-            Tls11 = Number(protocols + @"\TLS 1.1\Server", "Enabled"),
-            Etypes = Number(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Kerberos\Parameters", "SupportedEncryptionTypes"),
-            LapsDirectory = Number(laps, "BackupDirectory"),
-            LapsDsrm = Number(laps, "ADBackupDSRMPassword"),
-            LapsLegacy = Number(@"SOFTWARE\Policies\Microsoft Services\AdmPwd", "AdmPwdEnabled"),
-            Multicast = Number(@"SOFTWARE\Policies\Microsoft\Windows NT\DNSClient", "EnableMulticast"),
-            LdapIntegrity = Number(ntds, "LDAPServerIntegrity"),
-            ChannelBinding = Number(ntds, "LdapEnforceChannelBinding"),
+            Checked = ClientRegistry.FormatTime(DateTime.UtcNow),
+            LmLevel = Number(Lsa, "LmCompatibilityLevel"),
+            SpoolerStart = Number(Spooler, "Start"),
+            SpoolerRunning = Keeper.StateOf("Spooler") == ServiceControllerStatus.Running,
+            Tls10 = Number(Protocols + @"\TLS 1.0\Server", "Enabled"),
+            Tls11 = Number(Protocols + @"\TLS 1.1\Server", "Enabled"),
+            Etypes = Number(Kerberos, "SupportedEncryptionTypes"),
+            LapsDirectory = Number(Laps, "BackupDirectory"),
+            LapsDsrm = Number(Laps, "ADBackupDSRMPassword"),
+            LapsLegacy = Number(OldLaps, "AdmPwdEnabled"),
+            Multicast = Number(DnsClient, "EnableMulticast"),
+            LdapIntegrity = Number(DirectoryService, "LDAPServerIntegrity"),
+            ChannelBinding = Number(DirectoryService, "LdapEnforceChannelBinding"),
         };
-        try
+
+        // null when nothing shares files here
+        if (SmbProbe.Read() is { } smb)
         {
-            using var spooler = new ServiceController("Spooler");
-            r.SpoolerRunning = spooler.Status == ServiceControllerStatus.Running;
+            report.SmbSigning = smb.IsSigningRequired;
+            report.Smb1 = smb.HasSmb1;
         }
-        catch (InvalidOperationException)
-        {
-            r.SpoolerRunning = false; // not installed here
-        }
-        if (Ask(Negotiate2()) is { } two)
-        {
-            r.SmbSigning = SigningRequired(two);
-            r.Smb1 = Ask(Negotiate1()) is { } one && Smb1Answered(one);
-        }
-        return r;
+
+        return report;
     }
 
     private static int? Number(string path, string name)
@@ -80,9 +76,9 @@ internal static class Hardening
             using var key = Registry.LocalMachine.OpenSubKey(path);
             return key?.GetValue(name) switch
             {
-                int i => i,
-                long l => (int) l,
-                string s when int.TryParse(s, out var n) => n,
+                int number => number,
+                long number => (int) number,
+                string text when int.TryParse(text, out var number) => number,
                 _ => null,
             };
         }
@@ -90,127 +86,5 @@ internal static class Hardening
         {
             return null;
         }
-    }
-
-    // --- SMB: same negotiates as the server's SmbProbe (DcSettings.cs), sent to this computer ---
-
-    /// <summary>An SMB2 NEGOTIATE offering 2.0.2 to 3.0.2, behind its 4-byte session header.</summary>
-    private static byte[] Negotiate2()
-    {
-        ushort[] dialects = { 0x0202, 0x0210, 0x0300, 0x0302 };
-        var b = new byte[4 + 64 + 36 + dialects.Length * 2];
-        Session(b);
-        b[4] = 0xFE;
-        b[5] = (byte) 'S';
-        b[6] = (byte) 'M';
-        b[7] = (byte) 'B';
-        Write16(b, 4 + 4, 64); // header size
-        Write16(b, 4 + 14, 1); // credits asked for; command 0 is NEGOTIATE
-        var n = 4 + 64;
-        Write16(b, n, 36);
-        Write16(b, n + 2, (ushort) dialects.Length);
-        Write16(b, n + 4, 1); // signing enabled, not required
-        Array.Copy(Guid.NewGuid().ToByteArray(), 0, b, n + 12, 16);
-        for (var i = 0; i < dialects.Length; i++)
-        {
-            Write16(b, n + 36 + i * 2, dialects[i]);
-        }
-        return b;
-    }
-
-    /// <summary>An SMB1 NEGOTIATE offering only NT LM 0.12. A computer with SMBv1 off drops it.</summary>
-    private static byte[] Negotiate1()
-    {
-        var dialect = System.Text.Encoding.ASCII.GetBytes("\u0002NT LM 0.12\0");
-        var b = new byte[4 + 32 + 3 + dialect.Length];
-        Session(b);
-        b[4] = 0xFF;
-        b[5] = (byte) 'S';
-        b[6] = (byte) 'M';
-        b[7] = (byte) 'B';
-        b[8] = 0x72; // NEGOTIATE
-        b[4 + 9] = 0x18;
-        Write16(b, 4 + 10, 0x4001);
-        Write16(b, 4 + 26, 0xFEFF);
-        Write16(b, 4 + 33, (ushort) dialect.Length);
-        Array.Copy(dialect, 0, b, 4 + 35, dialect.Length);
-        return b;
-    }
-
-    private static bool? SigningRequired(byte[] reply)
-    {
-        if (reply.Length < 68 || reply[0] != 0xFE || reply[1] != 'S' || reply[2] != 'M' || reply[3] != 'B' || BitConverter.ToUInt32(reply, 8) != 0)
-        {
-            return null;
-        }
-        return (BitConverter.ToUInt16(reply, 66) & 0x2) != 0;
-    }
-
-    private static bool Smb1Answered(byte[] reply) => reply.Length >= 35 && reply[0] == 0xFF && reply[1] == 'S' && reply[2] == 'M' && reply[3] == 'B' && reply[4] == 0x72
-        && BitConverter.ToUInt32(reply, 5) == 0 && reply[32] >= 1 && BitConverter.ToUInt16(reply, 33) != 0xFFFF;
-
-    /// <summary>One reply from this computer's port 445; empty when it drops the request, null when nothing answers there.</summary>
-    private static byte[]? Ask(byte[] request)
-    {
-        using var tcp = new TcpClient();
-        try
-        {
-            if (!tcp.ConnectAsync(IPAddress.Loopback, 445).Wait(3000))
-            {
-                return null;
-            }
-        }
-        catch (AggregateException)
-        {
-            return null; // the Server service isn't running
-        }
-        try
-        {
-            tcp.ReceiveTimeout = 3000;
-            tcp.SendTimeout = 3000;
-            var s = tcp.GetStream();
-            s.Write(request, 0, request.Length);
-            var head = Fill(s, 4);
-            if (head is null)
-            {
-                return Array.Empty<byte>();
-            }
-            var length = (head[1] << 16) | (head[2] << 8) | head[3];
-            return length is <= 0 or > 65536 ? Array.Empty<byte>() : Fill(s, length) ?? Array.Empty<byte>();
-        }
-        catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException)
-        {
-            return Array.Empty<byte>(); // dropped or reset
-        }
-    }
-
-    private static byte[]? Fill(Stream s, int length)
-    {
-        var into = new byte[length];
-        var at = 0;
-        while (at < length)
-        {
-            var n = s.Read(into, at, length - at);
-            if (n == 0)
-            {
-                return null;
-            }
-            at += n;
-        }
-        return into;
-    }
-
-    private static void Session(byte[] b)
-    {
-        var length = b.Length - 4;
-        b[1] = (byte) (length >> 16);
-        b[2] = (byte) (length >> 8);
-        b[3] = (byte) length;
-    }
-
-    private static void Write16(byte[] b, int at, int value)
-    {
-        b[at] = (byte) value;
-        b[at + 1] = (byte) (value >> 8);
     }
 }

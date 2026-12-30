@@ -8,120 +8,191 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Client;
 
-/// <summary>Event log tool, as SYSTEM, read-only: newest System, Application and Security events for the levels and hours asked. Security audit failure = warning, success = information.</summary>
+/// <summary>the Event log tool: the newest events of the System, Application and Security logs. It only reads</summary>
 internal static class Events
 {
     private const int Most = 300;
-    private const int MostText = 2000;
+    private const int LongestText = 2000;
+    private const int LongestTime = 24 * 30;
+    private const int Warning = 3;
+    private const int Information = 4;
     private const long AuditFailure = 0x10000000000000;
+    private const string SecurityLog = "Security";
+    private const string SourcePrefix = "Microsoft-Windows-";
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(20);
-    private static readonly string[] Logs = { "System", "Application", "Security" };
-    private static readonly string[] Names = { "", "Critical", "Error", "Warning", "Information" };
+    private static readonly string[] Logs = { "System", "Application", SecurityLog };
+    private static readonly string[] LevelNames = { "", "Critical", "Error", "Warning", "Information" };
 
     public static bool Is(AccountOrder order) => order.Action == AccountOrder.Events;
 
-    /// <summary>Space has the logs, Name the levels (1 critical, 2 error, 3 warning, 4 information) and Query the hours back.</summary>
+    /// <summary>Space has the logs, Name the levels (1 critical to 4 information) and Query the hours to go back</summary>
     public static AccountAnswer Do(AccountOrder order)
     {
-        var logs = Logs.Where(l => (order.Space ?? "").Split(',').Contains(l, StringComparer.OrdinalIgnoreCase)).ToList();
-        var levels = (order.Name ?? "").Split(',').Select(t => int.TryParse(t, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0).Where(n => n is >= 1 and <= 4).Distinct().ToList();
-        if (!int.TryParse(order.Query, NumberStyles.None, CultureInfo.InvariantCulture, out var hours) || hours is < 1 or > 24 * 30 || logs.Count == 0 || levels.Count == 0)
+        var askedLogs = (order.Space ?? "").Split(',');
+        var logs = Logs.Where(log => askedLogs.Contains(log, StringComparer.OrdinalIgnoreCase)).ToList();
+        var levels = (order.Name ?? "").Split(',').Select(Number).Where(level => level is >= 1 and <= Information).Distinct().ToList();
+        var hours = Number(order.Query);
+        if (hours is < 1 or > LongestTime || logs.Count == 0 || levels.Count == 0)
         {
             return AccountAnswer.Failed(order.Id, "Select a log, a level and a time.");
         }
-        var watch = Stopwatch.StartNew();
-        var found = new List<(DateTime At, List<string> Row)>();
-        var more = false;
+
+        var found = new List<FoundEvent>();
         var problems = new List<string>();
+        var hasMore = false;
+        var watch = Stopwatch.StartNew();
         foreach (var log in logs)
         {
-            if (Asked(log, levels, hours) is not { } path)
+            if (Query(log, levels, hours) is not { } query)
             {
                 continue;
             }
+
             try
             {
-                using var reader = new EventLogReader(new EventLogQuery(log, PathType.LogName, path) { ReverseDirection = true });
-                var taken = 0;
-                while (true)
-                {
-                    using var e = reader.ReadEvent();
-                    if (e is null)
-                    {
-                        break;
-                    }
-                    if (taken++ >= Most || watch.Elapsed > Limit)
-                    {
-                        more = true;
-                        break;
-                    }
-                    var at = (e.TimeCreated ?? DateTime.Now).ToUniversalTime();
-                    found.Add((at, new List<string> { log, Level(log, e), at.ToString("o", CultureInfo.InvariantCulture), Source(e.ProviderName), e.Id.ToString(CultureInfo.InvariantCulture), Text(e) }));
-                }
+                hasMore |= Read(log, query, watch, found);
             }
             catch (Exception e) when (e is EventLogException or UnauthorizedAccessException or InvalidOperationException)
             {
-                problems.Add($"The {log} log could not be read: {e.Message.Trim().TrimEnd('.')}.");
+                problems.Add($"The {log} log could not be read: {Errors.MessageOf(e)}.");
             }
         }
-        var newest = found.OrderByDescending(f => f.At).ToList();
+
         return new AccountAnswer
         {
-            Ok = true, Columns = new List<string> { "log", "level", "at", "source", "id", "text" }, Rows = newest.Take(Most).Select(f => f.Row).ToList(), More = more || newest.Count > Most,
+            Ok = true,
+            Columns = new List<string> { "log", "level", "at", "source", "id", "text" },
+            Rows = found.OrderByDescending(one => one.At).Take(Most).Select(one => one.Row).ToList(),
+            More = hasMore || found.Count > Most,
             Warning = problems.Count == 0 ? null : string.Join(" ", problems),
         };
     }
 
-    // What to ask one log for, or null when none of the levels are in it.
-    private static string? Asked(string log, List<int> levels, int hours)
+    private static int Number(string? text) =>
+        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 0;
+
+    // true when there are more than it took
+    private static bool Read(string log, string query, Stopwatch watch, List<FoundEvent> found)
+    {
+        using var reader = new EventLogReader(new EventLogQuery(log, PathType.LogName, query) { ReverseDirection = true });
+        for (var taken = 0; ; taken++)
+        {
+            using var record = reader.ReadEvent();
+            if (record is null)
+            {
+                return false;
+            }
+
+            if (taken >= Most || watch.Elapsed > Limit)
+            {
+                return true;
+            }
+
+            var at = (record.TimeCreated ?? DateTime.Now).ToUniversalTime();
+            var row = new List<string>
+            {
+                log,
+                Level(log, record),
+                at.ToString("o", CultureInfo.InvariantCulture),
+                Source(record.ProviderName),
+                record.Id.ToString(CultureInfo.InvariantCulture),
+                Text(record),
+            };
+            found.Add(new FoundEvent(at, row));
+        }
+    }
+
+    // null when none of the levels are in that log
+    private static string? Query(string log, List<int> levels, int hours)
     {
         var since = $"TimeCreated[timediff(@SystemTime) <= {hours * 3600000L}]";
-        if (log == "Security")
+        if (log != SecurityLog)
         {
-            // Audit successes are information, audit failures warnings; it has nothing else.
-            return levels.Contains(4) ? $"*[System[{since}]]" : levels.Contains(3) ? $"*[System[band(Keywords,{AuditFailure}) and {since}]]" : null;
+            // plenty of programs write information as level 0
+            var wanted = levels.Select(level => level == Information ? "Level=4 or Level=0" : $"Level={level}");
+            return $"*[System[({string.Join(" or ", wanted)}) and {since}]]";
         }
-        var wanted = string.Join(" or ", levels.SelectMany(l => l == 4 ? new[] { "Level=4", "Level=0" } : new[] { $"Level={l}" }));
-        return $"*[System[({wanted}) and {since}]]";
+
+        // Security has no levels, only audits: a success counts as information, a failure as a warning
+        if (levels.Contains(Information))
+        {
+            return $"*[System[{since}]]";
+        }
+
+        return levels.Contains(Warning) ? $"*[System[band(Keywords,{AuditFailure}) and {since}]]" : null;
     }
 
-    private static string Level(string log, EventRecord e)
+    private static string Level(string log, EventRecord record)
     {
-        if (log == "Security")
+        if (log == SecurityLog)
         {
-            return ((e.Keywords ?? 0) & AuditFailure) != 0 ? Names[3] : Names[4];
+            var isFailure = ((record.Keywords ?? 0) & AuditFailure) != 0;
+            return LevelNames[isFailure ? Warning : Information];
         }
-        var level = e.Level ?? 4;
-        return level is >= 1 and <= 3 ? Names[level] : Names[4];
+
+        return record.Level is >= 1 and <= Warning ? LevelNames[record.Level.Value] : LevelNames[Information];
     }
 
-    private static string Source(string? provider) =>
-        provider is null ? "" : provider.StartsWith("Microsoft-Windows-", StringComparison.OrdinalIgnoreCase) ? provider.Substring(18) : provider;
-
-    // What Windows says about it; when the program that wrote it left no words for it, what it carries.
-    private static string Text(EventRecord e)
+    private static string Source(string? provider)
     {
-        string? text = null;
-        try
+        if (provider is null)
         {
-            text = e.FormatDescription();
+            return "";
         }
-        catch (Exception x) when (x is EventLogException or InvalidOperationException or UnauthorizedAccessException)
-        {
-            // No message file for it on this computer.
-        }
+
+        return provider.StartsWith(SourcePrefix, StringComparison.OrdinalIgnoreCase) ? provider.Substring(SourcePrefix.Length) : provider;
+    }
+
+    private static string Text(EventRecord record)
+    {
+        var text = Description(record);
         if (string.IsNullOrWhiteSpace(text))
         {
-            try
-            {
-                text = string.Join(" ", e.Properties.Select(p => Convert.ToString(p.Value, CultureInfo.InvariantCulture)).Where(v => !string.IsNullOrWhiteSpace(v)));
-            }
-            catch (Exception x) when (x is EventLogException or InvalidOperationException)
-            {
-                text = "";
-            }
+            text = Values(record);
         }
-        text = string.Join(" ", (text ?? "").Split(new[] { '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()).Where(l => l.Length > 0));
-        return text.Length > MostText ? text.Substring(0, MostText) + "…" : text;
+
+        var lines = text!.Split(new[] { '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0);
+        var oneLine = string.Join(" ", lines);
+        return oneLine.Length > LongestText ? oneLine.Substring(0, LongestText) + "…" : oneLine;
+    }
+
+    private static string? Description(EventRecord record)
+    {
+        try
+        {
+            return record.FormatDescription();
+        }
+        catch (Exception e) when (e is EventLogException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            // the program that wrote it isn't installed anymore
+            return null;
+        }
+    }
+
+    private static string Values(EventRecord record)
+    {
+        try
+        {
+            var values = record.Properties.Select(property => Convert.ToString(property.Value, CultureInfo.InvariantCulture));
+            return string.Join(" ", values.Where(value => !string.IsNullOrWhiteSpace(value)));
+        }
+        catch (Exception e) when (e is EventLogException or InvalidOperationException)
+        {
+            return "";
+        }
+    }
+
+    private sealed class FoundEvent
+    {
+        public FoundEvent(DateTime at, List<string> row)
+        {
+            At = at;
+            Row = row;
+        }
+
+        public DateTime At { get; }
+        public List<string> Row { get; }
     }
 }

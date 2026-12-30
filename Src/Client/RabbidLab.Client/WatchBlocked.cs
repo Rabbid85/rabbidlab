@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
-using System.Runtime.Serialization.Json;
 
 namespace RabbidLab.Client;
 
@@ -13,6 +12,8 @@ internal sealed class BlockedFile
     [DataMember(Name = "program")] public string Program { get; set; } = "";
     [DataMember(Name = "path")] public string Path { get; set; } = "";
     [DataMember(Name = "hash", EmitDefaultValue = false)] public string? Hash { get; set; }
+
+    public bool IsSameFile(BlockedFile other) => string.Equals(Path, other.Path, StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>the files we blocked, written down so each can be unblocked again</summary>
@@ -30,10 +31,13 @@ internal sealed class WatchBlocked
     {
         lock (gate)
         {
-            var files = Read();
-            var isNew = !files.Any(one => one.Program == file.Program && IsSame(one, file));
+            if (Read() is not { } files)
+            {
+                return false;
+            }
 
             // written down first, one we forget could never be unblocked
+            var isNew = !files.Any(one => one.Program == file.Program && one.IsSameFile(file));
             if (isNew && !Write(files.Concat(new[] { file })))
             {
                 return false;
@@ -42,10 +46,12 @@ internal sealed class WatchBlocked
             {
                 return true;
             }
+
             if (isNew)
             {
                 Write(files);
             }
+
             return false;
         }
     }
@@ -55,8 +61,7 @@ internal sealed class WatchBlocked
     {
         lock (gate)
         {
-            var files = Read();
-            if (files.Count == 0)
+            if (Read() is not { Count: > 0 } files)
             {
                 return;
             }
@@ -64,12 +69,13 @@ internal sealed class WatchBlocked
             var left = files.Where(stays).ToList();
             foreach (var file in files.Except(left).ToList())
             {
-                var isNeeded = left.Any(one => IsSame(one, file));
+                var isNeeded = left.Any(one => one.IsSameFile(file));
                 if (!isNeeded && File.Exists(file.Path) && !FileBlock.Unblock(file.Path))
                 {
                     left.Add(file);
                 }
             }
+
             if (left.Count != files.Count)
             {
                 Write(left);
@@ -77,37 +83,23 @@ internal sealed class WatchBlocked
         }
     }
 
-    private static bool IsSame(BlockedFile one, BlockedFile other) => string.Equals(one.Path, other.Path, StringComparison.OrdinalIgnoreCase);
-
-    private List<BlockedFile> Read()
+    // null when it can't be read right now, writing it then would forget all of them
+    private List<BlockedFile>? Read()
     {
         try
         {
-            if (!File.Exists(keptIn))
-            {
-                return new List<BlockedFile>();
-            }
-            using var stream = File.OpenRead(keptIn);
-            return new DataContractJsonSerializer(typeof(List<BlockedFile>)).ReadObject(stream) as List<BlockedFile> ?? new List<BlockedFile>();
+            return JsonFile.Read<List<BlockedFile>>(keptIn) ?? new List<BlockedFile>();
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or SerializationException)
+        catch (SerializationException)
         {
+            // half a file never gets better
             return new List<BlockedFile>();
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
-    private bool Write(IEnumerable<BlockedFile> files)
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(keptIn)!);
-            using var stream = File.Create(keptIn);
-            new DataContractJsonSerializer(typeof(List<BlockedFile>)).WriteObject(stream, files.ToList());
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or SerializationException)
-        {
-            return false;
-        }
-    }
+    private bool Write(IEnumerable<BlockedFile> files) => JsonFile.TryWrite(keptIn, files.ToList());
 }

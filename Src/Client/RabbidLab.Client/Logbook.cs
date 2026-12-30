@@ -1,102 +1,110 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
-using System.Runtime.Serialization.Json;
 
 namespace RabbidLab.Client;
 
-/// <summary>One thing the client did on this computer, for its own log: never a script's or an admin's name.</summary>
+/// <summary>one thing the client did here. Never the name of a script or an administrator</summary>
 [DataContract]
 internal sealed class Act
 {
-    /// <summary>check, monitor, download, code, shield, alert, clock, message, plug.</summary>
-    [DataMember(Name = "icon")] public string Icon { get; set; } = "check";
+    /// <summary>check, monitor, download, code, shield, alert, clock, message or plug</summary>
+    [DataMember(Name = "icon")]
+    public string Icon { get; set; } = "check";
 
-    /// <summary>ok, warn or bad: the colour of its icon.</summary>
-    [DataMember(Name = "tone")] public string Tone { get; set; } = "ok";
-    [DataMember(Name = "title")] public string Title { get; set; } = "";
-    [DataMember(Name = "detail")] public string Detail { get; set; } = "";
-    [DataMember(Name = "at")] public DateTime At { get; set; }
+    /// <summary>ok, warn or bad</summary>
+    [DataMember(Name = "tone")]
+    public string Tone { get; set; } = "ok";
+
+    [DataMember(Name = "title")]
+    public string Title { get; set; } = "";
+
+    [DataMember(Name = "detail")]
+    public string Detail { get; set; } = "";
+
+    [DataMember(Name = "at")]
+    public DateTime At { get; set; }
 }
 
-/// <summary>The lab's own look, from the server (Settings, Appearance): its name on people's computers, the client's entry in Installed apps, accent, and its icon's hash.</summary>
-[DataContract]
-internal sealed class LabLook
-{
-    [DataMember(Name = "name")] public string? Name { get; set; }
-    [DataMember(Name = "entry")] public string? Entry { get; set; }
-    [DataMember(Name = "accent")] public string? Accent { get; set; }
-    [DataMember(Name = "icon")] public string? Icon { get; set; }
-}
-
-/// <summary>Ask IT for help settings from the server: on or off, how to reach IT, screen pictures.</summary>
-[DataContract]
-internal sealed class HelpLook
-{
-    [DataMember(Name = "on")] public bool On { get; set; }
-    [DataMember(Name = "text")] public string? Text { get; set; }
-
-    /// <summary>all (every screen, any can be left out), ask (only when ticked), never.</summary>
-    [DataMember(Name = "pictures")] public string? Pictures { get; set; }
-}
-
-/// <summary>logbook.json in the Service folder (SYSTEM and admins only): recent activity for diagnosis, check-in minutes for the last day, the lab's look, Ask IT for help, and make, model and serial. What the window needs is copied to status.json.</summary>
+/// <summary>what the client did lately and what the server said about the window. Status takes from it what the window shows</summary>
 [DataContract]
 internal sealed class Logbook
 {
-    public const int MostActs = 40;
+    private const int MostActs = 40;
+    private const int MinutesInDay = 24 * 60;
+    private static readonly DateTime Epoch = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     private static readonly object Gate = new();
     private static Logbook? loaded;
-    private static DateTime? started; // when the service started, this time
+    private static byte[] written = Array.Empty<byte>();
+    private static DateTime? serviceStarted;
 
-    [DataMember(Name = "acts")] public List<Act> Acts { get; set; } = new();
+    [DataMember(Name = "acts")]
+    public List<Act> Acts { get; set; } = new();
 
-    /// <summary>Minutes (since 1 January 2000) with a check-in, in the last day.</summary>
-    [DataMember(Name = "ok")] public List<int> Ok { get; set; } = new();
+    /// <summary>minutes since 2000 that had a check-in, for the last day</summary>
+    [DataMember(Name = "ok")]
+    public List<int> Ok { get; set; } = new();
 
-    [DataMember(Name = "state")] public string? State { get; set; }
-    [DataMember(Name = "version")] public string? Version { get; set; }
+    [DataMember(Name = "state")]
+    public string? State { get; set; }
 
-    /// <summary>When the client was first installed here, and when it last changed version.</summary>
-    [DataMember(Name = "installed")] public DateTime? Installed { get; set; }
-    [DataMember(Name = "updated")] public DateTime? Updated { get; set; }
-    [DataMember(Name = "waitingSince")] public DateTime? WaitingSince { get; set; }
-    [DataMember(Name = "lostSince")] public DateTime? LostSince { get; set; }
-    [DataMember(Name = "lab")] public LabLook? Lab { get; set; }
-    [DataMember(Name = "help")] public HelpLook? Help { get; set; }
-    [DataMember(Name = "maker")] public string? Maker { get; set; }
-    [DataMember(Name = "model")] public string? Model { get; set; }
-    [DataMember(Name = "serial")] public string? Serial { get; set; }
+    [DataMember(Name = "version")]
+    public string? Version { get; set; }
 
-    /// <summary>The hash of the icon kept in lab-icon.png, set once it's saved; null when there is none.</summary>
-    [DataMember(Name = "iconHash")] public string? IconHash { get; set; }
+    [DataMember(Name = "installed")]
+    public DateTime? Installed { get; set; }
 
-    private static string Path => Folder.Kept("logbook.json");
+    [DataMember(Name = "updated")]
+    public DateTime? Updated { get; set; }
 
-    /// <summary>Where the lab's own icon is kept, for the tray icon to read.</summary>
+    [DataMember(Name = "waitingSince")]
+    public DateTime? WaitingSince { get; set; }
+
+    [DataMember(Name = "lostSince")]
+    public DateTime? LostSince { get; set; }
+
+    [DataMember(Name = "lab")]
+    public LabLook? Lab { get; set; }
+
+    [DataMember(Name = "help")]
+    public HelpLook? Help { get; set; }
+
+    [DataMember(Name = "maker")]
+    public string? Maker { get; set; }
+
+    [DataMember(Name = "model")]
+    public string? Model { get; set; }
+
+    [DataMember(Name = "serial")]
+    public string? Serial { get; set; }
+
+    /// <summary>of the icon in lab-icon.png, null when there is none</summary>
+    [DataMember(Name = "iconHash")]
+    public string? IconHash { get; set; }
+
+    /// <summary>the lab's own icon, the tray reads it</summary>
     public static string IconFile => Folder.File("lab-icon.png");
 
-    private static readonly DateTime Epoch = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-    private static int Minute(DateTime utc) => (int) ((utc - Epoch).TotalMinutes);
+    private static string FilePath => Folder.Kept("logbook.json");
 
-    // Changed under the lock, then written.
-    private static void Change(Action<Logbook> what)
+    private static int Minute(DateTime utc) => (int) (utc - Epoch).TotalMinutes;
+
+    private static void Change(Action<Logbook> change)
     {
         try
         {
             lock (Gate)
             {
-                var j = Load();
-                what(j);
-                j.Write();
+                var logbook = Load();
+                change(logbook);
+                logbook.Write();
             }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or SerializationException)
+        catch (Exception e) when (Errors.IsNoAccess(e) || e is SerializationException)
         {
-            // Kept in memory; written next time.
+            // still in memory, the next change writes it
         }
     }
 
@@ -106,16 +114,9 @@ internal sealed class Logbook
         {
             return loaded;
         }
-        try
-        {
-            using var file = File.OpenRead(Path);
-            loaded = (Logbook?) new DataContractJsonSerializer(typeof(Logbook)).ReadObject(file);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or SerializationException)
-        {
-            // None yet, or unreadable: started again.
-        }
-        loaded ??= new Logbook();
+
+        // none yet, or a broken one: start over
+        loaded = JsonFile.TryRead<Logbook>(FilePath) ?? new Logbook();
         loaded.Acts ??= new List<Act>();
         loaded.Ok ??= new List<int>();
         return loaded;
@@ -123,128 +124,207 @@ internal sealed class Logbook
 
     private void Write()
     {
-        var since = Minute(DateTime.UtcNow) - 24 * 60;
-        Ok.RemoveAll(m => m < since);
+        var dayAgo = Minute(DateTime.UtcNow) - MinutesInDay;
+        Ok.RemoveAll(minute => minute < dayAgo);
         if (Acts.Count > MostActs)
         {
             Acts.RemoveRange(MostActs, Acts.Count - MostActs);
         }
-        var temp = Path + ".tmp";
-        using (var file = File.Create(temp))
-        {
-            new DataContractJsonSerializer(typeof(Logbook)).WriteObject(file, this);
-        }
-        if (File.Exists(Path))
-        {
-            File.Replace(temp, Path, null);
-        }
-        else
-        {
-            File.Move(temp, Path);
-        }
-    }
 
-    /// <summary>Something it did, newest first.</summary>
-    public static void Add(string icon, string tone, string title, string detail) =>
-        Change(j => j.Acts.Insert(0, new Act { Icon = icon, Tone = tone, Title = title, Detail = detail, At = DateTime.UtcNow }));
-
-    /// <summary>The service started: a new version since last time was an update (or the first install).</summary>
-    public static void Started(string version) => Change(j =>
-    {
-        started = DateTime.UtcNow;
-        // A client from before this was kept: installed when its folder was made.
-        j.Installed ??= j.Version is null ? DateTime.UtcNow : Directory.GetCreationTimeUtc(Folder.Data);
-        if (j.Version == version)
+        // most check-ins change nothing in it
+        var json = JsonFile.Json(this);
+        if (json.SequenceEqual(written))
         {
             return;
         }
-        var back = System.Version.TryParse(j.Version, out var was) && System.Version.TryParse(version, out var now) && now < was;
-        j.Acts.Insert(0, back ? new Act { Icon = "download", Tone = "bad", Title = $"Rolled the client back to {version}", Detail = $"{j.Version} did not check in with the server.", At = DateTime.UtcNow }
-            : j.Version is null
-            ? new Act { Icon = "download", Tone = "ok", Title = "Installed the client", Detail = $"Version {version}.", At = DateTime.UtcNow }
-            : new Act { Icon = "download", Tone = "ok", Title = $"Updated the client to {version}", Detail = $"From {j.Version}, by itself.", At = DateTime.UtcNow });
-        j.Updated = j.Version is null ? null : DateTime.UtcNow;
-        j.Version = version;
-    });
 
-    /// <summary>A round that reached the server: the window says when it last checked in.</summary>
-    public static void CheckedIn() => Change(j =>
+        WholeFile.Write(FilePath, json);
+        written = json;
+    }
+
+    private void Insert(string icon, string tone, string title, string detail)
     {
-        var m = Minute(DateTime.UtcNow);
-        if (j.Ok.Count == 0 || j.Ok[j.Ok.Count - 1] != m)
+        var act = new Act
         {
-            j.Ok.Add(m);
+            Icon = icon,
+            Tone = tone,
+            Title = title,
+            Detail = detail,
+            At = DateTime.UtcNow,
+        };
+        Acts.Insert(0, act);
+    }
+
+    public static void Add(string icon, string tone, string title, string detail)
+    {
+        Change(logbook => logbook.Insert(icon, tone, title, detail));
+    }
+
+    /// <summary>the service started. Another version than last time means it was installed, updated or rolled back</summary>
+    public static void Started(string version)
+    {
+        Change(logbook => logbook.Start(version));
+    }
+
+    private void Start(string version)
+    {
+        serviceStarted = DateTime.UtcNow;
+
+        // older clients didn't keep this, they were installed when their folder was made
+        Installed ??= Version is null ? DateTime.UtcNow : Directory.GetCreationTimeUtc(Folder.Data);
+        if (Version == version)
+        {
+            return;
         }
-    });
 
-    /// <summary>A job from Rabbid Lab ran here: said without what it was.</summary>
-    public static void Job(bool ok, double seconds) => Change(j =>
+        if (Version is null)
+        {
+            Insert("download", "ok", "Installed the client", $"Version {version}.");
+            Updated = null;
+        }
+        else
+        {
+            if (IsOlder(version, Version))
+            {
+                Insert("download", "bad", $"Rolled the client back to {version}", $"{Version} did not check in with the server.");
+            }
+            else
+            {
+                Insert("download", "ok", $"Updated the client to {version}", $"From {Version}, by itself.");
+            }
+
+            Updated = DateTime.UtcNow;
+        }
+
+        Version = version;
+    }
+
+    private static bool IsOlder(string version, string than) =>
+        System.Version.TryParse(version, out var one) && System.Version.TryParse(than, out var other) && one < other;
+
+    public static void CheckedIn()
     {
-        var took = seconds < 1.5 ? "in a second" : seconds < 90 ? $"in {Math.Round(seconds):0} seconds" : $"in {Math.Round(seconds / 60):0} minutes";
-        j.Acts.Insert(0, ok
-            ? new Act { Icon = "code", Tone = "ok", Title = "Ran a job", Detail = $"Sent from Rabbid Lab. Finished {took}.", At = DateTime.UtcNow }
-            : new Act { Icon = "code", Tone = "warn", Title = "A job didn't finish", Detail = "Sent from Rabbid Lab. It stopped with an error.", At = DateTime.UtcNow });
-    });
+        Change(logbook =>
+        {
+            var minute = Minute(DateTime.UtcNow);
+            if (logbook.Ok.LastOrDefault() != minute)
+            {
+                logbook.Ok.Add(minute);
+            }
+        });
+    }
 
-    /// <summary>The lab's look and Ask IT for help, as the server said at the last check-in.</summary>
-    public static void From(LabLook? lab, HelpLook? help) => Change(j =>
+    /// <summary>a job from the server ran here, noted without what it was</summary>
+    public static void Job(bool isDone, double seconds)
     {
-        j.Lab = lab;
-        j.Help = help;
-    });
+        if (isDone)
+        {
+            Add("code", "ok", "Ran a job", $"Sent from Rabbid Lab. Finished {Took(seconds)}.");
+        }
+        else
+        {
+            Add("code", "warn", "A job didn't finish", "Sent from Rabbid Lab. It stopped with an error.");
+        }
+    }
 
-    /// <summary>This computer's make, model and serial number, from its inventory.</summary>
-    public static void Hardware(string? maker, string? model, string? serial) => Change(j => (j.Maker, j.Model, j.Serial) = (maker, model, serial));
+    private static string Took(double seconds)
+    {
+        if (seconds < 1.5)
+        {
+            return "in a second";
+        }
 
-    /// <summary>The icon kept in lab-icon.png now (null: none).</summary>
-    public static void IconSaved(string? hash) => Change(j => j.IconHash = hash);
+        return seconds < 90 ? $"in {Math.Round(seconds):0} seconds" : $"in {Math.Round(seconds / 60):0} minutes";
+    }
 
-    /// <summary>Whether the icon the server has is the one kept here.</summary>
+    /// <summary>what the server said at the last check-in</summary>
+    public static void From(LabLook? lab, HelpLook? help)
+    {
+        Change(logbook =>
+        {
+            logbook.Lab = lab;
+            logbook.Help = help;
+        });
+    }
+
+    public static void Hardware(string? maker, string? model, string? serial)
+    {
+        Change(logbook =>
+        {
+            logbook.Maker = maker;
+            logbook.Model = model;
+            logbook.Serial = serial;
+        });
+    }
+
+    public static void IconSaved(string? hash)
+    {
+        Change(logbook => logbook.IconHash = hash);
+    }
+
     public static bool HasIcon(string? hash)
     {
         lock (Gate)
         {
-            return Load().IconHash == hash; // an SVG one is fetched once and not kept (the window draws its own mark)
+            return Load().IconHash == hash;
         }
     }
 
-    /// <summary>Records what changed this round (asked to join, approved, lost contact, back), then fills the status with what the window shows.</summary>
-    public static void Fill(Status s)
+    /// <summary>notes when the state changed, and fills in the parts of the status the window shows</summary>
+    public static void Fill(Status status)
     {
-        Change(j =>
+        Change(logbook =>
         {
-            var was = j.State;
-            var now = s.State;
-            if (was != now && now is Status.Waiting or Status.Connected or Status.Unreachable or Status.NoServer)
+            var isShown = status.State is Status.Waiting or Status.Connected or Status.Unreachable or Status.NoServer;
+            if (isShown && logbook.State != status.State)
             {
-                var lab = j.Lab?.Name ?? "Rabbid Lab";
-                if (now == Status.Waiting && was is null or Status.NoServer or Status.Removed or Status.Starting)
-                {
-                    j.WaitingSince = DateTime.UtcNow;
-                    j.Acts.Insert(0, new Act { Icon = "clock", Tone = "warn", Title = $"Asked to join {lab}", Detail = "An admin needs to approve it.", At = DateTime.UtcNow });
-                }
-                else if (now == Status.Connected && was == Status.Waiting)
-                {
-                    j.Acts.Insert(0, new Act { Icon = "check", Tone = "ok", Title = "Approved", Detail = $"An admin let it into {lab}.", At = DateTime.UtcNow });
-                }
-                else if (now == Status.Unreachable && was is Status.Connected or Status.Waiting)
-                {
-                    j.LostSince = DateTime.UtcNow;
-                    j.Acts.Insert(0, new Act { Icon = "alert", Tone = "bad", Title = "Lost touch with the server", Detail = "Check that this computer is on the network and the server is running.", At = DateTime.UtcNow });
-                }
-                else if (now == Status.Connected && was == Status.Unreachable)
-                {
-                    j.Acts.Insert(0, new Act { Icon = "check", Tone = "ok", Title = "Back in touch", Detail = j.LostSince is { } lost ? $"After {Gone(DateTime.UtcNow - lost)}." : "It checks in every minute again.", At = DateTime.UtcNow });
-                }
-                j.State = now;
+                logbook.NoteChange(logbook.State, status.State);
+                logbook.State = status.State;
             }
-            s.WaitingSince = now == Status.Waiting ? j.WaitingSince : null;
-            s.Lab = j.Lab;
-            s.Help = j.Help;
-            (s.Maker, s.Model, s.Serial) = (j.Maker, j.Model, j.Serial);
-            (s.Installed, s.Updated, s.ServiceStarted) = (j.Installed, j.Updated, started);
+
+            status.WaitingSince = status.State == Status.Waiting ? logbook.WaitingSince : null;
+            status.Lab = logbook.Lab;
+            status.Help = logbook.Help;
+            status.Maker = logbook.Maker;
+            status.Model = logbook.Model;
+            status.Serial = logbook.Serial;
+            status.Installed = logbook.Installed;
+            status.Updated = logbook.Updated;
+            status.ServiceStarted = serviceStarted;
         });
     }
 
-    private static string Gone(TimeSpan t) => t.TotalMinutes < 90 ? $"{Math.Max(1, (int) t.TotalMinutes)} minutes" : t.TotalHours < 48 ? $"{(int) t.TotalHours} hours" : $"{(int) t.TotalDays} days";
+    private void NoteChange(string? before, string now)
+    {
+        var lab = Lab?.Name ?? "Rabbid Lab";
+        if (now == Status.Waiting && before is null or Status.NoServer or Status.Removed or Status.Starting)
+        {
+            WaitingSince = DateTime.UtcNow;
+            Insert("clock", "warn", $"Asked to join {lab}", "An admin needs to approve it.");
+        }
+        else if (now == Status.Connected && before == Status.Waiting)
+        {
+            Insert("check", "ok", "Approved", $"An admin let it into {lab}.");
+        }
+        else if (now == Status.Unreachable && before is Status.Connected or Status.Waiting)
+        {
+            LostSince = DateTime.UtcNow;
+            Insert("alert", "bad", "Lost touch with the server", "Check that this computer is on the network and the server is running.");
+        }
+        else if (now == Status.Connected && before == Status.Unreachable)
+        {
+            var detail = LostSince is { } lost ? $"After {Gone(DateTime.UtcNow - lost)}." : "It checks in every minute again.";
+            Insert("check", "ok", "Back in touch", detail);
+        }
+    }
+
+    private static string Gone(TimeSpan time)
+    {
+        if (time.TotalMinutes < 90)
+        {
+            return $"{Math.Max(1, (int) time.TotalMinutes)} minutes";
+        }
+
+        return time.TotalHours < 48 ? $"{(int) time.TotalHours} hours" : $"{(int) time.TotalDays} days";
+    }
 }

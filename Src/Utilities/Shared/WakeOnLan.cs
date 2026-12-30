@@ -8,111 +8,129 @@ using System.Net.Sockets;
 
 namespace RabbidLab.Shared;
 
-/// <summary>Wake-on-LAN: the magic packet (six 0xFF bytes, then the NIC's MAC sixteen times) as a UDP broadcast to port 9. Routers don't forward broadcasts, so it must be sent from a computer on the same network: the server for its own networks, an online client for the rest.</summary>
+/// <summary>
+/// wakes a computer with a broadcast that has its MAC address in it.
+/// Routers don't pass those on, so it has to come from a computer on the same network
+/// </summary>
 public static class WakeOnLan
 {
-    public const int Port = 9;
-
-    /// <summary>At most this many network cards a computer, and MACs in one wake-up.</summary>
+    /// <summary>MAC addresses in one go, and network cards kept for a computer</summary>
     public const int Most = 8;
 
-    /// <summary>The MAC as six bytes, from AA:BB:CC:DD:EE:FF, AA-BB-CC-DD-EE-FF or twelve hex digits; null when it isn't one.</summary>
+    private const int Port = 9;
+    private const int MacLength = 6;
+    private const int SmallestNetwork = 30;
+
+    /// <summary>from AA:BB:CC:DD:EE:FF, with dashes, dots or nothing between them. Null when it isn't one</summary>
     public static byte[]? Mac(string? text)
     {
-        var hex = new string((text ?? "").Where(ch => ch != ':' && ch != '-' && ch != '.' && !char.IsWhiteSpace(ch)).ToArray());
-        if (hex.Length != 12 || !hex.All(Uri.IsHexDigit))
+        var hex = new string((text ?? "").Where(letter => letter is not (':' or '-' or '.') && !char.IsWhiteSpace(letter)).ToArray());
+        if (hex.Length != MacLength * 2 || !hex.All(Uri.IsHexDigit))
         {
             return null;
         }
-        var mac = new byte[6];
-        for (var i = 0; i < 6; i++)
+
+        var mac = new byte[MacLength];
+        for (var i = 0; i < MacLength; i++)
         {
             mac[i] = byte.Parse(hex.Substring(i * 2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         }
-        // All zeros or all ones is no card's address.
-        return mac.All(b => b == 0) || mac.All(b => b == 0xFF) ? null : mac;
+
+        // no card has these
+        var isNobody = mac.All(part => part == 0) || mac.All(part => part == 0xFF);
+        return isNobody ? null : mac;
     }
 
-    /// <summary>As AA:BB:CC:DD:EE:FF.</summary>
-    public static string Text(byte[] mac) => string.Join(":", mac.Select(b => b.ToString("X2", CultureInfo.InvariantCulture)));
+    /// <summary>as AA:BB:CC:DD:EE:FF</summary>
+    public static string Text(byte[] mac) => string.Join(":", mac.Select(part => part.ToString("X2", CultureInfo.InvariantCulture)));
 
+    /// <summary>six times FF, then the MAC sixteen times</summary>
     public static byte[] Packet(byte[] mac)
     {
-        var packet = new byte[102];
-        for (var i = 0; i < 6; i++)
+        const int copies = 16;
+        var packet = new byte[MacLength * (copies + 1)];
+        for (var i = 0; i < MacLength; i++)
         {
             packet[i] = 0xFF;
         }
-        for (var i = 1; i <= 16; i++)
+
+        for (var copy = 1; copy <= copies; copy++)
         {
-            Buffer.BlockCopy(mac, 0, packet, i * 6, 6);
+            Buffer.BlockCopy(mac, 0, packet, copy * MacLength, MacLength);
         }
+
         return packet;
     }
 
-    /// <summary>The network's broadcast address, e.g. 192.168.2.255 for 192.168.2.28/24. Null if it isn't an IPv4 network.</summary>
+    /// <summary>192.0.2.255 for 192.0.2.28/24, null when it isn't an IPv4 network</summary>
     public static IPAddress? Broadcast(IPAddress address, int prefix)
     {
-        if (address.AddressFamily != AddressFamily.InterNetwork || prefix is < 1 or > 30)
-        {
-            return null;
-        }
-        var bytes = address.GetAddressBytes();
-        var host = uint.MaxValue >> prefix;
-        var all = ((uint) bytes[0] << 24 | (uint) bytes[1] << 16 | (uint) bytes[2] << 8 | bytes[3]) | host;
-        return new IPAddress(new[] { (byte) (all >> 24), (byte) (all >> 16), (byte) (all >> 8), (byte) all });
+        var isNetwork = address.AddressFamily == AddressFamily.InterNetwork && prefix is >= 1 and <= SmallestNetwork;
+        return isNetwork ? AddressOf(NumberOf(address) | HostBits(prefix)) : null;
     }
 
-    /// <summary>The network as people write it, such as 192.168.2.0/24.</summary>
+    /// <summary>192.0.2.0/24 for 192.0.2.28/24, the address itself when it isn't an IPv4 network</summary>
     public static string Network(IPAddress address, int prefix)
     {
-        if (Broadcast(address, prefix) is not { } all)
+        if (Broadcast(address, prefix) is not { } broadcast)
         {
             return address.ToString();
         }
-        var b = all.GetAddressBytes();
-        var host = uint.MaxValue >> prefix;
-        var start = ((uint) b[0] << 24 | (uint) b[1] << 16 | (uint) b[2] << 8 | b[3]) & ~host;
-        return $"{start >> 24}.{(start >> 16) & 255}.{(start >> 8) & 255}.{start & 255}/{prefix}";
+
+        return $"{AddressOf(NumberOf(broadcast) & ~HostBits(prefix))}/{prefix}";
     }
 
-    /// <summary>Whether two IPv4 addresses are on the same network, by the first one's prefix length.</summary>
-    public static bool SameNetwork(IPAddress a, IPAddress b, int prefix) =>
-        Broadcast(a, prefix) is { } one && b.AddressFamily == AddressFamily.InterNetwork && one.Equals(Broadcast(b, prefix));
+    public static bool SameNetwork(IPAddress one, IPAddress other, int prefix) =>
+        Broadcast(one, prefix) is { } broadcast && broadcast.Equals(Broadcast(other, prefix));
 
-    /// <summary>This computer's IPv4 networks: an address and prefix length for each network card that's up.</summary>
+    private static uint HostBits(int prefix) => uint.MaxValue >> prefix;
+
+    private static uint NumberOf(IPAddress address) =>
+        address.GetAddressBytes().Aggregate(0u, (number, part) => (number << 8) | part);
+
+    private static IPAddress AddressOf(uint number) =>
+        new(new[] { (byte) (number >> 24), (byte) (number >> 16), (byte) (number >> 8), (byte) number });
+
+    /// <summary>this computer's own IPv4 networks, with its address in each</summary>
     public static List<(IPAddress Address, int Prefix)> Networks()
     {
         var found = new List<(IPAddress, int)>();
         foreach (var card in NetworkInterface.GetAllNetworkInterfaces())
         {
-            if (card.OperationalStatus != OperationalStatus.Up || card.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
+            if (card.OperationalStatus != OperationalStatus.Up
+                || card.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
             {
                 continue;
             }
-            foreach (var a in card.GetIPProperties().UnicastAddresses)
+
+            foreach (var address in card.GetIPProperties().UnicastAddresses)
             {
-                if (a.Address.AddressFamily == AddressFamily.InterNetwork && !a.Address.ToString().StartsWith("169.254.", StringComparison.Ordinal) && Prefix(a) is { } prefix)
+                if (IsOnNetwork(address.Address) && Prefix(address) is { } prefix)
                 {
-                    found.Add((a.Address, prefix));
+                    found.Add((address.Address, prefix));
                 }
             }
         }
+
         return found;
     }
 
-    /// <summary>The address's prefix length, from its mask.</summary>
-    public static int? Prefix(UnicastIPAddressInformation a)
+    // 169.254 is what a card gives itself when nobody gave it an address
+    private static bool IsOnNetwork(IPAddress address) =>
+        address.AddressFamily == AddressFamily.InterNetwork && !address.ToString().StartsWith("169.254.", StringComparison.Ordinal);
+
+    /// <summary>24 for 255.255.255.0, null when it has no network</summary>
+    public static int? Prefix(UnicastIPAddressInformation address)
     {
         try
         {
-            var mask = a.IPv4Mask?.GetAddressBytes();
-            if (mask is not { Length: 4 })
+            if (address.IPv4Mask?.GetAddressBytes() is not { Length: 4 } mask)
             {
                 return null;
             }
-            var bits = mask.Sum(b => Convert.ToString(b, 2).Count(c => c == '1'));
-            return bits is >= 1 and <= 30 ? bits : null;
+
+            var bits = mask.Sum(part => Convert.ToString(part, 2).Count(bit => bit == '1'));
+            return bits is >= 1 and <= SmallestNetwork ? bits : null;
         }
         catch (NotImplementedException)
         {
@@ -120,34 +138,41 @@ public static class WakeOnLan
         }
     }
 
-    /// <summary>Sends the magic packet for each MAC from this computer's address on a network: to that network's broadcast address and to 255.255.255.255, three times each. Returns how many were sent.</summary>
+    /// <summary>wakes them from one of this computer's own addresses. Returns how many packets went out</summary>
     public static int Send(IPAddress from, int prefix, IEnumerable<byte[]> macs)
     {
-        var to = new List<IPAddress> { IPAddress.Broadcast };
-        if (Broadcast(from, prefix) is { } own)
+        // packets get lost, and nothing answers one
+        const int rounds = 3;
+        var targets = new List<IPAddress> { IPAddress.Broadcast };
+        if (Broadcast(from, prefix) is { } broadcast)
         {
-            to.Add(own);
+            targets.Add(broadcast);
         }
+
         var sent = 0;
         using var udp = new UdpClient(new IPEndPoint(from, 0)) { EnableBroadcast = true };
         foreach (var packet in macs.Take(Most).Select(Packet))
         {
-            for (var round = 0; round < 3; round++)
+            for (var round = 0; round < rounds; round++)
             {
-                foreach (var address in to)
-                {
-                    try
-                    {
-                        udp.Send(packet, packet.Length, new IPEndPoint(address, Port));
-                        sent++;
-                    }
-                    catch (SocketException)
-                    {
-                        // That way out is closed: the others are still tried.
-                    }
-                }
+                sent += targets.Count(target => IsSent(udp, packet, target));
             }
         }
+
         return sent;
+    }
+
+    private static bool IsSent(UdpClient udp, byte[] packet, IPAddress target)
+    {
+        try
+        {
+            udp.Send(packet, packet.Length, new IPEndPoint(target, Port));
+            return true;
+        }
+        catch (SocketException)
+        {
+            // no way out to there, the others may still work
+            return false;
+        }
     }
 }

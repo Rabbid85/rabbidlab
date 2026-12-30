@@ -31,13 +31,25 @@
     <Compile Include="..\..\Src\Client\RabbidLab.Client\UninstallCode.cs" Link="Client\UninstallCode.cs" />
     <!-- When the client rolls an update back (RollbackPlan.cs). -->
     <Compile Include="..\..\Src\Client\RabbidLab.Client\RollbackPlan.cs" Link="Client\RollbackPlan.cs" />
+    <!-- What the client keeps of a script's output (JobOutput.cs) and a typed command's (ShellOutput.cs). -->
+    <Compile Include="..\..\Src\Client\RabbidLab.Client\JobOutput.cs" Link="Client\JobOutput.cs" />
+    <Compile Include="..\..\Src\Client\RabbidLab.Client\ShellOutput.cs" Link="Client\ShellOutput.cs" />
     <!-- What the imaging tool may erase, and how it lays a disk out (InstallPlan.cs). -->
     <Compile Include="..\..\Src\Client\RabbidLab.Imaging\InstallPlan.cs" Link="Client\InstallPlan.cs" />
     <!-- How the client recognises a watched program in a file (WatchFiles.cs). -->
     <Compile Include="..\..\Src\Client\RabbidLab.Client\WatchFiles.cs" Link="Client\WatchFiles.cs" />
+    <Compile Include="..\..\Src\Client\RabbidLab.Client\WatchedFile.cs" Link="Client\WatchedFile.cs" />
+    <Compile Include="..\..\Src\Client\RabbidLab.Client\WatchList.cs" Link="Client\WatchList.cs" />
+    <Compile Include="..\..\Src\Client\RabbidLab.Client\TextSearch.cs" Link="Client\TextSearch.cs" />
+    <Compile Include="..\..\Src\Client\RabbidLab.Client\FileSignature.cs" Link="Client\FileSignature.cs" />
+    <Compile Include="..\..\Src\Client\RabbidLab.Client\FileOrigin.cs" Link="Client\FileOrigin.cs" />
+    <Compile Include="..\..\Src\Client\RabbidLab.Client\AccountNames.cs" Link="Client\AccountNames.cs" />
+    <Compile Include="..\..\Src\Client\RabbidLab.Client\NativeFile.cs" Link="Client\NativeFile.cs" />
     <!-- Blocking a file, the list of blocked ones, and what somebody allowed. -->
     <Compile Include="..\..\Src\Client\RabbidLab.Client\FileBlock.cs" Link="Client\FileBlock.cs" />
     <Compile Include="..\..\Src\Client\RabbidLab.Client\WatchBlocked.cs" Link="Client\WatchBlocked.cs" />
+    <Compile Include="..\..\Src\Client\RabbidLab.Client\JsonFile.cs" Link="Client\JsonFile.cs" />
+    <Compile Include="..\..\Src\Client\RabbidLab.Client\WholeFile.cs" Link="Client\WholeFile.cs" />
     <Compile Include="..\..\Src\Client\RabbidLab.Client\WatchAllowed.cs" Link="Client\WatchAllowed.cs" />
     <!-- the parts of Setup that need nothing of the computer -->
     <Compile Include="..\..\Installer\Setup\BusyFile.cs" Link="Setup\BusyFile.cs" />

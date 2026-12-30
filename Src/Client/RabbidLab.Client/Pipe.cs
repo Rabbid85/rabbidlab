@@ -3,19 +3,15 @@ using System.IO;
 using System.IO.Pipes;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
-using System.Security.AccessControl;
 using System.Security.Principal;
-using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 
 namespace RabbidLab.Client;
 
-/// <summary>What the tray icon asks the service: check in now, or Ask IT for help (with the request).</summary>
+/// <summary>what the windows ask the service. Do is checkin, help, unblock or unblock-admin</summary>
 [DataContract]
 internal sealed class PipeAsk
 {
-    /// <summary>checkin, help, unblock (with the code) or unblock-admin.</summary>
     [DataMember(Name = "do")] public string Do { get; set; } = "";
     [DataMember(Name = "code", EmitDefaultValue = false)] public string? Code { get; set; }
     [DataMember(Name = "help", EmitDefaultValue = false)] public HelpRequest? Help { get; set; }
@@ -28,254 +24,60 @@ internal sealed class PipeAnswer
     [DataMember(Name = "error", EmitDefaultValue = false)] public string? Error { get; set; }
 }
 
-/// <summary>Named pipe between the tray (user) and the service (SYSTEM). Only the service has the computer's identity, so Check in now and Ask IT for help go through it. Local users only, not the network. One length-prefixed message each way, 48 MB max.</summary>
-internal static class Pipe
+/// <summary>how the windows talk to the service, only that one talks to the server. One question, one answer</summary>
+internal static partial class Pipe
 {
     public const string Name = "RabbidLab.Client";
-    private const int MostBytes = 48 * 1024 * 1024;
 
-    // How long the service waits for what a program that connected has to say.
-    private static readonly TimeSpan AskWithin = TimeSpan.FromSeconds(20);
+    private const string NoAnswer =
+        "The Rabbid Lab Client service isn't answering. Restart the computer, or contact your IT team.";
 
-    // The service's wait for the next round, which Check in now cuts short.
-    private static CancellationTokenSource? waiting;
+    // six screens fit
+    private const int LongestMessage = 48 * 1024 * 1024;
+    private const int ConnectWithin = 3000;
 
-    /// <summary>The service waits this long, or less when someone clicks Check in now; true when that cut it short.</summary>
-    public static async Task<bool> Wait(TimeSpan wait, CancellationToken stop)
-    {
-        using var now = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        Interlocked.Exchange(ref waiting, now);
-        try
-        {
-            await Task.Delay(wait, now.Token).ConfigureAwait(false);
-            return false;
-        }
-        catch (TaskCanceledException)
-        {
-            return !stop.IsCancellationRequested; // Check in now, or stopping
-        }
-        finally
-        {
-            Interlocked.CompareExchange(ref waiting, null, now);
-        }
-    }
-
-    // --- Service side ---
-
-    public static async Task Listen(CancellationToken stop)
-    {
-        while (!stop.IsCancellationRequested)
-        {
-            NamedPipeServerStream? pipe = null;
-            try
-            {
-                var security = new PipeSecurity();
-                security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.NetworkSid, null), PipeAccessRights.FullControl, AccessControlType.Deny));
-                security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null), PipeAccessRights.ReadWrite, AccessControlType.Allow));
-                security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), PipeAccessRights.FullControl, AccessControlType.Allow));
-                pipe = new NamedPipeServerStream(Name, PipeDirection.InOut, 4, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 64 * 1024, 64 * 1024, security);
-                await pipe.WaitForConnectionAsync(stop).ConfigureAwait(false);
-                var mine = pipe;
-                pipe = null;
-                _ = Task.Run(() => Serve(mine, stop));
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                try
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(2), stop).ConfigureAwait(false);
-                }
-                catch (TaskCanceledException)
-                {
-                    return;
-                }
-            }
-            finally
-            {
-                pipe?.Dispose();
-            }
-        }
-    }
-
-    private static async Task Serve(NamedPipeServerStream pipe, CancellationToken stop)
-    {
-        using (pipe)
-        {
-            PipeAnswer answer;
-            try
-            {
-                // Drop a client that connects and sends nothing. Four of those used every pipe instance and blocked Check in now and Ask IT for help.
-                PipeAsk? ask;
-                using (new Timer(_ => HangUp(pipe), null, AskWithin, Timeout.InfiniteTimeSpan))
-                {
-                    ask = Read<PipeAsk>(pipe);
-                }
-                // Who asked, as Windows says, not as the message says.
-                string? who = null;
-                try
-                {
-                    who = pipe.GetImpersonationUserName();
-                }
-                catch (IOException)
-                {
-                }
-                answer = ask?.Do switch
-                {
-                    "checkin" => CheckInNow(),
-                    "unblock" => NetBlock.WithCode(ask.Code, who),
-                    "unblock-admin" => NetBlock.AsAdmin(Administrator(pipe), who),
-                    "help" when ask.Help is not null => await Help(ask.Help, who, stop).ConfigureAwait(false),
-                    _ => new PipeAnswer { Error = "Not understood." },
-                };
-            }
-            catch (Exception e) when (e is IOException or SerializationException or InvalidDataException or InvalidOperationException)
-            {
-                // Not a valid message, or it timed out (a disconnected pipe throws InvalidOperation).
-                answer = new PipeAnswer { Error = "The request didn't come through. Try again." };
-            }
-            try
-            {
-                Write(pipe, answer);
-            }
-            catch (Exception e) when (e is IOException or InvalidOperationException)
-            {
-                // The window closed before the answer, or it was hung up on.
-            }
-        }
-    }
-
-    // Ends a read that waits on a silent program: its end of the pipe is closed, and the read returns.
-    private static void HangUp(NamedPipeServerStream pipe)
-    {
-        try
-        {
-            pipe.Disconnect();
-        }
-        catch (Exception e) when (e is InvalidOperationException or IOException)
-        {
-            // Gone already.
-        }
-    }
-
-    // True if the caller is an elevated local admin. Asked of Windows about the connecting process, never taken from the message.
-    private static bool Administrator(NamedPipeServerStream pipe)
-    {
-        var admin = false;
-        try
-        {
-            pipe.RunAsClient(() =>
-            {
-                using var them = WindowsIdentity.GetCurrent();
-                admin = new WindowsPrincipal(them).IsInRole(WindowsBuiltInRole.Administrator);
-            });
-        }
-        catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            // Windows won't say: not an administrator.
-        }
-        return admin;
-    }
-
-    /// <summary>The service's own nudge: the next round starts now (a network block came or went).</summary>
-    public static void Nudge() => CheckInNow();
-
-    private static PipeAnswer CheckInNow()
-    {
-        try
-        {
-            waiting?.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-            // The round is under way already.
-        }
-        return new PipeAnswer { Ok = true };
-    }
-
-    // Ask IT for help: sent on to the server with this computer's identity, then written in what it did.
-    private static async Task<PipeAnswer> Help(HelpRequest help, string? who, CancellationToken stop)
-    {
-        var settings = Settings.Read();
-        var me = Identity.Load();
-        if (settings.Server is null || me is null)
-        {
-            return new PipeAnswer { Error = "This computer isn't connected to a server, so the request can't be sent." };
-        }
-        // The account Windows says asked; the domain from the window when it's the same account.
-        if (who is { Length: > 0 })
-        {
-            help.User = help.User is { } said && said.EndsWith("\\" + who, StringComparison.OrdinalIgnoreCase) ? said : who;
-        }
-        try
-        {
-            using var api = new ServerApi(settings.Server, settings.Fingerprint, TimeSpan.FromSeconds(90));
-            var (code, error) = await api.PostSaying("api/clients/help", help, me.Key, stop).ConfigureAwait(false);
-            if (error is not null)
-            {
-                return new PipeAnswer { Error = code == System.Net.HttpStatusCode.Unauthorized ? "This computer isn't let into Rabbid Lab yet, so the request can't be sent." : error };
-            }
-        }
-        catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or IOException)
-        {
-            return new PipeAnswer { Error = "Couldn't reach the server, so the request wasn't sent. Try again in a few minutes, or contact your IT team another way." };
-        }
-        var n = help.Pictures.Count;
-        Logbook.Add("message", "ok", "Asked IT for help", $"\"{Cut(help.Title)}\"{(n == 0 ? "" : n == 1 ? ", with a picture of the screen" : $", with pictures of {n} screens")}.");
-        try
-        {
-            Status.Read()?.Save(); // shown in the window at once, not at the next round
-        }
-        catch (IOException)
-        {
-        }
-        return new PipeAnswer { Ok = true };
-    }
-
-    private static string Cut(string text) => text.Length > 60 ? text.Substring(0, 57) + "…" : text;
-
-    // --- Tray side ---
-
-    /// <summary>Asks the service and waits for its answer; an answer with an error when the service isn't there.</summary>
+    /// <summary>waits for the answer. A service that isn't there or stays silent is an answer with an error</summary>
     public static PipeAnswer Ask(PipeAsk ask, TimeSpan wait)
     {
-        var none = new PipeAnswer { Error = "The Rabbid Lab Client service isn't answering. Restart the computer, or contact your IT team." };
         try
         {
-            using var pipe = new NamedPipeClientStream(".", Name, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
-            pipe.Connect(3000);
-            // Only talk to the service's own pipe. A pipe another program created first (say during an update) would get the request and the screen pictures.
-            if (!Services(pipe))
+            using var pipe = new NamedPipeClientStream(
+                ".", Name, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
+            pipe.Connect(ConnectWithin);
+            if (IsOurService(pipe) && Exchange(pipe, ask, wait) is { } answer)
             {
-                return none;
+                return answer;
             }
-            // A pipe read can't time out (ReadTimeout throws), so the exchange runs as a task and closing the pipe ends it.
-            var talk = Task.Run(() =>
-            {
-                Write(pipe, ask);
-                return Read<PipeAnswer>(pipe);
-            });
-            if (!talk.Wait(wait))
-            {
-                return none;
-            }
-            return talk.Result ?? none;
         }
-        catch (AggregateException e) when (e.InnerException is IOException or SerializationException or InvalidDataException or ObjectDisposedException)
+        catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException or InvalidOperationException)
         {
-            return none;
+            // not there, or busy
         }
-        catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException)
+
+        return new PipeAnswer { Error = NoAnswer };
+    }
+
+    // a read on a pipe never times out, closing the pipe is what ends it
+    private static PipeAnswer? Exchange(PipeStream pipe, PipeAsk ask, TimeSpan wait)
+    {
+        var exchange = Task.Run(() =>
         {
-            return none;
+            Write(pipe, ask);
+            return Read<PipeAnswer>(pipe);
+        });
+
+        try
+        {
+            return exchange.Wait(wait) ? exchange.Result : null;
+        }
+        catch (AggregateException)
+        {
+            return null;
         }
     }
 
-    // True if SYSTEM or Administrators owns the pipe. A program run by a normal user can't create one they own.
-    private static bool Services(PipeStream pipe)
+    // any program could have made a pipe with our name first, and it would get the pictures of the screens
+    private static bool IsOurService(PipeStream pipe)
     {
         try
         {
@@ -284,18 +86,15 @@ internal static class Pipe
         }
         catch (Exception e) when (e is UnauthorizedAccessException or InvalidOperationException or IOException)
         {
-            return false; // it won't say whose it is
+            return false;
         }
     }
-
-    // --- Messages: length, then JSON ---
 
     private static void Write<T>(Stream pipe, T message)
     {
         using var json = new MemoryStream();
         new DataContractJsonSerializer(typeof(T)).WriteObject(json, message);
-        var length = BitConverter.GetBytes((int) json.Length);
-        pipe.Write(length, 0, 4);
+        pipe.Write(BitConverter.GetBytes((int) json.Length), 0, sizeof(int));
         json.Position = 0;
         json.CopyTo(pipe);
         pipe.Flush();
@@ -303,30 +102,13 @@ internal static class Pipe
 
     private static T? Read<T>(Stream pipe) where T : class
     {
-        var length = new byte[4];
-        Fill(pipe, length);
-        var size = BitConverter.ToInt32(length, 0);
-        if (size <= 0 || size > MostBytes)
+        var length = BitConverter.ToInt32(Streams.ReadExactly(pipe, sizeof(int)), 0);
+        if (length is <= 0 or > LongestMessage)
         {
             throw new InvalidDataException("Too big.");
         }
-        var body = new byte[size];
-        Fill(pipe, body);
-        using var json = new MemoryStream(body);
-        return (T?) new DataContractJsonSerializer(typeof(T)).ReadObject(json);
-    }
 
-    private static void Fill(Stream pipe, byte[] into)
-    {
-        var at = 0;
-        while (at < into.Length)
-        {
-            var n = pipe.Read(into, at, into.Length - at);
-            if (n == 0)
-            {
-                throw new IOException("Closed.");
-            }
-            at += n;
-        }
+        using var json = new MemoryStream(Streams.ReadExactly(pipe, length));
+        return (T?) new DataContractJsonSerializer(typeof(T)).ReadObject(json);
     }
 }

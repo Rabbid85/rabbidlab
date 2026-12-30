@@ -38,6 +38,14 @@ public sealed class FileBlockTests : IDisposable
         }
     }
 
+    // /H is a second name for a file, /J a folder that leads to another one
+    private static void MakeLink(string kind, string link, string target)
+    {
+        var how = new ProcessStartInfo("cmd.exe", $"/c mklink {kind} \"{link}\" \"{target}\"") { UseShellExecute = false, CreateNoWindow = true };
+        using var made = Process.Start(how)!;
+        made.WaitForExit();
+    }
+
     [Fact]
     public void A_blocked_file_cannot_be_started_until_it_is_unblocked()
     {
@@ -57,10 +65,7 @@ public sealed class FileBlockTests : IDisposable
     public void A_file_with_a_second_name_a_Windows_file_and_a_share_are_left_alone()
     {
         var second = Path.Combine(folder, "second.exe");
-        using (var made = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /H \"{second}\" \"{program}\"") { UseShellExecute = false, CreateNoWindow = true })!)
-        {
-            made.WaitForExit();
-        }
+        MakeLink("/H", second, program);
         Assert.True(File.Exists(second));
 
         Assert.False(FileBlock.Block(second));
@@ -77,10 +82,7 @@ public sealed class FileBlockTests : IDisposable
         var real = Path.Combine(folder, "real");
         Directory.CreateDirectory(real);
         File.Copy(program, Path.Combine(real, "tool.exe"));
-        using (var made = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{real}\"") { UseShellExecute = false, CreateNoWindow = true })!)
-        {
-            made.WaitForExit();
-        }
+        MakeLink("/J", link, real);
         Assert.True(File.Exists(Path.Combine(link, "tool.exe")));
 
         Assert.False(FileBlock.Block(Path.Combine(link, "tool.exe")));
@@ -127,5 +129,16 @@ public sealed class FileBlockTests : IDisposable
         Assert.True(command.Covers(@"C:\Windows\powershell.exe", () => null, "powershell -File backup.ps1 "));
         Assert.False(command.Covers(@"C:\Windows\powershell.exe", () => null, "powershell -File other.ps1"));
         Assert.False(command.Covers(@"C:\Windows\powershell.exe", () => null, null));
+    }
+
+    [Fact]
+    public void A_list_that_cannot_be_written_leaves_the_old_one_whole()
+    {
+        Assert.True(JsonFile.TryWrite(list, new List<object> { "first" }));
+
+        // it goes wrong at the second one, by then the first is written
+        Assert.False(JsonFile.TryWrite(list, new List<object> { "second", new Version(1, 0) }));
+
+        Assert.Equal("first", Assert.Single(JsonFile.Read<List<object>>(list)!));
     }
 }

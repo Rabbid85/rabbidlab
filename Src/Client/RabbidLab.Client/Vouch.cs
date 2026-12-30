@@ -1,70 +1,92 @@
 using System;
-using System.IO;
+using System.Net.Http;
 using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Win32;
 
 namespace RabbidLab.Client;
 
-/// <summary>Server identity. Each check-in stores the server's identity public key. If the server's TLS key changes, the client sends a nonce and the server signs it with the new key; a valid signature means the new key is pinned.</summary>
+/// <summary>when the server's TLS key changes, it signs a nonce with the identity we already know to prove it's the same</summary>
 internal static class Vouch
 {
-    private const string Value = "ServerIdentity"; // modulus:exponent, base64, beside the server's address
+    // modulus:exponent, base64
+    private const string Value = "ServerIdentity";
 
-    /// <summary>Keeps the identity the server handed over while trusted. The service writes it; the tray can't, and needn't.</summary>
+    /// <summary>keeps the identity a server we trust just gave us</summary>
     public static void Keep(IdentityKey? identity)
     {
         if (identity is null || identity.Modulus.Length == 0 || identity.Exponent.Length == 0)
         {
             return;
         }
+
         var text = $"{identity.Modulus}:{identity.Exponent}";
         try
         {
-            using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-            using var installed = machine.OpenSubKey(Settings.InstalledKey, writable: true);
+            using var installed = MachineKey.Open(Settings.InstalledKey, isWritable: true);
             if (installed is not null && installed.GetValue(Value) as string != text)
             {
                 installed.SetValue(Value, text);
             }
         }
-        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        catch (Exception e) when (Errors.IsNoAccess(e))
         {
-            // Not the service: it keeps it at its next round.
+            // not the service, that one keeps it at its next check-in
         }
     }
 
-    /// <summary>The identity kept here, or null before the server has handed one over.</summary>
-    public static (string Modulus, string Exponent)? Kept()
+    // null before a server gave us one
+    private static IdentityKey? Kept()
     {
-        using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-        using var installed = machine.OpenSubKey(Settings.InstalledKey);
-        return installed?.GetValue(Value) is string text && text.Split(':') is { Length: 2 } parts && parts[0].Length > 0 && parts[1].Length > 0
-            ? (parts[0], parts[1]) : null;
+        using var installed = MachineKey.Open(Settings.InstalledKey);
+        var parts = (installed?.GetValue(Value) as string)?.Split(':');
+        if (parts is not { Length: 2 } || parts[0].Length == 0 || parts[1].Length == 0)
+        {
+            return null;
+        }
+
+        return new IdentityKey
+        {
+            Modulus = parts[0],
+            Exponent = parts[1],
+        };
     }
 
-    /// <summary>Asks the server to vouch for the key it shows now. Returns that key's fingerprint if the stored identity signed it, else null (no identity, different identity, different key, bad signature).</summary>
+    /// <summary>the fingerprint of the key the server shows now, null when it can't prove itself</summary>
     public static async Task<string?> Ask(string server, CancellationToken stop)
     {
-        if (Kept() is not { } id)
+        if (Kept() is not { } identity)
         {
             return null;
         }
-        var bytes = new byte[32];
-        using (var random = RandomNumberGenerator.Create())
-        {
-            random.GetBytes(bytes);
-        }
-        var nonce = Convert.ToBase64String(bytes);
+
+        var nonce = NewNonce();
         using var api = new ServerApi(server, null, TimeSpan.FromSeconds(15), looking: true);
-        var (_, answer) = await api.Post<VouchAnswer>("api/clients/vouch", new VouchRequest { Nonce = nonce }, null, stop).ConfigureAwait(false);
-        if (answer is null || api.Shown is null || answer.Modulus != id.Modulus || answer.Exponent != id.Exponent
-            || !string.Equals(answer.Tls, api.Shown, StringComparison.OrdinalIgnoreCase) || !Pin.Vouched(id.Modulus, id.Exponent, nonce, answer.Tls, answer.Sig))
+        VouchAnswer? answer;
+        try
+        {
+            var request = new VouchRequest { Nonce = nonce };
+            (_, answer) = await api.Post<VouchAnswer>("api/clients/vouch", request, null, stop).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is HttpRequestException || (e is TaskCanceledException && !stop.IsCancellationRequested))
         {
             return null;
         }
-        return api.Shown;
+
+        if (answer is null || api.Shown is null || answer.Modulus != identity.Modulus || answer.Exponent != identity.Exponent)
+        {
+            return null;
+        }
+
+        var isShown = string.Equals(answer.Tls, api.Shown, StringComparison.OrdinalIgnoreCase);
+        return isShown && Pin.Vouched(identity.Modulus, identity.Exponent, nonce, answer.Tls, answer.Sig) ? api.Shown : null;
+    }
+
+    private static string NewNonce()
+    {
+        var bytes = new byte[32];
+        using var random = RandomNumberGenerator.Create();
+        random.GetBytes(bytes);
+        return Convert.ToBase64String(bytes);
     }
 }

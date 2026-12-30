@@ -4,373 +4,347 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
+using System.Security;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
 using System.Security.Principal;
-using System.Text;
-using Microsoft.Win32.SafeHandles;
 
-// Also compiled into the .NET 10 tests, which warn about Windows-only calls and the old signer API. The client is .NET Framework on Windows.
-#pragma warning disable CA1416, SYSLIB0057
+// the tests compile this too, and warn about Windows-only calls
+#pragma warning disable CA1416
 
 namespace RabbidLab.Client;
 
-/// <summary>What a watched program can be recognised by in a file: what the list in force needs read.</summary>
+/// <summary>what the watched programs need to know about a file, the slow things are only read when one asks</summary>
 internal sealed class FileNeed
 {
-    public bool Signer;
-    public bool Hash;
+    private TextSearch? search;
 
-    /// <summary>The texts to look for inside, lower case, in order.</summary>
-    public string[] Texts = new string[0];
+    public bool Signer { get; set; }
+    public bool Hash { get; set; }
 
-    /// <summary>The texts as one key, so a file read for another list's texts is read again.</summary>
-    public string TextsKey = "";
+    /// <summary>lower case, looked for inside a program</summary>
+    public string[] Texts { get; set; } = Array.Empty<string>();
+
+    /// <summary>another key means other texts, so the file is read again</summary>
+    public string TextsKey { get; set; } = "";
+
+    public TextSearch Search => search ??= new TextSearch(Texts);
 }
 
-/// <summary>File facts: version-info names and company, signer, SHA-256, and which searched texts it contains.</summary>
+/// <summary>what a file says about itself</summary>
 internal sealed class FileFacts
 {
-    public string[] Names = new string[0];
-    public string? Company;
-    public string? Signer;
-    public bool SignerRead;
+    public FileFacts(long size, DateTime changed)
+    {
+        Size = size;
+        Changed = changed;
+    }
 
-    /// <summary>Null when it wasn't read: nobody asked, it is Windows' own, or it is over the size read.</summary>
-    public string? Hash;
-    public HashSet<string>? Texts;
-    public string TextsKey = "";
-    public bool Whole; // read from end to end once, for the hash and these texts
+    public long Size { get; }
+    public DateTime Changed { get; }
+
+    /// <summary>the names it was made with, renaming the file doesn't change them</summary>
+    public string[] Names { get; set; } = Array.Empty<string>();
+    public string? Company { get; set; }
+    public bool HasNames { get; set; }
+
+    /// <summary>who signed it. Not checked, we look for it and don't trust it</summary>
+    public string? Signer { get; set; }
+    public bool HasSigner { get; set; }
+
+    /// <summary>null for Windows' own files and very big ones</summary>
+    public string? Hash { get; set; }
+
+    /// <summary>the ones that were found, null when nobody looked</summary>
+    public HashSet<string>? Texts { get; set; }
+    public string TextsKey { get; set; } = "";
+
+    /// <summary>false when it stopped halfway, the texts found up to there still count</summary>
+    public bool Whole { get; set; }
 }
 
-/// <summary>Reads a file's facts once, cached by path, size and time. The whole file is read (hash, text) only when a watched program needs that, never over 256 MB, and never for Windows' own files (in the Windows folder, owned by TrustedInstaller). Text search is for executables only.</summary>
+/// <summary>reads what a file can be recognised by, once until it changes</summary>
 internal static class WatchFiles
 {
-    public const long Most = 256L * 1024 * 1024;
+    private const long LargestRead = 256L * 1024 * 1024;
+    private const int PartSize = 1024 * 1024;
     private const int MostKept = 4000;
-    private const int Chunk = 1024 * 1024;
-    private static readonly Dictionary<string, Kept> Known = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly object Gate = new();
-    private static readonly string Windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\') + "\\";
-    private static readonly SecurityIdentifier TrustedInstaller = new("S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464");
 
-    private sealed class Kept
-    {
-        public long Size;
-        public DateTime Changed;
-        public FileFacts Facts = new();
-    }
+    private static readonly FileNeed OnlyHash = new() { Hash = true };
+    private static readonly Dictionary<string, FileFacts> Known = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly string WindowsFolder =
+        Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\') + "\\";
+    private static readonly SecurityIdentifier TrustedInstaller =
+        new("S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464");
 
-    /// <summary>The file's facts with everything the need asks for read, or null when the file can't be read at all.</summary>
+    [ThreadStatic] private static byte[]? partBuffer;
+
+    /// <summary>null when it's gone or on a network share</summary>
     public static FileFacts? Of(string path, FileNeed need)
     {
-        // Never open a UNC path: as SYSTEM that would authenticate this computer to whoever serves it.
-        if (path.StartsWith(@"\", StringComparison.Ordinal))
+        // as SYSTEM, opening a share signs this computer in to it
+        if (path.StartsWith(@"\", StringComparison.Ordinal) || InfoOf(path) is not { } info)
         {
             return null;
         }
-        FileInfo info;
-        try
+
+        // two threads can ask, only the same file waits
+        var facts = FactsFor(info, path);
+        lock (facts)
         {
-            info = new FileInfo(path);
-            if (!info.Exists)
-            {
-                return null;
-            }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
-        {
-            return null;
-        }
-        Kept? kept;
-        lock (Gate)
-        {
-            if (!Known.TryGetValue(path, out kept) || kept.Size != info.Length || kept.Changed != info.LastWriteTimeUtc)
-            {
-                if (Known.Count >= MostKept)
-                {
-                    Known.Clear(); // read again as they come: simpler than keeping the order they were used in
-                }
-                Known[path] = kept = new Kept { Size = info.Length, Changed = info.LastWriteTimeUtc };
-                Properties(path, kept.Facts);
-            }
-        }
-        // One file is read by one thread at a time; another file is not held up by it.
-        lock (kept)
-        {
-            var f = kept.Facts;
-            if (need.Signer && !f.SignerRead)
-            {
-                f.Signer = SignerOf(path);
-                f.SignerRead = true;
-            }
-            var texts = need.Texts.Length > 0 && f.TextsKey != need.TextsKey;
-            if ((texts || (need.Hash && !f.Whole)) && info.Length <= Most && !WindowsOwn(path))
-            {
-                Read(path, f, need);
-            }
-            return f;
+            ReadMissing(path, facts, need);
+            return facts;
         }
     }
 
-    /// <summary>SHA-256 of a matched file for the report, read now if the list didn't need it. Null for a Windows file or one too big.</summary>
-    public static string? HashOf(string path, FileNeed need) => Of(path, new FileNeed { Signer = need.Signer, Hash = true, Texts = need.Texts, TextsKey = need.TextsKey })?.Hash;
+    /// <summary>SHA-256 in small letters, null for Windows' own files and very big ones</summary>
+    public static string? HashOf(string path) => Of(path, OnlyHash)?.Hash;
 
-    // The names and company in its properties (the version resource). A file without one has none.
-    private static void Properties(string path, FileFacts f)
-    {
-        try
-        {
-            var v = FileVersionInfo.GetVersionInfo(path);
-            f.Names = new[] { v.OriginalFilename, v.InternalName, v.ProductName }.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            f.Company = string.IsNullOrWhiteSpace(v.CompanyName) ? null : v.CompanyName.Trim();
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or Win32Exception)
-        {
-            // No properties to read.
-        }
-    }
-
-    // Signer name from the file's certificate. Not validated: a watched program is looked for, not trusted.
-    private static string? SignerOf(string path)
-    {
-        try
-        {
-            using var signed = new X509Certificate2(X509Certificate.CreateFromSignedFile(path));
-            var name = signed.GetNameInfo(X509NameType.SimpleName, false);
-            return string.IsNullOrWhiteSpace(name) ? null : name.Trim();
-        }
-        catch (Exception e) when (e is CryptographicException or IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return null; // not signed in the file
-        }
-    }
-
-    /// <summary>One of Windows' own files: under the Windows folder and owned by TrustedInstaller.</summary>
+    /// <summary>in the Windows folder and still owned by the installer that put it there</summary>
     public static bool WindowsOwn(string path)
     {
-        if (!path.StartsWith(Windows, StringComparison.OrdinalIgnoreCase))
+        if (!path.StartsWith(WindowsFolder, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
+
         try
         {
-            return new FileInfo(path).GetAccessControl(AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier)) is SecurityIdentifier owner && owner == TrustedInstaller;
+            var security = new FileInfo(path).GetAccessControl(AccessControlSections.Owner);
+            return security.GetOwner(typeof(SecurityIdentifier)) is SecurityIdentifier owner && owner == TrustedInstaller;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.Security.SecurityException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or SecurityException)
         {
             return false;
         }
     }
 
-    // Reads the whole file once: SHA-256, and which texts it contains (ASCII or UTF-16, case-insensitive).
-    private static void Read(string path, FileFacts f, FileNeed need)
-    {
-        var plain = need.Texts.Select(t => Encoding.UTF8.GetBytes(t)).ToArray();
-        var wide = need.Texts.Select(t => Encoding.Unicode.GetBytes(t)).ToArray();
-        var over = Math.Max(1, plain.Concat(wide).Select(b => b.Length).DefaultIfEmpty(1).Max()) - 1;
-        var found = new HashSet<string>(StringComparer.Ordinal);
-        try
-        {
-            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.SequentialScan);
-            using var sha = SHA256.Create();
-            // 1 MB chunks in a per-thread buffer, so reading many files allocates nothing.
-            var buffer = part is { } has && has.Length >= over + Chunk ? has : part = new byte[over + Chunk];
-            var carried = 0;
-            var (first, program, whole) = (true, false, true);
-            int read;
-            while ((read = file.Read(buffer, carried, Chunk)) > 0)
-            {
-                // Text search only in PE files (start with MZ: .exe, .dll, .sys). A script or page that names a tool is not the tool.
-                if (first)
-                {
-                    first = false;
-                    program = read >= 2 && buffer[0] == (byte) 'M' && buffer[1] == (byte) 'Z';
-                    if (!program && !need.Hash)
-                    {
-                        whole = false;
-                        break;
-                    }
-                }
-                sha.TransformBlock(buffer, carried, read, null, 0);
-                if (!program || need.Texts.Length == 0)
-                {
-                    continue;
-                }
-                // Capital letters to small ones, in place, after the hash took the bytes as they are.
-                for (var i = carried; i < carried + read; i++)
-                {
-                    if (buffer[i] is >= (byte) 'A' and <= (byte) 'Z')
-                    {
-                        buffer[i] += 32;
-                    }
-                }
-                var length = carried + read;
-                for (var t = 0; t < need.Texts.Length; t++)
-                {
-                    if (!found.Contains(need.Texts[t]) && (Has(buffer, length, plain[t]) || Has(buffer, length, wide[t])))
-                    {
-                        found.Add(need.Texts[t]);
-                    }
-                }
-                // The end of this part goes in front of the next, so text across the join is still found.
-                carried = Math.Min(over, length);
-                Buffer.BlockCopy(buffer, length - carried, buffer, 0, carried);
-            }
-            if (whole)
-            {
-                sha.TransformFinalBlock(buffer, 0, 0);
-                f.Hash = BitConverter.ToString(sha.Hash!).Replace("-", "").ToLowerInvariant();
-                f.Whole = true;
-            }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            // In use, or gone: what was found before it stopped still counts.
-        }
-        f.Texts = found;
-        f.TextsKey = need.TextsKey;
-    }
-
-    [ThreadStatic] private static byte[]? part;
-
-    private static bool Has(byte[] hay, int length, byte[] needle)
-    {
-        if (needle.Length == 0 || needle.Length > length)
-        {
-            return false;
-        }
-        var last = length - needle.Length;
-        for (var i = Array.IndexOf(hay, needle[0], 0, last + 1); i >= 0; i = i == last ? -1 : Array.IndexOf(hay, needle[0], i + 1, last - i))
-        {
-            var j = 1;
-            while (j < needle.Length && hay[i + j] == needle[j])
-            {
-                j++;
-            }
-            if (j == needle.Length)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /// <summary>Whether text fits a pattern with * (anything) and ? (one character), whatever the case.</summary>
+    /// <summary>* is anything and ? is one character, in any case</summary>
     public static bool Like(string pattern, string? text)
     {
         if (text is null)
         {
             return false;
         }
-        int p = 0, t = 0, star = -1, mark = 0;
-        while (t < text.Length)
+
+        var inPattern = 0;
+        var inText = 0;
+        var lastStar = -1;
+        var starEnds = 0;
+        while (inText < text.Length)
         {
-            if (p < pattern.Length && (pattern[p] == '?' || char.ToUpperInvariant(pattern[p]) == char.ToUpperInvariant(text[t])))
+            if (inPattern < pattern.Length && IsSame(pattern[inPattern], text[inText]))
             {
-                p++;
-                t++;
+                inPattern++;
+                inText++;
             }
-            else if (p < pattern.Length && pattern[p] == '*')
+            else if (inPattern < pattern.Length && pattern[inPattern] == '*')
             {
-                star = p++;
-                mark = t;
+                lastStar = inPattern;
+                starEnds = inText;
+                inPattern++;
             }
-            else if (star >= 0)
+            else if (lastStar >= 0)
             {
-                p = star + 1;
-                t = ++mark;
+                // back to the last star, it takes one more
+                starEnds++;
+                inPattern = lastStar + 1;
+                inText = starEnds;
             }
             else
             {
                 return false;
             }
         }
-        while (p < pattern.Length && pattern[p] == '*')
-        {
-            p++;
-        }
-        return p == pattern.Length;
+
+        return pattern.Skip(inPattern).All(letter => letter == '*');
     }
 
-    /// <summary>Where the file came from, per its Zone.Identifier: the download URL, or internet or another computer. Null if there is none.</summary>
-    public static string? Source(string path)
+    private static bool IsSame(char inPattern, char inText) =>
+        inPattern == '?' || char.ToUpperInvariant(inPattern) == char.ToUpperInvariant(inText);
+
+    private static FileInfo? InfoOf(string path)
     {
         try
         {
-            using var handle = CreateFile(path + ":Zone.Identifier", 0x80000000, 7, IntPtr.Zero, 3, 0, IntPtr.Zero);
-            if (handle.IsInvalid)
-            {
-                return null;
-            }
-            using var stream = new FileStream(handle, FileAccess.Read);
-            using var reader = new StreamReader(stream);
-            var text = reader.ReadToEnd();
-            if (text.Length > 8192)
-            {
-                text = text.Substring(0, 8192);
-            }
-            string? Value(string key) => text.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith(key + "=", StringComparison.OrdinalIgnoreCase)).Select(l => l.Substring(key.Length + 1).Trim()).FirstOrDefault(v => v.Length > 0);
-            if (Value("HostUrl") is { } url && url != "about:internet")
-            {
-                return url;
-            }
-            return Value("ZoneId") switch { "3" => "the internet", "4" => "a restricted site", "1" => "another computer on the network", _ => null };
+            var info = new FileInfo(path);
+            return info.Exists ? info : null;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception e) when (IsUnreadable(e))
         {
             return null;
         }
     }
 
-    /// <summary>The account a file belongs to, as DOMAIN\name; null when it can't be read.</summary>
-    public static string? Owner(string path)
+    private static FileFacts FactsFor(FileInfo info, string path)
     {
-        try
+        lock (Known)
         {
-            var owner = new FileInfo(path).GetAccessControl(AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier;
-            return owner is null ? null : Account(owner);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.Security.SecurityException)
-        {
-            return null;
-        }
-    }
-
-    private static readonly Dictionary<string, string> Accounts = new();
-
-    /// <summary>An account's name from its SID, asked of Windows once.</summary>
-    public static string Account(SecurityIdentifier sid)
-    {
-        lock (Accounts)
-        {
-            if (Accounts.TryGetValue(sid.Value, out var known))
+            if (Known.TryGetValue(path, out var known) && known.Size == info.Length && known.Changed == info.LastWriteTimeUtc)
             {
                 return known;
             }
-        }
-        string name;
-        try
-        {
-            name = sid.Translate(typeof(NTAccount)).Value;
-        }
-        catch (Exception e) when (e is IdentityNotMappedException or SystemException)
-        {
-            name = sid.Value; // an account Windows can't name now (its domain is out of reach)
-        }
-        lock (Accounts)
-        {
-            if (Accounts.Count > 500)
+
+            if (Known.Count >= MostKept)
             {
-                Accounts.Clear();
+                Known.Clear();
             }
-            Accounts[sid.Value] = name;
+
+            var facts = new FileFacts(info.Length, info.LastWriteTimeUtc);
+            Known[path] = facts;
+            return facts;
         }
-        return name;
     }
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern SafeFileHandle CreateFile(string name, uint access, int share, IntPtr security, int creation, int flags, IntPtr template);
+    private static void ReadMissing(string path, FileFacts facts, FileNeed need)
+    {
+        var wantsSigner = need.Signer && !facts.HasSigner;
+        var wantsHash = need.Hash && facts.Hash is null;
+        var wantsTexts = need.Texts.Length > 0 && (facts.TextsKey != need.TextsKey || !facts.Whole);
+        var wantsContent = (wantsHash || wantsTexts) && facts.Size <= LargestRead && !WindowsOwn(path);
+        if (facts.HasNames && !wantsSigner && !wantsContent)
+        {
+            return;
+        }
+
+        // somebody has it to themselves, so we don't know yet and look again next time
+        using var file = Open(path);
+        if (file is null)
+        {
+            return;
+        }
+
+        if (!facts.HasNames)
+        {
+            ReadNames(path, facts);
+        }
+        if (wantsSigner)
+        {
+            facts.HasSigner = FileSignature.TryReadSigner(path, file, out var signer);
+            facts.Signer = signer;
+        }
+        if (wantsContent)
+        {
+            ReadContent(file, facts, wantsHash, wantsTexts ? need : null);
+        }
+    }
+
+    private static FileStream? Open(string path)
+    {
+        try
+        {
+            const FileShare everything = FileShare.ReadWrite | FileShare.Delete;
+            return new FileStream(path, FileMode.Open, FileAccess.Read, everything, 4096, FileOptions.SequentialScan);
+        }
+        catch (Exception e) when (IsUnreadable(e))
+        {
+            return null;
+        }
+    }
+
+    private static void ReadNames(string path, FileFacts facts)
+    {
+        try
+        {
+            var version = FileVersionInfo.GetVersionInfo(path);
+            var names = new[] { version.OriginalFilename, version.InternalName, version.ProductName };
+            facts.Names = names
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Select(name => name!.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            facts.Company = string.IsNullOrWhiteSpace(version.CompanyName) ? null : version.CompanyName.Trim();
+            facts.HasNames = true;
+        }
+        catch (Exception e) when (IsUnreadable(e) || e is Win32Exception)
+        {
+            // looked at again next time
+        }
+    }
+
+    // the hash and the texts in one go
+    private static void ReadContent(FileStream file, FileFacts facts, bool wantsHash, FileNeed? texts)
+    {
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        using var hash = wantsHash ? NewSha256() : null;
+        var isWhole = TryReadParts(file, hash, texts?.Search, found);
+        if (texts is not null)
+        {
+            facts.Texts = found;
+            facts.TextsKey = texts.TextsKey;
+            facts.Whole = isWhole;
+        }
+        if (hash is not null && isWhole)
+        {
+            hash.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+            facts.Hash = BitConverter.ToString(hash.Hash!).Replace("-", "").ToLowerInvariant();
+        }
+    }
+
+    private static bool TryReadParts(FileStream file, SHA256? hash, TextSearch? search, HashSet<string> found)
+    {
+        var overlap = search?.Overlap ?? 0;
+        var buffer = BufferOf(overlap + PartSize);
+        var kept = 0;
+        var isFirst = true;
+        try
+        {
+            file.Position = 0;
+            while (file.Read(buffer, kept, PartSize) is var count and > 0)
+            {
+                // a script that names a tool isn't the tool
+                if (isFirst && !IsProgram(buffer, count))
+                {
+                    search = null;
+                }
+                if (search is null && hash is null)
+                {
+                    return true;
+                }
+
+                isFirst = false;
+                hash?.TransformBlock(buffer, kept, count, null, 0);
+                if (search is not null)
+                {
+                    var length = kept + count;
+                    TextSearch.ToLower(buffer, kept, count);
+                    search.Find(buffer, length, found);
+                    kept = Math.Min(overlap, length);
+                    Buffer.BlockCopy(buffer, length - kept, buffer, 0, kept);
+                }
+            }
+
+            return true;
+        }
+        catch (Exception e) when (IsUnreadable(e))
+        {
+            return false;
+        }
+    }
+
+    private static SHA256 NewSha256()
+    {
+#if NETFRAMEWORK
+        // the other one is slower, and throws where Windows only allows approved ones
+        return new SHA256Cng();
+#else
+        return SHA256.Create();
+#endif
+    }
+
+    private static bool IsProgram(byte[] start, int length) => length >= 2 && start[0] == (byte) 'M' && start[1] == (byte) 'Z';
+
+    // kept for the thread, or every file would take a new megabyte
+    private static byte[] BufferOf(int size)
+    {
+        if (partBuffer is null || partBuffer.Length < size)
+        {
+            partBuffer = new byte[size];
+        }
+
+        return partBuffer;
+    }
+
+    private static bool IsUnreadable(Exception e) =>
+        e is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException;
 }

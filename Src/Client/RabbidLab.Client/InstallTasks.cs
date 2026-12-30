@@ -3,37 +3,28 @@ using System.Runtime.InteropServices;
 
 namespace RabbidLab.Client;
 
-/// <summary>The deploy GPO's leftover install tasks in Task Scheduler (Server 2016 keeps them after they run). The service deletes them once the client is running; one still running is left for next time.</summary>
+/// <summary>Server 2016 keeps the deploy GPO's install tasks after they ran</summary>
 internal static class InstallTasks
 {
     private const string Prefix = "Install the Rabbid Lab client";
-    private const int Running = 4; // TASK_STATE_RUNNING
+    private const int WithHidden = 1;
+    private const int Running = 4;
 
-    /// <summary>How many were removed. Never throws: nothing the client does depends on it.</summary>
-    public static int Clear()
+    /// <summary>deletes the ones that aren't running</summary>
+    public static void Clear()
     {
-        var gone = 0;
+        if (Type.GetTypeFromProgID("Schedule.Service") is not { } type)
+        {
+            return;
+        }
+
         try
         {
-            if (Type.GetTypeFromProgID("Schedule.Service") is not { } type)
-            {
-                return 0;
-            }
             dynamic scheduler = Activator.CreateInstance(type);
             try
             {
                 scheduler.Connect();
-                dynamic root = scheduler.GetFolder("\\");
-                foreach (dynamic task in root.GetTasks(1)) // 1: hidden ones too
-                {
-                    string name = task.Name;
-                    // Only the GPO's own, by the name it gives them, in the folder it puts them in.
-                    if (name.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase) && (int) task.State != Running)
-                    {
-                        root.DeleteTask(name, 0);
-                        gone++;
-                    }
-                }
+                DeleteFrom(scheduler.GetFolder("\\"));
             }
             finally
             {
@@ -42,8 +33,19 @@ internal static class InstallTasks
         }
         catch (Exception)
         {
-            // Left for the next time the service starts.
+            // left for the next time the service starts
         }
-        return gone;
+    }
+
+    private static void DeleteFrom(dynamic folder)
+    {
+        foreach (dynamic task in folder.GetTasks(WithHidden))
+        {
+            string name = task.Name;
+            if (name.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase) && (int) task.State != Running)
+            {
+                folder.DeleteTask(name, 0);
+            }
+        }
     }
 }

@@ -3,169 +3,228 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Management;
 using Microsoft.Win32;
 using RabbidLab.Shared;
 
 namespace RabbidLab.Client;
 
-/// <summary>Drives tool, as SYSTEM, read-only: each drive's label, file system, size, free space, physical disk (type and health) and BitLocker state, plus each signed-in user's mapped drives from HKEY_USERS\SID\Network.</summary>
+/// <summary>the Drives tool: this computer's drives with their disk and BitLocker, then everybody's mapped drives</summary>
 internal static class Drives
 {
     private static readonly CultureInfo Plain = CultureInfo.InvariantCulture;
+
+    private sealed class PhysicalDisk
+    {
+        public string Name { get; set; } = "";
+        public int Media { get; set; }
+        public int Bus { get; set; }
+        public int Health { get; set; }
+    }
+
+    private sealed class MappedDrive
+    {
+        public string Letter { get; set; } = "";
+        public string User { get; set; } = "";
+        public string Path { get; set; } = "";
+    }
 
     public static bool Is(AccountOrder order) => order.Action == AccountOrder.Drives;
 
     public static AccountAnswer Do(AccountOrder order)
     {
-        var disks = Disks();
-        var locked = BitLocker();
+        var disks = DisksByLetter();
+        var bitLocker = BitLocker();
         var rows = new List<List<string>>();
-        foreach (var d in DriveInfo.GetDrives().Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable or DriveType.CDRom))
+        foreach (var drive in DriveInfo.GetDrives())
         {
-            var letter = d.Name.Substring(0, 2).ToUpperInvariant();
-            disks.TryGetValue(letter[0], out var disk);
-            var ready = d.IsReady;
-            rows.Add(new List<string>
+            if (drive.DriveType is DriveType.Fixed or DriveType.Removable or DriveType.CDRom)
             {
-                letter, ready ? Safe(() => d.VolumeLabel) : "",
-                d.DriveType == DriveType.CDRom ? "cd" : disk.Bus == 7 || d.DriveType == DriveType.Removable ? "usb" : disk.Bus == 17 ? "nvme" : disk.Media == 3 ? "hdd" : disk.Media == 4 ? "ssd" : "disk",
-                ready ? Safe(() => d.DriveFormat) : "", locked.TryGetValue(letter, out var on) ? on : "", ready ? N(d.AvailableFreeSpace) : "", ready ? N(d.TotalSize) : "",
-                disk.Name ?? "", disk.Health switch { 1 => "warning", 2 => "unhealthy", _ => disk.Name is null ? "" : "healthy" }, "", "",
-            });
+                rows.Add(RowOf(drive, disks, bitLocker));
+            }
         }
-        foreach (var (letter, user, path) in Mapped())
-        {
-            rows.Add(new List<string> { letter, path.Split('\\').LastOrDefault(p => p.Length > 0) ?? path, "net", "", "", "", "", "", "", user, path });
-        }
+
+        rows.AddRange(MappedDrives().OrderBy(drive => drive.Letter, StringComparer.Ordinal).Select(RowOf));
         return new AccountAnswer
         {
-            Ok = true, Rows = rows,
+            Ok = true,
+            Rows = rows,
             Columns = new List<string> { "drive", "label", "kind", "fs", "bitlocker", "free", "size", "disk", "health", "user", "path" },
         };
     }
 
-    // Physical disk per drive letter: name, media type (3 = HDD, 4 = SSD), bus (7 = USB, 17 = NVMe), health.
-    private static Dictionary<char, (string? Name, int Media, int Bus, int Health)> Disks()
+    private static List<string> RowOf(DriveInfo drive, Dictionary<char, PhysicalDisk> disks, Dictionary<string, string> bitLocker)
     {
-        var found = new Dictionary<char, (string? Name, int Media, int Bus, int Health)>();
+        var letter = drive.Name.Substring(0, 2).ToUpperInvariant();
+        disks.TryGetValue(letter[0], out var disk);
+        bitLocker.TryGetValue(letter, out var protection);
+        var facts = new DriveFacts(drive);
+        return new List<string>
+        {
+            letter,
+            facts.Label,
+            KindOf(drive.DriveType, disk),
+            facts.Format,
+            protection ?? "",
+            facts.Free,
+            facts.Size,
+            disk?.Name ?? "",
+            disk is null ? "" : HealthOf(disk),
+            "",
+            "",
+        };
+    }
+
+    private static List<string> RowOf(MappedDrive drive)
+    {
+        var share = drive.Path.Split('\\').LastOrDefault(part => part.Length > 0) ?? drive.Path;
+        return new List<string> { drive.Letter, share, "net", "", "", "", "", "", "", drive.User, drive.Path };
+    }
+
+    private static string KindOf(DriveType type, PhysicalDisk? disk)
+    {
+        const int usb = 7;
+        const int nvme = 17;
+        const int hardDisk = 3;
+        const int solidState = 4;
+
+        if (type == DriveType.CDRom)
+        {
+            return "cd";
+        }
+
+        if (type == DriveType.Removable || disk?.Bus == usb)
+        {
+            return "usb";
+        }
+
+        if (disk?.Bus == nvme)
+        {
+            return "nvme";
+        }
+
+        return disk?.Media switch
+        {
+            hardDisk => "hdd",
+            solidState => "ssd",
+            _ => "disk",
+        };
+    }
+
+    private static string HealthOf(PhysicalDisk disk) => disk.Health switch
+    {
+        1 => "warning",
+        2 => "unhealthy",
+        _ => "healthy",
+    };
+
+    private static Dictionary<char, PhysicalDisk> DisksByLetter()
+    {
+        const string storage = @"\\.\root\Microsoft\Windows\Storage";
+        var found = new Dictionary<char, PhysicalDisk>();
         try
         {
-            var scope = new ManagementScope(@"\\.\root\Microsoft\Windows\Storage");
-            var disks = new Dictionary<string, (string? Name, int Media, int Bus, int Health)>();
-            using (var search = new ManagementObjectSearcher(scope, new ObjectQuery("SELECT DeviceId, FriendlyName, MediaType, BusType, HealthStatus FROM MSFT_PhysicalDisk")))
+            var disks = new Dictionary<string, PhysicalDisk>();
+            WmiRows.Read(storage, "SELECT DeviceId, FriendlyName, MediaType, BusType, HealthStatus FROM MSFT_PhysicalDisk", row =>
             {
-                foreach (ManagementObject d in search.Get())
+                disks[Text(row["DeviceId"])] = new PhysicalDisk
                 {
-                    using (d)
-                    {
-                        disks[Convert.ToString(d["DeviceId"], Plain) ?? ""] = (Convert.ToString(d["FriendlyName"], Plain), Int(d["MediaType"]), Int(d["BusType"]), Int(d["HealthStatus"]));
-                    }
-                }
-            }
-            using (var search = new ManagementObjectSearcher(scope, new ObjectQuery("SELECT DiskNumber, DriveLetter FROM MSFT_Partition")))
+                    Name = Text(row["FriendlyName"]),
+                    Media = Number(row["MediaType"]),
+                    Bus = Number(row["BusType"]),
+                    Health = Number(row["HealthStatus"]),
+                };
+            });
+            WmiRows.Read(storage, "SELECT DiskNumber, DriveLetter FROM MSFT_Partition", row =>
             {
-                foreach (ManagementObject p in search.Get())
+                var letter = (char) Number(row["DriveLetter"]);
+                if (char.IsLetter(letter) && disks.TryGetValue(Text(row["DiskNumber"]), out var disk))
                 {
-                    using (p)
-                    {
-                        var letter = (char) Int(p["DriveLetter"]);
-                        if (char.IsLetter(letter) && disks.TryGetValue(Convert.ToString(p["DiskNumber"], Plain) ?? "", out var disk))
-                        {
-                            found[char.ToUpperInvariant(letter)] = disk;
-                        }
-                    }
+                    found[char.ToUpperInvariant(letter)] = disk;
                 }
-            }
+            });
         }
-        catch (Exception e) when (e is ManagementException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        catch (Exception e) when (Errors.IsNoAnswer(e))
         {
-            // Older Windows has no storage classes: the drives are listed without their disks.
+            // older Windows doesn't have these, the drives are listed without their disks
         }
+
         return found;
     }
 
-    // BitLocker on each drive that has it: "on" or "off".
+    /// <summary>on or off for each drive that can have it</summary>
     internal static Dictionary<string, string> BitLocker()
     {
+        const string encryption = @"\\.\root\CIMV2\Security\MicrosoftVolumeEncryption";
         var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            using var search = new ManagementObjectSearcher(new ManagementScope(@"\\.\root\CIMV2\Security\MicrosoftVolumeEncryption"),
-                new ObjectQuery("SELECT DriveLetter, ProtectionStatus FROM Win32_EncryptableVolume"));
-            foreach (ManagementObject v in search.Get())
+            WmiRows.Read(encryption, "SELECT DriveLetter, ProtectionStatus FROM Win32_EncryptableVolume", row =>
             {
-                using (v)
+                if (Text(row["DriveLetter"]) is { Length: 2 } letter)
                 {
-                    if (Convert.ToString(v["DriveLetter"], Plain) is { Length: 2 } letter)
-                    {
-                        found[letter] = Int(v["ProtectionStatus"]) == 1 ? "on" : "off";
-                    }
+                    found[letter] = Number(row["ProtectionStatus"]) == 1 ? "on" : "off";
                 }
-            }
+            });
         }
-        catch (Exception e) when (e is ManagementException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        catch (Exception e) when (Errors.IsNoAnswer(e))
         {
-            // Editions without BitLocker have no such class.
+            // this edition of Windows doesn't have BitLocker
         }
+
         return found;
     }
 
-    // Each signed-in person's mapped drives: the letter, whose they are, and the share.
-    private static IEnumerable<(string Letter, string User, string Path)> Mapped()
+    private static List<MappedDrive> MappedDrives()
     {
-        var found = new List<(string, string, string)>();
+        var found = new List<MappedDrive>();
         try
         {
-            using var users = RegistryKey.OpenBaseKey(RegistryHive.Users, Environment.Is64BitOperatingSystem ? RegistryView.Registry64 : RegistryView.Default);
-            foreach (var sid in users.GetSubKeyNames().Where(s => s.StartsWith("S-1-5-21-", StringComparison.Ordinal) && !s.EndsWith("_Classes", StringComparison.OrdinalIgnoreCase)))
+            using var users = Hives.Open("HKEY_USERS", isWritable: false)!;
+            foreach (var sid in users.GetSubKeyNames().Where(Hives.IsPerson))
             {
-                using var network = users.OpenSubKey(sid + @"\Network", false);
-                if (network is null)
+                using var network = users.OpenSubKey(sid + @"\Network");
+                if (network is not null)
                 {
-                    continue;
-                }
-                var who = Hives.Who(sid);
-                foreach (var letter in network.GetSubKeyNames().Where(l => l.Length == 1 && char.IsLetter(l[0])))
-                {
-                    using var drive = network.OpenSubKey(letter, false);
-                    if (drive?.GetValue("RemotePath") is string path && path.Length > 0)
-                    {
-                        found.Add((letter.ToUpperInvariant() + ":", who, path));
-                    }
+                    AddMapped(found, network, Hives.Who(sid));
                 }
             }
         }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        catch (Exception e) when (Errors.IsNoAccess(e))
         {
-            // Listed without the mapped drives.
+            // the ones found so far are listed
         }
-        return found.OrderBy(f => f.Item1, StringComparer.Ordinal);
+
+        return found;
     }
 
-    private static int Int(object? value)
+    private static void AddMapped(List<MappedDrive> found, RegistryKey network, string user)
+    {
+        foreach (var letter in network.GetSubKeyNames().Where(name => name.Length == 1 && char.IsLetter(name[0])))
+        {
+            using var drive = network.OpenSubKey(letter);
+            if (drive?.GetValue("RemotePath") is string { Length: > 0 } path)
+            {
+                found.Add(new MappedDrive
+                {
+                    Letter = letter.ToUpperInvariant() + ":",
+                    User = user,
+                    Path = path,
+                });
+            }
+        }
+    }
+
+    private static string Text(object? value) => Convert.ToString(value, Plain) ?? "";
+
+    private static int Number(object? value)
     {
         try
         {
-            return value is null ? 0 : Convert.ToInt32(value, Plain);
+            return Convert.ToInt32(value, Plain);
         }
         catch (Exception e) when (e is FormatException or InvalidCastException or OverflowException)
         {
             return 0;
-        }
-    }
-
-    private static string N(long n) => n.ToString(Plain);
-
-    private static string Safe(Func<string> read)
-    {
-        try
-        {
-            return read();
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return "";
         }
     }
 }

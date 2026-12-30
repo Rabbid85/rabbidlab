@@ -1,33 +1,37 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
+using System.ComponentModel;
 using System.Globalization;
-using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Security.Principal;
-using System.Text;
 using Microsoft.Win32;
 using RabbidLab.Shared;
 
 namespace RabbidLab.Client;
 
-/// <summary>Registry tool, as SYSTEM, 64-bit view: list keys and values, set a value, create, rename or delete keys and values, export and import .reg. HKLM\SAM and HKLM\SECURITY are never opened. Each change returns the old data so the console can undo it.</summary>
+/// <summary>the Registry tool, always the 64-bit side. The keys with the password hashes are never opened</summary>
 internal static class Hives
 {
-    private const int Most = 2000;
-    private const int MostText = 4000;
-    private const int MostExport = 1536 * 1024;
-    private static readonly CultureInfo Plain = CultureInfo.InvariantCulture;
-    private static readonly string[] Roots = { "HKEY_CLASSES_ROOT", "HKEY_LOCAL_MACHINE", "HKEY_USERS", "HKEY_CURRENT_CONFIG" };
-    private static readonly string[] Secret = { @"HKEY_LOCAL_MACHINE\SAM", @"HKEY_LOCAL_MACHINE\SECURITY" };
-    private static readonly Dictionary<string, RegistryValueKind> Kinds = new(StringComparer.OrdinalIgnoreCase)
+    private const int MostRows = 2000;
+    private const int LongestPath = 1000;
+    private const string ClassesSuffix = "_Classes";
+
+    private static readonly Dictionary<string, RegistryHive> Roots = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["REG_SZ"] = RegistryValueKind.String, ["REG_EXPAND_SZ"] = RegistryValueKind.ExpandString, ["REG_DWORD"] = RegistryValueKind.DWord,
-        ["REG_QWORD"] = RegistryValueKind.QWord, ["REG_MULTI_SZ"] = RegistryValueKind.MultiString, ["REG_BINARY"] = RegistryValueKind.Binary,
+        ["HKEY_CLASSES_ROOT"] = RegistryHive.ClassesRoot,
+        ["HKEY_LOCAL_MACHINE"] = RegistryHive.LocalMachine,
+        ["HKEY_USERS"] = RegistryHive.Users,
+        ["HKEY_CURRENT_CONFIG"] = RegistryHive.CurrentConfig,
     };
 
-    public static bool Is(AccountOrder order) => order.Action is AccountOrder.RegKeys or AccountOrder.RegSet or AccountOrder.RegDo or AccountOrder.RegExport or AccountOrder.RegImport;
+    private static readonly string[] Secret = { @"HKEY_LOCAL_MACHINE\SAM", @"HKEY_LOCAL_MACHINE\SECURITY" };
+
+    public static bool Is(AccountOrder order) => order.Action
+        is AccountOrder.RegKeys
+        or AccountOrder.RegSet
+        or AccountOrder.RegDo
+        or AccountOrder.RegExport
+        or AccountOrder.RegImport;
 
     public static AccountAnswer Do(AccountOrder order)
     {
@@ -35,390 +39,168 @@ internal static class Hives
         {
             return order.Action switch
             {
-                AccountOrder.RegKeys => Keys(order),
-                AccountOrder.RegSet => Set(order),
-                AccountOrder.RegDo => Change(order),
-                AccountOrder.RegExport => Export(order),
-                _ => Import(order),
+                AccountOrder.RegKeys => List(order),
+                AccountOrder.RegSet => RegistryChanges.Set(order),
+                AccountOrder.RegDo => RegistryChanges.Do(order),
+                AccountOrder.RegExport => RegistryExport.Export(order),
+                _ => RegistryExport.Import(order),
             };
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException or InvalidOperationException or FormatException or OverflowException)
+        catch (Exception e) when (Errors.IsNoAccess(e)
+            || e is ArgumentException or InvalidOperationException or FormatException or OverflowException or Win32Exception)
         {
-            return AccountAnswer.Failed(order.Id, $"Windows on {Machine.Name} returned an error: {e.Message.Trim().TrimEnd('.')}.");
+            return AccountAnswer.Failed(order.Id, $"Windows on {Machine.Name} returned an error: {Errors.MessageOf(e)}.");
         }
     }
 
-    // A key's path, tidied: the hive's full name first, never SAM or SECURITY. Null when it can't be one.
-    internal static string? KeyPath(string? path)
+    /// <summary>a key's path with the full name of its hive in front, null when it can't be one</summary>
+    internal static string? KeyPath(string? text)
     {
-        var p = (path ?? "").Trim().Trim('\\').Replace('/', '\\');
-        while (p.IndexOf(@"\\", StringComparison.Ordinal) >= 0)
+        var path = (text ?? "").Trim().Trim('\\').Replace('/', '\\');
+        while (path.IndexOf(@"\\", StringComparison.Ordinal) >= 0)
         {
-            p = p.Replace(@"\\", @"\");
+            path = path.Replace(@"\\", @"\");
         }
-        // A quote would end reg.exe's argument early (Reg), past the check that keeps SAM and SECURITY out.
-        if (p.Length == 0 || p.Length > 1000 || p.IndexOf('"') >= 0 || p.Any(char.IsControl))
+
+        // a quote would end the path early in reg.exe's arguments, past the check on the secret keys
+        if (path.Length is 0 or > LongestPath || path.IndexOf('"') >= 0 || path.Any(char.IsControl))
         {
             return null;
         }
-        var root = Roots.FirstOrDefault(r => p.Equals(r, StringComparison.OrdinalIgnoreCase) || p.StartsWith(r + "\\", StringComparison.OrdinalIgnoreCase));
-        return root is null ? null : root + p.Substring(root.Length);
+
+        var root = Roots.Keys.FirstOrDefault(name => IsIn(path, name));
+        return root is null ? null : root + path.Substring(root.Length);
     }
 
-    internal static bool Hidden(string path) => Secret.Any(s => path.Equals(s, StringComparison.OrdinalIgnoreCase) || path.StartsWith(s + "\\", StringComparison.OrdinalIgnoreCase));
+    internal static bool Hidden(string path) => Secret.Any(key => IsIn(path, key));
 
-    // The keys right under a hive (SOFTWARE, SYSTEM, someone's profile): never renamed or deleted here.
-    internal static bool Kept(string path) => path.Count(c => c == '\\') < (path.StartsWith("HKEY_CLASSES_ROOT", StringComparison.OrdinalIgnoreCase) ? 1 : 2);
-
-    private static RegistryKey? Open(string path, bool write)
+    /// <summary>if it's right under a hive, such as SOFTWARE or somebody's profile. Those are never renamed or deleted</summary>
+    internal static bool Kept(string path)
     {
-        var at = path.IndexOf('\\');
-        var root = at < 0 ? path : path.Substring(0, at);
-        var hive = root.ToUpperInvariant() switch
+        var depth = path.Count(letter => letter == '\\');
+        return depth < (IsIn(path, "HKEY_CLASSES_ROOT") ? 1 : 2);
+    }
+
+    private static bool IsIn(string path, string key) =>
+        path.Equals(key, StringComparison.OrdinalIgnoreCase) || path.StartsWith(key + "\\", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>null when there's no such key</summary>
+    internal static RegistryKey? Open(string path, bool isWritable)
+    {
+        var parts = path.Split(new[] { '\\' }, 2);
+        var view = Environment.Is64BitOperatingSystem ? RegistryView.Registry64 : RegistryView.Default;
+        var root = RegistryKey.OpenBaseKey(Roots[parts[0]], view);
+        if (parts.Length == 1)
         {
-            "HKEY_CLASSES_ROOT" => RegistryHive.ClassesRoot, "HKEY_LOCAL_MACHINE" => RegistryHive.LocalMachine, "HKEY_USERS" => RegistryHive.Users, _ => RegistryHive.CurrentConfig,
-        };
-        var bas = RegistryKey.OpenBaseKey(hive, Environment.Is64BitOperatingSystem ? RegistryView.Registry64 : RegistryView.Default);
-        if (at < 0)
-        {
-            return bas;
+            return root;
         }
-        using (bas)
+
+        using (root)
         {
-            return bas.OpenSubKey(path.Substring(at + 1), write);
+            return root.OpenSubKey(parts[1], isWritable);
         }
     }
 
-    // --- Subkeys and values ---
-    private static AccountAnswer Keys(AccountOrder order)
+    // a row for each key: k, name, how many keys and values are in it, and who or secret. For each value: v, name, type and data
+    private static AccountAnswer List(AccountOrder order)
     {
-        var rows = new List<List<string>>();
         if (string.IsNullOrWhiteSpace(order.Name))
         {
-            rows.AddRange(Roots.Select(r => new List<string> { "k", r, "", "", "" }));
-            return new AccountAnswer { Ok = true, Rows = rows };
+            var roots = Roots.Keys.Select(root => new List<string> { "k", root, "", "", "" }).ToList();
+            return new AccountAnswer { Ok = true, Rows = roots };
         }
+
         if (KeyPath(order.Name) is not { } path)
         {
             return AccountAnswer.Failed(order.Id, @"Enter a key under HKEY_LOCAL_MACHINE, HKEY_USERS, HKEY_CLASSES_ROOT or HKEY_CURRENT_CONFIG, such as HKLM\SOFTWARE.");
         }
+
         if (Hidden(path))
         {
             return AccountAnswer.Failed(order.Id, $"{path} holds the password hashes of the accounts on {Machine.Name}. It is not opened.");
         }
-        using var key = Open(path, false);
+
+        using var key = Open(path, isWritable: false);
         if (key is null)
         {
             return AccountAnswer.Failed(order.Id, $"{Machine.Name} has no key {path}.");
         }
-        var more = false;
-        var users = path.Equals("HKEY_USERS", StringComparison.OrdinalIgnoreCase);
-        foreach (var name in key.GetSubKeyNames().OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
+
+        var keys = key.GetSubKeyNames();
+        var values = key.GetValueNames();
+        var rows = new List<List<string>>();
+        rows.AddRange(Sorted(keys).Take(MostRows).Select(name => KeyRow(key, path, name)));
+        rows.AddRange(Sorted(values).Take(2 * MostRows - rows.Count).Select(name => ValueRow(key, name)));
+        return new AccountAnswer
         {
-            if (rows.Count >= Most)
-            {
-                more = true;
-                break;
-            }
-            var (subs, vals) = ("", "");
-            try
-            {
-                using var sub = key.OpenSubKey(name, false);
-                if (sub is not null)
-                {
-                    (subs, vals) = (sub.SubKeyCount.ToString(Plain), sub.ValueCount.ToString(Plain));
-                }
-            }
-            catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
-            {
-                // Listed, but its insides are locked.
-            }
-            rows.Add(new List<string> { "k", name, subs, vals, users ? Who(name) : Hidden($"{path}\\{name}") ? "secret" : "" });
-        }
-        foreach (var name in key.GetValueNames().OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
-        {
-            if (rows.Count >= 2 * Most)
-            {
-                more = true;
-                break;
-            }
-            var kind = key.GetValueKind(name);
-            rows.Add(new List<string> { "v", name, KindName(kind), Raw(key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames), kind) });
-        }
-        return new AccountAnswer { Ok = true, Detail = path, More = more, Rows = rows };
+            Ok = true,
+            Detail = path,
+            More = keys.Length > MostRows || keys.Length + values.Length > 2 * MostRows,
+            Rows = rows,
+        };
     }
 
-    // Who a profile under HKEY_USERS belongs to, by its SID.
-    internal static string Who(string sid)
+    private static IEnumerable<string> Sorted(string[] names) => names.OrderBy(name => name, StringComparer.OrdinalIgnoreCase);
+
+    private static List<string> KeyRow(RegistryKey parent, string path, string name)
     {
-        var bare = sid.EndsWith("_Classes", StringComparison.OrdinalIgnoreCase) ? sid.Substring(0, sid.Length - 8) : sid;
+        var keys = "";
+        var values = "";
         try
         {
-            return new SecurityIdentifier(bare).Translate(typeof(NTAccount)).Value;
+            using var key = parent.OpenSubKey(name, writable: false);
+            if (key is not null)
+            {
+                keys = key.SubKeyCount.ToString(CultureInfo.InvariantCulture);
+                values = key.ValueCount.ToString(CultureInfo.InvariantCulture);
+            }
         }
-        catch (Exception e) when (e is ArgumentException or IdentityNotMappedException or SystemException)
+        catch (Exception e) when (Errors.IsNoAccess(e))
+        {
+            // it's listed, only not what's in it
+        }
+
+        string note;
+        if (path.Equals("HKEY_USERS", StringComparison.OrdinalIgnoreCase))
+        {
+            note = Who(name);
+        }
+        else
+        {
+            note = Hidden($"{path}\\{name}") ? "secret" : "";
+        }
+
+        return new List<string> { "k", name, keys, values, note };
+    }
+
+    private static List<string> ValueRow(RegistryKey key, string name)
+    {
+        var kind = key.GetValueKind(name);
+        return new List<string>
+        {
+            "v",
+            name,
+            RegistryValues.KindName(kind),
+            RegistryValues.TextOf(RegistryValues.Read(key, name), kind, RegistryValues.LongestShown),
+        };
+    }
+
+    /// <summary>if a key in HKEY_USERS is somebody's profile, not a service's</summary>
+    internal static bool IsPerson(string sid) =>
+        sid.StartsWith("S-1-5-21-", StringComparison.Ordinal) && !sid.EndsWith(ClassesSuffix, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>whose profile a key in HKEY_USERS is, blank when nobody knows</summary>
+    internal static string Who(string sid)
+    {
+        var isClasses = sid.EndsWith(ClassesSuffix, StringComparison.OrdinalIgnoreCase);
+        var account = isClasses ? sid.Substring(0, sid.Length - ClassesSuffix.Length) : sid;
+        try
+        {
+            return new SecurityIdentifier(account).Translate(typeof(NTAccount)).Value;
+        }
+        catch (SystemException)
         {
             return "";
         }
     }
-
-    internal static string KindName(RegistryValueKind kind) => kind switch
-    {
-        RegistryValueKind.String => "REG_SZ", RegistryValueKind.ExpandString => "REG_EXPAND_SZ", RegistryValueKind.DWord => "REG_DWORD", RegistryValueKind.QWord => "REG_QWORD",
-        RegistryValueKind.MultiString => "REG_MULTI_SZ", RegistryValueKind.Binary => "REG_BINARY", RegistryValueKind.None => "REG_NONE", _ => "REG_" + kind.ToString().ToUpperInvariant(),
-    };
-
-    // A value as text: strings as they are, numbers in decimal, lines of a multi-string one per line, bytes in hex.
-    internal static string Raw(object? value, RegistryValueKind kind)
-    {
-        var text = value switch
-        {
-            null => "",
-            string s => s,
-            string[] lines => string.Join("\n", lines),
-            byte[] bytes => string.Join(" ", bytes.Take(MostText / 3).Select(b => b.ToString("x2", Plain))),
-            int n when kind == RegistryValueKind.DWord => unchecked((uint) n).ToString(Plain),
-            long n when kind == RegistryValueKind.QWord => unchecked((ulong) n).ToString(Plain),
-            _ => Convert.ToString(value, Plain) ?? "",
-        };
-        return text.Length > MostText ? text.Substring(0, MostText) : text;
-    }
-
-    private static object Parse(string kind, string text) => Kinds[kind] switch
-    {
-        RegistryValueKind.DWord => unchecked((int) uint.Parse(text.Trim(), NumberStyles.None, Plain)),
-        RegistryValueKind.QWord => unchecked((long) ulong.Parse(text.Trim(), NumberStyles.None, Plain)),
-        RegistryValueKind.MultiString => text.Replace("\r", "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToArray(),
-        RegistryValueKind.Binary => text.Split(new[] { ' ', ',', '\n', '\r', '\t' }, StringSplitOptions.RemoveEmptyEntries).Select(h => byte.Parse(h, NumberStyles.HexNumber, Plain)).ToArray(),
-        _ => text,
-    };
-
-    // What a value was, to put back: none when it was not there.
-    private static List<List<string>> Was(RegistryKey key, string name)
-    {
-        if (!key.GetValueNames().Contains(name, StringComparer.OrdinalIgnoreCase))
-        {
-            return new List<List<string>>();
-        }
-        var kind = key.GetValueKind(name);
-        return new List<List<string>> { new() { KindName(kind), Raw(key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames), kind) } };
-    }
-
-    // --- Set a value ---
-    private static AccountAnswer Set(AccountOrder order)
-    {
-        if (KeyPath(order.Name) is not { } path || Hidden(path) || order.Query is not { Length: <= 255 } name || order.Space is null || !Kinds.ContainsKey(order.Space))
-        {
-            return AccountAnswer.Failed(order.Id, "Select a key, a value name and its type.");
-        }
-        using var key = Open(path, true);
-        if (key is null)
-        {
-            return AccountAnswer.Failed(order.Id, $"{Machine.Name} has no key {path}.");
-        }
-        var was = Was(key, name);
-        if (order.FullName == "new" && was.Count > 0)
-        {
-            return AccountAnswer.Failed(order.Id, $"{(name.Length == 0 ? "(Default)" : name)} is already in this key.");
-        }
-        key.SetValue(name, Parse(order.Space, order.Description ?? ""), Kinds[order.Space]);
-        return new AccountAnswer { Ok = true, Rows = was, Detail = Raw(key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames), Kinds[order.Space]) };
-    }
-
-    // --- Create, rename, delete ---
-    private static AccountAnswer Change(AccountOrder order)
-    {
-        if (KeyPath(order.Name) is not { } path || Hidden(path))
-        {
-            return AccountAnswer.Failed(order.Id, "Select a key.");
-        }
-        var name = order.Query ?? "";
-        var to = order.FullName?.Trim() ?? "";
-        using var key = Open(path, true);
-        if (key is null)
-        {
-            return AccountAnswer.Failed(order.Id, $"{Machine.Name} has no key {path}.");
-        }
-        switch (order.Space)
-        {
-            case "newkey":
-                if (name.Trim().Length is 0 or > 255 || name.IndexOf('\\') >= 0 || name.IndexOf('"') >= 0 || name.Any(char.IsControl))
-                {
-                    return AccountAnswer.Failed(order.Id, "Enter a key name without a backslash or a quote.");
-                }
-                if (key.GetSubKeyNames().Contains(name.Trim(), StringComparer.OrdinalIgnoreCase))
-                {
-                    return AccountAnswer.Failed(order.Id, $"{name.Trim()} is already in this key.");
-                }
-                key.CreateSubKey(name.Trim())?.Dispose();
-                return new AccountAnswer { Ok = true, Detail = $"{path}\\{name.Trim()}" };
-            case "renamekey":
-            case "deletekey":
-                var whole = $"{path}\\{name}";
-                if (name.Length == 0 || name.IndexOf('\\') >= 0 || !key.GetSubKeyNames().Contains(name, StringComparer.OrdinalIgnoreCase))
-                {
-                    return AccountAnswer.Failed(order.Id, $"{Machine.Name} has no key {whole}.");
-                }
-                if (Kept(whole) || Hidden(whole))
-                {
-                    return AccountAnswer.Failed(order.Id, $"{whole} is kept as it is.");
-                }
-                if (order.Space == "renamekey")
-                {
-                    if (to.Length is 0 or > 255 || to.IndexOf('\\') >= 0 || to.IndexOf('"') >= 0 || to.Any(char.IsControl))
-                    {
-                        return AccountAnswer.Failed(order.Id, "Enter a key name without a backslash or a quote.");
-                    }
-                    var code = RegRenameKey(key.Handle, name, to);
-                    return code == 0 ? new AccountAnswer { Ok = true, Detail = $"{path}\\{to}" }
-                        : AccountAnswer.Failed(order.Id, $"Windows on {Machine.Name} did not rename the key: {new System.ComponentModel.Win32Exception(code).Message.Trim().TrimEnd('.')}.");
-                }
-                // Kept as .reg text first, so it can be put back.
-                var kept = ExportText(whole, out var problem);
-                if (kept is null)
-                {
-                    return AccountAnswer.Failed(order.Id, problem ?? $"Could not keep a copy of {whole}, so it was not deleted.");
-                }
-                key.DeleteSubKeyTree(name);
-                return new AccountAnswer { Ok = true, Detail = kept };
-            case "renamevalue":
-            case "deletevalue":
-                var old = Was(key, name);
-                if (old.Count == 0)
-                {
-                    return AccountAnswer.Failed(order.Id, $"{(name.Length == 0 ? "(Default)" : name)} is no longer in this key.");
-                }
-                var kind = key.GetValueKind(name);
-                var value = key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-                if (order.Space == "renamevalue")
-                {
-                    if (to.Length is 0 or > 255 || name.Length == 0)
-                    {
-                        return AccountAnswer.Failed(order.Id, "Enter a value name.");
-                    }
-                    if (key.GetValueNames().Contains(to, StringComparer.OrdinalIgnoreCase) && !to.Equals(name, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return AccountAnswer.Failed(order.Id, $"{to} is already in this key.");
-                    }
-                    key.SetValue(to, value!, kind);
-                    if (!to.Equals(name, StringComparison.Ordinal))
-                    {
-                        key.DeleteValue(name);
-                    }
-                    return new AccountAnswer { Ok = true, Rows = old };
-                }
-                key.DeleteValue(name);
-                return new AccountAnswer { Ok = true, Rows = old };
-            default:
-                return AccountAnswer.Failed(order.Id, "Choose New key, Rename or Delete.");
-        }
-    }
-
-    // --- .reg export and import ---
-    private static AccountAnswer Export(AccountOrder order)
-    {
-        if (KeyPath(order.Name) is not { } path || Hidden(path) || path.IndexOf('\\') < 0)
-        {
-            return AccountAnswer.Failed(order.Id, "Select a key under a hive to export.");
-        }
-        var text = ExportText(path, out var problem);
-        return text is null ? AccountAnswer.Failed(order.Id, problem ?? "Could not export the key.") : new AccountAnswer { Ok = true, Detail = text };
-    }
-
-    private static string? ExportText(string path, out string? problem)
-    {
-        problem = null;
-        // reg.exe takes the path in quotes: a quote in it would end the path there and pass the rest on as more arguments.
-        if (path.IndexOf('"') >= 0 || path.Any(char.IsControl))
-        {
-            problem = $"{path} has a quote in its name, so it is not exported here.";
-            return null;
-        }
-        var file = System.IO.Path.Combine(Folder.Jobs, $"export-{Guid.NewGuid():N}.reg");
-        try
-        {
-            Directory.CreateDirectory(Folder.Jobs);
-            if (Reg($"export \"{path}\" \"{file}\" /y /reg:64") is { } failed)
-            {
-                problem = failed;
-                return null;
-            }
-            if (new FileInfo(file).Length > MostExport * 2)
-            {
-                problem = $"{path} is too large to keep a copy of here. Export it with a script instead.";
-                return null;
-            }
-            return File.ReadAllText(file, Encoding.Unicode);
-        }
-        finally
-        {
-            try
-            {
-                File.Delete(file);
-            }
-            catch (IOException)
-            {
-                // Left for the next sweep of the jobs folder.
-            }
-        }
-    }
-
-    private static AccountAnswer Import(AccountOrder order)
-    {
-        var text = order.Description ?? "";
-        if (!text.StartsWith("Windows Registry Editor Version 5.00", StringComparison.Ordinal) || text.Length > MostExport)
-        {
-            return AccountAnswer.Failed(order.Id, "That is not a registry export.");
-        }
-        // Every key it writes must be one this tool may change.
-        foreach (var line in text.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith("[", StringComparison.Ordinal)))
-        {
-            var key = KeyPath(line.Trim('[', ']').TrimStart('-'));
-            if (key is null || Hidden(key))
-            {
-                return AccountAnswer.Failed(order.Id, "That registry export has a key this tool does not change.");
-            }
-        }
-        var file = System.IO.Path.Combine(Folder.Jobs, $"import-{Guid.NewGuid():N}.reg");
-        try
-        {
-            Directory.CreateDirectory(Folder.Jobs);
-            File.WriteAllText(file, text, Encoding.Unicode);
-            return Reg($"import \"{file}\" /reg:64") is { } failed ? AccountAnswer.Failed(order.Id, failed) : new AccountAnswer { Ok = true };
-        }
-        finally
-        {
-            try
-            {
-                File.Delete(file);
-            }
-            catch (IOException)
-            {
-                // Left for the next sweep of the jobs folder.
-            }
-        }
-    }
-
-    // Windows' own reg.exe (the 64-bit one, from either kind of process): null when it worked, or what it said.
-    private static string? Reg(string arguments)
-    {
-        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-        var exe = System.IO.Path.Combine(windows, Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess ? "Sysnative" : "System32", "reg.exe");
-        using var run = Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true });
-        if (run is null)
-        {
-            return "Windows did not start reg.exe.";
-        }
-        var said = run.StandardError.ReadToEnd();
-        run.StandardOutput.ReadToEnd();
-        if (!run.WaitForExit(30000))
-        {
-            run.Kill();
-            return "reg.exe did not finish in 30 seconds.";
-        }
-        return run.ExitCode == 0 ? null : $"Windows on {Machine.Name} said: {said.Replace("ERROR:", "").Trim().TrimEnd('.')}.";
-    }
-
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
-    private static extern int RegRenameKey(Microsoft.Win32.SafeHandles.SafeRegistryHandle key, string subKeyName, string newKeyName);
 }

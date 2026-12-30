@@ -1,114 +1,62 @@
 using System;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
+using System.Security;
 using System.ServiceProcess;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace RabbidLab.Client;
 
-/// <summary>The second service (RabbidLabClientGuard, this exe with --guard). Its only job is keeping the Rabbid Lab Client service installed and running (Keeper), as that service does for this one.</summary>
-internal sealed class GuardService : ServiceBase
+/// <summary>looks after our other service. Two minutes down and it's started, if that doesn't help the client is repaired</summary>
+internal sealed class Keeper
 {
-    public const string Name = "RabbidLabClientGuard";
-    private CancellationTokenSource? stop;
-
-    public GuardService()
-    {
-        ServiceName = Name;
-        CanStop = true;
-        CanShutdown = true;
-    }
-
-    protected override void OnStart(string[] args)
-    {
-        stop = new CancellationTokenSource();
-        var token = stop.Token;
-        Task.Run(() => Keeper.Watch(ClientService.Name, token));
-    }
-
-    protected override void OnStop() => stop?.Cancel();
-
-    protected override void OnShutdown() => stop?.Cancel();
-}
-
-/// <summary>Each service watches the other: restart it after 2 minutes stopped, and run an MSI repair if it is gone or won't start. Only while the computer is locked to its server, and never while an installer runs. At most 3 repairs per service run, an hour apart.</summary>
-internal static class Keeper
-{
-    private static readonly TimeSpan Look = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan DownFor = TimeSpan.FromMinutes(2);
-    private static readonly TimeSpan RepairEvery = TimeSpan.FromHours(1);
+    private const int MostStarts = 3;
     private const int MostRepairs = 3;
 
-    public static async Task Watch(string other, CancellationToken stop)
+    private static readonly TimeSpan CheckEvery = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan DownFor = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan BetweenRepairs = TimeSpan.FromHours(1);
+
+    private readonly string service;
+    private DateTime? downSince;
+    private DateTime lastRepair = DateTime.MinValue;
+    private int starts;
+    private int repairs;
+
+    private Keeper(string service)
     {
-        DateTime? down = null; // since when the other service has not been running
-        var starts = 0;
-        var repairs = 0;
-        var repaired = DateTime.MinValue;
+        this.service = service;
+    }
+
+    public static async Task Watch(string service, CancellationToken stop)
+    {
+        var keeper = new Keeper(service);
         while (!stop.IsCancellationRequested)
         {
             try
             {
-                await Task.Delay(Look, stop).ConfigureAwait(false);
+                await Task.Delay(CheckEvery, stop).ConfigureAwait(false);
+                keeper.Check();
             }
             catch (TaskCanceledException)
             {
                 return;
             }
-            try
+            catch (Exception e) when (IsExpected(e))
             {
-                if (Removal.Allowed || Installing())
-                {
-                    down = null;
-                    continue;
-                }
-                var state = StateOf(other);
-                if (state is ServiceControllerStatus.Running or ServiceControllerStatus.StartPending)
-                {
-                    (down, starts) = (null, 0);
-                    continue;
-                }
-                down ??= DateTime.UtcNow;
-                if (DateTime.UtcNow - down < DownFor)
-                {
-                    continue;
-                }
-                // Stopped: started again, with its start put back to automatic. Three tries, then it is taken as broken.
-                if (state is not null && starts < 3)
-                {
-                    starts++;
-                    Start(other);
-                    Journal.Write($"The {other} service was not running on this locked computer. The Rabbid Lab client started it again.");
-                    continue;
-                }
-                // Gone, or it will not start: Windows Installer puts this client's services and files back.
-                if (repairs < MostRepairs && DateTime.UtcNow - repaired > RepairEvery)
-                {
-                    repairs++;
-                    repaired = DateTime.UtcNow;
-                    var went = Repair();
-                    Journal.Write(went ? $"The {other} service was {(state is null ? "missing" : "not starting")} on this locked computer. The Rabbid Lab client is being repaired."
-                        : $"The {other} service is {(state is null ? "missing" : "not starting")} on this locked computer, and the Rabbid Lab client could not start its repair.");
-                    Problems.Note("client", $"The {other} service was {(state is null ? "missing" : "not starting")}. {(went ? "The client was repaired." : "The repair could not be started.")}");
-                    (down, starts) = (null, 0);
-                }
-            }
-            catch (Exception e) when (e is InvalidOperationException or Win32Exception or IOException or UnauthorizedAccessException or System.Security.SecurityException or System.ServiceProcess.TimeoutException)
-            {
-                // Looked at again in half a minute.
+                // looked at again in half a minute
             }
         }
     }
 
-    /// <summary>The other service's state, or null when Windows has no such service.</summary>
+    /// <summary>null when Windows has no such service</summary>
     internal static ServiceControllerStatus? StateOf(string service)
     {
         try
         {
-            using var s = new ServiceController(service);
-            return s.Status;
+            using var controller = new ServiceController(service);
+            return controller.Status;
         }
         catch (InvalidOperationException)
         {
@@ -116,49 +64,110 @@ internal static class Keeper
         }
     }
 
-    /// <summary>Whether Windows Installer is in the middle of an install, an update or an uninstall of anything.</summary>
+    /// <summary>Windows Installer is busy, with us or with anything else</summary>
     internal static bool Installing()
     {
         try
         {
-            if (Mutex.TryOpenExisting(@"Global\_MSIExecute", out var running))
+            if (!Mutex.TryOpenExisting(@"Global\_MSIExecute", out var running))
             {
-                running.Dispose();
-                return true;
+                return false;
             }
+
+            running.Dispose();
+            return true;
         }
         catch (UnauthorizedAccessException)
         {
-            return true; // it is there, and not ours to open
+            // there, just not for us
+            return true;
         }
-        return false;
     }
 
-    // Its start back to automatic (someone may have disabled it), then started.
-    private static void Start(string service)
+    private void Check()
     {
-        var system = Environment.GetFolderPath(Environment.SpecialFolder.System);
-        using (var set = Process.Start(new ProcessStartInfo(Path.Combine(system, "sc.exe"), $"config {service} start= auto") { UseShellExecute = false, CreateNoWindow = true }))
+        if (Removal.Allowed || Installing())
         {
-            set?.WaitForExit(10000);
+            downSince = null;
+            return;
         }
-        using var s = new ServiceController(service);
-        if (s.Status == ServiceControllerStatus.Stopped)
+
+        var state = StateOf(service);
+        if (state is ServiceControllerStatus.Running or ServiceControllerStatus.StartPending)
         {
-            s.Start();
+            downSince = null;
+            starts = 0;
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        downSince ??= now;
+        if (now - downSince < DownFor)
+        {
+            return;
+        }
+
+        if (state is not null && starts < MostStarts)
+        {
+            starts++;
+            Start();
+            Journal.Write($"The {service} service was not running on this locked computer. The Rabbid Lab client started it again.");
+            return;
+        }
+
+        if (repairs < MostRepairs && now - lastRepair > BetweenRepairs)
+        {
+            repairs++;
+            lastRepair = now;
+            var isRepairing = Repair();
+            TellAboutRepair(state is null ? "missing" : "not starting", isRepairing);
+            downSince = null;
+            starts = 0;
         }
     }
 
-    // Windows Installer's repair of this client, quietly: every file and both services as its installer has them.
+    // somebody may have disabled it
+    private void Start()
+    {
+        WindowsTool.Run("sc.exe", $"config {service} start= auto", TimeSpan.FromSeconds(10));
+        using var controller = new ServiceController(service);
+        if (controller.Status == ServiceControllerStatus.Stopped)
+        {
+            controller.Start();
+        }
+    }
+
+    private void TellAboutRepair(string trouble, bool isRepairing)
+    {
+        if (isRepairing)
+        {
+            Journal.Write($"The {service} service was {trouble} on this locked computer. The Rabbid Lab client is being repaired.");
+            Problems.Note("client", $"The {service} service was {trouble}. The client was repaired.");
+            return;
+        }
+
+        Journal.Write($"The {service} service is {trouble} on this locked computer, and the Rabbid Lab client could not start its repair.");
+        Problems.Note("client", $"The {service} service was {trouble}. The repair could not be started.");
+    }
+
     private static bool Repair()
     {
-        // After a rollback Windows Installer still has the client that didn't work: its repair would bring that one back.
+        // after a rollback the installer still has the client that didn't work
         if (Rollback.Failed is not null || Removal.ProductCode() is not { } product)
         {
             return false;
         }
-        var system = Environment.GetFolderPath(Environment.SpecialFolder.System);
-        using var repair = Process.Start(new ProcessStartInfo(Path.Combine(system, "msiexec.exe"), $"/i {product} REINSTALL=ALL REINSTALLMODE=amus /qn /norestart /l*v \"{Folder.Kept("repair.log")}\"") { UseShellExecute = false, CreateNoWindow = true });
-        return repair is not null;
+
+        var log = Folder.Kept("repair.log");
+        WindowsTool.StartInstaller($"/i {product} REINSTALL=ALL REINSTALLMODE=amus /qn /norestart /l*v \"{log}\"");
+        return true;
     }
+
+    private static bool IsExpected(Exception e) =>
+        e is InvalidOperationException
+            or Win32Exception
+            or IOException
+            or UnauthorizedAccessException
+            or SecurityException
+            or System.ServiceProcess.TimeoutException;
 }

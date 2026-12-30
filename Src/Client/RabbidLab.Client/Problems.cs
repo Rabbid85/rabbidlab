@@ -4,138 +4,127 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
-using System.Runtime.Serialization.Json;
 
 namespace RabbidLab.Client;
 
-/// <summary>A client error: where (update, windows-update, inventory, connection, orders, tray), what, last seen, count.</summary>
+/// <summary>something that went wrong in the client: where, what, when it last did, and how many times</summary>
 [DataContract]
 internal sealed class ProblemReport
 {
-    [DataMember(Name = "area")] public string Area { get; set; } = "";
-    [DataMember(Name = "message")] public string Message { get; set; } = "";
+    [DataMember(Name = "area")]
+    public string Area { get; set; } = "";
 
-    /// <summary>When it last happened, as ISO 8601.</summary>
-    [DataMember(Name = "at")] public string At { get; set; } = "";
-    [DataMember(Name = "count")] public int Count { get; set; } = 1;
+    [DataMember(Name = "message")]
+    public string Message { get; set; } = "";
+
+    /// <summary>ISO 8601</summary>
+    [DataMember(Name = "at")]
+    public string At { get; set; } = "";
+
+    [DataMember(Name = "count")]
+    public int Count { get; set; } = 1;
 }
 
-/// <summary>Errors queued for the next check-in (Agent.cs). Kept on disk so they survive a restart. A repeat bumps the count. Cleared once the server has them.</summary>
+/// <summary>problems waiting for the next check-in. They're in a file, so a restart doesn't lose them</summary>
 internal static class Problems
 {
     private const int Most = 20;
-    private const int MostText = 300;
+    private const int LongestMessage = 300;
     private static readonly object Gate = new();
+
     private static string FilePath => Folder.Kept("problems.json");
 
     public static void Note(string area, string message)
     {
-        try
+        var text = message.Trim();
+        if (text.Length > LongestMessage)
         {
-            lock (Gate)
+            text = text.Substring(0, LongestMessage);
+        }
+
+        Change(problems =>
+        {
+            var now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+            if (Find(problems, area, text) is { } same)
             {
-                var list = Load();
-                var text = message.Trim();
-                text = text.Length > MostText ? text.Substring(0, MostText) : text;
-                var now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
-                var same = list.FirstOrDefault(p => p.Area == area && p.Message == text);
-                if (same is not null)
-                {
-                    same.Count++;
-                    same.At = now;
-                }
-                else
-                {
-                    list.Add(new ProblemReport { Area = area, Message = text, At = now });
-                    if (list.Count > Most)
-                    {
-                        list.RemoveAt(0);
-                    }
-                }
-                Save(list);
+                same.Count++;
+                same.At = now;
+                return;
             }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or SerializationException)
-        {
-            // Not kept, then: the error itself is what matters, and it'll likely happen again.
-        }
+
+            problems.Add(new ProblemReport { Area = area, Message = text, At = now });
+            if (problems.Count > Most)
+            {
+                problems.RemoveAt(0);
+            }
+        });
     }
 
-    /// <summary>The ones to send now; null when there are none.</summary>
+    /// <summary>what the next check-in sends, null when there's nothing</summary>
     public static List<ProblemReport>? Waiting()
     {
         lock (Gate)
         {
-            var list = Load();
-            return list.Count == 0 ? null : list.Select(p => new ProblemReport { Area = p.Area, Message = p.Message, At = p.At, Count = p.Count }).ToList();
+            var problems = Load();
+            return problems.Count == 0 ? null : problems;
         }
     }
 
-    /// <summary>The server has these. One that happened again meanwhile stays, with only the new times counted.</summary>
+    /// <summary>the server has these. One that happened again meanwhile stays, with only the new times counted</summary>
     public static void Sent(List<ProblemReport> sent)
+    {
+        Change(problems =>
+        {
+            foreach (var report in sent)
+            {
+                if (Find(problems, report.Area, report.Message) is not { } kept)
+                {
+                    continue;
+                }
+
+                if (kept.At == report.At || kept.Count <= report.Count)
+                {
+                    problems.Remove(kept);
+                }
+                else
+                {
+                    kept.Count -= report.Count;
+                }
+            }
+        });
+    }
+
+    private static ProblemReport? Find(List<ProblemReport> problems, string area, string message) =>
+        problems.FirstOrDefault(problem => problem.Area == area && problem.Message == message);
+
+    private static void Change(Action<List<ProblemReport>> change)
     {
         try
         {
             lock (Gate)
             {
-                var list = Load();
-                foreach (var s in sent)
-                {
-                    var here = list.FirstOrDefault(p => p.Area == s.Area && p.Message == s.Message);
-                    if (here is null)
-                    {
-                        continue;
-                    }
-                    if (here.At == s.At || here.Count <= s.Count)
-                    {
-                        list.Remove(here);
-                    }
-                    else
-                    {
-                        here.Count -= s.Count;
-                    }
-                }
-                Save(list);
+                var problems = Load();
+                change(problems);
+                Save(problems);
             }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or SerializationException)
+        catch (Exception e) when (Errors.IsNoAccess(e) || e is SerializationException)
         {
-            // Sent again next round; the server counts them up.
+            // a problem that matters happens again, and one that was sent twice gets counted by the server
         }
     }
 
-    private static List<ProblemReport> Load()
-    {
-        try
-        {
-            using var file = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            return (List<ProblemReport>?) new DataContractJsonSerializer(typeof(List<ProblemReport>)).ReadObject(file) ?? new List<ProblemReport>();
-        }
-        catch (Exception e) when (e is IOException or SerializationException or UnauthorizedAccessException)
-        {
-            return new List<ProblemReport>();
-        }
-    }
+    private static List<ProblemReport> Load() => JsonFile.TryRead<List<ProblemReport>>(FilePath) ?? new List<ProblemReport>();
 
-    private static void Save(List<ProblemReport> list)
+    private static void Save(List<ProblemReport> problems)
     {
-        if (list.Count == 0)
+        if (problems.Count == 0)
         {
             File.Delete(FilePath);
-            return;
-        }
-        var temp = FilePath + ".tmp";
-        using (var file = File.Create(temp))
-        {
-            new DataContractJsonSerializer(typeof(List<ProblemReport>)).WriteObject(file, list);
-        }
-        if (File.Exists(FilePath))
-        {
-            File.Replace(temp, FilePath, null);
         }
         else
         {
-            File.Move(temp, FilePath);
+            WholeFile.Write(FilePath, JsonFile.Json(problems));
         }
     }
 }

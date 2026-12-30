@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using RabbidLab.Server;
+using RabbidLab.Shared;
 
 namespace RabbidLab.Tests;
 
@@ -52,7 +53,7 @@ public sealed class DcSettingsTests : IDisposable
     [Fact]
     public void Smb_answers_say_whether_signing_is_required_and_smb1_is_on()
     {
-        var request = SmbProbe.Negotiate2();
+        var request = SmbMessages.Smb2Request();
         Assert.Equal(request.Length - 4, (request[1] << 16) | (request[2] << 8) | request[3]);
         Assert.Equal(4, BinaryPrimitives.ReadUInt16LittleEndian(request.AsSpan(4 + 64 + 2))); // four dialects
 
@@ -66,16 +67,16 @@ public sealed class DcSettingsTests : IDisposable
             BinaryPrimitives.WriteUInt16LittleEndian(b.AsSpan(66), mode);
             return b;
         }
-        Assert.True(SmbProbe.SigningRequired(Reply(0x3)));
-        Assert.False(SmbProbe.SigningRequired(Reply(0x1)));
-        Assert.Null(SmbProbe.SigningRequired(Reply(0x3, 0xC0000022)));
-        Assert.Null(SmbProbe.SigningRequired([]));
+        Assert.True(SmbMessages.RequiresSigning(Reply(0x3)));
+        Assert.False(SmbMessages.RequiresSigning(Reply(0x1)));
+        Assert.Null(SmbMessages.RequiresSigning(Reply(0x3, 0xC0000022)));
+        Assert.Null(SmbMessages.RequiresSigning([]));
 
         // How a Windows Server DC with SMBv1 on answered NT LM 0.12: 17 words, dialect 0.
         var smb1 = Convert.FromHexString("FF534D4272000000009801400000000000000000000000000000FFFE000000001100000F320001000441000000000100" + new string('0', 94));
-        Assert.True(SmbProbe.Smb1Answered(smb1));
-        Assert.False(SmbProbe.Smb1Answered([]));
-        Assert.False(SmbProbe.Smb1Answered(Reply(0x3)));
+        Assert.True(SmbMessages.AcceptsSmb1(smb1));
+        Assert.False(SmbMessages.AcceptsSmb1([]));
+        Assert.False(SmbMessages.AcceptsSmb1(Reply(0x3)));
     }
 
     [Fact]

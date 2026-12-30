@@ -4,99 +4,132 @@ using System.Text;
 
 namespace RabbidLab.Client;
 
-/// <summary>Uninstall code: one per computer, made by the server and shown to admins in Devices. Typed on the computer, it unlocks uninstall without the server. The computer only holds a check value (salt + SHA-256 of salt and code), never the code. Also compiled into the server.</summary>
+/// <summary>the code that unlocks uninstalling the client. The computer never gets it, only a check for what somebody typed</summary>
 internal static class UninstallCode
 {
-    // No I, L, O or U: nothing that reads as another letter or digit.
+    // without I, L, O and U, those look like something else
     private const string Letters = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-    private const int Length = 20; // 100 bits
+    private const int Length = 20;
+    private const int GroupLength = 5;
+    private const int SaltLength = 16;
+    private const int HashLength = 32;
 
-    /// <summary>A new code, at random.</summary>
     public static string New()
     {
-        var random = new byte[Length];
-        using (var rng = RandomNumberGenerator.Create())
-        {
-            rng.GetBytes(random);
-        }
         var code = new StringBuilder(Length);
-        foreach (var b in random)
+        foreach (var random in RandomBytes(Length))
         {
-            code.Append(Letters[b & 31]);
+            code.Append(Letters[random % Letters.Length]);
         }
+
         return code.ToString();
     }
 
-    /// <summary>As it's shown and read out: four groups of five.</summary>
-    public static string Show(string code) => code.Length != Length ? code
-        : $"{code.Substring(0, 5)}-{code.Substring(5, 5)}-{code.Substring(10, 5)}-{code.Substring(15, 5)}";
+    /// <summary>in groups of five, the way it's read out</summary>
+    public static string Show(string code)
+    {
+        if (code.Length != Length)
+        {
+            return code;
+        }
 
-    /// <summary>As typed, without spaces and dashes, in capitals, and with O, I and L read as the digits they look like.</summary>
+        var shown = new StringBuilder(code);
+        for (var at = Length - GroupLength; at > 0; at -= GroupLength)
+        {
+            shown.Insert(at, '-');
+        }
+
+        return shown.ToString();
+    }
+
+    /// <summary>how it was meant, whatever way it was typed</summary>
     public static string Clean(string? typed)
     {
         var code = new StringBuilder();
-        foreach (var ch in (typed ?? "").ToUpperInvariant())
+        foreach (var letter in (typed ?? "").ToUpperInvariant())
         {
-            if (ch != '-' && !char.IsWhiteSpace(ch))
+            if (letter != '-' && !char.IsWhiteSpace(letter))
             {
-                code.Append(ch == 'O' ? '0' : ch is 'I' or 'L' ? '1' : ch);
+                code.Append(DigitFor(letter));
             }
         }
+
         return code.ToString();
     }
 
-    /// <summary>The check a computer is given for a code: "salt:hash", both in hex.</summary>
+    /// <summary>what the computer gets, the salt and the hash with a colon in between</summary>
     public static string Check(string code)
     {
-        var salt = new byte[16];
-        using (var rng = RandomNumberGenerator.Create())
-        {
-            rng.GetBytes(salt);
-        }
-        var hex = Hex(salt);
-        return $"{hex}:{Hash(hex, code)}";
+        var salt = RandomBytes(SaltLength);
+        return $"{ToHex(salt)}:{Hash(salt, code)}";
     }
 
-    /// <summary>Whether what was typed is the code this check was made from.</summary>
     public static bool Matches(string? typed, string? check)
     {
         var parts = (check ?? "").Split(':');
         var code = Clean(typed);
-        if (parts.Length != 2 || parts[0].Length != 32 || parts[1].Length != 64 || code.Length != Length)
+        if (parts.Length != 2 || parts[0].Length != SaltLength * 2 || parts[1].Length != HashLength * 2 || code.Length != Length)
         {
             return false;
         }
-        string mine;
+
         try
         {
-            mine = Hash(parts[0], code);
+            return IsSame(Hash(FromHex(parts[0]), code), parts[1].ToUpperInvariant());
         }
         catch (FormatException)
         {
             return false;
         }
-        var differs = 0;
-        for (var i = 0; i < mine.Length; i++)
-        {
-            differs |= mine[i] ^ char.ToUpperInvariant(parts[1][i]);
-        }
-        return differs == 0;
     }
 
-    private static string Hash(string saltHex, string code)
+    private static char DigitFor(char letter) => letter switch
     {
-        var salt = new byte[saltHex.Length / 2];
-        for (var i = 0; i < salt.Length; i++)
-        {
-            salt[i] = Convert.ToByte(saltHex.Substring(i * 2, 2), 16);
-        }
-        var text = Encoding.ASCII.GetBytes(code);
-        var all = new byte[salt.Length + text.Length];
-        Buffer.BlockCopy(salt, 0, all, 0, salt.Length);
-        Buffer.BlockCopy(text, 0, all, salt.Length, text.Length);
-        using var sha = SHA256.Create();
-        return Hex(sha.ComputeHash(all));
+        'O' => '0',
+        'I' or 'L' => '1',
+        _ => letter,
+    };
+
+    private static byte[] RandomBytes(int count)
+    {
+        var bytes = new byte[count];
+        using var random = RandomNumberGenerator.Create();
+        random.GetBytes(bytes);
+        return bytes;
     }
 
-    private static string Hex(byte[] bytes) => BitConverter.ToString(bytes).Replace("-", "");
+    // takes as long for a wrong one as for the right one
+    private static bool IsSame(string one, string other)
+    {
+        var differences = one.Length ^ other.Length;
+        for (var i = 0; i < one.Length && i < other.Length; i++)
+        {
+            differences |= one[i] ^ other[i];
+        }
+
+        return differences == 0;
+    }
+
+    private static string Hash(byte[] salt, string code)
+    {
+        var text = Encoding.ASCII.GetBytes(code);
+        var salted = new byte[salt.Length + text.Length];
+        salt.CopyTo(salted, 0);
+        text.CopyTo(salted, salt.Length);
+        using var sha = SHA256.Create();
+        return ToHex(sha.ComputeHash(salted));
+    }
+
+    private static string ToHex(byte[] bytes) => BitConverter.ToString(bytes).Replace("-", "");
+
+    private static byte[] FromHex(string hex)
+    {
+        var bytes = new byte[hex.Length / 2];
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
+        }
+
+        return bytes;
+    }
 }

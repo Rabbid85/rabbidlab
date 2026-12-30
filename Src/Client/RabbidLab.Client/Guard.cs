@@ -1,78 +1,72 @@
 using System;
-using System.Diagnostics;
+using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 
 namespace RabbidLab.Client;
 
-/// <summary>Stops local admins from stopping the client's two services while the computer is locked (Removal) or network-blocked (NetBlock): only SYSTEM can stop or change them. Unlocking restores the default permissions.</summary>
+/// <summary>while the computer is locked or its network is blocked, administrators can't stop our two services</summary>
 internal static class Guard
 {
-    // Windows' usual permissions for a service, and the same with administrators left only reading and starting.
-    private const string Usual = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)";
-    private const string Guarded = "D:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCLCSWRPLOCRRC;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)";
+    // what Windows gives every service, and the same where administrators can only look at it and start it
+    private const string Usual =
+        "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)";
+    private const string Guarded =
+        "D:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCLCSWRPLOCRRC;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)";
+
+    private const int Connect = 0x0001;
+    private const int ReadAndChangePermissions = 0x00020000 | 0x00040000;
+    private const int Permissions = 0x4;
+
     private static readonly string[] Services = { ClientService.Name, GuardService.Name };
 
-    /// <summary>Called each time the service works out the lock state: sets both services' permissions to match.</summary>
     public static void Set(bool locked)
     {
+        var descriptor = new RawSecurityDescriptor(locked ? Guarded : Usual);
+        var permissions = new byte[descriptor.BinaryLength];
+        descriptor.GetBinaryForm(permissions, 0);
+
         foreach (var name in Services)
         {
-            Set(name, locked ? Guarded : Usual);
+            SetPermissions(name, permissions);
         }
     }
 
-    private static void Set(string name, string permissions)
-    {
-        var manager = IntPtr.Zero;
-        var service = IntPtr.Zero;
-        try
-        {
-            var descriptor = new RawSecurityDescriptor(permissions);
-            var bytes = new byte[descriptor.BinaryLength];
-            descriptor.GetBinaryForm(bytes, 0);
-            const int connect = 0x0001, readControl = 0x00020000, writeDac = 0x00040000, dacl = 0x4;
-            manager = OpenSCManager(null, null, connect);
-            service = manager == IntPtr.Zero ? IntPtr.Zero : OpenService(manager, name, readControl | writeDac);
-            if (service != IntPtr.Zero)
-            {
-                SetServiceObjectSecurity(service, dacl, bytes);
-            }
-        }
-        catch (Exception e) when (e is ArgumentException or SystemException)
-        {
-            // Not the service (--check-in), or Windows refused: tried again at the next round.
-        }
-        finally
-        {
-            if (service != IntPtr.Zero)
-            {
-                CloseServiceHandle(service);
-            }
-            if (manager != IntPtr.Zero)
-            {
-                CloseServiceHandle(manager);
-            }
-        }
-    }
-
-    /// <summary>Service recovery: restart after 5 seconds if the process dies without a stop. Set once at start, for both services.</summary>
+    /// <summary>Windows starts them again when they end without being stopped</summary>
     public static void StartAgainWhenEnded()
     {
         foreach (var name in Services)
         {
             try
             {
-                var sc = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "sc.exe");
-                using var set = Process.Start(new ProcessStartInfo(sc, $"failure {name} reset= 86400 actions= restart/5000/restart/5000/restart/30000") { UseShellExecute = false, CreateNoWindow = true });
-                set?.WaitForExit(10000);
+                const string actions = "reset= 86400 actions= restart/5000/restart/5000/restart/30000";
+                WindowsTool.Run("sc.exe", $"failure {name} {actions}", TimeSpan.FromSeconds(10));
             }
-            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+            catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException)
             {
-                // Left as it was.
+                // stays as it was
             }
         }
+    }
+
+    // --check-in by hand gets no handle, then nothing changes
+    private static void SetPermissions(string name, byte[] permissions)
+    {
+        var manager = OpenSCManager(null, null, Connect);
+        if (manager == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var service = OpenService(manager, name, ReadAndChangePermissions);
+        if (service != IntPtr.Zero)
+        {
+            SetServiceObjectSecurity(service, Permissions, permissions);
+            CloseServiceHandle(service);
+        }
+
+        CloseServiceHandle(manager);
     }
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

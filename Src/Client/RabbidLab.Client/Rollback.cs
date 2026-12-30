@@ -1,41 +1,37 @@
 using System;
-using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.ServiceProcess;
 using System.Text;
 using System.Threading;
-using Microsoft.Win32;
 
 namespace RabbidLab.Client;
 
 /// <summary>
-/// Goes back to the previous client when an update doesn't work. Before an update the client copies its own program to Previous and registers a Windows task that runs that copy every 5 minutes.
-/// The new client removes both once it has checked in. If it doesn't, the previous client's copy puts itself back. Nothing here depends on the new client, Windows Installer or PowerShell.
+/// goes back to the previous client when an update doesn't check in. That client is copied before the update, and a Windows task
+/// runs the copy every 5 minutes until the new one is confirmed. It needs nothing from the new client or Windows Installer
 /// </summary>
 internal static class Rollback
 {
     public const string Argument = "--rollback";
     public const string Try = "--try";
-    private const string TaskName = "Rabbid Lab Client Rollback";
-    private const string Program = "RabbidLab-Client.exe";
-
-    // Beside the program, where only administrators can write and where application control allows it to run.
-    private const string PreviousName = "Previous";
-
-    // The computer's secret among them, so in the folder only SYSTEM and administrators can open.
-    private static string StateFile => Folder.Kept("rollback.txt");
-    private static string IdentityFile => Folder.Kept("identity.previous");
-    private static string FailedFile => Folder.Kept("update-failed.txt");
-    private static string Identity => Folder.File("identity.dat");
-
     private static readonly CheckInProof Proof = new();
     private static readonly Stopwatch Up = Stopwatch.StartNew();
 
-    /// <summary>The version this computer went back from; it isn't installed again unless someone runs Update the client.</summary>
+    private static string StateFile => Folder.Kept("rollback.txt");
+
+    // the computer's secret is in it, so it's in the folder users can't open
+    private static string IdentityFile => Folder.Kept("identity.previous");
+    private static string FailedFile => Folder.Kept("update-failed.txt");
+    private static string CurrentIdentity => Folder.File("identity.dat");
+    private static string ClientFolder => Path.GetDirectoryName(typeof(Rollback).Assembly.Location)!;
+
+    /// <summary>the version this computer went back from, it isn't installed again by itself</summary>
     public static string? Failed
     {
         get
@@ -44,54 +40,72 @@ internal static class Rollback
             {
                 return File.Exists(FailedFile) ? File.ReadAllText(FailedFile).Trim() : null;
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch (Exception e) when (Errors.IsNoAccess(e))
             {
                 return null;
             }
         }
     }
 
-    /// <summary>Before an update: keeps this client and checks that the kept copy runs and reaches the server. Returns why it can't be kept, and then the update must not start.</summary>
+    /// <summary>keeps this client before an update and checks that the copy runs. Says why it can't, the update waits then</summary>
     public static string? Prepare(string to)
     {
         if (Folder.TryingOut)
         {
             return null;
         }
+
         try
         {
-            using var one = Hold(TimeSpan.FromSeconds(30));
-            if (one is null)
+            using var only = Hold(TimeSpan.FromSeconds(30));
+            if (only is null)
             {
                 return "another update is being checked";
             }
-            var folder = Path.GetDirectoryName(typeof(Rollback).Assembly.Location)!;
-            var previous = Path.Combine(folder, PreviousName);
-            // This client was never confirmed: the one kept before it is still the way back.
-            if (Read() is { Back: false } pending && pending.To == Agent.Version && File.Exists(Path.Combine(previous, Program)))
+
+            // this client was never confirmed, so the one kept before it is still the way back
+            if (Read() is { Back: false } pending && pending.To == Agent.Version && PreviousClient.IsKept(ClientFolder))
             {
-                (pending.To, pending.Made, pending.Looks, pending.Looked) = (to, DateTime.UtcNow, 0, null);
+                pending.To = to;
+                pending.Made = DateTime.UtcNow;
+                pending.Looks = 0;
+                pending.Looked = null;
                 Write(pending);
-                return Register(previous) ? null : "the Windows task could not be created";
+                return RegisterTask();
             }
-            Copy(folder, previous);
-            File.Copy(Identity, IdentityFile, overwrite: true);
+
+            PreviousClient.Keep(ClientFolder);
+            File.Copy(CurrentIdentity, IdentityFile, overwrite: true);
             var settings = Settings.Read();
-            Write(new RollbackState { From = Agent.Version, To = to, Folder = folder, Server = settings.Server, Fingerprint = settings.Fingerprint, Made = DateTime.UtcNow });
-            var why = !Runs(previous) ? "the kept copy did not run or could not reach the server" : !Register(previous) ? "the Windows task could not be created" : null;
-            if (why is not null)
+            var state = new RollbackState
             {
-                Remove(folder);
+                From = Agent.Version,
+                To = to,
+                Folder = ClientFolder,
+                Server = settings.Server,
+                Fingerprint = settings.Fingerprint,
+                Made = DateTime.UtcNow,
+            };
+            Write(state);
+
+            var problem = PreviousClient.Runs(ClientFolder) ? RegisterTask() : "the kept copy did not run or could not reach the server";
+            if (problem is not null)
+            {
+                Remove(ClientFolder);
             }
-            return why;
+
+            return problem;
         }
-        catch (Exception e) when (Expected(e))
+        catch (Exception e) when (IsExpected(e))
         {
-            return e.Message.Trim().TrimEnd('.');
+            return Errors.MessageOf(e);
         }
     }
 
-    /// <summary>After each round: once this client has checked in for a few minutes the update is confirmed and the previous client is removed.</summary>
+    private static string? RegisterTask() =>
+        RollbackTask.Register(PreviousClient.ProgramIn(ClientFolder)) ? null : "the Windows task could not be created";
+
+    /// <summary>called after each round. A few minutes of check-ins and the update is confirmed, then the previous client goes</summary>
     public static void Confirm(Status status)
     {
         try
@@ -101,16 +115,19 @@ internal static class Rollback
             {
                 return;
             }
-            using var one = Hold(TimeSpan.FromSeconds(5));
-            if (one is null)
+
+            using var only = Hold(TimeSpan.FromSeconds(5));
+            if (only is null)
             {
-                return; // the task is running: next round
+                return;
             }
+
             if (Read() is { } state && !RollbackPlan.Settles(state, Agent.Version, DateTime.UtcNow))
             {
                 return;
             }
-            Remove(Path.GetDirectoryName(typeof(Rollback).Assembly.Location)!);
+
+            Remove(ClientFolder);
             if (Version.TryParse(Failed, out var failed) && Version.TryParse(Agent.Version, out var mine) && mine >= failed)
             {
                 File.Delete(FailedFile);
@@ -118,25 +135,25 @@ internal static class Rollback
         }
         catch (Exception)
         {
-            // Next round.
+            // the next round does it
         }
     }
 
-    /// <summary>Before an uninstall the server ordered: nothing puts this client back.</summary>
+    /// <summary>before an uninstall the server ordered, nothing may put the client back</summary>
     public static void Cancel()
     {
         try
         {
-            using var one = Hold(TimeSpan.FromSeconds(30));
-            Remove(Path.GetDirectoryName(typeof(Rollback).Assembly.Location)!);
+            using var only = Hold(TimeSpan.FromSeconds(30));
+            Remove(ClientFolder);
         }
-        catch (Exception e) when (Expected(e))
+        catch (Exception e) when (IsExpected(e))
         {
-            // The task sees that uninstalling was allowed and stops by itself.
+            // the task sees that uninstalling is allowed and stops by itself
         }
     }
 
-    /// <summary>What the task runs, from the kept copy. With --try: only whether this copy runs and reaches the server.</summary>
+    /// <summary>what the task runs, from the kept copy. Trying only checks that the copy runs and reaches the server</summary>
     public static int Run(bool trying)
     {
         try
@@ -146,112 +163,115 @@ internal static class Rollback
             {
                 return state is not null && Reaches(state) ? 0 : 1;
             }
-            using var one = Hold(TimeSpan.Zero);
-            if (one is null)
+
+            using var only = Hold(TimeSpan.Zero);
+            if (only is null)
             {
                 return 0;
             }
+
             if (state is null)
             {
-                Unregister();
+                RollbackTask.Unregister();
                 return 0;
             }
-            var program = Path.Combine(state.Folder, Program);
-            var service = Keeper.StateOf(ClientService.Name);
-            switch (RollbackPlan.Next(state, new RollbackView
-            {
-                Now = DateTime.UtcNow, Installed = VersionOf(program), Service = service is not null, Running = service is ServiceControllerStatus.Running or ServiceControllerStatus.StartPending,
-                Unlocked = Removal.Allowed, Installing = Keeper.Installing(), Reachable = () => Reaches(state),
-            }))
-            {
-                case RollbackStep.Count:
-                    state.Looks++;
-                    state.Looked = DateTime.UtcNow;
-                    Write(state);
-                    break;
-                case RollbackStep.RollBack:
-                    PutBack(state);
-                    break;
-                case RollbackStep.Done:
-                    Remove(state.Folder);
-                    break;
-            }
+
+            Follow(state);
             return 0;
         }
-        catch (Exception e) when (Expected(e))
+        catch (Exception e) when (IsExpected(e))
         {
             Journal.Write($"The Rabbid Lab client could not be rolled back: {e.Message} It is tried again in {RollbackPlan.EveryMinutes} minutes.");
             return 1;
         }
     }
 
-    // Every step can be done twice: a rollback cut short by a restart is done again from the start.
-    private static void PutBack(RollbackState state)
+    private static void Follow(RollbackState state)
     {
-        var again = state.Back;
+        var service = Keeper.StateOf(ClientService.Name);
+        var view = new RollbackView
+        {
+            Now = DateTime.UtcNow,
+            Installed = PreviousClient.VersionIn(state.Folder),
+            Service = service is not null,
+            Running = service is ServiceControllerStatus.Running or ServiceControllerStatus.StartPending,
+            Unlocked = Removal.Allowed,
+            Installing = Keeper.Installing(),
+            Reachable = () => Reaches(state),
+        };
+        switch (RollbackPlan.Next(state, view))
+        {
+            case RollbackStep.Count:
+                state.Looks++;
+                state.Looked = DateTime.UtcNow;
+                Write(state);
+                break;
+            case RollbackStep.RollBack:
+                GoBack(state);
+                break;
+            case RollbackStep.Done:
+                Remove(state.Folder);
+                break;
+        }
+    }
+
+    // a restart can cut this short, so every step has to be fine with being done twice
+    private static void GoBack(RollbackState state)
+    {
+        var isFirstTry = !state.Back;
         state.Back = true;
         Write(state);
-        // Written first, so the previous client doesn't install the same update again.
+
+        // before anything else, or the previous client installs the same update again
         File.WriteAllText(FailedFile, state.To);
-        if (!again)
+        if (isFirstTry)
         {
             Journal.Write($"Client {state.To} did not check in with the server after it was installed. The Rabbid Lab client is going back to {state.From}.");
             Problems.Note("update", $"Client {state.To} did not check in after it was installed, so this computer went back to {state.From}. It installs the next version. To try {state.To} again, use Update the client under Actions.");
         }
-        var services = new[] { GuardService.Name, ClientService.Name };
-        foreach (var name in services.Where(n => Keeper.StateOf(n) is not null))
-        {
-            // Off first: Windows starts a service again seconds after its process ends.
-            Sc($"config {name} start= disabled");
-            Stop(name);
-        }
-        End(state.Folder);
-        Directory.CreateDirectory(state.Folder);
-        foreach (var file in Directory.GetFiles(Path.Combine(state.Folder, PreviousName)))
-        {
-            Put(file, Path.Combine(state.Folder, Path.GetFileName(file)));
-        }
+
+        PreviousClient.StopCurrent(state.Folder);
+        PreviousClient.PutBack(state.Folder);
         if (File.Exists(IdentityFile))
         {
-            File.Copy(IdentityFile, Identity, overwrite: true);
+            File.Copy(IdentityFile, CurrentIdentity, overwrite: true);
         }
-        KeepServer(state);
-        var program = Path.Combine(state.Folder, Program);
-        Service(ClientService.Name, "Rabbid Lab Client", "Connects this computer to the Rabbid Lab server for management.", program, "--service");
-        Service(GuardService.Name, "Rabbid Lab Client Guard", "Keeps the Rabbid Lab Client service running on this computer.", program, "--guard");
-        foreach (var name in services.Reverse())
-        {
-            using var service = new ServiceController(name);
-            if (service.Status == ServiceControllerStatus.Stopped)
-            {
-                service.Start();
-            }
-        }
+
+        RestoreServer(state);
+        PreviousClient.StartServices(state.Folder);
     }
 
-    // The address and key the previous client used, when the new one lost or changed them. Group Policy's own are never touched.
-    private static void KeepServer(RollbackState state)
+    // only when the new client lost or changed the address. Group Policy's is never touched
+    private static void RestoreServer(RollbackState state)
     {
         var now = Settings.Read();
-        if (state.Server is null || now.PolicyServer is not null || (now.Server == state.Server && now.Fingerprint == state.Fingerprint) || (now.Server is not null && Answers(now.Server, now.Fingerprint)))
+        if (state.Server is null || now.PolicyServer is not null)
         {
             return;
         }
-        using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-        using var key = machine.CreateSubKey(Settings.InstalledKey);
-        key.SetValue("Server", state.Server);
-        key.SetValue("CertificateFingerprint", state.Fingerprint ?? "");
+
+        var isSame = now.Server == state.Server && now.Fingerprint == state.Fingerprint;
+        if (isSame || (now.Server is not null && Answers(now.Server, now.Fingerprint)))
+        {
+            return;
+        }
+
+        using var installed = MachineKey.Create(Settings.InstalledKey);
+        installed.SetValue("Server", state.Server);
+        installed.SetValue("CertificateFingerprint", state.Fingerprint ?? "");
     }
 
-    // As the client reached it before the update, or as it is set now (the server's key may have changed since).
+    // as it was before the update, or as it's set now. The server's key could have changed since
     private static bool Reaches(RollbackState state)
     {
         if (state.Server is not null && Answers(state.Server, state.Fingerprint))
         {
             return true;
         }
+
         var now = Settings.Read();
-        return now.Server is not null && (now.Server != state.Server || now.Fingerprint != state.Fingerprint) && Answers(now.Server, now.Fingerprint);
+        var isSame = now.Server == state.Server && now.Fingerprint == state.Fingerprint;
+        return now.Server is not null && !isSame && Answers(now.Server, now.Fingerprint);
     }
 
     private static bool Answers(string server, string? fingerprint)
@@ -259,249 +279,29 @@ internal static class Rollback
         try
         {
             using var api = new ServerApi(server, fingerprint, TimeSpan.FromSeconds(20));
-            return api.Get<Said>("api/health", null, CancellationToken.None).GetAwaiter().GetResult().Code == System.Net.HttpStatusCode.OK;
+            var (code, _) = api.Get<Said>("api/health", null, CancellationToken.None).GetAwaiter().GetResult();
+            return code == HttpStatusCode.OK;
         }
-        catch (Exception e) when (e is System.Net.Http.HttpRequestException or OperationCanceledException or UriFormatException or IOException)
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or UriFormatException or IOException)
         {
             return false;
         }
-    }
-
-    // --- Files ---
-
-    // The files beside the program, into a new folder that then takes Previous' place, each compared with the original.
-    private static void Copy(string from, string to)
-    {
-        var fresh = to + ".new";
-        foreach (var old in new[] { fresh, to })
-        {
-            if (Directory.Exists(old))
-            {
-                Directory.Delete(old, recursive: true);
-            }
-        }
-        Directory.CreateDirectory(fresh);
-        foreach (var file in Directory.GetFiles(from))
-        {
-            var copy = Path.Combine(fresh, Path.GetFileName(file));
-            File.Copy(file, copy);
-            if (!Hash(file).SequenceEqual(Hash(copy)))
-            {
-                throw new IOException($"{Path.GetFileName(file)} was not copied correctly");
-            }
-        }
-        Directory.Move(fresh, to);
-    }
-
-    private static byte[] Hash(string file)
-    {
-        using var sha = SHA256.Create();
-        using var stream = File.OpenRead(file);
-        return sha.ComputeHash(stream);
-    }
-
-    // A file in use can be renamed but not written over.
-    private static void Put(string from, string to)
-    {
-        var aside = to + ".failed";
-        if (File.Exists(to))
-        {
-            File.Delete(aside);
-            File.Move(to, aside);
-        }
-        File.Copy(from, to, overwrite: true);
-        try
-        {
-            File.Delete(aside);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // Still open somewhere: nothing starts it.
-        }
-    }
-
-    private static string? VersionOf(string file)
-    {
-        if (!File.Exists(file))
-        {
-            return null;
-        }
-        var v = FileVersionInfo.GetVersionInfo(file);
-        return $"{v.FileMajorPart}.{v.FileMinorPart}.{v.FileBuildPart}";
     }
 
     private static RollbackState? Read() => File.Exists(StateFile) ? RollbackState.Parse(File.ReadAllText(StateFile)) : null;
 
-    private static void Write(RollbackState state)
-    {
-        var temp = StateFile + ".tmp";
-        File.WriteAllText(temp, state.ToString());
-        if (File.Exists(StateFile))
-        {
-            File.Replace(temp, StateFile, null);
-        }
-        else
-        {
-            File.Move(temp, StateFile);
-        }
-    }
+    private static void Write(RollbackState state) => WholeFile.Write(StateFile, Encoding.UTF8.GetBytes(state.ToString()));
 
-    // The task first: without its state file it removes itself anyway.
+    // the task goes first, one without a state file only removes itself
     private static void Remove(string folder)
     {
-        Unregister();
+        RollbackTask.Unregister();
         File.Delete(StateFile);
         File.Delete(IdentityFile);
-        foreach (var name in new[] { PreviousName, PreviousName + ".new" })
-        {
-            var kept = Path.Combine(folder, name);
-            if (!Directory.Exists(kept))
-            {
-                continue;
-            }
-            try
-            {
-                Directory.Delete(kept, recursive: true);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // The task's own program, still running: Windows deletes it at the next restart, or the next update does.
-                foreach (var file in Directory.GetFiles(kept))
-                {
-                    MoveFileEx(file, null, DelayUntilReboot);
-                }
-                MoveFileEx(kept, null, DelayUntilReboot);
-            }
-        }
+        PreviousClient.Delete(folder);
     }
 
-    // --- Services and processes ---
-
-    private static void Stop(string name)
-    {
-        try
-        {
-            using var service = new ServiceController(name);
-            if (service.Status != ServiceControllerStatus.Stopped)
-            {
-                service.Stop();
-                service.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(30));
-            }
-        }
-        catch (Exception e) when (e is InvalidOperationException or System.ServiceProcess.TimeoutException or System.ComponentModel.Win32Exception)
-        {
-            // Its process is ended next.
-        }
-    }
-
-    // Everything running from the client's own folder: the services that didn't stop, and the tray icons. Not the kept copy, which is this one.
-    private static void End(string folder)
-    {
-        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Program)))
-        {
-            using (process)
-            {
-                try
-                {
-                    if (string.Equals(TrayStarter.Where(process.Id), Path.Combine(folder, Program), StringComparison.OrdinalIgnoreCase))
-                    {
-                        process.Kill();
-                        process.WaitForExit(10000);
-                    }
-                }
-                catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
-                {
-                    // Gone already.
-                }
-            }
-        }
-    }
-
-    // Set to start by itself, and made again when the update removed it.
-    private static void Service(string name, string shown, string about, string program, string argument)
-    {
-        if (Keeper.StateOf(name) is null)
-        {
-            Sc($"create {name} binPath= \"\\\"{program}\\\" {argument}\" start= auto DisplayName= \"{shown}\"");
-            Sc($"description {name} \"{about}\"");
-        }
-        else
-        {
-            Sc($"config {name} start= auto");
-        }
-    }
-
-    private static void Sc(string arguments)
-    {
-        using var sc = Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "sc.exe"), arguments);
-        sc?.WaitForExit(30000);
-    }
-
-    private static bool Runs(string previous)
-    {
-        using var copy = Start(Path.Combine(previous, Program), $"{Argument} {Try}");
-        return copy is not null && copy.WaitForExit(60000) && copy.ExitCode == 0;
-    }
-
-    private static Process? Start(string program, string arguments) => Process.Start(new ProcessStartInfo(program, arguments) { UseShellExecute = false, CreateNoWindow = true });
-
-    // --- The Windows task ---
-
-    /// <summary>The task: as SYSTEM, every 5 minutes and at start-up, on battery too.</summary>
-    internal static string TaskXml(string program, DateTime from) => $@"<?xml version=""1.0"" encoding=""UTF-16""?>
-<Task version=""1.2"" xmlns=""http://schemas.microsoft.com/windows/2004/02/mit/task"">
-  <RegistrationInfo><Description>Puts the previous Rabbid Lab client back if an update does not check in with the server. Removed once the update is confirmed.</Description></RegistrationInfo>
-  <Triggers>
-    <TimeTrigger><Repetition><Interval>PT{RollbackPlan.EveryMinutes}M</Interval></Repetition><StartBoundary>{from:yyyy-MM-ddTHH:mm:ss}</StartBoundary></TimeTrigger>
-    <BootTrigger><Repetition><Interval>PT{RollbackPlan.EveryMinutes}M</Interval></Repetition><Delay>PT5M</Delay></BootTrigger>
-  </Triggers>
-  <Principals><Principal id=""System""><UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
-  <Settings>
-    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
-    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
-    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
-    <StartWhenAvailable>true</StartWhenAvailable>
-    <ExecutionTimeLimit>PT15M</ExecutionTimeLimit>
-  </Settings>
-  <Actions Context=""System""><Exec><Command>{System.Security.SecurityElement.Escape(program)}</Command><Arguments>{Argument}</Arguments></Exec></Actions>
-</Task>";
-
-    private static bool Register(string previous) => Scheduler(root =>
-    {
-        const int createOrUpdate = 6, serviceAccount = 5;
-        root.RegisterTask(TaskName, TaskXml(Path.Combine(previous, Program), DateTime.Now.AddMinutes(RollbackPlan.EveryMinutes)), createOrUpdate, null, null, serviceAccount);
-        return (bool) root.GetTask(TaskName).Enabled;
-    });
-
-    private static void Unregister() => Scheduler(root =>
-    {
-        root.DeleteTask(TaskName, 0);
-        return true;
-    });
-
-    private static bool Scheduler(Func<dynamic, bool> work)
-    {
-        if (Type.GetTypeFromProgID("Schedule.Service") is not { } type)
-        {
-            return false;
-        }
-        dynamic scheduler = Activator.CreateInstance(type);
-        try
-        {
-            scheduler.Connect();
-            return work(scheduler.GetFolder("\\"));
-        }
-        catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return false; // no such task to delete, or Windows refused
-        }
-        finally
-        {
-            Marshal.FinalReleaseComObject(scheduler);
-        }
-    }
-
-    // One at a time: the task, and the client confirming or preparing. A file only SYSTEM and administrators can open, so nobody else can hold it. Null when another has it.
+    // the task and the service take turns. Null when the other one has it
     private static IDisposable? Hold(TimeSpan wait)
     {
         var until = DateTime.UtcNow + wait;
@@ -522,12 +322,8 @@ internal static class Rollback
         }
     }
 
-    private static bool Expected(Exception e) => e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception or COMException
-        or System.Security.SecurityException or CryptographicException or System.ServiceProcess.TimeoutException;
-
-    private const int DelayUntilReboot = 0x4;
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool MoveFileEx(string from, string? to, int flags);
+    private static bool IsExpected(Exception e) =>
+        Errors.IsNoAccess(e)
+        || e is InvalidOperationException or Win32Exception or COMException or CryptographicException
+            or System.ServiceProcess.TimeoutException;
 }

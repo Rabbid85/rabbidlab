@@ -2,6 +2,21 @@
 
 What changed in each version of Rabbid Lab. The console shows the same notes under What's new.
 
+## 1.1.667 (2026-12-29)
+
+- The Windows client is rewritten to our code rules and has a new version, 1.1.667. It looks and works as before, except for the fixes below.
+- A script that is stopped at its time limit counts as failed. Before, it could count as successful.
+- Renaming a registry value to other capital letters keeps the value. Before, it was deleted.
+- Deleting a folder no longer changes the files that a link inside the folder leads to.
+- A client update whose download hangs is tried again. Before, the client could wait for it forever.
+- A power cut no longer leaves the client without its identity or its list of watched programs.
+- The client no longer loads a whole file into memory to see who signed it. For large installers that saves more than 100 MB.
+- A file that another program has open is checked again later, and a blocked file stays blocked while it is open.
+- A report that the server refuses no longer holds up the reports after it.
+- Ask IT for help says clearly why a request was not sent.
+- A result that is too large to send shows a message. Before, nothing came back.
+- Processes shows the names of accounts again once the domain can be reached.
+
 ## 1.1.666 (2026-12-29)
 
 - Setup, the updater and the imaging tool are rewritten to our code rules. They look and work as before, except for the fixes below.

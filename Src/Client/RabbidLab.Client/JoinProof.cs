@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
@@ -7,13 +6,16 @@ using Microsoft.Win32;
 
 namespace RabbidLab.Client;
 
-/// <summary>A server lets its own client in without approval only when this proof is sent: a random value in a registry key only SYSTEM and administrators can open. A standard user on the server cannot write or read it, so they cannot join under the server's name.</summary>
+/// <summary>
+/// lets the client on the server itself in without approval: a random value in a key only administrators can open.
+/// Without it a standard user on the server could join under the server's name
+/// </summary>
 internal static class JoinProof
 {
     private const string Key = Settings.InstalledKey + @"\Join";
     private const string Value = "Proof";
 
-    /// <summary>A new proof, kept where the server reads it; null when it cannot be kept (not the service).</summary>
+    /// <summary>a new one, put where the server reads it. Null when we're not the service</summary>
     public static string? Make()
     {
         var bytes = new byte[32];
@@ -21,38 +23,52 @@ internal static class JoinProof
         {
             random.GetBytes(bytes);
         }
+
         var proof = BitConverter.ToString(bytes).Replace("-", "");
         try
         {
-            var locked = new RegistrySecurity();
-            locked.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-            foreach (var sid in new[] { WellKnownSidType.LocalSystemSid, WellKnownSidType.BuiltinAdministratorsSid })
-            {
-                locked.AddAccessRule(new RegistryAccessRule(new SecurityIdentifier(sid, null), RegistryRights.FullControl, InheritanceFlags.ContainerInherit, PropagationFlags.None, AccessControlType.Allow));
-            }
-            using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-            using var key = machine.CreateSubKey(Key, RegistryKeyPermissionCheck.ReadWriteSubTree, locked);
-            key.SetAccessControl(locked); // made earlier, with other permissions
+            var permissions = OnlyAdministrators();
+            using var machine = MachineKey.Root();
+            using var key = machine.CreateSubKey(Key, RegistryKeyPermissionCheck.ReadWriteSubTree, permissions);
+
+            // it could be there already with other permissions
+            key.SetAccessControl(permissions);
             key.SetValue(Value, proof);
             return proof;
         }
-        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        catch (Exception e) when (Errors.IsNoAccess(e))
         {
             return null;
         }
     }
 
-    /// <summary>Gone once the join is answered: each proof is used once.</summary>
+    private static RegistrySecurity OnlyAdministrators()
+    {
+        var permissions = new RegistrySecurity();
+        permissions.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        foreach (var who in new[] { WellKnownSidType.LocalSystemSid, WellKnownSidType.BuiltinAdministratorsSid })
+        {
+            permissions.AddAccessRule(new RegistryAccessRule(
+                new SecurityIdentifier(who, null),
+                RegistryRights.FullControl,
+                InheritanceFlags.ContainerInherit,
+                PropagationFlags.None,
+                AccessControlType.Allow));
+        }
+
+        return permissions;
+    }
+
+    /// <summary>each one is good for one join</summary>
     public static void Forget()
     {
         try
         {
-            using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-            machine.DeleteSubKeyTree(Key, throwOnMissingSubKey: false);
+            MachineKey.Delete(Key);
         }
-        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        catch (Exception e) when (Errors.IsNoAccess(e))
         {
-            // Not the service; the next join replaces it.
+            // not the service, the next join replaces it
         }
     }
 }

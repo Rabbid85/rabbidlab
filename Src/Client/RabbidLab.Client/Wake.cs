@@ -7,18 +7,25 @@ using RabbidLab.Shared;
 
 namespace RabbidLab.Client;
 
-/// <summary>Wake-on-LAN relay: the server asks this computer to wake another on its subnet, because broadcasts don't cross routers. Changes nothing here, so the account-changes policy doesn't apply.</summary>
+/// <summary>wakes another computer on this one's network for the server, broadcasts don't cross routers</summary>
 internal static class Wake
 {
     public static bool Is(AccountOrder order) => order.Action == AccountOrder.Wake;
 
     public static AccountAnswer Do(AccountOrder order)
     {
-        var macs = (order.Macs ?? new List<string>()).Select(WakeOnLan.Mac).OfType<byte[]>().GroupBy(WakeOnLan.Text).Select(g => g.First()).Take(WakeOnLan.Most).ToList();
+        var macs = (order.Macs ?? new List<string>())
+            .Select(WakeOnLan.Mac)
+            .OfType<byte[]>()
+            .GroupBy(WakeOnLan.Text)
+            .Select(same => same.First())
+            .Take(WakeOnLan.Most)
+            .ToList();
         if (macs.Count == 0)
         {
             return AccountAnswer.Failed(order.Id, "No valid MAC address to wake.");
         }
+
         var sent = 0;
         try
         {
@@ -29,8 +36,14 @@ internal static class Wake
         }
         catch (Exception e) when (e is SocketException or NetworkInformationException)
         {
-            return AccountAnswer.Failed(order.Id, $"{Machine.Name} could not send the wake-up packet: {e.Message.Trim().TrimEnd('.')}.");
+            return AccountAnswer.Failed(order.Id, $"{Machine.Name} could not send the wake-up packet: {Errors.MessageOf(e)}.");
         }
-        return sent > 0 ? new AccountAnswer { Id = order.Id, Ok = true } : AccountAnswer.Failed(order.Id, $"{Machine.Name} has no active network connection to send the wake-up packet on.");
+
+        if (sent == 0)
+        {
+            return AccountAnswer.Failed(order.Id, $"{Machine.Name} has no active network connection to send the wake-up packet on.");
+        }
+
+        return new AccountAnswer { Id = order.Id, Ok = true };
     }
 }

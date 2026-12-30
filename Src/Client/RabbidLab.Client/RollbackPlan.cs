@@ -1,56 +1,97 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 
 namespace RabbidLab.Client;
 
-/// <summary>What the rollback task does when it runs.</summary>
+/// <summary>what the rollback task does this time</summary>
 internal enum RollbackStep
 {
-    /// <summary>Nothing yet.</summary>
     Wait,
 
-    /// <summary>The new client could have checked in by now and hasn't: one more look counted.</summary>
+    /// <summary>the new client could have checked in by now and hasn't, one more look counted</summary>
     Count,
 
-    /// <summary>Put the previous client back.</summary>
     RollBack,
 
-    /// <summary>No rollback is needed any more: the task and the kept client are removed.</summary>
+    /// <summary>no rollback needed anymore, the task and the kept client go</summary>
     Done,
 }
 
-/// <summary>An update that hasn't been confirmed: the version before it and what is needed to go back to it. Kept as key=value lines.</summary>
+/// <summary>an update that isn't confirmed yet, and what it takes to go back. Saved as key=value lines</summary>
 internal sealed class RollbackState
 {
+    /// <summary>the version before the update</summary>
     public string From { get; set; } = "";
+
     public string To { get; set; } = "";
 
-    /// <summary>The folder the client is installed in.</summary>
+    /// <summary>where the client is installed</summary>
     public string Folder { get; set; } = "";
 
-    /// <summary>The server's address and key as they were, so a client that lost them can't stop the rollback.</summary>
+    /// <summary>the address before the update, a client that lost it can't stop the rollback</summary>
     public string? Server { get; set; }
-    public string? Fingerprint { get; set; }
 
+    public string? Fingerprint { get; set; }
     public DateTime Made { get; set; }
 
-    /// <summary>How many times the new client could have checked in and hadn't, and when that was last counted.</summary>
+    /// <summary>how many times the new client could have checked in and hadn't</summary>
     public int Looks { get; set; }
+
     public DateTime? Looked { get; set; }
 
-    /// <summary>The rollback has started. Stays set until the previous client has checked in, so one cut short is done again.</summary>
+    /// <summary>the rollback started. Set until the previous client checked in, so one cut short is done again</summary>
     public bool Back { get; set; }
 
-    public override string ToString() => string.Join("\r\n", new[]
+    public override string ToString()
     {
-        $"from={From}", $"to={To}", $"folder={Folder}", $"server={Server}", $"fingerprint={Fingerprint}", $"made={When(Made)}", $"looks={Looks.ToString(CultureInfo.InvariantCulture)}",
-        $"looked={(Looked is { } at ? When(at) : "")}", $"back={(Back ? "yes" : "no")}",
-    });
+        var lines = new[]
+        {
+            $"from={From}",
+            $"to={To}",
+            $"folder={Folder}",
+            $"server={Server}",
+            $"fingerprint={Fingerprint}",
+            $"made={TextOf(Made)}",
+            $"looks={Looks.ToString(CultureInfo.InvariantCulture)}",
+            $"looked={TextOf(Looked)}",
+            $"back={(Back ? "yes" : "no")}",
+        };
+        return string.Join("\r\n", lines);
+    }
 
-    /// <summary>Null when it isn't whole: the versions and the folder have to be there.</summary>
+    /// <summary>null when a version or the folder is missing</summary>
     public static RollbackState? Parse(string text)
+    {
+        var values = ValuesIn(text);
+        string? Value(string key) => values.TryGetValue(key, out var value) && value.Length > 0 ? value : null;
+
+        if (Value("from") is not { } from || Value("to") is not { } to || Value("folder") is not { } folder)
+        {
+            return null;
+        }
+
+        if (!Version.TryParse(from, out _) || !Version.TryParse(to, out _))
+        {
+            return null;
+        }
+
+        int.TryParse(Value("looks"), NumberStyles.None, CultureInfo.InvariantCulture, out var looks);
+        return new RollbackState
+        {
+            From = from,
+            To = to,
+            Folder = folder,
+            Server = Value("server"),
+            Fingerprint = Value("fingerprint"),
+            Made = TimeOf(Value("made")) ?? DateTime.MinValue,
+            Looks = looks,
+            Looked = TimeOf(Value("looked")),
+            Back = Value("back") == "yes",
+        };
+    }
+
+    private static Dictionary<string, string> ValuesIn(string text)
     {
         var values = new Dictionary<string, string>();
         foreach (var line in text.Split('\n'))
@@ -61,123 +102,152 @@ internal sealed class RollbackState
                 values[line.Substring(0, at).Trim()] = line.Substring(at + 1).Trim();
             }
         }
-        string? Of(string key) => values.TryGetValue(key, out var v) && v.Length > 0 ? v : null;
-        DateTime? Time(string key) => DateTime.TryParse(Of(key), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var t) ? t.ToUniversalTime() : (DateTime?) null;
-        if (Of("from") is not { } from || Of("to") is not { } to || Of("folder") is not { } folder || !Version.TryParse(from, out _) || !Version.TryParse(to, out _))
-        {
-            return null;
-        }
-        return new RollbackState
-        {
-            From = from, To = to, Folder = folder, Server = Of("server"), Fingerprint = Of("fingerprint"), Made = Time("made") ?? DateTime.MinValue,
-            Looks = int.TryParse(Of("looks"), NumberStyles.None, CultureInfo.InvariantCulture, out var looks) ? looks : 0, Looked = Time("looked"), Back = Of("back") == "yes",
-        };
+
+        return values;
     }
 
-    private static string When(DateTime at) => at.ToString("o", CultureInfo.InvariantCulture);
+    private static string TextOf(DateTime? at) => at?.ToString("o", CultureInfo.InvariantCulture) ?? "";
+
+    private static DateTime? TimeOf(string? text)
+    {
+        if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var time))
+        {
+            return time.ToUniversalTime();
+        }
+
+        return null;
+    }
 }
 
-/// <summary>How the computer looks when the rollback task runs.</summary>
+/// <summary>how the computer looks when the rollback task runs</summary>
 internal sealed class RollbackView
 {
     public DateTime Now { get; set; }
 
-    /// <summary>The version of the client's program file, or null when it is gone.</summary>
+    /// <summary>version of the program file, null when it's gone</summary>
     public string? Installed { get; set; }
 
-    /// <summary>The client's service is there, and running.</summary>
+    /// <summary>if the client's service is there</summary>
     public bool Service { get; set; }
+
     public bool Running { get; set; }
 
-    /// <summary>Uninstalling the client is allowed now.</summary>
+    /// <summary>if the client may be uninstalled now</summary>
     public bool Unlocked { get; set; }
 
-    /// <summary>Windows Installer is installing something.</summary>
+    /// <summary>if Windows Installer is busy, with anything</summary>
     public bool Installing { get; set; }
 
-    /// <summary>Whether the server answers the previous client. Asked only when it matters.</summary>
+    /// <summary>if the server answers the previous client, only asked when it matters</summary>
     public Func<bool> Reachable { get; set; } = () => false;
 }
 
-/// <summary>Decides when an update is rolled back. No Windows calls here, so the server's tests run it.</summary>
+/// <summary>decides when an update is rolled back. No Windows calls in here, the server's tests run it</summary>
 internal static class RollbackPlan
 {
-    /// <summary>How often the task runs, and how many looks without a check-in it takes.</summary>
     public const int EveryMinutes = 5;
+
+    /// <summary>this many looks without a check-in and it goes back</summary>
     public const int Looks = 4;
 
-    // Two runs close together (the computer woke up) are one look.
+    // a computer that just woke up can run the task twice in a row
     private static readonly TimeSpan Apart = TimeSpan.FromMinutes(4);
     private static readonly TimeSpan Install = TimeSpan.FromHours(1);
     private static readonly TimeSpan Restart = TimeSpan.FromMinutes(10);
 
     public static RollbackStep Next(RollbackState state, RollbackView view)
     {
+        // uninstalled on purpose
         if (!view.Service && view.Installed is null && view.Unlocked)
         {
-            return RollbackStep.Done; // uninstalled on purpose
+            return RollbackStep.Done;
         }
-        // An installer that hangs doesn't hold it for longer than this.
-        if (view.Installing && !Passed(state.Made, view.Now, Install))
+
+        // an installer that hangs doesn't hold it up for longer than this
+        if (view.Installing && !HasPassed(Install, state.Made, view.Now))
         {
             return RollbackStep.Wait;
         }
-        var previous = Same(view.Installed, state.From);
+
+        var isPrevious = IsSame(view.Installed, state.From);
         if (state.Back)
         {
-            // The previous client confirms itself once it has checked in (Rollback.Confirm).
-            return previous && view.Running ? RollbackStep.Wait : RollbackStep.RollBack;
+            // it confirms itself once it checked in
+            return isPrevious && view.Running ? RollbackStep.Wait : RollbackStep.RollBack;
         }
-        if (previous)
+
+        if (isPrevious)
         {
-            // The install failed or hasn't started, and Windows Installer kept the previous client.
-            return view.Running ? Passed(state.Made, view.Now, Install) ? RollbackStep.Done : RollbackStep.Wait
-                : Passed(state.Made, view.Now, Restart) ? RollbackStep.RollBack : RollbackStep.Wait;
+            return WithPrevious(state, view);
         }
-        if (Version.TryParse(view.Installed, out var installed) && Version.TryParse(state.To, out var to) && Three(installed) > Three(to))
+
+        // somebody installed a newer one since
+        if (Parsed(view.Installed) > Parsed(state.To))
         {
-            return RollbackStep.Done; // a newer one was installed since
+            return RollbackStep.Done;
         }
-        if (state.Looked is { } looked && !Passed(looked, view.Now, Apart))
+
+        if (state.Looked is { } looked && !HasPassed(Apart, looked, view.Now))
         {
             return RollbackStep.Wait;
         }
-        // A running client that can't check in because the server is off is not a bad client. One that isn't there or won't run is, whatever the server does.
+
+        // the server being off doesn't make it a bad client. One that's gone or won't run is
         if (view.Running && view.Installed is not null && !view.Reachable())
         {
             return RollbackStep.Wait;
         }
+
         return state.Looks + 1 >= Looks ? RollbackStep.RollBack : RollbackStep.Count;
     }
 
-    /// <summary>Whether the client running now settles it: the new one, one newer still, or the previous one after a rollback or a failed install.</summary>
-    public static bool Settles(RollbackState state, string running, DateTime now) =>
-        Same(running, state.From) ? state.Back || Passed(state.Made, now, Install)
-            : Version.TryParse(running, out var v) && Version.TryParse(state.To, out var to) && Three(v) >= Three(to);
+    // the install failed or hasn't started, the previous client is still the one that's there
+    private static RollbackStep WithPrevious(RollbackState state, RollbackView view)
+    {
+        if (view.Running)
+        {
+            return HasPassed(Install, state.Made, view.Now) ? RollbackStep.Done : RollbackStep.Wait;
+        }
 
-    // A clock that was set back counts as passed.
-    private static bool Passed(DateTime since, DateTime now, TimeSpan time) => now < since || now - since >= time;
+        return HasPassed(Restart, state.Made, view.Now) ? RollbackStep.RollBack : RollbackStep.Wait;
+    }
 
-    private static bool Same(string? a, string b) => Version.TryParse(a, out var x) && Version.TryParse(b, out var y) && Three(x) == Three(y);
+    /// <summary>if the client that runs now settles it: the new one, a newer one, or the previous one again</summary>
+    public static bool Settles(RollbackState state, string running, DateTime now)
+    {
+        if (IsSame(running, state.From))
+        {
+            return state.Back || HasPassed(Install, state.Made, now);
+        }
 
-    // 1.1.570.0 in a file is 1.1.570.
-    private static Version Three(Version v) => new(v.Major, v.Minor, Math.Max(v.Build, 0));
+        return Parsed(running) >= Parsed(state.To);
+    }
+
+    // a clock that was set back counts as passed
+    private static bool HasPassed(TimeSpan time, DateTime since, DateTime now) => now < since || now - since >= time;
+
+    private static bool IsSame(string? one, string? other) => Parsed(one) is { } version && version == Parsed(other);
+
+    // three numbers, a file says 1.1.570.0 for 1.1.570
+    private static Version? Parsed(string? text) =>
+        Version.TryParse(text, out var version) ? new Version(version.Major, version.Minor, Math.Max(version.Build, 0)) : null;
 }
 
-/// <summary>Whether this client works: it has checked in, and still does a few minutes later.</summary>
+/// <summary>if this client works: it checked in, and still does a few minutes later</summary>
 internal sealed class CheckInProof
 {
     private static readonly TimeSpan Steady = TimeSpan.FromMinutes(4);
     private TimeSpan? first;
 
-    /// <summary>Called after each round with whether the server answered it, and how long this process has run.</summary>
-    public bool Add(bool answered, TimeSpan up)
+    /// <summary>true once it's proven. Up is how long this process runs</summary>
+    public bool Add(bool isAnswered, TimeSpan up)
     {
-        if (!answered)
+        if (!isAnswered)
         {
             first = null;
             return false;
         }
+
         first ??= up;
         return up - first >= Steady;
     }

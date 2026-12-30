@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Runtime.Versioning;
 using System.Security;
 using Microsoft.Win32;
+using RabbidLab.Shared;
 
 namespace RabbidLab.Server;
 
@@ -47,7 +48,7 @@ public sealed class NetworkDcProbe : IDcProbe
         byte[] answer;
         try
         {
-            answer = await SmbProbe.Ask(dc.Host, SmbProbe.Negotiate2(), stop);
+            answer = await SmbProbe.Ask(dc.Host, SmbMessages.Smb2Request(), stop);
         }
         catch (SocketException)
         {
@@ -58,12 +59,12 @@ public sealed class NetworkDcProbe : IDcProbe
             return Unreachable(dc);
         }
 
-        var smb1 = await SmbProbe.Ask(dc.Host, SmbProbe.Negotiate1(), stop);
+        var smb1 = await SmbProbe.Ask(dc.Host, SmbMessages.Smb1Request(), stop);
         var values = await Task.Run(() => ReadRest(dc, login), stop);
-        values["smb"] = SmbProbe.SigningRequired(answer) is { } isRequired
+        values["smb"] = SmbMessages.RequiresSigning(answer) is { } isRequired
             ? DcRules.SmbSigning(isRequired)
             : DcValue.Unread($"{dc.Name} did not answer an SMB2 negotiate.", Error);
-        values["smb1"] = DcRules.Smb1(SmbProbe.Smb1Answered(smb1));
+        values["smb1"] = DcRules.Smb1(SmbMessages.AcceptsSmb1(smb1));
         return values;
     }
 

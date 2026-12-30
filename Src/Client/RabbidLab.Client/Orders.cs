@@ -1,160 +1,213 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Runtime.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using RabbidLab.Shared;
 
 namespace RabbidLab.Client;
 
-/// <summary>Long-poll for server orders: one open request to api/clients/next, results posted to api/clients/done. Carries Windows account changes (Group Policy can turn those off) and the signal that jobs are waiting (Jobs.cs).</summary>
+/// <summary>
+/// what somebody does to this computer from the console right now: the live tools, Windows accounts, a network block.
+/// One request stays open, and the server answers it when there's something to do
+/// </summary>
 internal static class Orders
 {
+    private const int MostTries = 3;
+    private static readonly TimeSpan Quick = TimeSpan.FromSeconds(5);
+
+    private static readonly Handler[] Handlers =
+    {
+        new(SeatChecks.Is, SeatChecks.Do),
+        new(Wmi.Is, Wmi.Do),
+        new(Wake.Is, Wake.Do),
+        new(NetBlock.Is, NetBlock.Do),
+        new(Tools.Is, Tools.Do),
+        new(Events.Is, Events.Do),
+        new(Files.Is, Files.Do),
+        new(Hives.Is, Hives.Do),
+        new(Drives.Is, Drives.Do),
+        new(Screenshot.Is, Screenshot.Do),
+    };
+
+    private sealed class Handler
+    {
+        public Handler(Func<AccountOrder, bool> isFor, Func<AccountOrder, AccountAnswer> run)
+        {
+            IsFor = isFor;
+            Run = run;
+        }
+
+        public Func<AccountOrder, bool> IsFor { get; }
+        public Func<AccountOrder, AccountAnswer> Run { get; }
+    }
+
     public static async Task Listen(CancellationToken stop)
     {
         while (!stop.IsCancellationRequested)
         {
-            var pause = TimeSpan.FromSeconds(15);
-            try
-            {
-                var settings = Settings.Read();
-                var me = Identity.Load();
-                if (settings.Server is null || me is null || me.Server != settings.Server)
-                {
-                    pause = TimeSpan.FromSeconds(30); // not joined yet: the check-in round joins
-                }
-                else
-                {
-                    pause = await Serve(settings, me, stop).ConfigureAwait(false);
-                }
-            }
-            catch (HttpRequestException)
-            {
-                // The server is away (updating, say): ask again shortly.
-            }
-            catch (TaskCanceledException) when (!stop.IsCancellationRequested)
-            {
-                // Held too long by something in between: ask again.
-                pause = TimeSpan.FromSeconds(2);
-            }
-            catch (Exception e) when (!stop.IsCancellationRequested)
-            {
-                Problems.Note("orders", $"Could not receive jobs and commands from the server: {e.Message}");
-                pause = TimeSpan.FromMinutes(1);
-            }
+            var pause = await Ask(stop).ConfigureAwait(false);
             try
             {
                 await Task.Delay(pause, stop).ConfigureAwait(false);
             }
             catch (TaskCanceledException)
             {
-                // Stopping.
+                return;
             }
         }
     }
 
-    /// <summary>Takes orders until the server stops giving them; how long to wait before asking again.</summary>
-    private static async Task<TimeSpan> Serve(Settings settings, Identity me, CancellationToken stop)
+    // returns how long to wait before asking again
+    private static async Task<TimeSpan> Ask(CancellationToken stop)
+    {
+        try
+        {
+            var settings = Settings.Read();
+            var identity = Identity.Load();
+            if (settings.Server is null || identity is null || identity.Server != settings.Server)
+            {
+                // it joins at the next check-in
+                return TimeSpan.FromSeconds(30);
+            }
+
+            return await Serve(settings, identity.Key, stop).ConfigureAwait(false);
+        }
+        catch (HttpRequestException)
+        {
+            // the server is away, maybe updating
+            return TimeSpan.FromSeconds(15);
+        }
+        catch (TaskCanceledException)
+        {
+            // something in between held it too long, or we're stopping
+            return TimeSpan.FromSeconds(2);
+        }
+        catch (Exception e)
+        {
+            Problems.Note("orders", $"Could not receive jobs and commands from the server: {e.Message}");
+            return TimeSpan.FromMinutes(1);
+        }
+    }
+
+    // takes orders until the server stops giving them, returns how long to wait before asking again
+    private static async Task<TimeSpan> Serve(Settings settings, string key, CancellationToken stop)
     {
         using var api = new ServerApi(settings.Server!, settings.Fingerprint, TimeSpan.FromSeconds(80));
-        var key = me.Key;
         while (!stop.IsCancellationRequested)
         {
-            // The server or its fingerprint changed (Group Policy, say): start again with the new one.
-            var now = Settings.Read();
-            if (now.Server != settings.Server || now.Fingerprint != settings.Fingerprint)
+            var current = Settings.Read();
+            if (current.Server != settings.Server || current.Fingerprint != settings.Fingerprint)
             {
                 return TimeSpan.FromSeconds(1);
             }
+
+            // jobs=1 says this client knows the order for waiting jobs
             var asked = Stopwatch.StartNew();
-            // ?jobs tells the server this client knows the order that says jobs wait for it.
             var (code, order) = await api.Post<AccountOrder>("api/clients/next?jobs=1", new Nothing(), key, stop).ConfigureAwait(false);
             if (code == HttpStatusCode.NoContent)
             {
-                // The server holds the request open; an empty answer straight away isn't asked again at once.
+                // it's meant to take a while, something in between answered when it didn't
                 if (asked.Elapsed < Quick)
                 {
                     await Task.Delay(Quick, stop).ConfigureAwait(false);
                 }
+
                 continue;
             }
+
             if (order?.Id is null || order.Action is null)
             {
-                // A server older than this client has no orders to give; one that doesn't know this computer, it rejoins first.
+                // the server is too old for this, or doesn't know this computer until it joined again
                 return code == HttpStatusCode.NotFound ? TimeSpan.FromMinutes(10) : TimeSpan.FromSeconds(30);
             }
+
             if (order.Action == AccountOrder.Jobs)
             {
-                // Taken at once, so the server stops saying so; when it can't be asked, not again straight away.
                 if (!await Jobs.Take(api, key, stop).ConfigureAwait(false))
                 {
                     await Task.Delay(TimeSpan.FromSeconds(15), stop).ConfigureAwait(false);
                 }
+
                 continue;
             }
-            // Live tools that run or change something follow the scripts policy; reads, wake-ups and the network block run regardless.
-            var answer = !now.Scripts && Changes(order) ? AccountAnswer.Failed(order.Id, $"Scripts and actions are disabled by Group Policy on {Machine.Name}.")
-                : SeatChecks.Is(order) ? SeatChecks.Do(order) : Wmi.Is(order) ? Wmi.Do(order) : Wake.Is(order) ? Wake.Do(order) : NetBlock.Is(order) ? NetBlock.Do(order) : Tools.Is(order) ? Tools.Do(order) : Events.Is(order) ? Events.Do(order)
-                : Files.Is(order) ? Files.Do(order) : Hives.Is(order) ? Hives.Do(order) : Drives.Is(order) ? Drives.Do(order) : Screenshot.Is(order) ? Screenshot.Do(order) : now.AccountChanges ? Do(order)
-                : AccountAnswer.Failed(order.Id, $"Account changes are disabled by Group Policy on {Machine.Name}.");
+
+            var answer = Do(order, current);
             answer.Id = order.Id;
-            await Answer(api, answer, key, stop).ConfigureAwait(false);
+            await Send(api, answer, key, stop).ConfigureAwait(false);
+
+            // only now, the news of it would overtake the answer
             if (NetBlock.Is(order) && answer.Ok)
             {
                 NetBlock.Ordered(order.Action == AccountOrder.NetBlock);
             }
         }
+
         return TimeSpan.Zero;
     }
 
-    private static readonly TimeSpan Quick = TimeSpan.FromSeconds(5);
+    /// <summary>if it runs a command or changes the computer. Those are off when Group Policy turns off scripts and actions</summary>
+    public static bool Changes(AccountOrder order) => order.Action
+        is AccountOrder.Shell
+        or AccountOrder.EndProcess
+        or AccountOrder.ServiceDo
+        or AccountOrder.FileWrite
+        or AccountOrder.FileDo
+        or AccountOrder.RegSet
+        or AccountOrder.RegDo
+        or AccountOrder.RegImport;
 
-    /// <summary>The live tools that run a command or change the computer: what Allow scripts and actions turned off refuses.</summary>
-    public static bool Changes(AccountOrder order) => order.Action is AccountOrder.Shell or AccountOrder.EndProcess or AccountOrder.ServiceDo
-        or AccountOrder.FileWrite or AccountOrder.FileDo or AccountOrder.RegSet or AccountOrder.RegDo or AccountOrder.RegImport;
-
-    private static AccountAnswer Do(AccountOrder order)
+    // somebody waits for it in the console, so there's an answer whatever happens
+    private static AccountAnswer Do(AccountOrder order, Settings settings)
     {
+        if (!settings.Scripts && Changes(order))
+        {
+            return AccountAnswer.Failed(order.Id, $"Scripts and actions are disabled by Group Policy on {Machine.Name}.");
+        }
+
+        var handler = Handlers.FirstOrDefault(one => one.IsFor(order));
+        if (handler is null && !settings.AccountChanges)
+        {
+            return AccountAnswer.Failed(order.Id, $"Account changes are disabled by Group Policy on {Machine.Name}.");
+        }
+
         try
         {
-            return WindowsUsers.Do(order);
+            var answer = handler is null ? WindowsUsers.Do(order) : handler.Run(order);
+            return ServerApi.FitsInAnswer(answer)
+                ? answer
+                : AccountAnswer.Failed(order.Id, $"The response from {Machine.Name} is too large to display. Narrow the request, then try again.");
         }
         catch (Exception e)
         {
-            // Whatever went wrong, the server hears about it.
-            return AccountAnswer.Failed(order.Id, $"Windows on {Machine.Name} returned an error: {e.Message.Trim().TrimEnd('.')}.");
+            return AccountAnswer.Failed(order.Id, $"Windows on {Machine.Name} returned an error: {Errors.MessageOf(e)}.");
         }
     }
 
-    /// <summary>Sends how it went, up to three times: the server waits 40 seconds for it.</summary>
-    private static async Task Answer(ServerApi api, AccountAnswer answer, string key, CancellationToken stop)
+    private static async Task Send(ServerApi api, AccountAnswer answer, string key, CancellationToken stop)
     {
-        for (var attempt = 1; attempt <= 3 && !stop.IsCancellationRequested; attempt++)
+        for (var attempt = 1; attempt <= MostTries; attempt++)
         {
             try
             {
                 var (code, _) = await api.Post<Nothing>("api/clients/done", answer, key, stop).ConfigureAwait(false);
-                // Not found: the server stopped waiting for it, so sending again changes nothing.
                 if ((int) code < 500)
                 {
+                    // also when nobody waits for it anymore
                     return;
                 }
             }
             catch (Exception e) when (e is HttpRequestException || (e is TaskCanceledException && !stop.IsCancellationRequested))
             {
-                // Tried again below.
+                // the server is away for a moment
             }
-            if (attempt < 3)
+
+            if (attempt < MostTries)
             {
                 await Task.Delay(TimeSpan.FromSeconds(3), stop).ConfigureAwait(false);
             }
         }
     }
-}
-
-[DataContract]
-internal sealed class Nothing
-{
 }

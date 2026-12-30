@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -6,290 +8,315 @@ using System.Threading.Tasks;
 
 namespace RabbidLab.Client;
 
-/// <summary>One round with the server: join if needed (not joined, server changed, or removed), then check in with the computer, Windows version, client version and signed-in user. Result goes to status.json.</summary>
+/// <summary>one round with the server: join when this computer hasn't yet, then check in. How it went goes to the tray in Status</summary>
 internal sealed class Agent
 {
-    public static string Version { get; } = typeof(Agent).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "0.0.0";
+    private const HttpStatusCode TooManyRequests = (HttpStatusCode) 429;
 
-    public Task<Status> Round(CancellationToken stop) => Round(stop, vouched: false);
+    // it belongs to a server already, so it stays locked when that one can't be reached
+    private bool isHeld;
 
-    // vouched: this round follows the server vouching for a new key, so a second refusal isn't asked about again.
-    private async Task<Status> Round(CancellationToken stop, bool vouched)
+    public static string Version { get; } = ThreeNumbers(typeof(Agent).Assembly.GetName().Version);
+
+    private static string ThreeNumbers(Version version) => $"{version.Major}.{version.Minor}.{version.Build}";
+
+    public Task<Status> Round(CancellationToken stop) => Round(isVouched: false, stop);
+
+    // vouched means the server just proved itself with a new key, that's not asked twice
+    private async Task<Status> Round(bool isVouched, CancellationToken stop)
     {
         var settings = Settings.Read();
-        var status = new Status { Server = settings.Server ?? settings.Plain, ServerVersion = Status.Read()?.ServerVersion, User = Machine.Users() };
-        bool joined; // this computer has an identity on this server
+        var status = new Status
+        {
+            Server = settings.Server ?? settings.Plain,
+            ServerVersion = Status.Read()?.ServerVersion,
+            User = Machine.Users(),
+        };
+        isHeld = Removal.Enrolled;
         if (settings.Plain is not null)
         {
-            // An http:// address: nothing is sent to it, and a computer that was locked stays locked.
-            return Unreachable(status, Removal.Enrolled, Settings.PlainNote);
+            return Unreachable(status, Settings.PlainNote);
         }
+
         if (settings.Server is null)
         {
-            status.State = Status.NoServer;
-            Leave();
-            Watch.Follow(null);
-            Lock(status, joined: false, null);
-            return status.Save();
+            TryWrite(Removal.Left);
+            return LetGo(status, Status.NoServer);
         }
-        // Once it has checked in, the computer stays locked even if the server can't be reached or joined. Only the server, the uninstall code or the offline limit unlocks it.
-        var held = Removal.Enrolled;
+
         using var api = new ServerApi(settings.Server, settings.Fingerprint);
         try
         {
-            var me = Identity.Load();
-            held |= me is not null;
-            status.Id = me?.Server == settings.Server ? me.Id : null; // for the window's Client tab
-            if (me is null || me.Server != settings.Server)
-            {
-                HttpStatusCode code;
-                JoinAnswer? made;
-                try
-                {
-                    (code, made) = await api.Post<JoinAnswer>("api/clients/join",
-                        new JoinRequest { Computer = Machine.Name, Os = Machine.Os, Version = Version, Proof = JoinProof.Make(), Ticket = InstallTicket.Read() }, null, stop).ConfigureAwait(false);
-                }
-                finally
-                {
-                    JoinProof.Forget();
-                }
-                // Rejected in Devices, and asking to join again: told no. It asks once a day from here, in case it is allowed after all, and is not locked to the server.
-                if (code == HttpStatusCode.Forbidden)
-                {
-                    status.State = Status.Rejected;
-                    Watch.Follow(null);
-                    Lock(status, joined: false, null);
-                    return status.Save();
-                }
-                if (code == (HttpStatusCode) 429)
-                {
-                    status.State = Status.Refused;
-                    status.Problem = "The server is busy with other connection requests. This computer will retry in a few minutes.";
-                    return status.Save();
-                }
-                if (made is null)
-                {
-                    return Unreachable(status, held, $"The server returned an error (HTTP {(int) code}).");
-                }
-                me = Identity.Save(made.Id, made.Secret, settings.Server);
-                InstallTicket.Forget();
-                status.Id = me.Id;
-            }
-            joined = held = true;
-            var check = Removal.CodeCheck;
-            var problems = Problems.Waiting();
-            var (answered, answer) = await api.Post<CheckInAnswer>("api/clients/checkin",
-                new CheckInRequest
-                {
-                    Computer = Machine.Name, Os = Machine.Os, Version = Version, User = Machine.Users(),
-                    Code = check?.Substring(check.IndexOf(':') + 1), CodeUsed = Removal.CodeUsed, Problems = problems,
-                    Disks = Inventory.Drives(),
-                    Dc = Machine.DomainController,
-                    Laptop = Machine.Laptop,
-                    Failed = Rollback.Failed,
-                    Blocked = NetBlock.Blocked, BlockedSince = NetBlock.Since?.ToString("o", System.Globalization.CultureInfo.InvariantCulture), BlockedWhy = NetBlock.Why,
-                    Opened = NetBlock.Opened?.How, OpenedAt = NetBlock.Opened?.At,
-                },
-                me.Key, stop).ConfigureAwait(false);
-            if (answered == HttpStatusCode.OK && problems is not null)
-            {
-                Problems.Sent(problems);
-            }
-            if (answered == HttpStatusCode.Unauthorized)
-            {
-                Identity.Forget();
-                status.Id = null;
-                status.State = Status.Removed;
-                Leave();
-                Watch.Follow(null); // no longer this server's computer: its list is not looked for
-                Lock(status, joined: false, null);
-                return status.Save();
-            }
-            if (answer is null)
-            {
-                return Unreachable(status, held, $"The server returned an error (HTTP {(int) answered}).");
-            }
-            settings.KeepKey(api.Key, answer.Tls);
-            Vouch.Keep(answer.Identity); // trusted now, so its identity is too: it vouches for a changed key later
-            status.State = answer.Approved ? Status.Connected : answer.Rejected ? Status.Rejected : Status.Waiting;
-            status.ServerVersion = answer.Version;
-            status.CheckedIn = DateTime.UtcNow;
-            Reached(answer);
-            // For the window: last check-in, the lab's look, Ask IT for help, and the lab icon when it changed (lab-icon.png, also used by the tray).
-            Logbook.CheckedIn();
-            Logbook.From(answer.Lab, answer.Help);
-            InstallEntry.Name(answer.Lab?.Entry);
-            Watch.Follow(answer.Approved ? answer.Watch : null);
-            NetBlock.Follow(answer.Approved ? answer.Block : null, answer.BlockWhy);
-            await KeepIcon(api, me, answer.Lab, stop).ConfigureAwait(false);
-            // A rejected computer is not this server's: nothing keeps its client from being uninstalled.
-            Lock(status, joined && !answer.Rejected, Removal.Parse(answer.RemovalUntil));
-            if (answer.Uninstall)
-
-            {
-                // Ordered from Devices: allowed for the few minutes it takes, then Windows Installer takes the client off.
-                Lock(status, joined, DateTime.UtcNow.AddMinutes(10));
-                status.Save();
-                Watch.LetGo();
-                Removal.Uninstall(quiet: true);
-            }
-            return status.Save();
+            return await Visit(api, settings, status, stop).ConfigureAwait(false);
         }
         catch (IdentityUnreadableException e)
         {
-            // Not joined again over it: that would cut off the identity the service has.
+            // joining again would cut off the identity the service has
             status.State = Status.IdentityUnreadable;
             status.Problem = e.Message;
             return status.Save();
         }
         catch (HttpRequestException e)
         {
-            // Server cert key changed: accept it only if the server proves itself with the identity stored here.
-            if (api.Untrusted && !vouched && await Vouch.Ask(settings.Server, stop).ConfigureAwait(false) is { } key && settings.Repin(key))
+            if (api.Untrusted && !isVouched
+                && await Vouch.Ask(settings.Server, stop).ConfigureAwait(false) is { } key
+                && settings.Repin(key))
             {
-                return await Round(stop, vouched: true).ConfigureAwait(false);
+                return await Round(isVouched: true, stop).ConfigureAwait(false);
             }
-            // It answered, but not with the certificate this computer accepts: said plainly, not as Windows words it.
-            var why = !api.Untrusted ? (e.InnerException ?? e).Message
-                : settings.Fingerprint is null ? "Windows doesn't trust the server's certificate."
-                : "The server's certificate does not match the fingerprint stored on this computer. If the certificate was replaced on purpose, an administrator can connect this computer again: RabbidLab-Client.exe --join <address> <fingerprint>.";
-            return Unreachable(status, held, why);
+
+            return Unreachable(status, WhyNot(api, settings, e));
         }
         catch (TaskCanceledException) when (!stop.IsCancellationRequested)
         {
-            return Unreachable(status, held, "The connection to the server timed out.");
+            return Unreachable(status, "The connection to the server timed out.");
         }
     }
 
-    /// <summary>Service stopping: tell the server so the computer shows Offline right away. 3-second limit, no retry.</summary>
+    private static string WhyNot(ServerApi api, Settings settings, HttpRequestException e)
+    {
+        if (!api.Untrusted)
+        {
+            return (e.InnerException ?? e).Message;
+        }
+
+        return settings.Fingerprint is null
+            ? "Windows doesn't trust the server's certificate."
+            : "The server's certificate does not match the fingerprint stored on this computer. If the certificate was replaced on purpose, an administrator can connect this computer again: RabbidLab-Client.exe --join <address> <fingerprint>.";
+    }
+
+    private async Task<Status> Visit(ServerApi api, Settings settings, Status status, CancellationToken stop)
+    {
+        var identity = Identity.Load();
+        isHeld |= identity is not null;
+        if (identity is null || identity.Server != settings.Server)
+        {
+            var (code, joined) = await Join(api, stop).ConfigureAwait(false);
+            if (code == HttpStatusCode.Forbidden)
+            {
+                return LetGo(status, Status.Rejected);
+            }
+
+            if (code == TooManyRequests)
+            {
+                status.State = Status.Refused;
+                status.Problem = "The server is busy with other connection requests. This computer will retry in a few minutes.";
+                return status.Save();
+            }
+
+            if (joined is null)
+            {
+                return Unreachable(status, $"The server returned an error (HTTP {(int) code}).");
+            }
+
+            identity = Identity.Save(joined.Id, joined.Secret, settings.Server!);
+            InstallTicket.Forget();
+        }
+
+        isHeld = true;
+        status.Id = identity.Id;
+        return await CheckIn(api, settings, identity, status, stop).ConfigureAwait(false);
+    }
+
+    private static async Task<(HttpStatusCode Code, JoinAnswer? Answer)> Join(ServerApi api, CancellationToken stop)
+    {
+        try
+        {
+            var request = new JoinRequest
+            {
+                Computer = Machine.Name,
+                Os = Machine.Os,
+                Version = Version,
+                Proof = JoinProof.Make(),
+                Ticket = InstallTicket.Read(),
+            };
+            return await api.Post<JoinAnswer>("api/clients/join", request, null, stop).ConfigureAwait(false);
+        }
+        finally
+        {
+            JoinProof.Forget();
+        }
+    }
+
+    private async Task<Status> CheckIn(ServerApi api, Settings settings, Identity identity, Status status, CancellationToken stop)
+    {
+        var problems = Problems.Waiting();
+        var checkIn = NewCheckIn(problems);
+        var (code, answer) = await api.Post<CheckInAnswer>("api/clients/checkin", checkIn, identity.Key, stop).ConfigureAwait(false);
+        if (code == HttpStatusCode.Unauthorized)
+        {
+            Identity.Forget();
+            status.Id = null;
+            TryWrite(Removal.Left);
+            return LetGo(status, Status.Removed);
+        }
+
+        if (code == HttpStatusCode.OK && problems is not null)
+        {
+            Problems.Sent(problems);
+        }
+
+        if (answer is null)
+        {
+            return Unreachable(status, $"The server returned an error (HTTP {(int) code}).");
+        }
+
+        // we trust it now, so also what proves it's the same server when its key changes
+        settings.KeepKey(api.Key, answer.Tls);
+        Vouch.Keep(answer.Identity);
+
+        status.State = StateOf(answer);
+        status.ServerVersion = answer.Version;
+        status.CheckedIn = DateTime.UtcNow;
+        await Follow(api, identity, answer, stop).ConfigureAwait(false);
+
+        // a rejected computer isn't this server's to lock
+        Lock(status, !answer.Rejected, Removal.Parse(answer.RemovalUntil));
+        if (answer.Uninstall)
+        {
+            Lock(status, true, DateTime.UtcNow.AddMinutes(10));
+            status.Save();
+            Watch.LetGo();
+            Removal.Uninstall(quiet: true);
+        }
+
+        return status.Save();
+    }
+
+    private static CheckInRequest NewCheckIn(List<ProblemReport>? problems)
+    {
+        var codeCheck = Removal.CodeCheck;
+        var opened = NetBlock.Opened;
+        return new CheckInRequest
+        {
+            Computer = Machine.Name,
+            Os = Machine.Os,
+            Version = Version,
+            User = Machine.Users(),
+            Code = codeCheck?.Substring(codeCheck.IndexOf(':') + 1),
+            CodeUsed = Removal.CodeUsed,
+            Problems = problems,
+            Disks = Inventory.Drives(),
+            Dc = Machine.DomainController,
+            Laptop = Machine.Laptop,
+            Failed = Rollback.Failed,
+            Blocked = NetBlock.Blocked,
+            BlockedSince = NetBlock.Since?.ToString("o", CultureInfo.InvariantCulture),
+            BlockedWhy = NetBlock.Why,
+            Opened = opened?.How,
+            OpenedAt = opened?.At,
+        };
+    }
+
+    private static string StateOf(CheckInAnswer answer)
+    {
+        if (answer.Approved)
+        {
+            return Status.Connected;
+        }
+
+        return answer.Rejected ? Status.Rejected : Status.Waiting;
+    }
+
+    private static async Task Follow(ServerApi api, Identity identity, CheckInAnswer answer, CancellationToken stop)
+    {
+        TryWrite(() => Removal.Reached(answer.Code, answer.UnlockAfterDays));
+        Logbook.CheckedIn();
+        Logbook.From(answer.Lab, answer.Help);
+        InstallEntry.Name(answer.Lab?.Entry);
+        Watch.Follow(answer.Approved ? answer.Watch : null);
+        NetBlock.Follow(answer.Approved ? answer.Block : null, answer.BlockWhy);
+        await LabIconFile.Follow(api, identity, answer.Lab?.Icon, stop).ConfigureAwait(false);
+    }
+
+    /// <summary>the service stops: the computer shows offline right away instead of after three minutes</summary>
     public static void Bye()
     {
         try
         {
             var settings = Settings.Read();
-            var me = Identity.Load();
-            if (settings.Server is null || me is null || me.Server != settings.Server)
+            var identity = Identity.Load();
+            if (settings.Server is null || identity is null || identity.Server != settings.Server)
             {
                 return;
             }
+
             using var api = new ServerApi(settings.Server, settings.Fingerprint, TimeSpan.FromSeconds(3));
-            api.Post<CheckInAnswer>("api/clients/bye", new JoinRequest { Computer = Machine.Name }, me.Key, CancellationToken.None)
-                .GetAwaiter().GetResult();
+            var request = new JoinRequest { Computer = Machine.Name };
+            api.Post<CheckInAnswer>("api/clients/bye", request, identity.Key, CancellationToken.None).GetAwaiter().GetResult();
         }
         catch (Exception)
         {
-            // It shows Offline after three minutes without a check-in instead.
+            // three minutes, then
         }
     }
 
-    // Whether uninstalling is locked, and why not when it isn't, written where the installer reads it.
-    private static void Lock(Status status, bool joined, DateTime? until)
+    // this computer isn't, or not anymore, one of the server's
+    private static Status LetGo(Status status, string state)
     {
-        try
+        status.State = state;
+        Watch.Follow(null);
+        Lock(status, false, null);
+        return status.Save();
+    }
+
+    private Status Unreachable(Status status, string problem)
+    {
+        status.State = Status.Unreachable;
+        status.Problem = problem;
+
+        // it hears why this computer was away once it's back
+        Problems.Note("connection", $"Could not reach the server: {problem}");
+        if (isHeld)
         {
-            var why = Removal.Apply(joined, until);
-            // Offline limit reached and the uninstall lock releases: release a network block too, or the computer is left cut off.
+            TryWrite(Removal.Unreached);
+        }
+
+        // what the server allowed before is good until its time is up
+        Lock(status, isHeld, isHeld ? Removal.Until : null);
+        return status.Save();
+    }
+
+    // if it may be uninstalled, and until when. The installer reads that from the registry
+    private static void Lock(Status status, bool isJoined, DateTime? until)
+    {
+        TryWrite(() =>
+        {
+            var why = Removal.Apply(isJoined, until);
             if (why == Unlocked.Offline)
             {
+                // or a blocked computer is cut off for good
                 NetBlock.LetGo();
                 Watch.LetGo();
             }
+
             status.Locked = why == Unlocked.Locked;
-            // Locked, or its network blocked: neither of the client's services can be stopped at the computer (Guard).
             Guard.Set(status.Locked || NetBlock.Blocked);
-            status.RemovalUntil = why == Unlocked.ByServer ? until : why == Unlocked.ByCode ? Removal.CodeUntil : null;
-            status.Unlocked = why == Unlocked.ByCode ? Status.ByCode : why == Unlocked.Offline ? Status.ByOffline : null;
-        }
-        catch (Exception e) when (NotTheService(e))
-        {
-            // The registry stays as it was.
-        }
+            status.RemovalUntil = why switch
+            {
+                Unlocked.ByServer => until,
+                Unlocked.ByCode => Removal.CodeUntil,
+                _ => null,
+            };
+            status.Unlocked = why switch
+            {
+                Unlocked.ByCode => Status.ByCode,
+                Unlocked.Offline => Status.ByOffline,
+                _ => null,
+            };
+        });
     }
 
-    // Fetch the lab icon when its hash changes. A PNG is saved as lab-icon.png; SVG or none means the window draws its own mark.
-    private static async Task KeepIcon(ServerApi api, Identity me, LabLook? lab, CancellationToken stop)
+    // --check-in without administrator rights can't write to the registry
+    private static void TryWrite(Action write)
     {
         try
         {
-            if (Logbook.HasIcon(lab?.Icon))
-            {
-                return;
-            }
-            if (lab?.Icon is null)
-            {
-                System.IO.File.Delete(Logbook.IconFile); // no error when it isn't there
-                Logbook.IconSaved(null);
-                return;
-            }
-            var (code, got) = await api.Get<LabIcon>("api/clients/lab-icon", me.Key, stop).ConfigureAwait(false);
-            if (code != System.Net.HttpStatusCode.OK)
-            {
-                return;
-            }
-            const string png = "data:image/png;base64,";
-            if (got?.Icon is { } icon && icon.StartsWith(png, StringComparison.Ordinal))
-            {
-                var bytes = Convert.FromBase64String(icon.Substring(png.Length));
-                if (bytes.Length <= 256 * 1024)
-                {
-                    System.IO.File.WriteAllBytes(Logbook.IconFile, bytes);
-                }
-            }
-            else
-            {
-                System.IO.File.Delete(Logbook.IconFile);
-            }
-            Logbook.IconSaved(lab.Icon);
+            write();
         }
-        catch (Exception e) when (e is System.Net.Http.HttpRequestException or System.IO.IOException or UnauthorizedAccessException or FormatException or TaskCanceledException)
+        catch (Exception e) when (Errors.IsNoAccess(e))
         {
-            // Tried again at the next check-in.
+            // it stays as it was
         }
-    }
-    // The check-in was answered: when, and what the server says about the uninstall code and the days without it.
-    private static void Reached(CheckInAnswer answer)
-    {
-        try
-        {
-            Removal.Reached(answer.Code, answer.UnlockAfterDays);
-        }
-        catch (Exception e) when (NotTheService(e))
-        {
-        }
-    }
-
-    private static void Leave()
-    {
-        try
-        {
-            Removal.Left();
-        }
-        catch (Exception e) when (NotTheService(e))
-        {
-        }
-    }
-
-    // --check-in by someone who isn't an administrator can't write the registry.
-    private static bool NotTheService(Exception e) => e is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException;
-
-    private static Status Unreachable(Status status, bool held, string why)
-    {
-        status.State = Status.Unreachable;
-        status.Problem = why;
-        // Told to the server once it's reached again, so it knows why the computer was away.
-        Problems.Note("connection", $"Could not reach the server: {why}");
-        try
-        {
-            if (held)
-            {
-                Removal.Unreached();
-            }
-        }
-        catch (Exception e) when (NotTheService(e))
-        {
-        }
-        // The server can't be asked: what it allowed before stands until its time is up.
-        Lock(status, held, held ? Removal.Until : null);
-        return status.Save();
     }
 }
