@@ -12,12 +12,14 @@ public static class ServerTime
     {
         var time = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
 
-        // 2:30 doesn't exist the night the clocks go forward
-        if (zone.IsInvalidTime(time))
+        // 2:30 doesn't exist the night the clocks go forward, it is counted on from the last time that does
+        var real = time;
+        while (zone.IsInvalidTime(real))
         {
-            time = time.AddHours(1);
+            real = real.AddMinutes(-15);
         }
-        return TimeZoneInfo.ConvertTimeToUtc(time, zone);
+
+        return TimeZoneInfo.ConvertTimeToUtc(real, zone) + (time - real);
     }
 
     /// <summary>a time another program wrote down, utc unless it says something else</summary>

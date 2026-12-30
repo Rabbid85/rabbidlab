@@ -22,4 +22,20 @@ public sealed class ServerTimeTests
 
         Assert.Equal(At(utc), newYork.ToUtc(At(local)));
     }
+
+    [Theory]
+    [InlineData(30, "02:45")]
+    [InlineData(120, "04:15")]
+    public void Clocks_that_jump_by_something_else_skip_that_much(int minutes, string expected)
+    {
+        var start = TimeZoneInfo.TransitionTime.CreateFixedDateRule(new DateTime(1, 1, 1, 2, 0, 0), 3, 14);
+        var end = TimeZoneInfo.TransitionTime.CreateFixedDateRule(new DateTime(1, 1, 1, 3, 0, 0), 11, 7);
+        var rule = TimeZoneInfo.AdjustmentRule.CreateAdjustmentRule(
+            DateTime.MinValue.Date, DateTime.MaxValue.Date, TimeSpan.FromMinutes(minutes), start, end);
+        var zone = TimeZoneInfo.CreateCustomTimeZone("Test", TimeSpan.FromHours(-5), "Test", "Test", "Test", [rule]);
+
+        var utc = zone.ToUtc(new DateTime(2027, 3, 14, 2, 15, 0));
+
+        Assert.Equal(expected, zone.ToLocal(utc).ToString("HH:mm", CultureInfo.InvariantCulture));
+    }
 }
