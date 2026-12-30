@@ -139,8 +139,20 @@ $exe = Join-Path $artifacts "$name-Setup-$version.exe"
 Copy-Item (Join-Path $out "$name-Setup.exe") $exe -Force
 
 # Leave only this version's installer and uninstaller.
+# a virus scanner can hold a new exe for a moment, so it gets a few tries
+function Remove-Leftover([string]$path) {
+    for ($try = 1; Test-Path $path; $try++) {
+        try {
+            Remove-Item $path -Recurse -Force -ErrorAction Stop
+        }
+        catch {
+            if ($try -eq 20) { throw }
+            Start-Sleep -Seconds 1
+        }
+    }
+}
 foreach ($leftover in $out, $removerOut, $publish, $payload) {
-    if (Test-Path $leftover) { Remove-Item $leftover -Recurse -Force }
+    Remove-Leftover $leftover
 }
 Get-ChildItem $artifacts -File | Where-Object { $_.Name -like "$name-Setup-*.exe" -or $_.Name -like "$name-Uninstall-*.exe" } |
     Where-Object { $_.FullName -ne $exe -and $_.FullName -ne $remover } | Remove-Item -Force
